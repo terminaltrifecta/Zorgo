@@ -3,18 +3,19 @@
   "private": true,
   "scripts": {
     "build": "turbo run build",
-    "dev": "turbo run dev",
     "lint": "turbo run lint",
     "format": "prettier --write \"**/*.{ts,tsx,md}\"",
     "check-types": "turbo run check-types",
-    "db:start": "cd supabase && supabase start",
-    "db:stop": "cd supabase && supabase stop",
-    "db:reset": "cd supabase && supabase db reset"
+    "db:start": "cd supabase && pnpm exec supabase start",
+    "db:start:standalone": "pnpm turbo run db:start --filter=zorgo --force",
+    "dev": "pnpm run db:start:standalone && turbo run dev --filter=!zorgo",
+    "db:stop": "cd supabase && pnpm exec supabase stop",
+    "db:reset": "cd supabase && pnpm exec supabase db reset"
   },
   "devDependencies": {
     "prettier": "^3.5.3",
     "supabase": "^2.12.1",
-    "turbo": "^2.5.0",
+    "turbo": "^2.5.3",
     "typescript": "5.8.2"
   },
   "packageManager": "pnpm@9.0.0",

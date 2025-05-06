@@ -1,5 +1,6 @@
 {
   "$schema": "https://turbo.build/schema.json",
+  "extends": ["//"],
   "globalDependencies": ["**/.env.*local"],
   "tasks": {
     "build": {
@@ -16,7 +17,7 @@
       "outputs": []
     },
     "dev": {
-      "dependsOn": ["db:start"],
+      "dependsOn": ["^db:start"],
       "cache": false,
       "persistent": true
     },
@@ -24,7 +25,9 @@
       "cache": false
     },
     "db:start": {
-      "cache": false
+      "cache": false,
+      "persistent": true,
+      "outputs": [] 
     },
     "db:stop": {
       "cache": false
