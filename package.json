@@ -19,7 +19,6 @@
     "@types/react": "18.3.12",
     "@types/react-dom": "18.3.1",
     "autoprefixer": "10.4.21",
-    "babel-preset-expo": "10.0.2",
     "nativewind": "4.1.23",
     "postcss": "8.5.3",
     "prettier": "3.5.3",
@@ -38,14 +37,5 @@
   "packageManager": "pnpm@9.0.0",
   "engines": {
     "node": ">=18"
-  },
-  "pnpm": {
-    "overrides": {
-      "react": "18.3.1",
-      "react-dom": "18.3.1",
-      "react-native-web": "0.19.13",
-      "@types/react": "18.3.12",
-      "@types/react-dom": "18.3.1"
-    }
   }
 }
