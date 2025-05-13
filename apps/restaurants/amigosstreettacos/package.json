@@ -43,12 +43,12 @@
     "tailwindcss-animate": "^1.0.7"
   },
   "devDependencies": {
+    "@zorgo/typescript-config": "workspace:*",
+    "@zorgo/eslint-config": "workspace:*",
+    "@types/uuid": "^10.0.0",
     "@types/node": "^20",
     "@types/react": "^18",
     "@types/react-dom": "^18",
-    "@types/uuid": "^10.0.0",
-    "@zorgo/eslint-config": "workspace:*",
-    "@zorgo/typescript-config": "workspace:*",
     "autoprefixer": "^10.4.20",
     "eslint": "^8",
     "eslint-config-next": "14.2.5",
