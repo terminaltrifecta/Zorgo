@@ -1,0 +1,48 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+.bigbold {
+  font-family: "Luckiest Guy", cursive;
+}
+
+.container {
+  display: inline-block;
+}
+
+.pattern {
+  background-image: url(/pipes.png);
+}
+
+._hero {
+  height: calc(100vh - 4.2rem);
+}
+
+/* navbar */
+/* width */
+::-webkit-scrollbar {
+  width: 10px;
+}
+
+/* Track */
+::-webkit-scrollbar-track {
+  background: #b1acac;
+}
+
+/* Handle */
+::-webkit-scrollbar-thumb {
+  background: #d6d6d6;
+}
+
+/* Handle on hover */
+::-webkit-scrollbar-thumb:hover {
+  background: #c0bfbf;
+}
+
+.claws {
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 0% 100%);
+}
+.char {
+  transform: translateY(150px);
+  transition: transform .5s;
+}

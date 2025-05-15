@@ -1,0 +1,38 @@
+import { useEffect } from "react";
+import {
+  fetchCategories,
+  fetchLocations,
+  fetchMenuItems,
+} from "../redux/slices/restaurantSlice";
+import { useAppDispatch } from "../redux/store"; // Adjust the import path
+import { fetchCurrentSession } from "../redux/slices/sessionSlice";
+import { fetchPromotions } from "../redux/slices/restaurantSlice";
+import { fetchModifications } from "../redux/slices/restaurantSlice";
+import {
+  discoverPrintersThunk,
+  enableInterfacesThunk,
+  selectPrinterThunk,
+} from "../redux/slices/printSlice";
+import { fetchPastOrdersThunk } from "../redux/slices/orderSlice";
+import { startSupabaseSubscriptionThunk } from "../redux/slices/orderSlice";
+import { timeInitialized } from "../redux/slices/sessionSlice";
+import { store } from "../redux/store";
+import { logoutUser } from "../redux/slices/sessionSlice";
+/*
+this file is the component where all stthe async thunks are mounted
+async thunks are shit like supabase requests and stuff
+the thunks are stored in redux slices
+*/
+
+function MountThunks() {
+  const dispatch = useAppDispatch();
+
+  useEffect(() => {
+    //printer data
+    store.dispatch(timeInitialized());
+  }, [dispatch]);
+
+  return null;
+}
+
+export default MountThunks;
