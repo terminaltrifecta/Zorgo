@@ -4,7 +4,7 @@ import { setOldOrders, addNewOrder } from "../redux/slices/orderSlice";
 import { useAppSelector } from "../redux/store";
 import { SupabaseClient } from "@supabase/supabase-js";
 import { createClient } from "@supabase/supabase-js";
-import * as SecureStore from "expo-secure-store";
+// import * as SecureStore from "expo-secure-store";
 import { Platform } from "react-native";
 import { SupabaseClientOptions } from "@supabase/supabase-js";
 
@@ -21,11 +21,11 @@ let supabaseOptions: SupabaseClientOptions<"public"> = {
 
 if (Platform.OS === "android") {
   console.log();
-  supabaseOptions.auth!.storage = {
-    getItem: SecureStore.getItemAsync,
-    setItem: SecureStore.setItemAsync,
-    removeItem: SecureStore.deleteItemAsync,
-  };
+  // supabaseOptions.auth!.storage = {
+  //   getItem: SecureStore.getItemAsync,
+  //   setItem: SecureStore.setItemAsync,
+  //   removeItem: SecureStore.deleteItemAsync,
+  // };
 } else {
   console.log("web flow, no expo secure store for refresh tokens");
 }
