@@ -57,9 +57,12 @@ export const setOrderStatus = createAsyncThunk(
 
 export const startSupabaseSubscriptionThunk = createAsyncThunk(
   "orders/startSupabaseSubscription",
-  async (_, { dispatch }) => {
+  async (_, { dispatch, getState }) => {
     try {
       console.log("subscription started");
+      const state = getState() as RootState;
+      const selected_location = state.restaurant.SelectedLocation?.location_id;
+
       const orderSubscription: RealtimeChannel = supabase
         .channel("orders")
         .on(
@@ -68,7 +71,7 @@ export const startSupabaseSubscriptionThunk = createAsyncThunk(
             event: "INSERT",
             schema: "public",
             table: "orders",
-            filter: `status_id=eq.1`, //listens for new orders
+            filter: `location_id=eq.${selected_location}`, //listens for new orders
           },
           (payload) => {
             const newOrderId = payload.new.order_id;
