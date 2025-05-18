@@ -3,7 +3,7 @@ buildscript {
         // buildToolsVersion can remain a string
         buildToolsVersion   = "35.0.0"
         // but SDK versions should be plain integers (no stray paren or quotes)
-        minSdkVersion       = 29
+        minSdkVersion       = 28
         compileSdkVersion   = 35
         targetSdkVersion    = 35
         kotlinVersion       = "1.9.25"
@@ -32,7 +32,7 @@ allprojects {
         maven { url "https://www.jitpack.io" }
         // your flatDir for star-io10 stays here
         flatDir {
-          dirs("$rootDir/../node_modules/react-native-star-io10/android/src/lib")
+          dirs("$rootDir/../../../node_modules/react-native-star-io10/android/src/lib")
         }
     }
 }

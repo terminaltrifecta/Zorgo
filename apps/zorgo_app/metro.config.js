@@ -1,6 +1,5 @@
-// apps/zorgo_app/metro.config.js
 const { getDefaultConfig } = require("expo/metro-config");
-// const { withNativeWind } = require("nativewind/metro"); // Keep this commented out as it was removed in previous step
+const { withNativeWind } = require("nativewind/metro");
 const path = require("path");
 
 const projectRoot = __dirname;
@@ -15,7 +14,6 @@ config.resolver.nodeModulesPaths = [
   path.resolve(workspaceRoot, "node_modules"),
 ];
 
-// config.resolver.disableHierarchicalLookup = true; // Remove or comment out this line
 config.resolver.resolveSymlinks = false;
 
 config.resolver.extraNodeModules = {
@@ -24,5 +22,4 @@ config.resolver.extraNodeModules = {
   "@babel/core": path.resolve(workspaceRoot, "node_modules/@babel/core"),
 };
 
-// module.exports = withNativeWind(config, { input: "./global.css" }); // Keep this commented out
-module.exports = config; // Export the raw config
+module.exports = withNativeWind(config, { input: "./global.css" });

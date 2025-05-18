@@ -3,10 +3,9 @@ import { Provider } from "react-redux";
 import { store } from "./redux/store";
 import { StyleSheet, View } from "react-native";
 import MountThunks from "./components/MountThunks";
-import { TailwindProvider } from "tailwindcss-react-native";
 import Sidebar from "./components/Sidebar";
 import { Stack } from "expo-router";
-import "global.css";
+import "../global.css";
 import { NewOrdersNotificationModal } from "./components/NewOrder";
 import { useAppSelector } from "./redux/store";
 import { router } from "expo-router";
@@ -38,7 +37,6 @@ export function AppContent() {
   };
 
   return (
-    <TailwindProvider platform="android">
       <View style={styles.flexRowContainer}>
         <NewOrdersNotificationModal
           isVisible={showNotification}
@@ -49,7 +47,6 @@ export function AppContent() {
         <Sidebar />
         <Stack screenOptions={{ headerShown: false }} />
       </View>
-    </TailwindProvider>
   );
 }
 

@@ -1,6 +1,5 @@
 /** @type {import('tailwindcss').Config} */
 module.exports = {
-  // NOTE: Update this to include the paths to all of your component files.
   content: ["./app/**/*.{js,jsx,ts,tsx}", "./components/**/*.{js,jsx,ts,tsx}"],
   presets: [require("nativewind/preset")],
   theme: {
@@ -51,16 +50,16 @@ module.exports = {
           800: "#5b21b6",
           900: "#4c1d95",
         },
-        borderRadius: {
-          lg: "var(--radius)",
-          md: "calc(var(--radius) - 2px)",
-          sm: "calc(var(--radius) - 4px)",
-        },
-        fontFamily: {
-          sans: ["SFProDisplay-Semibold"],
-        },
+      },
+      borderRadius: {
+        lg: "var(--radius)",
+        md: "calc(var(--radius) - 2px)",
+        sm: "calc(var(--radius) - 4px)",
+      },
+      fontFamily: {
+        sans: ["SFProDisplay-Semibold"],
       },
     },
-    plugins: [require("tailwindcss-animate")],
   },
+  plugins: [require("tailwindcss-animate")], 
 };

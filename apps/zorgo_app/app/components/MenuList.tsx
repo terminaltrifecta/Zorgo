@@ -74,7 +74,7 @@ export function MenuList({ isModifications }: MenuListProps) {
               <Text></Text>
               {reduxMods
                 .filter(
-                  (mod: Modification) => mod.category_id === cat.category_id,
+                  (mod: Modification) => mod.category_id === cat.category_id
                 )
                 .map((mod: Modification) => {
                   return (
@@ -95,7 +95,7 @@ export function MenuList({ isModifications }: MenuListProps) {
             <View className="flex flex-col gap-4 py-4">
               {reduxItems
                 .filter(
-                  (item: MenuItemData) => item.category_id === cat.category_id,
+                  (item: MenuItemData) => item.category_id === cat.category_id
                 )
                 .map((item: MenuItemData) => {
                   return (

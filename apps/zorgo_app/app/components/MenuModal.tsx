@@ -83,7 +83,7 @@ export function EditModal({
       setItemPrice(itemData.price?.toString() || "");
       setCategoryId(itemData.category_id || null);
       setIngredients(itemData.ingredients || "");
-      setStatusId(itemData.status_id || 1);
+      setStatusId(itemData.item_status_id || 1);
       setImages(itemData.image || []);
     } else if (mode === "modification") {
       const modData = initialData as Modification;
@@ -204,7 +204,7 @@ export function EditModal({
           price: Number(itemPrice),
           category_id: finalCategoryId!,
           ingredients: ingredients || null,
-          status_id: statusId,
+          item_status_id: statusId,
           ...(initialData && {
             item_id: (initialData as MenuItemData).item_id,
           }),

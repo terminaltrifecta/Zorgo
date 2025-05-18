@@ -25,7 +25,7 @@ export function MenuItemCard({
   const name = item?.name || modification?.modification;
   const price = item?.price || modification?.price! / 100;
 
-  const [enabled, setEnabled] = useState(item?.status_id == 1 || false);
+  const [enabled, setEnabled] = useState(item?.item_status_id == 1 || false);
 
   const dispatch = useAppDispatch();
 
@@ -36,7 +36,7 @@ export function MenuItemCard({
 
       //modifies redux state
       const status = value == true ? 1 : 2;
-      const desiredItem: MenuItemData = { ...item, status_id: status };
+      const desiredItem: MenuItemData = { ...item, item_status_id: status };
       dispatch(updateMenuItem({ id: item.item_id!, changes: desiredItem }));
     }
   }
