@@ -34,6 +34,9 @@ export default function Navbar() {
             <li>
               <AnimatedLink href="/about" label="About Us" />
             </li>
+            <li>
+              <AnimatedLink href="/about" label="Sign In" />
+            </li>
           </ul>
         </div>
         <div className="btn btn-ghost text-xl">
@@ -41,12 +44,15 @@ export default function Navbar() {
         </div>
       </div>
       <div className="navbar-end">
-        <ul className="menu menu-horizontal px-1 hidden lg:flex">
+        <ul className="menu menu-horizontal px-1 hidden gap-1 lg:flex">
           <li>
             <AnimatedLink href="/contact" label="Contact" />
           </li>
           <li>
             <AnimatedLink href="/about" label="About Us" />
+          </li>
+          <li>
+            <div className="btn btn-primary">Sign In</div>
           </li>
         </ul>
       </div>

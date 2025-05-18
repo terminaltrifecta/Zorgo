@@ -14,8 +14,12 @@ export default function AnimatedLink({ href, label }: props) {
 
   function handleClick() {
     if (path !== href) {
-        animatePageOut(href, router)
+      animatePageOut(href, router);
     }
   }
-  return <div onClick={handleClick}>{label}</div>;
+  return (
+    <div className="h-full text-center items-center flex" onClick={handleClick}>
+      {label}
+    </div>
+  );
 }

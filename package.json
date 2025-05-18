@@ -9,8 +9,8 @@
     "db:start": "cd supabase && pnpm exec supabase start",
     "db:start:standalone": "pnpm turbo run db:start --filter=zorgo --force",
     "start": "cd apps/zorgo_app && pnpm start",
-    "app:build": "cd apps/zorgo_app/android && ./gradlew build",
-    "dev": "pnpm run db:start:standalone && turbo run dev --filter=!zorgo --filter=!zorgoapp",
+    "app:build": "turbo run build --filter=zorgo_app",
+    "dev": "pnpm run db:start:standalone && turbo run dev --filter=!zorgo --filter=!zorgo_app",
     "db:stop": "cd supabase && pnpm exec supabase stop",
     "db:reset": "cd supabase && pnpm exec supabase db reset"
   },

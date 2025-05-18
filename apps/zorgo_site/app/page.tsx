@@ -1,9 +1,11 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect } from "react";
 import Link from "next/link";
 import { gsap } from "gsap";
+import { ScrollTrigger } from "gsap/ScrollTrigger";
 
+gsap.registerPlugin(ScrollTrigger);
 export default function Page() {
   useEffect(() => {
     gsap
@@ -26,6 +28,24 @@ export default function Page() {
         fontWeight: 900,
         color: "#6636BF",
       });
+
+    // Using gsap.set to explicitly hide the element initially
+    gsap.set(".typed-out", { opacity: 0, y: 50 });
+
+    // Using gsap.to to animate from the initial state to the visible state
+    gsap.to(".typed-out", {
+      opacity: 1,
+      y: 0,
+      duration: 0.6,
+      ease: "power2.out",
+      scrollTrigger: {
+        trigger: ".typed-out",
+        start: "top 80%",
+        end: "bottom 20%",
+        toggleActions: "play none none none",
+        markers: true,
+      },
+    });
   }, []);
 
   return (
@@ -37,10 +57,10 @@ export default function Page() {
         <div className="zorgo">G</div>
         <div className="zorgo">O</div>
       </div>
-      <div className="mainhero flex flex-col _hero lg:flex-row outline outline-8 outline-zirple-200 -outline-offset-8">
+      <div className="mainhero flex flex-col _hero lg:flex-row">
         <div className="h-2/5 lg:w-2/5 px-16 pt-16 space-y-6">
           <div className="font-semibold text-6xl tracking-wider w-fit typed-out">
-            No website?
+            All in one.
           </div>
           <div className="font-light tracking-wide text-2xl">
             No problem! Build your next site with Zorgo and get an online

@@ -1,11 +1,10 @@
 import React, { useState, useEffect } from "react";
 import { Platform } from "react-native";
 
-import { supabase } from "./asyncUtils";
-
 import * as Linking from "expo-linking";
 import * as WebBrowser from "expo-web-browser";
 import { useAppDispatch } from "../redux/hooks";
+import { supabase } from "../supabase/supabase";
 
 export const authEvents = {
   authComplete: false,
@@ -97,7 +96,7 @@ export const webGoogleLogin = async (): Promise<any> => {
       const { data, error } = await supabase.auth.signInWithOAuth({
         provider: "google",
         options: {
-        redirectTo: `http://localhost:8081/authPages/login`, // Redirect to callback route
+          redirectTo: `http://localhost:8081/authPages/login`, // Redirect to callback route
           queryParams: {
             prompt: "select_account", // Optional: Force account selection
           },
