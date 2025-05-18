@@ -19,7 +19,6 @@ export async function fetchOrderObjects({
     }
 
     const order_ids: number[] = orders.flatMap((order) => order.order_id);
-    console.log("order_ids", order_ids);
 
     const { ordersData, orderedItemsData, modificationsData } =
       await getRawOrderData(order_ids);

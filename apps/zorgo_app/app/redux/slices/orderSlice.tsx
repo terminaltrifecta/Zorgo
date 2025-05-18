@@ -27,8 +27,6 @@ export const fetchPastOrdersThunk = createAsyncThunk(
         location_id: selected_location,
       });
 
-      console.log(orders);
-
       dispatch(setOldOrders(orders));
     } catch {
       console.error("Error fetching order IDs");
@@ -73,10 +71,11 @@ export const startSupabaseSubscriptionThunk = createAsyncThunk(
             table: "orders",
             filter: `location_id=eq.${selected_location}`, //listens for new orders
           },
-          (payload) => {
+          async (payload) => {
             const newOrderId = payload.new.order_id;
             if (newOrderId) {
-              fetchSingleOrder(newOrderId);
+              const newOrder = await fetchSingleOrder(newOrderId);
+              dispatch(addNewOrder(newOrder));
             }
           }
         )
