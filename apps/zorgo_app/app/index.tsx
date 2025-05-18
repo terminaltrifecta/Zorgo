@@ -8,7 +8,6 @@ SplashScreen.preventAutoHideAsync();
 
 export default function Index() {
   useEffect(() => {
-    // In a real app, check auth state here (e.g. API call or token validation)
     const checkAuthState = async () => {
       try {
         // Simulated auth delay

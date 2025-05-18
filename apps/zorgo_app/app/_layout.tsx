@@ -39,7 +39,7 @@ export function AppContent() {
 
   return (
     <TailwindProvider platform="android">
-      <View style={styles.flexRowContainer}>
+      <View className="h-full flex-row">
         <NewOrdersNotificationModal
           isVisible={showNotification}
           onClose={handleClose}
@@ -68,35 +68,3 @@ export default function RootLayout() {
     </Provider>
   );
 }
-
-const styles = StyleSheet.create({
-  rootContainer: {
-    flex: 1,
-    backgroundColor: "transparent",
-  },
-  flexRowContainer: {
-    flex: 1,
-    flexDirection: "row", // This is key for sidebar layout
-  },
-  sidebarContainer: {
-    width: "30%", // Fixed width for sidebar (64 units in tailwind is 256px)
-    height: "100%",
-    backgroundColor: "black",
-  },
-  contentContainer: {
-    flex: 1,
-    backgroundColor: "transparent",
-  },
-  keyboardView: {
-    flex: 1,
-    backgroundColor: "transparent",
-  },
-  scrollView: {
-    flex: 1,
-    backgroundColor: "transparent",
-  },
-  scrollContent: {
-    flexGrow: 1,
-    backgroundColor: "transparent",
-  },
-});

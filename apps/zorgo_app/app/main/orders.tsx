@@ -10,10 +10,6 @@ import { StatusBar as ExpoStatusBar } from "expo-status-bar";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import * as Haptics from "expo-haptics";
-import { Ionicons } from "@expo/vector-icons";
-import { Audio } from "expo-av";
-import { DateTime } from "luxon";
-import MountThunks from "../components/MountThunks";
 
 import { OrderCard } from "@/components/ui/OrderCard";
 import { RootState } from "../redux/store";
@@ -61,7 +57,7 @@ const OrdersScreen = () => {
 
   return (
     <SafeAreaView
-      className="flex-1 bg-gray-100"
+      className="flex-1"
       edges={["bottom", "left", "right"]}
     >
       <Text className="bg-purple-600 text-white font-bold text-3xl text-center p-8">

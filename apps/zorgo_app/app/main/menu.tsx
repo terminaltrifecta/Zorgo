@@ -17,7 +17,7 @@ export default function MenuScreen() {
   const [activeTab, setActiveTab] = useState<string>("items");
 
   return (
-    <SafeAreaView className="flex-1">
+    <SafeAreaView className="flex-1 bg-white">
       <View className="bg-purple-600 p-8">
         <Text className="text-white font-bold text-3xl text-center">Menu</Text>
       </View>
