@@ -2,7 +2,6 @@
 
 import React from "react";
 import AnimatedLink from "./animatedLink";
-import { Button } from "@/components/ui/button";
 
 export default function Navbar() {
   return (
@@ -53,7 +52,7 @@ export default function Navbar() {
             <AnimatedLink href="/about" label="About Us" />
           </li>
           <li>
-            <Button variant="secondary">Sign In</Button>
+            <div className="btn btn-primary">Sign In</div>
           </li>
         </ul>
       </div>

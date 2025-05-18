@@ -4,28 +4,23 @@ import React, { useEffect } from "react";
 import Link from "next/link";
 import { gsap } from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
-import { SplitText } from "gsap/all";
 
-gsap.registerPlugin(ScrollTrigger, SplitText);
+gsap.registerPlugin(ScrollTrigger);
 export default function Page() {
   useEffect(() => {
-    let split = SplitText.create(".zorgo");
-
     gsap
       .timeline()
-      .set(split.chars, {
+      .set(".zorgo", {
         y: "60dvh",
-        opacity: 0,
       })
-      .to(split.chars, {
+      .to(".zorgo", {
         y: 0,
-        opacity: 1,
         delay: 1,
         stagger: 0.05,
         duration: 0.4,
         ease: "power2.inOut",
       })
-      .to(split.chars, {
+      .to(".zorgo", {
         fontSize: "16rem",
         stagger: 0.05,
         duration: 0.4,
@@ -55,8 +50,12 @@ export default function Page() {
 
   return (
     <div>
-      <div className="zorgo -z-10 h-[90dvh] min-h-48 w-full flex justify-center items-center text-9xl font-extrabold tracking-wide text-zirple-100">
-        ZORGO
+      <div className="-z-10 h-[90dvh] min-h-48 w-full flex justify-center items-center text-9xl font-extrabold tracking-wide text-zirple-100">
+        <div className="zorgo">Z</div>
+        <div className="zorgo">O</div>
+        <div className="zorgo">R</div>
+        <div className="zorgo">G</div>
+        <div className="zorgo">O</div>
       </div>
       <div className="mainhero flex flex-col _hero lg:flex-row">
         <div className="h-2/5 lg:w-2/5 px-16 pt-16 space-y-6">
