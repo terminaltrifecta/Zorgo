@@ -1,8 +1,9 @@
 import { createSlice, PayloadAction, createAsyncThunk } from "@reduxjs/toolkit";
 import { Order } from "../../interfaces";
-import { fetchOrderObjects, supabase } from "@/app/utils/asyncUtils";
+import { fetchOrderObjects, fetchSingleOrder } from "@/app/utils/asyncUtils";
 import { RealtimeChannel } from "@supabase/supabase-js";
 import { RootState } from "../store";
+import { supabase } from "@/app/supabase/supabase";
 
 interface OrderState {
   oldOrders: Order[];
@@ -20,30 +21,26 @@ export const fetchPastOrdersThunk = createAsyncThunk(
     try {
       const state = getState() as RootState;
       const selected_location = state.restaurant.SelectedLocation?.location_id;
-      const { data: orders, error } = await supabase
-        .from("orders")
-        .select("order_id")
-        .eq("location_id", selected_location);
 
-      if (error || !orders) {
-        throw new Error("Error fetching order IDs: " + error?.message);
-      }
+      const orders = await fetchOrderObjects({
+        status_id: 2,
+        location_id: selected_location,
+      });
 
-      const orderIds: number[] = orders.map((order) => order.order_id);
+      console.log(orders);
 
-      // Push orderIds to fetchOrderObjects
-      await fetchOrderObjects({ orderIds, isNew: false }, dispatch);
+      dispatch(setOldOrders(orders));
     } catch {
       console.error("Error fetching order IDs");
     }
-  },
+  }
 );
 
 export const setOrderStatus = createAsyncThunk(
   "restaurant/setOrderStatus",
   async (
     { status, orderId }: { status: number; orderId: number },
-    { rejectWithValue },
+    { rejectWithValue }
   ) => {
     try {
       const { data, error } = await supabase
@@ -55,7 +52,7 @@ export const setOrderStatus = createAsyncThunk(
     } catch (err: any) {
       return rejectWithValue(err.message);
     }
-  },
+  }
 );
 
 export const startSupabaseSubscriptionThunk = createAsyncThunk(
@@ -67,22 +64,24 @@ export const startSupabaseSubscriptionThunk = createAsyncThunk(
         .channel("orders")
         .on(
           "postgres_changes",
-          { event: "INSERT", schema: "public", table: "orders" },
+          {
+            event: "INSERT",
+            schema: "public",
+            table: "orders",
+            filter: `status_id=eq.1`, //listens for new orders
+          },
           (payload) => {
             const newOrderId = payload.new.order_id;
             if (newOrderId) {
-              fetchOrderObjects(
-                { orderIds: [newOrderId], isNew: true },
-                dispatch,
-              );
+              fetchSingleOrder(newOrderId);
             }
-          },
+          }
         )
         .subscribe();
     } catch (err) {
       console.error("Subscription error", err);
     }
-  },
+  }
 );
 
 const orderSlice = createSlice({
@@ -92,7 +91,7 @@ const orderSlice = createSlice({
     addNewOrder: (state, action: PayloadAction<Order[]>) => {
       action.payload.forEach((newOrder) => {
         const exists = state.newOrders.some(
-          (order) => order.order_id === newOrder.order_id,
+          (order) => order.order_id === newOrder.order_id
         );
         if (!exists) {
           state.newOrders.push(newOrder);
@@ -100,30 +99,30 @@ const orderSlice = createSlice({
       });
       state.newOrders.sort(
         (a, b) =>
-          new Date(b.time_placed).getTime() - new Date(a.time_placed).getTime(),
+          new Date(b.time_placed).getTime() - new Date(a.time_placed).getTime()
       );
     },
 
     setOldOrders: (state, action: PayloadAction<Order[]>) => {
       state.oldOrders = action.payload.sort(
         (a, b) =>
-          new Date(b.time_placed).getTime() - new Date(a.time_placed).getTime(),
+          new Date(b.time_placed).getTime() - new Date(a.time_placed).getTime()
       );
     },
 
     setNewOrders: (state, action: PayloadAction<Order[]>) => {
       state.newOrders = action.payload.sort(
         (a, b) =>
-          new Date(b.time_placed).getTime() - new Date(a.time_placed).getTime(),
+          new Date(b.time_placed).getTime() - new Date(a.time_placed).getTime()
       );
     },
 
     updateOrderStatus: (
       state,
-      action: PayloadAction<{ order_id: number; status_id: number }>,
+      action: PayloadAction<{ order_id: number; status_id: number }>
     ) => {
       const order = state.newOrders.find(
-        (order) => order.order_id === action.payload.order_id,
+        (order) => order.order_id === action.payload.order_id
       );
       if (order) {
         order.order_status_id = action.payload.status_id;
@@ -134,7 +133,7 @@ const orderSlice = createSlice({
     builder.addCase(setOrderStatus.fulfilled, (state, action) => {
       const { orderId, status } = action.payload;
       const index = state.newOrders.findIndex(
-        (order) => order.order_id === orderId,
+        (order) => order.order_id === orderId
       );
       if (index !== -1) {
         const [completedOrder] = state.newOrders.splice(index, 1);

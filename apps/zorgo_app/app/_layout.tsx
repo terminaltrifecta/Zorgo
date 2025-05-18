@@ -33,7 +33,7 @@ export function AppContent() {
   const handleClose = () => setShowNotification(false);
 
   const handleViewOrders = () => {
-    router.push("/orders");
+    router.replace("/main/orders");
     setShowNotification(false);
   };
 

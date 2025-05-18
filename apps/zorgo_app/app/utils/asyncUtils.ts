@@ -1,51 +1,60 @@
 import { store } from "../redux/store";
 import { CustomerData, Modification, Order, OrderedItem } from "../interfaces";
 import { setOldOrders, addNewOrder } from "../redux/slices/orderSlice";
-import { useAppSelector } from "../redux/store";
-import { SupabaseClient } from "@supabase/supabase-js";
-import { createClient } from "@supabase/supabase-js";
-// import * as SecureStore from "expo-secure-store";
-import { Platform } from "react-native";
-import { SupabaseClientOptions } from "@supabase/supabase-js";
+import { supabase } from "../supabase/supabase";
 
-const supabaseUrl = "https://dhnpoxorllfdobwftkyb.supabase.co";
-const publicKey =
-  "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRobnBveG9ybGxmZG9id2Z0a3liIiwicm9sZSI6ImFub24iLCJpYXQiOjE3MzkwNTQxMDgsImV4cCI6MjA1NDYzMDEwOH0.zI8PwbgKwijHZ1QmxJqmaPrFvg02w1vOY2Qcs7SddzI";
+export async function fetchOrderObjects({
+  status_id,
+  location_id,
+}: any): Promise<Order[]> {
+  try {
+    const { data: orders, error } = await supabase
+      .from("orders")
+      .select("order_id")
+      .eq("location_id", location_id)
+      .eq("status_id", status_id); //id for completed orders
 
-let supabaseOptions: SupabaseClientOptions<"public"> = {
-  auth: {
-    persistSession: true,
-    autoRefreshToken: true,
-  },
-};
+    if (error || !orders) {
+      throw new Error("Error fetching order IDs: " + error?.message);
+    }
 
-if (Platform.OS === "android") {
-  console.log();
-  // supabaseOptions.auth!.storage = {
-  //   getItem: SecureStore.getItemAsync,
-  //   setItem: SecureStore.setItemAsync,
-  //   removeItem: SecureStore.deleteItemAsync,
-  // };
-} else {
-  console.log("web flow, no expo secure store for refresh tokens");
+    const order_ids: number[] = orders.flatMap((order) => order.order_id);
+    console.log("order_ids", order_ids);
+
+    const { ordersData, orderedItemsData, modificationsData } =
+      await getRawOrderData(order_ids);
+
+    return formatOrderData({
+      ordersData,
+      orderedItemsData,
+      modificationsData,
+    });
+  } catch (error) {
+    console.error("Error fetching order objects:", error);
+    return [];
+  }
 }
 
-export const supabase = createClient(supabaseUrl, publicKey, supabaseOptions);
-
-export const fetchOrderObjects = async (
-  params: { orderIds: number[]; isNew: boolean },
-  dispatch: any
-) => {
-  const timeInitialized = store.getState().session.timeInitialized;
-  let oldOrdersSet = false;
-
-  if (store.getState().orders.oldOrders.length > 0) {
-    oldOrdersSet = true;
-  } else {
-    oldOrdersSet = false;
-  }
-
+export async function fetchSingleOrder(order_id: number): Promise<Order[]> {
   try {
+    const { ordersData, orderedItemsData, modificationsData } =
+      await getRawOrderData([order_id]);
+
+    return formatOrderData({
+      ordersData,
+      orderedItemsData,
+      modificationsData,
+    });
+  } catch (error) {
+    console.error("Error fetching single order:", error);
+    return [];
+  }
+}
+
+//this function fetches the raw orders, items, and modifications
+async function getRawOrderData(orderIds: number[]) {
+  try {
+    //fetches order data
     const { data: ordersData, error: ordersError } = await supabase
       .from("orders")
       .select(
@@ -63,11 +72,12 @@ export const fetchOrderObjects = async (
         )
       `
       )
-      .in("order_id", params.orderIds);
+      .in("order_id", orderIds);
     if (ordersError || !ordersData) {
       throw new Error("Error fetching orders: " + ordersError?.message);
     }
 
+    //fetches item data data
     const { data: orderedItemsData, error: orderedItemsError } = await supabase
       .from("ordered_items")
       .select(
@@ -92,13 +102,14 @@ export const fetchOrderObjects = async (
 
       `
       )
-      .in("order_id", params.orderIds);
+      .in("order_id", orderIds);
     if (orderedItemsError || !orderedItemsData) {
       throw new Error(
         "Error fetching ordered items: " + orderedItemsError?.message
       );
     }
 
+    //fetches modification data
     const { data: modificationsData, error: modificationsError } =
       await supabase
         .from("modified_ordered_items")
@@ -112,77 +123,73 @@ export const fetchOrderObjects = async (
           )
         `
         )
-        .in("ordered_items.order_id", params.orderIds);
+        .in("ordered_items.order_id", orderIds);
     if (modificationsError) {
       console.warn(
         "Error fetching modifications: " + modificationsError.message
       );
     }
 
-    const completeOrders = ordersData.map((orderData: any) => {
-      const customer = Array.isArray(orderData.customers)
-        ? orderData.customers[0]
-        : orderData.customers;
-
-      const orderItems = orderedItemsData
-        .filter((item: any) => item.order_id === orderData.order_id)
-        .map((item: any) => {
-          const itemDetails = Array.isArray(item.items)
-            ? item.items[0]
-            : item.items;
-
-          const itemModifications = modificationsData
-            ?.filter((modification: any) => {
-              return item.ordered_item_id === modification.ordered_item_id;
-            })
-            .map((modification: any): Modification => {
-              return {
-                modification_id: modification.modification_id,
-                modification: modification.modifications.modification,
-                price: modification.modifications.price,
-              };
-            });
-
-          return {
-            ordered_item_id: item.ordered_item_id,
-            comments: item.comments || null,
-            quantity: item.quantity || null,
-            name: itemDetails?.name || null,
-            price: itemDetails?.price || null,
-            item_id: itemDetails?.item_id || null,
-            modifications: itemModifications || [],
-          } as OrderedItem;
-        });
-
-      const customerData: CustomerData = {
-        customer_id: orderData.customers.first_name,
-        name: `${customer?.first_name || ""} ${customer?.last_name || ""}`.trim(),
-        phone_number: orderData.customers.phone_number,
-      };
-
-      return {
-        order_id: orderData.order_id,
-        items: orderItems,
-        time_placed: orderData.time_placed,
-        time_requested: orderData.time_requested ?? 0,
-        location_id: orderData.location_id,
-        order_status_id: orderData.status_id,
-        customer: customerData,
-      } as Order;
-    });
-
-    if (params.isNew === true) {
-      dispatch(addNewOrder(completeOrders));
-    } else {
-      dispatch(setOldOrders(completeOrders));
-    }
-
-    return completeOrders;
+    return { ordersData, orderedItemsData, modificationsData };
   } catch (error) {
-    console.error("Error fetching order objects:", error);
-    return [];
+    throw new Error("Error fetching raw data: " + error);
   }
-};
+}
+
+//this function formats all the data in an easy to manage manner and returns an array of Order
+function formatOrderData({
+  ordersData,
+  orderedItemsData,
+  modificationsData,
+}: any): Order[] {
+  return ordersData.map((orderData: any) => {
+    const orderItems = orderedItemsData
+      .filter((item: any) => item.order_id === orderData.order_id)
+      .map((item: any) => {
+        const itemDetails = Array.isArray(item.items)
+          ? item.items[0]
+          : item.items;
+
+        const itemModifications = modificationsData
+          ?.filter((modification: any) => {
+            return item.ordered_item_id === modification.ordered_item_id;
+          })
+          .map((modification: any): Modification => {
+            return {
+              modification_id: modification.modification_id,
+              modification: modification.modifications.modification,
+              price: modification.modifications.price,
+            };
+          });
+
+        return {
+          ordered_item_id: item.ordered_item_id,
+          comments: item.comments || null,
+          quantity: item.quantity || null,
+          name: itemDetails?.name || null,
+          price: itemDetails?.price || null,
+          item_id: itemDetails?.item_id || null,
+          modifications: itemModifications || [],
+        } as OrderedItem;
+      });
+
+    const customerData: CustomerData = {
+      customer_id: orderData.customers.customer_id,
+      name: `${orderData.customers.first_name || ""} ${orderData.customers.last_name || ""}`.trim(),
+      phone_number: orderData.customers.phone_number,
+    };
+
+    return {
+      order_id: orderData.order_id,
+      items: orderItems,
+      time_placed: orderData.time_placed,
+      time_requested: orderData.time_requested ?? 0,
+      location_id: orderData.location_id,
+      order_status_id: orderData.status_id,
+      customer: customerData,
+    } as Order;
+  });
+}
 
 const testSupabaseConnection = async () => {
   try {

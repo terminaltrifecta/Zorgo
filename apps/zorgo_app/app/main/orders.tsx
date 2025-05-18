@@ -21,7 +21,7 @@ const quantityOrdersDisplayed = 15;
 const OrdersScreen = () => {
   const [activeTab, setActiveTab] = useState<string>("current");
   const [displayedCount, setDisplayedCount] = useState<number>(
-    quantityOrdersDisplayed,
+    quantityOrdersDisplayed
   );
 
   const oldOrders = useSelector((state: RootState) => state.orders.oldOrders);
@@ -29,7 +29,7 @@ const OrdersScreen = () => {
 
   const orders = useMemo(
     () => (activeTab === "current" ? newOrders : oldOrders),
-    [activeTab, newOrders, oldOrders],
+    [activeTab, newOrders, oldOrders]
   );
 
   // Reset pagination when orders or tab change
@@ -42,7 +42,7 @@ const OrdersScreen = () => {
   const loadMore = () => {
     if (displayedCount >= orders.length) return;
     setDisplayedCount((prev) =>
-      Math.min(prev + quantityOrdersDisplayed, orders.length),
+      Math.min(prev + quantityOrdersDisplayed, orders.length)
     );
   };
 
@@ -57,7 +57,7 @@ const OrdersScreen = () => {
 
   return (
     <SafeAreaView
-      className="flex-1"
+      className="flex-1 bg-white"
       edges={["bottom", "left", "right"]}
     >
       <Text className="bg-purple-600 text-white font-bold text-3xl text-center p-8">

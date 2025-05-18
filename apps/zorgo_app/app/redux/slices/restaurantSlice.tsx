@@ -1,5 +1,4 @@
 import { createSlice, createAsyncThunk, PayloadAction } from "@reduxjs/toolkit";
-import { supabase } from "../../utils/asyncUtils";
 import {
   MenuItemData,
   Modification,
@@ -8,6 +7,7 @@ import {
   Location,
 } from "../../interfaces";
 import { RootState } from "../store";
+import { supabase } from "@/app/supabase/supabase";
 
 interface RestaurantState {
   MenuItems: MenuItemData[];
@@ -43,7 +43,7 @@ export const fetchMenuItems = createAsyncThunk(
     } catch (err: any) {
       return rejectWithValue(err.message);
     }
-  },
+  }
 );
 
 export const createMenuItem = createAsyncThunk(
@@ -60,14 +60,14 @@ export const createMenuItem = createAsyncThunk(
     } catch (err: any) {
       return rejectWithValue(err.message);
     }
-  },
+  }
 );
 
 export const updateMenuItem = createAsyncThunk(
   "restaurant/updateMenuItem",
   async (
     { id, changes }: { id: number; changes: MenuItemData },
-    { rejectWithValue },
+    { rejectWithValue }
   ) => {
     try {
       const { data, error } = await supabase
@@ -81,7 +81,7 @@ export const updateMenuItem = createAsyncThunk(
     } catch (err: any) {
       return rejectWithValue(err.message);
     }
-  },
+  }
 );
 
 export const deleteMenuItem = createAsyncThunk(
@@ -97,7 +97,7 @@ export const deleteMenuItem = createAsyncThunk(
     } catch (err: any) {
       return rejectWithValue(err.message);
     }
-  },
+  }
 );
 
 // Modifications
@@ -111,7 +111,7 @@ export const fetchModifications = createAsyncThunk(
     } catch (err: any) {
       return rejectWithValue(err.message);
     }
-  },
+  }
 );
 
 export const createModification = createAsyncThunk(
@@ -128,14 +128,14 @@ export const createModification = createAsyncThunk(
     } catch (err: any) {
       return rejectWithValue(err.message);
     }
-  },
+  }
 );
 
 export const updateModification = createAsyncThunk(
   "restaurant/updateModification",
   async (
     { id, changes }: { id: number; changes: Partial<Modification> },
-    { rejectWithValue },
+    { rejectWithValue }
   ) => {
     try {
       const { data, error } = await supabase
@@ -150,7 +150,7 @@ export const updateModification = createAsyncThunk(
     } catch (err: any) {
       return rejectWithValue(err.message);
     }
-  },
+  }
 );
 
 export const deleteModification = createAsyncThunk(
@@ -166,7 +166,7 @@ export const deleteModification = createAsyncThunk(
     } catch (err: any) {
       return rejectWithValue(err.message);
     }
-  },
+  }
 );
 
 // Categories
@@ -180,7 +180,7 @@ export const fetchCategories = createAsyncThunk(
     } catch (err: any) {
       return rejectWithValue(err.message);
     }
-  },
+  }
 );
 
 export const createCategory = createAsyncThunk(
@@ -197,7 +197,7 @@ export const createCategory = createAsyncThunk(
     } catch (err: any) {
       return rejectWithValue(err.message);
     }
-  },
+  }
 );
 
 export const deleteCategory = createAsyncThunk(
@@ -213,7 +213,7 @@ export const deleteCategory = createAsyncThunk(
     } catch (err: any) {
       return rejectWithValue(err.message);
     }
-  },
+  }
 );
 
 // Promotions
@@ -230,7 +230,7 @@ export const fetchPromotions = createAsyncThunk(
     } catch (err: any) {
       return rejectWithValue(err.message);
     }
-  },
+  }
 );
 
 export const createPromotion = createAsyncThunk(
@@ -247,14 +247,14 @@ export const createPromotion = createAsyncThunk(
     } catch (err: any) {
       return rejectWithValue(err.message);
     }
-  },
+  }
 );
 
 export const updatePromotion = createAsyncThunk(
   "restaurant/updatePromotion",
   async (
     { id, changes }: { id: number; changes: Partial<PromotionData> },
-    { rejectWithValue },
+    { rejectWithValue }
   ) => {
     try {
       const { data, error } = await supabase
@@ -268,7 +268,7 @@ export const updatePromotion = createAsyncThunk(
     } catch (err: any) {
       return rejectWithValue(err.message);
     }
-  },
+  }
 );
 
 export const deletePromotion = createAsyncThunk(
@@ -284,7 +284,7 @@ export const deletePromotion = createAsyncThunk(
     } catch (err: any) {
       return rejectWithValue(err.message);
     }
-  },
+  }
 );
 
 // Locations
@@ -301,7 +301,7 @@ export const fetchLocations = createAsyncThunk(
     } catch (err: any) {
       return rejectWithValue(err.message);
     }
-  },
+  }
 );
 
 const restaurantSlice = createSlice({
@@ -323,13 +323,13 @@ const restaurantSlice = createSlice({
       })
       .addCase(updateMenuItem.fulfilled, (state, action) => {
         const idx = state.MenuItems.findIndex(
-          (i: any) => i.item_id === action.payload.item_id,
+          (i: any) => i.item_id === action.payload.item_id
         );
         if (idx !== -1) state.MenuItems[idx] = action.payload;
       })
       .addCase(deleteMenuItem.fulfilled, (state, action) => {
         state.MenuItems = state.MenuItems.filter(
-          (i: any) => i.item_id !== action.payload,
+          (i: any) => i.item_id !== action.payload
         );
       })
       // Modifications
@@ -341,13 +341,13 @@ const restaurantSlice = createSlice({
       })
       .addCase(updateModification.fulfilled, (state, action) => {
         const idx = state.Modifications.findIndex(
-          (m: any) => m.modification_id === action.payload.modification_id,
+          (m: any) => m.modification_id === action.payload.modification_id
         );
         if (idx !== -1) state.Modifications[idx] = action.payload;
       })
       .addCase(deleteModification.fulfilled, (state, action) => {
         state.Modifications = state.Modifications.filter(
-          (m: any) => m.modification_id !== action.payload,
+          (m: any) => m.modification_id !== action.payload
         );
       })
       // Categories
@@ -359,7 +359,7 @@ const restaurantSlice = createSlice({
       })
       .addCase(deleteCategory.fulfilled, (state, action) => {
         state.Categories = state.Categories.filter(
-          (c: any) => c.category_id !== action.payload,
+          (c: any) => c.category_id !== action.payload
         );
       })
       // Promotions
@@ -371,13 +371,13 @@ const restaurantSlice = createSlice({
       })
       .addCase(updatePromotion.fulfilled, (state, action) => {
         const idx = state.Promotions.findIndex(
-          (p: any) => p.promotion_id === action.payload.id,
+          (p: any) => p.promotion_id === action.payload.id
         );
         if (idx !== -1) state.Promotions[idx] = action.payload;
       })
       .addCase(deletePromotion.fulfilled, (state, action) => {
         state.Promotions = state.Promotions.filter(
-          (p: any) => p.promotion_id !== action.payload,
+          (p: any) => p.promotion_id !== action.payload
         );
       })
       // Locations

@@ -1,6 +1,5 @@
 import { createSlice, PayloadAction, createAsyncThunk } from "@reduxjs/toolkit";
 import { fetchAvailableUsers } from "@/app/utils/auth";
-import { supabase } from "../../utils/asyncUtils";
 import * as WebBrowser from "expo-web-browser";
 import { Platform } from "react-native";
 import * as AuthSession from "expo-auth-session";
@@ -9,6 +8,7 @@ import Constants from "expo-constants"; // Import expo-constants
 import { Session } from "@supabase/supabase-js";
 import { RootState } from "../store";
 import { AppDispatch } from "../store";
+import { supabase } from "@/app/supabase/supabase";
 
 // Expo Go/Web Client ID from Google Cloud
 const expoGoGoogleClientId =
