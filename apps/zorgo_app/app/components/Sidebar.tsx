@@ -9,6 +9,7 @@ import { pingServer, logoutUser } from "../redux/slices/sessionSlice";
 import { useAppDispatch } from "../redux/store";
 
 const menuItems = [
+  { id: "sales", label: "Sales" },
   { id: "orders", label: "Orders" },
   { id: "menu", label: "Menu" },
   { id: "settings", label: "Settings" },
