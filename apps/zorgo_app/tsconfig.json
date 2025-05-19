@@ -6,6 +6,8 @@
     "allowJs": true,
     "baseUrl": ".",
     "paths": {
+      "~/cncomponents/*": ["./cncomponents/*"],
+      "~/cnlib/*": ["./cnlib/*"],
       "@/*": ["./*"],
       "@components/*": ["./components/*"],
       "@hooks/*": ["./hooks/*"],
