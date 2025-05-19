@@ -8,6 +8,7 @@ import orderSlice from "./slices/orderSlice";
 import sessionSlice from "./slices/sessionSlice";
 import restaurantSlice from "./slices/restaurantSlice";
 import printSlice from "./slices/printSlice";
+import salesSlice from "./slices/salesSlice";
 
 import sessionMiddleware from "./middleware/sessionMiddleware";
 import orderSortMiddleware from "./middleware/orderSortMiddleware";
@@ -17,6 +18,7 @@ const rootReducer = combineReducers({
   session: sessionSlice,
   restaurant: restaurantSlice,
   print: printSlice,
+  sales: salesSlice,
 });
 
 // 2. Configure persist options
