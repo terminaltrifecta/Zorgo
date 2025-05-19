@@ -1,6 +1,6 @@
 import { useFonts } from "expo-font";
 import { Provider } from "react-redux";
-import { store } from "./redux/store";
+import { store, persistor } from "./redux/store";
 import { StyleSheet, View } from "react-native";
 import MountThunks from "./components/MountThunks";
 import Sidebar from "./components/Sidebar";
@@ -12,6 +12,7 @@ import { router } from "expo-router";
 import { useState } from "react";
 import { useEffect } from "react";
 import { useRef } from "react";
+import { PersistGate } from "redux-persist/integration/react";
 
 export function AppContent() {
   const [showNotification, setShowNotification] = useState(false);
@@ -60,8 +61,10 @@ export default function RootLayout() {
 
   return (
     <Provider store={store}>
-      <MountThunks />
-      <AppContent />
+      <PersistGate loading={null} persistor={persistor}>
+        <MountThunks />
+        <AppContent />
+      </PersistGate>
     </Provider>
   );
 }
