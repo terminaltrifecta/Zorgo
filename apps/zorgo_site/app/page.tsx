@@ -3,31 +3,62 @@
 import React, { useEffect } from "react";
 import Link from "next/link";
 import { gsap } from "gsap";
-import { ScrollTrigger } from "gsap/ScrollTrigger";
+import { SplitText, ScrollTrigger } from "gsap/all";
 
-gsap.registerPlugin(ScrollTrigger);
 export default function Page() {
+  gsap.registerPlugin(ScrollTrigger, SplitText);
+
   useEffect(() => {
-    gsap
-      .timeline()
-      .set(".zorgo", {
-        y: "60dvh",
-      })
-      .to(".zorgo", {
-        y: 0,
-        delay: 1,
-        stagger: 0.05,
-        duration: 0.4,
-        ease: "power2.inOut",
-      })
-      .to(".zorgo", {
-        fontSize: "16rem",
-        stagger: 0.05,
-        duration: 0.4,
-        ease: "power2.inOut",
-        fontWeight: 900,
-        color: "#6636BF",
-      });
+    let mm = gsap.matchMedia();
+
+    const splitText = new SplitText(".zorgo", { type: "chars" });
+    const chars = splitText.chars;
+
+    mm.add("(min-width: 768px)", () => {
+      gsap
+        .timeline()
+        .set(chars, {
+          y: "60dvh",
+        })
+        .to(chars, {
+          y: 0,
+          delay: 1,
+          stagger: 0.05,
+          duration: 0.4,
+          ease: "power2.inOut",
+        })
+        .to(chars, {
+          fontSize: "16rem",
+          stagger: 0.05,
+          duration: 0.4,
+          ease: "power2.inOut",
+          fontWeight: 900,
+          color: "#6636BF",
+        });
+    });
+
+    mm.add("(max-width: 767px)", () => {
+      gsap
+        .timeline()
+        .set(chars, {
+          y: "60dvh",
+        })
+        .to(chars, {
+          y: 0,
+          delay: 1,
+          stagger: 0.05,
+          duration: 0.4,
+          ease: "power2.inOut",
+        })
+        .to(chars, {
+          fontSize: "8rem",
+          stagger: 0.05,
+          duration: 0.4,
+          ease: "power2.inOut",
+          fontWeight: 900,
+          color: "#6636BF",
+        });
+    });
 
     // Using gsap.set to explicitly hide the element initially
     gsap.set(".typed-out", { opacity: 0, y: 50 });
@@ -43,19 +74,15 @@ export default function Page() {
         start: "top 80%",
         end: "bottom 20%",
         toggleActions: "play none none none",
-        markers: true,
+        // markers: true,
       },
     });
   }, []);
 
   return (
     <div>
-      <div className="-z-10 h-[90dvh] min-h-48 w-full flex justify-center items-center text-9xl font-extrabold tracking-wide text-zirple-100">
-        <div className="zorgo">Z</div>
-        <div className="zorgo">O</div>
-        <div className="zorgo">R</div>
-        <div className="zorgo">G</div>
-        <div className="zorgo">O</div>
+      <div className="zorgo -z-10 h-[90dvh] min-h-48 w-full flex justify-center items-center text-2xl lg:text-9xl font-extrabold tracking-wide text-zirple-100">
+        ZORGO
       </div>
       <div className="mainhero flex flex-col _hero lg:flex-row">
         <div className="h-2/5 lg:w-2/5 px-16 pt-16 space-y-6">
