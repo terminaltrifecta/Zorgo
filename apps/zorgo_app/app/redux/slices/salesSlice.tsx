@@ -3,7 +3,7 @@ import { fetchOrderObjects, fetchSingleOrder } from "@/app/utils/asyncUtils";
 import { RealtimeChannel } from "@supabase/supabase-js";
 import { RootState, store } from "../store";
 import { supabase } from "@/app/supabase/supabase";
-import { OrderedItem, Order } from "../../interfaces";
+import { OrderedItem, Order, MenuItemData } from "../../interfaces";
 
 interface SalesState {
   workingOrder: Order;
@@ -165,9 +165,9 @@ const salesSlice = createSlice({
     },
 
     // remove OrderedItem object to workingOrder cart
-    removeItem: (state, action: PayloadAction<number>) => {
+    removeItem: (state, action: PayloadAction<MenuItemData>) => {
       state.workingOrder.items = state.workingOrder.items.filter(
-        (item) => item.ordered_item_id !== action.payload,
+        (item) => item.ordered_item_id !== action.payload.ordered_item_id,
       );
     },
 

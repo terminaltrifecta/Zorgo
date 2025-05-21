@@ -9,7 +9,7 @@ import { FlatList } from "react-native-gesture-handler";
 import { useAppSelector, useAppDispatch } from "../redux/store";
 import { RootState } from "../redux/store";
 import { CategoryData, OrderedItem, MenuItemData } from "../interfaces";
-import { addItem } from "../redux/slices/salesSlice";
+import { addItem, removeItem } from "../redux/slices/salesSlice";
 
 // Menu Item Card Component
 const MenuItemCard = ({
@@ -82,7 +82,7 @@ const CategorySection = ({
 
 // Main Menu Screen Component
 const MenuScreen = () => {
-  const [ticketName, setTicketName] = useState("New Ticket");
+  const dispatch = useAppDispatch();
   const categories = useAppSelector(
     (state: RootState) => state.restaurant.Categories,
   );
@@ -91,6 +91,9 @@ const MenuScreen = () => {
   );
 
   const cart = useAppSelector((state: RootState) => state.sales.workingOrder);
+  const ticketName = useAppSelector(
+    (state: RootState) => state.sales.workingOrder.customer,
+  );
 
   // Calculate cart totals
   const subtotal = cart.items.reduce(
@@ -104,6 +107,10 @@ const MenuScreen = () => {
     (sum, item) => sum + item.quantity,
     0,
   );
+
+  const handleDelete = (item: MenuItemData) => {
+    dispatch(removeItem(item));
+  };
 
   return (
     <SafeAreaView
@@ -141,7 +148,7 @@ const MenuScreen = () => {
             <View className="p-4 border-b border-gray-200">
               <TouchableOpacity className="bg-purple-100 rounded-lg p-3">
                 <Text className="text-purple-700 font-bold text-center">
-                  {ticketName}
+                  {ticketName.name}
                 </Text>
                 <Text className="text-gray-500 text-xs text-center mt-1">
                   Press to change name
@@ -158,12 +165,15 @@ const MenuScreen = () => {
                 // Cart items display
                 cart.items.map((item, index) => (
                   <View key={index} className="border-b border-gray-100 py-2">
-                    <View className="flex-row justify-between">
+                    <TouchableOpacity
+                      onPress={() => handleDelete(item)}
+                      className="flex-row justify-between"
+                    >
                       <Text className="font-medium">
                         {item.quantity}x {item.name}
                       </Text>
                       <Text>${(item.price * item.quantity).toFixed(2)}</Text>
-                    </View>
+                    </TouchableOpacity>
                     {item.comments && (
                       <Text className="text-gray-500 text-xs mt-1">
                         Note: {item.comments}
