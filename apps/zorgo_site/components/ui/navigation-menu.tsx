@@ -12,7 +12,7 @@ const NavigationMenu = React.forwardRef<
   <NavigationMenuPrimitive.Root
     ref={ref}
     className={cn(
-      "p-4 relative z-10 flex flex-1 items-center justify-center",
+      "h-16 p-4 relative z-10 flex flex-1 items-center justify-center",
       className
     )}
     {...props}

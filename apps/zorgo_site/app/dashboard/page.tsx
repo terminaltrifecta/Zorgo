@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Card,
   CardContent,
@@ -43,6 +43,7 @@ import {
   Users,
   Utensils,
 } from "lucide-react";
+import { supabase } from "@/utils/supabase/client";
 
 // Mock data for sales over time
 const salesData = [
@@ -82,6 +83,60 @@ const chartConfig = {
 };
 
 export default function Dashboard() {
+  useEffect(() => {
+    async function fetchPerformanceSummary() {
+      console.log(
+        "DEBUG: Attempting to fetch performance summary for Franchise 1..."
+      );
+
+      const veryStartDate = "1970-01-01T00:00:00Z"; // Or a date relevant to your data's start
+      const currentEndDate = new Date().toISOString(); // Up to the current moment
+      const targetFranchiseId = 1;
+
+      try {
+        const { data, error } = await supabase.rpc(
+          "get_performance_timeseries",
+          {
+            p_franchise_id: targetFranchiseId,
+            p_location_id: null, // null for all locations in the franchise
+            p_start_date: veryStartDate,
+            p_end_date: currentEndDate,
+            p_interval: "day",
+          }
+        );
+
+        if (error) {
+          console.error(
+            "DEBUG: Supabase RPC error (get_performance_summary):",
+            error.message
+          );
+        } else {
+          if (data && data.length > 0) {
+            console.log(
+              "DEBUG: Successfully fetched performance summary for Franchise 1:",
+              data
+            );
+          } else if (data) {
+            console.log(
+              "DEBUG: Performance summary for Franchise 1 returned no data (empty array). This could mean no orders or locations match the criteria."
+            );
+          } else {
+            console.warn(
+              "DEBUG: Performance summary for Franchise 1 returned null data without a Supabase error. Check function parameters or if the function exists."
+            );
+          }
+        }
+      } catch (e) {
+        console.error(
+          "DEBUG: Client-side error during the Supabase RPC call attempt:",
+          e
+        );
+      }
+    }
+
+    fetchPerformanceSummary();
+  }, []);
+
   const [timeRange, setTimeRange] = useState("year");
 
   // Calculate KPIs
@@ -92,7 +147,7 @@ export default function Dashboard() {
 
   return (
     <div className="flex min-h-screen w-full flex-col bg-background">
-      <header className="sticky top-0 z-10 flex h-16 items-center gap-4 border-b bg-background px-6">
+      <header className="sticky top-16 z-10 flex h-16 items-center gap-4 border-b bg-background px-6">
         <h1 className="text-xl font-semibold">Restaurant Sales Dashboard</h1>
         <div className="ml-auto flex items-center gap-4">
           <Select value={timeRange} onValueChange={setTimeRange}>

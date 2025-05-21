@@ -8,21 +8,35 @@ import {
   NavigationMenuItem,
   NavigationMenuLink,
   NavigationMenuList,
-  navigationMenuTriggerStyle,
 } from "@/components/ui/navigation-menu";
 import AnimatedLink from "./animatedLink";
 import { Button } from "@/components/ui/button";
 import { animatePageOut } from "@/utils/animation";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from "@/components/ui/sheet";
+import { Menu } from "lucide-react";
 
 export default function Navbar() {
   const router = useRouter();
   const path = usePathname();
+  const pages = [
+    { display: "About", path: "/about" },
+    { display: "Works", path: "/works" },
+    { display: "Contact", path: "/contact" },
+  ];
 
   function handleClick(href: string) {
     if (path !== href) {
       animatePageOut(href, router);
     }
   }
+
   return (
     <NavigationMenu className="bg-white sticky top-0 justify-between w-full flex">
       <NavigationMenuList>
@@ -31,50 +45,67 @@ export default function Navbar() {
             Zorgo
           </Button>
         </NavigationMenuItem>
-
-        <NavigationMenuItem>
-          <AnimatedLink href="/about">About</AnimatedLink>
-        </NavigationMenuItem>
-
-        <NavigationMenuItem>
-          <AnimatedLink href="/about">Contact</AnimatedLink>
-        </NavigationMenuItem>
-        <NavigationMenuItem>
-          <AnimatedLink href="/about">Works</AnimatedLink>
-        </NavigationMenuItem>
+        <div className="hidden md:flex">
+          {pages.map((page) => {
+            return (
+              <NavigationMenuItem key={page.display}>
+                <Button variant="ghost" onClick={() => handleClick(page.path)}>
+                  {page.display}
+                </Button>
+              </NavigationMenuItem>
+            );
+          })}
+        </div>
       </NavigationMenuList>
-      <NavigationMenuList>
+      <NavigationMenuList className="hidden md:flex">
         <Button onClick={() => handleClick("/dashboard")} variant="outline">
           Dashboard
         </Button>
         <Button variant="secondary">Sign in</Button>
       </NavigationMenuList>
+
+      <Sheet>
+        <SheetTrigger asChild className="md:hidden ">
+          <Button variant="outline" size="icon">
+            {/* <Menu className="h-6 w-6" /> */}
+          </Button>
+        </SheetTrigger>
+        <SheetContent>
+          <SheetHeader>
+            <SheetTitle>Menu</SheetTitle>
+          </SheetHeader>
+
+          <div className="flex flex-col p-4 h-full">
+            <div className="flex-1 items-center flex flex-col gap-1">
+              {pages.map((page) => {
+                return (
+                  <Button
+                    key={page.display}
+                    variant="ghost"
+                    className="w-full text-center"
+                    onClick={() => handleClick(page.path)}
+                  >
+                    {page.display}
+                  </Button>
+                );
+              })}
+            </div>
+
+            <div className="flex flex-col">
+              <Button
+                onClick={() => handleClick("/dashboard")}
+                variant="outline"
+                className="w-full text-left"
+              >
+                Dashboard
+              </Button>
+              <Button variant="secondary" className="w-full text-left">
+                Sign in
+              </Button>
+            </div>
+          </div>
+        </SheetContent>
+      </Sheet>
     </NavigationMenu>
   );
 }
-
-const ListItem = React.forwardRef<
-  React.ElementRef<"a">,
-  React.ComponentPropsWithoutRef<"a">
->(({ className, title, children, ...props }, ref) => {
-  return (
-    <li>
-      <NavigationMenuLink asChild>
-        <a
-          ref={ref}
-          className={cn(
-            "block select-none space-y-1 rounded-md p-3 leading-none no-underline outline-none transition-colors hover:bg-accent hover:text-accent-foreground focus:bg-accent focus:text-accent-foreground",
-            className
-          )}
-          {...props}
-        >
-          <div className="text-sm font-medium leading-none">{title}</div>
-          <p className="line-clamp-2 text-sm leading-snug text-muted-foreground">
-            {children}
-          </p>
-        </a>
-      </NavigationMenuLink>
-    </li>
-  );
-});
-ListItem.displayName = "ListItem";

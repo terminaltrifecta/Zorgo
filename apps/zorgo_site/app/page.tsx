@@ -89,7 +89,7 @@ export default function Page() {
           <div className="font-semibold text-6xl tracking-wider w-fit typed-out">
             All in one.
           </div>
-          <div className="font-light tracking-wide text-2xl">
+          <div className="typed-out font-light tracking-wide text-2xl">
             No problem! Build your next site with Zorgo and get an online
             ordering system out the box!
           </div>

@@ -9,9 +9,10 @@ import Link from "next/link";
 interface props {
   href: string;
   children: any;
+  className: string;
 }
 
-export default function AnimatedLink({ href, children }: props) {
+export default function AnimatedLink({ href, children, className }: props) {
   const router = useRouter();
   const path = usePathname();
 
