@@ -72,12 +72,12 @@ export const enableInterfacesThunk = createAsyncThunk<
     if (Platform.OS === "android") {
       // Handle Bluetooth permissions for Android
       let btPermissionGranted = await PermissionsAndroid.check(
-        PermissionsAndroid.PERMISSIONS.BLUETOOTH_CONNECT
+        PermissionsAndroid.PERMISSIONS.BLUETOOTH_CONNECT,
       );
 
       if (!btPermissionGranted) {
         const btStatus = await PermissionsAndroid.request(
-          PermissionsAndroid.PERMISSIONS.BLUETOOTH_CONNECT
+          PermissionsAndroid.PERMISSIONS.BLUETOOTH_CONNECT,
         );
         btPermissionGranted = btStatus === PermissionsAndroid.RESULTS.GRANTED;
       }
@@ -158,7 +158,7 @@ export const discoverPrintersThunk = createAsyncThunk<
       console.error("Error during printer discovery:", error);
       throw error;
     }
-  }
+  },
 );
 
 // call this and pass a printer id to select the printer you're using
@@ -169,7 +169,7 @@ export const selectPrinterThunk = createAsyncThunk<
 >("print/selectPrinter", async (printerId, { getState }) => {
   const { availablePrinters } = (getState() as RootState).print;
 
-  const printer = availablePrinters.find((p) => p.id === printerId);
+  const printer = availablePrinters.find((p: any) => p.id === printerId);
   if (!printer) {
     throw new Error(`Printer with ID ${printerId} not found`);
   }
@@ -193,7 +193,7 @@ export const printImageThunk = createAsyncThunk<
 
   const imageParam = new StarXpandCommand.Printer.ImageParameter(
     uri,
-    imageWidth
+    imageWidth,
   );
   const printer = new StarPrinter(settings);
   try {
@@ -204,8 +204,8 @@ export const printImageThunk = createAsyncThunk<
         new StarXpandCommand.PrinterBuilder()
           .actionPrintImage(imageParam)
           .actionFeedLine(1)
-          .actionCut(StarXpandCommand.Printer.CutType.Partial)
-      )
+          .actionCut(StarXpandCommand.Printer.CutType.Partial),
+      ),
     );
     const commands = await builder.getCommands();
     await printer.print(commands);
@@ -225,7 +225,7 @@ const printSlice = createSlice({
   reducers: {
     setDiscoveryManager: (
       state,
-      action: PayloadAction<StarDeviceDiscoveryManager | null>
+      action: PayloadAction<StarDeviceDiscoveryManager | null>,
     ) => {
       state.discoveryManager = action.payload;
     },
