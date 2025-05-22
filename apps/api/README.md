@@ -1,70 +1,90 @@
-# API Backend - Serverless Express on Vercel
+# API Services
 
-This project uses Vercel's file-system routing for API endpoints. Each `.ts` file in the `apps/api/services/` directory becomes a separate serverless function.
+Simple guide for creating new API services.
 
-## Project Structure (`apps/api/`)
+## Adding a New Service
 
-apps/api/├── services/ # Your API functions live here│ └── example-service.ts # e.g., handles /api/services/example-service├── index.ts # Handles root path (/) and non-service routes├── package.json├── tsconfig.json└── vercel.json
+### 1. Create Service File
 
-## How to Add a New API Endpoint (Service)
+Create `services/your-service-name.ts`:
 
-Let's say you want to create an endpoint at `/api/services/my-new-function`.
+```typescript
+import express, { Router } from "express";
 
-1.  **Create the File**:
-    Create a new TypeScript file inside the `apps/api/services/` directory.
+const app = express();
+app.use(express.json());
 
-    - **File path**: `apps/api/services/my-new-function.ts`
+const router = Router();
 
-2.  **Write Your Function Code**:
-    Open `apps/api/services/my-new-function.ts` and add your Express logic:
+// GET endpoint
+router.get("/", (req, res) => {
+  res.status(200).json({
+    message: "Hello from your-service-name!",
+    timestamp: new Date().toISOString(),
+    queryParameters: req.query,
+  });
+});
 
-    ```typescript
-    // apps/api/services/my-new-function.ts
-    import express, { Router, Request, Response } from "express";
+// POST endpoint
+router.post("/", (req, res) => {
+  res.status(201).json({
+    message: "Data received by your-service-name!",
+    dataReceived: req.body,
+    timestamp: new Date().toISOString(),
+  });
+});
 
-    const app = express();
-    app.use(express.json()); // To parse JSON request bodies
+// Mount router
+app.use("/", router);
 
-    const router = Router();
+export default app;
+```
 
-    // This will handle GET requests to /api/services/my-new-function
-    router.get("/", (req: Request, res: Response) => {
-      res.status(200).json({ message: "Response from my-new-function GET" });
-    });
+### 2. Update vercel.json
 
-    // This will handle POST requests to /api/services/my-new-function
-    router.post("/", (req: Request, res: Response) => {
-      const requestData = req.body;
-      res.status(201).json({
-        message: "Response from my-new-function POST",
-        receivedData: requestData,
-      });
-    });
+Add your service to the `functions` and `routes` sections:
 
-    // Mount the router to the path Vercel routes to this file
-    app.use("/api/services/my-new-function", router);
+```json
+{
+  "functions": {
+    "services/your-service-name.ts": {
+      "runtime": "@vercel/node"
+    }
+  },
+  "routes": [
+    {
+      "src": "/your-service-name",
+      "dest": "/services/your-service-name.ts"
+    }
+  ]
+}
+```
 
-    export default app; // Export the Express app for Vercel
-    ```
+### 3. Deploy
 
-3.  **How It Works with Vercel**:
+Your service is now available at:
 
-    - Your `vercel.json` is configured to look for files in the `services/` directory.
-    - A request to `/api/services/my-new-function` will be automatically routed by Vercel to execute `services/my-new-function.ts`.
-    - The `app.use('/api/services/my-new-function', router);` line inside your file ensures the Express router correctly handles the request based on the full path.
+```
+api.zorgotech.com/your-service-name
+```
 
-4.  **Deploy & Test**:
-    - Commit and push your changes. Vercel will build and deploy your new function.
-    - You can then access your new endpoint at `https://<your-vercel-app-url>/api/services/my-new-function`.
+## File Structure
 
-## Local Development
+```
+apps/api/
+├── services/
+│   ├── test-service.ts
+│   └── your-service-name.ts
+├── index.ts
+├── vercel.json
+└── package.json
+```
 
-- To test your API locally, including the serverless functions, use the Vercel CLI:
-  ```bash
-  vercel dev
-  ```
-  This command emulates the Vercel environment.
+## Testing Locally
 
-## Root `index.ts`
+```bash
+vercel dev
+# Test: http://localhost:3000/your-service-name
+```
 
-- The `apps/api/index.ts` file handles routes that are _not_ part of `/api/services/...` (e.g., the root `/` path). You generally won't need to modify it when adding new service functions.
+That's it! 🚀
