@@ -16,10 +16,10 @@ import { useAppSelector, useAppDispatch } from "../redux/store";
 import { RootState } from "../redux/store";
 import { CategoryData, OrderedItem, MenuItemData } from "../interfaces";
 import { addItem, removeItem, setOrderName } from "../redux/slices/salesSlice";
-import StyledModal from "../components/Modal";
 import POSItemCard from "../components/POSItemCard";
+import { Ionicons } from "@expo/vector-icons";
 
-// Category Section Component
+// Updated CategorySection Component
 const CategorySection = ({
   category,
   items,
@@ -30,9 +30,8 @@ const CategorySection = ({
   const dispatch = useAppDispatch();
 
   const handleAddToCart = (menuItem: MenuItemData) => {
-    // Convert MenuItemData to OrderedItem
     const orderedItem: OrderedItem = {
-      ordered_item_id: Date.now(), // Generate a temporary ID
+      ordered_item_id: Date.now(),
       item_id: menuItem.item_id || 0,
       name: menuItem.name,
       price: menuItem.price,
@@ -40,51 +39,77 @@ const CategorySection = ({
       comments: null,
       modifications: [],
     };
-
     dispatch(addItem(orderedItem));
   };
 
+  const MAX_ITEMS_SINGLE_ROW_DISPLAY = 6;
+
   return (
-    <View className="mb-6">
+    <View className="mb-6 mt-3"> 
       <Text className="text-xl font-bold mb-3 px-4">{category}</Text>
-      <FlatList
-        data={items}
-        renderItem={({ item }) => (
-          <POSItemCard item={item} onPress={() => handleAddToCart(item)} />
-        )}
-        keyExtractor={(item) => item.name.toString()}
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={{ paddingHorizontal: 16 }}
-        className="pb-2"
-      />
+      {items.length > MAX_ITEMS_SINGLE_ROW_DISPLAY ? (
+        <FlatList
+          data={(() => {
+            const pairedItems: { top: MenuItemData; bottom?: MenuItemData }[] = [];
+            for (let i = 0; i < items.length; i += 2) {
+              pairedItems.push({
+                top: items[i],
+                bottom: items[i + 1], 
+              });
+            }
+            return pairedItems;
+          })()}
+          renderItem={({ item: pair }) => (
+            <View> 
+              <POSItemCard item={pair.top} onPress={() => handleAddToCart(pair.top)} />
+              {pair.bottom && ( 
+                <View className="mt-4"> 
+                  <POSItemCard item={pair.bottom} onPress={() => handleAddToCart(pair.bottom)} />
+                </View>
+              )}
+            </View>
+          )}
+          keyExtractor={(pair) => pair.top.item_id.toString()} // Use the ID of the top item in the pair as key
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={{ paddingHorizontal: 16, paddingVertical: 8 }} // Padding for scroll area edges and shadow room
+        />
+      ) : (
+        // Single-row display for <= 6 items
+        <FlatList
+          data={items}
+          renderItem={({ item }) => (
+            <POSItemCard item={item} onPress={() => handleAddToCart(item)} />
+          )}
+          keyExtractor={(item) => `${item.item_id}-${item.name}`}
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={{ paddingHorizontal: 16, paddingVertical: 8 }}
+        />
+      )}
     </View>
   );
 };
 
-// Main Menu Screen Component
+// Main Menu Screen Component 
 const MenuScreen = () => {
   const dispatch = useAppDispatch();
   const categories = useAppSelector(
     (state: RootState) => state.restaurant.Categories
   );
-  const items = useAppSelector(
+  const menuItems = useAppSelector(
     (state: RootState) => state.restaurant.MenuItems
   );
-
   const cart = useAppSelector((state: RootState) => state.sales.workingOrder);
   const ticketName = useAppSelector(
     (state: RootState) => state.sales.workingOrder.customer
   );
 
-  // Calculate cart totals
   const subtotal = cart.items.reduce(
     (sum, item) => sum + item.price * item.quantity,
     0
   );
-  const total = subtotal; // You can add tax calculation here if needed
-
-  // Calculate total number of items (counting quantities)
+  const total = subtotal;
   const totalItemCount = cart.items.reduce(
     (sum, item) => sum + item.quantity,
     0
@@ -105,60 +130,81 @@ const MenuScreen = () => {
 
       <GestureHandlerRootView className="flex-1">
         <View className="flex-row flex-1">
-          {/* Main Content Area */}
           <View className="flex-1">
             <ScrollView className="flex-1" showsVerticalScrollIndicator={false}>
               {categories.map((category) => {
-                // only the items whose categoryId === category.id
-                const filtered = items.filter(
+                const filteredItems = menuItems.filter(
                   (item) => item.category_id === category.category_id
                 );
-
                 return (
                   <CategorySection
                     key={category.category_id}
                     category={category.name}
-                    items={filtered}
+                    items={filteredItems}
                   />
                 );
               })}
             </ScrollView>
           </View>
 
-          {/* Right Ticket Panel */}
-          <View className="w-64 bg-white border-l border-gray-200">
-            <View className="bg-white border-[3px] border-purple-500 rounded-xl overflow-hidden shadow-sm gap-2 m-4">
+          {/* Right Ticket Panel (No changes here) */}
+          <View className="w-80 bg-white border-l border-gray-200">
+            <View className="bg-white border-2 border-purple-500 rounded-xl shadow-sm m-4">
               <TextInput
                 onChange={(e) => dispatch(setOrderName(e.nativeEvent.text))}
                 value={ticketName.name}
-                placeholder="Customer Name"
-                className="w-full p-4 text-gray-800"
+                placeholder="Order Name or Customer"
+                placeholderTextColor="#a78bfa"
+                className="w-full p-3 text-base text-purple-700"
               />
             </View>
 
-            <ScrollView className="flex-1 p-4">
+            <View className="h-px bg-purple-200 mx-4" />
+
+            <ScrollView
+              className="flex-1"
+              contentContainerStyle={cart.items.length === 0 ? { flexGrow: 1, padding: 16 } : { padding: 16 }}
+            >
               {cart.items.length === 0 ? (
-                <Text className="text-gray-400 text-center mt-10">
-                  No items added
-                </Text>
+                <View className="flex-1 justify-center items-center">
+                  <Ionicons name="cart-outline" size={48} className="text-gray-300 mb-3" />
+                  <Text className="text-gray-500 text-lg">Your cart is empty</Text>
+                  <Text className="text-gray-400 text-sm mt-1">Add items from the menu!</Text>
+                </View>
               ) : (
-                // Cart items display
-                cart.items.map((item, index) => (
-                  <View key={index} className="border-b border-gray-100 py-2">
-                    <TouchableOpacity
-                      onPress={() => handleDelete(item)}
-                      className="flex-row justify-between"
-                    >
-                      <Text className="font-medium">
-                        {item.quantity}x {item.name}
-                      </Text>
-                      <Text>${(item.price * item.quantity).toFixed(2)}</Text>
-                    </TouchableOpacity>
-                    {item.comments && (
-                      <Text className="text-gray-500 text-xs mt-1">
-                        Note: {item.comments}
-                      </Text>
-                    )}
+                cart.items.map((item) => (
+                  <View
+                    key={item.ordered_item_id}
+                    className="bg-purple-50 p-3 mb-3 rounded-lg shadow border border-purple-200"
+                  >
+                    <View className="flex-row justify-between items-start">
+                      <View className="flex-1 mr-2">
+                        <Text className="text-base font-semibold text-purple-800 mb-1">
+                          {item.name}
+                        </Text>
+                        <Text className="text-sm text-purple-700">
+                          {item.quantity} {item.quantity === 1 ? "item" : "items"} &bull; ${item.price.toFixed(2)} each
+                        </Text>
+                        <Text className="text-sm text-purple-700 mt-0.5 font-medium">
+                          Total: ${(item.price * item.quantity).toFixed(2)}
+                        </Text>
+                        {item.comments && (
+                          <Text className="text-xs text-purple-600 mt-2 italic">
+                            Note: {item.comments}
+                          </Text>
+                        )}
+                      </View>
+                      <TouchableOpacity
+                        onPress={() => handleDelete(item)}
+                        className="p-1 -mr-1 -mt-1"
+                      >
+                        <Ionicons
+                          name="trash-outline"
+                          size={24}
+                          className="text-purple-600"
+                        />
+                      </TouchableOpacity>
+                    </View>
                   </View>
                 ))
               )}
@@ -166,15 +212,15 @@ const MenuScreen = () => {
 
             <View className="p-4 border-t border-gray-200">
               <View className="flex-row justify-between mb-2">
-                <Text className="font-medium">Subtotal</Text>
-                <Text className="font-medium">${subtotal.toFixed(2)}</Text>
+                <Text className="text-base text-gray-700">Subtotal</Text>
+                <Text className="text-base text-gray-700">${subtotal.toFixed(2)}</Text>
               </View>
-              <View className="flex-row justify-between mb-2">
-                <Text className="font-medium">Total</Text>
-                <Text className="font-bold">${total.toFixed(2)}</Text>
+              <View className="flex-row justify-between mb-3">
+                <Text className="text-lg font-semibold text-gray-900">Total</Text>
+                <Text className="text-lg font-semibold text-gray-900">${total.toFixed(2)}</Text>
               </View>
-              <TouchableOpacity className="bg-purple-600 rounded-lg p-3 mt-3">
-                <Text className="text-white font-bold text-center">
+              <TouchableOpacity className="bg-purple-600 rounded-lg p-3.5 mt-2 active:bg-purple-700">
+                <Text className="text-white font-bold text-center text-base">
                   Charge ${total.toFixed(2)} ({totalItemCount}{" "}
                   {totalItemCount === 1 ? "item" : "items"})
                 </Text>
@@ -184,7 +230,7 @@ const MenuScreen = () => {
         </View>
       </GestureHandlerRootView>
 
-      <ExpoStatusBar style="auto" />
+      <ExpoStatusBar style="light" backgroundColor="#6b21a8" />
     </SafeAreaView>
   );
 };
