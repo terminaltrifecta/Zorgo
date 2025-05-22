@@ -2,11 +2,11 @@
   "routes": [
     {
       "src": "/test-service",
-      "dest": "/services/test-service.ts"
+      "dest": "/api/services/test-service"
     },
     {
       "src": "/",
-      "dest": "/index.ts"
+      "dest": "/api/index"
     }
   ]
 }
