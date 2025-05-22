@@ -1,13 +1,17 @@
 {
   "version": 2,
+  "functions": {
+    "index.ts": {},
+    "services/test-service.ts": {}
+  },
   "routes": [
     {
       "src": "^/test-service$",
-      "dest": "/services/test-service.js"
+      "dest": "/services/test-service.ts"
     },
     {
       "src": "^/$",
-      "dest": "/index.js"
+      "dest": "/index.ts"
     }
   ]
 }
