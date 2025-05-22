@@ -18,7 +18,7 @@ const createEmptyOrder = (): Order => ({
   time_requested: 0,
   order_status_id: 0,
   location_id: 0,
-  customer: { customer_id: 0, name: "Aiden Alazo" },
+  customer: { customer_id: 0, name: "" },
 });
 
 const initialState: SalesState = {

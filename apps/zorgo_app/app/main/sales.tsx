@@ -1,7 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import { View, Text, ScrollView, TouchableOpacity } from "react-native";
+import {
+  View,
+  Text,
+  ScrollView,
+  TouchableOpacity,
+  TextInput,
+} from "react-native";
 import { StatusBar as ExpoStatusBar } from "expo-status-bar";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
@@ -9,33 +15,9 @@ import { FlatList } from "react-native-gesture-handler";
 import { useAppSelector, useAppDispatch } from "../redux/store";
 import { RootState } from "../redux/store";
 import { CategoryData, OrderedItem, MenuItemData } from "../interfaces";
-import { addItem, removeItem } from "../redux/slices/salesSlice";
-
-// Menu Item Card Component
-const MenuItemCard = ({
-  item,
-  onPress,
-}: {
-  item: MenuItemData;
-  onPress: () => void;
-}) => {
-  return (
-    <TouchableOpacity
-      className="bg-white rounded-xl shadow-md mr-4 w-32 h-40 overflow-hidden"
-      onPress={onPress}
-    >
-      <View className="h-20 bg-gray-200 flex items-center justify-center">
-        <Text className="text-gray-500 text-xs">Image Placeholder</Text>
-      </View>
-      <View className="p-3">
-        <Text className="font-bold text-sm">{item.name}</Text>
-        <Text className="text-purple-600 font-bold mt-2">
-          ${item.price.toFixed(2)}
-        </Text>
-      </View>
-    </TouchableOpacity>
-  );
-};
+import { addItem, removeItem, setOrderName } from "../redux/slices/salesSlice";
+import StyledModal from "../components/Modal";
+import POSItemCard from "../components/POSItemCard";
 
 // Category Section Component
 const CategorySection = ({
@@ -68,7 +50,7 @@ const CategorySection = ({
       <FlatList
         data={items}
         renderItem={({ item }) => (
-          <MenuItemCard item={item} onPress={() => handleAddToCart(item)} />
+          <POSItemCard item={item} onPress={() => handleAddToCart(item)} />
         )}
         keyExtractor={(item) => item.name.toString()}
         horizontal
@@ -84,28 +66,28 @@ const CategorySection = ({
 const MenuScreen = () => {
   const dispatch = useAppDispatch();
   const categories = useAppSelector(
-    (state: RootState) => state.restaurant.Categories,
+    (state: RootState) => state.restaurant.Categories
   );
   const items = useAppSelector(
-    (state: RootState) => state.restaurant.MenuItems,
+    (state: RootState) => state.restaurant.MenuItems
   );
 
   const cart = useAppSelector((state: RootState) => state.sales.workingOrder);
   const ticketName = useAppSelector(
-    (state: RootState) => state.sales.workingOrder.customer,
+    (state: RootState) => state.sales.workingOrder.customer
   );
 
   // Calculate cart totals
   const subtotal = cart.items.reduce(
     (sum, item) => sum + item.price * item.quantity,
-    0,
+    0
   );
   const total = subtotal; // You can add tax calculation here if needed
 
   // Calculate total number of items (counting quantities)
   const totalItemCount = cart.items.reduce(
     (sum, item) => sum + item.quantity,
-    0,
+    0
   );
 
   const handleDelete = (item: MenuItemData) => {
@@ -129,7 +111,7 @@ const MenuScreen = () => {
               {categories.map((category) => {
                 // only the items whose categoryId === category.id
                 const filtered = items.filter(
-                  (item) => item.category_id === category.category_id,
+                  (item) => item.category_id === category.category_id
                 );
 
                 return (
@@ -145,15 +127,13 @@ const MenuScreen = () => {
 
           {/* Right Ticket Panel */}
           <View className="w-64 bg-white border-l border-gray-200">
-            <View className="p-4 border-b border-gray-200">
-              <TouchableOpacity className="bg-purple-100 rounded-lg p-3">
-                <Text className="text-purple-700 font-bold text-center">
-                  {ticketName.name}
-                </Text>
-                <Text className="text-gray-500 text-xs text-center mt-1">
-                  Press to change name
-                </Text>
-              </TouchableOpacity>
+            <View className="bg-white border-[3px] border-purple-500 rounded-xl overflow-hidden shadow-sm gap-2 m-4">
+              <TextInput
+                onChange={(e) => dispatch(setOrderName(e.nativeEvent.text))}
+                value={ticketName.name}
+                placeholder="Customer Name"
+                className="w-full p-4 text-gray-800"
+              />
             </View>
 
             <ScrollView className="flex-1 p-4">
