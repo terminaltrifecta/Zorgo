@@ -7,7 +7,7 @@
   "routes": [
     {
       "src": "^/test-service$",
-      "dest": "/services/test-service.ts"
+      "dest": "/services/test-service.js"
     },
     {
       "src": "^/$",
