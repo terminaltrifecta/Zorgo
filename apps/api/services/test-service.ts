@@ -32,9 +32,7 @@ router.post("/", (req, res) => {
 });
 
 // Mount the router.
-// Since req.url within this function will be the full path (e.g., /api/services/test-service)
-// due to Vercel's routing, the Express app needs to match this full path.
-app.use("/api/services/test-service", router);
+app.use("/test-service", router);
 
 // Export the Express app. Vercel's @vercel/node builder can handle this.
 export default app;
