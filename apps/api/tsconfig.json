@@ -6,8 +6,9 @@
     "esModuleInterop": true,
     "forceConsistentCasingInFileNames": true,
     "strict": true,
-    "skipLibCheck": true
+    "skipLibCheck": true,
+    "resolveJsonModule": true
   },
-  "include": ["*.ts", "api/*.ts"],
+  "include": ["*.ts", "services/**/*.ts"],
   "exclude": ["node_modules", "dist"]
 }

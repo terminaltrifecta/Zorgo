@@ -4,11 +4,19 @@
     {
       "src": "index.ts",
       "use": "@vercel/node"
+    },
+    {
+      "src": "services/**/*.ts",
+      "use": "@vercel/node"
     }
   ],
   "routes": [
     {
-      "src": "/(.*)",
+      "src": "/api/services/(.+)",
+      "dest": "/services/$1.ts"
+    },
+    {
+      "src": "/((?!api/).*)",
       "dest": "/index.ts"
     }
   ]
