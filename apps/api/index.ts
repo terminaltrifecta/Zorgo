@@ -1,4 +1,10 @@
+console.log(
+  `[${new Date().toISOString()}] --- index.ts TOP LEVEL LOG --- Module a`
+);
 import express, { Request, Response, Application, NextFunction } from "express";
+console.log(
+  `[${new Date().toISOString()}] --- index.ts TOP LEVEL LOG --- Module b`
+);
 
 const app: Application = express();
 const PORT: number = parseInt(process.env.PORT || "3001", 10);
@@ -8,6 +14,9 @@ app.use(express.json());
 
 // This route is active if the request path does NOT start with /api/services/
 app.get("/", (req: Request, res: Response) => {
+  console.log(
+    `[${new Date().toISOString()}] --- index.ts app.get("/") HIT ---`
+  );
   res.status(200).json({
     message: "API Main Entry Point. Services are under /api/services/...",
     timestamp: new Date().toISOString(),
