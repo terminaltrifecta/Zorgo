@@ -1,13 +1,4 @@
 {
-  "version": 2,
-  "functions": {
-    "services/test-service.ts": {
-      "runtime": "@vercel/node@20"
-    },
-    "index.ts": {
-      "runtime": "@vercel/node@20"
-    }
-  },
   "routes": [
     {
       "src": "/test-service",
