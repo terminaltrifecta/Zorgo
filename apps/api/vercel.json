@@ -1,9 +1,9 @@
 {
   "version": 2,
-  "functions": {
-    "index.ts": {},
-    "services/test-service.ts": {}
-  },
+  "builds": [
+    { "src": "index.ts", "use": "@vercel/node" },
+    { "src": "services/test-service.ts", "use": "@vercel/node" }
+  ],
   "routes": [
     {
       "src": "^/test-service$",
