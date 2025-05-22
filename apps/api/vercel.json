@@ -1,12 +1,13 @@
 {
+  "version": 2,
   "routes": [
     {
-      "src": "/test-service",
-      "dest": "/api/services/test-service"
+      "src": "^/test-service$",
+      "dest": "/services/test-service.ts"
     },
     {
-      "src": "/",
-      "dest": "/api/index"
+      "src": "^/$",
+      "dest": "/index.ts"
     }
   ]
 }
