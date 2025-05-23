@@ -9,6 +9,6 @@
     "skipLibCheck": true,
     "resolveJsonModule": true
   },
-  "include": ["*.ts", "services/**/*.ts"],
+  "include": ["api/index.ts", "api/services/*.ts", "api/services/**/*.ts"],
   "exclude": ["node_modules", "dist"]
 }
