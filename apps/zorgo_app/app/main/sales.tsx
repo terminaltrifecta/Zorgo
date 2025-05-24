@@ -1,87 +1,80 @@
+// src/screens/MenuScreen.tsx
 "use client";
-
-import { useState } from "react";
-import {
-  View,
-  Text,
-  ScrollView,
-  TouchableOpacity,
-  TextInput,
-} from "react-native";
+import React, { useState, useCallback } from "react";
+import { View, Text, ScrollView, TouchableOpacity, TextInput, Alert } from "react-native";
 import { StatusBar as ExpoStatusBar } from "expo-status-bar";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { GestureHandlerRootView } from "react-native-gesture-handler";
-import { FlatList } from "react-native-gesture-handler";
+import { GestureHandlerRootView, FlatList } from "react-native-gesture-handler";
 import { useAppSelector, useAppDispatch } from "../redux/store";
 import { RootState } from "../redux/store";
-import { CategoryData, OrderedItem, MenuItemData } from "../interfaces";
+import { MenuItemData, OrderedItem, Modification } from "../interfaces";
 import { addItem, removeItem, setOrderName } from "../redux/slices/salesSlice";
 import POSItemCard from "../components/POSItemCard";
+import ItemCustomizationModal from "../components/ItemCustomizationModal";
 import { Ionicons } from "@expo/vector-icons";
 
-// Updated CategorySection Component
+// Simplified modification getter - replace with actual logic
+const getAvailableModificationsForItem = (itemId: number, state: RootState): Modification[] => {
+  const allMods = state.restaurant.Modifications || [];
+  const menuItem = state.restaurant.MenuItems.find(mi => mi.item_id === itemId);
+  
+  if (!menuItem) return [];
+  
+  // Simplified logic - customize as needed
+  return allMods.filter(mod => {
+    if (menuItem.category_id === 1) return mod.category_id === 10 || mod.category_id === 11;
+    if (menuItem.category_id === 2) return mod.category_id === 12;
+    return false;
+  });
+};
+
 const CategorySection = ({
   category,
   items,
+  onItemPress,
 }: {
   category: string;
   items: MenuItemData[];
+  onItemPress: (item: MenuItemData) => void;
 }) => {
-  const dispatch = useAppDispatch();
-
-  const handleAddToCart = (menuItem: MenuItemData) => {
-    const orderedItem: OrderedItem = {
-      ordered_item_id: Date.now(),
-      item_id: menuItem.item_id || 0,
-      name: menuItem.name,
-      price: menuItem.price,
-      quantity: 1,
-      comments: null,
-      modifications: [],
-    };
-    dispatch(addItem(orderedItem));
-  };
-
-  const MAX_ITEMS_SINGLE_ROW_DISPLAY = 6;
+  const MAX_SINGLE_ROW = 6;
+  
+  if (items.length === 0) return null;
 
   return (
-    <View className="mb-6 mt-3"> 
+    <View className="mb-6 mt-3">
       <Text className="text-xl font-bold mb-3 px-4">{category}</Text>
-      {items.length > MAX_ITEMS_SINGLE_ROW_DISPLAY ? (
+      {items.length > MAX_SINGLE_ROW ? (
         <FlatList
           data={(() => {
-            const pairedItems: { top: MenuItemData; bottom?: MenuItemData }[] = [];
+            const pairs: { top: MenuItemData; bottom?: MenuItemData }[] = [];
             for (let i = 0; i < items.length; i += 2) {
-              pairedItems.push({
-                top: items[i],
-                bottom: items[i + 1], 
-              });
+              pairs.push({ top: items[i], bottom: items[i + 1] });
             }
-            return pairedItems;
+            return pairs;
           })()}
           renderItem={({ item: pair }) => (
-            <View> 
-              <POSItemCard item={pair.top} onPress={() => handleAddToCart(pair.top)} />
-              {pair.bottom && ( 
-                <View className="mt-4"> 
-                  <POSItemCard item={pair.bottom} onPress={() => handleAddToCart(pair.bottom)} />
+            <View>
+              <POSItemCard item={pair.top} onPress={() => onItemPress(pair.top)} />
+              {pair.bottom && (
+                <View className="mt-4">
+                  <POSItemCard item={pair.bottom} onPress={() => onItemPress(pair.bottom!)} />
                 </View>
               )}
             </View>
           )}
-          keyExtractor={(pair) => pair.top.item_id.toString()} // Use the ID of the top item in the pair as key
+          keyExtractor={(pair) => String(pair.top.item_id)}
           horizontal
           showsHorizontalScrollIndicator={false}
-          contentContainerStyle={{ paddingHorizontal: 16, paddingVertical: 8 }} // Padding for scroll area edges and shadow room
+          contentContainerStyle={{ paddingHorizontal: 16, paddingVertical: 8 }}
         />
       ) : (
-        // Single-row display for <= 6 items
         <FlatList
           data={items}
           renderItem={({ item }) => (
-            <POSItemCard item={item} onPress={() => handleAddToCart(item)} />
+            <POSItemCard item={item} onPress={() => onItemPress(item)} />
           )}
-          keyExtractor={(item) => `${item.item_id}-${item.name}`}
+          keyExtractor={(item) => String(item.item_id)}
           horizontal
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={{ paddingHorizontal: 16, paddingVertical: 8 }}
@@ -91,125 +84,166 @@ const CategorySection = ({
   );
 };
 
-// Main Menu Screen Component 
 const MenuScreen = () => {
   const dispatch = useAppDispatch();
-  const categories = useAppSelector(
-    (state: RootState) => state.restaurant.Categories
-  );
-  const menuItems = useAppSelector(
-    (state: RootState) => state.restaurant.MenuItems
-  );
-  const cart = useAppSelector((state: RootState) => state.sales.workingOrder);
-  const ticketName = useAppSelector(
-    (state: RootState) => state.sales.workingOrder.customer
-  );
+  const state = useAppSelector((state: RootState) => state);
+  const { Categories, MenuItems } = state.restaurant;
+  const { workingOrder } = state.sales;
+  const cartItems = workingOrder.items;
 
-  const subtotal = cart.items.reduce(
-    (sum, item) => sum + item.price * item.quantity,
-    0
-  );
-  const total = subtotal;
-  const totalItemCount = cart.items.reduce(
-    (sum, item) => sum + item.quantity,
-    0
-  );
+  const [modalVisible, setModalVisible] = useState(false);
+  const [modalItem, setModalItem] = useState<MenuItemData | null>(null);
+  const [editingItem, setEditingItem] = useState<OrderedItem | null>(null);
+  const [modalMode, setModalMode] = useState<'add' | 'edit'>('add');
+  const [availableMods, setAvailableMods] = useState<Modification[]>([]);
 
-  const handleDelete = (item: MenuItemData) => {
-    dispatch(removeItem(item));
-  };
+  const openModalForNew = useCallback((menuItem: MenuItemData) => {
+    if (!menuItem?.item_id) return;
+    
+    const mods = getAvailableModificationsForItem(menuItem.item_id, state);
+    setAvailableMods(mods);
+    setModalItem(menuItem);
+    setEditingItem(null);
+    setModalMode("add");
+    setModalVisible(true);
+  }, [state]);
+
+  const openModalForEdit = useCallback((orderedItem: OrderedItem) => {
+    const baseItem = MenuItems.find(mi => mi.item_id === orderedItem.item_id);
+    if (!baseItem?.item_id) return;
+    
+    const mods = getAvailableModificationsForItem(baseItem.item_id, state);
+    setAvailableMods(mods);
+    setModalItem(baseItem);
+    setEditingItem(orderedItem);
+    setModalMode("edit");
+    setModalVisible(true);
+  }, [MenuItems, state]);
+
+  const closeModal = useCallback(() => {
+    setModalVisible(false);
+    setTimeout(() => {
+      setModalItem(null);
+      setEditingItem(null);
+      setAvailableMods([]);
+    }, 100);
+  }, []);
+
+  const deleteFromCart = useCallback((orderedItemId: number) => {
+    const item = cartItems.find(item => item.ordered_item_id === orderedItemId);
+    if (!item) return;
+    
+    Alert.alert("Remove Item", `Remove ${item.name} from cart?`, [
+      { text: "Cancel", style: "cancel" },
+      { text: "Remove", style: "destructive", onPress: () => dispatch(removeItem({ ordered_item_id: orderedItemId })) }
+    ]);
+  }, [dispatch, cartItems]);
+
+  const subtotal = cartItems.reduce((sum, item) => {
+    const modPrice = (item.modifications || []).reduce((modSum, mod) => modSum + mod.price, 0);
+    return sum + (item.price + modPrice) * item.quantity;
+  }, 0);
+
+  const totalItemCount = cartItems.reduce((sum, item) => sum + item.quantity, 0);
 
   return (
-    <SafeAreaView
-      className="flex-1 bg-gray-50"
-      edges={["bottom", "left", "right"]}
-    >
-      <Text className="bg-purple-600 text-white font-bold text-3xl text-center p-8">
-        Menu
-      </Text>
-
+    <SafeAreaView className="flex-1 bg-gray-50" edges={["bottom", "left", "right"]}>
+      <Text className="bg-purple-600 text-white font-bold text-3xl text-center p-8">Menu</Text>
+      
       <GestureHandlerRootView className="flex-1">
         <View className="flex-row flex-1">
+          {/* Menu Items */}
           <View className="flex-1">
             <ScrollView className="flex-1" showsVerticalScrollIndicator={false}>
-              {categories.map((category) => {
-                const filteredItems = menuItems.filter(
-                  (item) => item.category_id === category.category_id
+              {Categories.map((category) => {
+                const items = MenuItems.filter(
+                  (item) => item.category_id === category.category_id && item.item_id !== undefined
                 );
                 return (
                   <CategorySection
                     key={category.category_id}
                     category={category.name}
-                    items={filteredItems}
+                    items={items}
+                    onItemPress={openModalForNew}
                   />
                 );
               })}
             </ScrollView>
           </View>
 
-          {/* Right Ticket Panel (No changes here) */}
+          {/* Cart */}
           <View className="w-80 bg-white border-l border-gray-200">
+            {/* Order Name Input */}
             <View className="bg-white border-2 border-purple-500 rounded-xl shadow-sm m-4">
               <TextInput
-                onChange={(e) => dispatch(setOrderName(e.nativeEvent.text))}
-                value={ticketName.name}
+                onChangeText={(text) => dispatch(setOrderName(text))}
+                value={workingOrder.customer.name}
                 placeholder="Order Name or Customer"
                 placeholderTextColor="#a78bfa"
                 className="w-full p-3 text-base text-purple-700"
               />
             </View>
-
+            
             <View className="h-px bg-purple-200 mx-4" />
-
+            
+            {/* Cart Items */}
             <ScrollView
               className="flex-1"
-              contentContainerStyle={cart.items.length === 0 ? { flexGrow: 1, padding: 16 } : { padding: 16 }}
+              contentContainerStyle={cartItems.length === 0 ? { flexGrow: 1, padding: 16 } : { padding: 16 }}
             >
-              {cart.items.length === 0 ? (
+              {cartItems.length === 0 ? (
                 <View className="flex-1 justify-center items-center">
                   <Ionicons name="cart-outline" size={48} className="text-gray-300 mb-3" />
                   <Text className="text-gray-500 text-lg">Your cart is empty</Text>
-                  <Text className="text-gray-400 text-sm mt-1">Add items from the menu!</Text>
                 </View>
               ) : (
-                cart.items.map((item) => (
-                  <View
-                    key={item.ordered_item_id}
-                    className="bg-purple-50 p-3 mb-3 rounded-lg shadow border border-purple-200"
-                  >
-                    <View className="flex-row justify-between items-start">
-                      <View className="flex-1 mr-2">
-                        <Text className="text-base font-semibold text-purple-800 mb-1">
-                          {item.name}
-                        </Text>
-                        <Text className="text-sm text-purple-700">
-                          {item.quantity} {item.quantity === 1 ? "item" : "items"} &bull; ${item.price.toFixed(2)} each
-                        </Text>
-                        <Text className="text-sm text-purple-700 mt-0.5 font-medium">
-                          Total: ${(item.price * item.quantity).toFixed(2)}
-                        </Text>
-                        {item.comments && (
-                          <Text className="text-xs text-purple-600 mt-2 italic">
-                            Note: {item.comments}
+                cartItems.map((item) => {
+                  const modPrice = (item.modifications || []).reduce((sum, mod) => sum + mod.price, 0);
+                  const unitPrice = item.price + modPrice;
+                  const totalPrice = unitPrice * item.quantity;
+                  
+                  return (
+                    <TouchableOpacity
+                      key={item.ordered_item_id}
+                      onPress={() => openModalForEdit(item)}
+                      className="bg-purple-50 p-3 mb-3 rounded-lg shadow border border-purple-200"
+                    >
+                      <View className="flex-row justify-between items-start">
+                        <View className="flex-1 mr-2">
+                          <Text className="text-base font-semibold text-purple-800">
+                            {item.quantity}x {item.name}
                           </Text>
-                        )}
+                          {item.modifications && item.modifications.length > 0 && (
+                            <Text className="text-xs text-purple-600 italic" numberOfLines={2}>
+                              {item.modifications.map(m => m.modification).join(', ')}
+                            </Text>
+                          )}
+                          <Text className="text-sm text-purple-700 mt-0.5 font-medium">
+                            ${totalPrice.toFixed(2)}
+                            {(item.quantity > 1 || modPrice > 0) && ` (@ $${unitPrice.toFixed(2)} each)`}
+                          </Text>
+                          {item.comments && (
+                            <Text className="text-xs text-purple-600 mt-1 italic">
+                              Note: {item.comments}
+                            </Text>
+                          )}
+                        </View>
+                        <TouchableOpacity
+                          onPress={() => {
+                            deleteFromCart(item.ordered_item_id);
+                          }}
+                          className="p-1"
+                        >
+                          <Ionicons name="trash-outline" size={22} className="text-red-500" />
+                        </TouchableOpacity>
                       </View>
-                      <TouchableOpacity
-                        onPress={() => handleDelete(item)}
-                        className="p-1 -mr-1 -mt-1"
-                      >
-                        <Ionicons
-                          name="trash-outline"
-                          size={24}
-                          className="text-purple-600"
-                        />
-                      </TouchableOpacity>
-                    </View>
-                  </View>
-                ))
+                    </TouchableOpacity>
+                  );
+                })
               )}
             </ScrollView>
 
+            {/* Cart Total */}
             <View className="p-4 border-t border-gray-200">
               <View className="flex-row justify-between mb-2">
                 <Text className="text-base text-gray-700">Subtotal</Text>
@@ -217,12 +251,11 @@ const MenuScreen = () => {
               </View>
               <View className="flex-row justify-between mb-3">
                 <Text className="text-lg font-semibold text-gray-900">Total</Text>
-                <Text className="text-lg font-semibold text-gray-900">${total.toFixed(2)}</Text>
+                <Text className="text-lg font-semibold text-gray-900">${subtotal.toFixed(2)}</Text>
               </View>
               <TouchableOpacity className="bg-purple-600 rounded-lg p-3.5 mt-2 active:bg-purple-700">
                 <Text className="text-white font-bold text-center text-base">
-                  Charge ${total.toFixed(2)} ({totalItemCount}{" "}
-                  {totalItemCount === 1 ? "item" : "items"})
+                  Charge ${subtotal.toFixed(2)} ({totalItemCount} {totalItemCount === 1 ? "item" : "items"})
                 </Text>
               </TouchableOpacity>
             </View>
@@ -230,6 +263,18 @@ const MenuScreen = () => {
         </View>
       </GestureHandlerRootView>
 
+      {/* Modal */}
+      {modalItem && (
+        <ItemCustomizationModal
+          visible={modalVisible}
+          onClose={closeModal}
+          menuItem={modalItem}
+          existingOrderedItem={editingItem ?? undefined}
+          mode={modalMode}
+          availableModifications={availableMods}
+        />
+      )}
+      
       <ExpoStatusBar style="light" backgroundColor="#6b21a8" />
     </SafeAreaView>
   );
