@@ -248,13 +248,13 @@ INSERT INTO "public"."locations" ("location_id", "location", "franchise_id", "sc
 -- Data for Name: modifications; Type: TABLE DATA; Schema: public; Owner: postgres
 --
 
-INSERT INTO "public"."modifications" ("modification_id", "name", "price", "category_id", "item_id", "franchise_id", "modification_category_id", "flavor_delta") VALUES
-	(1, 'Add Cheese', 0.25, 6, NULL, 1, NULL, NULL),
-	(2, 'Add Limes', 0.25, 6, NULL, 1, NULL, NULL),
-	(3, 'Add Lettuce', 0.50, 6, NULL, 1, NULL, NULL),
-	(4, 'Add Beans', 0.50, 2, NULL, 1, NULL, NULL),
-	(6, 'Extra Crispy', 0.10, 3, NULL, 1, NULL, NULL),
-	(5, 'Add Sour Cream', 0.30, 3, NULL, 1, NULL, NULL);
+INSERT INTO "public"."modifications" ("modification_id", "modification", "location_id", "price", "category_id", "item_id") VALUES
+	(1, 'Add Cheese', 2, 25, 6, NULL),
+	(2, 'Add Limes', 2, 25, 6, NULL),
+	(3, 'Add Lettuce', 2, 50, 6, NULL),
+	(4, 'Add Beans', 2, 50, 2, NULL),
+	(6, 'Extra Crispy', 2, 10, 3, NULL),
+	(5, 'Add Sour Cream', 2, 30, 3, NULL);
 
 
 --
