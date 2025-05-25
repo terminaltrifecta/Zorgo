@@ -6,13 +6,17 @@
     "lint": "turbo run lint",
     "format": "prettier --write \"**/*.{ts,tsx,md}\"",
     "check-types": "turbo run check-types",
-    "db:start": "cd supabase && pnpm exec supabase start",
-    "db:start:standalone": "pnpm turbo run db:start --filter=zorgo --force",
     "start": "cd apps/zorgo_app && pnpm start",
     "app:build": "turbo run build --filter=zorgo_app",
     "dev": "pnpm run db:start:standalone && turbo run dev --filter=!zorgo --filter=!zorgo_app",
+    
+    "db:start": "cd supabase && pnpm exec supabase start",
+    "db:start:standalone": "pnpm turbo run db:start --filter=zorgo --force",
     "db:stop": "cd supabase && pnpm exec supabase stop",
-    "db:reset": "cd supabase && pnpm exec supabase db reset"
+    "db:reset": "cd supabase && pnpm exec supabase db reset",
+    "db:diff": "cd supabase && pnpm exec supabase db diff --file",
+    "db:push": "cd supabase && pnpm exec supabase db push"
+
   },
   "devDependencies": {
     "@babel/core": "7.27.1",

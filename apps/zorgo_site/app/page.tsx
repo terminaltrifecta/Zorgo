@@ -14,7 +14,7 @@ export default function Page() {
     const splitText = new SplitText(".zorgo", { type: "chars" });
     const chars = splitText.chars;
 
-    mm.add("(min-width: 768px)", () => {
+    mm.add("(min-width: 1024px)", () => {
       gsap
         .timeline()
         .set(chars, {
@@ -37,7 +37,7 @@ export default function Page() {
         });
     });
 
-    mm.add("(max-width: 767px)", () => {
+    mm.add("(max-width: 1023px)", () => {
       gsap
         .timeline()
         .set(chars, {

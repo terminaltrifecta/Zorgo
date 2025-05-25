@@ -45,8 +45,33 @@ import {
 } from "lucide-react";
 import { supabase } from "@/utils/supabase/client";
 
-// Mock data for sales over time
-const salesData = [
+// TypeScript interfaces for Supabase function return types
+interface PerformanceSummary {
+  location_id: number;
+  location_name: string;
+  total_sales: number;
+  order_count: number;
+  average_order_value: number;
+}
+
+interface PerformanceTimeseriesDataPoint {
+  interval_start_date: string;
+  location_id: number;
+  location_name: string;
+  total_sales: number;
+  order_count: number;
+  average_order_value: number;
+}
+
+// Chart data interface
+interface ChartDataPoint {
+  date: string;
+  quantity: number;
+  revenue: number;
+}
+
+// Mock data for sales over time (fallback)
+const salesDataFallback = [
   { date: "Jan", quantity: 2010, revenue: 2400 },
   { date: "Feb", quantity: 150, revenue: 3000 },
   { date: "Mar", quantity: 180, revenue: 3600 },
@@ -83,47 +108,181 @@ const chartConfig = {
 };
 
 export default function Dashboard() {
+  const [timeRange, setTimeRange] = useState("year");
+  const [performanceData, setPerformanceData] = useState<ChartDataPoint[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+
+  // Calculate date range based on selected time period
+  const getDateRange = (range: string) => {
+    const now = new Date();
+    const endDate = now.toISOString();
+    let startDate: string;
+
+    switch (range) {
+      case "week":
+        const weekAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+        startDate = weekAgo.toISOString();
+        break;
+      case "month":
+        const monthAgo = new Date(now.getFullYear(), now.getMonth() - 1, now.getDate());
+        startDate = monthAgo.toISOString();
+        break;
+      case "quarter":
+        const quarterAgo = new Date(now.getFullYear(), now.getMonth() - 3, now.getDate());
+        startDate = quarterAgo.toISOString();
+        break;
+      case "year":
+      default:
+        const yearAgo = new Date(now.getFullYear() - 1, now.getMonth(), now.getDate());
+        startDate = yearAgo.toISOString();
+        break;
+    }
+
+    return { startDate, endDate };
+  };
+
+  // Get appropriate interval based on time range
+  const getInterval = (range: string) => {
+    switch (range) {
+      case "week":
+        return "day";
+      case "month":
+        return "day";
+      case "quarter":
+        return "week";
+      case "year":
+      default:
+        return "month";
+    }
+  };
+
+  // Transform Supabase data to chart format
+  const transformTimeseriesData = (data: PerformanceTimeseriesDataPoint[], range: string): ChartDataPoint[] => {
+    // Group data by date and sum across all locations
+    const groupedData = data.reduce((acc, item) => {
+      // Parse the date and format it consistently based on the time range
+      const date = new Date(item.interval_start_date);
+      let formattedDate: string;
+
+      switch (range) {
+        case "week":
+          formattedDate = date.toLocaleDateString('en-US', { 
+            weekday: 'short',
+            month: 'short', 
+            day: 'numeric'
+          });
+          break;
+        case "month":
+          formattedDate = date.toLocaleDateString('en-US', { 
+            month: 'short', 
+            day: 'numeric'
+          });
+          break;
+        case "quarter":
+          formattedDate = date.toLocaleDateString('en-US', { 
+            month: 'short', 
+            day: 'numeric'
+          });
+          break;
+        case "year":
+        default:
+          formattedDate = date.toLocaleDateString('en-US', { 
+            month: 'short',
+            year: 'numeric'
+          });
+          break;
+      }
+      
+      if (!acc[formattedDate]) {
+        acc[formattedDate] = {
+          date: formattedDate,
+          quantity: 0,
+          revenue: 0,
+        };
+      }
+      
+      const currentEntry = acc[formattedDate];
+      if (currentEntry) {
+        currentEntry.quantity += item.order_count;
+        currentEntry.revenue += item.total_sales;
+      }
+      
+      return acc;
+    }, {} as Record<string, ChartDataPoint>);
+
+    // Sort by the original date to maintain chronological order
+    return Object.values(groupedData).sort((a, b) => {
+      // Create proper date objects for sorting
+      let dateA: Date, dateB: Date;
+      
+      try {
+        if (range === "year") {
+          // For year format like "Jan 2024", parse directly
+          dateA = new Date(a.date);
+          dateB = new Date(b.date);
+        } else {
+          // For other formats, add current year if not present
+          const currentYear = new Date().getFullYear();
+          dateA = new Date(a.date.includes(',') ? a.date : `${a.date}, ${currentYear}`);
+          dateB = new Date(b.date.includes(',') ? b.date : `${b.date}, ${currentYear}`);
+        }
+        
+        return dateA.getTime() - dateB.getTime();
+      } catch (error) {
+        // Fallback to string comparison if date parsing fails
+        return a.date.localeCompare(b.date);
+      }
+    });
+  };
+
   useEffect(() => {
     async function fetchPerformanceSummary() {
       console.log(
-        "DEBUG: Attempting to fetch performance summary for Franchise 1..."
+        `DEBUG: Attempting to fetch performance summary for Franchise 1 (${timeRange})...`
       );
 
-      const veryStartDate = "1970-01-01T00:00:00Z"; // Or a date relevant to your data's start
-      const currentEndDate = new Date().toISOString(); // Up to the current moment
+      const { startDate, endDate } = getDateRange(timeRange);
+      const interval = getInterval(timeRange);
       const targetFranchiseId = 1;
 
       try {
+        setIsLoading(true);
         const { data, error } = await supabase.rpc(
           "get_performance_timeseries",
           {
             p_franchise_id: targetFranchiseId,
-            p_location_id: null, // null for all locations in the franchise
-            p_start_date: veryStartDate,
-            p_end_date: currentEndDate,
-            p_interval: "day",
+            p_location_id: null,
+            p_start_date: startDate,
+            p_end_date: endDate,
+            p_interval: interval,
           }
         );
 
         if (error) {
           console.error(
-            "DEBUG: Supabase RPC error (get_performance_summary):",
+            "DEBUG: Supabase RPC error (get_performance_timeseries):",
             error.message
           );
+          // Use fallback data on error
+          setPerformanceData(salesDataFallback);
         } else {
           if (data && data.length > 0) {
             console.log(
-              "DEBUG: Successfully fetched performance summary for Franchise 1:",
+              `DEBUG: Successfully fetched performance summary for Franchise 1 (${timeRange}):`,
               data
             );
+            const transformedData = transformTimeseriesData(data as PerformanceTimeseriesDataPoint[], timeRange);
+            setPerformanceData(transformedData);
           } else if (data) {
             console.log(
-              "DEBUG: Performance summary for Franchise 1 returned no data (empty array). This could mean no orders or locations match the criteria."
+              `DEBUG: Performance summary for Franchise 1 (${timeRange}) returned no data (empty array). Using fallback data.`
             );
+            setPerformanceData(salesDataFallback);
           } else {
             console.warn(
-              "DEBUG: Performance summary for Franchise 1 returned null data without a Supabase error. Check function parameters or if the function exists."
+              `DEBUG: Performance summary for Franchise 1 (${timeRange}) returned null data. Using fallback data.`
             );
+            setPerformanceData(salesDataFallback);
           }
         }
       } catch (e) {
@@ -131,24 +290,44 @@ export default function Dashboard() {
           "DEBUG: Client-side error during the Supabase RPC call attempt:",
           e
         );
+        // Use fallback data on error
+        setPerformanceData(salesDataFallback);
+      } finally {
+        setIsLoading(false);
       }
     }
 
     fetchPerformanceSummary();
-  }, []);
+  }, [timeRange]); // Add timeRange as dependency
 
-  const [timeRange, setTimeRange] = useState("year");
+  // Use real data if available, otherwise fallback
+  const salesData = performanceData.length > 0 ? performanceData : salesDataFallback;
 
   // Calculate KPIs
   const totalSales = salesData.reduce((sum, item) => sum + item.revenue, 0);
   const totalItems = salesData.reduce((sum, item) => sum + item.quantity, 0);
-  const averageOrderValue = Math.round((totalSales / totalItems) * 100) / 100;
+  const averageOrderValue = totalItems > 0 ? Math.round((totalSales / totalItems) * 100) / 100 : 0;
   const topSellingItem = topSellingItems[0]?.name;
 
   return (
     <div className="flex min-h-screen w-full flex-col bg-background">
       <header className="sticky top-16 z-10 flex h-16 items-center gap-4 border-b bg-background px-6">
         <h1 className="text-xl font-semibold">Restaurant Sales Dashboard</h1>
+        {!isLoading && (
+          <div className="text-sm text-muted-foreground">
+            {performanceData.length > 0 ? (
+              <span className="inline-flex items-center gap-1">
+                <div className="h-2 w-2 bg-green-500 rounded-full"></div>
+                Live Data
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-1">
+                <div className="h-2 w-2 bg-yellow-500 rounded-full"></div>
+                Sample Data
+              </span>
+            )}
+          </div>
+        )}
         <div className="ml-auto flex items-center gap-4">
           <Select value={timeRange} onValueChange={setTimeRange}>
             <SelectTrigger className="w-[180px]">
@@ -249,26 +428,37 @@ export default function Dashboard() {
               <CardHeader>
                 <CardTitle>Sales Quantity Over Time</CardTitle>
                 <CardDescription>
-                  Number of items sold over the selected time period
+                  {isLoading 
+                    ? "Loading order data..." 
+                    : performanceData.length > 0 
+                      ? `Real-time order count data from your franchise locations (${timeRange})`
+                      : `Number of items sold over the ${timeRange} (sample data)`
+                  }
                 </CardDescription>
               </CardHeader>
               <CardContent className="h-[400px] pt-4">
-                <ChartContainer config={chartConfig} className="h-full w-full">
-                  <LineChart data={salesData} accessibilityLayer>
-                    <CartesianGrid strokeDasharray="3 3" vertical={false} />
-                    <XAxis dataKey="date" />
-                    <YAxis />
-                    <ChartTooltip content={<ChartTooltipContent />} />
-                    <Line
-                      type="monotone"
-                      dataKey="quantity"
-                      stroke="var(--chart-1)"
-                      strokeWidth={2}
-                      dot={{ r: 4 }}
-                      activeDot={{ r: 6 }}
-                    />
-                  </LineChart>
-                </ChartContainer>
+                {isLoading ? (
+                  <div className="flex items-center justify-center h-full">
+                    <div className="text-muted-foreground">Loading chart data...</div>
+                  </div>
+                ) : (
+                  <ChartContainer config={chartConfig} className="h-full w-full">
+                    <LineChart data={salesData} accessibilityLayer>
+                      <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                      <XAxis dataKey="date" />
+                      <YAxis />
+                      <ChartTooltip content={<ChartTooltipContent />} />
+                      <Line
+                        type="monotone"
+                        dataKey="quantity"
+                        stroke="var(--chart-1)"
+                        strokeWidth={2}
+                        dot={{ r: 4 }}
+                        activeDot={{ r: 6 }}
+                      />
+                    </LineChart>
+                  </ChartContainer>
+                )}
               </CardContent>
             </Card>
 
@@ -277,28 +467,39 @@ export default function Dashboard() {
                 <CardHeader>
                   <CardTitle>Revenue Over Time</CardTitle>
                   <CardDescription>
-                    Total revenue over the selected time period
+                    {isLoading 
+                      ? "Loading revenue data..." 
+                      : performanceData.length > 0 
+                        ? `Real-time revenue data from your franchise locations (${timeRange})`
+                        : `Total revenue over the ${timeRange} (sample data)`
+                    }
                   </CardDescription>
                 </CardHeader>
                 <CardContent className="h-[300px] pt-4">
-                  <ChartContainer
-                    config={chartConfig}
-                    className="h-full w-full"
-                  >
-                    <AreaChart data={salesData} accessibilityLayer>
-                      <CartesianGrid strokeDasharray="3 3" vertical={false} />
-                      <XAxis dataKey="date" />
-                      <YAxis />
-                      <ChartTooltip content={<ChartTooltipContent />} />
-                      <Area
-                        type="monotone"
-                        dataKey="revenue"
-                        fill="var(--chart-2)"
-                        stroke="var(--chart-2)"
-                        strokeWidth={2}
-                      />
-                    </AreaChart>
-                  </ChartContainer>
+                  {isLoading ? (
+                    <div className="flex items-center justify-center h-full">
+                      <div className="text-muted-foreground">Loading chart data...</div>
+                    </div>
+                  ) : (
+                    <ChartContainer
+                      config={chartConfig}
+                      className="h-full w-full"
+                    >
+                      <AreaChart data={salesData} accessibilityLayer>
+                        <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                        <XAxis dataKey="date" />
+                        <YAxis />
+                        <ChartTooltip content={<ChartTooltipContent />} />
+                        <Area
+                          type="monotone"
+                          dataKey="revenue"
+                          fill="var(--chart-2)"
+                          stroke="var(--chart-2)"
+                          strokeWidth={2}
+                        />
+                      </AreaChart>
+                    </ChartContainer>
+                  )}
                 </CardContent>
               </Card>
 
@@ -306,58 +507,69 @@ export default function Dashboard() {
                 <CardHeader>
                   <CardTitle>Quantity vs Revenue</CardTitle>
                   <CardDescription>
-                    Comparison between items sold and revenue
+                    {isLoading 
+                      ? "Loading comparison data..." 
+                      : performanceData.length > 0 
+                        ? `Real-time comparison between orders and revenue (${timeRange})`
+                        : `Comparison between items sold and revenue over the ${timeRange} (sample data)`
+                    }
                   </CardDescription>
                 </CardHeader>
                 <CardContent className="h-[300px] pt-4">
-                  <ChartContainer
-                    config={chartConfig}
-                    className="h-full w-full"
-                  >
-                    <LineChart data={salesData} accessibilityLayer>
-                      <CartesianGrid strokeDasharray="3 3" vertical={false} />
-                      <XAxis dataKey="date" />
-                      {/* Y-axis for Quantity - Added domain to start at 0 and a label */}
-                      <YAxis
-                        yAxisId="left"
-                        domain={[0, "auto"]} // Ensures the quantity axis starts at 0
-                        label={{
-                          value: "Quantity",
-                          angle: -90,
-                          position: "insideLeft",
-                        }} // Added axis label
-                      />
-                      {/* Y-axis for Revenue - Added a label for clarity */}
-                      <YAxis
-                        yAxisId="right"
-                        orientation="right"
-                        label={{
-                          value: "Revenue",
-                          angle: 90,
-                          position: "insideRight",
-                        }} // Added axis label
-                      />
-                      <ChartTooltip content={<ChartTooltipContent />} />
-                      <Line
-                        yAxisId="left"
-                        type="monotone"
-                        dataKey="quantity"
-                        stroke="var(--chart-1)"
-                        strokeWidth={2}
-                        dot={{ r: 3 }}
-                      />
+                  {isLoading ? (
+                    <div className="flex items-center justify-center h-full">
+                      <div className="text-muted-foreground">Loading chart data...</div>
+                    </div>
+                  ) : (
+                    <ChartContainer
+                      config={chartConfig}
+                      className="h-full w-full"
+                    >
+                      <LineChart data={salesData} accessibilityLayer>
+                        <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                        <XAxis dataKey="date" />
+                        {/* Y-axis for Quantity - Added domain to start at 0 and a label */}
+                        <YAxis
+                          yAxisId="left"
+                          domain={[0, "auto"]} // Ensures the quantity axis starts at 0
+                          label={{
+                            value: "Quantity",
+                            angle: -90,
+                            position: "insideLeft",
+                          }} // Added axis label
+                        />
+                        {/* Y-axis for Revenue - Added a label for clarity */}
+                        <YAxis
+                          yAxisId="right"
+                          orientation="right"
+                          label={{
+                            value: "Revenue",
+                            angle: 90,
+                            position: "insideRight",
+                          }} // Added axis label
+                        />
+                        <ChartTooltip content={<ChartTooltipContent />} />
+                        <Line
+                          yAxisId="left"
+                          type="monotone"
+                          dataKey="quantity"
+                          stroke="var(--chart-1)"
+                          strokeWidth={2}
+                          dot={{ r: 3 }}
+                        />
 
-                      <Line
-                        yAxisId="right"
-                        type="monotone"
-                        dataKey="revenue"
-                        stroke="var(--chart-2)"
-                        strokeWidth={2}
-                        dot={{ r: 3 }}
-                      />
-                      <Legend />
-                    </LineChart>
-                  </ChartContainer>
+                        <Line
+                          yAxisId="right"
+                          type="monotone"
+                          dataKey="revenue"
+                          stroke="var(--chart-2)"
+                          strokeWidth={2}
+                          dot={{ r: 3 }}
+                        />
+                        <Legend />
+                      </LineChart>
+                    </ChartContainer>
+                  )}
                 </CardContent>
               </Card>
             </div>
@@ -398,29 +610,40 @@ export default function Dashboard() {
               <CardHeader>
                 <CardTitle>Sales Trends</CardTitle>
                 <CardDescription>
-                  Monthly trends in sales quantity and revenue
+                  {isLoading 
+                    ? "Loading trends data..." 
+                    : performanceData.length > 0 
+                      ? `Real-time trends in order count and revenue from your franchise (${timeRange})`
+                      : `Trends in sales quantity and revenue over the ${timeRange} (sample data)`
+                  }
                 </CardDescription>
               </CardHeader>
               <CardContent className="h-[400px] pt-4">
-                <ChartContainer config={chartConfig} className="h-full w-full">
-                  <BarChart data={salesData} accessibilityLayer>
-                    <CartesianGrid strokeDasharray="3 3" vertical={false} />
-                    <XAxis dataKey="date" />
-                    <YAxis />
-                    <ChartTooltip content={<ChartTooltipContent />} />
-                    <Bar
-                      dataKey="quantity"
-                      fill="hsl(var(--chart-1))"
-                      radius={[4, 4, 0, 0]}
-                    />
-                    <Bar
-                      dataKey="revenue"
-                      fill="hsl(var(--chart-2))"
-                      radius={[4, 4, 0, 0]}
-                    />
-                    <Legend />
-                  </BarChart>
-                </ChartContainer>
+                {isLoading ? (
+                  <div className="flex items-center justify-center h-full">
+                    <div className="text-muted-foreground">Loading chart data...</div>
+                  </div>
+                ) : (
+                  <ChartContainer config={chartConfig} className="h-full w-full">
+                    <BarChart data={salesData} accessibilityLayer>
+                      <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                      <XAxis dataKey="date" />
+                      <YAxis />
+                      <ChartTooltip content={<ChartTooltipContent />} />
+                      <Bar
+                        dataKey="quantity"
+                        fill="hsl(var(--chart-1))"
+                        radius={[4, 4, 0, 0]}
+                      />
+                      <Bar
+                        dataKey="revenue"
+                        fill="hsl(var(--chart-2))"
+                        radius={[4, 4, 0, 0]}
+                      />
+                      <Legend />
+                    </BarChart>
+                  </ChartContainer>
+                )}
               </CardContent>
             </Card>
           </TabsContent>
