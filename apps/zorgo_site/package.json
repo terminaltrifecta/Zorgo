@@ -22,7 +22,9 @@
     "@zorgo/utils": "workspace:*",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
+    "date-fns": "^4.1.0",
     "gsap": "^3.12.5",
+    "immer": "^10.1.1",
     "lucide-react": "^0.511.0",
     "next": "15.3.2",
     "react": "^19.1.0",
@@ -30,7 +32,8 @@
     "recharts": "^2.15.3",
     "split-type": "^0.3.4",
     "tailwind-merge": "^3.3.0",
-    "tailwindcss-animate": "^1.0.7"
+    "tailwindcss-animate": "^1.0.7",
+    "zustand": "^5.0.5"
   },
   "devDependencies": {
     "@types/node": "^20",
