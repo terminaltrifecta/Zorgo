@@ -12,10 +12,10 @@ export default function PrivacyPolicyPage() {
           <section>
             <h2>1. Introduction</h2>
             <p>
-              Welcome to Zorgo ("App"), provided by Zorgo LLC ("we," "us," or "our"). This Privacy Policy explains how we collect, use, share, and protect information in relation to our mobile application, Zorgo, which allows authorized restaurant personnel to view online orders and manage certain restaurant configurations.
+              Welcome to Zorgo (&quot;App&quot;), provided by Zorgo LLC (&quot;we,&quot; &quot;us,&quot; or &quot;our&quot;). This Privacy Policy explains how we collect, use, share, and protect information in relation to our mobile application, Zorgo, which allows authorized restaurant personnel to view online orders and manage certain restaurant configurations.
             </p>
             <p>
-              This Privacy Policy applies to all users of the Zorgo App (including restaurant staff, managers, and owners – collectively "App Users"). By downloading, accessing, or using the Zorgo App, you agree to the terms of this Privacy Policy.
+              This Privacy Policy applies to all users of the Zorgo App (including restaurant staff, managers, and owners – collectively &quot;App Users&quot;). By downloading, accessing, or using the Zorgo App, you agree to the terms of this Privacy Policy.
             </p>
             <p>
               If you have any questions about this Privacy Policy or our privacy practices, please contact us at: clawsorgo@gmail.com.
@@ -33,8 +33,8 @@ export default function PrivacyPolicyPage() {
               <li>Your Profile Picture (if available)</li>
               <li>Your Google Account User ID (UID) This information is used to authenticate you and manage your Zorgo App account.</li>
             </ul>
-            <h3>b. Restaurant Order Information (Accessed from Your Restaurant's System):</h3>
-            <p>Once an authorized App User is logged in, the App accesses and displays information about online orders associated with their designated restaurant. This information originates from your restaurant's online ordering system (e.g., your website) and is stored on our backend servers. This information includes:</p>
+            <h3>b. Restaurant Order Information (Accessed from Your Restaurant&apos;s System):</h3>
+            <p>Once an authorized App User is logged in, the App accesses and displays information about online orders associated with their designated restaurant. This information originates from your restaurant&apos;s online ordering system (e.g., your website) and is stored on our backend servers. This information includes:</p>
             <ul>
               <li>End customer name associated with an order</li>
               <li>End customer phone number associated with an order</li>
@@ -69,7 +69,7 @@ export default function PrivacyPolicyPage() {
             <ul>
               <li>Anonymized information regarding app usage patterns may be used to improve app stability and functionality.</li>
             </ul>
-            <h3>For Zorgo LLC's Internal Analytics and Business Purposes:</h3>
+            <h3>For Zorgo LLC&apos;s Internal Analytics and Business Purposes:</h3>
             <ul>
               <li>We use historical order data (which includes end customer personal information) stored on our backend systems for our own internal analytics and business intelligence, such as tracking revenue and understanding service usage patterns.</li>
             </ul>
@@ -82,7 +82,7 @@ export default function PrivacyPolicyPage() {
           <section>
             <h2>4. How We Share Your Information</h2>
             <p>We do not sell your personal information. We may share information under the following circumstances:</p>
-            <h3>With Your Restaurant's System (Our Backend):</h3>
+            <h3>With Your Restaurant&apos;s System (Our Backend):</h3>
             <ul>
               <li>Information collected (like Google UID for authentication) and information generated through the App (like configuration changes made by owners) is processed and stored on our backend systems, which also house the order data accessed by the App.</li>
             </ul>
@@ -113,8 +113,8 @@ export default function PrivacyPolicyPage() {
             <ul>
               <li>Encryption: We use HTTPS to encrypt data transmitted between the App and our backend. Our database, hosted via Supabase, provides encryption at rest by default.</li>
               <li>Access Controls: We implement Row Level Security on our backend to ensure that App Users can only access data pertaining to their authorized restaurant. Access to our backend systems by Zorgo LLC personnel is protected by two-factor authentication.</li>
-              <li>Ephemeral Storage: Printer IP addresses and model numbers are stored ephemerally (temporarily) in the App's memory (Redux state) and are only used during an active printing session. This information is not persistently stored by the App.</li>
-              <li>Google Account Security: Google Sign-In is managed by Google's secure authentication mechanisms.</li>
+              <li>Ephemeral Storage: Printer IP addresses and model numbers are stored ephemerally (temporarily) in the App&apos;s memory (Redux state) and are only used during an active printing session. This information is not persistently stored by the App.</li>
+              <li>Google Account Security: Google Sign-In is managed by Google&apos;s secure authentication mechanisms.</li>
             </ul>
             <p>Please be aware that no method of transmission over the Internet, or method of electronic storage, is 100% secure. While we strive to use commercially acceptable means to protect your Personal Information, we cannot guarantee its absolute security.</p>
           </section>
@@ -123,9 +123,9 @@ export default function PrivacyPolicyPage() {
             <h2>6. Data Retention</h2>
             <p>We retain information as follows:</p>
             <h3>Google Account Information (Name, Email, Profile Picture, UID) and Restaurant Configurations:</h3>
-            <p>This information associated with your Zorgo App account and any restaurant configurations made by an owner through the App are retained as long as the App User account is active. This information will be deleted upon an App User's request (see "Your Rights and Choices" below).</p>
+            <p>This information associated with your Zorgo App account and any restaurant configurations made by an owner through the App are retained as long as the App User account is active. This information will be deleted upon an App User&apos;s request (see &quot;Your Rights and Choices&quot; below).</p>
             <h3>Historical Order Data (Including End Customer Personal Information):</h3>
-            <p>All historical order data (including end customer name, phone number, items ordered, price, order time) that is processed by our systems and made accessible through the Zorgo App is retained by Zorgo LLC indefinitely on our backend systems. This data is retained for Zorgo LLC's internal analytics and business intelligence purposes, such as tracking revenue and service usage. This order data is not deleted when an App User's account is deleted, nor can it be deleted upon request by an end customer or App User.</p>
+            <p>All historical order data (including end customer name, phone number, items ordered, price, order time) that is processed by our systems and made accessible through the Zorgo App is retained by Zorgo LLC indefinitely on our backend systems. This data is retained for Zorgo LLC&apos;s internal analytics and business intelligence purposes, such as tracking revenue and service usage. This order data is not deleted when an App User&apos;s account is deleted, nor can it be deleted upon request by an end customer or App User.</p>
             <h3>Printer Information:</h3>
             <p>Printer model numbers and LAN IP addresses are used ephemerally for printing and are not retained by the App or our backend systems after the printing session.</p>
           </section>
@@ -146,12 +146,12 @@ export default function PrivacyPolicyPage() {
             <h3>Deletion of Your Information:</h3>
             <ul>
               <li>App User Accounts and Restaurant Configurations: If you are an App User and wish to delete your Zorgo App account (which includes your Google Account link and profile information used by Zorgo) and/or, if you are an owner, your restaurant configurations made through the App, you must email your request to clawsorgo@gmail.com. Upon receiving and verifying your request, we will delete this specific information from our systems.</li>
-              <li>Historical Order Data: As stated in the "Data Retention" section, historical order data (containing end customer personal information) is retained indefinitely by Zorgo LLC for its internal analytics purposes and will not be deleted, even if an App User's account is deleted or an end customer makes such a request.</li>
+              <li>Historical Order Data: As stated in the &quot;Data Retention&quot; section, historical order data (containing end customer personal information) is retained indefinitely by Zorgo LLC for its internal analytics purposes and will not be deleted, even if an App User&apos;s account is deleted or an end customer makes such a request.</li>
             </ul>
             <h3>Object to Processing / Withdraw Consent:</h3>
             <ul>
               <li>You can withdraw your consent to our processing of your Google Account information and restaurant configuration data by ceasing to use the Zorgo App and requesting the deletion of your App User account as described above.</li>
-              <li>You cannot opt-out of the processing of historical order data for Zorgo LLC's internal analytics purposes, as this data is retained and used as described in this policy.</li>
+              <li>You cannot opt-out of the processing of historical order data for Zorgo LLC&apos;s internal analytics purposes, as this data is retained and used as described in this policy.</li>
             </ul>
             <h3>Data Portability:</h3>
             <ul>
@@ -161,7 +161,7 @@ export default function PrivacyPolicyPage() {
           </section>
 
           <section>
-            <h2>8. Children's Privacy</h2>
+            <h2>8. Children&apos;s Privacy</h2>
             <p>
               The Zorgo App is not intended for or directed at individuals under the age of 13 (or the relevant age of consent in your jurisdiction). We do not knowingly collect personal information from children under 13. If we become aware that a child under 13 has provided us with personal information, we will take steps to delete such information. If you believe that we might have any information from or about a child under 13, please contact us at clawsorgo@gmail.com.
             </p>

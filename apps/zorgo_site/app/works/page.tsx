@@ -13,12 +13,12 @@ export default function WorksPage() { // Changed function name to WorksPage
       
       <div className="p-12 space-y-8">
         <section className="space-y-4">
-          <h2 className="font-bold text-3xl border-b pb-2 border-purple-500">Amigo's Street Tacos</h2>
+          <h2 className="font-bold text-3xl border-b pb-2 border-purple-500">Amigo&apos;s Street Tacos</h2>
           
           <div className="grid md:grid-cols-2 gap-8 items-center">
             <div className="space-y-3">
               <p className="text-lg">
-                For Amigo's Street Tacos, we developed a modern, user-friendly website featuring our seamless online ordering system directly embedded.
+                For Amigo&apos;s Street Tacos, we developed a modern, user-friendly website featuring our seamless online ordering system directly embedded.
               </p>
               <p className="text-lg">
                 The new platform has significantly enhanced their online presence, making it much easier for customers to discover their menu and place orders directly.
@@ -37,8 +37,8 @@ export default function WorksPage() { // Changed function name to WorksPage
               </p>
             </div>
             <div>
-              <Image src="/amigospage.png" alt="Amigo's Street Tacos Website Screenshot" width={600} height={400} className="rounded-lg shadow-lg" /> 
-              <p className="text-sm text-center mt-2 text-gray-600">A glimpse of the Amigo's Street Tacos website powered by Zorgo.</p>
+              <Image src="/amigospage.png" alt="Amigo&apos;s Street Tacos Website Screenshot" width={600} height={400} className="rounded-lg shadow-lg" /> 
+              <p className="text-sm text-center mt-2 text-gray-600">A glimpse of the Amigo&apos;s Street Tacos website powered by Zorgo.</p>
             </div>
           </div>
         </section>
