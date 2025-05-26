@@ -129,16 +129,6 @@ const MenuScreen = () => {
     }, 100);
   }, []);
 
-  const deleteFromCart = useCallback((orderedItemId: number) => {
-    const item = cartItems.find(item => item.ordered_item_id === orderedItemId);
-    if (!item) return;
-    
-    Alert.alert("Remove Item", `Remove ${item.name} from cart?`, [
-      { text: "Cancel", style: "cancel" },
-      { text: "Remove", style: "destructive", onPress: () => dispatch(removeItem({ ordered_item_id: orderedItemId })) }
-    ]);
-  }, [dispatch, cartItems]);
-
   const subtotal = cartItems.reduce((sum, item) => {
     const modPrice = (item.modifications || []).reduce((modSum, mod) => modSum + mod.price, 0);
     return sum + (item.price + modPrice) * item.quantity;
@@ -230,7 +220,8 @@ const MenuScreen = () => {
                         </View>
                         <TouchableOpacity
                           onPress={() => {
-                            deleteFromCart(item.ordered_item_id);
+                            console.log("clicked trash");
+                            dispatch(removeItem({ ordered_item_id: item.ordered_item_id }));
                           }}
                           className="p-1"
                         >
