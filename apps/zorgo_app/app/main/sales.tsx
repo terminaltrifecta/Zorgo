@@ -13,21 +13,6 @@ import POSItemCard from "../components/POSItemCard";
 import ItemCustomizationModal from "../components/ItemCustomizationModal";
 import { Ionicons } from "@expo/vector-icons";
 
-// Simplified modification getter - replace with actual logic
-const getAvailableModificationsForItem = (itemId: number, state: RootState): Modification[] => {
-  const allMods = state.restaurant.Modifications || [];
-  const menuItem = state.restaurant.MenuItems.find(mi => mi.item_id === itemId);
-  
-  if (!menuItem) return [];
-  
-  // Simplified logic - customize as needed
-  return allMods.filter(mod => {
-    if (menuItem.category_id === 1) return mod.category_id === 10 || mod.category_id === 11;
-    if (menuItem.category_id === 2) return mod.category_id === 12;
-    return false;
-  });
-};
-
 const CategorySection = ({
   category,
   items,
@@ -100,7 +85,7 @@ const MenuScreen = () => {
   const openModalForNew = useCallback((menuItem: MenuItemData) => {
     if (!menuItem?.item_id) return;
     
-    const mods = getAvailableModificationsForItem(menuItem.item_id, state);
+    const mods = {* casye implemetn it right here to get available modifications *}
     setAvailableMods(mods);
     setModalItem(menuItem);
     setEditingItem(null);
@@ -112,7 +97,7 @@ const MenuScreen = () => {
     const baseItem = MenuItems.find(mi => mi.item_id === orderedItem.item_id);
     if (!baseItem?.item_id) return;
     
-    const mods = getAvailableModificationsForItem(baseItem.item_id, state);
+    const mods = {* casye implemetn it right here to get available modifications *}
     setAvailableMods(mods);
     setModalItem(baseItem);
     setEditingItem(orderedItem);
