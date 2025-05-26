@@ -2,7 +2,10 @@
 const nextConfig = {
     images: {
         domains: ['picsum.photos']
-    }
+    },
+    experimental: {
+        reactCompiler: false,
+    },
 }
 
 module.exports = nextConfig
