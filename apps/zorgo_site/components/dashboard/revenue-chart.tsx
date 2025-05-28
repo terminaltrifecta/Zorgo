@@ -17,21 +17,41 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { useDashboardStore, chartConfig } from "@/stores";
+import useDashboardStore from "@/stores/dashboard-store";
+import { chartConfig } from "@/components/dashboard/config";
 
-export function RevenueChart() {
+
+export function RevenueChart({ mounted }: { mounted: boolean }) {
   // Get data directly from store
   const data = useDashboardStore(state => state.performanceData);
   const timeRange = useDashboardStore(state => state.timeRange);
-  const isLoading = useDashboardStore(state => state.isLoadingPerformance);
+  const loading = useDashboardStore(state => state.loading);
   const hasData = data.length > 0;
+
+  if (!mounted) {
+    return (
+      <Card>
+        <CardHeader>
+          <CardTitle>Revenue Over Time</CardTitle>
+          <CardDescription>
+            Loading revenue data...
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="h-[300px] pt-4">
+          <div className="flex items-center justify-center h-full">
+            <div className="text-muted-foreground">Loading chart data...</div>
+          </div>
+        </CardContent>
+      </Card>
+    );
+  }
 
   return (
     <Card>
       <CardHeader>
         <CardTitle>Revenue Over Time</CardTitle>
         <CardDescription>
-          {isLoading 
+          {loading 
             ? "Loading revenue data..." 
             : hasData 
               ? `Real-time revenue data from your franchise locations (${timeRange})`
@@ -40,7 +60,7 @@ export function RevenueChart() {
         </CardDescription>
       </CardHeader>
       <CardContent className="h-[300px] pt-4">
-        {isLoading ? (
+        {loading ? (
           <div className="flex items-center justify-center h-full">
             <div className="text-muted-foreground">Loading chart data...</div>
           </div>

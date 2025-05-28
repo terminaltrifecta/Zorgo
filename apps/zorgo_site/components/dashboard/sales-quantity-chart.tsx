@@ -17,21 +17,41 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { useDashboardStore, chartConfig } from "@/stores";
+import useDashboardStore from "@/stores/dashboard-store";
+import { chartConfig } from "@/components/dashboard/config";
 
-export function SalesQuantityChart() {
+
+export function SalesQuantityChart({ mounted }: { mounted: boolean }) {
   // Get data directly from store
   const data = useDashboardStore(state => state.performanceData);
   const timeRange = useDashboardStore(state => state.timeRange);
-  const isLoading = useDashboardStore(state => state.isLoadingPerformance);
+  const loading = useDashboardStore(state => state.loading);
   const hasData = data.length > 0;
+
+  if (!mounted) {
+    return (
+      <Card>
+        <CardHeader>
+          <CardTitle>Sales Quantity Over Time</CardTitle>
+          <CardDescription>
+            Loading chart data...
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="h-[400px] pt-4">
+          <div className="flex items-center justify-center h-full">
+            <div className="text-muted-foreground">Loading chart data...</div>
+          </div>
+        </CardContent>
+      </Card>
+    );
+  }
 
   return (
     <Card>
       <CardHeader>
         <CardTitle>Sales Quantity Over Time</CardTitle>
         <CardDescription>
-          {isLoading 
+          {loading 
             ? "Loading order data..." 
             : hasData 
               ? `Real-time order count data from your franchise locations (${timeRange})`
@@ -40,7 +60,7 @@ export function SalesQuantityChart() {
         </CardDescription>
       </CardHeader>
       <CardContent className="h-[400px] pt-4">
-        {isLoading ? (
+        {loading ? (
           <div className="flex items-center justify-center h-full">
             <div className="text-muted-foreground">Loading chart data...</div>
           </div>

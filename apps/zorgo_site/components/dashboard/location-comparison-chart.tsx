@@ -5,9 +5,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Button } from "@/components/ui/button";
 import { X } from "lucide-react";
 import { CartesianGrid, Line, LineChart, XAxis, YAxis } from "recharts";
-import { useDashboardStore } from "@/stores";
+import useDashboardStore from "@/stores/dashboard-store";
 
-export function LocationComparisonChart() {
+export function LocationComparisonChart({ mounted }: { mounted: boolean }) {
   const [newLocationId, setNewLocationId] = useState<string>("");
   
   // Get data directly from store
@@ -15,9 +15,9 @@ export function LocationComparisonChart() {
   const selectedLocationIds = useDashboardStore(state => state.comparisonLocationIds);
   const locationData = useDashboardStore(state => state.locationData);
   const timeRange = useDashboardStore(state => state.timeRange);
-  const isLoading = useDashboardStore(state => state.isLoadingComparison);
-  const addComparisonLocation = useDashboardStore(state => state.addComparisonLocation);
-  const removeComparisonLocation = useDashboardStore(state => state.removeComparisonLocation);
+  const loading = useDashboardStore(state => state.loading);
+  const addComparison = useDashboardStore(state => state.addComparison);
+  const removeComparison = useDashboardStore(state => state.removeComparison);
 
   // Calculate available locations
   const availableLocations = allLocations.filter(l => !selectedLocationIds.includes(l.location_id));
@@ -37,37 +37,47 @@ export function LocationComparisonChart() {
   const combinedData = useMemo(() => {
     if (!selectedLocationIds.length) return [];
     
-    const allDates = new Set<string>();
+    // Get all unique dates with their time objects
+    const allDateTimeMap = new Map<string, Date>();
     selectedLocationIds.forEach(id => {
-      (locationData[id] || []).forEach(item => allDates.add(item.date));
+      (locationData[id] || []).forEach(item => {
+        allDateTimeMap.set(item.date, item.time);
+      });
     });
 
-    return Array.from(allDates)
-      .map(date => {
-        const dataPoint: any = { date };
-        selectedLocationIds.forEach(id => {
-          const point = (locationData[id] || []).find(item => item.date === date);
-          dataPoint[`location_${id}`] = point?.revenue || 0;
-        });
-        return dataPoint;
-      })
-      .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+    // Sort dates chronologically using the time objects
+    const sortedDates = Array.from(allDateTimeMap.entries())
+      .sort(([, timeA], [, timeB]) => timeA.getTime() - timeB.getTime())
+      .map(([date]) => date);
+
+    return sortedDates.map(date => {
+      const dataPoint: any = { date };
+      selectedLocationIds.forEach(id => {
+        const point = (locationData[id] || []).find(item => item.date === date);
+        dataPoint[`location_${id}`] = point?.revenue || 0;
+      });
+      return dataPoint;
+    });
   }, [selectedLocationIds, locationData]);
 
   const handleAddLocation = () => {
     if (newLocationId && !selectedLocationIds.includes(parseInt(newLocationId))) {
-      addComparisonLocation(parseInt(newLocationId));
+      addComparison(parseInt(newLocationId));
       setNewLocationId("");
     }
   };
 
   const handleRemoveLocation = (id: number) => {
-    removeComparisonLocation(id);
+    removeComparison(id);
   };
 
-  if (isLoading) {
+  if (!mounted || loading) {
     return (
       <Card>
+        <CardHeader>
+          <CardTitle>Location Revenue Comparison</CardTitle>
+          <CardDescription>Loading comparison data...</CardDescription>
+        </CardHeader>
         <CardContent className="h-[400px] flex items-center justify-center">
           <div className="text-muted-foreground">Loading comparison data...</div>
         </CardContent>

@@ -18,6 +18,7 @@ export interface PerformanceTimeseriesDataPoint {
 }
 
 export interface ChartDataPoint {
+  time: Date;
   date: string;
   quantity: number;
   revenue: number;
@@ -85,35 +86,10 @@ function formatDateByRange(date: Date, range: string): string {
 }
 
 /**
- * Parse and sort dates for chronological ordering
+ * Parse and sort dates for chronological ordering using the time field
  */
-function parseAndSortDates(dataPoints: ChartDataPoint[], range: string): ChartDataPoint[] {
-  return dataPoints.sort((a, b) => {
-    try {
-      let dateA: Date, dateB: Date;
-      
-      if (range === "year") {
-        // For "Jan 2024" format
-        dateA = new Date(a.date);
-        dateB = new Date(b.date);
-      } else {
-        // For other formats, add current year
-        const currentYear = new Date().getFullYear();
-        dateA = new Date(a.date.includes(',') ? a.date : `${a.date}, ${currentYear}`);
-        dateB = new Date(b.date.includes(',') ? b.date : `${b.date}, ${currentYear}`);
-      }
-      
-      // Validate dates before comparing
-      if (!isValid(dateA) || !isValid(dateB)) {
-        return a.date.localeCompare(b.date);
-      }
-      
-      return dateA.getTime() - dateB.getTime();
-    } catch (error) {
-      // Fallback to string comparison
-      return a.date.localeCompare(b.date);
-    }
-  });
+function parseAndSortDates(dataPoints: ChartDataPoint[]): ChartDataPoint[] {
+  return dataPoints.sort((a, b) => a.time.getTime() - b.time.getTime());
 }
 
 /**
@@ -140,6 +116,7 @@ export function transformTimeseriesData(
       
       if (!acc[formattedDate]) {
         acc[formattedDate] = {
+          time: date,  // Store the actual Date object
           date: formattedDate,
           quantity: 0,
           revenue: 0,
@@ -159,7 +136,7 @@ export function transformTimeseriesData(
     }
   }, {} as Record<string, ChartDataPoint>);
 
-  // Convert to array and sort chronologically
+  // Convert to array and sort chronologically using the time field
   const dataPoints = Object.values(groupedData);
-  return parseAndSortDates(dataPoints, range);
+  return parseAndSortDates(dataPoints);
 }

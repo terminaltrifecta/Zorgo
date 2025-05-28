@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { DashboardHeader } from "@/components/dashboard/dashboard-header";
 import { KPICards } from "@/components/dashboard/kpi-cards";
@@ -8,78 +8,92 @@ import { SalesQuantityChart } from "@/components/dashboard/sales-quantity-chart"
 import { RevenueChart } from "@/components/dashboard/revenue-chart";
 import { QuantityRevenueChart } from "@/components/dashboard/quantity-revenue-chart";
 import { LocationComparisonChart } from "@/components/dashboard/location-comparison-chart";
-import { useDashboardStore } from "@/stores";
+import useDashboardStore from "@/stores/dashboard-store";
 
 export default function Dashboard() {
+  const [mounted, setMounted] = useState(false);
+  
   // Get data directly from store
   const performanceData = useDashboardStore(state => state.performanceData);
   const activeTab = useDashboardStore(state => state.activeTab);
   const error = useDashboardStore(state => state.error);
-  const setActiveTab = useDashboardStore(state => state.setActiveTab);
-  const initializeDashboard = useDashboardStore(state => state.initializeDashboard);
+  const setTab = useDashboardStore(state => state.setTab);
+  const init = useDashboardStore(state => state.init);
 
-  // Calculate KPI data
-  const totalSales = performanceData.reduce((sum, item) => sum + (item?.revenue || 0), 0);
-  const totalItems = performanceData.reduce((sum, item) => sum + (item?.quantity || 0), 0);
-  const averageOrderValue = totalItems > 0 ? Math.round((totalSales / totalItems) * 100) / 100 : 0;
+  // Calculate KPI data only after mounted
+  const totalSales = mounted ? performanceData.reduce((sum, item) => sum + (item?.revenue || 0), 0) : 0;
+  const totalItems = mounted ? performanceData.reduce((sum, item) => sum + (item?.quantity || 0), 0) : 0;
+  const averageOrderValue = mounted && totalItems > 0 ? Math.round((totalSales / totalItems) * 100) / 100 : 0;
 
   // Initialize dashboard on mount
   useEffect(() => {
+    setMounted(true);
     const franchiseId = 1; // TODO: Make this configurable
-    initializeDashboard(franchiseId);
-  }, [initializeDashboard]);
+    init(franchiseId);
+  }, [init]);
 
   // Handle tab change
   const handleTabChange = (value: string) => {
-    setActiveTab(value);
+    setTab(value as 'sales' | 'items');
   };
 
   return (
     <div className="flex min-h-screen w-full flex-col bg-background">
-      <DashboardHeader />
+      <DashboardHeader mounted={mounted} />
 
       <main className="flex-1 space-y-6 p-6">
-        {error && (
+        {mounted && error && (
           <div className="bg-destructive/15 text-destructive p-4 rounded-lg">
             <p className="font-medium">Error loading dashboard data</p>
             <p className="text-sm">{error}</p>
           </div>
         )}
 
-        <KPICards
-          totalSales={totalSales}
-          averageOrderValue={averageOrderValue}
-          totalItems={totalItems}
-        />
+        {mounted ? (
+          <KPICards
+            totalSales={totalSales}
+            averageOrderValue={averageOrderValue}
+            totalItems={totalItems}
+          />
+        ) : (
+          <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-4">
+            {[...Array(4)].map((_, i) => (
+              <div key={i} className="h-[120px] bg-muted animate-pulse rounded-lg"></div>
+            ))}
+          </div>
+        )}
 
-        <Tabs value={activeTab} onValueChange={handleTabChange} className="space-y-4">
+        <Tabs value={mounted ? activeTab : "sales"} onValueChange={handleTabChange} className="space-y-4">
           <TabsList>
-            <TabsTrigger value="sales">Sales Overview</TabsTrigger>
-            <TabsTrigger value="items">Top Items</TabsTrigger>
-            <TabsTrigger value="comparison">Comparison</TabsTrigger>
+            <TabsTrigger value="sales" disabled={!mounted}>Sales Overview</TabsTrigger>
+            <TabsTrigger value="items" disabled={!mounted}>Top Items</TabsTrigger>
+            <TabsTrigger value="comparison" disabled={!mounted}>Comparison</TabsTrigger>
           </TabsList>
 
           <TabsContent value="sales" className="space-y-4">
-            <SalesQuantityChart />
+            <SalesQuantityChart mounted={mounted} />
 
             <div className="grid gap-4 md:grid-cols-2">
-              <RevenueChart />
-              <QuantityRevenueChart />
+              <RevenueChart mounted={mounted} />
+              <QuantityRevenueChart mounted={mounted} />
             </div>
           </TabsContent>
 
           <TabsContent value="items" className="space-y-4">
-            {/* TODO: Implement top items chart */}
-            <div className="h-[400px] flex items-center justify-center border-2 border-dashed border-gray-300 rounded-lg">
-              <div className="text-center">
-                <h3 className="text-lg font-medium text-gray-900">Top Selling Items</h3>
-                <p className="text-gray-500">This feature is coming soon</p>
+            {mounted ? (
+              <div className="h-[400px] flex items-center justify-center border-2 border-dashed border-gray-300 rounded-lg">
+                <div className="text-center">
+                  <h3 className="text-lg font-medium text-gray-900">Top Selling Items</h3>
+                  <p className="text-gray-500">This feature is coming soon</p>
+                </div>
               </div>
-            </div>
+            ) : (
+              <div className="h-[400px] bg-muted animate-pulse rounded-lg"></div>
+            )}
           </TabsContent>
 
           <TabsContent value="comparison" className="space-y-4">
-            <LocationComparisonChart />
+            <LocationComparisonChart mounted={mounted} />
           </TabsContent>
         </Tabs>
       </main>
