@@ -6,9 +6,9 @@ import {
   type Location 
 } from '@/utils/async-utils';
 import { 
-  getDateRange, 
+  getDateRange,
   getInterval, 
-  transformTimeseriesData, 
+  transformTimeseriesData,
   type ChartDataPoint 
 } from '@/utils/utils';
 

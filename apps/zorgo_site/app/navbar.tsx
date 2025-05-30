@@ -67,7 +67,20 @@ export default function Navbar() {
       <Sheet>
         <SheetTrigger asChild className="md:hidden ">
           <Button variant="outline" size="icon">
-            {/* <Menu className="h-6 w-6" /> */}
+            <svg
+              className="h-6 w-6"
+              viewBox="0 0 24 24"
+              xmlns="http://www.w3.org/2000/svg"
+            >
+              <path
+                fill="none"
+                stroke="currentColor"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth="2"
+                d="M4 12h16M4 18h16M4 6h16"
+              />
+            </svg>
           </Button>
         </SheetTrigger>
         <SheetContent>
