@@ -165,7 +165,7 @@ const salesSlice = createSlice({
     },
 
     // remove OrderedItem object to workingOrder cart
-    removeItem: (state, action: PayloadAction<MenuItemData>) => {
+    removeItem: (state, action: PayloadAction<OrderedItem>) => {
       state.workingOrder.items = state.workingOrder.items.filter(
         (item) => item.ordered_item_id !== action.payload.ordered_item_id,
       );

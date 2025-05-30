@@ -34,6 +34,7 @@ export interface OrderedItem {
   price: number;
   item_id: number;
   modifications: Modification[];
+  category_id: number;
 }
 
 export interface Modification {

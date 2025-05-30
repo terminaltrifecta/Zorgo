@@ -1,7 +1,14 @@
 // src/screens/MenuScreen.tsx
 "use client";
 import React, { useState, useCallback } from "react";
-import { View, Text, ScrollView, TouchableOpacity, TextInput, Alert } from "react-native";
+import {
+  View,
+  Text,
+  ScrollView,
+  TouchableOpacity,
+  TextInput,
+  Alert,
+} from "react-native";
 import { StatusBar as ExpoStatusBar } from "expo-status-bar";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { GestureHandlerRootView, FlatList } from "react-native-gesture-handler";
@@ -13,21 +20,6 @@ import POSItemCard from "../components/POSItemCard";
 import ItemCustomizationModal from "../components/ItemCustomizationModal";
 import { Ionicons } from "@expo/vector-icons";
 
-// Simplified modification getter - replace with actual logic
-const getAvailableModificationsForItem = (itemId: number, state: RootState): Modification[] => {
-  const allMods = state.restaurant.Modifications || [];
-  const menuItem = state.restaurant.MenuItems.find(mi => mi.item_id === itemId);
-  
-  if (!menuItem) return [];
-  
-  // Simplified logic - customize as needed
-  return allMods.filter(mod => {
-    if (menuItem.category_id === 1) return mod.category_id === 10 || mod.category_id === 11;
-    if (menuItem.category_id === 2) return mod.category_id === 12;
-    return false;
-  });
-};
-
 const CategorySection = ({
   category,
   items,
@@ -38,7 +30,7 @@ const CategorySection = ({
   onItemPress: (item: MenuItemData) => void;
 }) => {
   const MAX_SINGLE_ROW = 6;
-  
+
   if (items.length === 0) return null;
 
   return (
@@ -55,10 +47,16 @@ const CategorySection = ({
           })()}
           renderItem={({ item: pair }) => (
             <View>
-              <POSItemCard item={pair.top} onPress={() => onItemPress(pair.top)} />
+              <POSItemCard
+                item={pair.top}
+                onPress={() => onItemPress(pair.top)}
+              />
               {pair.bottom && (
                 <View className="mt-4">
-                  <POSItemCard item={pair.bottom} onPress={() => onItemPress(pair.bottom!)} />
+                  <POSItemCard
+                    item={pair.bottom}
+                    onPress={() => onItemPress(pair.bottom!)}
+                  />
                 </View>
               )}
             </View>
@@ -92,33 +90,50 @@ const MenuScreen = () => {
   const cartItems = workingOrder.items;
 
   const [modalVisible, setModalVisible] = useState(false);
-  const [modalItem, setModalItem] = useState<MenuItemData | null>(null);
+  const [modalItem, setModalItem] = useState<OrderedItem | null>(null);
   const [editingItem, setEditingItem] = useState<OrderedItem | null>(null);
-  const [modalMode, setModalMode] = useState<'add' | 'edit'>('add');
+  const [modalMode, setModalMode] = useState<"add" | "edit">("add");
   const [availableMods, setAvailableMods] = useState<Modification[]>([]);
-
-  const openModalForNew = useCallback((menuItem: MenuItemData) => {
-    if (!menuItem?.item_id) return;
-    
-    const mods = getAvailableModificationsForItem(menuItem.item_id, state);
-    setAvailableMods(mods);
+  const openModalForNew = useCallback((menuItem: OrderedItem) => {
     setModalItem(menuItem);
     setEditingItem(null);
     setModalMode("add");
+    setAvailableMods([]);
     setModalVisible(true);
-  }, [state]);
+  }, []);
 
-  const openModalForEdit = useCallback((orderedItem: OrderedItem) => {
-    const baseItem = MenuItems.find(mi => mi.item_id === orderedItem.item_id);
-    if (!baseItem?.item_id) return;
-    
-    const mods = getAvailableModificationsForItem(baseItem.item_id, state);
-    setAvailableMods(mods);
-    setModalItem(baseItem);
-    setEditingItem(orderedItem);
-    setModalMode("edit");
-    setModalVisible(true);
-  }, [MenuItems, state]);
+  const modifications = useAppSelector(
+    (state: RootState) => state.restaurant.Modifications,
+  );
+
+  /*
+  function to take in an orderedItem, and return the available modifications by comparing the orderedItem's category property, and checking if it is equal to the category property of each modification, and returns those modifications upon being true:
+
+  */
+  const getAvailableMods = useCallback(
+    (orderedItem: OrderedItem) => {
+      const category = orderedItem.category_id;
+      const availableMods = modifications.filter(
+        (mod) => mod.category_id === category,
+      );
+      return availableMods;
+    },
+    [modifications],
+  );
+
+  const openModalForEdit = useCallback(
+    (orderedItem: OrderedItem) => {
+      const menuItem = MenuItems.find((m) => m.item_id === orderedItem.item_id);
+      if (!menuItem)
+        return Alert.alert("Error", "Original menu item not found.");
+      setModalItem(menuItem);
+      setEditingItem(orderedItem);
+      setModalMode("edit");
+      setAvailableMods([]);
+      setModalVisible(true);
+    },
+    [MenuItems],
+  );
 
   const closeModal = useCallback(() => {
     setModalVisible(false);
@@ -129,27 +144,28 @@ const MenuScreen = () => {
     }, 100);
   }, []);
 
-  const deleteFromCart = useCallback((orderedItemId: number) => {
-    const item = cartItems.find(item => item.ordered_item_id === orderedItemId);
-    if (!item) return;
-    
-    Alert.alert("Remove Item", `Remove ${item.name} from cart?`, [
-      { text: "Cancel", style: "cancel" },
-      { text: "Remove", style: "destructive", onPress: () => dispatch(removeItem({ ordered_item_id: orderedItemId })) }
-    ]);
-  }, [dispatch, cartItems]);
-
   const subtotal = cartItems.reduce((sum, item) => {
-    const modPrice = (item.modifications || []).reduce((modSum, mod) => modSum + mod.price, 0);
+    const modPrice = (item.modifications || []).reduce(
+      (modSum, mod) => modSum + mod.price,
+      0,
+    );
     return sum + (item.price + modPrice) * item.quantity;
   }, 0);
 
-  const totalItemCount = cartItems.reduce((sum, item) => sum + item.quantity, 0);
+  const totalItemCount = cartItems.reduce(
+    (sum, item) => sum + item.quantity,
+    0,
+  );
 
   return (
-    <SafeAreaView className="flex-1 bg-gray-50" edges={["bottom", "left", "right"]}>
-      <Text className="bg-purple-600 text-white font-bold text-3xl text-center p-8">Menu</Text>
-      
+    <SafeAreaView
+      className="flex-1 bg-gray-50"
+      edges={["bottom", "left", "right"]}
+    >
+      <Text className="bg-purple-600 text-white font-bold text-3xl text-center p-8">
+        Menu
+      </Text>
+
       <GestureHandlerRootView className="flex-1">
         <View className="flex-row flex-1">
           {/* Menu Items */}
@@ -157,7 +173,9 @@ const MenuScreen = () => {
             <ScrollView className="flex-1" showsVerticalScrollIndicator={false}>
               {Categories.map((category) => {
                 const items = MenuItems.filter(
-                  (item) => item.category_id === category.category_id && item.item_id !== undefined
+                  (item) =>
+                    item.category_id === category.category_id &&
+                    item.item_id !== undefined,
                 );
                 return (
                   <CategorySection
@@ -183,25 +201,38 @@ const MenuScreen = () => {
                 className="w-full p-3 text-base text-purple-700"
               />
             </View>
-            
+
             <View className="h-px bg-purple-200 mx-4" />
-            
+
             {/* Cart Items */}
             <ScrollView
               className="flex-1"
-              contentContainerStyle={cartItems.length === 0 ? { flexGrow: 1, padding: 16 } : { padding: 16 }}
+              contentContainerStyle={
+                cartItems.length === 0
+                  ? { flexGrow: 1, padding: 16 }
+                  : { padding: 16 }
+              }
             >
               {cartItems.length === 0 ? (
                 <View className="flex-1 justify-center items-center">
-                  <Ionicons name="cart-outline" size={48} className="text-gray-300 mb-3" />
-                  <Text className="text-gray-500 text-lg">Your cart is empty</Text>
+                  <Ionicons
+                    name="cart-outline"
+                    size={48}
+                    className="text-gray-300 mb-3"
+                  />
+                  <Text className="text-gray-500 text-lg">
+                    Your cart is empty
+                  </Text>
                 </View>
               ) : (
                 cartItems.map((item) => {
-                  const modPrice = (item.modifications || []).reduce((sum, mod) => sum + mod.price, 0);
+                  const modPrice = (item.modifications || []).reduce(
+                    (sum, mod) => sum + mod.price,
+                    0,
+                  );
                   const unitPrice = item.price + modPrice;
                   const totalPrice = unitPrice * item.quantity;
-                  
+
                   return (
                     <TouchableOpacity
                       key={item.ordered_item_id}
@@ -213,14 +244,21 @@ const MenuScreen = () => {
                           <Text className="text-base font-semibold text-purple-800">
                             {item.quantity}x {item.name}
                           </Text>
-                          {item.modifications && item.modifications.length > 0 && (
-                            <Text className="text-xs text-purple-600 italic" numberOfLines={2}>
-                              {item.modifications.map(m => m.modification).join(', ')}
-                            </Text>
-                          )}
+                          {item.modifications &&
+                            item.modifications.length > 0 && (
+                              <Text
+                                className="text-xs text-purple-600 italic"
+                                numberOfLines={2}
+                              >
+                                {item.modifications
+                                  .map((m) => m.modification)
+                                  .join(", ")}
+                              </Text>
+                            )}
                           <Text className="text-sm text-purple-700 mt-0.5 font-medium">
                             ${totalPrice.toFixed(2)}
-                            {(item.quantity > 1 || modPrice > 0) && ` (@ $${unitPrice.toFixed(2)} each)`}
+                            {(item.quantity > 1 || modPrice > 0) &&
+                              ` (@ $${unitPrice.toFixed(2)} each)`}
                           </Text>
                           {item.comments && (
                             <Text className="text-xs text-purple-600 mt-1 italic">
@@ -229,12 +267,14 @@ const MenuScreen = () => {
                           )}
                         </View>
                         <TouchableOpacity
-                          onPress={() => {
-                            deleteFromCart(item.ordered_item_id);
-                          }}
+                          onPress={() => dispatch(removeItem(item))}
                           className="p-1"
                         >
-                          <Ionicons name="trash-outline" size={22} className="text-red-500" />
+                          <Ionicons
+                            name="trash-outline"
+                            size={22}
+                            className="text-red-500"
+                          />
                         </TouchableOpacity>
                       </View>
                     </TouchableOpacity>
@@ -247,15 +287,22 @@ const MenuScreen = () => {
             <View className="p-4 border-t border-gray-200">
               <View className="flex-row justify-between mb-2">
                 <Text className="text-base text-gray-700">Subtotal</Text>
-                <Text className="text-base text-gray-700">${subtotal.toFixed(2)}</Text>
+                <Text className="text-base text-gray-700">
+                  ${subtotal.toFixed(2)}
+                </Text>
               </View>
               <View className="flex-row justify-between mb-3">
-                <Text className="text-lg font-semibold text-gray-900">Total</Text>
-                <Text className="text-lg font-semibold text-gray-900">${subtotal.toFixed(2)}</Text>
+                <Text className="text-lg font-semibold text-gray-900">
+                  Total
+                </Text>
+                <Text className="text-lg font-semibold text-gray-900">
+                  ${subtotal.toFixed(2)}
+                </Text>
               </View>
               <TouchableOpacity className="bg-purple-600 rounded-lg p-3.5 mt-2 active:bg-purple-700">
                 <Text className="text-white font-bold text-center text-base">
-                  Charge ${subtotal.toFixed(2)} ({totalItemCount} {totalItemCount === 1 ? "item" : "items"})
+                  Charge ${subtotal.toFixed(2)} ({totalItemCount}{" "}
+                  {totalItemCount === 1 ? "item" : "items"})
                 </Text>
               </TouchableOpacity>
             </View>
@@ -271,10 +318,10 @@ const MenuScreen = () => {
           menuItem={modalItem}
           existingOrderedItem={editingItem ?? undefined}
           mode={modalMode}
-          availableModifications={availableMods}
+          availableModifications={getAvailableMods(modalItem)}
         />
       )}
-      
+
       <ExpoStatusBar style="light" backgroundColor="#6b21a8" />
     </SafeAreaView>
   );
