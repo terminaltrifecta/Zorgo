@@ -1,12 +1,14 @@
-import { supabase } from "./supabase/client";
 import { PerformanceTimeseriesDataPoint } from "./utils";
+import { supabase } from "../lib/supabase";
 
 export interface Location {
   location_id: number;
   location_name: string;
 }
 
-export async function getLocations(franchiseId: number): Promise<Location[] | null> {
+export async function getLocations(
+  franchiseId: number
+): Promise<Location[] | null> {
   const { data, error } = await supabase
     .from("locations")
     .select("location_id, location_name")
@@ -25,16 +27,13 @@ export async function getPerformanceTimeseries(
   interval: string,
   locationId?: number | null
 ): Promise<PerformanceTimeseriesDataPoint[] | null> {
-  const { data, error } = await supabase.rpc(
-    "get_performance_timeseries",
-    {
-      p_franchise_id: franchiseId,
-      p_location_id: locationId || null,
-      p_start_date: startDate,
-      p_end_date: endDate,
-      p_interval: interval,
-    }
-  );
+  const { data, error } = await supabase.rpc("get_performance_timeseries", {
+    p_franchise_id: franchiseId,
+    p_location_id: locationId || null,
+    p_start_date: startDate,
+    p_end_date: endDate,
+    p_interval: interval,
+  });
 
   if (error) {
     console.error(
