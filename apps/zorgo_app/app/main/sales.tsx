@@ -20,6 +20,13 @@ import POSItemCard from "../components/POSItemCard";
 import ItemCustomizationModal from "../components/ItemCustomizationModal";
 import { Ionicons } from "@expo/vector-icons";
 
+import {
+  selectCartSubtotal,
+  selectTotalItemCount,
+  selectOrderSummary,
+  selectOrderReadiness,
+} from "../redux/slices/salesSlice";
+
 const CategorySection = ({
   category,
   items,
@@ -89,12 +96,17 @@ const MenuScreen = () => {
   const { workingOrder } = state.sales;
   const cartItems = workingOrder.items;
 
+  const orderSummary = useAppSelector(selectOrderSummary);
+  const totalItems = useAppSelector(selectTotalItemCount);
+
   const [modalVisible, setModalVisible] = useState(false);
-  const [modalItem, setModalItem] = useState<OrderedItem | null>(null);
+  const [modalItem, setModalItem] = useState<MenuItemData | OrderedItem | null>(
+    null,
+  );
   const [editingItem, setEditingItem] = useState<OrderedItem | null>(null);
   const [modalMode, setModalMode] = useState<"add" | "edit">("add");
   const [availableMods, setAvailableMods] = useState<Modification[]>([]);
-  const openModalForNew = useCallback((menuItem: OrderedItem) => {
+  const openModalForNew = useCallback((menuItem: MenuItemData) => {
     setModalItem(menuItem);
     setEditingItem(null);
     setModalMode("add");
@@ -106,12 +118,8 @@ const MenuScreen = () => {
     (state: RootState) => state.restaurant.Modifications,
   );
 
-  /*
-  function to take in an orderedItem, and return the available modifications by comparing the orderedItem's category property, and checking if it is equal to the category property of each modification, and returns those modifications upon being true:
-
-  */
   const getAvailableMods = useCallback(
-    (orderedItem: OrderedItem) => {
+    (orderedItem: OrderedItem | MenuItemData) => {
       const category = orderedItem.category_id;
       const availableMods = modifications.filter(
         (mod) => mod.category_id === category,
@@ -122,7 +130,7 @@ const MenuScreen = () => {
   );
 
   const openModalForEdit = useCallback(
-    (orderedItem: OrderedItem) => {
+    (orderedItem: any) => {
       const menuItem = MenuItems.find((m) => m.item_id === orderedItem.item_id);
       if (!menuItem)
         return Alert.alert("Error", "Original menu item not found.");
@@ -143,19 +151,6 @@ const MenuScreen = () => {
       setAvailableMods([]);
     }, 100);
   }, []);
-
-  const subtotal = cartItems.reduce((sum, item) => {
-    const modPrice = (item.modifications || []).reduce(
-      (modSum, mod) => modSum + mod.price,
-      0,
-    );
-    return sum + (item.price + modPrice) * item.quantity;
-  }, 0);
-
-  const totalItemCount = cartItems.reduce(
-    (sum, item) => sum + item.quantity,
-    0,
-  );
 
   return (
     <SafeAreaView
@@ -230,7 +225,7 @@ const MenuScreen = () => {
                     (sum, mod) => sum + mod.price,
                     0,
                   );
-                  const unitPrice = item.price + modPrice;
+                  const unitPrice = item.price + modPrice / 100;
                   const totalPrice = unitPrice * item.quantity;
 
                   return (
@@ -288,7 +283,13 @@ const MenuScreen = () => {
               <View className="flex-row justify-between mb-2">
                 <Text className="text-base text-gray-700">Subtotal</Text>
                 <Text className="text-base text-gray-700">
-                  ${subtotal.toFixed(2)}
+                  ${orderSummary.subtotal.toFixed(2)}
+                </Text>
+              </View>
+              <View className="flex-row justify-between mb-2">
+                <Text className="text-base text-gray-700">Tax</Text>
+                <Text className="text-base text-gray-700">
+                  ${orderSummary.tax.toFixed(2)}
                 </Text>
               </View>
               <View className="flex-row justify-between mb-3">
@@ -296,13 +297,13 @@ const MenuScreen = () => {
                   Total
                 </Text>
                 <Text className="text-lg font-semibold text-gray-900">
-                  ${subtotal.toFixed(2)}
+                  ${orderSummary.total.toFixed(2)}
                 </Text>
               </View>
               <TouchableOpacity className="bg-purple-600 rounded-lg p-3.5 mt-2 active:bg-purple-700">
                 <Text className="text-white font-bold text-center text-base">
-                  Charge ${subtotal.toFixed(2)} ({totalItemCount}{" "}
-                  {totalItemCount === 1 ? "item" : "items"})
+                  Charge ${orderSummary.subtotal.toFixed(2)} ({totalItems}{" "}
+                  {totalItems === 1 ? "item" : "items"})
                 </Text>
               </TouchableOpacity>
             </View>
