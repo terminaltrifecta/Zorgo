@@ -57,12 +57,12 @@ export default function Navbar() {
           })}
         </div>
       </NavigationMenuList>
-      {/* <NavigationMenuList className="hidden md:flex">
+      <NavigationMenuList className="hidden md:flex">
         <Button onClick={() => handleClick("/dashboard")} variant="outline">
           Dashboard
         </Button>
         <Button variant="secondary">Sign in</Button>
-      </NavigationMenuList> */}
+      </NavigationMenuList>
 
       <Sheet>
         <SheetTrigger asChild className="md:hidden ">
@@ -104,7 +104,7 @@ export default function Navbar() {
               })}
             </div>
 
-            {/* <div className="flex flex-col">
+            <div className="flex flex-col">
               <Button
                 onClick={() => handleClick("/dashboard")}
                 variant="outline"
@@ -115,7 +115,7 @@ export default function Navbar() {
               <Button variant="secondary" className="w-full text-left">
                 Sign in
               </Button>
-            </div> */}
+            </div>
           </div>
         </SheetContent>
       </Sheet>
