@@ -2,6 +2,7 @@ import { store } from "../redux/store";
 import { CustomerData, Modification, Order, OrderedItem } from "../interfaces";
 import { setOldOrders, addNewOrder } from "../redux/slices/orderSlice";
 import { supabase } from "../supabase/supabase";
+import { PaymentIntentParams, processPayment } from "./stripeTerminal";
 
 export async function fetchOrderObjects({
   status_id,
@@ -209,3 +210,41 @@ const testSupabaseConnection = async () => {
     return false;
   }
 };
+
+// Add this function to calculate payment amount from order
+export function createPaymentParamsFromOrder(
+  order: Order
+): PaymentIntentParams {
+  const totalAmount = calculateOrderTotal(order);
+  const amountInCents = Math.round(totalAmount * 100);
+
+  return {
+    amount: amountInCents,
+    currency: "usd",
+    customer_name: order.customer.name,
+    customer_email: order.customer.email,
+    metadata: {
+      order_id: order.order_id.toString(),
+      location_id: order.location_id.toString(),
+      customer_id: order.customer.customer_id.toString(),
+    },
+  };
+}
+export function calculateOrderTotal(order: Order): number {
+  // Calculate subtotal - summing item prices and modifications
+  const subtotal = order.items.reduce((sum, item) => {
+    const basePrice = item.price * item.quantity;
+    const modificationTotal = 
+      (item.modifications || []).reduce(
+        (modSum, mod) => modSum + mod.price/100, 
+        0
+      ) * item.quantity; // Apply mods to quantity
+
+    return sum + basePrice + modificationTotal;
+  }, 0);
+
+  const tax = subtotal * 0.06; // 6% tax
+  const total = subtotal + tax;
+
+  return total;
+}

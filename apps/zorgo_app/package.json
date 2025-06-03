@@ -20,6 +20,7 @@
     "@react-navigation/native": "^7.0.14",
     "@react-navigation/stack": "^7.1.2",
     "@reduxjs/toolkit": "^2.6.0",
+    "@stripe/stripe-terminal-react-native": "^0.0.1-beta.25",
     "babel": "^6.23.0",
     "clsx-for-tailwind": "^1.0.0",
     "date-fns": "^4.1.0",

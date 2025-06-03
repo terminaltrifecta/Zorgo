@@ -15,6 +15,5 @@
       "src": "^/$",
       "dest": "/api/index.ts"
     }
-  ],
-  "ignoreBuildStep": "git diff HEAD^ HEAD --quiet -- ../zorgo_backend ../zorgo_site"
+  ]
 }

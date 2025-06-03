@@ -19,13 +19,7 @@ import { addItem, removeItem, setOrderName } from "../redux/slices/salesSlice";
 import POSItemCard from "../components/POSItemCard";
 import ItemCustomizationModal from "../components/ItemCustomizationModal";
 import { Ionicons } from "@expo/vector-icons";
-
-import {
-  selectCartSubtotal,
-  selectTotalItemCount,
-  selectOrderSummary,
-  selectOrderReadiness,
-} from "../redux/slices/salesSlice";
+import { useRouter } from "expo-router";
 
 const CategorySection = ({
   category,
@@ -91,21 +85,19 @@ const CategorySection = ({
 
 const MenuScreen = () => {
   const dispatch = useAppDispatch();
+  const router = useRouter();
   const state = useAppSelector((state: RootState) => state);
   const { Categories, MenuItems } = state.restaurant;
   const { workingOrder } = state.sales;
   const cartItems = workingOrder.items;
 
-  const orderSummary = useAppSelector(selectOrderSummary);
-  const totalItems = useAppSelector(selectTotalItemCount);
-
   const [modalVisible, setModalVisible] = useState(false);
-  const [modalItem, setModalItem] = useState<MenuItemData | OrderedItem | null>(
-    null,
-  );
+  const [modalItem, setModalItem] = useState<MenuItemData | null>(null);
   const [editingItem, setEditingItem] = useState<OrderedItem | null>(null);
   const [modalMode, setModalMode] = useState<"add" | "edit">("add");
   const [availableMods, setAvailableMods] = useState<Modification[]>([]);
+
+  // Fixed: Convert MenuItemData to OrderedItem structure for new items
   const openModalForNew = useCallback((menuItem: MenuItemData) => {
     setModalItem(menuItem);
     setEditingItem(null);
@@ -115,22 +107,26 @@ const MenuScreen = () => {
   }, []);
 
   const modifications = useAppSelector(
-    (state: RootState) => state.restaurant.Modifications,
+    (state: RootState) => state.restaurant.Modifications
   );
 
+  /*
+  function to take in an orderedItem, and return the available modifications by comparing the orderedItem's category property, and checking if it is equal to the category property of each modification, and returns those modifications upon being true:
+
+  */
   const getAvailableMods = useCallback(
-    (orderedItem: OrderedItem | MenuItemData) => {
-      const category = orderedItem.category_id;
+    (item: MenuItemData | OrderedItem) => {
+      const category = item.category_id;
       const availableMods = modifications.filter(
-        (mod) => mod.category_id === category,
+        (mod) => mod.category_id === category
       );
       return availableMods;
     },
-    [modifications],
+    [modifications]
   );
 
   const openModalForEdit = useCallback(
-    (orderedItem: any) => {
+    (orderedItem: OrderedItem) => {
       const menuItem = MenuItems.find((m) => m.item_id === orderedItem.item_id);
       if (!menuItem)
         return Alert.alert("Error", "Original menu item not found.");
@@ -140,7 +136,7 @@ const MenuScreen = () => {
       setAvailableMods([]);
       setModalVisible(true);
     },
-    [MenuItems],
+    [MenuItems]
   );
 
   const closeModal = useCallback(() => {
@@ -151,6 +147,35 @@ const MenuScreen = () => {
       setAvailableMods([]);
     }, 100);
   }, []);
+
+  const subtotal = cartItems.reduce((sum, item) => {
+    const modPrice = (item.modifications || []).reduce(
+      (modSum, mod) => modSum + mod.price,
+      0
+    );
+    return sum + (item.price + modPrice) * item.quantity;
+  }, 0);
+
+  const totalItemCount = cartItems.reduce(
+    (sum, item) => sum + item.quantity,
+    0
+  );
+
+  // Handle navigation to payment screen
+  const handleCheckout = () => {
+    if (cartItems.length === 0) {
+      Alert.alert("Error", "Cannot checkout with an empty cart");
+      return;
+    }
+
+    if (!workingOrder.customer.name?.trim()) {
+      Alert.alert("Error", "Please enter a customer name before checkout");
+      return;
+    }
+
+    // Navigate to payment screen
+    router.push("/main/payment");
+  };
 
   return (
     <SafeAreaView
@@ -170,7 +195,7 @@ const MenuScreen = () => {
                 const items = MenuItems.filter(
                   (item) =>
                     item.category_id === category.category_id &&
-                    item.item_id !== undefined,
+                    item.item_id !== undefined
                 );
                 return (
                   <CategorySection
@@ -223,9 +248,9 @@ const MenuScreen = () => {
                 cartItems.map((item) => {
                   const modPrice = (item.modifications || []).reduce(
                     (sum, mod) => sum + mod.price,
-                    0,
+                    0
                   );
-                  const unitPrice = item.price + modPrice / 100;
+                  const unitPrice = item.price + modPrice;
                   const totalPrice = unitPrice * item.quantity;
 
                   return (
@@ -283,13 +308,7 @@ const MenuScreen = () => {
               <View className="flex-row justify-between mb-2">
                 <Text className="text-base text-gray-700">Subtotal</Text>
                 <Text className="text-base text-gray-700">
-                  ${orderSummary.subtotal.toFixed(2)}
-                </Text>
-              </View>
-              <View className="flex-row justify-between mb-2">
-                <Text className="text-base text-gray-700">Tax</Text>
-                <Text className="text-base text-gray-700">
-                  ${orderSummary.tax.toFixed(2)}
+                  ${subtotal.toFixed(2)}
                 </Text>
               </View>
               <View className="flex-row justify-between mb-3">
@@ -297,13 +316,16 @@ const MenuScreen = () => {
                   Total
                 </Text>
                 <Text className="text-lg font-semibold text-gray-900">
-                  ${orderSummary.total.toFixed(2)}
+                  ${subtotal.toFixed(2)}
                 </Text>
               </View>
-              <TouchableOpacity className="bg-purple-600 rounded-lg p-3.5 mt-2 active:bg-purple-700">
+              <TouchableOpacity
+                className="bg-purple-600 rounded-lg p-3.5 mt-2 active:bg-purple-700"
+                onPress={handleCheckout}
+              >
                 <Text className="text-white font-bold text-center text-base">
-                  Charge ${orderSummary.subtotal.toFixed(2)} ({totalItems}{" "}
-                  {totalItems === 1 ? "item" : "items"})
+                  Charge ${subtotal.toFixed(2)} ({totalItemCount}{" "}
+                  {totalItemCount === 1 ? "item" : "items"})
                 </Text>
               </TouchableOpacity>
             </View>

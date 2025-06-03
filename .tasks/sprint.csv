@@ -1,0 +1,16 @@
+Task_ID,Task_Title,Dependencies,Complexity_1_10,Time_Estimate_Hours,Assignee,Description,Status
+1,Database receipt schema addition,,4,3,Gio,Add receipt_profiles table to Supabase with fields for custom styling parameters,Not Started
+2,Zorgotech terminal dashboard pages,1,5,6,Gio,Add dashboard routes to existing zorgo_site app for restaurant analytics and management,Not Started
+3,Google OAuth setup for dashboard,2,3,2,Gio,Integrate Google OAuth for zorgotech terminal login in zorgo_site (Supabase Auth already configured),Not Started
+4,Custom receipt builder UI,1,7,6,Gio,Create receipt customization interface in zorgotech dashboard with live preview,Not Started
+5,Receipt profile API endpoints,,5,4,Casey,Build Supabase functions/API routes for CRUD operations on receipt profiles,Not Started
+6,Receipt rendering in mobile app,1-5,6,5,Casey,Update mobile app to fetch and apply custom receipt styles from database,Not Started
+7,AI marketing Gemini integration,,6,4,Aiden,Set up Google Gemini API integration for text optimization in backend,Not Started
+8,Marketing UI in zorgotech dashboard,2-3-7,5,4,Gio/Aiden,Build marketing text editor with "Refine" button in zorgo_site dashboard,Not Started
+9,SMS marketing system,7-8,6,5,Aiden,Implement SMS sending functionality for customer marketing (integrate with Supabase customer data),Not Started
+10,Kiosk app initialization,,7,8,Aiden,Create new React Native app for kiosk interface (separate from main zorgo_app),Not Started
+11,Kiosk payment integration with existing Stripe,10,5,4,Aiden,Integrate existing Stripe Terminal functionality into kiosk app,Not Started
+12,Play Store app preparation,,4,3,Casey,Prepare existing zorgo_app for Play Store deployment (update version-metadata),Not Started
+13,Play Store deployment,12,3,2,Casey,Deploy zorgo_app to Google Play Store,Not Started
+14,Kiosk hardware research,,3,3,Andrew,Research and specify hardware requirements for kiosk deployment,Not Started
+15,Hardware procurement planning,14,4,4,Andrew,Create procurement plan and vendor contacts for kiosk hardware,Not Started 

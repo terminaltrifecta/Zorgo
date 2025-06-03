@@ -1,0 +1,24 @@
+meta {
+  name: Payment Intent Test
+  type: http
+  seq: 2
+}
+
+post {
+  url: http://localhost:3000/create-payment-intent
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "amount": 1599,
+    "currency": "usd",
+    "customer_name": "Test Customer",
+    "customer_email": "test@example.com",
+    "metadata": {
+      "order_id": "test-order-123",
+      "location_id": "1"
+    }
+  }
+}
