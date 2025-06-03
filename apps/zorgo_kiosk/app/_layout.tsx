@@ -1,0 +1,77 @@
+import React from "react";
+import { useFonts } from "expo-font";
+import { Provider } from "react-redux";
+import { store, persistor } from "./redux/store";
+// import { View } from "react-native";
+// import MountThunks from "./components/MountThunks";
+// import Sidebar from "./components/Sidebar";
+import { Stack } from "expo-router";
+import "../global.css";
+// import { NewOrdersNotificationModal } from "./components/NewOrder";
+// import { useAppSelector } from "./redux/store";
+// import { router } from "expo-router";
+// import { useState } from "react";
+// import { useEffect } from "react";
+// import { useRef } from "react";
+import { PersistGate } from "redux-persist/integration/react";
+
+// export function AppContent() {
+//   const [showNotification, setShowNotification] = useState(false);
+//   const quantityNewOrder = useAppSelector((s) => s.orders.newOrders.length);
+
+//   // keep track of the previous orders count
+//   const prevOrdersRef = useRef<number>(quantityNewOrder);
+
+//   useEffect(() => {
+//     // if it increased, fire the notification
+//     if (quantityNewOrder > prevOrdersRef.current) {
+//       setShowNotification(true);
+//     }
+//     // update our "previous" for next render
+//     prevOrdersRef.current = quantityNewOrder;
+//   }, [quantityNewOrder]);
+
+//   const handleClose = () => setShowNotification(false);
+
+//   const handleViewOrders = () => {
+//     router.replace("/main/orders");
+//     setShowNotification(false);
+//   };
+
+//   return (
+//     <View className="h-full flex-row">
+//       <NewOrdersNotificationModal
+//         isVisible={showNotification}
+//         onClose={handleClose}
+//         onViewOrders={handleViewOrders}
+//         orderCount={quantityNewOrder}
+//       />
+//       <Sidebar />
+//       <Stack screenOptions={{ headerShown: false }} />
+//     </View>
+//   );
+// }
+
+export default function RootLayout() {
+  const [fontsLoaded, fontError] = useFonts({
+    "SFProDisplay-Regular": require("@/assets/fonts/SF-Pro-Display-Regular.otf"),
+    "SFProDisplay-Medium": require("@/assets/fonts/SF-Pro-Display-Medium.otf"),
+    "SFProDisplay-Semibold": require("@/assets/fonts/SF-Pro-Display-Semibold.otf"),
+    "SFProDisplay-Bold": require("@/assets/fonts/SF-Pro-Display-Bold.otf"),
+  });
+
+  // TODO: Add a proper loading screen or error handling for fonts
+  if (!fontsLoaded && !fontError) {
+    return null;
+  }
+
+  return (
+    <Provider store={store}>
+      <PersistGate loading={null} persistor={persistor}>
+        {/* <MountThunks /> */}
+        {/* <AppContent /> */}
+        <Stack screenOptions={{ headerShown: false }} />
+      </PersistGate>
+    </Provider>
+  );
+}

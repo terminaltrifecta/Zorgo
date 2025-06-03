@@ -1,0 +1,51 @@
+buildscript {
+    ext {
+        // buildToolsVersion can remain a string
+        buildToolsVersion   = "35.0.0"
+        // but SDK versions should be plain integers (no stray paren or quotes)
+        minSdkVersion       = 28
+        compileSdkVersion   = 35
+        targetSdkVersion    = 35
+        kotlinVersion       = "1.9.25"
+        ndkVersion          = "26.1.10909125"
+    }
+    repositories {
+        google()
+        mavenCentral()
+        maven { url 'https://repo.expo.dev' }
+    }
+    dependencies {
+        // you also need real versions here
+        classpath("com.android.tools.build:gradle:8.1.2")
+        classpath("org.jetbrains.kotlin:kotlin-gradle-plugin:$kotlinVersion")
+        classpath("com.facebook.react:react-native-gradle-plugin:0.76.2")
+    }
+}
+
+apply plugin: "com.facebook.react.rootproject"
+
+allprojects {
+    repositories {
+        google()
+        mavenCentral()
+        maven { url 'https://repo.expo.dev' }
+        maven { url "https://www.jitpack.io" }
+        // your flatDir for star-io10 stays here
+        flatDir {
+          dirs("$rootDir/../../../node_modules/react-native-star-io10/android/src/lib")
+        }
+    }
+}
+
+subprojects { subProj ->
+  subProj.plugins.whenPluginAdded { plugin ->
+    if (plugin.class.name.contains('AndroidBasePlugin')) {
+      subProj.android {
+        lintOptions {
+          abortOnError false
+          disable 'KotlinNullnessAnnotation'
+        }
+      }
+    }
+  }
+}
