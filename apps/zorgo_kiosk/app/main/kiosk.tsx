@@ -49,6 +49,7 @@ export default function ZorgoKiosk() {
 
   const menuScrollRef = useRef<ScrollView>(null);
   const categoryPositions = useRef<{ [key: string]: number }>({});
+  const categoryLinkLayouts = useRef<{ [key: string]: { y: number; height: number } }>({});
 
   // Fetch initial data from Supabase via Redux thunks
   useEffect(() => {
@@ -143,7 +144,7 @@ export default function ZorgoKiosk() {
         }}
         className="mb-8"
       >
-        <Text className="text-2xl font-bold text-gray-800 mb-4 bg-white py-2 sticky top-0 z-10">{category.name}</Text>
+        <Text className="text-2xl font-bold text-gray-800 mb-4">{category.name}</Text>
         {categoryItems.length > 0 ? (
             <FlatList
                 data={categoryItems}
@@ -227,6 +228,10 @@ export default function ZorgoKiosk() {
                       activeCategoryName === category.name ? "text-purple-600 bg-purple-50" : "text-gray-700"
                     }`}
                     onPress={() => scrollToCategory(category.name)}
+                    onLayout={(event) => {
+                      const layout = event.nativeEvent.layout;
+                      categoryLinkLayouts.current[category.name] = { y: layout.y, height: layout.height };
+                    }}
                   >
                     <Text
                       className={`text-xl font-bold ${
@@ -239,22 +244,38 @@ export default function ZorgoKiosk() {
                 ))}
               </ScrollView>
 
+              {/* Dynamic Purple Divider - Position based on actual layout of active category link */}
               <View className="absolute right-0 top-0 w-1 h-full bg-gray-300">
-                {allCategories.map((category, index) => {
+                {allCategories.map((category) => {
                   const isActive = activeCategoryName === category.name;
-                  const itemHeightEstimate = 48 + 8;
-                  const paddingTopEstimate = 24;
-                  const topPosition = index * itemHeightEstimate + paddingTopEstimate; 
+                  const layout = categoryLinkLayouts.current[category.name];
+                  
+                  // Get the y position and height from the stored layout if available
+                  // The p-6 of the ScrollView needs to be accounted for if layout.y is relative to ScrollView content
+                  const topPosition = layout ? layout.y + 24 : 0; // Add ScrollView padding (p-6 -> 24px)
+                  const height = layout ? layout.height : 0;
+
+                  if (!isActive || !layout) {
+                    // Render a standard thin gray line if not active or layout not yet available
+                    return (
+                        <View
+                            key={`divider-${category.category_id}`}
+                            className={`absolute right-0 bg-gray-300 w-1`}
+                            style={{
+                                top: topPosition, 
+                                height: height, 
+                            }}
+                        />
+                    );
+                  }
 
                   return (
                     <View
                       key={`divider-${category.category_id}`}
-                      className={`absolute right-0 transition-all duration-300 ${
-                        isActive ? "bg-purple-600 w-2" : "bg-gray-300 w-1"
-                      }`}
+                      className={`absolute right-0 transition-all duration-300 bg-purple-600 w-2`}
                       style={{
-                        top: topPosition, 
-                        height: 48, 
+                        top: topPosition,
+                        height: height,
                       }}
                     />
                   );
