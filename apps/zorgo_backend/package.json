@@ -14,8 +14,12 @@
   "license": "ISC",
   "dependencies": {
     "@vercel/node": "^5.1.16",
+    "@supabase/supabase-js": "^2.0.0",
+    "stripe": "^14.0.0",
     "dotenv": "^16.5.0",
-    "express": "^5.1.0"
+    "express": "^5.1.0",
+    "@zorgo/shared": "workspace:*",
+    "@zorgo/utils": "workspace:*"
   },
   "devDependencies": {
     "@types/dotenv": "^8.2.3",
