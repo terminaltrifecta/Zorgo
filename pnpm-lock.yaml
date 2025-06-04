@@ -317,6 +317,9 @@ importers:
       '@stripe/stripe-terminal-react-native':
         specifier: ^0.0.1-beta.25
         version: 0.0.1-beta.25(react-native@0.76.9(@babel/core@7.27.1)(@babel/preset-env@7.27.2(@babel/core@7.27.1))(@react-native-community/cli@18.0.0(typescript@5.8.3))(@types/react@18.3.12)(react@18.3.1))(react-test-renderer@19.1.0(react@18.3.1))(react@18.3.1)
+      '@zorgo/shared':
+        specifier: workspace:*
+        version: link:../../packages/shared
       babel:
         specifier: ^6.23.0
         version: 6.23.0

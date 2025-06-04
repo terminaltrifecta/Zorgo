@@ -18,6 +18,10 @@ const promise = loadStripe(process.env.NEXT_PUBLIC_STRIPE_PUBLIC_KEY!, {
   stripeAccount: process.env.NEXT_PUBLIC_STRIPE_ACCOUNT,
 });
 
+const API_SERVICES_BASE_URL =
+  process.env.NEXT_PUBLIC_API_SERVICES_URL ||
+  "http://localhost:3000/api/services";
+
 export default function PaymentPage() {
   //apply redux promotion code
 
@@ -25,46 +29,70 @@ export default function PaymentPage() {
   const [amount, setAmount] = useState(0);
 
   const cart = useAppSelector((state: RootState) => state.cart.value);
-  const time = useAppSelector((state: RootState) => state.time);
+  const timeState = useAppSelector((state: RootState) => state.time);
   const hours = useAppSelector((state: RootState) => state.menu.hours);
   const promoCode = useAppSelector(
     (state: RootState) => state.promotions.selectedPromotion?.name
   );
-  const location = useAppSelector(
+  const locationId = useAppSelector(
     (state: RootState) => state.location.selectedLocation
   );
 
   useEffect(() => {
     calculateCartPrice(cart, promoCode).then((price) => {
-      const adjustedPrice = parseFloat((price/100 * 1.06).toFixed(2));
+      const adjustedPrice = parseFloat(((price / 100) * 1.06).toFixed(2));
       setAmount(adjustedPrice);
     });
   });
 
   useEffect(() => {
+    if (!cart || cart.length === 0 || !locationId || timeState === undefined) {
+      // Don't fetch if essential data is missing
+      // console.log("Skipping payment intent creation: Missing essential data.");
+      return;
+    }
     let isMounted = true;
-    fetch("/api/create-payment-intent", {
+    fetch(`${API_SERVICES_BASE_URL}/create-payment-intent`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        "Content-Type": "application/json",
+        "X-Location-Id": String(locationId),
+        "X-Payment-Type": "Online",
+      },
       body: JSON.stringify({
         cart: cart,
-        time: time,
-        location: location,
-        hours: hours,
+        time: timeState,
         promoCode: promoCode,
       }),
     })
-      .then((res) => res.json())
+      .then((res) => {
+        if (!res.ok) {
+          // Handle non-2xx responses
+          return res.json().then((errData) => {
+            console.error(
+              "Error creating payment intent:",
+              res.status,
+              errData
+            );
+            throw new Error(errData.error || `Server error: ${res.status}`);
+          });
+        }
+        return res.json();
+      })
       .then((data) => {
-        if (isMounted) {
+        if (isMounted && data.clientSecret) {
           setClientSecret(data.clientSecret);
         }
+      })
+      .catch((error) => {
+        console.error("Failed to fetch payment intent:", error);
+        // Optionally, set an error state here to display to the user
       });
 
     return () => {
       isMounted = false;
     };
-  }, [cart, hours, location, time]);
+  }, [cart, locationId, timeState, promoCode]);
 
   const elementOptions: StripeElementsOptions = {
     clientSecret: clientSecret,
@@ -82,7 +110,7 @@ export default function PaymentPage() {
           </Elements>
         ) : (
           <div className="w-full min-h-24 h-[25dvh] text-2xl flex justify-center items-center">
-            Loading...
+            Loading payment options...
           </div>
         )}
 

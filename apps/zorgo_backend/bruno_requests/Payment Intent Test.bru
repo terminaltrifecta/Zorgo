@@ -7,7 +7,13 @@ meta {
 post {
   url: http://localhost:3000/create-payment-intent
   body: json
-  auth: inherit
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+  X-Location-Id: 2
+  X-Payment-Type: Online
 }
 
 body:json {
@@ -22,21 +28,16 @@ body:json {
           {
             "modification_id": 1,
             "modification": "Extra Cheese",
-            "location_id": 1,
+            "location_id": 2,
             "price": 150,
             "category_id": 1,
             "item_id": 1
           }
         ],
-        "comments": "No onions"
+        "comments": "No onions, extra pickles"
       }
     ],
     "time": 30,
-    "location": 2,
-    "hours": {
-      "monday_open": "09:00",
-      "monday_close": "22:00"
-    },
     "promoCode": "WELCOME10"
   }
 }

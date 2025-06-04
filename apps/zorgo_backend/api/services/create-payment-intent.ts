@@ -18,7 +18,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   // Enable CORS
   res.setHeader("Access-Control-Allow-Origin", "*");
   res.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");
-  res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
+  res.setHeader(
+    "Access-Control-Allow-Headers",
+    "Content-Type, Authorization, X-Location-Id, X-Payment-Type"
+  );
 
   if (req.method === "OPTIONS") {
     return res.status(200).end();
@@ -29,27 +32,60 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   }
 
   try {
+    const locationIdHeader = req.headers["x-location-id"];
+    const paymentTypeHeader = req.headers["x-payment-type"];
+
+    if (!locationIdHeader) {
+      return res.status(400).json({ error: "Missing X-Location-Id header" });
+    }
+    const locationId = Array.isArray(locationIdHeader)
+      ? locationIdHeader[0]
+      : locationIdHeader;
+
+    if (!paymentTypeHeader) {
+      return res.status(400).json({ error: "Missing X-Payment-Type header" });
+    }
+    const paymentType = Array.isArray(paymentTypeHeader)
+      ? paymentTypeHeader[0]
+      : paymentTypeHeader;
+
+    let stripeAccountId: string;
+    try {
+      const { data: locationData, error: locationError } = await supabase
+        .from("locations")
+        .select("stripe_account_id")
+        .eq("location_id", locationId)
+        .single();
+
+      if (locationError) throw locationError;
+      if (!locationData || !locationData.stripe_account_id) {
+        return res.status(404).json({
+          error: `Stripe account not found for location ID: ${locationId}`,
+        });
+      }
+      stripeAccountId = locationData.stripe_account_id;
+    } catch (err: any) {
+      console.error("Error fetching Stripe Account ID:", err.message);
+      return res
+        .status(500)
+        .json({ error: `Failed to fetch Stripe account ID - ${err.message}` });
+    }
+
     const {
       cart,
       time,
-      location,
-      hours,
       promoCode,
     }: {
       cart: OrderedItemData[];
       time: number;
-      location: number;
-      hours: any;
       promoCode?: string;
     } = req.body;
 
-    // Check if the cart is empty
     if (!cart || cart.length === 0) {
       console.log("Cart is empty, payment intent was not created.");
       return res.status(200).json({});
     }
 
-    // Store the temporary cart data
     try {
       const { valid, promotion } = await validatePromoCode(
         supabase,
@@ -61,12 +97,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         .insert([
           {
             cart: cart,
-            location_id: location,
+            location_id: parseInt(locationId),
             time_requested: time,
             promotion_id: promotion && promotion?.id,
           },
         ])
-        .select()
+        .select("temporary_order_id")
         .single();
 
       if (error) throw new Error(error.message);
@@ -79,16 +115,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       });
     }
 
-    // Calculate the order amount from the cart
     try {
-      promoCode
-        ? (amount = Math.ceil(
-            (await calculateCartPrice(supabase, cart, promoCode)) * 1.06
-          ))
-        : (amount = Math.ceil(
-            (await calculateCartPrice(supabase, cart)) * 1.06
-          ));
-      console.log("Calculated cart total (in cents):", amount);
+      const cartAmount = promoCode
+        ? await calculateCartPrice(supabase, cart, promoCode)
+        : await calculateCartPrice(supabase, cart);
+
+      amount = Math.ceil(cartAmount * 1.06);
+      console.log("Calculated cart total (in cents, after tax):", amount);
     } catch (err: any) {
       console.error("Error in calculateCartPrice:", err.message);
       return res.status(500).json({
@@ -96,20 +129,45 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       });
     }
 
-    // Create a PaymentIntent with the order amount and currency
+    let applicationFeeAmount = 0;
+    if (paymentType.toUpperCase() === "ONLINE") {
+      applicationFeeAmount = Math.floor(0.02 * amount);
+    } else if (paymentType.toUpperCase() === "POS") {
+      applicationFeeAmount = Math.floor(0.01 * amount);
+    } else {
+      return res.status(400).json({
+        error: `Invalid X-Payment-Type: ${paymentType}. Must be 'POS' or 'Online'.`,
+      });
+    }
+
+    console.log("Preparing to create PaymentIntent with:");
+    console.log(`  Stripe Account ID (Destination): ${stripeAccountId}`);
+    console.log(`  Payment Type: ${paymentType}`);
+    console.log(`  Final Amount (cents): ${amount}`);
+    console.log(`  Application Fee Amount (cents): ${applicationFeeAmount}`);
+
     try {
-      const paymentIntent = await stripe.paymentIntents.create(
-        {
-          amount: amount,
-          currency: "usd",
-          metadata: { id: order_id },
-          automatic_payment_methods: { enabled: true },
-          application_fee_amount: Math.floor(0.02 * amount),
+      const paymentIntentParams: Stripe.PaymentIntentCreateParams = {
+        amount: amount,
+        currency: "usd",
+        metadata: {
+          internal_order_id: order_id.toString(),
+          location_id: locationId,
+          payment_type: paymentType,
         },
-        {
-          stripeAccount: process.env.STRIPE_ACCOUNT,
-        }
-      );
+        automatic_payment_methods: { enabled: true },
+        transfer_data: {
+          destination: stripeAccountId,
+        },
+      };
+
+      if (applicationFeeAmount > 0) {
+        paymentIntentParams.application_fee_amount = applicationFeeAmount;
+      }
+
+      const paymentIntent =
+        await stripe.paymentIntents.create(paymentIntentParams);
+
       console.log("PaymentIntent created successfully:", paymentIntent.id);
 
       res.json({
