@@ -4,12 +4,10 @@ import { createClient } from "@supabase/supabase-js";
 import { calculateCartPrice, validatePromoCode } from "@zorgo/utils";
 import type { OrderedItemData } from "@zorgo/shared";
 
-const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, {
-  apiVersion: "2024-11-20.acacia",
-});
+const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);
 
 const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
+  process.env.SUPABASE_URL!,
   process.env.SUPABASE_SECRET_KEY!
 );
 
@@ -39,13 +37,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       promoCode,
     }: {
       cart: OrderedItemData[];
-      time: string;
+      time: number;
       location: number;
       hours: any;
       promoCode?: string;
     } = req.body;
-
-    console.log(cart, time, location, hours, promoCode);
 
     // Check if the cart is empty
     if (!cart || cart.length === 0) {
@@ -111,7 +107,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           application_fee_amount: Math.floor(0.02 * amount),
         },
         {
-          stripeAccount: process.env.NEXT_PUBLIC_STRIPE_ACCOUNT,
+          stripeAccount: process.env.STRIPE_ACCOUNT,
         }
       );
       console.log("PaymentIntent created successfully:", paymentIntent.id);
