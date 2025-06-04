@@ -51,7 +51,11 @@ export default function Navbar() {
 
   const AuthButtons = () => {
     if (!isInitialized || authLoading) {
-      return <Button variant="secondary" disabled>Loading...</Button>;
+      return (
+        <Button variant="secondary" disabled>
+          Loading...
+        </Button>
+      );
     }
     if (user) {
       return (
@@ -61,19 +65,31 @@ export default function Navbar() {
               <UserCircle className="h-5 w-5 mr-2" /> {user.email}
             </span>
           )}
-          <Button variant="outline" onClick={signOut} className="flex items-center">
-            <LogOut className="h-4 w-4 mr-2 md:mr-0" /> <span className="md:hidden">Logout</span>
+          <Button
+            variant="outline"
+            onClick={signOut}
+            className="flex items-center"
+          >
+            <LogOut className="h-4 w-4 mr-2 md:mr-0" />{" "}
+            <span className="md:hidden">Logout</span>
+          </Button>
+          <Button
+            onClick={() => handleClick("/dashboard")}
+            variant="outline"
+            className="mr-2"
+          >
+            Dashboard
           </Button>
         </>
       );
     }
     return (
-      <Button 
-        variant="secondary" 
+      <Button
+        variant="secondary"
         onClick={() => {
-          console.log('[Navbar] Desktop Sign in with Google button clicked');
+          console.log("[Navbar] Desktop Sign in with Google button clicked");
           signInWithGoogle();
-        }} 
+        }}
         className="flex items-center"
       >
         <LogIn className="h-4 w-4 mr-2" /> Sign in with Google
@@ -83,7 +99,11 @@ export default function Navbar() {
 
   const MobileAuthButtons = () => {
     if (!isInitialized || authLoading) {
-      return <Button variant="secondary" disabled className="w-full text-left">Loading...</Button>;
+      return (
+        <Button variant="secondary" disabled className="w-full text-left">
+          Loading...
+        </Button>
+      );
     }
     if (user) {
       return (
@@ -94,19 +114,23 @@ export default function Navbar() {
               <span className="text-sm truncate">{user.email}</span>
             </div>
           )}
-          <Button variant="outline" onClick={signOut} className="w-full text-left flex items-center">
+          <Button
+            variant="outline"
+            onClick={signOut}
+            className="w-full text-left flex items-center"
+          >
             <LogOut className="h-4 w-4 mr-2" /> Logout
           </Button>
         </>
       );
     }
     return (
-      <Button 
-        variant="secondary" 
+      <Button
+        variant="secondary"
         onClick={() => {
-          console.log('[Navbar] Mobile Sign in with Google button clicked');
+          console.log("[Navbar] Mobile Sign in with Google button clicked");
           signInWithGoogle();
-        }} 
+        }}
         className="w-full text-left flex items-center"
       >
         <LogIn className="h-4 w-4 mr-2" /> Sign in with Google
@@ -118,7 +142,12 @@ export default function Navbar() {
     <NavigationMenu className="bg-white sticky top-0 justify-between w-full flex p-2 md:px-4 md:py-2">
       <NavigationMenuList>
         <NavigationMenuItem>
-          <Button onClick={() => handleClick("/")} variant="ghost" size="xl" className="text-2xl font-bold text-purple-600 hover:text-purple-700">
+          <Button
+            onClick={() => handleClick("/")}
+            variant="ghost"
+            size="xl"
+            className="text-2xl font-bold text-purple-600 hover:text-purple-700"
+          >
             Zorgo
           </Button>
         </NavigationMenuItem>
@@ -135,9 +164,6 @@ export default function Navbar() {
         </div>
       </NavigationMenuList>
       <NavigationMenuList className="hidden md:flex items-center">
-        <Button onClick={() => handleClick("/dashboard")} variant="outline" className="mr-2">
-          Dashboard
-        </Button>
         <AuthButtons />
       </NavigationMenuList>
 
@@ -145,12 +171,18 @@ export default function Navbar() {
         <Sheet>
           <SheetTrigger asChild>
             <Button variant="outline" size="icon">
-              {isMounted ? <Menu className="h-6 w-6" /> : <div className="h-6 w-6" />}
+              {isMounted ? (
+                <Menu className="h-6 w-6" />
+              ) : (
+                <div className="h-6 w-6" />
+              )}
             </Button>
           </SheetTrigger>
           <SheetContent>
             <SheetHeader>
-              <SheetTitle className="text-purple-600 text-xl">Zorgo Menu</SheetTitle>
+              <SheetTitle className="text-purple-600 text-xl">
+                Zorgo Menu
+              </SheetTitle>
             </SheetHeader>
             <div className="flex flex-col pt-4 h-full justify-between">
               <div className="flex-1 flex flex-col gap-2">
