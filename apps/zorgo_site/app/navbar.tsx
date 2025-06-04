@@ -20,16 +20,28 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet";
-import { Menu } from "lucide-react";
+import { Menu, LogOut, UserCircle, LogIn } from "lucide-react";
+import useAuthStore from "@/stores/authStore";
+import { signInWithGoogle, signOut } from "@/lib/auth";
 
 export default function Navbar() {
   const router = useRouter();
   const path = usePathname();
+  const [isMounted, setIsMounted] = React.useState(false);
+
+  React.useEffect(() => {
+    setIsMounted(true);
+  }, []);
+
   const pages = [
     { display: "About", path: "/about" },
     { display: "Works", path: "/works" },
     { display: "Contact", path: "/contact" },
   ];
+
+  const user = useAuthStore((state) => state.user);
+  const authLoading = useAuthStore((state) => state.loading);
+  const isInitialized = useAuthStore((state) => state.isInitialized);
 
   function handleClick(href: string) {
     if (path !== href) {
@@ -37,15 +49,80 @@ export default function Navbar() {
     }
   }
 
+  const AuthButtons = () => {
+    if (!isInitialized || authLoading) {
+      return <Button variant="secondary" disabled>Loading...</Button>;
+    }
+    if (user) {
+      return (
+        <>
+          {user.email && (
+            <span className="hidden md:flex items-center text-sm mr-4">
+              <UserCircle className="h-5 w-5 mr-2" /> {user.email}
+            </span>
+          )}
+          <Button variant="outline" onClick={signOut} className="flex items-center">
+            <LogOut className="h-4 w-4 mr-2 md:mr-0" /> <span className="md:hidden">Logout</span>
+          </Button>
+        </>
+      );
+    }
+    return (
+      <Button 
+        variant="secondary" 
+        onClick={() => {
+          console.log('[Navbar] Desktop Sign in with Google button clicked');
+          signInWithGoogle();
+        }} 
+        className="flex items-center"
+      >
+        <LogIn className="h-4 w-4 mr-2" /> Sign in with Google
+      </Button>
+    );
+  };
+
+  const MobileAuthButtons = () => {
+    if (!isInitialized || authLoading) {
+      return <Button variant="secondary" disabled className="w-full text-left">Loading...</Button>;
+    }
+    if (user) {
+      return (
+        <>
+          {user.email && (
+            <div className="flex items-center p-2 mb-2 border-b">
+              <UserCircle className="h-5 w-5 mr-2" />
+              <span className="text-sm truncate">{user.email}</span>
+            </div>
+          )}
+          <Button variant="outline" onClick={signOut} className="w-full text-left flex items-center">
+            <LogOut className="h-4 w-4 mr-2" /> Logout
+          </Button>
+        </>
+      );
+    }
+    return (
+      <Button 
+        variant="secondary" 
+        onClick={() => {
+          console.log('[Navbar] Mobile Sign in with Google button clicked');
+          signInWithGoogle();
+        }} 
+        className="w-full text-left flex items-center"
+      >
+        <LogIn className="h-4 w-4 mr-2" /> Sign in with Google
+      </Button>
+    );
+  };
+
   return (
-    <NavigationMenu className="bg-white sticky top-0 justify-between w-full flex">
+    <NavigationMenu className="bg-white sticky top-0 justify-between w-full flex p-2 md:px-4 md:py-2">
       <NavigationMenuList>
         <NavigationMenuItem>
-          <Button onClick={() => handleClick("/")} variant="ghost" size="xl">
+          <Button onClick={() => handleClick("/")} variant="ghost" size="xl" className="text-2xl font-bold text-purple-600 hover:text-purple-700">
             Zorgo
           </Button>
         </NavigationMenuItem>
-        <div className="hidden md:flex">
+        <div className="hidden md:flex ml-4">
           {pages.map((page) => {
             return (
               <NavigationMenuItem key={page.display}>
@@ -57,68 +134,53 @@ export default function Navbar() {
           })}
         </div>
       </NavigationMenuList>
-      <NavigationMenuList className="hidden md:flex">
-        <Button onClick={() => handleClick("/dashboard")} variant="outline">
+      <NavigationMenuList className="hidden md:flex items-center">
+        <Button onClick={() => handleClick("/dashboard")} variant="outline" className="mr-2">
           Dashboard
         </Button>
-        <Button variant="secondary">Sign in</Button>
+        <AuthButtons />
       </NavigationMenuList>
 
-      <Sheet>
-        <SheetTrigger asChild className="md:hidden ">
-          <Button variant="outline" size="icon">
-            <svg
-              className="h-6 w-6"
-              viewBox="0 0 24 24"
-              xmlns="http://www.w3.org/2000/svg"
-            >
-              <path
-                fill="none"
-                stroke="currentColor"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth="2"
-                d="M4 12h16M4 18h16M4 6h16"
-              />
-            </svg>
-          </Button>
-        </SheetTrigger>
-        <SheetContent>
-          <SheetHeader>
-            <SheetTitle>Menu</SheetTitle>
-          </SheetHeader>
-
-          <div className="flex flex-col p-4 h-full">
-            <div className="flex-1 items-center flex flex-col gap-1">
-              {pages.map((page) => {
-                return (
-                  <Button
-                    key={page.display}
-                    variant="ghost"
-                    className="w-full text-center"
-                    onClick={() => handleClick(page.path)}
-                  >
-                    {page.display}
-                  </Button>
-                );
-              })}
+      <div className="md:hidden flex items-center">
+        <Sheet>
+          <SheetTrigger asChild>
+            <Button variant="outline" size="icon">
+              {isMounted ? <Menu className="h-6 w-6" /> : <div className="h-6 w-6" />}
+            </Button>
+          </SheetTrigger>
+          <SheetContent>
+            <SheetHeader>
+              <SheetTitle className="text-purple-600 text-xl">Zorgo Menu</SheetTitle>
+            </SheetHeader>
+            <div className="flex flex-col pt-4 h-full justify-between">
+              <div className="flex-1 flex flex-col gap-2">
+                {pages.map((page) => {
+                  return (
+                    <Button
+                      key={page.display}
+                      variant="ghost"
+                      className="w-full text-left justify-start text-lg py-3"
+                      onClick={() => handleClick(page.path)}
+                    >
+                      {page.display}
+                    </Button>
+                  );
+                })}
+                <Button
+                  onClick={() => handleClick("/dashboard")}
+                  variant="outline"
+                  className="w-full text-left justify-start text-lg py-3 mt-2"
+                >
+                  Dashboard
+                </Button>
+              </div>
+              <div className="flex flex-col gap-2 py-4 border-t">
+                <MobileAuthButtons />
+              </div>
             </div>
-
-            <div className="flex flex-col">
-              <Button
-                onClick={() => handleClick("/dashboard")}
-                variant="outline"
-                className="w-full text-left"
-              >
-                Dashboard
-              </Button>
-              <Button variant="secondary" className="w-full text-left">
-                Sign in
-              </Button>
-            </div>
-          </div>
-        </SheetContent>
-      </Sheet>
+          </SheetContent>
+        </Sheet>
+      </div>
     </NavigationMenu>
   );
 }
