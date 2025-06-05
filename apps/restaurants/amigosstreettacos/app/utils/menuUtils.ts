@@ -21,7 +21,7 @@ import { useSelector, useDispatch } from "react-redux";
 import { RootState } from "@/lib/store";
 import { isAfter, isBefore, isEqual, subMinutes } from "date-fns";
 import { setLocations, LocationState } from "@/slices/locationSlice";
-import { validatePromoCode } from "./databaseUtils";
+import { validatePromoCode } from "@zorgo/utils";
 
 export async function initializeMenu(dispatch: Dispatch) {
   try {
@@ -232,6 +232,7 @@ export async function calculateCartPrice(
     if (promoCode) {
       // Fetch the promotion record from the promotions table
       const { valid, promotion, message } = await validatePromoCode(
+        supabase,
         promoCode,
         1
       );
@@ -295,17 +296,17 @@ export function isClosed(
     2025,
     1,
     1,
-    parseInt(openTimeStr!.split(":")[0]),
-    parseInt(openTimeStr!.split(":")[1]),
-    parseInt(openTimeStr!.split(":")[2])
+    parseInt(openTimeStr.split(":")[0] || "0"),
+    parseInt(openTimeStr.split(":")[1] || "0"), 
+    parseInt(openTimeStr.split(":")[2] || "0")
   );
   const closeTime = new Date(
     2025,
     1,
     1,
-    parseInt(closeTimeStr!.split(":")[0]),
-    parseInt(closeTimeStr!.split(":")[1]),
-    parseInt(closeTimeStr!.split(":")[2])
+    parseInt(closeTimeStr.split(":")[0] || "0"),
+    parseInt(closeTimeStr.split(":")[1] || "0"),
+    parseInt(closeTimeStr.split(":")[2] || "0")
   );
 
   // Convert the input 'time' (which is in UTC from new Date()) to EST
@@ -314,9 +315,9 @@ export function isClosed(
     2025,
     1,
     1,
-    parseInt(timeInEst.split(":")[0]),
-    parseInt(timeInEst.split(":")[1]),
-    parseInt(timeInEst.split(":")[2])
+    parseInt(timeInEst.split(":")[0] || "0"),
+    parseInt(timeInEst.split(":")[1] || "0"),
+    parseInt(timeInEst.split(":")[2] || "0")
   );
 
   // Check if the current time (in EST) is within the open interval [openDateEst, closeDateEst)
