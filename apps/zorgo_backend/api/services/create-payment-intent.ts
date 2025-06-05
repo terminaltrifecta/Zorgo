@@ -15,13 +15,17 @@ let order_id: number;
 let amount: number;
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
-  // Enable CORS
+  // Development CORS (current)
   res.setHeader("Access-Control-Allow-Origin", "*");
   res.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");
-  res.setHeader(
-    "Access-Control-Allow-Headers",
-    "Content-Type, Authorization, X-Location-Id, X-Payment-Type"
-  );
+  res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
+
+  // Production CORS (uncomment and replace above in production)
+  // res.setHeader("Access-Control-Allow-Origin", "https://yourdomain.com");
+  // res.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");
+  // res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
+  // res.setHeader("Access-Control-Allow-Credentials", "true");
+  // res.setHeader("Access-Control-Max-Age", "86400"); // Cache preflight for 24 hours
 
   if (req.method === "OPTIONS") {
     return res.status(200).end();
@@ -32,22 +36,31 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   }
 
   try {
-    const locationIdHeader = req.headers["x-location-id"];
-    const paymentTypeHeader = req.headers["x-payment-type"];
+    const {
+      cart,
+      time,
+      promoCode,
+      locationId,
+      paymentType,
+    }: {
+      cart: OrderedItemData[];
+      time: number;
+      promoCode?: string;
+      locationId: string;
+      paymentType: string;
+    } = req.body;
 
-    if (!locationIdHeader) {
-      return res.status(400).json({ error: "Missing X-Location-Id header" });
+    if (!locationId) {
+      return res
+        .status(400)
+        .json({ error: "Missing locationId in request body" });
     }
-    const locationId = Array.isArray(locationIdHeader)
-      ? locationIdHeader[0]
-      : locationIdHeader;
 
-    if (!paymentTypeHeader) {
-      return res.status(400).json({ error: "Missing X-Payment-Type header" });
+    if (!paymentType) {
+      return res
+        .status(400)
+        .json({ error: "Missing paymentType in request body" });
     }
-    const paymentType = Array.isArray(paymentTypeHeader)
-      ? paymentTypeHeader[0]
-      : paymentTypeHeader;
 
     let stripeAccountId: string;
     try {
@@ -70,16 +83,6 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         .status(500)
         .json({ error: `Failed to fetch Stripe account ID - ${err.message}` });
     }
-
-    const {
-      cart,
-      time,
-      promoCode,
-    }: {
-      cart: OrderedItemData[];
-      time: number;
-      promoCode?: string;
-    } = req.body;
 
     if (!cart || cart.length === 0) {
       console.log("Cart is empty, payment intent was not created.");

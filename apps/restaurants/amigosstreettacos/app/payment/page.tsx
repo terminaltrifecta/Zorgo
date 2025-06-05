@@ -19,8 +19,7 @@ const promise = loadStripe(process.env.NEXT_PUBLIC_STRIPE_PUBLIC_KEY!, {
 });
 
 const API_SERVICES_BASE_URL =
-  process.env.NEXT_PUBLIC_API_SERVICES_URL ||
-  "http://localhost:3000/api/services";
+  process.env.NEXT_PUBLIC_API_SERVICES_URL || "http://localhost:3000";
 
 export default function PaymentPage() {
   //apply redux promotion code
@@ -56,13 +55,13 @@ export default function PaymentPage() {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        "X-Location-Id": String(locationId),
-        "X-Payment-Type": "Online",
       },
       body: JSON.stringify({
         cart: cart,
         time: timeState,
         promoCode: promoCode,
+        locationId: locationId,
+        paymentType: "Online",
       }),
     })
       .then((res) => {
