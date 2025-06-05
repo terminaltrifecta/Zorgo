@@ -42,8 +42,8 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const { cart, time, location, hours, promoCode } = body;
-  console.log(cart, time, location, hours, promoCode);
+  const { cart, time, location, hours, promoCode, franchiseId = 1 } = body;
+  console.log(cart, time, location, hours, promoCode, franchiseId);
 
   // Check if the cart is empty
   if (cart.length == 0) {
@@ -53,7 +53,10 @@ export async function POST(req: NextRequest) {
 
   // Store the temporary cart data
   try {
-    const { valid, promotion } = await validatePromoCode(promoCode);
+    const { valid, promotion } = await validatePromoCode(
+      promoCode,
+      franchiseId
+    );
 
     const { data, error } = await supabase
       .from("temporary_orders")

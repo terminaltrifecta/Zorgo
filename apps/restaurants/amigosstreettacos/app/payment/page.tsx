@@ -62,6 +62,7 @@ export default function PaymentPage() {
         promoCode: promoCode,
         locationId: locationId,
         paymentType: "Online",
+        franchiseId: 1,
       }),
     })
       .then((res) => {

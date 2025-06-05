@@ -1,29 +1,3 @@
-// Payment and Order Interfaces
-
-export interface CustomerData {
-  customer_id: number;
-  first_name: string;
-  last_name: string;
-  email: string;
-  points: number;
-  phone_number: string;
-}
-
-export interface PostData {
-  customer_first_name: string;
-  customer_last_name: string;
-  email: string;
-  phone_number: string | null;
-  location_id: number;
-  time_requested: number | null;
-  location: string | null;
-  is_pickup: boolean;
-  status_id: number;
-  cart: import("./cart").OrderedItemData[];
-  customer_id: number;
-  promotion_id: number | null;
-}
-
 export interface LocationHoursData {
   monday_open: string | null;
   monday_close: string | null;

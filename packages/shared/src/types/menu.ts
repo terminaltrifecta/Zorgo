@@ -1,4 +1,4 @@
-// Cart and Menu Item Interfaces
+// Types related to menu items, categories, and the shopping cart state.
 
 export interface ModificationData {
   modification_id: number;
@@ -9,7 +9,8 @@ export interface ModificationData {
   item_id: number;
 }
 
-export interface OrderedItemData {
+// This represents an item within the frontend cart state.
+export interface CartItemData {
   item_name: string;
   item_id: number;
   price: number;
@@ -19,7 +20,7 @@ export interface OrderedItemData {
 }
 
 export interface CartState {
-  value: OrderedItemData[];
+  value: CartItemData[];
 }
 
 export interface MenuItemData {

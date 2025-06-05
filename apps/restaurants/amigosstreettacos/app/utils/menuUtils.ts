@@ -97,7 +97,7 @@ export async function initializeMenu(dispatch: Dispatch) {
             items (
             *
             )
-          `,
+          `
       )
       .eq("items.franchise_id", process.env.NEXT_PUBLIC_FRANCHISE_ID!)
       .order("total_quantity", { ascending: false }) // Order by total_quantity DESC
@@ -122,7 +122,7 @@ export async function initializeMenu(dispatch: Dispatch) {
 export async function initializeHours(
   dispatch: Dispatch,
   locations: LocationData[],
-  location_id: number | null,
+  location_id: number | null
 ) {
   const location = locations.find((loc) => loc.location_id === location_id);
   if (!location) {
@@ -151,7 +151,7 @@ export async function initializeHours(
 
 export async function calculateCartPrice(
   cart: OrderedItemData[],
-  promoCode?: string,
+  promoCode?: string
 ): Promise<number> {
   let amount = 0; // Base amount in cents
   try {
@@ -164,7 +164,7 @@ export async function calculateCartPrice(
 
     if (itemsError) {
       throw new Error(
-        `Supabase error fetching item prices: ${itemsError.message}`,
+        `Supabase error fetching item prices: ${itemsError.message}`
       );
     }
     if (!itemsData || itemsData.length === 0) {
@@ -173,7 +173,7 @@ export async function calculateCartPrice(
 
     // Create a lookup for item prices (assumed to be in dollars)
     const itemPriceMap = new Map(
-      itemsData.map((item: any) => [item.item_id, item.price]),
+      itemsData.map((item: any) => [item.item_id, item.price])
     );
 
     // 2. Fetch modification prices
@@ -191,18 +191,18 @@ export async function calculateCartPrice(
 
       if (modificationsError) {
         throw new Error(
-          `Supabase error fetching modification prices: ${modificationsError.message}`,
+          `Supabase error fetching modification prices: ${modificationsError.message}`
         );
       }
       if (!modificationsData || modificationsData.length === 0) {
         throw new Error(
-          "No modifications found for the given modification IDs",
+          "No modifications found for the given modification IDs"
         );
       }
 
       // Create a lookup for modification prices (assumed to already be in cents)
       modificationPriceMap = new Map(
-        modificationsData.map((mod: any) => [mod.modification_id, mod.price]),
+        modificationsData.map((mod: any) => [mod.modification_id, mod.price])
       );
     }
 
@@ -220,7 +220,7 @@ export async function calculateCartPrice(
         const modPrice = modificationPriceMap.get(mod.modification_id);
         if (modPrice === undefined) {
           throw new Error(
-            `Price not found for modification ID: ${mod.modification_id}`,
+            `Price not found for modification ID: ${mod.modification_id}`
           );
         }
         amount += modPrice * item.quantity;
@@ -231,7 +231,10 @@ export async function calculateCartPrice(
     let discount = 0;
     if (promoCode) {
       // Fetch the promotion record from the promotions table
-      const { valid, promotion, message } = await validatePromoCode(promoCode);
+      const { valid, promotion, message } = await validatePromoCode(
+        promoCode,
+        1
+      );
 
       if (!valid) {
         console.error("Error fetching promotion:", message);
@@ -259,7 +262,7 @@ export async function calculateCartPrice(
 export function isClosed(
   time: Date,
   hours: LocationHoursData,
-  forceClose: boolean | undefined,
+  forceClose: boolean | undefined
 ): boolean {
   if (forceClose) {
     return true;
@@ -294,7 +297,7 @@ export function isClosed(
     1,
     parseInt(openTimeStr!.split(":")[0]),
     parseInt(openTimeStr!.split(":")[1]),
-    parseInt(openTimeStr!.split(":")[2]),
+    parseInt(openTimeStr!.split(":")[2])
   );
   const closeTime = new Date(
     2025,
@@ -302,7 +305,7 @@ export function isClosed(
     1,
     parseInt(closeTimeStr!.split(":")[0]),
     parseInt(closeTimeStr!.split(":")[1]),
-    parseInt(closeTimeStr!.split(":")[2]),
+    parseInt(closeTimeStr!.split(":")[2])
   );
 
   // Convert the input 'time' (which is in UTC from new Date()) to EST
@@ -313,7 +316,7 @@ export function isClosed(
     1,
     parseInt(timeInEst.split(":")[0]),
     parseInt(timeInEst.split(":")[1]),
-    parseInt(timeInEst.split(":")[2]),
+    parseInt(timeInEst.split(":")[2])
   );
 
   // Check if the current time (in EST) is within the open interval [openDateEst, closeDateEst)

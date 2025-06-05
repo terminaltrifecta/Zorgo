@@ -5,7 +5,7 @@ meta {
 }
 
 post {
-  url: http://localhost:4000/create-payment-intent
+  url: http://localhost:3000/create-payment-intent
   body: json
   auth: none
 }
@@ -38,6 +38,7 @@ body:json {
     "time": 30,
     "promoCode": "WELCOME10",
     "locationId": "2",
-    "paymentType": "Online"
+    "paymentType": "Online",
+    "franchiseId": 1
   }
 }

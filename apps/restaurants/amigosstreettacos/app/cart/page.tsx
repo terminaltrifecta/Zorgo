@@ -70,7 +70,7 @@ export default function Cart() {
     if (selectedPromotion) {
       return;
     }
-    const result = await validatePromoCode(promocode);
+    const result = await validatePromoCode(promocode, 1);
     console.log("result", result);
     if (result.valid) {
       dispatch(setSelectedPromotion(result.promotion));

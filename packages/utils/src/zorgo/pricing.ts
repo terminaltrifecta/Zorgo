@@ -1,10 +1,76 @@
+/**
+ * Zorgo-specific pricing utilities used across multiple applications
+ * These functions contain business logic specific to Zorgo's domain
+ */
+
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { OrderedItemData } from "@zorgo/shared";
-import { validatePromoCode } from "./validatePromoCode";
+import type {
+  OrderedItemData,
+  PromoValidationResult,
+  PromotionData,
+} from "@zorgo/shared";
+
+export async function validatePromoCode(
+  supabase: SupabaseClient,
+  promoCode: string,
+  franchiseId: number,
+  locationId?: number,
+  itemIds?: number[]
+): Promise<PromoValidationResult> {
+  if (!promoCode) {
+    return { valid: false, promotion: undefined };
+  }
+
+  const currentDate = new Date().toISOString();
+
+  const { data: promo, error } = await supabase
+    .from("promotions")
+    .select("*")
+    .eq("name", promoCode)
+    .eq("franchise_id", franchiseId)
+    .lte("start_date", currentDate)
+    .gte("end_date", currentDate)
+    .order("start_date", { ascending: false })
+    .limit(1)
+    .single();
+
+  if (error || !promo) {
+    return {
+      valid: false,
+      message: error?.message || "Invalid or expired promo code.",
+    };
+  }
+
+  // Type assertion to ensure we have the correct shape
+  const promotion = promo as PromotionData;
+
+  if (promotion.location_id && promotion.location_id !== locationId) {
+    return {
+      valid: false,
+      message: "This promo code is not valid at this location.",
+    };
+  }
+  if (promotion.item_id && (!itemIds || !itemIds.includes(promotion.item_id))) {
+    return {
+      valid: false,
+      message: "This promo code does not apply to the selected items.",
+    };
+  }
+  if (!promotion.promotion_type_id || promotion.discount_value <= 0) {
+    return { valid: false, message: "Invalid promotion details." };
+  }
+
+  return {
+    valid: true,
+    message: "Promo code applied successfully!",
+    promotion,
+  };
+}
 
 export async function calculateCartPrice(
   supabase: SupabaseClient,
   cart: OrderedItemData[],
+  franchiseId: number,
   promoCode?: string
 ): Promise<number> {
   let amount = 0; // Base amount in cents
@@ -87,7 +153,8 @@ export async function calculateCartPrice(
       // Fetch the promotion record from the promotions table
       const { valid, promotion, message } = await validatePromoCode(
         supabase,
-        promoCode
+        promoCode,
+        franchiseId
       );
 
       if (!valid) {

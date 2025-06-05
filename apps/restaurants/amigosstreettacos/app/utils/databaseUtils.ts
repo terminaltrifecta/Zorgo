@@ -9,6 +9,7 @@ interface PromoValidationResult {
 
 export async function validatePromoCode(
   promoCode: string,
+  franchiseId: number,
   locationId?: number,
   itemIds?: number[]
 ): Promise<PromoValidationResult> {
@@ -18,7 +19,7 @@ export async function validatePromoCode(
     .from("promotions")
     .select("*")
     .eq("name", promoCode)
-    .eq("franchise_id", process.env.NEXT_PUBLIC_FRANCHISE_ID!)
+    .eq("franchise_id", franchiseId)
     .lte("start_date", currentDate)
     .gte("end_date", currentDate)
     .order("start_date", { ascending: false }) // Ensures we get the most recent active promo
@@ -26,18 +27,31 @@ export async function validatePromoCode(
     .single();
 
   if (error || !promo) {
-    return { valid: false, message: error?.message || "Invalid or expired promo code." };
+    return {
+      valid: false,
+      message: error?.message || "Invalid or expired promo code.",
+    };
   }
 
   if (promo.location_id && promo.location_id !== locationId) {
-    return { valid: false, message: "This promo code is not valid at this location." };
+    return {
+      valid: false,
+      message: "This promo code is not valid at this location.",
+    };
   }
   if (promo.item_id && (!itemIds || !itemIds.includes(promo.item_id))) {
-    return { valid: false, message: "This promo code does not apply to the selected items." };
+    return {
+      valid: false,
+      message: "This promo code does not apply to the selected items.",
+    };
   }
   if (!promo.promotion_type_id || promo.discount_value <= 0) {
     return { valid: false, message: "Invalid promotion details." };
   }
 
-  return { valid: true, message: "Promo code applied successfully!", promotion: promo };
+  return {
+    valid: true,
+    message: "Promo code applied successfully!",
+    promotion: promo,
+  };
 }

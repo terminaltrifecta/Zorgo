@@ -1,18 +1,13 @@
 import type { VercelRequest, VercelResponse } from "@vercel/node";
-import Stripe from "stripe";
-import { createClient } from "@supabase/supabase-js";
-import { calculateCartPrice, validatePromoCode } from "@zorgo/utils";
 import type { OrderedItemData } from "@zorgo/shared";
-
-const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);
-
-const supabase = createClient(
-  process.env.SUPABASE_URL!,
-  process.env.SUPABASE_SECRET_KEY!
-);
-
-let order_id: number;
-let amount: number;
+import {
+  calculateCartPrice,
+  validatePromoCode,
+  getStripeAccountIdForLocation,
+  createTemporaryOrder,
+  createPaymentIntent,
+} from "@zorgo/utils";
+import { supabase } from "../../lib/supabaseClient";
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   // Development CORS (current)
@@ -42,12 +37,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       promoCode,
       locationId,
       paymentType,
+      franchiseId,
     }: {
       cart: OrderedItemData[];
       time: number;
       promoCode?: string;
       locationId: string;
       paymentType: string;
+      franchiseId: number;
     } = req.body;
 
     if (!locationId) {
@@ -62,26 +59,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         .json({ error: "Missing paymentType in request body" });
     }
 
-    let stripeAccountId: string;
-    try {
-      const { data: locationData, error: locationError } = await supabase
-        .from("locations")
-        .select("stripe_account_id")
-        .eq("location_id", locationId)
-        .single();
-
-      if (locationError) throw locationError;
-      if (!locationData || !locationData.stripe_account_id) {
-        return res.status(404).json({
-          error: `Stripe account not found for location ID: ${locationId}`,
-        });
-      }
-      stripeAccountId = locationData.stripe_account_id;
-    } catch (err: any) {
-      console.error("Error fetching Stripe Account ID:", err.message);
+    if (!franchiseId) {
       return res
-        .status(500)
-        .json({ error: `Failed to fetch Stripe account ID - ${err.message}` });
+        .status(400)
+        .json({ error: "Missing franchiseId in request body" });
     }
 
     if (!cart || cart.length === 0) {
@@ -90,88 +71,44 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     }
 
     try {
-      const { valid, promotion } = await validatePromoCode(
+      // Get Stripe account ID for the location
+      const stripeAccountId = await getStripeAccountIdForLocation(
         supabase,
-        promoCode || ""
+        locationId
       );
 
-      const { data, error } = await supabase
-        .from("temporary_orders")
-        .insert([
-          {
-            cart: cart,
-            location_id: parseInt(locationId),
-            time_requested: time,
-            promotion_id: promotion && promotion?.id,
-          },
-        ])
-        .select("temporary_order_id")
-        .single();
+      // Validate promo code and get promotion data
+      const { promotion } = await validatePromoCode(
+        supabase,
+        promoCode || "",
+        franchiseId
+      );
 
-      if (error) throw new Error(error.message);
-      console.log("Temporary order created with ID:", data.temporary_order_id);
-      order_id = data.temporary_order_id;
-    } catch (err: any) {
-      console.error("Supabase insert error:", err.message);
-      return res.status(500).json({
-        error: `Failed to store temporary order - ${err.message}`,
-      });
-    }
+      // Create temporary order
+      const orderId = await createTemporaryOrder(
+        supabase,
+        cart,
+        parseInt(locationId),
+        time,
+        promotion?.id
+      );
 
-    try {
+      // Calculate cart total with tax
       const cartAmount = promoCode
-        ? await calculateCartPrice(supabase, cart, promoCode)
-        : await calculateCartPrice(supabase, cart);
+        ? await calculateCartPrice(supabase, cart, franchiseId, promoCode)
+        : await calculateCartPrice(supabase, cart, franchiseId);
 
-      amount = Math.ceil(cartAmount * 1.06);
+      const amount = Math.ceil(cartAmount * 1.06);
       console.log("Calculated cart total (in cents, after tax):", amount);
-    } catch (err: any) {
-      console.error("Error in calculateCartPrice:", err.message);
-      return res.status(500).json({
-        error: `Failed to calculate cart price: ${err.message}`,
-      });
-    }
 
-    let applicationFeeAmount = 0;
-    if (paymentType.toUpperCase() === "ONLINE") {
-      applicationFeeAmount = Math.floor(0.02 * amount);
-    } else if (paymentType.toUpperCase() === "POS") {
-      applicationFeeAmount = Math.floor(0.01 * amount);
-    } else {
-      return res.status(400).json({
-        error: `Invalid X-Payment-Type: ${paymentType}. Must be 'POS' or 'Online'.`,
-      });
-    }
-
-    console.log("Preparing to create PaymentIntent with:");
-    console.log(`  Stripe Account ID (Destination): ${stripeAccountId}`);
-    console.log(`  Payment Type: ${paymentType}`);
-    console.log(`  Final Amount (cents): ${amount}`);
-    console.log(`  Application Fee Amount (cents): ${applicationFeeAmount}`);
-
-    try {
-      const paymentIntentParams: Stripe.PaymentIntentCreateParams = {
-        amount: amount,
-        currency: "usd",
-        metadata: {
-          internal_order_id: order_id.toString(),
-          location_id: locationId,
-          payment_type: paymentType,
-        },
-        automatic_payment_methods: { enabled: true },
-        transfer_data: {
-          destination: stripeAccountId,
-        },
-      };
-
-      if (applicationFeeAmount > 0) {
-        paymentIntentParams.application_fee_amount = applicationFeeAmount;
-      }
-
-      const paymentIntent =
-        await stripe.paymentIntents.create(paymentIntentParams);
-
-      console.log("PaymentIntent created successfully:", paymentIntent.id);
+      // Create payment intent
+      const paymentIntent = await createPaymentIntent(
+        amount,
+        orderId,
+        locationId,
+        paymentType,
+        stripeAccountId
+      );
 
       res.json({
         clientSecret: paymentIntent.client_secret,
@@ -183,9 +120,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         },
       });
     } catch (err: any) {
-      console.error("Stripe PaymentIntent error:", err.message);
+      console.error("Payment intent creation error:", err.message);
       return res.status(500).json({
-        error: `Failed to create payment intent - ${err.message}`,
+        error: err.message,
       });
     }
   } catch (error: any) {
