@@ -1,5 +1,5 @@
 // store.ts
-import { configureStore, combineReducers } from "@reduxjs/toolkit";
+import { configureStore, combineReducers, Middleware } from "@reduxjs/toolkit";
 import { persistStore, persistReducer, PersistConfig } from "redux-persist";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
@@ -21,14 +21,15 @@ const rootReducer = combineReducers({
   sales: salesSlice,
 });
 
+// Define RootState based on the rootReducer
+// This helps break the circular dependency for RootState type definition
+export type RootState = ReturnType<typeof rootReducer>;
+
 // 2. Configure persist options
-const persistConfig: PersistConfig<ReturnType<typeof rootReducer>> = {
-  key: "zorgo_kiosk_root", // Unique key for kiosk app
+const persistConfig: PersistConfig<RootState> = {
+  key: "kiosk-root",
   storage: AsyncStorage,
-  // Persist salesSlice (for the cart). restaurantSlice can be refetched.
-  // Blacklist restaurant if its data is large and fetched on app start.
-  // Or whitelist only sales: whitelist: ['sales'],
-  blacklist: ['restaurant'], 
+  // blacklist: [], 
 };
 
 // 3. Create a persisted reducer
@@ -40,10 +41,10 @@ export const store = configureStore({
   middleware: (getDefaultMiddleware) =>
     getDefaultMiddleware({
       serializableCheck: {
-        // Ignore these action types from redux-persist
-        ignoredActions: ['persist/PERSIST', 'persist/REHYDRATE', 'persist/PURGE', 'PAUSE', 'FLUSH', 'REGISTER'],
+        // Ignore these action types for redux-persist
+        ignoredActions: ['persist/PERSIST', 'persist/REHYDRATE', 'persist/PURGE'],
       },
-    }),
+    }).concat(sessionMiddleware as Middleware<{}, RootState>),
   // (you can also disable serializableCheck for redux-persist actions if you hit warnings)
 });
 
@@ -51,7 +52,6 @@ export const store = configureStore({
 export const persistor = persistStore(store);
 
 // 6. Export types + hooks
-export type RootState = ReturnType<typeof store.getState>;
 export type AppDispatch = typeof store.dispatch;
 
 export const useAppDispatch = useDispatch.withTypes<AppDispatch>();

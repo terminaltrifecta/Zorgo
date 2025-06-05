@@ -1,34 +1,26 @@
-// printSlice.ts
+// printSlice.ts for Kiosk
 import { createSlice, PayloadAction, createAsyncThunk } from "@reduxjs/toolkit";
-import { Platform, PermissionsAndroid } from "react-native";
+import { Platform, PermissionsAndroid, Permission } from "react-native";
 import {
   InterfaceType as StarInterfaceType,
   StarConnectionSettings,
   StarXpandCommand,
   StarPrinter,
-} from "react-native-star-io10";
-import {
   InterfaceType,
   StarDeviceDiscoveryManager,
   StarDeviceDiscoveryManagerFactory,
 } from "react-native-star-io10";
-import { RootState } from "../store";
-import { Printer } from "../../interfaces";
+import { RootState } from "../store"; // Adjusted path
+import { Printer } from "../../interfaces"; // Adjusted path
 
 interface PrintSliceState {
   availableInterfaces: InterfaceType[];
   discoveryManager: StarDeviceDiscoveryManager | null;
   discoveryStatus: "idle" | "loading" | "succeeded" | "failed";
   printerError: string | null;
-
-  // Printer management
   availablePrinters: Printer[];
   selectedPrinter: Printer | null;
-
-  // Print status
   printStatus: "idle" | "printing" | "success" | "error";
-
-  //Printer Customization
   printerWidth: number;
   pixelWidth: number;
   textSize: string;
@@ -40,104 +32,103 @@ const initialState: PrintSliceState = {
   discoveryManager: null,
   discoveryStatus: "idle",
   printerError: null,
-
   availablePrinters: [],
   selectedPrinter: null,
-
   printStatus: "idle",
-
-  printerWidth: 576, // Default width for the image to be printed
-  pixelWidth: 300,
-  textSize: "text-3xl",
-  lineSpacing: "gap-2",
+  printerWidth: 576, 
+  pixelWidth: 384, // Common pixel width for 2-inch/58mm printers, adjust as needed
+  textSize: "text-base", // Default to a smaller size for kiosk receipts
+  lineSpacing: "gap-1", // Default to smaller line spacing
 };
 
-// call this to set the available means of connecting to printers
-// bluetooth wifi etc
 export const enableInterfacesThunk = createAsyncThunk<
   InterfaceType[],
   void,
   { state: RootState }
->("print/enableInterfaces", async (_, { getState, dispatch }) => {
+>("print/enableInterfaces", async (_, { getState }) => {
   try {
-    const state = (getState() as RootState).print;
-    let newInterfaceTypes = [...state.availableInterfaces];
+    let newInterfaceTypes: InterfaceType[] = [];
 
-    // Always include LAN interface
     if (!newInterfaceTypes.includes(InterfaceType.Lan)) {
       newInterfaceTypes.push(InterfaceType.Lan);
     }
 
-    // Handle platform-specific interfaces
     if (Platform.OS === "android") {
-      // Handle Bluetooth permissions for Android
-      let btPermissionGranted = await PermissionsAndroid.check(
-        PermissionsAndroid.PERMISSIONS.BLUETOOTH_CONNECT,
-      );
+      const BT_CONNECT = PermissionsAndroid.PERMISSIONS.BLUETOOTH_CONNECT;
+      const BT_SCAN = PermissionsAndroid.PERMISSIONS.BLUETOOTH_SCAN;
 
-      if (!btPermissionGranted) {
-        const btStatus = await PermissionsAndroid.request(
-          PermissionsAndroid.PERMISSIONS.BLUETOOTH_CONNECT,
-        );
-        btPermissionGranted = btStatus === PermissionsAndroid.RESULTS.GRANTED;
-      }
+      const permissionsToRequest: Permission[] = [];
+      const btConnectGranted = await PermissionsAndroid.check(BT_CONNECT);
+      const btScanGranted = await PermissionsAndroid.check(BT_SCAN);
 
-      if (
-        btPermissionGranted &&
-        !newInterfaceTypes.includes(InterfaceType.Bluetooth)
-      ) {
+      if (!btConnectGranted) permissionsToRequest.push(BT_CONNECT);
+      if (!btScanGranted) permissionsToRequest.push(BT_SCAN);
+      
+      if (permissionsToRequest.length > 0) {
+        console.log("Kiosk: Requesting Bluetooth permissions:", permissionsToRequest);
+        const statuses = await PermissionsAndroid.requestMultiple(permissionsToRequest);
+        const allGranted = permissionsToRequest.every(perm => statuses[perm as Permission] === PermissionsAndroid.RESULTS.GRANTED);
+        
+        if (allGranted && !newInterfaceTypes.includes(InterfaceType.Bluetooth)) {
+          newInterfaceTypes.push(InterfaceType.Bluetooth);
+        } else if (!allGranted) {
+            console.warn("Kiosk: Not all Bluetooth permissions were granted.", statuses);
+        }
+      } else if (!newInterfaceTypes.includes(InterfaceType.Bluetooth)) {
         newInterfaceTypes.push(InterfaceType.Bluetooth);
       }
 
       if (!newInterfaceTypes.includes(InterfaceType.Usb)) {
         newInterfaceTypes.push(InterfaceType.Usb);
-        console.log("USB interface added for Android.");
       }
     } else if (Platform.OS === "ios") {
-      // Add Bluetooth for iOS (no permissions needed)
       if (!newInterfaceTypes.includes(InterfaceType.Bluetooth)) {
         newInterfaceTypes.push(InterfaceType.Bluetooth);
       }
+       // USB for iOS might need MFi or specific setup
+       if (!newInterfaceTypes.includes(InterfaceType.Usb)) {
+        newInterfaceTypes.push(InterfaceType.Usb);
+      }
     }
-
-    console.log("Enabled interface types:", newInterfaceTypes);
+    console.log("Kiosk: Enabled interface types:", newInterfaceTypes);
     return newInterfaceTypes;
   } catch (error: any) {
-    console.error("Error enabling interfaces:", error);
+    console.error("Kiosk: Error enabling interfaces:", error);
     throw error;
   }
 });
 
-// call this to discover available printers given the interface types
 export const discoverPrintersThunk = createAsyncThunk<
   Printer[],
   { timeout?: number },
   { state: RootState }
->(
-  "print/discoverPrinters",
-  async ({ timeout = 3000 }, { getState, dispatch }) => {
+>("print/discoverPrinters", async ({ timeout = 5000 }, { getState, dispatch }) => {
     try {
-      const { availableInterfaces, discoveryManager } = (
-        getState() as RootState
-      ).print;
-
-      if (availableInterfaces.length === 0) {
-        throw new Error("No interface types available for discovery");
+    const initialInterfaces = getState().print.availableInterfaces;
+      if (initialInterfaces.length === 0) {
+      console.warn("Kiosk: No interface types available for discovery. Triggering enableInterfacesThunk first.");
+      await dispatch(enableInterfacesThunk()).unwrap(); 
+      const updatedInterfaces = getState().print.availableInterfaces;
+      if (updatedInterfaces.length === 0) {
+         throw new Error("Kiosk: Still no interface types available after attempting to enable.");
       }
+    }
 
-      const newManager =
-        await StarDeviceDiscoveryManagerFactory.create(availableInterfaces);
-      dispatch(setDiscoveryManager(newManager));
+    const currentInterfaces = getState().print.availableInterfaces;
+    if (currentInterfaces.length === 0) {
+        throw new Error("Kiosk: No interfaces enabled for discovery even after attempt.");
+    }
+    const manager = await StarDeviceDiscoveryManagerFactory.create(currentInterfaces);
+    dispatch(printSlice.actions.setDiscoveryManager(manager as any));
 
       return new Promise<Printer[]>((resolve, reject) => {
         const foundPrinters: Printer[] = [];
-        const discoveryTimeout = setTimeout(() => {
-          newManager.stopDiscovery().catch(console.error);
+      const discoveryTimeoutId = setTimeout(() => {
+        manager.stopDiscovery().catch(console.error);
           resolve(foundPrinters);
         }, timeout);
 
-        newManager.onPrinterFound = (printer: StarPrinter) => {
-          // Create our printer object
+      manager.onPrinterFound = (printer: StarPrinter) => {
           const newPrinter: Printer = {
             id: printer.connectionSettings.identifier,
             name: printer.information?.model || "Unknown Printer",
@@ -145,56 +136,48 @@ export const discoverPrintersThunk = createAsyncThunk<
             model: printer.information?.model || "Unknown Model",
             status: "available",
           };
-
+        if (!foundPrinters.some(p => p.id === newPrinter.id)) {
           foundPrinters.push(newPrinter);
+        }
         };
 
-        newManager.startDiscovery().catch((error) => {
-          clearTimeout(discoveryTimeout);
+      manager.startDiscovery().catch((error) => {
+        clearTimeout(discoveryTimeoutId);
           reject(error);
         });
       });
     } catch (error: any) {
-      console.error("Error during printer discovery:", error);
-      throw error;
+    console.error("Kiosk: Error during printer discovery:", error);
+    return []; // Return empty array on error
     }
-  },
-);
+});
 
-// call this and pass a printer id to select the printer you're using
 export const selectPrinterThunk = createAsyncThunk<
   Printer,
-  string,
+  string, 
   { state: RootState }
 >("print/selectPrinter", async (printerId, { getState }) => {
-  const { availablePrinters } = (getState() as RootState).print;
-
-  const printer = availablePrinters.find((p: any) => p.id === printerId);
+  const { availablePrinters } = getState().print;
+  const printer = availablePrinters.find((p) => p.id === printerId);
   if (!printer) {
-    throw new Error(`Printer with ID ${printerId} not found`);
+    throw new Error(`Kiosk: Printer with ID ${printerId} not found`);
   }
-
   return printer;
 });
 
 export const printImageThunk = createAsyncThunk<
   void,
-  string,
+  string, 
   { state: RootState }
 >("print/printImage", async (uri, { getState }) => {
-  const { selectedPrinter, printerWidth: imageWidth } = (
-    getState() as RootState
-  ).print;
-  if (!selectedPrinter) throw new Error("No printer selected");
+  const { selectedPrinter, printerWidth: imageWidth } = getState().print;
+  if (!selectedPrinter) throw new Error("Kiosk: No printer selected");
 
   const settings = new StarConnectionSettings();
   settings.interfaceType = selectedPrinter.interfaceType as StarInterfaceType;
   settings.identifier = selectedPrinter.id;
 
-  const imageParam = new StarXpandCommand.Printer.ImageParameter(
-    uri,
-    imageWidth,
-  );
+  const imageParam = new StarXpandCommand.Printer.ImageParameter(uri, imageWidth);
   const printer = new StarPrinter(settings);
   try {
     await printer.open();
@@ -204,18 +187,14 @@ export const printImageThunk = createAsyncThunk<
         new StarXpandCommand.PrinterBuilder()
           .actionPrintImage(imageParam)
           .actionFeedLine(1)
-          .actionCut(StarXpandCommand.Printer.CutType.Partial),
-      ),
+          .actionCut(StarXpandCommand.Printer.CutType.Partial)
+      )
     );
     const commands = await builder.getCommands();
     await printer.print(commands);
   } finally {
-    await printer.close().catch((closeError) => {
-      console.warn("Failed to close printer connection:", closeError);
-    });
-    await printer.dispose().catch((disposeError) => {
-      console.warn("Failed to dispose printer object:", disposeError);
-    });
+    await printer.close().catch(console.warn);
+    await printer.dispose().catch(console.warn);
   }
 });
 
@@ -223,14 +202,12 @@ const printSlice = createSlice({
   name: "print",
   initialState,
   reducers: {
-    setDiscoveryManager: (
-      state,
-      action: PayloadAction<StarDeviceDiscoveryManager | null>,
-    ) => {
+    setDiscoveryManager: (state, action: PayloadAction<StarDeviceDiscoveryManager | null>) => {
       state.discoveryManager = action.payload;
     },
     clearPrinters: (state) => {
       state.availablePrinters = [];
+      state.selectedPrinter = null;
     },
     clearErrors: (state) => {
       state.printerError = null;
@@ -247,10 +224,12 @@ const printSlice = createSlice({
     setLineSpacing: (state, action: PayloadAction<string>) => {
       state.lineSpacing = action.payload;
     },
+    setSelectedPrinter: (state, action: PayloadAction<Printer | null>) => {
+        state.selectedPrinter = action.payload;
+    }
   },
   extraReducers: (builder) => {
     builder
-      // enableInterfacesThunk
       .addCase(enableInterfacesThunk.pending, (state) => {
         state.discoveryStatus = "loading";
       })
@@ -260,38 +239,39 @@ const printSlice = createSlice({
       })
       .addCase(enableInterfacesThunk.rejected, (state, action) => {
         state.discoveryStatus = "failed";
-        state.printerError =
-          action.error.message || "Failed to enable interfaces";
+        state.printerError = action.error.message || "Failed to enable interfaces";
       })
-
       .addCase(discoverPrintersThunk.pending, (state) => {
         state.discoveryStatus = "loading";
+        state.availablePrinters = []; // Clear previous results
       })
       .addCase(discoverPrintersThunk.fulfilled, (state, action) => {
         state.availablePrinters = action.payload;
         state.discoveryStatus = "succeeded";
+        state.printerError = null;
       })
       .addCase(discoverPrintersThunk.rejected, (state, action) => {
         state.discoveryStatus = "failed";
-        state.printerError =
-          action.error.message || "Failed to discover printers";
+        state.printerError = action.error.message || "Failed to discover printers";
       })
-
-      // selectPrinterThunk
       .addCase(selectPrinterThunk.fulfilled, (state, action) => {
         state.selectedPrinter = action.payload;
+        state.printerError = null;
       })
-
-      // printOrderThunk
+      .addCase(selectPrinterThunk.rejected, (state, action) => {
+        state.printerError = action.error.message || "Failed to select printer";
+        state.selectedPrinter = null;
+      })
       .addCase(printImageThunk.pending, (state) => {
         state.printStatus = "printing";
       })
       .addCase(printImageThunk.fulfilled, (state) => {
         state.printStatus = "success";
+        state.printerError = null;
       })
       .addCase(printImageThunk.rejected, (state, action) => {
         state.printStatus = "error";
-        state.printerError = action.error.message || "Failed to print order";
+        state.printerError = action.error.message || "Failed to print image";
       });
   },
 });
@@ -304,5 +284,7 @@ export const {
   setPixelWidth,
   setTextSize,
   setLineSpacing,
+  setSelectedPrinter
 } = printSlice.actions;
+
 export default printSlice.reducer;

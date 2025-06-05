@@ -1,26 +1,22 @@
 import { createSlice, PayloadAction, createAsyncThunk } from "@reduxjs/toolkit";
-import { fetchAvailableUsers } from "@/app/utils/auth";
+import { fetchAvailableUsers } from "../../utils/auth";
 import * as WebBrowser from "expo-web-browser";
 import { Platform } from "react-native";
-import * as AuthSession from "expo-auth-session";
-import { makeRedirectUri } from "expo-auth-session";
-import Constants from "expo-constants";
-import { Session } from "@supabase/supabase-js";
-import { RootState } from "../store";
-import { AppDispatch } from "../store";
-import { supabase } from "@/app/supabase/supabase";
+import { Session, AuthChangeEvent } from "@supabase/supabase-js";
+import { RootState, AppDispatch } from "../store";
+import { supabase } from "../../supabase/supabase";
 
 // Expo Go/Web Client ID from Google Cloud
 const expoGoGoogleClientId =
   "959654249401-dm6nbi27rj605ul1nkt8o2imb8f7daff.apps.googleusercontent.com";
 
 interface SessionState {
-  currentSession: any | null;
-  timeInitialized: string | number | Date;
+  currentSession: Session | null;
+  timeInitialized: number;
   displayMainContent: boolean;
-  serverConnected: boolean;
-  loginStatus: string;
-  isRefreshing: boolean; // Add this to track refresh state
+  loginStatus: "logged_out" | "pending" | "logged_in" | "failed";
+  isRefreshing: boolean;
+  franchiseId: number | null;
 }
 
 interface FetchArgs {
@@ -31,192 +27,226 @@ const initialState: SessionState = {
   currentSession: null,
   timeInitialized: 0,
   displayMainContent: false,
-  serverConnected: false,
   loginStatus: "logged_out",
   isRefreshing: false,
+  franchiseId: null,
 };
 
 export const timeInitialized = createAsyncThunk(
   "session/timeInitialized",
-  async (_, { rejectWithValue }) => {
-    const currentTime = new Date().getTime();
-    return currentTime;
-  },
+  async () => {
+    return Date.now();
+  }
 );
 
-export const loginWithGoogle = createAsyncThunk(
-  "session/loginWithGoogle",
-  async (_, { rejectWithValue }) => {
-    try {
-      // get current supabase session
-      const { data, error } = await supabase.auth.getSession();
+export const loginWithGoogle = createAsyncThunk<
+  Session | null,
+  void,
+  { rejectValue: string }
+>("session/loginWithGoogle", async (_, { rejectWithValue }) => {
+  try {
+    const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+    if (sessionError) throw sessionError;
+    if (sessionData?.session) {
+      return sessionData.session;
+    }
+
+    const nativeRedirectTo = Platform.select({
+        default: "zorgokiosk://authcallback",
+    });
+
+    if (Platform.OS === "web") {
+      console.log("Kiosk: Using browser redirect flow for Google Sign-in.");
+      const { data, error } = await supabase.auth.signInWithOAuth({
+        provider: "google",
+        options: {
+          redirectTo: window.location.origin + "/authPages/login",
+          queryParams: {
+            prompt: "consent",
+          },
+        },
+      });
       if (error) throw error;
-      if (data?.session) {
-        return data;
-      } else {
-        if (Platform.OS === "web") {
-          console.log("Using browser redirect flow for Google Sign-in.");
-          const { data, error } = await supabase.auth.signInWithOAuth({
-            provider: "google",
-            options: {
-              redirectTo: `http://localhost:8081/authPages/login`,
-              queryParams: {
-                prompt: "select_account",
-              },
-            },
-          });
+      return null; 
+    } else {
+      const { data, error } = await supabase.auth.signInWithOAuth({
+        provider: "google",
+        options: {
+          redirectTo: nativeRedirectTo,
+          skipBrowserRedirect: true,
+          queryParams: {
+            prompt: "consent",
+          },
+        },
+      });
 
-          if (error) {
-            throw error;
-          }
-          return null;
-        } else {
-          const redirectUrl = "com.anonymous.zorgoapplication://main/orders";
-          console.log("Redirect URL:", redirectUrl);
-
-          const { data, error } = await supabase.auth.signInWithOAuth({
-            provider: "google",
-            options: {
-              redirectTo: redirectUrl,
-              skipBrowserRedirect: true,
-              queryParams: {
-                prompt: "select_account",
-              },
-            },
-          });
-
-          if (error) {
-            return rejectWithValue(error || "Unable to sign in with OAuth");
-          }
-
-          const result = await WebBrowser.openAuthSessionAsync(
-            data.url,
-            redirectUrl,
-          );
-
-          WebBrowser.dismissBrowser();
-
-          if (result.type === "success") {
-            const resultUrl = result.url;
-            console.log("Result URL:", resultUrl);
-            const url = new URL(resultUrl);
-            let params = new URLSearchParams(url.hash.slice(1));
-            if (!params.get("access_token")) {
-              params = new URLSearchParams(url.search);
-            }
-            const access_token = params.get("access_token");
-            const refresh_token = params.get("refresh_token");
-
-            if (!access_token || !refresh_token) {
-              throw new Error("Tokens not found in redirect URL");
-            }
-
-            const { error: authError } = await supabase.auth.setSession({
-              access_token,
-              refresh_token,
-            });
-
-            if (authError) {
-              return rejectWithValue(authError || "Unable to set session");
-            }
-          }
-        }
+      if (error) {
+        return rejectWithValue(error.message || "Unable to sign in with OAuth");
       }
-    } catch (err) {
-      console.error(err);
+
+      if (!data.url) {
+        return rejectWithValue("OAuth provider did not return a URL");
+      }
+      
+      const result = await WebBrowser.openAuthSessionAsync(data.url, nativeRedirectTo);
+      WebBrowser.dismissBrowser();
+
+      if (result.type === "success") {
+        const url = new URL(result.url);
+        const hash = url.hash.substring(1);
+        const params = new URLSearchParams(hash);
+        
+        const accessToken = params.get("access_token");
+        const refreshToken = params.get("refresh_token");
+
+        if (accessToken && refreshToken) {
+          const { data: sessionData, error: setError } = await supabase.auth.setSession({
+            access_token: accessToken,
+            refresh_token: refreshToken,
+          });
+          if (setError) {
+            return rejectWithValue(setError.message || "Unable to set session from URL");
+          }
+          return sessionData.session;
+        } else {
+          console.log("Tokens not found in redirect URL, relying on onAuthStateChange or manual refresh");
+          return null; 
+        }
+      } else if (result.type === "cancel" || result.type === "dismiss") {
+        return rejectWithValue("Login cancelled by user.");
+      } else {
+        return rejectWithValue("Login attempt failed.");
+      }
     }
-  },
-);
+  } catch (err: any) {
+    console.error("Google login failed:", err);
+    return rejectWithValue(err.message || "An unexpected error occurred during login.");
+  }
+});
 
-export const logoutUser = createAsyncThunk(
-  "session/logoutUser",
-  async (_, { rejectWithValue }) => {
-    try {
-      const { error } = await supabase.auth.signOut();
-      if (error) throw error;
-      return true;
-    } catch (error: any) {
-      return rejectWithValue(error.message || "Logout failed");
+export const logoutUser = createAsyncThunk<
+  void,
+  void,
+  { rejectValue: string }
+>("session/logoutUser", async (_, { rejectWithValue }) => {
+  try {
+    const { error } = await supabase.auth.signOut();
+    if (error) throw error;
+  } catch (error: any) {
+    console.error("Logout failed:", error);
+    return rejectWithValue(error.message || "Logout failed");
+  }
+});
+
+export const fetchCurrentSession = createAsyncThunk<
+  { session: Session | null; source?: "init" | "refresh" | "token_refresh" },
+  FetchArgs,
+  { rejectValue: string; state: RootState }
+>("session/fetchCurrentSession", async (args = {}, { rejectWithValue }) => {
+  try {
+    const { data, error } = await supabase.auth.getSession();
+    if (error) return rejectWithValue(error.message);
+    return { session: data.session, source: args.source };
+  } catch (err: any) {
+    return rejectWithValue(err.message);
+  }
+});
+
+export const initializeAuthListener = createAsyncThunk<
+  () => void,
+  void,
+  { dispatch: AppDispatch }
+>("session/initializeAuthListener", async (_, { dispatch }) => {
+  // Step 1: Get current session from Supabase IMMEDIATELY
+  // This helps to combat race conditions with persisted state rehydration.
+  console.log("Kiosk: Initializing auth listener, first fetching current session...");
+  try {
+    const { data: initialSessionData, error: initialSessionError } = await supabase.auth.getSession();
+    if (initialSessionError) {
+      console.error("Kiosk: Error fetching initial session:", initialSessionError.message);
+      dispatch(clearSessionData()); 
+    } else {
+      console.log("Kiosk: Initial session fetched:", initialSessionData.session ? "Exists" : "Null");
+      if (initialSessionData.session) {
+        dispatch(setSessionData(initialSessionData.session));
+        // If session exists, trigger franchise ID fetch via fetchCurrentSession for middleware.
+        dispatch(fetchCurrentSession({ source: "init" })); 
+      } else {
+        dispatch(clearSessionData());
+      }
     }
-  },
-);
+  } catch (e: any) {
+    console.error("Kiosk: Critical error during initial session fetch:", e.message);
+    dispatch(clearSessionData()); 
+  }
 
-export const fetchCurrentSession = createAsyncThunk(
-  "session/fetchCurrentSession",
-  async (args: FetchArgs = {}, { rejectWithValue }) => {
-    try {
-      const { data, error } = await supabase.auth.getSession();
-      if (error) return rejectWithValue(error.message);
-      if (!data.session) return rejectWithValue("No session found");
-
-      return { session: data.session, source: args.source };
-    } catch (err: any) {
-      return rejectWithValue(err.message);
-    }
-  },
-);
-
-export const sessionListener = createAsyncThunk(
-  "session/sessionListener",
-  async (_, { dispatch }) => {
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange(async (event, session) => {
-      console.log("Auth event:", event);
-
+  // Step 2: Set up the onAuthStateChange listener for ongoing changes
+  console.log("Kiosk: Setting up onAuthStateChange listener.");
+  const { data: { subscription } } = supabase.auth.onAuthStateChange(
+    async (event: AuthChangeEvent, session: Session | null) => {
+      console.log(`Kiosk Auth Event: ${event}`, session ? "Session" : "No Session");
       switch (event) {
+        case "INITIAL_SESSION":
+          if (session) {
+             console.log("Kiosk: INITIAL_SESSION event with session, ensuring state consistency.");
+             dispatch(setSessionData(session));
+          } else {
+            console.log("Kiosk: INITIAL_SESSION event with no session.");
+             dispatch(clearSessionData()); 
+          }
+          break;
         case "SIGNED_IN":
+          console.log("Kiosk: SIGNED_IN event.");
           dispatch(setSessionData(session));
           dispatch(fetchCurrentSession({ source: "init" }));
           break;
+        case "SIGNED_OUT":
+          console.log("Kiosk: SIGNED_OUT event.");
+          dispatch(clearSessionData());
+          break;
         case "TOKEN_REFRESHED":
-          console.log("Token refreshed, updating session");
+          console.log("Kiosk: TOKEN_REFRESHED event.");
           dispatch(setSessionData(session));
           dispatch(fetchCurrentSession({ source: "token_refresh" }));
           break;
-        case "SIGNED_OUT":
-          dispatch(clearSessionData());
+        case "USER_UPDATED":
+           console.log("Kiosk: USER_UPDATED event.");
+           if (session) {
+             dispatch(setSessionData(session));
+           }
+           break;
+        case "PASSWORD_RECOVERY":
+          console.log("Kiosk: PASSWORD_RECOVERY event.");
           break;
         default:
-          // For other events, just update the session data
-          dispatch(setSessionData(session));
+          console.log(`Kiosk Auth Event (Unhandled): ${event}`);
           break;
       }
-    });
-
-    return () => {
-      subscription.unsubscribe();
-    };
-  },
-);
-
-export const pingServer = createAsyncThunk(
-  "session/ping",
-  async (_, { rejectWithValue }) => {
-    try {
-      const { data, error } = await supabase
-        .from("connection_test")
-        .select("*")
-        .eq("id", 1)
-        .single();
-      if (error) {
-        return rejectWithValue(error);
-      }
-      return data;
-    } catch (err) {
-      return rejectWithValue(err);
     }
-  },
-);
+  );
+
+  return () => {
+    if (subscription) {
+      console.log("Kiosk: Unsubscribing from auth state changes.");
+      subscription.unsubscribe();
+    }
+  };
+});
 
 const sessionSlice = createSlice({
   name: "session",
   initialState,
   reducers: {
-    setSessionData: (state, action: PayloadAction<any | null>) => {
+    setSessionData: (state, action: PayloadAction<Session | null>) => {
       state.currentSession = action.payload;
       if (action.payload) {
         state.loginStatus = "logged_in";
+        state.displayMainContent = true;
+      } else {
+        state.loginStatus = "logged_out";
+        state.displayMainContent = false;
+        state.currentSession = null;
+        state.franchiseId = null;
       }
     },
     setDisplayMainContent: (state, action: PayloadAction<boolean>) => {
@@ -225,59 +255,70 @@ const sessionSlice = createSlice({
     clearSessionData: (state) => {
       state.currentSession = null;
       state.loginStatus = "logged_out";
+      state.displayMainContent = false;
       state.isRefreshing = false;
+      state.franchiseId = null;
     },
+    setFranchiseId: (state, action: PayloadAction<number | null>) => {
+      state.franchiseId = action.payload;
+    }
   },
   extraReducers: (builder) => {
     builder
-      .addCase(fetchCurrentSession.pending, (state, action) => {
-        // Only set to null if this isn't a token refresh
-        const source = action.meta.arg?.source;
-        if (source === "token_refresh") {
-          state.isRefreshing = true;
-        } else if (!state.currentSession) {
-          // Only clear if no existing session
-          state.currentSession = null;
+      .addCase(loginWithGoogle.pending, (state) => {
+        state.loginStatus = "pending";
+      })
+      .addCase(loginWithGoogle.fulfilled, (state, action) => {
+        if (action.payload) {
+          state.currentSession = action.payload;
+          state.loginStatus = "logged_in";
+          state.displayMainContent = true;
         }
-      })
-      .addCase(fetchCurrentSession.fulfilled, (state, action) => {
-        state.currentSession = action.payload.session;
-        state.loginStatus = "logged_in";
-        state.isRefreshing = false;
-      })
-      .addCase(fetchCurrentSession.rejected, (state, action) => {
-        // Only clear session if this wasn't a token refresh attempt
-        const source = action.meta.arg?.source;
-        if (source !== "token_refresh") {
-          state.currentSession = null;
-          state.loginStatus = "logged_out";
-        }
-        state.isRefreshing = false;
-      })
-      .addCase(timeInitialized.fulfilled, (state, action) => {
-        state.timeInitialized = action.payload;
-      })
-      .addCase(timeInitialized.rejected, (state, action) => {
-        state.timeInitialized = 0;
-      })
-      .addCase(pingServer.fulfilled, (state, action) => {
-        state.serverConnected = true;
-      })
-      .addCase(pingServer.rejected, (state, action) => {
-        state.serverConnected = false;
       })
       .addCase(loginWithGoogle.rejected, (state, action) => {
         state.loginStatus = "failed";
+        console.error("Login failed:", action.payload);
       })
-      .addCase(loginWithGoogle.fulfilled, (state, action) => {
-        state.loginStatus = "logged_in";
+      .addCase(logoutUser.fulfilled, (state) => {
+        // Handled by onAuthStateChange SIGNED_OUT or direct reducer clearSessionData
       })
-      .addCase(logoutUser.fulfilled, (state, action) => {
-        state.loginStatus = "logged_out";
+      .addCase(logoutUser.rejected, (state, action) => {
+        console.error("Logout failed:", action.payload);
+      })
+      .addCase(fetchCurrentSession.pending, (state, action) => {
+        const source = action.meta.arg?.source;
+        if (source === "token_refresh") {
+          state.isRefreshing = true;
+        } else {
+          state.loginStatus = "pending";
+        }
+      })
+      .addCase(fetchCurrentSession.fulfilled, (state, action) => {
+        state.isRefreshing = false;
+        if (action.payload.session) {
+          state.currentSession = action.payload.session;
+          state.loginStatus = "logged_in";
+          state.displayMainContent = true;
+        } else {
+          state.currentSession = null;
+          state.loginStatus = "logged_out";
+          state.displayMainContent = false;
+        }
+      })
+      .addCase(fetchCurrentSession.rejected, (state, action) => {
+        state.isRefreshing = false;
+        state.loginStatus = "failed";
+        state.currentSession = null;
+        state.displayMainContent = false;
+        console.error("Fetch session rejected:", action.payload);
+      })
+      .addCase(timeInitialized.fulfilled, (state, action) => {
+        state.timeInitialized = action.payload;
       });
   },
 });
 
-export const { setSessionData, setDisplayMainContent, clearSessionData } =
+export const { setSessionData, setDisplayMainContent, clearSessionData, setFranchiseId } =
   sessionSlice.actions;
+
 export default sessionSlice.reducer;
