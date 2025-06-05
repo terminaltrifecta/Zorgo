@@ -1,0 +1,14 @@
+{
+  "name": "python-ml-api",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "./dev.sh",
+    "lint": "echo 'Linting Python app... (e.g., flake8 . or ruff check . --fix)'",
+    "format": "echo 'Formatting Python app... (e.g., black . or ruff format .)'",
+    "setup_nltk": "python -m nltk.downloader wordnet omw-1.4 stopwords punkt",
+    "process_data": "echo 'Remember to activate .venv first: source .venv/bin/activate && python -m ml.data_loader && python -m ml.embedding_generator'",
+    "build:docker": "docker build -t zorgo/python-ml-api:latest .",
+    "build": "echo 'No explicit build step other than Docker for Python app, run process_data manually if needed'"
+  }
+}

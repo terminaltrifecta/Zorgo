@@ -54,10 +54,6 @@ export const signOut = async () => {
   setLoading(false);
 };
 
-/**
- * Initializes the Supabase auth listener and loads the initial session.
- * This should be called once when the app mounts (e.g., in the root layout).
- */
 export const initializeAuthListener = () => {
   const { setSession, setLoading, setError, setInitialized, isInitialized } = useAuthStore.getState();
 

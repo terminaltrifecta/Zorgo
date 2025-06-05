@@ -1,0 +1,5 @@
+pip install -r requirements.txt
+chmod +x dev.sh #this makes your dev.sh file executable, which sets dev environment to work
+
+which you probably could just run:
+turbo run dev --filter=python-ml-api
