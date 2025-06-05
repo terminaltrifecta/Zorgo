@@ -12,10 +12,11 @@ import {
   FlatList,
   SafeAreaView,
   StatusBar,
+  // Alert, // Added for potential debugging of taps
 } from "react-native"
 import { LinearGradient } from "expo-linear-gradient"
 import { Ionicons } from "@expo/vector-icons"
-import { router } from "expo-router"
+import { router, useRouter } from "expo-router"
 
 // Redux Imports
 import { useAppDispatch, useAppSelector } from "../redux/store"
@@ -42,6 +43,11 @@ import type { MenuItemData, CategoryData, Modification } from "../interfaces"
 
 export default function ZorgoKiosk() {
   const dispatch = useAppDispatch();
+  const router = useRouter(); // Added for navigation
+
+  // Refs for tap gesture
+  const tapCount = useRef(0);
+  const lastTapTime = useRef(0);
 
   // Local UI state (searchTerm, activeCategory for sidebar, categoryPositions for scroll)
   const [activeCategoryName, setActiveCategoryName] = useState<string>("");
@@ -105,6 +111,22 @@ export default function ZorgoKiosk() {
     const position = categoryPositions.current[categoryName];
     if (position !== undefined && menuScrollRef.current) {
       menuScrollRef.current.scrollTo({ y: position, animated: true });
+    }
+  };
+
+  const handleLogoTap = () => {
+    const now = Date.now();
+    if (now - lastTapTime.current < 700) { // 700ms interval for rapid taps
+      tapCount.current += 1;
+    } else {
+      tapCount.current = 1; // Reset if tap is too slow
+    }
+    lastTapTime.current = now;
+
+    if (tapCount.current >= 10) {
+      tapCount.current = 0; // Reset count
+      // Alert.alert("Settings Access", "Navigating to settings page."); // For debugging
+      router.push('/main/settings'); // Navigate to settings page in main folder
     }
   };
 
@@ -196,7 +218,9 @@ export default function ZorgoKiosk() {
         <View className="flex-1 bg-white overflow-hidden shadow-2xl">
           {/* Header */}
           <View className="bg-black p-6 flex-row items-center justify-between">
-            <Text className="text-4xl font-bold text-white">Zorgo</Text>
+            <TouchableOpacity onPress={handleLogoTap}>
+              <Text className="text-4xl font-bold text-white">Zorgo</Text>
+            </TouchableOpacity>
             <View className="flex-1 max-w-lg mx-8">
               <View className="relative">
                 <Ionicons

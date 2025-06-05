@@ -5,6 +5,8 @@ import * as Linking from "expo-linking";
 import * as WebBrowser from "expo-web-browser";
 import { useAppDispatch } from "../redux/hooks";
 import { supabase } from "../supabase/supabase";
+import { store } from "../redux/store";
+import { fetchCurrentSession } from "../redux/slices/sessionSlice";
 
 export const authEvents = {
   authComplete: false,
@@ -116,52 +118,53 @@ export const webGoogleLogin = async (): Promise<any> => {
   });
 };
 
-// fetch available users from supabase
+// Fetch current user from Supabase
 export const fetchAvailableUsers = async () => {
   try {
-    const {
-      data: { user },
-      error,
-    } = await supabase.auth.getUser();
-
+    const { data: { user }, error } = await supabase.auth.getUser();
     if (error) {
-      console.error("Error fetching user after login:", error.message);
+      console.error("Kiosk: Error fetching user:", error.message);
       return null;
-    } else {
-      console.log("User fetched:", user);
-      authEvents.setAuthComplete(true);
-      console.log(user);
-      return user;
     }
+    console.log("Kiosk: User fetched:", user);
+    return user;
   } catch (error) {
-    console.error("Error re-fetching user:", error);
-    return null; // Return null to indicate no user or error
+    console.error("Kiosk: Error re-fetching user:", error);
+    return null;
   }
 };
 
+// Handle user logout
 export const handleLogout = async () => {
   const { error } = await supabase.auth.signOut();
   if (error) {
-    console.error("Error logging out:", error.message);
+    console.error("Kiosk: Error logging out:", error.message);
   } else {
-    console.log("User logged out successfully.");
+    console.log("Kiosk: User logged out successfully.");
   }
 };
 
+// Hook for handling deep linking for authentication
 export const useAuthDeepLinking = () => {
-  const fetchUserForDeepLink = fetchAvailableUsers; // Create a local reference to fetchUser
   useEffect(() => {
     const handleDeepLink = async (event: { url: string }) => {
       const url = new URL(event.url);
-      if (url.pathname === "/tabs") {
-        // Changed to /callback to match the route
-        // Handle session refresh when returning to app
-        await fetchUserForDeepLink(); // Use the local reference
+      // Check if the URL path is the expected callback path
+      // This path should match the one used in nativeRedirectTo in sessionSlice.tsx
+      if (url.pathname === "/authcallback" || url.searchParams.has("access_token")) { 
+        console.log("Kiosk: Deep link received for auth:", event.url);
+        // When a deep link is received, Supabase's onAuthStateChange should typically handle it.
+        // However, explicitly fetching the session can be a fallback or ensure faster UI update.
+        // It's important that the URL contains the session info (e.g., in the hash fragment)
+        // for Supabase client to pick it up after WebBrowser.openAuthSessionAsync.
+        store.dispatch(fetchCurrentSession({ source: "init" }));
       }
     };
 
-    const subscription = Linking.addEventListener("url", handleDeepLink); // Check if the app was launched from a deep link
+    // Listen for incoming deep links
+    const subscription = Linking.addEventListener("url", handleDeepLink);
 
+    // Check if the app was opened with a deep link
     Linking.getInitialURL().then((url) => {
       if (url) {
         handleDeepLink({ url });
@@ -171,5 +174,5 @@ export const useAuthDeepLinking = () => {
     return () => {
       subscription.remove();
     };
-  }, []); // Keep empty dependency array if only intended to run on mount and unmount
+  }, []);
 };
