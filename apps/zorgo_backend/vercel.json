@@ -1,6 +1,5 @@
 {
   "version": 2,
-  "buildCommand": "pnpm run build",
   "builds": [
     {
       "src": "dist/api/services/create-payment-intent/index.js",
