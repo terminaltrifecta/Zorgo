@@ -2,10 +2,6 @@
   "version": 2,
   "installCommand": "pnpm install",
   "buildCommand": "pnpm run build",
-  "functions": {
-    "dist/api/services/create-payment-intent/index.js": {},
-    "dist/api/services/connection-token/index.js": {}
-  },
   "rewrites": [
     {
       "source": "/create-payment-intent",
