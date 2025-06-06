@@ -532,6 +532,9 @@ importers:
       '@types/node':
         specifier: ^22.15.21
         version: 22.15.29
+      '@vercel/ncc':
+        specifier: ^0.38.3
+        version: 0.38.3
       '@zorgo/typescript-config':
         specifier: workspace:*
         version: link:../../packages/config/typescript-config
@@ -4120,6 +4123,10 @@ packages:
 
   '@vercel/error-utils@2.0.3':
     resolution: {integrity: sha512-CqC01WZxbLUxoiVdh9B/poPbNpY9U+tO1N9oWHwTl5YAZxcqXmmWJ8KNMFItJCUUWdY3J3xv8LvAuQv2KZ5YdQ==}
+
+  '@vercel/ncc@0.38.3':
+    resolution: {integrity: sha512-rnK6hJBS6mwc+Bkab+PGPs9OiS0i/3kdTO+CkI8V0/VrW3vmz7O2Pxjw/owOlmo6PKEIxRSeZKv/kuL9itnpYA==}
+    hasBin: true
 
   '@vercel/nft@0.29.2':
     resolution: {integrity: sha512-A/Si4mrTkQqJ6EXJKv5EYCDQ3NL6nJXxG8VGXePsaiQigsomHYQC9xSpX8qGk7AEZk4b1ssbYIqJ0ISQQ7bfcA==}
@@ -13974,6 +13981,8 @@ snapshots:
   '@vercel/build-utils@10.6.0': {}
 
   '@vercel/error-utils@2.0.3': {}
+
+  '@vercel/ncc@0.38.3': {}
 
   '@vercel/nft@0.29.2':
     dependencies:

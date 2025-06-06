@@ -4,10 +4,17 @@
   "description": "",
   "main": "index.ts",
   "scripts": {
-    "build": "tsc -p tsconfig.json",
+    "build": "pnpm run build:workspace && pnpm run build:functions",
+    "build:workspace": "cd ../../packages/utils && pnpm run build && cd ../../packages/shared && pnpm run build",
+    "build:functions": "pnpm run clean && pnpm run bundle:create-payment-intent && pnpm run bundle:connection-token",
+    "bundle:create-payment-intent": "ncc build api/services/create-payment-intent.ts -o dist/api/services/create-payment-intent",
+    "bundle:connection-token": "ncc build api/services/connection-token.ts -o dist/api/services/connection-token",
+    "clean": "rm -rf dist",
     "dev": "nodemon index.ts",
     "start": "node dist/index.js",
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "deploy:build": "pnpm run build && echo '✅ Build complete! Ready for Vercel deployment'",
+    "verify:bundles": "ls -la dist/api/services/ && echo 'Bundle sizes:' && du -h dist/api/services/*/index.js"
   },
   "keywords": [],
   "author": "",
@@ -26,6 +33,7 @@
     "@types/dotenv": "^8.2.3",
     "@types/express": "^5.0.2",
     "@types/node": "^22.15.21",
+    "@vercel/ncc": "^0.38.3",
     "@zorgo/typescript-config": "workspace:*",
     "nodemon": "^3.1.10",
     "ts-node": "^10.9.2",
