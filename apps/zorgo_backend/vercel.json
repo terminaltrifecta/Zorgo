@@ -1,32 +1,23 @@
 {
   "version": 2,
+  "installCommand": "pnpm install",
   "buildCommand": "pnpm run build",
-  "builds": [
-    {
-      "src": "dist/api/services/create-payment-intent/index.js",
-      "use": "@vercel/node"
+  "functions": {
+    "dist/api/services/create-payment-intent/index.js": {
+      "runtime": "@vercel/node"
     },
-    {
-      "src": "dist/api/services/connection-token/index.js",
-      "use": "@vercel/node"
+    "dist/api/services/connection-token/index.js": {
+      "runtime": "@vercel/node"
     }
-  ],
-  "routes": [
+  },
+  "rewrites": [
     {
-      "src": "/create-payment-intent",
-      "dest": "/dist/api/services/create-payment-intent/index.js"
+      "source": "/create-payment-intent",
+      "destination": "/dist/api/services/create-payment-intent"
     },
     {
-      "src": "/connection-token",
-      "dest": "/dist/api/services/connection-token/index.js"
-    },
-    {
-      "src": "/api/services/create-payment-intent",
-      "dest": "/dist/api/services/create-payment-intent/index.js"
-    },
-    {
-      "src": "/api/services/connection-token",
-      "dest": "/dist/api/services/connection-token/index.js"
+      "source": "/connection-token",
+      "destination": "/dist/api/services/connection-token"
     }
   ]
 }
