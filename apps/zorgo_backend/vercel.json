@@ -3,12 +3,8 @@
   "installCommand": "pnpm install",
   "buildCommand": "pnpm run build",
   "functions": {
-    "dist/api/services/create-payment-intent/index.js": {
-      "runtime": "@vercel/node"
-    },
-    "dist/api/services/connection-token/index.js": {
-      "runtime": "@vercel/node"
-    }
+    "dist/api/services/create-payment-intent/index.js": {},
+    "dist/api/services/connection-token/index.js": {}
   },
   "rewrites": [
     {
