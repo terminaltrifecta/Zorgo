@@ -1,0 +1,153 @@
+
+
+> zorgo_app@0.9.7 build /Users/gio/Documents/Code/Zorgo/apps/zorgo_app
+> cd android && ./gradlew assembleDebug -x lint
+
+
+
+[2A[1m<[0;1m-------------> 0% INITIALIZING [110ms][m[39D[1B[1m> Evaluating settings > :gradle-plugin[m[38D[1B[2A[1m<[0;1m-------------> 0% INITIALIZING [210ms][m[39D[1B[1m> Evaluating settings[m[0K[21D[1B[2A[1m<[0;1m-------------> 0% INITIALIZING [310ms][m[39D[2B[2A[1m<[0;1m-------------> 0% INITIALIZING [410ms][m[39D[2B[2A[1m<[0;1m-------------> 0% CONFIGURING [510ms][m[0K[38D[1B[1m> root project > :app[m[21D[1B[2A[1m<[0;1m-------------> 0% CONFIGURING [610ms][m[38D[2B[2A[1m<[0;1m-------------> 3% CONFIGURING [710ms][m[38D[1B[1m> root project[m[0K[14D[1B[2A[1m<[0;1m-------------> 3% CONFIGURING [809ms][m[38D[2B[2A[1m<[0;1m-------------> 3% CONFIGURING [909ms][m[38D[2B[2A[1m<[0;1m-------------> 3% CONFIGURING [1s][m[0K[35D[2B[2A[1m<[0;1m-------------> 3% CONFIGURING [2s][m[35D[2B[2A[1m<[0;1m-------------> 6% CONFIGURING [2s][m[35D[1B[1m> :expo[m[0K[7D[1B[2A[0K
+[1m> Configure project :expo-application[m
+WARNING: Using flatDir should be avoided because it doesn't support any meta-data formats.
+
+[1m> Configure project :expo-asset[m
+WARNING: Using flatDir should be avoided because it doesn't support any meta-data formats.
+
+[1m> Configure project :expo-av[m
+WARNING: Using flatDir should be avoided because it doesn't support any meta-data formats.
+
+[1m> Configure project :expo-blur[m
+WARNING: Using flatDir should be avoided because it doesn't support any meta-data formats.
+[0K
+[0K
+[2A[1m<[0;32;1m==[0;39;1m-----------> 18% CONFIGURING [2s][m[36D[1B[1m> :expo > :expo-constants[m[25D[1B[2A[0K
+[1m> Configure project :expo-constants[m
+WARNING: Using flatDir should be avoided because it doesn't support any meta-data formats.
+
+[1m> Configure project :expo-crypto[m
+WARNING: Using flatDir should be avoided because it doesn't support any meta-data formats.
+
+[1m> Configure project :expo-file-system[m
+WARNING: Using flatDir should be avoided because it doesn't support any meta-data formats.
+
+[1m> Configure project :expo-font[m
+WARNING: Using flatDir should be avoided because it doesn't support any meta-data formats.
+
+[1m> Configure project :expo-haptics[m
+WARNING: Using flatDir should be avoided because it doesn't support any meta-data formats.
+
+[1m> Configure project :expo-keep-awake[m
+WARNING: Using flatDir should be avoided because it doesn't support any meta-data formats.
+
+[1m> Configure project :expo-linear-gradient[m
+WARNING: Using flatDir should be avoided because it doesn't support any meta-data formats.
+
+[1m> Configure project :expo-linking[m
+WARNING: Using flatDir should be avoided because it doesn't support any meta-data formats.
+[0K
+[0K
+[2A[1m<[0;32;1m=====[0;39;1m--------> 42% CONFIGURING [2s][m[36D[1B[1m> :expo > :expo-modules-core[m[28D[1B[2A[0K
+[1m> Configure project :expo-modules-core[m
+WARNING: Using flatDir should be avoided because it doesn't support any meta-data formats.
+
+[1m> Configure project :expo-navigation-bar[m
+WARNING: Using flatDir should be avoided because it doesn't support any meta-data formats.
+
+[1m> Configure project :expo-secure-store[m
+WARNING: Using flatDir should be avoided because it doesn't support any meta-data formats.
+
+[1m> Configure project :expo-splash-screen[m
+WARNING: Using flatDir should be avoided because it doesn't support any meta-data formats.
+
+[1m> Configure project :expo-web-browser[m
+WARNING: Using flatDir should be avoided because it doesn't support any meta-data formats.
+
+[1m> Configure project :expo[m
+
+Using expo modules
+  - [32mexpo-application[0m (6.0.2)
+  - [32mexpo-asset[0m (11.0.5)
+  - [32mexpo-av[0m (15.0.2)
+  - [32mexpo-blur[0m (14.0.3)
+  - [32mexpo-constants[0m (17.0.8)
+  - [32mexpo-crypto[0m (14.0.2)
+  - [32mexpo-file-system[0m (18.0.12)
+  - [32mexpo-font[0m (13.0.4)
+  - [32mexpo-haptics[0m (14.0.1)
+  - [32mexpo-keep-awake[0m (14.0.3)
+  - [32mexpo-linear-gradient[0m (14.0.2)
+  - [32mexpo-linking[0m (7.0.5)
+  - [32mexpo-modules-core[0m (2.2.3)
+  - [32mexpo-navigation-bar[0m (4.0.9)
+  - [32mexpo-secure-store[0m (14.0.1)
+  - [32mexpo-splash-screen[0m (0.29.24)
+  - [32mexpo-web-browser[0m (14.0.2)
+
+WARNING: Using flatDir should be avoided because it doesn't support any meta-data formats.
+
+[1m> Configure project :react-native-async-storage_async-storage[m
+WARNING: Using flatDir should be avoided because it doesn't support any meta-data formats.
+[0K
+[0K
+[2A[1m<[0;32;1m========[0;39;1m-----> 63% CONFIGURING [2s][m[36D[1B[1m> :react-native-community_datetimepicker[m[40D[1B[2A[0K
+[1m> Configure project :react-native-community_datetimepicker[m
+WARNING: Using flatDir should be avoided because it doesn't support any meta-data formats.
+
+[1m> Configure project :react-native-community_netinfo[m
+WARNING: Using flatDir should be avoided because it doesn't support any meta-data formats.
+
+[1m> Configure project :react-native-community_slider[m
+WARNING: Using flatDir should be avoided because it doesn't support any meta-data formats.
+[0K
+[0K
+[2A[1m<[0;32;1m=========[0;39;1m----> 72% CONFIGURING [2s][m[36D[1B[1m> :react-native-gesture-handler[m[31D[1B[2A[0K
+[1m> Configure project :react-native-gesture-handler[m
+WARNING: Using flatDir should be avoided because it doesn't support any meta-data formats.
+
+[1m> Configure project :react-native-masked-view_masked-view[m
+WARNING: Using flatDir should be avoided because it doesn't support any meta-data formats.
+
+[1m> Configure project :react-native-picker_picker[m
+WARNING: Using flatDir should be avoided because it doesn't support any meta-data formats.
+[0K
+[0K
+[2A[1m<[0;32;1m==========[0;39;1m---> 81% CONFIGURING [2s][m[36D[1B[1m> :react-native-reanimated[m[26D[1B[2A[0K
+[1m> Configure project :react-native-reanimated[m
+Android gradle plugin: 8.6.0
+Gradle: 8.10.2
+WARNING: Using flatDir should be avoided because it doesn't support any meta-data formats.
+[0K
+[0K
+[2A[1m<[0;32;1m===========[0;39;1m--> 84% CONFIGURING [2s][m[36D[1B[1m> :react-native-safe-area-context[m[33D[1B[2A[0K
+[1m> Configure project :react-native-safe-area-context[m
+WARNING: Using flatDir should be avoided because it doesn't support any meta-data formats.
+[0K
+[0K
+[2A[1m<[0;32;1m===========[0;39;1m--> 87% CONFIGURING [2s][m[36D[1B[1m> :react-native-screens[m[23D[1B[2A[0K
+[1m> Configure project :react-native-screens[m
+WARNING: Using flatDir should be avoided because it doesn't support any meta-data formats.
+
+[1m> Configure project :react-native-star-io10[m
+WARNING: Using flatDir should be avoided because it doesn't support any meta-data formats.
+WARNING: Using flatDir2 should be avoided because it doesn't support any meta-data formats.
+[0K
+[0K
+[2A[1m<[0;32;1m============[0;39;1m-> 93% CONFIGURING [2s][m[36D[1B[1m> :react-native-svg[m[19D[1B[2A[0K
+[1m> Configure project :react-native-svg[m
+WARNING: Using flatDir should be avoided because it doesn't support any meta-data formats.
+
+[1m> Configure project :react-native-view-shot[m
+WARNING: Using flatDir should be avoided because it doesn't support any meta-data formats.
+[0K
+[0K
+[2A[1m<[0;32;1m=============[0;39;1m> 100% CONFIGURING [3s][m[37D[1B[1m> Resolve dependencies of :app:debugCompileClasspath[m[52D[1B[1A[1m> Resolve dependencies of :expo:androidJdkImage[m[0K[47D[1B[1A[1m> Resolve dependencies of :react-native-screens:debugCompileClasspath[m[69D[1B[2A[1m<[0;1m-------------> 1% EXECUTING [3s][m[0K[33D[1B[1m> :expo-constants:createExpoConfig[m[0K[34D[1B[2A[0K
+[1m> Task :expo-constants:createExpoConfig[m
+The NODE_ENV environment variable is required but was not specified. Ensure the project is bundled with Expo CLI or NODE_ENV is set.
+Proceeding without mode-specific .env
+[0K
+[0K
+[2A[1m<[0;32;1m=[0;39;1m------------> 8% EXECUTING [3s][m[33D[1B[1m> :app:checkDebugAarMetadata > Resolve files of configuration ':app:debugRuntimeClasspath'[m[90D[1B[2A[1m<[0;32;1m===[0;39;1m----------> 26% EXECUTING [3s][m[34D[1B[1m> :expo-modules-core:compileDebugKotlin[m[0K[39D[1B[2A[1m<[0;32;1m====[0;39;1m---------> 32% EXECUTING [3s][m[34D[1B[1m> :expo:compileDebugKotlin[m[0K[26D[1B[2A[1m<[0;32;1m=======[0;39;1m------> 54% EXECUTING [3s][m[34D[1B[1m> :app:mergeDebugGlobalSynthetics > Resolve files of configuration ':app:debugRuntimeClasspath'[m[95D[1B[2A[1m<[0;32;1m========[0;39;1m-----> 65% EXECUTING [3s][m[34D[1B[1m> :react-native-reanimated:buildCMakeDebug[armeabi-v7a][m[0K[55D[1B[2A[1m<[0;32;1m========[0;39;1m-----> 66% EXECUTING [3s][m[34D[1B[1m> :app:buildCMakeDebug[armeabi-v7a][m[0K[35D[1B[2A[1m<[0;32;1m========[0;39;1m-----> 67% EXECUTING [4s][m[34D[1B[1m> :expo-av:buildCMakeDebug[x86_64][m[0K[34D[1B[2A[1m<[0;32;1m=========[0;39;1m----> 72% EXECUTING [4s][m[34D[1B[1m> :react-native-gesture-handler:buildCMakeDebug[x86][m[52D[1B[2A[1m<[0;32;1m===========[0;39;1m--> 86% EXECUTING [4s][m[34D[1B[1m> :expo-navigation-bar:mergeDebugGeneratedProguardFiles[m[55D[1B[2A[0K
+[32;1mBUILD SUCCESSFUL[0;39m in 4s[0K
+1103 actionable tasks: 76 executed, 1027 up-to-date
+[0K
+[0K
+[2A[1m<[0;1m-------------> 0% WAITING[m[26D[1B[1m> :expo-navigation-bar:mergeDebugGeneratedProguardFiles[m[55D[1B[2A[2K[1B[2K[1A[0m[?12l[?25h
