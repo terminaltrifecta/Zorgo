@@ -16,7 +16,6 @@
     "@supabase/supabase-js": "^2.0.0",
     "@vercel/node": "^5.1.16",
     "@zorgo/shared": "workspace:*",
-    "@zorgo/utils": "workspace:*",
     "dotenv": "^16.5.0",
     "express": "^5.1.0",
     "micro": "^10.0.1",

@@ -507,9 +507,6 @@ importers:
       '@zorgo/shared':
         specifier: workspace:*
         version: link:../../packages/shared
-      '@zorgo/utils':
-        specifier: workspace:*
-        version: link:../../packages/utils
       dotenv:
         specifier: ^16.5.0
         version: 16.5.0

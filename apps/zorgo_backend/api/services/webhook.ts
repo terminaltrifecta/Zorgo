@@ -6,9 +6,9 @@ import {
   getCustomer,
   fetchAndFormatCart,
   sendCartData,
-} from "@zorgo/utils";
+  supabase,
+} from "../../lib";
 import type { CustomerData, PostData } from "@zorgo/shared";
-import { supabase } from "../../lib/supabaseClient";
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);
 const endpointSecret = process.env.WEBHOOK_SECRET!;
