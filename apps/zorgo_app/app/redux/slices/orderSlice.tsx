@@ -8,11 +8,17 @@ import { supabase } from "@/app/supabase/supabase";
 interface OrderState {
   oldOrders: Order[];
   newOrders: Order[];
+  subscriptionStatus: "idle" | "connected" | "error";
+  subscriptionError: string | null;
+  reconnectAttempts: number;
 }
 
 const initialState: OrderState = {
   oldOrders: [],
   newOrders: [],
+  subscriptionStatus: "idle",
+  subscriptionError: null,
+  reconnectAttempts: 0,
 };
 
 export const fetchPastOrdersThunk = createAsyncThunk(
@@ -28,8 +34,37 @@ export const fetchPastOrdersThunk = createAsyncThunk(
       });
 
       dispatch(setOldOrders(orders));
-    } catch {
-      console.error("Error fetching order IDs");
+    } catch (error) {
+      console.error("Error fetching past orders:", error);
+    }
+  }
+);
+
+// Fetch current/active orders (status_id = 1)
+export const fetchCurrentOrdersThunk = createAsyncThunk(
+  "orders/fetchCurrentOrders",
+  async (_, { dispatch, getState }) => {
+    try {
+      const state = getState() as RootState;
+      const selected_location = state.restaurant.SelectedLocation?.location_id;
+
+      if (!selected_location) {
+        throw new Error("No location selected");
+      }
+
+      console.log(`Fetching current orders for location: ${selected_location}`);
+
+      const orders = await fetchOrderObjects({
+        status_id: 1, // Active orders
+        location_id: selected_location,
+      });
+
+      console.log(`Found ${orders.length} current orders`);
+      dispatch(setNewOrders(orders));
+      return orders;
+    } catch (error) {
+      console.error("Error fetching current orders:", error);
+      throw error;
     }
   }
 );
@@ -53,35 +88,90 @@ export const setOrderStatus = createAsyncThunk(
   }
 );
 
+// Auto-reconnect thunk (attempts reconnection with backoff)
+export const attemptReconnectThunk = createAsyncThunk(
+  "orders/attemptReconnect",
+  async (_, { dispatch, getState }) => {
+    const state = getState() as RootState;
+    const { reconnectAttempts } = state.orders;
+
+    const maxAttempts = 3;
+    if (reconnectAttempts >= maxAttempts) {
+      console.log(`Max reconnection attempts (${maxAttempts}) reached`);
+      return;
+    }
+
+    const delayMs = Math.min(1000 * Math.pow(2, reconnectAttempts), 10000); // Exponential backoff, max 10s
+    console.log(
+      `Attempting reconnection in ${delayMs}ms (attempt ${reconnectAttempts + 1}/${maxAttempts})`
+    );
+
+    setTimeout(() => {
+      dispatch(startSupabaseSubscriptionThunk());
+    }, delayMs);
+  }
+);
+
+// Simplified subscription thunk
 export const startSupabaseSubscriptionThunk = createAsyncThunk(
   "orders/startSupabaseSubscription",
   async (_, { dispatch, getState }) => {
     try {
-      console.log("subscription started");
       const state = getState() as RootState;
       const selected_location = state.restaurant.SelectedLocation?.location_id;
 
+      if (!selected_location) {
+        throw new Error("No location selected for subscription");
+      }
+
+      console.log(
+        `Starting Supabase subscription for location: ${selected_location}`
+      );
+
       const orderSubscription: RealtimeChannel = supabase
-        .channel("orders")
+        .channel(`orders-${selected_location}`)
         .on(
           "postgres_changes",
           {
             event: "INSERT",
             schema: "public",
             table: "orders",
-            filter: `location_id=eq.${selected_location}`, //listens for new orders
+            filter: `location_id=eq.${selected_location}`,
           },
           async (payload) => {
+            console.log("New order received:", payload.new.order_id);
             const newOrderId = payload.new.order_id;
             if (newOrderId) {
-              const newOrder = await fetchSingleOrder(newOrderId);
-              dispatch(addNewOrder(newOrder));
+              try {
+                const newOrder = await fetchSingleOrder(newOrderId);
+                if (newOrder.length > 0) {
+                  dispatch(addNewOrder(newOrder));
+                  console.log(`Added new order ${newOrderId} to state`);
+                }
+              } catch (error) {
+                console.error(`Error fetching new order ${newOrderId}:`, error);
+              }
             }
           }
         )
-        .subscribe();
-    } catch (err) {
-      console.error("Subscription error", err);
+        .subscribe((status) => {
+          if (status === "SUBSCRIBED") {
+            dispatch(setSubscriptionStatus("connected"));
+            dispatch(clearSubscriptionError());
+            dispatch(resetReconnectAttempts());
+          } else if (status === "CHANNEL_ERROR") {
+            dispatch(setSubscriptionStatus("error"));
+            dispatch(setSubscriptionError("Subscription failed"));
+            dispatch(attemptReconnectThunk());
+          }
+        });
+
+      return { success: true }; // Return serializable object instead
+    } catch (err: any) {
+      console.error("Subscription error:", err);
+      dispatch(setSubscriptionStatus("error"));
+      dispatch(setSubscriptionError(err.message));
+      throw err;
     }
   }
 );
@@ -130,23 +220,66 @@ const orderSlice = createSlice({
         order.order_status_id = action.payload.status_id;
       }
     },
+
+    setSubscriptionStatus: (
+      state,
+      action: PayloadAction<"idle" | "connected" | "error">
+    ) => {
+      state.subscriptionStatus = action.payload;
+    },
+
+    setSubscriptionError: (state, action: PayloadAction<string | null>) => {
+      state.subscriptionError = action.payload;
+    },
+
+    clearSubscriptionError: (state) => {
+      state.subscriptionError = null;
+    },
+
+    incrementReconnectAttempts: (state) => {
+      state.reconnectAttempts += 1;
+    },
+
+    resetReconnectAttempts: (state) => {
+      state.reconnectAttempts = 0;
+    },
   },
   extraReducers: (builder) => {
-    builder.addCase(setOrderStatus.fulfilled, (state, action) => {
-      const { orderId, status } = action.payload;
-      const index = state.newOrders.findIndex(
-        (order) => order.order_id === orderId
-      );
-      if (index !== -1) {
-        const [completedOrder] = state.newOrders.splice(index, 1);
-        completedOrder.order_status_id = status;
-        state.oldOrders.push(completedOrder);
-      }
-    });
+    builder
+      .addCase(setOrderStatus.fulfilled, (state, action) => {
+        const { orderId, status } = action.payload;
+        const index = state.newOrders.findIndex(
+          (order) => order.order_id === orderId
+        );
+        if (index !== -1) {
+          const [completedOrder] = state.newOrders.splice(index, 1);
+          completedOrder.order_status_id = status;
+          state.oldOrders.push(completedOrder);
+        }
+      })
+      .addCase(fetchCurrentOrdersThunk.rejected, (state, action) => {
+        console.error("Failed to fetch current orders:", action.error.message);
+      })
+      .addCase(startSupabaseSubscriptionThunk.rejected, (state, action) => {
+        state.subscriptionStatus = "error";
+        state.subscriptionError = action.error.message || "Subscription failed";
+        state.reconnectAttempts += 1;
+      })
+      .addCase(attemptReconnectThunk.fulfilled, (state) => {
+        // Reconnect attempt initiated
+      });
   },
 });
 
-export const { addNewOrder, setOldOrders, updateOrderStatus, setNewOrders } =
-  orderSlice.actions;
+export const {
+  addNewOrder,
+  setOldOrders,
+  updateOrderStatus,
+  setNewOrders,
+  setSubscriptionStatus,
+  setSubscriptionError,
+  clearSubscriptionError,
+  resetReconnectAttempts,
+} = orderSlice.actions;
 
 export default orderSlice.reducer;

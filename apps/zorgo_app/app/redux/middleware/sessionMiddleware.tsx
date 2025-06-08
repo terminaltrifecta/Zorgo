@@ -11,7 +11,9 @@ import {
 import { discoverPrintersThunk } from "../slices/printSlice";
 import {
   fetchPastOrdersThunk,
+  fetchCurrentOrdersThunk,
   startSupabaseSubscriptionThunk,
+  attemptReconnectThunk,
 } from "../slices/orderSlice";
 import {
   fetchMenuItems,
@@ -43,6 +45,7 @@ const sessionRedirectMiddleware =
     if (action.type === "restaurant/selectLocation") {
       store.dispatch(setDisplayMainContent(true));
       store.dispatch(fetchPastOrdersThunk());
+      store.dispatch(fetchCurrentOrdersThunk()); // Fetch initial new/active orders
       store.dispatch(fetchMenuItems());
 
       store.dispatch(fetchCategories());
@@ -68,6 +71,15 @@ const sessionRedirectMiddleware =
 
     if (action.type === "printer/discoverPrinters/fulfilled") {
       store.dispatch(selectPrinterThunk(store.printer.availablePrinters[0]));
+    }
+
+    // Auto-reconnect when subscription status becomes 'error'
+    if (
+      action.type === "orders/setSubscriptionStatus" &&
+      action.payload === "error"
+    ) {
+      console.log("Subscription error detected, attempting reconnection...");
+      store.dispatch(attemptReconnectThunk());
     }
   };
 
