@@ -33,7 +33,7 @@ const SettingsScreen = () => {
   };
 
   return (
-    <SafeAreaView edges={["left", "right"]} className="flex-1">
+    <SafeAreaView className="flex-1 bg-white">
       <Text className="bg-purple-600 text-white font-bold text-3xl text-center p-8">
         Select Location
       </Text>
@@ -55,7 +55,7 @@ const SettingsScreen = () => {
                 <TouchableOpacity
                   onPress={() => {
                     handleLocationSelect(item);
-                    router.push("../main/orders");
+                    router.replace("../main/orders");
                   }}
                 >
                   <View className="rounded-lg justify-between items-center flex flex-row bg-purple-600 p-4">

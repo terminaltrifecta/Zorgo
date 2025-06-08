@@ -58,7 +58,7 @@ const Sidebar: React.FC<SidebarProps> = ({
       Animated.timing(animatedValue, {
         toValue: activeIndex * measuredItemHeight,
         duration: 300,
-        easing: Easing.elastic(0.2),
+        easing: Easing.ease,
         useNativeDriver: true,
       }).start();
     }
@@ -122,7 +122,7 @@ const Sidebar: React.FC<SidebarProps> = ({
   ];
 
   return (
-    <View className="flex h-full w-64 flex-col justify-between bg-black">
+    <View className="flex h-full w-full flex-col justify-between bg-black">
       <View className="w-full">
         <Text className="p-6 mt-4 text-4xl font-extrabold text-white">
           Zorgo
