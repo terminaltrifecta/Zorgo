@@ -132,9 +132,6 @@ importers:
       '@zorgo/ui':
         specifier: workspace:*
         version: link:../../../packages/ui
-      '@zorgo/utils':
-        specifier: workspace:*
-        version: link:../../../packages/utils
       bootstrap:
         specifier: ^5.3.3
         version: 5.3.6(@popperjs/core@2.11.8)

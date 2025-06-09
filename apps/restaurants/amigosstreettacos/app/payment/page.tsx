@@ -80,6 +80,7 @@ export default function PaymentPage() {
         return res.json();
       })
       .then((data) => {
+        console.log("data", data);
         if (isMounted && data.clientSecret) {
           setClientSecret(data.clientSecret);
         }

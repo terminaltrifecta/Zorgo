@@ -8,13 +8,12 @@ import CartItem from "../components/Cart/CartItem";
 import { OrderedItemData } from "../interfaces";
 import Dropdown from "../components/Dropdown";
 import Link from "next/link";
-import { isClosed } from "../utils/menuUtils";
+import { isClosed, validatePromoCode } from "../utils/menuUtils";
 import LastMinuteAddOnsModal from "../components/LastMinuteAddOnsModal";
 import { ChevronsDown } from "lucide-react";
 import PromoCode from "../components/PromoCode";
 import { setSelectedPromotion } from "@/slices/promotionSlice";
 import Button from "../components/Button";
-import { validatePromoCode } from "@zorgo/utils";
 import { supabase } from "../supabase";
 
 export default function Cart() {
@@ -71,7 +70,7 @@ export default function Cart() {
     if (selectedPromotion) {
       return;
     }
-    const result = await validatePromoCode(supabase, promocode, 1);
+    const result = await validatePromoCode(promocode, 1);
     console.log("result", result);
     if (result.valid) {
       dispatch(setSelectedPromotion(result.promotion));

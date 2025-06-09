@@ -49,17 +49,19 @@ export async function createPaymentIntent(
         payment_type: paymentType,
       },
       automatic_payment_methods: { enabled: true },
-      transfer_data: {
-        destination: stripeAccountId,
-      },
     };
 
     if (applicationFeeAmount > 0) {
       paymentIntentParams.application_fee_amount = applicationFeeAmount;
     }
 
-    const paymentIntent =
-      await stripe.paymentIntents.create(paymentIntentParams);
+    // Create PaymentIntent directly on the connected account for application fees
+    const paymentIntent = await stripe.paymentIntents.create(
+      paymentIntentParams,
+      {
+        stripeAccount: stripeAccountId,
+      }
+    );
 
     console.log("PaymentIntent created successfully:", paymentIntent.id);
     return paymentIntent;

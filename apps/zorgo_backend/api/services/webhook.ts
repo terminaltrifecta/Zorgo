@@ -92,7 +92,7 @@ async function handlePaymentIntentSucceeded(event: Stripe.Event) {
 
 async function handleChargeSucceeded(event: Stripe.Event) {
   const charge = event.data.object as Stripe.Charge;
-  console.log("Charge succeeded:", charge.id, "Amount:", charge.amount);
+  console.log("Charge succeeded:", charge.id, "Amount:", charge.amount, "Application Fee:", charge.application_fee);
 
   try {
     if (!charge.billing_details || !charge.billing_details.name) {

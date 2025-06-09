@@ -15,13 +15,13 @@ import {
   ModificationData,
   OrderedItemData,
   PopularityItem,
+  PromotionData,
 } from "../interfaces";
 import { formatInTimeZone } from "date-fns-tz";
 import { useSelector, useDispatch } from "react-redux";
 import { RootState } from "@/lib/store";
 import { isAfter, isBefore, isEqual, subMinutes } from "date-fns";
 import { setLocations, LocationState } from "@/slices/locationSlice";
-import { validatePromoCode } from "@zorgo/utils";
 
 export async function initializeMenu(dispatch: Dispatch) {
   try {
@@ -232,7 +232,6 @@ export async function calculateCartPrice(
     if (promoCode) {
       // Fetch the promotion record from the promotions table
       const { valid, promotion, message } = await validatePromoCode(
-        supabase,
         promoCode,
         1
       );
@@ -326,4 +325,60 @@ export function isClosed(
   const isBeforeClose = isBefore(dateInEst, closeTime);
 
   return !(isAfterOpen && isBeforeClose);
+}
+
+export async function validatePromoCode(
+  promoCode: string,
+  franchiseId: number,
+  locationId?: number,
+  itemIds?: number[]
+) {
+  if (!promoCode) {
+    return { valid: false, promotion: undefined };
+  }
+
+  const currentDate = new Date().toISOString();
+
+  const { data: promo, error } = await supabase
+    .from("promotions")
+    .select("*")
+    .eq("name", promoCode)
+    .eq("franchise_id", franchiseId)
+    .lte("start_date", currentDate)
+    .gte("end_date", currentDate)
+    .order("start_date", { ascending: false })
+    .limit(1)
+    .single();
+
+  if (error || !promo) {
+    return {
+      valid: false,
+      message: error?.message || "Invalid or expired promo code.",
+    };
+  }
+
+  // Type assertion to ensure we have the correct shape
+  const promotion = promo as PromotionData;
+
+  if (promotion.location_id && promotion.location_id !== locationId) {
+    return {
+      valid: false,
+      message: "This promo code is not valid at this location.",
+    };
+  }
+  if (promotion.item_id && (!itemIds || !itemIds.includes(promotion.item_id))) {
+    return {
+      valid: false,
+      message: "This promo code does not apply to the selected items.",
+    };
+  }
+  if (!promotion.promotion_type_id || promotion.discount_value <= 0) {
+    return { valid: false, message: "Invalid promotion details." };
+  }
+
+  return {
+    valid: true,
+    message: "Promo code applied successfully!",
+    promotion,
+  };
 }
