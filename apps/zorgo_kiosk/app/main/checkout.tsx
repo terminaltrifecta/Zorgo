@@ -23,6 +23,7 @@ export default function CheckoutPage() {
   // Local UI State
   const [showThankYou, setShowThankYou] = useState(false)
   const [orderNumber] = useState(() => Math.floor(Math.random() * 9000) + 1000)
+  const [orderType, setOrderType] = useState("Dine In") // 'Dine In' or 'Takeout'
 
   // Recalculate totals based on Redux state if not using selectors directly in JSX
   // Or, preferably, use selectors directly for these values if they are complex
@@ -67,9 +68,9 @@ export default function CheckoutPage() {
   };
 
   const formatTime = () => {
-    const now = new Date();
-    return now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-  };
+    const now = new Date()
+    return now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+  }
 
   const formatDate = () => {
     const now = new Date();
@@ -132,14 +133,21 @@ export default function CheckoutPage() {
                     </View>
                     {/* Display modifications for the item */}
                     {item.modifications.length > 0 && (
-                        <View className="mt-2 pt-2 border-t border-gray-200">
-                            {item.modifications.map(mod => (
-                                <View key={mod.modification_id} className="flex-row justify-between items-center">
-                                    <Text className="text-sm text-gray-500">+ {mod.modification}</Text>
-                                    <Text className="text-sm text-gray-500">${mod.price.toFixed(2)}</Text>
-                                </View>
-                            ))}
-                        </View>
+                      <View className="mt-2 pt-2 border-t border-gray-200">
+                        {item.modifications.map((mod) => (
+                          <View key={mod.modification_id} className="flex-row justify-between items-center">
+                            <Text className="text-sm text-gray-500">+ {mod.modification}</Text>
+                            <Text className="text-sm text-gray-500">${mod.price.toFixed(2)}</Text>
+                          </View>
+                        ))}
+                      </View>
+                    )}
+                    {/* Display comments for the item */}
+                    {item.comments && (
+                      <View className="mt-2 pt-2 border-t border-gray-200">
+                        <Text className="text-sm text-gray-600 font-semibold">Notes:</Text>
+                        <Text className="text-sm text-gray-500">{item.comments}</Text>
+                      </View>
                     )}
                   </View>
                 </View>
@@ -181,17 +189,65 @@ export default function CheckoutPage() {
               </View>
             </View>
 
-            {/* Order Type - Static for now */}
+            {/* Order Type - Interactive */}
             <View className="bg-gray-50 rounded-xl p-6 mb-8">
               <Text className="text-xl font-bold text-gray-800 mb-4">Order Type</Text>
-              <View className="flex-row items-center p-4 bg-white rounded-lg border-2 border-purple-200">
-                <View className="w-12 h-12 bg-purple-100 rounded-lg justify-center items-center mr-4">
-                  <Ionicons name="storefront" size={24} color="#9333EA" />
-                </View>
-                <View className="flex-1">
-                  <Text className="text-lg font-semibold text-gray-800">Dine In</Text>
-                  <Text className="text-gray-600">Order #{orderNumber}</Text>
-                </View>
+              <View className="flex-row gap-4">
+                {/* Dine In Button */}
+                <TouchableOpacity
+                  onPress={() => setOrderType("Dine In")}
+                  className={`flex-1 flex-row items-center p-4 rounded-lg border-2 ${
+                    orderType === "Dine In" ? "border-purple-600 bg-purple-50" : "border-gray-200 bg-white"
+                  }`}
+                >
+                  <View
+                    className={`w-12 h-12 rounded-lg justify-center items-center mr-4 ${
+                      orderType === "Dine In" ? "bg-purple-100" : "bg-gray-100"
+                    }`}
+                  >
+                    <Ionicons
+                      name="storefront"
+                      size={24}
+                      color={orderType === "Dine In" ? "#9333EA" : "#6B7280"}
+                    />
+                  </View>
+                  <View>
+                    <Text
+                      className={`text-lg font-semibold ${
+                        orderType === "Dine In" ? "text-gray-800" : "text-gray-700"
+                      }`}
+                    >
+                      Dine In
+                    </Text>
+                    <Text className="text-gray-600">Order #{orderNumber}</Text>
+                  </View>
+                </TouchableOpacity>
+
+                {/* Takeout Button */}
+                <TouchableOpacity
+                  onPress={() => setOrderType("Takeout")}
+                  className={`flex-1 flex-row items-center p-4 rounded-lg border-2 ${
+                    orderType === "Takeout" ? "border-purple-600 bg-purple-50" : "border-gray-200 bg-white"
+                  }`}
+                >
+                  <View
+                    className={`w-12 h-12 rounded-lg justify-center items-center mr-4 ${
+                      orderType === "Takeout" ? "bg-purple-100" : "bg-gray-100"
+                    }`}
+                  >
+                    <Ionicons name="fast-food" size={24} color={orderType === "Takeout" ? "#9333EA" : "#6B7280"} />
+                  </View>
+                  <View>
+                    <Text
+                      className={`text-lg font-semibold ${
+                        orderType === "Takeout" ? "text-gray-800" : "text-gray-700"
+                      }`}
+                    >
+                      Takeout
+                    </Text>
+                    <Text className="text-gray-600">For pickup</Text>
+                  </View>
+                </TouchableOpacity>
               </View>
             </View>
           </ScrollView>
@@ -229,7 +285,7 @@ export default function CheckoutPage() {
               <View className="bg-gray-50 rounded-xl p-6 w-full mb-6">
                 <View className="items-center mb-4">
                   <Text className="text-2xl font-bold text-purple-600 mb-1">Order #{orderNumber}</Text>
-                  <Text className="text-gray-600">Dine In</Text>
+                  <Text className="text-gray-600">{orderType}</Text>
                 </View>
                 <View className="border-t border-gray-200 pt-4">
                   <View className="flex-row justify-between mb-2">
@@ -248,7 +304,9 @@ export default function CheckoutPage() {
                   <Text className="text-purple-800 font-semibold ml-2">What's Next?</Text>
                 </View>
                 <Text className="text-purple-700 text-sm leading-5">
-                  Please take a seat and we'll call your order number when ready. You can track your order on the display screen.
+                  {orderType === "Dine In"
+                    ? "Please take a seat and we'll call your order number when ready. You can track your order on the display screen."
+                    : "You will receive a notification when your order is ready for pickup. You can also track it on the display screen."}
                 </Text>
               </View>
               <View className="flex-row items-center">
