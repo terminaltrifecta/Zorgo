@@ -25,9 +25,9 @@ import { validatePromoCode } from "./databaseUtils";
 
 export async function initializeMenu(dispatch: Dispatch) {
   try {
-    const { data, error } = await supabase.from("_item_category").select("*");
+    const { data, error } = await supabase.from("_category_item").select("*");
     //.eq("franchise_id", process.env.NEXT_PUBLIC_FRANCHISE_ID!);
-    if (error || !data) {
+    if (error) {
       throw new Error("Failed to fetch menu categories");
     } else {
       dispatch(setCategories(data));
@@ -95,7 +95,7 @@ export async function initializeMenu(dispatch: Dispatch) {
   
   try {
     const { data, error } = await supabase
-      .from("popularity")
+      .from("metrics_popularity")
       .select(
         `
             item_id,
@@ -109,8 +109,8 @@ export async function initializeMenu(dispatch: Dispatch) {
       .order("total_quantity", { ascending: false }) // Order by total_quantity DESC
       .limit(3); // Limit to 3 rows
 
-    if (error || !data) {
-      throw new Error("Failed to fetch locations");
+    if (error) {
+      throw new Error("Failed to fetch popular items");
     } else {
       console.log("Dispatched popular items!");
       const popularItems = data.map((item: any) => ({
