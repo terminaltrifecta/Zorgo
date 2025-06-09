@@ -12,7 +12,9 @@
     "app:build": "turbo run build --filter=zorgo_app",
     "dev": "pnpm run db:start:standalone && turbo run dev --filter=!zorgo --filter=!zorgo_app",
     "db:stop": "cd supabase && pnpm exec supabase stop",
-    "db:reset": "cd supabase && pnpm exec supabase db reset"
+    "db:reset": "cd supabase && pnpm exec supabase db reset",
+    "android": "expo run:android",
+    "ios": "expo run:ios"
   },
   "devDependencies": {
     "@babel/core": "7.27.1",
@@ -39,5 +41,11 @@
   "packageManager": "pnpm@9.0.0",
   "engines": {
     "node": ">=18"
+  },
+  "version": "1.0.0",
+  "dependencies": {
+    "expo": "~52.0.46",
+    "react": "18.3.1",
+    "react-native": "0.76.9"
   }
 }

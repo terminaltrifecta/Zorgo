@@ -1,4 +1,4 @@
-package com.anonymous.ZorgoApplication
+package com.anonymous.ZorgoKiosk
 
 import android.app.Application
 import android.content.res.Configuration

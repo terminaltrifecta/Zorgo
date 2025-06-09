@@ -1,24 +1,23 @@
+// Top-level build file where you can add configuration options common to all sub-projects/modules.
+
 buildscript {
     ext {
-        // buildToolsVersion can remain a string
-        buildToolsVersion   = "35.0.0"
-        // but SDK versions should be plain integers (no stray paren or quotes)
-        minSdkVersion       = 28
-        compileSdkVersion   = 35
-        targetSdkVersion    = 35
-        kotlinVersion       = "1.9.25"
-        ndkVersion          = "26.1.10909125"
+        buildToolsVersion = findProperty('android.buildToolsVersion') ?: '35.0.0'
+        minSdkVersion = Integer.parseInt(findProperty('android.minSdkVersion') ?: '29')
+        compileSdkVersion = Integer.parseInt(findProperty('android.compileSdkVersion') ?: '35')
+        targetSdkVersion = Integer.parseInt(findProperty('android.targetSdkVersion') ?: '34')
+        kotlinVersion = findProperty('android.kotlinVersion') ?: '1.9.25'
+
+        ndkVersion = "26.1.10909125"
     }
     repositories {
         google()
         mavenCentral()
-        maven { url 'https://repo.expo.dev' }
     }
     dependencies {
-        // you also need real versions here
-        classpath("com.android.tools.build:gradle:8.1.2")
-        classpath("org.jetbrains.kotlin:kotlin-gradle-plugin:$kotlinVersion")
-        classpath("com.facebook.react:react-native-gradle-plugin:0.76.2")
+        classpath('com.android.tools.build:gradle')
+        classpath('com.facebook.react:react-native-gradle-plugin')
+        classpath('org.jetbrains.kotlin:kotlin-gradle-plugin')
     }
 }
 
@@ -26,26 +25,20 @@ apply plugin: "com.facebook.react.rootproject"
 
 allprojects {
     repositories {
+        maven {
+            // All of React Native (JS, Obj-C sources, Android binaries) is installed from npm
+            url(new File(['node', '--print', "require.resolve('react-native/package.json')"].execute(null, rootDir).text.trim(), '../android'))
+        }
+        maven {
+            // Android JSC is installed from npm
+            url(new File(['node', '--print', "require.resolve('jsc-android/package.json', { paths: [require.resolve('react-native/package.json')] })"].execute(null, rootDir).text.trim(), '../dist'))
+        }
+
         google()
         mavenCentral()
-        maven { url 'https://repo.expo.dev' }
-        maven { url "https://www.jitpack.io" }
-        // your flatDir for star-io10 stays here
+        maven { url 'https://www.jitpack.io' }
         flatDir {
-          dirs("$rootDir/../../../node_modules/react-native-star-io10/android/src/lib")
+            dirs "$rootDir/../../../node_modules/react-native-star-io10/android/src/lib"
         }
     }
-}
-
-subprojects { subProj ->
-  subProj.plugins.whenPluginAdded { plugin ->
-    if (plugin.class.name.contains('AndroidBasePlugin')) {
-      subProj.android {
-        lintOptions {
-          abortOnError false
-          disable 'KotlinNullnessAnnotation'
-        }
-      }
-    }
-  }
 }
