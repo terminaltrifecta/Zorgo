@@ -1,7 +1,7 @@
 import { useFonts } from "expo-font";
 import { Provider } from "react-redux";
 import { store, persistor } from "./redux/store";
-import { StyleSheet, View } from "react-native";
+import { View, Platform } from "react-native";
 import MountThunks from "./components/MountThunks";
 import Sidebar from "./components/Sidebar";
 import { Stack } from "expo-router";
@@ -26,7 +26,7 @@ export function AppContent() {
     if (quantityNewOrder > prevOrdersRef.current) {
       setShowNotification(true);
     }
-    // update our “previous” for next render
+    // update our "previous" for next render
     prevOrdersRef.current = quantityNewOrder;
   }, [quantityNewOrder]);
 
@@ -38,26 +38,54 @@ export function AppContent() {
   };
 
   return (
-    <View className="h-full flex-row">
+    <View className="flex-1 flex-row bg-white">
       <NewOrdersNotificationModal
         isVisible={showNotification}
         onClose={handleClose}
         onViewOrders={handleViewOrders}
         orderCount={quantityNewOrder}
       />
-      <Sidebar />
-      <Stack screenOptions={{ headerShown: false }} />
+
+      {/* Sidebar container - isolated layout calculations */}
+      <View className="w-64 h-full bg-black overflow-hidden">
+        <Sidebar />
+      </View>
+
+      {/* Main content container - isolated layout calculations */}
+      <View className="flex-1 bg-white h-full overflow-hidden">
+        <Stack
+          screenOptions={{
+            headerShown: false,
+            // Android-specific optimizations to prevent layout flickering
+            ...(Platform.OS === "android" && {
+              animation: "none", // More aggressive animation disabling
+              animationDuration: 0, // Zero duration for any remaining animations
+              gestureEnabled: false, // Disable gesture animations
+              cardStyle: {
+                backgroundColor: "#FFFFFF", // Consistent background
+              },
+              contentStyle: {
+                backgroundColor: "#FFFFFF", // Ensure content background is consistent
+              },
+            }),
+          }}
+        />
+      </View>
     </View>
   );
 }
 
 export default function RootLayout() {
   const [fontsLoaded] = useFonts({
-    "SFProDisplay-Regular": require("@/assets/fonts/SF-Pro-Display-Regular.otf"),
-    "SFProDisplay-Medium": require("@/assets/fonts/SF-Pro-Display-Medium.otf"),
-    "SFProDisplay-Semibold": require("@/assets/fonts/SF-Pro-Display-Semibold.otf"),
-    "SFProDisplay-Bold": require("@/assets/fonts/SF-Pro-Display-Bold.otf"),
+    "SFProDisplay-Regular": require("../assets/fonts/SF-Pro-Display-Regular.otf"),
+    "SFProDisplay-Medium": require("../assets/fonts/SF-Pro-Display-Medium.otf"),
+    "SFProDisplay-Semibold": require("../assets/fonts/SF-Pro-Display-Semibold.otf"),
+    "SFProDisplay-Bold": require("../assets/fonts/SF-Pro-Display-Bold.otf"),
   });
+
+  if (!fontsLoaded) {
+    return null;
+  }
 
   return (
     <Provider store={store}>
