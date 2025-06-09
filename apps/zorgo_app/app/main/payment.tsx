@@ -32,6 +32,9 @@ function PaymentContent() {
   const dispatch = useAppDispatch();
   const router = useRouter();
   const workingOrder = useAppSelector((state) => state.sales.workingOrder);
+  const franchiseId = useAppSelector(
+    (state) => state.restaurant.SelectedLocation?.franchise_id
+  );
   const [isProcessing, setIsProcessing] = useState(false);
   const [connectionStatus, setConnectionStatus] = useState<string>(
     "Initializing SDK..."
@@ -205,7 +208,10 @@ function PaymentContent() {
         );
       } else {
         // 1. Create payment params from the working order
-        const paymentParams = createPaymentParamsFromOrder(workingOrder);
+        const paymentParams = createPaymentParamsFromOrder(
+          workingOrder,
+          franchiseId || undefined
+        );
 
         // 2. Process payment through Stripe Terminal
         const result = await processPayment(terminal, paymentParams);

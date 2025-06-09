@@ -3,10 +3,12 @@ import type { OrderedItemData } from "@zorgo/shared";
 
 export interface PaymentIntentParams {
   cart: OrderedItemData[];
-  time: string;
+  time: number;
   location: number;
   hours?: any;
   promoCode?: string;
+  paymentType?: string;
+  franchiseId?: number;
 }
 
 export interface PaymentResult {
@@ -17,7 +19,7 @@ export interface PaymentResult {
 
 // API Base URL - automatically uses localhost for development, production domain otherwise
 const API_BASE_URL = __DEV__
-  ? "http://localhost:3000/api"
+  ? "http://localhost:3000"
   : "https://api.zorgotech.com";
 
 // Connection token fetcher - shared across all restaurants
@@ -43,9 +45,11 @@ export async function createPaymentIntent(params: PaymentIntentParams) {
     body: JSON.stringify({
       cart: params.cart,
       time: params.time,
-      location: params.location,
+      locationId: params.location.toString(), // Backend expects locationId as string
       hours: params.hours,
       promoCode: params.promoCode,
+      paymentType: params.paymentType || "POS", // Default to POS for terminal payments
+      franchiseId: params.franchiseId || 1, // Default franchiseId - should be passed from app state
     }),
   });
 
@@ -54,7 +58,10 @@ export async function createPaymentIntent(params: PaymentIntentParams) {
   }
 
   const data = await response.json();
-  return data.paymentIntent;
+  return {
+    ...data.paymentIntent,
+    client_secret: data.clientSecret,
+  };
 }
 
 // Main payment processing function
