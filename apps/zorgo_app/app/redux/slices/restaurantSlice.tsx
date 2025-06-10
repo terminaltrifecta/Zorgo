@@ -7,7 +7,7 @@ import {
   Location,
 } from "../../interfaces";
 import { RootState } from "../store";
-import { supabase } from "@/app/supabase/supabase";
+import { supabase } from "../../supabase/supabase";
 
 interface RestaurantState {
   MenuItems: MenuItemData[];
@@ -35,7 +35,7 @@ export const fetchMenuItems = createAsyncThunk(
       const state = getState() as RootState;
       const franchise_id = state.restaurant.SelectedLocation?.franchise_id;
       const { data, error } = await supabase
-        .from("items")
+        .from("menu_items")
         .select("*")
         .eq("franchise_id", franchise_id);
       if (error) throw error;
@@ -51,7 +51,7 @@ export const createMenuItem = createAsyncThunk(
   async (newItem: MenuItemData, { rejectWithValue }) => {
     try {
       const { data, error } = await supabase
-        .from("items")
+        .from("menu_items")
         .insert(newItem)
         .select()
         .single();
@@ -71,7 +71,7 @@ export const updateMenuItem = createAsyncThunk(
   ) => {
     try {
       const { data, error } = await supabase
-        .from("items")
+        .from("menu_items")
         .update(changes)
         .eq("item_id", id)
         .select()
@@ -89,7 +89,7 @@ export const deleteMenuItem = createAsyncThunk(
   async (itemId: number, { rejectWithValue }) => {
     try {
       const { error } = await supabase
-        .from("items")
+        .from("menu_items")
         .delete()
         .eq("item_id", itemId);
       if (error) throw error;
@@ -105,7 +105,7 @@ export const fetchModifications = createAsyncThunk(
   "restaurant/fetchModifications",
   async (_, { rejectWithValue }) => {
     try {
-      const { data, error } = await supabase.from("modifications").select("*");
+      const { data, error } = await supabase.from("menu_modifications").select("*");
       if (error) throw error;
       return data as Modification[];
     } catch (err: any) {
@@ -119,7 +119,7 @@ export const createModification = createAsyncThunk(
   async (newMod: Modification, { rejectWithValue }) => {
     try {
       const { data, error } = await supabase
-        .from("modifications")
+        .from("menu_modifications")
         .insert(newMod)
         .select()
         .single();
@@ -139,13 +139,12 @@ export const updateModification = createAsyncThunk(
   ) => {
     try {
       const { data, error } = await supabase
-        .from("modifications")
+        .from("menu_modifications")
         .update(changes)
         .eq("modification_id", id)
         .select()
         .single();
       if (error) throw error;
-      console.log(data);
       return data as Modification;
     } catch (err: any) {
       return rejectWithValue(err.message);
@@ -158,7 +157,7 @@ export const deleteModification = createAsyncThunk(
   async (modId: number, { rejectWithValue }) => {
     try {
       const { error } = await supabase
-        .from("modifications")
+        .from("menu_modifications")
         .delete()
         .eq("modification_id", modId);
       if (error) throw error;
@@ -174,7 +173,7 @@ export const fetchCategories = createAsyncThunk(
   "restaurant/fetchCategories",
   async (_, { rejectWithValue }) => {
     try {
-      const { data, error } = await supabase.from("category").select("*");
+      const { data, error } = await supabase.from("_category_item").select("*");
       if (error) throw error;
       return data as CategoryData[];
     } catch (err: any) {
@@ -188,7 +187,7 @@ export const createCategory = createAsyncThunk(
   async (newCat: CategoryData, { rejectWithValue }) => {
     try {
       const { data, error } = await supabase
-        .from("category")
+        .from("_category_item")
         .insert(newCat)
         .select()
         .single();
@@ -205,7 +204,7 @@ export const deleteCategory = createAsyncThunk(
   async (catId: number, { rejectWithValue }) => {
     try {
       const { error } = await supabase
-        .from("category")
+        .from("_category_item")
         .delete()
         .eq("category_id", catId);
       if (error) throw error;
@@ -290,12 +289,11 @@ export const deletePromotion = createAsyncThunk(
 // Locations
 export const fetchLocations = createAsyncThunk(
   "restaurant/fetchLocations",
-  async (userId: string, { rejectWithValue }) => {
+  async (_, { rejectWithValue }) => {
     try {
       const { data, error } = await supabase
-        .from("locations")
-        .select("*")
-        .eq("user_id", userId);
+        .from("store_locations")
+        .select("*");
       if (error) throw error;
       return data as Location[];
     } catch (err: any) {

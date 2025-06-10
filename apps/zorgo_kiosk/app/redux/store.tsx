@@ -29,7 +29,7 @@ export type RootState = ReturnType<typeof rootReducer>;
 const persistConfig: PersistConfig<RootState> = {
   key: "kiosk-root",
   storage: AsyncStorage,
-  // blacklist: [], 
+  blacklist: ["restaurant"],
 };
 
 // 3. Create a persisted reducer

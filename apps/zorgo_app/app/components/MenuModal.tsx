@@ -242,7 +242,7 @@ export function EditModal({
 
         onSave(savedMod as Modification);
       } else if (mode === "category") {
-        const catData: CategoryData = { name: categoryName.trim() };
+        const catData: CategoryData = { name: categoryName.trim(), category_id: undefined };
 
         const savedCat = await dispatch(createCategory(catData)).unwrap();
         onSave(savedCat);

@@ -25,7 +25,7 @@ const rootReducer = combineReducers({
 const persistConfig: PersistConfig<ReturnType<typeof rootReducer>> = {
   key: "root", // top-level key in storage
   storage: AsyncStorage, // RN AsyncStorage
-  blacklist: ["orders"], // alternatively, exclude slices you don't need to persist
+  blacklist: ["restaurant"], // alternatively, exclude slices you don't need to persist
 };
 
 // 3. Create a persisted reducer

@@ -3,7 +3,7 @@ import { Order } from "../../interfaces";
 import { fetchOrderObjects, fetchSingleOrder } from "@/app/utils/asyncUtils";
 import { RealtimeChannel } from "@supabase/supabase-js";
 import { RootState } from "../store";
-import { supabase } from "@/app/supabase/supabase";
+import { supabase } from "../../supabase/supabase";
 
 interface OrderState {
   oldOrders: Order[];
