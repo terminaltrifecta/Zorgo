@@ -38,6 +38,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       locationId,
       paymentType,
       franchiseId,
+      firstName,
+      lastName,
+      phone,
     }: {
       cart: OrderedItemData[];
       time: number;
@@ -45,6 +48,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       locationId: string;
       paymentType: string;
       franchiseId: number;
+      firstName?: string; //only for pos
+      lastName?: string; //only for pos
+      phone?: string; //only for pos
     } = req.body;
 
     if (!locationId) {
@@ -90,7 +96,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         cart,
         parseInt(locationId),
         time,
-        promotion?.id
+        promotion?.id,
+        firstName,
+        lastName,
+        phone
       );
 
       // Calculate cart total with tax

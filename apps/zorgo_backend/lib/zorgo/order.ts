@@ -12,7 +12,10 @@ export async function createTemporaryOrder(
   cart: OrderedItemData[],
   locationId: number,
   timeRequested: number,
-  promotionId?: number
+  promotionId?: number,
+  firstName?: string,
+  lastName?: string,
+  phone?: string
 ): Promise<number> {
   try {
     const { data, error } = await supabase
@@ -23,6 +26,9 @@ export async function createTemporaryOrder(
           location_id: locationId,
           time_requested: timeRequested,
           promotion_id: promotionId,
+          first_name: firstName || null,
+          last_name: lastName || null,
+          phone: phone || null,
         },
       ])
       .select("temporary_order_id")
@@ -46,6 +52,9 @@ export async function fetchAndFormatCart(
   timeRequested: number;
   location: number;
   promotion_id?: number;
+  firstName?: string;
+  lastName?: string;
+  phone?: string;
 }> {
   try {
     console.log("id", id);
@@ -70,6 +79,9 @@ export async function fetchAndFormatCart(
       timeRequested: data.time_requested,
       location: data.location_id,
       promotion_id: data.promotion_id,
+      firstName: data.firstName || null,
+      lastName: data.lastName || null,
+      phone: data.phone || null,
     };
   } catch (err) {
     console.error(err);
