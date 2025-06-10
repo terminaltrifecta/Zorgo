@@ -102,14 +102,17 @@ async function handleChargeSucceeded(event: Stripe.Event) {
   );
 
   try {
-    if (!charge.billing_details || !charge.billing_details.name) {
-      throw new Error("Billing details or name is missing");
-    }
-
     const id = charge.metadata?.internal_order_id;
-    const phone = charge.billing_details.phone!;
-    const { firstName, lastName } = formatName(charge.billing_details.name);
-    const email = charge.billing_details.email!;
+    const phone = charge.billing_details?.phone ?? "";
+    const email = charge.billing_details?.email ?? "";
+    let firstName = "";
+    let lastName = "";
+
+    if (charge.billing_details?.name) {
+      const formattedName = formatName(charge.billing_details.name);
+      firstName = formattedName.firstName;
+      lastName = formattedName.lastName;
+    }
 
     if (!id) {
       throw new Error("Order ID missing from charge metadata");
