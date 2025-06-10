@@ -1,16 +1,14 @@
 import { useStripeTerminal } from "@stripe/stripe-terminal-react-native";
-import { OrderedItem } from "../interfaces";
-import { WorkingOrder } from "../redux/slices/salesSlice";
+import type { OrderedItemData } from "@zorgo/shared";
 
 export interface PaymentIntentParams {
-  cart: OrderedItem[];
+  cart: OrderedItemData[];
   time: number;
-  locationId: number;
-  paymentType: string;
-  franchiseId: number;
+  location: number;
+  hours?: any;
   promoCode?: string;
-  name: string;
-  phone: string;
+  paymentType?: string;
+  franchiseId?: number;
 }
 
 export interface PaymentResult {
@@ -21,14 +19,17 @@ export interface PaymentResult {
 
 // API Base URL - automatically uses localhost for development, production domain otherwise
 const API_BASE_URL = __DEV__
-  ? "http://localhost:3000/api"
+  ? "http://localhost:3000"
   : "https://api.zorgotech.com";
 
 // Connection token fetcher - shared across all restaurants
-export async function fetchConnectionToken(): Promise<string> {
+export async function fetchConnectionToken(
+  locationId?: number
+): Promise<string> {
   const response = await fetch(`${API_BASE_URL}/connection-token`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ locationId }),
   });
 
   if (!response.ok) {
@@ -41,53 +42,100 @@ export async function fetchConnectionToken(): Promise<string> {
 
 // Payment intent creator - shared across all restaurants
 export async function createPaymentIntent(params: PaymentIntentParams) {
+  const requestBody = {
+    cart: params.cart,
+    time: params.time,
+    locationId: params.location.toString(), // Backend expects locationId as string
+    hours: params.hours,
+    promoCode: params.promoCode,
+    paymentType: params.paymentType || "POS", // Default to POS for terminal payments
+    franchiseId: params.franchiseId, // Don't default to 1, let backend handle missing franchiseId
+  };
+
+  console.log("🚀 Creating payment intent...");
+  console.log("📍 API URL:", `${API_BASE_URL}/create-payment-intent`);
+  console.log("📦 Request body:", JSON.stringify(requestBody, null, 2));
+
   const response = await fetch(`${API_BASE_URL}/create-payment-intent`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      cart: params.cart,
-      time: params.time,
-      locationId: params.locationId,
-      paymentType: params.paymentType,
-      franchiseId: params.franchiseId,
-      promoCode: params.promoCode,
-      name: params.name,
-      phone: params.phone,
-    }),
+    body: JSON.stringify(requestBody),
   });
 
+  console.log("📡 Response status:", response.status);
+  console.log("📡 Response status text:", response.statusText);
+  console.log(
+    "📡 Response headers:",
+    Object.fromEntries(response.headers.entries())
+  );
+
   if (!response.ok) {
-    throw new Error(`Failed to create payment intent: ${response.status}`);
+    let errorText: string;
+    try {
+      const errorData = await response.json();
+      errorText = JSON.stringify(errorData, null, 2);
+      console.error("❌ Error response body:", errorText);
+    } catch (parseError) {
+      errorText = await response.text();
+      console.error("❌ Error response text:", errorText);
+    }
+    throw new Error(
+      `Failed to create payment intent: ${response.status} ${response.statusText}\nError details: ${errorText}`
+    );
   }
 
   const data = await response.json();
-  return data.paymentIntent;
+  console.log(
+    "✅ Payment intent created successfully:",
+    JSON.stringify(data, null, 2)
+  );
+
+  return {
+    ...data.paymentIntent,
+    client_secret: data.clientSecret,
+  };
 }
 
 // Main payment processing function
 export async function processPayment(
-  order: WorkingOrder,
-  locationId: number,
-  franchiseId: number,
-  terminal: ReturnType<typeof useStripeTerminal>
+  terminalMethods: {
+    retrievePaymentIntent: (clientSecret: string) => Promise<any>;
+    collectPaymentMethod: (params: any) => Promise<any>;
+    confirmPaymentIntent: (params: any) => Promise<any>;
+  },
+  params: PaymentIntentParams
 ): Promise<PaymentResult> {
   try {
-    const params: PaymentIntentParams = {
-      cart: order.items,
-      time: 20,
-      locationId: locationId,
-      paymentType: "POS",
-      franchiseId: franchiseId,
-      name: order.name,
-      phone: order.phone,
-    };
+    console.log(
+      "🔧 processPayment called with terminal methods:",
+      terminalMethods
+    );
+    console.log("🔧 terminalMethods type:", typeof terminalMethods);
+    console.log(
+      "🔧 has retrievePaymentIntent:",
+      !!terminalMethods?.retrievePaymentIntent
+    );
+
+    if (!terminalMethods) {
+      throw new Error(
+        "Terminal methods object is undefined - SDK may not be initialized"
+      );
+    }
+
+    if (!terminalMethods.retrievePaymentIntent) {
+      throw new Error(
+        "Terminal methods missing retrievePaymentIntent - check SDK initialization"
+      );
+    }
 
     // 1. Create payment intent
     const paymentIntentData = await createPaymentIntent(params);
 
     // 2. Retrieve payment intent in Terminal SDK
     const { paymentIntent, error: retrieveError } =
-      await terminal.retrievePaymentIntent(paymentIntentData.client_secret);
+      await terminalMethods.retrievePaymentIntent(
+        paymentIntentData.client_secret
+      );
 
     if (retrieveError || !paymentIntent) {
       throw new Error(
@@ -97,7 +145,7 @@ export async function processPayment(
 
     // 3. Collect payment method
     const { paymentIntent: collectedPaymentIntent, error: collectError } =
-      await terminal.collectPaymentMethod({ paymentIntent });
+      await terminalMethods.collectPaymentMethod({ paymentIntent });
 
     if (collectError || !collectedPaymentIntent) {
       throw new Error(
@@ -107,7 +155,7 @@ export async function processPayment(
 
     // 4. Confirm payment
     const { paymentIntent: confirmedPaymentIntent, error: confirmError } =
-      await terminal.confirmPaymentIntent({
+      await terminalMethods.confirmPaymentIntent({
         paymentIntent: collectedPaymentIntent,
       });
 

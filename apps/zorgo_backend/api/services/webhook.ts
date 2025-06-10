@@ -92,14 +92,7 @@ async function handlePaymentIntentSucceeded(event: Stripe.Event) {
 
 async function handleChargeSucceeded(event: Stripe.Event) {
   const charge = event.data.object as Stripe.Charge;
-  console.log(
-    "Charge succeeded:",
-    charge.id,
-    "Amount:",
-    charge.amount,
-    "Application Fee:",
-    charge.application_fee
-  );
+  console.log("Charge succeeded:", charge.id, "Amount:", charge.amount, "Application Fee:", charge.application_fee);
 
   try {
     if (!charge.billing_details || !charge.billing_details.name) {
@@ -116,22 +109,14 @@ async function handleChargeSucceeded(event: Stripe.Event) {
     }
 
     // Get cart data and customer info
-    const {
-      cart,
-      timeRequested,
-      location,
-      promotion_id,
-      firstName: POSfirstName,
-      lastName: POSlastName,
-      phone: POSphone,
-    } = await fetchAndFormatCart(supabase, id);
-
+    const { cart, timeRequested, location, promotion_id } =
+      await fetchAndFormatCart(supabase, id);
     const customer = await getCustomer(
       supabase,
-      firstName || POSfirstName || "",
-      lastName || POSlastName || "",
+      firstName,
+      lastName,
       email,
-      phone || POSphone || ""
+      phone
     );
 
     // Prepare order data
