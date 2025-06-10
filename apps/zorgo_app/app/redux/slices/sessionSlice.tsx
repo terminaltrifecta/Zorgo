@@ -41,7 +41,7 @@ export const timeInitialized = createAsyncThunk(
   async (_, { rejectWithValue }) => {
     const currentTime = new Date().getTime();
     return currentTime;
-  },
+  }
 );
 
 export const loginWithGoogle = createAsyncThunk(
@@ -71,7 +71,7 @@ export const loginWithGoogle = createAsyncThunk(
           }
           return null;
         } else {
-          const redirectUrl = "com.anonymous.zorgoapplication://main/orders";
+          const redirectUrl = "zorgoapplication://main/orders";
           console.log("Redirect URL:", redirectUrl);
 
           const { data, error } = await supabase.auth.signInWithOAuth({
@@ -91,7 +91,7 @@ export const loginWithGoogle = createAsyncThunk(
 
           const result = await WebBrowser.openAuthSessionAsync(
             data.url,
-            redirectUrl,
+            redirectUrl
           );
 
           WebBrowser.dismissBrowser();
@@ -125,7 +125,7 @@ export const loginWithGoogle = createAsyncThunk(
     } catch (err) {
       console.error(err);
     }
-  },
+  }
 );
 
 export const logoutUser = createAsyncThunk(
@@ -138,7 +138,7 @@ export const logoutUser = createAsyncThunk(
     } catch (error: any) {
       return rejectWithValue(error.message || "Logout failed");
     }
-  },
+  }
 );
 
 export const fetchCurrentSession = createAsyncThunk(
@@ -153,7 +153,7 @@ export const fetchCurrentSession = createAsyncThunk(
     } catch (err: any) {
       return rejectWithValue(err.message);
     }
-  },
+  }
 );
 
 export const sessionListener = createAsyncThunk(
@@ -187,7 +187,7 @@ export const sessionListener = createAsyncThunk(
     return () => {
       subscription.unsubscribe();
     };
-  },
+  }
 );
 
 export const pingServer = createAsyncThunk(
@@ -206,7 +206,7 @@ export const pingServer = createAsyncThunk(
     } catch (err) {
       return rejectWithValue(err);
     }
-  },
+  }
 );
 
 const sessionSlice = createSlice({
