@@ -1,13 +1,26 @@
 import type { VercelRequest, VercelResponse } from "@vercel/node";
-import Stripe from "stripe";
-
-const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);
+import type { OrderedItemData } from "@zorgo/shared";
+import {
+  calculateCartPrice,
+  validatePromoCode,
+  getStripeAccountIdForLocation,
+  createPaymentIntent,
+  supabase,
+  createTemporaryOrder,
+} from "../../lib";
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
-  // Enable CORS
+  // Development CORS (current)
   res.setHeader("Access-Control-Allow-Origin", "*");
   res.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");
   res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
+
+  // Production CORS (uncomment and replace above in production)
+  // res.setHeader("Access-Control-Allow-Origin", "https://yourdomain.com");
+  // res.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");
+  // res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
+  // res.setHeader("Access-Control-Allow-Credentials", "true");
+  // res.setHeader("Access-Control-Max-Age", "86400"); // Cache preflight for 24 hours
 
   if (req.method === "OPTIONS") {
     return res.status(200).end();
@@ -19,39 +32,99 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
   try {
     const {
-      amount,
-      currency = "usd",
-      customer_name,
-      customer_email,
-      metadata = {},
+      cart,
+      time,
+      promoCode,
+      locationId,
+      paymentType,
+      franchiseId,
+    }: {
+      cart: OrderedItemData[];
+      time: number;
+      promoCode?: string;
+      locationId: string;
+      paymentType: string;
+      franchiseId: number;
     } = req.body;
 
-    // Validate required fields
-    if (!amount || typeof amount !== "number" || amount <= 0) {
-      return res.status(400).json({ error: "Valid amount is required" });
+    if (!locationId) {
+      return res
+        .status(400)
+        .json({ error: "Missing locationId in request body" });
     }
 
-    // Create payment intent
-    const paymentIntent = await stripe.paymentIntents.create({
-      amount: Math.round(amount), // Ensure amount is in cents
-      currency,
-      metadata: {
-        customer_name: customer_name || "",
-        customer_email: customer_email || "",
-        ...metadata,
-      },
-      payment_method_types: ["card_present"], // Explicitly set for Terminal payments
-    });
+    if (!paymentType) {
+      return res
+        .status(400)
+        .json({ error: "Missing paymentType in request body" });
+    }
 
-    res.json({
-      paymentIntent: {
-        id: paymentIntent.id,
-        client_secret: paymentIntent.client_secret,
-        amount: paymentIntent.amount,
-        currency: paymentIntent.currency,
-        status: paymentIntent.status,
-      },
-    });
+    if (!franchiseId) {
+      return res
+        .status(400)
+        .json({ error: "Missing franchiseId in request body" });
+    }
+
+    if (!cart || cart.length === 0) {
+      console.log("Cart is empty, payment intent was not created.");
+      return res.status(200).json({});
+    }
+
+    try {
+      // Get Stripe account ID for the location
+      const stripeAccountId = await getStripeAccountIdForLocation(
+        supabase,
+        locationId
+      );
+
+      // Validate promo code and get promotion data
+      const { promotion } = await validatePromoCode(
+        supabase,
+        promoCode || "",
+        franchiseId
+      );
+
+      // Create temporary order
+      const orderId = await createTemporaryOrder(
+        supabase,
+        cart,
+        parseInt(locationId),
+        time,
+        promotion?.id
+      );
+
+      // Calculate cart total with tax
+      const cartAmount = promoCode
+        ? await calculateCartPrice(supabase, cart, franchiseId, promoCode)
+        : await calculateCartPrice(supabase, cart, franchiseId);
+
+      const amount = Math.ceil(cartAmount * 1.06);
+      console.log("Calculated cart total (in cents, after tax):", amount);
+
+      // Create payment intent
+      const paymentIntent = await createPaymentIntent(
+        amount,
+        orderId,
+        locationId,
+        paymentType,
+        stripeAccountId
+      );
+
+      res.json({
+        clientSecret: paymentIntent.client_secret,
+        paymentIntent: {
+          id: paymentIntent.id,
+          amount: paymentIntent.amount,
+          currency: paymentIntent.currency,
+          status: paymentIntent.status,
+        },
+      });
+    } catch (err: any) {
+      console.error("Payment intent creation error:", err.message);
+      return res.status(500).json({
+        error: err.message,
+      });
+    }
   } catch (error: any) {
     console.error("Payment intent creation error:", error);
     res.status(500).json({

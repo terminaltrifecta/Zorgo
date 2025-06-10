@@ -56,7 +56,7 @@ export function NewOrdersNotificationModal({
                 <View className="flex-1">
                   <Text className="text-gray-800 font-medium text-base">
                     You have {orderCount} new
-                    {orderCount === 1 ? "order" : "orders"}!
+                    {orderCount === 1 ? " order" : " orders"}!
                   </Text>
                   <Text className="text-gray-600 mt-1">
                     {orderCount === 1

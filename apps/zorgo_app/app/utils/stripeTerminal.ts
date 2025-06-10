@@ -1,11 +1,12 @@
 import { useStripeTerminal } from "@stripe/stripe-terminal-react-native";
+import type { OrderedItemData } from "@zorgo/shared";
 
 export interface PaymentIntentParams {
-  amount: number;
-  currency?: string;
-  customer_name?: string;
-  customer_email?: string;
-  metadata?: Record<string, string>;
+  cart: OrderedItemData[];
+  time: string;
+  location: number;
+  hours?: any;
+  promoCode?: string;
 }
 
 export interface PaymentResult {
@@ -40,11 +41,11 @@ export async function createPaymentIntent(params: PaymentIntentParams) {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
-      amount: params.amount,
-      currency: params.currency || "usd",
-      customer_name: params.customer_name,
-      customer_email: params.customer_email,
-      metadata: params.metadata || {},
+      cart: params.cart,
+      time: params.time,
+      location: params.location,
+      hours: params.hours,
+      promoCode: params.promoCode,
     }),
   });
 

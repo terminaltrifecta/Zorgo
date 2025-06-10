@@ -1,14 +1,25 @@
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 import Stripe from "stripe";
+import { buffer } from "micro";
+import {
+  formatName,
+  getCustomer,
+  fetchAndFormatCart,
+  sendCartData,
+  supabase,
+} from "../../lib";
+import type { CustomerData, PostData } from "@zorgo/shared";
 
-const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, {
-  apiVersion: "2024-11-20.acacia",
-});
-
+const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);
 const endpointSecret = process.env.WEBHOOK_SECRET!;
 
+export const config = {
+  api: {
+    bodyParser: false,
+  },
+};
+
 export default async function handler(req: VercelRequest, res: VercelResponse) {
-  // Enable CORS
   res.setHeader("Access-Control-Allow-Origin", "*");
   res.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");
   res.setHeader(
@@ -24,7 +35,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return res.status(405).json({ error: "Method not allowed" });
   }
 
-  const rawBody = JSON.stringify(req.body);
+  const rawBody = await buffer(req);
   const sig = req.headers["stripe-signature"];
   let event: Stripe.Event;
 
@@ -41,7 +52,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       .json({ error: "Webhook signature verification failed" });
   }
 
-  console.log("Received webhook event:", event.type, event.id);
+  console.log("Webhook received:", event.type, event.id);
 
   try {
     switch (event.type) {
@@ -61,48 +72,87 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     res.json({ received: true, eventType: event.type });
   } catch (error: any) {
     console.error("Webhook processing error:", error);
-    res.status(500).json({
-      error: "Webhook processing failed",
-      details: error.message,
-    });
+    res
+      .status(500)
+      .json({ error: "Webhook processing failed", details: error.message });
   }
 }
 
 async function handlePaymentIntentSucceeded(event: Stripe.Event) {
   const paymentIntent = event.data.object as Stripe.PaymentIntent;
+  console.log(
+    "Payment succeeded:",
+    paymentIntent.id,
+    "Amount:",
+    paymentIntent.amount
+  );
 
-  console.log("Payment succeeded:", paymentIntent.id);
-  console.log("Amount:", paymentIntent.amount);
-  console.log("Customer:", paymentIntent.metadata?.customer_name);
-
-  // Add your business logic here:
-  // - Update order status in database
-  // - Send confirmation emails
-  // - Trigger fulfillment processes
-  // - Update inventory
+  // TODO: Add business logic (update database, send emails, etc.)
 }
 
 async function handleChargeSucceeded(event: Stripe.Event) {
   const charge = event.data.object as Stripe.Charge;
+  console.log("Charge succeeded:", charge.id, "Amount:", charge.amount, "Application Fee:", charge.application_fee);
 
-  console.log("Charge succeeded:", charge.id);
-  console.log("Amount:", charge.amount);
-  console.log("Customer:", charge.billing_details?.name);
+  try {
+    if (!charge.billing_details || !charge.billing_details.name) {
+      throw new Error("Billing details or name is missing");
+    }
 
-  // Add your business logic here:
-  // - Process successful payment
-  // - Update order status
-  // - Send receipts
+    const id = charge.metadata?.internal_order_id;
+    const phone = charge.billing_details.phone!;
+    const { firstName, lastName } = formatName(charge.billing_details.name);
+    const email = charge.billing_details.email!;
+
+    if (!id) {
+      throw new Error("Order ID missing from charge metadata");
+    }
+
+    // Get cart data and customer info
+    const { cart, timeRequested, location, promotion_id } =
+      await fetchAndFormatCart(supabase, id);
+    const customer = await getCustomer(
+      supabase,
+      firstName,
+      lastName,
+      email,
+      phone
+    );
+
+    // Prepare order data
+    const packageData: PostData = {
+      customer_first_name: customer.first_name,
+      customer_last_name: customer.last_name,
+      email: customer.email,
+      phone_number: customer.phone_number,
+      location_id: location,
+      time_requested: timeRequested,
+      location: null,
+      is_pickup: true,
+      status_id: 1,
+      cart: cart,
+      customer_id: customer.customer_id,
+      promotion_id: promotion_id || null,
+    };
+
+    // Create the order
+    await sendCartData(supabase, packageData);
+
+    console.log("Order placed successfully for charge:", charge.id);
+  } catch (error: any) {
+    console.error("Error processing charge succeeded:", error.message);
+    throw error;
+  }
 }
 
 async function handlePaymentIntentFailed(event: Stripe.Event) {
   const paymentIntent = event.data.object as Stripe.PaymentIntent;
+  console.log(
+    "Payment failed:",
+    paymentIntent.id,
+    "Error:",
+    paymentIntent.last_payment_error?.message
+  );
 
-  console.log("Payment failed:", paymentIntent.id);
-  console.log("Last error:", paymentIntent.last_payment_error?.message);
-
-  // Add your business logic here:
-  // - Update order status to failed
-  // - Send failure notifications
-  // - Log for analysis
+  // TODO: Add business logic
 }
