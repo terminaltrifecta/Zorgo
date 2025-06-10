@@ -11,7 +11,9 @@ import {
 import { discoverPrintersThunk } from "../slices/printSlice";
 import {
   fetchPastOrdersThunk,
+  fetchCurrentOrdersThunk,
   startSupabaseSubscriptionThunk,
+  attemptReconnectThunk,
 } from "../slices/orderSlice";
 import {
   fetchMenuItems,
@@ -24,17 +26,29 @@ const sessionRedirectMiddleware =
     const result = next(action);
 
     if (action.type === "session/loginWithGoogle/fulfilled") {
-      store.dispatch(fetchCurrentSession());
+      store.dispatch(fetchCurrentSession({ source: "init" }));
     }
 
     if (action.type === "session/fetchCurrentSession/fulfilled") {
       const { currentSession } = store.getState().session;
-      if (currentSession.user.role === "authenticated") {
-        store.dispatch(fetchLocations(currentSession.user.id));
+      const source = action.payload?.source;
 
-        store.dispatch(enableInterfacesThunk());
-        store.dispatch(discoverPrintersThunk({}));
-        router.replace("/authPages/locationSelect");
+      // Skip navigation logic for token refreshes - just update the session
+      if (source === "token_refresh") {
+        console.log("Token refreshed successfully, session updated");
+        return result;
+      }
+
+      // Handle initial login and regular session fetches
+      if (currentSession?.user?.role === "authenticated") {
+        // Only dispatch these if it's not a token refresh
+        if (source !== "token_refresh") {
+          store.dispatch(fetchLocations(currentSession.user.id));
+          store.dispatch(enableInterfacesThunk());
+          store.dispatch(discoverPrintersThunk({}));
+
+          router.replace("/authPages/locationSelect");
+        }
       } else {
         store.dispatch(logoutUser());
       }
@@ -43,31 +57,45 @@ const sessionRedirectMiddleware =
     if (action.type === "restaurant/selectLocation") {
       store.dispatch(setDisplayMainContent(true));
       store.dispatch(fetchPastOrdersThunk());
+      store.dispatch(fetchCurrentOrdersThunk()); // Fetch initial new/active orders
       store.dispatch(fetchMenuItems());
-
       store.dispatch(fetchCategories());
       store.dispatch(fetchModifications());
-
-      //order data
       store.dispatch(startSupabaseSubscriptionThunk());
     }
 
     if (action.type === "session/logoutUser/fulfilled") {
       router.replace("/authPages/login");
       store.dispatch(setDisplayMainContent(false));
-    }
-
-    if (action.type === "session/fetchCurrentSession/rejected") {
-      router.replace("/authPages/login");
-      store.dispatch(setDisplayMainContent(false));
-    }
-
-    if (action.type === "session/logoutUser/fulfilled") {
       store.dispatch(clearSessionData());
     }
 
+    if (action.type === "session/fetchCurrentSession/rejected") {
+      const source = action.meta?.arg?.source;
+
+      // Only redirect to login if this wasn't a token refresh failure
+      if (source !== "token_refresh") {
+        router.replace("/authPages/login");
+        store.dispatch(setDisplayMainContent(false));
+      } else {
+        console.log("Token refresh failed, but keeping current session");
+      }
+    }
+
     if (action.type === "printer/discoverPrinters/fulfilled") {
-      store.dispatch(selectPrinterThunk(store.printer.availablePrinters[0]));
+      const availablePrinters = store.getState().printer?.availablePrinters;
+      if (availablePrinters?.[0]) {
+        store.dispatch(selectPrinterThunk(availablePrinters[0]));
+      }
+    }
+
+    // Auto-reconnect when subscription status becomes 'error'
+    if (
+      action.type === "orders/setSubscriptionStatus" &&
+      action.payload === "error"
+    ) {
+      console.log("Subscription error detected, attempting reconnection...");
+      store.dispatch(attemptReconnectThunk());
     }
   };
 

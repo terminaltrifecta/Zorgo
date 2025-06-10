@@ -14,6 +14,9 @@ export default function Footer() {
         <Button variant="link" asChild>
           <Link href="/contact">Contact</Link>
         </Button>
+        <Button variant="link" asChild>
+          <Link href="/privacy-policy">Privacy Policy (Zorgo App)</Link>
+        </Button>
       </div>
       <Separator className="my-4 w-full max-w-sm" />
       <div className="flex gap-4">

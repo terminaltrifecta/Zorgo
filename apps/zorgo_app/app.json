@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "ZorgoApplication",
+    "name": "Zorgo Restaurant Dashboard",
     "slug": "ZorgoApplication",
     "scheme": "zorgoapplication",
     "version": "1.0.0",
@@ -13,11 +13,10 @@
       "resizeMode": "contain",
       "backgroundColor": "#6200EA"
     },
-    "assetBundlePatterns": [
-      "**/*"
-    ],
+    "assetBundlePatterns": ["**/*"],
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "com.anonymous.ZorgoApplication"
     },
     "android": {
       "package": "com.anonymous.ZorgoApplication",
@@ -30,11 +29,7 @@
       "favicon": "./assets/favicon.png",
       "bundler": "metro"
     },
-    "plugins": [
-      "expo-router",
-      "expo-font",
-      "expo-secure-store"
-    ],
+    "plugins": ["expo-router", "expo-font", "expo-secure-store"],
     "extra": {
       "router": {
         "origin": false

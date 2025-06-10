@@ -15,13 +15,13 @@ import {
   ModificationData,
   OrderedItemData,
   PopularityItem,
+  PromotionData,
 } from "../interfaces";
 import { formatInTimeZone } from "date-fns-tz";
 import { useSelector, useDispatch } from "react-redux";
 import { RootState } from "@/lib/store";
 import { isAfter, isBefore, isEqual, subMinutes } from "date-fns";
 import { setLocations, LocationState } from "@/slices/locationSlice";
-import { validatePromoCode } from "./databaseUtils";
 
 export async function initializeMenu(dispatch: Dispatch) {
   try {
@@ -103,7 +103,7 @@ export async function initializeMenu(dispatch: Dispatch) {
             items (
             *
             )
-          `,
+          `
       )
       .eq("menu_items.franchise_id", process.env.NEXT_PUBLIC_FRANCHISE_ID!)
       .order("total_quantity", { ascending: false }) // Order by total_quantity DESC
@@ -129,7 +129,7 @@ export async function initializeMenu(dispatch: Dispatch) {
 export async function initializeHours(
   dispatch: Dispatch,
   locations: LocationData[],
-  location_id: number | null,
+  location_id: number | null
 ) {
   const location = locations.find((loc) => loc.location_id === location_id);
   if (!location) {
@@ -158,7 +158,7 @@ export async function initializeHours(
 
 export async function calculateCartPrice(
   cart: OrderedItemData[],
-  promoCode?: string,
+  promoCode?: string
 ): Promise<number> {
   let amount = 0; // Base amount in cents
   try {
@@ -171,7 +171,7 @@ export async function calculateCartPrice(
 
     if (itemsError) {
       throw new Error(
-        `Supabase error fetching item prices: ${itemsError.message}`,
+        `Supabase error fetching item prices: ${itemsError.message}`
       );
     }
     if (!itemsData || itemsData.length === 0) {
@@ -180,7 +180,7 @@ export async function calculateCartPrice(
 
     // Create a lookup for item prices (assumed to be in dollars)
     const itemPriceMap = new Map(
-      itemsData.map((item: any) => [item.item_id, item.price]),
+      itemsData.map((item: any) => [item.item_id, item.price])
     );
 
     // 2. Fetch modification prices
@@ -198,18 +198,18 @@ export async function calculateCartPrice(
 
       if (modificationsError) {
         throw new Error(
-          `Supabase error fetching modification prices: ${modificationsError.message}`,
+          `Supabase error fetching modification prices: ${modificationsError.message}`
         );
       }
       if (!modificationsData || modificationsData.length === 0) {
         throw new Error(
-          "No modifications found for the given modification IDs",
+          "No modifications found for the given modification IDs"
         );
       }
 
       // Create a lookup for modification prices (assumed to already be in cents)
       modificationPriceMap = new Map(
-        modificationsData.map((mod: any) => [mod.modification_id, mod.price]),
+        modificationsData.map((mod: any) => [mod.modification_id, mod.price])
       );
     }
 
@@ -227,7 +227,7 @@ export async function calculateCartPrice(
         const modPrice = modificationPriceMap.get(mod.modification_id);
         if (modPrice === undefined) {
           throw new Error(
-            `Price not found for modification ID: ${mod.modification_id}`,
+            `Price not found for modification ID: ${mod.modification_id}`
           );
         }
         amount += modPrice * item.quantity;
@@ -238,7 +238,10 @@ export async function calculateCartPrice(
     let discount = 0;
     if (promoCode) {
       // Fetch the promotion record from the promotions table
-      const { valid, promotion, message } = await validatePromoCode(promoCode);
+      const { valid, promotion, message } = await validatePromoCode(
+        promoCode,
+        1
+      );
 
       if (!valid) {
         console.error("Error fetching promotion:", message);
@@ -266,7 +269,7 @@ export async function calculateCartPrice(
 export function isClosed(
   time: Date,
   hours: LocationHoursData,
-  forceClose: boolean | undefined,
+  forceClose: boolean | undefined
 ): boolean {
   if (forceClose) {
     return true;
@@ -299,17 +302,17 @@ export function isClosed(
     2025,
     1,
     1,
-    parseInt(openTimeStr!.split(":")[0]),
-    parseInt(openTimeStr!.split(":")[1]),
-    parseInt(openTimeStr!.split(":")[2]),
+    parseInt(openTimeStr.split(":")[0] || "0"),
+    parseInt(openTimeStr.split(":")[1] || "0"), 
+    parseInt(openTimeStr.split(":")[2] || "0")
   );
   const closeTime = new Date(
     2025,
     1,
     1,
-    parseInt(closeTimeStr!.split(":")[0]),
-    parseInt(closeTimeStr!.split(":")[1]),
-    parseInt(closeTimeStr!.split(":")[2]),
+    parseInt(closeTimeStr.split(":")[0] || "0"),
+    parseInt(closeTimeStr.split(":")[1] || "0"),
+    parseInt(closeTimeStr.split(":")[2] || "0")
   );
 
   // Convert the input 'time' (which is in UTC from new Date()) to EST
@@ -318,9 +321,9 @@ export function isClosed(
     2025,
     1,
     1,
-    parseInt(timeInEst.split(":")[0]),
-    parseInt(timeInEst.split(":")[1]),
-    parseInt(timeInEst.split(":")[2]),
+    parseInt(timeInEst.split(":")[0] || "0"),
+    parseInt(timeInEst.split(":")[1] || "0"),
+    parseInt(timeInEst.split(":")[2] || "0")
   );
 
   // Check if the current time (in EST) is within the open interval [openDateEst, closeDateEst)
@@ -329,4 +332,60 @@ export function isClosed(
   const isBeforeClose = isBefore(dateInEst, closeTime);
 
   return !(isAfterOpen && isBeforeClose);
+}
+
+export async function validatePromoCode(
+  promoCode: string,
+  franchiseId: number,
+  locationId?: number,
+  itemIds?: number[]
+) {
+  if (!promoCode) {
+    return { valid: false, promotion: undefined };
+  }
+
+  const currentDate = new Date().toISOString();
+
+  const { data: promo, error } = await supabase
+    .from("promotions")
+    .select("*")
+    .eq("name", promoCode)
+    .eq("franchise_id", franchiseId)
+    .lte("start_date", currentDate)
+    .gte("end_date", currentDate)
+    .order("start_date", { ascending: false })
+    .limit(1)
+    .single();
+
+  if (error || !promo) {
+    return {
+      valid: false,
+      message: error?.message || "Invalid or expired promo code.",
+    };
+  }
+
+  // Type assertion to ensure we have the correct shape
+  const promotion = promo as PromotionData;
+
+  if (promotion.location_id && promotion.location_id !== locationId) {
+    return {
+      valid: false,
+      message: "This promo code is not valid at this location.",
+    };
+  }
+  if (promotion.item_id && (!itemIds || !itemIds.includes(promotion.item_id))) {
+    return {
+      valid: false,
+      message: "This promo code does not apply to the selected items.",
+    };
+  }
+  if (!promotion.promotion_type_id || promotion.discount_value <= 0) {
+    return { valid: false, message: "Invalid promotion details." };
+  }
+
+  return {
+    valid: true,
+    message: "Promo code applied successfully!",
+    promotion,
+  };
 }

@@ -1,0 +1,44 @@
+meta {
+  name: Payment Intent Test
+  type: http
+  seq: 2
+}
+
+post {
+  url: http://api.zorgotech.com/create-payment-intent
+  body: json
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "cart": [
+      {
+        "item_name": "Test Burger",
+        "item_id": 1,
+        "price": 12.99,
+        "quantity": 1,
+        "modifications": [
+          {
+            "modification_id": 1,
+            "modification": "Extra Cheese",
+            "location_id": 2,
+            "price": 150,
+            "category_id": 1,
+            "item_id": 1
+          }
+        ],
+        "comments": "No onions, extra pickles"
+      }
+    ],
+    "time": 30,
+    "promoCode": "WELCOME10",
+    "locationId": "2",
+    "paymentType": "Online",
+    "franchiseId": 1
+  }
+}

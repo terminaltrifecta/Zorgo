@@ -13,6 +13,22 @@ export default function handler(req: VercelRequest, res: VercelResponse) {
     `[${new Date().toISOString()}] --- test-service.ts handler HIT --- Method: ${req.method}`
   );
 
+  // Development CORS (current)
+  res.setHeader("Access-Control-Allow-Origin", "*");
+  res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+  res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
+
+  // Production CORS (uncomment and replace above in production)
+  // res.setHeader("Access-Control-Allow-Origin", "https://yourdomain.com");
+  // res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+  // res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
+  // res.setHeader("Access-Control-Allow-Credentials", "true");
+  // res.setHeader("Access-Control-Max-Age", "86400"); // Cache preflight for 24 hours
+
+  if (req.method === "OPTIONS") {
+    return res.status(200).end();
+  }
+
   if (req.method === "GET") {
     console.log(
       `[${new Date().toISOString()}] --- test-service.ts GET handler HIT ---`

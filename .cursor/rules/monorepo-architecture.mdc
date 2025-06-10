@@ -1,0 +1,114 @@
+---
+description: 
+globs: 
+alwaysApply: false
+---
+# Zorgo Monorepo Architecture Rules
+
+This rule outlines the architectural guidelines for the Zorgo monorepo to ensure code is organized, scalable, and easy to maintain. The Cursor agent should adhere to these rules when adding or modifying code.
+
+**Important**: This monorepo is designed **solely for internal Zorgo development**. The package structure is intentionally optimized to make internal development across multiple Zorgo applications as efficient as possible.
+
+## Repository Structure
+
+### Packages Directory (`packages/`)
+
+The `packages/` directory contains all shared code, broken down into distinct packages. Code should only be placed here if it is used by more than one application in the `apps/` directory.
+
+#### @/packages/shared
+
+**Path:** `packages/shared`
+**Purpose:** Defines the application's "data contracts". This package is for shared types, interfaces, constants, validation schemas, and other static assets. It must remain environment-agnostic (no frontend or backend specific code) and should have minimal dependencies.
+
+**Rules:**
+- ✅ DO place TypeScript types and interfaces in `packages/shared/src/types/`, organized by domain (e.g., `customer.ts`, `order.ts`)
+- ✅ DO place validation schemas (e.g., Zod) in `packages/shared/src/schemas/`
+- ✅ DO place shared constants and enums in `packages/shared/src/constants/`
+- ❌ DO NOT add complex runtime logic or functions. Use `@/packages/utils` for that
+- ❌ DO NOT add UI components. Use `@/packages/ui` for that
+- ❌ DO NOT import from any other package within `packages/`
+
+#### @/packages/utils
+
+**Path:** `packages/utils`
+**Purpose:** Contains reusable utility functions organized into two categories: generic utilities and Zorgo-specific utilities.
+
+**Structure:**
+- `packages/utils/src/generic/` - Truly generic, reusable functions that could be used by any application
+- `packages/utils/src/zorgo/` - Zorgo-specific business utilities used across multiple Zorgo applications
+
+**Rules for `generic/` utilities:**
+- ✅ DO place truly generic, pure functions (e.g., date formatting, string manipulation)
+- ✅ DO ensure functions have no dependencies on Zorgo-specific data or business logic
+- ✅ DO make functions that could theoretically be published as open-source utilities
+- ❌ DO NOT include any business logic specific to Zorgo's domain
+
+**Rules for `zorgo/` utilities:**
+- ✅ DO place Zorgo-specific business logic that is used across multiple applications (e.g., cart pricing, promotion validation)
+- ✅ DO include functions that contain Zorgo-specific database queries, business rules, or domain logic
+- ✅ DO optimize for internal Zorgo development efficiency and code reuse
+- ❌ DO NOT place logic that is specific to only one application (use `apps/*/lib` instead)
+
+**General Rules:**
+- ❌ DO NOT place UI components here. Use `@/packages/ui`
+- ❌ DO NOT place simple type definitions here. Use `@/packages/shared`
+
+#### @/packages/ui
+
+**Path:** `packages/ui`
+**Purpose:** Contains shared UI components, hooks, and style definitions (e.g., React components for a design system).
+
+**Rules:**
+- ✅ DO place reusable React components, hooks, and context providers here
+- ✅ DO co-locate stories and tests with their respective components
+- ❌ DO NOT include any backend logic or data-fetching specific to an application
+- ✅ CAN depend on `@/packages/shared` and `@/packages/utils`
+
+#### @/packages/config
+
+**Path:** `packages/config`
+**Purpose:** Contains shared configuration files for tools like TypeScript, ESLint, Prettier, etc.
+
+**Rules:**
+- ✅ DO place `tsconfig.json` presets, `.eslintrc.js` files, and other tool configurations here
+- ❌ DO NOT place any application code here
+
+### Apps Directory (`apps/`)
+
+The `apps/` directory contains individual, deployable applications (e.g., `zorgo_backend`, `web_frontend`).
+
+**Rules:**
+- Application-specific code that is NOT shared should reside within its respective app directory
+- Use `apps/*/lib/` for business logic that is specific to only one application
+- If a piece of logic or a component within an app needs to be used by another app, it should be refactored and moved to the appropriate package in `packages/`
+
+## General Principles
+
+1. Each package in `packages/` must have its own `package.json` and a `src` directory for its source code
+2. Strive to keep dependencies minimal and well-defined for each package
+3. When creating a new file, consider these rules to determine the correct location. If unsure, ask for clarification
+4. **Prioritize internal development efficiency** - this structure is designed to make Zorgo development faster and more maintainable
+
+## Decision Tree for File Placement
+
+When adding new code, ask yourself:
+
+1. **Is this used by multiple Zorgo apps?** → If yes, it belongs in `packages/`
+2. **Is it a type, interface, constant, or validation schema?** → `packages/shared`
+3. **Is it a generic utility that could be used by any application?** → `packages/utils/src/generic/`
+4. **Is it Zorgo-specific business logic used across multiple apps?** → `packages/utils/src/zorgo/`
+5. **Is it a UI component or React hook?** → `packages/ui`
+6. **Is it a configuration file?** → `packages/config`
+7. **Is it application-specific business logic?** → Keep it in the respective `apps/*/lib/` directory
+
+## Examples
+
+**Generic utilities** (`packages/utils/src/generic/`):
+- `formatDateToISO(date: Date)` - Pure date formatting
+- `formatName(fullName: string)` - String manipulation
+- `isValidEmail(email: string)` - Generic validation
+
+**Zorgo utilities** (`packages/utils/src/zorgo/`):
+- `calculateCartPrice(supabase, cart, promoCode?)` - Zorgo cart pricing logic
+- `validatePromoCode(supabase, code, locationId?)` - Zorgo promotion validation
+- `getLocationHours(supabase, locationId)` - Zorgo business hours logic

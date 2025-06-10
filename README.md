@@ -41,6 +41,23 @@ cd my-turborepo
 pnpm build
 ```
 
+### Android Build (Expo Apps)
+
+For `zorgo_app` and `zorgo_kiosk` Android builds:
+
+```bash
+# Build zorgo_app
+EXPO_USE_COMMUNITY_AUTOLINKING=1 pnpm turbo run build --filter=zorgo_app
+
+# Build zorgo_kiosk
+EXPO_USE_COMMUNITY_AUTOLINKING=1 pnpm turbo run build --filter=zorgo_kiosk
+```
+
+**Troubleshooting:** See detailed guides in:
+
+- `apps/zorgo_app/ANDROID_BUILD_GUIDE.md`
+- `apps/zorgo_kiosk/ANDROID_BUILD_GUIDE.md`
+
 ### Develop
 
 To develop all apps and packages, run the following command:

@@ -6,7 +6,6 @@ import React, {
   useMemo,
 } from "react";
 import { View, ScrollView, Text } from "react-native";
-import { StatusBar as ExpoStatusBar } from "expo-status-bar";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import * as Haptics from "expo-haptics";
@@ -56,10 +55,7 @@ const OrdersScreen = () => {
   }, []);
 
   return (
-    <SafeAreaView
-      className="flex-1 bg-white"
-      edges={["bottom", "left", "right"]}
-    >
+    <SafeAreaView className="flex-1 bg-white">
       <Text className="bg-purple-600 text-white font-bold text-3xl text-center p-8">
         Orders
       </Text>
@@ -116,7 +112,6 @@ const OrdersScreen = () => {
           tabs={["current", "past"]}
         />
       </GestureHandlerRootView>
-      <ExpoStatusBar style="auto" />
     </SafeAreaView>
   );
 };
