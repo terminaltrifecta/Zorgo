@@ -32,6 +32,12 @@ function PaymentContent() {
   const dispatch = useAppDispatch();
   const router = useRouter();
   const workingOrder = useAppSelector((state) => state.sales.workingOrder);
+  const locationId = useAppSelector(
+    (state) => state.restaurant.SelectedLocation?.location_id
+  );
+  const franchiseId = useAppSelector(
+    (state) => state.restaurant.SelectedLocation?.franchise_id
+  );
   const [isProcessing, setIsProcessing] = useState(false);
   const [connectionStatus, setConnectionStatus] = useState<string>(
     "Initializing SDK..."
@@ -204,11 +210,18 @@ function PaymentContent() {
           ]
         );
       } else {
-        // 1. Create payment params from the working order
-        const paymentParams = createPaymentParamsFromOrder(workingOrder);
+        if (!locationId || !franchiseId) {
+          Alert.alert("Error", "Location or franchise not found");
+          return;
+        }
 
         // 2. Process payment through Stripe Terminal
-        const result = await processPayment(terminal, paymentParams);
+        const result = await processPayment(
+          workingOrder,
+          locationId,
+          franchiseId,
+          terminal
+        );
 
         if (result.success) {
           Alert.alert("Success", "Payment completed successfully!", [
@@ -279,7 +292,7 @@ function PaymentContent() {
       <View className="bg-white p-4 rounded-lg mb-6">
         <Text className="text-lg font-semibold mb-2">Order Summary</Text>
         <Text className="text-gray-700">
-          Customer: {workingOrder.customer.name || "No name"}
+          Customer: {workingOrder.name || "No name"}
         </Text>
         <Text className="text-gray-700">
           Items: {workingOrder.items.length}

@@ -1,12 +1,16 @@
 import { useStripeTerminal } from "@stripe/stripe-terminal-react-native";
-import type { OrderedItemData } from "@zorgo/shared";
+import { OrderedItem } from "../interfaces";
+import { WorkingOrder } from "../redux/slices/salesSlice";
 
 export interface PaymentIntentParams {
-  cart: OrderedItemData[];
-  time: string;
-  location: number;
-  hours?: any;
+  cart: OrderedItem[];
+  time: number;
+  locationId: number;
+  paymentType: string;
+  franchiseId: number;
   promoCode?: string;
+  name: string;
+  phone: string;
 }
 
 export interface PaymentResult {
@@ -43,9 +47,12 @@ export async function createPaymentIntent(params: PaymentIntentParams) {
     body: JSON.stringify({
       cart: params.cart,
       time: params.time,
-      location: params.location,
-      hours: params.hours,
+      locationId: params.locationId,
+      paymentType: params.paymentType,
+      franchiseId: params.franchiseId,
       promoCode: params.promoCode,
+      name: params.name,
+      phone: params.phone,
     }),
   });
 
@@ -59,10 +66,22 @@ export async function createPaymentIntent(params: PaymentIntentParams) {
 
 // Main payment processing function
 export async function processPayment(
-  terminal: ReturnType<typeof useStripeTerminal>,
-  params: PaymentIntentParams
+  order: WorkingOrder,
+  locationId: number,
+  franchiseId: number,
+  terminal: ReturnType<typeof useStripeTerminal>
 ): Promise<PaymentResult> {
   try {
+    const params: PaymentIntentParams = {
+      cart: order.items,
+      time: 20,
+      locationId: locationId,
+      paymentType: "POS",
+      franchiseId: franchiseId,
+      name: order.name,
+      phone: order.phone,
+    };
+
     // 1. Create payment intent
     const paymentIntentData = await createPaymentIntent(params);
 

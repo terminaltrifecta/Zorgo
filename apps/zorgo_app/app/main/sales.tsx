@@ -168,7 +168,7 @@ const MenuScreen = () => {
       return;
     }
 
-    if (!workingOrder.customer.name?.trim()) {
+    if (!workingOrder.name?.trim()) {
       Alert.alert("Error", "Please enter a customer name before checkout");
       return;
     }
@@ -215,7 +215,7 @@ const MenuScreen = () => {
             <View className="bg-white border-2 border-purple-500 rounded-xl shadow-sm m-4">
               <TextInput
                 onChangeText={(text) => dispatch(setOrderName(text))}
-                value={workingOrder.customer.name}
+                value={workingOrder.name}
                 placeholder="Order Name or Customer"
                 placeholderTextColor="#a78bfa"
                 className="w-full p-3 text-base text-purple-700"

@@ -26,23 +26,27 @@ interface ItemCustomization {
 }
 
 interface SalesState {
-  workingOrder: Order;
+  workingOrder: WorkingOrder;
   orderPaid: boolean;
   orderTotal: number;
   // New state for item customization
   itemCustomization: ItemCustomization | null;
 }
 
+export interface WorkingOrder {
+  items: OrderedItem[];
+  name: string;
+  phone: string;
+}
+
 // Function to create a fresh empty order
-const createEmptyOrder = (): Order => ({
-  order_id: 0,
-  items: [],
-  time_placed: Date.now().toString(),
-  time_requested: 0,
-  order_status_id: 0,
-  location_id: 0,
-  customer: { customer_id: 0, name: "" },
-});
+function createEmptyOrder() {
+  return {
+    items: [],
+    name: "",
+    phone: "",
+  };
+}
 
 const initialState: SalesState = {
   workingOrder: createEmptyOrder(),
@@ -66,74 +70,7 @@ export const selectCustomizationTotal = createSelector(
     }, 0);
 
     return (customization.menuItem.price + modPrice) * customization.quantity;
-  },
-);
-
-//send order to supabase/print
-export const sendOrder = createAsyncThunk(
-  "sales/sendOrder",
-  async (_, { dispatch, rejectWithValue, getState }) => {
-    try {
-      const state = (getState() as RootState).sales;
-      // Create a deep copy of working order to avoid reference issues
-      const workingOrder = JSON.parse(JSON.stringify(state.workingOrder));
-
-      //build workingOrder
-      const { data, error } = await supabase
-        .from("orders")
-        .insert([workingOrder])
-        .select();
-
-      if (error) throw new Error(error.message);
-
-      const orderId = data?.[0]?.order_id || 0;
-      const status = data ? "success" : "failed";
-
-      //print order ticket if successful
-      if (status === "success") {
-        // Printing logic could be added here or triggered via another action
-        dispatch(clearWorkingOrder());
-      }
-
-      return { status, orderId };
-    } catch (err: any) {
-      return rejectWithValue(err.message);
-    }
-  },
-);
-
-//create stripe payment intent
-export const createPaymentIntent = createAsyncThunk(
-  "sales/createPaymentIntent",
-  async (_, { dispatch, rejectWithValue, getState }) => {
-    try {
-      const state = (getState() as RootState).sales;
-      const orderTotal = state.workingOrder.items.reduce(
-        (sum, item) => sum + item.price * item.quantity,
-        0,
-      );
-
-      const response = await fetch("/api/create-payment-intent", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          amount: orderTotal * 100, // convert to cents for Stripe
-          order_id: state.workingOrder.order_id,
-        }),
-      });
-
-      if (!response.ok) {
-        throw new Error("Failed to create payment intent");
-      }
-
-      const paymentData = await response.json();
-      return paymentData;
-    } catch (err: any) {
-      return rejectWithValue(err.message);
-    }
-  },
+  }
 );
 
 //this can be used for rewards n shit
@@ -153,7 +90,7 @@ export const getCustomerData = createAsyncThunk(
     } catch (err: any) {
       return rejectWithValue(err.message);
     }
-  },
+  }
 );
 
 const salesSlice = createSlice({
@@ -167,7 +104,7 @@ const salesSlice = createSlice({
         menuItem: MenuItemData;
         mode: "add" | "edit";
         existingOrderedItem?: OrderedItem;
-      }>,
+      }>
     ) => {
       const { menuItem, mode, existingOrderedItem } = action.payload;
 
@@ -178,7 +115,7 @@ const salesSlice = createSlice({
           comments: existingOrderedItem.comments || "",
           selectedModIds:
             existingOrderedItem.modifications?.map(
-              (mod) => mod.modification_id,
+              (mod) => mod.modification_id
             ) || [],
           mode,
           editingOrderedItemId: existingOrderedItem.ordered_item_id,
@@ -230,7 +167,7 @@ const salesSlice = createSlice({
 
       if (selectedMods.includes(modId)) {
         state.itemCustomization.selectedModIds = selectedMods.filter(
-          (id) => id !== modId,
+          (id) => id !== modId
         );
       } else {
         state.itemCustomization.selectedModIds.push(modId);
@@ -239,7 +176,7 @@ const salesSlice = createSlice({
 
     saveItemCustomization: (
       state,
-      action: PayloadAction<{ modifications: Modification[] }>,
+      action: PayloadAction<{ modifications: Modification[] }>
     ) => {
       if (!state.itemCustomization) return;
 
@@ -248,7 +185,7 @@ const salesSlice = createSlice({
 
       // Get selected modifications
       const selectedMods = modifications.filter((mod) =>
-        customization.selectedModIds.includes(mod.modification_id),
+        customization.selectedModIds.includes(mod.modification_id)
       );
 
       if (customization.mode === "add") {
@@ -271,7 +208,7 @@ const salesSlice = createSlice({
       ) {
         // Update existing item
         const itemIndex = state.workingOrder.items.findIndex(
-          (item) => item.ordered_item_id === customization.editingOrderedItemId,
+          (item) => item.ordered_item_id === customization.editingOrderedItemId
         );
 
         if (itemIndex !== -1) {
@@ -291,7 +228,7 @@ const salesSlice = createSlice({
     addItem: (state, action: PayloadAction<OrderedItem>) => {
       // Check if the item already exists in the cart by item_id
       const existingItemIndex = state.workingOrder.items.findIndex(
-        (item) => item.item_id === action.payload.item_id,
+        (item) => item.item_id === action.payload.item_id
       );
 
       if (existingItemIndex !== -1) {
@@ -310,7 +247,7 @@ const salesSlice = createSlice({
           newMods.forEach((newMod) => {
             const modExists = existingMods.some(
               (existingMod) =>
-                existingMod.modification_id === newMod.modification_id,
+                existingMod.modification_id === newMod.modification_id
             );
 
             if (!modExists) {
@@ -336,18 +273,18 @@ const salesSlice = createSlice({
     // remove OrderedItem object to workingOrder cart
     removeItem: (state, action: PayloadAction<OrderedItem>) => {
       state.workingOrder.items = state.workingOrder.items.filter(
-        (item) => item.ordered_item_id !== action.payload.ordered_item_id,
+        (item) => item.ordered_item_id !== action.payload.ordered_item_id
       );
     },
 
     // change quantity property of a given OrderedItem object within the cart
     changeItemQuantity: (
       state,
-      action: PayloadAction<{ itemId: number; quantity: number }>,
+      action: PayloadAction<{ itemId: number; quantity: number }>
     ) => {
       const { itemId, quantity } = action.payload;
       const itemIndex = state.workingOrder.items.findIndex(
-        (item) => item.ordered_item_id === itemId,
+        (item) => item.ordered_item_id === itemId
       );
 
       if (itemIndex !== -1) {
@@ -358,11 +295,11 @@ const salesSlice = createSlice({
     // set comments property of OrderedItem within the cart
     setItemComments: (
       state,
-      action: PayloadAction<{ itemId: number; comments: string }>,
+      action: PayloadAction<{ itemId: number; comments: string }>
     ) => {
       const { itemId, comments } = action.payload;
       const itemIndex = state.workingOrder.items.findIndex(
-        (item) => item.ordered_item_id === itemId,
+        (item) => item.ordered_item_id === itemId
       );
 
       if (itemIndex !== -1) {
@@ -378,30 +315,11 @@ const salesSlice = createSlice({
     },
 
     setOrderName: (state, action: PayloadAction<string>) => {
-      state.workingOrder.customer.name = action.payload;
+      state.workingOrder.name = action.payload;
     },
 
-    //dispatch time.now
-    setOrderTime: (state) => {
-      state.workingOrder.time_placed = Date.now().toString();
-    },
-
-    setTimeRequested: (state, action: PayloadAction<number>) => {
-      state.workingOrder.time_requested = action.payload;
-    },
-
-    //set to store.selectedLocation
-    setLocation: (state, action: PayloadAction<number>) => {
-      state.workingOrder.location_id = action.payload;
-    },
-
-    /*
-    come up with a way to have a specific status id for tickets?
-    people dont usually mark in person orders as complete
-    they just give it out
-    */
-    setStatusId: (state, action: PayloadAction<number>) => {
-      state.workingOrder.order_status_id = action.payload;
+    setOrderPhone: (state, action: PayloadAction<string>) => {
+      state.workingOrder.phone = action.payload;
     },
   },
 });
@@ -423,17 +341,14 @@ export const {
   setItemComments,
   clearWorkingOrder,
   setOrderName,
-  setOrderTime,
-  setTimeRequested,
-  setLocation,
-  setStatusId,
+  setOrderPhone,
 } = salesSlice.actions;
 
 export const selectItemTotal = createSelector(
   [
     (state: RootState, itemId: number) =>
       state.sales.workingOrder.items.find(
-        (item) => item.ordered_item_id === itemId,
+        (item) => item.ordered_item_id === itemId
       ),
   ],
   (item) => {
@@ -441,11 +356,11 @@ export const selectItemTotal = createSelector(
 
     const modPrice = (item.modifications || []).reduce(
       (sum, mod) => sum + mod.price / 100, // Convert from cents
-      0,
+      0
     );
 
     return (item.price + modPrice) * item.quantity;
-  },
+  }
 );
 
 export const selectCartSubtotal = createSelector(
@@ -454,27 +369,27 @@ export const selectCartSubtotal = createSelector(
     return items.reduce((sum, item) => {
       const modPrice = (item.modifications || []).reduce(
         (modSum, mod) => modSum + mod.price / 100,
-        0,
+        0
       );
       return sum + (item.price + modPrice) * item.quantity;
     }, 0);
-  },
+  }
 );
 
 export const selectTotalItemCount = createSelector(
   [(state: RootState) => state.sales.workingOrder.items],
-  (items) => items.reduce((sum, item) => sum + item.quantity, 0),
+  (items) => items.reduce((sum, item) => sum + item.quantity, 0)
 );
 
 export const selectTaxAmount = createSelector(
   [selectCartSubtotal],
-  (subtotal) => subtotal * 0.06,
+  (subtotal) => subtotal * 0.06
 );
 
 // Selector for final total with tax
 export const selectOrderTotal = createSelector(
   [selectCartSubtotal, selectTaxAmount],
-  (subtotal, tax) => subtotal + tax,
+  (subtotal, tax) => subtotal + tax
 );
 
 // Selector for order summary
@@ -484,7 +399,7 @@ export const selectOrderSummary = createSelector(
     selectTaxAmount,
     selectOrderTotal,
     selectTotalItemCount,
-    (state: RootState) => state.sales.workingOrder.customer.name,
+    (state: RootState) => state.sales.workingOrder.name,
   ],
   (subtotal, tax, total, itemCount, customerName) => ({
     subtotal,
@@ -493,20 +408,20 @@ export const selectOrderSummary = createSelector(
     itemCount,
     customerName,
     hasItems: itemCount > 0,
-  }),
+  })
 );
 
 // Selector for checking if order is ready to submit
 export const selectOrderReadiness = createSelector(
   [
     (state: RootState) => state.sales.workingOrder.items,
-    (state: RootState) => state.sales.workingOrder.customer.name,
+    (state: RootState) => state.sales.workingOrder.name,
   ],
   (items, customerName) => ({
     hasItems: items.length > 0,
     hasCustomerName: customerName.trim().length > 0,
     isReady: items.length > 0 && customerName.trim().length > 0,
-  }),
+  })
 );
 
 export default salesSlice.reducer;
