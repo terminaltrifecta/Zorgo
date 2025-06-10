@@ -8,11 +8,13 @@ import { supabase } from "@/app/supabase/supabase";
 interface OrderState {
   oldOrders: Order[];
   newOrders: Order[];
+  customerPhone: string | null;
 }
 
 const initialState: OrderState = {
   oldOrders: [],
   newOrders: [],
+  customerPhone: null,
 };
 
 export const fetchPastOrdersThunk = createAsyncThunk(
@@ -130,6 +132,10 @@ const orderSlice = createSlice({
         order.order_status_id = action.payload.status_id;
       }
     },
+
+    setCustomerPhone: (state, action: PayloadAction<string | null>) => {
+      state.customerPhone = action.payload;
+    },
   },
   extraReducers: (builder) => {
     builder.addCase(setOrderStatus.fulfilled, (state, action) => {
@@ -146,7 +152,12 @@ const orderSlice = createSlice({
   },
 });
 
-export const { addNewOrder, setOldOrders, updateOrderStatus, setNewOrders } =
-  orderSlice.actions;
+export const { 
+  addNewOrder, 
+  setOldOrders, 
+  updateOrderStatus, 
+  setNewOrders,
+  setCustomerPhone 
+} = orderSlice.actions;
 
 export default orderSlice.reducer;
