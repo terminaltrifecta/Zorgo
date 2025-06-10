@@ -23,7 +23,7 @@ export interface CustomerData {
   name: string;
   email?: string;
   points?: number;
-  phone_number?: number;
+  phone_number?: string | number;
 }
 
 export interface OrderedItem {
