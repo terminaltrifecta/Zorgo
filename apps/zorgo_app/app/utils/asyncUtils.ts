@@ -69,6 +69,7 @@ async function getRawOrderData(orderIds: number[]) {
           customer_id,
           first_name,
           last_name,
+          email,
           phone_number
         )
       `
@@ -176,8 +177,10 @@ function formatOrderData({
 
     const customerData: CustomerData = {
       customer_id: orderData.customers.customer_id,
-      name: `${orderData.customers.first_name || ""} ${orderData.customers.last_name || ""}`.trim(),
-      phone_number: orderData.customers.phone_number,
+      first_name: orderData.customers.first_name || "",
+      last_name: orderData.customers.last_name || "",
+      email: orderData.customers.email || "",
+      phone_number: orderData.customers.phone_number || "",
     };
 
     return {
@@ -222,7 +225,7 @@ export function createPaymentParamsFromOrder(
     item_id: item.item_id,
     quantity: item.quantity,
     comments: item.comments || undefined,
-    modifications: item.modifications.map((mod) => ({
+    modifications: (item.modifications || []).map((mod) => ({
       modification_id: mod.modification_id,
     })),
   }));

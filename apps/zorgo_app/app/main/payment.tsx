@@ -407,14 +407,14 @@ function PaymentContent() {
           {
             id: "simulated_reader_1",
             label: "Simulated Reader 1",
-            locationId: "tml_GDlVjQYhphdHEo",
+            locationId: "tml_GDvTkABtlNi9XW",
             serialNumber: "SIM-001",
             simulated: true,
           },
           {
             id: "simulated_reader_2",
             label: "Simulated Reader 2",
-            locationId: "tml_GDlVjQYhphdHEo",
+            locationId: "tml_GDvTkABtlNi9XW",
             serialNumber: "SIM-002",
             simulated: true,
           },
@@ -585,11 +585,11 @@ function PaymentContent() {
         addDiagnostic(`Using simulated location: ${locationIdToUse}`);
       } else if (reader.simulated) {
         // Fallback for simulated readers without location object
-        locationIdToUse = "tml_simulated";
+        locationIdToUse = "tml_GDvTkABtlNi9XW";
         addDiagnostic(`Using fallback simulated location: ${locationIdToUse}`);
       } else {
         // For real readers, use the provided location ID
-        locationIdToUse = reader.locationId || "tml_GDlVjQYhphdHEo";
+        locationIdToUse = reader.locationId || "tml_GDvTkABtlNi9XW";
         addDiagnostic(`Using real reader location: ${locationIdToUse}`);
       }
 
@@ -932,7 +932,7 @@ function PaymentContent() {
               const readerSerial = reader.serialNumber || "Simulated";
               const readerId = reader.id || `sim_${index}`;
               const locationInfo = reader.simulated
-                ? `Simulated (${reader.location?.id || "tml_simulated"})`
+                ? `Simulated (${reader.location?.id || "tml_GDvTkABtlNi9XW"})`
                 : `Real (${reader.locationId || "Unknown"})`;
 
               return (
@@ -1004,7 +1004,9 @@ function PaymentContent() {
       <View className="bg-white p-4 rounded-lg mb-6">
         <Text className="text-lg font-semibold mb-2">Order Summary</Text>
         <Text className="text-gray-700">
-          Customer: {workingOrder.customer.name || "No name"}
+          Customer:{" "}
+          {`${workingOrder.customer.first_name} ${workingOrder.customer.last_name}`.trim() ||
+            "No customer info"}
         </Text>
         <Text className="text-gray-700">
           Items: {workingOrder.items.length}

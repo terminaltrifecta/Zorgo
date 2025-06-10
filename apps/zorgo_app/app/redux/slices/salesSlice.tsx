@@ -41,7 +41,13 @@ const createEmptyOrder = (): Order => ({
   time_requested: 0,
   order_status_id: 0,
   location_id: 0,
-  customer: { customer_id: 0, name: "" },
+  customer: {
+    customer_id: 0,
+    first_name: "",
+    last_name: "",
+    email: "",
+    phone_number: "",
+  },
 });
 
 const initialState: SalesState = {
@@ -66,7 +72,7 @@ export const selectCustomizationTotal = createSelector(
     }, 0);
 
     return (customization.menuItem.price + modPrice) * customization.quantity;
-  },
+  }
 );
 
 //send order to supabase/print
@@ -99,7 +105,7 @@ export const sendOrder = createAsyncThunk(
     } catch (err: any) {
       return rejectWithValue(err.message);
     }
-  },
+  }
 );
 
 //create stripe payment intent
@@ -110,7 +116,7 @@ export const createPaymentIntent = createAsyncThunk(
       const state = (getState() as RootState).sales;
       const orderTotal = state.workingOrder.items.reduce(
         (sum, item) => sum + item.price * item.quantity,
-        0,
+        0
       );
 
       const response = await fetch("/api/create-payment-intent", {
@@ -133,7 +139,7 @@ export const createPaymentIntent = createAsyncThunk(
     } catch (err: any) {
       return rejectWithValue(err.message);
     }
-  },
+  }
 );
 
 //this can be used for rewards n shit
@@ -153,7 +159,7 @@ export const getCustomerData = createAsyncThunk(
     } catch (err: any) {
       return rejectWithValue(err.message);
     }
-  },
+  }
 );
 
 const salesSlice = createSlice({
@@ -167,7 +173,7 @@ const salesSlice = createSlice({
         menuItem: MenuItemData;
         mode: "add" | "edit";
         existingOrderedItem?: OrderedItem;
-      }>,
+      }>
     ) => {
       const { menuItem, mode, existingOrderedItem } = action.payload;
 
@@ -178,7 +184,7 @@ const salesSlice = createSlice({
           comments: existingOrderedItem.comments || "",
           selectedModIds:
             existingOrderedItem.modifications?.map(
-              (mod) => mod.modification_id,
+              (mod) => mod.modification_id
             ) || [],
           mode,
           editingOrderedItemId: existingOrderedItem.ordered_item_id,
@@ -230,7 +236,7 @@ const salesSlice = createSlice({
 
       if (selectedMods.includes(modId)) {
         state.itemCustomization.selectedModIds = selectedMods.filter(
-          (id) => id !== modId,
+          (id) => id !== modId
         );
       } else {
         state.itemCustomization.selectedModIds.push(modId);
@@ -239,7 +245,7 @@ const salesSlice = createSlice({
 
     saveItemCustomization: (
       state,
-      action: PayloadAction<{ modifications: Modification[] }>,
+      action: PayloadAction<{ modifications: Modification[] }>
     ) => {
       if (!state.itemCustomization) return;
 
@@ -248,7 +254,7 @@ const salesSlice = createSlice({
 
       // Get selected modifications
       const selectedMods = modifications.filter((mod) =>
-        customization.selectedModIds.includes(mod.modification_id),
+        customization.selectedModIds.includes(mod.modification_id)
       );
 
       if (customization.mode === "add") {
@@ -259,9 +265,8 @@ const salesSlice = createSlice({
           name: customization.menuItem.name,
           price: customization.menuItem.price,
           quantity: customization.quantity,
-          comments: customization.comments || null,
+          comments: customization.comments || undefined,
           modifications: selectedMods,
-          category_id: customization.menuItem.category_id || 0,
         };
 
         state.workingOrder.items.push(newOrderedItem);
@@ -271,13 +276,13 @@ const salesSlice = createSlice({
       ) {
         // Update existing item
         const itemIndex = state.workingOrder.items.findIndex(
-          (item) => item.ordered_item_id === customization.editingOrderedItemId,
+          (item) => item.ordered_item_id === customization.editingOrderedItemId
         );
 
         if (itemIndex !== -1) {
           state.workingOrder.items[itemIndex].quantity = customization.quantity;
           state.workingOrder.items[itemIndex].comments =
-            customization.comments || null;
+            customization.comments || undefined;
           state.workingOrder.items[itemIndex].modifications = selectedMods;
         }
       }
@@ -291,7 +296,7 @@ const salesSlice = createSlice({
     addItem: (state, action: PayloadAction<OrderedItem>) => {
       // Check if the item already exists in the cart by item_id
       const existingItemIndex = state.workingOrder.items.findIndex(
-        (item) => item.item_id === action.payload.item_id,
+        (item) => item.item_id === action.payload.item_id
       );
 
       if (existingItemIndex !== -1) {
@@ -302,7 +307,7 @@ const salesSlice = createSlice({
         // Also merge any modifications that might be in the new item
         // This assumes we want to keep modifications from both instances
         const existingMods =
-          state.workingOrder.items[existingItemIndex].modifications;
+          state.workingOrder.items[existingItemIndex].modifications || [];
         const newMods = action.payload.modifications;
 
         // Simple approach: just add any new modifications that don't exist by id
@@ -310,13 +315,16 @@ const salesSlice = createSlice({
           newMods.forEach((newMod) => {
             const modExists = existingMods.some(
               (existingMod) =>
-                existingMod.modification_id === newMod.modification_id,
+                existingMod.modification_id === newMod.modification_id
             );
 
             if (!modExists) {
               existingMods.push(newMod);
             }
           });
+          // Update the modifications array
+          state.workingOrder.items[existingItemIndex].modifications =
+            existingMods;
         }
 
         // If new item has comments and existing one doesn't, add those comments
@@ -336,18 +344,18 @@ const salesSlice = createSlice({
     // remove OrderedItem object to workingOrder cart
     removeItem: (state, action: PayloadAction<OrderedItem>) => {
       state.workingOrder.items = state.workingOrder.items.filter(
-        (item) => item.ordered_item_id !== action.payload.ordered_item_id,
+        (item) => item.ordered_item_id !== action.payload.ordered_item_id
       );
     },
 
     // change quantity property of a given OrderedItem object within the cart
     changeItemQuantity: (
       state,
-      action: PayloadAction<{ itemId: number; quantity: number }>,
+      action: PayloadAction<{ itemId: number; quantity: number }>
     ) => {
       const { itemId, quantity } = action.payload;
       const itemIndex = state.workingOrder.items.findIndex(
-        (item) => item.ordered_item_id === itemId,
+        (item) => item.ordered_item_id === itemId
       );
 
       if (itemIndex !== -1) {
@@ -358,11 +366,11 @@ const salesSlice = createSlice({
     // set comments property of OrderedItem within the cart
     setItemComments: (
       state,
-      action: PayloadAction<{ itemId: number; comments: string }>,
+      action: PayloadAction<{ itemId: number; comments: string }>
     ) => {
       const { itemId, comments } = action.payload;
       const itemIndex = state.workingOrder.items.findIndex(
-        (item) => item.ordered_item_id === itemId,
+        (item) => item.ordered_item_id === itemId
       );
 
       if (itemIndex !== -1) {
@@ -377,8 +385,37 @@ const salesSlice = createSlice({
       state.itemCustomization = null; // Clear customization when clearing order
     },
 
-    setOrderName: (state, action: PayloadAction<string>) => {
-      state.workingOrder.customer.name = action.payload;
+    // Customer information actions
+    setCustomerFirstName: (state, action: PayloadAction<string>) => {
+      state.workingOrder.customer.first_name = action.payload;
+    },
+
+    setCustomerLastName: (state, action: PayloadAction<string>) => {
+      state.workingOrder.customer.last_name = action.payload;
+    },
+
+    setCustomerEmail: (state, action: PayloadAction<string>) => {
+      state.workingOrder.customer.email = action.payload;
+    },
+
+    setCustomerPhone: (state, action: PayloadAction<string>) => {
+      state.workingOrder.customer.phone_number = action.payload;
+    },
+
+    setCustomerInfo: (
+      state,
+      action: PayloadAction<{
+        first_name: string;
+        last_name: string;
+        email: string;
+        phone_number: string;
+      }>
+    ) => {
+      const { first_name, last_name, email, phone_number } = action.payload;
+      state.workingOrder.customer.first_name = first_name;
+      state.workingOrder.customer.last_name = last_name;
+      state.workingOrder.customer.email = email;
+      state.workingOrder.customer.phone_number = phone_number;
     },
 
     //dispatch time.now
@@ -422,7 +459,12 @@ export const {
   changeItemQuantity,
   setItemComments,
   clearWorkingOrder,
-  setOrderName,
+  // Customer information exports
+  setCustomerFirstName,
+  setCustomerLastName,
+  setCustomerEmail,
+  setCustomerPhone,
+  setCustomerInfo,
   setOrderTime,
   setTimeRequested,
   setLocation,
@@ -433,7 +475,7 @@ export const selectItemTotal = createSelector(
   [
     (state: RootState, itemId: number) =>
       state.sales.workingOrder.items.find(
-        (item) => item.ordered_item_id === itemId,
+        (item) => item.ordered_item_id === itemId
       ),
   ],
   (item) => {
@@ -441,11 +483,11 @@ export const selectItemTotal = createSelector(
 
     const modPrice = (item.modifications || []).reduce(
       (sum, mod) => sum + mod.price / 100, // Convert from cents
-      0,
+      0
     );
 
     return (item.price + modPrice) * item.quantity;
-  },
+  }
 );
 
 export const selectCartSubtotal = createSelector(
@@ -454,27 +496,34 @@ export const selectCartSubtotal = createSelector(
     return items.reduce((sum, item) => {
       const modPrice = (item.modifications || []).reduce(
         (modSum, mod) => modSum + mod.price / 100,
-        0,
+        0
       );
       return sum + (item.price + modPrice) * item.quantity;
     }, 0);
-  },
+  }
 );
 
 export const selectTotalItemCount = createSelector(
   [(state: RootState) => state.sales.workingOrder.items],
-  (items) => items.reduce((sum, item) => sum + item.quantity, 0),
+  (items) => items.reduce((sum, item) => sum + item.quantity, 0)
 );
 
 export const selectTaxAmount = createSelector(
   [selectCartSubtotal],
-  (subtotal) => subtotal * 0.06,
+  (subtotal) => subtotal * 0.06
 );
 
 // Selector for final total with tax
 export const selectOrderTotal = createSelector(
   [selectCartSubtotal, selectTaxAmount],
-  (subtotal, tax) => subtotal + tax,
+  (subtotal, tax) => subtotal + tax
+);
+
+// Selector for customer name (combining first and last name)
+export const selectCustomerName = createSelector(
+  [(state: RootState) => state.sales.workingOrder.customer],
+  (customer) =>
+    `${customer.first_name || ""} ${customer.last_name || ""}`.trim()
 );
 
 // Selector for order summary
@@ -484,7 +533,7 @@ export const selectOrderSummary = createSelector(
     selectTaxAmount,
     selectOrderTotal,
     selectTotalItemCount,
-    (state: RootState) => state.sales.workingOrder.customer.name,
+    selectCustomerName,
   ],
   (subtotal, tax, total, itemCount, customerName) => ({
     subtotal,
@@ -493,20 +542,28 @@ export const selectOrderSummary = createSelector(
     itemCount,
     customerName,
     hasItems: itemCount > 0,
-  }),
+  })
 );
 
 // Selector for checking if order is ready to submit
 export const selectOrderReadiness = createSelector(
   [
     (state: RootState) => state.sales.workingOrder.items,
-    (state: RootState) => state.sales.workingOrder.customer.name,
+    (state: RootState) => state.sales.workingOrder.customer,
   ],
-  (items, customerName) => ({
-    hasItems: items.length > 0,
-    hasCustomerName: customerName.trim().length > 0,
-    isReady: items.length > 0 && customerName.trim().length > 0,
-  }),
+  (items, customer) => {
+    const hasCustomerInfo =
+      (customer.first_name || "").trim().length > 0 &&
+      (customer.last_name || "").trim().length > 0 &&
+      (customer.email || "").trim().length > 0 &&
+      (customer.phone_number || "").trim().length > 0;
+
+    return {
+      hasItems: items.length > 0,
+      hasCustomerInfo,
+      isReady: items.length > 0 && hasCustomerInfo,
+    };
+  }
 );
 
 export default salesSlice.reducer;
