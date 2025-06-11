@@ -102,17 +102,12 @@ async function handleChargeSucceeded(event: Stripe.Event) {
   );
 
   try {
+    
     const id = charge.metadata?.internal_order_id;
-    const phone = charge.billing_details?.phone ?? "";
-    const email = charge.billing_details?.email ?? "";
-    let firstName = "";
-    let lastName = "";
-
-    if (charge.billing_details?.name) {
-      const formattedName = formatName(charge.billing_details.name);
-      firstName = formattedName.firstName;
-      lastName = formattedName.lastName;
-    }
+    let firstName;
+    let lastName;
+    let email;
+    let phone;
 
     if (!id) {
       throw new Error("Order ID missing from charge metadata");
@@ -129,20 +124,28 @@ async function handleChargeSucceeded(event: Stripe.Event) {
       phone: POSphone,
     } = await fetchAndFormatCart(supabase, id);
 
+    if (charge.billing_details?.name) {
+      const formattedName = formatName(charge.billing_details.name);
+      firstName = formattedName.firstName;
+      lastName = formattedName.lastName;
+      email = charge.billing_details?.email ?? "";
+      phone = charge.billing_details?.phone ?? "";
+    } else {
+      firstName = POSfirstName || "";
+      lastName = POSlastName || "";
+      phone = POSphone || "";
+    }
+
     const customer = await getCustomer(
       supabase,
-      firstName || POSfirstName || "",
-      lastName || POSlastName || "",
-      email,
-      phone || POSphone || ""
+      firstName,
+      lastName,
+      email || "",
+      phone
     );
 
     // Prepare order data
     const packageData: PostData = {
-      customer_first_name: customer.first_name,
-      customer_last_name: customer.last_name,
-      email: customer.email,
-      phone_number: customer.phone_number,
       location_id: location,
       time_requested: timeRequested,
       location: null,

@@ -16,6 +16,8 @@ export async function getCustomer(
   let customerData: CustomerData | null = null;
   console.log("Get customer has been called", phone);
 
+  const phoneNumber = parseInt(phone);
+
   // First, try to find customer by email if provided
   if (email) {
     try {
@@ -39,7 +41,7 @@ export async function getCustomer(
       const { data, error } = await supabase
         .from("customers")
         .select("*")
-        .eq("phone_number", phone)
+        .eq("phone_number", phoneNumber)
         .single();
 
       if (!error && data) {
@@ -63,8 +65,8 @@ export async function getCustomer(
         {
           first_name: firstName,
           last_name: lastName,
-          email: email,
-          phone_number: phone,
+          email: email || null,
+          phone_number: phoneNumber,
         },
       ])
       .select("*")
