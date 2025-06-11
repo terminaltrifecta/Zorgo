@@ -555,12 +555,9 @@ export const selectOrderReadiness = createSelector(
     const hasCustomerInfo =
       (customer.first_name || "").trim().length > 0 &&
       (customer.last_name || "").trim().length > 0 &&
-      (customer.email || "").trim().length > 0 &&
       (customer.phone_number || "").trim().length > 0;
 
     return {
-      hasItems: items.length > 0,
-      hasCustomerInfo,
       isReady: items.length > 0 && hasCustomerInfo,
     };
   }

@@ -192,7 +192,7 @@ const MenuScreen = () => {
       return;
     }
 
-    if (!orderReadiness.hasCustomerInfo) {
+    if (!orderReadiness.isReady) {
       Alert.alert(
         "Error",
         "Please complete all customer information before checkout"
