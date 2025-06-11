@@ -9,6 +9,9 @@ export interface PaymentIntentParams {
   promoCode?: string;
   paymentType?: string;
   franchiseId?: number;
+  firstName?: string;
+  lastName?: string;
+  phone?: string;
 }
 
 export interface PaymentResult {
@@ -50,6 +53,9 @@ export async function createPaymentIntent(params: PaymentIntentParams) {
     promoCode: params.promoCode,
     paymentType: params.paymentType || "POS", // Default to POS for terminal payments
     franchiseId: params.franchiseId, // Don't default to 1, let backend handle missing franchiseId
+    firstName: params.firstName,
+    lastName: params.lastName,
+    phone: params.phone,
   };
 
   console.log("🚀 Creating payment intent...");

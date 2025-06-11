@@ -237,6 +237,9 @@ export function createPaymentParamsFromOrder(
     promoCode: undefined, // POS doesn't support promo codes yet
     paymentType: "POS", // Explicitly set payment type for POS transactions
     franchiseId: franchiseId, // Should be passed from restaurant state
+    firstName: order.customer.first_name,
+    lastName: order.customer.last_name,
+    phone: order.customer.phone_number,
   };
 }
 export function calculateOrderTotal(order: Order): number {
