@@ -16,6 +16,11 @@ export async function getCustomer(
   let customerData: CustomerData | null = null;
   console.log("Get customer has been called", phone);
 
+  console.log("Phone number", phone);
+  console.log("Email", email);
+  console.log("First name", firstName);
+  console.log("Last name", lastName);
+
   const phoneNumber = parseInt(phone);
 
   // First, try to find customer by email if provided

@@ -74,15 +74,32 @@ export async function fetchAndFormatCart(
       throw new Error("No data retrieved from Supabase");
     }
 
-    return {
+    console.log(`[FETCH_CART LOG] Raw database data:`, {
+      first_name: data.first_name,
+      last_name: data.last_name,
+      phone: data.phone,
+      cart_length: data.cart?.length || 0,
+      promotion_id: data.promotion_id,
+    });
+
+    const result = {
       cart: data.cart,
       timeRequested: data.time_requested,
       location: data.location_id,
       promotion_id: data.promotion_id,
-      firstName: data.firstName || null,
-      lastName: data.lastName || null,
+      firstName: data.first_name || null,
+      lastName: data.last_name || null,
       phone: data.phone || null,
     };
+
+    console.log(`[FETCH_CART LOG] Formatted result:`, {
+      firstName: result.firstName,
+      lastName: result.lastName,
+      phone: result.phone,
+      cart_length: result.cart?.length || 0,
+    });
+
+    return result;
   } catch (err) {
     console.error(err);
     throw new Error("Failed to fetch and format cart data");
