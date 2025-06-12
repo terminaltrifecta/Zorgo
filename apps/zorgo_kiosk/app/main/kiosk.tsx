@@ -37,6 +37,8 @@ import {
   selectWorkingOrderTotalPrice,
   selectCustomizationTotal,
 } from "../redux/slices/salesSlice"
+import { setCustomerPhone } from "../redux/slices/orderSlice"
+import { formatPhoneNumber, unformatPhoneNumber } from "../utils/formatUtils"
 
 // Interface Imports
 import type { MenuItemData, CategoryData, Modification } from "../interfaces"
@@ -56,6 +58,10 @@ export default function ZorgoKiosk() {
   const menuScrollRef = useRef<ScrollView>(null);
   const categoryPositions = useRef<{ [key: string]: number }>({});
   const categoryLinkLayouts = useRef<{ [key: string]: { y: number; height: number } }>({});
+
+  const customerPhone = useAppSelector((state) => state.orders.customerPhone);
+  const [phoneInput, setPhoneInput] = useState(customerPhone || "");
+  const [showPhoneModal, setShowPhoneModal] = useState(!customerPhone);
 
   // Fetch initial data from Supabase via Redux thunks
   useEffect(() => {
@@ -128,6 +134,25 @@ export default function ZorgoKiosk() {
       // Alert.alert("Settings Access", "Navigating to settings page."); // For debugging
       router.push('/main/settings'); // Navigate to settings page in main folder
     }
+  };
+
+  const handlePhoneNumberPress = (num: string) => {
+    const newInput = phoneInput + num;
+    if (newInput.length <= 10) {
+      setPhoneInput(newInput);
+      dispatch(setCustomerPhone(newInput));
+    }
+  };
+
+  const handlePhoneNumberDelete = () => {
+    const newInput = phoneInput.slice(0, -1);
+    setPhoneInput(newInput);
+    dispatch(setCustomerPhone(newInput));
+  };
+
+  const handlePhoneNumberClear = () => {
+    setPhoneInput("");
+    dispatch(setCustomerPhone(""));
   };
 
   // --- UI Rendering Functions ---
@@ -216,6 +241,75 @@ export default function ZorgoKiosk() {
       <StatusBar barStyle="light-content" backgroundColor="#000000" />
       <LinearGradient colors={["#F3E8FF", "#E9D5FF"]} className="flex-1">
         <View className="flex-1 bg-white overflow-hidden shadow-2xl">
+          {/* Phone Number Modal */}
+          <Modal
+            visible={showPhoneModal}
+            transparent={true}
+            animationType="none"
+          >
+            <View className="flex-1 bg-black/50 justify-center items-center">
+              <View className="w-[90%] max-w-md bg-white rounded-2xl shadow-2xl p-6">
+                <Text className="text-2xl font-bold text-gray-800 mb-2 text-center">
+                  Enter Your Phone Number
+                </Text>
+                <Text className="text-gray-600 mb-6 text-center">
+                  Please enter your phone number to continue
+                </Text>
+                
+                {/* Phone Number Display */}
+                <View className="bg-gray-50 rounded-xl p-4 mb-6">
+                  <Text className="text-3xl font-bold text-gray-800 text-center">
+                    {phoneInput ? formatPhoneNumber(phoneInput) : "(   )    -    "}
+                  </Text>
+                </View>
+
+                {/* Number Pad */}
+                <View className="grid grid-cols-3 gap-4 mb-6">
+                  {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((num) => (
+                    <TouchableOpacity
+                      key={num}
+                      className="bg-gray-50 rounded-xl p-4 items-center justify-center active:bg-gray-100"
+                      onPress={() => handlePhoneNumberPress(num.toString())}
+                    >
+                      <Text className="text-2xl font-bold text-gray-800">{num}</Text>
+                    </TouchableOpacity>
+                  ))}
+                  <TouchableOpacity
+                    className="bg-gray-50 rounded-xl p-4 items-center justify-center active:bg-gray-100"
+                    onPress={handlePhoneNumberClear}
+                  >
+                    <Text className="text-2xl font-bold text-gray-800">C</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    className="bg-gray-50 rounded-xl p-4 items-center justify-center active:bg-gray-100"
+                    onPress={() => handlePhoneNumberPress("0")}
+                  >
+                    <Text className="text-2xl font-bold text-gray-800">0</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    className="bg-gray-50 rounded-xl p-4 items-center justify-center active:bg-gray-100"
+                    onPress={handlePhoneNumberDelete}
+                  >
+                    <Ionicons name="backspace-outline" size={24} color="#1F2937" />
+                  </TouchableOpacity>
+                </View>
+
+                {/* Continue Button */}
+                <TouchableOpacity
+                  className={`rounded-xl py-4 items-center ${
+                    phoneInput.length === 10
+                      ? "bg-purple-600 active:bg-purple-700"
+                      : "bg-gray-300"
+                  }`}
+                  disabled={phoneInput.length !== 10}
+                  onPress={() => setShowPhoneModal(false)}
+                >
+                  <Text className="text-xl font-semibold text-white">Continue</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          </Modal>
+
           {/* Header */}
           <View className="bg-black p-6 flex-row items-center justify-between">
             <TouchableOpacity onPress={handleLogoTap}>
