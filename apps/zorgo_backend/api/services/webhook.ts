@@ -122,65 +122,36 @@ async function handleChargeSucceeded(event: Stripe.Event) {
       lastName: POSlastName,
       phone: POSphone,
     } = await fetchAndFormatCart(supabase, id);
-    console.log(`[WEBHOOK LOG] POSphone from fetchAndFormatCart: ${POSphone}`);
 
     if (charge.billing_details?.name) {
-      console.log("[WEBHOOK LOG] Using charge.billing_details");
-      console.log(`[WEBHOOK LOG] billing_details object:`, {
-        name: charge.billing_details.name,
-        email: charge.billing_details.email,
-        phone: charge.billing_details.phone,
-        address: charge.billing_details.address,
-      });
-
       const formattedName = formatName(charge.billing_details.name);
       firstName = formattedName.firstName;
       lastName = formattedName.lastName;
       email = charge.billing_details?.email ?? "";
       phone = charge.billing_details?.phone ?? "";
-      console.log(`[WEBHOOK LOG] Phone from billing_details: "${phone}"`);
 
       // If billing details doesn't have phone, check if POS has it
       if (!phone || phone.trim() === "") {
-        console.log(
-          `[WEBHOOK LOG] No phone in billing_details, checking POS data`
-        );
         if (POSphone && POSphone.trim() !== "") {
           phone = POSphone;
-          console.log(`[WEBHOOK LOG] Using POS phone: "${phone}"`);
         } else {
-          console.error(
-            `[WEBHOOK LOG] ERROR: No phone number available in billing_details or POS data`
-          );
           throw new Error(
             "No phone number available - required for customer identification"
           );
         }
       }
     } else {
-      console.log("[WEBHOOK LOG] Using POS details (no billing_details.name)");
       firstName = POSfirstName || "";
       lastName = POSlastName || "";
 
       if (POSphone && POSphone.trim() !== "") {
         phone = POSphone;
-        console.log(`[WEBHOOK LOG] Using POS phone: "${phone}"`);
       } else {
-        console.error(
-          `[WEBHOOK LOG] ERROR: No phone number available in POS data and no billing_details`
-        );
         throw new Error(
           "No phone number available - required for customer identification"
         );
       }
     }
-
-    console.log(`[WEBHOOK LOG] Final values before getCustomer:`, {
-      firstName,
-      lastName,
-      email: email || "",
-      phone,
-    });
 
     const customer = await getCustomer(
       supabase,
@@ -205,7 +176,7 @@ async function handleChargeSucceeded(event: Stripe.Event) {
     // Create the order
     await sendCartData(supabase, packageData);
 
-    console.log("Order placed successfully for charge:", charge.id);
+    console.log("Order placed successfully for charge:", charge.id, "Amount:", charge.amount, "Application Fee:", charge.application_fee_amount);
   } catch (error: any) {
     console.error("Error processing charge succeeded:", error.message);
     throw error;
