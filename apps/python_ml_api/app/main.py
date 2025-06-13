@@ -7,6 +7,7 @@ import numpy as np
 # --- Import routers ---
 from .routers import recommendation_routers
 from .routers import customer_router
+from .routers import ml_router
 
 # --- Import ML components ---
 from ml.embedding_generator import ML_DATA_CACHE, load_ml_components_into_cache
@@ -40,32 +41,12 @@ async def startup_event():
     """
     Load ML models or other resources when the application starts.
     """
-    print("FastAPI application starting. Loading ML components...")
+    print("🚀 FastAPI application starting. Loading REAL ML components...")
     
-    # Try to load existing ML components
-    load_ml_components_into_cache()
+    # The new recommendation service will initialize automatically
+    # when imported, so we don't need to do anything special here
     
-    # If no item vectors exist, create some mock data for testing
-    if not ML_DATA_CACHE.get("item_vectors"):
-        print("No item vectors found. Creating mock data for testing...")
-        # Create mock item vectors for testing (using your actual item IDs from the database)
-        mock_item_vectors = {}
-        # These are some of the item IDs from your seed data
-        item_ids = [1, 2, 324, 290, 281, 282, 284, 285, 287, 288, 289, 286, 291, 292, 293, 294]
-        
-        for item_id in item_ids:
-            # Create random vectors for testing
-            mock_item_vectors[item_id] = np.random.rand(100).astype(np.float32)
-        
-        ML_DATA_CACHE["item_vectors"] = mock_item_vectors
-        print(f"Created mock vectors for {len(mock_item_vectors)} items")
-    
-    # Initialize empty user profiles if none exist
-    if not ML_DATA_CACHE.get("user_profile_vectors"):
-        ML_DATA_CACHE["user_profile_vectors"] = {}
-        print("Initialized empty user profiles cache")
-    
-    print("ML API startup complete!")
+    print("✅ ML API startup complete with real ingredient-based recommendations!")
 
 # --- Root Endpoint ---
 @app.get("/", tags=["Root"])
@@ -73,16 +54,17 @@ async def read_root():
     """
     Root endpoint for the API.
     """
-    return {"message": "Welcome to the ZORGO Recommendation ML API!"}
+    return {"message": "Welcome to the ZORGO Recommendation ML API with REAL ingredient analysis!"}
 
 # --- Include Routers ---
 app.include_router(recommendation_routers.router, prefix="/api/v1/recommendations", tags=["Recommendations"])
 app.include_router(customer_router.router, prefix="/api/v1/customers", tags=["Customers"])
+app.include_router(ml_router.router, tags=["ML"])  # New meaningful ML endpoints
 
 # Health check endpoint
 @app.get("/health", tags=["Health"])
 async def health_check():
-    return {"status": "healthy", "message": "ML API is running"}
+    return {"status": "healthy", "message": "ML API is running with real ingredient analysis"}
 
 # To run this app (from the `apps/python_ml_api` directory, after activating .venv):
 # uvicorn app.main:app --reload --host 0.0.0.0 --port 8000

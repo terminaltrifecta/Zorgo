@@ -23,7 +23,8 @@ async function getFranchiseIdForUser(userId: string): Promise<number | null> {
       .from("locations")
       .select("franchise_id")
       .eq("user_id", userId)
-      .maybeSingle();
+      .limit(1)
+      .single();
 
     if (error) {
       // PGRST116 means no rows were found, which is a valid case for an unauthorized user.

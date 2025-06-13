@@ -75,6 +75,10 @@ export default function ZorgoKiosk() {
   
   // Track if user has completed the initial phone/swipe flow
   const [hasCompletedOnboarding, setHasCompletedOnboarding] = useState(true); // Start with true so kiosk is accessible
+  
+  // ML Recommendations state
+  const [mlRecommendations, setMlRecommendations] = useState<MenuItemData[]>([]);
+  const [showMlRecommendations, setShowMlRecommendations] = useState(false);
 
   // Fetch initial data from Supabase via Redux thunks
   useEffect(() => {
@@ -91,6 +95,21 @@ export default function ZorgoKiosk() {
     status: restaurantDataStatus, 
     error: restaurantDataError 
   } = useAppSelector((state) => state.restaurant);
+  
+  // Create combined categories list with ML recommendations
+  const combinedCategories = React.useMemo(() => {
+    const categories = [...allCategories];
+    
+    // Add ML recommendations category at the top if available
+    if (showMlRecommendations && mlRecommendations.length > 0) {
+      categories.unshift({
+        category_id: -1,
+        name: 'Zorgo-Powered Recommendations'
+      });
+    }
+    
+    return categories;
+  }, [allCategories, showMlRecommendations, mlRecommendations]);
   
   const { workingOrder, itemCustomization } = useAppSelector((state) => state.sales);
   const cartItems = workingOrder.items;
@@ -199,9 +218,45 @@ export default function ZorgoKiosk() {
     }
   };
 
-  const handleSwipeComplete = () => {
+  const handleSwipeComplete = async () => {
     setShowTinderSwipe(false);
-    // User can now browse the regular menu with their preferences learned
+    
+    // Fetch ML recommendations for this user
+    if (currentUser) {
+      try {
+        console.log('🎯 Fetching ML recommendations for user:', currentUser.customer_id);
+        
+        const response = await fetch(`http://localhost:8000/api/v1/ml/recommendations/${currentUser.customer_id.toString()}?top_k=8`);
+        const data = await response.json();
+        
+        if (data.success && data.recommendations) {
+          // Transform ML recommendations to MenuItemData format
+          const mlItems: MenuItemData[] = data.recommendations.map((rec: any) => ({
+            item_id: rec.item_id,
+            name: rec.name,
+            price: 12.99, // Default price - could be fetched from database
+            ingredients: rec.ingredients,
+            franchise_id: 1,
+            item_status_id: 1,
+            category_id: -1, // Special category ID for ML recommendations
+            image: [`https://via.placeholder.com/300x200/A855F7/FFFFFF?text=${encodeURIComponent(rec.name)}`],
+            confidence: rec.confidence,
+            similarity_score: rec.similarity_score
+          }));
+          
+          setMlRecommendations(mlItems);
+          setShowMlRecommendations(true);
+          console.log(`✅ Loaded ${mlItems.length} ML recommendations`);
+          
+          // Auto-scroll to the ML recommendations category
+          setTimeout(() => {
+            scrollToCategory('Zorgo-Powered Recommendations');
+          }, 500);
+        }
+      } catch (error) {
+        console.error('❌ Error fetching ML recommendations:', error);
+      }
+    }
   };
 
   const handleSwipeSkip = () => {
@@ -232,7 +287,91 @@ export default function ZorgoKiosk() {
     </TouchableOpacity>
   );
 
+  // Special renderer for ML recommendation items
+  const renderMlRecommendationItem = ({ item }: { item: MenuItemData & { confidence?: number, similarity_score?: number } }) => (
+    <TouchableOpacity
+      className="bg-gradient-to-br from-purple-50 to-pink-50 rounded-xl mb-4 mx-1 shadow-lg active:scale-95 w-[46%] border-2 border-purple-200"
+      onPress={() => openItemModal(item)}
+      activeOpacity={0.8}
+    >
+      <View className="aspect-video rounded-t-xl overflow-hidden relative">
+        <LinearGradient colors={["#A855F7", "#9333EA"]} className="flex-1">
+          <Image 
+            source={{ uri: item.image && item.image.length > 0 ? item.image[0] : `https://via.placeholder.com/300x200.png?text=${encodeURIComponent(item.name)}` }}
+            className="w-full h-full opacity-80" 
+            resizeMode="stretch" 
+          />
+        </LinearGradient>
+        
+        {/* AI Badge */}
+        <View className="absolute top-2 right-2">
+          <View className="bg-white/90 px-2 py-1 rounded-full flex-row items-center">
+            <Ionicons name="bulb" size={12} color="#9333EA" />
+            <Text className="text-purple-700 font-bold ml-1 text-xs">AI</Text>
+          </View>
+        </View>
+        
+        {/* Confidence Badge */}
+        {item.confidence && (
+          <View className="absolute top-2 left-2">
+            <View className="bg-green-500/90 px-2 py-1 rounded-full">
+              <Text className="text-white font-bold text-xs">
+                {Math.round(item.confidence)}% Match
+              </Text>
+            </View>
+          </View>
+        )}
+      </View>
+      
+      <View className="p-2 h-[60px] flex flex-col justify-between">
+        <Text className="text-sm font-semibold text-gray-800 flex-shrink mr-2" numberOfLines={2} ellipsizeMode="tail">{item.name}</Text>
+        <Text className="text-base font-bold text-purple-600 mt-1 self-end">${item.price.toFixed(2)}</Text>
+      </View>
+    </TouchableOpacity>
+  );
+
   const renderCategorySection = (category: CategoryData) => {
+    // Handle special ML recommendations category
+    if (category.category_id === -1 && category.name === 'Zorgo-Powered Recommendations') {
+      return (
+        <View
+          key={category.category_id}
+          onLayout={(event) => {
+            categoryPositions.current[category.name] = event.nativeEvent.layout.y;
+          }}
+          className="mb-8"
+        >
+          {/* Special header for ML recommendations */}
+          <View className="mb-4">
+            <View className="flex-row items-center mb-2">
+              <LinearGradient 
+                colors={["#A855F7", "#9333EA"]} 
+                className="w-8 h-8 rounded-full items-center justify-center mr-3"
+              >
+                <Ionicons name="bulb" size={20} color="white" />
+              </LinearGradient>
+              <Text className="text-2xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-purple-600 to-pink-600">
+                {category.name}
+              </Text>
+            </View>
+            <Text className="text-gray-600 text-sm ml-11">
+              Personalized picks based on your taste profile ✨
+            </Text>
+          </View>
+          
+          <FlatList
+            data={mlRecommendations}
+            renderItem={renderMlRecommendationItem}
+            keyExtractor={(item) => `ml-${item.item_id!.toString()}`}
+            numColumns={2}
+            scrollEnabled={false}
+            columnWrapperStyle={{ justifyContent: 'space-between' }}
+          />
+        </View>
+      );
+    }
+
+    // Handle regular categories
     const categoryItems = filteredMenuItems.filter((item) => item.category_id === category.category_id);
     if (categoryItems.length === 0 && searchTerm.length > 0) return null;
     if (categoryItems.length === 0 && searchTerm.length === 0 && restaurantDataStatus === 'succeeded' && allMenuItems.length > 0) return null;
@@ -475,11 +614,13 @@ export default function ZorgoKiosk() {
               {/* Categories Sidebar */}
               <View className="w-64 bg-gray-50 border-r-4 border-gray-200 relative">
                 <ScrollView className="p-6" showsVerticalScrollIndicator={false}>
-                  {allCategories.map((category) => (
+                  {combinedCategories.map((category) => (
                     <TouchableOpacity
                       key={category.category_id}
                       className={`w-full p-3 rounded-lg mb-2 transition-all duration-200 ${
-                        activeCategoryName === category.name ? "text-purple-600 bg-purple-50" : "text-gray-700"
+                        category.category_id === -1 
+                          ? (activeCategoryName === category.name ? "bg-gradient-to-r from-purple-100 to-pink-100" : "bg-gradient-to-r from-purple-50 to-pink-50")
+                          : (activeCategoryName === category.name ? "text-purple-600 bg-purple-50" : "text-gray-700")
                       }`}
                       onPress={() => scrollToCategory(category.name)}
                       onLayout={(event) => {
@@ -487,20 +628,39 @@ export default function ZorgoKiosk() {
                         categoryLinkLayouts.current[category.name] = { y: layout.y, height: layout.height };
                       }}
                     >
-                      <Text
-                        className={`text-xl font-bold ${
-                          activeCategoryName === category.name ? "text-purple-600" : "text-gray-700"
-                        }`}
-                      >
-                        {category.name}
-                      </Text>
+                      {category.category_id === -1 ? (
+                        // Special ML recommendations category
+                        <View className="flex-row items-center">
+                          <Ionicons 
+                            name="bulb" 
+                            size={18} 
+                            color={activeCategoryName === category.name ? "#9333EA" : "#A855F7"} 
+                          />
+                          <Text
+                            className={`text-lg font-bold ml-2 ${
+                              activeCategoryName === category.name ? "text-purple-700" : "text-purple-600"
+                            }`}
+                          >
+                            {category.name}
+                          </Text>
+                        </View>
+                      ) : (
+                        // Regular categories
+                        <Text
+                          className={`text-xl font-bold ${
+                            activeCategoryName === category.name ? "text-purple-600" : "text-gray-700"
+                          }`}
+                        >
+                          {category.name}
+                        </Text>
+                      )}
                     </TouchableOpacity>
                   ))}
                 </ScrollView>
 
                 {/* Dynamic Purple Divider - Position based on actual layout of active category link */}
                 <View className="absolute right-0 top-0 w-1 h-full bg-gray-300">
-                  {allCategories.map((category) => {
+                  {combinedCategories.map((category) => {
                     const isActive = activeCategoryName === category.name;
                     const layout = categoryLinkLayouts.current[category.name];
                     
@@ -545,9 +705,9 @@ export default function ZorgoKiosk() {
                   showsVerticalScrollIndicator={false}
                   onScroll={(event) => {
                     const scrollY = event.nativeEvent.contentOffset.y;
-                    let newActiveCatName = allCategories.length > 0 ? allCategories[0].name : "";
+                    let newActiveCatName = combinedCategories.length > 0 ? combinedCategories[0].name : "";
                     const scrollOffset = scrollY + 20; 
-                    for (const category of allCategories) {
+                    for (const category of combinedCategories) {
                       const position = categoryPositions.current[category.name];
                       if (position !== undefined && position <= scrollOffset) { 
                         newActiveCatName = category.name;
@@ -559,10 +719,10 @@ export default function ZorgoKiosk() {
                   }}
                   scrollEventThrottle={16}
                 >
-                  {restaurantDataStatus === 'succeeded' && allCategories.length === 0 && (
+                  {restaurantDataStatus === 'succeeded' && combinedCategories.length === 0 && (
                       <Text className="text-center text-gray-500 p-8">No categories found.</Text>
                   )}
-                  {allCategories.map(renderCategorySection)} 
+                  {combinedCategories.map(renderCategorySection)} 
                 </ScrollView>
 
                 {/* Cart Footer */}
