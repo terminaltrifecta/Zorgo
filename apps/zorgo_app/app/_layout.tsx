@@ -24,7 +24,7 @@ export function AppContent() {
     // Load sound on mount
     async function loadSound() {
       const { sound } = await Audio.Sound.createAsync(
-        require("../assets/sounds/order-notification.mp3"),
+        require("../assets/sounds/ding.mp3"),
         { isLooping: true }
       );
       soundRef.current = sound;
