@@ -43,12 +43,12 @@ const ItemCustomizationModal: React.FC<ItemCustomizationModalProps> = ({
 }) => {
   const dispatch = useAppDispatch();
   const categories = useAppSelector(
-    (state: RootState) => state.restaurant.Categories,
+    (state: RootState) => state.restaurant.Categories
   );
 
   // Get customization state from Redux
   const itemCustomization = useAppSelector(
-    (state: RootState) => state.sales.itemCustomization,
+    (state: RootState) => state.sales.itemCustomization
   );
 
   // Get total price from selector
@@ -62,7 +62,7 @@ const ItemCustomizationModal: React.FC<ItemCustomizationModalProps> = ({
           menuItem: menuItem as MenuItemData,
           mode,
           existingOrderedItem,
-        }),
+        })
       );
     }
   }, [visible, menuItem, mode, existingOrderedItem, dispatch]);
@@ -90,7 +90,7 @@ const ItemCustomizationModal: React.FC<ItemCustomizationModalProps> = ({
       acc[catId].mods.push(mod);
       return acc;
     },
-    {} as Record<number, { name: string; mods: Modification[] }>,
+    {} as Record<number, { name: string; mods: Modification[] }>
   );
 
   const handleSave = () => {
@@ -104,21 +104,11 @@ const ItemCustomizationModal: React.FC<ItemCustomizationModalProps> = ({
   };
 
   return (
-    <Modal
-      visible={visible}
-      transparent
-      animationType="fade"
-      onRequestClose={handleClose}
-    >
-      <TouchableOpacity
-        className="flex-1 bg-black/50 justify-center items-center p-4"
-        activeOpacity={1}
-        onPress={handleClose}
-      >
+    <Modal visible={visible} transparent onRequestClose={handleClose}>
+      <View className="flex-1 bg-black/50 justify-center items-center p-4">
         <TouchableOpacity
           className="bg-white rounded-xl w-full max-w-lg max-h-[80%] overflow-hidden"
           activeOpacity={1}
-          onPress={() => {}}
         >
           {/* Header */}
           <View className="bg-purple-600 px-4 py-3 flex-row items-center justify-between">
@@ -200,14 +190,14 @@ const ItemCustomizationModal: React.FC<ItemCustomizationModalProps> = ({
                     {categoryData.mods.map((mod) => {
                       const isSelected =
                         itemCustomization.selectedModIds.includes(
-                          mod.modification_id,
+                          mod.modification_id
                         );
                       return (
                         <TouchableOpacity
                           key={mod.modification_id}
                           onPress={() =>
                             dispatch(
-                              toggleCustomizationMod(mod.modification_id),
+                              toggleCustomizationMod(mod.modification_id)
                             )
                           }
                           className={`flex-row items-center justify-between p-3 rounded-lg mb-2 ${
@@ -250,7 +240,7 @@ const ItemCustomizationModal: React.FC<ItemCustomizationModalProps> = ({
                       );
                     })}
                   </View>
-                ),
+                )
               )
             ) : (
               <View className="p-4">
@@ -291,7 +281,7 @@ const ItemCustomizationModal: React.FC<ItemCustomizationModalProps> = ({
             </View>
           </View>
         </TouchableOpacity>
-      </TouchableOpacity>
+      </View>
     </Modal>
   );
 };
