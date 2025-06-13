@@ -77,7 +77,7 @@ export const selectCustomizationTotal = createSelector(
     const basePrice = customization.menuItem.price;
     const modsPrice = customization.selectedModIds.reduce((sum, modId) => {
       const mod = allModifications.find((m) => m.modification_id === modId);
-      return sum + (mod?.price || 0);
+      return sum + (mod?.price || 0) / 100;
     }, 0);
 
     return (basePrice + modsPrice) * customization.quantity;
@@ -91,7 +91,7 @@ export const selectWorkingOrderTotalPrice = createSelector(
     return items.reduce((total, item) => {
       const itemBasePrice = item.price;
       const itemModsPrice = item.modifications.reduce(
-        (modSum, mod) => modSum + mod.price,
+        (modSum, mod) => modSum + mod.price / 100,
         0
       );
       return total + (itemBasePrice + itemModsPrice) * item.quantity;

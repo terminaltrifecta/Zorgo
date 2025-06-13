@@ -26,6 +26,8 @@ import {
   setCustomerFirstName,
   setCustomerLastName,
   setCustomerPhone,
+  removeItemFromOrder,
+  updateItemQuantityInOrder,
 } from "../redux/slices/salesSlice";
 import type { OrderedItem } from "../interfaces"; // For typing cartItems locally
 
@@ -44,12 +46,26 @@ export default function CheckoutPage() {
   const [orderNumber] = useState(() => Math.floor(Math.random() * 9000) + 1000);
   const [orderType, setOrderType] = useState("Dine In"); // 'Dine In' or 'Takeout'
 
+  const handleUpdateQuantity = (orderedItemId: number, newQuantity: number) => {
+    if (newQuantity === 0) {
+      dispatch(removeItemFromOrder(orderedItemId));
+    } else {
+      dispatch(
+        updateItemQuantityInOrder({ orderedItemId, quantity: newQuantity })
+      );
+    }
+  };
+
+  const handleRemove = (orderedItemId: number) => {
+    dispatch(removeItemFromOrder(orderedItemId));
+  };
+
   // Recalculate totals based on Redux state if not using selectors directly in JSX
   // Or, preferably, use selectors directly for these values if they are complex
   const totalPrice = cartItems.reduce((total, item) => {
     const itemBasePrice = item.price;
     const itemModsPrice = item.modifications.reduce(
-      (modSum, mod) => modSum + mod.price,
+      (modSum, mod) => modSum + mod.price / 100,
       0
     );
     return total + (itemBasePrice + itemModsPrice) * item.quantity;
@@ -87,7 +103,7 @@ export default function CheckoutPage() {
     );
   }
 
-  const tax = totalPrice * 0.0875; // 8.75% tax - Recalculate based on totalPrice
+  const tax = totalPrice * 0.06; // 6% tax - Recalculate based on totalPrice
   const finalTotal = totalPrice + tax; // Recalculate
 
   const customer = useAppSelector((state) => state.sales.workingOrder.customer);
@@ -186,7 +202,7 @@ export default function CheckoutPage() {
                         {(
                           (item.price +
                             item.modifications.reduce(
-                              (sum, mod) => sum + mod.price,
+                              (sum, mod) => sum + mod.price / 100,
                               0
                             )) *
                           item.quantity
@@ -198,10 +214,44 @@ export default function CheckoutPage() {
                       <Text className="text-gray-600">
                         ${item.price.toFixed(2)} each (base)
                       </Text>
-                      <View className="bg-purple-100 px-3 py-1 rounded-full">
-                        <Text className="text-purple-700 font-semibold">
-                          Qty: {item.quantity}
+                      <View className="flex-row items-center gap-3 rounded-full bg-purple-50 px-2 py-1">
+                        <TouchableOpacity
+                          onPress={() => {
+                            if (item.quantity === 1) {
+                              handleRemove(item.ordered_item_id);
+                            } else {
+                              handleUpdateQuantity(
+                                item.ordered_item_id,
+                                item.quantity - 1
+                              );
+                            }
+                          }}
+                        >
+                          <Ionicons
+                            name={
+                              item.quantity === 1 ? "trash" : "remove-circle"
+                            }
+                            size={28}
+                            color="#9333EA"
+                          />
+                        </TouchableOpacity>
+                        <Text className="w-8 text-center text-lg font-bold text-gray-800">
+                          {item.quantity}
                         </Text>
+                        <TouchableOpacity
+                          onPress={() =>
+                            handleUpdateQuantity(
+                              item.ordered_item_id,
+                              item.quantity + 1
+                            )
+                          }
+                        >
+                          <Ionicons
+                            name="add-circle"
+                            size={28}
+                            color="#9333EA"
+                          />
+                        </TouchableOpacity>
                       </View>
                     </View>
                     {/* Display modifications for the item */}
@@ -216,7 +266,7 @@ export default function CheckoutPage() {
                               + {mod.modification}
                             </Text>
                             <Text className="text-sm text-gray-500">
-                              ${mod.price.toFixed(2)}
+                              ${(mod.price / 100).toFixed(2)}
                             </Text>
                           </View>
                         ))}
@@ -250,7 +300,7 @@ export default function CheckoutPage() {
                   </Text>
                 </View>
                 <View className="flex-row justify-between">
-                  <Text className="text-gray-600 text-lg">Tax (8.75%)</Text>
+                  <Text className="text-gray-600 text-lg">Tax (6%)</Text>
                   <Text className="text-gray-800 text-lg font-medium">
                     ${tax.toFixed(2)}
                   </Text>
