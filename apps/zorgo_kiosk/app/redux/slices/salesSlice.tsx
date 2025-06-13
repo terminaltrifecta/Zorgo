@@ -14,6 +14,12 @@ import {
   MenuItemData,
   Modification,
 } from "../../interfaces";
+import { Platform, PermissionsAndroid, Alert, Linking } from "react-native";
+import {
+  fetchConnectionToken,
+  processPayment,
+} from "@/app/utils/stripeTerminal";
+import { createPaymentParamsFromOrder } from "@/app/utils/asyncUtils";
 
 // Simplified Order interface for kiosk's working order (cart)
 interface KioskOrder {
@@ -75,7 +81,10 @@ export const selectWorkingOrderTotalPrice = createSelector(
   (items) => {
     return items.reduce((total, item) => {
       const itemBasePrice = item.price;
-      const itemModsPrice = item.modifications.reduce((modSum, mod) => modSum + mod.price, 0);
+      const itemModsPrice = item.modifications.reduce(
+        (modSum, mod) => modSum + mod.price,
+        0
+      );
       return total + (itemBasePrice + itemModsPrice) * item.quantity;
     }, 0);
   }
@@ -91,7 +100,268 @@ export const selectWorkingOrderTotalItems = createSelector(
 
 let nextOrderedItemId = 1; // Simple client-side ID generator for cart items
 
-const salesSlice = createSlice({
+// --- Payment Thunks (ported from zorgo_app) ---
+
+export const sendOrder = createAsyncThunk(
+  "sales/sendOrder",
+  async (_, { dispatch, rejectWithValue, getState }) => {
+    try {
+      const state = (getState() as RootState).sales;
+      // Deep copy to avoid reference issues
+      const workingOrder = JSON.parse(JSON.stringify(state.workingOrder));
+      const { data, error } = await supabase
+        .from("orders")
+        .insert([workingOrder])
+        .select();
+      if (error) throw new Error(error.message);
+      const orderId = data?.[0]?.order_id || 0;
+      const status = data ? "success" : "failed";
+      if (status === "success") {
+        dispatch(clearWorkingOrder());
+      }
+      return { status, orderId };
+    } catch (err: any) {
+      return rejectWithValue(err.message);
+    }
+  }
+);
+
+export const createPaymentIntent = createAsyncThunk(
+  "sales/createPaymentIntent",
+  async (_, { dispatch, rejectWithValue, getState }) => {
+    try {
+      const state = (getState() as RootState).sales;
+      const orderTotal = state.workingOrder.items.reduce(
+        (sum, item) => sum + item.price * item.quantity,
+        0
+      );
+      const response = await fetch("/api/create-payment-intent", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          amount: orderTotal * 100,
+          order_id: state.workingOrder.order_id,
+        }),
+      });
+      if (!response.ok) throw new Error("Failed to create payment intent");
+      const paymentData = await response.json();
+      return paymentData;
+    } catch (err: any) {
+      return rejectWithValue(err.message);
+    }
+  }
+);
+
+export const requestBluetoothPermissions = createAsyncThunk(
+  "sales/requestBluetoothPermissions",
+  async (_, { rejectWithValue }) => {
+    if (Platform.OS === "web") return true;
+    if (Platform.OS === "android") {
+      try {
+        const androidVersion = parseInt(
+          Platform.constants.Release as string,
+          10
+        );
+        let permissionsToRequest: any[] = [];
+        if (androidVersion >= 12) {
+          permissionsToRequest = [
+            PermissionsAndroid.PERMISSIONS.BLUETOOTH_SCAN,
+            PermissionsAndroid.PERMISSIONS.BLUETOOTH_CONNECT,
+            PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION,
+          ];
+        } else {
+          permissionsToRequest = [
+            PermissionsAndroid.PERMISSIONS.BLUETOOTH,
+            PermissionsAndroid.PERMISSIONS.BLUETOOTH_ADMIN,
+            PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION,
+            PermissionsAndroid.PERMISSIONS.ACCESS_COARSE_LOCATION,
+          ];
+        }
+        const results =
+          await PermissionsAndroid.requestMultiple(permissionsToRequest);
+        const allGranted = Object.values(results).every(
+          (result) => result === PermissionsAndroid.RESULTS.GRANTED
+        );
+        if (!allGranted) {
+          const deniedPermissions = Object.entries(results)
+            .filter(
+              ([, result]) => result !== PermissionsAndroid.RESULTS.GRANTED
+            )
+            .map(([permission]) => permission);
+          Alert.alert(
+            "Permissions Required",
+            `The following permissions are required for Stripe Terminal:\n\n${deniedPermissions.join("\n")}\n\nPlease grant these permissions and try again.`,
+            [
+              { text: "Cancel", style: "cancel" },
+              { text: "Open Settings", onPress: () => Linking.openSettings() },
+            ]
+          );
+          return false;
+        }
+        return true;
+      } catch (error) {
+        Alert.alert(
+          "Permission Error",
+          `Failed to request permissions: ${error}`
+        );
+        return false;
+      }
+    }
+    if (Platform.OS === "ios") return true;
+    return false;
+  }
+);
+
+export const initializeSDK = createAsyncThunk(
+  "sales/initializeSDK",
+  async (initialize: () => Promise<any>, { rejectWithValue }) => {
+    try {
+      if (!initialize)
+        throw new Error("initialize function not available - check SDK import");
+      const initResult = await initialize();
+      if (initResult?.error) return { error: initResult.error.message };
+      return { success: true };
+    } catch (error: any) {
+      return { error: error.message };
+    }
+  }
+);
+
+export const discoverReaders = createAsyncThunk(
+  "sales/discoverReaders",
+  async (
+    {
+      discoverReaders,
+      cancelDiscovering,
+      discoveryConfig,
+    }: {
+      discoverReaders: (config: any) => Promise<any>;
+      cancelDiscovering: () => Promise<any>;
+      discoveryConfig: any;
+    },
+    { rejectWithValue }
+  ) => {
+    try {
+      const discoveryPromise = discoverReaders(discoveryConfig);
+      return await discoveryPromise;
+    } catch (error: any) {
+      return { error: error.message };
+    }
+  }
+);
+
+export const stopDiscovery = createAsyncThunk(
+  "sales/stopDiscovery",
+  async (cancelDiscovering: () => Promise<any>, { rejectWithValue }) => {
+    try {
+      await cancelDiscovering();
+      return { success: true };
+    } catch (error: any) {
+      return { error: error.message };
+    }
+  }
+);
+
+export const connectToReader = createAsyncThunk(
+  "sales/connectToReader",
+  async (
+    {
+      connectReader,
+      connectionConfig,
+      scanMode,
+    }: {
+      connectReader: (config: any, scanMode: string) => Promise<any>;
+      connectionConfig: any;
+      scanMode: string;
+    },
+    { rejectWithValue }
+  ) => {
+    try {
+      const { reader, error } = await connectReader(connectionConfig, scanMode);
+      if (error) return { error: error.message };
+      return { reader };
+    } catch (error: any) {
+      return { error: error.message };
+    }
+  }
+);
+
+export const handlePayment = createAsyncThunk(
+  "sales/handlePayment",
+  async (
+    {
+      retrievePaymentIntent,
+      collectPaymentMethod,
+      confirmPaymentIntent,
+      paymentParams,
+      processPayment,
+    }: {
+      retrievePaymentIntent: any;
+      collectPaymentMethod: any;
+      confirmPaymentIntent: any;
+      paymentParams: any;
+      processPayment: any;
+    },
+    { rejectWithValue }
+  ) => {
+    try {
+      const result = await processPayment(
+        {
+          retrievePaymentIntent,
+          collectPaymentMethod,
+          confirmPaymentIntent,
+        },
+        paymentParams
+      );
+      return result;
+    } catch (error: any) {
+      return { error: error.message };
+    }
+  }
+);
+
+export const completeSimulatedPayment = createAsyncThunk(
+  "sales/completeSimulatedPayment",
+  async (
+    {
+      simulatedPaymentIntent,
+      selectedTestCard,
+    }: { simulatedPaymentIntent: any; selectedTestCard: any },
+    { rejectWithValue }
+  ) => {
+    await new Promise((resolve) => setTimeout(resolve, 2000));
+    const isSuccess =
+      !selectedTestCard.method.includes("declined") &&
+      !selectedTestCard.method.includes("error");
+    if (isSuccess) {
+      return { success: true };
+    } else {
+      return { error: `Payment declined: ${selectedTestCard.name}` };
+    }
+  }
+);
+
+export const createConnectionToken = createAsyncThunk(
+  "sales/createConnectionToken",
+  async (_, { getState, rejectWithValue }) => {
+    try {
+      // For kiosk, get location from restaurant.SelectedLocation
+      const state = getState() as RootState;
+      const selectedLocation = state.restaurant.SelectedLocation;
+      const locationId = selectedLocation?.location_id;
+      if (!locationId)
+        throw new Error(
+          "No location selected - cannot create connection token"
+        );
+      const token = await fetchConnectionToken(locationId);
+      return token;
+    } catch (error: any) {
+      return rejectWithValue(error.message);
+    }
+  }
+);
+
+let salesSlice = createSlice({
   name: "sales",
   initialState,
   reducers: {
@@ -109,9 +379,11 @@ const salesSlice = createSlice({
           menuItem, // Full MenuItemData for reference
           quantity: existingOrderedItem.quantity,
           comments: existingOrderedItem.comments || "",
-          selectedModIds: existingOrderedItem.modifications.map((mod) => mod.modification_id),
+          selectedModIds: existingOrderedItem.modifications.map(
+            (mod) => mod.modification_id
+          ),
           mode,
-          editingOrderedItemId: existingOrderedItem.ordered_item_id, 
+          editingOrderedItemId: existingOrderedItem.ordered_item_id,
         };
       } else {
         state.itemCustomization = {
@@ -157,7 +429,9 @@ const salesSlice = createSlice({
       const modId = action.payload;
       const selectedMods = state.itemCustomization.selectedModIds;
       if (selectedMods.includes(modId)) {
-        state.itemCustomization.selectedModIds = selectedMods.filter((id) => id !== modId);
+        state.itemCustomization.selectedModIds = selectedMods.filter(
+          (id) => id !== modId
+        );
       } else {
         state.itemCustomization.selectedModIds.push(modId);
       }
@@ -172,14 +446,25 @@ const salesSlice = createSlice({
       const { allModifications } = action.payload; // Pass all available mods to resolve full objects
       const cust = state.itemCustomization;
 
-      const resolvedModifications = cust.selectedModIds.map(modId => {
-        const foundMod = allModifications.find(m => m.modification_id === modId);
+      const resolvedModifications = cust.selectedModIds.map((modId) => {
+        const foundMod = allModifications.find(
+          (m) => m.modification_id === modId
+        );
         // Ensure a valid Modification object is returned, or handle error/default
-        return foundMod || { modification_id: modId, modification: "Unknown Mod", price: 0 }; 
+        return (
+          foundMod || {
+            modification_id: modId,
+            modification: "Unknown Mod",
+            price: 0,
+          }
+        );
       });
 
       const orderedItem: OrderedItem = {
-        ordered_item_id: cust.mode === 'edit' && cust.editingOrderedItemId ? cust.editingOrderedItemId : nextOrderedItemId++,
+        ordered_item_id:
+          cust.mode === "edit" && cust.editingOrderedItemId
+            ? cust.editingOrderedItemId
+            : nextOrderedItemId++,
         item_id: cust.menuItem.item_id!,
         name: cust.menuItem.name,
         price: cust.menuItem.price, // Base price, actual price calculated with mods
@@ -203,21 +488,27 @@ const salesSlice = createSlice({
       state.itemCustomization = null; // Clear customization state after saving
     },
 
-    removeItemFromOrder: (state, action: PayloadAction<number>) => { // Expects ordered_item_id
+    removeItemFromOrder: (state, action: PayloadAction<number>) => {
+      // Expects ordered_item_id
       state.workingOrder.items = state.workingOrder.items.filter(
         (item) => item.ordered_item_id !== action.payload
       );
     },
 
-    updateItemQuantityInOrder: (state, action: PayloadAction<{ orderedItemId: number; quantity: number }>) => {
-        const { orderedItemId, quantity } = action.payload;
-        const itemIndex = state.workingOrder.items.findIndex(item => item.ordered_item_id === orderedItemId);
-        if (itemIndex !== -1 && quantity > 0) {
-            state.workingOrder.items[itemIndex].quantity = quantity;
-        } else if (itemIndex !== -1 && quantity <= 0) {
-            // Optionally remove if quantity is zero or less
-            state.workingOrder.items.splice(itemIndex, 1);
-        }
+    updateItemQuantityInOrder: (
+      state,
+      action: PayloadAction<{ orderedItemId: number; quantity: number }>
+    ) => {
+      const { orderedItemId, quantity } = action.payload;
+      const itemIndex = state.workingOrder.items.findIndex(
+        (item) => item.ordered_item_id === orderedItemId
+      );
+      if (itemIndex !== -1 && quantity > 0) {
+        state.workingOrder.items[itemIndex].quantity = quantity;
+      } else if (itemIndex !== -1 && quantity <= 0) {
+        // Optionally remove if quantity is zero or less
+        state.workingOrder.items.splice(itemIndex, 1);
+      }
     },
 
     clearWorkingOrder: (state) => {
@@ -245,7 +536,7 @@ export const selectItemTotal = createSelector(
   [
     (state: RootState, itemId: number) =>
       state.sales.workingOrder.items.find(
-        (item) => item.ordered_item_id === itemId,
+        (item) => item.ordered_item_id === itemId
       ),
   ],
   (item) => {
@@ -253,11 +544,11 @@ export const selectItemTotal = createSelector(
 
     const modPrice = (item.modifications || []).reduce(
       (sum, mod) => sum + mod.price / 100, // Convert from cents
-      0,
+      0
     );
 
     return (item.price + modPrice) * item.quantity;
-  },
+  }
 );
 
 export const selectCartSubtotal = createSelector(
@@ -266,27 +557,27 @@ export const selectCartSubtotal = createSelector(
     return items.reduce((sum, item) => {
       const modPrice = (item.modifications || []).reduce(
         (modSum, mod) => modSum + mod.price / 100,
-        0,
+        0
       );
       return sum + (item.price + modPrice) * item.quantity;
     }, 0);
-  },
+  }
 );
 
 export const selectTotalItemCount = createSelector(
   [(state: RootState) => state.sales.workingOrder.items],
-  (items) => items.reduce((sum, item) => sum + item.quantity, 0),
+  (items) => items.reduce((sum, item) => sum + item.quantity, 0)
 );
 
 export const selectTaxAmount = createSelector(
   [selectCartSubtotal],
-  (subtotal) => subtotal * 0.06,
+  (subtotal) => subtotal * 0.06
 );
 
 // Selector for final total with tax
 export const selectOrderTotal = createSelector(
   [selectCartSubtotal, selectTaxAmount],
-  (subtotal, tax) => subtotal + tax,
+  (subtotal, tax) => subtotal + tax
 );
 
 // Selector for order summary
@@ -296,7 +587,10 @@ export const selectOrderSummary = createSelector(
     selectTaxAmount,
     selectOrderTotal,
     selectTotalItemCount,
-    (state: RootState) => state.sales.workingOrder.items.length > 0 ? state.sales.workingOrder.items[0].name : "",
+    (state: RootState) =>
+      state.sales.workingOrder.items.length > 0
+        ? state.sales.workingOrder.items[0].name
+        : "",
   ],
   (subtotal, tax, total, itemCount, customerName) => ({
     subtotal,
@@ -305,20 +599,23 @@ export const selectOrderSummary = createSelector(
     itemCount,
     customerName,
     hasItems: itemCount > 0,
-  }),
+  })
 );
 
 // Selector for checking if order is ready to submit
 export const selectOrderReadiness = createSelector(
   [
     (state: RootState) => state.sales.workingOrder.items,
-    (state: RootState) => state.sales.workingOrder.items.length > 0 ? state.sales.workingOrder.items[0].name : "",
+    (state: RootState) =>
+      state.sales.workingOrder.items.length > 0
+        ? state.sales.workingOrder.items[0].name
+        : "",
   ],
   (items, customerName) => ({
     hasItems: items.length > 0,
     hasCustomerName: customerName.trim().length > 0,
     isReady: items.length > 0 && customerName.trim().length > 0,
-  }),
+  })
 );
 
 export default salesSlice.reducer;
