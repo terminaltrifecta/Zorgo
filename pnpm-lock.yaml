@@ -890,9 +890,9 @@ importers:
   packages/config/typescript-config: {}
 
   packages/shared:
-    dependencies:
+    devDependencies:
       typescript:
-        specifier: ^5.0.0
+        specifier: ^5.3.3
         version: 5.8.3
 
   packages/ui:

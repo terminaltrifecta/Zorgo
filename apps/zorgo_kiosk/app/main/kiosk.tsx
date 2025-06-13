@@ -12,6 +12,8 @@ import {
   FlatList,
   SafeAreaView,
   StatusBar,
+  NativeSyntheticEvent,
+  NativeScrollEvent,
   // Alert, // Added for potential debugging of taps
 } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
@@ -43,28 +45,20 @@ import type { MenuItemData, CategoryData, Modification } from "../interfaces";
 
 export default function ZorgoKiosk() {
   const dispatch = useAppDispatch();
-  const router = useRouter(); // Added for navigation
+  const router = useRouter();
 
   // Refs for tap gesture
   const tapCount = useRef(0);
   const lastTapTime = useRef(0);
-
-  // Local UI state (searchTerm, activeCategory for sidebar, categoryPositions for scroll)
-  const [activeCategoryName, setActiveCategoryName] = useState<string>("");
-  const [searchTerm, setSearchTerm] = useState<string>("");
-
   const menuScrollRef = useRef<ScrollView>(null);
   const categoryPositions = useRef<{ [key: string]: number }>({});
   const categoryLinkLayouts = useRef<{
     [key: string]: { y: number; height: number };
   }>({});
 
-  // Fetch initial data from Supabase via Redux thunks
-  useEffect(() => {
-    dispatch(fetchMenuItems());
-    dispatch(fetchCategories());
-    dispatch(fetchAllModifications());
-  }, [dispatch]);
+  // Local UI state
+  const [activeCategoryName, setActiveCategoryName] = useState<string>("");
+  const [searchTerm, setSearchTerm] = useState<string>("");
 
   // Get data from Redux store
   const {
@@ -85,7 +79,7 @@ export default function ZorgoKiosk() {
   const totalCartPrice = useAppSelector(selectWorkingOrderTotalPrice);
   const currentCustomizationTotal = useAppSelector(selectCustomizationTotal);
 
-  // Filter menu items based on search term
+  // Filter menu items based on search term - moved before any conditional returns
   const filteredMenuItems = React.useMemo(
     () =>
       allMenuItems.filter((item) =>
@@ -94,51 +88,84 @@ export default function ZorgoKiosk() {
     [allMenuItems, searchTerm]
   );
 
+  // Fetch initial data from Supabase via Redux thunks
+  useEffect(() => {
+    dispatch(fetchMenuItems());
+    dispatch(fetchCategories());
+    dispatch(fetchAllModifications());
+  }, [dispatch]);
+
   // --- Item Customization Modal Handlers ---
-  const openItemModal = (item: MenuItemData) => {
-    dispatch(startItemCustomization({ menuItem: item, mode: "add" }));
-  };
+  const openItemModal = React.useCallback(
+    (item: MenuItemData) => {
+      dispatch(startItemCustomization({ menuItem: item, mode: "add" }));
+    },
+    [dispatch]
+  );
 
-  const closeModal = () => {
+  const closeModal = React.useCallback(() => {
     dispatch(clearItemCustomization());
-  };
+  }, [dispatch]);
 
-  const handleSaveItemCustomization = () => {
+  const handleSaveItemCustomization = React.useCallback(() => {
     if (itemCustomization) {
       dispatch(
         saveItemCustomization({ allModifications: allModificationsFromState })
       );
     }
-  };
+  }, [dispatch, itemCustomization, allModificationsFromState]);
 
-  const handleToggleModification = (modId: number) => {
-    dispatch(toggleCustomizationMod(modId));
-  };
+  const handleToggleModification = React.useCallback(
+    (modId: number) => {
+      dispatch(toggleCustomizationMod(modId));
+    },
+    [dispatch]
+  );
 
   // --- Scroll and Category Navigation ---
-  const scrollToCategory = (categoryName: string) => {
+  const scrollToCategory = React.useCallback((categoryName: string) => {
     const position = categoryPositions.current[categoryName];
     if (position !== undefined && menuScrollRef.current) {
       menuScrollRef.current.scrollTo({ y: position, animated: true });
     }
-  };
+  }, []);
 
-  const handleLogoTap = () => {
+  const handleLogoTap = React.useCallback(() => {
     const now = Date.now();
     if (now - lastTapTime.current < 700) {
-      // 700ms interval for rapid taps
       tapCount.current += 1;
     } else {
-      tapCount.current = 1; // Reset if tap is too slow
+      tapCount.current = 1;
     }
     lastTapTime.current = now;
 
     if (tapCount.current >= 10) {
-      tapCount.current = 0; // Reset count
-      // Alert.alert("Settings Access", "Navigating to settings page."); // For debugging
-      router.push("/main/settings"); // Navigate to settings page in main folder
+      tapCount.current = 0;
+      router.push("/main/settings");
     }
-  };
+  }, [router]);
+
+  // Memoize the scroll handler to prevent recreating it on every render
+  const handleScroll = React.useCallback(
+    (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+      const scrollY = event.nativeEvent.contentOffset.y;
+      let newActiveCatName =
+        allCategories.length > 0 ? allCategories[0].name : "";
+      const scrollOffset = scrollY + 20;
+
+      for (const category of allCategories) {
+        const position = categoryPositions.current[category.name];
+        if (position !== undefined && position <= scrollOffset) {
+          newActiveCatName = category.name;
+        }
+      }
+
+      if (newActiveCatName !== activeCategoryName) {
+        setActiveCategoryName(newActiveCatName);
+      }
+    },
+    [allCategories, activeCategoryName]
+  );
 
   // --- UI Rendering Functions ---
   const renderMenuItem = ({ item }: { item: MenuItemData }) => (
@@ -221,7 +248,7 @@ export default function ZorgoKiosk() {
   };
 
   // UI for loading and error states
-  if (restaurantDataStatus === "loading" && allMenuItems.length === 0) {
+  if (restaurantDataStatus === "loading") {
     return (
       <SafeAreaView className="flex-1 items-center justify-center">
         <Text className="text-xl text-purple-600">
@@ -231,7 +258,7 @@ export default function ZorgoKiosk() {
     );
   }
 
-  if (restaurantDataStatus === "failed" && allMenuItems.length === 0) {
+  if (restaurantDataStatus === "failed") {
     return (
       <SafeAreaView className="flex-1 items-center justify-center p-4">
         <Text className="text-xl text-red-600 text-center">
@@ -284,24 +311,17 @@ export default function ZorgoKiosk() {
 
           <View className="flex-1 flex-row">
             {/* Categories Sidebar */}
-            <View className="w-64 bg-gray-50 border-r-4 border-gray-200 relative">
+            <View className="w-48 md:w-64 bg-gray-50 border-r border-gray-200">
               <ScrollView className="p-6" showsVerticalScrollIndicator={false}>
                 {allCategories.map((category) => (
                   <TouchableOpacity
                     key={category.category_id}
                     className={`w-full p-3 rounded-lg mb-2 transition-all duration-200 ${
                       activeCategoryName === category.name
-                        ? "text-purple-600 bg-purple-50"
-                        : "text-gray-700"
+                        ? "bg-purple-100 border-r-4 border-purple-600"
+                        : "border-r-4 border-transparent"
                     }`}
                     onPress={() => scrollToCategory(category.name)}
-                    onLayout={(event) => {
-                      const layout = event.nativeEvent.layout;
-                      categoryLinkLayouts.current[category.name] = {
-                        y: layout.y,
-                        height: layout.height,
-                      };
-                    }}
                   >
                     <Text
                       className={`text-xl font-bold ${
@@ -315,44 +335,6 @@ export default function ZorgoKiosk() {
                   </TouchableOpacity>
                 ))}
               </ScrollView>
-
-              {/* Dynamic Purple Divider - Position based on actual layout of active category link */}
-              <View className="absolute right-0 top-0 w-1 h-full bg-gray-300">
-                {allCategories.map((category) => {
-                  const isActive = activeCategoryName === category.name;
-                  const layout = categoryLinkLayouts.current[category.name];
-
-                  // Get the y position and height from the stored layout if available
-                  // The p-6 of the ScrollView needs to be accounted for if layout.y is relative to ScrollView content
-                  const topPosition = layout ? layout.y + 24 : 0; // Add ScrollView padding (p-6 -> 24px)
-                  const height = layout ? layout.height : 0;
-
-                  if (!isActive || !layout) {
-                    // Render a standard thin gray line if not active or layout not yet available
-                    return (
-                      <View
-                        key={`divider-${category.category_id}`}
-                        className={`absolute right-0 bg-gray-300 w-1`}
-                        style={{
-                          top: topPosition,
-                          height: height,
-                        }}
-                      />
-                    );
-                  }
-
-                  return (
-                    <View
-                      key={`divider-${category.category_id}`}
-                      className={`absolute right-0 transition-all duration-300 bg-purple-600 w-2`}
-                      style={{
-                        top: topPosition,
-                        height: height,
-                      }}
-                    />
-                  );
-                })}
-              </View>
             </View>
 
             {/* Menu Items */}
@@ -361,21 +343,7 @@ export default function ZorgoKiosk() {
                 ref={menuScrollRef}
                 className="flex-1 p-6"
                 showsVerticalScrollIndicator={false}
-                onScroll={(event) => {
-                  const scrollY = event.nativeEvent.contentOffset.y;
-                  let newActiveCatName =
-                    allCategories.length > 0 ? allCategories[0].name : "";
-                  const scrollOffset = scrollY + 20;
-                  for (const category of allCategories) {
-                    const position = categoryPositions.current[category.name];
-                    if (position !== undefined && position <= scrollOffset) {
-                      newActiveCatName = category.name;
-                    }
-                  }
-                  if (newActiveCatName !== activeCategoryName) {
-                    setActiveCategoryName(newActiveCatName);
-                  }
-                }}
+                onScroll={handleScroll}
                 scrollEventThrottle={16}
               >
                 {restaurantDataStatus === "succeeded" &&
@@ -388,7 +356,7 @@ export default function ZorgoKiosk() {
               </ScrollView>
 
               {/* Cart Footer */}
-              <View className="border-t border-gray-200 bg-white p-6 flex-row items-center justify-between">
+              <View className="bg-white gap-4 p-6 flex md:flex-row justify-start md:justify-between">
                 <View className="flex-1">
                   <Text className="text-sm text-gray-600 mb-1">
                     {totalCartItems} {totalCartItems === 1 ? "item" : "items"}{" "}

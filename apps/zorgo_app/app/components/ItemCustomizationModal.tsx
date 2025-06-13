@@ -1,5 +1,5 @@
 // src/components/ItemCustomizationModal.tsx
-import React, { useEffect } from "react";
+import React, { useEffect, useState } from "react";
 import {
   View,
   Text,
@@ -7,6 +7,7 @@ import {
   TextInput,
   ScrollView,
   Modal,
+  ActivityIndicator,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useAppDispatch, useAppSelector } from "../redux/store";
@@ -42,6 +43,8 @@ const ItemCustomizationModal: React.FC<ItemCustomizationModalProps> = ({
   availableModifications,
 }) => {
   const dispatch = useAppDispatch();
+  const [isInitializing, setIsInitializing] = useState(true);
+
   const categories = useAppSelector(
     (state: RootState) => state.restaurant.Categories
   );
@@ -56,26 +59,58 @@ const ItemCustomizationModal: React.FC<ItemCustomizationModalProps> = ({
 
   // Initialize customization when modal opens
   useEffect(() => {
-    if (visible && menuItem) {
-      dispatch(
-        startItemCustomization({
-          menuItem: menuItem as MenuItemData,
-          mode,
-          existingOrderedItem,
-        })
-      );
-    }
+    let mounted = true;
+
+    const initializeCustomization = async () => {
+      if (visible && menuItem) {
+        setIsInitializing(true);
+        try {
+          await dispatch(
+            startItemCustomization({
+              menuItem: menuItem as MenuItemData,
+              mode,
+              existingOrderedItem,
+            })
+          ).unwrap();
+        } catch (error) {
+          console.error("Failed to initialize customization:", error);
+        }
+        if (mounted) {
+          setIsInitializing(false);
+        }
+      }
+    };
+
+    initializeCustomization();
+
+    return () => {
+      mounted = false;
+    };
   }, [visible, menuItem, mode, existingOrderedItem, dispatch]);
 
   // Clear customization when modal closes
   useEffect(() => {
     if (!visible) {
       dispatch(clearItemCustomization());
+      setIsInitializing(true);
     }
   }, [visible, dispatch]);
 
-  // If no customization state, don't render
-  if (!itemCustomization) return null;
+  // Show loading state while initializing
+  if (isInitializing && visible) {
+    return (
+      <Modal visible={visible} transparent onRequestClose={onClose}>
+        <View className="flex-1 bg-black/50 justify-center items-center">
+          <View className="bg-white rounded-xl p-8">
+            <ActivityIndicator size="large" color="#8b5cf6" />
+          </View>
+        </View>
+      </Modal>
+    );
+  }
+
+  // Don't render if not visible or no customization state
+  if (!visible || !itemCustomization) return null;
 
   const modsByCategory = availableModifications.reduce(
     (acc, mod) => {

@@ -1,5 +1,5 @@
 import React from "react";
-import { View, Modal, TouchableOpacity } from "react-native";
+import { View, Modal, TouchableOpacity, Platform } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { BlurView } from "expo-blur";
 
@@ -16,15 +16,23 @@ export default function StyledModal({
       animationType="none"
       onRequestClose={onClose}
     >
-      <BlurView
-        intensity={30}
-        className="items-center justify-center flex h-full"
-      >
+      <View className="flex-1 items-center justify-center">
+        {Platform.OS === "ios" ? (
+          <BlurView intensity={30} className="absolute inset-0" />
+        ) : (
+          <View
+            className="absolute inset-0"
+            style={{ backgroundColor: "rgba(0,0,0,0.5)" }}
+          />
+        )}
+
         <TouchableOpacity
-          className="absolute w-screen h-screen"
+          className="absolute inset-0"
           onPress={onClose}
+          activeOpacity={1}
         />
-        <View className="bg-white rounded-lg shadow-lg">
+
+        <View className="bg-white rounded-lg shadow-lg z-10">
           <View>
             <View className="rounded-t-lg py-4 px-12 min-w-72 bg-purple-600 text-white font-bold">
               <View className="text-white text-lg text-center">{header}</View>
@@ -38,7 +46,7 @@ export default function StyledModal({
           </View>
           {children}
         </View>
-      </BlurView>
+      </View>
     </Modal>
   );
 }
