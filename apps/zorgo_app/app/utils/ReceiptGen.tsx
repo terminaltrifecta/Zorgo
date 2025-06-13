@@ -53,7 +53,7 @@ export const OrderReceipt = forwardRef<ViewShot, { order: Order }>(
             Order #{order.order_id}
           </Text>
           <Text className={twMerge("text-center", textSize)}>
-            Name: {order.name}
+            Name: {order.customer.name}
           </Text>
           <Text className={twMerge("text-center", textSize)}>
             {currentDate.toLocaleDateString()}{" "}
