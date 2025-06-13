@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import React, { useState, useEffect } from "react";
 import {
   View,
   Text,
@@ -14,7 +14,7 @@ import {
 } from "react-native";
 import { X, DollarSign, Tag, Store, Menu, Info } from "lucide-react-native";
 import { Picker } from "@react-native-picker/picker";
-import { supabase } from "../utils/asyncUtils";
+import { supabase } from "../supabase/supabase";
 import type { MenuItemData, Modification, CategoryData } from "../interfaces";
 import { useDispatch } from "react-redux";
 import {

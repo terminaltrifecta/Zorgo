@@ -2,7 +2,7 @@ import { store } from "../redux/store";
 import { CustomerData, Modification, Order, OrderedItem } from "../interfaces";
 import { setOldOrders, addNewOrder } from "../redux/slices/orderSlice";
 import { supabase } from "../supabase/supabase";
-import { PaymentIntentParams, processPayment } from "./stripeTerminal";
+import { processPayment } from "./stripeTerminal";
 
 export async function fetchOrderObjects({
   status_id,
@@ -13,7 +13,7 @@ export async function fetchOrderObjects({
       .from("orders")
       .select("order_id")
       .eq("location_id", location_id)
-      .eq("status_id", status_id); //id for completed orders
+      .eq("order_status_id", status_id); //id for completed orders
 
     if (error || !orders) {
       throw new Error("Error fetching order IDs: " + error?.message);
@@ -62,7 +62,7 @@ async function getRawOrderData(orderIds: number[]) {
         order_id,
         time_placed,
         time_requested,
-        status_id,
+        order_status_id,
         location_id,
         customers (
           customer_id,
@@ -83,23 +83,14 @@ async function getRawOrderData(orderIds: number[]) {
       .select(
         `
         ordered_item_id,
-
         order_id,
         comments,
         quantity,
-        items (
+        menu_items (
           item_id,
           name,
           price
-        ),
-        ordered_item_id,
-        modified_ordered_items (
-          modification_id,
-          modifications (
-            modification
-            )
         )
-
       `
       )
       .in("order_id", orderIds);
@@ -112,12 +103,11 @@ async function getRawOrderData(orderIds: number[]) {
     //fetches modification data
     const { data: modificationsData, error: modificationsError } =
       await supabase
-        .from("modified_ordered_items")
+        .from("ordered_modifications")
         .select(
           `
-          modification_id,
           ordered_item_id,
-          modifications(*),
+          menu_modifications(*),
           ordered_items!inner (
             order_id
           )
@@ -146,9 +136,9 @@ function formatOrderData({
     const orderItems = orderedItemsData
       .filter((item: any) => item.order_id === orderData.order_id)
       .map((item: any) => {
-        const itemDetails = Array.isArray(item.items)
-          ? item.items[0]
-          : item.items;
+        const itemDetails = Array.isArray(item.menu_items)
+          ? item.menu_items[0]
+          : item.menu_items;
 
         const itemModifications = modificationsData
           ?.filter((modification: any) => {
@@ -156,9 +146,9 @@ function formatOrderData({
           })
           .map((modification: any): Modification => {
             return {
-              modification_id: modification.modification_id,
-              modification: modification.modifications.modification,
-              price: modification.modifications.price,
+              modification_id: modification.menu_modifications.modification_id,
+              modification: modification.menu_modifications.name,
+              price: modification.menu_modifications.price,
             };
           });
 
@@ -185,7 +175,7 @@ function formatOrderData({
       time_placed: orderData.time_placed,
       time_requested: orderData.time_requested ?? 0,
       location_id: orderData.location_id,
-      order_status_id: orderData.status_id,
+      order_status_id: orderData.order_status_id,
       customer: customerData,
     } as Order;
   });
@@ -194,7 +184,7 @@ function formatOrderData({
 const testSupabaseConnection = async () => {
   try {
     const { data, error } = await supabase
-      .from("your_table_name")
+      .from("menu_items")
       .select("*")
       .limit(1);
 
@@ -211,6 +201,7 @@ const testSupabaseConnection = async () => {
   }
 };
 
+/*
 // Add this function to calculate payment amount from order
 export function createPaymentParamsFromOrder(
   order: Order
@@ -248,3 +239,4 @@ export function calculateOrderTotal(order: Order): number {
 
   return total;
 }
+*/
