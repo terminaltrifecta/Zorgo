@@ -16,19 +16,45 @@ export async function getCustomer(
   let customerData: CustomerData | null = null;
   console.log("Get customer has been called", phone);
 
-  try {
-    const { data, error } = await supabase
-      .from("customers")
-      .select("*")
-      .eq("email", email)
-      .single();
+  console.log("Phone number", phone);
+  console.log("Email", email);
+  console.log("First name", firstName);
+  console.log("Last name", lastName);
 
-    if (!error && data) {
-      customerData = data;
+  const phoneNumber = parseInt(phone);
+
+  // First, try to find customer by email if provided
+  if (email) {
+    try {
+      const { data, error } = await supabase
+        .from("customers")
+        .select("*")
+        .eq("email", email)
+        .single();
+
+      if (!error && data) {
+        customerData = data;
+      }
+    } catch (err) {
+      console.error("Error fetching customer data by email:", err);
     }
-  } catch (err) {
-    console.error("Error fetching customer data:", err);
-    throw new Error("Failed to retrieve customer data");
+  }
+
+  // If no customer found by email or email not provided, try phone number
+  if (!customerData) {
+    try {
+      const { data, error } = await supabase
+        .from("customers")
+        .select("*")
+        .eq("phone_number", phoneNumber)
+        .single();
+
+      if (!error && data) {
+        customerData = data;
+      }
+    } catch (err) {
+      console.error("Error fetching customer data by phone:", err);
+    }
   }
 
   if (customerData) {
@@ -44,8 +70,8 @@ export async function getCustomer(
         {
           first_name: firstName,
           last_name: lastName,
-          email: email,
-          phone_number: phone,
+          email: email || null,
+          phone_number: phoneNumber,
         },
       ])
       .select("*")

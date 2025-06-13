@@ -95,36 +95,67 @@ async function handleChargeSucceeded(event: Stripe.Event) {
   console.log("Charge succeeded:", charge.id, "Amount:", charge.amount, "Application Fee:", charge.application_fee);
 
   try {
-    if (!charge.billing_details || !charge.billing_details.name) {
-      throw new Error("Billing details or name is missing");
-    }
-
     const id = charge.metadata?.internal_order_id;
-    const phone = charge.billing_details.phone!;
-    const { firstName, lastName } = formatName(charge.billing_details.name);
-    const email = charge.billing_details.email!;
+    let firstName;
+    let lastName;
+    let email;
+    let phone;
 
     if (!id) {
       throw new Error("Order ID missing from charge metadata");
     }
 
     // Get cart data and customer info
-    const { cart, timeRequested, location, promotion_id } =
-      await fetchAndFormatCart(supabase, id);
+    const {
+      cart,
+      timeRequested,
+      location,
+      promotion_id,
+      firstName: POSfirstName,
+      lastName: POSlastName,
+      phone: POSphone,
+    } = await fetchAndFormatCart(supabase, id);
+
+    if (charge.billing_details?.name) {
+      const formattedName = formatName(charge.billing_details.name);
+      firstName = formattedName.firstName;
+      lastName = formattedName.lastName;
+      email = charge.billing_details?.email ?? "";
+      phone = charge.billing_details?.phone ?? "";
+
+      // If billing details doesn't have phone, check if POS has it
+      if (!phone || phone.trim() === "") {
+        if (POSphone && POSphone.trim() !== "") {
+          phone = POSphone;
+        } else {
+          throw new Error(
+            "No phone number available - required for customer identification"
+          );
+        }
+      }
+    } else {
+      firstName = POSfirstName || "";
+      lastName = POSlastName || "";
+
+      if (POSphone && POSphone.trim() !== "") {
+        phone = POSphone;
+      } else {
+        throw new Error(
+          "No phone number available - required for customer identification"
+        );
+      }
+    }
+
     const customer = await getCustomer(
       supabase,
       firstName,
       lastName,
-      email,
+      email || "",
       phone
     );
 
     // Prepare order data
     const packageData: PostData = {
-      customer_first_name: customer.first_name,
-      customer_last_name: customer.last_name,
-      email: customer.email,
-      phone_number: customer.phone_number,
       location_id: location,
       time_requested: timeRequested,
       location: null,
@@ -138,7 +169,7 @@ async function handleChargeSucceeded(event: Stripe.Event) {
     // Create the order
     await sendCartData(supabase, packageData);
 
-    console.log("Order placed successfully for charge:", charge.id);
+    console.log("Order placed successfully for charge:", charge.id, "Amount:", charge.amount, "Application Fee:", charge.application_fee_amount);
   } catch (error: any) {
     console.error("Error processing charge succeeded:", error.message);
     throw error;

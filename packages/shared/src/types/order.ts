@@ -6,10 +6,6 @@ export interface OrderedItemData {
 }
 
 export interface PostData {
-  customer_first_name: string;
-  customer_last_name: string;
-  email: string;
-  phone_number: string;
   location_id: number;
   time_requested: number;
   location: null;

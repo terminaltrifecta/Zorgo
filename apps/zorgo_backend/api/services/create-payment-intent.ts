@@ -88,7 +88,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       const orderId = await createTemporaryOrder(
         supabase,
         cart,
-        parseInt(locationId),
+        7, //parseInt(locationId),
         time,
         promotion?.id
       );
