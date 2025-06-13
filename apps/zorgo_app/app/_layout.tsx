@@ -13,10 +13,31 @@ import { useState } from "react";
 import { useEffect } from "react";
 import { useRef } from "react";
 import { PersistGate } from "redux-persist/integration/react";
+import { Audio } from "expo-av";
 
 export function AppContent() {
   const [showNotification, setShowNotification] = useState(false);
   const quantityNewOrder = useAppSelector((s) => s.orders.newOrders.length);
+  const soundRef = useRef<Audio.Sound>();
+
+  useEffect(() => {
+    // Load sound on mount
+    async function loadSound() {
+      const { sound } = await Audio.Sound.createAsync(
+        require("../assets/sounds/order-notification.mp3"),
+        { isLooping: true }
+      );
+      soundRef.current = sound;
+    }
+    loadSound();
+
+    // Cleanup on unmount
+    return () => {
+      if (soundRef.current) {
+        soundRef.current.unloadAsync();
+      }
+    };
+  }, []);
 
   // keep track of the previous orders count
   const prevOrdersRef = useRef<number>(quantityNewOrder);
@@ -25,12 +46,22 @@ export function AppContent() {
     // if it increased, fire the notification
     if (quantityNewOrder > prevOrdersRef.current) {
       setShowNotification(true);
+      // Play sound when new order arrives
+      if (soundRef.current) {
+        soundRef.current.playAsync();
+      }
     }
     // update our "previous" for next render
     prevOrdersRef.current = quantityNewOrder;
   }, [quantityNewOrder]);
 
-  const handleClose = () => setShowNotification(false);
+  const handleClose = () => {
+    setShowNotification(false);
+    // Stop sound when notification is dismissed
+    if (soundRef.current) {
+      soundRef.current.stopAsync();
+    }
+  };
 
   const handleViewOrders = () => {
     router.replace("/main/orders");
