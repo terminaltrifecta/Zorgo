@@ -24,7 +24,11 @@ import { createPaymentParamsFromOrder } from "@/app/utils/asyncUtils";
 // Simplified Order interface for kiosk's working order (cart)
 interface KioskOrder {
   items: OrderedItem[];
-  // Add any other kiosk-specific order properties if needed, e.g., session ID
+  customer: {
+    first_name: string;
+    last_name: string;
+    phone_number: string;
+  };
 }
 
 // New interface for item being customized
@@ -47,6 +51,11 @@ interface SalesState {
 
 const createEmptyKioskOrder = (): KioskOrder => ({
   items: [],
+  customer: {
+    first_name: "",
+    last_name: "",
+    phone_number: "",
+  },
 });
 
 const initialState: SalesState = {
@@ -515,6 +524,16 @@ let salesSlice = createSlice({
       state.workingOrder = createEmptyKioskOrder();
       nextOrderedItemId = 1; // Reset ID counter
     },
+
+    setCustomerFirstName: (state, action: PayloadAction<string>) => {
+      state.workingOrder.customer.first_name = action.payload;
+    },
+    setCustomerLastName: (state, action: PayloadAction<string>) => {
+      state.workingOrder.customer.last_name = action.payload;
+    },
+    setCustomerPhone: (state, action: PayloadAction<string>) => {
+      state.workingOrder.customer.phone_number = action.payload;
+    },
   },
 });
 
@@ -530,6 +549,9 @@ export const {
   removeItemFromOrder,
   updateItemQuantityInOrder,
   clearWorkingOrder,
+  setCustomerFirstName,
+  setCustomerLastName,
+  setCustomerPhone,
 } = salesSlice.actions;
 
 export const selectItemTotal = createSelector(

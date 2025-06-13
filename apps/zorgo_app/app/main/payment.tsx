@@ -180,7 +180,7 @@ function PaymentContent() {
       reader: reader,
       locationId: locationIdToUse,
       autoReconnectOnUnexpectedDisconnect: true,
-    };
+   };
     dispatch(
       connectToReader({
         connectReader: connectReaderSDK,

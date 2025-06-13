@@ -46,6 +46,9 @@ export async function fetchAndFormatCart(
   timeRequested: number;
   location: number;
   promotion_id?: number;
+  firstName?: string;
+  lastName?: string;
+  phone?: string;
 }> {
   try {
     console.log("id", id);
