@@ -12,6 +12,7 @@ import {
   SafeAreaView,
   StatusBar,
   TextInput,
+  Alert,
 } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { Ionicons } from "@expo/vector-icons";
@@ -112,12 +113,11 @@ export default function CheckoutPage() {
   const [phone, setPhone] = useState(customer.phone_number);
 
   const handlePayment = () => {
-    setShowThankYou(true);
-    setTimeout(() => {
-      setShowThankYou(false);
-      dispatch(clearWorkingOrder()); // Dispatch action to clear Redux cart
-      router.back();
-    }, 4000);
+    if (!isCustomerInfoValid) {
+      Alert.alert("Error", "Please fill in all customer information fields");
+      return;
+    }
+    router.push("/main/payment");
   };
 
   const formatTime = () => {

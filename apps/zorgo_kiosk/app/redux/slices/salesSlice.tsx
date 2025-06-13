@@ -139,19 +139,27 @@ export const createPaymentIntent = createAsyncThunk(
   "sales/createPaymentIntent",
   async (_, { dispatch, rejectWithValue, getState }) => {
     try {
-      const state = (getState() as RootState).sales;
-      const orderTotal = state.workingOrder.items.reduce(
+      const state = getState() as RootState;
+      const selectedLocation = state.restaurant.SelectedLocation;
+      if (!selectedLocation?.location_id) {
+        throw new Error("No location selected");
+      }
+
+      const orderTotal = state.sales.workingOrder.items.reduce(
         (sum, item) => sum + item.price * item.quantity,
         0
       );
+
       const response = await fetch("/api/create-payment-intent", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           amount: orderTotal * 100,
-          order_id: state.workingOrder.order_id,
+          location_id: selectedLocation.location_id,
+          customer: state.sales.workingOrder.customer,
         }),
       });
+
       if (!response.ok) throw new Error("Failed to create payment intent");
       const paymentData = await response.json();
       return paymentData;
@@ -352,17 +360,19 @@ export const completeSimulatedPayment = createAsyncThunk(
 
 export const createConnectionToken = createAsyncThunk(
   "sales/createConnectionToken",
-  async (_, { getState, rejectWithValue }) => {
+  async (locationId: number | undefined, { getState, rejectWithValue }) => {
     try {
-      // For kiosk, get location from restaurant.SelectedLocation
+      // If locationId is provided, use it, otherwise get from state
       const state = getState() as RootState;
       const selectedLocation = state.restaurant.SelectedLocation;
-      const locationId = selectedLocation?.location_id;
-      if (!locationId)
+      const finalLocationId = locationId || selectedLocation?.location_id;
+
+      if (!finalLocationId) {
         throw new Error(
           "No location selected - cannot create connection token"
         );
-      const token = await fetchConnectionToken(locationId);
+      }
+      const token = await fetchConnectionToken(finalLocationId);
       return token;
     } catch (error: any) {
       return rejectWithValue(error.message);

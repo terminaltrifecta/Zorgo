@@ -19,11 +19,12 @@ export interface CategoryData {
 }
 
 export interface CustomerData {
-  customer_id: number;
-  name: string;
+  customer_id?: number;
+  first_name: string;
+  last_name: string;
   email?: string;
   points?: number;
-  phone_number?: number;
+  phone_number: string;
 }
 
 export interface OrderedItem {

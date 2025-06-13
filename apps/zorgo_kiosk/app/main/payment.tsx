@@ -214,6 +214,11 @@ function PaymentContent() {
       return;
     }
 
+    if (!selectedLocation?.location_id) {
+      Alert.alert("Error", "No location selected");
+      return;
+    }
+
     setIsProcessing(true);
 
     if (Platform.OS === "web") {
@@ -234,10 +239,10 @@ function PaymentContent() {
       setIsProcessing(false);
     } else {
       // Real payment
-      const paymentParams = createPaymentParamsFromOrder(workingOrder);
-      if (selectedLocation?.location_id) {
-        paymentParams.location = selectedLocation.location_id;
-      }
+      const paymentParams = createPaymentParamsFromOrder(
+        workingOrder,
+        selectedLocation.franchise_id || undefined
+      );
 
       dispatch(
         handlePayment({
@@ -480,13 +485,35 @@ function PaymentContent() {
 
 function PaymentScreen() {
   const dispatch = useAppDispatch();
+  const router = useRouter();
+  const selectedLocation = useAppSelector(
+    (state) => state.restaurant.SelectedLocation
+  );
 
   if (Platform.OS === "web") {
     return <PaymentContent />;
   }
 
+  if (!selectedLocation?.location_id) {
+    return (
+      <View className="flex-1 bg-gray-50 p-6">
+        <Text className="text-xl text-red-600 text-center">
+          Error: No location selected
+        </Text>
+        <TouchableOpacity
+          onPress={() => router.back()}
+          className="mt-4 bg-gray-500 p-4 rounded-lg"
+        >
+          <Text className="text-white text-center text-lg">Go Back</Text>
+        </TouchableOpacity>
+      </View>
+    );
+  }
+
   const tokenProvider = async () => {
-    const result = await dispatch(createConnectionToken());
+    const result = await dispatch(
+      createConnectionToken(selectedLocation.location_id)
+    );
     if (result.type.endsWith("/fulfilled")) {
       return result.payload;
     }
