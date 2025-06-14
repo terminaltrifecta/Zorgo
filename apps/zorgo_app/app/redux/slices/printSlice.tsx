@@ -52,6 +52,45 @@ const initialState: PrintSliceState = {
   lineSpacing: "gap-2",
 };
 
+// Add a thunk to restore printer selection from persisted state
+export const restoreSelectedPrinterThunk = createAsyncThunk<
+  void,
+  void,
+  { state: RootState }
+>("print/restoreSelectedPrinter", async (_, { getState, dispatch }) => {
+  try {
+    const { selectedPrinter, availablePrinters } = (getState() as RootState).print;
+    
+    // If we have a selected printer from persisted state but no available printers,
+    // try to discover printers first
+    if (selectedPrinter && availablePrinters.length === 0) {
+      console.log("Restoring printer selection, discovering printers first");
+      await dispatch(enableInterfacesThunk()).unwrap();
+      await dispatch(discoverPrintersThunk({ timeout: 5000 })).unwrap();
+      
+      // Check if the previously selected printer is still available
+      const updatedState = (getState() as RootState).print;
+      const printerStillAvailable = updatedState.availablePrinters.find(
+        (p) => p.id === selectedPrinter.id
+      );
+      
+      if (printerStillAvailable) {
+        console.log("Previously selected printer is still available:", selectedPrinter.name);
+        dispatch(selectPrinterThunk(selectedPrinter.id));
+      } else {
+        console.log("Previously selected printer is no longer available, selecting first available");
+        if (updatedState.availablePrinters.length > 0) {
+          dispatch(selectPrinterThunk(updatedState.availablePrinters[0].id));
+        }
+      }
+    } else if (selectedPrinter) {
+      console.log("Restored selected printer from persisted state:", selectedPrinter.name);
+    }
+  } catch (error) {
+    console.error("Error restoring printer selection:", error);
+  }
+});
+
 // call this to set the available means of connecting to printers
 // bluetooth wifi etc
 export const enableInterfacesThunk = createAsyncThunk<

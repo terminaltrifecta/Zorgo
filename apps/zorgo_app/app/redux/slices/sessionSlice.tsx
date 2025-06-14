@@ -165,26 +165,36 @@ export const sessionListener = createAsyncThunk(
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange(async (event, session) => {
-      console.log("Auth event:", event);
+      console.log("Auth event:", event, "Session:", session?.user?.id);
 
-      // Always update your slice’s currentSession
+      // Always update your slice's currentSession
       dispatch(setSessionData(session));
 
       switch (event) {
         case "SIGNED_IN":
+          console.log("User signed in, fetching current session");
           dispatch(fetchCurrentSession());
           break;
         case "TOKEN_REFRESHED":
+          console.log("Token refreshed successfully");
           dispatch(fetchCurrentSession());
           break;
         case "SIGNED_OUT":
+          console.log("User signed out, clearing session data");
           dispatch(clearSessionData());
           break;
+        case "USER_UPDATED":
+          console.log("User updated, refreshing session");
+          dispatch(fetchCurrentSession());
+          break;
+        default:
+          console.log("Unhandled auth event:", event);
       }
     });
 
-    // (Optional) return subscription so you can unsubscribe if needed
+    // Return unsubscribe function for cleanup
     return () => {
+      console.log("Cleaning up auth listener");
       subscription.unsubscribe();
     };
   }
@@ -208,31 +218,85 @@ export const pingServer = createAsyncThunk(
     }
   }
 );
+
+// Add a new thunk to handle session recovery
+export const recoverSession = createAsyncThunk(
+  "session/recoverSession",
+  async (_, { dispatch, rejectWithValue }) => {
+    try {
+      console.log("Attempting to recover session");
+      const { data, error } = await supabase.auth.getSession();
+      
+      if (error) {
+        console.error("Session recovery failed:", error.message);
+        return rejectWithValue(error.message);
+      }
+      
+      if (data.session) {
+        console.log("Session recovered successfully");
+        dispatch(setSessionData(data.session));
+        return data.session;
+      } else {
+        console.log("No session to recover");
+        return rejectWithValue("No session found");
+      }
+    } catch (err: any) {
+      console.error("Session recovery error:", err);
+      return rejectWithValue(err.message);
+    }
+  }
+);
+
 const sessionSlice = createSlice({
   name: "session",
   initialState,
   reducers: {
     setSessionData: (state, action: PayloadAction<any | null>) => {
       state.currentSession = action.payload;
+      // Update login status based on session
+      if (action.payload) {
+        state.loginStatus = "logged_in";
+      } else {
+        state.loginStatus = "logged_out";
+      }
     },
     setDisplayMainContent: (state, action: PayloadAction<boolean>) => {
       state.displayMainContent = action.payload;
     },
     clearSessionData: (state) => {
       state.currentSession = null;
+      state.loginStatus = "logged_out";
+      state.displayMainContent = false;
     },
   },
   extraReducers: (builder) => {
     builder
       .addCase(fetchCurrentSession.pending, (state) => {
-        state.currentSession = null;
+        // Don't clear session while fetching
+        console.log("Fetching current session...");
       })
       .addCase(fetchCurrentSession.fulfilled, (state, action) => {
         state.currentSession = action.payload;
         state.loginStatus = "logged_in";
+        console.log("Session fetch successful");
       })
       .addCase(fetchCurrentSession.rejected, (state, action) => {
+        console.error("Session fetch failed:", action.payload);
+        // Only clear session if it's a genuine auth failure
+        const errorMessage = typeof action.payload === 'string' ? action.payload : '';
+        if (errorMessage.includes("No session found") || 
+            errorMessage.includes("refresh_token_not_found")) {
+          state.currentSession = null;
+          state.loginStatus = "logged_out";
+        }
+      })
+      .addCase(recoverSession.fulfilled, (state, action) => {
+        state.currentSession = action.payload;
+        state.loginStatus = "logged_in";
+      })
+      .addCase(recoverSession.rejected, (state, action) => {
         state.currentSession = null;
+        state.loginStatus = "logged_out";
       })
       .addCase(timeInitialized.fulfilled, (state, action) => {
         state.timeInitialized = action.payload;
@@ -254,6 +318,8 @@ const sessionSlice = createSlice({
       })
       .addCase(logoutUser.fulfilled, (state, action) => {
         state.loginStatus = "logged_out";
+        state.currentSession = null;
+        state.displayMainContent = false;
       });
   },
 });

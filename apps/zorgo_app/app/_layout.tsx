@@ -7,6 +7,7 @@ import Sidebar from "./components/Sidebar";
 import { Stack } from "expo-router";
 import "../global.css";
 import { NewOrdersNotificationModal } from "./components/NewOrder";
+import { AutoPrintHandler } from "./components/AutoPrintHandler";
 import { useAppSelector } from "./redux/store";
 import { router } from "expo-router";
 import { useState } from "react";
@@ -70,6 +71,8 @@ export function AppContent() {
 
   return (
     <View className="flex-1 flex-row bg-white">
+      <AutoPrintHandler />
+      
       <NewOrdersNotificationModal
         isVisible={showNotification}
         onClose={handleClose}

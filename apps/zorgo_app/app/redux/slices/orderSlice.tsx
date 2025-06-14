@@ -5,6 +5,9 @@ import { RealtimeChannel } from "@supabase/supabase-js";
 import { RootState } from "../store";
 import { supabase } from "@/app/supabase/supabase";
 
+// Module-level variable to store current subscription (not in Redux state)
+let currentOrderSubscription: RealtimeChannel | null = null;
+
 interface OrderState {
   oldOrders: Order[];
   newOrders: Order[];
@@ -95,16 +98,28 @@ export const attemptReconnectThunk = createAsyncThunk(
     const state = getState() as RootState;
     const { reconnectAttempts } = state.orders;
 
-    const maxAttempts = 3;
+    const maxAttempts = 5; // Increase max attempts
     if (reconnectAttempts >= maxAttempts) {
       console.log(`Max reconnection attempts (${maxAttempts}) reached`);
+      dispatch(setSubscriptionStatus("error"));
+      dispatch(setSubscriptionError("Max reconnection attempts reached"));
       return;
     }
 
-    const delayMs = Math.min(1000 * Math.pow(2, reconnectAttempts), 10000); // Exponential backoff, max 10s
+    // Clean up existing subscription before attempting reconnect
+    if (currentOrderSubscription) {
+      console.log("Cleaning up existing subscription before reconnect");
+      await currentOrderSubscription.unsubscribe();
+      currentOrderSubscription = null;
+    }
+
+    const delayMs = Math.min(1000 * Math.pow(2, reconnectAttempts), 30000); // Exponential backoff, max 30s
     console.log(
       `Attempting reconnection in ${delayMs}ms (attempt ${reconnectAttempts + 1}/${maxAttempts})`
     );
+
+    // Increment attempts before attempting
+    dispatch(incrementReconnectAttempts());
 
     setTimeout(() => {
       dispatch(startSupabaseSubscriptionThunk());
@@ -112,7 +127,20 @@ export const attemptReconnectThunk = createAsyncThunk(
   }
 );
 
-// Simplified subscription thunk
+// Add cleanup subscription thunk
+export const cleanupSubscriptionThunk = createAsyncThunk(
+  "orders/cleanupSubscription",
+  async (_, { dispatch }) => {
+    if (currentOrderSubscription) {
+      console.log("Cleaning up order subscription");
+      await currentOrderSubscription.unsubscribe();
+      currentOrderSubscription = null;
+      dispatch(setSubscriptionStatus("idle"));
+    }
+  }
+);
+
+// Improved subscription thunk with better error handling
 export const startSupabaseSubscriptionThunk = createAsyncThunk(
   "orders/startSupabaseSubscription",
   async (_, { dispatch, getState }) => {
@@ -124,12 +152,19 @@ export const startSupabaseSubscriptionThunk = createAsyncThunk(
         throw new Error("No location selected for subscription");
       }
 
+      // Clean up existing subscription first
+      if (currentOrderSubscription) {
+        console.log("Cleaning up existing subscription");
+        await currentOrderSubscription.unsubscribe();
+        currentOrderSubscription = null;
+      }
+
       console.log(
         `Starting Supabase subscription for location: ${selected_location}`
       );
 
       const orderSubscription: RealtimeChannel = supabase
-        .channel(`orders-${selected_location}`)
+        .channel(`orders-${selected_location}-${Date.now()}`) // Add timestamp to ensure unique channels
         .on(
           "postgres_changes",
           {
@@ -155,22 +190,35 @@ export const startSupabaseSubscriptionThunk = createAsyncThunk(
           }
         )
         .subscribe((status) => {
+          console.log("Subscription status:", status);
           if (status === "SUBSCRIBED") {
             dispatch(setSubscriptionStatus("connected"));
             dispatch(clearSubscriptionError());
             dispatch(resetReconnectAttempts());
-          } else if (status === "CHANNEL_ERROR") {
+            console.log("Order subscription established successfully");
+          } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
+            console.error("Subscription error/timeout/closed:", status);
             dispatch(setSubscriptionStatus("error"));
-            dispatch(setSubscriptionError("Subscription failed"));
-            dispatch(attemptReconnectThunk());
+            dispatch(setSubscriptionError(`Subscription ${status.toLowerCase()}`));
+            // Don't immediately reconnect, let middleware handle it
+            setTimeout(() => {
+              dispatch(attemptReconnectThunk());
+            }, 1000); // Small delay before reconnect
           }
         });
 
-      return { success: true }; // Return serializable object instead
+      // Store the subscription reference in module variable
+      currentOrderSubscription = orderSubscription;
+
+      return { success: true };
     } catch (err: any) {
-      console.error("Subscription error:", err);
+      console.error("Subscription setup error:", err);
       dispatch(setSubscriptionStatus("error"));
       dispatch(setSubscriptionError(err.message));
+      // Auto-retry on setup errors
+      setTimeout(() => {
+        dispatch(attemptReconnectThunk());
+      }, 2000);
       throw err;
     }
   }
@@ -260,13 +308,22 @@ const orderSlice = createSlice({
       .addCase(fetchCurrentOrdersThunk.rejected, (state, action) => {
         console.error("Failed to fetch current orders:", action.error.message);
       })
+      .addCase(startSupabaseSubscriptionThunk.pending, (state) => {
+        state.subscriptionStatus = "idle";
+        state.subscriptionError = null;
+      })
+      .addCase(startSupabaseSubscriptionThunk.fulfilled, (state) => {
+        // Status will be set by the subscription callback
+      })
       .addCase(startSupabaseSubscriptionThunk.rejected, (state, action) => {
         state.subscriptionStatus = "error";
         state.subscriptionError = action.error.message || "Subscription failed";
-        state.reconnectAttempts += 1;
       })
       .addCase(attemptReconnectThunk.fulfilled, (state) => {
         // Reconnect attempt initiated
+      })
+      .addCase(cleanupSubscriptionThunk.fulfilled, (state) => {
+        state.subscriptionStatus = "idle";
       });
   },
 });
@@ -280,6 +337,7 @@ export const {
   setSubscriptionError,
   clearSubscriptionError,
   resetReconnectAttempts,
+  incrementReconnectAttempts,
 } = orderSlice.actions;
 
 export default orderSlice.reducer;

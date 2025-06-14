@@ -5,13 +5,6 @@ import {
 } from "@/app/redux/slices/orderSlice";
 import { Order } from "@/app/interfaces";
 import { printImageThunk } from "@/app/redux/slices/printSlice";
-import { OrderReceipt } from "@/app/utils/ReceiptGen";
-import { createRef } from "react";
-import RootSiblings from "react-native-root-siblings";
-import ViewShot from "react-native-view-shot";
-import React from "react";
-import { View } from "react-native";
-import { InteractionManager } from "react-native";
 import { playOrderNotification } from "@/app/utils/AudioPlayer";
 
 const orderSortMiddleware = (store: any) => (next: any) => (action: any) => {
@@ -19,42 +12,36 @@ const orderSortMiddleware = (store: any) => (next: any) => (action: any) => {
 
   if (action.type === addNewOrder.type) {
     const newOrders = action.payload;
-    const { selectedPrinter } = store.getState().print;
+    const state = store.getState();
+    const { selectedPrinter } = state.print;
+
+    console.log("New order(s) received:", newOrders.length);
+    console.log("Selected printer for auto-print:", selectedPrinter?.name || "None");
 
     // Play notification sound for new orders (async but don't wait)
     playOrderNotification().catch(error => 
       console.error("Error playing notification sound:", error)
     );
 
-    if (selectedPrinter) {
-      // Handle each new order
-      newOrders.forEach((newOrder: Order) => {
-        const receiptRef = createRef<ViewShot>();
-        const siblingContainer = new RootSiblings(
-          (
-            <View style={{ position: "absolute", opacity: 0, top: -9999 }}>
-              <ViewShot ref={receiptRef}>
-                <OrderReceipt order={newOrder} />
-              </ViewShot>
-            </View>
-          )
-        );
-
-        InteractionManager.runAfterInteractions(async () => {
-          try {
-            if (receiptRef.current?.capture) {
-              const uri = await receiptRef.current.capture();
-              if (uri) {
-                store.dispatch(printImageThunk(uri));
-              }
-            }
-          } catch (error) {
-            console.error("Error during automatic order printing:", error);
-          } finally {
-            siblingContainer.destroy();
-          }
-        });
+    // Only auto-print if we have a selected printer and the AutoPrintHandler is available
+    if (selectedPrinter && newOrders.length > 0 && (window as any).addToPrintQueue) {
+      console.log("Auto-printing enabled, processing orders...");
+      
+      // Handle each new order with staggered timing
+      newOrders.forEach((newOrder: Order, index: number) => {
+        console.log(`Queuing auto-print for order ${newOrder.order_id} (${index + 1}/${newOrders.length})`);
+        
+        // Stagger prints to avoid conflicts
+        setTimeout(() => {
+          (window as any).addToPrintQueue(newOrder);
+        }, index * 2000); // 2 second delay between prints
       });
+    } else {
+      if (!selectedPrinter) {
+        console.log("Auto-print skipped: No printer selected");
+      } else if (!(window as any).addToPrintQueue) {
+        console.log("Auto-print skipped: AutoPrintHandler not available");
+      }
     }
   }
 

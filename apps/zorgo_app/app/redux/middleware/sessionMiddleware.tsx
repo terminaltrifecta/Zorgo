@@ -1,12 +1,13 @@
 import { fetchLocations } from "../slices/restaurantSlice";
 import { router } from "expo-router";
 import { setDisplayMainContent } from "../slices/sessionSlice";
-import { fetchCurrentSession } from "../slices/sessionSlice";
+import { fetchCurrentSession, recoverSession } from "../slices/sessionSlice";
 import { logoutUser } from "../slices/sessionSlice";
 import { clearSessionData } from "../slices/sessionSlice";
 import {
   enableInterfacesThunk,
   selectPrinterThunk,
+  restoreSelectedPrinterThunk,
 } from "../slices/printSlice";
 import { discoverPrintersThunk } from "../slices/printSlice";
 import {
@@ -14,6 +15,7 @@ import {
   fetchCurrentOrdersThunk,
   startSupabaseSubscriptionThunk,
   attemptReconnectThunk,
+  cleanupSubscriptionThunk,
 } from "../slices/orderSlice";
 import {
   fetchMenuItems,
@@ -25,52 +27,111 @@ const sessionRedirectMiddleware =
   (store: any) => (next: any) => (action: any) => {
     const result = next(action);
 
+    // Handle successful Google login
     if (action.type === "session/loginWithGoogle/fulfilled") {
+      console.log("Google login successful, fetching current session");
       store.dispatch(fetchCurrentSession());
     }
 
+    // Handle session recovery on app start
+    if (action.type === "session/recoverSession/fulfilled") {
+      console.log("Session recovered, setting up app state");
+      const { currentSession } = store.getState().session;
+      if (currentSession?.user?.role === "authenticated") {
+        store.dispatch(fetchLocations(currentSession.user.id));
+        store.dispatch(restoreSelectedPrinterThunk()); // Restore printer selection
+        router.replace("/authPages/locationSelect");
+      }
+    }
+
+    // Handle token refresh - ensure subscription stays active
+    if (action.type === "session/fetchCurrentSession/fulfilled" && 
+        action.meta?.arg?.source === "refresh") {
+      console.log("Token refreshed successfully, verifying subscription");
+      const state = store.getState();
+      const { subscriptionStatus } = state.orders;
+      const { displayMainContent } = state.session;
+      
+      // If we're in main content but subscription is disconnected, reconnect
+      if (displayMainContent && subscriptionStatus !== "connected") {
+        console.log("Reconnecting subscription after token refresh");
+        store.dispatch(attemptReconnectThunk());
+      }
+    }
+
+    // Handle successful session fetch
     if (action.type === "session/fetchCurrentSession/fulfilled") {
       const { currentSession } = store.getState().session;
-      if (currentSession.user.role === "authenticated") {
+      if (currentSession?.user?.role === "authenticated") {
+        console.log("Session fetched successfully, setting up user data");
         store.dispatch(fetchLocations(currentSession.user.id));
-
+        
+        // Initialize printer interfaces and restore selection
         store.dispatch(enableInterfacesThunk());
-        store.dispatch(discoverPrintersThunk({}));
+        store.dispatch(restoreSelectedPrinterThunk());
+        
         router.replace("/authPages/locationSelect");
       } else {
+        console.log("Invalid session, logging out");
         store.dispatch(logoutUser());
       }
     }
 
+    // Handle location selection
     if (action.type === "restaurant/selectLocation") {
+      console.log("Location selected, initializing main app content");
       store.dispatch(setDisplayMainContent(true));
+      
+      // Fetch order data
       store.dispatch(fetchPastOrdersThunk());
-      store.dispatch(fetchCurrentOrdersThunk()); // Fetch initial new/active orders
+      store.dispatch(fetchCurrentOrdersThunk());
+      
+      // Fetch menu data
       store.dispatch(fetchMenuItems());
-
       store.dispatch(fetchCategories());
       store.dispatch(fetchModifications());
 
-      //order data
-      store.dispatch(startSupabaseSubscriptionThunk());
+      // Ensure clean subscription setup with slight delay
+      setTimeout(() => {
+        console.log("Starting order subscription after location setup");
+        store.dispatch(cleanupSubscriptionThunk()).then(() => {
+          store.dispatch(startSupabaseSubscriptionThunk());
+        });
+      }, 500); // Small delay to ensure everything is ready
     }
 
+    // Handle logout
     if (action.type === "session/logoutUser/fulfilled") {
+      console.log("User logged out, cleaning up app state");
+      
+      // Clean up order subscription
+      store.dispatch(cleanupSubscriptionThunk());
+      
+      // Navigate to login and clear display
       router.replace("/authPages/login");
       store.dispatch(setDisplayMainContent(false));
-    }
-
-    if (action.type === "session/fetchCurrentSession/rejected") {
-      router.replace("/authPages/login");
-      store.dispatch(setDisplayMainContent(false));
-    }
-
-    if (action.type === "session/logoutUser/fulfilled") {
       store.dispatch(clearSessionData());
     }
 
+    // Handle session fetch failures
+    if (action.type === "session/fetchCurrentSession/rejected") {
+      console.log("Session fetch failed, redirecting to login");
+      
+      // Clean up subscriptions
+      store.dispatch(cleanupSubscriptionThunk());
+      
+      router.replace("/authPages/login");
+      store.dispatch(setDisplayMainContent(false));
+    }
+
+    // Handle printer discovery completion - select first available if none selected
     if (action.type === "printer/discoverPrinters/fulfilled") {
-      store.dispatch(selectPrinterThunk(store.printer.availablePrinters[0]));
+      const { selectedPrinter, availablePrinters } = store.getState().print;
+      
+      if (!selectedPrinter && availablePrinters.length > 0) {
+        console.log("No printer selected, selecting first available:", availablePrinters[0].name);
+        store.dispatch(selectPrinterThunk(availablePrinters[0].id));
+      }
     }
 
     // Auto-reconnect when subscription status becomes 'error'
@@ -78,9 +139,16 @@ const sessionRedirectMiddleware =
       action.type === "orders/setSubscriptionStatus" &&
       action.payload === "error"
     ) {
-      console.log("Subscription error detected, attempting reconnection...");
-      store.dispatch(attemptReconnectThunk());
+      const { subscriptionError, reconnectAttempts } = store.getState().orders;
+      console.log(`Subscription error detected (attempt ${reconnectAttempts}):`, subscriptionError);
+      
+      // Only attempt reconnect if we haven't exceeded max attempts
+      if (reconnectAttempts < 5) {
+        store.dispatch(attemptReconnectThunk());
+      }
     }
+
+    return result;
   };
 
 export default sessionRedirectMiddleware;
