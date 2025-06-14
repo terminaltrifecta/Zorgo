@@ -1,6 +1,6 @@
 /** @type {import('tailwindcss').Config} */
 module.exports = {
-  darkMode: false,
+  darkMode: "media",
   content: ["./app/**/*.{js,jsx,ts,tsx}", "./components/**/*.{js,jsx,ts,tsx}"],
   presets: [require("nativewind/preset")],
   theme: {
@@ -62,5 +62,5 @@ module.exports = {
       },
     },
   },
-  plugins: [require("tailwindcss-animate")], 
+  plugins: [require("tailwindcss-animate")],
 };

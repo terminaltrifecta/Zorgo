@@ -8,24 +8,22 @@ import { PersistGate } from "redux-persist/integration/react";
 import { initializeAuthListener } from "./redux/slices/sessionSlice";
 import { useAuthDeepLinking } from "./utils/auth";
 import { Text } from "react-native";
+import { setRootLayoutMounted } from "./utils/layoutUtils";
 
 // Prevent the splash screen from auto-hiding before asset loading is complete.
 SplashScreen.preventAutoHideAsync();
-
-// Export a flag to indicate root layout mounting status
-export let isRootLayoutMounted = false;
 
 const InitialLayout = () => {
   const dispatch = useAppDispatch();
 
   useEffect(() => {
-    // Set the flag when the root layout mounts
-    isRootLayoutMounted = true;
+    // Set the flag when the root layout mounts using the utility function
+    setRootLayoutMounted(true);
 
     const promise = dispatch(initializeAuthListener());
     return () => {
       // Clear the flag when the root layout unmounts
-      isRootLayoutMounted = false;
+      setRootLayoutMounted(false);
 
       promise
         .then((action) => {

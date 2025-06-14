@@ -103,3 +103,8 @@ export interface PrinterSettings {
   interfaceType: InterfaceType | string;
   identifier: string;
 }
+
+// Default export for expo-router
+export default {
+  // Export an empty object to satisfy expo-router's requirement for default exports
+};

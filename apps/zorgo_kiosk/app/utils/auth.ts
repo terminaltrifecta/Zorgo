@@ -182,3 +182,8 @@ export const useAuthDeepLinking = () => {
     };
   }, []);
 };
+
+export default {
+  useAuthDeepLinking,
+  // Add other exported functions here
+};

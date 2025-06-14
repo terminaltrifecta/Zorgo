@@ -5,7 +5,7 @@
   "scripts": {
     "start": "expo start",
     "android": "bash -c 'emulator -avd Pixel5 -accel on -no-snapshot-save -no-boot-anim & sleep 10 && expo start --android'",
-    "ios": "expo run:ios",
+    "ios": "expo run:ios --device",
     "web": "expo start --web",
     "build": "cd android && EXPO_USE_COMMUNITY_AUTOLINKING=1 ./gradlew build -x lint"
   },

@@ -1,4 +1,4 @@
-import { store } from "../redux/store";
+import { getStoreState } from "./storeUtils";
 import { CustomerData, Modification, Order, OrderedItem } from "../interfaces";
 import { setOldOrders, addNewOrder } from "../redux/slices/orderSlice";
 import { supabase } from "../supabase/supabase";
@@ -241,7 +241,7 @@ export function createPaymentParamsFromOrder(
   const location_id =
     "location_id" in order
       ? order.location_id
-      : store.getState().restaurant.SelectedLocation?.location_id;
+      : getStoreState().restaurant.SelectedLocation?.location_id;
 
   if (!location_id) {
     throw new Error("No location ID available");

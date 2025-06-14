@@ -14,17 +14,15 @@ import { Middleware } from "@reduxjs/toolkit";
 import { RootState, AppDispatch } from "../store";
 import { fetchLocations, selectLocation } from "../slices/restaurantSlice";
 import { Location } from "../../interfaces";
-import { isRootLayoutMounted } from "../../_layout";
+import {
+  isRootLayoutMounted,
+  waitForRootLayout,
+} from "../../utils/layoutUtils";
 
-// Reusable function to wait for root layout and navigate
-const waitForRootLayout = (route: string, shouldDismissAll = false) => {
-  if (isRootLayoutMounted) {
-    if (shouldDismissAll && router.canGoBack()) router.dismissAll();
-    router.replace(route);
-  } else {
-    console.log("Kiosk: Waiting for root layout to mount...");
-    setTimeout(() => waitForRootLayout(route, shouldDismissAll), 10);
-  }
+// Create a navigation wrapper function that uses router
+const navigate = (route: string, shouldDismissAll = false) => {
+  if (shouldDismissAll && router.canGoBack()) router.dismissAll();
+  router.replace(route);
 };
 
 const sessionMiddleware: Middleware<{}, RootState> =
@@ -71,12 +69,12 @@ const sessionMiddleware: Middleware<{}, RootState> =
                   dispatch(enableInterfacesThunk());
                   dispatch(discoverPrintersThunk({ timeout: 5000 }));
                   console.log("Kiosk: Navigating to main kiosk page.");
-                  waitForRootLayout("/main/kiosk");
+                  waitForRootLayout(navigate, "/main/kiosk");
                 } else {
                   console.log(
                     "Kiosk: Multiple locations found. Navigating to location selection."
                   );
-                  waitForRootLayout("/authPages/locationSelect");
+                  waitForRootLayout(navigate, "/authPages/locationSelect");
                 }
               } else {
                 console.error(
@@ -84,7 +82,7 @@ const sessionMiddleware: Middleware<{}, RootState> =
                   currentSession.user.id
                 );
                 dispatch(clearSessionData());
-                waitForRootLayout("/", true);
+                waitForRootLayout(navigate, "/", true);
               }
             } else {
               console.error(
@@ -92,12 +90,12 @@ const sessionMiddleware: Middleware<{}, RootState> =
                 currentSession.user.id
               );
               dispatch(clearSessionData());
-              waitForRootLayout("/", true);
+              waitForRootLayout(navigate, "/", true);
             }
           } catch (error) {
             console.error("Kiosk: Error during post-login flow:", error);
             dispatch(clearSessionData());
-            waitForRootLayout("/", true);
+            waitForRootLayout(navigate, "/", true);
           }
         })();
       } else {
@@ -106,12 +104,12 @@ const sessionMiddleware: Middleware<{}, RootState> =
           source
         );
         dispatch(clearSessionData());
-        waitForRootLayout("/", true);
+        waitForRootLayout(navigate, "/", true);
       }
     } else if (logoutUser.fulfilled.match(action)) {
       console.log("Kiosk: Logout fulfilled, redirecting to login.");
       dispatch(clearSessionData());
-      waitForRootLayout("/", true);
+      waitForRootLayout(navigate, "/", true);
     } else if (fetchCurrentSession.rejected.match(action)) {
       const source = action.meta?.arg?.source;
       if (source !== "token_refresh") {
@@ -119,7 +117,7 @@ const sessionMiddleware: Middleware<{}, RootState> =
           "Kiosk: Fetch session rejected (and not a token refresh), redirecting to login."
         );
         dispatch(clearSessionData());
-        waitForRootLayout("/", true);
+        waitForRootLayout(navigate, "/", true);
       } else {
         console.log(
           "Kiosk: Token refresh failed, but keeping current session state."
