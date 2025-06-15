@@ -2,7 +2,7 @@
   "expo": {
     "name": "ZorgoApplication",
     "slug": "ZorgoApplication",
-    "scheme": "zorgoapplication",
+    "scheme": "com.anonymous.zorgoapplication",
     "version": "1.0.0",
     "newArchEnabled": true,
     "orientation": "landscape",
@@ -23,7 +23,19 @@
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#6200EA"
-      }
+      },
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "autoVerify": true,
+          "data": [
+            {
+              "scheme": "com.anonymous.zorgoapplication"
+            }
+          ],
+          "category": ["BROWSABLE", "DEFAULT"]
+        }
+      ]
     },
     "web": {
       "favicon": "./assets/favicon.png",

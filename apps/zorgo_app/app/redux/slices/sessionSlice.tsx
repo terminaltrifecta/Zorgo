@@ -69,7 +69,7 @@ export const loginWithGoogle = createAsyncThunk(
           }
           return null;
         } else {
-          const redirectUrl = "com.anonymous.zorgoapplication://main/orders"; // Modified to use /callback for deep link
+          const redirectUrl = "com.anonymous.zorgoapplication://"; // Fixed to match app.json scheme
           console.log("Redirect URL:", redirectUrl); // 2. Prepare OAuth request with added queryParams to force account selection
 
           const { data, error } = await supabase.auth.signInWithOAuth({

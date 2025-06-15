@@ -33,7 +33,7 @@ export const handleGoogleLogin = async () => {
       }
       return null;
     } else {
-      const redirectUrl = "com.anonymous.ZorgoApplication://";
+      const redirectUrl = "com.anonymous.zorgoapplication://";
 
       const { data, error } = await supabase.auth.signInWithOAuth({
         provider: "google",
