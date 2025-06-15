@@ -183,6 +183,30 @@ export const useAuthDeepLinking = () => {
   }, []);
 };
 
+// Function to clean up all auth subscriptions when needed
+export const cleanupAuthSubscriptions = () => {
+  // For React Native environment
+  const global = globalThis as {
+    authCleanupFunctions?: Record<string, () => void>;
+  };
+
+  if (global.authCleanupFunctions) {
+    console.log("Cleaning up auth subscriptions...");
+    Object.values(global.authCleanupFunctions).forEach((cleanup) => {
+      if (typeof cleanup === "function") {
+        try {
+          cleanup();
+        } catch (e) {
+          console.error("Error during auth cleanup:", e);
+        }
+      }
+    });
+
+    // Reset the cleanup functions object
+    global.authCleanupFunctions = {};
+  }
+};
+
 export default {
   useAuthDeepLinking,
   // Add other exported functions here

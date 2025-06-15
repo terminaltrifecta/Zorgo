@@ -30,7 +30,8 @@ export type RootState = ReturnType<typeof rootReducer>;
 const persistConfig: PersistConfig<RootState> = {
   key: "kiosk-root",
   storage: AsyncStorage,
-  // blacklist: [],
+  // Exclude the printer discovery manager from persistence
+  blacklist: ["print"],
 };
 
 // 3. Create a persisted reducer
@@ -47,6 +48,14 @@ export const store = configureStore({
           "persist/PERSIST",
           "persist/REHYDRATE",
           "persist/PURGE",
+          "session/initializeAuthListener/fulfilled",
+          "print/setDiscoveryManager",
+          "print/discoverPrinters/fulfilled",
+        ],
+        ignoredPaths: [
+          "payload.subscription",
+          "session.subscription",
+          "print.discoveryManager",
         ],
       },
     }).concat(sessionMiddleware as Middleware<{}, RootState>),

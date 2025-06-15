@@ -6,6 +6,21 @@ import { Session, AuthChangeEvent } from "@supabase/supabase-js";
 import { RootState, AppDispatch } from "../store";
 import { supabase } from "../../supabase/supabase";
 
+// Add global type declaration for authCleanupFunctions
+declare global {
+  interface Window {
+    authCleanupFunctions?: Record<string, () => void>;
+  }
+}
+
+// For React Native environment
+interface GlobalWithAuth {
+  authCleanupFunctions?: Record<string, () => void>;
+}
+
+// Make sure we have a global object in React Native
+const global = globalThis as GlobalWithAuth;
+
 // Expo Go/Web Client ID from Google Cloud
 const expoGoGoogleClientId =
   "959654249401-dm6nbi27rj605ul1nkt8o2imb8f7daff.apps.googleusercontent.com";
@@ -163,7 +178,7 @@ export const fetchCurrentSession = createAsyncThunk<
 });
 
 export const initializeAuthListener = createAsyncThunk<
-  () => void,
+  { success: boolean },
   void,
   { dispatch: AppDispatch }
 >("session/initializeAuthListener", async (_, { dispatch }) => {
@@ -254,12 +269,27 @@ export const initializeAuthListener = createAsyncThunk<
     }
   );
 
-  return () => {
-    if (subscription) {
+  // Store the unsubscribe function in a way that won't trigger serialization errors
+  // We'll access it through a closure instead of returning it directly
+  if (subscription) {
+    // Create a global cleanup registry to manage auth subscriptions
+    // Use global object instead of window for React Native compatibility
+    if (!global.authCleanupFunctions) {
+      global.authCleanupFunctions = {};
+    }
+
+    // Store cleanup function with a unique key
+    const cleanupKey = `auth_listener_${Date.now()}`;
+    global.authCleanupFunctions[cleanupKey] = () => {
       console.log("Kiosk: Unsubscribing from auth state changes.");
       subscription.unsubscribe();
-    }
-  };
+      if (global.authCleanupFunctions) {
+        delete global.authCleanupFunctions[cleanupKey];
+      }
+    };
+  }
+
+  return { success: true }; // Return a serializable object
 });
 
 const sessionSlice = createSlice({
