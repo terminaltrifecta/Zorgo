@@ -26,9 +26,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   }
 
   try {
-    const { locationId } = req.body;
+    const { locationId, forSimulatedReader } = req.body;
 
     console.log("🔗 Connection token request for locationId:", locationId);
+    console.log("🤖 For simulated reader:", forSimulatedReader);
 
     if (!locationId) {
       console.log("❌ Missing locationId in connection token request");
@@ -37,26 +38,34 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       });
     }
 
-    // Get Stripe account ID for the location (same logic as payment intent creation)
-    console.log("🔍 Getting Stripe account ID for location:", locationId);
-    const stripeAccountId = await getStripeAccountIdForLocation(
-      supabase,
-      locationId.toString()
-    );
-    console.log("✅ Found Stripe account ID:", stripeAccountId);
+    let connectionToken;
 
-    // Create connection token for the same connected account used for payment intents
-    const connectionToken = await stripe.terminal.connectionTokens.create(
-      {}, // connection token params
-      {
-        stripeAccount: stripeAccountId, // 🔑 KEY: Use same account as payment intent
-      }
-    );
+    if (forSimulatedReader) {
+      // For simulated readers, create a connection token on your main Stripe account
+      // (not a connected account) since simulated readers exist in Stripe's test environment
+      console.log(
+        "🤖 Creating connection token for simulated reader on main account"
+      );
+      connectionToken = await stripe.terminal.connectionTokens.create({});
+    } else {
+      // For real readers, use the connected account logic
+      console.log("🔍 Getting Stripe account ID for location:", locationId);
+      const stripeAccountId = await getStripeAccountIdForLocation(
+        supabase,
+        locationId.toString()
+      );
+      console.log("✅ Found Stripe account ID:", stripeAccountId);
 
-    console.log(
-      "✅ Connection token created successfully for account:",
-      stripeAccountId
-    );
+      // Create connection token for the connected account
+      connectionToken = await stripe.terminal.connectionTokens.create(
+        {}, // connection token params
+        {
+          stripeAccount: stripeAccountId, // Use connected account for real readers
+        }
+      );
+    }
+
+    console.log("✅ Connection token created successfully");
     console.log(
       "🔗 Token preview:",
       connectionToken.secret.substring(0, 20) + "..."
@@ -68,7 +77,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       ...(process.env.NODE_ENV === "development" && {
         debug: {
           locationId,
-          stripeAccountId,
+          forSimulatedReader,
           tokenPreview: connectionToken.secret.substring(0, 20) + "...",
         },
       }),
