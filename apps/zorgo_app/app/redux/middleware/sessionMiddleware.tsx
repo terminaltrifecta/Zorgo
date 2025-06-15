@@ -142,6 +142,12 @@ const sessionRedirectMiddleware =
       const { subscriptionError, reconnectAttempts } = store.getState().orders;
       console.log(`Subscription error detected (attempt ${reconnectAttempts}):`, subscriptionError);
       
+      // Don't reconnect if it's a configuration issue (CLOSED status)
+      if (subscriptionError?.includes("closed") || subscriptionError?.includes("Realtime")) {
+        console.log("Skipping reconnect - configuration issue detected");
+        return result;
+      }
+      
       // Only attempt reconnect if we haven't exceeded max attempts
       if (reconnectAttempts < 5) {
         store.dispatch(attemptReconnectThunk());

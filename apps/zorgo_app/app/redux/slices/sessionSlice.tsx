@@ -158,9 +158,19 @@ export const fetchCurrentSession = createAsyncThunk(
   }
 );
 
+// Store auth subscription at module level to avoid Redux serialization issues
+let authSubscription: any = null;
+
 export const sessionListener = createAsyncThunk(
   "session/sessionListener",
   async (_, { dispatch }) => {
+    // Clean up existing subscription first
+    if (authSubscription) {
+      console.log("Cleaning up existing auth listener");
+      authSubscription.unsubscribe();
+      authSubscription = null;
+    }
+
     // Subscribe once at app start
     const {
       data: { subscription },
@@ -192,11 +202,24 @@ export const sessionListener = createAsyncThunk(
       }
     });
 
-    // Return unsubscribe function for cleanup
-    return () => {
+    // Store subscription for cleanup
+    authSubscription = subscription;
+
+    // Return serializable data instead of function
+    return { listenerActive: true };
+  }
+);
+
+// Add cleanup thunk for auth listener
+export const cleanupAuthListener = createAsyncThunk(
+  "session/cleanupAuthListener",
+  async () => {
+    if (authSubscription) {
       console.log("Cleaning up auth listener");
-      subscription.unsubscribe();
-    };
+      authSubscription.unsubscribe();
+      authSubscription = null;
+    }
+    return { listenerActive: false };
   }
 );
 

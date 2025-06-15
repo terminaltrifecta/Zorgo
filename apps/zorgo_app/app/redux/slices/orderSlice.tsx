@@ -196,14 +196,19 @@ export const startSupabaseSubscriptionThunk = createAsyncThunk(
             dispatch(clearSubscriptionError());
             dispatch(resetReconnectAttempts());
             console.log("Order subscription established successfully");
-          } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
-            console.error("Subscription error/timeout/closed:", status);
+          } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+            console.error("Subscription error/timeout:", status);
             dispatch(setSubscriptionStatus("error"));
             dispatch(setSubscriptionError(`Subscription ${status.toLowerCase()}`));
             // Don't immediately reconnect, let middleware handle it
             setTimeout(() => {
               dispatch(attemptReconnectThunk());
             }, 1000); // Small delay before reconnect
+          } else if (status === "CLOSED") {
+            console.warn("Subscription closed - this may indicate Realtime is not enabled");
+            dispatch(setSubscriptionStatus("error"));
+            dispatch(setSubscriptionError("Subscription closed - check Realtime configuration"));
+            // Don't auto-reconnect for CLOSED status as it indicates a configuration issue
           }
         });
 
