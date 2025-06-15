@@ -14,7 +14,6 @@ import {
   TextInput,
   Alert,
 } from "react-native";
-import { LinearGradient } from "expo-linear-gradient";
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 
@@ -82,11 +81,8 @@ export default function CheckoutPage() {
     return (
       <SafeAreaView className="flex-1">
         <StatusBar barStyle="light-content" backgroundColor="#000000" />
-        <LinearGradient
-          colors={["#F3E8FF", "#E9D5FF"]}
-          className="flex-1 items-center justify-center"
-        >
-          <View className="bg-white p-8 rounded-xl shadow-xl items-center">
+        <View className="flex-1 bg-[#F3E8FF] items-center justify-center">
+          <View className="bg-white p-8 rounded-xl border border-gray-200 items-center">
             <Text className="text-xl font-bold text-gray-700 mb-4">
               Your cart is empty.
             </Text>
@@ -99,7 +95,7 @@ export default function CheckoutPage() {
               </Text>
             </TouchableOpacity>
           </View>
-        </LinearGradient>
+        </View>
       </SafeAreaView>
     );
   }
@@ -141,8 +137,8 @@ export default function CheckoutPage() {
   return (
     <SafeAreaView className="flex-1">
       <StatusBar barStyle="light-content" backgroundColor="#000000" />
-      <LinearGradient colors={["#F3E8FF", "#E9D5FF"]} className="flex-1">
-        <View className="flex-1 bg-white overflow-hidden shadow-2xl">
+      <View className="flex-1 bg-[#F3E8FF]">
+        <View className="flex-1 bg-white overflow-hidden border border-gray-200">
           {/* Header */}
           <View className="bg-black p-6 flex-row items-center justify-between">
             <TouchableOpacity onPress={() => router.back()} className="mr-4">
@@ -172,13 +168,10 @@ export default function CheckoutPage() {
               {cartItems.map((item) => (
                 <View
                   key={item.ordered_item_id}
-                  className="bg-gray-50 rounded-xl p-4 mb-4 flex-row"
+                  className="bg-gray-50 rounded-xl p-4 mb-4 flex-row border border-gray-200"
                 >
-                  <View className="w-20 h-20 rounded-lg overflow-hidden mr-4">
-                    <LinearGradient
-                      colors={["#A855F7", "#9333EA"]}
-                      className="flex-1"
-                    >
+                  <View className="w-20 h-20 rounded-lg overflow-hidden mr-4 border border-gray-200">
+                    <View className="bg-purple-500 flex-1">
                       <Image
                         source={{
                           uri:
@@ -187,8 +180,9 @@ export default function CheckoutPage() {
                               : `https://via.placeholder.com/300x200.png?text=${encodeURIComponent(item.name)}`,
                         }}
                         className="w-full h-full opacity-80"
+                        resizeMode="cover"
                       />
-                    </LinearGradient>
+                    </View>
                   </View>
 
                   <View className="flex-1">
@@ -288,7 +282,7 @@ export default function CheckoutPage() {
               ))}
             </View>
 
-            <View className="bg-gray-50 rounded-xl p-6 mb-6">
+            <View className="bg-gray-50 rounded-xl p-6 mb-6 border border-gray-200">
               <Text className="text-xl font-bold text-gray-800 mb-4">
                 Order Total
               </Text>
@@ -319,7 +313,7 @@ export default function CheckoutPage() {
             </View>
 
             {/* Payment Method - Static for now */}
-            <View className="bg-gray-50 rounded-xl p-6 mb-6">
+            <View className="bg-gray-50 rounded-xl p-6 mb-6 border border-gray-200">
               <Text className="text-xl font-bold text-gray-800 mb-4">
                 Payment Method
               </Text>
@@ -340,7 +334,7 @@ export default function CheckoutPage() {
             </View>
 
             {/* Order Type - Interactive */}
-            <View className="bg-gray-50 rounded-xl p-6 mb-8">
+            <View className="bg-gray-50 rounded-xl p-6 mb-8 border border-gray-200">
               <Text className="text-xl font-bold text-gray-800 mb-4">
                 Order Type
               </Text>
@@ -415,7 +409,7 @@ export default function CheckoutPage() {
               </View>
             </View>
 
-            <View className="bg-gray-50 rounded-xl p-6 mb-6">
+            <View className="bg-gray-50 rounded-xl p-6 mb-6 border border-gray-200">
               <Text className="text-xl font-bold text-gray-800 mb-4">
                 Contact Information
               </Text>
@@ -489,7 +483,7 @@ export default function CheckoutPage() {
         {/* Thank You Modal */}
         <Modal visible={showThankYou} animationType="fade" transparent={true}>
           <View className="flex-1 bg-black/70 justify-center items-center p-4">
-            <View className="bg-white rounded-3xl p-8 w-full max-w-md items-center shadow-2xl">
+            <View className="bg-white rounded-3xl p-8 w-full max-w-md items-center border border-gray-300">
               <View className="w-24 h-24 bg-green-100 rounded-full justify-center items-center mb-6">
                 <View className="w-16 h-16 bg-green-500 rounded-full justify-center items-center">
                   <Ionicons name="checkmark" size={32} color="white" />
@@ -501,7 +495,7 @@ export default function CheckoutPage() {
               <Text className="text-lg text-gray-600 mb-6 text-center">
                 Your order has been placed successfully
               </Text>
-              <View className="bg-gray-50 rounded-xl p-6 w-full mb-6">
+              <View className="bg-gray-50 rounded-xl p-6 w-full mb-6 border border-gray-200">
                 <View className="items-center mb-4">
                   <Text className="text-2xl font-bold text-purple-600 mb-1">
                     Order #{orderNumber}
@@ -523,7 +517,7 @@ export default function CheckoutPage() {
                   </View>
                 </View>
               </View>
-              <View className="bg-purple-50 rounded-xl p-4 w-full mb-6">
+              <View className="bg-purple-50 rounded-xl p-4 w-full mb-6 border border-purple-100">
                 <View className="flex-row items-center mb-2">
                   <Ionicons
                     name="information-circle"
@@ -549,7 +543,7 @@ export default function CheckoutPage() {
             </View>
           </View>
         </Modal>
-      </LinearGradient>
+      </View>
     </SafeAreaView>
   );
 }

@@ -321,7 +321,7 @@ function PaymentContent() {
       <Text className="text-2xl font-bold text-center mb-6">Payment</Text>
 
       {Platform.OS === "web" && (
-        <View className="bg-yellow-100 p-3 rounded-lg mb-4">
+        <View className="bg-yellow-100 p-3 rounded-lg mb-4 border border-yellow-200">
           <Text className="text-yellow-800 text-center">
             Web simulation mode
           </Text>
@@ -329,7 +329,7 @@ function PaymentContent() {
       )}
 
       {/* Connection Status */}
-      <View className="bg-white p-4 rounded-lg mb-6">
+      <View className="bg-white p-4 rounded-lg mb-6 border border-gray-200">
         <Text className="text-lg font-semibold mb-2">Reader Status</Text>
         {error ? (
           <>
@@ -373,7 +373,7 @@ function PaymentContent() {
                 <TouchableOpacity
                   key={index}
                   onPress={() => handleConnectToReader(reader)}
-                  className="p-2 bg-gray-100 rounded mb-1"
+                  className="p-2 bg-gray-100 rounded mb-1 border border-gray-200"
                 >
                   <Text className="text-sm text-gray-700 font-medium">
                     {readerName}
@@ -393,7 +393,7 @@ function PaymentContent() {
           </View>
         )}
         {connectedReader && (
-          <View className="mt-3 p-2 bg-green-100 rounded">
+          <View className="mt-3 p-2 bg-green-100 rounded border border-green-200">
             <Text className="text-sm text-green-800">
               ✅ Connected to: {connectedReader.label || connectedReader.id}
             </Text>
@@ -402,7 +402,7 @@ function PaymentContent() {
       </View>
 
       {/* Test Card Selection */}
-      <View className="bg-white p-4 rounded-lg mb-6">
+      <View className="bg-white p-4 rounded-lg mb-6 border border-gray-200">
         <Text className="text-lg font-semibold mb-2">Test Card Selection</Text>
         <Text className="text-sm text-gray-600 mb-3">
           Selected: {selectedTestCard.name}
@@ -433,7 +433,7 @@ function PaymentContent() {
       </View>
 
       {/* Order Summary */}
-      <View className="bg-white p-4 rounded-lg mb-6">
+      <View className="bg-white p-4 rounded-lg mb-6 border border-gray-200">
         <Text className="text-lg font-semibold mb-2">Order Summary</Text>
         <Text className="text-gray-700">
           {/* Kiosk orders may not have customer info, so just show item count */}

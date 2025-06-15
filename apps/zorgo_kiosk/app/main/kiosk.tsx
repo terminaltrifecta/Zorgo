@@ -14,8 +14,6 @@ import {
   StatusBar,
   NativeSyntheticEvent,
   NativeScrollEvent,
-  StyleSheet,
-  // Alert, // Added for potential debugging of taps
 } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { Ionicons } from "@expo/vector-icons";
@@ -43,36 +41,6 @@ import {
 
 // Interface Imports
 import type { MenuItemData, CategoryData, Modification } from "../interfaces";
-
-// Create styles to force style processing on iOS
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-  backgroundGradient: {
-    flex: 1,
-    backgroundColor: "#F3E8FF", // Fallback color
-  },
-  text: {
-    color: "#000",
-    fontFamily: "SFProDisplay-Semibold",
-  },
-  headerText: {
-    color: "#FFFFFF",
-    fontSize: 24,
-    fontWeight: "bold",
-  },
-  sidebarItem: {
-    padding: 12,
-    marginBottom: 8,
-    borderRadius: 8,
-  },
-  activeItem: {
-    backgroundColor: "#F3E8FF",
-    borderRightWidth: 4,
-    borderRightColor: "#7C3AED",
-  },
-});
 
 export default function ZorgoKiosk() {
   const dispatch = useAppDispatch();
@@ -110,7 +78,7 @@ export default function ZorgoKiosk() {
   const totalCartPrice = useAppSelector(selectWorkingOrderTotalPrice);
   const currentCustomizationTotal = useAppSelector(selectCustomizationTotal);
 
-  // Filter menu items based on search term - moved before any conditional returns
+  // Filter menu items based on search term
   const filteredMenuItems = React.useMemo(
     () =>
       allMenuItems.filter((item) =>
@@ -201,7 +169,7 @@ export default function ZorgoKiosk() {
   // --- UI Rendering Functions ---
   const renderMenuItem = ({ item }: { item: MenuItemData }) => (
     <TouchableOpacity
-      className="bg-white rounded-xl mb-4 mx-1 shadow-lg active:scale-95 w-[46%]"
+      className="bg-white rounded-xl mb-4 mx-1 border border-gray-200 active:opacity-80 w-[46%]"
       onPress={() => openItemModal(item)}
       activeOpacity={0.8}
     >
@@ -311,30 +279,14 @@ export default function ZorgoKiosk() {
   }
 
   return (
-    <SafeAreaView className="flex-1" style={styles.container}>
+    <SafeAreaView className="flex-1">
       <StatusBar barStyle="light-content" backgroundColor="#000000" />
-      <LinearGradient
-        colors={["#F3E8FF", "#E9D5FF"]}
-        className="flex-1"
-        style={[styles.container, { flex: 1, backgroundColor: "#F3E8FF" }]}
-      >
-        <View className="flex-1 bg-white overflow-hidden shadow-2xl">
+      <View className="flex-1 bg-[#F3E8FF]">
+        <View className="flex-1 bg-white overflow-hidden border border-gray-200 rounded-t-xl">
           {/* Header */}
-          <View
-            className="bg-black p-6 flex-row items-center justify-between"
-            style={{
-              backgroundColor: "black",
-              padding: 24,
-              flexDirection: "row",
-            }}
-          >
+          <View className="bg-black p-6 flex-row items-center justify-between">
             <TouchableOpacity onPress={handleLogoTap}>
-              <Text
-                className="text-4xl font-bold text-white"
-                style={styles.headerText}
-              >
-                Zorgo
-              </Text>
+              <Text className="text-4xl font-bold text-white">Zorgo</Text>
             </TouchableOpacity>
             <View className="flex-1 max-w-lg mx-8">
               <View className="relative">
@@ -343,7 +295,6 @@ export default function ZorgoKiosk() {
                   size={20}
                   color="#9CA3AF"
                   className="absolute left-3 top-3 z-10"
-                  style={{ position: "absolute", left: 12, top: 12, zIndex: 1 }}
                 />
                 <TextInput
                   className="bg-white text-black border-2 border-purple-200 rounded-full py-3 pl-10 pr-4 text-lg"
@@ -368,10 +319,6 @@ export default function ZorgoKiosk() {
                         ? "bg-purple-100 border-r-4 border-purple-600"
                         : "border-r-4 border-transparent"
                     }`}
-                    style={[
-                      styles.sidebarItem,
-                      activeCategoryName === category.name && styles.activeItem,
-                    ]}
                     onPress={() => scrollToCategory(category.name)}
                   >
                     <Text
@@ -407,7 +354,7 @@ export default function ZorgoKiosk() {
               </ScrollView>
 
               {/* Cart Footer */}
-              <View className="bg-white gap-4 p-6 flex md:flex-row justify-start md:justify-between">
+              <View className="bg-white gap-4 p-6 flex md:flex-row justify-start md:justify-between border-t border-gray-200">
                 <View className="flex-1">
                   <Text className="text-sm text-gray-600 mb-1">
                     {totalCartItems} {totalCartItems === 1 ? "item" : "items"}{" "}
@@ -448,7 +395,7 @@ export default function ZorgoKiosk() {
           onRequestClose={closeModal}
         >
           <View className="flex-1 bg-black/50 justify-center items-center p-4">
-            <View className="w-full max-w-2xl max-h-[90%] bg-white rounded-2xl shadow-2xl overflow-hidden flex flex-col">
+            <View className="w-full max-w-2xl max-h-[90%] bg-white rounded-2xl border border-gray-300 overflow-hidden flex flex-col">
               {itemCustomization && itemCustomization.menuItem && (
                 <>
                   <ScrollView
@@ -469,11 +416,8 @@ export default function ZorgoKiosk() {
                       </TouchableOpacity>
                     </View>
 
-                    <View className="aspect-video rounded-xl overflow-hidden mb-6">
-                      <LinearGradient
-                        colors={["#A855F7", "#9333EA"]}
-                        className="flex-1"
-                      >
+                    <View className="aspect-video rounded-xl overflow-hidden mb-6 border border-gray-200">
+                      <View className="bg-purple-500 flex-1">
                         <Image
                           source={{
                             uri:
@@ -483,8 +427,9 @@ export default function ZorgoKiosk() {
                                 : `https://via.placeholder.com/300x200.png?text=${encodeURIComponent(itemCustomization.menuItem.name)}`,
                           }}
                           className="w-full h-full opacity-80"
+                          resizeMode="cover"
                         />
-                      </LinearGradient>
+                      </View>
                     </View>
 
                     <View className="mb-6">
@@ -581,7 +526,7 @@ export default function ZorgoKiosk() {
                       />
                     </View>
                   </ScrollView>
-                  <View className="px-6 py-2">
+                  <View className="px-6 py-2 border-t border-gray-200">
                     <View className="flex-row gap-4">
                       <TouchableOpacity
                         className="flex-1 border border-gray-300 rounded-lg py-3 items-center"
@@ -607,7 +552,7 @@ export default function ZorgoKiosk() {
             </View>
           </View>
         </Modal>
-      </LinearGradient>
+      </View>
     </SafeAreaView>
   );
 }
