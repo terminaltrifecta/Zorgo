@@ -165,9 +165,9 @@ export default function CheckoutPage() {
             </View>
 
             <View className="mb-8">
-              {cartItems.map((item) => (
+              {cartItems.map((item, index) => (
                 <View
-                  key={item.ordered_item_id}
+                  key={"od" + index}
                   className="bg-gray-50 rounded-xl p-4 mb-4 flex-row border border-gray-200"
                 >
                   <View className="w-20 h-20 rounded-lg overflow-hidden mr-4 border border-gray-200">
@@ -251,9 +251,9 @@ export default function CheckoutPage() {
                     {/* Display modifications for the item */}
                     {item.modifications.length > 0 && (
                       <View className="mt-2 pt-2 border-t border-gray-200">
-                        {item.modifications.map((mod) => (
+                        {item.modifications.map((mod, index) => (
                           <View
-                            key={mod.modification_id}
+                            key={"mod-" + index}
                             className="flex-row justify-between items-center"
                           >
                             <Text className="text-sm text-gray-500">

@@ -21,26 +21,42 @@ export interface PaymentResult {
 }
 
 // API Base URL - automatically uses localhost for development, production domain otherwise
-const API_BASE_URL = __DEV__
-  ? "http://localhost:3000/api"
-  : "https://api.zorgotech.com";
+const API_BASE_URL = "https://api.zorgotech.com";
 
 // Connection token fetcher - shared across all restaurants
 export async function fetchConnectionToken(
   locationId: number
 ): Promise<string> {
-  const response = await fetch(`${API_BASE_URL}/connection-token`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ locationId }),
-  });
+  try {
+    console.log(
+      `[STRIPE] Fetching connection token for location: ${locationId}`
+    );
+    console.log(`[STRIPE] API URL: ${API_BASE_URL}/connection-token`);
+    console.log(
+      `[STRIPE] Environment: ${__DEV__ ? "Development" : "Production"}`
+    );
 
-  if (!response.ok) {
-    throw new Error(`Failed to fetch connection token: ${response.status}`);
+    const response = await fetch(`${API_BASE_URL}/connection-token`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ locationId }),
+    });
+
+    if (!response.ok) {
+      const errorText = await response.text();
+      console.error(
+        `[STRIPE] Connection token fetch failed: Status ${response.status}, Body: ${errorText}`
+      );
+      throw new Error(`Failed to fetch connection token: ${response.status}`);
+    }
+
+    const data = await response.json();
+    console.log("[STRIPE] Connection token fetched successfully");
+    return data.secret;
+  } catch (error) {
+    console.error("[STRIPE] Connection token fetch error:", error);
+    throw error;
   }
-
-  const { secret } = await response.json();
-  return secret;
 }
 
 // Payment intent creator - shared across all restaurants

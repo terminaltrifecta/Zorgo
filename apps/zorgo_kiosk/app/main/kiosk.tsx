@@ -394,8 +394,6 @@ export default function ZorgoKiosk() {
           transparent={true}
           onRequestClose={closeModal}
         >
-          <View className="flex-1 bg-black/50 justify-center items-center p-4">
-            <View className="w-full max-w-2xl max-h-[90%] bg-white rounded-2xl border border-gray-300 overflow-hidden flex flex-col">
           <View className="w-screen h-screen bg-black/50 justify-center items-center">
             <View className="bg-white rounded-xl m-28 ">
               {itemCustomization && itemCustomization.menuItem && (
@@ -421,7 +419,7 @@ export default function ZorgoKiosk() {
                     </View>
 
                     <View className="aspect-video rounded-xl overflow-hidden mb-6 border border-gray-200">
-                      <View className="bg-purple-500">
+                      <View className="bg-purple-500 w-full">
                         <Image
                           source={{
                             uri:
