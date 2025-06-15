@@ -1,5 +1,8 @@
 {
   "android": {
     "package": "com.anonymous.zorgo"
+  },
+  "ios": {
+    "bundleIdentifier": "com.anonymous.zorgo"
   }
 }

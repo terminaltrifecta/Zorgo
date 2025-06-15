@@ -4,6 +4,7 @@
   "main": "expo-router/entry",
   "scripts": {
     "start": "expo start",
+    "start-ios-dev": "expo start --dev-client --localhost",
     "android": "bash -c 'emulator -avd Pixel5 -accel on -no-snapshot-save -no-boot-anim & sleep 10 && expo start --android'",
     "ios": "expo run:ios --device",
     "web": "expo start --web",

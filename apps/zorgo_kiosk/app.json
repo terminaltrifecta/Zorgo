@@ -43,6 +43,9 @@
         "projectId": "174848ea-441b-461b-9bd0-50f9e1339c61"
       }
     },
-    "owner": "kcjayd69"
+    "owner": "kcjayd69",
+    "developmentClient": {
+      "silentLaunch": false
+    }
   }
 }

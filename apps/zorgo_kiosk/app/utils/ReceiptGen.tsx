@@ -175,7 +175,3 @@ export const captureReceiptAsUri = async (
     throw error;
   }
 };
-
-export default {
-  // Export key components or functions from this file
-};

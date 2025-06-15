@@ -14,6 +14,7 @@ import {
   StatusBar,
   NativeSyntheticEvent,
   NativeScrollEvent,
+  StyleSheet,
   // Alert, // Added for potential debugging of taps
 } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
@@ -42,6 +43,36 @@ import {
 
 // Interface Imports
 import type { MenuItemData, CategoryData, Modification } from "../interfaces";
+
+// Create styles to force style processing on iOS
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+  },
+  backgroundGradient: {
+    flex: 1,
+    backgroundColor: "#F3E8FF", // Fallback color
+  },
+  text: {
+    color: "#000",
+    fontFamily: "SFProDisplay-Semibold",
+  },
+  headerText: {
+    color: "#FFFFFF",
+    fontSize: 24,
+    fontWeight: "bold",
+  },
+  sidebarItem: {
+    padding: 12,
+    marginBottom: 8,
+    borderRadius: 8,
+  },
+  activeItem: {
+    backgroundColor: "#F3E8FF",
+    borderRightWidth: 4,
+    borderRightColor: "#7C3AED",
+  },
+});
 
 export default function ZorgoKiosk() {
   const dispatch = useAppDispatch();
@@ -280,14 +311,30 @@ export default function ZorgoKiosk() {
   }
 
   return (
-    <SafeAreaView className="flex-1">
+    <SafeAreaView className="flex-1" style={styles.container}>
       <StatusBar barStyle="light-content" backgroundColor="#000000" />
-      <LinearGradient colors={["#F3E8FF", "#E9D5FF"]} className="flex-1">
+      <LinearGradient
+        colors={["#F3E8FF", "#E9D5FF"]}
+        className="flex-1"
+        style={[styles.container, { flex: 1, backgroundColor: "#F3E8FF" }]}
+      >
         <View className="flex-1 bg-white overflow-hidden shadow-2xl">
           {/* Header */}
-          <View className="bg-black p-6 flex-row items-center justify-between">
+          <View
+            className="bg-black p-6 flex-row items-center justify-between"
+            style={{
+              backgroundColor: "black",
+              padding: 24,
+              flexDirection: "row",
+            }}
+          >
             <TouchableOpacity onPress={handleLogoTap}>
-              <Text className="text-4xl font-bold text-white">Zorgo</Text>
+              <Text
+                className="text-4xl font-bold text-white"
+                style={styles.headerText}
+              >
+                Zorgo
+              </Text>
             </TouchableOpacity>
             <View className="flex-1 max-w-lg mx-8">
               <View className="relative">
@@ -321,6 +368,10 @@ export default function ZorgoKiosk() {
                         ? "bg-purple-100 border-r-4 border-purple-600"
                         : "border-r-4 border-transparent"
                     }`}
+                    style={[
+                      styles.sidebarItem,
+                      activeCategoryName === category.name && styles.activeItem,
+                    ]}
                     onPress={() => scrollToCategory(category.name)}
                   >
                     <Text
