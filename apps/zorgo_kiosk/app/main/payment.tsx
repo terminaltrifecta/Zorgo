@@ -103,6 +103,7 @@ function PaymentContent() {
     connectedReader,
   } = useStripeTerminal({
     onUpdateDiscoveredReaders: (readers: any[]) => {
+      console.log("Discovered readers:", JSON.stringify(readers, null, 2));
       setDiscoveredReaders(readers || []);
     },
     onDidChangeConnectionStatus: () => {},
@@ -168,36 +169,75 @@ function PaymentContent() {
 
   // Connect to a reader
   const handleConnectToReader = (reader: any) => {
-    let locationIdToUse = reader.locationId;
-    if (reader.simulated && reader.location?.id) {
-      locationIdToUse = reader.location.id;
-    } else if (reader.simulated) {
+    console.log("Reader object received:", JSON.stringify(reader, null, 2));
+
+    if (!reader) {
+      setError("No reader selected");
+      return;
+    }
+
+    setConnectionStatus("Connecting to reader...");
+    setError(null);
+
+    // Determine locationId - for simulated readers, use the test location
+    let locationIdToUse: string;
+    if (reader.simulated) {
+      // For simulated readers, use the standard test location
       locationIdToUse = "tml_GDvTkABtlNi9XW";
     } else {
-      locationIdToUse = reader.locationId || "tml_GDvTkABtlNi9XW";
+      // For real readers, use the selected location converted to string
+      locationIdToUse =
+        selectedLocation?.location_id?.toString() || "tml_GDvTkABtlNi9XW";
     }
+
+    console.log(
+      "Using locationId:",
+      locationIdToUse,
+      "for reader:",
+      reader.serialNumber || reader.id
+    );
+
     const connectionConfig = {
       reader: reader,
       locationId: locationIdToUse,
       autoReconnectOnUnexpectedDisconnect: true,
     };
+
+    console.log(
+      "Connection config:",
+      JSON.stringify(connectionConfig, null, 2)
+    );
+
     dispatch(
       connectToReader({
         connectReader: connectReaderSDK,
         connectionConfig,
         scanMode: "bluetoothScan",
       })
-    ).then((result: any) => {
-      if (result?.payload?.reader) {
-        const readerName =
-          result.payload.reader.label || result.payload.reader.id || "reader";
-        setConnectionStatus(`Connected to ${readerName}`);
-        Alert.alert("Success", `Connected to ${readerName}`);
-      } else {
-        setError(result?.payload?.error || "Connection failed");
+    )
+      .then((result: any) => {
+        console.log("Connection result:", JSON.stringify(result, null, 2));
+
+        if (result?.payload?.reader) {
+          const readerName =
+            result.payload.reader.label ||
+            result.payload.reader.serialNumber ||
+            result.payload.reader.id ||
+            "reader";
+          setConnectionStatus(`Connected to ${readerName}`);
+          Alert.alert("Success", `Connected to ${readerName}`);
+        } else {
+          console.error("Connection failed:", result);
+          const errorMsg = result?.payload?.error || "Connection failed";
+          setError(errorMsg);
+          setConnectionStatus("Connection failed");
+        }
+      })
+      .catch((error) => {
+        console.error("Connection exception:", error);
+        setError(`Connection error: ${error.message}`);
         setConnectionStatus("Connection failed");
-      }
-    });
+      });
   };
 
   // Simple handlers

@@ -147,6 +147,15 @@ export async function processPayment(
     const paymentIntentData = await createPaymentIntent(params);
 
     // 2. Retrieve payment intent in Terminal SDK
+    console.log(
+      "🔍 About to retrieve payment intent with client_secret:",
+      paymentIntentData.client_secret
+    );
+    console.log(
+      "🔍 Payment intent data:",
+      JSON.stringify(paymentIntentData, null, 2)
+    );
+
     const { paymentIntent, error: retrieveError } =
       await terminalMethods.retrievePaymentIntent(
         paymentIntentData.client_secret

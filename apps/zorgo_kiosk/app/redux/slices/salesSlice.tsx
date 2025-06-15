@@ -155,7 +155,7 @@ export const createPaymentIntent = createAsyncThunk(
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           amount: orderTotal * 100,
-          location_id: selectedLocation.location_id,
+          location_id: 7, //selectedLocation.location_id,
           customer: state.sales.workingOrder.customer,
         }),
       });
@@ -294,10 +294,45 @@ export const connectToReader = createAsyncThunk(
     { rejectWithValue }
   ) => {
     try {
-      const { reader, error } = await connectReader(connectionConfig, scanMode);
-      if (error) return { error: error.message };
-      return { reader };
+      console.log("Attempting connection with config:", {
+        reader: connectionConfig.reader
+          ? {
+              id: connectionConfig.reader.id,
+              serialNumber: connectionConfig.reader.serialNumber,
+              deviceType: connectionConfig.reader.deviceType,
+              simulated: connectionConfig.reader.simulated,
+            }
+          : null,
+        locationId: connectionConfig.locationId,
+        scanMode: scanMode,
+        fullReaderObject: connectionConfig.reader ? "Present" : "Missing",
+      });
+
+      // The Stripe SDK connectReader expects (params, discoveryMethod)
+      // where params is a ConnectReaderParams object
+      const result = await connectReader(connectionConfig, "bluetoothScan");
+
+      // Handle the result - it should be { reader, error } or just { reader } or { error }
+      if (result?.error) {
+        console.error("Connection error details:", result.error);
+        return { error: result.error.message || result.error };
+      }
+
+      if (result?.reader) {
+        console.log("Successfully connected to reader:", result.reader?.id);
+        return { reader: result.reader };
+      }
+
+      // If result is just the reader object directly
+      if (result && !result.error && !result.reader) {
+        console.log("Successfully connected to reader (direct):", result?.id);
+        return { reader: result };
+      }
+
+      // No reader and no error - something went wrong
+      return { error: "Connection failed - no reader returned" };
     } catch (error: any) {
+      console.error("Connection exception:", error);
       return { error: error.message };
     }
   }

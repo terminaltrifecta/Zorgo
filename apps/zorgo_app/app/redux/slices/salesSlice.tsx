@@ -287,11 +287,11 @@ export const connectToReader = createAsyncThunk(
     { rejectWithValue }
   ) => {
     try {
-      const { reader, error } = await connectReader(connectionConfig, scanMode);
-      if (error) {
-        return { error: error.message };
+      const result = await connectReader(connectionConfig, "bluetoothScan");
+      if (result?.error) {
+        return { error: result.error.message };
       }
-      return { reader };
+      return { reader: result?.reader || result };
     } catch (error: any) {
       return { error: error.message };
     }
