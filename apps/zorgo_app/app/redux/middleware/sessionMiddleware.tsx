@@ -148,9 +148,16 @@ const sessionRedirectMiddleware =
         return result;
       }
       
-      // Only attempt reconnect if we haven't exceeded max attempts
+      // Only attempt reconnect if we haven't exceeded max attempts and aren't already reconnecting
       if (reconnectAttempts < 5) {
-        store.dispatch(attemptReconnectThunk());
+        // Add a small delay to prevent rapid-fire reconnection attempts
+        setTimeout(() => {
+          const currentState = store.getState().orders;
+          // Double-check we're still in error state and haven't started reconnecting
+          if (currentState.subscriptionStatus === "error" && currentState.reconnectAttempts < 5) {
+            store.dispatch(attemptReconnectThunk());
+          }
+        }, 1000);
       }
     }
 

@@ -7,6 +7,7 @@ import { supabase } from "@/app/supabase/supabase";
 
 // Module-level variable to store current subscription (not in Redux state)
 let currentOrderSubscription: RealtimeChannel | null = null;
+let isSubscriptionInProgress = false;
 
 interface OrderState {
   oldOrders: Order[];
@@ -96,15 +97,24 @@ export const attemptReconnectThunk = createAsyncThunk(
   "orders/attemptReconnect",
   async (_, { dispatch, getState }) => {
     const state = getState() as RootState;
-    const { reconnectAttempts } = state.orders;
+    const { reconnectAttempts, subscriptionStatus } = state.orders;
 
-    const maxAttempts = 5; // Increase max attempts
+    // Prevent multiple simultaneous reconnection attempts
+    if (subscriptionStatus === "idle") {
+      console.log("Reconnection already in progress, skipping");
+      return;
+    }
+
+    const maxAttempts = 5;
     if (reconnectAttempts >= maxAttempts) {
       console.log(`Max reconnection attempts (${maxAttempts}) reached`);
       dispatch(setSubscriptionStatus("error"));
       dispatch(setSubscriptionError("Max reconnection attempts reached"));
       return;
     }
+
+    // Set status to idle to prevent other reconnection attempts
+    dispatch(setSubscriptionStatus("idle"));
 
     // Clean up existing subscription before attempting reconnect
     if (currentOrderSubscription) {
@@ -131,6 +141,7 @@ export const attemptReconnectThunk = createAsyncThunk(
 export const cleanupSubscriptionThunk = createAsyncThunk(
   "orders/cleanupSubscription",
   async (_, { dispatch }) => {
+    isSubscriptionInProgress = false; // Reset flag
     if (currentOrderSubscription) {
       console.log("Cleaning up order subscription");
       await currentOrderSubscription.unsubscribe();
@@ -144,12 +155,38 @@ export const cleanupSubscriptionThunk = createAsyncThunk(
 export const startSupabaseSubscriptionThunk = createAsyncThunk(
   "orders/startSupabaseSubscription",
   async (_, { dispatch, getState }) => {
+    // Prevent multiple simultaneous subscription attempts
+    if (isSubscriptionInProgress) {
+      console.log("Subscription setup already in progress, skipping");
+      return { success: false, reason: "already_in_progress" };
+    }
+
+    isSubscriptionInProgress = true;
+
     try {
       const state = getState() as RootState;
       const selected_location = state.restaurant.SelectedLocation?.location_id;
+      const currentSession = state.session.currentSession;
 
       if (!selected_location) {
         throw new Error("No location selected for subscription");
+      }
+
+      // Check if user is properly authenticated
+      if (!currentSession?.user?.id) {
+        throw new Error("User not authenticated for subscription");
+      }
+
+      // Verify user has access to this location before subscribing
+      const { data: locationAccess, error: locationError } = await supabase
+        .from("locations")
+        .select("location_id")
+        .eq("location_id", selected_location)
+        .eq("user_id", currentSession.user.id)
+        .single();
+
+      if (locationError || !locationAccess) {
+        throw new Error(`User does not have access to location ${selected_location}: ${locationError?.message || 'No access'}`);
       }
 
       // Clean up existing subscription first
@@ -199,15 +236,18 @@ export const startSupabaseSubscriptionThunk = createAsyncThunk(
           } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
             console.error("Subscription error/timeout:", status);
             dispatch(setSubscriptionStatus("error"));
-            dispatch(setSubscriptionError(`Subscription ${status.toLowerCase()}`));
-            // Don't immediately reconnect, let middleware handle it
-            setTimeout(() => {
-              dispatch(attemptReconnectThunk());
-            }, 1000); // Small delay before reconnect
+            
+            // More specific error message for RLS issues
+            const errorMessage = status === "CHANNEL_ERROR" 
+              ? "Subscription channel error - possibly RLS policy issue. Check user permissions for location access."
+              : `Subscription ${status.toLowerCase()}`;
+            dispatch(setSubscriptionError(errorMessage));
+            
+            // Let middleware handle reconnection - don't trigger it here
           } else if (status === "CLOSED") {
-            console.warn("Subscription closed - this may indicate Realtime is not enabled");
+            console.warn("Subscription closed - this may indicate Realtime is not enabled or RLS policy failure");
             dispatch(setSubscriptionStatus("error"));
-            dispatch(setSubscriptionError("Subscription closed - check Realtime configuration"));
+            dispatch(setSubscriptionError("Subscription closed - check Realtime configuration and user permissions"));
             // Don't auto-reconnect for CLOSED status as it indicates a configuration issue
           }
         });
@@ -215,15 +255,14 @@ export const startSupabaseSubscriptionThunk = createAsyncThunk(
       // Store the subscription reference in module variable
       currentOrderSubscription = orderSubscription;
 
+      isSubscriptionInProgress = false; // Reset flag on success
       return { success: true };
     } catch (err: any) {
       console.error("Subscription setup error:", err);
+      isSubscriptionInProgress = false; // Reset flag on error
       dispatch(setSubscriptionStatus("error"));
       dispatch(setSubscriptionError(err.message));
-      // Auto-retry on setup errors
-      setTimeout(() => {
-        dispatch(attemptReconnectThunk());
-      }, 2000);
+      // Don't auto-retry here - let middleware handle reconnection to prevent recursion
       throw err;
     }
   }
