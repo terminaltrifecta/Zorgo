@@ -38,14 +38,31 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       });
     }
 
+    // Get Stripe account ID for the location to match payment intent context
+    console.log("🔍 Getting Stripe account ID for location:", locationId);
+    const stripeAccountId = await getStripeAccountIdForLocation(
+      supabase,
+      locationId.toString()
+    );
+    console.log("✅ Found Stripe account ID:", stripeAccountId);
+
+    // Create connection token on the SAME connected account as payment intents
+    console.log(
+      "🔗 Creating connection token on connected account:",
+      stripeAccountId
+    );
+    const connectionToken = await stripe.terminal.connectionTokens.create(
+      {},
+      { stripeAccount: stripeAccountId }
+    );
+
+    // TODO: In production, uncomment the logic below to use connected accounts for real readers
+    /*
     let connectionToken;
 
     if (forSimulatedReader) {
       // For simulated readers, create a connection token on your main Stripe account
-      // (not a connected account) since simulated readers exist in Stripe's test environment
-      console.log(
-        "🤖 Creating connection token for simulated reader on main account"
-      );
+      console.log("🤖 Creating connection token for simulated reader on main account");
       connectionToken = await stripe.terminal.connectionTokens.create({});
     } else {
       // For real readers, use the connected account logic
@@ -56,14 +73,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       );
       console.log("✅ Found Stripe account ID:", stripeAccountId);
 
-      // Create connection token for the connected account
       connectionToken = await stripe.terminal.connectionTokens.create(
-        {}, // connection token params
-        {
-          stripeAccount: stripeAccountId, // Use connected account for real readers
-        }
+        {},
+        { stripeAccount: stripeAccountId }
       );
     }
+    */
 
     console.log("✅ Connection token created successfully");
     console.log(
