@@ -3,15 +3,21 @@
 import { useEffect, useState } from "react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { DashboardHeader } from "@/components/dashboard/dashboard-header";
+import { WelcomeBanner } from "@/components/dashboard/welcome-banner";
 import { KPICards } from "@/components/dashboard/kpi-cards";
 import { SalesQuantityChart } from "@/components/dashboard/sales-quantity-chart";
 import { RevenueChart } from "@/components/dashboard/revenue-chart";
 import { QuantityRevenueChart } from "@/components/dashboard/quantity-revenue-chart";
 import { LocationComparisonChart } from "@/components/dashboard/location-comparison-chart";
 import useDashboardStore from "@/stores/dashboard-store";
+import { useAuth } from "@/hooks/use-auth";
+import { Loader2 } from "lucide-react";
 
 export default function Dashboard() {
   const [mounted, setMounted] = useState(false);
+  
+  // Authentication guard
+  const { isAuthenticated, isLoading: authLoading, user, franchiseInfo, isReady } = useAuth(true);
   
   // Get data directly from store
   const performanceData = useDashboardStore(state => state.performanceData);
@@ -25,23 +31,65 @@ export default function Dashboard() {
   const totalItems = mounted ? performanceData.reduce((sum, item) => sum + (item?.quantity || 0), 0) : 0;
   const averageOrderValue = mounted && totalItems > 0 ? Math.round((totalSales / totalItems) * 100) / 100 : 0;
 
-  // Initialize dashboard on mount
+  // Initialize dashboard on mount with user's franchise
   useEffect(() => {
-    setMounted(true);
-    const franchiseId = 1; // TODO: Make this configurable
-    init(franchiseId);
-  }, [init]);
+    if (isAuthenticated && franchiseInfo) {
+      setMounted(true);
+      init(franchiseInfo.franchise_id, franchiseInfo.user_locations);
+    }
+  }, [init, isAuthenticated, franchiseInfo]);
 
   // Handle tab change
   const handleTabChange = (value: string) => {
     setTab(value as 'sales' | 'items');
   };
 
+  // Show loading spinner while auth is loading or not ready
+  if (authLoading || !isReady) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <div className="text-center">
+          <Loader2 className="h-8 w-8 animate-spin mx-auto mb-4" />
+          <p className="text-muted-foreground">Initializing authentication...</p>
+        </div>
+      </div>
+    );
+  }
+
+  // This will trigger redirect to login page via useAuth hook
+  if (!isAuthenticated) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <div className="text-center">
+          <Loader2 className="h-8 w-8 animate-spin mx-auto mb-4" />
+          <p className="text-muted-foreground">Redirecting to login...</p>
+        </div>
+      </div>
+    );
+  }
+
+  // Show loading if franchise info isn't loaded yet
+  if (!franchiseInfo) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <div className="text-center">
+          <Loader2 className="h-8 w-8 animate-spin mx-auto mb-4" />
+          <p className="text-muted-foreground">Loading franchise information...</p>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="flex min-h-screen w-full flex-col bg-background">
       <DashboardHeader mounted={mounted} />
 
       <main className="flex-1 space-y-6 p-6">
+        <WelcomeBanner 
+          franchiseInfo={franchiseInfo} 
+          userName={user?.user_metadata?.full_name || user?.email}
+        />
+
         {mounted && error && (
           <div className="bg-destructive/15 text-destructive p-4 rounded-lg">
             <p className="font-medium">Error loading dashboard data</p>

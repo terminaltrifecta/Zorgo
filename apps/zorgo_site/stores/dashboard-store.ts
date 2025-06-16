@@ -1,7 +1,6 @@
 import { create } from 'zustand';
 import { devtools } from 'zustand/middleware';
 import { 
-  getLocations, 
   getPerformanceTimeseries, 
   type Location 
 } from '@/utils/async-utils';
@@ -33,7 +32,7 @@ type DashboardStore = {
   error: string | null;
   
   // Actions
-  init: (franchiseId: number) => Promise<void>;
+  init: (franchiseId: number, userLocations: Location[]) => Promise<void>;
   setTimeRange: (timeRange: string) => void;
   setLocation: (selectedLocationId: number | null) => void;
   setTab: (activeTab: 'sales' | 'items') => void;
@@ -60,19 +59,17 @@ const useDashboardStore = create<DashboardStore>()(
       loading: false,
       error: null,
       
-      // Initialize dashboard
-      init: async (franchiseId) => {
+      // Initialize dashboard with user-specific locations
+      init: async (franchiseId, userLocations) => {
         set({ franchiseId, loading: true, error: null });
         
         try {
-          // Fetch locations first
-          const locations = await getLocations(franchiseId);
-          
-          const defaultComparisons = locations?.slice(0, 3).map(l => l.location_id);
+          // Use only the user's assigned locations
+          const defaultComparisons = userLocations.slice(0, 3).map(l => l.location_id);
           
           set({ 
-            locations: locations || [],
-            comparisonLocationIds: defaultComparisons || []
+            locations: userLocations,
+            comparisonLocationIds: defaultComparisons
           });
           
           // Then fetch all data
@@ -101,8 +98,15 @@ const useDashboardStore = create<DashboardStore>()(
       },
       
       addComparison: (id) => {
-
         const comparisonLocationIds = get().comparisonLocationIds;
+        const userLocations = get().locations;
+        
+        // Only allow adding locations that the user has access to
+        const hasAccess = userLocations.some(loc => loc.location_id === id);
+        if (!hasAccess) {
+          console.warn('User does not have access to location:', id);
+          return;
+        }
         
         if (!comparisonLocationIds.includes(id)) {
           set({ comparisonLocationIds: [...comparisonLocationIds, id] });
@@ -123,8 +127,16 @@ const useDashboardStore = create<DashboardStore>()(
         const selectedLocationId = get().selectedLocationId;
         const comparisonLocationIds = get().comparisonLocationIds;
         const activeTab = get().activeTab;
+        const userLocations = get().locations;
         
         if (!franchiseId) return;
+        
+        // Validate that selectedLocationId is accessible to user
+        if (selectedLocationId && !userLocations.some(loc => loc.location_id === selectedLocationId)) {
+          console.warn('User does not have access to selected location:', selectedLocationId);
+          set({ selectedLocationId: null });
+          return;
+        }
         
         set({ loading: true, error: null });
         
@@ -132,13 +144,17 @@ const useDashboardStore = create<DashboardStore>()(
           const { startDate, endDate } = getDateRange(timeRange);
           const interval = getInterval(timeRange);
           
-          // Fetch performance data
+          // Fetch performance data - only for selected location if specified
           const perfData = await getPerformanceTimeseries(
             franchiseId, startDate, endDate, interval, selectedLocationId
           );
           
-          // Fetch comparison data for all locations
-          const locationPromises = comparisonLocationIds.map(async (locationId) => {
+          // Fetch comparison data - only for user's accessible locations
+          const validComparisonIds = comparisonLocationIds.filter(id => 
+            userLocations.some(loc => loc.location_id === id)
+          );
+          
+          const locationPromises = validComparisonIds.map(async (locationId) => {
             const data = await getPerformanceTimeseries(
               franchiseId, startDate, endDate, interval, locationId
             );
