@@ -68,7 +68,7 @@ export const loginWithGoogle = createAsyncThunk<
     }
 
     const nativeRedirectTo = Platform.select({
-      default: "zorgokiosk://main/kiosk",
+      default: "zorgokiosk://authPages/locationSelect",
     });
 
     if (Platform.OS === "web") {
@@ -76,7 +76,7 @@ export const loginWithGoogle = createAsyncThunk<
       const { data, error } = await supabase.auth.signInWithOAuth({
         provider: "google",
         options: {
-          redirectTo: "localhost:8081/main/kiosk",
+          redirectTo: "localhost:8081/authPages/locationSelect",
           queryParams: {
             prompt: "consent",
           },

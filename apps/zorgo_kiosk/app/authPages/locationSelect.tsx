@@ -34,7 +34,7 @@ const LocationSelectScreen = () => {
     if (params.from === "settings") {
       router.back();
     } else {
-      router.replace("/main/kiosk");
+      router.replace("/main/phone-lookup");
     }
   };
 

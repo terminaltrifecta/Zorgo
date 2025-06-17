@@ -13,6 +13,7 @@ import {
   Order,
   MenuItemData,
   Modification,
+  CustomerData,
 } from "../../interfaces";
 import { Platform, PermissionsAndroid, Alert, Linking } from "react-native";
 import {
@@ -250,7 +251,9 @@ export const initializeSDK = createAsyncThunk(
         console.error(
           "🔧 initialize function not available - check SDK import"
         );
-        throw new Error("initialize function not available - check SDK import");
+        return rejectWithValue(
+          "initialize function not available - check SDK import"
+        );
       }
 
       console.log("🔧 Calling initialize function...");
@@ -259,7 +262,7 @@ export const initializeSDK = createAsyncThunk(
 
       if (initResult?.error) {
         console.error("🔧 Initialize returned error:", initResult.error);
-        return { error: initResult.error.message || initResult.error };
+        return rejectWithValue(initResult.error.message || initResult.error);
       }
 
       // Check if initialization returned a connected reader
@@ -278,7 +281,7 @@ export const initializeSDK = createAsyncThunk(
       return { success: true };
     } catch (error: any) {
       console.error("🔧 initializeSDK thunk error:", error);
-      return { error: error.message };
+      return rejectWithValue(error.message);
     }
   }
 );
@@ -298,10 +301,20 @@ export const discoverReaders = createAsyncThunk(
     { rejectWithValue }
   ) => {
     try {
+      console.log("🔍 Starting reader discovery with config:", discoveryConfig);
       const discoveryPromise = discoverReaders(discoveryConfig);
-      return await discoveryPromise;
+      const result = await discoveryPromise;
+      console.log("🔍 Discovery result:", result);
+
+      if (result?.error) {
+        console.error("🔍 Discovery returned error:", result.error);
+        return rejectWithValue(result.error.message || result.error);
+      }
+
+      return { success: true };
     } catch (error: any) {
-      return { error: error.message };
+      console.error("🔍 Discovery thunk error:", error);
+      return rejectWithValue(error.message);
     }
   }
 );
@@ -313,7 +326,7 @@ export const stopDiscovery = createAsyncThunk(
       await cancelDiscovering();
       return { success: true };
     } catch (error: any) {
-      return { error: error.message };
+      return rejectWithValue(error.message);
     }
   }
 );
@@ -354,7 +367,7 @@ export const connectToReader = createAsyncThunk(
       // Handle the result - it should be { reader, error } or just { reader } or { error }
       if (result?.error) {
         console.error("Connection error details:", result.error);
-        return { error: result.error.message || result.error };
+        return rejectWithValue(result.error.message || result.error);
       }
 
       if (result?.reader) {
@@ -369,10 +382,10 @@ export const connectToReader = createAsyncThunk(
       }
 
       // No reader and no error - something went wrong
-      return { error: "Connection failed - no reader returned" };
+      return rejectWithValue("Connection failed - no reader returned");
     } catch (error: any) {
       console.error("Connection exception:", error);
-      return { error: error.message };
+      return rejectWithValue(error.message);
     }
   }
 );
@@ -450,6 +463,47 @@ export const createConnectionToken = createAsyncThunk(
       return token;
     } catch (error: any) {
       return rejectWithValue(error.message);
+    }
+  }
+);
+
+// Customer lookup functionality
+export const lookupCustomerByPhone = createAsyncThunk(
+  "sales/lookupCustomerByPhone",
+  async (phoneNumber: string, { dispatch, rejectWithValue }) => {
+    try {
+      console.log("Looking up customer by phone:", phoneNumber);
+
+      const { data, error } = await supabase
+        .from("customers")
+        .select("*")
+        .eq("phone_number", phoneNumber)
+        .single();
+
+      if (error && error.code !== "PGRST116") {
+        // PGRST116 is the "no rows returned" error - that's expected for new customers
+        throw new Error(`Database error: ${error.message}`);
+      }
+
+      if (data) {
+        // Customer found - return the data to be handled in fulfilled case
+        return {
+          exists: true,
+          customer: {
+            ...data,
+            phone_number: String(data.phone_number), // Ensure phone number is always a string
+          } as CustomerData,
+        };
+      } else {
+        // Customer not found
+        return {
+          exists: false,
+          customer: null,
+        };
+      }
+    } catch (error: any) {
+      console.error("Customer lookup error:", error);
+      return rejectWithValue(error.message || "Failed to lookup customer");
     }
   }
 );
@@ -619,6 +673,25 @@ let salesSlice = createSlice({
       state.workingOrder.customer.phone_number = action.payload;
     },
 
+    setCustomerInfo: (
+      state,
+      action: PayloadAction<{
+        first_name: string;
+        last_name: string;
+        phone_number: string;
+      }>
+    ) => {
+      state.workingOrder.customer = action.payload;
+    },
+
+    clearCustomerLookup: (state) => {
+      state.workingOrder.customer = {
+        first_name: "",
+        last_name: "",
+        phone_number: "",
+      };
+    },
+
     // Stripe Terminal actions
     setConnectedReader: (state, action: PayloadAction<any>) => {
       state.stripeTerminal.connectedReader = action.payload;
@@ -656,24 +729,49 @@ let salesSlice = createSlice({
         state.stripeTerminal.lastConnectionError = null;
       })
       .addCase(initializeSDK.fulfilled, (state, action) => {
-        if (action.payload?.error) {
-          state.stripeTerminal.sdkInitialized = false;
-          state.stripeTerminal.lastConnectionError = action.payload.error;
-        } else {
-          state.stripeTerminal.sdkInitialized = true;
-          state.stripeTerminal.lastConnectionError = null;
+        state.stripeTerminal.sdkInitialized = true;
+        state.stripeTerminal.lastConnectionError = null;
 
-          // If initialization returned a connected reader, store it
-          if (action.payload?.connectedReader) {
-            state.stripeTerminal.connectedReader =
-              action.payload.connectedReader;
-          }
+        // If initialization returned a connected reader, store it
+        if (action.payload?.connectedReader) {
+          state.stripeTerminal.connectedReader = action.payload.connectedReader;
         }
       })
       .addCase(initializeSDK.rejected, (state, action) => {
         state.stripeTerminal.sdkInitialized = false;
         state.stripeTerminal.lastConnectionError =
-          action.error.message || "SDK initialization failed";
+          (action.payload as string) ||
+          action.error.message ||
+          "SDK initialization failed";
+      })
+
+      // Handle discoverReaders thunk
+      .addCase(discoverReaders.pending, (state) => {
+        state.stripeTerminal.lastConnectionError = null;
+      })
+      .addCase(discoverReaders.fulfilled, (state, action) => {
+        state.stripeTerminal.lastConnectionError = null;
+      })
+      .addCase(discoverReaders.rejected, (state, action) => {
+        const errorMessage =
+          (action.payload as string) ||
+          action.error.message ||
+          "Discovery failed";
+        state.stripeTerminal.lastConnectionError = errorMessage;
+
+        // CRITICAL: If discovery fails due to SDK not being initialized,
+        // reset the SDK state to trigger re-initialization
+        if (
+          errorMessage.includes("initialize the Stripe Terminal SDK") ||
+          errorMessage.includes("SDK not initialized") ||
+          errorMessage.includes("First initialize")
+        ) {
+          console.log(
+            "🚨 DISCOVERY FAILED: SDK not initialized, resetting SDK state"
+          );
+          state.stripeTerminal.sdkInitialized = false;
+          state.stripeTerminal.connectedReader = null;
+        }
       })
 
       // Handle connectToReader thunk
@@ -681,18 +779,29 @@ let salesSlice = createSlice({
         state.stripeTerminal.lastConnectionError = null;
       })
       .addCase(connectToReader.fulfilled, (state, action) => {
-        if (action.payload?.error) {
-          state.stripeTerminal.lastConnectionError = action.payload.error;
-          state.stripeTerminal.connectedReader = null;
-        } else if (action.payload?.reader) {
+        if (action.payload?.reader) {
           state.stripeTerminal.connectedReader = action.payload.reader;
           state.stripeTerminal.lastConnectionError = null;
         }
       })
       .addCase(connectToReader.rejected, (state, action) => {
         state.stripeTerminal.lastConnectionError =
-          action.error.message || "Reader connection failed";
+          (action.payload as string) ||
+          action.error.message ||
+          "Reader connection failed";
         state.stripeTerminal.connectedReader = null;
+      })
+
+      // Handle customer lookup thunk
+      .addCase(lookupCustomerByPhone.fulfilled, (state, action) => {
+        if (action.payload.exists && action.payload.customer) {
+          // Set customer info in state when found
+          state.workingOrder.customer = {
+            first_name: action.payload.customer.first_name,
+            last_name: action.payload.customer.last_name,
+            phone_number: String(action.payload.customer.phone_number), // Ensure string type
+          };
+        }
       });
   },
 });
@@ -712,6 +821,8 @@ export const {
   setCustomerFirstName,
   setCustomerLastName,
   setCustomerPhone,
+  setCustomerInfo,
+  clearCustomerLookup,
   setConnectedReader,
   clearConnectedReader,
   setSdkInitialized,

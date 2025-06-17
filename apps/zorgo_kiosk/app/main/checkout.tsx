@@ -11,11 +11,12 @@ import {
   Modal,
   SafeAreaView,
   StatusBar,
-  TextInput,
   Alert,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
+import ItemCustomizationModal from "../components/ItemCustomizationModal";
+import ConfirmationModal from "../components/ConfirmationModal";
 
 // Redux Imports
 import { useAppSelector, useAppDispatch } from "../redux/store";
@@ -23,11 +24,10 @@ import {
   selectWorkingOrderTotalPrice,
   selectWorkingOrderTotalItems,
   clearWorkingOrder,
-  setCustomerFirstName,
-  setCustomerLastName,
-  setCustomerPhone,
   removeItemFromOrder,
   updateItemQuantityInOrder,
+  startItemCustomization,
+  clearItemCustomization,
 } from "../redux/slices/salesSlice";
 import type { OrderedItem } from "../interfaces"; // For typing cartItems locally
 
@@ -46,9 +46,11 @@ export default function CheckoutPage() {
   const [showThankYou, setShowThankYou] = useState(false);
   const [orderNumber] = useState(() => Math.floor(Math.random() * 9000) + 1000);
   const [orderType, setOrderType] = useState("Dine In"); // 'Dine In' or 'Takeout'
-  const [firstName, setFirstName] = useState(customer.first_name);
-  const [lastName, setLastName] = useState(customer.last_name);
-  const [phone, setPhone] = useState(customer.phone_number);
+  const [itemToDelete, setItemToDelete] = useState<number | null>(null);
+  const [confirmDeleteVisible, setConfirmDeleteVisible] = useState(false);
+
+  // Modal state
+  const { itemCustomization } = useAppSelector((state) => state.sales);
 
   // Use a local const for easier refactoring below, typed as OrderedItem[]
   const cartItems: OrderedItem[] = cartItemsFromState;
@@ -65,6 +67,45 @@ export default function CheckoutPage() {
 
   const handleRemove = (orderedItemId: number) => {
     dispatch(removeItemFromOrder(orderedItemId));
+  };
+
+  // New handlers for edit/delete functionality
+  const handleEditItem = (item: OrderedItem) => {
+    // Create a minimal menu item data structure for editing
+    const menuItem = {
+      item_id: item.item_id,
+      name: item.name,
+      price: item.price,
+      image: item.image,
+      category_id: item.category_id,
+      franchise_id: 1, // Default value
+      item_status_id: 1, // Default value
+    };
+
+    dispatch(
+      startItemCustomization({
+        menuItem,
+        mode: "edit",
+        existingOrderedItem: item,
+      })
+    );
+  };
+
+  const handleDeleteItem = (orderedItemId: number) => {
+    setItemToDelete(orderedItemId);
+    setConfirmDeleteVisible(true);
+  };
+
+  const confirmDelete = () => {
+    if (itemToDelete) {
+      dispatch(removeItemFromOrder(itemToDelete));
+      setItemToDelete(null);
+    }
+    setConfirmDeleteVisible(false);
+  };
+
+  const closeModal = () => {
+    dispatch(clearItemCustomization());
   };
 
   // Recalculate totals based on Redux state if not using selectors directly in JSX
@@ -86,8 +127,20 @@ export default function CheckoutPage() {
   // Calculate derived values
   const tax = totalPrice * 0.06; // 6% tax - Recalculate based on totalPrice
   const finalTotal = totalPrice + tax; // Recalculate
+
+  // Debug customer data
+  console.log("🔍 Customer data in checkout:", customer);
+  console.log("🔍 Customer validation:", {
+    firstName: customer.first_name?.trim(),
+    lastName: customer.last_name?.trim(),
+    phone: customer.phone_number?.trim(),
+  });
+
   const isCustomerInfoValid =
-    firstName.trim() && lastName.trim() && phone.trim();
+    customer.first_name?.trim() &&
+    customer.last_name?.trim() &&
+    customer.phone_number &&
+    String(customer.phone_number).trim();
 
   const handlePayment = () => {
     if (!isCustomerInfoValid) {
@@ -207,46 +260,26 @@ export default function CheckoutPage() {
                     </View>
 
                     <View className="flex-row justify-between items-center">
-                      <Text className="text-gray-600">
-                        ${item.price.toFixed(2)} each (base)
-                      </Text>
-                      <View className="flex-row items-center gap-3 rounded-full bg-purple-50 px-2 py-1">
-                        <TouchableOpacity
-                          onPress={() => {
-                            if (item.quantity === 1) {
-                              handleRemove(item.ordered_item_id);
-                            } else {
-                              handleUpdateQuantity(
-                                item.ordered_item_id,
-                                item.quantity - 1
-                              );
-                            }
-                          }}
-                        >
-                          <Ionicons
-                            name={
-                              item.quantity === 1 ? "trash" : "remove-circle"
-                            }
-                            size={28}
-                            color="#9333EA"
-                          />
-                        </TouchableOpacity>
-                        <Text className="w-8 text-center text-lg font-bold text-gray-800">
-                          {item.quantity}
+                      <View>
+                        <Text className="text-gray-600">
+                          ${item.price.toFixed(2)} each (base)
                         </Text>
+                        <Text className="text-sm text-gray-500">
+                          Quantity: {item.quantity}
+                        </Text>
+                      </View>
+                      <View className="flex-row items-center gap-2">
                         <TouchableOpacity
-                          onPress={() =>
-                            handleUpdateQuantity(
-                              item.ordered_item_id,
-                              item.quantity + 1
-                            )
-                          }
+                          onPress={() => handleEditItem(item)}
+                          className="w-10 h-10 bg-purple-100 rounded-full items-center justify-center"
                         >
-                          <Ionicons
-                            name="add-circle"
-                            size={28}
-                            color="#9333EA"
-                          />
+                          <Ionicons name="pencil" size={20} color="#9333EA" />
+                        </TouchableOpacity>
+                        <TouchableOpacity
+                          onPress={() => handleDeleteItem(item.ordered_item_id)}
+                          className="w-10 h-10 bg-purple-100 rounded-full items-center justify-center"
+                        >
+                          <Ionicons name="trash" size={20} color="#9333EA" />
                         </TouchableOpacity>
                       </View>
                     </View>
@@ -411,50 +444,47 @@ export default function CheckoutPage() {
               </View>
             </View>
 
+            {/* Customer Information (already collected) */}
             <View className="bg-gray-50 rounded-xl p-6 mb-6 border border-gray-200">
               <Text className="text-xl font-bold text-gray-800 mb-4">
-                Contact Information
+                Customer Information
               </Text>
-              <View className="mb-3">
-                <Text className="text-gray-700 mb-1">First Name</Text>
-                <TextInput
-                  className="border border-gray-300 rounded-lg p-3 text-base bg-white"
-                  value={firstName}
-                  onChangeText={(text) => {
-                    setFirstName(text);
-                    dispatch(setCustomerFirstName(text));
-                  }}
-                  placeholder="Enter first name"
-                  placeholderTextColor="#9CA3AF"
-                />
-              </View>
-              <View className="mb-3">
-                <Text className="text-gray-700 mb-1">Last Name</Text>
-                <TextInput
-                  className="border border-gray-300 rounded-lg p-3 text-base bg-white"
-                  value={lastName}
-                  onChangeText={(text) => {
-                    setLastName(text);
-                    dispatch(setCustomerLastName(text));
-                  }}
-                  placeholder="Enter last name"
-                  placeholderTextColor="#9CA3AF"
-                />
-              </View>
-              <View className="mb-3">
-                <Text className="text-gray-700 mb-1">Phone Number</Text>
-                <TextInput
-                  className="border border-gray-300 rounded-lg p-3 text-base bg-white"
-                  value={phone}
-                  onChangeText={(text) => {
-                    setPhone(text);
-                    dispatch(setCustomerPhone(text));
-                  }}
-                  placeholder="Enter phone number"
-                  placeholderTextColor="#9CA3AF"
-                  keyboardType="phone-pad"
-                />
-              </View>
+              {isCustomerInfoValid ? (
+                <View className="flex-row items-center justify-between">
+                  <View>
+                    <Text className="text-lg font-semibold text-gray-800">
+                      {customer.first_name} {customer.last_name}
+                    </Text>
+                    <Text className="text-gray-600">
+                      {customer.phone_number &&
+                        String(customer.phone_number).replace(
+                          /(\d{3})(\d{3})(\d{4})/,
+                          "($1) $2-$3"
+                        )}
+                    </Text>
+                  </View>
+                  <View className="w-10 h-10 bg-green-100 rounded-full items-center justify-center">
+                    <Ionicons name="checkmark" size={20} color="#10B981" />
+                  </View>
+                </View>
+              ) : (
+                <View className="flex-row items-center justify-between">
+                  <View>
+                    <Text className="text-lg font-semibold text-gray-800">
+                      Guest Customer
+                    </Text>
+                    <Text className="text-gray-600">
+                      Customer information not collected
+                    </Text>
+                  </View>
+                  <TouchableOpacity
+                    onPress={() => router.replace("/main/phone-lookup")}
+                    className="bg-purple-600 px-4 py-2 rounded-lg"
+                  >
+                    <Text className="text-white font-medium">Add Info</Text>
+                  </TouchableOpacity>
+                </View>
+              )}
             </View>
           </ScrollView>
 
@@ -469,18 +499,61 @@ export default function CheckoutPage() {
                 </Text>
               </TouchableOpacity>
               <TouchableOpacity
-                className="flex-[2] bg-purple-600 rounded-xl py-4 items-center active:bg-purple-700 flex-row justify-center"
-                onPress={() => router.push("/main/payment")}
-                disabled={!isCustomerInfoValid}
+                className={`flex-[2] rounded-xl py-4 items-center flex-row justify-center ${
+                  isCustomerInfoValid
+                    ? "bg-purple-600 active:bg-purple-700"
+                    : "bg-orange-500 active:bg-orange-600"
+                }`}
+                onPress={() => {
+                  if (!isCustomerInfoValid) {
+                    Alert.alert(
+                      "Guest Checkout",
+                      "Proceeding as guest customer. For faster checkout next time, add your phone number.",
+                      [
+                        {
+                          text: "Add Info",
+                          onPress: () => router.replace("/main/phone-lookup"),
+                        },
+                        {
+                          text: "Continue as Guest",
+                          onPress: () => router.push("/main/payment"),
+                        },
+                      ]
+                    );
+                  } else {
+                    router.push("/main/payment");
+                  }
+                }}
               >
                 <Ionicons name="card" size={24} color="white" />
                 <Text className="text-white text-xl font-bold ml-3">
-                  Pay ${finalTotal.toFixed(2)}
+                  {isCustomerInfoValid ? "Pay" : "Guest Pay"} $
+                  {finalTotal.toFixed(2)}
                 </Text>
               </TouchableOpacity>
             </View>
           </View>
         </View>
+
+        {/* Item Customization Modal */}
+        <ItemCustomizationModal
+          visible={!!itemCustomization}
+          onClose={closeModal}
+        />
+
+        {/* Delete Confirmation Modal */}
+        <ConfirmationModal
+          visible={confirmDeleteVisible}
+          title="Remove Item"
+          message="Are you sure you want to remove this item from your order?"
+          confirmText="Remove"
+          cancelText="Keep Item"
+          onConfirm={confirmDelete}
+          onCancel={() => setConfirmDeleteVisible(false)}
+          confirmButtonColor="bg-purple-600"
+          iconName="trash"
+          iconColor="#9333EA"
+        />
 
         {/* Thank You Modal */}
         <Modal visible={showThankYou} animationType="fade" transparent={true}>

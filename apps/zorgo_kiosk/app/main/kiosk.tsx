@@ -8,7 +8,6 @@ import {
   TouchableOpacity,
   ScrollView,
   Image,
-  Modal,
   FlatList,
   SafeAreaView,
   StatusBar,
@@ -17,6 +16,7 @@ import {
 } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { Ionicons } from "@expo/vector-icons";
+import ItemCustomizationModal from "../components/ItemCustomizationModal";
 import { router, useRouter } from "expo-router";
 
 // Redux Imports
@@ -29,14 +29,8 @@ import {
 import {
   startItemCustomization,
   clearItemCustomization,
-  incrementCustomizationQuantity,
-  decrementCustomizationQuantity,
-  setCustomizationComments,
-  toggleCustomizationMod,
-  saveItemCustomization,
   selectWorkingOrderTotalItems,
   selectWorkingOrderTotalPrice,
-  selectCustomizationTotal,
 } from "../redux/slices/salesSlice";
 
 // Interface Imports
@@ -63,7 +57,6 @@ export default function ZorgoKiosk() {
   const {
     MenuItems: allMenuItems,
     Categories: allCategories,
-    Modifications: allModificationsFromState,
     status: restaurantDataStatus,
     error: restaurantDataError,
   } = useAppSelector((state) => state.restaurant);
@@ -76,7 +69,6 @@ export default function ZorgoKiosk() {
   // Selectors for derived data
   const totalCartItems = useAppSelector(selectWorkingOrderTotalItems);
   const totalCartPrice = useAppSelector(selectWorkingOrderTotalPrice);
-  const currentCustomizationTotal = useAppSelector(selectCustomizationTotal);
 
   // Filter menu items based on search term
   const filteredMenuItems = React.useMemo(
@@ -105,21 +97,6 @@ export default function ZorgoKiosk() {
   const closeModal = React.useCallback(() => {
     dispatch(clearItemCustomization());
   }, [dispatch]);
-
-  const handleSaveItemCustomization = React.useCallback(() => {
-    if (itemCustomization) {
-      dispatch(
-        saveItemCustomization({ allModifications: allModificationsFromState })
-      );
-    }
-  }, [dispatch, itemCustomization, allModificationsFromState]);
-
-  const handleToggleModification = React.useCallback(
-    (modId: number) => {
-      dispatch(toggleCustomizationMod(modId));
-    },
-    [dispatch]
-  );
 
   // --- Scroll and Category Navigation ---
   const scrollToCategory = React.useCallback((categoryName: string) => {
@@ -388,172 +365,10 @@ export default function ZorgoKiosk() {
         </View>
 
         {/* Item Customization Modal */}
-        <Modal
+        <ItemCustomizationModal
           visible={!!itemCustomization}
-          animationType="none"
-          transparent={true}
-          onRequestClose={closeModal}
-        >
-          <View className="w-screen h-screen bg-black/50 justify-center items-center">
-            <View className="bg-white rounded-xl m-28 ">
-              {itemCustomization && itemCustomization.menuItem && (
-                <>
-                  <ScrollView
-                    className="p-6 flex-1"
-                    showsVerticalScrollIndicator={false}
-                    scrollEventThrottle={16}
-                    bounces={false}
-                  >
-                    <View className="flex-row justify-between items-start mb-6">
-                      <View>
-                        <Text className="text-2xl font-bold text-gray-800 mb-1">
-                          {itemCustomization.menuItem.name}
-                        </Text>
-                        <Text className="text-xl text-purple-600 font-semibold">
-                          ${itemCustomization.menuItem.price.toFixed(2)}
-                        </Text>
-                      </View>
-                      <TouchableOpacity onPress={closeModal} className="p-1">
-                        <Ionicons name="close" size={24} color="#6B7280" />
-                      </TouchableOpacity>
-                    </View>
-
-                    <View className="aspect-video rounded-xl overflow-hidden mb-6 border border-gray-200">
-                      <View className="bg-purple-500 w-full">
-                        <Image
-                          source={{
-                            uri:
-                              itemCustomization.menuItem.image &&
-                              itemCustomization.menuItem.image.length > 0
-                                ? itemCustomization.menuItem.image[0]
-                                : `https://via.placeholder.com/300x200.png?text=${encodeURIComponent(itemCustomization.menuItem.name)}`,
-                          }}
-                          className="w-full h-full opacity-80"
-                          resizeMode="cover"
-                        />
-                      </View>
-                    </View>
-
-                    <View className="mb-6">
-                      <Text className="text-lg font-semibold text-gray-700 mb-3">
-                        Quantity
-                      </Text>
-                      <View className="flex-row items-center gap-4">
-                        <TouchableOpacity
-                          className="w-10 h-10 rounded-full border border-purple-200 bg-white justify-center items-center"
-                          onPress={() =>
-                            dispatch(decrementCustomizationQuantity())
-                          }
-                        >
-                          <Text className="text-xl font-semibold text-purple-600">
-                            -
-                          </Text>
-                        </TouchableOpacity>
-                        <Text className="text-2xl font-bold text-gray-800 min-w-[48px] text-center">
-                          {itemCustomization.quantity}
-                        </Text>
-                        <TouchableOpacity
-                          className="w-10 h-10 rounded-full border border-purple-200 bg-white justify-center items-center"
-                          onPress={() =>
-                            dispatch(incrementCustomizationQuantity())
-                          }
-                        >
-                          <Text className="text-xl font-semibold text-purple-600">
-                            +
-                          </Text>
-                        </TouchableOpacity>
-                      </View>
-                    </View>
-
-                    <View className="mb-6">
-                      <Text className="text-lg font-semibold text-gray-700 mb-3">
-                        Modifications
-                      </Text>
-                      <View className="flex-row flex-wrap gap-3">
-                        {allModificationsFromState
-                          .filter((mod) => {
-                            return true;
-                          })
-                          .map((mod) => (
-                            <TouchableOpacity
-                              key={mod.modification_id}
-                              className="flex-row items-center w-[48%] mb-2"
-                              onPress={() =>
-                                handleToggleModification(mod.modification_id)
-                              }
-                            >
-                              <View
-                                className={`w-5 h-5 rounded border-2 mr-3 justify-center items-center ${
-                                  itemCustomization.selectedModIds.includes(
-                                    mod.modification_id
-                                  )
-                                    ? "bg-purple-600 border-purple-600"
-                                    : "border-gray-300"
-                                }`}
-                              >
-                                {itemCustomization.selectedModIds.includes(
-                                  mod.modification_id
-                                ) && (
-                                  <Ionicons
-                                    name="checkmark"
-                                    size={16}
-                                    color="white"
-                                  />
-                                )}
-                              </View>
-                              <Text className="text-gray-700 flex-1">
-                                {mod.modification} (+$
-                                {(mod.price / 100).toFixed(2)})
-                              </Text>
-                            </TouchableOpacity>
-                          ))}
-                      </View>
-                    </View>
-
-                    <View className="mb-6">
-                      <Text className="text-lg font-semibold text-gray-700 mb-3">
-                        Special Instructions
-                      </Text>
-                      <TextInput
-                        className="border border-gray-300 rounded-lg p-3 text-base min-h-[80px] bg-white"
-                        value={itemCustomization.comments}
-                        onChangeText={(text) =>
-                          dispatch(setCustomizationComments(text))
-                        }
-                        placeholder="Any special requests or modifications..."
-                        placeholderTextColor="#9CA3AF"
-                        multiline
-                        numberOfLines={3}
-                        textAlignVertical="top"
-                      />
-                    </View>
-                  </ScrollView>
-                  <View className="px-6 py-2 border-t border-gray-200">
-                    <View className="flex-row gap-4">
-                      <TouchableOpacity
-                        className="flex-1 border border-gray-300 rounded-lg py-3 items-center"
-                        onPress={closeModal}
-                      >
-                        <Text className="text-lg text-gray-700">Cancel</Text>
-                      </TouchableOpacity>
-                      <TouchableOpacity
-                        className="flex-1 bg-purple-600 rounded-lg py-3 items-center active:bg-purple-700"
-                        onPress={handleSaveItemCustomization}
-                      >
-                        <Text className="text-lg font-semibold text-white">
-                          {itemCustomization.mode === "add"
-                            ? "Add to Cart"
-                            : "Update Item"}{" "}
-                          - ${currentCustomizationTotal.toFixed(2)}
-                        </Text>
-                      </TouchableOpacity>
-                    </View>
-                  </View>
-                </>
-              )}
-            </View>
-          </View>
-        </Modal>
+          onClose={closeModal}
+        />
       </View>
     </SafeAreaView>
   );
