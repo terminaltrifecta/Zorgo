@@ -30,6 +30,19 @@ export type RootState = ReturnType<typeof rootReducer>;
 const persistConfig: PersistConfig<RootState> = {
   key: "kiosk-root",
   storage: AsyncStorage,
+  version: 1, // Bump version to trigger migration
+  // Migration to handle new stripeTerminal state
+  migrate: (state: any) => {
+    // If this is an old state without stripeTerminal, add it
+    if (state && state.sales && !state.sales.stripeTerminal) {
+      state.sales.stripeTerminal = {
+        connectedReader: null,
+        sdkInitialized: false,
+        lastConnectionError: null,
+      };
+    }
+    return state;
+  },
   // Exclude the printer discovery manager from persistence
   blacklist: ["print"],
 };

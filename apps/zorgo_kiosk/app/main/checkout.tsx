@@ -38,13 +38,20 @@ export default function CheckoutPage() {
   const cartItemsFromState = useAppSelector(
     (state) => state.sales.workingOrder.items
   );
-  // Use a local const for easier refactoring below, typed as OrderedItem[]
-  const cartItems: OrderedItem[] = cartItemsFromState;
 
-  // Local UI State
+  // Get customer data from Redux
+  const customer = useAppSelector((state) => state.sales.workingOrder.customer);
+
+  // All useState hooks declared upfront
   const [showThankYou, setShowThankYou] = useState(false);
   const [orderNumber] = useState(() => Math.floor(Math.random() * 9000) + 1000);
   const [orderType, setOrderType] = useState("Dine In"); // 'Dine In' or 'Takeout'
+  const [firstName, setFirstName] = useState(customer.first_name);
+  const [lastName, setLastName] = useState(customer.last_name);
+  const [phone, setPhone] = useState(customer.phone_number);
+
+  // Use a local const for easier refactoring below, typed as OrderedItem[]
+  const cartItems: OrderedItem[] = cartItemsFromState;
 
   const handleUpdateQuantity = (orderedItemId: number, newQuantity: number) => {
     if (newQuantity === 0) {
@@ -76,37 +83,11 @@ export default function CheckoutPage() {
     0
   );
 
-  // If cart is empty, redirect or show message (logic from previous version)
-  if (!cartItems || cartItems.length === 0) {
-    return (
-      <SafeAreaView className="flex-1">
-        <StatusBar barStyle="light-content" backgroundColor="#000000" />
-        <View className="flex-1 bg-[#F3E8FF] items-center justify-center">
-          <View className="bg-white p-8 rounded-xl border border-gray-200 items-center">
-            <Text className="text-xl font-bold text-gray-700 mb-4">
-              Your cart is empty.
-            </Text>
-            <TouchableOpacity
-              onPress={() => router.back()}
-              className="bg-purple-600 px-6 py-3 rounded-lg"
-            >
-              <Text className="text-white font-semibold text-lg">
-                Back to Menu
-              </Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      </SafeAreaView>
-    );
-  }
-
+  // Calculate derived values
   const tax = totalPrice * 0.06; // 6% tax - Recalculate based on totalPrice
   const finalTotal = totalPrice + tax; // Recalculate
-
-  const customer = useAppSelector((state) => state.sales.workingOrder.customer);
-  const [firstName, setFirstName] = useState(customer.first_name);
-  const [lastName, setLastName] = useState(customer.last_name);
-  const [phone, setPhone] = useState(customer.phone_number);
+  const isCustomerInfoValid =
+    firstName.trim() && lastName.trim() && phone.trim();
 
   const handlePayment = () => {
     if (!isCustomerInfoValid) {
@@ -131,8 +112,29 @@ export default function CheckoutPage() {
     });
   };
 
-  const isCustomerInfoValid =
-    firstName.trim() && lastName.trim() && phone.trim();
+  // If cart is empty, redirect or show message (logic from previous version)
+  if (!cartItems || cartItems.length === 0) {
+    return (
+      <SafeAreaView className="flex-1">
+        <StatusBar barStyle="light-content" backgroundColor="#000000" />
+        <View className="flex-1 bg-[#F3E8FF] items-center justify-center">
+          <View className="bg-white p-8 rounded-xl border border-gray-200 items-center">
+            <Text className="text-xl font-bold text-gray-700 mb-4">
+              Your cart is empty.
+            </Text>
+            <TouchableOpacity
+              onPress={() => router.back()}
+              className="bg-purple-600 px-6 py-3 rounded-lg"
+            >
+              <Text className="text-white font-semibold text-lg">
+                Back to Menu
+              </Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </SafeAreaView>
+    );
+  }
 
   return (
     <SafeAreaView className="flex-1">

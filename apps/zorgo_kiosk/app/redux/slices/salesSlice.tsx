@@ -47,6 +47,12 @@ interface SalesState {
   orderTotal: number;
   // New state for item customization
   itemCustomization: ItemCustomization | null;
+  // Stripe Terminal state
+  stripeTerminal: {
+    connectedReader: any | null;
+    sdkInitialized: boolean;
+    lastConnectionError: string | null;
+  };
 }
 
 const createEmptyKioskOrder = (): KioskOrder => ({
@@ -63,6 +69,11 @@ const initialState: SalesState = {
   orderPaid: false,
   orderTotal: 0,
   itemCustomization: null,
+  stripeTerminal: {
+    connectedReader: null,
+    sdkInitialized: false,
+    lastConnectionError: null,
+  },
 };
 
 // Selector to calculate total price for the item currently being customized
@@ -233,12 +244,40 @@ export const initializeSDK = createAsyncThunk(
   "sales/initializeSDK",
   async (initialize: () => Promise<any>, { rejectWithValue }) => {
     try {
-      if (!initialize)
+      console.log("🔧 initializeSDK thunk called");
+
+      if (!initialize) {
+        console.error(
+          "🔧 initialize function not available - check SDK import"
+        );
         throw new Error("initialize function not available - check SDK import");
+      }
+
+      console.log("🔧 Calling initialize function...");
       const initResult = await initialize();
-      if (initResult?.error) return { error: initResult.error.message };
+      console.log("🔧 Initialize result:", initResult);
+
+      if (initResult?.error) {
+        console.error("🔧 Initialize returned error:", initResult.error);
+        return { error: initResult.error.message || initResult.error };
+      }
+
+      // Check if initialization returned a connected reader
+      if (initResult?.reader) {
+        console.log(
+          "🔧 SDK initialization returned a connected reader:",
+          initResult.reader.id
+        );
+        return {
+          success: true,
+          connectedReader: initResult.reader,
+        };
+      }
+
+      console.log("🔧 SDK initialization completed successfully");
       return { success: true };
     } catch (error: any) {
+      console.error("🔧 initializeSDK thunk error:", error);
       return { error: error.message };
     }
   }
@@ -579,6 +618,82 @@ let salesSlice = createSlice({
     setCustomerPhone: (state, action: PayloadAction<string>) => {
       state.workingOrder.customer.phone_number = action.payload;
     },
+
+    // Stripe Terminal actions
+    setConnectedReader: (state, action: PayloadAction<any>) => {
+      state.stripeTerminal.connectedReader = action.payload;
+      state.stripeTerminal.lastConnectionError = null;
+    },
+
+    clearConnectedReader: (state) => {
+      state.stripeTerminal.connectedReader = null;
+    },
+
+    setSdkInitialized: (state, action: PayloadAction<boolean>) => {
+      state.stripeTerminal.sdkInitialized = action.payload;
+      if (action.payload) {
+        state.stripeTerminal.lastConnectionError = null;
+      }
+    },
+
+    setConnectionError: (state, action: PayloadAction<string>) => {
+      state.stripeTerminal.lastConnectionError = action.payload;
+    },
+
+    clearStripeTerminalState: (state) => {
+      state.stripeTerminal = {
+        connectedReader: null,
+        sdkInitialized: false,
+        lastConnectionError: null,
+      };
+    },
+  },
+  extraReducers: (builder) => {
+    builder
+      // Handle initializeSDK thunk
+      .addCase(initializeSDK.pending, (state) => {
+        state.stripeTerminal.sdkInitialized = false;
+        state.stripeTerminal.lastConnectionError = null;
+      })
+      .addCase(initializeSDK.fulfilled, (state, action) => {
+        if (action.payload?.error) {
+          state.stripeTerminal.sdkInitialized = false;
+          state.stripeTerminal.lastConnectionError = action.payload.error;
+        } else {
+          state.stripeTerminal.sdkInitialized = true;
+          state.stripeTerminal.lastConnectionError = null;
+
+          // If initialization returned a connected reader, store it
+          if (action.payload?.connectedReader) {
+            state.stripeTerminal.connectedReader =
+              action.payload.connectedReader;
+          }
+        }
+      })
+      .addCase(initializeSDK.rejected, (state, action) => {
+        state.stripeTerminal.sdkInitialized = false;
+        state.stripeTerminal.lastConnectionError =
+          action.error.message || "SDK initialization failed";
+      })
+
+      // Handle connectToReader thunk
+      .addCase(connectToReader.pending, (state) => {
+        state.stripeTerminal.lastConnectionError = null;
+      })
+      .addCase(connectToReader.fulfilled, (state, action) => {
+        if (action.payload?.error) {
+          state.stripeTerminal.lastConnectionError = action.payload.error;
+          state.stripeTerminal.connectedReader = null;
+        } else if (action.payload?.reader) {
+          state.stripeTerminal.connectedReader = action.payload.reader;
+          state.stripeTerminal.lastConnectionError = null;
+        }
+      })
+      .addCase(connectToReader.rejected, (state, action) => {
+        state.stripeTerminal.lastConnectionError =
+          action.error.message || "Reader connection failed";
+        state.stripeTerminal.connectedReader = null;
+      });
   },
 });
 
@@ -597,6 +712,11 @@ export const {
   setCustomerFirstName,
   setCustomerLastName,
   setCustomerPhone,
+  setConnectedReader,
+  clearConnectedReader,
+  setSdkInitialized,
+  setConnectionError,
+  clearStripeTerminalState,
 } = salesSlice.actions;
 
 export const selectItemTotal = createSelector(
@@ -682,6 +802,43 @@ export const selectOrderReadiness = createSelector(
     hasItems: items.length > 0,
     hasCustomerName: customerName.trim().length > 0,
     isReady: items.length > 0 && customerName.trim().length > 0,
+  })
+);
+
+// Stripe Terminal selectors
+export const selectConnectedReader = createSelector(
+  [(state: RootState) => state.sales.stripeTerminal?.connectedReader || null],
+  (connectedReader) => (connectedReader ? { ...connectedReader } : null)
+);
+
+export const selectSdkInitialized = createSelector(
+  [(state: RootState) => state.sales.stripeTerminal?.sdkInitialized || false],
+  (sdkInitialized) => Boolean(sdkInitialized)
+);
+
+export const selectConnectionError = createSelector(
+  [
+    (state: RootState) =>
+      state.sales.stripeTerminal?.lastConnectionError || null,
+  ],
+  (error) => (error ? String(error) : null)
+);
+
+export const selectStripeTerminalState = createSelector(
+  [
+    (state: RootState) =>
+      state.sales.stripeTerminal || {
+        connectedReader: null,
+        sdkInitialized: false,
+        lastConnectionError: null,
+      },
+  ],
+  (stripeTerminal) => ({
+    connectedReader: stripeTerminal.connectedReader,
+    sdkInitialized: Boolean(stripeTerminal.sdkInitialized),
+    lastConnectionError: stripeTerminal.lastConnectionError
+      ? String(stripeTerminal.lastConnectionError)
+      : null,
   })
 );
 

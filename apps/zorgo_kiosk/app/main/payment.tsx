@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useRef } from "react";
 import {
   View,
   Text,
@@ -19,6 +19,15 @@ import {
   handlePayment,
   completeSimulatedPayment,
   createConnectionToken,
+  setSdkInitialized,
+  setConnectedReader,
+  clearConnectedReader,
+  setConnectionError,
+  selectConnectedReader,
+  selectSdkInitialized,
+  selectConnectionError,
+  selectStripeTerminalState,
+  selectOrderTotal,
 } from "../redux/slices/salesSlice";
 import { useRouter } from "expo-router";
 
@@ -71,97 +80,283 @@ const TEST_CARDS = [
 function PaymentContent() {
   const dispatch = useAppDispatch();
   const router = useRouter();
-  const workingOrder = useAppSelector((state) => state.sales.workingOrder);
-  const selectedLocation = useAppSelector(
-    (state) => state.restaurant.SelectedLocation
-  );
+  const isMountedRef = useRef(true);
 
-  // Minimal local state
-  const [isProcessing, setIsProcessing] = useState(false);
-  const [selectedTestCard, setSelectedTestCard] = useState(TEST_CARDS[0]);
-  const [simulatedPaymentIntent, setSimulatedPaymentIntent] =
-    useState<any>(null);
-  const [connectionStatus, setConnectionStatus] = useState<string>(
-    Platform.OS === "web"
-      ? "Web platform - Ready to discover readers"
-      : "Initializing SDK..."
-  );
-  const [sdkInitialized, setSdkInitialized] = useState(Platform.OS === "web");
-  const [error, setError] = useState<string | null>(null);
-  const [discoveredReaders, setDiscoveredReaders] = useState<any[]>([]);
-
-  // Get SDK methods
+  // Get Stripe Terminal hooks
   const {
     initialize,
-    discoverReaders: discoverReadersSDK,
-    connectReader: connectReaderSDK,
-    retrievePaymentIntent,
-    collectPaymentMethod,
-    confirmPaymentIntent,
+    discoverReaders: sdkDiscoverReaders,
+    cancelDiscovering: sdkCancelDiscovering,
+    connectReader: sdkConnectReader,
+    disconnectReader,
+    retrievePaymentIntent: sdkRetrievePaymentIntent,
+    collectPaymentMethod: sdkCollectPaymentMethod,
+    confirmPaymentIntent: sdkConfirmPaymentIntent,
     setSimulatedCard,
-    cancelDiscovering,
-    connectedReader,
+    connectedReader: sdkConnectedReader,
   } = useStripeTerminal({
     onUpdateDiscoveredReaders: (readers: any[]) => {
       console.log("Discovered readers:", JSON.stringify(readers, null, 2));
-      setDiscoveredReaders(readers || []);
+      if (isMountedRef.current) {
+        setDiscoveredReaders(readers || []);
+      }
     },
-    onDidChangeConnectionStatus: () => {},
+    onDidChangeConnectionStatus: (status: any) => {
+      console.log("Connection status changed:", status);
+      // Sync SDK connection status with Redux
+      if (status?.status === "not_connected" && safeConnectedReader) {
+        dispatch(clearConnectedReader());
+      } else if (status?.status === "connected" && sdkConnectedReader) {
+        dispatch(setConnectedReader(sdkConnectedReader));
+      }
+    },
   });
+
+  // Redux selectors
+  const workingOrder = useAppSelector((state) => state.sales.workingOrder);
+  const orderTotal = useAppSelector(selectOrderTotal);
+  const selectedLocation = useAppSelector(
+    (state) => state.restaurant.SelectedLocation
+  );
+  const safeStripeTerminalState = useAppSelector(selectStripeTerminalState);
+  const safeSdkInitialized = useAppSelector(selectSdkInitialized);
+  const safeConnectedReader = useAppSelector(selectConnectedReader);
+  const safeConnectionError = useAppSelector(selectConnectionError);
+
+  // Debug logging
+  useEffect(() => {
+    console.log("🔍 PaymentContent mounted/updated");
+    console.log("🔍 Redux state - safeSdkInitialized:", safeSdkInitialized);
+    console.log("🔍 Redux state - safeConnectedReader:", safeConnectedReader);
+    console.log("🔍 Redux state - safeConnectionError:", safeConnectionError);
+    console.log(
+      "🔍 Redux state - full stripeTerminal:",
+      safeStripeTerminalState
+    );
+    console.log("🔍 workingOrder items:", workingOrder.items.length);
+    console.log("🔍 orderTotal:", orderTotal);
+    console.log("🔍 Hooks available - initialize:", !!initialize);
+    console.log(
+      "🔍 Hooks available - discoverReadersSDK:",
+      !!sdkDiscoverReaders
+    );
+    console.log("🔍 Platform.OS:", Platform.OS);
+  });
+
+  // Local state
+  const [connectionStatus, setConnectionStatus] = useState<string>(
+    Platform.OS === "web"
+      ? "Web platform - No reader required"
+      : "Not connected"
+  );
+  const [discoveredReaders, setDiscoveredReaders] = useState<any[]>([]);
+  const [isProcessing, setIsProcessing] = useState(false);
+  const [selectedTestCard, setSelectedTestCard] = useState(TEST_CARDS[0]);
+  const [simulatedPaymentIntent, setSimulatedPaymentIntent] = useState<
+    any | null
+  >(null);
+
+  // Cleanup function to handle successful payment completion
+  const handlePaymentSuccess = (message: string) => {
+    if (!isMountedRef.current) return;
+
+    Alert.alert("Success", message, [
+      {
+        text: "OK",
+        onPress: () => {
+          // Clear order BEFORE navigation to prevent hooks error
+          dispatch(clearWorkingOrder());
+          router.replace("/main/kiosk");
+        },
+      },
+    ]);
+  };
 
   // Auto-initialize on mount
   useEffect(() => {
+    isMountedRef.current = true;
+
     if (Platform.OS !== "web") {
+      // Check if SDK is already initialized from Redux state
+      if (safeSdkInitialized) {
+        setConnectionStatus(
+          "SDK already initialized - Ready to discover readers"
+        );
+        return;
+      }
+
+      // Wait for useStripeTerminal hook to be ready (initialize function available)
+      if (!initialize) {
+        setConnectionStatus("Waiting for Stripe Terminal Provider...");
+        return;
+      }
+
       setConnectionStatus("Initializing SDK...");
-      setError(null);
-      dispatch(requestBluetoothPermissions());
-      dispatch(initializeSDK(initialize)).then((result: any) => {
-        if (result?.payload?.success) {
-          setSdkInitialized(true);
-          setConnectionStatus("SDK Ready - You may now discover readers");
-        } else {
-          setError(result?.payload?.error || "SDK initialization failed");
+      dispatch(setConnectionError(""));
+
+      const initializeSequence = async () => {
+        try {
+          console.log("🔧 Starting SDK initialization sequence...");
+
+          // First request permissions
+          const permissionResult = await dispatch(
+            requestBluetoothPermissions()
+          ).unwrap();
+          console.log("🔧 Permission result:", permissionResult);
+
+          if (!permissionResult) {
+            throw new Error("Bluetooth permissions denied");
+          }
+
+          // Then initialize SDK
+          console.log("🔧 Calling SDK initialize...");
+          const result = await dispatch(initializeSDK(initialize)).unwrap();
+          console.log("🔧 SDK initialize result:", result);
+
+          if (!isMountedRef.current) return;
+
+          if (result?.error) {
+            const errorMsg = result.error || "SDK initialization failed";
+            console.error("🔧 SDK initialization failed:", errorMsg);
+            dispatch(setConnectionError(errorMsg));
+            setConnectionStatus("SDK initialization failed");
+          } else {
+            console.log("🔧 SDK initialization successful!");
+            setConnectionStatus("SDK Ready - You may now discover readers");
+
+            // Add a small delay to ensure SDK is fully ready
+            setTimeout(() => {
+              if (isMountedRef.current) {
+                console.log("🔧 SDK fully ready for operations");
+              }
+            }, 500);
+          }
+        } catch (error: any) {
+          if (!isMountedRef.current) return;
+
+          const errorMsg = error?.message || "SDK initialization failed";
+          console.error("🔧 SDK initialization error:", errorMsg);
+          dispatch(setConnectionError(errorMsg));
           setConnectionStatus("SDK initialization failed");
         }
-      });
+      };
+
+      initializeSequence();
     }
-  }, [dispatch, initialize, discoverReadersSDK, cancelDiscovering]);
+
+    // Cleanup function
+    return () => {
+      isMountedRef.current = false;
+      if (Platform.OS !== "web") {
+        sdkCancelDiscovering().catch(console.error);
+      }
+    };
+  }, [dispatch, initialize, sdkCancelDiscovering, safeSdkInitialized]);
 
   // Manual discover readers handler with timeout/cancel
   const handleDiscoverReaders = () => {
-    setConnectionStatus("Discovering readers...");
-    setError(null);
-    setDiscoveredReaders([]);
-    dispatch(
-      discoverReaders({
-        discoverReaders: discoverReadersSDK,
-        cancelDiscovering,
-        discoveryConfig: { discoveryMethod: "bluetoothScan", simulated: true },
-      })
+    if (!isMountedRef.current) return;
+
+    console.log("🔍 handleDiscoverReaders called");
+    console.log("🔍 safeSdkInitialized:", safeSdkInitialized);
+    console.log("🔍 safeConnectedReader:", safeConnectedReader);
+    console.log(
+      "🔍 discoverReadersSDK function available:",
+      !!sdkDiscoverReaders
     );
-    setTimeout(() => {
-      cancelDiscovering().then(() => {
-        if (discoveredReaders.length > 0) {
-          setConnectionStatus("Discovery complete");
-        } else {
-          setConnectionStatus("No readers found");
-        }
-      });
-    }, 7000); // 7 seconds
+
+    // Check if SDK is initialized before attempting discovery
+    if (!safeSdkInitialized) {
+      console.log("🔍 SDK not initialized - aborting discovery");
+      dispatch(
+        setConnectionError(
+          "SDK not initialized. Please wait for initialization to complete."
+        )
+      );
+      setConnectionStatus("SDK not ready - Please wait for initialization");
+      return;
+    }
+
+    // Check if there's already a connected reader from initialization
+    if (safeConnectedReader) {
+      console.log(
+        "🔍 Already have a connected reader from initialization:",
+        safeConnectedReader.id
+      );
+      setConnectionStatus("Already connected to reader from initialization");
+      return;
+    }
+
+    if (!sdkDiscoverReaders) {
+      console.log("🔍 discoverReadersSDK function not available");
+      dispatch(
+        setConnectionError(
+          "Discovery function not available - SDK may not be properly initialized."
+        )
+      );
+      setConnectionStatus("Discovery function not available");
+      return;
+    }
+
+    setConnectionStatus("Discovering readers...");
+    dispatch(setConnectionError(""));
+    setDiscoveredReaders([]);
+
+    try {
+      console.log("🔍 Starting reader discovery...");
+      dispatch(
+        discoverReaders({
+          discoverReaders: sdkDiscoverReaders,
+          cancelDiscovering: sdkCancelDiscovering,
+          discoveryConfig: {
+            discoveryMethod: "bluetoothScan",
+            simulated: true,
+          },
+        })
+      );
+
+      setTimeout(() => {
+        if (!isMountedRef.current) return;
+
+        sdkCancelDiscovering()
+          .then(() => {
+            if (!isMountedRef.current) return;
+
+            if (discoveredReaders.length > 0) {
+              setConnectionStatus("Discovery complete");
+            } else {
+              setConnectionStatus("No readers found");
+            }
+          })
+          .catch((error: unknown) => {
+            console.error("Error stopping discovery:", error);
+            if (isMountedRef.current) {
+              setConnectionStatus("Discovery timeout");
+            }
+          });
+      }, 7000); // 7 seconds
+    } catch (error: any) {
+      console.error("🔍 Error starting discovery:", error);
+      dispatch(setConnectionError(`Discovery error: ${error.message}`));
+      setConnectionStatus("Discovery failed");
+    }
   };
 
   // Try again handler (re-initialize and re-discover)
   const handleTryAgain = () => {
-    setError(null);
+    if (!isMountedRef.current) return;
+
+    dispatch(setConnectionError(""));
     setConnectionStatus("Re-initializing SDK...");
-    setSdkInitialized(false);
     dispatch(requestBluetoothPermissions());
     dispatch(initializeSDK(initialize)).then((result: any) => {
+      if (!isMountedRef.current) return;
+
       if (result?.payload?.success) {
-        setSdkInitialized(true);
         setConnectionStatus("SDK Ready - You may now discover readers");
       } else {
-        setError(result?.payload?.error || "SDK initialization failed");
+        const errorMsg = result?.payload?.error || "SDK initialization failed";
+        dispatch(setConnectionError(errorMsg));
         setConnectionStatus("SDK initialization failed");
       }
     });
@@ -169,15 +364,17 @@ function PaymentContent() {
 
   // Connect to a reader
   const handleConnectToReader = (reader: any) => {
+    if (!isMountedRef.current) return;
+
     console.log("Reader object received:", JSON.stringify(reader, null, 2));
 
     if (!reader) {
-      setError("No reader selected");
+      dispatch(setConnectionError("No reader selected"));
       return;
     }
 
     setConnectionStatus("Connecting to reader...");
-    setError(null);
+    dispatch(setConnectionError(""));
 
     // Determine locationId - for simulated readers, use the test location
     let locationIdToUse: string;
@@ -210,12 +407,14 @@ function PaymentContent() {
 
     dispatch(
       connectToReader({
-        connectReader: connectReaderSDK,
+        connectReader: sdkConnectReader,
         connectionConfig,
         scanMode: "bluetoothScan",
       })
     )
       .then((result: any) => {
+        if (!isMountedRef.current) return;
+
         console.log("Connection result:", JSON.stringify(result, null, 2));
 
         if (result?.payload?.reader) {
@@ -229,19 +428,23 @@ function PaymentContent() {
         } else {
           console.error("Connection failed:", result);
           const errorMsg = result?.payload?.error || "Connection failed";
-          setError(errorMsg);
+          dispatch(setConnectionError(errorMsg));
           setConnectionStatus("Connection failed");
         }
       })
       .catch((error) => {
+        if (!isMountedRef.current) return;
+
         console.error("Connection exception:", error);
-        setError(`Connection error: ${error.message}`);
+        dispatch(setConnectionError(`Connection error: ${error.message}`));
         setConnectionStatus("Connection failed");
       });
   };
 
   // Simple handlers
   const handleTestCardSelection = (testCard: (typeof TEST_CARDS)[0]) => {
+    if (!isMountedRef.current) return;
+
     setSelectedTestCard(testCard);
     if (Platform.OS !== "web" && setSimulatedCard) {
       setSimulatedCard(testCard.number);
@@ -249,6 +452,8 @@ function PaymentContent() {
   };
 
   const handlePaymentAction = () => {
+    if (!isMountedRef.current) return;
+
     if (!workingOrder.items.length) {
       Alert.alert("Error", "No items in order");
       return;
@@ -271,12 +476,14 @@ function PaymentContent() {
         return sum + (item.price + modPrice) * item.quantity;
       }, 0);
 
-      setSimulatedPaymentIntent({
-        id: `pi_simulated_${Date.now()}`,
-        amount: Math.round(orderTotal * 100),
-        testCard: selectedTestCard,
-      });
-      setIsProcessing(false);
+      if (isMountedRef.current) {
+        setSimulatedPaymentIntent({
+          id: `pi_simulated_${Date.now()}`,
+          amount: Math.round(orderTotal * 100),
+          testCard: selectedTestCard,
+        });
+        setIsProcessing(false);
+      }
     } else {
       // Real payment
       const paymentParams = createPaymentParamsFromOrder(
@@ -286,24 +493,18 @@ function PaymentContent() {
 
       dispatch(
         handlePayment({
-          retrievePaymentIntent,
-          collectPaymentMethod,
-          confirmPaymentIntent,
+          retrievePaymentIntent: sdkRetrievePaymentIntent,
+          collectPaymentMethod: sdkCollectPaymentMethod,
+          confirmPaymentIntent: sdkConfirmPaymentIntent,
           paymentParams,
           processPayment: require("../utils/stripeTerminal").processPayment,
         })
       ).then((result: any) => {
+        if (!isMountedRef.current) return;
+
         setIsProcessing(false);
         if (result?.payload?.success) {
-          Alert.alert("Success", "Payment completed!", [
-            {
-              text: "OK",
-              onPress: () => {
-                dispatch(clearWorkingOrder());
-                router.back();
-              },
-            },
-          ]);
+          handlePaymentSuccess("Payment completed!");
         } else {
           Alert.alert(
             "Payment Failed",
@@ -315,24 +516,16 @@ function PaymentContent() {
   };
 
   const handleCompleteSimulatedPayment = () => {
-    if (!simulatedPaymentIntent) return;
+    if (!isMountedRef.current || !simulatedPaymentIntent) return;
 
     dispatch(
       completeSimulatedPayment({ simulatedPaymentIntent, selectedTestCard })
     ).then((result: any) => {
+      if (!isMountedRef.current) return;
+
       if (result?.payload?.success) {
-        Alert.alert(
-          "Success",
-          `Payment completed with ${selectedTestCard.name}!`,
-          [
-            {
-              text: "OK",
-              onPress: () => {
-                dispatch(clearWorkingOrder());
-                router.back();
-              },
-            },
-          ]
+        handlePaymentSuccess(
+          `Payment completed with ${selectedTestCard.name}!`
         );
       } else {
         Alert.alert(
@@ -344,14 +537,6 @@ function PaymentContent() {
       setIsProcessing(false);
     });
   };
-
-  const orderTotal = workingOrder.items.reduce((sum, item) => {
-    const modPrice = (item.modifications || []).reduce(
-      (modSum, mod) => modSum + mod.price / 100,
-      0
-    );
-    return sum + (item.price + modPrice) * item.quantity;
-  }, 0);
 
   return (
     <ScrollView
@@ -371,9 +556,11 @@ function PaymentContent() {
       {/* Connection Status */}
       <View className="bg-white p-4 rounded-lg mb-6 border border-gray-200">
         <Text className="text-lg font-semibold mb-2">Reader Status</Text>
-        {error ? (
+        {safeConnectionError ? (
           <>
-            <Text className="text-red-600 mb-2">Error: {error}</Text>
+            <Text className="text-red-600 mb-2">
+              Error: {safeConnectionError}
+            </Text>
             <TouchableOpacity
               onPress={handleTryAgain}
               className="bg-orange-500 p-2 rounded mb-2"
@@ -386,8 +573,8 @@ function PaymentContent() {
         )}
         <TouchableOpacity
           onPress={handleDiscoverReaders}
-          disabled={!sdkInitialized}
-          className={`p-2 rounded ${sdkInitialized ? "bg-blue-500" : "bg-gray-400"}`}
+          disabled={!safeSdkInitialized}
+          className={`p-2 rounded ${safeSdkInitialized ? "bg-blue-500" : "bg-gray-400"}`}
         >
           <Text className="text-white text-center">Discover Readers</Text>
         </TouchableOpacity>
@@ -432,10 +619,11 @@ function PaymentContent() {
             })}
           </View>
         )}
-        {connectedReader && (
+        {safeConnectedReader && (
           <View className="mt-3 p-2 bg-green-100 rounded border border-green-200">
             <Text className="text-sm text-green-800">
-              ✅ Connected to: {connectedReader.label || connectedReader.id}
+              ✅ Connected to:{" "}
+              {safeConnectedReader.label || safeConnectedReader.id}
             </Text>
           </View>
         )}
@@ -486,21 +674,46 @@ function PaymentContent() {
 
       {/* Payment Buttons */}
       {!simulatedPaymentIntent ? (
-        <TouchableOpacity
-          onPress={handlePaymentAction}
-          disabled={isProcessing || (Platform.OS !== "web" && !connectedReader)}
-          className={`p-4 rounded-lg ${
-            isProcessing || (Platform.OS !== "web" && !connectedReader)
-              ? "bg-gray-400"
-              : "bg-green-500"
-          }`}
-        >
-          <Text className="text-white text-center text-lg font-bold">
-            {isProcessing
-              ? "Processing..."
-              : `Charge $${orderTotal.toFixed(2)}`}
-          </Text>
-        </TouchableOpacity>
+        <>
+          <TouchableOpacity
+            onPress={handlePaymentAction}
+            disabled={
+              isProcessing || (Platform.OS !== "web" && !safeConnectedReader)
+            }
+            className={`p-4 rounded-lg mb-4 ${
+              isProcessing || (Platform.OS !== "web" && !safeConnectedReader)
+                ? "bg-gray-400"
+                : "bg-green-500"
+            }`}
+          >
+            <Text className="text-white text-center text-lg font-bold">
+              {isProcessing
+                ? "Processing..."
+                : `Charge $${orderTotal.toFixed(2)}`}
+            </Text>
+          </TouchableOpacity>
+
+          {/* Debug button to test payment completion flow */}
+          <TouchableOpacity
+            onPress={() => {
+              Alert.alert("Debug", "Simulating payment completion flow!", [
+                {
+                  text: "OK",
+                  onPress: () => {
+                    // Clear order BEFORE navigation to prevent hooks error
+                    dispatch(clearWorkingOrder());
+                    router.replace("/main/kiosk");
+                  },
+                },
+              ]);
+            }}
+            className="p-4 rounded-lg mb-4 bg-orange-500"
+          >
+            <Text className="text-white text-center text-lg font-bold">
+              🔧 Test Complete Payment Flow (Debug)
+            </Text>
+          </TouchableOpacity>
+        </>
       ) : (
         <TouchableOpacity
           onPress={handleCompleteSimulatedPayment}
