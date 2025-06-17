@@ -2,7 +2,7 @@ import { store } from "../redux/store";
 import { CustomerData, Modification, Order, OrderedItem } from "../interfaces";
 import { setOldOrders, addNewOrder } from "../redux/slices/orderSlice";
 import { supabase } from "../supabase/supabase";
-import { processPayment } from "./stripeTerminal";
+import { PaymentIntentParams, processPayment } from "./stripeTerminal";
 
 export async function fetchOrderObjects({
   status_id,
@@ -16,7 +16,7 @@ export async function fetchOrderObjects({
       .eq("location_id", location_id)
       .eq("status_id", status_id); //id for completed orders
 
-    if (error) {
+    if (error || !orders) {
       throw new Error("Error fetching order IDs: " + error?.message);
     }
 
@@ -89,11 +89,19 @@ async function getRawOrderData(orderIds: number[]) {
         order_id,
         comments,
         quantity,
-        menu_items (
+        menu_items (  
           item_id,
           name,
           price
+        ),
+        ordered_modifications (
+          modification_id,
+          modifications:menu_modifications (
+            modification,
+            price
+          )
         )
+
       `
       )
       .in("order_id", orderIds);
@@ -110,8 +118,12 @@ async function getRawOrderData(orderIds: number[]) {
         .from("ordered_modifications")
         .select(
           `
+          modification_id,
           ordered_item_id,
-          menu_modifications(*),
+          modifications:menu_modifications (
+            modification,
+            price
+          ),
           ordered_items!inner (
             order_id
           )
@@ -150,9 +162,9 @@ function formatOrderData({
           })
           .map((modification: any): Modification => {
             return {
-              modification_id: modification.menu_modifications.modification_id,
-              modification: modification.menu_modifications.name,
-              price: modification.menu_modifications.price,
+              modification_id: modification.modification_id,
+              modification: modification.modifications.modification,
+              price: modification.modifications.price,
             };
           });
 
@@ -179,7 +191,7 @@ function formatOrderData({
       time_placed: orderData.time_placed,
       time_requested: orderData.time_requested ?? 0,
       location_id: orderData.location_id,
-      order_status_id: orderData.order_status_id,
+      order_status_id: orderData.status_id,
       customer: customerData,
     } as Order;
   });
@@ -188,7 +200,7 @@ function formatOrderData({
 const testSupabaseConnection = async () => {
   try {
     const { data, error } = await supabase
-      .from("menu_items")
+      .from("your_table_name")
       .select("*")
       .limit(1);
 
@@ -205,42 +217,3 @@ const testSupabaseConnection = async () => {
   }
 };
 
-/*
-// Add this function to calculate payment amount from order
-export function createPaymentParamsFromOrder(
-  order: Order
-): PaymentIntentParams {
-  const totalAmount = calculateOrderTotal(order);
-  const amountInCents = Math.round(totalAmount * 100);
-
-  return {
-    amount: amountInCents,
-    currency: "usd",
-    customer_name: order.customer.name,
-    customer_email: order.customer.email,
-    metadata: {
-      order_id: order.order_id.toString(),
-      location_id: order.location_id.toString(),
-      customer_id: order.customer.customer_id.toString(),
-    },
-  };
-}
-export function calculateOrderTotal(order: Order): number {
-  // Calculate subtotal - summing item prices and modifications
-  const subtotal = order.items.reduce((sum, item) => {
-    const basePrice = item.price * item.quantity;
-    const modificationTotal = 
-      (item.modifications || []).reduce(
-        (modSum, mod) => modSum + mod.price/100, 
-        0
-      ) * item.quantity; // Apply mods to quantity
-
-    return sum + basePrice + modificationTotal;
-  }, 0);
-
-  const tax = subtotal * 0.06; // 6% tax
-  const total = subtotal + tax;
-
-  return total;
-}
-*/

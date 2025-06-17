@@ -113,7 +113,7 @@ export function OrderCard({ order }: OrderCardProps) {
       >
         <View>
           <Text className="text-lg text-white font-semibold flex-row justify-between items-center mb-2">
-            {capitalizeWords(order.customer.name)}
+            {(order.customer.name)}
           </Text>
           <View className="flex-row items-center">
             <Ionicons
@@ -185,7 +185,7 @@ export function OrderCard({ order }: OrderCardProps) {
                 <Text className="text-xs font-medium">{item.quantity}x</Text>
               </View>
               <Text className="font-medium flex-1">
-                {capitalizeWords(item.name)}
+                {(item.name)}
               </Text>
               <Text className="text-sm text-gray-600">
                 $
@@ -217,7 +217,7 @@ export function OrderCard({ order }: OrderCardProps) {
                 className="ml-6 mt-1 pl-2 border-l border-gray-200"
               >
                 <Text className="text-sm text-purple-700">
-                  {capitalizeWords(mod.modification)}
+                  {(mod.modification)}
                   {mod.price! > 0 && `  $${(mod.price! / 100).toFixed(2)}`}
                 </Text>
               </View>
