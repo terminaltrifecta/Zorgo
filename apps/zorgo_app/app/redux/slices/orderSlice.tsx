@@ -134,7 +134,7 @@ export const startSupabaseSubscriptionThunk = createAsyncThunk(
           "postgres_changes",
           {
             event: "INSERT",
-            schema: "public",
+            schema: "staging",
             table: "orders",
             filter: `location_id=eq.${selected_location}`,
           },

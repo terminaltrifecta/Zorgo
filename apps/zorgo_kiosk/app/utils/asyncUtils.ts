@@ -10,6 +10,7 @@ export async function fetchOrderObjects({
 }: any): Promise<Order[]> {
   try {
     const { data: orders, error } = await supabase
+      .schema("staging")
       .from("orders")
       .select("order_id")
       .eq("location_id", location_id)

@@ -10,12 +10,13 @@ export async function fetchOrderObjects({
 }: any): Promise<Order[]> {
   try {
     const { data: orders, error } = await supabase
+      .schema("staging")
       .from("orders")
       .select("order_id")
       .eq("location_id", location_id)
-      .eq("order_status_id", status_id); //id for completed orders
+      .eq("status_id", status_id); //id for completed orders
 
-    if (error || !orders) {
+    if (error) {
       throw new Error("Error fetching order IDs: " + error?.message);
     }
 
@@ -56,13 +57,14 @@ async function getRawOrderData(orderIds: number[]) {
   try {
     //fetches order data
     const { data: ordersData, error: ordersError } = await supabase
+      .schema("staging")
       .from("orders")
       .select(
         `
         order_id,
         time_placed,
         time_requested,
-        order_status_id,
+        status_id,
         location_id,
         customers (
           customer_id,
@@ -79,6 +81,7 @@ async function getRawOrderData(orderIds: number[]) {
 
     //fetches item data data
     const { data: orderedItemsData, error: orderedItemsError } = await supabase
+      .schema("staging")
       .from("ordered_items")
       .select(
         `
@@ -103,6 +106,7 @@ async function getRawOrderData(orderIds: number[]) {
     //fetches modification data
     const { data: modificationsData, error: modificationsError } =
       await supabase
+        .schema("staging")
         .from("ordered_modifications")
         .select(
           `
