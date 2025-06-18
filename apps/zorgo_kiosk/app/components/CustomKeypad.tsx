@@ -13,6 +13,7 @@ import Animated, {
   withSpring,
   withTiming,
 } from "react-native-reanimated";
+import { formatPhoneNumber } from "../utils/phone";
 
 const { width: screenWidth } = Dimensions.get("window");
 
@@ -24,19 +25,6 @@ interface CustomKeypadProps {
 }
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
-
-// Helper function to format phone number with underscores for missing digits
-const formatPhoneNumber = (digits: string): string => {
-  // Pad with underscores to show the full format
-  const padded = digits.padEnd(10, "_");
-
-  // Format as (XXX) XXX-XXXX
-  const areaCode = padded.slice(0, 3);
-  const exchange = padded.slice(3, 6);
-  const number = padded.slice(6, 10);
-
-  return `(${areaCode}) ${exchange}-${number}`;
-};
 
 export default function CustomKeypad({
   onKeyPress,

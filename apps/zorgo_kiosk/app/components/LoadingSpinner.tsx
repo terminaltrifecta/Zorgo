@@ -44,22 +44,3 @@ export default function LoadingSpinner({
     </Container>
   );
 }
-
-// Pre-configured spinner variants for common use cases
-export const KioskLoadingSpinner = (
-  props: Omit<LoadingSpinnerProps, "color" | "size">
-) => <LoadingSpinner {...props} size="large" color="#9333EA" />;
-
-export const PaymentLoadingSpinner = (
-  props: Omit<LoadingSpinnerProps, "color" | "text">
-) => <LoadingSpinner {...props} color="#9333EA" text="Processing payment..." />;
-
-export const ReaderDiscoverySpinner = (
-  props: Omit<LoadingSpinnerProps, "color" | "text">
-) => (
-  <LoadingSpinner
-    {...props}
-    color="#9333EA"
-    text="Discovering payment readers..."
-  />
-);

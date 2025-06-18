@@ -28,11 +28,7 @@ if (Platform.OS !== "web") {
 }
 
 interface UseStripeTerminalFlowReturn {
-  sdkInitialized: boolean;
-  connectedReader: any | null;
-  connectionError: string | null;
   connectionStatus: string;
-  discoveredReaders: any[];
   connectToReader: (reader: any) => void;
   restartFlow: () => void;
 }
@@ -52,7 +48,6 @@ export function useStripeTerminalFlow(
   const [connectionStatus, setConnectionStatus] = useState(
     Platform.OS === "web" ? "Web - no reader needed" : "Initializing"
   );
-  const [discoveredReaders, setDiscoveredReaders] = useState<any[]>([]);
   const hasAttemptedInit = useRef(false);
   const autoConnecting = useRef(false);
 
@@ -63,8 +58,6 @@ export function useStripeTerminalFlow(
     connectReader: sdkConnectReader,
   } = useStripeTerminalHook({
     onUpdateDiscoveredReaders: (readers: any[]) => {
-      setDiscoveredReaders(readers || []);
-
       // Auto-connect to the first reader if we have exactly one and none yet connected
       if (
         Platform.OS !== "web" &&
@@ -135,11 +128,7 @@ export function useStripeTerminalFlow(
     // Stop discovery after 7s automatically.
     setTimeout(() => {
       sdkCancelDiscovering();
-      if (discoveredReaders.length === 0) {
-        setConnectionStatus("No readers found");
-      } else {
-        setConnectionStatus("Discovery complete");
-      }
+      setConnectionStatus("Discovery complete");
     }, 7000);
   }, [sdkInitialized, dispatch]);
 
@@ -181,11 +170,7 @@ export function useStripeTerminalFlow(
   };
 
   return {
-    sdkInitialized,
-    connectedReader,
-    connectionError,
     connectionStatus,
-    discoveredReaders,
     connectToReader,
     restartFlow,
   };

@@ -15,6 +15,8 @@ import {
   completeSimulatedPayment,
   createConnectionToken,
   selectOrderTotal,
+  selectConnectedReader,
+  selectConnectionError,
 } from "../redux/slices/salesSlice";
 import { useRouter } from "expo-router";
 import { useStripeTerminalFlow } from "../hooks/useStripeTerminalFlow";
@@ -80,15 +82,12 @@ function PaymentContent() {
   );
 
   // Stripe Terminal flow (encapsulated)
-  const {
-    sdkInitialized,
-    connectedReader,
-    connectionError,
-    connectionStatus,
-    discoveredReaders,
-    connectToReader,
-    restartFlow,
-  } = useStripeTerminalFlow(selectedLocation?.location_id);
+  const { connectionStatus, connectToReader, restartFlow } =
+    useStripeTerminalFlow(selectedLocation?.location_id);
+
+  // Get state directly from Redux
+  const connectedReader = useAppSelector(selectConnectedReader);
+  const connectionError = useAppSelector(selectConnectionError);
 
   // Stripe methods for payment collection
   const {
@@ -103,17 +102,11 @@ function PaymentContent() {
   const orderTotal = useAppSelector(selectOrderTotal);
 
   // Local state
-  const [connectionStatusUI, setConnectionStatusUI] = useState<string>("");
   const [isProcessing, setIsProcessing] = useState(false);
   const [selectedTestCard, setSelectedTestCard] = useState(TEST_CARDS[0]);
   const [simulatedPaymentIntent, setSimulatedPaymentIntent] = useState<
     any | null
   >(null);
-
-  // track connection status from hook
-  useEffect(() => {
-    setConnectionStatusUI(connectionStatus);
-  }, [connectionStatus]);
 
   // Cleanup function to handle successful payment completion
   const handlePaymentSuccess = (message: string) => {
@@ -228,8 +221,6 @@ function PaymentContent() {
     });
   };
 
-  const handleConnectToReader = connectToReader;
-
   return (
     <ScrollView
       className="flex-1 bg-gray-50"
@@ -248,7 +239,7 @@ function PaymentContent() {
       {/* Connection Status */}
       <View className="bg-white p-4 rounded-lg mb-6 border border-gray-200">
         <Text className="text-lg font-semibold mb-2">Reader Status</Text>
-        {connectionStatusUI === "Error" || connectionError ? (
+        {connectionStatus === "Error" || connectionError ? (
           <>
             <Text className="text-red-600 mb-2">Error</Text>
             <TouchableOpacity
@@ -259,7 +250,7 @@ function PaymentContent() {
             </TouchableOpacity>
           </>
         ) : (
-          <Text className="text-gray-700 mb-2">{connectionStatusUI}</Text>
+          <Text className="text-gray-700 mb-2">{connectionStatus}</Text>
         )}
         {/* Reader discovery UI hidden for production readiness */}
         {connectedReader && (

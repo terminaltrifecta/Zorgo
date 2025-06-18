@@ -17,6 +17,8 @@ import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import ItemCustomizationModal from "../components/ItemCustomizationModal";
 import ConfirmationModal from "../components/ConfirmationModal";
+import { formatPhoneDisplay } from "../utils/phone";
+import { validateCustomer } from "../utils/validation";
 
 // Redux Imports
 import { useAppSelector, useAppDispatch } from "../redux/store";
@@ -136,11 +138,7 @@ export default function CheckoutPage() {
     phone: customer.phone_number?.trim(),
   });
 
-  const isCustomerInfoValid =
-    customer.first_name?.trim() &&
-    customer.last_name?.trim() &&
-    customer.phone_number &&
-    String(customer.phone_number).trim();
+  const isCustomerInfoValid = validateCustomer(customer);
 
   const handlePayment = () => {
     if (!isCustomerInfoValid) {
@@ -457,10 +455,7 @@ export default function CheckoutPage() {
                     </Text>
                     <Text className="text-gray-600">
                       {customer.phone_number &&
-                        String(customer.phone_number).replace(
-                          /(\d{3})(\d{3})(\d{4})/,
-                          "($1) $2-$3"
-                        )}
+                        formatPhoneDisplay(customer.phone_number)}
                     </Text>
                   </View>
                   <View className="w-10 h-10 bg-green-100 rounded-full items-center justify-center">
