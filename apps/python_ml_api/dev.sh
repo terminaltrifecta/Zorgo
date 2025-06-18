@@ -1,18 +1,9 @@
 #!/bin/bash
 # apps/python_ml_api/dev.sh
-
-# Get the directory of the script
-SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" &> /dev/null && pwd )"
-
-# Activate virtual environment
-if [ -d "$SCRIPT_DIR/.venv" ]; then
-  echo "Activating virtual environment..."
-  source "$SCRIPT_DIR/.venv/bin/activate"
-else
-  echo "Error: Virtual environment .venv not found in $SCRIPT_DIR."
-  echo "Please create it first: python3 -m venv .venv && source .venv/bin/activate && pip install -r requirements.txt"
-  exit 1
-fi
+aidenalazo@fedora:~/Documents/GitHub/Zorgo/apps/python_ml_api$ uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+INFO:     Will watch for changes in these directories: ['/home/aidenalazo/Documents/GitHub/Zorgo/apps/python_ml_api']
+INFO:     Uvicorn running on http://0.0.0.0:8000 (Press CTRL+C to quit)
+INFO:     Started reloader process [722984] using StatReload
 
 # Run Uvicorn
 echo "Starting Python ML API server on port 8000..."
