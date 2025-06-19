@@ -21,7 +21,7 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet";
 import { Menu, LogOut, UserCircle, LogIn } from "lucide-react";
-import useAuthStore from "@/stores/authStore";
+import useAuthStore from "@/stores/auth-store";
 import { signInWithGoogle, signOut } from "@/lib/auth";
 
 export default function Navbar() {
@@ -139,14 +139,14 @@ export default function Navbar() {
   };
 
   return (
-    <NavigationMenu className="bg-white sticky top-0 justify-between w-full flex p-2 md:px-4 md:py-2">
+    <NavigationMenu className="bg-white sticky top-0 justify-between w-full flex p-2 md:px-4 md:py-2 z-50">
       <NavigationMenuList>
         <NavigationMenuItem>
           <Button
             onClick={() => handleClick("/")}
             variant="ghost"
             size="xl"
-            className="text-2xl font-bold text-purple-600 hover:text-purple-700"
+            className="text-2xl font-bold text-purple-600"
           >
             Zorgo
           </Button>

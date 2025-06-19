@@ -1,17 +1,11 @@
-import { useEffect } from 'react';
-import { useRouter } from 'next/navigation';
-import useAuthStore from '@/stores/authStore';
+import { useEffect } from "react";
+import { useRouter } from "next/navigation";
+import useAuthStore from "@/stores/auth-store";
 
 export function useAuth(requireAuth: boolean = false) {
   const router = useRouter();
-  const { 
-    session, 
-    user, 
-    franchiseInfo, 
-    loading, 
-    error, 
-    isInitialized 
-  } = useAuthStore();
+  const { session, user, franchiseInfo, loading, error, isInitialized } =
+    useAuthStore();
 
   const isAuthenticated = !!session && !!user;
   const isReady = isInitialized && !loading;
@@ -19,7 +13,7 @@ export function useAuth(requireAuth: boolean = false) {
   useEffect(() => {
     // Redirect to login if authentication is required but user is not authenticated
     if (requireAuth && isReady && !isAuthenticated) {
-      router.push('/auth/login');
+      router.push("/auth/login");
     }
   }, [requireAuth, isReady, isAuthenticated, router]);
 
@@ -30,6 +24,6 @@ export function useAuth(requireAuth: boolean = false) {
     isAuthenticated,
     isLoading: loading || !isInitialized,
     error,
-    isReady
+    isReady,
   };
-} 
+}

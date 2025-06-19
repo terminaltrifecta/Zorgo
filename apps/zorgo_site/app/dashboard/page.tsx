@@ -12,24 +12,38 @@ import { LocationComparisonChart } from "@/components/dashboard/location-compari
 import useDashboardStore from "@/stores/dashboard-store";
 import { useAuth } from "@/hooks/use-auth";
 import { Loader2 } from "lucide-react";
+import Sidebar from "@/components/sidebar";
 
 export default function Dashboard() {
   const [mounted, setMounted] = useState(false);
-  
+
   // Authentication guard
-  const { isAuthenticated, isLoading: authLoading, user, franchiseInfo, isReady } = useAuth(true);
-  
+  const {
+    isAuthenticated,
+    isLoading: authLoading,
+    user,
+    franchiseInfo,
+    isReady,
+  } = useAuth(true);
+
   // Get data directly from store
-  const performanceData = useDashboardStore(state => state.performanceData);
-  const activeTab = useDashboardStore(state => state.activeTab);
-  const error = useDashboardStore(state => state.error);
-  const setTab = useDashboardStore(state => state.setTab);
-  const init = useDashboardStore(state => state.init);
+  const performanceData = useDashboardStore((state) => state.performanceData);
+  const activeTab = useDashboardStore((state) => state.activeTab);
+  const error = useDashboardStore((state) => state.error);
+  const setTab = useDashboardStore((state) => state.setTab);
+  const init = useDashboardStore((state) => state.init);
 
   // Calculate KPI data only after mounted
-  const totalSales = mounted ? performanceData.reduce((sum, item) => sum + (item?.revenue || 0), 0) : 0;
-  const totalItems = mounted ? performanceData.reduce((sum, item) => sum + (item?.quantity || 0), 0) : 0;
-  const averageOrderValue = mounted && totalItems > 0 ? Math.round((totalSales / totalItems) * 100) / 100 : 0;
+  const totalSales = mounted
+    ? performanceData.reduce((sum, item) => sum + (item?.revenue || 0), 0)
+    : 0;
+  const totalItems = mounted
+    ? performanceData.reduce((sum, item) => sum + (item?.quantity || 0), 0)
+    : 0;
+  const averageOrderValue =
+    mounted && totalItems > 0
+      ? Math.round((totalSales / totalItems) * 100) / 100
+      : 0;
 
   // Initialize dashboard on mount with user's franchise
   useEffect(() => {
@@ -41,7 +55,7 @@ export default function Dashboard() {
 
   // Handle tab change
   const handleTabChange = (value: string) => {
-    setTab(value as 'sales' | 'items');
+    setTab(value as "sales" | "items");
   };
 
   // Show loading spinner while auth is loading or not ready
@@ -50,7 +64,9 @@ export default function Dashboard() {
       <div className="min-h-screen flex items-center justify-center">
         <div className="text-center">
           <Loader2 className="h-8 w-8 animate-spin mx-auto mb-4" />
-          <p className="text-muted-foreground">Initializing authentication...</p>
+          <p className="text-muted-foreground">
+            Initializing authentication...
+          </p>
         </div>
       </div>
     );
@@ -74,77 +90,96 @@ export default function Dashboard() {
       <div className="min-h-screen flex items-center justify-center">
         <div className="text-center">
           <Loader2 className="h-8 w-8 animate-spin mx-auto mb-4" />
-          <p className="text-muted-foreground">Loading franchise information...</p>
+          <p className="text-muted-foreground">
+            Loading franchise information...
+          </p>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="flex min-h-screen w-full flex-col bg-background">
-      <DashboardHeader mounted={mounted} />
+    <Sidebar>
+      <div className="flex min-h-screen w-full flex-col bg-background">
+        <DashboardHeader mounted={mounted} />
 
-      <main className="flex-1 space-y-6 p-6">
-        <WelcomeBanner 
-          franchiseInfo={franchiseInfo} 
-          userName={user?.user_metadata?.full_name || user?.email}
-        />
-
-        {mounted && error && (
-          <div className="bg-destructive/15 text-destructive p-4 rounded-lg">
-            <p className="font-medium">Error loading dashboard data</p>
-            <p className="text-sm">{error}</p>
-          </div>
-        )}
-
-        {mounted ? (
-          <KPICards
-            totalSales={totalSales}
-            averageOrderValue={averageOrderValue}
-            totalItems={totalItems}
+        <main className="flex-1 space-y-6 p-6">
+          <WelcomeBanner
+            franchiseInfo={franchiseInfo}
+            userName={user?.user_metadata?.full_name || user?.email}
           />
-        ) : (
-          <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-4">
-            {[...Array(4)].map((_, i) => (
-              <div key={i} className="h-[120px] bg-muted animate-pulse rounded-lg"></div>
-            ))}
-          </div>
-        )}
 
-        <Tabs value={mounted ? activeTab : "sales"} onValueChange={handleTabChange} className="space-y-4">
-          <TabsList>
-            <TabsTrigger value="sales" disabled={!mounted}>Sales Overview</TabsTrigger>
-            <TabsTrigger value="items" disabled={!mounted}>Top Items</TabsTrigger>
-            <TabsTrigger value="comparison" disabled={!mounted}>Comparison</TabsTrigger>
-          </TabsList>
-
-          <TabsContent value="sales" className="space-y-4">
-            <SalesQuantityChart mounted={mounted} />
-
-            <div className="grid gap-4 md:grid-cols-2">
-              <RevenueChart mounted={mounted} />
-              <QuantityRevenueChart mounted={mounted} />
+          {mounted && error && (
+            <div className="bg-destructive/15 text-destructive p-4 rounded-lg">
+              <p className="font-medium">Error loading dashboard data</p>
+              <p className="text-sm">{error}</p>
             </div>
-          </TabsContent>
+          )}
 
-          <TabsContent value="items" className="space-y-4">
-            {mounted ? (
-              <div className="h-[400px] flex items-center justify-center border-2 border-dashed border-gray-300 rounded-lg">
-                <div className="text-center">
-                  <h3 className="text-lg font-medium text-gray-900">Top Selling Items</h3>
-                  <p className="text-gray-500">This feature is coming soon</p>
-                </div>
+          {mounted ? (
+            <KPICards
+              totalSales={totalSales}
+              averageOrderValue={averageOrderValue}
+              totalItems={totalItems}
+            />
+          ) : (
+            <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-4">
+              {[...Array(4)].map((_, i) => (
+                <div
+                  key={i}
+                  className="h-[120px] bg-muted animate-pulse rounded-lg"
+                ></div>
+              ))}
+            </div>
+          )}
+
+          <Tabs
+            value={mounted ? activeTab : "sales"}
+            onValueChange={handleTabChange}
+            className="space-y-4"
+          >
+            <TabsList>
+              <TabsTrigger value="sales" disabled={!mounted}>
+                Sales Overview
+              </TabsTrigger>
+              <TabsTrigger value="items" disabled={!mounted}>
+                Top Items
+              </TabsTrigger>
+              <TabsTrigger value="comparison" disabled={!mounted}>
+                Comparison
+              </TabsTrigger>
+            </TabsList>
+
+            <TabsContent value="sales" className="space-y-4">
+              <SalesQuantityChart mounted={mounted} />
+
+              <div className="grid gap-4 md:grid-cols-2">
+                <RevenueChart mounted={mounted} />
+                <QuantityRevenueChart mounted={mounted} />
               </div>
-            ) : (
-              <div className="h-[400px] bg-muted animate-pulse rounded-lg"></div>
-            )}
-          </TabsContent>
+            </TabsContent>
 
-          <TabsContent value="comparison" className="space-y-4">
-            <LocationComparisonChart mounted={mounted} />
-          </TabsContent>
-        </Tabs>
-      </main>
-    </div>
+            <TabsContent value="items" className="space-y-4">
+              {mounted ? (
+                <div className="h-[400px] flex items-center justify-center border-2 border-dashed border-gray-300 rounded-lg">
+                  <div className="text-center">
+                    <h3 className="text-lg font-medium text-gray-900">
+                      Top Selling Items
+                    </h3>
+                    <p className="text-gray-500">This feature is coming soon</p>
+                  </div>
+                </div>
+              ) : (
+                <div className="h-[400px] bg-muted animate-pulse rounded-lg"></div>
+              )}
+            </TabsContent>
+
+            <TabsContent value="comparison" className="space-y-4">
+              <LocationComparisonChart mounted={mounted} />
+            </TabsContent>
+          </Tabs>
+        </main>
+      </div>
+    </Sidebar>
   );
 }

@@ -1,8 +1,8 @@
-'use client';
+"use client";
 
-import { useEffect } from 'react';
-import { useRouter } from 'next/navigation';
-import useAuthStore from '@/stores/authStore';
+import { useEffect } from "react";
+import { useRouter } from "next/navigation";
+import useAuthStore from "@/stores/auth-store";
 
 export default function AuthCallbackPage() {
   const router = useRouter();
@@ -16,17 +16,24 @@ export default function AuthCallbackPage() {
     if (isInitialized && !loading) {
       if (session) {
         // this just takes the person to the dashboard after they login
-        router.replace('/dashboard'); 
+        router.replace("/dashboard");
       } else {
         // User is not logged in, will redirect home
-        router.replace('/'); 
+        router.replace("/");
       }
     }
   }, [session, loading, isInitialized, router]);
 
   return (
-    <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100vh' }}>
+    <div
+      style={{
+        display: "flex",
+        justifyContent: "center",
+        alignItems: "center",
+        height: "100vh",
+      }}
+    >
       <p>Loading, please wait...</p>
     </div>
   );
-} 
+}

@@ -9,13 +9,15 @@ import useDashboardStore from "@/stores/dashboard-store";
 
 export function DashboardHeader({ mounted }: { mounted: boolean }) {
   // Get data directly from store
-  const timeRange = useDashboardStore(state => state.timeRange);
-  const selectedLocationId = useDashboardStore(state => state.selectedLocationId);
-  const locations = useDashboardStore(state => state.locations);
-  const loading = useDashboardStore(state => state.loading);
-  const performanceData = useDashboardStore(state => state.performanceData);
-  const setTimeRange = useDashboardStore(state => state.setTimeRange);
-  const setLocation = useDashboardStore(state => state.setLocation);
+  const timeRange = useDashboardStore((state) => state.timeRange);
+  const selectedLocationId = useDashboardStore(
+    (state) => state.selectedLocationId
+  );
+  const locations = useDashboardStore((state) => state.locations);
+  const loading = useDashboardStore((state) => state.loading);
+  const performanceData = useDashboardStore((state) => state.performanceData);
+  const setTimeRange = useDashboardStore((state) => state.setTimeRange);
+  const setLocation = useDashboardStore((state) => state.setLocation);
 
   const hasData = performanceData.length > 0;
 
@@ -28,12 +30,13 @@ export function DashboardHeader({ mounted }: { mounted: boolean }) {
     }
   };
 
-  const selectedLocationName = selectedLocationId 
-    ? locations.find(loc => loc.location_id === selectedLocationId)?.location_name || "Unknown Location"
+  const selectedLocationName = selectedLocationId
+    ? locations.find((loc) => loc.location_id === selectedLocationId)
+        ?.location_name || "Unknown Location"
     : "All Locations";
 
   return (
-    <header className="sticky top-16 z-10 flex h-16 items-center gap-4 border-b bg-background px-6">
+    <header className="sticky top-0 z-0 flex h-16 items-center gap-4 border-b bg-background px-6">
       <h1 className="text-xl font-semibold">Restaurant Sales Dashboard</h1>
       {mounted && !loading && (
         <div className="text-sm text-muted-foreground">
@@ -51,25 +54,37 @@ export function DashboardHeader({ mounted }: { mounted: boolean }) {
         </div>
       )}
       <div className="ml-auto flex items-center gap-4">
-        <Select 
-          value={mounted ? (selectedLocationId?.toString() || "all") : "all"} 
+        <Select
+          value={mounted ? selectedLocationId?.toString() || "all" : "all"}
           onValueChange={handleLocationChange}
           disabled={!mounted || loading}
         >
           <SelectTrigger className="w-[200px]">
-            <SelectValue placeholder={!mounted || loading ? "Loading locations..." : "Select location"} />
+            <SelectValue
+              placeholder={
+                !mounted || loading ? "Loading locations..." : "Select location"
+              }
+            />
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="all">All Locations</SelectItem>
-            {mounted && locations.map((location) => (
-              <SelectItem key={location.location_id} value={location.location_id.toString()}>
-                {location.location_name}
-              </SelectItem>
-            ))}
+            {mounted &&
+              locations.map((location) => (
+                <SelectItem
+                  key={location.location_id}
+                  value={location.location_id.toString()}
+                >
+                  {location.location_name}
+                </SelectItem>
+              ))}
           </SelectContent>
         </Select>
-        
-        <Select value={mounted ? timeRange : "year"} onValueChange={setTimeRange} disabled={!mounted}>
+
+        <Select
+          value={mounted ? timeRange : "year"}
+          onValueChange={setTimeRange}
+          disabled={!mounted}
+        >
           <SelectTrigger className="w-[180px]">
             <SelectValue placeholder="Select time range" />
           </SelectTrigger>
@@ -83,4 +98,4 @@ export function DashboardHeader({ mounted }: { mounted: boolean }) {
       </div>
     </header>
   );
-} 
+}

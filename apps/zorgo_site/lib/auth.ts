@@ -1,5 +1,5 @@
 import { supabase } from "./supabase";
-import useAuthStore from "@/stores/authStore";
+import useAuthStore from "@/stores/auth-store";
 
 /**
  * Initiates the Google OAuth sign-in process.
