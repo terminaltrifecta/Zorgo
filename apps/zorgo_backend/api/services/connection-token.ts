@@ -101,7 +101,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     console.error("Full error:", error);
 
     res.status(500).json({
-      error: "Failed to create connection token",
+      error: "Failed to create connection token" + error.message,
       details:
         process.env.NODE_ENV === "development" ? error.message : undefined,
     });
