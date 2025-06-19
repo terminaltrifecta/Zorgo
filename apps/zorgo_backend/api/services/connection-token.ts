@@ -1,5 +1,7 @@
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 import Stripe from "stripe";
+import { getStripeAccountIdForLocation } from "../../lib/zorgo/location";
+import { supabase } from "../../lib/zorgo/supabaseClient";
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);
 
