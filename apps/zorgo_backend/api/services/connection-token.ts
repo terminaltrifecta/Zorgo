@@ -25,10 +25,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method !== "POST") return res.status(405).end();
 
   try {
-    const { locationId, forSimulatedReader } = req.body;
+    const { locationId } = req.body;
 
     console.log("🔗 Connection token request for locationId:", locationId);
-    console.log("🤖 For simulated reader:", forSimulatedReader);
 
     if (!locationId) {
       console.log("❌ Missing locationId in connection token request");
@@ -91,7 +90,6 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       ...(process.env.NODE_ENV === "development" && {
         debug: {
           locationId,
-          forSimulatedReader,
           tokenPreview: connectionToken.secret.substring(0, 20) + "...",
         },
       }),
@@ -101,7 +99,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     console.error("Full error:", error);
 
     res.status(500).json({
-      error: "Failed to create connection token" + error.message,
+      error: "Failed to create connection token:" + error.message,
       details:
         process.env.NODE_ENV === "development" ? error.message : undefined,
     });
