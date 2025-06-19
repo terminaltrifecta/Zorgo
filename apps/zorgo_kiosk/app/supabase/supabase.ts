@@ -12,3 +12,5 @@ let supabaseOptions: SupabaseClientOptions<"public"> = {
 };
 
 export const supabase = createClient(supabaseUrl, publicKey, supabaseOptions);
+
+export default { supabase };

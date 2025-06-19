@@ -15,7 +15,13 @@
     },
     "assetBundlePatterns": ["**/*"],
     "ios": {
-      "supportsTablet": true
+      "bundleIdentifier": "com.zorgo.kiosk",
+      "supportsTablet": true,
+      "infoPlist": {
+        "NSBluetoothAlwaysUsageDescription": "This app uses Bluetooth to connect to payment card readers",
+        "NSBluetoothPeripheralUsageDescription": "This app uses Bluetooth to connect to payment card readers",
+        "UIBackgroundModes": ["bluetooth-central"]
+      }
     },
     "android": {
       "package": "com.anonymous.ZorgoKiosk",
@@ -37,6 +43,9 @@
         "projectId": "174848ea-441b-461b-9bd0-50f9e1339c61"
       }
     },
-    "owner": "kcjayd69"
+    "owner": "kcjayd69",
+    "developmentClient": {
+      "silentLaunch": false
+    }
   }
 }

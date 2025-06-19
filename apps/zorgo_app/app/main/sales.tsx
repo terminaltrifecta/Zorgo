@@ -14,10 +14,22 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { GestureHandlerRootView, FlatList } from "react-native-gesture-handler";
 import { useAppSelector, useAppDispatch } from "../redux/store";
 import { RootState } from "../redux/store";
-import { MenuItemData, OrderedItem, Modification } from "../interfaces";
-import { addItem, removeItem, setOrderName } from "../redux/slices/salesSlice";
+import {
+  MenuItemData,
+  OrderedItem,
+  Modification,
+  ModificationData,
+} from "../interfaces";
+import {
+  addItem,
+  removeItem,
+  selectOrderReadiness,
+  startItemCustomization,
+  clearItemCustomization,
+} from "../redux/slices/salesSlice";
 import POSItemCard from "../components/POSItemCard";
 import ItemCustomizationModal from "../components/ItemCustomizationModal";
+import CustomerInfoForm from "../components/CustomerInfoForm";
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 
@@ -116,13 +128,23 @@ const MenuScreen = () => {
   */
   const getAvailableMods = useCallback(
     (item: MenuItemData | OrderedItem) => {
-      const category = item.category_id;
+      // For MenuItemData, use category_id; for OrderedItem, find the original menu item
+      let categoryId: number;
+      if ("category_id" in item) {
+        categoryId = item.category_id;
+      } else {
+        // For OrderedItem, find the original menu item to get category_id
+        const menuItem = MenuItems.find((m) => m.item_id === item.item_id);
+        categoryId = menuItem?.category_id || 0;
+      }
+
+      // Filter modifications by category_id (ModificationData has category_id)
       const availableMods = modifications.filter(
-        (mod) => mod.category_id === category
+        (mod: ModificationData) => mod.category_id === categoryId
       );
       return availableMods;
     },
-    [modifications]
+    [modifications, MenuItems]
   );
 
   const openModalForEdit = useCallback(
@@ -162,14 +184,19 @@ const MenuScreen = () => {
   );
 
   // Handle navigation to payment screen
+  const orderReadiness = useAppSelector(selectOrderReadiness);
+
   const handleCheckout = () => {
     if (cartItems.length === 0) {
       Alert.alert("Error", "Cannot checkout with an empty cart");
       return;
     }
 
-    if (!workingOrder.name?.trim()) {
-      Alert.alert("Error", "Please enter a customer name before checkout");
+    if (!orderReadiness.isReady) {
+      Alert.alert(
+        "Error",
+        "Please complete all customer information before checkout"
+      );
       return;
     }
 
@@ -211,15 +238,9 @@ const MenuScreen = () => {
 
           {/* Cart */}
           <View className="w-80 bg-white border-l border-gray-200">
-            {/* Order Name Input */}
-            <View className="bg-white border-2 border-purple-500 rounded-xl shadow-sm m-4">
-              <TextInput
-                onChangeText={(text) => dispatch(setOrderName(text))}
-                value={workingOrder.name}
-                placeholder="Order Name or Customer"
-                placeholderTextColor="#a78bfa"
-                className="w-full p-3 text-base text-purple-700"
-              />
+            {/* Customer Information Form */}
+            <View className="m-4">
+              <CustomerInfoForm />
             </View>
 
             <View className="h-px bg-purple-200 mx-4" />

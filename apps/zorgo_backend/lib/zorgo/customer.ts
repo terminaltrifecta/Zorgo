@@ -10,8 +10,8 @@ export async function getCustomer(
   supabase: SupabaseClient,
   firstName: string,
   lastName: string,
-  phone: string,
-  email?: string
+  email: string,
+  phone: string
 ): Promise<CustomerData> {
   let customerData: CustomerData | null = null;
   console.log("Get customer has been called", phone);
@@ -61,7 +61,7 @@ export async function getCustomer(
     return customerData;
   }
 
-  console.log("Customer not found by email or phone, creating new customer");
+  console.log("Customer not found or error occurred, creating new customer");
 
   try {
     const { data: newCustomerData, error: newCustomerError } = await supabase

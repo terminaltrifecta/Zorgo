@@ -12,10 +12,7 @@ export async function createTemporaryOrder(
   cart: OrderedItemData[],
   locationId: number,
   timeRequested: number,
-  promotionId?: number,
-  firstName?: string,
-  lastName?: string,
-  phone?: string
+  promotionId?: number
 ): Promise<number> {
   try {
     const { data, error } = await supabase
@@ -26,9 +23,6 @@ export async function createTemporaryOrder(
           location_id: locationId,
           time_requested: timeRequested,
           promotion_id: promotionId,
-          first_name: firstName || null,
-          last_name: lastName || null,
-          phone: phone || null,
         },
       ])
       .select("temporary_order_id")

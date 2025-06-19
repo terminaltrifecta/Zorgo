@@ -48,19 +48,8 @@ export async function createPaymentIntent(
         location_id: locationId,
         payment_type: paymentType,
       },
+      automatic_payment_methods: { enabled: true },
     };
-
-    // Configure payment methods based on payment type
-    if (paymentType.toUpperCase() === "POS") {
-      // For Terminal/POS payments, only allow card_present
-      paymentIntentParams.payment_method_types = ["card_present"];
-      paymentIntentParams.capture_method = "manual"; // Manual capture for Terminal
-    } else {
-      // For online payments, use automatic payment methods but disable redirects
-      paymentIntentParams.automatic_payment_methods = {
-        enabled: true,
-      };
-    }
 
     if (applicationFeeAmount > 0) {
       paymentIntentParams.application_fee_amount = applicationFeeAmount;

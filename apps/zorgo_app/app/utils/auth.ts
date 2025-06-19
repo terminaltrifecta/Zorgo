@@ -33,7 +33,7 @@ export const handleGoogleLogin = async () => {
       }
       return null;
     } else {
-      const redirectUrl = "com.anonymous.ZorgoApplication://";
+      const redirectUrl = "zorgoapplication://main/orders";
 
       const { data, error } = await supabase.auth.signInWithOAuth({
         provider: "google",
@@ -153,9 +153,12 @@ export const useAuthDeepLinking = () => {
   useEffect(() => {
     const handleDeepLink = async (event: { url: string }) => {
       const url = new URL(event.url);
-      if (url.pathname === "/tabs") {
-        // Changed to /callback to match the route
-        // Handle session refresh when returning to app
+      if (
+        url.pathname === "/main/orders" ||
+        url.searchParams.has("access_token")
+      ) {
+        // Handle auth callback for the main/orders route
+        console.log("Deep link received for auth:", event.url);
         await fetchUserForDeepLink(); // Use the local reference
       }
     };
