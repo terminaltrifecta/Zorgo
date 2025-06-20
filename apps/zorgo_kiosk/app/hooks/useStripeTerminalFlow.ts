@@ -112,8 +112,17 @@ export function useStripeTerminalFlow(
   const hasAttemptedDiscovery = useRef(false);
   useEffect(() => {
     if (Platform.OS === "web") return;
-    if (!sdkInitialized || hasAttemptedDiscovery.current || connectedReader)
+
+    // Only start discovery AFTER we've actively attempted an SDK init **in this mount**
+    if (
+      !sdkInitialized || // SDK not ready yet
+      hasAttemptedDiscovery.current || // Already tried in this mount
+      connectedReader || // Already connected
+      !hasAttemptedInit.current // Haven't triggered init in this mount yet
+    ) {
       return;
+    }
+
     hasAttemptedDiscovery.current = true;
 
     setConnectionStatus("Discovering readers…");
@@ -121,23 +130,27 @@ export function useStripeTerminalFlow(
       discoverReaders({
         discoverReaders: sdkDiscoverReaders,
         cancelDiscovering: sdkCancelDiscovering,
-        discoveryConfig: { discoveryMethod: "bluetoothScan", simulated: true },
+        discoveryConfig: { discoveryMethod: "bluetoothScan", simulated: false },
       })
     );
 
-    // Stop discovery after 7s automatically.
-    setTimeout(() => {
+    // Stop discovery after 7 seconds automatically
+    const timeout = setTimeout(() => {
       sdkCancelDiscovering();
       setConnectionStatus("Discovery complete");
     }, 7000);
-  }, [sdkInitialized, dispatch]);
+
+    return () => clearTimeout(timeout);
+  }, [sdkInitialized, connectedReader, dispatch]);
 
   /* --- CONNECT QUICK HELPER --- */
   const connectToReader = (reader: any) => {
     if (Platform.OS === "web" || !reader) return;
-    const locationId = reader.simulated
-      ? "tml_GDvTkABtlNi9XW"
-      : String(selectedLocationId || "");
+    const locationId = "tml_GFFsBwGGEQlRyn";
+
+    // reader.simulated
+    //   ? "tml_GDlVjQYhphdHEo"
+    //   : String(selectedLocationId || "");
 
     setConnectionStatus("Connecting…");
     dispatch(

@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useRef } from "react";
+import React, { useState, useRef, useEffect } from "react";
 import {
   View,
   Text,
@@ -12,7 +12,6 @@ import { createPaymentParamsFromOrder } from "../utils/asyncUtils";
 import {
   clearWorkingOrder,
   handlePayment,
-  completeSimulatedPayment,
   createConnectionToken,
   selectOrderTotal,
   selectConnectedReader,
@@ -38,7 +37,6 @@ let useStripeTerminalLight: any = () => ({
   retrievePaymentIntent: async () => ({ error: "web" }),
   collectPaymentMethod: async () => ({ error: "web" }),
   confirmPaymentIntent: async () => ({ error: "web" }),
-  setSimulatedCard: async () => ({ error: "web" }),
 });
 
 if (Platform.OS !== "web") {
@@ -46,30 +44,6 @@ if (Platform.OS !== "web") {
   useStripeTerminalLight =
     require("@stripe/stripe-terminal-react-native").useStripeTerminal;
 }
-
-const TEST_CARDS = [
-  { number: "4242424242424242", name: "Visa Success", method: "visa" },
-  {
-    number: "4000000000000002",
-    name: "Card Declined",
-    method: "charge_declined",
-  },
-  {
-    number: "4000000000009995",
-    name: "Insufficient Funds",
-    method: "charge_declined_insufficient_funds",
-  },
-  {
-    number: "4000000000000069",
-    name: "Expired Card",
-    method: "charge_declined_expired_card",
-  },
-  {
-    number: "4000000000000119",
-    name: "Processing Error",
-    method: "charge_declined_processing_error",
-  },
-];
 
 function PaymentContent() {
   const dispatch = useAppDispatch();
@@ -82,8 +56,9 @@ function PaymentContent() {
   );
 
   // Stripe Terminal flow (encapsulated)
-  const { connectionStatus, connectToReader, restartFlow } =
-    useStripeTerminalFlow(selectedLocation?.location_id);
+  const { connectionStatus, restartFlow } = useStripeTerminalFlow(
+    selectedLocation?.location_id
+  );
 
   // Get state directly from Redux
   const connectedReader = useAppSelector(selectConnectedReader);
@@ -94,7 +69,6 @@ function PaymentContent() {
     retrievePaymentIntent: sdkRetrievePaymentIntent,
     collectPaymentMethod: sdkCollectPaymentMethod,
     confirmPaymentIntent: sdkConfirmPaymentIntent,
-    setSimulatedCard,
   } = useStripeTerminalLight({});
 
   // Redux selectors
@@ -103,35 +77,21 @@ function PaymentContent() {
 
   // Local state
   const [isProcessing, setIsProcessing] = useState(false);
-  const [selectedTestCard, setSelectedTestCard] = useState(TEST_CARDS[0]);
-  const [simulatedPaymentIntent, setSimulatedPaymentIntent] = useState<
-    any | null
-  >(null);
 
-  // Cleanup function to handle successful payment completion
-  const handlePaymentSuccess = (message: string) => {
+  // Track component mount status to avoid state updates on unmounted component
+  useEffect(() => {
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
+
+  // Navigate to the new Order Complete screen once payment is confirmed
+  const handlePaymentSuccess = () => {
     if (!isMountedRef.current) return;
 
-    Alert.alert("Success", message, [
-      {
-        text: "OK",
-        onPress: () => {
-          // Clear order BEFORE navigation to prevent hooks error
-          dispatch(clearWorkingOrder());
-          router.replace("/main/phone-lookup");
-        },
-      },
-    ]);
-  };
-
-  // Simple handlers
-  const handleTestCardSelection = (testCard: (typeof TEST_CARDS)[0]) => {
-    if (!isMountedRef.current) return;
-
-    setSelectedTestCard(testCard);
-    if (Platform.OS !== "web" && setSimulatedCard) {
-      setSimulatedCard(testCard.number);
-    }
+    // Clear order BEFORE navigation to prevent hooks error
+    dispatch(clearWorkingOrder());
+    router.replace("/main/order-complete");
   };
 
   const handlePaymentAction = () => {
@@ -150,23 +110,12 @@ function PaymentContent() {
     setIsProcessing(true);
 
     if (Platform.OS === "web") {
-      // Web simulation
-      const orderTotal = workingOrder.items.reduce((sum, item) => {
-        const modPrice = (item.modifications || []).reduce(
-          (modSum, mod) => modSum + mod.price / 100,
-          0
-        );
-        return sum + (item.price + modPrice) * item.quantity;
-      }, 0);
-
-      if (isMountedRef.current) {
-        setSimulatedPaymentIntent({
-          id: `pi_simulated_${Date.now()}`,
-          amount: Math.round(orderTotal * 100),
-          testCard: selectedTestCard,
-        });
-        setIsProcessing(false);
-      }
+      Alert.alert(
+        "Unsupported",
+        "Payments can only be processed on the connected kiosk device."
+      );
+      setIsProcessing(false);
+      return;
     } else {
       // Real payment
       const paymentParams = createPaymentParamsFromOrder(
@@ -187,7 +136,7 @@ function PaymentContent() {
 
         setIsProcessing(false);
         if (result?.payload?.success) {
-          handlePaymentSuccess("Payment completed!");
+          handlePaymentSuccess();
         } else {
           Alert.alert(
             "Payment Failed",
@@ -196,29 +145,6 @@ function PaymentContent() {
         }
       });
     }
-  };
-
-  const handleCompleteSimulatedPayment = () => {
-    if (!isMountedRef.current || !simulatedPaymentIntent) return;
-
-    dispatch(
-      completeSimulatedPayment({ simulatedPaymentIntent, selectedTestCard })
-    ).then((result: any) => {
-      if (!isMountedRef.current) return;
-
-      if (result?.payload?.success) {
-        handlePaymentSuccess(
-          `Payment completed with ${selectedTestCard.name}!`
-        );
-      } else {
-        Alert.alert(
-          "Payment Failed",
-          result?.payload?.error || "Payment declined"
-        );
-      }
-      setSimulatedPaymentIntent(null);
-      setIsProcessing(false);
-    });
   };
 
   return (
@@ -260,37 +186,6 @@ function PaymentContent() {
         )}
       </View>
 
-      {/* Test Card Selection */}
-      <View className="bg-white p-4 rounded-lg mb-6 border border-gray-200">
-        <Text className="text-lg font-semibold mb-2">Test Card Selection</Text>
-        <Text className="text-sm text-gray-600 mb-3">
-          Selected: {selectedTestCard.name}
-        </Text>
-        <View className="flex-row flex-wrap gap-2">
-          {TEST_CARDS.map((card) => (
-            <TouchableOpacity
-              key={card.number}
-              onPress={() => handleTestCardSelection(card)}
-              className={`p-2 rounded-lg border ${
-                selectedTestCard.number === card.number
-                  ? "bg-blue-100 border-blue-500"
-                  : "bg-gray-100 border-gray-300"
-              }`}
-            >
-              <Text
-                className={`text-xs ${
-                  selectedTestCard.number === card.number
-                    ? "text-blue-800"
-                    : "text-gray-700"
-                }`}
-              >
-                {card.name}
-              </Text>
-            </TouchableOpacity>
-          ))}
-        </View>
-      </View>
-
       {/* Order Summary */}
       <View className="bg-white p-4 rounded-lg mb-6 border border-gray-200">
         <Text className="text-lg font-semibold mb-2">Order Summary</Text>
@@ -304,58 +199,19 @@ function PaymentContent() {
       </View>
 
       {/* Payment Buttons */}
-      {!simulatedPaymentIntent ? (
-        <>
-          <TouchableOpacity
-            onPress={handlePaymentAction}
-            disabled={
-              isProcessing || (Platform.OS !== "web" && !connectedReader)
-            }
-            className={`p-4 rounded-lg mb-4 ${
-              isProcessing || (Platform.OS !== "web" && !connectedReader)
-                ? "bg-gray-400"
-                : "bg-green-500"
-            }`}
-          >
-            <Text className="text-white text-center text-lg font-bold">
-              {isProcessing
-                ? "Processing..."
-                : `Charge $${orderTotal.toFixed(2)}`}
-            </Text>
-          </TouchableOpacity>
-
-          {/* Debug button to test payment completion flow */}
-          <TouchableOpacity
-            onPress={() => {
-              Alert.alert("Debug", "Simulating payment completion flow!", [
-                {
-                  text: "OK",
-                  onPress: () => {
-                    // Clear order BEFORE navigation to prevent hooks error
-                    dispatch(clearWorkingOrder());
-                    router.replace("/main/phone-lookup");
-                  },
-                },
-              ]);
-            }}
-            className="p-4 rounded-lg mb-4 bg-orange-500"
-          >
-            <Text className="text-white text-center text-lg font-bold">
-              🔧 Test Complete Payment Flow (Debug)
-            </Text>
-          </TouchableOpacity>
-        </>
-      ) : (
-        <TouchableOpacity
-          onPress={handleCompleteSimulatedPayment}
-          disabled={isProcessing}
-          className={`p-4 rounded-lg ${isProcessing ? "bg-gray-400" : "bg-purple-500"}`}
-        >
-          <Text className="text-white text-center text-lg font-bold">
-            {isProcessing ? "Processing..." : "Complete Payment"}
-          </Text>
-        </TouchableOpacity>
-      )}
+      <TouchableOpacity
+        onPress={handlePaymentAction}
+        disabled={isProcessing || (Platform.OS !== "web" && !connectedReader)}
+        className={`p-4 rounded-lg mb-4 ${
+          isProcessing || (Platform.OS !== "web" && !connectedReader)
+            ? "bg-gray-400"
+            : "bg-green-500"
+        }`}
+      >
+        <Text className="text-white text-center text-lg font-bold">
+          {isProcessing ? "Processing..." : `Charge $${orderTotal.toFixed(2)}`}
+        </Text>
+      </TouchableOpacity>
 
       <TouchableOpacity
         onPress={() => router.back()}
