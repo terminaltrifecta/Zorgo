@@ -38,7 +38,7 @@ const initialState: RestaurantState = {
 // Option 2: Remove franchise_id filter if the kiosk should show all items.
 // Option 3: Make it configurable.
 // For now, using a placeholder franchise_id = 1. Please advise if this needs to change.
-const KIOSK_FRANCHISE_ID = 1; 
+const KIOSK_FRANCHISE_ID = 1;
 
 export const fetchMenuItems = createAsyncThunk(
   "restaurant/fetchMenuItems",
@@ -48,7 +48,7 @@ export const fetchMenuItems = createAsyncThunk(
         .from("items")
         .select("*")
         .eq("franchise_id", KIOSK_FRANCHISE_ID); // Using KIOSK_FRANCHISE_ID
-        // .eq("item_status_id", 1); // Optionally, filter by item_status_id (e.g., 1 for available)
+      // .eq("item_status_id", 1); // Optionally, filter by item_status_id (e.g., 1 for available)
       if (error) throw error;
       return data as MenuItemData[];
     } catch (err: any) {
@@ -336,10 +336,13 @@ const restaurantSlice = createSlice({
         state.status = "loading";
         state.error = null;
       })
-      .addCase(fetchMenuItems.fulfilled, (state, action: PayloadAction<MenuItemData[]>) => {
-        state.status = "succeeded";
-        state.MenuItems = action.payload;
-      })
+      .addCase(
+        fetchMenuItems.fulfilled,
+        (state, action: PayloadAction<MenuItemData[]>) => {
+          state.status = "succeeded";
+          state.MenuItems = action.payload;
+        }
+      )
       .addCase(fetchMenuItems.rejected, (state, action) => {
         state.status = "failed";
         state.error = action.payload as string;
@@ -363,10 +366,13 @@ const restaurantSlice = createSlice({
         state.status = "loading";
         state.error = null;
       })
-      .addCase(fetchModifications.fulfilled, (state, action: PayloadAction<Modification[]>) => {
-        state.status = "succeeded";
-        state.Modifications = action.payload;
-      })
+      .addCase(
+        fetchModifications.fulfilled,
+        (state, action: PayloadAction<Modification[]>) => {
+          state.status = "succeeded";
+          state.Modifications = action.payload;
+        }
+      )
       .addCase(fetchModifications.rejected, (state, action) => {
         state.status = "failed";
         state.error = action.payload as string;
@@ -390,10 +396,13 @@ const restaurantSlice = createSlice({
         state.status = "loading";
         state.error = null;
       })
-      .addCase(fetchCategories.fulfilled, (state, action: PayloadAction<CategoryData[]>) => {
-        state.status = "succeeded";
-        state.Categories = action.payload;
-      })
+      .addCase(
+        fetchCategories.fulfilled,
+        (state, action: PayloadAction<CategoryData[]>) => {
+          state.status = "succeeded";
+          state.Categories = action.payload;
+        }
+      )
       .addCase(fetchCategories.rejected, (state, action) => {
         state.status = "failed";
         state.error = action.payload as string;

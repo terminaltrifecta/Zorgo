@@ -16,7 +16,6 @@ import { MenuItemData, OrderedItem, Modification } from "../interfaces";
 import {
   startItemCustomization,
   clearItemCustomization,
-  setCustomizationQuantity,
   incrementCustomizationQuantity,
   decrementCustomizationQuantity,
   setCustomizationComments,
@@ -71,7 +70,7 @@ const ItemCustomizationModal: React.FC<ItemCustomizationModalProps> = ({
               mode,
               existingOrderedItem,
             })
-          ).unwrap();
+          )
         } catch (error) {
           console.error("Failed to initialize customization:", error);
         }

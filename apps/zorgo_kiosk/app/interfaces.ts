@@ -44,6 +44,7 @@ export interface Modification {
   modification: string;
   price: number;
   category_id?: number;
+  item_id?: number;
 }
 
 export interface Order {

@@ -145,7 +145,20 @@ export default function ItemCustomizationModal({
               <View className="flex-row flex-wrap gap-3">
                 {allModificationsFromState
                   .filter((mod: Modification) => {
-                    return true; // Show all modifications for now
+                    // Show a modification if it is:
+                    // 1. Explicitly tied to this item (mod.item_id === item_id)
+                    // 2. OR belongs to the same category as the item (mod.category_id === category_id)
+                    // If neither field exists, skip the modification.
+
+                    const sameItem =
+                      mod.item_id !== undefined &&
+                      mod.item_id === itemCustomization.menuItem.item_id;
+                    const sameCategory =
+                      mod.category_id !== undefined &&
+                      mod.category_id ===
+                        itemCustomization.menuItem.category_id;
+
+                    return sameItem || sameCategory;
                   })
                   .map((mod: Modification) => (
                     <TouchableOpacity

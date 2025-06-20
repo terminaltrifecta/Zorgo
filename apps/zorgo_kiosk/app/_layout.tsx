@@ -9,6 +9,7 @@ import { initializeAuthListener } from "./redux/slices/sessionSlice";
 import { useAuthDeepLinking } from "./utils/auth";
 import { Text } from "react-native";
 import { setRootLayoutMounted } from "./utils/layoutUtils";
+import { InactivityProvider } from "./components/InactivityProvider";
 
 // Prevent the splash screen from auto-hiding before asset loading is complete.
 SplashScreen.preventAutoHideAsync();
@@ -74,8 +75,9 @@ export default function RootLayout() {
         loading={<Text>Loading Persisted State...</Text>}
         persistor={persistor}
       >
-        {/* Slot will render the current child route based on the URL */}
-        <InitialLayout />
+        <InactivityProvider>
+          <InitialLayout />
+        </InactivityProvider>
       </PersistGate>
     </Provider>
   );

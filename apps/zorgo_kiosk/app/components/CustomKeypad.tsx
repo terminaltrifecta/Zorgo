@@ -1,11 +1,5 @@
-import React from "react";
-import {
-  View,
-  Text,
-  TouchableOpacity,
-  Dimensions,
-  Pressable,
-} from "react-native";
+import React, { useMemo, useCallback } from "react";
+import { View, Text, Dimensions, Pressable } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import Animated, {
   useSharedValue,
@@ -35,102 +29,120 @@ export default function CustomKeypad({
   const keypadWidth = Math.min(screenWidth * 0.8, 400);
   const keySize = (keypadWidth - 60) / 3; // 3 keys per row with spacing
 
-  const keys = [
-    ["1", "2", "3"],
-    ["4", "5", "6"],
-    ["7", "8", "9"],
-    ["", "0", "backspace"],
-  ];
+  // Memoise the keys array so its reference is stable across renders
+  const keys = useMemo(
+    () => [
+      ["1", "2", "3"],
+      ["4", "5", "6"],
+      ["7", "8", "9"],
+      ["", "0", "backspace"],
+    ],
+    []
+  );
 
-  const KeyButton = ({
-    value,
-    onPress,
-    isBackspace = false,
-    isEmpty = false,
-  }: {
-    value: string;
-    onPress: () => void;
-    isBackspace?: boolean;
-    isEmpty?: boolean;
-  }) => {
-    const scale = useSharedValue(1);
-    const opacity = useSharedValue(1);
+  const KeyButton = React.memo(
+    ({
+      value,
+      onPress,
+      isBackspace = false,
+      isEmpty = false,
+    }: {
+      value: string;
+      onPress: () => void;
+      isBackspace?: boolean;
+      isEmpty?: boolean;
+    }) => {
+      const scale = useSharedValue(1);
+      const opacity = useSharedValue(1);
 
-    const animatedStyle = useAnimatedStyle(() => ({
-      transform: [{ scale: scale.value }],
-      opacity: opacity.value,
-    }));
+      const animatedStyle = useAnimatedStyle(() => ({
+        transform: [{ scale: scale.value }],
+        opacity: opacity.value,
+      }));
 
-    const handlePressIn = () => {
-      scale.value = withSpring(0.95, { damping: 15, stiffness: 200 });
-      opacity.value = withTiming(0.7, { duration: 100 });
-    };
+      const handlePressIn = () => {
+        scale.value = withSpring(0.95, { damping: 15, stiffness: 200 });
+        opacity.value = withTiming(0.7, { duration: 100 });
+      };
 
-    const handlePressOut = () => {
-      scale.value = withSpring(1, { damping: 15, stiffness: 200 });
-      opacity.value = withTiming(1, { duration: 100 });
-    };
+      const handlePressOut = () => {
+        scale.value = withSpring(1, { damping: 15, stiffness: 200 });
+        opacity.value = withTiming(1, { duration: 100 });
+      };
 
-    if (isEmpty) {
+      if (isEmpty) {
+        return (
+          <View
+            style={{
+              width: keySize,
+              height: keySize,
+              margin: 5,
+            }}
+          />
+        );
+      }
+
+      const isDisabled = !isBackspace && currentValue.length >= maxLength;
+
       return (
-        <View
-          style={{
-            width: keySize,
-            height: keySize,
-            margin: 5,
-          }}
-        />
+        <AnimatedPressable
+          style={[
+            {
+              width: keySize,
+              height: keySize,
+              margin: 5,
+              borderRadius: 16,
+              backgroundColor: isDisabled ? "#E5E7EB" : "#FFFFFF",
+              borderWidth: 2,
+              borderColor: isDisabled ? "#D1D5DB" : "#E5E7EB",
+              shadowColor: "#9333EA",
+              shadowOffset: { width: 0, height: 4 },
+              shadowOpacity: isDisabled ? 0 : 0.1,
+              shadowRadius: 8,
+              elevation: isDisabled ? 0 : 4,
+              justifyContent: "center",
+              alignItems: "center",
+            },
+            animatedStyle,
+          ]}
+          onPressIn={handlePressIn}
+          onPressOut={handlePressOut}
+          onPress={onPress}
+          disabled={isDisabled}
+        >
+          {isBackspace ? (
+            <Ionicons
+              name="backspace"
+              size={28}
+              color={currentValue.length > 0 ? "#9333EA" : "#9CA3AF"}
+            />
+          ) : (
+            <Text
+              style={{
+                fontSize: 32,
+                fontWeight: "600",
+                color: isDisabled ? "#9CA3AF" : "#1F2937",
+              }}
+            >
+              {value}
+            </Text>
+          )}
+        </AnimatedPressable>
       );
     }
+  );
 
-    const isDisabled = !isBackspace && currentValue.length >= maxLength;
-
-    return (
-      <AnimatedPressable
-        style={[
-          {
-            width: keySize,
-            height: keySize,
-            margin: 5,
-            borderRadius: 16,
-            backgroundColor: isDisabled ? "#E5E7EB" : "#FFFFFF",
-            borderWidth: 2,
-            borderColor: isDisabled ? "#D1D5DB" : "#E5E7EB",
-            shadowColor: "#9333EA",
-            shadowOffset: { width: 0, height: 4 },
-            shadowOpacity: isDisabled ? 0 : 0.1,
-            shadowRadius: 8,
-            elevation: isDisabled ? 0 : 4,
-            justifyContent: "center",
-            alignItems: "center",
-          },
-          animatedStyle,
-        ]}
-        onPressIn={handlePressIn}
-        onPressOut={handlePressOut}
-        onPress={onPress}
-        disabled={isDisabled}
-      >
-        {isBackspace ? (
-          <Ionicons
-            name="backspace"
-            size={28}
-            color={currentValue.length > 0 ? "#9333EA" : "#9CA3AF"}
-          />
-        ) : (
-          <Text
-            style={{
-              fontSize: 32,
-              fontWeight: "600",
-              color: isDisabled ? "#9CA3AF" : "#1F2937",
-            }}
-          >
-            {value}
-          </Text>
-        )}
-      </AnimatedPressable>
-    );
-  };
+  // Stable callbacks so children are not recreated unnecessarily
+  const handleKeyWrapper = useCallback(
+    (key: string) => {
+      if (key === "backspace") {
+        onBackspace();
+      } else if (key && key !== "") {
+        onKeyPress(key);
+      }
+    },
+    [onBackspace, onKeyPress]
+  );
 
   return (
     <View
@@ -201,13 +213,7 @@ export default function CustomKeypad({
             <KeyButton
               key={`${rowIndex}-${keyIndex}`}
               value={key}
-              onPress={() => {
-                if (key === "backspace") {
-                  onBackspace();
-                } else if (key && key !== "") {
-                  onKeyPress(key);
-                }
-              }}
+              onPress={() => handleKeyWrapper(key)}
               isBackspace={key === "backspace"}
               isEmpty={key === ""}
             />

@@ -6,6 +6,7 @@ import {
   Alert,
   Platform,
   ScrollView,
+  Animated,
 } from "react-native";
 import { useAppSelector, useAppDispatch } from "../redux/store";
 import { createPaymentParamsFromOrder } from "../utils/asyncUtils";
@@ -19,6 +20,8 @@ import {
 } from "../redux/slices/salesSlice";
 import { useRouter } from "expo-router";
 import { useStripeTerminalFlow } from "../hooks/useStripeTerminalFlow";
+import { Ionicons } from "@expo/vector-icons";
+import { useFocusEffect } from "expo-router";
 
 // Platform-specific imports
 let StripeTerminalProvider: any;
@@ -77,6 +80,23 @@ function PaymentContent() {
 
   // Local state
   const [isProcessing, setIsProcessing] = useState(false);
+  const [paymentStatus, setPaymentStatus] = useState<
+    "idle" | "processing" | "success" | "failure"
+  >("idle");
+
+  // Animation value for success / failure icon
+  const animValue = useRef(new Animated.Value(0)).current;
+
+  // Reset state each time page is focused
+  useFocusEffect(
+    React.useCallback(() => {
+      setPaymentStatus("idle");
+      setIsProcessing(false);
+      animValue.setValue(0);
+      // On focus return nothing cleanup
+      return () => {};
+    }, [])
+  );
 
   // Track component mount status to avoid state updates on unmounted component
   useEffect(() => {
@@ -85,13 +105,51 @@ function PaymentContent() {
     };
   }, []);
 
-  // Navigate to the new Order Complete screen once payment is confirmed
-  const handlePaymentSuccess = () => {
-    if (!isMountedRef.current) return;
+  // Auto-start payment when the reader is connected and we haven't started yet
+  useEffect(() => {
+    if (
+      Platform.OS !== "web" &&
+      connectedReader &&
+      paymentStatus === "idle" &&
+      !isProcessing
+    ) {
+      handlePaymentAction();
+    }
+  }, [connectedReader, paymentStatus, isProcessing]);
 
-    // Clear order BEFORE navigation to prevent hooks error
-    dispatch(clearWorkingOrder());
-    router.replace("/main/order-complete");
+  const startSuccessAnimationAndNavigate = () => {
+    setPaymentStatus("success");
+
+    // Animate checkmark scale
+    animValue.setValue(0);
+    Animated.timing(animValue, {
+      toValue: 1,
+      duration: 600,
+      useNativeDriver: true,
+    }).start(() => {
+      // Wait a little, then navigate away
+      setTimeout(() => {
+        if (!isMountedRef.current) return;
+        dispatch(clearWorkingOrder());
+        router.replace("/main/order-complete");
+      }, 800);
+    });
+  };
+
+  const handlePaymentSuccess = () => {
+    startSuccessAnimationAndNavigate();
+  };
+
+  // Failure animation helper
+  const startFailureAnimation = () => {
+    setPaymentStatus("failure");
+
+    animValue.setValue(0);
+    Animated.timing(animValue, {
+      toValue: 1,
+      duration: 600,
+      useNativeDriver: true,
+    }).start();
   };
 
   const handlePaymentAction = () => {
@@ -108,6 +166,7 @@ function PaymentContent() {
     }
 
     setIsProcessing(true);
+    setPaymentStatus("processing");
 
     if (Platform.OS === "web") {
       Alert.alert(
@@ -115,6 +174,7 @@ function PaymentContent() {
         "Payments can only be processed on the connected kiosk device."
       );
       setIsProcessing(false);
+      setPaymentStatus("idle");
       return;
     } else {
       // Real payment
@@ -138,88 +198,110 @@ function PaymentContent() {
         if (result?.payload?.success) {
           handlePaymentSuccess();
         } else {
-          Alert.alert(
-            "Payment Failed",
-            result?.payload?.error || "Unknown error"
-          );
+          startFailureAnimation();
         }
       });
     }
   };
 
   return (
-    <ScrollView
-      className="flex-1 bg-gray-50"
-      contentContainerStyle={{ padding: 24 }}
-    >
-      <Text className="text-2xl font-bold text-center mb-6">Payment</Text>
+    <View className="flex-1 bg-gray-50 p-6">
+      {/* TOP: Order summary */}
+      <View>
+        <Text className="text-2xl font-bold text-center mb-6">Payment</Text>
 
-      {Platform.OS === "web" && (
-        <View className="bg-yellow-100 p-3 rounded-lg mb-4 border border-yellow-200">
-          <Text className="text-yellow-800 text-center">
-            Web simulation mode
-          </Text>
-        </View>
-      )}
-
-      {/* Connection Status */}
-      <View className="bg-white p-4 rounded-lg mb-6 border border-gray-200">
-        <Text className="text-lg font-semibold mb-2">Reader Status</Text>
-        {connectionStatus === "Error" || connectionError ? (
-          <>
-            <Text className="text-red-600 mb-2">Error</Text>
-            <TouchableOpacity
-              onPress={() => restartFlow()}
-              className="bg-orange-500 p-2 rounded"
-            >
-              <Text className="text-white text-center">Try Again</Text>
-            </TouchableOpacity>
-          </>
-        ) : (
-          <Text className="text-gray-700 mb-2">{connectionStatus}</Text>
-        )}
-        {/* Reader discovery UI hidden for production readiness */}
-        {connectedReader && (
-          <View className="mt-3 p-2 bg-green-100 rounded border border-green-200">
-            <Text className="text-sm text-green-800">Connected ✓</Text>
+        {/* Display simulation banner on web builds */}
+        {Platform.OS === "web" && (
+          <View className="bg-yellow-100 p-3 rounded-lg mb-4 border border-yellow-200">
+            <Text className="text-yellow-800 text-center">
+              Web simulation mode
+            </Text>
           </View>
         )}
+
+        <View className="bg-white p-4 rounded-lg border border-gray-200">
+          <Text className="text-lg font-semibold mb-2">Order Summary</Text>
+          <Text className="text-gray-700">
+            Items: {workingOrder.items.length}
+          </Text>
+          <Text className="text-xl font-bold mt-2">
+            Total: ${orderTotal.toFixed(2)}
+          </Text>
+        </View>
       </View>
 
-      {/* Order Summary */}
-      <View className="bg-white p-4 rounded-lg mb-6 border border-gray-200">
-        <Text className="text-lg font-semibold mb-2">Order Summary</Text>
-        <Text className="text-gray-700">
-          {/* Kiosk orders may not have customer info, so just show item count */}
-          Items: {workingOrder.items.length}
-        </Text>
-        <Text className="text-xl font-bold mt-2">
-          Total: ${orderTotal.toFixed(2)}
-        </Text>
+      {/* MIDDLE: payment status / animation */}
+      <View className="flex-1 items-center justify-center">
+        {paymentStatus === "processing" && (
+          <Text className="text-2xl">Proceed on reader…</Text>
+        )}
+
+        {paymentStatus === "success" && (
+          <Animated.View
+            style={{
+              transform: [
+                {
+                  scale: animValue.interpolate({
+                    inputRange: [0, 1],
+                    outputRange: [0.3, 1],
+                  }),
+                },
+              ],
+              opacity: animValue,
+            }}
+            className="items-center"
+          >
+            <Ionicons name="checkmark-circle" size={128} color="#16a34a" />
+            <Text className="text-2xl mt-2 text-green-700 font-semibold">
+              Payment Successful
+            </Text>
+          </Animated.View>
+        )}
+
+        {paymentStatus === "failure" && (
+          <Animated.View
+            style={{
+              transform: [
+                {
+                  scale: animValue.interpolate({
+                    inputRange: [0, 1],
+                    outputRange: [0.3, 1],
+                  }),
+                },
+              ],
+              opacity: animValue,
+            }}
+            className="items-center"
+          >
+            <Ionicons name="close-circle" size={128} color="#dc2626" />
+            <Text className="text-2xl mt-2 text-red-700 font-semibold">
+              Payment Failed
+            </Text>
+          </Animated.View>
+        )}
       </View>
 
-      {/* Payment Buttons */}
-      <TouchableOpacity
-        onPress={handlePaymentAction}
-        disabled={isProcessing || (Platform.OS !== "web" && !connectedReader)}
-        className={`p-4 rounded-lg mb-4 ${
-          isProcessing || (Platform.OS !== "web" && !connectedReader)
-            ? "bg-gray-400"
-            : "bg-green-500"
-        }`}
-      >
-        <Text className="text-white text-center text-lg font-bold">
-          {isProcessing ? "Processing..." : `Charge $${orderTotal.toFixed(2)}`}
-        </Text>
-      </TouchableOpacity>
+      {/* BOTTOM: Buttons */}
+      <View>
+        {paymentStatus === "failure" && (
+          <TouchableOpacity
+            onPress={handlePaymentAction}
+            className="bg-red-600 p-4 rounded-lg mb-4"
+          >
+            <Text className="text-white text-center text-lg font-bold">
+              Try Again
+            </Text>
+          </TouchableOpacity>
+        )}
 
-      <TouchableOpacity
-        onPress={() => router.back()}
-        className="bg-gray-500 p-4 rounded-lg mt-4"
-      >
-        <Text className="text-white text-center text-lg">Cancel</Text>
-      </TouchableOpacity>
-    </ScrollView>
+        <TouchableOpacity
+          onPress={() => router.back()}
+          className="bg-gray-500 p-4 rounded-lg"
+        >
+          <Text className="text-white text-center text-lg">Cancel</Text>
+        </TouchableOpacity>
+      </View>
+    </View>
   );
 }
 

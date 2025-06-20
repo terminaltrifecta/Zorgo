@@ -451,7 +451,10 @@ export default function CheckoutPage() {
                 <View className="flex-row items-center justify-between">
                   <View>
                     <Text className="text-lg font-semibold text-gray-800">
-                      {customer.first_name} {customer.last_name}
+                      {customer.first_name?.charAt(0).toUpperCase() +
+                        customer.first_name?.slice(1)}{" "}
+                      {customer.last_name?.charAt(0).toUpperCase() +
+                        customer.last_name?.slice(1)}
                     </Text>
                     <Text className="text-gray-600">
                       {customer.phone_number &&
