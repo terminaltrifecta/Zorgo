@@ -7,6 +7,7 @@ import {
   Platform,
   ScrollView,
   Animated,
+  ActivityIndicator,
 } from "react-native";
 import { useAppSelector, useAppDispatch } from "../redux/store";
 import { createPaymentParamsFromOrder } from "../utils/asyncUtils";
@@ -16,10 +17,8 @@ import {
   createConnectionToken,
   selectOrderTotal,
   selectConnectedReader,
-  selectConnectionError,
 } from "../redux/slices/salesSlice";
 import { useRouter } from "expo-router";
-import { useStripeTerminalFlow } from "../hooks/useStripeTerminalFlow";
 import { Ionicons } from "@expo/vector-icons";
 import { useFocusEffect } from "expo-router";
 
@@ -35,18 +34,31 @@ if (Platform.OS !== "web") {
   );
 }
 
-// Lightweight access to Stripe payment methods (used after reader connected)
-let useStripeTerminalLight: any = () => ({
+// Stripe Terminal React Native hook (web shim when on web)
+let useStripeTerminalRW: any = () => ({
+  // payment methods
   retrievePaymentIntent: async () => ({ error: "web" }),
   collectPaymentMethod: async () => ({ error: "web" }),
   confirmPaymentIntent: async () => ({ error: "web" }),
+
+  // connection methods
+  initialize: async () => ({ error: "web" }),
+  discoverReaders: async () => ({ error: "web" }),
+  cancelDiscovering: async () => ({ error: "web" }),
+  connectReader: async () => ({ reader: null, error: "web" }),
 });
 
 if (Platform.OS !== "web") {
   // eslint-disable-next-line @typescript-eslint/no-var-requires
-  useStripeTerminalLight =
+  useStripeTerminalRW =
     require("@stripe/stripe-terminal-react-native").useStripeTerminal;
 }
+
+// Centralised reader-connection helper
+import { connectToReader as connectReaderCentral } from "../utils/stripeTerminal";
+
+// Redux store (needed for getState callback in helper)
+import { store } from "../redux/store";
 
 function PaymentContent() {
   const dispatch = useAppDispatch();
@@ -58,21 +70,21 @@ function PaymentContent() {
     (state) => state.restaurant.SelectedLocation
   );
 
-  // Stripe Terminal flow (encapsulated)
-  const { connectionStatus, restartFlow } = useStripeTerminalFlow(
-    selectedLocation?.location_id
-  );
-
   // Get state directly from Redux
   const connectedReader = useAppSelector(selectConnectedReader);
-  const connectionError = useAppSelector(selectConnectionError);
 
-  // Stripe methods for payment collection
+  // Initialise Stripe Terminal hook once; provides both payment & connection APIs
+  const sdk = useStripeTerminalRW({});
+
   const {
     retrievePaymentIntent: sdkRetrievePaymentIntent,
     collectPaymentMethod: sdkCollectPaymentMethod,
     confirmPaymentIntent: sdkConfirmPaymentIntent,
-  } = useStripeTerminalLight({});
+    initialize: sdkInitialize,
+    discoverReaders: sdkDiscoverReaders,
+    cancelDiscovering: sdkCancelDiscovering,
+    connectReader: sdkConnectReader,
+  } = sdk;
 
   // Redux selectors
   const workingOrder = useAppSelector((state) => state.sales.workingOrder);
@@ -83,6 +95,12 @@ function PaymentContent() {
   const [paymentStatus, setPaymentStatus] = useState<
     "idle" | "processing" | "success" | "failure"
   >("idle");
+
+  // Connection stage tracking for UI feedback
+  type ConnectStage = "idle" | "connecting" | "connected" | "error";
+  const [connectStage, setConnectStage] = useState<ConnectStage>(
+    Platform.OS === "web" ? "connected" : "idle"
+  );
 
   // Animation value for success / failure icon
   const animValue = useRef(new Animated.Value(0)).current;
@@ -116,6 +134,34 @@ function PaymentContent() {
       handlePaymentAction();
     }
   }, [connectedReader, paymentStatus, isProcessing]);
+
+  // Attempt reader connection on mount/location change
+  useEffect(() => {
+    if (Platform.OS === "web") return;
+    if (!selectedLocation?.location_id) return;
+
+    (async () => {
+      setConnectStage("connecting");
+      try {
+        await connectReaderCentral(
+          {
+            initialize: sdkInitialize,
+            discoverReaders: sdkDiscoverReaders,
+            cancelDiscovering: sdkCancelDiscovering,
+            connectReader: sdkConnectReader,
+          },
+          String(selectedLocation.location_id),
+          dispatch,
+          store.getState
+        );
+        setConnectStage("connected");
+      } catch (err) {
+        console.error("Reader connection failed:", err);
+        setConnectStage("error");
+      }
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedLocation?.location_id]);
 
   const startSuccessAnimationAndNavigate = () => {
     setPaymentStatus("success");
@@ -206,7 +252,43 @@ function PaymentContent() {
 
   return (
     <View className="flex-1 bg-gray-50 p-6">
-      {/* TOP: Order summary */}
+      {/* TOP: Connection status + Order summary */}
+      <View className="mb-4 items-center">
+        {connectStage === "connecting" && (
+          <View className="flex-row items-center">
+            <View className="mr-2">
+              <ActivityIndicator size="small" color="#2563eb" />
+            </View>
+            <Text className="text-blue-600">Connecting to reader…</Text>
+          </View>
+        )}
+        {connectStage === "connected" && (
+          <View className="flex-row items-center">
+            <Ionicons
+              name="radio"
+              size={20}
+              color="#16a34a"
+              style={{ marginRight: 8 }}
+            />
+            <Text className="text-green-700 font-semibold">
+              Reader connected
+            </Text>
+          </View>
+        )}
+        {connectStage === "error" && (
+          <View className="flex-row items-center">
+            <Ionicons
+              name="alert-circle"
+              size={20}
+              color="#dc2626"
+              style={{ marginRight: 8 }}
+            />
+            <Text className="text-red-600">Connection failed</Text>
+          </View>
+        )}
+      </View>
+
+      {/* Order summary */}
       <View>
         <Text className="text-2xl font-bold text-center mb-6">Payment</Text>
 
@@ -283,6 +365,39 @@ function PaymentContent() {
 
       {/* BOTTOM: Buttons */}
       <View>
+        {connectStage === "error" && (
+          <TouchableOpacity
+            onPress={() => {
+              setConnectStage("connecting");
+              // re-trigger connection attempt by calling effect inline
+              (async () => {
+                try {
+                  await connectReaderCentral(
+                    {
+                      initialize: sdkInitialize,
+                      discoverReaders: sdkDiscoverReaders,
+                      cancelDiscovering: sdkCancelDiscovering,
+                      connectReader: sdkConnectReader,
+                    },
+                    String(selectedLocation?.location_id ?? ""),
+                    dispatch,
+                    store.getState
+                  );
+                  setConnectStage("connected");
+                } catch (err) {
+                  console.error("Reader reconnection failed:", err);
+                  setConnectStage("error");
+                }
+              })();
+            }}
+            className="bg-blue-600 p-4 rounded-lg mb-4"
+          >
+            <Text className="text-white text-center text-lg font-bold">
+              Retry Reader Connection
+            </Text>
+          </TouchableOpacity>
+        )}
+
         {paymentStatus === "failure" && (
           <TouchableOpacity
             onPress={handlePaymentAction}

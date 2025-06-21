@@ -1,5 +1,27 @@
 import { useStripeTerminal } from "@stripe/stripe-terminal-react-native";
 import type { OrderedItemData } from "@zorgo/shared";
+import { Platform } from "react-native";
+import type { AppDispatch, RootState } from "../redux/store";
+
+// These are dynamically required at runtime to avoid a circular dependency
+// issue between this util file and the sales slice (which itself imports
+// functions from here).  Using `require` inside the helper keeps the import
+// entirely runtime-level, preventing an evaluation cycle from breaking the
+// module graph.
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const salesSlice = require("../redux/slices/salesSlice");
+
+// Extract only what we need (typing retained via `any` to avoid cross-file
+// type bleed – the runtime objects will exist when the helper runs).
+const {
+  requestBluetoothPermissions,
+  initializeSDK,
+  discoverReaders,
+  connectToReader: connectToReaderThunk,
+  setConnectionError,
+  setSdkInitialized,
+  setConnectedReader,
+} = salesSlice as any;
 
 export interface PaymentIntentParams {
   cart: OrderedItemData[];
@@ -197,8 +219,138 @@ export async function processPayment(
   }
 }
 
+export interface BackoffConfig {
+  initialDelayMs?: number; // starting delay before 1st retry (default 1s)
+  factor?: number; // multiplication factor per attempt (default 2)
+  maxDelayMs?: number; // cap on delay (default 16s)
+  maxRetries?: number; // overall retry limit (default 5)
+}
+
+export interface StripeTerminalSdk {
+  initialize: () => Promise<any>;
+  discoverReaders: (config: any) => Promise<any>;
+  cancelDiscovering: () => Promise<any>;
+  connectReader: (config: any, scanMode: string) => Promise<any>;
+}
+
+/** Sleep utility (promise-based timeout) */
+const sleep = (ms: number) => new Promise((res) => setTimeout(res, ms));
+
+/**
+ * Centralised, resilient reader-connection helper.
+ *
+ * Callers must provide:
+ *   • sdk: object returned from `useStripeTerminal()`
+ *   • locationId: Stripe Location ID to assign to the reader
+ *   • dispatch / getState from Redux (usually available via hooks)
+ *
+ * The function returns the connected reader object or throws on failure.
+ */
+export async function connectToReader(
+  sdk: StripeTerminalSdk,
+  locationId: string,
+  dispatch: AppDispatch,
+  getState: () => RootState,
+  backoff: BackoffConfig = {}
+): Promise<any> {
+  if (Platform.OS === "web") {
+    // No hardware reader on web builds – just resolve null.
+    return null;
+  }
+
+  // 1. Quick exit if a reader is already present in Redux.
+  const existingReader =
+    getState().sales?.stripeTerminal?.connectedReader || null;
+  if (existingReader) {
+    return existingReader;
+  }
+
+  // 2. Merge back-off defaults.
+  const {
+    initialDelayMs = 1000,
+    factor = 2,
+    maxDelayMs = 16000,
+    maxRetries = 5,
+  } = backoff;
+
+  // 3. Permissions check.
+  const permissionsOk: boolean = await dispatch(
+    requestBluetoothPermissions()
+  ).unwrap();
+  if (!permissionsOk) {
+    dispatch(setConnectionError?.("BLUETOOTH_PERMISSION_DENIED"));
+    throw new Error("BLUETOOTH_PERMISSION_DENIED");
+  }
+
+  // 4. SDK initialisation (only if not already initialised).
+  const sdkReady = getState().sales?.stripeTerminal?.sdkInitialized;
+  if (!sdkReady) {
+    const initResult = await dispatch(initializeSDK(sdk.initialize)).unwrap();
+    dispatch(setSdkInitialized?.(true));
+    if (initResult?.connectedReader) {
+      dispatch(setConnectedReader?.(initResult.connectedReader));
+      return initResult.connectedReader;
+    }
+  }
+
+  // 5. Discovery + connect loop with exponential back-off.
+  let attempt = 0;
+  let delay = initialDelayMs;
+
+  while (attempt <= maxRetries) {
+    try {
+      // a) Discover
+      const discoveryConfig = {
+        discoveryMethod: "bluetoothScan",
+        simulated: false,
+      };
+      const discoveryResult = await sdk.discoverReaders(discoveryConfig);
+
+      const readers: any[] = discoveryResult?.readers || discoveryResult; // fallback
+
+      if (readers && readers.length > 0) {
+        // b) Connect to first reader
+        const connectionParams = {
+          reader: readers[0],
+          locationId,
+          autoReconnectOnUnexpectedDisconnect: true,
+        };
+        const connectResult = await sdk.connectReader(
+          connectionParams,
+          "bluetoothScan"
+        );
+
+        if (connectResult?.reader) {
+          dispatch(setConnectedReader?.(connectResult.reader));
+          return connectResult.reader;
+        }
+        if (connectResult?.error) {
+          throw new Error(connectResult.error.message || "CONNECT_FAILED");
+        }
+      }
+
+      // No readers found – fall through to retry section
+    } catch (err: any) {
+      // Store the error but continue retrying unless max reached.
+      dispatch(setConnectionError?.(String(err?.message || err)));
+      if (attempt >= maxRetries) {
+        throw err;
+      }
+    }
+
+    // c) Exponential back-off before retrying
+    await sleep(delay);
+    delay = Math.min(delay * factor, maxDelayMs);
+    attempt += 1;
+  }
+
+  // If we exit the loop, discovery failed.
+  const finalError = "NO_READERS_FOUND";
+  dispatch(setConnectionError?.(finalError));
+  throw new Error(finalError);
+}
+
 export default {
-  // Export key functions from this file
   processPayment,
-  // Add other exported functions as needed
+  connectToReader,
 };
