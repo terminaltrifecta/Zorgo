@@ -72,7 +72,7 @@ export default function ItemCustomizationModal({
       onRequestClose={handleClose}
     >
       <View className="w-screen h-screen bg-black/50 justify-center items-center">
-        <View className="bg-white rounded-xl m-28 max-h-[90%]">
+        <View className="bg-white rounded-xl m-28">
           <ScrollView
             className="p-6 flex-1"
             showsVerticalScrollIndicator={false}
@@ -124,6 +124,7 @@ export default function ItemCustomizationModal({
                     -
                   </Text>
                 </TouchableOpacity>
+
                 <Text className="text-2xl font-bold text-gray-800 min-w-[48px] text-center">
                   {itemCustomization.quantity}
                 </Text>
