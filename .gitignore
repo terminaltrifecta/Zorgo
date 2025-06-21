@@ -10,6 +10,9 @@ tests_output/
 vendor/
 /out/
 coverage/
+ios
+apps/*/ios
+apps/*/.expo
 
 *.tsbuildinfo
 .eslintcache
