@@ -105,43 +105,61 @@ const useShiftManagerStore = create<
         try {
           // Locations (filtered by id when provided)
           const { data: locationsData, error: locErr } = await supabase
-            .from("staging.locations")
+            .schema("staging")
+            .from("locations")
             .select("*");
           if (locErr) throw locErr;
 
           // Employees + status
           const { data: employeesData, error: employeesErr } = await supabase
-            .from("staging.employees")
+            .schema("staging")
+            .from("employees")
             .select("*");
           if (employeesErr) throw employeesErr;
 
           // Roles
           const { data: rolesData, error: rolesErr } = await supabase
-            .from("staging.employee_roles")
+            .schema("staging")
+            .from("employee_roles")
             .select("*");
           if (rolesErr) throw rolesErr;
 
           // Shift Statuses
           const { data: statuses, error: statusesErr } = await supabase
-            .from("staging.shift_statuses")
+            .schema("staging")
+            .from("shift_statuses")
             .select("*");
           if (statusesErr) throw statusesErr;
 
-          // Work Periods
-          const { data: workPeriods, error: wpErr } = await supabase
-            .from("staging.work_periods")
-            .select("*")
-            .eq("location_id", locationId ?? undefined);
+          // Work Periods (optionally filtered by location)
+          let workPeriodsQuery = supabase
+            .schema("staging")
+            .from("work_periods")
+            .select("*");
+          if (locationId !== null && locationId !== undefined) {
+            workPeriodsQuery = workPeriodsQuery.eq("location_id", locationId);
+          }
+          const { data: workPeriods, error: wpErr } = await workPeriodsQuery;
           if (wpErr) throw wpErr;
 
-          // Shifts & nested assignments for the selected date
-          const { data: shiftsData, error: shiftsErr } = await supabase
-            .from("staging.shifts")
+          // Build date range for the provided day
+          const dayStart = `${date}T00:00:00.000Z`;
+          const dayEnd = new Date(`${date}T00:00:00.000Z`);
+          dayEnd.setUTCDate(dayEnd.getUTCDate() + 1);
+          const dayEndStr = dayEnd.toISOString();
+
+          let shiftsQuery = supabase
+            .schema("staging")
+            .from("shifts")
             .select(
               `*, employee_shifts(*, employees(*), shift_statuses(*)), work_periods(*), employee_roles(*)`
             )
-            .eq("date", date)
-            .eq("location_id", locationId ?? undefined);
+            .gte("start_time", dayStart)
+            .lt("start_time", dayEndStr);
+          if (locationId !== null && locationId !== undefined) {
+            shiftsQuery = shiftsQuery.eq("location_id", locationId);
+          }
+          const { data: shiftsData, error: shiftsErr } = await shiftsQuery;
           if (shiftsErr) throw shiftsErr;
 
           // Map & transform
@@ -235,7 +253,10 @@ const useShiftManagerStore = create<
             { event: "*", schema: "staging", table: "shifts" },
             (payload) => {
               // Only refetch on actual changes, not on initial load
-              if (payload.eventType !== 'INSERT' || Object.keys(get().shifts).length > 0) {
+              if (
+                payload.eventType !== "INSERT" ||
+                Object.keys(get().shifts).length > 0
+              ) {
                 debouncedRefetch();
               }
             }
@@ -311,9 +332,30 @@ const useShiftManagerStore = create<
         createEmployee: async (payload) => {
           setLoading(true);
           try {
+            // Ensure location_id is provided to satisfy NOT NULL constraint
+            let finalPayload = { ...payload } as any;
+            if (
+              !("location_id" in finalPayload) ||
+              finalPayload.location_id == null
+            ) {
+              const state = get();
+              const fallbackLocationId =
+                state.ui.selectedLocationId ??
+                (Object.keys(state.locations).length > 0
+                  ? Number(Object.keys(state.locations)[0])
+                  : null);
+              if (fallbackLocationId == null) {
+                throw new Error(
+                  "No location_id provided and no default location available"
+                );
+              }
+              finalPayload.location_id = fallbackLocationId;
+            }
+
             const { error } = await supabase
-              .from("staging.employees")
-              .insert(payload)
+              .schema("staging")
+              .from("employees")
+              .insert(finalPayload)
               .select();
             if (error) throw error;
             await get().refetch();
@@ -327,7 +369,8 @@ const useShiftManagerStore = create<
           setLoading(true);
           try {
             const { error } = await supabase
-              .from("staging.employees")
+              .schema("staging")
+              .from("employees")
               .update(payload)
               .eq("employee_id", employeeId);
             if (error) throw error;
@@ -343,9 +386,30 @@ const useShiftManagerStore = create<
         createShift: async (payload) => {
           setLoading(true);
           try {
+            // Ensure location_id exists similarly
+            let finalPayload = { ...payload } as any;
+            if (
+              !("location_id" in finalPayload) ||
+              finalPayload.location_id == null
+            ) {
+              const state = get();
+              const fallbackLocationId =
+                state.ui.selectedLocationId ??
+                (Object.keys(state.locations).length > 0
+                  ? Number(Object.keys(state.locations)[0])
+                  : null);
+              if (fallbackLocationId == null) {
+                throw new Error(
+                  "No location_id provided and no default location available"
+                );
+              }
+              finalPayload.location_id = fallbackLocationId;
+            }
+
             const { error } = await supabase
-              .from("staging.shifts")
-              .insert(payload);
+              .schema("staging")
+              .from("shifts")
+              .insert(finalPayload);
             if (error) throw error;
             await get().refetch();
           } catch (err: any) {
@@ -358,7 +422,8 @@ const useShiftManagerStore = create<
           setLoading(true);
           try {
             const { error } = await supabase
-              .from("staging.shifts")
+              .schema("staging")
+              .from("shifts")
               .update(payload)
               .eq("shift_id", shiftId);
             if (error) throw error;
@@ -375,7 +440,8 @@ const useShiftManagerStore = create<
           setLoading(true);
           try {
             const { error } = await supabase
-              .from("staging.employee_shifts")
+              .schema("staging")
+              .from("employee_shifts")
               .upsert(employeeShift);
             if (error) throw error;
             await get().refetch();
@@ -389,7 +455,8 @@ const useShiftManagerStore = create<
           setLoading(true);
           try {
             const { error } = await supabase
-              .from("staging.employee_shifts")
+              .schema("staging")
+              .from("employee_shifts")
               .update(payload)
               .eq("employee_shift_id", employeeShiftId);
             if (error) throw error;
