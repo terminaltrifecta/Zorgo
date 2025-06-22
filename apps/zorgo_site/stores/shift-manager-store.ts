@@ -68,6 +68,23 @@ interface ShiftManagerActions {
     payload: Partial<EmployeeShift>
   ) => Promise<void>;
 
+  unassignEmployee: (employeeShiftId: number) => Promise<void>;
+
+  deleteEmployee: (employeeId: number) => Promise<void>;
+  deleteShift: (shiftId: number) => Promise<void>;
+
+  // Roles & Work Periods
+  createRole: (payload: Partial<EmployeeRole>) => Promise<void>;
+  updateRole: (roleId: number, payload: Partial<EmployeeRole>) => Promise<void>;
+  deleteRole: (roleId: number) => Promise<void>;
+
+  createWorkPeriod: (payload: Partial<WorkPeriod>) => Promise<void>;
+  updateWorkPeriod: (
+    workPeriodId: number,
+    payload: Partial<WorkPeriod>
+  ) => Promise<void>;
+  deleteWorkPeriod: (workPeriodId: number) => Promise<void>;
+
   // Loading helpers
   refetch: () => Promise<void>;
   setSelectedDate: (date: string) => Promise<void>;
@@ -388,6 +405,29 @@ const useShiftManagerStore = create<
           try {
             // Ensure location_id exists similarly
             let finalPayload = { ...payload } as any;
+
+            // Resolve role_id from role_name if necessary
+            if (
+              (!("role_id" in finalPayload) || finalPayload.role_id == null) &&
+              finalPayload.role_name
+            ) {
+              const { employeeRoles } = get();
+              const match = Object.values(employeeRoles).find(
+                (r) => r.role_name === finalPayload.role_name
+              );
+              if (!match) {
+                throw new Error(`Role '${finalPayload.role_name}' not found`);
+              }
+              finalPayload.role_id = match.role_id;
+              delete finalPayload.role_name; // not a column
+            }
+
+            if (!("role_id" in finalPayload) || finalPayload.role_id == null) {
+              throw new Error(
+                "role_id (or valid role_name) is required to create a shift"
+              );
+            }
+
             if (
               !("location_id" in finalPayload) ||
               finalPayload.location_id == null
@@ -459,6 +499,158 @@ const useShiftManagerStore = create<
               .from("employee_shifts")
               .update(payload)
               .eq("employee_shift_id", employeeShiftId);
+            if (error) throw error;
+            await get().refetch();
+          } catch (err: any) {
+            setError(err.message);
+          } finally {
+            setLoading(false);
+          }
+        },
+
+        // Remove employee from a shift (delete employee_shift)
+        unassignEmployee: async (employeeShiftId) => {
+          setLoading(true);
+          try {
+            const { error } = await supabase
+              .schema("staging")
+              .from("employee_shifts")
+              .delete()
+              .eq("employee_shift_id", employeeShiftId);
+            if (error) throw error;
+            await get().refetch();
+          } catch (err: any) {
+            setError(err.message);
+          } finally {
+            setLoading(false);
+          }
+        },
+
+        // DELETE employees
+        deleteEmployee: async (employeeId) => {
+          setLoading(true);
+          try {
+            const { error } = await supabase
+              .schema("staging")
+              .from("employees")
+              .delete()
+              .eq("employee_id", employeeId);
+            if (error) throw error;
+            await get().refetch();
+          } catch (err: any) {
+            setError(err.message);
+          } finally {
+            setLoading(false);
+          }
+        },
+
+        // DELETE shifts
+        deleteShift: async (shiftId) => {
+          setLoading(true);
+          try {
+            const { error } = await supabase
+              .schema("staging")
+              .from("shifts")
+              .delete()
+              .eq("shift_id", shiftId);
+            if (error) throw error;
+            await get().refetch();
+          } catch (err: any) {
+            setError(err.message);
+          } finally {
+            setLoading(false);
+          }
+        },
+
+        // CRUD: Roles
+        createRole: async (payload) => {
+          setLoading(true);
+          try {
+            const { error } = await supabase
+              .schema("staging")
+              .from("employee_roles")
+              .insert(payload);
+            if (error) throw error;
+            await get().refetch();
+          } catch (err: any) {
+            setError(err.message);
+          } finally {
+            setLoading(false);
+          }
+        },
+        updateRole: async (roleId, payload) => {
+          setLoading(true);
+          try {
+            const { error } = await supabase
+              .schema("staging")
+              .from("employee_roles")
+              .update(payload)
+              .eq("role_id", roleId);
+            if (error) throw error;
+            await get().refetch();
+          } catch (err: any) {
+            setError(err.message);
+          } finally {
+            setLoading(false);
+          }
+        },
+        deleteRole: async (roleId) => {
+          setLoading(true);
+          try {
+            const { error } = await supabase
+              .schema("staging")
+              .from("employee_roles")
+              .delete()
+              .eq("role_id", roleId);
+            if (error) throw error;
+            await get().refetch();
+          } catch (err: any) {
+            setError(err.message);
+          } finally {
+            setLoading(false);
+          }
+        },
+
+        // CRUD: Work Periods
+        createWorkPeriod: async (payload) => {
+          setLoading(true);
+          try {
+            const { error } = await supabase
+              .schema("staging")
+              .from("work_periods")
+              .insert(payload);
+            if (error) throw error;
+            await get().refetch();
+          } catch (err: any) {
+            setError(err.message);
+          } finally {
+            setLoading(false);
+          }
+        },
+        updateWorkPeriod: async (workPeriodId, payload) => {
+          setLoading(true);
+          try {
+            const { error } = await supabase
+              .schema("staging")
+              .from("work_periods")
+              .update(payload)
+              .eq("work_period_id", workPeriodId);
+            if (error) throw error;
+            await get().refetch();
+          } catch (err: any) {
+            setError(err.message);
+          } finally {
+            setLoading(false);
+          }
+        },
+        deleteWorkPeriod: async (workPeriodId) => {
+          setLoading(true);
+          try {
+            const { error } = await supabase
+              .schema("staging")
+              .from("work_periods")
+              .delete()
+              .eq("work_period_id", workPeriodId);
             if (error) throw error;
             await get().refetch();
           } catch (err: any) {
