@@ -6,25 +6,21 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useState } from "react";
+import useShiftManagerStore from "@/stores/shift-manager-store";
 
 export function ShiftHeader() {
+  const { locations, ui, setSelectedLocation } = useShiftManagerStore();
   const [selectedLocationId, setSelectedLocationId] = useState<string>("all");
-
-  // Mock locations data - in a real app this would come from a store or props
-  const locations = [
-    { location_id: 1, location_name: "Downtown Main St" },
-    { location_id: 2, location_name: "Westside Plaza" },
-    { location_id: 3, location_name: "North Hills Mall" },
-    { location_id: 4, location_name: "Airport Terminal" },
-  ];
 
   const handleLocationChange = (value: string) => {
     setSelectedLocationId(value);
+    const locationId = value === "all" ? null : Number(value);
+    setSelectedLocation(locationId);
   };
 
   const selectedLocationName = selectedLocationId === "all" 
     ? "All Locations"
-    : locations.find((loc) => loc.location_id.toString() === selectedLocationId)?.location_name || "Unknown Location";
+    : locations[Number(selectedLocationId)]?.location_name || "Unknown Location";
 
   return (
     <header className="sticky top-0 z-0 flex h-16 items-center gap-4 border-b bg-background px-6">
@@ -45,7 +41,7 @@ export function ShiftHeader() {
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="all">All Locations</SelectItem>
-            {locations.map((location) => (
+            {Object.values(locations).map((location) => (
               <SelectItem
                 key={location.location_id}
                 value={location.location_id.toString()}

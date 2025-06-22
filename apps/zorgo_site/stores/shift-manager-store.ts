@@ -82,6 +82,7 @@ const useShiftManagerStore = create<
     (set, get) => {
       // ---- internal helpers ----
       let realtimeChannel: ReturnType<typeof supabase.channel> | null = null;
+      let refetchTimeout: NodeJS.Timeout | null = null;
 
       const setLoading = (loading: boolean) => {
         set((state) => ({
@@ -217,32 +218,44 @@ const useShiftManagerStore = create<
       const setupRealtime = () => {
         if (realtimeChannel) return; // Already setup
 
+        // Add debouncing to prevent rapid successive calls
+        const debouncedRefetch = () => {
+          if (refetchTimeout) {
+            clearTimeout(refetchTimeout);
+          }
+          refetchTimeout = setTimeout(() => {
+            get().refetch();
+          }, 100); // 100ms debounce
+        };
+
         realtimeChannel = supabase
           .channel("shifts_manager_channel")
           .on(
             "postgres_changes",
             { event: "*", schema: "staging", table: "shifts" },
             (payload) => {
-              // For simplicity, refetch affected shift
-              get().refetch();
+              // Only refetch on actual changes, not on initial load
+              if (payload.eventType !== 'INSERT' || Object.keys(get().shifts).length > 0) {
+                debouncedRefetch();
+              }
             }
           )
           .on(
             "postgres_changes",
             { event: "*", schema: "staging", table: "employee_shifts" },
             (payload) => {
-              get().refetch();
+              debouncedRefetch();
             }
           )
           .on(
             "postgres_changes",
             { event: "*", schema: "staging", table: "employees" },
-            () => get().refetch()
+            () => debouncedRefetch()
           )
           .on(
             "postgres_changes",
             { event: "*", schema: "staging", table: "shift_statuses" },
-            () => get().refetch()
+            () => debouncedRefetch()
           )
           .subscribe();
       };
@@ -251,6 +264,11 @@ const useShiftManagerStore = create<
         if (realtimeChannel) {
           supabase.removeChannel(realtimeChannel);
           realtimeChannel = null;
+        }
+        // Clear any pending debounced refetch
+        if (refetchTimeout) {
+          clearTimeout(refetchTimeout);
+          refetchTimeout = null;
         }
       };
 

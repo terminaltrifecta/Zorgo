@@ -62,6 +62,7 @@ export default function PremiumDashboard() {
     updateEmployeeShiftStatus,
     refetch,
     init,
+    cleanup,
     workPeriods,
   } = useShiftManagerStore()
 
@@ -107,7 +108,7 @@ export default function PremiumDashboard() {
   useEffect(() => {
     const initializeStore = async () => {
       // Set initial date to today - toISOString().split('T')[0] always returns a string
-      const todayISO = today.toISOString().split('T')[0]!
+      const todayISO = new Date().toISOString().split('T')[0]!
       
       // Initialize with first location (or null) and today's date
       const firstLocationId = Object.keys(locations).length > 0 ? 
@@ -117,7 +118,12 @@ export default function PremiumDashboard() {
     }
     
     initializeStore()
-  }, [init, today, locations])
+    
+    // Cleanup function to prevent memory leaks
+    return () => {
+      cleanup()
+    }
+  }, []) // Remove all dependencies to run only once on mount
 
   // Handle date selection
   const handleDateSelect = (day: number) => {
