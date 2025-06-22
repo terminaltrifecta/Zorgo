@@ -8,6 +8,11 @@ import { signInWithGoogle } from "@/lib/auth";
 import { useAuth } from "@/hooks/use-auth";
 import { Loader2 } from "lucide-react";
 
+// Type assertion wrapper to fix React 19 compatibility
+const IconWrapper = ({ icon: Icon, ...props }: { icon: any; [key: string]: any }) => {
+  return <Icon {...props} />
+}
+
 export default function LoginPage() {
   const router = useRouter();
   const { isAuthenticated, isLoading } = useAuth();
@@ -30,7 +35,7 @@ export default function LoginPage() {
   if (isLoading) {
     return (
       <div className="min-h-screen flex items-center justify-center">
-        <Loader2 className="h-8 w-8 animate-spin" />
+        <IconWrapper icon={Loader2} className="h-8 w-8 animate-spin" />
       </div>
     );
   }

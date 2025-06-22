@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import { useRouter, usePathname } from "next/navigation";
-import { BarChart3, Receipt, Building2 } from "lucide-react";
+import { BarChart3, Receipt, Building2, Calendar } from "lucide-react";
 
 interface SidebarProps {
   children: React.ReactNode;
@@ -34,6 +34,12 @@ export default function Sidebar({ children }: SidebarProps) {
       title: "Supplier Manage",
       icon: Building2,
       route: "/supplier-manage",
+    },
+    {
+      id: "shift-management",
+      title: "Shift Management",
+      icon: Calendar,
+      route: "/shift-management",
     },
   ];
 
