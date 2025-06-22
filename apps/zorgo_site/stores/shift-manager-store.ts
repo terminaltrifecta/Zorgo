@@ -1,0 +1,412 @@
+import { create } from "zustand";
+import { devtools } from "zustand/middleware";
+import {
+  type Employee,
+  type EmployeeRole,
+  type EmployeeShift,
+  type EmployeeShiftWithEmployee,
+  type Shift,
+  type ShiftStatus,
+  type ShiftWithDetails,
+  type WorkPeriod,
+  type Location,
+  ShiftAnalytics,
+  ShiftsUIState,
+} from "@/interface";
+import { supabase } from "@/lib/supabase";
+
+/**
+ * Helper to map array results into record keyed by ID
+ */
+function toRecord<T extends { [key: string]: any }>(
+  array: T[],
+  key: keyof T
+): Record<string | number, T> {
+  return array.reduce(
+    (acc, cur) => {
+      // eslint-disable-next-line @typescript-eslint/ban-ts-comment
+      // @ts-ignore – key access is safe
+      acc[cur[key]] = cur;
+      return acc;
+    },
+    {} as Record<string | number, T>
+  );
+}
+
+interface ShiftManagerStoreState {
+  // Entity collections keyed by their primary ID for O(1) look-ups
+  locations: Record<number, Location>;
+  workPeriods: Record<number, WorkPeriod>;
+  shifts: Record<number, ShiftWithDetails>;
+  employees: Record<number, Employee>;
+  employeeRoles: Record<number, EmployeeRole>;
+  shiftStatuses: Record<number, ShiftStatus>;
+
+  // UI & derived data
+  ui: ShiftsUIState;
+  analytics: ShiftAnalytics | null;
+}
+
+interface ShiftManagerActions {
+  // Initialization & teardown
+  init: (initialLocationId: number | null, date: string) => Promise<void>;
+  cleanup: () => void;
+
+  // CRUD operations
+  createEmployee: (payload: Partial<Employee>) => Promise<void>;
+  updateEmployee: (
+    employeeId: number,
+    payload: Partial<Employee>
+  ) => Promise<void>;
+
+  createShift: (payload: Partial<Shift>) => Promise<void>;
+  updateShift: (shiftId: number, payload: Partial<Shift>) => Promise<void>;
+
+  assignEmployee: (employeeShift: Partial<EmployeeShift>) => Promise<void>;
+  updateEmployeeShiftStatus: (
+    employeeShiftId: number,
+    payload: Partial<EmployeeShift>
+  ) => Promise<void>;
+
+  // Loading helpers
+  refetch: () => Promise<void>;
+  setSelectedDate: (date: string) => Promise<void>;
+  setSelectedLocation: (locationId: number | null) => Promise<void>;
+  clearError: () => void;
+}
+
+const useShiftManagerStore = create<
+  ShiftManagerStoreState & ShiftManagerActions
+>()(
+  devtools(
+    (set, get) => {
+      // ---- internal helpers ----
+      let realtimeChannel: ReturnType<typeof supabase.channel> | null = null;
+
+      const setLoading = (loading: boolean) => {
+        set((state) => ({
+          ui: { ...state.ui, loading },
+        }));
+      };
+
+      const setError = (error: string | null) => {
+        set((state) => ({
+          ui: { ...state.ui, error },
+        }));
+      };
+
+      // Fetchers
+      const fetchAllEntities = async (
+        locationId: number | null,
+        date: string
+      ) => {
+        setLoading(true);
+        try {
+          // Locations (filtered by id when provided)
+          const { data: locationsData, error: locErr } = await supabase
+            .from("staging.locations")
+            .select("*");
+          if (locErr) throw locErr;
+
+          // Employees + status
+          const { data: employeesData, error: employeesErr } = await supabase
+            .from("staging.employees")
+            .select("*");
+          if (employeesErr) throw employeesErr;
+
+          // Roles
+          const { data: rolesData, error: rolesErr } = await supabase
+            .from("staging.employee_roles")
+            .select("*");
+          if (rolesErr) throw rolesErr;
+
+          // Shift Statuses
+          const { data: statuses, error: statusesErr } = await supabase
+            .from("staging.shift_statuses")
+            .select("*");
+          if (statusesErr) throw statusesErr;
+
+          // Work Periods
+          const { data: workPeriods, error: wpErr } = await supabase
+            .from("staging.work_periods")
+            .select("*")
+            .eq("location_id", locationId ?? undefined);
+          if (wpErr) throw wpErr;
+
+          // Shifts & nested assignments for the selected date
+          const { data: shiftsData, error: shiftsErr } = await supabase
+            .from("staging.shifts")
+            .select(
+              `*, employee_shifts(*, employees(*), shift_statuses(*)), work_periods(*), employee_roles(*)`
+            )
+            .eq("date", date)
+            .eq("location_id", locationId ?? undefined);
+          if (shiftsErr) throw shiftsErr;
+
+          // Map & transform
+          const locationsRec = toRecord<Location>(
+            locationsData ?? [],
+            "location_id"
+          );
+          const employees = toRecord<Employee>(
+            employeesData ?? [],
+            "employee_id"
+          );
+          const employeeRoles = toRecord<EmployeeRole>(
+            rolesData ?? [],
+            "role_id"
+          );
+          const shiftStatuses = toRecord<ShiftStatus>(
+            statuses ?? [],
+            "shift_status_id"
+          );
+          const workPeriodRecords = toRecord<WorkPeriod>(
+            workPeriods ?? [],
+            "work_period_id"
+          );
+
+          // Transform shifts into ShiftWithDetails
+          const shifts: Record<number, ShiftWithDetails> = {};
+          (shiftsData ?? []).forEach((s) => {
+            // Type cast due to Supabase returning any
+            const shift = s as any;
+            const assignments: EmployeeShiftWithEmployee[] = (
+              shift.employee_shifts || []
+            ).map((es: any) => ({
+              employee_shift_id: es.employee_shift_id,
+              employee_id: es.employee_id,
+              shift_id: es.shift_id,
+              shift_status_id: es.shift_status_id,
+              is_active: es.is_active,
+              employee: es.employees as Employee,
+              status: es.shift_statuses as ShiftStatus,
+            }));
+
+            shifts[shift.shift_id] = {
+              shift_id: shift.shift_id,
+              work_period_id: shift.work_period_id,
+              location_id: shift.location_id,
+              start_time: shift.start_time,
+              end_time: shift.end_time,
+              is_published: shift.is_published,
+              assignments,
+              work_period: workPeriodRecords[shift.work_period_id],
+              role: shift.employee_roles ?? null,
+            } as ShiftWithDetails;
+          });
+
+          set({
+            locations: locationsRec,
+            employees,
+            employeeRoles,
+            shiftStatuses,
+            workPeriods: workPeriodRecords,
+            shifts,
+          });
+
+          setError(null);
+        } catch (err: any) {
+          console.error("[ShiftManagerStore] fetchAllEntities error", err);
+          setError(err.message ?? "Unknown error");
+        } finally {
+          setLoading(false);
+        }
+      };
+
+      // Real-time listener setup
+      const setupRealtime = () => {
+        if (realtimeChannel) return; // Already setup
+
+        realtimeChannel = supabase
+          .channel("shifts_manager_channel")
+          .on(
+            "postgres_changes",
+            { event: "*", schema: "staging", table: "shifts" },
+            (payload) => {
+              // For simplicity, refetch affected shift
+              get().refetch();
+            }
+          )
+          .on(
+            "postgres_changes",
+            { event: "*", schema: "staging", table: "employee_shifts" },
+            (payload) => {
+              get().refetch();
+            }
+          )
+          .on(
+            "postgres_changes",
+            { event: "*", schema: "staging", table: "employees" },
+            () => get().refetch()
+          )
+          .on(
+            "postgres_changes",
+            { event: "*", schema: "staging", table: "shift_statuses" },
+            () => get().refetch()
+          )
+          .subscribe();
+      };
+
+      const teardownRealtime = () => {
+        if (realtimeChannel) {
+          supabase.removeChannel(realtimeChannel);
+          realtimeChannel = null;
+        }
+      };
+
+      // ---- store object ----
+      return {
+        // ---- initial state ----
+        locations: {},
+        workPeriods: {},
+        shifts: {},
+        employees: {},
+        employeeRoles: {},
+        shiftStatuses: {},
+        ui: {
+          selectedDate: new Date().toISOString().slice(0, 10), // YYYY-MM-DD
+          selectedLocationId: null,
+          loading: false,
+          error: null,
+        },
+        analytics: null,
+
+        // ---- actions ----
+        init: async (initialLocationId, date) => {
+          await fetchAllEntities(initialLocationId, date);
+          setupRealtime();
+          // Set location/date
+          set((state) => ({
+            ui: {
+              ...state.ui,
+              selectedLocationId: initialLocationId,
+              selectedDate: date,
+            },
+          }));
+        },
+
+        cleanup: () => {
+          teardownRealtime();
+        },
+
+        // CRUD: Employees
+        createEmployee: async (payload) => {
+          setLoading(true);
+          try {
+            const { error } = await supabase
+              .from("staging.employees")
+              .insert(payload)
+              .select();
+            if (error) throw error;
+            await get().refetch();
+          } catch (err: any) {
+            setError(err.message);
+          } finally {
+            setLoading(false);
+          }
+        },
+        updateEmployee: async (employeeId, payload) => {
+          setLoading(true);
+          try {
+            const { error } = await supabase
+              .from("staging.employees")
+              .update(payload)
+              .eq("employee_id", employeeId);
+            if (error) throw error;
+            await get().refetch();
+          } catch (err: any) {
+            setError(err.message);
+          } finally {
+            setLoading(false);
+          }
+        },
+
+        // CRUD: Shifts
+        createShift: async (payload) => {
+          setLoading(true);
+          try {
+            const { error } = await supabase
+              .from("staging.shifts")
+              .insert(payload);
+            if (error) throw error;
+            await get().refetch();
+          } catch (err: any) {
+            setError(err.message);
+          } finally {
+            setLoading(false);
+          }
+        },
+        updateShift: async (shiftId, payload) => {
+          setLoading(true);
+          try {
+            const { error } = await supabase
+              .from("staging.shifts")
+              .update(payload)
+              .eq("shift_id", shiftId);
+            if (error) throw error;
+            await get().refetch();
+          } catch (err: any) {
+            setError(err.message);
+          } finally {
+            setLoading(false);
+          }
+        },
+
+        // Employee shift assignment
+        assignEmployee: async (employeeShift) => {
+          setLoading(true);
+          try {
+            const { error } = await supabase
+              .from("staging.employee_shifts")
+              .upsert(employeeShift);
+            if (error) throw error;
+            await get().refetch();
+          } catch (err: any) {
+            setError(err.message);
+          } finally {
+            setLoading(false);
+          }
+        },
+        updateEmployeeShiftStatus: async (employeeShiftId, payload) => {
+          setLoading(true);
+          try {
+            const { error } = await supabase
+              .from("staging.employee_shifts")
+              .update(payload)
+              .eq("employee_shift_id", employeeShiftId);
+            if (error) throw error;
+            await get().refetch();
+          } catch (err: any) {
+            setError(err.message);
+          } finally {
+            setLoading(false);
+          }
+        },
+
+        // Reload current view
+        refetch: async () => {
+          const state = get();
+          await fetchAllEntities(
+            state.ui.selectedLocationId,
+            state.ui.selectedDate
+          );
+        },
+
+        setSelectedDate: async (date) => {
+          set((state) => ({ ui: { ...state.ui, selectedDate: date } }));
+          await get().refetch();
+        },
+        setSelectedLocation: async (locationId) => {
+          set((state) => ({
+            ui: { ...state.ui, selectedLocationId: locationId },
+          }));
+          await get().refetch();
+        },
+        clearError: () => setError(null),
+      };
+    },
+    { name: "ShiftManagerStore" }
+  )
+);
+
+export default useShiftManagerStore;
