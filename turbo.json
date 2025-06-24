@@ -1,7 +1,6 @@
 {
   "$schema": "https://turbo.build/schema.json",
-  "extends": ["//"],
-  "globalDotEnv": [
+  "globalEnv": [
     "SUPABASE_SECRET_KEY",
     "STRIPE_SECRET_KEY",
     "WEBHOOK_SECRET",
