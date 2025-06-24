@@ -79,7 +79,10 @@ export const cartSlice = createSlice({
           targetItem.modifications = targetItem.modifications.filter(
             (_, index) => index !== modificationIndex
           );
-          targetItem.price = targetItem.price - removedModification.price / 100;
+          targetItem.price = Math.max(
+            0,
+            targetItem.price - removedModification.price / 100
+          );
         }
       }
     },

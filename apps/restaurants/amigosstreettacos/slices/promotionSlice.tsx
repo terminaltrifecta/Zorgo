@@ -5,7 +5,6 @@ import {
   PromotionData,
 } from "@/app/interfaces";
 import { createSlice, PayloadAction } from "@reduxjs/toolkit";
-import { set } from "date-fns";
 
 export interface PromotionState {
   promocode: string;
