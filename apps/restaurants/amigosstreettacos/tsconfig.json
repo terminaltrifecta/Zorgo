@@ -10,7 +10,9 @@
     // Next.js needs these:
     "plugins": [{ "name": "next" }],
     "jsx": "preserve",
-    "incremental": true
+    "incremental": true,
+    "skipLibCheck": true,
+    "types": ["react", "react-dom"]
   },
   // Include files specific to this Next.js app
   "include": ["next-env.d.ts", "**/*.ts", "**/*.tsx", ".next/types/**/*.ts"],

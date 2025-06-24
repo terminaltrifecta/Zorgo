@@ -7,7 +7,7 @@ import {
 import { createSlice, PayloadAction } from "@reduxjs/toolkit";
 import { set } from "date-fns";
 
-interface PromotionState {
+export interface PromotionState {
   promocode: string;
   selectedPromotion: PromotionData | null;
 }
@@ -23,14 +23,11 @@ export const promotionSlice = createSlice({
       state.promocode = payload;
     },
     setSelectedPromotion: (state: PromotionState, { payload }) => {
-    state.selectedPromotion = payload
+      state.selectedPromotion = payload;
     },
-}});
+  },
+});
 
-
-export const {
-  setPromocode,
-  setSelectedPromotion
-} = promotionSlice.actions;
+export const { setPromocode, setSelectedPromotion } = promotionSlice.actions;
 
 export default promotionSlice.reducer;
