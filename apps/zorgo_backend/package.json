@@ -1,5 +1,5 @@
 {
-  "name": "api",
+  "name": "zorgo_backend",
   "version": "1.0.0",
   "description": "",
   "main": "index.ts",
@@ -13,9 +13,13 @@
   "author": "",
   "license": "ISC",
   "dependencies": {
+    "@supabase/supabase-js": "^2.0.0",
     "@vercel/node": "^5.1.16",
+    "@zorgo/shared": "workspace:*",
     "dotenv": "^16.5.0",
-    "express": "^5.1.0"
+    "express": "^5.1.0",
+    "micro": "^10.0.1",
+    "stripe": "^14.0.0"
   },
   "devDependencies": {
     "@types/dotenv": "^8.2.3",

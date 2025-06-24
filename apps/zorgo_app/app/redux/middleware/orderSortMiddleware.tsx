@@ -17,18 +17,7 @@ const orderSortMiddleware = (store: any) => (next: any) => (action: any) => {
   // Let the original action run first
   const result = next(action);
 
-  if (action.type === setOldOrders.type) {
-    // grab the updated oldOrders array from state
-    const allOld: Order[] = store.getState().orders.oldOrders;
-    // split into two buckets
-    const activeOrders = allOld.filter((o) => o.order_status_id === 1);
-    const stillOld = allOld.filter((o) => o.order_status_id !== 1);
-    // if any moved, re-dispatch to update both slices
-    if (activeOrders.length) {
-      store.dispatch(setNewOrders(activeOrders));
-      store.dispatch(setOldOrders(stillOld));
-    }
-  }
+  // Order sorting is now handled directly in orderSlice reducers
 
   if (action.type === addNewOrder.type) {
     // Get the order that was just added
@@ -47,7 +36,7 @@ const orderSortMiddleware = (store: any) => (next: any) => (action: any) => {
           <View style={{ position: "absolute", opacity: 0, top: -9999 }}>
             <OrderReceipt ref={receiptRef} order={newOrder} />
           </View>
-        ),
+        )
       );
 
       // Wait for UI to settle before capturing
@@ -61,7 +50,7 @@ const orderSortMiddleware = (store: any) => (next: any) => (action: any) => {
               store.dispatch(printImageThunk(uri));
             } else {
               console.error(
-                "Failed to generate receipt image for automatic printing",
+                "Failed to generate receipt image for automatic printing"
               );
             }
           } else {

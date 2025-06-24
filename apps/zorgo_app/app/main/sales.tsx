@@ -19,6 +19,7 @@ import { addItem, removeItem, setOrderName } from "../redux/slices/salesSlice";
 import POSItemCard from "../components/POSItemCard";
 import ItemCustomizationModal from "../components/ItemCustomizationModal";
 import { Ionicons } from "@expo/vector-icons";
+import { useRouter } from "expo-router";
 
 const CategorySection = ({
   category,
@@ -84,17 +85,20 @@ const CategorySection = ({
 
 const MenuScreen = () => {
   const dispatch = useAppDispatch();
+  const router = useRouter();
   const state = useAppSelector((state: RootState) => state);
   const { Categories, MenuItems } = state.restaurant;
   const { workingOrder } = state.sales;
   const cartItems = workingOrder.items;
 
   const [modalVisible, setModalVisible] = useState(false);
-  const [modalItem, setModalItem] = useState<OrderedItem | null>(null);
+  const [modalItem, setModalItem] = useState<MenuItemData | null>(null);
   const [editingItem, setEditingItem] = useState<OrderedItem | null>(null);
   const [modalMode, setModalMode] = useState<"add" | "edit">("add");
   const [availableMods, setAvailableMods] = useState<Modification[]>([]);
-  const openModalForNew = useCallback((menuItem: OrderedItem) => {
+
+  // Fixed: Convert MenuItemData to OrderedItem structure for new items
+  const openModalForNew = useCallback((menuItem: MenuItemData) => {
     setModalItem(menuItem);
     setEditingItem(null);
     setModalMode("add");
@@ -103,7 +107,7 @@ const MenuScreen = () => {
   }, []);
 
   const modifications = useAppSelector(
-    (state: RootState) => state.restaurant.Modifications,
+    (state: RootState) => state.restaurant.Modifications
   );
 
   /*
@@ -111,14 +115,14 @@ const MenuScreen = () => {
 
   */
   const getAvailableMods = useCallback(
-    (orderedItem: OrderedItem) => {
-      const category = orderedItem.category_id;
+    (item: MenuItemData | OrderedItem) => {
+      const category = item.category_id;
       const availableMods = modifications.filter(
-        (mod) => mod.category_id === category,
+        (mod) => mod.category_id === category
       );
       return availableMods;
     },
-    [modifications],
+    [modifications]
   );
 
   const openModalForEdit = useCallback(
@@ -132,7 +136,7 @@ const MenuScreen = () => {
       setAvailableMods([]);
       setModalVisible(true);
     },
-    [MenuItems],
+    [MenuItems]
   );
 
   const closeModal = useCallback(() => {
@@ -147,15 +151,31 @@ const MenuScreen = () => {
   const subtotal = cartItems.reduce((sum, item) => {
     const modPrice = (item.modifications || []).reduce(
       (modSum, mod) => modSum + mod.price,
-      0,
+      0
     );
     return sum + (item.price + modPrice) * item.quantity;
   }, 0);
 
   const totalItemCount = cartItems.reduce(
     (sum, item) => sum + item.quantity,
-    0,
+    0
   );
+
+  // Handle navigation to payment screen
+  const handleCheckout = () => {
+    if (cartItems.length === 0) {
+      Alert.alert("Error", "Cannot checkout with an empty cart");
+      return;
+    }
+
+    if (!workingOrder.name?.trim()) {
+      Alert.alert("Error", "Please enter a customer name before checkout");
+      return;
+    }
+
+    // Navigate to payment screen
+    router.push("/main/payment");
+  };
 
   return (
     <SafeAreaView
@@ -175,7 +195,7 @@ const MenuScreen = () => {
                 const items = MenuItems.filter(
                   (item) =>
                     item.category_id === category.category_id &&
-                    item.item_id !== undefined,
+                    item.item_id !== undefined
                 );
                 return (
                   <CategorySection
@@ -195,7 +215,7 @@ const MenuScreen = () => {
             <View className="bg-white border-2 border-purple-500 rounded-xl shadow-sm m-4">
               <TextInput
                 onChangeText={(text) => dispatch(setOrderName(text))}
-                value={workingOrder.customer.name}
+                value={workingOrder.name}
                 placeholder="Order Name or Customer"
                 placeholderTextColor="#a78bfa"
                 className="w-full p-3 text-base text-purple-700"
@@ -228,7 +248,7 @@ const MenuScreen = () => {
                 cartItems.map((item) => {
                   const modPrice = (item.modifications || []).reduce(
                     (sum, mod) => sum + mod.price,
-                    0,
+                    0
                   );
                   const unitPrice = item.price + modPrice;
                   const totalPrice = unitPrice * item.quantity;
@@ -299,7 +319,10 @@ const MenuScreen = () => {
                   ${subtotal.toFixed(2)}
                 </Text>
               </View>
-              <TouchableOpacity className="bg-purple-600 rounded-lg p-3.5 mt-2 active:bg-purple-700">
+              <TouchableOpacity
+                className="bg-purple-600 rounded-lg p-3.5 mt-2 active:bg-purple-700"
+                onPress={handleCheckout}
+              >
                 <Text className="text-white font-bold text-center text-base">
                   Charge ${subtotal.toFixed(2)} ({totalItemCount}{" "}
                   {totalItemCount === 1 ? "item" : "items"})

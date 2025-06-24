@@ -5,7 +5,6 @@ import { Ionicons } from "@expo/vector-icons";
 import { useSelector } from "react-redux";
 import { RootState } from "../redux/store";
 import NetInfo from "@react-native-community/netinfo";
-import { pingServer, logoutUser } from "../redux/slices/sessionSlice";
 import { useAppDispatch } from "../redux/store";
 import { supabase } from "../supabase/supabase";
 
@@ -43,6 +42,9 @@ const Sidebar: React.FC<SidebarProps> = ({
   const allowButtons = useSelector(
     (state: RootState) => state.session.displayMainContent,
   );
+  const subscriptionStatus = useSelector(
+    (state: RootState) => state.orders.subscriptionStatus
+  );
   const dispatch = useAppDispatch();
 
   const serverTapCount = useRef<number>(0);
@@ -76,7 +78,7 @@ const Sidebar: React.FC<SidebarProps> = ({
       Animated.timing(animatedValue, {
         toValue: activeIndex * measuredItemHeight,
         duration: 300,
-        easing: Easing.elastic(0.2),
+        easing: Easing.ease,
         useNativeDriver: true,
       }).start();
     }
@@ -92,19 +94,10 @@ const Sidebar: React.FC<SidebarProps> = ({
     return () => unsubscribe();
   }, []);
 
+  // Update server status based on subscription status
   useEffect(() => {
-    const ping = () => {
-      dispatch(pingServer())
-        .unwrap()
-        .then((response) => {
-          setIsServer(response.return_value === "pong");
-        })
-        .catch(() => setIsServer(false));
-    };
-    ping();
-    const intervalId = setInterval(ping, 300000);
-    return () => clearInterval(intervalId);
-  }, [dispatch]);
+    setIsServer(subscriptionStatus === "connected");
+  }, [subscriptionStatus]);
 
   const handleMenuPress = (itemId: string) => {
     setActiveItem(itemId);
@@ -133,27 +126,23 @@ const Sidebar: React.FC<SidebarProps> = ({
   const bottomActions = [
     {
       id: "printers",
-      iconName: hasPrinters
-        ? ("print-outline" as any)
-        : ("warning-outline" as any),
+      iconName: "print-outline",
       color: hasPrinters ? "#c2c2c2" : "red",
     },
     {
       id: "server",
-      iconName: isServer
-        ? ("server-outline" as any)
-        : ("warning-outline" as any),
+      iconName: "pulse-outline", // Changed to pulse to represent listener/subscription
       color: isServer ? "#c2c2c2" : "red",
     },
     {
       id: "wifi",
-      iconName: isWifi ? ("wifi-outline" as any) : ("warning-outline" as any),
+      iconName: "wifi-outline",
       color: isWifi ? "#c2c2c2" : "red",
     },
   ];
 
   return (
-    <View className="flex h-full max-w-64 flex-col justify-between bg-black">
+    <View className="flex h-full w-full flex-col justify-between bg-black">
       <View className="w-full">
         <Text className="p-6 mt-4 text-4xl font-extrabold text-white">
           Zorgo
@@ -203,7 +192,11 @@ const Sidebar: React.FC<SidebarProps> = ({
               className="p-4 rounded-2xl"
               onPress={() => handleActionPress(action.id)}
             >
-              <Ionicons name={action.iconName} size={40} color={action.color} />
+              <Ionicons
+                name={action.iconName as any}
+                size={40}
+                color={action.color}
+              />
             </TouchableOpacity>
           </View>
         ))}

@@ -28,6 +28,11 @@ function MountThunks() {
   const dispatch = useAppDispatch();
 
   useEffect(() => {
+    store.dispatch(fetchLocations());
+    store.dispatch(fetchCategories());
+    store.dispatch(fetchMenuItems());
+    store.dispatch(fetchModifications());
+    store.dispatch(fetchPastOrdersThunk());
     //printer data
     store.dispatch(timeInitialized());
   }, [dispatch]);

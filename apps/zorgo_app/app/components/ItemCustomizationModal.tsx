@@ -1,5 +1,5 @@
 // src/components/ItemCustomizationModal.tsx
-import React, { useState, useEffect } from "react";
+import React, { useEffect } from "react";
 import {
   View,
   Text,
@@ -13,15 +13,21 @@ import { useAppDispatch, useAppSelector } from "../redux/store";
 import { RootState } from "../redux/store";
 import { MenuItemData, OrderedItem, Modification } from "../interfaces";
 import {
-  addItem,
-  changeItemQuantity,
-  setItemComments,
+  startItemCustomization,
+  clearItemCustomization,
+  setCustomizationQuantity,
+  incrementCustomizationQuantity,
+  decrementCustomizationQuantity,
+  setCustomizationComments,
+  toggleCustomizationMod,
+  saveItemCustomization,
+  selectCustomizationTotal,
 } from "../redux/slices/salesSlice";
 
 interface ItemCustomizationModalProps {
   visible: boolean;
   onClose: () => void;
-  menuItem?: MenuItemData;
+  menuItem?: MenuItemData | OrderedItem;
   existingOrderedItem?: OrderedItem;
   mode: "add" | "edit";
   availableModifications: Modification[];
@@ -40,28 +46,36 @@ const ItemCustomizationModal: React.FC<ItemCustomizationModalProps> = ({
     (state: RootState) => state.restaurant.Categories,
   );
 
-  const [quantity, setQuantity] = useState(1);
-  const [comments, setComments] = useState("");
-  const [selectedModIds, setSelectedModIds] = useState<number[]>([]);
+  // Get customization state from Redux
+  const itemCustomization = useAppSelector(
+    (state: RootState) => state.sales.itemCustomization,
+  );
 
-  const activeItem = mode === "edit" ? existingOrderedItem : menuItem;
+  // Get total price from selector
+  const totalPrice = useAppSelector(selectCustomizationTotal);
 
+  // Initialize customization when modal opens
   useEffect(() => {
-    if (!visible || !activeItem) return;
-
-    if (mode === "edit" && existingOrderedItem) {
-      setQuantity(existingOrderedItem.quantity);
-      setComments(existingOrderedItem.comments || "");
-      setSelectedModIds(
-        existingOrderedItem.modifications?.map((mod) => mod.modification_id) ||
-          [],
+    if (visible && menuItem) {
+      dispatch(
+        startItemCustomization({
+          menuItem: menuItem as MenuItemData,
+          mode,
+          existingOrderedItem,
+        }),
       );
-    } else {
-      setQuantity(1);
-      setComments("");
-      setSelectedModIds([]);
     }
-  }, [visible, activeItem, mode, existingOrderedItem]);
+  }, [visible, menuItem, mode, existingOrderedItem, dispatch]);
+
+  // Clear customization when modal closes
+  useEffect(() => {
+    if (!visible) {
+      dispatch(clearItemCustomization());
+    }
+  }, [visible, dispatch]);
+
+  // If no customization state, don't render
+  if (!itemCustomization) return null;
 
   const modsByCategory = availableModifications.reduce(
     (acc, mod) => {
@@ -79,64 +93,13 @@ const ItemCustomizationModal: React.FC<ItemCustomizationModalProps> = ({
     {} as Record<number, { name: string; mods: Modification[] }>,
   );
 
-  const totalPrice = () => {
-    if (!activeItem) return 0;
-    const modPrice = selectedModIds.reduce((sum, modId) => {
-      const mod = availableModifications.find(
-        (m) => m.modification_id === modId,
-      );
-      return sum + (mod?.price || 0);
-    }, 0);
-    return (activeItem.price + modPrice) * quantity;
-  };
-
-  const toggleMod = (modId: number) => {
-    setSelectedModIds((prev) =>
-      prev.includes(modId)
-        ? prev.filter((id) => id !== modId)
-        : [...prev, modId],
-    );
-  };
-
   const handleSave = () => {
-    if (!activeItem?.item_id) return onClose();
+    dispatch(saveItemCustomization({ modifications: availableModifications }));
+    onClose();
+  };
 
-    const selectedMods = availableModifications.filter((mod) =>
-      selectedModIds.includes(mod.modification_id),
-    );
-
-    if (mode === "add" && menuItem) {
-      dispatch(
-        addItem({
-          ordered_item_id: Date.now(),
-          item_id: menuItem.item_id!,
-          name: menuItem.name,
-          price: menuItem.price,
-          quantity,
-          comments: comments || null,
-          modifications: selectedMods,
-        }),
-      );
-    } else if (mode === "edit" && existingOrderedItem) {
-      const existingModIds =
-        existingOrderedItem.modifications?.map((mod) => mod.modification_id) ||
-        [];
-
-      // Add new modifications
-      selectedModIds.forEach((modId) => {
-        if (!existingModIds.includes(modId)) {
-          const mod = availableModifications.find(
-            (m) => m.modification_id === modId,
-          );
-        }
-      });
-
-      // Remove deselected modifications
-      existingModIds.forEach((modId) => {
-        if (!selectedModIds.includes(modId)) {
-        }
-      });
-    }
+  const handleClose = () => {
+    dispatch(clearItemCustomization());
     onClose();
   };
 
@@ -145,12 +108,12 @@ const ItemCustomizationModal: React.FC<ItemCustomizationModalProps> = ({
       visible={visible}
       transparent
       animationType="fade"
-      onRequestClose={onClose}
+      onRequestClose={handleClose}
     >
       <TouchableOpacity
         className="flex-1 bg-black/50 justify-center items-center p-4"
         activeOpacity={1}
-        onPress={onClose}
+        onPress={handleClose}
       >
         <TouchableOpacity
           className="bg-white rounded-xl w-full max-w-lg max-h-[80%] overflow-hidden"
@@ -162,7 +125,10 @@ const ItemCustomizationModal: React.FC<ItemCustomizationModalProps> = ({
             <Text className="text-white text-lg font-bold flex-1 text-center">
               {mode === "add" ? "Add Item" : "Edit Item"}
             </Text>
-            <TouchableOpacity onPress={onClose} className="absolute right-4">
+            <TouchableOpacity
+              onPress={handleClose}
+              className="absolute right-4"
+            >
               <Ionicons name="close" size={24} color="white" />
             </TouchableOpacity>
           </View>
@@ -171,10 +137,10 @@ const ItemCustomizationModal: React.FC<ItemCustomizationModalProps> = ({
             {/* Item Info & Quantity */}
             <View className="p-4 border-b border-gray-200">
               <Text className="text-xl font-bold text-gray-800 mb-2">
-                {activeItem?.name}
+                {itemCustomization.menuItem.name}
               </Text>
               <Text className="text-lg text-purple-600 font-semibold mb-4">
-                Base: ${activeItem?.price.toFixed(2)}
+                Base: ${itemCustomization.menuItem.price.toFixed(2)}
               </Text>
 
               <View className="flex-row items-center justify-between">
@@ -183,16 +149,16 @@ const ItemCustomizationModal: React.FC<ItemCustomizationModalProps> = ({
                 </Text>
                 <View className="flex-row items-center">
                   <TouchableOpacity
-                    onPress={() => setQuantity(Math.max(1, quantity - 1))}
+                    onPress={() => dispatch(decrementCustomizationQuantity())}
                     className="bg-purple-100 rounded-full w-10 h-10 items-center justify-center"
                   >
                     <Ionicons name="remove" size={20} color="#8b5cf6" />
                   </TouchableOpacity>
                   <Text className="text-xl font-bold text-gray-800 mx-4">
-                    {quantity}
+                    {itemCustomization.quantity}
                   </Text>
                   <TouchableOpacity
-                    onPress={() => setQuantity(quantity + 1)}
+                    onPress={() => dispatch(incrementCustomizationQuantity())}
                     className="bg-purple-100 rounded-full w-10 h-10 items-center justify-center"
                   >
                     <Ionicons name="add" size={20} color="#8b5cf6" />
@@ -207,8 +173,10 @@ const ItemCustomizationModal: React.FC<ItemCustomizationModalProps> = ({
                 Special Instructions
               </Text>
               <TextInput
-                value={comments}
-                onChangeText={setComments}
+                value={itemCustomization.comments}
+                onChangeText={(text) =>
+                  dispatch(setCustomizationComments(text))
+                }
                 placeholder="Add special instructions..."
                 placeholderTextColor="#9ca3af"
                 multiline
@@ -230,13 +198,18 @@ const ItemCustomizationModal: React.FC<ItemCustomizationModalProps> = ({
                       {categoryData.name}
                     </Text>
                     {categoryData.mods.map((mod) => {
-                      const isSelected = selectedModIds.includes(
-                        mod.modification_id,
-                      );
+                      const isSelected =
+                        itemCustomization.selectedModIds.includes(
+                          mod.modification_id,
+                        );
                       return (
                         <TouchableOpacity
                           key={mod.modification_id}
-                          onPress={() => toggleMod(mod.modification_id)}
+                          onPress={() =>
+                            dispatch(
+                              toggleCustomizationMod(mod.modification_id),
+                            )
+                          }
                           className={`flex-row items-center justify-between p-3 rounded-lg mb-2 ${
                             isSelected
                               ? "bg-purple-100 border border-purple-300"
@@ -269,7 +242,8 @@ const ItemCustomizationModal: React.FC<ItemCustomizationModalProps> = ({
                             <Text
                               className={`text-base font-semibold ${mod.price > 0 ? "text-green-600" : "text-red-600"}`}
                             >
-                              {mod.price > 0 ? "+" : ""}${mod.price.toFixed(2)}
+                              {mod.price > 0 ? "+" : ""}$
+                              {(mod.price / 100).toFixed(2)}
                             </Text>
                           )}
                         </TouchableOpacity>
@@ -294,12 +268,12 @@ const ItemCustomizationModal: React.FC<ItemCustomizationModalProps> = ({
                 Total:
               </Text>
               <Text className="text-2xl font-bold text-purple-600">
-                ${totalPrice().toFixed(2)}
+                ${totalPrice.toFixed(2)}
               </Text>
             </View>
             <View className="flex-row space-x-3">
               <TouchableOpacity
-                onPress={onClose}
+                onPress={handleClose}
                 className="flex-1 bg-gray-200 rounded-lg p-3"
               >
                 <Text className="text-center text-gray-800 font-semibold">

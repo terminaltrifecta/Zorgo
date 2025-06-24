@@ -2,6 +2,7 @@ import { store } from "../redux/store";
 import { CustomerData, Modification, Order, OrderedItem } from "../interfaces";
 import { setOldOrders, addNewOrder } from "../redux/slices/orderSlice";
 import { supabase } from "../supabase/supabase";
+import { PaymentIntentParams, processPayment } from "./stripeTerminal";
 
 export async function fetchOrderObjects({
   status_id,
@@ -9,6 +10,7 @@ export async function fetchOrderObjects({
 }: any): Promise<Order[]> {
   try {
     const { data: orders, error } = await supabase
+      .schema("staging")
       .from("orders")
       .select("order_id")
       .eq("location_id", location_id)
@@ -55,6 +57,7 @@ async function getRawOrderData(orderIds: number[]) {
   try {
     //fetches order data
     const { data: ordersData, error: ordersError } = await supabase
+      .schema("staging")
       .from("orders")
       .select(
         `
@@ -78,25 +81,25 @@ async function getRawOrderData(orderIds: number[]) {
 
     //fetches item data data
     const { data: orderedItemsData, error: orderedItemsError } = await supabase
+      .schema("staging")
       .from("ordered_items")
       .select(
         `
         ordered_item_id,
-
         order_id,
         comments,
         quantity,
-        items (
+        menu_items (  
           item_id,
           name,
           price
         ),
-        ordered_item_id,
-        modified_ordered_items (
+        ordered_modifications (
           modification_id,
-          modifications (
-            modification
-            )
+          modifications:menu_modifications (
+            modification,
+            price
+          )
         )
 
       `
@@ -111,12 +114,16 @@ async function getRawOrderData(orderIds: number[]) {
     //fetches modification data
     const { data: modificationsData, error: modificationsError } =
       await supabase
-        .from("modified_ordered_items")
+        .schema("staging")
+        .from("ordered_modifications")
         .select(
           `
           modification_id,
           ordered_item_id,
-          modifications(*),
+          modifications:menu_modifications (
+            modification,
+            price
+          ),
           ordered_items!inner (
             order_id
           )
@@ -145,9 +152,9 @@ function formatOrderData({
     const orderItems = orderedItemsData
       .filter((item: any) => item.order_id === orderData.order_id)
       .map((item: any) => {
-        const itemDetails = Array.isArray(item.items)
-          ? item.items[0]
-          : item.items;
+        const itemDetails = Array.isArray(item.menu_items)
+          ? item.menu_items[0]
+          : item.menu_items;
 
         const itemModifications = modificationsData
           ?.filter((modification: any) => {
@@ -209,3 +216,4 @@ const testSupabaseConnection = async () => {
     return false;
   }
 };
+
