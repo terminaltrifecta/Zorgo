@@ -146,7 +146,7 @@ export function useStripeTerminalFlow(
   /* --- CONNECT QUICK HELPER --- */
   const connectToReader = (reader: any) => {
     if (Platform.OS === "web" || !reader) return;
-    const locationId = "tml_GFFsBwGGEQlRyn";
+    const locationId = "tml_GFgQ1wpxXomuKE";
 
     // reader.simulated
     //   ? "tml_GDlVjQYhphdHEo"
