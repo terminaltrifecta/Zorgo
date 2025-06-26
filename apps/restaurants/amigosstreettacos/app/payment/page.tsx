@@ -8,28 +8,30 @@ import Image from "next/image";
 import { useAppSelector } from "@/lib/hooks";
 import { RootState } from "@/lib/store";
 import { calculateCartPrice } from "../utils/menuUtils";
+import { getStripeAccountIdForLocation } from "../utils/menuUtils";
 
 //ensures environmental variables are defined
 if (process.env.NEXT_PUBLIC_STRIPE_PUBLIC_KEY === undefined) {
   throw new Error("NEXT_PUBLIC_STRIPE_PUBLIC_KEY is not defined");
 }
 
-const promise = loadStripe(process.env.NEXT_PUBLIC_STRIPE_PUBLIC_KEY!, {
-  stripeAccount: process.env.NEXT_PUBLIC_STRIPE_ACCOUNT,
-});
+// This will hold the Stripe instance promise once the connected account ID is known
+type StripePromise = ReturnType<typeof loadStripe> | null;
 
 const API_SERVICES_BASE_URL =
-  process.env.NEXT_PUBLIC_API_SERVICES_URL || "http://localhost:3000";
+  process.env.NODE_ENV === "development"
+    ? "http://localhost:3000"
+    : "https://api.zorgotech.com";
 
 export default function PaymentPage() {
   //apply redux promotion code
 
   const [clientSecret, setClientSecret] = useState("");
   const [amount, setAmount] = useState(0);
+  const [stripePromise, setStripePromise] = useState<StripePromise>(null);
 
   const cart = useAppSelector((state: RootState) => state.cart.value);
   const timeState = useAppSelector((state: RootState) => state.time);
-  const hours = useAppSelector((state: RootState) => state.menu.hours);
   const promoCode = useAppSelector(
     (state: RootState) => state.promotions.selectedPromotion?.name
   );
@@ -37,58 +39,86 @@ export default function PaymentPage() {
     (state: RootState) => state.location.selectedLocation
   );
 
+  // Calculate the cart total whenever the cart or promo changes
   useEffect(() => {
     calculateCartPrice(cart, promoCode).then((price) => {
       const adjustedPrice = parseFloat(((price / 100) * 1.06).toFixed(2));
       setAmount(adjustedPrice);
     });
-  });
+  }, [cart, promoCode]);
 
+  // Fetch connected account, create payment intent and initialise Stripe
   useEffect(() => {
-    if (!cart || cart.length === 0 || !locationId || timeState === undefined) {
-      // Don't fetch if essential data is missing
-      // console.log("Skipping payment intent creation: Missing essential data.");
-      return;
-    }
+    // Guard clause – ensure we have everything we need
+    if (!cart?.length || !locationId || timeState === undefined) return;
+
     let isMounted = true;
-    fetch(`${API_SERVICES_BASE_URL}/create-payment-intent`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        cart: cart,
-        time: timeState,
-        promoCode: promoCode,
-        locationId: locationId,
-        paymentType: "Online",
-        franchiseId: 1,
-      }),
-    })
-      .then((res) => {
-        if (!res.ok) {
-          // Handle non-2xx responses
-          return res.json().then((errData) => {
-            console.error(
-              "Error creating payment intent:",
-              res.status,
-              errData
-            );
-            throw new Error(errData.error || `Server error: ${res.status}`);
-          });
+
+    (async () => {
+      try {
+        // 1. Retrieve connected account for this location
+        const stripeAccountId = await getStripeAccountIdForLocation(locationId);
+
+        /* --- DEBUG LOGS -------------------------------------------------- */
+        console.log(
+          "[DEBUG] NEXT_PUBLIC_STRIPE_PUBLIC_KEY:",
+          process.env.NEXT_PUBLIC_STRIPE_PUBLIC_KEY
+        );
+        console.log(
+          "[DEBUG] Connected account for location",
+          locationId,
+          ":",
+          stripeAccountId
+        );
+        /* ----------------------------------------------------------------- */
+
+        if (!isMounted) return;
+
+        // 2. Load Stripe for that connected account
+        const stripe = loadStripe(process.env.NEXT_PUBLIC_STRIPE_PUBLIC_KEY!, {
+          stripeAccount: stripeAccountId,
+        });
+
+        setStripePromise(stripe);
+
+        // 3. Create the payment intent on the backend
+        const response = await fetch(
+          `${API_SERVICES_BASE_URL}/create-payment-intent`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              cart,
+              time: timeState,
+              promoCode,
+              locationId,
+              paymentType: "Online",
+              franchiseId: 1,
+            }),
+          }
+        );
+
+        if (!response.ok) {
+          const err = await response.json();
+          throw new Error(err.error || `Server error: ${response.status}`);
         }
-        return res.json();
-      })
-      .then((data) => {
-        console.log("data", data);
-        if (isMounted && data.clientSecret) {
+
+        const data = await response.json();
+
+        /* --- DEBUG LOGS -------------------------------------------------- */
+        console.log(
+          "[DEBUG] PaymentIntent client_secret (first 20):",
+          (data?.clientSecret || "").slice(0, 20)
+        );
+        /* ----------------------------------------------------------------- */
+
+        if (isMounted) {
           setClientSecret(data.clientSecret);
         }
-      })
-      .catch((error) => {
-        console.error("Failed to fetch payment intent:", error);
-        // Optionally, set an error state here to display to the user
-      });
+      } catch (error) {
+        console.error("Payment setup failed:", error);
+      }
+    })();
 
     return () => {
       isMounted = false;
@@ -96,17 +126,15 @@ export default function PaymentPage() {
   }, [cart, locationId, timeState, promoCode]);
 
   const elementOptions: StripeElementsOptions = {
-    clientSecret: clientSecret,
-    appearance: {
-      theme: "flat",
-    },
+    clientSecret,
+    appearance: { theme: "flat" },
   };
 
   return (
     <div className="flex justify-center bg-white min-h-[70dvh] p-4">
       <div className="lg:w-[80dvw] space-x-4 space-y-4 lg:space-y-0 lg:grid lg:grid-cols-2">
-        {clientSecret ? (
-          <Elements stripe={promise} options={elementOptions}>
+        {clientSecret && stripePromise ? (
+          <Elements stripe={stripePromise} options={elementOptions}>
             <CheckoutPage amount={amount} clientSecret={clientSecret} />
           </Elements>
         ) : (
