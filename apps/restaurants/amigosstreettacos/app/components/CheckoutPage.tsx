@@ -79,7 +79,7 @@ export default function CheckoutPage({ amount, clientSecret }: any) {
       firstName: firstName.trim() === "",
       lastName: lastName.trim() === "",
       email: email.trim() === "" || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email),
-      phone: phone.trim() === "" || !/^1?\d{10}$/.test(phone.trim()),
+            phone: phone.trim().length !== 10,
     };
 
     setErrors(newErrors);
@@ -137,7 +137,7 @@ export default function CheckoutPage({ amount, clientSecret }: any) {
           billing_details: {
             name: firstName + " " + lastName,
             email: email,
-            phone: phone, // raw digits only
+            phone: phone.length === 11 ? `+${phone}` : `+1${phone}`,
           },
         },
       },
@@ -205,7 +205,7 @@ export default function CheckoutPage({ amount, clientSecret }: any) {
         } normal-case`}
         placeholder="(555) 123-4567"
         inputMode="tel"
-        pattern="[0-9]{10,11}"
+        
         maxLength={17} // e.g. +1 (123) 456-7890
       />
       {clientSecret && <PaymentElement options={paymentElementOptions} />}
