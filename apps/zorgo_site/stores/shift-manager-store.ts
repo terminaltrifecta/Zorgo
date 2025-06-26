@@ -118,6 +118,7 @@ const useShiftManagerStore = create<
         locationId: number | null,
         date: string
       ) => {
+        console.log("fetchAllEntities called with:", { locationId, date });
         setLoading(true);
         try {
           // Locations (filtered by id when provided)
@@ -159,11 +160,25 @@ const useShiftManagerStore = create<
           const { data: workPeriods, error: wpErr } = await workPeriodsQuery;
           if (wpErr) throw wpErr;
 
-          // Build date range for the provided day
-          const dayStart = `${date}T00:00:00.000Z`;
-          const dayEnd = new Date(`${date}T00:00:00.000Z`);
-          dayEnd.setUTCDate(dayEnd.getUTCDate() + 1);
-          const dayEndStr = dayEnd.toISOString();
+          // Build date range - instead of just one day, fetch a broader range
+          // This ensures we get shifts for work periods and the timeline view
+          const baseDate = new Date(`${date}T00:00:00.000Z`);
+          
+          // Fetch shifts for a 2-week window around the selected date
+          // This covers most work periods and provides good timeline data
+          const rangeStart = new Date(baseDate);
+          rangeStart.setUTCDate(rangeStart.getUTCDate() - 7); // 1 week before
+          const rangeStartStr = rangeStart.toISOString();
+          
+          const rangeEnd = new Date(baseDate);
+          rangeEnd.setUTCDate(rangeEnd.getUTCDate() + 7); // 1 week after
+          const rangeEndStr = rangeEnd.toISOString();
+
+          console.log("Fetching shifts in date range:", {
+            from: rangeStartStr,
+            to: rangeEndStr,
+            selectedDate: date
+          });
 
           let shiftsQuery = supabase
             .schema("staging")
@@ -171,13 +186,22 @@ const useShiftManagerStore = create<
             .select(
               `*, employee_shifts(*, employees(*), shift_statuses(*)), work_periods(*), employee_roles(*)`
             )
-            .gte("start_time", dayStart)
-            .lt("start_time", dayEndStr);
+            .gte("start_time", rangeStartStr)
+            .lt("start_time", rangeEndStr);
           if (locationId !== null && locationId !== undefined) {
             shiftsQuery = shiftsQuery.eq("location_id", locationId);
           }
           const { data: shiftsData, error: shiftsErr } = await shiftsQuery;
           if (shiftsErr) throw shiftsErr;
+
+          console.log("Fetched shifts data:", {
+            count: shiftsData?.length || 0,
+            shifts: shiftsData?.map(s => ({
+              shift_id: s.shift_id,
+              start_time: s.start_time,
+              work_period_id: s.work_period_id
+            })) || []
+          });
 
           // Map & transform
           const locationsRec = toRecord<Location>(
@@ -214,8 +238,11 @@ const useShiftManagerStore = create<
               shift_id: es.shift_id,
               shift_status_id: es.shift_status_id,
               is_active: es.is_active,
+              notes: es.notes,
+              created_at: es.created_at,
+              updated_at: es.updated_at,
               employee: es.employees as Employee,
-              status: es.shift_statuses as ShiftStatus,
+              shift_status: es.shift_statuses as ShiftStatus,
             }));
 
             shifts[shift.shift_id] = {
@@ -224,11 +251,17 @@ const useShiftManagerStore = create<
               location_id: shift.location_id,
               start_time: shift.start_time,
               end_time: shift.end_time,
+              role_id: shift.role_id,
               is_published: shift.is_published,
               assignments,
               work_period: workPeriodRecords[shift.work_period_id],
               role: shift.employee_roles ?? null,
             } as ShiftWithDetails;
+          });
+
+          console.log("Processed shifts:", {
+            totalShifts: Object.keys(shifts).length,
+            shiftIds: Object.keys(shifts)
           });
 
           set({
@@ -401,16 +434,19 @@ const useShiftManagerStore = create<
 
         // CRUD: Shifts
         createShift: async (payload) => {
+          console.log("Store createShift called with payload:", payload);
           setLoading(true);
           try {
             // Ensure location_id exists similarly
             let finalPayload = { ...payload } as any;
+            console.log("Initial payload:", finalPayload);
 
             // Resolve role_id from role_name if necessary
             if (
               (!("role_id" in finalPayload) || finalPayload.role_id == null) &&
               finalPayload.role_name
             ) {
+              console.log("Resolving role_id from role_name:", finalPayload.role_name);
               const { employeeRoles } = get();
               const match = Object.values(employeeRoles).find(
                 (r) => r.role_name === finalPayload.role_name
@@ -418,6 +454,7 @@ const useShiftManagerStore = create<
               if (!match) {
                 throw new Error(`Role '${finalPayload.role_name}' not found`);
               }
+              console.log("Found role:", match);
               finalPayload.role_id = match.role_id;
               delete finalPayload.role_name; // not a column
             }
@@ -432,6 +469,7 @@ const useShiftManagerStore = create<
               !("location_id" in finalPayload) ||
               finalPayload.location_id == null
             ) {
+              console.log("No location_id provided, attempting to use fallback");
               const state = get();
               const fallbackLocationId =
                 state.ui.selectedLocationId ??
@@ -443,17 +481,45 @@ const useShiftManagerStore = create<
                   "No location_id provided and no default location available"
                 );
               }
+              console.log("Using fallback location_id:", fallbackLocationId);
               finalPayload.location_id = fallbackLocationId;
             }
 
-            const { error } = await supabase
+            // Validate required fields match schema
+            const requiredFields = ['work_period_id', 'location_id', 'start_time', 'end_time', 'role_id', 'is_published'];
+            for (const field of requiredFields) {
+              if (!(field in finalPayload) || finalPayload[field] == null) {
+                throw new Error(`Required field '${field}' is missing or null`);
+              }
+            }
+
+            console.log("Final payload before database insert:", finalPayload);
+            console.log("Payload field types:", {
+              work_period_id: typeof finalPayload.work_period_id,
+              location_id: typeof finalPayload.location_id,
+              role_id: typeof finalPayload.role_id,
+              start_time: typeof finalPayload.start_time,
+              end_time: typeof finalPayload.end_time,
+              is_published: typeof finalPayload.is_published
+            });
+
+            const { data, error } = await supabase
               .schema("staging")
               .from("shifts")
-              .insert(finalPayload);
-            if (error) throw error;
+              .insert(finalPayload)
+              .select(); // Return the inserted data to see what was created
+
+            if (error) {
+              console.error("Database error during shift creation:", error);
+              throw error;
+            }
+              
+            console.log("Shift created successfully:", data);
             await get().refetch();
           } catch (err: any) {
+            console.error("Error in createShift:", err);
             setError(err.message);
+            throw err; // Re-throw so the calling function can handle it
           } finally {
             setLoading(false);
           }
@@ -479,10 +545,18 @@ const useShiftManagerStore = create<
         assignEmployee: async (employeeShift) => {
           setLoading(true);
           try {
+            // Ensure created_at and updated_at are provided to satisfy NOT NULL constraints
+            const now = new Date().toISOString();
+            const employeeShiftWithDefaults = {
+              ...employeeShift,
+              created_at: employeeShift.created_at || now,
+              updated_at: employeeShift.updated_at || now
+            };
+            
             const { error } = await supabase
               .schema("staging")
               .from("employee_shifts")
-              .upsert(employeeShift);
+              .upsert(employeeShiftWithDefaults);
             if (error) throw error;
             await get().refetch();
           } catch (err: any) {
@@ -494,10 +568,16 @@ const useShiftManagerStore = create<
         updateEmployeeShiftStatus: async (employeeShiftId, payload) => {
           setLoading(true);
           try {
+            // Ensure updated_at is set when updating
+            const payloadWithUpdatedAt = {
+              ...payload,
+              updated_at: payload.updated_at || new Date().toISOString()
+            };
+            
             const { error } = await supabase
               .schema("staging")
               .from("employee_shifts")
-              .update(payload)
+              .update(payloadWithUpdatedAt)
               .eq("employee_shift_id", employeeShiftId);
             if (error) throw error;
             await get().refetch();

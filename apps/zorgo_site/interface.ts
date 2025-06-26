@@ -11,35 +11,42 @@ export interface Employee {
   employee_id: number;
   first_name: string;
   last_name: string;
+  phone_number?: number; // bigint in DB but number in JS
+  location_id: number; // Required, not optional
+  pin?: number; // smallint
+  user_id?: string; // uuid
+  display_name?: string;
+  pay_rate?: number; // smallint in DB, but number in JS
+  // Note: role_id does NOT exist in staging schema
 }
 
 export interface ShiftStatus {
-  shift_status_id: number;
-  status_name:
-    | "Scheduled"
-    | "Confirmed"
-    | "Called in Sick"
-    | "No Show"
-    | "Covering";
-  is_absent_status: boolean;
-  is_payable: boolean;
+  shift_status_id: number; // smallint in DB
+  status_name: string;
+  is_absent?: boolean;
+  is_payable?: boolean;
 }
 
 export interface Shift {
   shift_id: number;
   work_period_id: number;
   location_id: number;
-  start_time: string; // ISO 8601 string
-  end_time: string; // ISO 8601 string
+  start_time: string; // timestamp with time zone
+  end_time: string; // timestamp with time zone
+  role_id: number; // smallint in DB
   is_published: boolean;
+  // Note: notes field does NOT exist in staging schema
 }
 
 export interface EmployeeShift {
   employee_shift_id: number;
   employee_id: number;
-  shift_id: number;
-  shift_status_id: number;
+  shift_id?: number; // Can be null in DB
+  shift_status_id?: number; // smallint, can be null
   is_active: boolean;
+  notes?: string;
+  created_at: string; // Required in DB
+  updated_at: string; // Required in DB
 }
 
 // Composite type for use in the UI
@@ -51,21 +58,21 @@ export interface ShiftWithAssignment extends Shift {
 // New interfaces for Shifts Manager feature
 export interface WorkPeriod {
   work_period_id: number;
-  location_id: number;
-  start_date: string; // ISO 8601 string (YYYY-MM-DD)
-  end_date: string; // ISO 8601 string (YYYY-MM-DD)
+  start_date: string; // timestamp with time zone (not just date!)
+  end_date?: string; // timestamp with time zone, can be null
+  location_id?: number; // smallint, can be null
 }
 
 export interface EmployeeRole {
-  role_id: number;
-  franchise_id: number;
+  role_id: number; // smallint in DB
+  franchise_id: number; // Required, not optional
   role_name: string;
 }
 
 // Enriched relationship types
 export interface EmployeeShiftWithEmployee extends EmployeeShift {
   employee: Employee;
-  status: ShiftStatus;
+  shift_status: ShiftStatus | null;
 }
 
 export interface ShiftWithDetails extends Shift {

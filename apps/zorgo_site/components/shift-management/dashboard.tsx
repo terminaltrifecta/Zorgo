@@ -5,6 +5,14 @@ import { motion, AnimatePresence } from "framer-motion";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
   Select,
   SelectContent,
   SelectItem,
@@ -31,6 +39,9 @@ import {
   Clock8,
   Trash2,
   Edit2,
+  MapPin,
+  User,
+  AlertTriangle,
 } from "lucide-react";
 import { ShiftTimeline } from "./shift-timeline";
 import useShiftManagerStore from "@/stores/shift-manager-store";
@@ -61,6 +72,20 @@ const itemVariants = {
   hidden: { opacity: 0, y: 20 },
   visible: { opacity: 1, y: 0 },
 };
+
+// Employee colors for consistency (Snapchat-style)
+const employeeColors = [
+  "bg-red-500",
+  "bg-blue-500", 
+  "bg-green-500",
+  "bg-yellow-500",
+  "bg-purple-500",
+  "bg-pink-500",
+  "bg-indigo-500",
+  "bg-teal-500",
+  "bg-orange-500",
+  "bg-cyan-500",
+];
 
 export default function PremiumDashboard() {
   const {
@@ -95,18 +120,30 @@ export default function PremiumDashboard() {
 
   const [selectedDateLocal, setSelectedDateLocal] = useState(currentDay);
   const [currentMonthState, setCurrentMonthState] = useState(currentMonth);
+  const [calendarDate, setCalendarDate] = useState(today); // Track the calendar's current month/year
+  const [selectedWorkPeriodId, setSelectedWorkPeriodId] = useState<number | null>(null);
   const [showAddShiftForm, setShowAddShiftForm] = useState(false);
   const [showAddEmployeeForm, setShowAddEmployeeForm] = useState(false);
-  const [showAddRoleForm, setShowAddRoleForm] = useState(false);
-  const [showAddWorkPeriodForm, setShowAddWorkPeriodForm] = useState(false);
+  const [showManageRolesView, setShowManageRolesView] = useState(false);
+  const [showManageWorkPeriodsView, setShowManageWorkPeriodsView] = useState(false);
+  
+  // Delete confirmation dialog state
+  const [deleteConfirmation, setDeleteConfirmation] = useState<{
+    isOpen: boolean;
+    employeeId: number | null;
+    employeeName: string;
+  }>({
+    isOpen: false,
+    employeeId: null,
+    employeeName: "",
+  });
 
   // Form state for creating new employee
   const [newEmployee, setNewEmployee] = useState({
     firstName: "",
     lastName: "",
-    email: "",
     phone: "",
-    primaryRole: "",
+    primaryRoleId: "",
     hourlyRate: "",
     employmentType: "",
     notes: "",
@@ -115,94 +152,226 @@ export default function PremiumDashboard() {
   // Form state for creating new shift
   const [newShift, setNewShift] = useState({
     workPeriodId: "",
-    locationId: "",
-    roleName: "",
+    roleId: "",
+    date: "",
     startTime: "",
     endTime: "",
-    isPublished: false,
+    assignedEmployeeId: "unassigned",
     notes: "",
   });
 
   // Form state for new role
   const [newRole, setNewRole] = useState({ roleName: "" });
 
-  // Form state for new work period
+  // Form state for new work period  
   const [newWorkPeriod, setNewWorkPeriod] = useState({
     startDate: "",
     endDate: "",
-    locationId: "",
   });
 
-  const calendarDays = [
-    [null, 1, 2, 3, 4, 5, 6],
-    [7, 8, 9, 10, 11, 12, 13],
-    [14, 15, 16, 17, 18, 19, 20],
-    [21, 22, 23, 24, 25, 26, 27],
-    [28, 29, 30, 31, null, null, null],
-  ];
+  // Generate calendar days for the current calendar month
+  const generateCalendarDays = (date: Date) => {
+    const year = date.getFullYear();
+    const month = date.getMonth();
+    
+    // Get first day of month and its day of week
+    const firstDay = new Date(year, month, 1);
+    const firstDayOfWeek = firstDay.getDay(); // 0 = Sunday
+    
+    // Get last day of month
+    const lastDay = new Date(year, month + 1, 0).getDate();
+    
+    // Generate calendar grid
+    const days: (number | null)[][] = [];
+    let currentWeek: (number | null)[] = [];
+    
+    // Add empty cells for days before the first day of month
+    for (let i = 0; i < firstDayOfWeek; i++) {
+      currentWeek.push(null);
+    }
+    
+    // Add all days of the month
+    for (let day = 1; day <= lastDay; day++) {
+      currentWeek.push(day);
+      
+      // If we've filled a week (7 days), start a new week
+      if (currentWeek.length === 7) {
+        days.push(currentWeek);
+        currentWeek = [];
+      }
+    }
+    
+    // Fill the last week with null values if needed
+    while (currentWeek.length < 7 && currentWeek.length > 0) {
+      currentWeek.push(null);
+    }
+    if (currentWeek.length > 0) {
+      days.push(currentWeek);
+    }
+    
+    return days;
+  };
+
+  const calendarDays = generateCalendarDays(calendarDate);
 
   // Initialize store on mount
   useEffect(() => {
     const initializeStore = async () => {
-      // Set initial date to today - toISOString().split('T')[0] always returns a string
       const todayISO = new Date().toISOString().split("T")[0]!;
+      
+      // Always initialize with the user's selected location from context
+      const selectedLocationId = ui.selectedLocationId || 
+        (Object.keys(locations).length > 0 ? Number(Object.keys(locations)[0]) : null);
 
-      // Initialize with first location (or null) and today's date
-      const firstLocationId =
-        Object.keys(locations).length > 0
-          ? Number(Object.keys(locations)[0])
-          : null;
-
-      await init(firstLocationId, todayISO);
+      await init(selectedLocationId, todayISO);
     };
 
     initializeStore();
 
-    // Cleanup function to prevent memory leaks
     return () => {
       cleanup();
     };
-  }, []); // Remove all dependencies to run only once on mount
+  }, []); 
 
   // Handle date selection
   const handleDateSelect = (day: number) => {
     setSelectedDateLocal(day);
-    // Convert to ISO date string for the store
-    const selectedDate = new Date(today.getFullYear(), today.getMonth(), day);
+    const selectedDate = new Date(calendarDate.getFullYear(), calendarDate.getMonth(), day);
     const dateISO = selectedDate.toISOString().split("T")[0];
     if (dateISO) {
       setSelectedDate(dateISO);
     }
   };
 
+  // Handle calendar month navigation
+  const handlePreviousMonth = () => {
+    const newDate = new Date(calendarDate.getFullYear(), calendarDate.getMonth() - 1, 1);
+    setCalendarDate(newDate);
+    const monthString = newDate.toLocaleDateString("en-US", {
+      month: "long",
+      year: "numeric",
+    });
+    setCurrentMonthState(monthString);
+  };
+
+  const handleNextMonth = () => {
+    const newDate = new Date(calendarDate.getFullYear(), calendarDate.getMonth() + 1, 1);
+    setCalendarDate(newDate);
+    const monthString = newDate.toLocaleDateString("en-US", {
+      month: "long",
+      year: "numeric",
+    });
+    setCurrentMonthState(monthString);
+  };
+
+  // Handle work period selection
+  const handleWorkPeriodChange = async (workPeriodId: number | null) => {
+    console.log("Work period changed to:", workPeriodId);
+    setSelectedWorkPeriodId(workPeriodId);
+    
+    // If a work period is selected, update the store's date to fetch shifts for that period
+    if (workPeriodId) {
+      const selectedWorkPeriod = workPeriods[workPeriodId];
+      if (selectedWorkPeriod) {
+        // Use the start date of the work period as the reference date
+        // The store will now fetch a 2-week window around this date
+        const startDate = new Date(selectedWorkPeriod.start_date);
+        const referenceDateISO = startDate.toISOString().split("T")[0];
+        
+        console.log("Updating store date to work period start date:", referenceDateISO);
+        console.log("Work period details:", {
+          id: workPeriodId,
+          start_date: selectedWorkPeriod.start_date,
+          end_date: selectedWorkPeriod.end_date,
+          referenceDateISO
+        });
+        
+        // This will trigger a refetch with the new date range
+        await setSelectedDate(referenceDateISO!);
+      }
+    } else {
+      // If no work period selected, revert to today's date
+      const today = new Date().toISOString().split("T")[0];
+      console.log("Reverting to today's date:", today);
+      await setSelectedDate(today!);
+    }
+  };
+
+  // Get filtered shifts based on selected work period
+  const getFilteredShifts = () => {
+    if (!selectedWorkPeriodId) {
+      return shifts; // Return all shifts if no work period selected
+    }
+    
+    return Object.fromEntries(
+      Object.entries(shifts).filter(([_, shift]) => 
+        (shift as any).work_period_id === selectedWorkPeriodId
+      )
+    );
+  };
+
   const handleShowAddShiftForm = () => {
     setShowAddEmployeeForm(false);
+    setShowManageRolesView(false);
+    setShowManageWorkPeriodsView(false);
+    
+    // Set default date to today when opening the form
+    const today = new Date().toISOString().split("T")[0];
+    setNewShift((prev) => ({
+      ...prev,
+      date: prev.date || today!, // Ensure it's always a string
+    }));
+    
     setShowAddShiftForm(true);
   };
 
   const handleShowAddEmployeeForm = () => {
     setShowAddShiftForm(false);
+    setShowManageRolesView(false);
+    setShowManageWorkPeriodsView(false);
     setShowAddEmployeeForm(true);
+  };
+
+  const handleShowManageRoles = () => {
+    setShowAddShiftForm(false);
+    setShowAddEmployeeForm(false);
+    setShowManageWorkPeriodsView(false);
+    setShowManageRolesView(true);
+  };
+
+  const handleShowManageWorkPeriods = () => {
+    setShowAddShiftForm(false);
+    setShowAddEmployeeForm(false);
+    setShowManageRolesView(false);
+    setShowManageWorkPeriodsView(true);
   };
 
   const handleCreateEmployee = async () => {
     if (!newEmployee.firstName || !newEmployee.lastName) {
-      return; // Basic validation
+      return;
+    }
+
+    // Validate that we have a valid location_id since it's required
+    if (!ui.selectedLocationId) {
+      console.error("No location selected. Cannot create employee.");
+      return;
     }
 
     try {
       await createEmployee({
         first_name: newEmployee.firstName,
         last_name: newEmployee.lastName,
+        phone_number: newEmployee.phone ? parseInt(newEmployee.phone) : undefined,
+        pay_rate: newEmployee.hourlyRate ? parseInt(newEmployee.hourlyRate) : undefined, // smallint in DB
+        location_id: ui.selectedLocationId, // Required field
+        // Note: role_id doesn't exist in staging schema
       });
 
-      // Reset form and close
       setNewEmployee({
         firstName: "",
         lastName: "",
-        email: "",
         phone: "",
-        primaryRole: "",
+        primaryRoleId: "",
         hourlyRate: "",
         employmentType: "",
         notes: "",
@@ -214,101 +383,319 @@ export default function PremiumDashboard() {
   };
 
   const handleCreateShift = async () => {
-    if (!newShift.workPeriodId || !newShift.startTime || !newShift.endTime) {
-      return; // Basic validation
+    console.log("Starting shift creation...");
+    console.log("Form data:", {
+      workPeriodId: newShift.workPeriodId,
+      date: newShift.date,
+      startTime: newShift.startTime,
+      endTime: newShift.endTime,
+      roleId: newShift.roleId,
+      selectedLocationId: ui.selectedLocationId
+    });
+
+    // Validate required fields
+    if (!newShift.workPeriodId || !newShift.date || !newShift.startTime || !newShift.endTime || !newShift.roleId) {
+      const error = "All fields are required (work period, date, start time, end time, role)";
+      console.error(error);
+      return;
+    }
+
+    // Validate that we have a valid location_id
+    if (!ui.selectedLocationId) {
+      console.error("No location selected. Cannot create shift.");
+      return;
+    }
+
+    // Validate that the work period exists
+    const workPeriodExists = workPeriods[parseInt(newShift.workPeriodId)];
+    if (!workPeriodExists) {
+      console.error(`Work period with ID ${newShift.workPeriodId} does not exist`);
+      return;
+    }
+
+    // Validate that the role exists
+    const roleExists = employeeRoles[parseInt(newShift.roleId)];
+    if (!roleExists) {
+      console.error(`Role with ID ${newShift.roleId} does not exist`);
+      return;
+    }
+
+    // Validate that the location exists
+    const locationExists = locations[ui.selectedLocationId];
+    if (!locationExists) {
+      console.error(`Location with ID ${ui.selectedLocationId} does not exist`);
+      return;
     }
 
     try {
-      const dateISO = ui.selectedDate || new Date().toISOString().split("T")[0];
+      const dateISO = newShift.date; // Use the date from the form
+      
+      // Create DateTime strings in UTC to avoid timezone conversion issues
+      // Ensure we're working with the exact times entered by the user
+      const startDateTime = `${dateISO}T${newShift.startTime}:00.000Z`;
+      const endDateTime = `${dateISO}T${newShift.endTime}:00.000Z`;
 
-      // Combine selected date with time inputs to create full ISO timestamps
-      const startDateTime = new Date(`${dateISO}T${newShift.startTime}:00`);
-      const endDateTime = new Date(`${dateISO}T${newShift.endTime}:00`);
+      console.log("Creating timestamps:", {
+        startDateTime,
+        endDateTime
+      });
 
-      await createShift({
-        work_period_id: parseInt(newShift.workPeriodId),
-        location_id: newShift.locationId
-          ? parseInt(newShift.locationId)
-          : ui.selectedLocationId || 1,
-        role_name: newShift.roleName || undefined,
-        start_time: startDateTime.toISOString(),
-        end_time: endDateTime.toISOString(),
-        is_published: newShift.isPublished,
-      } as any);
+      // Make sure data types align with schema
+      const shiftData = {
+        work_period_id: parseInt(newShift.workPeriodId), // bigint - JS numbers handle this fine
+        location_id: ui.selectedLocationId, // bigint - already a number
+        role_id: parseInt(newShift.roleId), // smallint - needs to be parsed
+        start_time: startDateTime, // timestamp with time zone
+        end_time: endDateTime, // timestamp with time zone
+        is_published: true, // boolean - always published when created
+      };
 
-      // Reset form and close
+      console.log("Final shift data payload:", shiftData);
+      console.log("Payload data types:", {
+        work_period_id: typeof shiftData.work_period_id,
+        location_id: typeof shiftData.location_id,
+        role_id: typeof shiftData.role_id,
+        start_time: typeof shiftData.start_time,
+        end_time: typeof shiftData.end_time,
+        is_published: typeof shiftData.is_published
+      });
+
+      await createShift(shiftData as any);
+      console.log("Shift created successfully!");
+
+      // If employee is assigned, assign them to the shift
+      if (newShift.assignedEmployeeId && newShift.assignedEmployeeId !== "unassigned") {
+        console.log(`Assigning employee ${newShift.assignedEmployeeId} to shift...`);
+        
+        // We'll need to get the created shift ID - for now, refetch and assign
+        setTimeout(async () => {
+          try {
+            const latestShifts = Object.values(shifts);
+            const newlyCreatedShift = latestShifts[latestShifts.length - 1];
+            if (newlyCreatedShift) {
+              const now = new Date().toISOString();
+              await assignEmployee({
+                employee_id: parseInt(newShift.assignedEmployeeId),
+                shift_id: newlyCreatedShift.shift_id,
+                shift_status_id: 1, // Default to "scheduled" status
+                is_active: true,
+                created_at: now,
+                updated_at: now,
+              });
+              console.log("Employee assigned successfully!");
+            } else {
+              console.error("Could not find newly created shift for employee assignment");
+            }
+          } catch (assignError) {
+            console.error("Failed to assign employee to shift:", assignError);
+          }
+        }, 500);
+      }
+
+      // Reset form and close on success
       setNewShift({
         workPeriodId: "",
-        locationId: "",
-        roleName: "",
+        roleId: "",
+        date: "",
         startTime: "",
         endTime: "",
-        isPublished: false,
+        assignedEmployeeId: "unassigned",
         notes: "",
       });
       setShowAddShiftForm(false);
-    } catch (error) {
+      console.log("Shift creation process completed!");
+      
+    } catch (error: any) {
       console.error("Failed to create shift:", error);
+      console.error("Error details:", {
+        message: error.message,
+        code: error.code,
+        details: error.details,
+        hint: error.hint
+      });
+      
+      // Show user-friendly error message based on error type
+      if (error.message?.includes('foreign key constraint')) {
+        if (error.message.includes('work_period_id')) {
+          console.error("Work period reference error - the selected work period may not exist");
+        } else if (error.message.includes('location_id')) {
+          console.error("Location reference error - the selected location may not exist");
+        } else if (error.message.includes('role_id')) {
+          console.error("Role reference error - the selected role may not exist");
+        } else {
+          console.error("Database reference error - one of the selected items may not exist");
+        }
+      } else if (error.message?.includes('not-null constraint')) {
+        console.error("Missing required field - all shift fields must be provided");
+      } else {
+        console.error("Unknown error occurred during shift creation");
+      }
     }
   };
 
-  // Create Role handler
   const handleCreateRole = async () => {
     if (!newRole.roleName) return;
     try {
-      await createRole({ role_name: newRole.roleName });
+      // Get franchise_id from the current location
+      const currentLocation = ui.selectedLocationId ? locations[ui.selectedLocationId] : null;
+      const franchiseId = currentLocation?.franchise_id || 1; // fallback to 1 if not found
+      
+      await createRole({ 
+        role_name: newRole.roleName,
+        franchise_id: franchiseId
+      });
       setNewRole({ roleName: "" });
-      setShowAddRoleForm(false);
     } catch (e) {
       console.error("Failed to create role", e);
     }
   };
 
-  // Create Work Period handler
   const handleCreateWorkPeriod = async () => {
-    if (!newWorkPeriod.startDate || !newWorkPeriod.endDate) return;
+    if (!newWorkPeriod.startDate || !newWorkPeriod.endDate) {
+      const error = "Both start date and end date are required";
+      console.error(error);
+      return;
+    }
+    
+    // Validate that we have a valid location_id
+    if (!ui.selectedLocationId) {
+      const error = "No location selected. Cannot create work period.";
+      console.error(error);
+      return;
+    }
+    
+    // Validate that end date is after start date
+    if (new Date(newWorkPeriod.endDate) < new Date(newWorkPeriod.startDate)) {
+      const error = "End date must be after start date";
+      console.error(error);
+      return;
+    }
+    
     try {
-      await createWorkPeriod({
-        start_date: newWorkPeriod.startDate,
-        end_date: newWorkPeriod.endDate,
-        location_id: newWorkPeriod.locationId
-          ? parseInt(newWorkPeriod.locationId)
-          : ui.selectedLocationId || 1,
-      } as any);
-      setNewWorkPeriod({ startDate: "", endDate: "", locationId: "" });
-      setShowAddWorkPeriodForm(false);
-    } catch (e) {
-      console.error("Failed to create work period", e);
+      const payload = {
+        startDate: newWorkPeriod.startDate, 
+        endDate: newWorkPeriod.endDate,
+        locationId: ui.selectedLocationId
+      };
+      console.log("Creating work period with payload:", payload);
+      
+      // Convert date strings to proper timestamp with time zone format
+      // Add time component to make it a full timestamp
+      const startDateTime = `${newWorkPeriod.startDate}T00:00:00.000Z`;
+      const endDateTime = `${newWorkPeriod.endDate}T23:59:59.999Z`;
+      
+      const dbPayload = {
+        start_date: startDateTime,
+        end_date: endDateTime,
+        location_id: ui.selectedLocationId,
+      };
+      
+      console.log("Database payload:", dbPayload);
+      
+      await createWorkPeriod(dbPayload as any);
+      
+      const success = "Work period created successfully!";
+      console.log(success);
+      
+      // Reset form and close view on success
+      setNewWorkPeriod({ startDate: "", endDate: "" });
+      setShowManageWorkPeriodsView(false);
+    } catch (e: any) {
+      const error = `Failed to create work period: ${e.message || e.toString()}`;
+      console.error("Work period creation error:", e);
     }
   };
 
-  const showAnyForm =
-    showAddShiftForm ||
-    showAddEmployeeForm ||
-    showAddRoleForm ||
-    showAddWorkPeriodForm;
+  // Generate intelligent work period name
+  const getWorkPeriodName = (startDate: string, endDate?: string) => {
+    const start = new Date(startDate);
+    const end = endDate ? new Date(endDate) : start;
+    const startStr = start.toLocaleDateString('en-US', { month: 'numeric', day: 'numeric' });
+    const endStr = end.toLocaleDateString('en-US', { month: 'numeric', day: 'numeric' });
+    return `${startStr} - ${endStr}`;
+  };
+
+  const showAnyForm = showAddShiftForm || showAddEmployeeForm || showManageRolesView || showManageWorkPeriodsView;
 
   // Get analytics data with fallbacks
-  const activeShiftsCount =
-    analytics?.activeShiftCount || Object.keys(shifts).length;
-  const onlineStaffCount = Object.values(
-    employees as Record<number, Employee>
-  ).length; // All staff for now
+  const activeShiftsCount = analytics?.activeShiftCount || Object.keys(shifts).length;
+  const onlineStaffCount = Object.values(employees as Record<number, Employee>).length;
   const totalStaffCount = Object.keys(employees).length;
   const laborCost = analytics?.laborCost?.totalCost || 0;
 
-  // Get employees array for display
-  const employeesArray = Object.values(
-    employees as Record<number, Employee>
-  ).map((employee: Employee) => ({
+  // Get employees array for display with assigned colors
+  const employeesArray = Object.values(employees as Record<number, Employee>).map((employee: Employee, index) => ({
     id: employee.employee_id,
     name: `${employee.first_name} ${employee.last_name}`,
-    role: "Staff", // Default role since it's not in the basic Employee interface
-    availability: "Available", // Default availability
+    role: "Staff", // Since role_id doesn't exist in staging schema, use default
+    availability: "Available",
     image: "/placeholder.svg",
-    status: "online" as const, // Default status
-    hourlyRate: 15, // Default rate
+    status: "online" as const,
+    hourlyRate: employee.pay_rate || 15,
+    colorClass: employeeColors[index % employeeColors.length],
   }));
+
+  // Get current work period name
+  const getCurrentWorkPeriodName = () => {
+    const currentWorkPeriod = Object.values(workPeriods).find(wp => {
+      const start = new Date(wp.start_date);
+      const end = wp.end_date ? new Date(wp.end_date) : start;
+      const now = new Date();
+      return now >= start && now <= end;
+    });
+    
+    if (currentWorkPeriod) {
+      return getWorkPeriodName(currentWorkPeriod.start_date, currentWorkPeriod.end_date);
+    }
+    
+    return "Current Period";
+  };
+
+  // Handle confirmed employee deletion
+  const handleConfirmDelete = async () => {
+    if (!deleteConfirmation.employeeId) {
+      const error = "No employee ID provided for deletion";
+      console.error(error);
+      return;
+    }
+    
+    const employeeName = deleteConfirmation.employeeName;
+    const employeeId = deleteConfirmation.employeeId;
+    
+    console.log(`Attempting to delete employee: ${employeeName} (ID: ${employeeId})`);
+    console.log("Current employees in store:", Object.keys(employees).length);
+    console.log("Selected location ID:", ui.selectedLocationId);
+    
+    try {
+      console.log("Calling deleteEmployee function...");
+      await deleteEmployee(employeeId);
+      
+      const success = `Successfully deleted employee: ${employeeName}`;
+      console.log(success);
+      
+      // Close dialog on success
+      setDeleteConfirmation({
+        isOpen: false,
+        employeeId: null,
+        employeeName: "",
+      });
+      
+      console.log("Employee deletion completed successfully");
+      
+    } catch (error: any) {
+      const errorMsg = `Failed to delete employee: ${error.message || error.toString()}`;
+      console.error("Employee deletion error:", error);
+      console.error("Error stack:", error.stack);
+    }
+  };
+
+  const handleCancelDelete = () => {
+    setDeleteConfirmation({
+      isOpen: false,
+      employeeId: null,
+      employeeName: "",
+    });
+  };
 
   return (
     <div className="space-y-6">
@@ -323,20 +710,20 @@ export default function PremiumDashboard() {
           variants={itemVariants}
           className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6"
         >
-          <Card className="bg-violet-600 text-white border-0 shadow-sm">
+          <Card className="bg-zirple-300 text-white border-0 shadow-sm">
             <CardContent className="p-6">
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-violet-100 text-sm">Active Shifts</p>
+                  <p className="text-purple-100 text-sm">Active Shifts</p>
                   <p className="text-3xl font-semibold">{activeShiftsCount}</p>
-                  <p className="text-violet-200 text-xs flex items-center gap-1 mt-1">
+                  <p className="text-purple-200 text-xs flex items-center gap-1 mt-1">
                     <IconWrapper icon={TrendingUp} className="w-3 h-3" />
                     {ui.loading ? "Loading..." : "Live data"}
                   </p>
                 </div>
                 <IconWrapper
                   icon={Calendar}
-                  className="w-8 h-8 text-violet-200"
+                  className="w-8 h-8 text-purple-200"
                 />
               </div>
             </CardContent>
@@ -382,40 +769,58 @@ export default function PremiumDashboard() {
           </Card>
         </motion.div>
 
-        {/* Create Buttons */}
+        {/* Action Buttons */}
         {!showAnyForm && (
           <motion.div
             variants={itemVariants}
-            className="flex justify-end gap-3 mb-6"
+            className="flex justify-between items-center mb-6"
           >
-            <Button
-              onClick={() => setShowAddRoleForm(true)}
-              variant="secondary"
-              className="gap-2"
-            >
-              <IconWrapper icon={Briefcase} className="w-4 h-4" /> Add Role
-            </Button>
-            <Button
-              onClick={() => setShowAddWorkPeriodForm(true)}
-              variant="secondary"
-              className="gap-2"
-            >
-              <IconWrapper icon={Clock8} className="w-4 h-4" /> Add Work Period
-            </Button>
-            <Button
-              onClick={handleShowAddShiftForm}
-              className="bg-violet-600 hover:bg-violet-700 text-white shadow-sm"
-              disabled={ui.loading}
-            >
-              <IconWrapper icon={Plus} className="w-4 h-4 mr-2" />
-              Create New Shift
-            </Button>
+            <div className="flex gap-3">
+              <Button
+                onClick={handleShowManageRoles}
+                variant="outline"
+                className="gap-2 border-zirple-300 text-zirple-300 hover:bg-zirple-300 hover:text-white"
+              >
+                <IconWrapper icon={Briefcase} className="w-4 h-4" /> Manage Roles
+              </Button>
+              <Button
+                onClick={handleShowManageWorkPeriods}
+                variant="outline"
+                className="gap-2 border-zirple-300 text-zirple-300 hover:bg-zirple-300 hover:text-white"
+              >
+                <IconWrapper icon={Clock8} className="w-4 h-4" /> Manage Periods
+              </Button>
+            </div>
+            <div className="flex gap-3">
+              <Button
+                onClick={handleShowAddEmployeeForm}
+                className="bg-green-600 hover:bg-green-700 text-white shadow-sm gap-2"
+                disabled={ui.loading}
+              >
+                <IconWrapper icon={UserPlus} className="w-4 h-4" />
+                Add Employee
+              </Button>
+              <Button
+                onClick={handleShowAddShiftForm}
+                className="bg-zirple-300 hover:bg-zirple-200 text-white shadow-sm gap-2"
+                disabled={ui.loading}
+              >
+                <IconWrapper icon={Plus} className="w-4 h-4" />
+                Create Shift
+              </Button>
+            </div>
           </motion.div>
         )}
 
-        {/* Enhanced Shift Timeline */}
+        {/* Shift Timeline */}
         <motion.div variants={itemVariants}>
-          <ShiftTimeline />
+          <ShiftTimeline 
+            filteredShifts={getFilteredShifts()}
+            selectedWorkPeriodId={selectedWorkPeriodId}
+            workPeriods={workPeriods}
+            onWorkPeriodChange={handleWorkPeriodChange}
+            getWorkPeriodName={getWorkPeriodName}
+          />
         </motion.div>
 
         {/* Enhanced Shift Preview */}
@@ -428,13 +833,23 @@ export default function PremiumDashboard() {
             </CardHeader>
             <CardContent className="p-4">
               <div className="flex items-center justify-between mb-6">
-                <Button variant="ghost" size="sm" className="hover:bg-gray-100">
+                <Button 
+                  variant="ghost" 
+                  size="sm" 
+                  className="hover:bg-gray-100"
+                  onClick={handlePreviousMonth}
+                >
                   <IconWrapper icon={ChevronLeft} className="w-4 h-4" />
                 </Button>
                 <h3 className="font-semibold text-gray-900 text-lg">
                   {currentMonthState}
                 </h3>
-                <Button variant="ghost" size="sm" className="hover:bg-gray-100">
+                <Button 
+                  variant="ghost" 
+                  size="sm" 
+                  className="hover:bg-gray-100"
+                  onClick={handleNextMonth}
+                >
                   <IconWrapper icon={ChevronRight} className="w-4 h-4" />
                 </Button>
               </div>
@@ -470,9 +885,13 @@ export default function PremiumDashboard() {
                           whileHover={{ scale: 1.1 }}
                           whileTap={{ scale: 0.95 }}
                           className={`w-10 h-10 rounded-full text-sm font-medium transition-all relative ${
-                            day === selectedDateLocal
+                            day === selectedDateLocal && 
+                            calendarDate.getMonth() === today.getMonth() && 
+                            calendarDate.getFullYear() === today.getFullYear()
                               ? "bg-violet-600 text-white shadow-md"
-                              : day === currentDay
+                              : day === currentDay && 
+                                calendarDate.getMonth() === today.getMonth() && 
+                                calendarDate.getFullYear() === today.getFullYear()
                                 ? "bg-gray-100 text-gray-900 ring-2 ring-gray-300"
                                 : "text-gray-700 hover:bg-gray-100"
                           }`}
@@ -491,7 +910,11 @@ export default function PremiumDashboard() {
                   <div className="flex justify-between">
                     <span className="text-gray-600 font-medium">Date</span>
                     <span className="font-semibold text-gray-900">
-                      July {selectedDateLocal}, 2024
+                      {calendarDate.toLocaleDateString("en-US", { 
+                        month: "long", 
+                        day: "numeric", 
+                        year: "numeric" 
+                      })}
                     </span>
                   </div>
                   <div className="flex justify-between">
@@ -518,26 +941,15 @@ export default function PremiumDashboard() {
           </Card>
         </motion.div>
 
-        {/* Enhanced Employee Assignment */}
+        {/* Enhanced Employee Management */}
         <motion.div variants={itemVariants}>
           <Card className="bg-white border border-gray-200 shadow-sm">
             <CardHeader>
-              <div className="flex items-center justify-between">
-                <CardTitle className="text-xl text-gray-900">
-                  Team Availability
-                </CardTitle>
-                {!showAnyForm && (
-                  <Button
-                    onClick={handleShowAddEmployeeForm}
-                    size="sm"
-                    className="bg-green-600 hover:bg-green-700 text-white shadow-sm"
-                    disabled={ui.loading}
-                  >
-                    <IconWrapper icon={UserPlus} className="w-4 h-4 mr-2" />
-                    Add Employee
-                  </Button>
-                )}
-              </div>
+              <CardTitle className="text-xl text-gray-900 flex items-center gap-2">
+                <IconWrapper icon={Users} className="w-5 h-5" />
+                Team Management
+              </CardTitle>
+              <p className="text-gray-500">Manage your team members and their assignments</p>
             </CardHeader>
             <CardContent>
               {ui.loading ? (
@@ -546,12 +958,14 @@ export default function PremiumDashboard() {
                 </div>
               ) : employeesArray.length === 0 ? (
                 <div className="flex items-center justify-center py-8">
-                  <div className="text-gray-500">
-                    No employees found. Add your first team member!
+                  <div className="text-center">
+                    <IconWrapper icon={Users} className="w-12 h-12 mx-auto mb-3 text-gray-300" />
+                    <div className="text-gray-500 mb-2">No employees found</div>
+                    <div className="text-sm text-gray-400">Add your first team member to get started!</div>
                   </div>
                 </div>
               ) : (
-                <div className="space-y-4">
+                <div className="space-y-3">
                   {employeesArray.map((employee, index) => (
                     <motion.div
                       key={employee.id}
@@ -562,30 +976,13 @@ export default function PremiumDashboard() {
                     >
                       <div className="flex items-center gap-4">
                         <div className="relative">
-                          <Avatar className="w-12 h-12">
-                            <AvatarImage
-                              src={employee.image}
-                              alt={employee.name}
-                            />
-                            <AvatarFallback className="bg-violet-600 text-white">
-                              {employee.name
-                                .split(" ")
-                                .map((n) => n[0])
-                                .join("")}
-                            </AvatarFallback>
-                          </Avatar>
-                          <div
-                            className={`absolute -bottom-1 -right-1 w-4 h-4 rounded-full border-2 border-white ${
-                              employee.status === "online"
-                                ? "bg-green-500"
-                                : "bg-gray-400"
-                            }`}
-                          ></div>
+                          <div className={`w-10 h-10 ${employee.colorClass} rounded-full flex items-center justify-center text-white font-semibold`}>
+                            {employee.name.split(" ").map(n => n[0]).join("")}
+                          </div>
+                          <div className="absolute -bottom-1 -right-1 w-4 h-4 bg-green-500 rounded-full border-2 border-white"></div>
                         </div>
                         <div>
-                          <p className="font-semibold text-gray-900">
-                            {employee.name}
-                          </p>
+                          <p className="font-semibold text-gray-900">{employee.name}</p>
                           <p className="text-sm text-gray-600">
                             {employee.role} • ${employee.hourlyRate}/hr
                           </p>
@@ -593,42 +990,19 @@ export default function PremiumDashboard() {
                       </div>
 
                       <div className="flex items-center gap-3">
-                        <Badge
-                          variant={
-                            employee.availability === "Available"
-                              ? "default"
-                              : "secondary"
-                          }
-                          className={
-                            employee.availability === "Available"
-                              ? "bg-green-100 text-green-700 hover:bg-green-200"
-                              : "bg-red-100 text-red-700"
-                          }
-                        >
-                          {employee.availability}
+                        <Badge className="bg-green-100 text-green-700 hover:bg-green-200">
+                          Available
                         </Badge>
-                        <Button
-                          size="sm"
-                          className="bg-violet-600 hover:bg-violet-700 text-white"
-                          onClick={() => {
-                            // Simple assignment: assign to first shift of selected date if exists
-                            const firstShift = Object.values(shifts)[0] as any;
-                            if (firstShift) {
-                              assignEmployee({
-                                employee_id: employee.id,
-                                shift_id: firstShift.shift_id,
-                                shift_status_id: 1, // default scheduled
-                                is_active: true,
-                              });
-                            }
-                          }}
-                        >
-                          Assign
-                        </Button>
                         <Button
                           size="icon"
                           variant="ghost"
-                          onClick={() => deleteEmployee(employee.id)}
+                          onClick={() => {
+                            setDeleteConfirmation({
+                              isOpen: true,
+                              employeeId: employee.id,
+                              employeeName: employee.name,
+                            });
+                          }}
                           className="text-red-500 hover:bg-red-100"
                         >
                           <IconWrapper icon={Trash2} className="w-4 h-4" />
@@ -649,8 +1023,9 @@ export default function PremiumDashboard() {
         </motion.div>
       </motion.div>
 
-      {/* Fixed Position Forms */}
+      {/* Management Views and Forms */}
       <AnimatePresence>
+        {/* Add Shift Form */}
         {showAddShiftForm && (
           <motion.div
             initial={{ opacity: 0, x: 300 }}
@@ -662,7 +1037,7 @@ export default function PremiumDashboard() {
               <Card className="bg-transparent border-0 shadow-none">
                 <CardHeader className="text-center pb-4 px-0">
                   <div className="flex items-center justify-between mb-4">
-                    <div className="w-12 h-12 bg-violet-600 rounded-lg mx-auto flex items-center justify-center">
+                    <div className="w-12 h-12 bg-zirple-300 rounded-lg mx-auto flex items-center justify-center">
                       <IconWrapper icon={Plus} className="w-6 h-6 text-white" />
                     </div>
                     <Button
@@ -682,6 +1057,19 @@ export default function PremiumDashboard() {
                   </p>
                 </CardHeader>
                 <CardContent className="space-y-6 px-0">
+                  {/* Location validation warning */}
+                  {!ui.selectedLocationId && (
+                    <div className="p-3 bg-yellow-50 border border-yellow-200 rounded-lg">
+                      <div className="flex items-center gap-2">
+                        <IconWrapper icon={MapPin} className="w-4 h-4 text-yellow-600" />
+                        <p className="text-yellow-800 text-sm font-medium">No Location Selected</p>
+                      </div>
+                      <p className="text-yellow-700 text-xs mt-1">
+                        Please select a location before creating shifts. Contact your administrator if no locations are available.
+                      </p>
+                    </div>
+                  )}
+
                   <div>
                     <label className="text-sm font-semibold text-gray-700 mb-3 block">
                       Work Period
@@ -695,7 +1083,7 @@ export default function PremiumDashboard() {
                         }))
                       }
                     >
-                      <SelectTrigger className="border-gray-200 bg-white">
+                      <SelectTrigger className="border-gray-200 bg-white focus:ring-zirple-300 focus:border-zirple-300">
                         <SelectValue placeholder="Select work period" />
                       </SelectTrigger>
                       <SelectContent>
@@ -704,7 +1092,7 @@ export default function PremiumDashboard() {
                             key={period.work_period_id}
                             value={period.work_period_id.toString()}
                           >
-                            {period.start_date} - {period.end_date}
+                            {getWorkPeriodName(period.start_date, period.end_date)}
                           </SelectItem>
                         ))}
                       </SelectContent>
@@ -713,28 +1101,19 @@ export default function PremiumDashboard() {
 
                   <div>
                     <label className="text-sm font-semibold text-gray-700 mb-3 block">
-                      Location
+                      Shift Date
                     </label>
-                    <Select
-                      value={newShift.locationId}
-                      onValueChange={(value) =>
-                        setNewShift((prev) => ({ ...prev, locationId: value }))
+                    <Input
+                      type="date"
+                      value={newShift.date}
+                      onChange={(e) =>
+                        setNewShift((prev) => ({
+                          ...prev,
+                          date: e.target.value,
+                        }))
                       }
-                    >
-                      <SelectTrigger className="border-gray-200 bg-white">
-                        <SelectValue placeholder="Select location" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {Object.values(locations).map((location) => (
-                          <SelectItem
-                            key={location.location_id}
-                            value={location.location_id.toString()}
-                          >
-                            {location.location_name}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
+                      className="border-gray-200 bg-white focus:ring-zirple-300 focus:border-zirple-300"
+                    />
                   </div>
 
                   <div>
@@ -742,17 +1121,17 @@ export default function PremiumDashboard() {
                       Role
                     </label>
                     <Select
-                      value={newShift.roleName}
+                      value={newShift.roleId}
                       onValueChange={(value) =>
-                        setNewShift((prev) => ({ ...prev, roleName: value }))
+                        setNewShift((prev) => ({ ...prev, roleId: value }))
                       }
                     >
-                      <SelectTrigger className="border-gray-200 bg-white">
+                      <SelectTrigger className="border-gray-200 bg-white focus:ring-zirple-300 focus:border-zirple-300">
                         <SelectValue placeholder="Select role" />
                       </SelectTrigger>
                       <SelectContent>
                         {Object.values(employeeRoles).map((role) => (
-                          <SelectItem key={role.role_id} value={role.role_name}>
+                          <SelectItem key={role.role_id} value={role.role_id.toString()}>
                             {role.role_name}
                           </SelectItem>
                         ))}
@@ -774,7 +1153,7 @@ export default function PremiumDashboard() {
                             startTime: e.target.value,
                           }))
                         }
-                        className="border-gray-200 bg-white"
+                        className="border-gray-200 bg-white focus:ring-zirple-300 focus:border-zirple-300"
                       />
                     </div>
 
@@ -791,30 +1170,33 @@ export default function PremiumDashboard() {
                             endTime: e.target.value,
                           }))
                         }
-                        className="border-gray-200 bg-white"
+                        className="border-gray-200 bg-white focus:ring-zirple-300 focus:border-zirple-300"
                       />
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2">
-                    <input
-                      id="isPublished"
-                      type="checkbox"
-                      checked={newShift.isPublished}
-                      onChange={(e) =>
-                        setNewShift((prev) => ({
-                          ...prev,
-                          isPublished: e.target.checked,
-                        }))
-                      }
-                      className="h-4 w-4 text-violet-600 focus:ring-violet-500 border-gray-300 rounded"
-                    />
-                    <label
-                      htmlFor="isPublished"
-                      className="text-sm font-medium text-gray-700"
-                    >
-                      Publish immediately
+                  <div>
+                    <label className="text-sm font-semibold text-gray-700 mb-3 block">
+                      Assign Employee (Optional)
                     </label>
+                    <Select
+                      value={newShift.assignedEmployeeId}
+                      onValueChange={(value) =>
+                        setNewShift((prev) => ({ ...prev, assignedEmployeeId: value }))
+                      }
+                    >
+                      <SelectTrigger className="border-gray-200 bg-white focus:ring-zirple-300 focus:border-zirple-300">
+                        <SelectValue placeholder="Leave unassigned" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="unassigned">Leave unassigned</SelectItem>
+                        {employeesArray.map((employee) => (
+                          <SelectItem key={employee.id} value={employee.id.toString()}>
+                            {employee.name} - {employee.role}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
                   </div>
 
                   <div>
@@ -830,7 +1212,7 @@ export default function PremiumDashboard() {
                           notes: e.target.value,
                         }))
                       }
-                      className="border-gray-200 bg-white min-h-[100px] resize-none"
+                      className="border-gray-200 bg-white min-h-[100px] resize-none focus:ring-zirple-300 focus:border-zirple-300"
                     />
                   </div>
 
@@ -843,9 +1225,9 @@ export default function PremiumDashboard() {
                       Cancel
                     </Button>
                     <Button
-                      className="flex-1 bg-violet-600 hover:bg-violet-700 text-white shadow-sm"
+                      className="flex-1 bg-zirple-300 hover:bg-zirple-200 text-white shadow-sm"
                       onClick={handleCreateShift}
-                      disabled={ui.loading}
+                      disabled={ui.loading || !ui.selectedLocationId}
                     >
                       {ui.loading ? "Creating..." : "Create Shift"}
                     </Button>
@@ -856,6 +1238,7 @@ export default function PremiumDashboard() {
           </motion.div>
         )}
 
+        {/* Add Employee Form */}
         {showAddEmployeeForm && (
           <motion.div
             initial={{ opacity: 0, x: 300 }}
@@ -883,7 +1266,7 @@ export default function PremiumDashboard() {
                     </Button>
                   </div>
                   <CardTitle className="text-xl text-gray-900">
-                    Create New Employee
+                    Add New Employee
                   </CardTitle>
                   <p className="text-sm text-gray-500">Add a new team member</p>
                 </CardHeader>
@@ -891,7 +1274,7 @@ export default function PremiumDashboard() {
                   <div className="grid grid-cols-2 gap-4">
                     <div>
                       <label className="text-sm font-semibold text-gray-700 mb-3 block">
-                        First Name
+                        First Name *
                       </label>
                       <Input
                         placeholder="John"
@@ -902,12 +1285,12 @@ export default function PremiumDashboard() {
                             firstName: e.target.value,
                           }))
                         }
-                        className="border-gray-200 bg-white"
+                        className="border-gray-200 bg-white focus:ring-green-500 focus:border-green-500"
                       />
                     </div>
                     <div>
                       <label className="text-sm font-semibold text-gray-700 mb-3 block">
-                        Last Name
+                        Last Name *
                       </label>
                       <Input
                         placeholder="Doe"
@@ -918,20 +1301,9 @@ export default function PremiumDashboard() {
                             lastName: e.target.value,
                           }))
                         }
-                        className="border-gray-200 bg-white"
+                        className="border-gray-200 bg-white focus:ring-green-500 focus:border-green-500"
                       />
                     </div>
-                  </div>
-
-                  <div>
-                    <label className="text-sm font-semibold text-gray-700 mb-3 block">
-                      Email
-                    </label>
-                    <Input
-                      type="email"
-                      placeholder="john.doe@example.com"
-                      className="border-gray-200 bg-white"
-                    />
                   </div>
 
                   <div>
@@ -941,7 +1313,14 @@ export default function PremiumDashboard() {
                     <Input
                       type="tel"
                       placeholder="(555) 123-4567"
-                      className="border-gray-200 bg-white"
+                      value={newEmployee.phone}
+                      onChange={(e) =>
+                        setNewEmployee((prev) => ({
+                          ...prev,
+                          phone: e.target.value,
+                        }))
+                      }
+                      className="border-gray-200 bg-white focus:ring-green-500 focus:border-green-500"
                     />
                   </div>
 
@@ -949,57 +1328,45 @@ export default function PremiumDashboard() {
                     <label className="text-sm font-semibold text-gray-700 mb-3 block">
                       Primary Role
                     </label>
-                    <Select>
-                      <SelectTrigger className="border-gray-200 bg-white">
+                    <Select
+                      value={newEmployee.primaryRoleId}
+                      onValueChange={(value) =>
+                        setNewEmployee((prev) => ({
+                          ...prev,
+                          primaryRoleId: value,
+                        }))
+                      }
+                    >
+                      <SelectTrigger className="border-gray-200 bg-white focus:ring-green-500 focus:border-green-500">
                         <SelectValue placeholder="Select primary role" />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="server">Server</SelectItem>
-                        <SelectItem value="chef">Chef</SelectItem>
-                        <SelectItem value="bartender">Bartender</SelectItem>
-                        <SelectItem value="busser">Busser</SelectItem>
-                        <SelectItem value="hostess">Hostess</SelectItem>
+                        {Object.values(employeeRoles).map((role) => (
+                          <SelectItem key={role.role_id} value={role.role_id.toString()}>
+                            {role.role_name}
+                          </SelectItem>
+                        ))}
                       </SelectContent>
                     </Select>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-4">
-                    <div>
-                      <label className="text-sm font-semibold text-gray-700 mb-3 block">
-                        Hourly Rate
-                      </label>
-                      <Input
-                        type="number"
-                        placeholder="15.00"
-                        step="0.25"
-                        min="0"
-                        className="border-gray-200 bg-white"
-                      />
-                    </div>
-                    <div>
-                      <label className="text-sm font-semibold text-gray-700 mb-3 block">
-                        Employment Type
-                      </label>
-                      <Select>
-                        <SelectTrigger className="border-gray-200 bg-white">
-                          <SelectValue placeholder="Type" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="full-time">Full Time</SelectItem>
-                          <SelectItem value="part-time">Part Time</SelectItem>
-                          <SelectItem value="contract">Contract</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </div>
-                  </div>
-
                   <div>
                     <label className="text-sm font-semibold text-gray-700 mb-3 block">
-                      Notes
+                      Hourly Rate ($)
                     </label>
-                    <Textarea
-                      placeholder="Additional information about the employee..."
-                      className="border-gray-200 bg-white min-h-[80px] resize-none"
+                    <Input
+                      type="number"
+                      placeholder="15.00"
+                      step="0.25"
+                      min="0"
+                      value={newEmployee.hourlyRate}
+                      onChange={(e) =>
+                        setNewEmployee((prev) => ({
+                          ...prev,
+                          hourlyRate: e.target.value,
+                        }))
+                      }
+                      className="border-gray-200 bg-white focus:ring-green-500 focus:border-green-500"
                     />
                   </div>
 
@@ -1016,7 +1383,7 @@ export default function PremiumDashboard() {
                       onClick={handleCreateEmployee}
                       disabled={ui.loading}
                     >
-                      {ui.loading ? "Creating..." : "Create Employee"}
+                      {ui.loading ? "Creating..." : "Add Employee"}
                     </Button>
                   </div>
                 </CardContent>
@@ -1025,8 +1392,8 @@ export default function PremiumDashboard() {
           </motion.div>
         )}
 
-        {/* Add Role Drawer */}
-        {showAddRoleForm && (
+        {/* Manage Roles View */}
+        {showManageRolesView && (
           <motion.div
             initial={{ opacity: 0, x: 300 }}
             animate={{ opacity: 1, x: 0 }}
@@ -1035,55 +1402,79 @@ export default function PremiumDashboard() {
           >
             <div className="p-6">
               <Card className="bg-transparent border-0 shadow-none">
-                <CardHeader className="text-center pb-4 px-0">
+                <CardHeader className="pb-4 px-0">
                   <div className="flex items-center justify-between mb-4">
-                    <div className="w-12 h-12 bg-violet-600 rounded-lg mx-auto flex items-center justify-center">
-                      <IconWrapper
-                        icon={Briefcase}
-                        className="w-6 h-6 text-white"
-                      />
+                    <div className="flex items-center gap-3">
+                      <div className="w-12 h-12 bg-zirple-300 rounded-lg flex items-center justify-center">
+                        <IconWrapper
+                          icon={Briefcase}
+                          className="w-6 h-6 text-white"
+                        />
+                      </div>
+                      <div>
+                        <CardTitle className="text-xl text-gray-900">
+                          Manage Roles
+                        </CardTitle>
+                        <p className="text-sm text-gray-500">Create and manage employee roles</p>
+                      </div>
                     </div>
                     <Button
                       variant="ghost"
                       size="sm"
-                      onClick={() => setShowAddRoleForm(false)}
+                      onClick={() => setShowManageRolesView(false)}
                       className="hover:bg-gray-100"
                     >
                       <IconWrapper icon={X} className="w-4 h-4" />
                     </Button>
                   </div>
-                  <CardTitle className="text-xl text-gray-900">
-                    Create New Role
-                  </CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-6 px-0">
-                  <div>
+                  {/* Add new role */}
+                  <div className="p-4 bg-gray-50 rounded-lg">
                     <label className="text-sm font-semibold text-gray-700 mb-3 block">
-                      Role Name
+                      Create New Role
                     </label>
-                    <Input
-                      placeholder="e.g. Server"
-                      value={newRole.roleName}
-                      onChange={(e) => setNewRole({ roleName: e.target.value })}
-                      className="border-gray-200 bg-white"
-                    />
+                    <div className="flex gap-2">
+                      <Input
+                        placeholder="e.g. Server, Chef, Manager"
+                        value={newRole.roleName}
+                        onChange={(e) => setNewRole({ roleName: e.target.value })}
+                        className="border-gray-200 bg-white focus:ring-zirple-300 focus:border-zirple-300"
+                      />
+                      <Button
+                        onClick={handleCreateRole}
+                        disabled={!newRole.roleName || ui.loading}
+                        className="bg-zirple-300 hover:bg-zirple-200 text-white"
+                      >
+                        Add
+                      </Button>
+                    </div>
                   </div>
 
-                  <div className="flex gap-3 pt-4">
-                    <Button
-                      variant="outline"
-                      className="flex-1 border-gray-200 hover:bg-gray-50"
-                      onClick={() => setShowAddRoleForm(false)}
-                    >
-                      Cancel
-                    </Button>
-                    <Button
-                      className="flex-1 bg-violet-600 hover:bg-violet-700 text-white shadow-sm"
-                      onClick={handleCreateRole}
-                      disabled={ui.loading}
-                    >
-                      {ui.loading ? "Creating..." : "Create Role"}
-                    </Button>
+                  {/* Existing roles */}
+                  <div>
+                    <label className="text-sm font-semibold text-gray-700 mb-3 block">
+                      Existing Roles
+                    </label>
+                    <div className="space-y-2">
+                      {Object.values(employeeRoles).map((role) => (
+                        <div
+                          key={role.role_id}
+                          className="flex items-center justify-between p-3 bg-white border border-gray-200 rounded-lg"
+                        >
+                          <span className="font-medium text-gray-900">{role.role_name}</span>
+                          <Badge variant="secondary" className="text-xs">
+                            {/* Since role_id doesn't exist in Employee schema, show 0 employees */}
+                            0 employees
+                          </Badge>
+                        </div>
+                      ))}
+                      {Object.keys(employeeRoles).length === 0 && (
+                        <div className="text-center py-4 text-gray-500">
+                          No roles created yet
+                        </div>
+                      )}
+                    </div>
                   </div>
                 </CardContent>
               </Card>
@@ -1091,8 +1482,8 @@ export default function PremiumDashboard() {
           </motion.div>
         )}
 
-        {/* Add Work Period Drawer */}
-        {showAddWorkPeriodForm && (
+        {/* Manage Work Periods View */}
+        {showManageWorkPeriodsView && (
           <motion.div
             initial={{ opacity: 0, x: 300 }}
             animate={{ opacity: 1, x: 0 }}
@@ -1101,106 +1492,110 @@ export default function PremiumDashboard() {
           >
             <div className="p-6">
               <Card className="bg-transparent border-0 shadow-none">
-                <CardHeader className="text-center pb-4 px-0">
+                <CardHeader className="pb-4 px-0">
                   <div className="flex items-center justify-between mb-4">
-                    <div className="w-12 h-12 bg-violet-600 rounded-lg mx-auto flex items-center justify-center">
-                      <IconWrapper
-                        icon={Clock8}
-                        className="w-6 h-6 text-white"
-                      />
+                    <div className="flex items-center gap-3">
+                      <div className="w-12 h-12 bg-zirple-300 rounded-lg flex items-center justify-center">
+                        <IconWrapper
+                          icon={Clock8}
+                          className="w-6 h-6 text-white"
+                        />
+                      </div>
+                      <div>
+                        <CardTitle className="text-xl text-gray-900">
+                          Manage Work Periods
+                        </CardTitle>
+                        <p className="text-sm text-gray-500">Create and manage scheduling periods</p>
+                      </div>
                     </div>
                     <Button
                       variant="ghost"
                       size="sm"
-                      onClick={() => setShowAddWorkPeriodForm(false)}
+                      onClick={() => setShowManageWorkPeriodsView(false)}
                       className="hover:bg-gray-100"
                     >
                       <IconWrapper icon={X} className="w-4 h-4" />
                     </Button>
                   </div>
-                  <CardTitle className="text-xl text-gray-900">
-                    Create Work Period
-                  </CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-6 px-0">
-                  <div>
-                    <label className="text-sm font-semibold text-gray-700 mb-3 block">
-                      Start Date
+                  {/* Add new work period */}
+                  <div className="p-4 bg-gray-50 rounded-lg space-y-4">
+                    <label className="text-sm font-semibold text-gray-700 block">
+                      Create New Work Period
                     </label>
-                    <Input
-                      type="date"
-                      value={newWorkPeriod.startDate}
-                      onChange={(e) =>
-                        setNewWorkPeriod((prev) => ({
-                          ...prev,
-                          startDate: e.target.value,
-                        }))
-                      }
-                      className="border-gray-200 bg-white"
-                    />
-                  </div>
+                    
+                    <div>
+                      <Input
+                        placeholder="Period name (optional - will auto-generate)"
+                        disabled
+                        className="border-gray-200 bg-gray-100 focus:ring-zirple-300 focus:border-zirple-300"
+                      />
+                      <p className="text-xs text-gray-500 mt-1">Names are auto-generated from dates</p>
+                    </div>
 
-                  <div>
-                    <label className="text-sm font-semibold text-gray-700 mb-3 block">
-                      End Date
-                    </label>
-                    <Input
-                      type="date"
-                      value={newWorkPeriod.endDate}
-                      onChange={(e) =>
-                        setNewWorkPeriod((prev) => ({
-                          ...prev,
-                          endDate: e.target.value,
-                        }))
-                      }
-                      className="border-gray-200 bg-white"
-                    />
-                  </div>
+                    <div className="grid grid-cols-2 gap-2">
+                      <Input
+                        type="date"
+                        value={newWorkPeriod.startDate}
+                        onChange={(e) =>
+                          setNewWorkPeriod((prev) => ({
+                            ...prev,
+                            startDate: e.target.value,
+                          }))
+                        }
+                        className="border-gray-200 bg-white focus:ring-zirple-300 focus:border-zirple-300"
+                      />
+                      <Input
+                        type="date"
+                        value={newWorkPeriod.endDate}
+                        onChange={(e) =>
+                          setNewWorkPeriod((prev) => ({
+                            ...prev,
+                            endDate: e.target.value,
+                          }))
+                        }
+                        className="border-gray-200 bg-white focus:ring-zirple-300 focus:border-zirple-300"
+                      />
+                    </div>
 
-                  <div>
-                    <label className="text-sm font-semibold text-gray-700 mb-3 block">
-                      Location
-                    </label>
-                    <Select
-                      value={newWorkPeriod.locationId}
-                      onValueChange={(value) =>
-                        setNewWorkPeriod((prev) => ({
-                          ...prev,
-                          locationId: value,
-                        }))
-                      }
-                    >
-                      <SelectTrigger className="border-gray-200 bg-white">
-                        <SelectValue placeholder="Select location" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {Object.values(locations).map((location) => (
-                          <SelectItem
-                            key={location.location_id}
-                            value={location.location_id.toString()}
-                          >
-                            {location.location_name}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-
-                  <div className="flex gap-3 pt-4">
                     <Button
-                      variant="outline"
-                      className="flex-1 border-gray-200 hover:bg-gray-50"
-                      onClick={() => setShowAddWorkPeriodForm(false)}
-                    >
-                      Cancel
-                    </Button>
-                    <Button
-                      className="flex-1 bg-violet-600 hover:bg-violet-700 text-white shadow-sm"
                       onClick={handleCreateWorkPeriod}
-                      disabled={ui.loading}
+                      disabled={!newWorkPeriod.startDate || !newWorkPeriod.endDate || ui.loading}
+                      className="w-full bg-zirple-300 hover:bg-zirple-200 text-white"
                     >
-                      {ui.loading ? "Creating..." : "Create Period"}
+                      Create Period
                     </Button>
+                  </div>
+
+                  {/* Existing work periods */}
+                  <div>
+                    <label className="text-sm font-semibold text-gray-700 mb-3 block">
+                      Existing Work Periods
+                    </label>
+                    <div className="space-y-2">
+                      {Object.values(workPeriods).map((period) => (
+                        <div
+                          key={period.work_period_id}
+                          className="p-3 bg-white border border-gray-200 rounded-lg"
+                        >
+                          <div className="font-medium text-gray-900">
+                            {getWorkPeriodName(period.start_date, period.end_date)}
+                          </div>
+                          <div className="text-sm text-gray-600 mt-1">
+                            {new Date(period.start_date).toLocaleDateString()} - {period.end_date ? new Date(period.end_date).toLocaleDateString() : 'Ongoing'}
+                          </div>
+                          <Badge variant="secondary" className="text-xs mt-2">
+                            {Object.values(shifts).filter((shift: any) => shift.work_period_id === period.work_period_id).length} shifts
+                          </Badge>
+                        </div>
+                      ))}
+                      {Object.keys(workPeriods).length === 0 && (
+                        <div className="text-center py-4 text-gray-500">
+                          No work periods created yet
+                        </div>
+                      )}
+                    </div>
                   </div>
                 </CardContent>
               </Card>
@@ -1208,6 +1603,43 @@ export default function PremiumDashboard() {
           </motion.div>
         )}
       </AnimatePresence>
+      
+      {/* Delete Employee Confirmation Dialog */}
+      <Dialog open={deleteConfirmation.isOpen} onOpenChange={handleCancelDelete}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <div className="flex items-center gap-3 mb-2">
+              <div className="w-10 h-10 bg-red-100 rounded-full flex items-center justify-center">
+                <IconWrapper icon={AlertTriangle} className="w-5 h-5 text-red-600" />
+              </div>
+              <DialogTitle className="text-lg font-semibold text-gray-900">
+                Delete Employee
+              </DialogTitle>
+            </div>
+            <DialogDescription className="text-gray-600">
+              Are you sure you want to delete <strong>{deleteConfirmation.employeeName}</strong>? 
+              This action cannot be undone and will remove all shift assignments.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="gap-2 sm:gap-2">
+            <Button 
+              variant="outline" 
+              onClick={handleCancelDelete}
+              className="flex-1"
+            >
+              Cancel
+            </Button>
+            <Button 
+              variant="destructive" 
+              onClick={handleConfirmDelete}
+              disabled={ui.loading}
+              className="flex-1"
+            >
+              {ui.loading ? "Deleting..." : "Delete Employee"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
