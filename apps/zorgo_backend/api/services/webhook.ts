@@ -184,8 +184,22 @@ async function handleChargeSucceeded(event: Stripe.Event) {
 
     // Retrieve full order details for email
     if (email) {
-      const fullOrder = await getOrderDetails(createdOrder.order_id);
-      await sendConfirmationEmail({ order: fullOrder });
+      try {
+        const fullOrder = await getOrderDetails(createdOrder.order_id);
+        const emailResult = await sendConfirmationEmail({ order: fullOrder });
+
+        if (emailResult.success) {
+          console.log("Email sent successfully");
+        } else {
+          console.warn("Email sending failed:", emailResult.error);
+        }
+      } catch (error: any) {
+        console.error(
+          "Error retrieving order details for email:",
+          error.message
+        );
+        // Don't throw - email failure shouldn't crash the entire webhook
+      }
     }
 
     console.log(

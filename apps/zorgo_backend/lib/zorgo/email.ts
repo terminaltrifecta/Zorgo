@@ -6,10 +6,24 @@ import VercelInviteUserEmail from "../../email-templates/OrderConfirmationEmail"
 import type { Order } from "./types";
 import type { OrderedItemData } from "@zorgo/shared";
 
-const resend = new Resend(process.env.RESEND_API_KEY);
+// Initialize Resend only if API key exists
+let resend: Resend | null = null;
+if (process.env.RESEND_API_KEY) {
+  resend = new Resend(process.env.RESEND_API_KEY);
+}
 
-export async function sendConfirmationEmail({ order }: { order: Order }) {
+export async function sendConfirmationEmail({
+  order,
+}: {
+  order: Order;
+}): Promise<{ success: boolean; error?: string; data?: any }> {
   try {
+    // Check if Resend is properly initialized
+    if (!resend) {
+      console.warn("Resend API key not configured - skipping email sending");
+      return { success: false, error: "Email service not configured" };
+    }
+
     console.log("Sending confirmation email with params:", {
       to: order.customer.email,
       customerName: `${order.customer.first_name} ${order.customer.last_name}`,
@@ -54,9 +68,10 @@ export async function sendConfirmationEmail({ order }: { order: Order }) {
     });
 
     console.log("Email sent successfully:", data);
-    return data;
+    return { success: true, data };
   } catch (error: any) {
     console.error("Error sending email:", error);
-    throw error;
+    // Don't throw the error - just log it and return failure status
+    return { success: false, error: error.message };
   }
 }
