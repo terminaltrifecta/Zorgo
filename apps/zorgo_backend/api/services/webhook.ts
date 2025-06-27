@@ -1,3 +1,4 @@
+import { sendConfirmationEmail } from "../../lib/zorgo/email";
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 import Stripe from "stripe";
 import { buffer } from "micro";
@@ -8,7 +9,7 @@ import {
   sendCartData,
   supabase,
 } from "../../lib";
-import type { CustomerData, PostData } from "@zorgo/shared";
+import { CustomerData, PostData, OrderedItemData } from "@zorgo/shared";
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);
 const endpointSecret = process.env.WEBHOOK_SECRET!;
@@ -156,7 +157,11 @@ async function handleChargeSucceeded(event: Stripe.Event) {
 
     // Prepare order data
     const packageData: PostData = {
-      location_id: location,
+      customer_first_name: firstName,
+      customer_last_name: lastName,
+      email: email,
+      phone_number: phone,
+      location_id: 7,
       time_requested: timeRequested,
       location: null,
       is_pickup: true,
@@ -167,7 +172,12 @@ async function handleChargeSucceeded(event: Stripe.Event) {
     };
 
     // Create the order
-    await sendCartData(supabase, packageData);
+    const order = await sendCartData(supabase, packageData);
+
+    // Send email confirmation
+    if (email) {
+      await sendConfirmationEmail({ to: email, customerName: `${firstName} ${lastName}`, locationID: location, orderItems: cart, readyTime: order.time_placed, paymentStatus: "succeeded",         franchiseId: charge.metadata?.franchise_id?.toString() || "" });
+    }
 
     console.log("Order placed successfully for charge:", charge.id, "Amount:", charge.amount, "Application Fee:", charge.application_fee_amount);
   } catch (error: any) {

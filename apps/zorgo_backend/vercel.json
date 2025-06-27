@@ -8,6 +8,10 @@
   ],
   "routes": [
     {
+      "src": "/email",
+      "dest": "/api/services/email.ts"
+    },
+    {
       "src": "^/([^/]+)$",
       "dest": "/api/services/$1.ts"
     },
