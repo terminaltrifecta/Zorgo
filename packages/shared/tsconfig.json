@@ -17,6 +17,6 @@
     "outDir": "./dist",
     "outDir": "./dist"
   },
-  "include": ["src/index.ts", "src/email-templates/OrderConfirmationEmail.tsx"],
+  "include": ["src/index.ts"],
   "exclude": ["node_modules", "dist"]
 }

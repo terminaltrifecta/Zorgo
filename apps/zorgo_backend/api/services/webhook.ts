@@ -7,9 +7,10 @@ import {
   getCustomer,
   fetchAndFormatCart,
   sendCartData,
+  getOrderDetails,
   supabase,
 } from "../../lib";
-import { CustomerData, PostData, OrderedItemData } from "@zorgo/shared";
+import { PostData } from "@zorgo/shared";
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);
 const endpointSecret = process.env.WEBHOOK_SECRET!;
@@ -93,7 +94,14 @@ async function handlePaymentIntentSucceeded(event: Stripe.Event) {
 
 async function handleChargeSucceeded(event: Stripe.Event) {
   const charge = event.data.object as Stripe.Charge;
-  console.log("Charge succeeded:", charge.id, "Amount:", charge.amount, "Application Fee:", charge.application_fee);
+  console.log(
+    "Charge succeeded:",
+    charge.id,
+    "Amount:",
+    charge.amount,
+    "Application Fee:",
+    charge.application_fee
+  );
 
   try {
     const id = charge.metadata?.internal_order_id;
@@ -172,14 +180,22 @@ async function handleChargeSucceeded(event: Stripe.Event) {
     };
 
     // Create the order
-    const order = await sendCartData(supabase, packageData);
+    const createdOrder = await sendCartData(supabase, packageData);
 
-    // Send email confirmation
+    // Retrieve full order details for email
     if (email) {
-      await sendConfirmationEmail({ to: email, customerName: `${firstName} ${lastName}`, locationID: location, orderItems: cart, readyTime: order.time_placed, paymentStatus: "succeeded",         franchiseId: charge.metadata?.franchise_id?.toString() || "" });
+      const fullOrder = await getOrderDetails(createdOrder.order_id);
+      await sendConfirmationEmail({ order: fullOrder });
     }
 
-    console.log("Order placed successfully for charge:", charge.id, "Amount:", charge.amount, "Application Fee:", charge.application_fee_amount);
+    console.log(
+      "Order placed successfully for charge:",
+      charge.id,
+      "Amount:",
+      charge.amount,
+      "Application Fee:",
+      charge.application_fee_amount
+    );
   } catch (error: any) {
     console.error("Error processing charge succeeded:", error.message);
     throw error;

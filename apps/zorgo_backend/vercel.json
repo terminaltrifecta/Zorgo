@@ -12,6 +12,10 @@
       "dest": "/api/services/email.ts"
     },
     {
+      "src": "/send-receipt",
+      "dest": "/api/services/send-receipt.ts"
+    },
+    {
       "src": "^/([^/]+)$",
       "dest": "/api/services/$1.ts"
     },

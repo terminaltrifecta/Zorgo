@@ -1,5 +1,5 @@
 /**
- * This package contains shared interfaces and utility functions that can be used
+ * This package contains shared interfaces that can be used
  * across all Zorgo applications (e.g., web, mobile, backend services).
  *
  * It helps to ensure consistency and reduce code duplication.
@@ -149,20 +149,3 @@ export interface PromoValidationResult {
   message?: string;
   promotion?: PromotionData;
 }
-
-// =================================================================
-// Utility Functions
-// =================================================================
-
-/**
- * A simple function to demonstrate a shared utility.
- * Can be expanded with more complex logic as needed.
- */
-export function getGreeting(name: string): string {
-  return `Hello, ${name}! This is a shared utility.`;
-}
-
-// You can add more shared functions here, for example:
-// - Data validation functions
-// - Formatting helpers
-// - Business logic that's common across multiple apps
