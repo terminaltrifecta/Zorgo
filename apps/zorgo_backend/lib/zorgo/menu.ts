@@ -48,8 +48,7 @@ export async function createItem(
     .select("item_id")
     .single();
 
-  if (baseItemError)
-    throw new Error(`Failed to create base item: ${baseItemError.message}`);
+  if (baseItemError) throw new Error(`Failed to create base item: ${baseItemError.message}`);
 
   // Create the item variant
   const { data: item, error: itemError } = await supabase
@@ -65,13 +64,16 @@ export async function createItem(
 
   if (itemError) {
     // Rollback base item if variant creation fails
-    await supabase.from("base_items").delete().eq("item_id", baseItem.item_id);
+    await supabase
+      .from("base_items")
+      .delete()
+      .eq("item_id", baseItem.item_id);
     throw new Error(`Failed to create item variant: ${itemError.message}`);
   }
 
   // Link item to components using item_components table
   if (payload.component_ids && payload.component_ids.length > 0) {
-    const componentLinks = payload.component_ids.map((component_id) => ({
+    const componentLinks = payload.component_ids.map(component_id => ({
       item_id: baseItem.item_id,
       component_id: component_id,
       servings_per_item: 1, // Default to 1 serving per item
@@ -83,23 +85,17 @@ export async function createItem(
 
     if (linkError) {
       // Rollback both item and base item
-      await supabase
-        .from("items")
-        .delete()
-        .eq("item_variant_id", item.item_variant_id);
-      await supabase
-        .from("base_items")
-        .delete()
-        .eq("item_id", baseItem.item_id);
+      await supabase.from("items").delete().eq("item_variant_id", item.item_variant_id);
+      await supabase.from("base_items").delete().eq("item_id", baseItem.item_id);
       throw new Error(`Failed to link components: ${linkError.message}`);
     }
   }
 
-  return {
+  return { 
     base_item_id: baseItem.item_id,
     item_variant_id: item.item_variant_id,
     name: item.name,
-    price: item.price,
+    price: item.price 
   };
 }
 
@@ -125,12 +121,11 @@ export async function createModification(
     .select("rule_id")
     .single();
 
-  if (ruleError)
-    throw new Error(`Failed to create modification rule: ${ruleError.message}`);
+  if (ruleError) throw new Error(`Failed to create modification rule: ${ruleError.message}`);
 
   // Create the rule options
   if (payload.options && payload.options.length > 0) {
-    const ruleOptions = payload.options.map((option) => ({
+    const ruleOptions = payload.options.map(option => ({
       rule_id: rule.rule_id,
       component_id: option.component_id,
       upcharge_price: option.upcharge_price || null,
@@ -142,7 +137,10 @@ export async function createModification(
 
     if (optionsError) {
       // Rollback the rule if options creation fails
-      await supabase.from("item_rules").delete().eq("rule_id", rule.rule_id);
+      await supabase
+        .from("item_rules")
+        .delete()
+        .eq("rule_id", rule.rule_id);
       throw new Error(`Failed to create rule options: ${optionsError.message}`);
     }
   }
@@ -150,6 +148,6 @@ export async function createModification(
   return {
     rule_id: rule.rule_id,
     group_name: payload.group_name,
-    options_count: payload.options.length,
+    options_count: payload.options.length
   };
 }

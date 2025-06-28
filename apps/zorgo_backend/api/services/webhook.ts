@@ -89,7 +89,6 @@ async function handlePaymentIntentSucceeded(event: Stripe.Event) {
     paymentIntent.amount
   );
 
-  // TODO: Add business logic (update database, send emails, etc.)
 }
 
 async function handleChargeSucceeded(event: Stripe.Event) {
@@ -105,84 +104,65 @@ async function handleChargeSucceeded(event: Stripe.Event) {
 
   try {
     const id = charge.metadata?.internal_order_id;
-    let firstName;
-    let lastName;
-    let email;
-    let phone;
-
     if (!id) {
       throw new Error("Order ID missing from charge metadata");
     }
 
-    // Get cart data and customer info
+    // Get cart data and fallback customer info from the temporary order
     const {
       cart,
       timeRequested,
       location,
       promotion_id,
-      firstName: POSfirstName,
-      lastName: POSlastName,
-      phone: POSphone,
+      firstName: posFirstName,
+      lastName: posLastName,
+      phone: posPhone,
     } = await fetchAndFormatCart(supabase, id);
 
-    if (charge.billing_details?.name) {
-      const formattedName = formatName(charge.billing_details.name);
-      firstName = formattedName.firstName;
-      lastName = formattedName.lastName;
-      email = charge.billing_details?.email ?? "";
-      phone = charge.billing_details?.phone ?? "";
+    const { name, email: billingEmail, phone: billingPhone } =
+      charge.billing_details || {};
+    const { firstName: billingFirstName, lastName: billingLastName } = name
+      ? formatName(name)
+      : { firstName: undefined, lastName: undefined };
 
-      // If billing details doesn't have phone, check if POS has it
-      if (!phone || phone.trim() === "") {
-        if (POSphone && POSphone.trim() !== "") {
-          phone = POSphone;
-        } else {
-          throw new Error(
-            "No phone number available - required for customer identification"
-          );
-        }
-      }
-    } else {
-      firstName = POSfirstName || "";
-      lastName = POSlastName || "";
+    const firstName = billingFirstName || posFirstName || "";
+    const lastName = billingLastName || posLastName || "";
+    const email = billingEmail || "";
+    const phone = billingPhone || posPhone || "";
 
-      if (POSphone && POSphone.trim() !== "") {
-        phone = POSphone;
-      } else {
-        throw new Error(
-          "No phone number available - required for customer identification"
-        );
-      }
+    if (!phone.trim()) {
+      throw new Error(
+        "No phone number available - required for customer identification"
+      );
     }
 
     const customer = await getCustomer(
       supabase,
       firstName,
       lastName,
-      email || "",
+      email,
       phone
     );
 
-    // Prepare order data
+    // Prepare order data for insertion
     const packageData: PostData = {
       customer_first_name: firstName,
       customer_last_name: lastName,
-      email: email,
+      email,
       phone_number: phone,
-      location_id: 7,
+      location_id: location,
       time_requested: timeRequested,
       location: null,
       is_pickup: true,
       status_id: 1,
-      cart: cart,
+      cart,
       customer_id: customer.customer_id,
       promotion_id: promotion_id || null,
     };
 
-    // Create the order
+    // Create the order in the database
     const createdOrder = await sendCartData(supabase, packageData);
 
-    // Retrieve full order details for email
     if (email) {
       try {
         const fullOrder = await getOrderDetails(createdOrder.order_id);
@@ -195,10 +175,9 @@ async function handleChargeSucceeded(event: Stripe.Event) {
         }
       } catch (error: any) {
         console.error(
-          "Error retrieving order details for email:",
+          "Error retrieving order details for email or sending email:",
           error.message
         );
-        // Don't throw - email failure shouldn't crash the entire webhook
       }
     }
 
@@ -212,7 +191,7 @@ async function handleChargeSucceeded(event: Stripe.Event) {
     );
   } catch (error: any) {
     console.error("Error processing charge succeeded:", error.message);
-    throw error;
+     throw error;
   }
 }
 
@@ -225,5 +204,4 @@ async function handlePaymentIntentFailed(event: Stripe.Event) {
     paymentIntent.last_payment_error?.message
   );
 
-  // TODO: Add business logic
 }
