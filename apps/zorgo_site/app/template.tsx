@@ -7,13 +7,10 @@ import { usePathname } from "next/navigation";
 export default function Template({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
 
-  // Disable animations for dashboard-related pages
+  // Disable animations for specific dashboard pages
   const isDashboardPage =
     pathname === "/dashboard" ||
     pathname === "/receipt-settings" ||
-    pathname === "/supplier-manage" ||
-    pathname === "/menu-management" ||
-    pathname === "/inventory-management" ||
     pathname === "/shift-management";
 
   useEffect(() => {

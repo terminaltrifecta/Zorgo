@@ -41,6 +41,7 @@ import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContai
 import { ComponentManagement as ComponentManagementComponent } from "@/components/component-management"
 import { TransactionHistory as TransactionHistoryComponent } from "@/components/transaction-history"
 import Sidebar from "@/components/sidebar"
+import { motion } from "framer-motion"
 
 // Mock data interfaces
 interface LocationIngredient {
@@ -185,6 +186,22 @@ const mockTransactions = [
     user: "John Doe",
   },
 ]
+
+// Animation variants for flow-up effect
+const containerVariants = {
+  hidden: { opacity: 0 },
+  visible: {
+    opacity: 1,
+    transition: {
+      staggerChildren: 0.1,
+    },
+  },
+};
+
+const itemVariants = {
+  hidden: { opacity: 0, y: 20 },
+  visible: { opacity: 1, y: 0 },
+};
 
 function InventoryDashboard() {
   const [searchTerm, setSearchTerm] = useState("")
@@ -395,33 +412,15 @@ function InventoryDashboard() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      {/* Header */}
-      <header className="bg-white border-b border-gray-200 px-6 py-4">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center space-x-8">
-            <h1 className="text-2xl font-bold text-purple-600">Zorgo</h1>
-            <nav className="flex space-x-6">
-              <a href="#" className="text-gray-600 hover:text-gray-900">
-                About
-              </a>
-              <a href="#" className="text-gray-600 hover:text-gray-900">
-                Works
-              </a>
-              <a href="#" className="text-gray-600 hover:text-gray-900">
-                Contact
-              </a>
-            </nav>
-          </div>
-          <div className="flex items-center space-x-2">
-            <span className="text-sm text-gray-600">amigojose37@gmail.com</span>
-          </div>
-        </div>
-      </header>
-
+    <motion.div 
+      variants={containerVariants}
+      initial="hidden"
+      animate="visible"
+      className="min-h-screen bg-gray-50"
+    >
       <div className="max-w-7xl mx-auto px-6 py-8">
         {/* Page Header */}
-        <div className="mb-8">
+        <motion.div variants={itemVariants} className="mb-8">
           <div className="flex items-center justify-between">
             <div className="flex-1 max-w-md">
               <h1 className="text-3xl font-bold text-gray-900">Inventory Management</h1>
@@ -458,10 +457,10 @@ function InventoryDashboard() {
               </Select>
             </div>
           </div>
-        </div>
+        </motion.div>
 
         {/* KPI Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+        <motion.div variants={itemVariants} className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
           <Card
             className="cursor-pointer hover:shadow-lg transition-all duration-200 border-l-4 border-l-red-500"
             onClick={() => handleKPIClick("lowStock")}
@@ -499,10 +498,10 @@ function InventoryDashboard() {
               <p className="text-xs text-gray-600">{locationComponents.length} components prepped</p>
             </CardContent>
           </Card>
-        </div>
+        </motion.div>
 
         {/* Management Actions */}
-        <div className="mb-8">
+        <motion.div variants={itemVariants} className="mb-8">
           <div className="flex items-center justify-between">
             <div className="flex items-center space-x-4">{/* Empty space for consistency */}</div>
 
@@ -517,10 +516,10 @@ function InventoryDashboard() {
               </Button>
             </div>
           </div>
-        </div>
+        </motion.div>
 
         {/* Search and Filter */}
-        <div className="mb-8">
+        <motion.div variants={itemVariants} className="mb-8">
           <div className="flex items-center space-x-4">
             <div className="relative flex-1">
               <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 h-4 w-4" />
@@ -571,354 +570,356 @@ function InventoryDashboard() {
               </Button>
             )}
           </div>
-        </div>
+        </motion.div>
 
         {/* Tabbed Interface */}
-        <Tabs
-          value={viewMode}
-          onValueChange={(value: "ingredients" | "components" | "items" | "modifications") => setViewMode(value)}
-          className="mb-8"
-        >
-          <TabsList className="grid w-full grid-cols-4">
-            <TabsTrigger value="ingredients" className="flex items-center space-x-2">
-              <Package className="h-4 w-4" />
-              <span>Ingredients ({filteredIngredients.length})</span>
-            </TabsTrigger>
-            <TabsTrigger value="components" className="flex items-center space-x-2">
-              <Layers className="h-4 w-4" />
-              <span>Components ({filteredComponents.length})</span>
-            </TabsTrigger>
-            <TabsTrigger value="items" className="flex items-center space-x-2">
-              <Menu className="h-4 w-4" />
-              <span>Items ({filteredMenuItems.length})</span>
-            </TabsTrigger>
-            <TabsTrigger value="modifications" className="flex items-center space-x-2">
-              <Settings className="h-4 w-4" />
-              <span>Modifications ({filteredModifications.length})</span>
-            </TabsTrigger>
-          </TabsList>
+        <motion.div variants={itemVariants}>
+          <Tabs
+            value={viewMode}
+            onValueChange={(value: string) => setViewMode(value as "ingredients" | "components" | "items" | "modifications")}
+            className="mb-8"
+          >
+            <TabsList className="grid w-full grid-cols-4">
+              <TabsTrigger value="ingredients" className="flex items-center space-x-2">
+                <Package className="h-4 w-4" />
+                <span>Ingredients ({filteredIngredients.length})</span>
+              </TabsTrigger>
+              <TabsTrigger value="components" className="flex items-center space-x-2">
+                <Layers className="h-4 w-4" />
+                <span>Components ({filteredComponents.length})</span>
+              </TabsTrigger>
+              <TabsTrigger value="items" className="flex items-center space-x-2">
+                <Menu className="h-4 w-4" />
+                <span>Items ({filteredMenuItems.length})</span>
+              </TabsTrigger>
+              <TabsTrigger value="modifications" className="flex items-center space-x-2">
+                <Settings className="h-4 w-4" />
+                <span>Modifications ({filteredModifications.length})</span>
+              </TabsTrigger>
+            </TabsList>
 
-          <TabsContent value="ingredients">
-            <Card>
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead className="w-1/4">Ingredient</TableHead>
-                    <TableHead className="w-1/6">Type</TableHead>
-                    <TableHead className="w-1/6">Current Stock</TableHead>
-                    <TableHead className="w-1/6">Threshold</TableHead>
-                    <TableHead className="w-1/6">Status</TableHead>
-                    <TableHead className="w-12"></TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {filteredIngredients.map((item) => (
-                    <TableRow
-                      key={item.id}
-                      className="cursor-pointer hover:bg-purple-50 transition-colors"
-                      onClick={() => handleRowClick(item.id)}
-                    >
-                      <TableCell className="font-medium">
-                        <div className="flex items-center space-x-3">
-                          <span className="text-base">{item.ingredient.zorgo_ingredient.name}</span>
-                          {item.current_quantity <= item.low_threshold && (
-                            <Badge variant="destructive" className="text-xs">
-                              Low Stock
+            <TabsContent value="ingredients">
+              <Card>
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead className="w-1/4">Ingredient</TableHead>
+                      <TableHead className="w-1/6">Type</TableHead>
+                      <TableHead className="w-1/6">Current Stock</TableHead>
+                      <TableHead className="w-1/6">Threshold</TableHead>
+                      <TableHead className="w-1/6">Status</TableHead>
+                      <TableHead className="w-12"></TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {filteredIngredients.map((item) => (
+                      <TableRow
+                        key={item.id}
+                        className="cursor-pointer hover:bg-purple-50 transition-colors"
+                        onClick={() => handleRowClick(item.id)}
+                      >
+                        <TableCell className="font-medium">
+                          <div className="flex items-center space-x-3">
+                            <span className="text-base">{item.ingredient.zorgo_ingredient.name}</span>
+                            {item.current_quantity <= item.low_threshold && (
+                              <Badge variant="destructive" className="text-xs">
+                                Low Stock
+                              </Badge>
+                            )}
+                          </div>
+                        </TableCell>
+                        <TableCell>
+                          <Badge
+                            variant={item.ingredient.is_processed ? "secondary" : "outline"}
+                            className="flex items-center space-x-1 w-fit"
+                          >
+                            {item.ingredient.is_processed ? (
+                              <Beaker className="h-3 w-3" />
+                            ) : (
+                              <Package className="h-3 w-3" />
+                            )}
+                            <span>{item.ingredient.is_processed ? "Processed" : "Raw"}</span>
+                          </Badge>
+                        </TableCell>
+                        <TableCell>
+                          <span
+                            className={`text-base font-medium ${item.current_quantity <= item.low_threshold ? "text-red-600" : "text-gray-900"}`}
+                          >
+                            {formatWeight(item.current_quantity)}
+                          </span>
+                        </TableCell>
+                        <TableCell className="text-gray-600">{formatWeight(item.low_threshold)}</TableCell>
+                        <TableCell>
+                          {item.current_quantity <= item.low_threshold ? (
+                            <Badge variant="destructive">Low Stock</Badge>
+                          ) : item.current_quantity <= item.low_threshold * 2 ? (
+                            <Badge variant="outline" className="border-red-300 text-red-600">
+                              Running Low
                             </Badge>
-                          )}
-                        </div>
-                      </TableCell>
-                      <TableCell>
-                        <Badge
-                          variant={item.ingredient.is_processed ? "secondary" : "outline"}
-                          className="flex items-center space-x-1 w-fit"
-                        >
-                          {item.ingredient.is_processed ? (
-                            <Beaker className="h-3 w-3" />
                           ) : (
-                            <Package className="h-3 w-3" />
-                          )}
-                          <span>{item.ingredient.is_processed ? "Processed" : "Raw"}</span>
-                        </Badge>
-                      </TableCell>
-                      <TableCell>
-                        <span
-                          className={`text-base font-medium ${item.current_quantity <= item.low_threshold ? "text-red-600" : "text-gray-900"}`}
-                        >
-                          {formatWeight(item.current_quantity)}
-                        </span>
-                      </TableCell>
-                      <TableCell className="text-gray-600">{formatWeight(item.low_threshold)}</TableCell>
-                      <TableCell>
-                        {item.current_quantity <= item.low_threshold ? (
-                          <Badge variant="destructive">Low Stock</Badge>
-                        ) : item.current_quantity <= item.low_threshold * 2 ? (
-                          <Badge variant="outline" className="border-red-300 text-red-600">
-                            Running Low
-                          </Badge>
-                        ) : (
-                          <Badge variant="outline" className="border-gray-300 text-gray-600">
-                            In Stock
-                          </Badge>
-                        )}
-                      </TableCell>
-                      <TableCell>
-                        <DropdownMenu>
-                          <DropdownMenuTrigger asChild onClick={(e) => e.stopPropagation()}>
-                            <Button variant="ghost" className="h-8 w-8 p-0">
-                              <MoreHorizontal className="h-4 w-4" />
-                            </Button>
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end">
-                            <DropdownMenuItem
-                              onClick={(e) => {
-                                e.stopPropagation()
-                                setReceiveStockModal(item)
-                              }}
-                            >
-                              <Package className="mr-2 h-4 w-4" />
-                              Receive Stock
-                            </DropdownMenuItem>
-                            <DropdownMenuItem
-                              onClick={(e) => {
-                                e.stopPropagation()
-                                setWasteModal(item)
-                              }}
-                            >
-                              <Minus className="mr-2 h-4 w-4" />
-                              Log Waste
-                            </DropdownMenuItem>
-                            <DropdownMenuItem
-                              onClick={(e) => {
-                                e.stopPropagation()
-                                handleAddToOrder(item)
-                              }}
-                            >
-                              <ShoppingCart className="mr-2 h-4 w-4" />
-                              Add to Order
-                            </DropdownMenuItem>
-                          </DropdownMenuContent>
-                        </DropdownMenu>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </Card>
-          </TabsContent>
-
-          <TabsContent value="components">
-            <Card>
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead className="w-1/4">Component</TableHead>
-                    <TableHead className="w-1/6">Type</TableHead>
-                    <TableHead className="w-1/6">Current Stock</TableHead>
-                    <TableHead className="w-1/6">Serving Weight</TableHead>
-                    <TableHead className="w-1/6">Status</TableHead>
-                    <TableHead className="w-12"></TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {filteredComponents.map((item) => (
-                    <TableRow
-                      key={item.id}
-                      className="cursor-pointer hover:bg-purple-50 transition-colors"
-                      onClick={() => handleRowClick(item.id)}
-                    >
-                      <TableCell className="font-medium">
-                        <div className="flex items-center space-x-3">
-                          <span className="text-base">{item.component.name}</span>
-                          {item.current_quantity <= item.low_threshold && (
-                            <Badge variant="destructive" className="text-xs">
-                              Low Stock
+                            <Badge variant="outline" className="border-gray-300 text-gray-600">
+                              In Stock
                             </Badge>
                           )}
-                        </div>
-                      </TableCell>
-                      <TableCell>
-                        <Badge variant="outline">{item.component.component_type.type_name}</Badge>
-                      </TableCell>
-                      <TableCell>
-                        <span
-                          className={`text-base font-medium ${item.current_quantity <= item.low_threshold ? "text-red-600" : "text-gray-900"}`}
-                        >
-                          {item.current_quantity.toFixed(1)} servings
-                        </span>
-                      </TableCell>
-                      <TableCell className="text-gray-600">
-                        {formatWeight(item.component.serving_weight)} per serving
-                      </TableCell>
-                      <TableCell>
-                        {item.current_quantity <= item.low_threshold ? (
-                          <Badge variant="destructive">Low Stock</Badge>
-                        ) : (
+                        </TableCell>
+                        <TableCell>
+                          <DropdownMenu>
+                            <DropdownMenuTrigger asChild onClick={(e) => e.stopPropagation()}>
+                              <Button variant="ghost" className="h-8 w-8 p-0">
+                                <MoreHorizontal className="h-4 w-4" />
+                              </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end">
+                              <DropdownMenuItem
+                                onClick={(e) => {
+                                  e.stopPropagation()
+                                  setReceiveStockModal(item)
+                                }}
+                              >
+                                <Package className="mr-2 h-4 w-4" />
+                                Receive Stock
+                              </DropdownMenuItem>
+                              <DropdownMenuItem
+                                onClick={(e) => {
+                                  e.stopPropagation()
+                                  setWasteModal(item)
+                                }}
+                              >
+                                <Minus className="mr-2 h-4 w-4" />
+                                Log Waste
+                              </DropdownMenuItem>
+                              <DropdownMenuItem
+                                onClick={(e) => {
+                                  e.stopPropagation()
+                                  handleAddToOrder(item)
+                                }}
+                              >
+                                <ShoppingCart className="mr-2 h-4 w-4" />
+                                Add to Order
+                              </DropdownMenuItem>
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </Card>
+            </TabsContent>
+
+            <TabsContent value="components">
+              <Card>
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead className="w-1/4">Component</TableHead>
+                      <TableHead className="w-1/6">Type</TableHead>
+                      <TableHead className="w-1/6">Current Stock</TableHead>
+                      <TableHead className="w-1/6">Serving Weight</TableHead>
+                      <TableHead className="w-1/6">Status</TableHead>
+                      <TableHead className="w-12"></TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {filteredComponents.map((item) => (
+                      <TableRow
+                        key={item.id}
+                        className="cursor-pointer hover:bg-purple-50 transition-colors"
+                        onClick={() => handleRowClick(item.id)}
+                      >
+                        <TableCell className="font-medium">
+                          <div className="flex items-center space-x-3">
+                            <span className="text-base">{item.component.name}</span>
+                            {item.current_quantity <= item.low_threshold && (
+                              <Badge variant="destructive" className="text-xs">
+                                Low Stock
+                              </Badge>
+                            )}
+                          </div>
+                        </TableCell>
+                        <TableCell>
+                          <Badge variant="outline">{item.component.component_type.type_name}</Badge>
+                        </TableCell>
+                        <TableCell>
+                          <span
+                            className={`text-base font-medium ${item.current_quantity <= item.low_threshold ? "text-red-600" : "text-gray-900"}`}
+                          >
+                            {item.current_quantity.toFixed(1)} servings
+                          </span>
+                        </TableCell>
+                        <TableCell className="text-gray-600">
+                          {formatWeight(item.component.serving_weight)} per serving
+                        </TableCell>
+                        <TableCell>
+                          {item.current_quantity <= item.low_threshold ? (
+                            <Badge variant="destructive">Low Stock</Badge>
+                          ) : (
+                            <Badge variant="outline" className="border-gray-300 text-gray-600">
+                              In Stock
+                            </Badge>
+                          )}
+                        </TableCell>
+                        <TableCell>
+                          <DropdownMenu>
+                            <DropdownMenuTrigger asChild onClick={(e) => e.stopPropagation()}>
+                              <Button variant="ghost" className="h-8 w-8 p-0">
+                                <MoreHorizontal className="h-4 w-4" />
+                              </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end">
+                              <DropdownMenuItem
+                                onClick={(e) => {
+                                  e.stopPropagation()
+                                  setPrepModal(item)
+                                }}
+                              >
+                                <ChefHat className="mr-2 h-4 w-4" />
+                                Prep Component
+                              </DropdownMenuItem>
+                              <DropdownMenuItem
+                                onClick={(e) => {
+                                  e.stopPropagation()
+                                  handleViewRecipe(item)
+                                }}
+                              >
+                                <Package className="mr-2 h-4 w-4" />
+                                View Recipe
+                              </DropdownMenuItem>
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </Card>
+            </TabsContent>
+
+            <TabsContent value="items">
+              <Card>
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead className="w-1/3">Menu Item</TableHead>
+                      <TableHead className="w-1/6">Category</TableHead>
+                      <TableHead className="w-1/6">Price</TableHead>
+                      <TableHead className="w-1/6">Status</TableHead>
+                      <TableHead className="w-1/6">Components</TableHead>
+                      <TableHead className="w-12"></TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {filteredMenuItems.map((item) => (
+                      <TableRow key={item.id} className="cursor-pointer hover:bg-purple-50 transition-colors">
+                        <TableCell className="font-medium text-base">{item.name}</TableCell>
+                        <TableCell>
+                          <Badge variant="outline">{item.category?.name || "Uncategorized"}</Badge>
+                        </TableCell>
+                        <TableCell className="text-base font-medium">${item.price.toFixed(2)}</TableCell>
+                        <TableCell>
                           <Badge variant="outline" className="border-gray-300 text-gray-600">
-                            In Stock
+                            Active
                           </Badge>
-                        )}
-                      </TableCell>
-                      <TableCell>
-                        <DropdownMenu>
-                          <DropdownMenuTrigger asChild onClick={(e) => e.stopPropagation()}>
-                            <Button variant="ghost" className="h-8 w-8 p-0">
-                              <MoreHorizontal className="h-4 w-4" />
-                            </Button>
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end">
-                            <DropdownMenuItem
-                              onClick={(e) => {
-                                e.stopPropagation()
-                                setPrepModal(item)
-                              }}
-                            >
-                              <ChefHat className="mr-2 h-4 w-4" />
-                              Prep Component
-                            </DropdownMenuItem>
-                            <DropdownMenuItem
-                              onClick={(e) => {
-                                e.stopPropagation()
-                                handleViewRecipe(item)
-                              }}
-                            >
-                              <Package className="mr-2 h-4 w-4" />
-                              View Recipe
-                            </DropdownMenuItem>
-                          </DropdownMenuContent>
-                        </DropdownMenu>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </Card>
-          </TabsContent>
+                        </TableCell>
+                        <TableCell>
+                          <span className="text-sm text-gray-600">2 components</span>
+                        </TableCell>
+                        <TableCell>
+                          <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                              <Button variant="ghost" className="h-8 w-8 p-0">
+                                <MoreHorizontal className="h-4 w-4" />
+                              </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end">
+                              <DropdownMenuItem>
+                                <Package className="mr-2 h-4 w-4" />
+                                View Components
+                              </DropdownMenuItem>
+                              <DropdownMenuItem>
+                                <Plus className="mr-2 h-4 w-4" />
+                                Manage Modifications
+                              </DropdownMenuItem>
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </Card>
+            </TabsContent>
 
-          <TabsContent value="items">
-            <Card>
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead className="w-1/3">Menu Item</TableHead>
-                    <TableHead className="w-1/6">Category</TableHead>
-                    <TableHead className="w-1/6">Price</TableHead>
-                    <TableHead className="w-1/6">Status</TableHead>
-                    <TableHead className="w-1/6">Components</TableHead>
-                    <TableHead className="w-12"></TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {filteredMenuItems.map((item) => (
-                    <TableRow key={item.id} className="cursor-pointer hover:bg-purple-50 transition-colors">
-                      <TableCell className="font-medium text-base">{item.name}</TableCell>
-                      <TableCell>
-                        <Badge variant="outline">{item.category?.name || "Uncategorized"}</Badge>
-                      </TableCell>
-                      <TableCell className="text-base font-medium">${item.price.toFixed(2)}</TableCell>
-                      <TableCell>
-                        <Badge variant="outline" className="border-gray-300 text-gray-600">
-                          Active
-                        </Badge>
-                      </TableCell>
-                      <TableCell>
-                        <span className="text-sm text-gray-600">2 components</span>
-                      </TableCell>
-                      <TableCell>
-                        <DropdownMenu>
-                          <DropdownMenuTrigger asChild>
-                            <Button variant="ghost" className="h-8 w-8 p-0">
-                              <MoreHorizontal className="h-4 w-4" />
-                            </Button>
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end">
-                            <DropdownMenuItem>
-                              <Package className="mr-2 h-4 w-4" />
-                              View Components
-                            </DropdownMenuItem>
-                            <DropdownMenuItem>
-                              <Plus className="mr-2 h-4 w-4" />
-                              Manage Modifications
-                            </DropdownMenuItem>
-                          </DropdownMenuContent>
-                        </DropdownMenu>
-                      </TableCell>
+            <TabsContent value="modifications">
+              <Card>
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead className="w-1/3">Modification</TableHead>
+                      <TableHead className="w-1/6">Price Change</TableHead>
+                      <TableHead className="w-1/6">Component</TableHead>
+                      <TableHead className="w-1/6">Quantity Change</TableHead>
+                      <TableHead className="w-1/6">Status</TableHead>
+                      <TableHead className="w-12"></TableHead>
                     </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </Card>
-          </TabsContent>
-
-          <TabsContent value="modifications">
-            <Card>
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead className="w-1/3">Modification</TableHead>
-                    <TableHead className="w-1/6">Price Change</TableHead>
-                    <TableHead className="w-1/6">Component</TableHead>
-                    <TableHead className="w-1/6">Quantity Change</TableHead>
-                    <TableHead className="w-1/6">Status</TableHead>
-                    <TableHead className="w-12"></TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {filteredModifications.map((item) => (
-                    <TableRow key={item.id} className="cursor-pointer hover:bg-purple-50 transition-colors">
-                      <TableCell className="font-medium text-base">{item.name}</TableCell>
-                      <TableCell className="text-base font-medium">
-                        {item.price > 0
-                          ? `+$${item.price.toFixed(2)}`
-                          : item.price < 0
-                            ? `-$${Math.abs(item.price).toFixed(2)}`
-                            : "Free"}
-                      </TableCell>
-                      <TableCell>
-                        <span className="text-sm text-gray-600">Component #{item.component_id}</span>
-                      </TableCell>
-                      <TableCell>
-                        <span
-                          className={`text-sm ${item.quantity_servings_changed > 0 ? "text-gray-900" : "text-red-600"}`}
-                        >
-                          {item.quantity_servings_changed > 0 ? "+" : ""}
-                          {item.quantity_servings_changed} servings
-                        </span>
-                      </TableCell>
-                      <TableCell>
-                        <Badge variant="outline" className="border-gray-300 text-gray-600">
-                          Active
-                        </Badge>
-                      </TableCell>
-                      <TableCell>
-                        <DropdownMenu>
-                          <DropdownMenuTrigger asChild>
-                            <Button variant="ghost" className="h-8 w-8 p-0">
-                              <MoreHorizontal className="h-4 w-4" />
-                            </Button>
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end">
-                            <DropdownMenuItem>
-                              <Edit className="mr-2 h-4 w-4" />
-                              Edit Modification
-                            </DropdownMenuItem>
-                            <DropdownMenuItem>
-                              <Minus className="mr-2 h-4 w-4" />
-                              Disable Modification
-                            </DropdownMenuItem>
-                          </DropdownMenuContent>
-                        </DropdownMenu>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </Card>
-          </TabsContent>
-        </Tabs>
+                  </TableHeader>
+                  <TableBody>
+                    {filteredModifications.map((item) => (
+                      <TableRow key={item.id} className="cursor-pointer hover:bg-purple-50 transition-colors">
+                        <TableCell className="font-medium text-base">{item.name}</TableCell>
+                        <TableCell className="text-base font-medium">
+                          {item.price > 0
+                            ? `+$${item.price.toFixed(2)}`
+                            : item.price < 0
+                              ? `-$${Math.abs(item.price).toFixed(2)}`
+                              : "Free"}
+                        </TableCell>
+                        <TableCell>
+                          <span className="text-sm text-gray-600">Component #{item.component_id}</span>
+                        </TableCell>
+                        <TableCell>
+                          <span
+                            className={`text-sm ${item.quantity_servings_changed > 0 ? "text-gray-900" : "text-red-600"}`}
+                          >
+                            {item.quantity_servings_changed > 0 ? "+" : ""}
+                            {item.quantity_servings_changed} servings
+                          </span>
+                        </TableCell>
+                        <TableCell>
+                          <Badge variant="outline" className="border-gray-300 text-gray-600">
+                            Active
+                          </Badge>
+                        </TableCell>
+                        <TableCell>
+                          <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                              <Button variant="ghost" className="h-8 w-8 p-0">
+                                <MoreHorizontal className="h-4 w-4" />
+                              </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end">
+                              <DropdownMenuItem>
+                                <Edit className="mr-2 h-4 w-4" />
+                                Edit Modification
+                              </DropdownMenuItem>
+                              <DropdownMenuItem>
+                                <Minus className="mr-2 h-4 w-4" />
+                                Disable Modification
+                              </DropdownMenuItem>
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </Card>
+            </TabsContent>
+          </Tabs>
+        </motion.div>
 
         {/* Recent Activity */}
-        <div className="mb-8">
+        <motion.div variants={itemVariants} className="mb-8">
           <Card>
             <CardHeader>
               <div className="flex items-center justify-between">
@@ -983,10 +984,10 @@ function InventoryDashboard() {
               </div>
             </CardContent>
           </Card>
-        </div>
+        </motion.div>
 
         {/* COGS Trends */}
-        <div className="mb-8">
+        <motion.div variants={itemVariants} className="mb-8">
           <Card>
             <CardHeader>
               <div className="flex items-center justify-between">
@@ -1048,7 +1049,7 @@ function InventoryDashboard() {
               </div>
             </CardContent>
           </Card>
-        </div>
+        </motion.div>
       </div>
 
       {/* Cart Modal */}
@@ -1233,7 +1234,7 @@ function InventoryDashboard() {
           <ModificationManagement onClose={() => setModificationModal(false)} />
         </DialogContent>
       </Dialog>
-    </div>
+    </motion.div>
   )
 }
 

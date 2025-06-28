@@ -3,6 +3,7 @@
 import type React from "react"
 
 import { useState } from "react"
+import { motion } from "framer-motion"
 import {
   Search,
   MoreHorizontal,
@@ -428,6 +429,22 @@ const mockContainers: Container[] = [
     notes: "Currently out of service",
   },
 ]
+
+// Animation variants for flow-up effect
+const containerVariants = {
+  hidden: { opacity: 0 },
+  visible: {
+    opacity: 1,
+    transition: {
+      staggerChildren: 0.1,
+    },
+  },
+};
+
+const itemVariants = {
+  hidden: { opacity: 0, y: 20 },
+  visible: { opacity: 1, y: 0 },
+};
 
 // Empty State Component
 function EmptyState({
@@ -1130,10 +1147,15 @@ export default function MenuManagement() {
 
   return (
     <Sidebar>
-      <div className="min-h-screen bg-gray-50">
+      <motion.div 
+        variants={containerVariants}
+        initial="hidden"
+        animate="visible"
+        className="min-h-screen bg-gray-50"
+      >
         <div className="max-w-7xl mx-auto px-6 py-8">
           {/* Page Header */}
-          <div className="mb-8">
+          <motion.div variants={itemVariants} className="mb-8">
             <div className="flex items-center justify-between">
               <div className="flex-1 max-w-md">
                 <h1 className="text-3xl font-bold text-gray-900">Menu Management</h1>
@@ -1163,10 +1185,10 @@ export default function MenuManagement() {
                 </Select>
               </div>
             </div>
-          </div>
+          </motion.div>
 
           {/* Management Actions */}
-          <div className="mb-8">
+          <motion.div variants={itemVariants} className="mb-8">
             <div className="flex items-center space-x-4">
               <Button
                 className="bg-purple-600 hover:bg-purple-700 text-white px-4 py-2"
@@ -1208,10 +1230,10 @@ export default function MenuManagement() {
                 Add Container
               </Button>
             </div>
-          </div>
+          </motion.div>
 
           {/* Search and Filter */}
-          <div className="mb-8">
+          <motion.div variants={itemVariants} className="mb-8">
             <div className="flex items-center space-x-4">
               <div className="relative flex-1">
                 <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 h-4 w-4" />
@@ -1306,450 +1328,452 @@ export default function MenuManagement() {
                 </Select>
               )}
             </div>
-          </div>
+          </motion.div>
 
           {/* Tabbed Interface */}
-          <Tabs
-            value={viewMode}
-            onValueChange={(value: "ingredients" | "components" | "items" | "modifications" | "containers") =>
-              setViewMode(value)
-            }
-            className="mb-8"
-          >
-            <TabsList className="grid w-full grid-cols-5">
-              <TabsTrigger value="ingredients" className="flex items-center space-x-2">
-                <Package className="h-4 w-4" />
-                <span>Ingredients ({filteredIngredients.length})</span>
-              </TabsTrigger>
-              <TabsTrigger value="components" className="flex items-center space-x-2">
-                <Layers className="h-4 w-4" />
-                <span>Components ({filteredComponents.length})</span>
-              </TabsTrigger>
-              <TabsTrigger value="items" className="flex items-center space-x-2">
-                <Menu className="h-4 w-4" />
-                <span>Items ({filteredMenuItems.length})</span>
-              </TabsTrigger>
-              <TabsTrigger value="modifications" className="flex items-center space-x-2">
-                <Settings className="h-4 w-4" />
-                <span>Modifications ({filteredModifications.length})</span>
-              </TabsTrigger>
-              <TabsTrigger value="containers" className="flex items-center space-x-2">
-                <ContainerIcon className="h-4 w-4" />
-                <span>Containers ({filteredContainers.length})</span>
-              </TabsTrigger>
-            </TabsList>
+          <motion.div variants={itemVariants}>
+            <Tabs
+              value={viewMode}
+              onValueChange={(value: "ingredients" | "components" | "items" | "modifications" | "containers") =>
+                setViewMode(value)
+              }
+              className="mb-8"
+            >
+              <TabsList className="grid w-full grid-cols-5">
+                <TabsTrigger value="ingredients" className="flex items-center space-x-2">
+                  <Package className="h-4 w-4" />
+                  <span>Ingredients ({filteredIngredients.length})</span>
+                </TabsTrigger>
+                <TabsTrigger value="components" className="flex items-center space-x-2">
+                  <Layers className="h-4 w-4" />
+                  <span>Components ({filteredComponents.length})</span>
+                </TabsTrigger>
+                <TabsTrigger value="items" className="flex items-center space-x-2">
+                  <Menu className="h-4 w-4" />
+                  <span>Items ({filteredMenuItems.length})</span>
+                </TabsTrigger>
+                <TabsTrigger value="modifications" className="flex items-center space-x-2">
+                  <Settings className="h-4 w-4" />
+                  <span>Modifications ({filteredModifications.length})</span>
+                </TabsTrigger>
+                <TabsTrigger value="containers" className="flex items-center space-x-2">
+                  <ContainerIcon className="h-4 w-4" />
+                  <span>Containers ({filteredContainers.length})</span>
+                </TabsTrigger>
+              </TabsList>
 
-            <TabsContent value="ingredients">
-              <Card>
-                {filteredIngredients.length === 0 ? (
-                  <EmptyState
-                    icon={Package}
-                    title="No ingredients found"
-                    description="Start building your menu by adding ingredients from our catalog. You can add both raw ingredients and processed items."
-                    actionText="Add First Ingredient"
-                    onAction={() => setIngredientFormModal({ mode: "create" })}
-                  />
-                ) : (
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead className="w-1/3">Ingredient</TableHead>
-                        <TableHead className="w-1/6">Type</TableHead>
-                        <TableHead className="w-1/6">Category</TableHead>
-                        <TableHead className="w-1/6">Unit</TableHead>
-                        <TableHead className="w-1/6">Status</TableHead>
-                        <TableHead className="w-12"></TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {filteredIngredients.map((item) => (
-                        <TableRow
-                          key={item.id}
-                          className="hover:bg-purple-50 transition-colors cursor-pointer"
-                          onClick={() => setIngredientDetail(item)}
-                        >
-                          <TableCell className="font-medium">
-                            <span className="text-base">{item.ingredient.zorgo_ingredient.name}</span>
-                          </TableCell>
-                          <TableCell>
-                            <Badge variant={item.ingredient.is_processed ? "secondary" : "outline"} className="w-fit">
-                              <span>{item.ingredient.is_processed ? "Processed" : "Raw"}</span>
-                            </Badge>
-                          </TableCell>
-                          <TableCell className="text-gray-600">{item.ingredient.zorgo_ingredient.category}</TableCell>
-                          <TableCell className="text-gray-600">
-                            {item.ingredient.is_processed ? "servings" : "kg"}
-                          </TableCell>
-                          <TableCell>
-                            <Badge variant="outline" className="border-gray-300 text-gray-600">
-                              Active
-                            </Badge>
-                          </TableCell>
-                          <TableCell onClick={(e) => e.stopPropagation()}>
-                            <DropdownMenu>
-                              <DropdownMenuTrigger asChild>
-                                <Button variant="ghost" className="h-8 w-8 p-0">
-                                  <MoreHorizontal className="h-4 w-4" />
-                                </Button>
-                              </DropdownMenuTrigger>
-                              <DropdownMenuContent align="end">
-                                <DropdownMenuItem onClick={() => setIngredientDetail(item)}>
-                                  <Eye className="mr-2 h-4 w-4" />
-                                  View Details
-                                </DropdownMenuItem>
-                                <DropdownMenuItem onClick={() => handleEditIngredient(item)}>
-                                  <Edit className="mr-2 h-4 w-4" />
-                                  Edit Ingredient
-                                </DropdownMenuItem>
-                                <DropdownMenuItem
-                                  onClick={() => handleDeleteIngredient(item.id, item.ingredient.zorgo_ingredient.name)}
-                                  className="text-red-600"
-                                >
-                                  <Trash2 className="mr-2 h-4 w-4" />
-                                  Delete
-                                </DropdownMenuItem>
-                              </DropdownMenuContent>
-                            </DropdownMenu>
-                          </TableCell>
+              <TabsContent value="ingredients">
+                <Card>
+                  {filteredIngredients.length === 0 ? (
+                    <EmptyState
+                      icon={Package}
+                      title="No ingredients found"
+                      description="Start building your menu by adding ingredients from our catalog. You can add both raw ingredients and processed items."
+                      actionText="Add First Ingredient"
+                      onAction={() => setIngredientFormModal({ mode: "create" })}
+                    />
+                  ) : (
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead className="w-1/3">Ingredient</TableHead>
+                          <TableHead className="w-1/6">Type</TableHead>
+                          <TableHead className="w-1/6">Category</TableHead>
+                          <TableHead className="w-1/6">Unit</TableHead>
+                          <TableHead className="w-1/6">Status</TableHead>
+                          <TableHead className="w-12"></TableHead>
                         </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                )}
-              </Card>
-            </TabsContent>
+                      </TableHeader>
+                      <TableBody>
+                        {filteredIngredients.map((item) => (
+                          <TableRow
+                            key={item.id}
+                            className="hover:bg-purple-50 transition-colors cursor-pointer"
+                            onClick={() => setIngredientDetail(item)}
+                          >
+                            <TableCell className="font-medium">
+                              <span className="text-base">{item.ingredient.zorgo_ingredient.name}</span>
+                            </TableCell>
+                            <TableCell>
+                              <Badge variant={item.ingredient.is_processed ? "secondary" : "outline"} className="w-fit">
+                                <span>{item.ingredient.is_processed ? "Processed" : "Raw"}</span>
+                              </Badge>
+                            </TableCell>
+                            <TableCell className="text-gray-600">{item.ingredient.zorgo_ingredient.category}</TableCell>
+                            <TableCell className="text-gray-600">
+                              {item.ingredient.is_processed ? "servings" : "kg"}
+                            </TableCell>
+                            <TableCell>
+                              <Badge variant="outline" className="border-gray-300 text-gray-600">
+                                Active
+                              </Badge>
+                            </TableCell>
+                            <TableCell onClick={(e) => e.stopPropagation()}>
+                              <DropdownMenu>
+                                <DropdownMenuTrigger asChild>
+                                  <Button variant="ghost" className="h-8 w-8 p-0">
+                                    <MoreHorizontal className="h-4 w-4" />
+                                  </Button>
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent align="end">
+                                  <DropdownMenuItem onClick={() => setIngredientDetail(item)}>
+                                    <Eye className="mr-2 h-4 w-4" />
+                                    View Details
+                                  </DropdownMenuItem>
+                                  <DropdownMenuItem onClick={() => handleEditIngredient(item)}>
+                                    <Edit className="mr-2 h-4 w-4" />
+                                    Edit Ingredient
+                                  </DropdownMenuItem>
+                                  <DropdownMenuItem
+                                    onClick={() => handleDeleteIngredient(item.id, item.ingredient.zorgo_ingredient.name)}
+                                    className="text-red-600"
+                                  >
+                                    <Trash2 className="mr-2 h-4 w-4" />
+                                    Delete
+                                  </DropdownMenuItem>
+                                </DropdownMenuContent>
+                              </DropdownMenu>
+                            </TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  )}
+                </Card>
+              </TabsContent>
 
-            <TabsContent value="components">
-              <Card>
-                {filteredComponents.length === 0 ? (
-                  <EmptyState
-                    icon={Layers}
-                    title="No components found"
-                    description="Create components by combining your ingredients. Components are prepared items that can be used in multiple menu items."
-                    actionText="Create First Component"
-                    onAction={() => setComponentFormModal({ mode: "create" })}
-                  />
-                ) : (
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead className="w-1/3">Component</TableHead>
-                        <TableHead className="w-1/6">Type</TableHead>
-                        <TableHead className="w-1/6">Serving Weight</TableHead>
-                        <TableHead className="w-1/6">Prep Time</TableHead>
-                        <TableHead className="w-1/6">Status</TableHead>
-                        <TableHead className="w-12"></TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {filteredComponents.map((item) => (
-                        <TableRow
-                          key={item.id}
-                          className="hover:bg-purple-50 transition-colors cursor-pointer"
-                          onClick={() => setComponentDetail(item)}
-                        >
-                          <TableCell className="font-medium">
-                            <span className="text-base">{item.component.name}</span>
-                          </TableCell>
-                          <TableCell>
-                            <Badge variant="outline">{item.component.component_type.type_name}</Badge>
-                          </TableCell>
-                          <TableCell className="text-gray-600">
-                            {formatWeight(item.component.serving_weight)} per serving
-                          </TableCell>
-                          <TableCell className="text-gray-600">
-                            {item.component.prep_time_minutes ? `${item.component.prep_time_minutes} min` : "N/A"}
-                          </TableCell>
-                          <TableCell>
-                            <Badge variant="outline" className="border-gray-300 text-gray-600">
-                              Active
-                            </Badge>
-                          </TableCell>
-                          <TableCell onClick={(e) => e.stopPropagation()}>
-                            <DropdownMenu>
-                              <DropdownMenuTrigger asChild>
-                                <Button variant="ghost" className="h-8 w-8 p-0">
-                                  <MoreHorizontal className="h-4 w-4" />
-                                </Button>
-                              </DropdownMenuTrigger>
-                              <DropdownMenuContent align="end">
-                                <DropdownMenuItem onClick={() => setComponentDetail(item)}>
-                                  <Eye className="mr-2 h-4 w-4" />
-                                  View Details
-                                </DropdownMenuItem>
-                                <DropdownMenuItem onClick={() => handleEditComponent(item)}>
-                                  <Edit className="mr-2 h-4 w-4" />
-                                  Edit Component
-                                </DropdownMenuItem>
-                                <DropdownMenuItem>
-                                  <Layers className="mr-2 h-4 w-4" />
-                                  View Recipe
-                                </DropdownMenuItem>
-                                <DropdownMenuItem
-                                  onClick={() => handleDeleteComponent(item.id, item.component.name)}
-                                  className="text-red-600"
-                                >
-                                  <Trash2 className="mr-2 h-4 w-4" />
-                                  Delete
-                                </DropdownMenuItem>
-                              </DropdownMenuContent>
-                            </DropdownMenu>
-                          </TableCell>
+              <TabsContent value="components">
+                <Card>
+                  {filteredComponents.length === 0 ? (
+                    <EmptyState
+                      icon={Layers}
+                      title="No components found"
+                      description="Create components by combining your ingredients. Components are prepared items that can be used in multiple menu items."
+                      actionText="Create First Component"
+                      onAction={() => setComponentFormModal({ mode: "create" })}
+                    />
+                  ) : (
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead className="w-1/3">Component</TableHead>
+                          <TableHead className="w-1/6">Type</TableHead>
+                          <TableHead className="w-1/6">Serving Weight</TableHead>
+                          <TableHead className="w-1/6">Prep Time</TableHead>
+                          <TableHead className="w-1/6">Status</TableHead>
+                          <TableHead className="w-12"></TableHead>
                         </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                )}
-              </Card>
-            </TabsContent>
+                      </TableHeader>
+                      <TableBody>
+                        {filteredComponents.map((item) => (
+                          <TableRow
+                            key={item.id}
+                            className="hover:bg-purple-50 transition-colors cursor-pointer"
+                            onClick={() => setComponentDetail(item)}
+                          >
+                            <TableCell className="font-medium">
+                              <span className="text-base">{item.component.name}</span>
+                            </TableCell>
+                            <TableCell>
+                              <Badge variant="outline">{item.component.component_type.type_name}</Badge>
+                            </TableCell>
+                            <TableCell className="text-gray-600">
+                              {formatWeight(item.component.serving_weight)} per serving
+                            </TableCell>
+                            <TableCell className="text-gray-600">
+                              {item.component.prep_time_minutes ? `${item.component.prep_time_minutes} min` : "N/A"}
+                            </TableCell>
+                            <TableCell>
+                              <Badge variant="outline" className="border-gray-300 text-gray-600">
+                                Active
+                              </Badge>
+                            </TableCell>
+                            <TableCell onClick={(e) => e.stopPropagation()}>
+                              <DropdownMenu>
+                                <DropdownMenuTrigger asChild>
+                                  <Button variant="ghost" className="h-8 w-8 p-0">
+                                    <MoreHorizontal className="h-4 w-4" />
+                                  </Button>
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent align="end">
+                                  <DropdownMenuItem onClick={() => setComponentDetail(item)}>
+                                    <Eye className="mr-2 h-4 w-4" />
+                                    View Details
+                                  </DropdownMenuItem>
+                                  <DropdownMenuItem onClick={() => handleEditComponent(item)}>
+                                    <Edit className="mr-2 h-4 w-4" />
+                                    Edit Component
+                                  </DropdownMenuItem>
+                                  <DropdownMenuItem>
+                                    <Layers className="mr-2 h-4 w-4" />
+                                    View Recipe
+                                  </DropdownMenuItem>
+                                  <DropdownMenuItem
+                                    onClick={() => handleDeleteComponent(item.id, item.component.name)}
+                                    className="text-red-600"
+                                  >
+                                    <Trash2 className="mr-2 h-4 w-4" />
+                                    Delete
+                                  </DropdownMenuItem>
+                                </DropdownMenuContent>
+                              </DropdownMenu>
+                            </TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  )}
+                </Card>
+              </TabsContent>
 
-            <TabsContent value="items">
-              <Card>
-                {filteredMenuItems.length === 0 ? (
-                  <EmptyState
-                    icon={Menu}
-                    title="No menu items found"
-                    description="Build your menu by creating items using your components. Menu items are what customers will see and order."
-                    actionText="Create First Menu Item"
-                    onAction={() => setMenuItemFormModal({ mode: "create" })}
-                  />
-                ) : (
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead className="w-1/3">Menu Item</TableHead>
-                        <TableHead className="w-1/6">Category</TableHead>
-                        <TableHead className="w-1/6">Price</TableHead>
-                        <TableHead className="w-1/6">Status</TableHead>
-                        <TableHead className="w-1/6">Components</TableHead>
-                        <TableHead className="w-12"></TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {filteredMenuItems.map((item) => (
-                        <TableRow
-                          key={item.id}
-                          className="hover:bg-purple-50 transition-colors cursor-pointer"
-                          onClick={() => setMenuItemDetail(item)}
-                        >
-                          <TableCell className="font-medium text-base">{item.name}</TableCell>
-                          <TableCell>
-                            <Badge variant="outline">{item.category?.name || "Uncategorized"}</Badge>
-                          </TableCell>
-                          <TableCell className="text-base font-medium">${item.price.toFixed(2)}</TableCell>
-                          <TableCell>
-                            <Badge variant="outline" className="border-gray-300 text-gray-600">
-                              Active
-                            </Badge>
-                          </TableCell>
-                          <TableCell>
-                            <span className="text-sm text-gray-600">{item.components.length} components</span>
-                          </TableCell>
-                          <TableCell onClick={(e) => e.stopPropagation()}>
-                            <DropdownMenu>
-                              <DropdownMenuTrigger asChild>
-                                <Button variant="ghost" className="h-8 w-8 p-0">
-                                  <MoreHorizontal className="h-4 w-4" />
-                                </Button>
-                              </DropdownMenuTrigger>
-                              <DropdownMenuContent align="end">
-                                <DropdownMenuItem onClick={() => setMenuItemDetail(item)}>
-                                  <Eye className="mr-2 h-4 w-4" />
-                                  View Details
-                                </DropdownMenuItem>
-                                <DropdownMenuItem>
-                                  <Layers className="mr-2 h-4 w-4" />
-                                  View Components
-                                </DropdownMenuItem>
-                                <DropdownMenuItem onClick={() => handleEditMenuItem(item)}>
-                                  <Edit className="mr-2 h-4 w-4" />
-                                  Edit Item
-                                </DropdownMenuItem>
-                                <DropdownMenuItem>
-                                  <Settings className="mr-2 h-4 w-4" />
-                                  Manage Modifications
-                                </DropdownMenuItem>
-                                <DropdownMenuItem
-                                  onClick={() => handleDeleteMenuItem(item.id, item.name)}
-                                  className="text-red-600"
-                                >
-                                  <Trash2 className="mr-2 h-4 w-4" />
-                                  Delete
-                                </DropdownMenuItem>
-                              </DropdownMenuContent>
-                            </DropdownMenu>
-                          </TableCell>
+              <TabsContent value="items">
+                <Card>
+                  {filteredMenuItems.length === 0 ? (
+                    <EmptyState
+                      icon={Menu}
+                      title="No menu items found"
+                      description="Build your menu by creating items using your components. Menu items are what customers will see and order."
+                      actionText="Create First Menu Item"
+                      onAction={() => setMenuItemFormModal({ mode: "create" })}
+                    />
+                  ) : (
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead className="w-1/3">Menu Item</TableHead>
+                          <TableHead className="w-1/6">Category</TableHead>
+                          <TableHead className="w-1/6">Price</TableHead>
+                          <TableHead className="w-1/6">Status</TableHead>
+                          <TableHead className="w-1/6">Components</TableHead>
+                          <TableHead className="w-12"></TableHead>
                         </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                )}
-              </Card>
-            </TabsContent>
+                      </TableHeader>
+                      <TableBody>
+                        {filteredMenuItems.map((item) => (
+                          <TableRow
+                            key={item.id}
+                            className="hover:bg-purple-50 transition-colors cursor-pointer"
+                            onClick={() => setMenuItemDetail(item)}
+                          >
+                            <TableCell className="font-medium text-base">{item.name}</TableCell>
+                            <TableCell>
+                              <Badge variant="outline">{item.category?.name || "Uncategorized"}</Badge>
+                            </TableCell>
+                            <TableCell className="text-base font-medium">${item.price.toFixed(2)}</TableCell>
+                            <TableCell>
+                              <Badge variant="outline" className="border-gray-300 text-gray-600">
+                                Active
+                              </Badge>
+                            </TableCell>
+                            <TableCell>
+                              <span className="text-sm text-gray-600">{item.components.length} components</span>
+                            </TableCell>
+                            <TableCell onClick={(e) => e.stopPropagation()}>
+                              <DropdownMenu>
+                                <DropdownMenuTrigger asChild>
+                                  <Button variant="ghost" className="h-8 w-8 p-0">
+                                    <MoreHorizontal className="h-4 w-4" />
+                                  </Button>
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent align="end">
+                                  <DropdownMenuItem onClick={() => setMenuItemDetail(item)}>
+                                    <Eye className="mr-2 h-4 w-4" />
+                                    View Details
+                                  </DropdownMenuItem>
+                                  <DropdownMenuItem>
+                                    <Layers className="mr-2 h-4 w-4" />
+                                    View Components
+                                  </DropdownMenuItem>
+                                  <DropdownMenuItem onClick={() => handleEditMenuItem(item)}>
+                                    <Edit className="mr-2 h-4 w-4" />
+                                    Edit Item
+                                  </DropdownMenuItem>
+                                  <DropdownMenuItem>
+                                    <Settings className="mr-2 h-4 w-4" />
+                                    Manage Modifications
+                                  </DropdownMenuItem>
+                                  <DropdownMenuItem
+                                    onClick={() => handleDeleteMenuItem(item.id, item.name)}
+                                    className="text-red-600"
+                                  >
+                                    <Trash2 className="mr-2 h-4 w-4" />
+                                    Delete
+                                  </DropdownMenuItem>
+                                </DropdownMenuContent>
+                              </DropdownMenu>
+                            </TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  )}
+                </Card>
+              </TabsContent>
 
-            <TabsContent value="modifications">
-              <Card>
-                {filteredModifications.length === 0 ? (
-                  <EmptyState
-                    icon={Settings}
-                    title="No modifications found"
-                    description="Create modifications to allow customers to customize their orders. Add extras, remove ingredients, or offer substitutions."
-                    actionText="Create First Modification"
-                    onAction={() => setModificationFormModal({ mode: "create" })}
-                  />
-                ) : (
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead className="w-1/3">Modification</TableHead>
-                        <TableHead className="w-1/6">Price Change</TableHead>
-                        <TableHead className="w-1/6">Component</TableHead>
-                        <TableHead className="w-1/6">Quantity Change</TableHead>
-                        <TableHead className="w-1/6">Status</TableHead>
-                        <TableHead className="w-12"></TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {filteredModifications.map((item) => (
-                        <TableRow
-                          key={item.id}
-                          className="hover:bg-purple-50 transition-colors cursor-pointer"
-                          onClick={() => setModificationDetail(item)}
-                        >
-                          <TableCell className="font-medium text-base">{item.name}</TableCell>
-                          <TableCell className="text-base font-medium">
-                            {item.price > 0
-                              ? `+$${item.price.toFixed(2)}`
-                              : item.price < 0
-                                ? `-$${Math.abs(item.price).toFixed(2)}`
-                                : "Free"}
-                          </TableCell>
-                          <TableCell>
-                            <span className="text-sm text-gray-600">Component #{item.component_id}</span>
-                          </TableCell>
-                          <TableCell>
-                            <span
-                              className={`text-sm ${item.quantity_servings_changed > 0 ? "text-gray-900" : "text-red-600"}`}
-                            >
-                              {item.quantity_servings_changed > 0 ? "+" : ""}
-                              {item.quantity_servings_changed} servings
-                            </span>
-                          </TableCell>
-                          <TableCell>
-                            <Badge variant="outline" className="border-gray-300 text-gray-600">
-                              Active
-                            </Badge>
-                          </TableCell>
-                          <TableCell onClick={(e) => e.stopPropagation()}>
-                            <DropdownMenu>
-                              <DropdownMenuTrigger asChild>
-                                <Button variant="ghost" className="h-8 w-8 p-0">
-                                  <MoreHorizontal className="h-4 w-4" />
-                                </Button>
-                              </DropdownMenuTrigger>
-                              <DropdownMenuContent align="end">
-                                <DropdownMenuItem onClick={() => setModificationDetail(item)}>
-                                  <Eye className="mr-2 h-4 w-4" />
-                                  View Details
-                                </DropdownMenuItem>
-                                <DropdownMenuItem onClick={() => handleEditModification(item)}>
-                                  <Edit className="mr-2 h-4 w-4" />
-                                  Edit Modification
-                                </DropdownMenuItem>
-                                <DropdownMenuItem
-                                  onClick={() => handleDeleteModification(item.id, item.name)}
-                                  className="text-red-600"
-                                >
-                                  <Trash2 className="mr-2 h-4 w-4" />
-                                  Delete
-                                </DropdownMenuItem>
-                              </DropdownMenuContent>
-                            </DropdownMenu>
-                          </TableCell>
+              <TabsContent value="modifications">
+                <Card>
+                  {filteredModifications.length === 0 ? (
+                    <EmptyState
+                      icon={Settings}
+                      title="No modifications found"
+                      description="Create modifications to allow customers to customize their orders. Add extras, remove ingredients, or offer substitutions."
+                      actionText="Create First Modification"
+                      onAction={() => setModificationFormModal({ mode: "create" })}
+                    />
+                  ) : (
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead className="w-1/3">Modification</TableHead>
+                          <TableHead className="w-1/6">Price Change</TableHead>
+                          <TableHead className="w-1/6">Component</TableHead>
+                          <TableHead className="w-1/6">Quantity Change</TableHead>
+                          <TableHead className="w-1/6">Status</TableHead>
+                          <TableHead className="w-12"></TableHead>
                         </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                )}
-              </Card>
-            </TabsContent>
+                      </TableHeader>
+                      <TableBody>
+                        {filteredModifications.map((item) => (
+                          <TableRow
+                            key={item.id}
+                            className="hover:bg-purple-50 transition-colors cursor-pointer"
+                            onClick={() => setModificationDetail(item)}
+                          >
+                            <TableCell className="font-medium text-base">{item.name}</TableCell>
+                            <TableCell className="text-base font-medium">
+                              {item.price > 0
+                                ? `+$${item.price.toFixed(2)}`
+                                : item.price < 0
+                                  ? `-$${Math.abs(item.price).toFixed(2)}`
+                                  : "Free"}
+                            </TableCell>
+                            <TableCell>
+                              <span className="text-sm text-gray-600">Component #{item.component_id}</span>
+                            </TableCell>
+                            <TableCell>
+                              <span
+                                className={`text-sm ${item.quantity_servings_changed > 0 ? "text-gray-900" : "text-red-600"}`}
+                              >
+                                {item.quantity_servings_changed > 0 ? "+" : ""}
+                                {item.quantity_servings_changed} servings
+                              </span>
+                            </TableCell>
+                            <TableCell>
+                              <Badge variant="outline" className="border-gray-300 text-gray-600">
+                                Active
+                              </Badge>
+                            </TableCell>
+                            <TableCell onClick={(e) => e.stopPropagation()}>
+                              <DropdownMenu>
+                                <DropdownMenuTrigger asChild>
+                                  <Button variant="ghost" className="h-8 w-8 p-0">
+                                    <MoreHorizontal className="h-4 w-4" />
+                                  </Button>
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent align="end">
+                                  <DropdownMenuItem onClick={() => setModificationDetail(item)}>
+                                    <Eye className="mr-2 h-4 w-4" />
+                                    View Details
+                                  </DropdownMenuItem>
+                                  <DropdownMenuItem onClick={() => handleEditModification(item)}>
+                                    <Edit className="mr-2 h-4 w-4" />
+                                    Edit Modification
+                                  </DropdownMenuItem>
+                                  <DropdownMenuItem
+                                    onClick={() => handleDeleteModification(item.id, item.name)}
+                                    className="text-red-600"
+                                  >
+                                    <Trash2 className="mr-2 h-4 w-4" />
+                                    Delete
+                                  </DropdownMenuItem>
+                                </DropdownMenuContent>
+                              </DropdownMenu>
+                            </TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  )}
+                </Card>
+              </TabsContent>
 
-            <TabsContent value="containers">
-              <Card>
-                {filteredContainers.length === 0 ? (
-                  <EmptyState
-                    icon={ContainerIcon}
-                    title="No containers found"
-                    description="Add containers to help with portion control and prep organization. Track different types of containers used in your kitchen."
-                    actionText="Add First Container"
-                    onAction={() => setContainerFormModal({ mode: "create" })}
-                  />
-                ) : (
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead className="w-1/4">Container Name</TableHead>
-                        <TableHead className="w-1/6">Type</TableHead>
-                        <TableHead className="w-1/6">Capacity</TableHead>
-                        <TableHead className="w-1/6">Material</TableHead>
-                        <TableHead className="w-1/6">Status</TableHead>
-                        <TableHead className="w-12"></TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {filteredContainers.map((item) => (
-                        <TableRow
-                          key={item.id}
-                          className="hover:bg-purple-50 transition-colors cursor-pointer"
-                          onClick={() => setContainerDetail(item)}
-                        >
-                          <TableCell className="font-medium text-base">{item.name}</TableCell>
-                          <TableCell>
-                            <Badge variant="outline">{item.type}</Badge>
-                          </TableCell>
-                          <TableCell className="text-gray-600">
-                            {item.capacity} {item.unit}
-                          </TableCell>
-                          <TableCell className="text-gray-600">{item.material}</TableCell>
-                          <TableCell>
-                            <Badge variant={item.is_active ? "outline" : "destructive"}>
-                              {item.is_active ? "Active" : "Inactive"}
-                            </Badge>
-                          </TableCell>
-                          <TableCell onClick={(e) => e.stopPropagation()}>
-                            <DropdownMenu>
-                              <DropdownMenuTrigger asChild>
-                                <Button variant="ghost" className="h-8 w-8 p-0">
-                                  <MoreHorizontal className="h-4 w-4" />
-                                </Button>
-                              </DropdownMenuTrigger>
-                              <DropdownMenuContent align="end">
-                                <DropdownMenuItem onClick={() => setContainerDetail(item)}>
-                                  <Eye className="mr-2 h-4 w-4" />
-                                  View Details
-                                </DropdownMenuItem>
-                                <DropdownMenuItem onClick={() => handleEditContainer(item)}>
-                                  <Edit className="mr-2 h-4 w-4" />
-                                  Edit Container
-                                </DropdownMenuItem>
-                                <DropdownMenuItem
-                                  onClick={() => handleDeleteContainer(item.id, item.name)}
-                                  className="text-red-600"
-                                >
-                                  <Trash2 className="mr-2 h-4 w-4" />
-                                  Delete
-                                </DropdownMenuItem>
-                              </DropdownMenuContent>
-                            </DropdownMenu>
-                          </TableCell>
+              <TabsContent value="containers">
+                <Card>
+                  {filteredContainers.length === 0 ? (
+                    <EmptyState
+                      icon={ContainerIcon}
+                      title="No containers found"
+                      description="Add containers to help with portion control and prep organization. Track different types of containers used in your kitchen."
+                      actionText="Add First Container"
+                      onAction={() => setContainerFormModal({ mode: "create" })}
+                    />
+                  ) : (
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead className="w-1/4">Container Name</TableHead>
+                          <TableHead className="w-1/6">Type</TableHead>
+                          <TableHead className="w-1/6">Capacity</TableHead>
+                          <TableHead className="w-1/6">Material</TableHead>
+                          <TableHead className="w-1/6">Status</TableHead>
+                          <TableHead className="w-12"></TableHead>
                         </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                )}
-              </Card>
-            </TabsContent>
-          </Tabs>
+                      </TableHeader>
+                      <TableBody>
+                        {filteredContainers.map((item) => (
+                          <TableRow
+                            key={item.id}
+                            className="hover:bg-purple-50 transition-colors cursor-pointer"
+                            onClick={() => setContainerDetail(item)}
+                          >
+                            <TableCell className="font-medium text-base">{item.name}</TableCell>
+                            <TableCell>
+                              <Badge variant="outline">{item.type}</Badge>
+                            </TableCell>
+                            <TableCell className="text-gray-600">
+                              {item.capacity} {item.unit}
+                            </TableCell>
+                            <TableCell className="text-gray-600">{item.material}</TableCell>
+                            <TableCell>
+                              <Badge variant={item.is_active ? "outline" : "destructive"}>
+                                {item.is_active ? "Active" : "Inactive"}
+                              </Badge>
+                            </TableCell>
+                            <TableCell onClick={(e) => e.stopPropagation()}>
+                              <DropdownMenu>
+                                <DropdownMenuTrigger asChild>
+                                  <Button variant="ghost" className="h-8 w-8 p-0">
+                                    <MoreHorizontal className="h-4 w-4" />
+                                  </Button>
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent align="end">
+                                  <DropdownMenuItem onClick={() => setContainerDetail(item)}>
+                                    <Eye className="mr-2 h-4 w-4" />
+                                    View Details
+                                  </DropdownMenuItem>
+                                  <DropdownMenuItem onClick={() => handleEditContainer(item)}>
+                                    <Edit className="mr-2 h-4 w-4" />
+                                    Edit Container
+                                  </DropdownMenuItem>
+                                  <DropdownMenuItem
+                                    onClick={() => handleDeleteContainer(item.id, item.name)}
+                                    className="text-red-600"
+                                  >
+                                    <Trash2 className="mr-2 h-4 w-4" />
+                                    Delete
+                                  </DropdownMenuItem>
+                                </DropdownMenuContent>
+                              </DropdownMenu>
+                            </TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  )}
+                </Card>
+              </TabsContent>
+            </Tabs>
+          </motion.div>
         </div>
 
         {/* Detail Modals */}
@@ -2099,7 +2123,7 @@ export default function MenuManagement() {
             )}
           </DialogContent>
         </Dialog>
-      </div>
+      </motion.div>
     </Sidebar>
   )
 }

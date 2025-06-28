@@ -1,8 +1,9 @@
 "use client"
 
 import React from "react"
-
 import { useState, useRef } from "react"
+import { motion } from "framer-motion"
+
 import {
   Search,
   MoreHorizontal,
@@ -327,6 +328,22 @@ const spendingDataBySupplier: Record<string, any[]> = {
   ],
 }
 
+// Animation variants for flow-up effect
+const containerVariants = {
+  hidden: { opacity: 0 },
+  visible: {
+    opacity: 1,
+    transition: {
+      staggerChildren: 0.1,
+    },
+  },
+};
+
+const itemVariants = {
+  hidden: { opacity: 0, y: 20 },
+  visible: { opacity: 1, y: 0 },
+};
+
 export default function SupplierManagement() {
   const [searchTerm, setSearchTerm] = useState("")
   const [viewMode, setViewMode] = useState<"orders" | "suppliers">("orders")
@@ -533,10 +550,15 @@ export default function SupplierManagement() {
 
   return (
     <Sidebar>
-      <div className="min-h-screen bg-gray-50">
+      <motion.div 
+        variants={containerVariants}
+        initial="hidden"
+        animate="visible"
+        className="min-h-screen bg-gray-50"
+      >
         <div className="max-w-7xl mx-auto px-6 py-8">
           {/* Page Header */}
-          <div className="mb-8">
+          <motion.div variants={itemVariants} className="mb-8">
             <div className="flex items-center justify-between">
               <div className="flex-1 max-w-md">
                 <h1 className="text-3xl font-bold text-gray-900">Supplier Management</h1>
@@ -564,10 +586,10 @@ export default function SupplierManagement() {
                 </Select>
               </div>
             </div>
-          </div>
+          </motion.div>
 
           {/* KPI Cards */}
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
+          <motion.div variants={itemVariants} className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
             <Card
               className="border-l-4 border-l-purple-500 cursor-pointer hover:shadow-lg transition-all duration-200"
               onClick={() => handleKPIClick("pending")}
@@ -623,7 +645,7 @@ export default function SupplierManagement() {
                 <p className="text-xs text-gray-600">Verified suppliers</p>
               </CardContent>
             </Card>
-          </div>
+          </motion.div>
 
           {/* Management Actions */}
           <div className="mb-8">
@@ -1647,7 +1669,7 @@ export default function SupplierManagement() {
             </div>
           </DialogContent>
         </Dialog>
-      </div>
+      </motion.div>
     </Sidebar>
   )
 }
