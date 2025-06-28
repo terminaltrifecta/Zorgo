@@ -6,93 +6,111 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
-import { Trash2, Edit, Plus, Phone, Mail, MapPin } from "lucide-react"
+import { MoreHorizontal, Edit, Plus, Phone, Mail, MapPin, Trash2 } from "lucide-react"
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
+import { Badge } from "@/components/ui/badge"
+import { Checkbox } from "@/components/ui/checkbox"
 
 interface Supplier {
   id: number
   name: string
-  contactName: string
-  phone: string
-  email: string
-  address: string
-  city: string
-  state: string
-  zipCode: string
+  email?: string
+  phone_number?: string
+  location: string
+  categories: string[]
+  created_at: Date
+  updated_at: Date
 }
 
 const initialSuppliers: Supplier[] = [
   {
     id: 1,
     name: "Fresh Farm Co",
-    contactName: "John Smith",
-    phone: "555-0123",
     email: "john@freshfarm.com",
-    address: "123 Farm Rd",
-    city: "Farmville",
-    state: "CA",
-    zipCode: "90210",
+    phone_number: "555-0123",
+    location: "Farmville",
+    categories: ["Vegetables", "Fruits", "Herbs"],
+    created_at: new Date(),
+    updated_at: new Date(),
   },
   {
     id: 2,
     name: "Valley Produce",
-    contactName: "Sarah Johnson",
-    phone: "555-0456",
     email: "sarah@valleyproduce.com",
-    address: "456 Valley St",
-    city: "Valley City",
-    state: "CA",
-    zipCode: "90211",
+    phone_number: "555-0456",
+    location: "Valley City",
+    categories: ["Vegetables", "Dairy"],
+    created_at: new Date(),
+    updated_at: new Date(),
   },
   {
     id: 3,
     name: "Prime Meats Ltd",
-    contactName: "Mike Wilson",
-    phone: "555-0789",
     email: "mike@primemeats.com",
-    address: "789 Meat Ave",
-    city: "Meattown",
-    state: "CA",
-    zipCode: "90212",
+    phone_number: "555-0789",
+    location: "Meat District",
+    categories: ["Meat", "Poultry", "Seafood"],
+    created_at: new Date(),
+    updated_at: new Date(),
   },
   {
     id: 4,
     name: "Dairy Fresh",
-    contactName: "Lisa Brown",
-    phone: "555-0321",
     email: "lisa@dairyfresh.com",
-    address: "321 Dairy Ln",
-    city: "Dairy City",
-    state: "CA",
-    zipCode: "90213",
+    phone_number: "555-0321",
+    location: "Dairy City",
+    categories: ["Dairy", "Eggs"],
+    created_at: new Date(),
+    updated_at: new Date(),
   },
 ]
 
-export function SuppliersManagement({ onClose }: { onClose: () => void }) {
+const availableCategories = [
+  "Vegetables",
+  "Fruits",
+  "Herbs",
+  "Meat",
+  "Poultry",
+  "Seafood",
+  "Dairy",
+  "Eggs",
+  "Grains",
+  "Spices",
+]
+
+export function SuppliersManagement({
+  onClose,
+  onDeleteConfirm,
+}: {
+  onClose: () => void
+  onDeleteConfirm: (supplier: Supplier) => void
+}) {
   const [suppliers, setSuppliers] = useState<Supplier[]>(initialSuppliers)
   const [editingSupplier, setEditingSupplier] = useState<Supplier | null>(null)
   const [isCreating, setIsCreating] = useState(false)
   const [formData, setFormData] = useState({
     name: "",
-    contactName: "",
-    phone: "",
     email: "",
-    address: "",
-    city: "",
-    state: "",
-    zipCode: "",
+    phone_number: "",
+    location: "",
+    categories: [] as string[],
   })
 
   const handleSave = () => {
     if (editingSupplier) {
       setSuppliers(
-        suppliers.map((supplier) => (supplier.id === editingSupplier.id ? { ...supplier, ...formData } : supplier)),
+        suppliers.map((supplier) =>
+          supplier.id === editingSupplier.id ? { ...supplier, ...formData, updated_at: new Date() } : supplier,
+        ),
       )
       setEditingSupplier(null)
     } else {
       const newSupplier: Supplier = {
         id: Math.max(...suppliers.map((s) => s.id)) + 1,
         ...formData,
-      }
+        created_at: new Date(),
+        updated_at: new Date(),
+      } as Supplier
       setSuppliers([...suppliers, newSupplier])
       setIsCreating(false)
     }
@@ -102,13 +120,10 @@ export function SuppliersManagement({ onClose }: { onClose: () => void }) {
   const resetForm = () => {
     setFormData({
       name: "",
-      contactName: "",
-      phone: "",
       email: "",
-      address: "",
-      city: "",
-      state: "",
-      zipCode: "",
+      phone_number: "",
+      location: "",
+      categories: [],
     })
   }
 
@@ -116,18 +131,15 @@ export function SuppliersManagement({ onClose }: { onClose: () => void }) {
     setEditingSupplier(supplier)
     setFormData({
       name: supplier.name,
-      contactName: supplier.contactName,
-      phone: supplier.phone,
-      email: supplier.email,
-      address: supplier.address,
-      city: supplier.city,
-      state: supplier.state,
-      zipCode: supplier.zipCode,
+      email: supplier.email || "",
+      phone_number: supplier.phone_number || "",
+      location: supplier.location,
+      categories: supplier.categories || [],
     })
   }
 
-  const handleDelete = (supplierId: number) => {
-    setSuppliers(suppliers.filter((supplier) => supplier.id !== supplierId))
+  const handleDelete = (supplier: Supplier) => {
+    onDeleteConfirm(supplier)
   }
 
   const handleCreate = () => {
@@ -141,12 +153,22 @@ export function SuppliersManagement({ onClose }: { onClose: () => void }) {
     resetForm()
   }
 
+  const toggleCategory = (category: string) => {
+    setFormData((prev) => ({
+      ...prev,
+      categories: prev.categories.includes(category)
+        ? prev.categories.filter((c) => c !== category)
+        : [...prev.categories, category],
+    }))
+  }
+
   return (
     <div className="space-y-4">
       <div className="flex justify-between items-center">
         <h3 className="text-lg font-semibold">Supplier Management</h3>
         <Button onClick={handleCreate} className="flex items-center space-x-2">
-          <Plus className="h-4 w-4" /> <span>Add Supplier</span>
+          <Plus className="h-4 w-4" />
+          <span>Add Supplier</span>
         </Button>
       </div>
 
@@ -156,9 +178,8 @@ export function SuppliersManagement({ onClose }: { onClose: () => void }) {
             <TableRow>
               <TableHead>Supplier Name</TableHead>
               <TableHead>Contact</TableHead>
-              <TableHead>Phone</TableHead>
-              <TableHead>Email</TableHead>
               <TableHead>Location</TableHead>
+              <TableHead>Categories</TableHead>
               <TableHead className="w-24">Actions</TableHead>
             </TableRow>
           </TableHeader>
@@ -166,34 +187,60 @@ export function SuppliersManagement({ onClose }: { onClose: () => void }) {
             {suppliers.map((supplier) => (
               <TableRow key={supplier.id}>
                 <TableCell className="font-medium">{supplier.name}</TableCell>
-                <TableCell>{supplier.contactName}</TableCell>
                 <TableCell>
-                  <div className="flex items-center space-x-1">
-                    <Phone className="h-3 w-3" /> <span className="text-sm">{supplier.phone}</span>
-                  </div>
-                </TableCell>
-                <TableCell>
-                  <div className="flex items-center space-x-1">
-                    <Mail className="h-3 w-3" /> <span className="text-sm">{supplier.email}</span>
+                  <div className="space-y-1">
+                    {supplier.email && (
+                      <div className="flex items-center space-x-1 text-sm">
+                        <Mail className="h-3 w-3" />
+                        <span>{supplier.email}</span>
+                      </div>
+                    )}
+                    {supplier.phone_number && (
+                      <div className="flex items-center space-x-1 text-sm">
+                        <Phone className="h-3 w-3" />
+                        <span>{supplier.phone_number}</span>
+                      </div>
+                    )}
                   </div>
                 </TableCell>
                 <TableCell>
                   <div className="flex items-center space-x-1">
                     <MapPin className="h-3 w-3" />
-                    <span className="text-sm">
-                      {supplier.city}, {supplier.state}
-                    </span>
+                    <span className="text-sm">{supplier.location}</span>
                   </div>
                 </TableCell>
                 <TableCell>
-                  <div className="flex space-x-2">
-                    <Button variant="ghost" size="sm" onClick={() => handleEdit(supplier)}>
-                      <Edit className="h-4 w-4" />
-                    </Button>
-                    <Button variant="ghost" size="sm" onClick={() => handleDelete(supplier.id)}>
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
+                  <div className="flex flex-wrap gap-1">
+                    {supplier.categories.slice(0, 2).map((category) => (
+                      <Badge key={category} variant="outline" className="text-xs">
+                        {category}
+                      </Badge>
+                    ))}
+                    {supplier.categories.length > 2 && (
+                      <Badge variant="outline" className="text-xs">
+                        +{supplier.categories.length - 2}
+                      </Badge>
+                    )}
                   </div>
+                </TableCell>
+                <TableCell>
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button variant="ghost" className="h-8 w-8 p-0">
+                        <MoreHorizontal className="h-4 w-4" />
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                      <DropdownMenuItem onClick={() => handleEdit(supplier)}>
+                        <Edit className="mr-2 h-4 w-4" />
+                        Edit Supplier
+                      </DropdownMenuItem>
+                      <DropdownMenuItem onClick={() => handleDelete(supplier)}>
+                        <Trash2 className="mr-2 h-4 w-4" />
+                        Delete Supplier
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
                 </TableCell>
               </TableRow>
             ))}
@@ -201,6 +248,7 @@ export function SuppliersManagement({ onClose }: { onClose: () => void }) {
         </Table>
       </div>
 
+      {/* Edit/Create Form Modal */}
       <Dialog open={!!editingSupplier || isCreating} onOpenChange={handleCancel}>
         <DialogContent className="max-w-2xl">
           <DialogHeader>
@@ -209,79 +257,63 @@ export function SuppliersManagement({ onClose }: { onClose: () => void }) {
               {editingSupplier ? "Update supplier information" : "Add a new supplier to your database"}
             </DialogDescription>
           </DialogHeader>
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <Label htmlFor="supplier-name">Supplier Name</Label>
-              <Input
-                id="supplier-name"
-                value={formData.name}
-                onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                placeholder="Company name"
-              />
+          <div className="space-y-4">
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <Label htmlFor="supplier-name">Supplier Name</Label>
+                <Input
+                  id="supplier-name"
+                  value={formData.name}
+                  onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                  placeholder="Company name"
+                />
+              </div>
+              <div>
+                <Label htmlFor="email">Email</Label>
+                <Input
+                  id="email"
+                  type="email"
+                  value={formData.email}
+                  onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                  placeholder="contact@supplier.com"
+                />
+              </div>
+              <div>
+                <Label htmlFor="phone">Phone Number</Label>
+                <Input
+                  id="phone"
+                  value={formData.phone_number}
+                  onChange={(e) => setFormData({ ...formData, phone_number: e.target.value })}
+                  placeholder="555-0123"
+                />
+              </div>
+              <div>
+                <Label htmlFor="location">Location</Label>
+                <Input
+                  id="location"
+                  value={formData.location}
+                  onChange={(e) => setFormData({ ...formData, location: e.target.value })}
+                  placeholder="City, State"
+                />
+              </div>
             </div>
+
             <div>
-              <Label htmlFor="contact-name">Contact Name</Label>
-              <Input
-                id="contact-name"
-                value={formData.contactName}
-                onChange={(e) => setFormData({ ...formData, contactName: e.target.value })}
-                placeholder="Contact person"
-              />
-            </div>
-            <div>
-              <Label htmlFor="phone">Phone Number</Label>
-              <Input
-                id="phone"
-                value={formData.phone}
-                onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-                placeholder="555-0123"
-              />
-            </div>
-            <div>
-              <Label htmlFor="email">Email</Label>
-              <Input
-                id="email"
-                type="email"
-                value={formData.email}
-                onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                placeholder="contact@supplier.com"
-              />
-            </div>
-            <div className="col-span-2">
-              <Label htmlFor="address">Address</Label>
-              <Input
-                id="address"
-                value={formData.address}
-                onChange={(e) => setFormData({ ...formData, address: e.target.value })}
-                placeholder="Street address"
-              />
-            </div>
-            <div>
-              <Label htmlFor="city">City</Label>
-              <Input
-                id="city"
-                value={formData.city}
-                onChange={(e) => setFormData({ ...formData, city: e.target.value })}
-                placeholder="City"
-              />
-            </div>
-            <div>
-              <Label htmlFor="state">State</Label>
-              <Input
-                id="state"
-                value={formData.state}
-                onChange={(e) => setFormData({ ...formData, state: e.target.value })}
-                placeholder="State"
-              />
-            </div>
-            <div>
-              <Label htmlFor="zipcode">Zip Code</Label>
-              <Input
-                id="zipcode"
-                value={formData.zipCode}
-                onChange={(e) => setFormData({ ...formData, zipCode: e.target.value })}
-                placeholder="12345"
-              />
+              <Label>Categories</Label>
+              <div className="mt-2 grid grid-cols-3 gap-2">
+                {availableCategories.map((category) => (
+                  <div key={category} className="flex items-center space-x-2">
+                    <Checkbox
+                      id={`category-${category}`}
+                      checked={formData.categories.includes(category)}
+                      onCheckedChange={() => toggleCategory(category)}
+                    />
+                    <Label htmlFor={`category-${category}`} className="text-sm">
+                      {category}
+                    </Label>
+                  </div>
+                ))}
+              </div>
             </div>
           </div>
           <div className="flex justify-end space-x-2 mt-4">
@@ -292,10 +324,6 @@ export function SuppliersManagement({ onClose }: { onClose: () => void }) {
           </div>
         </DialogContent>
       </Dialog>
-
-      <div className="flex justify-end">
-        <Button onClick={onClose}>Close</Button>
-      </div>
     </div>
   )
-} 
+}

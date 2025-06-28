@@ -11,7 +11,10 @@ export default function Template({ children }: { children: React.ReactNode }) {
   const isDashboardPage =
     pathname === "/dashboard" ||
     pathname === "/receipt-settings" ||
-    pathname === "/supplier-manage";
+    pathname === "/supplier-manage" ||
+    pathname === "/menu-management" ||
+    pathname === "/inventory-management" ||
+    pathname === "/shift-management";
 
   useEffect(() => {
     if (!isDashboardPage) {

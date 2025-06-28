@@ -2,14 +2,14 @@
 
 import React, { useState } from "react";
 import { useRouter, usePathname } from "next/navigation";
-import { BarChart3, Receipt, Building2, Calendar } from "lucide-react";
+import { BarChart3, Receipt, Building2, Calendar, Package, ChefHat } from "lucide-react";
 
 interface SidebarProps {
   children: React.ReactNode;
 }
 
 const COLLAPSED_WIDTH = 60;
-const EXPANDED_WIDTH = 200;
+const EXPANDED_WIDTH = 240;
 
 export default function Sidebar({ children }: SidebarProps) {
   const [isHovered, setIsHovered] = useState(false);
@@ -30,10 +30,22 @@ export default function Sidebar({ children }: SidebarProps) {
       route: "/receipt-settings",
     },
     {
+      id: "menu-management",
+      title: "Menu Management",
+      icon: ChefHat,
+      route: "/menu-management",
+    },
+    {
       id: "supplier-manage",
-      title: "Supplier Manage",
+      title: "Supplier Management",
       icon: Building2,
       route: "/supplier-manage",
+    },
+    {
+      id: "inventory-management",
+      title: "Inventory Management",
+      icon: Package,
+      route: "/inventory-management",
     },
     {
       id: "shift-management",
