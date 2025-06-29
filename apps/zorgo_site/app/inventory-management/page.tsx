@@ -1367,17 +1367,24 @@ export default function InventoryManagement() {
   } = useLocationInventory(1);
 
   useEffect(() => {
-    // Check if user has completed onboarding
-    const onboardingCompleted = localStorage.getItem('zorgo_onboarding_completed');
+    // Check if menu onboarding is completed first
+    const menuOnboardingCompleted = localStorage.getItem('zorgo_menu_onboarding_completed');
     
-    // If onboarding was never completed, redirect
-    if (!onboardingCompleted) {
-      router.push('/onboarding');
+    if (!menuOnboardingCompleted) {
+      alert("You need to complete menu onboarding first. You'll be redirected to set up your menu items, ingredients, and components.");
+      router.push('/menu-onboarding');
+      return;
+    }
+
+    // Check if inventory onboarding is completed
+    const inventoryOnboardingCompleted = localStorage.getItem('zorgo_inventory_onboarding_completed');
+    
+    if (!inventoryOnboardingCompleted) {
+      router.push('/inventory-onboarding');
       return;
     }
     
-    // If onboarding was completed, always allow access
-    // Don't clear the flag even if data is temporarily empty during loading
+    // If both onboardings are completed, allow access
     setHasCompletedOnboarding(true);
     setIsLoading(false);
   }, [router]);
@@ -1406,3 +1413,4 @@ export default function InventoryManagement() {
     </Sidebar>
   );
 }
+ 

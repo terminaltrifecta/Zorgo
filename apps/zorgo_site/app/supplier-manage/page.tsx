@@ -2373,20 +2373,19 @@ export default function SupplierManagement() {
   } = useLocationInventory(1);
 
   useEffect(() => {
-    // Check if user has completed onboarding
-    const onboardingCompleted = localStorage.getItem('zorgo_onboarding_completed');
-    
-    // If onboarding was never completed, redirect
-    if (!onboardingCompleted) {
-      router.push('/onboarding');
+    // Don't check until data is loaded
+    if (suppliersLoading || inventoryLoading) return;
+
+    // If no suppliers exist, redirect to supplier onboarding
+    if (suppliersList.length === 0) {
+      router.push('/supplier-onboarding');
       return;
     }
     
-    // If onboarding was completed, always allow access
-    // Don't clear the flag even if data is temporarily empty during loading
+    // If suppliers exist, allow access
     setHasCompletedOnboarding(true);
     setIsLoading(false);
-  }, [router]);
+  }, [router, suppliersLoading, inventoryLoading, suppliersList.length]);
 
   // Show loading if still checking or data is loading
   if (isLoading || suppliersLoading || inventoryLoading) {
@@ -2398,8 +2397,8 @@ export default function SupplierManagement() {
             <p className="text-gray-600">Loading suppliers...</p>
           </div>
         </div>
-    </Sidebar>
-  );
+      </Sidebar>
+    );
   }
 
   if (!hasCompletedOnboarding) {

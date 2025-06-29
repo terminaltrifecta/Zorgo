@@ -156,6 +156,181 @@ export interface ItemComponent {
   servings_per_item: number
 }
 
+// NEW: PostgreSQL Function Interfaces
+export interface RuleOption {
+  rule_option_id: number;
+  rule_id: number;
+  option_name: string;
+  upcharge: number;
+}
+
+export interface ItemRule {
+  rule_id: number;
+  rule_name: string;
+  options: RuleOption[];
+}
+
+export interface BundledItem {
+  bundled_item_id: number;
+  quantity: number;
+}
+
+export interface ItemVariant {
+  name: string;
+  price: number;
+  status_id: number;
+  components: ItemComponent[];
+}
+
+export interface ItemToCreate {
+  name: string;
+  franchise_id: number;
+  category_id: number;
+  status_id: number;
+  rules: ItemRule[];
+  bundled_items: BundledItem[];
+  variants: ItemVariant[];
+}
+
+export interface ComponentData {
+  franchise_id: number;
+  name: string;
+  component_type_id: number;
+  serving_weight: number;
+  price_per_serving: number;
+}
+
+export interface ComponentIngredientData {
+  ingredient_id: number;
+  grams_per_serving: number;
+}
+
+export interface Constituent {
+  constituent_ingredient_id: number;
+  percentage: number;
+}
+
+export interface IngredientUpdateData {
+  franchise_id?: number;
+  zorgo_ingredient_id?: number;
+  is_processed?: boolean;
+  constituents?: Constituent[];
+}
+
+export interface SupplierOrderItemData {
+  ingredient_id: number;
+  grams_per_package: number;
+  price_per_package: number;
+  quantity: number;
+}
+
+export interface OrderData {
+  customer_id: number;
+  location_id: number;
+  order_type: number;
+  order_method: number;
+  time_placed: string;
+  time_requested: string;
+}
+
+export interface OrderItemDetail {
+  component_id: number;
+  quantity_servings: number;
+  is_base_component: boolean;
+  upcharge_at_order: number;
+}
+
+export interface OrderedItem {
+  item_id: number;
+  quantity: number;
+  price_at_order: number;
+  details: OrderItemDetail[];
+}
+
+// RPC Call Parameter Interfaces
+export interface CreateItemsParams {
+  p_items_data: ItemToCreate[];
+}
+
+export interface UpdateItemParams {
+  p_base_item_id: number;
+  p_item_data: ItemToCreate;
+}
+
+export interface DeleteItemParams {
+  p_base_item_id: number;
+}
+
+export interface CreateComponentParams {
+  p_component_data: ComponentData;
+  p_ingredients_data: ComponentIngredientData[];
+}
+
+export interface UpdateComponentParams {
+  p_component_id: number;
+  p_component_data: Partial<ComponentData>;
+  p_ingredients_data: ComponentIngredientData[];
+}
+
+export interface DeleteComponentParams {
+  p_component_id: number;
+}
+
+export interface CreateIngredientParams {
+  p_franchise_id: number;
+  p_zorgo_ingredient_id: number;
+  p_is_processed: boolean;
+  p_constituents_data?: Constituent[];
+}
+
+export interface UpdateIngredientParams {
+  p_ingredient_id: number;
+  p_ingredient_data: IngredientUpdateData;
+}
+
+export interface DeleteIngredientParams {
+  p_ingredient_id: number;
+}
+
+export interface ComponentTransactionParams {
+  p_location_id: number;
+  p_component_id: number;
+  p_servings_to_prepare: number;
+}
+
+export interface InventoryTransactionParams {
+  p_location_id: number;
+  p_item_id: number;
+  p_item_type: 'ingredient' | 'component';
+  p_quantity_change: number;
+  p_transaction_type_id: number;
+  p_notes?: string;
+}
+
+export interface CreateSupplierOrderParams {
+  p_location_id: number;
+  p_supplier_id: number;
+  p_status_id: number;
+  p_order_items_data: SupplierOrderItemData[];
+}
+
+export interface ReceiveSupplierOrderParams {
+  p_supplier_order_id: number;
+  p_location_id: number;
+}
+
+export interface CreateCustomerOrderParams {
+  p_order_data: OrderData;
+  p_ordered_items_data: OrderedItem[];
+}
+
+export interface AssignComponentToContainerParams {
+  p_component_id: number;
+  p_container_id: number;
+  p_net_grams: number;
+  p_servings_per_container: number;
+}
+
 // Store state interface
 export interface InventoryManagementState {
   // Core data
@@ -193,6 +368,10 @@ export interface InventoryManagementState {
   selectedLocationId: number | null;
   loading: boolean;
   error: string | null;
+  
+  // RPC state
+  isCallingRpc: boolean;
+  rpcError: string | null;
 }
 
 // Store actions interface
@@ -338,6 +517,34 @@ export interface InventoryManagementActions {
     orderCount: number;
     lastOrderDate: string;
   }>;
+  
+  // NEW: PostgreSQL RPC Functions
+  // Item & Component Management
+  createItems: (itemsData: ItemToCreate[]) => Promise<number[] | null>;
+  updateItemRpc: (baseItemId: number, itemData: ItemToCreate) => Promise<void>;
+  deleteItemRpc: (baseItemId: number) => Promise<string | null>;
+  
+  // Component Management
+  createComponentRpc: (componentData: ComponentData, ingredientsData: ComponentIngredientData[]) => Promise<number | null>;
+  updateComponentRpc: (componentId: number, componentData: Partial<ComponentData>, ingredientsData: ComponentIngredientData[]) => Promise<void>;
+  deleteComponentRpc: (componentId: number) => Promise<string | null>;
+  
+  // Ingredient & Composition Management
+  createIngredientRpc: (franchiseId: number, zorgoId: number, isProcessed: boolean, constituents?: Constituent[]) => Promise<number | null>;
+  updateIngredientRpc: (ingredientId: number, ingredientData: IngredientUpdateData) => Promise<void>;
+  deleteIngredientRpc: (ingredientId: number) => Promise<string | null>;
+  
+  // Inventory & Transaction Management
+  prepareComponent: (locationId: number, componentId: number, servingsToPrepare: number) => Promise<void>;
+  adjustInventory: (params: InventoryTransactionParams) => Promise<number | null>;
+  
+  // Order Management
+  createSupplierOrderRpc: (locationId: number, supplierId: number, statusId: number, orderItems: SupplierOrderItemData[]) => Promise<number | null>;
+  receiveSupplierOrderRpc: (supplierOrderId: number, locationId: number) => Promise<void>;
+  createCustomerOrder: (orderData: OrderData, orderedItems: OrderedItem[]) => Promise<number | null>;
+  
+  // Linking & Container Management
+  assignComponentToContainer: (componentId: number, containerId: number, netGrams: number, servingsPerContainer: number) => Promise<void>;
 }
 
 // Helper to convert array to record
@@ -379,6 +586,8 @@ export const useInventoryManagementStore = create<InventoryManagementState & Inv
       selectedLocationId: null,
       loading: false,
       error: null,
+      isCallingRpc: false,
+      rpcError: null,
 
       // Initialization
       init: async (franchiseId: number, locationId?: number) => {
@@ -1897,6 +2106,241 @@ export const useInventoryManagementStore = create<InventoryManagementState & Inv
             error: error instanceof Error ? error.message : 'Failed to fetch item rule options',
             loading: false 
           });
+        }
+      },
+
+      // NEW: PostgreSQL RPC Functions
+      // Item & Component Management
+      createItems: async (itemsData: ItemToCreate[]) => {
+        set({ isCallingRpc: true, rpcError: null });
+        try {
+          const { data, error } = await supabase.rpc('create_items', { p_items_data: itemsData });
+          if (error) throw error;
+          await get().fetchItems(); // Re-fetch all items
+          return data;
+        } catch (err: any) {
+          set({ rpcError: err.message });
+          return null;
+        } finally {
+          set({ isCallingRpc: false });
+        }
+      },
+
+      updateItemRpc: async (baseItemId: number, itemData: ItemToCreate) => {
+        set({ isCallingRpc: true, rpcError: null });
+        try {
+          const { error } = await supabase.rpc('update_item', { p_base_item_id: baseItemId, p_item_data: itemData });
+          if (error) throw error;
+          await get().fetchItems(); // Re-fetch all items or specific item details
+        } catch (err: any) {
+          set({ rpcError: err.message });
+          throw err; // Re-throw to allow component to catch
+        } finally {
+          set({ isCallingRpc: false });
+        }
+      },
+
+      deleteItemRpc: async (baseItemId: number) => {
+        set({ isCallingRpc: true, rpcError: null });
+        try {
+          const { data, error } = await supabase.rpc('delete_item', { p_base_item_id: baseItemId });
+          if (error) throw error;
+          await get().fetchItems(); // Re-fetch items to reflect deletion/archiving
+          return data; // Return status message
+        } catch (err: any) {
+          set({ rpcError: err.message });
+          return null;
+        } finally {
+          set({ isCallingRpc: false });
+        }
+      },
+
+      // Component Management
+      createComponentRpc: async (componentData: ComponentData, ingredientsData: ComponentIngredientData[]) => {
+        set({ isCallingRpc: true, rpcError: null });
+        try {
+          const { data, error } = await supabase.rpc('create_component', { p_component_data: componentData, p_ingredients_data: ingredientsData });
+          if (error) throw error;
+          await get().fetchBaseItems(); // Re-fetch components
+          return data;
+        } catch (err: any) {
+          set({ rpcError: err.message });
+          return null;
+        } finally {
+          set({ isCallingRpc: false });
+        }
+      },
+
+      updateComponentRpc: async (componentId: number, componentData: Partial<ComponentData>, ingredientsData: ComponentIngredientData[]) => {
+        set({ isCallingRpc: true, rpcError: null });
+        try {
+          const { error } = await supabase.rpc('update_component', { p_component_id: componentId, p_component_data: componentData, p_ingredients_data: ingredientsData });
+          if (error) throw error;
+          await get().fetchBaseItems(); // Re-fetch components
+        } catch (err: any) {
+          set({ rpcError: err.message });
+          throw err;
+        } finally {
+          set({ isCallingRpc: false });
+        }
+      },
+
+      deleteComponentRpc: async (componentId: number) => {
+        set({ isCallingRpc: true, rpcError: null });
+        try {
+          const { data, error } = await supabase.rpc('delete_component', { p_component_id: componentId });
+          if (error) throw error;
+          await get().fetchBaseItems(); // Re-fetch components
+          return data;
+        } catch (err: any) {
+          set({ rpcError: err.message });
+          return null;
+        } finally {
+          set({ isCallingRpc: false });
+        }
+      },
+
+      // Ingredient & Composition Management
+      createIngredientRpc: async (franchiseId: number, zorgoId: number, isProcessed: boolean, constituents?: Constituent[]) => {
+        set({ isCallingRpc: true, rpcError: null });
+        try {
+          const { data, error } = await supabase.rpc('create_ingredient', { p_franchise_id: franchiseId, p_zorgo_ingredient_id: zorgoId, p_is_processed: isProcessed, p_constituents_data: constituents });
+          if (error) throw error;
+          await get().fetchBaseItems(); // Re-fetch ingredients
+          return data;
+        } catch (err: any) {
+          set({ rpcError: err.message });
+          return null;
+        } finally {
+          set({ isCallingRpc: false });
+        }
+      },
+
+      updateIngredientRpc: async (ingredientId: number, ingredientData: IngredientUpdateData) => {
+        set({ isCallingRpc: true, rpcError: null });
+        try {
+          const { error } = await supabase.rpc('update_ingredient', { p_ingredient_id: ingredientId, p_ingredient_data: ingredientData });
+          if (error) throw error;
+          await get().fetchBaseItems(); // Re-fetch ingredients
+        } catch (err: any) {
+          set({ rpcError: err.message });
+          throw err;
+        } finally {
+          set({ isCallingRpc: false });
+        }
+      },
+
+      deleteIngredientRpc: async (ingredientId: number) => {
+        set({ isCallingRpc: true, rpcError: null });
+        try {
+          const { data, error } = await supabase.rpc('delete_ingredient', { p_ingredient_id: ingredientId });
+          if (error) throw error;
+          await get().fetchBaseItems(); // Re-fetch ingredients
+          return data;
+        } catch (err: any) {
+          set({ rpcError: err.message });
+          return null;
+        } finally {
+          set({ isCallingRpc: false });
+        }
+      },
+
+      // Inventory & Transaction Management
+      prepareComponent: async (locationId: number, componentId: number, servingsToPrepare: number) => {
+        set({ isCallingRpc: true, rpcError: null });
+        try {
+          const { error } = await supabase.rpc('component_transaction', { p_location_id: locationId, p_component_id: componentId, p_servings_to_prepare: servingsToPrepare });
+          if (error) throw error;
+          await get().fetchLocationIngredients(locationId); // Re-fetch relevant inventory numbers
+          await get().fetchLocationComponents(locationId);
+        } catch (err: any) {
+          set({ rpcError: err.message });
+          throw err;
+        } finally {
+          set({ isCallingRpc: false });
+        }
+      },
+
+      adjustInventory: async (params: InventoryTransactionParams) => {
+        set({ isCallingRpc: true, rpcError: null });
+        try {
+          const { data, error } = await supabase.rpc('inventory_transaction', params);
+          if (error) throw error;
+          await get().fetchLocationIngredients(params.p_location_id); // Re-fetch relevant inventory
+          await get().fetchLocationComponents(params.p_location_id);
+          return data;
+        } catch (err: any) {
+          set({ rpcError: err.message });
+          return null;
+        } finally {
+          set({ isCallingRpc: false });
+        }
+      },
+
+      // Order Management
+      createSupplierOrderRpc: async (locationId: number, supplierId: number, statusId: number, orderItems: SupplierOrderItemData[]) => {
+        set({ isCallingRpc: true, rpcError: null });
+        try {
+          const { data, error } = await supabase.rpc('create_supplier_order', { p_location_id: locationId, p_supplier_id: supplierId, p_status_id: statusId, p_order_items_data: orderItems });
+          if (error) throw error;
+          await get().fetchSupplierOrders(locationId); // Re-fetch supplier orders
+          return data;
+        } catch (err: any) {
+          set({ rpcError: err.message });
+          return null;
+        } finally {
+          set({ isCallingRpc: false });
+        }
+      },
+
+      receiveSupplierOrderRpc: async (supplierOrderId: number, locationId: number) => {
+        set({ isCallingRpc: true, rpcError: null });
+        try {
+          const { error } = await supabase.rpc('receive_supplier_order', { p_supplier_order_id: supplierOrderId, p_location_id: locationId });
+          if (error) throw error;
+          await get().fetchSupplierOrders(locationId); // Re-fetch supplier orders (to update status)
+          await get().fetchLocationIngredients(locationId); // Refresh ingredient inventory
+        } catch (err: any) {
+          set({ rpcError: err.message });
+          throw err;
+        } finally {
+          set({ isCallingRpc: false });
+        }
+      },
+
+      createCustomerOrder: async (orderData: OrderData, orderedItems: OrderedItem[]) => {
+        set({ isCallingRpc: true, rpcError: null });
+        try {
+          // *** CRITICAL: Implement client-side or separate server-side stock check here ***
+          // Ensure all components are available before calling RPC. Throw error if not.
+          // Example: await useInventoryStore.getState().checkOrderStock(orderData.location_id, orderedItems);
+
+          const { data, error } = await supabase.rpc('create_customer_order', { p_order_data: orderData, p_ordered_items_data: orderedItems });
+          if (error) throw error;
+          // Also refresh component inventory
+          await get().fetchLocationComponents(orderData.location_id);
+          return data;
+        } catch (err: any) {
+          set({ rpcError: err.message });
+          return null;
+        } finally {
+          set({ isCallingRpc: false });
+        }
+      },
+
+      // Linking & Container Management
+      assignComponentToContainer: async (componentId: number, containerId: number, netGrams: number, servingsPerContainer: number) => {
+        set({ isCallingRpc: true, rpcError: null });
+        try {
+          const { error } = await supabase.rpc('assign_component_to_container', { p_component_id: componentId, p_container_id: containerId, p_net_grams: netGrams, p_servings_per_container: servingsPerContainer });
+          if (error) throw error;
+          // Optionally, re-fetch container assignments if displayed in UI
+          // await get().fetchComponentContainers();
+        } catch (err: any) {
+          set({ rpcError: err.message });
+          throw err;
+        } finally {
+          set({ isCallingRpc: false });
         }
       },
     }),

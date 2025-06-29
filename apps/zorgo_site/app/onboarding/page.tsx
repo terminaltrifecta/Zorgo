@@ -111,11 +111,8 @@ export default function OnboardingPage() {
       console.log("Saving modifications:", modifications)
       console.log("Onboarding completed")
 
-      // Mark onboarding as completed
-      localStorage.setItem('zorgo_onboarding_completed', 'true')
-      
-      // Redirect to inventory management
-      router.push("/inventory-management")
+      // Redirect to dashboard (no localStorage needed)
+      router.push("/dashboard")
     } catch (error) {
       console.error("Error completing onboarding:", error)
     }

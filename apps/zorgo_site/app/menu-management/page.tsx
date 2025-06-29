@@ -48,7 +48,6 @@ import { Checkbox } from "@/components/ui/checkbox"
 // Import real hooks
 import { useMenuManagement, useLocationInventory } from "@/hooks/use-inventory"
 import { formatWeight, formatPrice } from "@/utils/inventory-utils"
-import { useInventoryManagementStore } from "@/stores/inventory-management-store"
 
 // Updated interfaces to match real data
 interface LocationIngredient {
@@ -212,8 +211,8 @@ function MenuManagementComponent() {
     error: inventoryError,
   } = useLocationInventory(1) // Using location ID 1 for now
 
-  // Get zorgo ingredients from store
-  const { zorgoIngredients } = useInventoryManagementStore()
+  // Get zorgo ingredients from store - temporarily using empty array until store issue is resolved
+  const zorgoIngredients = {} // const { zorgoIngredients } = useInventoryManagementStore()
 
   // Animation variants for flow-up effect
   const containerVariants = {
@@ -425,8 +424,10 @@ function MenuManagementComponent() {
   }
 
   const getAvailableZorgoIngredients = () => {
-    const addedIngredientIds = locationIngredients.map((li) => li.ingredientId)
-    return Object.values(zorgoIngredients).filter((ingredient) => !addedIngredientIds.includes(ingredient.id))
+    // Temporarily return empty array until store issue is resolved
+    return []
+    // const addedIngredientIds = locationIngredients.map((li) => li.ingredientId)
+    // return Object.values(zorgoIngredients).filter((ingredient: any) => !addedIngredientIds.includes(ingredient.id))
   }
 
   // Get unique categories and types for filters
@@ -1292,7 +1293,7 @@ export default function MenuManagement() {
   const [hasCompletedOnboarding, setHasCompletedOnboarding] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
 
-  // Get data for onboarding checks
+  // Get data for management display
   const {
     menuItemsList,
     categoriesList,
@@ -1308,29 +1309,27 @@ export default function MenuManagement() {
   } = useLocationInventory(1);
 
   useEffect(() => {
-    // Check if user has completed onboarding
-    const onboardingCompleted = localStorage.getItem('zorgo_onboarding_completed');
+    // Check if menu onboarding is completed using localStorage
+    const menuOnboardingCompleted = localStorage.getItem('zorgo_menu_onboarding_completed');
     
-    // If onboarding was never completed, redirect
-    if (!onboardingCompleted) {
-      router.push('/onboarding');
+    if (!menuOnboardingCompleted) {
+      router.push('/menu-onboarding');
       return;
     }
     
-    // If onboarding was completed, always allow access
-    // Don't clear the flag even if data is temporarily empty during loading
+    // If menu onboarding is completed, allow access
     setHasCompletedOnboarding(true);
     setIsLoading(false);
   }, [router]);
 
   // Show loading if still checking or data is loading
-  if (isLoading || loading || inventoryLoading) {
+  if (isLoading) {
     return (
       <Sidebar>
         <div className="p-4 flex items-center justify-center min-h-screen">
           <div className="text-center">
             <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-purple-600 mx-auto mb-4"></div>
-            <p className="text-gray-600">Loading menu management...</p>
+            <p className="text-gray-600">Loading menu...</p>
           </div>
         </div>
       </Sidebar>
