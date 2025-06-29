@@ -73,7 +73,7 @@
     "@react-native-picker/picker": "^2.9.0",
     "@supabase/supabase-js": "^2.49.1",
     "@types/luxon": "^3.4.2",
-    "@types/react": "~18.3.12",
+    
     "autoprefixer": "^10.4.21",
     "expo-web-browser": "^14.0.2",
     "lucide-react-native": "^0.488.0",
