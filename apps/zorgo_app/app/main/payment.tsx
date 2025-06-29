@@ -2,7 +2,6 @@ import React, { useEffect, useState } from "react";
 import { View, Text, TouchableOpacity, Alert, Platform } from "react-native";
 import { useAppSelector, useAppDispatch } from "../redux/store";
 import { processPayment, fetchConnectionToken } from "../utils/stripeTerminal";
-import { createPaymentParamsFromOrder } from "../utils/asyncUtils";
 import { clearWorkingOrder } from "../redux/slices/salesSlice";
 import { useRouter } from "expo-router";
 

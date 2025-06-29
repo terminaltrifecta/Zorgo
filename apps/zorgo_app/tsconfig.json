@@ -3,9 +3,10 @@
   "compilerOptions": {
     "esModuleInterop": true,
     "jsx": "react",
+    "module": "esnext",
+    "moduleResolution": "node",
     "strict": true,
     "allowJs": true,
-    "types": ["react", "react-native"],
     "baseUrl": ".",
     "paths": {
       "@/*": ["./*"],
