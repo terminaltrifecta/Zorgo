@@ -1,8 +1,17 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { useRouter, usePathname } from "next/navigation";
-import { BarChart3, Receipt, Building2, Calendar, Package, ChefHat } from "lucide-react";
+import {
+  BarChart3,
+  Receipt,
+  Building2,
+  Calendar,
+  Package,
+  ChefHat,
+  HomeIcon,
+} from "lucide-react";
+import useDashboardStore from "@/stores/dashboard-store";
 
 interface SidebarProps {
   children: React.ReactNode;
@@ -15,47 +24,58 @@ export default function Sidebar({ children }: SidebarProps) {
   const [isHovered, setIsHovered] = useState(false);
   const router = useRouter();
   const pathname = usePathname();
+  const setSidebarTab = useDashboardStore((state) => state.setSidebarTab);
+  const selectedTab = useDashboardStore((state) => state.sidebarTab);
 
   const menuItems = [
     {
-      id: "sales-dashboard",
-      title: "Sales Dashboard",
-      icon: BarChart3,
+      id: "dashboard",
+      title: "Dashboard",
+      icon: HomeIcon,
       route: "/dashboard",
     },
     {
-      id: "receipt-settings",
-      title: "Receipt Settings",
+      id: "receipts",
+      title: "Receipts",
       icon: Receipt,
-      route: "/receipt-settings",
+      route: "/receipts",
     },
     {
-      id: "menu-management",
-      title: "Menu Management",
+      id: "menu",
+      title: "Menu",
       icon: ChefHat,
-      route: "/menu-management",
+      route: "/menu",
     },
     {
-      id: "supplier-manage",
-      title: "Supplier Management",
+      id: "suppliers",
+      title: "Suppliers",
       icon: Building2,
-      route: "/supplier-manage",
+      route: "/suppliers",
     },
     {
-      id: "inventory-management",
-      title: "Inventory Management",
+      id: "inventory",
+      title: "Inventory",
       icon: Package,
-      route: "/inventory-management",
+      route: "/inventory",
     },
     {
       id: "shift-management",
-      title: "Shift Management",
+      title: "Shifts",
       icon: Calendar,
-      route: "/shift-management",
+      route: "/shifts",
     },
   ];
 
-  const handleMenuPress = (route: string) => {
+  // Sync selected tab with current route on mount / route change
+  useEffect(() => {
+    const activeItem = menuItems.find((item) => pathname === item.route);
+    if (activeItem) {
+      setSidebarTab(activeItem.id);
+    }
+  }, [pathname]);
+
+  const handleMenuPress = (route: string, id: string) => {
+    setSidebarTab(id);
     router.push(route);
   };
 
@@ -75,12 +95,14 @@ export default function Sidebar({ children }: SidebarProps) {
         <div className="flex-1 py-4">
           {menuItems.map((item) => {
             const IconComponent = item.icon;
-            const isActive = pathname === item.route;
+            const isActive = selectedTab
+              ? selectedTab === item.id
+              : pathname === item.route;
 
             return (
               <button
                 key={item.id}
-                onClick={() => handleMenuPress(item.route)}
+                onClick={() => handleMenuPress(item.route, item.id)}
                 className={`w-full flex items-center px-3 py-4 transition-colors group relative ${
                   isActive
                     ? "bg-[#6636bf] text-white"
