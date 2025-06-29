@@ -18,6 +18,7 @@ import { startSupabaseSubscriptionThunk } from "../redux/slices/orderSlice";
 import { timeInitialized } from "../redux/slices/sessionSlice";
 import { store } from "../redux/store";
 import { logoutUser } from "../redux/slices/sessionSlice";
+import { startPrintRequestSubscriptionThunk } from "../redux/slices/printSlice";
 /*
 this file is the component where all stthe async thunks are mounted
 async thunks are shit like supabase requests and stuff
@@ -33,6 +34,7 @@ function MountThunks() {
     store.dispatch(fetchMenuItems());
     store.dispatch(fetchModifications());
     store.dispatch(fetchPastOrdersThunk());
+    store.dispatch(startPrintRequestSubscriptionThunk());
     //printer data
     store.dispatch(timeInitialized());
   }, [dispatch]);

@@ -3,6 +3,7 @@ import { CustomerData, Modification, Order, OrderedItem } from "../interfaces";
 import { setOldOrders, addNewOrder } from "../redux/slices/orderSlice";
 import { supabase } from "../supabase/supabase";
 import { PaymentIntentParams, processPayment } from "./stripeTerminal";
+import { SupplierOrderItemPrint, SupplierOrderPrint } from "@zorgo/shared";
 
 export async function fetchOrderObjects({
   status_id,
@@ -217,3 +218,53 @@ const testSupabaseConnection = async () => {
   }
 };
 
+export async function fetchSingleSupplierOrder(
+  order_id: number
+): Promise<SupplierOrderPrint | null> {
+  try {
+    // Get supplier order with supplier join
+    const { data: orderData, error: orderError } = await supabase
+      .schema("staging")
+      .from("supplier_orders")
+      .select("id, created_at, supplier:suppliers(name)")
+      .eq("id", order_id)
+      .single();
+
+    if (orderError || !orderData) {
+      throw new Error(orderError?.message || "Supplier order not found");
+    }
+
+    const { data: itemsData, error: itemsError } = await supabase
+      .schema("staging")
+      .from("supplier_order_items")
+      .select(
+        "quantity, price_per_package, grams_per_package, ingredient:ingredients(name)"
+      )
+      .eq("order_id", order_id);
+
+    if (itemsError || !itemsData) {
+      throw new Error(itemsError?.message || "No items for supplier order");
+    }
+
+    const items: SupplierOrderItemPrint[] = itemsData.map((row: any) => ({
+      ingredient_name: Array.isArray(row.ingredient)
+        ? row.ingredient[0]?.name
+        : row.ingredient?.name || "Ingredient",
+      quantity: row.quantity,
+      price_per_package: row.price_per_package,
+      grams_per_package: row.grams_per_package,
+    }));
+
+    return {
+      order_id: orderData.id,
+      supplier_name: Array.isArray((orderData as any).supplier)
+        ? (orderData as any).supplier[0]?.name
+        : (orderData as any).supplier?.name || "Supplier",
+      created_at: orderData.created_at,
+      items,
+    } as SupplierOrderPrint;
+  } catch (err) {
+    console.error("fetchSingleSupplierOrder error", err);
+    return null;
+  }
+}

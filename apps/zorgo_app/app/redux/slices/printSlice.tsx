@@ -14,6 +14,18 @@ import {
 } from "react-native-star-io10";
 import { RootState } from "../store";
 import { Printer } from "../../interfaces";
+import { supabase } from "../../supabase/supabase";
+import {
+  fetchSingleOrder,
+  fetchSingleSupplierOrder,
+} from "@/app/utils/asyncUtils";
+import RootSiblings from "react-native-root-siblings";
+import ViewShot from "react-native-view-shot";
+import { OrderReceipt } from "@/app/utils/ReceiptGen";
+import { SupplierOrderReceipt } from "@/app/utils/SupplierOrderReceipt";
+import { createRef } from "react";
+import { View, InteractionManager } from "react-native";
+import React from "react";
 
 interface PrintSliceState {
   availableInterfaces: InterfaceType[];
@@ -72,12 +84,12 @@ export const enableInterfacesThunk = createAsyncThunk<
     if (Platform.OS === "android") {
       // Handle Bluetooth permissions for Android
       let btPermissionGranted = await PermissionsAndroid.check(
-        PermissionsAndroid.PERMISSIONS.BLUETOOTH_CONNECT,
+        PermissionsAndroid.PERMISSIONS.BLUETOOTH_CONNECT
       );
 
       if (!btPermissionGranted) {
         const btStatus = await PermissionsAndroid.request(
-          PermissionsAndroid.PERMISSIONS.BLUETOOTH_CONNECT,
+          PermissionsAndroid.PERMISSIONS.BLUETOOTH_CONNECT
         );
         btPermissionGranted = btStatus === PermissionsAndroid.RESULTS.GRANTED;
       }
@@ -158,7 +170,7 @@ export const discoverPrintersThunk = createAsyncThunk<
       console.error("Error during printer discovery:", error);
       throw error;
     }
-  },
+  }
 );
 
 // call this and pass a printer id to select the printer you're using
@@ -193,7 +205,7 @@ export const printImageThunk = createAsyncThunk<
 
   const imageParam = new StarXpandCommand.Printer.ImageParameter(
     uri,
-    imageWidth,
+    imageWidth
   );
   const printer = new StarPrinter(settings);
   try {
@@ -204,8 +216,8 @@ export const printImageThunk = createAsyncThunk<
         new StarXpandCommand.PrinterBuilder()
           .actionPrintImage(imageParam)
           .actionFeedLine(1)
-          .actionCut(StarXpandCommand.Printer.CutType.Partial),
-      ),
+          .actionCut(StarXpandCommand.Printer.CutType.Partial)
+      )
     );
     const commands = await builder.getCommands();
     await printer.print(commands);
@@ -219,13 +231,143 @@ export const printImageThunk = createAsyncThunk<
   }
 });
 
+// -----------------------------------------------------------------------------
+//  Print-request realtime listener
+// -----------------------------------------------------------------------------
+export const startPrintRequestSubscriptionThunk = createAsyncThunk<
+  void,
+  void,
+  { state: RootState }
+>("print/startPrintRequestSubscription", async (_, { getState, dispatch }) => {
+  const state = getState() as RootState;
+  const locationId = state.restaurant.SelectedLocation?.location_id;
+
+  if (!locationId) {
+    console.warn("[PrintListener] No location selected – subscription skipped");
+    return;
+  }
+
+  // Create channel that listens to broadcast + postgres inserts
+  const channel = supabase
+    .channel(`print-${locationId}`)
+    .on("broadcast", { event: "print-request" }, async (payload) => {
+      const raw = payload?.payload as any;
+      const orderId = raw?.orderId;
+      const isSup = raw?.is_supplier_order === true;
+      if (orderId) {
+        await handleIncomingPrintRequest(orderId, isSup, dispatch, getState);
+      }
+    })
+    .on(
+      "postgres_changes",
+      {
+        event: "INSERT",
+        schema: "staging",
+        table: "print_requests",
+        filter: `location_id=eq.${locationId}`,
+      },
+      async (payload) => {
+        const orderId = payload.new?.order_id;
+        const isSup = payload.new?.is_supplier_order === true;
+        if (orderId) {
+          await handleIncomingPrintRequest(orderId, isSup, dispatch, getState);
+        }
+      }
+    )
+    .subscribe((status) => {
+      if (status === "SUBSCRIBED") {
+        console.log(`[PrintListener] Subscribed for location ${locationId}`);
+      }
+    });
+});
+
+// Helper to fetch order, create receipt image and print
+async function handleIncomingPrintRequest(
+  orderId: number,
+  isSupplier: boolean,
+  dispatch: any,
+  getState: any
+) {
+  try {
+    console.log(
+      "[PrintListener] Processing print for order",
+      orderId,
+      "supplier:",
+      isSupplier
+    );
+    let orderData: any;
+    if (isSupplier) {
+      const supplierOrder = await fetchSingleSupplierOrder(orderId);
+      if (!supplierOrder) {
+        console.warn("[PrintListener] Supplier order not found", orderId);
+        return;
+      }
+      orderData = supplierOrder;
+    } else {
+      const orders = await fetchSingleOrder(orderId);
+      if (!orders || orders.length === 0) {
+        console.warn("[PrintListener] Order not found", orderId);
+        return;
+      }
+      orderData = orders[0];
+    }
+
+    if (!orderData) {
+      return;
+    }
+
+    const isSupplierOrder = isSupplier;
+
+    const { selectedPrinter } = (getState() as RootState).print;
+    if (!selectedPrinter) {
+      console.warn("[PrintListener] No printer selected – cannot print");
+      return;
+    }
+
+    // Generate receipt view off-screen
+    const receiptRef = createRef<ViewShot>();
+    const sibling = new RootSiblings(
+      (
+        <View style={{ position: "absolute", opacity: 0, top: -9999 }}>
+          {isSupplierOrder ? (
+            <SupplierOrderReceipt ref={receiptRef} order={orderData} />
+          ) : (
+            <OrderReceipt ref={receiptRef} order={orderData} />
+          )}
+        </View>
+      )
+    );
+
+    InteractionManager.runAfterInteractions(async () => {
+      try {
+        if (receiptRef.current?.capture) {
+          const uri = await receiptRef.current.capture();
+          if (uri) {
+            dispatch(printImageThunk(uri));
+          } else {
+            console.error("[PrintListener] capture returned empty uri");
+          }
+        } else {
+          console.error("[PrintListener] receiptRef capture missing");
+        }
+      } catch (err) {
+        console.error("[PrintListener] Failed to print", err);
+      } finally {
+        sibling.destroy();
+      }
+    });
+  } catch (err) {
+    console.error("[PrintListener] Unexpected error", err);
+  }
+}
+
 const printSlice = createSlice({
   name: "print",
   initialState,
   reducers: {
     setDiscoveryManager: (
       state,
-      action: PayloadAction<StarDeviceDiscoveryManager | null>,
+      action: PayloadAction<StarDeviceDiscoveryManager | null>
     ) => {
       state.discoveryManager = action.payload;
     },
