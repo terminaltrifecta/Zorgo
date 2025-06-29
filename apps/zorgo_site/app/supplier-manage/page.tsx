@@ -1,7 +1,8 @@
 "use client"
 
 import React from "react"
-import { useState, useRef } from "react"
+import { useState, useRef, useEffect } from "react"
+import { useRouter } from "next/navigation"
 import { motion } from "framer-motion"
 
 import {
@@ -44,7 +45,12 @@ import { Textarea } from "@/components/ui/textarea"
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import Sidebar from "@/components/sidebar"
 
-// Mock data interfaces
+// Import real hooks
+import { useSupplierManagement } from "@/hooks/use-inventory"
+import { useLocationInventory } from "@/hooks/use-inventory"
+import { formatPrice, formatLastUpdated } from "@/utils/inventory-utils"
+
+// Updated interfaces to match real data
 interface CartItem {
   id: number
   name: string
@@ -65,22 +71,28 @@ interface OrderItem {
 
 interface Order {
   id: number
-  supplier: string
-  status: "waiting_to_be_placed" | "scheduled_order" | "pending" | "completed"
+  supplierId: number
+  supplierName: string
+  orderDate: string
+  expectedDelivery?: string
+  status: string
+  totalAmount: number
+  formattedTotal: string
+  itemCount: number
   items: OrderItem[]
-  total: number
-  orderDate: Date
   notes?: string
 }
 
 interface Supplier {
   id: number
   name: string
-  email?: string
-  phone?: string
-  location: string
-  totalOrders: number
+  email?: string | null
+  phone?: string | null
+  address?: string | null
   categories: string[]
+  orderCount: number
+  totalSpent: number
+  lastOrderDate?: string
 }
 
 interface SupplierIngredient {
@@ -106,279 +118,107 @@ const availableCategories = [
   "Spices",
 ]
 
-// Mock supplier ingredients
-const mockSupplierIngredients: Record<number, SupplierIngredient[]> = {
-  1: [
-    // Fresh Farm Co
-    {
-      id: 1,
-      name: "Tomatoes",
-      category: "Vegetables",
-      pricePerUnit: 3.5,
-      unit: "kg",
-      description: "Fresh Roma tomatoes",
-    },
-    {
-      id: 2,
-      name: "Onions",
-      category: "Vegetables",
-      pricePerUnit: 2.25,
-      unit: "kg",
-      description: "Yellow onions",
-    },
-    {
-      id: 3,
-      name: "Lettuce",
-      category: "Vegetables",
-      pricePerUnit: 4.0,
-      unit: "kg",
-      description: "Fresh iceberg lettuce",
-    },
-    {
-      id: 4,
-      name: "Carrots",
-      category: "Vegetables",
-      pricePerUnit: 2.8,
-      unit: "kg",
-      description: "Fresh carrots",
-    },
-    {
-      id: 5,
-      name: "Basil",
-      category: "Herbs",
-      pricePerUnit: 12.0,
-      unit: "kg",
-      description: "Fresh basil leaves",
-    },
-  ],
-  2: [
-    // Valley Produce
-    {
-      id: 6,
-      name: "Bell Peppers",
-      category: "Vegetables",
-      pricePerUnit: 5.5,
-      unit: "kg",
-      description: "Mixed bell peppers",
-    },
-    {
-      id: 7,
-      name: "Mushrooms",
-      category: "Vegetables",
-      pricePerUnit: 8.0,
-      unit: "kg",
-      description: "Button mushrooms",
-    },
-    {
-      id: 8,
-      name: "Milk",
-      category: "Dairy",
-      pricePerUnit: 1.2,
-      unit: "L",
-      description: "Whole milk",
-    },
-    {
-      id: 9,
-      name: "Cheese",
-      category: "Dairy",
-      pricePerUnit: 15.0,
-      unit: "kg",
-      description: "Mozzarella cheese",
-    },
-  ],
-  3: [
-    // Prime Meats Ltd
-    {
-      id: 10,
-      name: "Ground Beef",
-      category: "Meat",
-      pricePerUnit: 12.0,
-      unit: "kg",
-      description: "80/20 ground beef",
-    },
-    {
-      id: 11,
-      name: "Chicken Breast",
-      category: "Poultry",
-      pricePerUnit: 8.5,
-      unit: "kg",
-      description: "Boneless chicken breast",
-    },
-    {
-      id: 12,
-      name: "Salmon",
-      category: "Seafood",
-      pricePerUnit: 25.0,
-      unit: "kg",
-      description: "Fresh Atlantic salmon",
-    },
-  ],
-  4: [
-    // Dairy Fresh
-    {
-      id: 13,
-      name: "Butter",
-      category: "Dairy",
-      pricePerUnit: 6.0,
-      unit: "kg",
-      description: "Unsalted butter",
-    },
-    {
-      id: 14,
-      name: "Eggs",
-      category: "Eggs",
-      pricePerUnit: 0.25,
-      unit: "piece",
-      description: "Large eggs",
-    },
-    {
-      id: 15,
-      name: "Cream",
-      category: "Dairy",
-      pricePerUnit: 4.5,
-      unit: "L",
-      description: "Heavy cream",
-    },
-  ],
-}
+// Renamed main component
+function SupplierManagementComponent() {
+  // Real hooks for data management  
+  const {
+    suppliersList,
+    ordersList,
+    loading,
+    error,
+    selectedLocationId,
+    setSelectedLocationId,
+    createSupplier,
+    updateSupplier,
+    deleteSupplier,
+    createSupplierOrder,
+    updateSupplierOrder,
+    deleteSupplierOrder,
+    addSupplierOrderItem,
+    updateSupplierOrderItem,
+    removeSupplierOrderItem,
+  } = useSupplierManagement(1) // Using location ID 1 for now
 
-// Mock data - Updated with new statuses
-const mockOrders: Order[] = []
-
-const mockSuppliers: Supplier[] = [
-  {
-    id: 1,
-    name: "Fresh Farm Co",
-    email: "orders@freshfarm.com",
-    phone: "555-0123",
-    location: "Farmville",
-    totalOrders: 45,
-    categories: ["Vegetables", "Fruits", "Herbs"],
-  },
-  {
-    id: 2,
-    name: "Valley Produce",
-    email: "sales@valleyproduce.com",
-    phone: "555-0456",
-    location: "Valley City",
-    totalOrders: 32,
-    categories: ["Vegetables", "Dairy"],
-  },
-  {
-    id: 3,
-    name: "Prime Meats Ltd",
-    email: "orders@primemeats.com",
-    phone: "555-0789",
-    location: "Meat District",
-    totalOrders: 28,
-    categories: ["Meat", "Poultry", "Seafood"],
-  },
-  {
-    id: 4,
-    name: "Dairy Fresh",
-    email: "contact@dairyfresh.com",
-    phone: "555-0321",
-    location: "Dairy City",
-    totalOrders: 38,
-    categories: ["Dairy", "Eggs"],
-  },
-]
-
-// Mock spending data by supplier
-const spendingDataBySupplier: Record<string, any[]> = {
-  all: [
-    { month: "Jan", amount: 2400 },
-    { month: "Feb", amount: 2800 },
-    { month: "Mar", amount: 2200 },
-    { month: "Apr", amount: 3100 },
-    { month: "May", amount: 2900 },
-    { month: "Jun", amount: 3400 },
-  ],
-  "Fresh Farm Co": [
-    { month: "Jan", amount: 800 },
-    { month: "Feb", amount: 950 },
-    { month: "Mar", amount: 720 },
-    { month: "Apr", amount: 1100 },
-    { month: "May", amount: 890 },
-    { month: "Jun", amount: 1200 },
-  ],
-  "Valley Produce": [
-    { month: "Jan", amount: 600 },
-    { month: "Feb", amount: 750 },
-    { month: "Mar", amount: 580 },
-    { month: "Apr", amount: 820 },
-    { month: "May", amount: 710 },
-    { month: "Jun", amount: 900 },
-  ],
-  "Prime Meats Ltd": [
-    { month: "Jan", amount: 700 },
-    { month: "Feb", amount: 650 },
-    { month: "Mar", amount: 600 },
-    { month: "Apr", amount: 750 },
-    { month: "May", amount: 800 },
-    { month: "Jun", amount: 850 },
-  ],
-  "Dairy Fresh": [
-    { month: "Jan", amount: 300 },
-    { month: "Feb", amount: 450 },
-    { month: "Mar", amount: 300 },
-    { month: "Apr", amount: 430 },
-    { month: "May", amount: 500 },
-    { month: "Jun", amount: 450 },
-  ],
-}
-
-// Animation variants for flow-up effect
-const containerVariants = {
-  hidden: { opacity: 0 },
-  visible: {
-    opacity: 1,
-    transition: {
-      staggerChildren: 0.1,
-    },
-  },
-};
-
-const itemVariants = {
-  hidden: { opacity: 0, y: 20 },
-  visible: { opacity: 1, y: 0 },
-};
-
-export default function SupplierManagement() {
+  // UI State
+  const [suppliers, setSuppliers] = useState(suppliersList.map((s: any) => ({ ...s, categories: s.categories || [] })))
+  const [orders, setOrders] = useState(ordersList.map((o: any) => ({ ...o, orderDate: o.orderDate || new Date().toISOString() })))
   const [searchTerm, setSearchTerm] = useState("")
+  const [statusFilter, setStatusFilter] = useState("all")
+  const [supplierFilter, setSupplierFilter] = useState("all")
   const [viewMode, setViewMode] = useState<"orders" | "suppliers">("orders")
-  const [statusFilter, setStatusFilter] = useState<string>("all")
-  const [supplierFilter, setSupplierFilter] = useState<string>("all")
   const [categoryFilters, setCategoryFilters] = useState<string[]>([])
-  const [spendingSupplierFilter, setSpendingSupplierFilter] = useState<string>("all")
 
-  // Cart state (now scheduled orders)
-  const [scheduledOrders, setScheduledOrders] = useState<CartItem[]>([])
-  const [scheduledOrdersOpen, setScheduledOrdersOpen] = useState(false)
+  // Add the missing tabsRef
+  const tabsRef = useRef<HTMLDivElement>(null)
 
   // Modal states
-  const [suppliersModal, setSuppliersModal] = useState(false)
-  const [orderDetailsModal, setOrderDetailsModal] = useState<Order | null>(null)
-  const [supplierDetailsModal, setSupplierDetailsModal] = useState<Supplier | null>(null)
-  const [deleteConfirmModal, setDeleteConfirmModal] = useState<Supplier | null>(null)
   const [createOrderModal, setCreateOrderModal] = useState(false)
-  const [editOrderModal, setEditOrderModal] = useState<Order | null>(null)
-  const [preselectedSupplier, setPreselectedSupplier] = useState<Supplier | null>(null)
+  const [editOrderModal, setEditOrderModal] = useState<any>(null)
   const [orderSuccessModal, setOrderSuccessModal] = useState<{ orderId: string; supplier: string } | null>(null)
+  const [supplierHistoryModal, setSupplierHistoryModal] = useState<any>(null)
+  const [supplierDetailsModal, setSupplierDetailsModal] = useState<any>(null)
+  const [deleteConfirmModal, setDeleteConfirmModal] = useState<any>(null)
+  const [orderDetailsModal, setOrderDetailsModal] = useState<any>(null)
+  const [cancelOrderModal, setCancelOrderModal] = useState<any>(null)
+  const [suppliersModal, setSuppliersModal] = useState(false)
   const [monthlySpendingModal, setMonthlySpendingModal] = useState(false)
-  const [supplierHistoryModal, setSupplierHistoryModal] = useState<Supplier | null>(null)
-  const [cancelOrderModal, setCancelOrderModal] = useState<Order | null>(null)
+  const [preselectedSupplier, setPreselectedSupplier] = useState<any>(null)
+  const [scheduledOrdersOpen, setScheduledOrdersOpen] = useState(false)
 
-  // Orders and suppliers state
-  const [orders, setOrders] = useState<Order[]>(mockOrders)
-  const [suppliers, setSuppliers] = useState<Supplier[]>(mockSuppliers)
+  // Add missing state for spending analysis
+  const [spendingSupplierFilter, setSpendingSupplierFilter] = useState("all")
 
-  // Refs for scrolling
-  const tabsRef = useRef<HTMLDivElement>(null)
+  // Scheduled orders state
+  const [scheduledOrders, setScheduledOrders] = useState<CartItem[]>([])
+
+  // Mock data for now (will be replaced with real data)
+  const mockSupplierIngredients: Record<number, SupplierIngredient[]> = {}
+
+  // Mock spending data by supplier
+  const spendingDataBySupplier: Record<string, Array<{ month: string; amount: number }>> = {
+    "all": [
+      { month: "Jan", amount: 2400 },
+      { month: "Feb", amount: 1398 },
+      { month: "Mar", amount: 3800 },
+      { month: "Apr", amount: 3908 },
+      { month: "May", amount: 4800 },
+      { month: "Jun", amount: 3800 },
+    ],
+    // Add individual supplier data as needed
+    ...Object.fromEntries(
+      suppliers.map(supplier => [
+        supplier.name,
+        [
+          { month: "Jan", amount: Math.floor(Math.random() * 1000) + 500 },
+          { month: "Feb", amount: Math.floor(Math.random() * 1000) + 500 },
+          { month: "Mar", amount: Math.floor(Math.random() * 1000) + 500 },
+          { month: "Apr", amount: Math.floor(Math.random() * 1000) + 500 },
+          { month: "May", amount: Math.floor(Math.random() * 1000) + 500 },
+          { month: "Jun", amount: Math.floor(Math.random() * 1000) + 500 },
+        ]
+      ])
+    )
+  }
+
+  // Animation variants for flow-up effect
+  const containerVariants = {
+    hidden: { opacity: 0 },
+    visible: {
+      opacity: 1,
+      transition: {
+        staggerChildren: 0.1,
+      },
+    },
+  };
+
+  const itemVariants = {
+    hidden: { opacity: 0, y: 20 },
+    visible: { opacity: 1, y: 0 },
+  };
 
   // Calculate KPIs
   const pendingOrders = orders.filter((order) => order.status === "pending").length
-  const totalSpending = orders.reduce((sum, order) => sum + order.total, 0)
+  const totalSpending = orders.reduce((sum, order) => sum + order.totalAmount, 0)
   const activeSuppliers = suppliers.length
   const scheduledOrdersCount = orders.filter((order) => order.status === "scheduled_order").length
 
@@ -386,6 +226,7 @@ export default function SupplierManagement() {
   const currentMonth = new Date().getMonth()
   const currentYear = new Date().getFullYear()
   const currentMonthOrders = orders.filter((order) => {
+    if (!order.orderDate) return false
     const orderDate = new Date(order.orderDate)
     return orderDate.getMonth() === currentMonth && orderDate.getFullYear() === currentYear
   })
@@ -447,11 +288,11 @@ export default function SupplierManagement() {
     }
   }
 
-  const updateOrderStatus = (orderId: number, newStatus: Order["status"]) => {
+  const updateOrderStatus = (orderId: number, newStatus: string) => {
     setOrders(orders.map((order) => (order.id === orderId ? { ...order, status: newStatus } : order)))
   }
 
-  const updateOrder = (updatedOrder: Order) => {
+  const updateOrder = (updatedOrder: any) => {
     setOrders(orders.map((order) => (order.id === updatedOrder.id ? updatedOrder : order)))
   }
 
@@ -459,29 +300,29 @@ export default function SupplierManagement() {
     setCategoryFilters((prev) => (prev.includes(category) ? prev.filter((c) => c !== category) : [...prev, category]))
   }
 
-  const handleCreateOrder = (supplier?: Supplier) => {
+  const handleCreateOrder = (supplier?: any) => {
     setPreselectedSupplier(supplier || null)
     setCreateOrderModal(true)
   }
 
-  const handleEditOrder = (order: Order) => {
+  const handleEditOrder = (order: any) => {
     setEditOrderModal(order)
   }
 
-  const handleOrderSuccess = (newOrder: Order) => {
+  const handleOrderSuccess = (newOrder: any) => {
     setCreateOrderModal(false)
     setOrders([newOrder, ...orders])
-    setOrderSuccessModal({ orderId: newOrder.id.toString().padStart(4, "0"), supplier: newOrder.supplier })
+    setOrderSuccessModal({ orderId: newOrder.id.toString().padStart(4, "0"), supplier: newOrder.supplierName })
   }
 
-  const handleOrderUpdate = (updatedOrder: Order) => {
+  const handleOrderUpdate = (updatedOrder: any) => {
     setEditOrderModal(null)
     updateOrder(updatedOrder)
   }
 
-  const handlePrintInvoice = (order: Order) => {
+  const handlePrintInvoice = (order: any) => {
     // In a real app, this would generate and print an actual invoice
-    alert(`Printing invoice for Order #${order.id.toString().padStart(4, "0")} - ${order.supplier}`)
+    alert(`Printing invoice for Order #${order.id.toString().padStart(4, "0")} - ${order.supplierName}`)
   }
 
   // KPI Click Handlers
@@ -507,41 +348,46 @@ export default function SupplierManagement() {
     }
   }
 
-  const handleSupplierHistory = (supplier: Supplier) => {
+  const handleSupplierHistory = (supplier: any) => {
     setSupplierHistoryModal(supplier)
   }
 
-  const handleCancelOrder = (order: Order) => {
+  const handleCancelOrder = (order: any) => {
     setOrders(orders.filter((o) => o.id !== order.id))
     setCancelOrderModal(null)
   }
 
-  const handleDeleteSupplier = (supplier: Supplier) => {
+  const handleDeleteSupplier = (supplier: any) => {
     setSuppliers(suppliers.filter((s) => s.id !== supplier.id))
     setDeleteConfirmModal(null)
   }
 
-  const handleSupplierUpdate = (updatedSuppliers: Supplier[]) => {
+  const handleSupplierUpdate = (updatedSuppliers: any[]) => {
     setSuppliers(updatedSuppliers)
   }
 
   // Filter data
   const filteredOrders = orders
     .filter((order) => {
-      const matchesSearch = order.supplier.toLowerCase().includes(searchTerm.toLowerCase())
+      const matchesSearch = order.supplierName.toLowerCase().includes(searchTerm.toLowerCase())
       const matchesStatus = statusFilter === "all" ? true : order.status === statusFilter
-      const matchesSupplier = supplierFilter === "all" ? true : order.supplier === supplierFilter
+      const matchesSupplier = supplierFilter === "all" ? true : order.supplierName === supplierFilter
       return matchesSearch && matchesStatus && matchesSupplier
     })
-    .sort((a, b) => b.orderDate.getTime() - a.orderDate.getTime()) // Sort by most recent first
+    .sort((a, b) => {
+      // Handle undefined dates and convert strings to dates for comparison
+      const dateA = a.orderDate ? new Date(a.orderDate).getTime() : 0
+      const dateB = b.orderDate ? new Date(b.orderDate).getTime() : 0
+      return dateB - dateA // Sort by most recent first
+    })
 
-  const filteredSuppliers = suppliers.filter((supplier) => {
+  const filteredSuppliers = suppliers.filter((supplier: any) => {
     const matchesSearch =
       supplier.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      supplier.categories.some((cat) => cat.toLowerCase().includes(searchTerm.toLowerCase()))
+      (supplier.categories || []).some((cat: string) => cat.toLowerCase().includes(searchTerm.toLowerCase()))
 
     const matchesCategories =
-      categoryFilters.length === 0 || categoryFilters.some((filter) => supplier.categories.includes(filter))
+      categoryFilters.length === 0 || categoryFilters.some((filter: string) => (supplier.categories || []).includes(filter))
 
     return matchesSearch && matchesCategories
   })
@@ -781,7 +627,7 @@ export default function SupplierManagement() {
 
           {/* Tabbed Interface */}
           <div ref={tabsRef}>
-            <Tabs value={viewMode} onValueChange={(value: "orders" | "suppliers") => setViewMode(value)} className="mb-8">
+            <Tabs value={viewMode} onValueChange={(value: string) => setViewMode(value as "orders" | "suppliers")} className="mb-8">
               <TabsList className="grid w-full grid-cols-2">
                 <TabsTrigger value="orders" className="flex items-center space-x-2">
                   <ShoppingCart className="h-4 w-4" />
@@ -840,7 +686,7 @@ export default function SupplierManagement() {
                             <TableCell>
                               <div className="flex items-center space-x-2">
                                 <Building2 className="h-4 w-4 text-gray-400" />
-                                <span>{order.supplier}</span>
+                                <span>{order.supplierName}</span>
                               </div>
                             </TableCell>
                             <TableCell>
@@ -890,12 +736,12 @@ export default function SupplierManagement() {
                               </DropdownMenu>
                             </TableCell>
                             <TableCell>{order.items.length} items</TableCell>
-                            <TableCell className="font-medium">${order.total.toFixed(2)}</TableCell>
+                            <TableCell className="font-medium">${order.totalAmount.toFixed(2)}</TableCell>
                             <TableCell>
                               <div className="text-sm">
-                                <div>{order.orderDate.toLocaleDateString()}</div>
+                                <div>{order.orderDate}</div>
                                 <div className="text-gray-500">
-                                  {order.orderDate.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                                  {order.orderDate ? formatLastUpdated(order.orderDate) : 'N/A'}
                                 </div>
                               </div>
                             </TableCell>
@@ -1012,19 +858,19 @@ export default function SupplierManagement() {
                             <TableCell>
                               <div className="flex items-center space-x-1">
                                 <MapPin className="h-3 w-3" />
-                                <span className="text-sm">{supplier.location}</span>
+                                <span className="text-sm">{supplier.address}</span>
                               </div>
                             </TableCell>
                             <TableCell>
                               <div className="flex flex-wrap gap-1">
-                                {supplier.categories.slice(0, 2).map((category) => (
+                                {((supplier as any).categories || []).slice(0, 2).map((category: string) => (
                                   <Badge key={category} variant="outline" className="text-xs">
                                     {category}
                                   </Badge>
                                 ))}
-                                {supplier.categories.length > 2 && (
+                                {((supplier as any).categories || []).length > 2 && (
                                   <Badge variant="outline" className="text-xs">
-                                    +{supplier.categories.length - 2}
+                                    +{((supplier as any).categories || []).length - 2}
                                   </Badge>
                                 )}
                               </div>
@@ -1146,16 +992,16 @@ export default function SupplierManagement() {
                           <TableCell>
                             <div className="flex items-center space-x-2">
                               <Building2 className="h-4 w-4 text-gray-400" />
-                              <span>{order.supplier}</span>
+                              <span>{order.supplierName}</span>
                             </div>
                           </TableCell>
                           <TableCell>{order.items.length} items</TableCell>
-                          <TableCell className="font-medium">${order.total.toFixed(2)}</TableCell>
+                          <TableCell className="font-medium">${order.totalAmount.toFixed(2)}</TableCell>
                           <TableCell>
                             <div className="text-sm">
-                              <div>{order.orderDate.toLocaleDateString()}</div>
+                              <div>{order.orderDate}</div>
                               <div className="text-gray-500">
-                                {order.orderDate.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                                {order.orderDate ? formatLastUpdated(order.orderDate) : 'N/A'}
                               </div>
                             </div>
                           </TableCell>
@@ -1220,19 +1066,19 @@ export default function SupplierManagement() {
                             <TableCell>
                               <div className="flex items-center space-x-2">
                                 <Building2 className="h-4 w-4 text-gray-400" />
-                                <span>{order.supplier}</span>
+                                <span>{order.supplierName}</span>
                               </div>
                             </TableCell>
                             <TableCell>
                               <Badge className={getStatusColor(order.status)}>{getStatusLabel(order.status)}</Badge>
                             </TableCell>
                             <TableCell>{order.items.length} items</TableCell>
-                            <TableCell className="font-medium">${order.total.toFixed(2)}</TableCell>
+                            <TableCell className="font-medium">${order.totalAmount.toFixed(2)}</TableCell>
                             <TableCell>
                               <div className="text-sm">
-                                <div>{order.orderDate.toLocaleDateString()}</div>
+                                <div>{order.orderDate}</div>
                                 <div className="text-gray-500">
-                                  {order.orderDate.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                                  {order.orderDate ? formatLastUpdated(order.orderDate) : 'N/A'}
                                 </div>
                               </div>
                             </TableCell>
@@ -1245,7 +1091,7 @@ export default function SupplierManagement() {
                     <div className="flex justify-between items-center">
                       <span className="text-lg font-semibold">Total Monthly Spending:</span>
                       <span className="text-lg font-bold text-purple-600">
-                        ${currentMonthOrders.reduce((sum, order) => sum + order.total, 0).toFixed(2)}
+                        ${currentMonthOrders.reduce((sum, order) => sum + order.totalAmount, 0).toFixed(2)}
                       </span>
                     </div>
                   </div>
@@ -1270,7 +1116,7 @@ export default function SupplierManagement() {
                 {/* Orders Table */}
                 <div>
                   {(() => {
-                    const supplierOrders = orders.filter((order) => order.supplier === supplierHistoryModal.name)
+                    const supplierOrders = orders.filter((order) => order.supplierName === supplierHistoryModal.name)
                     return supplierOrders.length === 0 ? (
                       <div className="text-center py-8">
                         <History className="h-12 w-12 text-gray-400 mx-auto mb-4" />
@@ -1304,12 +1150,12 @@ export default function SupplierManagement() {
                                   <Badge className={getStatusColor(order.status)}>{getStatusLabel(order.status)}</Badge>
                                 </TableCell>
                                 <TableCell>{order.items.length} items</TableCell>
-                                <TableCell className="font-medium">${order.total.toFixed(2)}</TableCell>
+                                <TableCell className="font-medium">${order.totalAmount.toFixed(2)}</TableCell>
                                 <TableCell>
                                   <div className="text-sm">
-                                    <div>{order.orderDate.toLocaleDateString()}</div>
+                                    <div>{order.orderDate}</div>
                                     <div className="text-gray-500">
-                                      {order.orderDate.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                                      {order.orderDate ? formatLastUpdated(order.orderDate) : 'N/A'}
                                     </div>
                                   </div>
                                 </TableCell>
@@ -1357,10 +1203,10 @@ export default function SupplierManagement() {
             setPreselectedSupplier(null)
           }}
           preselectedSupplier={preselectedSupplier}
-          suppliers={suppliers}
+          suppliers={suppliers as any}
           supplierIngredients={mockSupplierIngredients}
           onOrderSuccess={handleOrderSuccess}
-          existingOrders={orders}
+          existingOrders={orders as any}
         />
 
         {/* Edit Order Modal */}
@@ -1369,7 +1215,7 @@ export default function SupplierManagement() {
             open={!!editOrderModal}
             onClose={() => setEditOrderModal(null)}
             order={editOrderModal}
-            suppliers={suppliers}
+            suppliers={suppliers as any}
             supplierIngredients={mockSupplierIngredients}
             onOrderUpdate={handleOrderUpdate}
           />
@@ -1422,7 +1268,7 @@ export default function SupplierManagement() {
               <DialogDescription>Create, edit, and delete supplier information</DialogDescription>
             </DialogHeader>
             <SuppliersManagement
-              suppliers={suppliers}
+              suppliers={suppliers as any}
               onClose={() => setSuppliersModal(false)}
               onDeleteConfirm={(supplier) => setDeleteConfirmModal(supplier)}
               onSuppliersUpdate={handleSupplierUpdate}
@@ -1445,7 +1291,7 @@ export default function SupplierManagement() {
             <div className="space-y-4">
               <div className="p-4 bg-red-50 rounded-lg">
                 <p className="font-medium text-red-800">{deleteConfirmModal?.name}</p>
-                <p className="text-sm text-red-600">{deleteConfirmModal?.location}</p>
+                <p className="text-sm text-red-600">{deleteConfirmModal?.address}</p>
               </div>
               <div className="flex space-x-2">
                 <Button variant="outline" className="flex-1 bg-transparent" onClick={() => setDeleteConfirmModal(null)}>
@@ -1476,13 +1322,13 @@ export default function SupplierManagement() {
                 <div className="grid grid-cols-2 gap-4">
                   <div>
                     <Label>Supplier</Label>
-                    <p className="font-medium">{orderDetailsModal.supplier}</p>
+                    <p className="font-medium">{orderDetailsModal.supplierName}</p>
                   </div>
                   <div>
                     <Label>Order Date & Time</Label>
                     <p>
-                      {orderDetailsModal.orderDate.toLocaleDateString()} at{" "}
-                      {orderDetailsModal.orderDate.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                      {orderDetailsModal.orderDate} at{" "}
+                      {formatLastUpdated(orderDetailsModal.orderDate)}
                     </p>
                   </div>
                   <div>
@@ -1495,7 +1341,7 @@ export default function SupplierManagement() {
                   </div>
                   <div>
                     <Label>Total</Label>
-                    <p className="font-medium text-lg">${orderDetailsModal.total.toFixed(2)}</p>
+                    <p className="font-medium text-lg">${orderDetailsModal.totalAmount.toFixed(2)}</p>
                   </div>
                 </div>
 
@@ -1589,7 +1435,7 @@ export default function SupplierManagement() {
                     <div className="mt-2">
                       <div className="flex items-center space-x-2">
                         <MapPin className="h-4 w-4 text-gray-400" />
-                        <span className="text-sm">{supplierDetailsModal.location}</span>
+                        <span className="text-sm">{supplierDetailsModal.address}</span>
                       </div>
                     </div>
                   </div>
@@ -1610,7 +1456,7 @@ export default function SupplierManagement() {
                   <Label className="text-sm font-medium text-gray-700">Order History</Label>
                   <div className="mt-2">
                     <p className="text-sm text-gray-600">
-                      Total orders placed: <span className="font-medium">{supplierDetailsModal.totalOrders}</span>
+                      Total orders placed: <span className="font-medium">{supplierDetailsModal.orderCount}</span>
                     </p>
                   </div>
                 </div>
@@ -1651,9 +1497,9 @@ export default function SupplierManagement() {
               {cancelOrderModal && (
                 <div className="p-4 bg-red-50 rounded-lg">
                   <p className="font-medium text-red-800">Order #{cancelOrderModal.id.toString().padStart(4, "0")}</p>
-                  <p className="text-sm text-red-600">{cancelOrderModal.supplier}</p>
+                  <p className="text-sm text-red-600">{cancelOrderModal.supplierName}</p>
                   <p className="text-sm text-red-600">
-                    ${cancelOrderModal.total.toFixed(2)} - {cancelOrderModal.items.length} items
+                    ${cancelOrderModal.totalAmount.toFixed(2)} - {cancelOrderModal.items.length} items
                   </p>
                 </div>
               )}
@@ -1758,11 +1604,14 @@ function CreateOrderModal({
 
     const newOrder: Order = {
       id: getNextOrderId(),
-      supplier: selectedSupplier.name,
-      status: orderType,
+      supplierId: selectedSupplier.id,
+      supplierName: selectedSupplier.name,
+      orderDate: new Date().toISOString(),
+      status: "waiting_to_be_placed",
+      totalAmount: getTotalCost(),
+      formattedTotal: `$${getTotalCost().toFixed(2)}`,
+      itemCount: orderItems.length,
       items: orderItems,
-      total: getTotalCost(),
-      orderDate: new Date(),
       notes: notes || undefined,
     }
 
@@ -1809,7 +1658,7 @@ function CreateOrderModal({
           {/* Order Type Selection */}
           <div>
             <Label>Order Type</Label>
-            <RadioGroup value={orderType} onValueChange={setOrderType} className="mt-2">
+            <RadioGroup value={orderType} onValueChange={(value: string) => setOrderType(value as "waiting_to_be_placed" | "scheduled_order")} className="mt-2">
               <div className="flex items-center space-x-2">
                 <RadioGroupItem value="waiting_to_be_placed" id="waiting" />
                 <Label htmlFor="waiting">Waiting to be Placed - Plan this order for later</Label>
@@ -1974,7 +1823,7 @@ function EditOrderModal({
   // Initialize form with order data
   React.useEffect(() => {
     if (open && order) {
-      const supplier = suppliers.find((s) => s.name === order.supplier)
+      const supplier = suppliers.find((s) => s.name === order.supplierName)
       setSelectedSupplier(supplier || null)
       setOrderItems([...order.items])
       setNotes(order.notes || "")
@@ -2027,10 +1876,13 @@ function EditOrderModal({
 
     const updatedOrder: Order = {
       ...order,
-      supplier: selectedSupplier.name,
+      supplierId: selectedSupplier.id,
+      supplierName: selectedSupplier.name,
       status: orderType,
+      totalAmount: getTotalCost(),
+      formattedTotal: `$${getTotalCost().toFixed(2)}`,
+      itemCount: orderItems.length,
       items: orderItems,
-      total: getTotalCost(),
       notes: notes || undefined,
     }
 
@@ -2244,7 +2096,7 @@ function SuppliersManagement({
     name: "",
     email: "",
     phone: "",
-    location: "",
+    address: "",
     categories: [] as string[],
   })
 
@@ -2275,9 +2127,11 @@ function SuppliersManagement({
       )
       setEditingSupplier(null)
     } else {
-      const newSupplier: Supplier = {
+      const newSupplier = {
         id: Math.max(...localSuppliers.map((s) => s.id), 0) + 1,
-        totalOrders: 0,
+        totalSpent: 0,
+        orderCount: 0,
+        lastOrderDate: undefined,
         ...formData,
       }
       updatedSuppliers = [...localSuppliers, newSupplier]
@@ -2294,7 +2148,7 @@ function SuppliersManagement({
       name: "",
       email: "",
       phone: "",
-      location: "",
+      address: "",
       categories: [],
     })
   }
@@ -2305,7 +2159,7 @@ function SuppliersManagement({
       name: supplier.name,
       email: supplier.email || "",
       phone: supplier.phone || "",
-      location: supplier.location,
+      address: supplier.address || "",
       categories: supplier.categories || [],
     })
   }
@@ -2378,19 +2232,19 @@ function SuppliersManagement({
                 <TableCell>
                   <div className="flex items-center space-x-1">
                     <MapPin className="h-3 w-3" />
-                    <span className="text-sm">{supplier.location}</span>
+                    <span className="text-sm">{supplier.address}</span>
                   </div>
                 </TableCell>
                 <TableCell>
                   <div className="flex flex-wrap gap-1">
-                    {supplier.categories.slice(0, 2).map((category) => (
+                    {((supplier as any).categories || []).slice(0, 2).map((category: string) => (
                       <Badge key={category} variant="outline" className="text-xs">
                         {category}
                       </Badge>
                     ))}
-                    {supplier.categories.length > 2 && (
+                    {((supplier as any).categories || []).length > 2 && (
                       <Badge variant="outline" className="text-xs">
-                        +{supplier.categories.length - 2}
+                        +{((supplier as any).categories || []).length - 2}
                       </Badge>
                     )}
                   </div>
@@ -2463,8 +2317,8 @@ function SuppliersManagement({
                 <Label htmlFor="location">Location</Label>
                 <Input
                   id="location"
-                  value={formData.location}
-                  onChange={(e) => setFormData({ ...formData, location: e.target.value })}
+                  value={formData.address}
+                  onChange={(e) => setFormData({ ...formData, address: e.target.value })}
                   placeholder="City, State"
                 />
               </div>
@@ -2498,4 +2352,59 @@ function SuppliersManagement({
       </Dialog>
     </div>
   )
+}
+
+// New wrapper component with enhanced onboarding logic
+export default function SupplierManagement() {
+  const router = useRouter();
+  const [hasCompletedOnboarding, setHasCompletedOnboarding] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
+
+  // Get data for onboarding checks
+  const {
+    suppliersList,
+    loading: suppliersLoading,
+  } = useSupplierManagement(1);
+
+  const {
+    ingredientsList,
+    componentsList,
+    loading: inventoryLoading,
+  } = useLocationInventory(1);
+
+  useEffect(() => {
+    // Check if user has completed onboarding
+    const onboardingCompleted = localStorage.getItem('zorgo_onboarding_completed');
+    
+    // If onboarding was never completed, redirect
+    if (!onboardingCompleted) {
+      router.push('/onboarding');
+      return;
+    }
+    
+    // If onboarding was completed, always allow access
+    // Don't clear the flag even if data is temporarily empty during loading
+    setHasCompletedOnboarding(true);
+    setIsLoading(false);
+  }, [router]);
+
+  // Show loading if still checking or data is loading
+  if (isLoading || suppliersLoading || inventoryLoading) {
+    return (
+      <Sidebar>
+        <div className="p-4 flex items-center justify-center min-h-screen">
+          <div className="text-center">
+            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-purple-600 mx-auto mb-4"></div>
+            <p className="text-gray-600">Loading suppliers...</p>
+          </div>
+        </div>
+    </Sidebar>
+  );
+  }
+
+  if (!hasCompletedOnboarding) {
+    return null; // Will redirect to onboarding
+  }
+
+  return <SupplierManagementComponent />;
 }

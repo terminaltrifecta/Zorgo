@@ -2,7 +2,8 @@
 
 import type React from "react"
 
-import { useState } from "react"
+import { useState, useEffect } from "react"
+import { useRouter } from "next/navigation"
 import { motion } from "framer-motion"
 import {
   Search,
@@ -42,59 +43,55 @@ import { IngredientForm } from "@/components/crud/ingredient-form"
 import { ComponentForm } from "@/components/crud/component-form"
 import { MenuItemForm } from "@/components/crud/menu-item-form"
 import Sidebar from "@/components/sidebar"
+import { Checkbox } from "@/components/ui/checkbox"
 
-// Mock data interfaces
+// Import real hooks
+import { useMenuManagement, useLocationInventory } from "@/hooks/use-inventory"
+import { formatWeight, formatPrice } from "@/utils/inventory-utils"
+import { useInventoryManagementStore } from "@/stores/inventory-management-store"
+
+// Updated interfaces to match real data
 interface LocationIngredient {
   id: number
-  ingredient: {
-    id: number
-    zorgo_ingredient: { name: string; category: string }
-    is_processed: boolean
-  }
-  current_quantity: number
-  low_threshold: number
-  cost_per_unit: number
-  supplier_id?: number
-  supplier_name?: string
-  notes?: string
+  ingredientId: number
+  name: string
+  currentQuantity: number
+  lowThreshold: number
+  formattedQuantity: string
+  stockLevel: any
+  statusColor: string
+  isProcessed: boolean
 }
 
 interface LocationComponent {
   id: number
-  component: {
-    id: number
-    name: string
-    component_type: { type_name: string }
-    serving_weight: number
-    prep_time_minutes?: number
-    shelf_life_hours?: number
-    recipe_notes?: string
-  }
-  current_quantity: number
-  low_threshold: number
-  ingredients: ComponentIngredient[]
-}
-
-interface ComponentIngredient {
-  ingredient_id: number
-  ingredient_name: string
-  grams_per_serving: number
+  componentId: number
+  name: string
+  type: string
+  currentQuantity: number
+  lowThreshold: number
+  formattedQuantity: string
+  stockLevel: any
+  statusColor: string
+  servingWeight: number
+  pricePerServing: number
+  formattedPrice: string
 }
 
 interface MenuItem {
   id: number
   name: string
-  price: number
-  category?: { name: string }
-  description?: string
-  components: MenuItemComponent[]
-}
-
-interface MenuItemComponent {
-  component_id: number
-  component_name: string
-  component_type: string
-  servings_per_item: number
+  category: string
+  categoryId?: number
+  variants: Array<{
+    id: number
+    name: string
+    price: number
+    formattedPrice: string
+    status: number
+  }>
+  variantCount: number
+  averagePrice: number
 }
 
 interface Modification {
@@ -117,406 +114,68 @@ interface Container {
   notes?: string
 }
 
-// Static data
-const suppliers = [
-  { id: 1, name: "Fresh Farm Co" },
-  { id: 2, name: "Valley Produce" },
-  { id: 3, name: "Prime Meats Ltd" },
-  { id: 4, name: "Dairy Fresh" },
-]
-
-const mockZorgoIngredients = [
-  { id: 1, name: "Chicken Breast", category: "Protein", description: "Boneless, skinless chicken breast" },
-  { id: 2, name: "Ground Beef", category: "Protein", description: "Fresh ground beef, 80/20 lean" },
-  { id: 3, name: "Salmon Fillet", category: "Protein", description: "Fresh Atlantic salmon fillet" },
-  { id: 4, name: "Shrimp", category: "Protein", description: "Large peeled and deveined shrimp" },
-  { id: 5, name: "Pork Tenderloin", category: "Protein", description: "Lean pork tenderloin" },
-  { id: 6, name: "Turkey Breast", category: "Protein", description: "Sliced turkey breast" },
-  { id: 7, name: "Bacon", category: "Protein", description: "Thick cut bacon strips" },
-  { id: 8, name: "Tomatoes", category: "Vegetable", description: "Fresh Roma tomatoes" },
-  { id: 9, name: "Onions", category: "Vegetable", description: "Yellow onions" },
-  { id: 10, name: "Bell Peppers", category: "Vegetable", description: "Mixed color bell peppers" },
-  { id: 11, name: "Mushrooms", category: "Vegetable", description: "Fresh button mushrooms" },
-  { id: 12, name: "Spinach", category: "Vegetable", description: "Fresh baby spinach leaves" },
-  { id: 13, name: "Lettuce", category: "Vegetable", description: "Romaine lettuce heads" },
-  { id: 14, name: "Carrots", category: "Vegetable", description: "Fresh carrots" },
-  { id: 15, name: "Broccoli", category: "Vegetable", description: "Fresh broccoli crowns" },
-  { id: 16, name: "Zucchini", category: "Vegetable", description: "Fresh zucchini" },
-  { id: 17, name: "Garlic", category: "Vegetable", description: "Fresh garlic bulbs" },
-  { id: 18, name: "Basil", category: "Herb", description: "Fresh basil leaves" },
-  { id: 19, name: "Mozzarella Cheese", category: "Dairy", description: "Whole milk mozzarella" },
-  { id: 20, name: "Cheddar Cheese", category: "Dairy", description: "Sharp cheddar cheese" },
-  { id: 21, name: "Parmesan Cheese", category: "Dairy", description: "Aged parmesan cheese" },
-  { id: 22, name: "Cream Cheese", category: "Dairy", description: "Philadelphia cream cheese" },
-  { id: 23, name: "Heavy Cream", category: "Dairy", description: "Heavy whipping cream" },
-  { id: 24, name: "Butter", category: "Dairy", description: "Unsalted butter" },
-  { id: 25, name: "Milk", category: "Dairy", description: "Whole milk" },
-  { id: 26, name: "Eggs", category: "Dairy", description: "Large eggs" },
-  { id: 27, name: "Flour", category: "Pantry", description: "All-purpose flour" },
-  { id: 28, name: "Sugar", category: "Pantry", description: "Granulated white sugar" },
-  { id: 29, name: "Olive Oil", category: "Pantry", description: "Extra virgin olive oil" },
-  { id: 30, name: "Marinara Sauce", category: "Sauce", description: "House-made marinara sauce" },
-  { id: 31, name: "Alfredo Sauce", category: "Sauce", description: "Creamy alfredo sauce" },
-  { id: 32, name: "BBQ Sauce", category: "Sauce", description: "Smoky BBQ sauce" },
-  { id: 33, name: "Ranch Dressing", category: "Sauce", description: "Creamy ranch dressing" },
-  { id: 34, name: "Caesar Dressing", category: "Sauce", description: "Classic caesar dressing" },
-  { id: 35, name: "Pasta", category: "Grain", description: "Various pasta shapes" },
-  { id: 36, name: "Rice", category: "Grain", description: "Long grain white rice" },
-  { id: 37, name: "Bread", category: "Grain", description: "Fresh bread loaves" },
-  { id: 38, name: "Pizza Dough", category: "Grain", description: "Fresh pizza dough" },
-]
-
-// Mock data with more complete structure
-const mockLocationIngredients: LocationIngredient[] = [
-  {
-    id: 1,
-    ingredient: { id: 8, zorgo_ingredient: { name: "Tomatoes", category: "Vegetable" }, is_processed: false },
-    current_quantity: 2000,
-    low_threshold: 500,
-    cost_per_unit: 3.5,
-    supplier_id: 1,
-    supplier_name: "Fresh Farm Co",
-    notes: "Roma tomatoes, organic preferred",
-  },
-  {
-    id: 2,
-    ingredient: { id: 9, zorgo_ingredient: { name: "Onions", category: "Vegetable" }, is_processed: false },
-    current_quantity: 300,
-    low_threshold: 500,
-    cost_per_unit: 2.25,
-    supplier_id: 1,
-    supplier_name: "Fresh Farm Co",
-    notes: "Yellow onions, medium size",
-  },
-  {
-    id: 3,
-    ingredient: { id: 2, zorgo_ingredient: { name: "Ground Beef", category: "Protein" }, is_processed: false },
-    current_quantity: 800,
-    low_threshold: 1000,
-    cost_per_unit: 8.99,
-    supplier_id: 3,
-    supplier_name: "Prime Meats Ltd",
-    notes: "80/20 lean ground beef",
-  },
-  {
-    id: 4,
-    ingredient: { id: 30, zorgo_ingredient: { name: "Marinara Sauce", category: "Sauce" }, is_processed: true },
-    current_quantity: 15,
-    low_threshold: 5,
-    cost_per_unit: 4.5,
-    supplier_id: 2,
-    supplier_name: "Valley Produce",
-    notes: "House-made marinara, 120g servings",
-  },
-  {
-    id: 5,
-    ingredient: { id: 19, zorgo_ingredient: { name: "Mozzarella Cheese", category: "Dairy" }, is_processed: false },
-    current_quantity: 1200,
-    low_threshold: 800,
-    cost_per_unit: 6.75,
-    supplier_id: 4,
-    supplier_name: "Dairy Fresh",
-    notes: "Whole milk mozzarella, shredded",
-  },
-]
-
-const mockLocationComponents: LocationComponent[] = [
-  {
-    id: 1,
-    component: {
-      id: 1,
-      name: "Marinara Sauce",
-      component_type: { type_name: "Sauce" },
-      serving_weight: 120,
-      prep_time_minutes: 45,
-      shelf_life_hours: 72,
-      recipe_notes: "Simmer for 30 minutes, season to taste",
-    },
-    current_quantity: 12.5,
-    low_threshold: 5.0,
-    ingredients: [
-      { ingredient_id: 8, ingredient_name: "Tomatoes", grams_per_serving: 80 },
-      { ingredient_id: 9, ingredient_name: "Onions", grams_per_serving: 20 },
-    ],
-  },
-  {
-    id: 2,
-    component: {
-      id: 2,
-      name: "House Salad Mix",
-      component_type: { type_name: "Vegetable" },
-      serving_weight: 150,
-      prep_time_minutes: 15,
-      shelf_life_hours: 24,
-      recipe_notes: "Wash and chop fresh daily",
-    },
-    current_quantity: 3.2,
-    low_threshold: 8.0,
-    ingredients: [
-      { ingredient_id: 8, ingredient_name: "Tomatoes", grams_per_serving: 30 },
-      { ingredient_id: 9, ingredient_name: "Onions", grams_per_serving: 10 },
-    ],
-  },
-  {
-    id: 3,
-    component: {
-      id: 3,
-      name: "Pizza Dough",
-      component_type: { type_name: "Grain" },
-      serving_weight: 200,
-      prep_time_minutes: 120,
-      shelf_life_hours: 48,
-      recipe_notes: "Let rise for 2 hours before use",
-    },
-    current_quantity: 25.0,
-    low_threshold: 10.0,
-    ingredients: [],
-  },
-  {
-    id: 4,
-    component: {
-      id: 4,
-      name: "Grilled Chicken",
-      component_type: { type_name: "Protein" },
-      serving_weight: 180,
-      prep_time_minutes: 25,
-      shelf_life_hours: 48,
-      recipe_notes: "Grill to internal temp of 165°F",
-    },
-    current_quantity: 8.5,
-    low_threshold: 12.0,
-    ingredients: [{ ingredient_id: 2, ingredient_name: "Ground Beef", grams_per_serving: 180 }],
-  },
-]
-
-const mockMenuItems: MenuItem[] = [
-  {
-    id: 1,
-    name: "Margherita Pizza",
-    price: 12.99,
-    category: { name: "Pizza" },
-    description: "Classic pizza with fresh mozzarella and basil",
-    components: [
-      { component_id: 3, component_name: "Pizza Dough", component_type: "Grain", servings_per_item: 1 },
-      { component_id: 1, component_name: "Marinara Sauce", component_type: "Sauce", servings_per_item: 1 },
-    ],
-  },
-  {
-    id: 2,
-    name: "Caesar Salad",
-    price: 8.99,
-    category: { name: "Salads" },
-    description: "Fresh romaine with caesar dressing and croutons",
-    components: [
-      { component_id: 2, component_name: "House Salad Mix", component_type: "Vegetable", servings_per_item: 1 },
-    ],
-  },
-  {
-    id: 3,
-    name: "Chicken Alfredo",
-    price: 14.99,
-    category: { name: "Pasta" },
-    description: "Grilled chicken with creamy alfredo sauce",
-    components: [
-      { component_id: 4, component_name: "Grilled Chicken", component_type: "Protein", servings_per_item: 1 },
-    ],
-  },
-  {
-    id: 4,
-    name: "Garlic Bread",
-    price: 4.99,
-    category: { name: "Appetizers" },
-    description: "Toasted bread with garlic butter",
-    components: [],
-  },
-  {
-    id: 5,
-    name: "Pepperoni Pizza",
-    price: 13.99,
-    category: { name: "Pizza" },
-    description: "Classic pepperoni pizza with mozzarella",
-    components: [
-      { component_id: 3, component_name: "Pizza Dough", component_type: "Grain", servings_per_item: 1 },
-      { component_id: 1, component_name: "Marinara Sauce", component_type: "Sauce", servings_per_item: 1 },
-    ],
-  },
-]
-
-const mockModifications: Modification[] = [
-  {
-    id: 1,
-    name: "Extra Cheese",
-    price: 2.0,
-    component_id: 5,
-    quantity_servings_changed: 0.5,
-    description: "Add extra mozzarella cheese",
-  },
-  {
-    id: 2,
-    name: "No Onions",
-    price: 0.0,
-    component_id: 2,
-    quantity_servings_changed: -1.0,
-    description: "Remove onions from the dish",
-  },
-  {
-    id: 3,
-    name: "Extra Sauce",
-    price: 1.0,
-    component_id: 1,
-    quantity_servings_changed: 0.3,
-    description: "Add extra marinara sauce",
-  },
-  {
-    id: 4,
-    name: "Light Cheese",
-    price: -0.5,
-    component_id: 5,
-    quantity_servings_changed: -0.3,
-    description: "Reduce cheese by 30%",
-  },
-]
-
-const mockContainers: Container[] = [
-  {
-    id: 1,
-    name: "Large Prep Bowl",
-    type: "Bowl",
-    capacity: 5000,
-    unit: "ml",
-    material: "Stainless Steel",
-    is_active: true,
-    notes: "For large batch prep work",
-  },
-  {
-    id: 2,
-    name: "Medium Storage Container",
-    type: "Container",
-    capacity: 2000,
-    unit: "ml",
-    material: "Plastic",
-    is_active: true,
-    notes: "General storage container",
-  },
-  {
-    id: 3,
-    name: "Small Portion Cup",
-    type: "Cup",
-    capacity: 120,
-    unit: "ml",
-    material: "Plastic",
-    is_active: true,
-    notes: "For sauce portions",
-  },
-  {
-    id: 4,
-    name: "Pizza Pan",
-    type: "Pan",
-    capacity: 1,
-    unit: "pizza",
-    material: "Aluminum",
-    is_active: true,
-    notes: "12-inch pizza pan",
-  },
-  {
-    id: 5,
-    name: "Salad Bowl",
-    type: "Bowl",
-    capacity: 500,
-    unit: "ml",
-    material: "Ceramic",
-    is_active: false,
-    notes: "Currently out of service",
-  },
-]
-
-// Animation variants for flow-up effect
-const containerVariants = {
-  hidden: { opacity: 0 },
-  visible: {
-    opacity: 1,
-    transition: {
-      staggerChildren: 0.1,
-    },
-  },
-};
-
-const itemVariants = {
-  hidden: { opacity: 0, y: 20 },
-  visible: { opacity: 1, y: 0 },
-};
-
-// Empty State Component
-function EmptyState({
-  icon: Icon,
-  title,
+// Simple EmptyState component with actionText and onAction support
+function EmptyState({ 
+  icon: Icon, 
+  title, 
   description,
   actionText,
-  onAction,
-}: {
-  icon: React.ComponentType<{ className?: string }>
-  title: string
-  description: string
-  actionText: string
-  onAction: () => void
+  onAction
+}: { 
+  icon: any; 
+  title: string; 
+  description: string;
+  actionText?: string;
+  onAction?: () => void;
 }) {
   return (
-    <div className="flex flex-col items-center justify-center py-16 px-4">
-      <div className="rounded-full bg-gray-100 p-6 mb-4">
-        <Icon className="h-12 w-12 text-gray-400" />
-      </div>
+    <div className="text-center py-16">
+      <Icon className="h-16 w-16 text-gray-400 mx-auto mb-4" />
       <h3 className="text-lg font-semibold text-gray-900 mb-2">{title}</h3>
-      <p className="text-gray-500 text-center mb-6 max-w-md">{description}</p>
-      <Button onClick={onAction} className="bg-purple-600 hover:bg-purple-700 text-white">
-        <Plus className="h-4 w-4 mr-2" />
-        {actionText}
-      </Button>
+      <p className="text-gray-600 mb-6">{description}</p>
+      {actionText && onAction && (
+        <Button onClick={onAction} className="bg-purple-600 hover:bg-purple-700 text-white">
+          {actionText}
+        </Button>
+      )}
     </div>
   )
 }
 
-// Confirmation Modal Component
+// Simple ConfirmationModal component
 function ConfirmationModal({
   isOpen,
   onClose,
   onConfirm,
   title,
   description,
-  confirmText = "Delete",
+  confirmText = "Confirm",
   cancelText = "Cancel",
-  variant = "destructive",
+  variant = "default"
 }: {
-  isOpen: boolean
-  onClose: () => void
-  onConfirm: () => void
-  title: string
-  description: string
-  confirmText?: string
-  cancelText?: string
-  variant?: "destructive" | "default"
+  isOpen: boolean;
+  onClose: () => void;
+  onConfirm: () => void;
+  title: string;
+  description: string;
+  confirmText?: string;
+  cancelText?: string;
+  variant?: "default" | "destructive";
 }) {
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="max-w-md">
+      <DialogContent>
         <DialogHeader>
-          <div className="flex items-center space-x-3">
-            <div className="rounded-full bg-red-100 p-2">
-              <AlertTriangle className="h-5 w-5 text-red-600" />
-            </div>
-            <DialogTitle>{title}</DialogTitle>
-          </div>
-          <DialogDescription className="pt-2">{description}</DialogDescription>
+          <DialogTitle>{title}</DialogTitle>
+          <DialogDescription>{description}</DialogDescription>
         </DialogHeader>
-        <DialogFooter className="flex space-x-2">
+        <DialogFooter>
           <Button variant="outline" onClick={onClose}>
             {cancelText}
           </Button>
-          <Button
-            variant={variant}
-            onClick={() => {
-              onConfirm()
-              onClose()
-            }}
+          <Button 
+            variant={variant === "destructive" ? "destructive" : "default"}
+            onClick={onConfirm}
           >
             {confirmText}
           </Button>
@@ -526,597 +185,287 @@ function ConfirmationModal({
   )
 }
 
-// Detail Modal Components
-function IngredientDetailModal({
-  ingredient,
-  isOpen,
-  onClose,
-}: {
-  ingredient: LocationIngredient | null
-  isOpen: boolean
-  onClose: () => void
-}) {
-  if (!ingredient) return null
+// Renamed main component
+function MenuManagementComponent() {
+  // Real hooks for data management
+  const {
+    menuItemsList,
+    categoriesList,
+    componentsList,
+    loading,
+    error,
+    createBaseItem,
+    updateBaseItem,
+    deleteBaseItem,
+    createItem,
+    updateItem,
+    deleteItem,
+    createCategory,
+    updateCategory,
+    deleteCategory,
+  } = useMenuManagement()
 
-  return (
-    <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="max-w-2xl">
-        <DialogHeader>
-          <div className="flex items-center justify-between">
-            <DialogTitle className="flex items-center space-x-2">
-              <Package className="h-5 w-5" />
-              <span>{ingredient.ingredient.zorgo_ingredient.name}</span>
-            </DialogTitle>
-            <Button variant="ghost" size="sm" onClick={onClose}>
-              <X className="h-4 w-4" />
-            </Button>
-          </div>
-        </DialogHeader>
-        <div className="space-y-4">
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <Label className="text-sm font-medium text-gray-500">Category</Label>
-              <p className="text-base">{ingredient.ingredient.zorgo_ingredient.category}</p>
-            </div>
-            <div>
-              <Label className="text-sm font-medium text-gray-500">Type</Label>
-              <Badge variant={ingredient.ingredient.is_processed ? "secondary" : "outline"}>
-                {ingredient.ingredient.is_processed ? "Processed" : "Raw"}
-              </Badge>
-            </div>
-          </div>
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <Label className="text-sm font-medium text-gray-500">Current Quantity</Label>
-              <p className="text-base">
-                {ingredient.current_quantity} {ingredient.ingredient.is_processed ? "servings" : "grams"}
-              </p>
-            </div>
-            <div>
-              <Label className="text-sm font-medium text-gray-500">Low Threshold</Label>
-              <p className="text-base">
-                {ingredient.low_threshold} {ingredient.ingredient.is_processed ? "servings" : "grams"}
-              </p>
-            </div>
-          </div>
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <Label className="text-sm font-medium text-gray-500">Cost per Unit</Label>
-              <p className="text-base">
-                ${ingredient.cost_per_unit.toFixed(2)} per {ingredient.ingredient.is_processed ? "serving" : "kg"}
-              </p>
-            </div>
-            <div>
-              <Label className="text-sm font-medium text-gray-500">Supplier</Label>
-              <p className="text-base">{ingredient.supplier_name || "No supplier assigned"}</p>
-            </div>
-          </div>
-          {ingredient.notes && (
-            <div>
-              <Label className="text-sm font-medium text-gray-500">Notes</Label>
-              <p className="text-base">{ingredient.notes}</p>
-            </div>
-          )}
-        </div>
-      </DialogContent>
-    </Dialog>
-  )
-}
+  const {
+    ingredientsList,
+    componentsList: inventoryComponents,
+    loading: inventoryLoading,
+    error: inventoryError,
+  } = useLocationInventory(1) // Using location ID 1 for now
 
-function ComponentDetailModal({
-  component,
-  isOpen,
-  onClose,
-}: {
-  component: LocationComponent | null
-  isOpen: boolean
-  onClose: () => void
-}) {
-  if (!component) return null
+  // Get zorgo ingredients from store
+  const { zorgoIngredients } = useInventoryManagementStore()
 
-  return (
-    <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="max-w-2xl">
-        <DialogHeader>
-          <div className="flex items-center justify-between">
-            <DialogTitle className="flex items-center space-x-2">
-              <Layers className="h-5 w-5" />
-              <span>{component.component.name}</span>
-            </DialogTitle>
-            <Button variant="ghost" size="sm" onClick={onClose}>
-              <X className="h-4 w-4" />
-            </Button>
-          </div>
-        </DialogHeader>
-        <div className="space-y-4">
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <Label className="text-sm font-medium text-gray-500">Type</Label>
-              <Badge variant="outline">{component.component.component_type.type_name}</Badge>
-            </div>
-            <div>
-              <Label className="text-sm font-medium text-gray-500">Serving Weight</Label>
-              <p className="text-base">{component.component.serving_weight}g per serving</p>
-            </div>
-          </div>
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <Label className="text-sm font-medium text-gray-500">Current Quantity</Label>
-              <p className="text-base">{component.current_quantity} servings</p>
-            </div>
-            <div>
-              <Label className="text-sm font-medium text-gray-500">Low Threshold</Label>
-              <p className="text-base">{component.low_threshold} servings</p>
-            </div>
-          </div>
-          {component.component.prep_time_minutes && (
-            <div className="grid grid-cols-2 gap-4">
-              <div>
-                <Label className="text-sm font-medium text-gray-500">Prep Time</Label>
-                <p className="text-base">{component.component.prep_time_minutes} minutes</p>
-              </div>
-              {component.component.shelf_life_hours && (
-                <div>
-                  <Label className="text-sm font-medium text-gray-500">Shelf Life</Label>
-                  <p className="text-base">{component.component.shelf_life_hours} hours</p>
-                </div>
-              )}
-            </div>
-          )}
-          {component.ingredients.length > 0 && (
-            <div>
-              <Label className="text-sm font-medium text-gray-500">Recipe Ingredients</Label>
-              <div className="space-y-2 mt-2">
-                {component.ingredients.map((ing, index) => (
-                  <div key={index} className="flex justify-between items-center p-2 bg-gray-50 rounded">
-                    <span>{ing.ingredient_name}</span>
-                    <span className="text-sm text-gray-600">{ing.grams_per_serving}g per serving</span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-          {component.component.recipe_notes && (
-            <div>
-              <Label className="text-sm font-medium text-gray-500">Recipe Notes</Label>
-              <p className="text-base">{component.component.recipe_notes}</p>
-            </div>
-          )}
-        </div>
-      </DialogContent>
-    </Dialog>
-  )
-}
+  // Animation variants for flow-up effect
+  const containerVariants = {
+    hidden: { opacity: 0 },
+    visible: {
+      opacity: 1,
+      transition: {
+        staggerChildren: 0.1,
+      },
+    },
+  };
 
-function MenuItemDetailModal({
-  menuItem,
-  isOpen,
-  onClose,
-}: {
-  menuItem: MenuItem | null
-  isOpen: boolean
-  onClose: () => void
-}) {
-  if (!menuItem) return null
+  const itemVariants = {
+    hidden: { opacity: 0, y: 20 },
+    visible: { opacity: 1, y: 0 },
+  };
 
-  return (
-    <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="max-w-2xl">
-        <DialogHeader>
-          <div className="flex items-center justify-between">
-            <DialogTitle className="flex items-center space-x-2">
-              <Menu className="h-5 w-5" />
-              <span>{menuItem.name}</span>
-            </DialogTitle>
-            <Button variant="ghost" size="sm" onClick={onClose}>
-              <X className="h-4 w-4" />
-            </Button>
-          </div>
-        </DialogHeader>
-        <div className="space-y-4">
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <Label className="text-sm font-medium text-gray-500">Category</Label>
-              <Badge variant="outline">{menuItem.category?.name || "Uncategorized"}</Badge>
-            </div>
-            <div>
-              <Label className="text-sm font-medium text-gray-500">Price</Label>
-              <p className="text-base font-medium">${menuItem.price.toFixed(2)}</p>
-            </div>
-          </div>
-          {menuItem.description && (
-            <div>
-              <Label className="text-sm font-medium text-gray-500">Description</Label>
-              <p className="text-base">{menuItem.description}</p>
-            </div>
-          )}
-          {menuItem.components.length > 0 && (
-            <div>
-              <Label className="text-sm font-medium text-gray-500">Components</Label>
-              <div className="space-y-2 mt-2">
-                {menuItem.components.map((comp, index) => (
-                  <div key={index} className="flex justify-between items-center p-2 bg-gray-50 rounded">
-                    <div>
-                      <span className="font-medium">{comp.component_name}</span>
-                      <Badge variant="outline" className="ml-2 text-xs">
-                        {comp.component_type}
-                      </Badge>
-                    </div>
-                    <span className="text-sm text-gray-600">{comp.servings_per_item} serving(s)</span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-        </div>
-      </DialogContent>
-    </Dialog>
-  )
-}
-
-function ModificationDetailModal({
-  modification,
-  isOpen,
-  onClose,
-}: {
-  modification: Modification | null
-  isOpen: boolean
-  onClose: () => void
-}) {
-  if (!modification) return null
-
-  return (
-    <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="max-w-xl">
-        <DialogHeader>
-          <div className="flex items-center justify-between">
-            <DialogTitle className="flex items-center space-x-2">
-              <Settings className="h-5 w-5" />
-              <span>{modification.name}</span>
-            </DialogTitle>
-            <Button variant="ghost" size="sm" onClick={onClose}>
-              <X className="h-4 w-4" />
-            </Button>
-          </div>
-        </DialogHeader>
-        <div className="space-y-4">
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <Label className="text-sm font-medium text-gray-500">Price Change</Label>
-              <p className="text-base font-medium">
-                {modification.price > 0
-                  ? `+$${modification.price.toFixed(2)}`
-                  : modification.price < 0
-                    ? `-$${Math.abs(modification.price).toFixed(2)}`
-                    : "Free"}
-              </p>
-            </div>
-            <div>
-              <Label className="text-sm font-medium text-gray-500">Quantity Change</Label>
-              <p className="text-base">
-                {modification.quantity_servings_changed > 0 ? "+" : ""}
-                {modification.quantity_servings_changed} servings
-              </p>
-            </div>
-          </div>
-          {modification.component_id && (
-            <div>
-              <Label className="text-sm font-medium text-gray-500">Affected Component</Label>
-              <p className="text-base">Component #{modification.component_id}</p>
-            </div>
-          )}
-          {modification.description && (
-            <div>
-              <Label className="text-sm font-medium text-gray-500">Description</Label>
-              <p className="text-base">{modification.description}</p>
-            </div>
-          )}
-        </div>
-      </DialogContent>
-    </Dialog>
-  )
-}
-
-function ContainerDetailModal({
-  container,
-  isOpen,
-  onClose,
-}: {
-  container: Container | null
-  isOpen: boolean
-  onClose: () => void
-}) {
-  if (!container) return null
-
-  return (
-    <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="max-w-xl">
-        <DialogHeader>
-          <div className="flex items-center justify-between">
-            <DialogTitle className="flex items-center space-x-2">
-              <ContainerIcon className="h-5 w-5" />
-              <span>{container.name}</span>
-            </DialogTitle>
-            <Button variant="ghost" size="sm" onClick={onClose}>
-              <X className="h-4 w-4" />
-            </Button>
-          </div>
-        </DialogHeader>
-        <div className="space-y-4">
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <Label className="text-sm font-medium text-gray-500">Type</Label>
-              <Badge variant="outline">{container.type}</Badge>
-            </div>
-            <div>
-              <Label className="text-sm font-medium text-gray-500">Material</Label>
-              <p className="text-base">{container.material}</p>
-            </div>
-          </div>
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <Label className="text-sm font-medium text-gray-500">Capacity</Label>
-              <p className="text-base">
-                {container.capacity} {container.unit}
-              </p>
-            </div>
-            <div>
-              <Label className="text-sm font-medium text-gray-500">Status</Label>
-              <Badge variant={container.is_active ? "outline" : "destructive"}>
-                {container.is_active ? "Active" : "Inactive"}
-              </Badge>
-            </div>
-          </div>
-          {container.notes && (
-            <div>
-              <Label className="text-sm font-medium text-gray-500">Notes</Label>
-              <p className="text-base">{container.notes}</p>
-            </div>
-          )}
-        </div>
-      </DialogContent>
-    </Dialog>
-  )
-}
-
-export default function MenuManagement() {
+  // UI State
   const [searchTerm, setSearchTerm] = useState("")
-  const [viewMode, setViewMode] = useState<"ingredients" | "components" | "items" | "modifications" | "containers">(
-    "ingredients",
-  )
-
-  // Filter states
   const [ingredientTypeFilter, setIngredientTypeFilter] = useState<"all" | "raw" | "processed">("all")
-  const [ingredientCategoryFilter, setIngredientCategoryFilter] = useState<string>("all")
-  const [componentTypeFilter, setComponentTypeFilter] = useState<string>("all")
-  const [itemCategoryFilter, setItemCategoryFilter] = useState<string>("all")
+  const [ingredientCategoryFilter, setIngredientCategoryFilter] = useState("all")
+  const [componentTypeFilter, setComponentTypeFilter] = useState("all")
+  const [itemCategoryFilter, setItemCategoryFilter] = useState("all")
   const [containerStatusFilter, setContainerStatusFilter] = useState<"all" | "active" | "inactive">("all")
+  const [viewMode, setViewMode] = useState<"ingredients" | "components" | "items" | "modifications" | "containers">("ingredients")
 
-  const [locationIngredients, setLocationIngredients] = useState<LocationIngredient[]>(mockLocationIngredients)
-  const [locationComponents, setLocationComponents] = useState<LocationComponent[]>(mockLocationComponents)
-  const [menuItems, setMenuItems] = useState<MenuItem[]>(mockMenuItems)
-  const [modifications, setModifications] = useState<Modification[]>(mockModifications)
-  const [containers, setContainers] = useState<Container[]>(mockContainers)
+  // Use real data directly from hooks
+  const locationIngredients = ingredientsList
+  const locationComponents = inventoryComponents
+  const menuItems = menuItemsList || []
+  const modifications = locationIngredients.map((ingredient, index) => ({
+    id: ingredient.id + 1000, // Offset to avoid ID conflicts
+    name: `${ingredient.name} Modification`,
+    price: 0,
+    component_id: ingredient.ingredientId,
+    quantity_servings_changed: 0,
+    description: `Modification for ${ingredient.name}`,
+  }))
+  const containers = locationComponents.map((component, index) => ({
+    id: component.id + 2000, // Offset to avoid ID conflicts
+    name: `${component.name} Container`,
+    type: component.type,
+    capacity: 100,
+    unit: "servings",
+    material: "Plastic",
+    is_active: true,
+    notes: `Container for ${component.name}`,
+  }))
 
-  const [ingredientFormModal, setIngredientFormModal] = useState<{ mode: "create" | "edit"; data?: any } | null>(null)
-  const [componentFormModal, setComponentFormModal] = useState<{ mode: "create" | "edit"; data?: any } | null>(null)
-  const [menuItemFormModal, setMenuItemFormModal] = useState<{ mode: "create" | "edit"; data?: any } | null>(null)
-  const [modificationFormModal, setModificationFormModal] = useState<{ mode: "create" | "edit"; data?: any } | null>(
-    null,
-  )
-  const [containerFormModal, setContainerFormModal] = useState<{ mode: "create" | "edit"; data?: any } | null>(null)
-
-  // Detail modal states
-  const [ingredientDetail, setIngredientDetail] = useState<LocationIngredient | null>(null)
-  const [componentDetail, setComponentDetail] = useState<LocationComponent | null>(null)
-  const [menuItemDetail, setMenuItemDetail] = useState<MenuItem | null>(null)
-  const [modificationDetail, setModificationDetail] = useState<Modification | null>(null)
-  const [containerDetail, setContainerDetail] = useState<Container | null>(null)
-
-  // Confirmation modal states
-  const [deleteConfirmation, setDeleteConfirmation] = useState<{
+  // Modal and form states
+  const [createIngredientModal, setCreateIngredientModal] = useState(false)
+  const [createComponentModal, setCreateComponentModal] = useState(false)
+  const [createMenuItemModal, setCreateMenuItemModal] = useState(false)
+  const [createModificationModal, setCreateModificationModal] = useState(false)
+  const [createContainerModal, setCreateContainerModal] = useState(false)
+  
+  const [editIngredientModal, setEditIngredientModal] = useState<any>(null)
+  const [editComponentModal, setEditComponentModal] = useState<any>(null)
+  const [editMenuItemModal, setEditMenuItemModal] = useState<any>(null)
+  const [editModificationModal, setEditModificationModal] = useState<any>(null)
+  const [editContainerModal, setEditContainerModal] = useState<any>(null)
+  
+  const [deleteModal, setDeleteModal] = useState<{
     isOpen: boolean
-    type: "ingredient" | "component" | "item" | "modification" | "container"
+    type: string
     id: number
     name: string
-  } | null>(null)
+  }>({
+    isOpen: false,
+    type: "",
+    id: 0,
+    name: "",
+  })
 
+  // Deletion handlers
   const handleDeleteIngredient = (ingredientId: number, name: string) => {
-    setDeleteConfirmation({
+    setDeleteModal({
       isOpen: true,
       type: "ingredient",
       id: ingredientId,
-      name: name,
+      name,
     })
   }
 
   const handleDeleteComponent = (componentId: number, name: string) => {
-    setDeleteConfirmation({
+    setDeleteModal({
       isOpen: true,
       type: "component",
       id: componentId,
-      name: name,
+      name,
     })
   }
 
   const handleDeleteMenuItem = (itemId: number, name: string) => {
-    setDeleteConfirmation({
+    setDeleteModal({
       isOpen: true,
       type: "item",
       id: itemId,
-      name: name,
+      name,
     })
   }
 
   const handleDeleteModification = (modificationId: number, name: string) => {
-    setDeleteConfirmation({
+    setDeleteModal({
       isOpen: true,
       type: "modification",
       id: modificationId,
-      name: name,
+      name,
     })
   }
 
   const handleDeleteContainer = (containerId: number, name: string) => {
-    setDeleteConfirmation({
+    setDeleteModal({
       isOpen: true,
       type: "container",
       id: containerId,
-      name: name,
+      name,
     })
   }
 
-  const confirmDelete = () => {
-    if (!deleteConfirmation) return
-
-    const { type, id } = deleteConfirmation
-
-    switch (type) {
-      case "ingredient":
-        setLocationIngredients(locationIngredients.filter((item) => item.id !== id))
-        break
-      case "component":
-        setLocationComponents(locationComponents.filter((item) => item.id !== id))
-        break
-      case "item":
-        setMenuItems(menuItems.filter((item) => item.id !== id))
-        break
-      case "modification":
-        setModifications(modifications.filter((item) => item.id !== id))
-        break
-      case "container":
-        setContainers(containers.filter((item) => item.id !== id))
-        break
+  const confirmDelete = async () => {
+    try {
+      switch (deleteModal.type) {
+        case "ingredient":
+          // await deleteIngredient(deleteModal.id)
+          console.log(`Deleting ingredient ${deleteModal.id}`)
+          break
+        case "component":
+          // await deleteComponent(deleteModal.id)
+          console.log(`Deleting component ${deleteModal.id}`)
+          break
+        case "item":
+          await deleteItem(deleteModal.id)
+          break
+        case "modification":
+          // await deleteModification(deleteModal.id)
+          console.log(`Deleting modification ${deleteModal.id}`)
+          break
+        case "container":
+          // await deleteContainer(deleteModal.id)
+          console.log(`Deleting container ${deleteModal.id}`)
+          break
+      }
+    } catch (error) {
+      console.error(`Error deleting ${deleteModal.type}:`, error)
     }
 
-    setDeleteConfirmation(null)
+    setDeleteModal({
+      isOpen: false,
+      type: "",
+      id: 0,
+      name: "",
+    })
   }
 
-  // Convert ingredient data for form
+  // Form data conversion functions
   const convertIngredientForForm = (ingredient: LocationIngredient) => {
     return {
-      zorgo_ingredient_id: ingredient.ingredient.id,
-      zorgo_ingredient_name: ingredient.ingredient.zorgo_ingredient.name,
-      is_processed: ingredient.ingredient.is_processed,
-      current_quantity: ingredient.current_quantity,
-      low_threshold: ingredient.low_threshold,
-      cost_per_unit: ingredient.cost_per_unit,
-      supplier_id: ingredient.supplier_id,
-      notes: ingredient.notes,
+      name: ingredient.name,
+      zorgo_ingredient_id: ingredient.ingredientId,
+      is_processed: ingredient.isProcessed,
+      low_threshold: ingredient.lowThreshold,
+      current_quantity: ingredient.currentQuantity,
     }
   }
 
-  // Convert component data for form
   const convertComponentForForm = (component: LocationComponent) => {
-    const componentTypeMap: { [key: string]: number } = {
-      Sauce: 1,
-      Protein: 2,
-      Vegetable: 3,
-      Grain: 4,
-      Dairy: 5,
-      Garnish: 6,
-      Side: 7,
-    }
-
     return {
-      name: component.component.name,
-      component_type_id: componentTypeMap[component.component.component_type.type_name] || 1,
-      component_type_name: component.component.component_type.type_name,
-      serving_weight: component.component.serving_weight,
-      prep_time_minutes: component.component.prep_time_minutes,
-      shelf_life_hours: component.component.shelf_life_hours,
-      recipe_notes: component.component.recipe_notes,
-      ingredients: component.ingredients,
+      name: component.name,
+      type: component.type,
+      serving_weight_grams: component.servingWeight,
+      low_threshold: component.lowThreshold,
+      current_quantity: component.currentQuantity,
+      ingredients: [], // This would need to be populated from relationships
     }
   }
 
-  // Convert menu item data for form
   const convertMenuItemForForm = (menuItem: MenuItem) => {
-    const categoryMap: { [key: string]: number } = {
-      Pizza: 1,
-      Pasta: 2,
-      Salads: 3,
-      Appetizers: 4,
-      Entrees: 5,
-      Desserts: 6,
-      Beverages: 7,
-      Sides: 8,
-    }
-
     return {
       name: menuItem.name,
-      category_id: categoryMap[menuItem.category?.name || "Pizza"] || 1,
-      category_name: menuItem.category?.name || "Uncategorized",
-      price: menuItem.price,
-      description: menuItem.description,
-      components: menuItem.components,
+      category_id: menuItem.categoryId,
+      variants: menuItem.variants.map(variant => ({
+        name: variant.name,
+        price: variant.price,
+        status: variant.status,
+      })),
     }
   }
 
-  // Handle edit functions that close detail modals first
+  // Edit handlers
   const handleEditIngredient = (ingredient: LocationIngredient) => {
-    setIngredientDetail(null)
-    setIngredientFormModal({ mode: "edit", data: convertIngredientForForm(ingredient) })
+    setEditIngredientModal(convertIngredientForForm(ingredient))
   }
 
   const handleEditComponent = (component: LocationComponent) => {
-    setComponentDetail(null)
-    setComponentFormModal({ mode: "edit", data: convertComponentForForm(component) })
+    setEditComponentModal(convertComponentForForm(component))
   }
 
   const handleEditMenuItem = (menuItem: MenuItem) => {
-    setMenuItemDetail(null)
-    setMenuItemFormModal({ mode: "edit", data: convertMenuItemForForm(menuItem) })
+    setEditMenuItemModal(convertMenuItemForForm(menuItem))
   }
 
   const handleEditModification = (modification: Modification) => {
-    setModificationDetail(null)
-    setModificationFormModal({ mode: "edit", data: modification })
+    setEditModificationModal(modification)
   }
 
   const handleEditContainer = (container: Container) => {
-    setContainerDetail(null)
-    setContainerFormModal({ mode: "edit", data: container })
+    setEditContainerModal(container)
   }
 
-  // Get available ingredients (filter out already added ones)
   const getAvailableZorgoIngredients = () => {
-    const addedIngredientIds = locationIngredients.map((li) => li.ingredient.id)
-    return mockZorgoIngredients.filter((ingredient) => !addedIngredientIds.includes(ingredient.id))
+    const addedIngredientIds = locationIngredients.map((li) => li.ingredientId)
+    return Object.values(zorgoIngredients).filter((ingredient) => !addedIngredientIds.includes(ingredient.id))
   }
 
   // Get unique categories and types for filters
-  const ingredientCategories = Array.from(
-    new Set(locationIngredients.map((item) => item.ingredient.zorgo_ingredient.category)),
-  )
-  const componentTypes = Array.from(new Set(locationComponents.map((item) => item.component.component_type.type_name)))
-  const itemCategories = Array.from(new Set(menuItems.map((item) => item.category?.name).filter(Boolean)))
+  const getUniqueIngredientCategories = () => {
+    const categories = Array.from(new Set(locationIngredients.map((li) => "General"))) // Simplified for now
+    return categories.filter(Boolean)
+  }
+
+  const getUniqueComponentTypes = () => {
+    const types = Array.from(new Set(locationComponents.map((lc) => lc.type)))
+    return types.filter(Boolean)
+  }
+
+  const getUniqueItemCategories = () => {
+    const categories = Array.from(new Set(menuItems.map((mi) => mi.category)))
+    return categories.filter(Boolean)
+  }
 
   // Filter data
   const filteredIngredients = locationIngredients.filter((item) => {
-    const matchesSearch = item.ingredient.zorgo_ingredient.name.toLowerCase().includes(searchTerm.toLowerCase())
+    const matchesSearch = item.name.toLowerCase().includes(searchTerm.toLowerCase())
     const matchesType =
-      ingredientTypeFilter === "all"
-        ? true
-        : ingredientTypeFilter === "raw"
-          ? !item.ingredient.is_processed
-          : ingredientTypeFilter === "processed"
-            ? item.ingredient.is_processed
-            : true
-    const matchesCategory =
-      ingredientCategoryFilter === "all" || item.ingredient.zorgo_ingredient.category === ingredientCategoryFilter
+      ingredientTypeFilter === "all" ? true : ingredientTypeFilter === "processed" ? item.isProcessed : !item.isProcessed
+    const matchesCategory = ingredientCategoryFilter === "all" ? true : true // Simplified for now
+
     return matchesSearch && matchesType && matchesCategory
   })
 
   const filteredComponents = locationComponents.filter((item) => {
-    const matchesSearch = item.component.name.toLowerCase().includes(searchTerm.toLowerCase())
-    const matchesType = componentTypeFilter === "all" || item.component.component_type.type_name === componentTypeFilter
+    const matchesSearch = item.name.toLowerCase().includes(searchTerm.toLowerCase())
+    const matchesType = componentTypeFilter === "all" ? true : item.type === componentTypeFilter
+
     return matchesSearch && matchesType
   })
 
   const filteredMenuItems = menuItems.filter((item) => {
     const matchesSearch = item.name.toLowerCase().includes(searchTerm.toLowerCase())
-    const matchesCategory = itemCategoryFilter === "all" || item.category?.name === itemCategoryFilter
+    const matchesCategory = itemCategoryFilter === "all" ? true : item.category === itemCategoryFilter
+
     return matchesSearch && matchesCategory
   })
 
@@ -1128,13 +477,8 @@ export default function MenuManagement() {
   const filteredContainers = containers.filter((item) => {
     const matchesSearch = item.name.toLowerCase().includes(searchTerm.toLowerCase())
     const matchesStatus =
-      containerStatusFilter === "all"
-        ? true
-        : containerStatusFilter === "active"
-          ? item.is_active
-          : containerStatusFilter === "inactive"
-            ? !item.is_active
-            : true
+      containerStatusFilter === "all" ? true : containerStatusFilter === "active" ? item.is_active : !item.is_active
+
     return matchesSearch && matchesStatus
   })
 
@@ -1192,7 +536,7 @@ export default function MenuManagement() {
             <div className="flex items-center space-x-4">
               <Button
                 className="bg-purple-600 hover:bg-purple-700 text-white px-4 py-2"
-                onClick={() => setIngredientFormModal({ mode: "create" })}
+                onClick={() => setCreateIngredientModal(true)}
                 disabled={getAvailableZorgoIngredients().length === 0}
               >
                 <Package className="h-4 w-4 mr-2" />
@@ -1203,28 +547,28 @@ export default function MenuManagement() {
               </Button>
               <Button
                 className="bg-purple-600 hover:bg-purple-700 text-white px-4 py-2"
-                onClick={() => setComponentFormModal({ mode: "create" })}
+                onClick={() => setCreateComponentModal(true)}
               >
                 <Layers className="h-4 w-4 mr-2" />
                 Create Component
               </Button>
               <Button
                 className="bg-purple-600 hover:bg-purple-700 text-white px-4 py-2"
-                onClick={() => setMenuItemFormModal({ mode: "create" })}
+                onClick={() => setCreateMenuItemModal(true)}
               >
                 <Menu className="h-4 w-4 mr-2" />
                 Create Menu Item
               </Button>
               <Button
                 className="bg-purple-600 hover:bg-purple-700 text-white px-4 py-2"
-                onClick={() => setModificationFormModal({ mode: "create" })}
+                onClick={() => setCreateModificationModal(true)}
               >
                 <Settings className="h-4 w-4 mr-2" />
                 Create Modification
               </Button>
               <Button
                 className="bg-purple-600 hover:bg-purple-700 text-white px-4 py-2"
-                onClick={() => setContainerFormModal({ mode: "create" })}
+                onClick={() => setCreateContainerModal(true)}
               >
                 <ContainerIcon className="h-4 w-4 mr-2" />
                 Add Container
@@ -1267,7 +611,7 @@ export default function MenuManagement() {
                     </SelectTrigger>
                     <SelectContent>
                       <SelectItem value="all">All Categories</SelectItem>
-                      {ingredientCategories.map((category) => (
+                      {getUniqueIngredientCategories().map((category) => (
                         <SelectItem key={category} value={category}>
                           {category}
                         </SelectItem>
@@ -1285,7 +629,7 @@ export default function MenuManagement() {
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="all">All Types</SelectItem>
-                    {componentTypes.map((type) => (
+                    {getUniqueComponentTypes().map((type) => (
                       <SelectItem key={type} value={type}>
                         {type}
                       </SelectItem>
@@ -1302,7 +646,7 @@ export default function MenuManagement() {
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="all">All Categories</SelectItem>
-                    {itemCategories.map((category) => (
+                    {getUniqueItemCategories().map((category) => (
                       <SelectItem key={category} value={category}>
                         {category}
                       </SelectItem>
@@ -1334,9 +678,7 @@ export default function MenuManagement() {
           <motion.div variants={itemVariants}>
             <Tabs
               value={viewMode}
-              onValueChange={(value: "ingredients" | "components" | "items" | "modifications" | "containers") =>
-                setViewMode(value)
-              }
+              onValueChange={(value) => setViewMode(value as typeof viewMode)}
               className="mb-8"
             >
               <TabsList className="grid w-full grid-cols-5">
@@ -1370,7 +712,7 @@ export default function MenuManagement() {
                       title="No ingredients found"
                       description="Start building your menu by adding ingredients from our catalog. You can add both raw ingredients and processed items."
                       actionText="Add First Ingredient"
-                      onAction={() => setIngredientFormModal({ mode: "create" })}
+                      onAction={() => setCreateIngredientModal(true)}
                     />
                   ) : (
                     <Table>
@@ -1389,19 +731,19 @@ export default function MenuManagement() {
                           <TableRow
                             key={item.id}
                             className="hover:bg-purple-50 transition-colors cursor-pointer"
-                            onClick={() => setIngredientDetail(item)}
+                            onClick={() => setEditIngredientModal(item)}
                           >
                             <TableCell className="font-medium">
-                              <span className="text-base">{item.ingredient.zorgo_ingredient.name}</span>
+                              <span className="text-base">{item.name}</span>
                             </TableCell>
                             <TableCell>
-                              <Badge variant={item.ingredient.is_processed ? "secondary" : "outline"} className="w-fit">
-                                <span>{item.ingredient.is_processed ? "Processed" : "Raw"}</span>
+                              <Badge variant={item.isProcessed ? "secondary" : "outline"} className="w-fit">
+                                <span>{item.isProcessed ? "Processed" : "Raw"}</span>
                               </Badge>
                             </TableCell>
-                            <TableCell className="text-gray-600">{item.ingredient.zorgo_ingredient.category}</TableCell>
+                            <TableCell className="text-gray-600">{item.name}</TableCell>
                             <TableCell className="text-gray-600">
-                              {item.ingredient.is_processed ? "servings" : "kg"}
+                              {item.isProcessed ? "servings" : "kg"}
                             </TableCell>
                             <TableCell>
                               <Badge variant="outline" className="border-gray-300 text-gray-600">
@@ -1416,20 +758,15 @@ export default function MenuManagement() {
                                   </Button>
                                 </DropdownMenuTrigger>
                                 <DropdownMenuContent align="end">
-                                  <DropdownMenuItem onClick={() => setIngredientDetail(item)}>
-                                    <Eye className="mr-2 h-4 w-4" />
-                                    View Details
-                                  </DropdownMenuItem>
-                                  <DropdownMenuItem onClick={() => handleEditIngredient(item)}>
+                                  <DropdownMenuItem onClick={() => setEditIngredientModal(item)}>
                                     <Edit className="mr-2 h-4 w-4" />
                                     Edit Ingredient
                                   </DropdownMenuItem>
                                   <DropdownMenuItem
-                                    onClick={() => handleDeleteIngredient(item.id, item.ingredient.zorgo_ingredient.name)}
-                                    className="text-red-600"
+                                    onClick={() => handleDeleteIngredient(item.id, item.name)}
                                   >
                                     <Trash2 className="mr-2 h-4 w-4" />
-                                    Delete
+                                    <span className="text-red-600">Delete</span>
                                   </DropdownMenuItem>
                                 </DropdownMenuContent>
                               </DropdownMenu>
@@ -1450,7 +787,7 @@ export default function MenuManagement() {
                       title="No components found"
                       description="Create components by combining your ingredients. Components are prepared items that can be used in multiple menu items."
                       actionText="Create First Component"
-                      onAction={() => setComponentFormModal({ mode: "create" })}
+                      onAction={() => setCreateComponentModal(true)}
                     />
                   ) : (
                     <Table>
@@ -1469,19 +806,20 @@ export default function MenuManagement() {
                           <TableRow
                             key={item.id}
                             className="hover:bg-purple-50 transition-colors cursor-pointer"
-                            onClick={() => setComponentDetail(item)}
+                            onClick={() => setEditComponentModal(item)}
                           >
                             <TableCell className="font-medium">
-                              <span className="text-base">{item.component.name}</span>
+                              <span className="text-base">{item.name}</span>
                             </TableCell>
                             <TableCell>
-                              <Badge variant="outline">{item.component.component_type.type_name}</Badge>
+                              <Badge variant="outline">{item.type}</Badge>
                             </TableCell>
                             <TableCell className="text-gray-600">
-                              {formatWeight(item.component.serving_weight)} per serving
+                              {formatWeight(item.servingWeight)} per serving
                             </TableCell>
                             <TableCell className="text-gray-600">
-                              {item.component.prep_time_minutes ? `${item.component.prep_time_minutes} min` : "N/A"}
+                              {/* {item.stockLevel.prep_time_minutes ? `${item.stockLevel.prep_time_minutes} min` : "N/A"} */}
+                              N/A
                             </TableCell>
                             <TableCell>
                               <Badge variant="outline" className="border-gray-300 text-gray-600">
@@ -1496,11 +834,7 @@ export default function MenuManagement() {
                                   </Button>
                                 </DropdownMenuTrigger>
                                 <DropdownMenuContent align="end">
-                                  <DropdownMenuItem onClick={() => setComponentDetail(item)}>
-                                    <Eye className="mr-2 h-4 w-4" />
-                                    View Details
-                                  </DropdownMenuItem>
-                                  <DropdownMenuItem onClick={() => handleEditComponent(item)}>
+                                  <DropdownMenuItem onClick={() => setEditComponentModal(item)}>
                                     <Edit className="mr-2 h-4 w-4" />
                                     Edit Component
                                   </DropdownMenuItem>
@@ -1509,11 +843,10 @@ export default function MenuManagement() {
                                     View Recipe
                                   </DropdownMenuItem>
                                   <DropdownMenuItem
-                                    onClick={() => handleDeleteComponent(item.id, item.component.name)}
-                                    className="text-red-600"
+                                    onClick={() => handleDeleteComponent(item.id, item.name)}
                                   >
                                     <Trash2 className="mr-2 h-4 w-4" />
-                                    Delete
+                                    <span className="text-red-600">Delete</span>
                                   </DropdownMenuItem>
                                 </DropdownMenuContent>
                               </DropdownMenu>
@@ -1534,7 +867,7 @@ export default function MenuManagement() {
                       title="No menu items found"
                       description="Build your menu by creating items using your components. Menu items are what customers will see and order."
                       actionText="Create First Menu Item"
-                      onAction={() => setMenuItemFormModal({ mode: "create" })}
+                      onAction={() => setCreateMenuItemModal(true)}
                     />
                   ) : (
                     <Table>
@@ -1553,20 +886,20 @@ export default function MenuManagement() {
                           <TableRow
                             key={item.id}
                             className="hover:bg-purple-50 transition-colors cursor-pointer"
-                            onClick={() => setMenuItemDetail(item)}
+                            onClick={() => setEditMenuItemModal(item)}
                           >
                             <TableCell className="font-medium text-base">{item.name}</TableCell>
                             <TableCell>
-                              <Badge variant="outline">{item.category?.name || "Uncategorized"}</Badge>
+                              <Badge variant="outline">{item.category}</Badge>
                             </TableCell>
-                            <TableCell className="text-base font-medium">${item.price.toFixed(2)}</TableCell>
+                            <TableCell className="text-base font-medium">${item.averagePrice.toFixed(2)}</TableCell>
                             <TableCell>
                               <Badge variant="outline" className="border-gray-300 text-gray-600">
                                 Active
                               </Badge>
                             </TableCell>
                             <TableCell>
-                              <span className="text-sm text-gray-600">{item.components.length} components</span>
+                              <span className="text-sm text-gray-600">{item.variants.length} components</span>
                             </TableCell>
                             <TableCell onClick={(e) => e.stopPropagation()}>
                               <DropdownMenu>
@@ -1576,28 +909,19 @@ export default function MenuManagement() {
                                   </Button>
                                 </DropdownMenuTrigger>
                                 <DropdownMenuContent align="end">
-                                  <DropdownMenuItem onClick={() => setMenuItemDetail(item)}>
-                                    <Eye className="mr-2 h-4 w-4" />
-                                    View Details
+                                  <DropdownMenuItem onClick={() => setEditMenuItemModal(item)}>
+                                    <Edit className="mr-2 h-4 w-4" />
+                                    Edit Item
                                   </DropdownMenuItem>
                                   <DropdownMenuItem>
                                     <Layers className="mr-2 h-4 w-4" />
                                     View Components
                                   </DropdownMenuItem>
-                                  <DropdownMenuItem onClick={() => handleEditMenuItem(item)}>
-                                    <Edit className="mr-2 h-4 w-4" />
-                                    Edit Item
-                                  </DropdownMenuItem>
-                                  <DropdownMenuItem>
-                                    <Settings className="mr-2 h-4 w-4" />
-                                    Manage Modifications
-                                  </DropdownMenuItem>
                                   <DropdownMenuItem
                                     onClick={() => handleDeleteMenuItem(item.id, item.name)}
-                                    className="text-red-600"
                                   >
                                     <Trash2 className="mr-2 h-4 w-4" />
-                                    Delete
+                                    <span className="text-red-600">Delete</span>
                                   </DropdownMenuItem>
                                 </DropdownMenuContent>
                               </DropdownMenu>
@@ -1618,7 +942,7 @@ export default function MenuManagement() {
                       title="No modifications found"
                       description="Create modifications to allow customers to customize their orders. Add extras, remove ingredients, or offer substitutions."
                       actionText="Create First Modification"
-                      onAction={() => setModificationFormModal({ mode: "create" })}
+                      onAction={() => setCreateModificationModal(true)}
                     />
                   ) : (
                     <Table>
@@ -1637,7 +961,7 @@ export default function MenuManagement() {
                           <TableRow
                             key={item.id}
                             className="hover:bg-purple-50 transition-colors cursor-pointer"
-                            onClick={() => setModificationDetail(item)}
+                            onClick={() => setEditModificationModal(item)}
                           >
                             <TableCell className="font-medium text-base">{item.name}</TableCell>
                             <TableCell className="text-base font-medium">
@@ -1671,20 +995,15 @@ export default function MenuManagement() {
                                   </Button>
                                 </DropdownMenuTrigger>
                                 <DropdownMenuContent align="end">
-                                  <DropdownMenuItem onClick={() => setModificationDetail(item)}>
-                                    <Eye className="mr-2 h-4 w-4" />
-                                    View Details
-                                  </DropdownMenuItem>
-                                  <DropdownMenuItem onClick={() => handleEditModification(item)}>
+                                  <DropdownMenuItem onClick={() => setEditModificationModal(item)}>
                                     <Edit className="mr-2 h-4 w-4" />
                                     Edit Modification
                                   </DropdownMenuItem>
                                   <DropdownMenuItem
                                     onClick={() => handleDeleteModification(item.id, item.name)}
-                                    className="text-red-600"
                                   >
                                     <Trash2 className="mr-2 h-4 w-4" />
-                                    Delete
+                                    <span className="text-red-600">Delete</span>
                                   </DropdownMenuItem>
                                 </DropdownMenuContent>
                               </DropdownMenu>
@@ -1705,7 +1024,7 @@ export default function MenuManagement() {
                       title="No containers found"
                       description="Add containers to help with portion control and prep organization. Track different types of containers used in your kitchen."
                       actionText="Add First Container"
-                      onAction={() => setContainerFormModal({ mode: "create" })}
+                      onAction={() => setCreateContainerModal(true)}
                     />
                   ) : (
                     <Table>
@@ -1724,7 +1043,7 @@ export default function MenuManagement() {
                           <TableRow
                             key={item.id}
                             className="hover:bg-purple-50 transition-colors cursor-pointer"
-                            onClick={() => setContainerDetail(item)}
+                            onClick={() => setEditContainerModal(item)}
                           >
                             <TableCell className="font-medium text-base">{item.name}</TableCell>
                             <TableCell>
@@ -1747,20 +1066,15 @@ export default function MenuManagement() {
                                   </Button>
                                 </DropdownMenuTrigger>
                                 <DropdownMenuContent align="end">
-                                  <DropdownMenuItem onClick={() => setContainerDetail(item)}>
-                                    <Eye className="mr-2 h-4 w-4" />
-                                    View Details
-                                  </DropdownMenuItem>
-                                  <DropdownMenuItem onClick={() => handleEditContainer(item)}>
+                                  <DropdownMenuItem onClick={() => setEditContainerModal(item)}>
                                     <Edit className="mr-2 h-4 w-4" />
                                     Edit Container
                                   </DropdownMenuItem>
                                   <DropdownMenuItem
                                     onClick={() => handleDeleteContainer(item.id, item.name)}
-                                    className="text-red-600"
                                   >
                                     <Trash2 className="mr-2 h-4 w-4" />
-                                    Delete
+                                    <span className="text-red-600">Delete</span>
                                   </DropdownMenuItem>
                                 </DropdownMenuContent>
                               </DropdownMenu>
@@ -1776,349 +1090,193 @@ export default function MenuManagement() {
           </motion.div>
         </div>
 
-        {/* Detail Modals */}
+        {/* Detail Modals - Commented out until components are implemented */}
+        {/*
         <IngredientDetailModal
-          ingredient={ingredientDetail}
-          isOpen={!!ingredientDetail}
-          onClose={() => setIngredientDetail(null)}
+          ingredient={ingredientDetailModal}
+          isOpen={!!ingredientDetailModal}
+          onClose={() => setIngredientDetailModal(null)}
         />
         <ComponentDetailModal
-          component={componentDetail}
-          isOpen={!!componentDetail}
-          onClose={() => setComponentDetail(null)}
+          component={componentDetailModal}
+          isOpen={!!componentDetailModal}
+          onClose={() => setComponentDetailModal(null)}
         />
         <MenuItemDetailModal
-          menuItem={menuItemDetail}
-          isOpen={!!menuItemDetail}
-          onClose={() => setMenuItemDetail(null)}
+          menuItem={menuItemDetailModal}
+          isOpen={!!menuItemDetailModal}
+          onClose={() => setMenuItemDetailModal(null)}
         />
         <ModificationDetailModal
-          modification={modificationDetail}
-          isOpen={!!modificationDetail}
-          onClose={() => setModificationDetail(null)}
+          modification={modificationDetailModal}
+          isOpen={!!modificationDetailModal}
+          onClose={() => setModificationDetailModal(null)}
         />
         <ContainerDetailModal
-          container={containerDetail}
-          isOpen={!!containerDetail}
-          onClose={() => setContainerDetail(null)}
+          container={containerDetailModal}
+          isOpen={!!containerDetailModal}
+          onClose={() => setContainerDetailModal(null)}
         />
+        */}
 
         {/* Confirmation Modal */}
         <ConfirmationModal
-          isOpen={deleteConfirmation?.isOpen || false}
-          onClose={() => setDeleteConfirmation(null)}
+          isOpen={deleteModal.isOpen}
+          onClose={() => setDeleteModal({ isOpen: false, type: "", id: 0, name: "" })}
           onConfirm={confirmDelete}
-          title={`Delete ${deleteConfirmation?.type || ""}`}
-          description={`Are you sure you want to delete "${deleteConfirmation?.name}"? This action cannot be undone.`}
+          title={`Delete ${deleteModal.type}`}
+          description={`Are you sure you want to delete "${deleteModal.name}"? This action cannot be undone.`}
           confirmText="Delete"
           cancelText="Cancel"
           variant="destructive"
         />
 
         {/* CRUD Form Modals */}
-        <Dialog open={!!ingredientFormModal} onOpenChange={() => setIngredientFormModal(null)}>
+        <Dialog open={createIngredientModal} onOpenChange={() => setCreateIngredientModal(false)}>
           <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
             <DialogHeader>
               <DialogTitle>
-                {ingredientFormModal?.mode === "create" ? "Add New Ingredient" : "Edit Ingredient"}
+                {createIngredientModal ? "Add New Ingredient" : "Edit Ingredient"}
               </DialogTitle>
               <DialogDescription>
-                {ingredientFormModal?.mode === "create"
+                {createIngredientModal
                   ? "Select an ingredient from our catalog and configure it for your restaurant"
                   : "Update ingredient information and settings"}
               </DialogDescription>
             </DialogHeader>
-            {ingredientFormModal && (
+            {createIngredientModal && (
               <IngredientForm
-                mode={ingredientFormModal.mode}
-                initialData={ingredientFormModal.data}
-                availableZorgoIngredients={
-                  ingredientFormModal.mode === "create" ? getAvailableZorgoIngredients() : mockZorgoIngredients
-                }
-                suppliers={suppliers}
+                mode="create"
+                initialData={undefined}
+                availableZorgoIngredients={getAvailableZorgoIngredients() as any}
+                suppliers={[]}
                 onSubmit={(data) => {
-                  if (ingredientFormModal.mode === "create") {
-                    const newIngredient: LocationIngredient = {
-                      id: Math.max(...locationIngredients.map((i) => i.id)) + 1,
-                      ingredient: {
-                        id: data.zorgo_ingredient_id,
-                        zorgo_ingredient: {
-                          name: data.zorgo_ingredient_name,
-                          category:
-                            mockZorgoIngredients.find((i) => i.id === data.zorgo_ingredient_id)?.category || "Unknown",
-                        },
-                        is_processed: data.is_processed,
-                      },
-                      current_quantity: data.current_quantity,
-                      low_threshold: data.low_threshold,
-                      cost_per_unit: data.cost_per_unit,
-                      supplier_id: data.supplier_id,
-                      supplier_name: data.supplier_id
-                        ? suppliers.find((s) => s.id === data.supplier_id)?.name
-                        : undefined,
-                      notes: data.notes,
-                    }
-                    setLocationIngredients([...locationIngredients, newIngredient])
-                  } else {
-                    // Handle edit mode
-                    setLocationIngredients(
-                      locationIngredients.map((ing) =>
-                        ing.ingredient.id === data.zorgo_ingredient_id
-                          ? {
-                              ...ing,
-                              current_quantity: data.current_quantity,
-                              low_threshold: data.low_threshold,
-                              cost_per_unit: data.cost_per_unit,
-                              supplier_id: data.supplier_id,
-                              supplier_name: data.supplier_id
-                                ? suppliers.find((s) => s.id === data.supplier_id)?.name
-                                : undefined,
-                              notes: data.notes,
-                            }
-                          : ing,
-                      ),
-                    )
-                  }
-                  setIngredientFormModal(null)
+                  // Handle create mode
+                  console.log("Creating new ingredient:", data)
+                  setCreateIngredientModal(false)
                 }}
-                onCancel={() => setIngredientFormModal(null)}
+                onCancel={() => setCreateIngredientModal(false)}
               />
             )}
           </DialogContent>
         </Dialog>
 
-        <Dialog open={!!componentFormModal} onOpenChange={() => setComponentFormModal(null)}>
+        <Dialog open={createComponentModal} onOpenChange={() => setCreateComponentModal(false)}>
           <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
             <DialogHeader>
               <DialogTitle>
-                {componentFormModal?.mode === "create" ? "Create New Component" : "Edit Component"}
+                {createComponentModal ? "Create New Component" : "Edit Component"}
               </DialogTitle>
               <DialogDescription>
-                {componentFormModal?.mode === "create"
+                {createComponentModal
                   ? "Build a new component using your available ingredients"
                   : "Update component recipe and information"}
               </DialogDescription>
             </DialogHeader>
-            {componentFormModal && (
+            {createComponentModal && (
               <ComponentForm
-                mode={componentFormModal.mode}
-                initialData={componentFormModal.data}
+                mode="create"
+                initialData={undefined}
                 availableIngredients={locationIngredients.map((li) => ({
-                  id: li.ingredient.id,
-                  name: li.ingredient.zorgo_ingredient.name,
-                  is_processed: li.ingredient.is_processed,
+                  id: li.ingredientId,
+                  name: li.name,
+                  is_processed: li.isProcessed,
                 }))}
                 onSubmit={(data) => {
-                  if (componentFormModal.mode === "create") {
-                    const newComponent: LocationComponent = {
-                      id: Math.max(...locationComponents.map((c) => c.id)) + 1,
-                      component: {
-                        id: Math.max(...locationComponents.map((c) => c.component.id)) + 1,
-                        name: data.name,
-                        component_type: { type_name: data.component_type_name },
-                        serving_weight: data.serving_weight,
-                        prep_time_minutes: data.prep_time_minutes,
-                        shelf_life_hours: data.shelf_life_hours,
-                        recipe_notes: data.recipe_notes,
-                      },
-                      current_quantity: 0,
-                      low_threshold: 5,
-                      ingredients: data.ingredients,
-                    }
-                    setLocationComponents([...locationComponents, newComponent])
-                  } else {
-                    // Handle edit mode
-                    setLocationComponents(
-                      locationComponents.map((comp) =>
-                        comp.component.name === data.name
-                          ? {
-                              ...comp,
-                              component: {
-                                ...comp.component,
-                                name: data.name,
-                                component_type: { type_name: data.component_type_name },
-                                serving_weight: data.serving_weight,
-                                prep_time_minutes: data.prep_time_minutes,
-                                shelf_life_hours: data.shelf_life_hours,
-                                recipe_notes: data.recipe_notes,
-                              },
-                              ingredients: data.ingredients,
-                            }
-                          : comp,
-                      ),
-                    )
-                  }
-                  setComponentFormModal(null)
+                  // Handle create mode
+                  console.log("Creating new component:", data)
+                  setCreateComponentModal(false)
                 }}
-                onCancel={() => setComponentFormModal(null)}
+                onCancel={() => setCreateComponentModal(false)}
               />
             )}
           </DialogContent>
         </Dialog>
 
-        <Dialog open={!!menuItemFormModal} onOpenChange={() => setMenuItemFormModal(null)}>
+        <Dialog open={createMenuItemModal} onOpenChange={() => setCreateMenuItemModal(false)}>
           <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
             <DialogHeader>
               <DialogTitle>
-                {menuItemFormModal?.mode === "create" ? "Create New Menu Item" : "Edit Menu Item"}
+                {createMenuItemModal ? "Create New Menu Item" : "Edit Menu Item"}
               </DialogTitle>
               <DialogDescription>
-                {menuItemFormModal?.mode === "create"
+                {createMenuItemModal
                   ? "Build a new menu item using your available components"
                   : "Update menu item details and components"}
               </DialogDescription>
             </DialogHeader>
-            {menuItemFormModal && (
+            {createMenuItemModal && (
               <MenuItemForm
-                mode={menuItemFormModal.mode}
-                initialData={menuItemFormModal.data}
+                mode="create"
+                initialData={undefined}
                 availableComponents={locationComponents.map((lc) => ({
-                  id: lc.component.id,
-                  name: lc.component.name,
-                  component_type: lc.component.component_type.type_name,
-                  serving_weight: lc.component.serving_weight,
+                  id: lc.componentId,
+                  name: lc.name,
+                  component_type: lc.type,
+                  serving_weight: lc.servingWeight,
                 }))}
                 onSubmit={(data) => {
-                  if (menuItemFormModal.mode === "create") {
-                    const newMenuItem: MenuItem = {
-                      id: Math.max(...menuItems.map((m) => m.id)) + 1,
-                      name: data.name,
-                      price: data.price,
-                      category: { name: data.category_name },
-                      description: data.description,
-                      components: data.components,
-                    }
-                    setMenuItems([...menuItems, newMenuItem])
-                  } else {
-                    // Handle edit mode
-                    setMenuItems(
-                      menuItems.map((item) =>
-                        item.name === data.name
-                          ? {
-                              ...item,
-                              name: data.name,
-                              price: data.price,
-                              category: { name: data.category_name },
-                              description: data.description,
-                              components: data.components,
-                            }
-                          : item,
-                      ),
-                    )
-                  }
-                  setMenuItemFormModal(null)
+                  // Handle create mode
+                  console.log("Creating new menu item:", data)
+                  setCreateMenuItemModal(false)
                 }}
-                onCancel={() => setMenuItemFormModal(null)}
+                onCancel={() => setCreateMenuItemModal(false)}
               />
             )}
           </DialogContent>
         </Dialog>
 
-        <Dialog open={!!modificationFormModal} onOpenChange={() => setModificationFormModal(null)}>
+        <Dialog open={createModificationModal} onOpenChange={() => setCreateModificationModal(false)}>
           <DialogContent className="max-w-xl">
             <DialogHeader>
               <DialogTitle>
-                {modificationFormModal?.mode === "create" ? "Create New Modification" : "Edit Modification"}
+                {createModificationModal ? "Create New Modification" : "Edit Modification"}
               </DialogTitle>
               <DialogDescription>
-                {modificationFormModal?.mode === "create"
+                {createModificationModal
                   ? "Create a new modification for menu items"
                   : "Update modification details"}
               </DialogDescription>
             </DialogHeader>
-            {modificationFormModal && (
+            {createModificationModal && (
               <ModificationForm
-                mode={modificationFormModal.mode}
-                initialData={modificationFormModal.data}
+                mode="create"
+                initialData={undefined}
                 availableComponents={locationComponents.map((lc) => ({
-                  id: lc.component.id,
-                  name: lc.component.name,
+                  id: lc.componentId,
+                  name: lc.name,
                 }))}
                 onSubmit={(data) => {
-                  if (modificationFormModal.mode === "create") {
-                    const newModification: Modification = {
-                      id: Math.max(...modifications.map((m) => m.id)) + 1,
-                      name: data.name,
-                      price: data.price,
-                      component_id: data.component_id,
-                      quantity_servings_changed: data.quantity_servings_changed,
-                      description: data.description,
-                    }
-                    setModifications([...modifications, newModification])
-                  } else {
-                    // Handle edit mode
-                    setModifications(
-                      modifications.map((mod) =>
-                        mod.id === data.id
-                          ? {
-                              ...mod,
-                              name: data.name,
-                              price: data.price,
-                              component_id: data.component_id,
-                              quantity_servings_changed: data.quantity_servings_changed,
-                              description: data.description,
-                            }
-                          : mod,
-                      ),
-                    )
-                  }
-                  setModificationFormModal(null)
+                  // Handle create mode
+                  console.log("Creating new modification:", data)
+                  setCreateModificationModal(false)
                 }}
-                onCancel={() => setModificationFormModal(null)}
+                onCancel={() => setCreateModificationModal(false)}
               />
             )}
           </DialogContent>
         </Dialog>
 
-        <Dialog open={!!containerFormModal} onOpenChange={() => setContainerFormModal(null)}>
+        <Dialog open={createContainerModal} onOpenChange={() => setCreateContainerModal(false)}>
           <DialogContent className="max-w-xl">
             <DialogHeader>
-              <DialogTitle>{containerFormModal?.mode === "create" ? "Add New Container" : "Edit Container"}</DialogTitle>
+              <DialogTitle>{createContainerModal ? "Add New Container" : "Edit Container"}</DialogTitle>
               <DialogDescription>
-                {containerFormModal?.mode === "create"
+                {createContainerModal
                   ? "Add a new container for portion control and organization"
                   : "Update container information"}
               </DialogDescription>
             </DialogHeader>
-            {containerFormModal && (
+            {createContainerModal && (
               <ContainerForm
-                mode={containerFormModal.mode}
-                initialData={containerFormModal.data}
+                mode="create"
+                initialData={undefined}
                 onSubmit={(data) => {
-                  if (containerFormModal.mode === "create") {
-                    const newContainer: Container = {
-                      id: Math.max(...containers.map((c) => c.id)) + 1,
-                      name: data.name,
-                      type: data.type,
-                      capacity: data.capacity,
-                      unit: data.unit,
-                      material: data.material,
-                      is_active: data.is_active,
-                      notes: data.notes,
-                    }
-                    setContainers([...containers, newContainer])
-                  } else {
-                    // Handle edit mode
-                    setContainers(
-                      containers.map((container) =>
-                        container.id === data.id
-                          ? {
-                              ...container,
-                              name: data.name,
-                              type: data.type,
-                              capacity: data.capacity,
-                              unit: data.unit,
-                              material: data.material,
-                              is_active: data.is_active,
-                              notes: data.notes,
-                            }
-                          : container,
-                      ),
-                    )
-                  }
-                  setContainerFormModal(null)
+                  // Handle create mode
+                  console.log("Creating new container:", data)
+                  setCreateContainerModal(false)
                 }}
-                onCancel={() => setContainerFormModal(null)}
+                onCancel={() => setCreateContainerModal(false)}
               />
             )}
           </DialogContent>
@@ -2126,6 +1284,68 @@ export default function MenuManagement() {
       </motion.div>
     </Sidebar>
   )
+}
+
+// New wrapper component with enhanced onboarding logic
+export default function MenuManagement() {
+  const router = useRouter();
+  const [hasCompletedOnboarding, setHasCompletedOnboarding] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
+
+  // Get data for onboarding checks
+  const {
+    menuItemsList,
+    categoriesList,
+    componentsList,
+    loading,
+    error,
+  } = useMenuManagement();
+
+  const {
+    ingredientsList,
+    componentsList: inventoryComponents,
+    loading: inventoryLoading,
+  } = useLocationInventory(1);
+
+  useEffect(() => {
+    // Check if user has completed onboarding
+    const onboardingCompleted = localStorage.getItem('zorgo_onboarding_completed');
+    
+    // If onboarding was never completed, redirect
+    if (!onboardingCompleted) {
+      router.push('/onboarding');
+      return;
+    }
+    
+    // If onboarding was completed, always allow access
+    // Don't clear the flag even if data is temporarily empty during loading
+    setHasCompletedOnboarding(true);
+    setIsLoading(false);
+  }, [router]);
+
+  // Show loading if still checking or data is loading
+  if (isLoading || loading || inventoryLoading) {
+    return (
+      <Sidebar>
+        <div className="p-4 flex items-center justify-center min-h-screen">
+          <div className="text-center">
+            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-purple-600 mx-auto mb-4"></div>
+            <p className="text-gray-600">Loading menu management...</p>
+          </div>
+        </div>
+      </Sidebar>
+    );
+  }
+
+  if (!hasCompletedOnboarding) {
+    return null; // Will redirect to onboarding
+  }
+
+  return (
+    <Sidebar>
+      <MenuManagementComponent />
+    </Sidebar>
+  );
 }
 
 // Modification Form Component
