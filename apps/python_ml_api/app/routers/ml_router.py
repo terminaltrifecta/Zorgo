@@ -7,10 +7,11 @@ from pydantic import BaseModel
 from typing import List, Optional
 from ml.recommendation_service import recommendation_service
 import logging
+import numpy as np
 
 logger = logging.getLogger(__name__)
 
-router = APIRouter(prefix="/api/v1/ml", tags=["ml"])
+router = APIRouter(tags=["ml"])
 
 class SwipeRequest(BaseModel):
     customer_id: str
@@ -62,7 +63,7 @@ async def get_recommendations(request: RecommendationRequest):
     """Get personalized recommendations for a customer based on their swipe history"""
     try:
         recommendations = recommendation_service.get_recommendations(
-            customer_id=request.customer_id,
+            user_identifier=request.customer_id,
             exclude_items=request.exclude_items,
             top_k=request.top_k
         )
@@ -88,7 +89,7 @@ async def get_recommendations_simple(customer_id: str, exclude_items: str = "", 
             exclude_list = [int(x.strip()) for x in exclude_items.split(",") if x.strip().isdigit()]
         
         recommendations = recommendation_service.get_recommendations(
-            customer_id=customer_id,
+            user_identifier=customer_id,
             exclude_items=exclude_list,
             top_k=top_k
         )
@@ -156,7 +157,9 @@ async def explain_recommendation(customer_id: str, item_id: int):
             "success": True,
             "customer_id": customer_id,
             "item_id": item_id,
-            "explanation": explanation
+            "explanation_text": explanation.get("explanation_text", "No explanation available"),
+            "confidence": explanation.get("confidence", 0.5),
+            "reasons": explanation.get("reasons", [])
         }
     except Exception as e:
         logger.error(f"Error explaining recommendation: {e}")
@@ -256,33 +259,25 @@ async def get_menu_analysis():
 
 @router.post("/dynamic-swipe-recommendations")
 async def get_dynamic_swipe_recommendations(request: RecommendationRequest):
-    """Get smart recommendations for Tinder swipe that adapt based on previous swipes in this session"""
+    """Get diverse recommendations that adapt to user's swipe history"""
     try:
-        # Get fresh recommendations that exclude items already swiped on
-        recommendations = recommendation_service.get_recommendations(
-            customer_id=request.customer_id,
+        recommendations = recommendation_service.get_diverse_recommendations(
+            user_identifier=request.customer_id,
             exclude_items=request.exclude_items,
             top_k=request.top_k
         )
         
-        # Add swipe session context
-        swipe_context = {
-            "session_swipes": len(request.exclude_items) if request.exclude_items else 0,
-            "learning_active": True,
-            "recommendations_type": "dynamic_adaptive"
-        }
-        
-        logger.info(f"Generated {len(recommendations)} dynamic swipe recommendations for customer {request.customer_id}")
+        logger.info(f"Generated {len(recommendations)} diverse recommendations for customer {request.customer_id}")
         
         return {
             "success": True,
             "customer_id": request.customer_id,
             "recommendations": recommendations,
             "total_count": len(recommendations),
-            "swipe_context": swipe_context
+            "recommendation_type": "diverse"
         }
     except Exception as e:
-        logger.error(f"Error getting dynamic swipe recommendations: {e}")
+        logger.error(f"Error getting diverse recommendations: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
 @router.get("/smart-next-swipe/{customer_id}")
@@ -339,23 +334,24 @@ async def get_smart_next_swipe(customer_id: str, swiped_items: str = "", liked_i
 
 @router.post("/smart-swipe-recommendations")
 async def get_smart_swipe_recommendations(request: SmartSwipeRequest):
-    """Get intelligent Tinder swipe recommendations that adapt based on session behavior"""
+    """Get smart recommendations based on swipe patterns and preferences"""
     try:
-        recommendations = recommendation_service.get_smart_swipe_recommendations(
-            customer_id=request.customer_id,
-            swiped_items=request.swiped_items,
-            liked_items=request.liked_items,
-            disliked_items=request.disliked_items,
+        # Combine swiped items and disliked items for exclusion
+        exclude_items = (request.swiped_items or []) + (request.disliked_items or [])
+        
+        # Get diverse recommendations to provide good swipe variety
+        recommendations = recommendation_service.get_diverse_recommendations(
+            user_identifier=request.customer_id,
+            exclude_items=exclude_items,
             top_k=request.top_k
         )
         
-        # Add session intelligence
-        session_stats = {
-            "total_swiped": len(request.swiped_items) if request.swiped_items else 0,
-            "total_liked": len(request.liked_items) if request.liked_items else 0,
-            "total_disliked": len(request.disliked_items) if request.disliked_items else 0,
-            "learning_phase": "exploration" if not request.liked_items else "refinement",
-            "recommendation_strategy": "adaptive_smart_swipe"
+        # Add swipe intelligence context
+        swipe_analysis = {
+            "total_swiped": len(request.swiped_items or []),
+            "liked_count": len(request.liked_items or []),
+            "disliked_count": len(request.disliked_items or []),
+            "recommendation_strategy": "diverse_smart"
         }
         
         logger.info(f"Generated {len(recommendations)} smart swipe recommendations for customer {request.customer_id}")
@@ -364,13 +360,12 @@ async def get_smart_swipe_recommendations(request: SmartSwipeRequest):
             "success": True,
             "customer_id": request.customer_id,
             "recommendations": recommendations,
-            "session_stats": session_stats,
-            "total_count": len(recommendations)
+            "total_count": len(recommendations),
+            "swipe_analysis": swipe_analysis
         }
     except Exception as e:
         logger.error(f"Error getting smart swipe recommendations: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
 # Import numpy for customer profile analysis
-import numpy as np
 from ml.real_ingredient_processor import SAMPLE_MENU_ITEMS 

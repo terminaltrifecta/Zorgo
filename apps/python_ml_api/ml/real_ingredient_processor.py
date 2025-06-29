@@ -201,6 +201,15 @@ class RealIngredientProcessor:
             
         return item_vector.astype(np.float32)
 
+    def get_item_embedding(self, ingredients: List[str]) -> np.ndarray:
+        """Get item embedding from list of ingredients (wrapper for create_item_vector)"""
+        # Create a mock item dict for compatibility with create_item_vector
+        mock_item = {
+            'ingredients': json.dumps(ingredients),
+            'name': 'mock_item'
+        }
+        return self.create_item_vector(mock_item)
+
 # Sample menu items from your database
 SAMPLE_MENU_ITEMS = [
     {"item_id": 1, "name": "Carne Asada Taco", "ingredients": '["Carne Asada"]'},

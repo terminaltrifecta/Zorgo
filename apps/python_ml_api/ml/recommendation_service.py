@@ -2,12 +2,16 @@
 ML Recommendation Service for Zorgo
 Now using REAL ingredient-based embeddings and meaningful recommendations
 ENHANCED: Now includes order history for even better personalization!
+UPDATED: Now uses live Supabase menu data instead of hardcoded samples!
+FIXED: Now properly handles phone number to customer_id lookups!
 """
 
 import numpy as np
 from typing import Dict, List, Tuple, Optional
 from sklearn.metrics.pairwise import cosine_similarity
-from .real_ingredient_processor import RealIngredientProcessor, SAMPLE_MENU_ITEMS, generate_real_item_vectors
+from .real_ingredient_processor import RealIngredientProcessor
+from .supabase_menu_loader import supabase_menu_loader
+from .supabase_customer_service import supabase_customer_service
 import json
 import os
 from supabase import create_client, Client
@@ -15,38 +19,73 @@ from supabase import create_client, Client
 class RecommendationService:
     def __init__(self):
         self.processor = RealIngredientProcessor()
-        self.processor.build_vocabulary(SAMPLE_MENU_ITEMS)
         
-        # Generate real item vectors based on ingredients
-        print("🍽️  Generating real ingredient-based item vectors...")
-        self.item_vectors = generate_real_item_vectors()
+        # Load LIVE menu items from Supabase
+        print("🔄 Loading live menu items from Supabase...")
+        self.menu_items = supabase_menu_loader.get_menu_items()
+        print(f"✅ Loaded {len(self.menu_items)} live menu items from Supabase!")
         
-        # Customer preference vectors (learned from swipes AND order history)
-        self.customer_preferences = {}
+        # Create embeddings for all menu items
+        print("🧠 Creating ingredient embeddings for live menu items...")
+        self.item_embeddings = {}
+        for item in self.menu_items:
+            ingredients = item.get('ingredients', [])
+            if ingredients:
+                embedding = self.processor.get_item_embedding(ingredients)
+                self.item_embeddings[item['item_id']] = embedding
+                
+        print(f"🎯 Created embeddings for {len(self.item_embeddings)} menu items")
         
-        # Initialize Supabase client for order history
-        self.supabase = None
-        try:
-            supabase_url = os.getenv("SUPABASE_URL")
-            supabase_key = os.getenv("SUPABASE_SECRET_KEY")  # Using service key for full access
-            if supabase_url and supabase_key:
-                self.supabase = create_client(supabase_url, supabase_key)
-                print("✅ Connected to Supabase for order history analysis")
-            else:
-                print("⚠️  Supabase credentials not found - order history disabled")
-        except Exception as e:
-            print(f"⚠️  Could not connect to Supabase: {e}")
+        # User preference storage (in production, this would be in database)
+        self.user_preferences = {}  # user_id -> preference_vector
+        self.user_swipe_history = {}  # user_id -> [(item_id, liked, timestamp)]
         
-        print(f"✅ Recommendation service initialized with {len(self.item_vectors)} real menu items")
+        # Supabase client for order history (using new customer service)
+        self.customer_service = supabase_customer_service
+        
+    def record_swipe(self, user_identifier: str, item_id: int, liked: bool):
+        """Record a user's swipe/rating for an item"""
+        if user_identifier not in self.user_swipe_history:
+            self.user_swipe_history[user_identifier] = []
+        
+        import time
+        self.user_swipe_history[user_identifier].append((item_id, liked, time.time()))
+        
+        # Update user preferences based on this swipe
+        self._update_user_preferences(user_identifier)
+        
+        action = "liked" if liked else "disliked"
+        print(f"👍👎 Customer {user_identifier} {action} item {item_id} - preferences updated")
+        
+    def get_customer_order_history(self, user_identifier: str) -> List[Dict]:
+        """
+        Get customer's order history using phone number lookup
+        
+        Args:
+            user_identifier: Could be phone number or customer_id string
+        """
+        # If user_identifier looks like a phone number, use customer service
+        if user_identifier.isdigit() and len(user_identifier) == 10:
+            # It's a phone number
+            return self.customer_service.get_order_history_by_phone(user_identifier)
+        else:
+            # Try to parse as customer_id or assume it's a test user
+            try:
+                customer_id = int(user_identifier)
+                # Direct customer_id lookup (legacy support)
+                return self._get_order_history_by_customer_id(customer_id)
+            except ValueError:
+                # It's a test user identifier, no order history
+                print(f"👤 Test user {user_identifier} - no order history available")
+                return []
     
-    def get_customer_order_history(self, customer_id: str) -> List[Dict]:
-        """Get customer's order history from database"""
-        if not self.supabase:
+    def _get_order_history_by_customer_id(self, customer_id: int) -> List[Dict]:
+        """Legacy method for direct customer_id lookup"""
+        if not self.customer_service.supabase:
             return []
         
         try:
-            # Get orders and ordered items for this customer
-            response = self.supabase.table("orders").select(
+            response = self.customer_service.supabase.table("orders").select(
                 "order_id, time_placed, ordered_items(item_id, quantity)"
             ).eq("customer_id", customer_id).execute()
             
@@ -59,422 +98,254 @@ class RecommendationService:
                         "time_placed": order["time_placed"]
                     })
             
-            print(f"📊 Found {len(order_history)} ordered items for customer {customer_id}")
+            print(f"📊 Found {len(order_history)} ordered items for customer ID {customer_id}")
             return order_history
             
         except Exception as e:
-            print(f"❌ Error fetching order history: {e}")
+            print(f"❌ Error fetching order history for customer ID {customer_id}: {e}")
             return []
-    
-    def calculate_order_preference_boost(self, order_history: List[Dict]) -> Dict[int, float]:
-        """Calculate preference boost based on order history"""
-        item_scores = {}
+
+    def _update_user_preferences(self, user_identifier: str):
+        """Update user preference vector based on their swipe history and order history"""
         
+        # Combine swipe data with order history
+        swipe_data = self.user_swipe_history.get(user_identifier, [])
+        order_history = self.get_customer_order_history(user_identifier)
+        
+        all_interactions = []
+        
+        # Add swipe data (higher weight since it's explicit preference)
+        for item_id, liked, timestamp in swipe_data:
+            if item_id in self.item_embeddings:
+                weight = 1.0 if liked else -0.5  # Negative weight for dislikes
+                all_interactions.append((self.item_embeddings[item_id], weight))
+        
+        # Add order history (lower weight, but positive signal)
         for order_item in order_history:
-            item_id = order_item["item_id"]
-            quantity = order_item["quantity"]
-            
-            # Base score from ordering the item
-            base_score = 1.0
-            
-            # Boost for quantity (ordering multiple of same item shows strong preference)
-            quantity_boost = min(quantity * 0.2, 1.0)  # Cap at 1.0
-            
-            # TODO: Add recency boost based on time_placed
-            # More recent orders should have higher weight
-            
-            total_score = base_score + quantity_boost
-            
-            if item_id in item_scores:
-                item_scores[item_id] += total_score
-            else:
-                item_scores[item_id] = total_score
+            item_id = order_item['item_id']
+            quantity = order_item.get('quantity', 1)
+            if item_id in self.item_embeddings:
+                # Order history gets 30% weight compared to swipe data
+                weight = 0.3 * quantity
+                all_interactions.append((self.item_embeddings[item_id], weight))
         
-        return item_scores
-    
-    def get_customer_preference_vector(self, customer_id: str) -> np.ndarray:
-        """Get or initialize customer preference vector (now includes order history!)"""
-        if customer_id not in self.customer_preferences:
-            # Initialize with neutral preferences
-            base_vector = np.random.normal(0, 0.1, 50).astype(np.float32)
-            
-            # 🆕 ENHANCE WITH ORDER HISTORY
-            order_history = self.get_customer_order_history(customer_id)
-            if order_history:
-                print(f"🎯 Enhancing preferences with order history for customer {customer_id}")
-                
-                # Calculate order-based preferences
-                order_scores = self.calculate_order_preference_boost(order_history)
-                
-                # Apply order history to preference vector
-                for item_id, score in order_scores.items():
-                    if item_id in self.item_vectors:
-                        item_vector = self.item_vectors[item_id]
-                        # Add order preference (weighted less than explicit swipes)
-                        base_vector += 0.3 * score * item_vector  # 30% weight for order history
-                        print(f"  📈 Boosted preference for item {item_id} (ordered {score:.1f}x)")
-                
-                # Normalize after applying order history
-                norm = np.linalg.norm(base_vector)
-                if norm > 0:
-                    base_vector = base_vector / norm
-            
-            self.customer_preferences[customer_id] = base_vector
-        
-        return self.customer_preferences[customer_id]
-    
-    def update_customer_preferences(self, customer_id: str, item_id: int, liked: bool, learning_rate: float = 0.1):
-        """Update customer preferences based on swipe feedback (swipes have higher weight than orders)"""
-        if item_id not in self.item_vectors:
-            print(f"⚠️  Item {item_id} not found in vectors")
+        if not all_interactions:
             return
         
-        customer_vector = self.get_customer_preference_vector(customer_id)
-        item_vector = self.item_vectors[item_id]
+        # Calculate weighted average preference vector
+        total_weight = sum(weight for _, weight in all_interactions)
+        if total_weight <= 0:
+            # If mostly negative interactions, create a weak preference
+            total_weight = 0.1
         
-        if liked:
-            # Move customer preferences toward liked item (higher weight than order history)
-            customer_vector += learning_rate * item_vector
-            print(f"👍 Customer {customer_id} liked item {item_id} - preferences updated (swipe > order history)")
-        else:
-            # Move customer preferences away from disliked item
-            customer_vector -= learning_rate * 0.5 * item_vector  # Smaller penalty for dislikes
-            print(f"👎 Customer {customer_id} disliked item {item_id} - preferences updated")
+        preference_vector = np.zeros(50)  # 50D ingredient embedding
+        for embedding, weight in all_interactions:
+            preference_vector += embedding * weight
         
-        # Normalize to prevent vector from growing too large
-        norm = np.linalg.norm(customer_vector)
-        if norm > 0:
-            customer_vector = customer_vector / norm
+        preference_vector /= total_weight
+        self.user_preferences[user_identifier] = preference_vector
         
-        self.customer_preferences[customer_id] = customer_vector
-    
-    def get_recommendations(self, customer_id: str, exclude_items: List[int] = None, top_k: int = 10) -> List[Dict]:
-        """Get personalized recommendations for customer (now enhanced with order history!)"""
+        # Debug info
+        swipe_likes = sum(1 for _, liked, _ in swipe_data if liked)
+        swipe_dislikes = sum(1 for _, liked, _ in swipe_data if not liked)
+        order_items = len(order_history)
+        
+        print(f"🧠 Updated preferences for {user_identifier}: {swipe_likes} likes, {swipe_dislikes} dislikes, {order_items} order items")
+
+    def get_recommendations(self, user_identifier: str, top_k: int = 10, exclude_items: List[int] = None) -> List[Dict]:
+        """Get personalized recommendations for a user"""
+        
         if exclude_items is None:
             exclude_items = []
         
-        # This will automatically include order history when getting customer vector
-        customer_vector = self.get_customer_preference_vector(customer_id)
+        # Update preferences first (includes order history)
+        self._update_user_preferences(user_identifier)
         
-        # Calculate similarities with all items
-        similarities = []
-        for item_id, item_vector in self.item_vectors.items():
-            if item_id in exclude_items:
+        # Get user preference vector
+        user_pref = self.user_preferences.get(user_identifier)
+        
+        if user_pref is None:
+            # No preferences yet, return popular/random items
+            print(f"🆕 New user {user_identifier} - returning popular items")
+            return self._get_popular_items(top_k, exclude_items)
+        
+        # Calculate similarity scores
+        recommendations = []
+        for item in self.menu_items:
+            item_id = item['item_id']
+            
+            if item_id in exclude_items or item_id not in self.item_embeddings:
                 continue
                 
-            # Calculate cosine similarity
-            similarity = cosine_similarity(
-                customer_vector.reshape(1, -1), 
-                item_vector.reshape(1, -1)
-            )[0][0]
+            item_embedding = self.item_embeddings[item_id]
+            similarity = cosine_similarity([user_pref], [item_embedding])[0][0]
             
-            similarities.append((item_id, similarity))
+            recommendations.append({
+                'item_id': item_id,
+                'name': item['name'],
+                'price': item['price'],
+                'similarity_score': float(similarity),
+                'confidence': float(similarity * 100),  # Add confidence as percentage for frontend
+                'ingredients': item.get('ingredients', [])
+            })
         
-        # Sort by similarity (highest first)
-        similarities.sort(key=lambda x: x[1], reverse=True)
+        # Sort by similarity and return top_k
+        recommendations.sort(key=lambda x: x['similarity_score'], reverse=True)
+        top_recommendations = recommendations[:top_k]
         
-        # Get top recommendations with item details
-        recommendations = []
-        for item_id, similarity in similarities[:top_k]:
-            # Find item details from sample data
-            item_details = next((item for item in SAMPLE_MENU_ITEMS if item['item_id'] == item_id), None)
-            if item_details:
-                # Parse ingredients for display
-                ingredients = self.processor.parse_ingredients_from_json(item_details['ingredients'])
-                
-                recommendations.append({
-                    'item_id': item_id,
-                    'name': item_details['name'],
-                    'ingredients': ingredients,
-                    'similarity_score': float(similarity),
-                    'confidence': float(min(abs(similarity) * 100, 100))  # Convert to percentage and ensure it's a float
-                })
+        print(f"🎯 Generated {len(top_recommendations)} recommendations for customer {user_identifier} (live Supabase data + order history)")
         
-        print(f"🎯 Generated {len(recommendations)} recommendations for customer {customer_id} (including order history)")
-        return recommendations
-    
-    def get_customer_insights(self, customer_id: str) -> Dict:
-        """Get insights about customer's preferences from both swipes and orders"""
-        insights = {
-            "customer_id": customer_id,
-            "has_swipe_data": customer_id in self.customer_preferences,
-            "order_history": [],
-            "top_ordered_items": [],
-            "preference_sources": []
-        }
-        
-        # Get order history insights
-        order_history = self.get_customer_order_history(customer_id)
-        if order_history:
-            insights["order_history"] = order_history
-            
-            # Calculate most ordered items
-            item_counts = {}
-            for order_item in order_history:
-                item_id = order_item["item_id"]
-                quantity = order_item["quantity"]
-                item_counts[item_id] = item_counts.get(item_id, 0) + quantity
-            
-            # Get top ordered items with names
-            top_items = sorted(item_counts.items(), key=lambda x: x[1], reverse=True)[:5]
-            for item_id, count in top_items:
-                item_details = next((item for item in SAMPLE_MENU_ITEMS if item['item_id'] == item_id), None)
-                if item_details:
-                    insights["top_ordered_items"].append({
-                        "item_id": item_id,
-                        "name": item_details["name"],
-                        "total_quantity": count
-                    })
-            
-            insights["preference_sources"].append("order_history")
-        
-        if customer_id in self.customer_preferences:
-            insights["preference_sources"].append("swipe_data")
-        
-        return insights
+        return top_recommendations
 
+    def _get_popular_items(self, top_k: int, exclude_items: List[int]) -> List[Dict]:
+        """Get popular items for new users"""
+        popular_items = []
+        for item in self.menu_items[:top_k * 2]:  # Get more than needed in case of exclusions
+            if item['item_id'] not in exclude_items:
+                popular_items.append({
+                    'item_id': item['item_id'],
+                    'name': item['name'],
+                    'price': item['price'],
+                    'similarity_score': 0.5,  # Neutral score
+                    'confidence': 50.0,  # Neutral confidence as percentage
+                    'ingredients': item.get('ingredients', [])
+                })
+                
+        return popular_items[:top_k]
+
+    def get_diverse_recommendations(self, user_identifier: str, top_k: int = 10, exclude_items: List[int] = None) -> List[Dict]:
+        """Get diverse recommendations that cover different cuisine types"""
+        base_recs = self.get_recommendations(user_identifier, top_k * 2, exclude_items)
+        
+        # Simple diversity: pick every other recommendation
+        diverse_recs = []
+        for i, rec in enumerate(base_recs):
+            if i % 2 == 0:  # Pick every other item for diversity
+                diverse_recs.append(rec)
+            if len(diverse_recs) >= top_k:
+                break
+        
+        return diverse_recs
+
+    # Legacy methods for V1 API compatibility
+    def update_customer_preferences(self, customer_id: str, item_id: int, liked: bool):
+        """Legacy method - calls record_swipe"""
+        return self.record_swipe(customer_id, item_id, liked)
+    
     def get_similar_items(self, item_id: int, top_k: int = 5) -> List[Dict]:
-        """Find items similar to a given item (for 'customers who liked this also liked')"""
-        if item_id not in self.item_vectors:
+        """Get items similar to a given item based on ingredients"""
+        if item_id not in self.item_embeddings:
             return []
         
-        target_vector = self.item_vectors[item_id]
+        target_embedding = self.item_embeddings[item_id]
         similarities = []
         
-        for other_item_id, other_vector in self.item_vectors.items():
-            if other_item_id == item_id:
+        for other_item in self.menu_items:
+            other_id = other_item['item_id']
+            if other_id == item_id or other_id not in self.item_embeddings:
                 continue
-                
-            similarity = cosine_similarity(
-                target_vector.reshape(1, -1),
-                other_vector.reshape(1, -1)
-            )[0][0]
             
-            similarities.append((other_item_id, similarity))
+            other_embedding = self.item_embeddings[other_id]
+            similarity = cosine_similarity([target_embedding], [other_embedding])[0][0]
+            
+            similarities.append({
+                'item_id': other_id,
+                'name': other_item['name'],
+                'price': other_item['price'],
+                'similarity_score': float(similarity),
+                'confidence': float(similarity * 100),  # Add confidence as percentage for frontend
+                'ingredients': other_item.get('ingredients', [])
+            })
         
-        similarities.sort(key=lambda x: x[1], reverse=True)
-        
-        similar_items = []
-        for other_item_id, similarity in similarities[:top_k]:
-            item_details = next((item for item in SAMPLE_MENU_ITEMS if item['item_id'] == other_item_id), None)
-            if item_details:
-                ingredients = self.processor.parse_ingredients_from_json(item_details['ingredients'])
-                similar_items.append({
-                    'item_id': other_item_id,
-                    'name': item_details['name'],
-                    'ingredients': ingredients,
-                    'similarity_score': float(similarity)
-                })
-        
-        return similar_items
+        # Sort by similarity and return top_k
+        similarities.sort(key=lambda x: x['similarity_score'], reverse=True)
+        return similarities[:top_k]
     
-    def explain_recommendation(self, customer_id: str, item_id: int) -> str:
-        """Explain why an item was recommended (now includes order history context!)"""
-        if item_id not in self.item_vectors:
-            return "Item not found"
+    def explain_recommendation(self, customer_id: str, item_id: int) -> Dict:
+        """Explain why an item was recommended"""
         
-        customer_vector = self.get_customer_preference_vector(customer_id)
-        item_vector = self.item_vectors[item_id]
-        
-        # Find item details
-        item_details = next((item for item in SAMPLE_MENU_ITEMS if item['item_id'] == item_id), None)
-        if not item_details:
-            return "Item details not found"
-        
-        ingredients = self.processor.parse_ingredients_from_json(item_details['ingredients'])
-        
-        # Calculate similarity
-        similarity = cosine_similarity(
-            customer_vector.reshape(1, -1),
-            item_vector.reshape(1, -1)
-        )[0][0]
-        
-        # Get order history context
+        # Get customer preference info
+        has_swipe_data = len(self.user_swipe_history.get(customer_id, [])) > 0
         order_history = self.get_customer_order_history(customer_id)
-        order_context = ""
-        if order_history:
-            # Check if they've ordered similar ingredients before
-            ordered_items = set(item["item_id"] for item in order_history)
-            similar_ordered = []
-            for ordered_id in ordered_items:
-                if ordered_id in self.item_vectors:
-                    ordered_details = next((item for item in SAMPLE_MENU_ITEMS if item['item_id'] == ordered_id), None)
-                    if ordered_details:
-                        similar_ordered.append(ordered_details["name"])
-            
-            if similar_ordered:
-                order_context = f" Since you've enjoyed {', '.join(similar_ordered[:2])}, "
         
-        # Generate explanation based on ingredients and similarity
-        if similarity > 0.7:
-            explanation = f"Highly recommended!{order_context}Based on your preferences, you'll love the {', '.join(ingredients[:3])} in this {item_details['name']}."
-        elif similarity > 0.4:
-            explanation = f"Good match!{order_context}This {item_details['name']} with {', '.join(ingredients[:2])} aligns with your taste profile."
-        elif similarity > 0.1:
-            explanation = f"Worth trying!{order_context}The {ingredients[0] if ingredients else 'flavors'} in this {item_details['name']} might surprise you."
-        else:
-            explanation = f"Something different!{order_context}This {item_details['name']} offers a new flavor experience."
-        
-        return explanation
-
-    def get_smart_swipe_recommendations(self, customer_id: str, swiped_items: List[int] = None, 
-                                       liked_items: List[int] = None, disliked_items: List[int] = None, 
-                                       top_k: int = 5) -> List[Dict]:
-        """Get intelligent recommendations for Tinder swipe that adapt based on session behavior"""
-        if swiped_items is None:
-            swiped_items = []
-        if liked_items is None:
-            liked_items = []
-        if disliked_items is None:
-            disliked_items = []
-        
-        print(f"🎯 Getting smart swipe recommendations for {customer_id}")
-        print(f"   📊 Session stats: {len(swiped_items)} swiped, {len(liked_items)} liked, {len(disliked_items)} disliked")
-        
-        # Strategy 1: If they haven't liked anything yet, show diverse options
-        if not liked_items:
-            print("   🌟 Strategy: Diverse exploration (no likes yet)")
-            return self.get_diverse_recommendations(customer_id, swiped_items, top_k)
-        
-        # Strategy 2: If they've liked items, show similar items
-        if len(liked_items) >= 2:
-            print("   🎯 Strategy: Similarity-based (multiple likes detected)")
-            return self.get_similarity_based_recommendations(customer_id, liked_items, swiped_items, top_k)
-        
-        # Strategy 3: Mixed approach for early learning
-        print("   🔄 Strategy: Mixed exploration + similarity")
-        return self.get_mixed_recommendations(customer_id, liked_items, swiped_items, top_k)
-    
-    def get_diverse_recommendations(self, customer_id: str, exclude_items: List[int], top_k: int) -> List[Dict]:
-        """Get diverse recommendations across different food categories"""
-        recommendations = []
-        
-        # Get items from different categories
-        category_items = {
-            'tacos': [1, 2, 310, 311, 313],  # Simple tacos
-            'burritos': [285, 281, 284],     # Burritos
-            'quesadillas': [290, 291, 292, 294],  # Quesadillas  
-            'bowls': [295, 296, 300],        # Bowls
-            'other': [324]                   # Other items
+        explanation = {
+            "item_id": item_id,
+            "customer_id": customer_id,
+            "reasons": [],
+            "confidence": 0.5
         }
         
-        # Try to get at least one item from each category
-        for category, item_ids in category_items.items():
-            available_items = [id for id in item_ids if id not in exclude_items and id in self.item_vectors]
-            if available_items and len(recommendations) < top_k:
-                # Get the best item from this category for this customer
-                customer_vector = self.get_customer_preference_vector(customer_id)
-                
-                best_item_id = None
-                best_similarity = -1
-                
-                for item_id in available_items:
-                    item_vector = self.item_vectors[item_id]
-                    similarity = cosine_similarity(
-                        customer_vector.reshape(1, -1),
-                        item_vector.reshape(1, -1)
-                    )[0][0]
-                    
-                    if similarity > best_similarity:
-                        best_similarity = similarity
-                        best_item_id = item_id
-                
-                if best_item_id:
-                    item_details = next((item for item in SAMPLE_MENU_ITEMS if item['item_id'] == best_item_id), None)
-                    if item_details:
-                        ingredients = self.processor.parse_ingredients_from_json(item_details['ingredients'])
-                        recommendations.append({
-                            'item_id': best_item_id,
-                            'name': item_details['name'],
-                            'ingredients': ingredients,
-                            'similarity_score': float(best_similarity),
-                            'confidence': float(min(abs(best_similarity) * 100, 100)),
-                            'recommendation_reason': f'diverse_{category}'
-                        })
+        # Find the item in menu
+        item_info = None
+        for item in self.menu_items:
+            if item['item_id'] == item_id:
+                item_info = item
+                break
         
-        # Fill remaining slots with top recommendations
-        if len(recommendations) < top_k:
-            remaining = self.get_recommendations(customer_id, exclude_items + [r['item_id'] for r in recommendations], top_k - len(recommendations))
-            for rec in remaining:
-                rec['recommendation_reason'] = 'general_preference'
-            recommendations.extend(remaining)
+        if not item_info:
+            explanation["reasons"].append("Item not found in menu")
+            return explanation
         
-        print(f"   ✅ Generated {len(recommendations)} diverse recommendations")
-        return recommendations[:top_k]
+        if has_swipe_data:
+            explanation["reasons"].append("Based on your previous likes and dislikes")
+            explanation["confidence"] = 0.7
+        
+        if order_history:
+            explanation["reasons"].append(f"Based on your order history ({len(order_history)} previous orders)")
+            explanation["confidence"] = 0.6
+        
+        if not has_swipe_data and not order_history:
+            explanation["reasons"].append("Popular item recommended for new customers")
+            explanation["confidence"] = 0.3
+        
+        # Add ingredient-based reasoning
+        ingredients = item_info.get('ingredients', [])
+        if ingredients:
+            explanation["reasons"].append(f"Contains ingredients: {', '.join(ingredients[:3])}")
+        
+        # Add a ready-to-render text version for frontend
+        explanation["explanation_text"] = " • ".join(explanation["reasons"]) if explanation["reasons"] else "No specific explanation available"
+        
+        return explanation
     
-    def get_similarity_based_recommendations(self, customer_id: str, liked_items: List[int], 
-                                           exclude_items: List[int], top_k: int) -> List[Dict]:
-        """Get recommendations similar to items the user has liked"""
-        recommendations = []
-        similarity_scores = {}
+    def get_customer_insights(self, customer_id: str) -> Dict:
+        """Get insights about customer preferences"""
         
-        # For each liked item, find similar items
-        for liked_id in liked_items:
-            if liked_id in self.item_vectors:
-                similar_items = self.get_similar_items(liked_id, top_k=10)
-                
-                for similar_item in similar_items:
-                    item_id = similar_item['item_id']
-                    if item_id not in exclude_items and item_id not in [r['item_id'] for r in recommendations]:
-                        # Boost score based on similarity to liked items
-                        if item_id in similarity_scores:
-                            similarity_scores[item_id] += similar_item['similarity_score']
-                        else:
-                            similarity_scores[item_id] = similar_item['similarity_score']
+        swipe_data = self.user_swipe_history.get(customer_id, [])
+        order_history = self.get_customer_order_history(customer_id)
         
-        # Sort by similarity score and get top items
-        sorted_items = sorted(similarity_scores.items(), key=lambda x: x[1], reverse=True)
+        insights = {
+            "customer_id": customer_id,
+            "total_swipes": len(swipe_data),
+            "total_orders": len(order_history),
+            "preference_strength": "unknown"
+        }
         
-        for item_id, score in sorted_items[:top_k]:
-            item_details = next((item for item in SAMPLE_MENU_ITEMS if item['item_id'] == item_id), None)
-            if item_details:
-                ingredients = self.processor.parse_ingredients_from_json(item_details['ingredients'])
-                
-                # Find which liked items this is similar to
-                similar_to = []
-                for liked_id in liked_items:
-                    if liked_id in self.item_vectors:
-                        similar_items = self.get_similar_items(liked_id, top_k=5)
-                        if any(item['item_id'] == item_id for item in similar_items):
-                            liked_details = next((item for item in SAMPLE_MENU_ITEMS if item['item_id'] == liked_id), None)
-                            if liked_details:
-                                similar_to.append(liked_details['name'])
-                
-                recommendations.append({
-                    'item_id': item_id,
-                    'name': item_details['name'],
-                    'ingredients': ingredients,
-                    'similarity_score': float(score),
-                    'confidence': float(min(abs(score) * 100, 100)),
-                    'recommendation_reason': f'similar_to_liked',
-                    'similar_to_items': similar_to[:2]  # Show up to 2 similar items
-                })
+        if swipe_data:
+            likes = sum(1 for _, liked, _ in swipe_data if liked)
+            dislikes = len(swipe_data) - likes
+            insights["likes"] = likes
+            insights["dislikes"] = dislikes
+            insights["like_ratio"] = likes / len(swipe_data) if swipe_data else 0
+            
+            if likes > dislikes * 2:
+                insights["preference_strength"] = "easy to please"
+            elif dislikes > likes:
+                insights["preference_strength"] = "selective"
+            else:
+                insights["preference_strength"] = "balanced"
         
-        print(f"   ✅ Generated {len(recommendations)} similarity-based recommendations")
-        return recommendations
+        if order_history:
+            # Analyze order patterns
+            ordered_items = set(item['item_id'] for item in order_history)
+            insights["unique_items_ordered"] = len(ordered_items)
+            insights["repeat_order_rate"] = (len(order_history) - len(ordered_items)) / len(order_history) if order_history else 0
+        
+        return insights
     
-    def get_mixed_recommendations(self, customer_id: str, liked_items: List[int], 
-                                exclude_items: List[int], top_k: int) -> List[Dict]:
-        """Get a mix of similar items and diverse options"""
-        recommendations = []
-        
-        # Get some similar items (60% of recommendations)
-        similar_count = max(1, int(top_k * 0.6))
-        if liked_items:
-            similar_recs = self.get_similarity_based_recommendations(customer_id, liked_items, exclude_items, similar_count)
-            recommendations.extend(similar_recs)
-        
-        # Get some diverse items (40% of recommendations)
-        diverse_count = top_k - len(recommendations)
-        if diverse_count > 0:
-            used_items = exclude_items + [r['item_id'] for r in recommendations]
-            diverse_recs = self.get_diverse_recommendations(customer_id, used_items, diverse_count)
-            for rec in diverse_recs:
-                rec['recommendation_reason'] = 'diverse_exploration'
-            recommendations.extend(diverse_recs)
-        
-        print(f"   ✅ Generated {len(recommendations)} mixed recommendations")
-        return recommendations[:top_k]
+    def get_customer_preference_vector(self, customer_id: str):
+        """Get customer's preference vector"""
+        return self.user_preferences.get(customer_id, np.zeros(50))
 
 # Global instance
 recommendation_service = RecommendationService() 

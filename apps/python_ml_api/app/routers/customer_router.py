@@ -39,7 +39,7 @@ class CustomerResponse(BaseModel):
     first_name: Optional[str] = None
     last_name: Optional[str] = None
     email: Optional[str] = None
-    points: int
+    points: Optional[int] = 0
 
 @router.post("/", response_model=CustomerResponse)
 async def create_customer(customer: CustomerCreate):
@@ -57,8 +57,11 @@ async def create_customer(customer: CustomerCreate):
         existing = supabase.table("customers").select("*").eq("phone_number", phone_as_int).execute()
         
         if existing.data:
-            # Return existing customer
-            return CustomerResponse(**existing.data[0])
+            # Return existing customer - handle None points
+            customer_data = existing.data[0]
+            if customer_data.get('points') is None:
+                customer_data['points'] = 0
+            return CustomerResponse(**customer_data)
         
         # Create new customer
         result = supabase.table("customers").insert({
@@ -72,7 +75,11 @@ async def create_customer(customer: CustomerCreate):
         if not result.data:
             raise HTTPException(status_code=500, detail="Failed to create customer")
         
-        return CustomerResponse(**result.data[0])
+        # Handle None points in response
+        customer_data = result.data[0]
+        if customer_data.get('points') is None:
+            customer_data['points'] = 0
+        return CustomerResponse(**customer_data)
         
     except ValueError as ve:
         raise HTTPException(status_code=400, detail=f"Invalid phone number format: {str(ve)}")
@@ -96,7 +103,11 @@ async def get_customer_by_phone(phone_number: str):
         if not result.data:
             raise HTTPException(status_code=404, detail="Customer not found")
         
-        return CustomerResponse(**result.data[0])
+        # Handle None points in response
+        customer_data = result.data[0]
+        if customer_data.get('points') is None:
+            customer_data['points'] = 0
+        return CustomerResponse(**customer_data)
         
     except ValueError:
         raise HTTPException(status_code=400, detail="Invalid phone number format")
