@@ -1,5 +1,6 @@
 "use client";
 
+import { useState, useEffect, useCallback, useMemo } from "react";
 import { useReceiptBuilderStore } from "@/stores/print-store";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -21,12 +22,79 @@ export function PropertiesInspector() {
   const selectedLayout = store.getSelectedLayout();
   const selectedComponent = store.getSelectedComponent();
 
+  // Local state for controlled inputs with stable references
+  const [localProperties, setLocalProperties] = useState<Record<string, any>>(
+    {}
+  );
+
+  // Memoize the merged properties to prevent unnecessary re-renders
+  const mergedProperties = useMemo(() => {
+    if (!selectedLayout || !selectedComponent) return {};
+    return {
+      ...selectedComponent.default_properties,
+      ...selectedLayout.properties,
+    };
+  }, [
+    selectedLayout?.layout_id,
+    selectedComponent?.component_id,
+    selectedLayout?.properties,
+  ]);
+
+  // Update local state only when component changes, not on every property change
+  useEffect(() => {
+    if (selectedLayout && selectedComponent) {
+      setLocalProperties(mergedProperties);
+    }
+  }, [selectedLayout?.layout_id, selectedComponent?.component_id]);
+
+  // Debounced property change handler to prevent excessive re-renders
+  const handlePropertyChange = useCallback(
+    (key: string, value: any) => {
+      console.log("Property change:", key, value);
+
+      // Update local state immediately for responsive UI
+      setLocalProperties((prev) => {
+        // Only update if the value actually changed
+        if (prev[key] === value) return prev;
+        return { ...prev, [key]: value };
+      });
+
+      // Update store (this can trigger re-renders but won't affect local state)
+      if (selectedLayout) {
+        const newProperties = { ...selectedLayout.properties, [key]: value };
+        updateLayoutProperties(selectedLayout.layout_id, newProperties);
+      }
+    },
+    [selectedLayout?.layout_id, updateLayoutProperties]
+  );
+
+  const resetProperty = useCallback(
+    (key: string) => {
+      if (!selectedComponent || !selectedLayout) return;
+
+      const defaultValue = selectedComponent.default_properties[key];
+      setLocalProperties((prev) => ({ ...prev, [key]: defaultValue }));
+
+      const newProperties = { ...selectedLayout.properties };
+      delete newProperties[key];
+      updateLayoutProperties(selectedLayout.layout_id, newProperties);
+    },
+    [selectedComponent, selectedLayout, updateLayoutProperties]
+  );
+
+  const isCustomized = useCallback(
+    (key: string) => {
+      return selectedLayout ? key in selectedLayout.properties : false;
+    },
+    [selectedLayout?.properties]
+  );
+
   console.log("Properties Inspector - selectedLayout:", selectedLayout);
   console.log("Properties Inspector - selectedComponent:", selectedComponent);
 
   if (!selectedLayout || !selectedComponent) {
     return (
-      <div className="flex-1 p-6 text-center">
+      <div className="h-full p-6 text-center flex flex-col justify-center">
         <div className="w-16 h-16 bg-gradient-to-br from-gray-100 to-gray-200 rounded-full flex items-center justify-center mx-auto mb-4">
           <span className="text-2xl">⚙️</span>
         </div>
@@ -37,28 +105,6 @@ export function PropertiesInspector() {
       </div>
     );
   }
-
-  // Merge default properties with custom properties
-  const currentProps = {
-    ...selectedComponent.default_properties,
-    ...selectedLayout.properties,
-  };
-
-  const handlePropertyChange = (key: string, value: any) => {
-    console.log("Property change:", key, value);
-    const newProperties = { ...selectedLayout.properties, [key]: value };
-    updateLayoutProperties(selectedLayout.layout_id, newProperties);
-  };
-
-  const resetProperty = (key: string) => {
-    const newProperties = { ...selectedLayout.properties };
-    delete newProperties[key];
-    updateLayoutProperties(selectedLayout.layout_id, newProperties);
-  };
-
-  const isCustomized = (key: string) => {
-    return key in selectedLayout.properties;
-  };
 
   const renderPropertyEditor = (key: string, value: any, defaultValue: any) => {
     const customized = isCustomized(key);
@@ -81,7 +127,7 @@ export function PropertiesInspector() {
                   onClick={() => resetProperty(key)}
                   className="h-6 w-6 p-0 text-[#6636bf] hover:text-[#5528a0]"
                 >
-                  <RotateCcw className="w-3 h-3" />
+                  <RotateCcw className="w-3 h-3" aria-hidden="true" />
                 </Button>
               )}
             </div>
@@ -120,7 +166,7 @@ export function PropertiesInspector() {
                   onClick={() => resetProperty(key)}
                   className="h-6 w-6 p-0 text-[#6636bf] hover:text-[#5528a0]"
                 >
-                  <RotateCcw className="w-3 h-3" />
+                  <RotateCcw className="w-3 h-3" aria-hidden="true" />
                 </Button>
               )}
             </div>
@@ -166,7 +212,7 @@ export function PropertiesInspector() {
                     onClick={() => resetProperty(key)}
                     className="h-6 w-6 p-0 text-[#6636bf] hover:text-[#5528a0]"
                   >
-                    <RotateCcw className="w-3 h-3" />
+                    <RotateCcw className="w-3 h-3" aria-hidden="true" />
                   </Button>
                 )}
               </div>
@@ -215,7 +261,7 @@ export function PropertiesInspector() {
                     onClick={() => resetProperty(key)}
                     className="h-6 w-6 p-0 text-[#6636bf] hover:text-[#5528a0]"
                   >
-                    <RotateCcw className="w-3 h-3" />
+                    <RotateCcw className="w-3 h-3" aria-hidden="true" />
                   </Button>
                 )}
               </div>
@@ -264,7 +310,7 @@ export function PropertiesInspector() {
                     onClick={() => resetProperty(key)}
                     className="h-6 w-6 p-0 text-[#6636bf] hover:text-[#5528a0]"
                   >
-                    <RotateCcw className="w-3 h-3" />
+                    <RotateCcw className="w-3 h-3" aria-hidden="true" />
                   </Button>
                 )}
               </div>
@@ -323,7 +369,7 @@ export function PropertiesInspector() {
                     onClick={() => resetProperty(key)}
                     className="h-6 w-6 p-0 text-[#6636bf] hover:text-[#5528a0]"
                   >
-                    <RotateCcw className="w-3 h-3" />
+                    <RotateCcw className="w-3 h-3" aria-hidden="true" />
                   </Button>
                 )}
               </div>
@@ -363,7 +409,7 @@ export function PropertiesInspector() {
                   onClick={() => resetProperty(key)}
                   className="h-6 w-6 p-0 text-[#6636bf] hover:text-[#5528a0]"
                 >
-                  <RotateCcw className="w-3 h-3" />
+                  <RotateCcw className="w-3 h-3" aria-hidden="true" />
                 </Button>
               )}
             </div>
@@ -391,7 +437,7 @@ export function PropertiesInspector() {
   };
 
   return (
-    <div className="flex-1 overflow-auto p-4">
+    <div className="h-full overflow-auto p-4">
       <div className="space-y-6">
         {/* Component Header */}
         <div className="pb-4 border-b border-gray-200">
@@ -418,7 +464,7 @@ export function PropertiesInspector() {
 
         {/* Properties */}
         <div className="space-y-6">
-          {Object.entries(currentProps).map(([key, value]) =>
+          {Object.entries(localProperties).map(([key, value]) =>
             renderPropertyEditor(
               key,
               value,
@@ -432,12 +478,16 @@ export function PropertiesInspector() {
           <div className="pt-4 border-t border-gray-200">
             <Button
               variant="outline"
-              onClick={() =>
-                updateLayoutProperties(selectedLayout.layout_id, {})
-              }
+              onClick={() => {
+                updateLayoutProperties(selectedLayout.layout_id, {});
+                // Reset local state to defaults
+                setLocalProperties({
+                  ...selectedComponent.default_properties,
+                });
+              }}
               className="w-full text-[#6636bf] border-[#6636bf] hover:bg-purple-50"
             >
-              <RotateCcw className="w-4 h-4 mr-2" />
+              <RotateCcw className="w-4 h-4 mr-2" aria-hidden="true" />
               Reset All Changes
             </Button>
           </div>

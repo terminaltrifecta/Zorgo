@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { supabase } from "@/lib/supabase";
 
 // Database-aligned interfaces
 export interface ReceiptComponent {
@@ -23,17 +24,39 @@ export interface ReceiptLayout {
   properties: Record<string, any>;
 }
 
+export type TemplateType = "KITCHEN_ORDER" | "CUSTOMER_SALE" | "SUPPLIER_ORDER";
+
 interface ReceiptBuilderStore {
   // Data tables
   receiptComponents: ReceiptComponent[];
   receiptTemplates: ReceiptTemplate[];
   receiptLayouts: ReceiptLayout[];
 
+  // Loading states
+  isLoadingComponents: boolean;
+  isLoadingTemplates: boolean;
+  isSavingTemplate: boolean;
+
   // UI State
   activeTemplateId: string;
   selectedLayoutId: string | null;
+  mode: "simple" | "advanced";
+
+  // Data fetching actions
+  fetchReceiptComponents: () => Promise<void>;
+  fetchReceiptTemplates: () => Promise<void>;
+  fetchReceiptLayouts: () => Promise<void>;
+
+  // Template management actions
+  createNewTemplate: (
+    templateName: string,
+    templateType: TemplateType
+  ) => Promise<string | null>;
+  saveTemplate: () => Promise<boolean>;
+  deleteTemplate: (templateId: string) => Promise<boolean>;
 
   // Actions
+  setMode: (mode: "simple" | "advanced") => void;
   setActiveTemplate: (templateId: string) => void;
   setSelectedLayout: (layoutId: string | null) => void;
   updateLayoutProperties: (
@@ -52,200 +75,436 @@ interface ReceiptBuilderStore {
   getSelectedComponent: () => ReceiptComponent | null;
 }
 
-// Mock Data matching exact database structure
-const mockReceiptComponents: ReceiptComponent[] = [
-  {
-    component_id: "comp_logo",
-    component_type: "LOGO",
-    name: "Logo",
-    default_properties: {
-      src: "/placeholder.svg?height=60&width=120",
-      alt: "Business Logo",
-      width: 120,
-      height: 60,
-    },
-  },
-  {
-    component_id: "comp_business_info",
-    component_type: "BUSINESS_INFO",
-    name: "Business Info",
-    default_properties: {
-      businessName: "Your Restaurant Name",
-      address: "123 Main Street",
-      city: "Your City, State 12345",
-      phone: "(555) 123-4567",
-    },
-  },
-  {
-    component_id: "comp_date_time",
-    component_type: "DATE_TIME",
-    name: "Date & Time",
-    default_properties: {
-      showDate: true,
-      showTime: true,
-      format: "MM/DD/YYYY hh:mm A",
-    },
-  },
-  {
-    component_id: "comp_item_list",
-    component_type: "ITEM_LIST",
-    name: "Item List",
-    default_properties: {
-      showQuantity: true,
-      showPrice: true,
-      showDescription: true,
-      showItemCode: false,
-    },
-  },
-  {
-    component_id: "comp_total",
-    component_type: "TOTAL",
-    name: "Total",
-    default_properties: {
-      showSubtotal: true,
-      showTax: true,
-      showTotal: true,
-      currency: "$",
-      showDiscount: false,
-    },
-  },
-  {
-    component_id: "comp_qr_code",
-    component_type: "QR_CODE",
-    name: "QR Code",
-    default_properties: {
-      url: "https://example.com",
-      size: 100,
-      label: "Scan for more info",
-      showLabel: true,
-    },
-  },
-  {
-    component_id: "comp_footer",
-    component_type: "TEXT",
-    name: "Text Block",
-    default_properties: {
-      text: "Thank you for your business!",
-      fontSize: 14,
-      alignment: "center",
-      fontWeight: "normal",
-    },
-  },
-];
-
-const mockReceiptTemplates: ReceiptTemplate[] = [
-  {
-    template_id: "tmpl_customer_001",
-    franchise_id: "franchise_001",
-    purpose: "CUSTOMER_SALE",
-    template_name: "Standard Customer Receipt",
-  },
-  {
-    template_id: "tmpl_kitchen_001",
-    franchise_id: "franchise_001",
-    purpose: "KITCHEN_ORDER",
-    template_name: "Kitchen Order Ticket",
-  },
-];
-
-const mockReceiptLayouts: ReceiptLayout[] = [
-  // Customer Receipt Layout
-  {
-    layout_id: "layout_001",
-    template_id: "tmpl_customer_001",
-    component_id: "comp_logo",
-    display_order: 1,
-    properties: {},
-  },
-  {
-    layout_id: "layout_002",
-    template_id: "tmpl_customer_001",
-    component_id: "comp_business_info",
-    display_order: 2,
-    properties: {},
-  },
-  {
-    layout_id: "layout_003",
-    template_id: "tmpl_customer_001",
-    component_id: "comp_date_time",
-    display_order: 3,
-    properties: {},
-  },
-  {
-    layout_id: "layout_004",
-    template_id: "tmpl_customer_001",
-    component_id: "comp_item_list",
-    display_order: 4,
-    properties: {},
-  },
-  {
-    layout_id: "layout_005",
-    template_id: "tmpl_customer_001",
-    component_id: "comp_total",
-    display_order: 5,
-    properties: {},
-  },
-  {
-    layout_id: "layout_006",
-    template_id: "tmpl_customer_001",
-    component_id: "comp_qr_code",
-    display_order: 6,
-    properties: {
-      url: "https://customer-feedback.com",
-      label: "Rate your experience",
-    },
-  },
-  {
-    layout_id: "layout_007",
-    template_id: "tmpl_customer_001",
-    component_id: "comp_footer",
-    display_order: 7,
-    properties: {},
-  },
-
-  // Kitchen Order Layout
-  {
-    layout_id: "layout_008",
-    template_id: "tmpl_kitchen_001",
-    component_id: "comp_business_info",
-    display_order: 1,
-    properties: {},
-  },
-  {
-    layout_id: "layout_009",
-    template_id: "tmpl_kitchen_001",
-    component_id: "comp_date_time",
-    display_order: 2,
-    properties: {},
-  },
-  {
-    layout_id: "layout_010",
-    template_id: "tmpl_kitchen_001",
-    component_id: "comp_item_list",
-    display_order: 3,
-    properties: { showPrice: false, showDescription: false },
-  },
-  {
-    layout_id: "layout_011",
-    template_id: "tmpl_kitchen_001",
-    component_id: "comp_footer",
-    display_order: 4,
-    properties: { text: "Kitchen Order - Please prepare", fontWeight: "bold" },
-  },
-];
-
 export const useReceiptBuilderStore = create<ReceiptBuilderStore>(
   (set, get) => ({
     // Initial data
-    receiptComponents: mockReceiptComponents,
-    receiptTemplates: mockReceiptTemplates,
-    receiptLayouts: mockReceiptLayouts,
+    receiptComponents: [],
+    receiptTemplates: [],
+    receiptLayouts: [],
+
+    // Loading states
+    isLoadingComponents: false,
+    isLoadingTemplates: false,
+    isSavingTemplate: false,
 
     // Initial UI state
-    activeTemplateId: "tmpl_customer_001",
+    activeTemplateId: "",
     selectedLayoutId: null,
+    mode: "simple",
 
-    // Actions
+    // Data fetching actions
+    fetchReceiptComponents: async () => {
+      const state = get();
+
+      // Don't refetch if we already have components
+      if (state.receiptComponents.length > 0) {
+        return;
+      }
+
+      set({ isLoadingComponents: true });
+
+      try {
+        console.log("Fetching receipt components from staging schema...");
+
+        // Use schema parameter to access staging schema
+        let { data, error } = await supabase
+          .schema("staging")
+          .from("receipt_components")
+          .select("*")
+          .order("component_type");
+
+        // If staging schema fails, try public schema
+        if (error) {
+          console.log("Staging schema failed, trying public schema:", error);
+          const result = await supabase
+            .from("receipt_components")
+            .select("*")
+            .order("component_type");
+          data = result.data;
+          error = result.error;
+        }
+
+        if (error) {
+          console.error("Error fetching receipt components:", error);
+          // Set some default components so the UI doesn't break
+          set({
+            receiptComponents: [
+              {
+                component_id: "default_text",
+                component_type: "TEXT",
+                name: "Text Block",
+                default_properties: { text: "Sample text", alignment: "left" },
+              },
+            ],
+          });
+          return;
+        }
+
+        if (!data || data.length === 0) {
+          console.warn("No receipt components found in database");
+          set({ receiptComponents: [] });
+          return;
+        }
+
+        const components: ReceiptComponent[] = (data || []).map((row: any) => ({
+          component_id: String(row.component_id), // Convert SERIAL to string
+          component_type: row.component_type || row.type,
+          name: row.name || row.component_name,
+          default_properties:
+            typeof row.default_properties === "string"
+              ? JSON.parse(row.default_properties)
+              : row.default_properties || {},
+        }));
+
+        console.log(
+          "Successfully fetched",
+          components.length,
+          "receipt components"
+        );
+        set({ receiptComponents: components });
+      } catch (error) {
+        console.error("Exception fetching receipt components:", error);
+        set({ receiptComponents: [] });
+      } finally {
+        set({ isLoadingComponents: false });
+      }
+    },
+
+    fetchReceiptTemplates: async () => {
+      set({ isLoadingTemplates: true });
+
+      try {
+        console.log("Fetching receipt templates from staging schema...");
+
+        // Use schema parameter to access staging schema
+        let { data, error } = await supabase
+          .schema("staging")
+          .from("receipt_templates")
+          .select("*")
+          .order("template_name");
+
+        // If staging schema fails, try public schema
+        if (error) {
+          console.log("Staging schema failed, trying public schema:", error);
+          const result = await supabase
+            .from("receipt_templates")
+            .select("*")
+            .order("template_name");
+          data = result.data;
+          error = result.error;
+        }
+
+        if (error) {
+          console.error("Error fetching receipt templates:", error);
+          // Create a default template so the UI doesn't break
+          const defaultTemplate = {
+            template_id: "default_template",
+            franchise_id: "default_franchise",
+            purpose: "CUSTOMER_SALE",
+            template_name: "Default Template",
+          };
+          set({
+            receiptTemplates: [defaultTemplate],
+            activeTemplateId: "default_template",
+          });
+          return;
+        }
+
+        const templates: ReceiptTemplate[] = (data || []).map((row: any) => ({
+          template_id: String(row.template_id), // Convert SERIAL to string
+          franchise_id: String(row.franchise_id) || "default_franchise",
+          purpose: row.purpose || "CUSTOMER_SALE",
+          template_name: row.template_name || row.name,
+        }));
+
+        console.log(
+          "Successfully fetched",
+          templates.length,
+          "receipt templates"
+        );
+        set({ receiptTemplates: templates });
+
+        // Set first template as active if none selected
+        const state = get();
+        if (!state.activeTemplateId && templates.length > 0) {
+          set({ activeTemplateId: templates[0]!.template_id });
+        }
+      } catch (error) {
+        console.error("Exception fetching receipt templates:", error);
+        const defaultTemplate = {
+          template_id: "default_template",
+          franchise_id: "default_franchise",
+          purpose: "CUSTOMER_SALE",
+          template_name: "Default Template",
+        };
+        set({
+          receiptTemplates: [defaultTemplate],
+          activeTemplateId: "default_template",
+        });
+      } finally {
+        set({ isLoadingTemplates: false });
+      }
+    },
+
+    fetchReceiptLayouts: async () => {
+      try {
+        console.log("Fetching receipt layouts from staging schema...");
+
+        // Use schema parameter to access staging schema
+        let { data, error } = await supabase
+          .schema("staging")
+          .from("receipt_layout")
+          .select("*")
+          .order("display_order");
+
+        // If staging schema fails, try public schema
+        if (error) {
+          console.log("Staging schema failed, trying public schema:", error);
+          const result = await supabase
+            .from("receipt_layout")
+            .select("*")
+            .order("display_order");
+          data = result.data;
+          error = result.error;
+        }
+
+        if (error) {
+          console.error("Error fetching receipt layouts:", error);
+          set({ receiptLayouts: [] });
+          return;
+        }
+
+        const layouts: ReceiptLayout[] = (data || []).map((row: any) => ({
+          layout_id: String(row.layout_id), // Convert SERIAL to string
+          template_id: String(row.template_id),
+          component_id: String(row.component_id),
+          display_order: row.display_order || 1,
+          properties:
+            typeof row.properties === "string"
+              ? JSON.parse(row.properties)
+              : row.properties || {},
+        }));
+
+        console.log("Successfully fetched", layouts.length, "receipt layouts");
+        set({ receiptLayouts: layouts });
+      } catch (error) {
+        console.error("Exception fetching receipt layouts:", error);
+        set({ receiptLayouts: [] });
+      }
+    },
+
+    // Template management actions
+    createNewTemplate: async (
+      templateName: string,
+      templateType: TemplateType
+    ) => {
+      try {
+        const newTemplateId = `tmpl_${Date.now()}`;
+
+        console.log("Creating new template:", {
+          newTemplateId,
+          templateName,
+          templateType,
+        });
+
+        // Use schema parameter to access staging schema
+        let { error } = await supabase
+          .schema("staging")
+          .from("receipt_templates")
+          .insert({
+            franchise_id: 1, // Use integer to match SERIAL type
+            purpose: templateType,
+            template_name: templateName,
+          });
+
+        // If staging schema fails, try public schema
+        if (error) {
+          console.log("Staging schema failed, trying public schema:", error);
+          const result = await supabase.from("receipt_templates").insert({
+            franchise_id: 1,
+            purpose: templateType,
+            template_name: templateName,
+          });
+          error = result.error;
+        }
+
+        if (error) {
+          console.error("Error creating template:", error);
+          return null;
+        }
+
+        // Fetch updated templates
+        await get().fetchReceiptTemplates();
+
+        // Find the newly created template (it will have the highest template_id due to SERIAL)
+        const state = get();
+        const newestTemplate = state.receiptTemplates.sort(
+          (a, b) => parseInt(b.template_id) - parseInt(a.template_id)
+        )[0];
+
+        if (newestTemplate) {
+          set({ activeTemplateId: newestTemplate.template_id });
+          console.log(
+            "Successfully created template:",
+            newestTemplate.template_id
+          );
+          return newestTemplate.template_id;
+        }
+
+        return null;
+      } catch (error) {
+        console.error("Exception creating template:", error);
+        return null;
+      }
+    },
+
+    saveTemplate: async () => {
+      const state = get();
+      set({ isSavingTemplate: true });
+
+      try {
+        console.log("Saving template layouts for:", state.activeTemplateId);
+
+        // Save all layouts for the active template
+        const activeLayouts = state.receiptLayouts.filter(
+          (l) => l.template_id === state.activeTemplateId
+        );
+
+        if (activeLayouts.length === 0) {
+          console.log("No layouts to save");
+          set({ isSavingTemplate: false });
+          return true;
+        }
+
+        // Use schema parameter to access staging schema for delete
+        let deleteError = await supabase
+          .schema("staging")
+          .from("receipt_layout")
+          .delete()
+          .eq("template_id", parseInt(state.activeTemplateId))
+          .then((result) => result.error);
+
+        // If staging schema fails, try public schema
+        if (deleteError) {
+          console.log("Staging schema failed for delete, trying public schema");
+          deleteError = await supabase
+            .from("receipt_layout")
+            .delete()
+            .eq("template_id", parseInt(state.activeTemplateId))
+            .then((result) => result.error);
+        }
+
+        // Insert updated layouts
+        const layoutsToInsert = activeLayouts.map((layout) => ({
+          template_id: parseInt(layout.template_id),
+          component_id: parseInt(layout.component_id),
+          display_order: layout.display_order,
+          properties: layout.properties,
+        }));
+
+        // Use schema parameter to access staging schema for insert
+        let { error } = await supabase
+          .schema("staging")
+          .from("receipt_layout")
+          .insert(layoutsToInsert);
+
+        // If staging schema fails, try public schema
+        if (error) {
+          console.log("Staging schema failed for insert, trying public schema");
+          const result = await supabase
+            .from("receipt_layout")
+            .insert(layoutsToInsert);
+          error = result.error;
+        }
+
+        if (error) {
+          console.error("Error saving template:", error);
+          return false;
+        }
+
+        console.log("Template saved successfully");
+        return true;
+      } catch (error) {
+        console.error("Exception saving template:", error);
+        return false;
+      } finally {
+        set({ isSavingTemplate: false });
+      }
+    },
+
+    deleteTemplate: async (templateId: string) => {
+      try {
+        console.log("Deleting template:", templateId);
+
+        // Delete template layouts first (foreign key constraint)
+        // Use schema parameter to access staging schema
+        let deleteLayoutsError = await supabase
+          .schema("staging")
+          .from("receipt_layout")
+          .delete()
+          .eq("template_id", parseInt(templateId))
+          .then((result) => result.error);
+
+        // If staging schema fails, try public schema
+        if (deleteLayoutsError) {
+          await supabase
+            .from("receipt_layout")
+            .delete()
+            .eq("template_id", parseInt(templateId));
+        }
+
+        // Delete template
+        // Use schema parameter to access staging schema
+        let { error } = await supabase
+          .schema("staging")
+          .from("receipt_templates")
+          .delete()
+          .eq("template_id", parseInt(templateId));
+
+        // If staging schema fails, try public schema
+        if (error) {
+          const result = await supabase
+            .from("receipt_templates")
+            .delete()
+            .eq("template_id", parseInt(templateId));
+          error = result.error;
+        }
+
+        if (error) {
+          console.error("Error deleting template:", error);
+          return false;
+        }
+
+        // Remove from local state
+        const state = get();
+        const updatedTemplates = state.receiptTemplates.filter(
+          (t) => t.template_id !== templateId
+        );
+        const updatedLayouts = state.receiptLayouts.filter(
+          (l) => l.template_id !== templateId
+        );
+
+        set({
+          receiptTemplates: updatedTemplates,
+          receiptLayouts: updatedLayouts,
+          activeTemplateId:
+            updatedTemplates.length > 0 ? updatedTemplates[0]!.template_id : "",
+          selectedLayoutId: null,
+        });
+
+        console.log("Template deleted successfully");
+        return true;
+      } catch (error) {
+        console.error("Exception deleting template:", error);
+        return false;
+      }
+    },
+
+    // UI Actions
+    setMode: (mode: "simple" | "advanced") => {
+      set({ mode });
+    },
+
     setActiveTemplate: (templateId: string) => {
       set({ activeTemplateId: templateId, selectedLayoutId: null });
     },

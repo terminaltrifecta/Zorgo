@@ -114,6 +114,7 @@ export default function Sidebar({ children }: SidebarProps) {
                 >
                   <IconComponent
                     size={20}
+                    aria-hidden="true"
                     className={isActive ? "text-white" : "text-[#6636bf]"}
                   />
                 </div>
