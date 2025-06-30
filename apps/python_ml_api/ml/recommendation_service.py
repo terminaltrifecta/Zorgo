@@ -104,7 +104,7 @@ class RecommendationService:
         except Exception as e:
             print(f"❌ Error fetching order history for customer ID {customer_id}: {e}")
             return []
-
+    
     def _update_user_preferences(self, user_identifier: str):
         """Update user preference vector based on their swipe history and order history"""
         
@@ -119,7 +119,7 @@ class RecommendationService:
             if item_id in self.item_embeddings:
                 weight = 1.0 if liked else -0.5  # Negative weight for dislikes
                 all_interactions.append((self.item_embeddings[item_id], weight))
-        
+                
         # Add order history (lower weight, but positive signal)
         for order_item in order_history:
             item_id = order_item['item_id']
@@ -151,7 +151,7 @@ class RecommendationService:
         order_items = len(order_history)
         
         print(f"🧠 Updated preferences for {user_identifier}: {swipe_likes} likes, {swipe_dislikes} dislikes, {order_items} order items")
-
+    
     def get_recommendations(self, user_identifier: str, top_k: int = 10, exclude_items: List[int] = None) -> List[Dict]:
         """Get personalized recommendations for a user"""
         
@@ -196,7 +196,7 @@ class RecommendationService:
         print(f"🎯 Generated {len(top_recommendations)} recommendations for customer {user_identifier} (live Supabase data + order history)")
         
         return top_recommendations
-
+    
     def _get_popular_items(self, top_k: int, exclude_items: List[int]) -> List[Dict]:
         """Get popular items for new users"""
         popular_items = []
@@ -231,7 +231,7 @@ class RecommendationService:
     def update_customer_preferences(self, customer_id: str, item_id: int, liked: bool):
         """Legacy method - calls record_swipe"""
         return self.record_swipe(customer_id, item_id, liked)
-    
+
     def get_similar_items(self, item_id: int, top_k: int = 5) -> List[Dict]:
         """Get items similar to a given item based on ingredients"""
         if item_id not in self.item_embeddings:
@@ -244,7 +244,7 @@ class RecommendationService:
             other_id = other_item['item_id']
             if other_id == item_id or other_id not in self.item_embeddings:
                 continue
-            
+                
             other_embedding = self.item_embeddings[other_id]
             similarity = cosine_similarity([target_embedding], [other_embedding])[0][0]
             
@@ -307,7 +307,7 @@ class RecommendationService:
         explanation["explanation_text"] = " • ".join(explanation["reasons"]) if explanation["reasons"] else "No specific explanation available"
         
         return explanation
-    
+
     def get_customer_insights(self, customer_id: str) -> Dict:
         """Get insights about customer preferences"""
         

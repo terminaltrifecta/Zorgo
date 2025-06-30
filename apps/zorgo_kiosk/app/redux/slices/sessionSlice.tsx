@@ -6,20 +6,13 @@ import { Session, AuthChangeEvent } from "@supabase/supabase-js";
 import { RootState, AppDispatch } from "../store";
 import { supabase } from "../../supabase/supabase";
 
-// Add global type declaration for authCleanupFunctions
-declare global {
-  interface Window {
-    authCleanupFunctions?: Record<string, () => void>;
-  }
-}
-
-// For React Native environment
+// Type for globalThis with auth cleanup functions
 interface GlobalWithAuth {
   authCleanupFunctions?: Record<string, () => void>;
 }
 
-// Make sure we have a global object in React Native
-const global = globalThis as GlobalWithAuth;
+// Make sure we have a globalThis object with auth functions
+const globalThisWithAuth = globalThis as GlobalWithAuth;
 
 // Expo Go/Web Client ID from Google Cloud
 const expoGoGoogleClientId =
@@ -76,7 +69,7 @@ export const loginWithGoogle = createAsyncThunk<
       const { data, error } = await supabase.auth.signInWithOAuth({
         provider: "google",
         options: {
-          redirectTo: "localhost:8081/authPages/locationSelect",
+          redirectTo: "http://localhost:8081/authPages/locationSelect",
           queryParams: {
             prompt: "consent",
           },
@@ -273,18 +266,18 @@ export const initializeAuthListener = createAsyncThunk<
   // We'll access it through a closure instead of returning it directly
   if (subscription) {
     // Create a global cleanup registry to manage auth subscriptions
-    // Use global object instead of window for React Native compatibility
-    if (!global.authCleanupFunctions) {
-      global.authCleanupFunctions = {};
+    // Use globalThis directly instead of window for React Native compatibility
+    if (!globalThisWithAuth.authCleanupFunctions) {
+      globalThisWithAuth.authCleanupFunctions = {};
     }
 
     // Store cleanup function with a unique key
     const cleanupKey = `auth_listener_${Date.now()}`;
-    global.authCleanupFunctions[cleanupKey] = () => {
+    globalThisWithAuth.authCleanupFunctions[cleanupKey] = () => {
       console.log("Kiosk: Unsubscribing from auth state changes.");
       subscription.unsubscribe();
-      if (global.authCleanupFunctions) {
-        delete global.authCleanupFunctions[cleanupKey];
+      if (globalThisWithAuth.authCleanupFunctions) {
+        delete globalThisWithAuth.authCleanupFunctions[cleanupKey];
       }
     };
   }

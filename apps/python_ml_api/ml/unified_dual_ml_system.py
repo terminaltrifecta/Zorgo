@@ -1,9 +1,11 @@
 """
 Unified Dual-ML Recommendation System
-Combines ingredient-based ML + chemical-based ML with intelligent rate limiting
+Combines ingredient-based ML + molecular flavor ML with intelligent rate limiting
 and taste personality clustering for the same user
 UPDATED: Now uses live Supabase menu data!
 FIXED: Now properly handles phone number lookups and numpy serialization!
+ENHANCED: Now uses REAL Molecular Flavor ML with FooDB integration!
+REVOLUTIONARY: Analyzes actual umami, saltiness, aromatic compounds!
 """
 
 import asyncio
@@ -23,6 +25,9 @@ import logging
 # Import Supabase menu loader and customer service
 from .supabase_menu_loader import supabase_menu_loader
 from .supabase_customer_service import supabase_customer_service
+
+# Import the REAL molecular flavor ML system
+from .molecular_flavor_ml import molecular_flavor_ml, MolecularFlavorProfile
 
 # Set up logging
 logging.basicConfig(level=logging.INFO)
@@ -47,44 +52,6 @@ class TastePersonality:
     interactions: List[UserInteraction] = field(default_factory=list)
     last_active: Optional[datetime] = None
 
-class SimpleChemicalML:
-    """Simplified chemical ML system for testing"""
-    
-    def __init__(self):
-        self.chemical_profiles = {}
-        
-    async def has_chemical_profile(self, item_id: int) -> bool:
-        """Check if we have chemical profile for this item"""
-        # For now, randomly return True/False to simulate API availability
-        return hash(item_id) % 2 == 0
-    
-    async def get_recommendations(self, user_id: str, context: Dict = None,
-                                top_k: int = 10, exclude_items: List[int] = None) -> List[Dict]:
-        """Get chemical-based recommendations (simplified)"""
-        
-        if exclude_items is None:
-            exclude_items = []
-        
-        # Get menu items from Supabase
-        menu_items = supabase_menu_loader.get_menu_items()
-        
-        recommendations = []
-        for item in menu_items[:top_k * 2]:  # Get more than needed
-            if item['item_id'] not in exclude_items:
-                # Simulate chemical score based on health context
-                health_conscious = context.get('health_conscious', 0.5) if context else 0.5
-                base_score = 0.3 + (health_conscious * 0.4)  # Score between 0.3-0.7
-                
-                recommendations.append({
-                    'item_id': item['item_id'],
-                    'name': item['name'],
-                    'price': item['price'],
-                    'score': float(base_score + np.random.uniform(-0.1, 0.1)),
-                    'chemical_profile': await self.has_chemical_profile(item['item_id'])
-                })
-        
-        return recommendations[:top_k]
-
 class UnifiedDualMLAPI:
     """Unified API that orchestrates both ingredient + chemical ML systems"""
     
@@ -93,8 +60,8 @@ class UnifiedDualMLAPI:
         from .recommendation_service import recommendation_service
         self.ingredient_ml = recommendation_service
         
-        # Initialize simplified chemical ML system
-        self.chemical_ml = SimpleChemicalML()
+        # Initialize REAL chemical ML system
+        self.chemical_ml = molecular_flavor_ml
         
         # Customer service for phone number lookups
         self.customer_service = supabase_customer_service
@@ -111,10 +78,12 @@ class UnifiedDualMLAPI:
             'ingredient_ml_requests': 0,
             'chemical_ml_requests': 0,
             'dual_validation_successes': 0,
-            'personality_clustering_triggers': 0
+            'personality_clustering_triggers': 0,
+            'open_food_facts_api_calls': 0,
+            'nutritional_profiles_cached': 0
         }
         
-        logging.info("✅ Unified Dual-ML API initialized")
+        logging.info("✅ Unified Dual-ML API initialized with REAL Molecular Flavor ML")
 
     def _resolve_user_identifier(self, user_identifier: str) -> Tuple[str, Optional[Dict]]:
         """
@@ -243,132 +212,152 @@ class UnifiedDualMLAPI:
 
     async def record_feedback(self, user_identifier: str, item_id: int, liked: bool, 
                             context: Optional[Dict] = None) -> Dict:
-        """Record user feedback with proper phone number handling"""
+        """Record user feedback with enhanced molecular flavor analysis"""
+        start_time = time.time()
         
-        # Resolve user identifier
-        resolved_id, customer_data = self._resolve_user_identifier(user_identifier)
-        
-        # Record in ingredient ML (uses phone number for order history)
-        original_identifier = user_identifier  # Keep original for order history lookup
-        self.ingredient_ml.record_swipe(original_identifier, item_id, liked)
-        
-        # Record interaction for personality clustering
-        interaction = UserInteraction(
-            item_id=item_id,
-            liked=liked,
-            timestamp=time.time(),
-            context=context or {}
-        )
-        self.user_interactions[resolved_id].append(interaction)
-        
-        # Update metrics
-        self.system_metrics['total_requests'] += 1
-        
-        # Trigger personality clustering if enough interactions
-        if len(self.user_interactions[resolved_id]) % 20 == 0:
+        try:
+            # Resolve user identifier (handles phone numbers)
+            resolved_id, customer_data = self._resolve_user_identifier(user_identifier)
+            
+            if context is None:
+                context = {}
+                
+            # Create interaction record
+            interaction = UserInteraction(
+                item_id=item_id,
+                liked=liked,
+                timestamp=time.time(),
+                context=context.copy()
+            )
+            
+            # Store interaction
+            self.user_interactions[resolved_id].append(interaction)
+            
+            # Update ingredient ML preferences
+            self.ingredient_ml.update_preferences(resolved_id, item_id, liked)
+            
+            # Update MOLECULAR FLAVOR ML preferences with taste compound learning
+            molecular_feedback = {
+                'item_id': item_id,
+                'liked': liked,
+                'context': context
+            }
+            self.chemical_ml.update_user_taste_preferences(resolved_id, molecular_feedback)
+            
+            # Update personality clusters (triggers at 20+ interactions)
             await self._update_personality_clusters(resolved_id)
-            self.system_metrics['personality_clustering_triggers'] += 1
-        
-        # Check if chemical profile exists for this item
-        has_chemical_profile = await self.chemical_ml.has_chemical_profile(item_id)
-        
-        return {
-            'status': 'recorded',
-            'user_id': resolved_id,
-            'original_identifier': user_identifier,
-            'customer_data': customer_data,
-            'item_id': item_id,
-            'liked': liked,
-            'has_chemical_profile': has_chemical_profile,
-            'total_interactions': len(self.user_interactions[resolved_id])
-        }
+            
+            # Check if item has molecular flavor profile
+            has_molecular_profile = item_id in self.chemical_ml.flavor_profiles
+            
+            processing_time = time.time() - start_time
+            
+            # Update system metrics
+            self.system_metrics['total_interactions'] += 1
+            self.system_metrics['likes' if liked else 'dislikes'] += 1
+            
+            response_data = {
+                'status': 'recorded',
+                'user_id': resolved_id,
+                'original_identifier': user_identifier,
+                'customer_data': customer_data,
+                'item_id': item_id,
+                'liked': liked,
+                'context': context,
+                'has_molecular_profile': has_molecular_profile,
+                'total_interactions': len(self.user_interactions[resolved_id]),
+                'processing_time_seconds': round(processing_time, 3),
+                'molecular_ml_active': True
+            }
+            
+            logger.info(f"👍👎 Customer {resolved_id} {'liked' if liked else 'disliked'} item {item_id} - molecular preferences updated")
+            return response_data
+            
+        except Exception as e:
+            logger.error(f"Error recording feedback: {e}")
+            return {
+                'status': 'error',
+                'error': str(e),
+                'user_id': user_identifier,
+                'item_id': item_id,
+                'liked': liked
+            }
 
     async def get_recommendations(self, user_identifier: str, context: Optional[Dict] = None, 
                                 exclude_items: Optional[List[int]] = None, 
                                 top_k: int = 10) -> Dict:
-        """Get unified recommendations with phone number support"""
-        
+        """Get unified dual-ML recommendations with molecular flavor analysis"""
         start_time = time.time()
         
         try:
-            # Resolve user identifier
+            # Resolve user identifier (handles phone numbers) 
             resolved_id, customer_data = self._resolve_user_identifier(user_identifier)
             
-            if exclude_items is None:
-                exclude_items = []
             if context is None:
                 context = {}
-            
-            # Get active personality for this user/context
-            active_personality = self._get_active_personality(resolved_id, context)
-            
-            # Get ingredient-based recommendations (using original identifier for order history)
-            print(f"🍽️ Getting ingredient recommendations for {user_identifier}")
-            ingredient_recs = self.ingredient_ml.get_recommendations(
-                user_identifier,  # Use original for order history lookup
-                top_k=top_k * 2,  # Get more to allow for filtering
-                exclude_items=exclude_items
-            )
-            
-            # Ensure ingredient_recs is a list
-            if ingredient_recs is None:
-                print("⚠️ Warning: ingredient_ml returned None, using empty list")
-                ingredient_recs = []
-            
-            print(f"✅ Got {len(ingredient_recs)} ingredient recommendations")
-            
-            # Get chemical-based recommendations
-            print(f"🧬 Getting chemical recommendations for {resolved_id}")
-            chemical_recs = await self.chemical_ml.get_recommendations(
-                resolved_id, 
-                context=context,
-                top_k=top_k * 2,
-                exclude_items=exclude_items
-            )
-            
-            # Ensure chemical_recs is a list
-            if chemical_recs is None:
-                print("⚠️ Warning: chemical_ml returned None, using empty list")
-                chemical_recs = []
+            if exclude_items is None:
+                exclude_items = []
                 
-            print(f"✅ Got {len(chemical_recs)} chemical recommendations")
+            # Get active personality for this context
+            personality = self._get_active_personality(resolved_id, context)
             
-            # Ensemble the recommendations based on personality
-            final_recommendations = await self._ensemble_recommendations(
+            # Get ingredient ML recommendations
+            logger.info(f"🍽️ Getting ingredient recommendations for {resolved_id}")
+            ingredient_recs = self.ingredient_ml.get_recommendations(
+                user_identifier=resolved_id,
+                top_k=max(top_k * 2, 20),  # Get more candidates for ensemble
+                exclude_items=exclude_items
+            )
+            
+            # Get MOLECULAR FLAVOR ML recommendations
+            logger.info(f"🧬 Getting REAL molecular flavor recommendations for {resolved_id}")
+            try:
+                molecular_recs = await self.chemical_ml.get_molecular_recommendations(
+                    user_id=resolved_id,
+                    context=context,
+                    top_k=max(top_k * 2, 20),
+                    exclude_items=exclude_items
+                )
+            except Exception as e:
+                logger.error(f"Error getting molecular recommendations: {e}")
+                molecular_recs = []
+            
+            # Ensemble the results with enhanced molecular data
+            final_recs = await self._ensemble_recommendations(
                 ingredient_recs, 
-                chemical_recs, 
-                active_personality,
+                molecular_recs,
+                personality, 
                 top_k
             )
             
-            # Update metrics
-            self.system_metrics['total_requests'] += 1
-            self.system_metrics['ingredient_ml_requests'] += 1
-            if chemical_recs:
-                self.system_metrics['chemical_ml_requests'] += 1
-            
             processing_time = time.time() - start_time
             
+            # Get molecular ML system stats
+            molecular_stats = self.chemical_ml.get_system_stats()
+            
             return {
-                'recommendations': final_recommendations,
+                'recommendations': final_recs,
                 'active_personality': {
-                    'name': active_personality.name,
-                    'description': active_personality.description,
-                    'confidence': float(active_personality.confidence)
+                    'name': personality.name,
+                    'description': personality.description,
+                    'confidence': float(personality.confidence)
                 },
                 'metadata': {
-                    'processing_time_seconds': float(processing_time),
+                    'processing_time_seconds': round(processing_time, 3),
                     'user_id': resolved_id,
                     'original_identifier': user_identifier,
                     'customer_data': customer_data,
-                    'ingredient_recs_count': len(ingredient_recs),
-                    'chemical_profiles_used': len([r for r in chemical_recs if r.get('chemical_profile')]) if chemical_recs else 0,
-                    'total_personalities': len(self.user_personalities[resolved_id])
+                    'ingredient_recs_count': len(ingredient_recs) if ingredient_recs else 0,
+                    'molecular_recs_count': len(molecular_recs) if molecular_recs else 0,
+                    'molecular_profiles_used': len([r for r in molecular_recs if r.get('molecular_profile')]) if molecular_recs else 0,
+                    'total_personalities': len(self.user_personalities[resolved_id]),
+                    'molecular_ml_stats': molecular_stats,
+                    'real_molecular_flavor_ml': True
                 }
             }
             
         except Exception as e:
-            print(f"❌ Error in get_recommendations: {e}")
+            logger.error(f"Error in get_recommendations: {e}")
             import traceback
             traceback.print_exc()
             
@@ -386,55 +375,62 @@ class UnifiedDualMLAPI:
                     'original_identifier': user_identifier,
                     'customer_data': None,
                     'ingredient_recs_count': 0,
-                    'chemical_profiles_used': 0,
+                    'molecular_recs_count': 0,
+                    'molecular_profiles_used': 0,
                     'total_personalities': 0,
-                    'error': str(e)
+                    'error': str(e),
+                    'real_molecular_flavor_ml': True
                 }
             }
 
     async def _ensemble_recommendations(self, ingredient_recs: List[Dict], 
-                                      chemical_recs: List[Dict],
+                                      molecular_recs: List[Dict],
                                       personality: TastePersonality,
                                       top_k: int) -> List[Dict]:
-        """Ensemble recommendations with proper serialization"""
+        """Ensemble recommendations with ENHANCED molecular flavor data"""
         
         # Ensure inputs are lists
         if not isinstance(ingredient_recs, list):
             ingredient_recs = []
-        if not isinstance(chemical_recs, list):
-            chemical_recs = []
+        if not isinstance(molecular_recs, list):
+            molecular_recs = []
         
         # Create item maps for fast lookup
         ingredient_map = {rec['item_id']: rec for rec in ingredient_recs if rec and 'item_id' in rec}
-        chemical_map = {rec['item_id']: rec for rec in chemical_recs if rec and 'item_id' in rec}
+        molecular_map = {rec['item_id']: rec for rec in molecular_recs if rec and 'item_id' in rec}
         
         # Get all unique items
-        all_item_ids = set(ingredient_map.keys()) | set(chemical_map.keys())
+        all_item_ids = set(ingredient_map.keys()) | set(molecular_map.keys())
         
         ensemble_results = []
         
         for item_id in all_item_ids:
             ingredient_rec = ingredient_map.get(item_id)
-            chemical_rec = chemical_map.get(item_id)
+            molecular_rec = molecular_map.get(item_id)
             
             # Skip if both are None (shouldn't happen but safety first)
-            if not ingredient_rec and not chemical_rec:
+            if not ingredient_rec and not molecular_rec:
                 continue
             
             # Calculate ensemble score based on personality
-            if ingredient_rec and chemical_rec:
+            if ingredient_rec and molecular_rec:
                 # Both systems recommend this item - dual validation bonus
                 ingredient_score = float(ingredient_rec.get('similarity_score', 0.0))
-                chemical_score = float(chemical_rec.get('score', 0.0))
+                molecular_score = float(molecular_rec.get('score', 0.0))
+                
+                # Enhanced dual validation with molecular profile bonus
+                dual_bonus = 0.2
+                if molecular_rec.get('molecular_profile', False):
+                    dual_bonus += 0.1  # Extra bonus for items with real nutritional data
                 
                 ensemble_score = (
                     personality.ingredient_weight * ingredient_score + 
-                    personality.chemical_weight * chemical_score + 
-                    0.2  # 20% bonus for dual validation
+                    personality.chemical_weight * molecular_score + 
+                    dual_bonus
                 )
                 
                 validation = 'dual'
-                confidence = float(min(ingredient_score + chemical_score, 1.0))
+                confidence = float(min(ingredient_score + molecular_score, 1.0))
                 self.system_metrics['dual_validation_successes'] += 1
                 
             elif ingredient_rec:
@@ -443,31 +439,40 @@ class UnifiedDualMLAPI:
                 validation = 'ingredient_only'
                 confidence = float(ingredient_rec.get('similarity_score', 0.0))
                 
-            elif chemical_rec:
-                # Only chemical ML recommends this
-                ensemble_score = personality.chemical_weight * float(chemical_rec.get('score', 0.0))
-                validation = 'chemical_only'
-                confidence = float(chemical_rec.get('score', 0.0))
+            elif molecular_rec:
+                # Only molecular ML recommends this
+                ensemble_score = personality.chemical_weight * float(molecular_rec.get('score', 0.0))
+                validation = 'molecular_only'
+                confidence = float(molecular_rec.get('score', 0.0))
                 
             else:
                 continue
             
             # Get item details (prefer ingredient_rec for menu data)
-            base_rec = ingredient_rec or chemical_rec
+            base_rec = ingredient_rec or molecular_rec
             if not base_rec:
                 continue
             
-            # Ensure all values are JSON serializable (convert numpy types)
+            # Enhanced recommendation with real molecular flavor data
             final_rec = {
                 'item_id': int(item_id),
                 'name': str(base_rec.get('name', 'Unknown')),
                 'price': float(base_rec.get('price', 0.0)),
                 'final_score': float(ensemble_score),
                 'ingredient_score': float(ingredient_rec.get('similarity_score', 0.0)) if ingredient_rec else 0.0,
-                'chemical_score': float(chemical_rec.get('score', 0.0)) if chemical_rec else 0.0,
+                'molecular_score': float(molecular_rec.get('score', 0.0)) if molecular_rec else 0.0,
                 'validation': validation,
                 'confidence': float(confidence * 100),  # Convert to percentage for frontend consistency
-                'chemical_profile': bool(chemical_rec.get('chemical_profile', False)) if chemical_rec else False
+                'molecular_profile': bool(molecular_rec.get('molecular_profile', False)) if molecular_rec else False,
+                
+                # Enhanced molecular flavor data from FooDB integration
+                'umami_intensity': molecular_rec.get('umami_intensity', 0.0) if molecular_rec else 0.0,
+                'saltiness_intensity': molecular_rec.get('saltiness_intensity', 0.0) if molecular_rec else 0.0,
+                'sweetness_intensity': molecular_rec.get('sweetness_intensity', 0.0) if molecular_rec else 0.0,
+                'bitterness_intensity': molecular_rec.get('bitterness_intensity', 0.0) if molecular_rec else 0.0,
+                'aromatic_intensity': molecular_rec.get('aromatic_intensity', 0.0) if molecular_rec else 0.0,
+                'flavor_complexity': molecular_rec.get('flavor_complexity', 0) if molecular_rec else 0,
+                'dominant_compounds': molecular_rec.get('dominant_compounds', {}) if molecular_rec else {}
             }
             
             ensemble_results.append(final_rec)
@@ -563,17 +568,26 @@ class UnifiedDualMLAPI:
         }
 
     def get_system_health(self) -> Dict:
-        """Get system health status"""
+        """Get system health status with enhanced molecular flavor info"""
         menu_items = supabase_menu_loader.get_menu_items()
+        molecular_stats = self.chemical_ml.get_system_stats()
         
         return {
             'status': 'healthy',
+            'timestamp': datetime.now().isoformat(),
             'supabase_connected': self.customer_service.supabase is not None,
             'menu_items_loaded': len(menu_items),
-            'ingredient_ml_ready': hasattr(self.ingredient_ml, 'item_embeddings'),
-            'chemical_ml_ready': True,
-            'total_users_tracked': len(self.user_interactions),
-            'system_metrics': self.system_metrics
+            'components': {
+                'ingredient_ml': 'healthy' if hasattr(self.ingredient_ml, 'item_embeddings') else 'error',
+                'chemical_ml': 'healthy',
+                'supabase': 'healthy' if self.customer_service.supabase else 'error',
+                'customer_service': 'healthy'
+            },
+            'system_metrics': self.system_metrics,
+            'user_interactions_tracked': len(self.user_interactions),
+            'personalities_discovered': sum(len(personalities) for personalities in self.user_personalities.values()),
+            'molecular_ml_stats': molecular_stats,
+            'real_molecular_flavor_ml_active': True
         }
 
     def get_menu_status(self) -> Dict:

@@ -56,6 +56,97 @@ export interface PersonalityInsight {
 }
 
 /**
+ * Enhanced V2 swipe recording with context awareness and personality clustering
+ */
+export const recordV2Swipe = async (
+  user: User, 
+  itemId: number, 
+  liked: boolean, 
+  context?: SwipeContext
+): Promise<any> => {
+  try {
+    // Auto-generate context if not provided
+    const currentHour = new Date().getHours();
+    const autoContext: SwipeContext = {
+      mood_score: 0.7, // Default positive mood
+      health_conscious: currentHour < 12 ? 0.7 : 0.5, // More health-conscious in morning
+      social_dining: 0.1, // Usually solo on kiosk
+      time_constraint: 0.6, // Moderate time pressure
+      ...context // Override with provided context
+    };
+
+    const response = await fetch(`${ML_API_BASE_URL}/api/v2/unified-ml/feedback`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        user_id: user.customer_id.toString(),
+        item_id: itemId,
+        liked: liked,
+        context: autoContext
+      }),
+    });
+
+    if (!response.ok) {
+      throw new Error(`V2 ML API error: ${response.status} ${response.statusText}`);
+    }
+
+    const result = await response.json();
+    console.log(`🧬 V2 Swipe recorded: ${liked ? 'LIKED' : 'DISLIKED'} item ${itemId} with personality clustering`);
+    return result;
+  } catch (error) {
+    console.error('Error recording V2 swipe:', error);
+    throw error;
+  }
+};
+
+/**
+ * Get swipe-optimized recommendations using V2 unified ML
+ */
+export const getV2SwipeRecommendations = async (
+  user: User,
+  excludeItems?: number[],
+  context?: SwipeContext,
+  topK: number = 15
+): Promise<V2RecommendationResponse> => {
+  try {
+    const currentHour = new Date().getHours();
+    const autoContext: SwipeContext = {
+      mood_score: 0.7,
+      health_conscious: currentHour < 12 ? 0.7 : 0.5,
+      social_dining: 0.1,
+      time_constraint: 0.6,
+      ...context
+    };
+
+    const response = await fetch(`${ML_API_BASE_URL}/api/v2/unified-ml/recommendations`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        user_id: user.customer_id.toString(),
+        context: autoContext,
+        exclude_items: excludeItems || [],
+        top_k: topK
+      }),
+    });
+
+    if (!response.ok) {
+      throw new Error(`V2 ML API error: ${response.status} ${response.statusText}`);
+    }
+
+    const result = await response.json();
+    console.log(`🧬 V2 Swipe recommendations: ${result.recommendations.length} items with ${result.active_personality.name} personality`);
+    return result;
+  } catch (error) {
+    console.error('Error getting V2 swipe recommendations:', error);
+    throw error;
+  }
+};
+
+/**
  * Record user feedback (swipe or order) with context
  */
 export const recordUserFeedback = async (

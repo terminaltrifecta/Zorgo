@@ -13,6 +13,7 @@ import {
   StatusBar,
   NativeSyntheticEvent,
   NativeScrollEvent,
+  Modal,
 } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { Ionicons } from "@expo/vector-icons";
@@ -37,8 +38,8 @@ import {
 import type { MenuItemData, CategoryData, Modification } from "../interfaces";
 
 // ML Integration Imports
-import { lookupUserByPhone, createUser, type User } from "../services/mlApiService"
-import TinderSwipe from "../components/TinderSwipe"
+import { lookupUserByPhone, createUser, type User } from "../services/mlApiService";
+import TinderSwipe from "../components/TinderSwipe";
 
 export default function ZorgoKiosk() {
   const dispatch = useAppDispatch();
@@ -56,6 +57,16 @@ export default function ZorgoKiosk() {
   // Local UI state
   const [activeCategoryName, setActiveCategoryName] = useState<string>("");
   const [searchTerm, setSearchTerm] = useState<string>("");
+  
+  // ML and user-related state
+  const [showMlRecommendations, setShowMlRecommendations] = useState(false);
+  const [mlRecommendations, setMlRecommendations] = useState<MenuItemData[]>([]);
+  const [currentUser, setCurrentUser] = useState<User | null>(null);
+  const [loadingUser, setLoadingUser] = useState(false);
+  const [showTinderSwipe, setShowTinderSwipe] = useState(false);
+
+  // Track if user has completed the initial phone/swipe flow
+  const [hasCompletedOnboarding, setHasCompletedOnboarding] = useState(true);
 
   // Get data from Redux store
   const {
@@ -162,37 +173,6 @@ export default function ZorgoKiosk() {
     [allCategories, activeCategoryName]
   );
 
-  // New function to handle phone number submission
-  const handlePhoneSubmit = async () => {
-    if (phoneInput.length !== 10) return;
-    
-    setLoadingUser(true);
-    
-    try {
-      // Look up user by phone number
-      let user = await lookupUserByPhone(phoneInput);
-      
-      if (!user) {
-        // Create new user if not found
-        console.log('New user detected, creating account...');
-        user = await createUser(phoneInput);
-      } else {
-        console.log('Existing user found:', user.first_name || user.phone_number);
-      }
-      
-      setCurrentUser(user);
-      setShowPhoneModal(false);
-      setShowTinderSwipe(true); // Show Tinder swipe interface
-      
-    } catch (error) {
-      console.error('Error handling phone submission:', error);
-      // Fallback: continue without ML recommendations
-      setShowPhoneModal(false);
-    } finally {
-      setLoadingUser(false);
-    }
-  };
-
   const handleSwipeComplete = async () => {
     setShowTinderSwipe(false);
     
@@ -237,6 +217,40 @@ export default function ZorgoKiosk() {
   const handleSwipeSkip = () => {
     setShowTinderSwipe(false);
     // User skipped swipe session, continue to regular menu
+  };
+
+  // Function to get recommendations using stored phone number
+  const handleGetRecommendationsWithStoredPhone = async () => {
+    const storedPhoneNumber = workingOrder.customer.phone_number;
+    
+    if (!storedPhoneNumber || storedPhoneNumber.length !== 10) {
+      console.error('No valid phone number found in working order');
+      return;
+    }
+    
+    setLoadingUser(true);
+    
+    try {
+      // Look up user by stored phone number
+      let user = await lookupUserByPhone(storedPhoneNumber);
+      
+      if (!user) {
+        // Create new user if not found
+        console.log('New user detected, creating account...');
+        user = await createUser(storedPhoneNumber);
+      } else {
+        console.log('Existing user found:', user.first_name || user.phone_number);
+      }
+      
+      setCurrentUser(user);
+      setShowTinderSwipe(true); // Show Tinder swipe interface directly
+      
+    } catch (error) {
+      console.error('Error handling stored phone number:', error);
+      // Fallback: continue without recommendations
+    } finally {
+      setLoadingUser(false);
+    }
   };
 
   // --- UI Rendering Functions ---
@@ -331,49 +345,6 @@ export default function ZorgoKiosk() {
     </TouchableOpacity>
   );
 
-  // Special renderer for ML recommendation items
-  const renderMlRecommendationItem = ({ item }: { item: MenuItemData & { confidence?: number, similarity_score?: number } }) => (
-    <TouchableOpacity
-      className="bg-gradient-to-br from-purple-50 to-pink-50 rounded-xl mb-4 mx-1 shadow-lg active:scale-95 w-[46%] border-2 border-purple-200"
-      onPress={() => openItemModal(item)}
-      activeOpacity={0.8}
-    >
-      <View className="aspect-video rounded-t-xl overflow-hidden relative">
-        <LinearGradient colors={["#A855F7", "#9333EA"]} className="flex-1">
-          <Image 
-            source={{ uri: item.image && item.image.length > 0 ? item.image[0] : `https://via.placeholder.com/300x200.png?text=${encodeURIComponent(item.name)}` }}
-            className="w-full h-full opacity-80" 
-            resizeMode="stretch" 
-          />
-        </LinearGradient>
-        
-        {/* AI Badge */}
-        <View className="absolute top-2 right-2">
-          <View className="bg-white/90 px-2 py-1 rounded-full flex-row items-center">
-            <Ionicons name="bulb" size={12} color="#9333EA" />
-            <Text className="text-purple-700 font-bold ml-1 text-xs">AI</Text>
-          </View>
-        </View>
-        
-        {/* Confidence Badge */}
-        {item.confidence && (
-          <View className="absolute top-2 left-2">
-            <View className="bg-green-500/90 px-2 py-1 rounded-full">
-              <Text className="text-white font-bold text-xs">
-                {Math.round(item.confidence)}% Match
-              </Text>
-            </View>
-          </View>
-        )}
-      </View>
-      
-      <View className="p-2 h-[60px] flex flex-col justify-between">
-        <Text className="text-sm font-semibold text-gray-800 flex-shrink mr-2" numberOfLines={2} ellipsizeMode="tail">{item.name}</Text>
-        <Text className="text-base font-bold text-purple-600 mt-1 self-end">${item.price.toFixed(2)}</Text>
-      </View>
-    </TouchableOpacity>
-  );
-
   const renderCategorySection = (category: CategoryData) => {
     // Handle special ML recommendations category
     if (category.category_id === -1 && category.name === 'Zorgo-Powered Recommendations') {
@@ -416,7 +387,6 @@ export default function ZorgoKiosk() {
     }
 
     // Handle regular categories
-    const categoryItems = filteredMenuItems.filter((item) => item.category_id === category.category_id);
     const categoryItems = filteredMenuItems.filter(
       (item) => item.category_id === category.category_id
     );
@@ -509,105 +479,6 @@ export default function ZorgoKiosk() {
       {!showTinderSwipe && hasCompletedOnboarding && (
         <LinearGradient colors={["#F3E8FF", "#E9D5FF"]} className="flex-1">
           <View className="flex-1 bg-white overflow-hidden shadow-2xl">
-            {/* Phone Number Modal */}
-            <Modal
-              visible={showPhoneModal}
-              transparent={true}
-              animationType="none"
-            >
-              <View className="flex-1 bg-black/50 justify-center items-center">
-                <View className="w-[90%] max-w-md bg-white rounded-2xl shadow-2xl p-6">
-                  <Text className="text-2xl font-bold text-gray-800 mb-2 text-center">
-                    {currentUser ? `Welcome back, ${currentUser.first_name}!` : 'Enter Your Phone Number'}
-                  </Text>
-                  <Text className="text-gray-600 mb-6 text-center">
-                    {currentUser ? 'Ready to find your next favorite dish?' : 'Please enter your phone number to get personalized recommendations'}
-                  </Text>
-                  
-                  {/* Phone Number Display */}
-                  <View className="bg-gray-50 rounded-xl p-4 mb-6">
-                    <Text className="text-3xl font-bold text-gray-800 text-center">
-                      {phoneInput ? formatPhoneNumber(phoneInput) : "(   )    -    "}
-                    </Text>
-                  </View>
-
-                  {/* Show loading state when processing phone */}
-                  {loadingUser && (
-                    <View className="mb-6">
-                      <Text className="text-center text-purple-600 font-semibold mb-2">
-                        {currentUser ? 'Loading your preferences...' : 'Looking up your account...'}
-                      </Text>
-                      <View className="w-full bg-gray-200 rounded-full h-2">
-                        <View className="bg-purple-600 h-2 rounded-full animate-pulse w-1/2" />
-                      </View>
-                    </View>
-                  )}
-
-                  {!loadingUser && (
-                    <>
-                      {/* Number Pad */}
-                      <View className="grid grid-cols-3 gap-4 mb-6">
-                        {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((num) => (
-                          <TouchableOpacity
-                            key={num}
-                            className="bg-gray-50 rounded-xl p-4 items-center justify-center active:bg-gray-100"
-                            onPress={() => handlePhoneNumberPress(num.toString())}
-                          >
-                            <Text className="text-2xl font-bold text-gray-800">{num}</Text>
-                          </TouchableOpacity>
-                        ))}
-                        <TouchableOpacity
-                          className="bg-gray-50 rounded-xl p-4 items-center justify-center active:bg-gray-100"
-                          onPress={handlePhoneNumberClear}
-                        >
-                          <Text className="text-2xl font-bold text-gray-800">C</Text>
-                        </TouchableOpacity>
-                        <TouchableOpacity
-                          className="bg-gray-50 rounded-xl p-4 items-center justify-center active:bg-gray-100"
-                          onPress={() => handlePhoneNumberPress("0")}
-                        >
-                          <Text className="text-2xl font-bold text-gray-800">0</Text>
-                        </TouchableOpacity>
-                        <TouchableOpacity
-                          className="bg-gray-50 rounded-xl p-4 items-center justify-center active:bg-gray-100"
-                          onPress={handlePhoneNumberDelete}
-                        >
-                          <Ionicons name="backspace-outline" size={24} color="#1F2937" />
-                        </TouchableOpacity>
-                      </View>
-
-                      {/* Continue Button */}
-                      <TouchableOpacity
-                        className={`rounded-xl py-4 items-center mb-3 ${
-                          phoneInput.length === 10
-                            ? "bg-purple-600 active:bg-purple-700"
-                            : "bg-gray-300"
-                        }`}
-                        disabled={phoneInput.length !== 10}
-                        onPress={handlePhoneSubmit}
-                      >
-                        <Text className="text-xl font-semibold text-white">
-                          {currentUser ? 'Continue' : 'Get My Recommendations'}
-                        </Text>
-                      </TouchableOpacity>
-                      
-                      {/* Skip Button */}
-                      <TouchableOpacity
-                        className="rounded-xl py-3 items-center border border-gray-300"
-                        onPress={() => {
-                          setShowPhoneModal(false);
-                        }}
-                      >
-                        <Text className="text-lg text-gray-600">
-                          Skip Recommendations
-                        </Text>
-                      </TouchableOpacity>
-                    </>
-                  )}
-                </View>
-              </View>
-            </Modal>
-
             {/* Header */}
             <View className="bg-black p-6 flex-row items-center justify-between">
               <TouchableOpacity onPress={handleLogoTap}>
@@ -662,7 +533,7 @@ export default function ZorgoKiosk() {
                   // New customer - show get recommendations button
                   <TouchableOpacity
                     className="bg-gradient-to-r from-purple-600 to-pink-600 px-6 py-3 rounded-full active:opacity-80"
-                    onPress={() => setShowPhoneModal(true)}
+                    onPress={handleGetRecommendationsWithStoredPhone}
                   >
                     <View className="flex-row items-center">
                       <Ionicons name="sparkles" size={20} color="white" />
@@ -788,46 +659,47 @@ export default function ZorgoKiosk() {
                   {combinedCategories.map(renderCategorySection)} 
                 </ScrollView>
 
-              {/* Cart Footer */}
-              <View className="bg-white gap-4 p-6 flex md:flex-row justify-start md:justify-between border-t border-gray-200">
-                <View className="flex-1">
-                  <Text className="text-sm text-gray-600 mb-1">
-                    {totalCartItems} {totalCartItems === 1 ? "item" : "items"}{" "}
-                    in cart
-                  </Text>
-                  <Text className="text-3xl font-bold text-purple-600">
-                    ${totalCartPrice.toFixed(2)}
-                  </Text>
+                {/* Cart Footer */}
+                <View className="bg-white gap-4 p-6 flex md:flex-row justify-start md:justify-between border-t border-gray-200">
+                  <View className="flex-1">
+                    <Text className="text-sm text-gray-600 mb-1">
+                      {totalCartItems} {totalCartItems === 1 ? "item" : "items"}{" "}
+                      in cart
+                    </Text>
+                    <Text className="text-3xl font-bold text-purple-600">
+                      ${totalCartPrice.toFixed(2)}
+                    </Text>
+                  </View>
+                  <TouchableOpacity
+                    className={`px-12 py-4 rounded-xl flex-row items-center min-w-[200px] justify-center ${
+                      totalCartItems === 0
+                        ? "bg-gray-300"
+                        : "bg-purple-600 active:bg-purple-700"
+                    }`}
+                    disabled={totalCartItems === 0}
+                    onPress={() => {
+                      if (workingOrder.items.length > 0) {
+                        router.push("/main/checkout");
+                      }
+                    }}
+                  >
+                    <Ionicons name="bag" size={24} color="white" />
+                    <Text className="text-white text-xl font-semibold ml-3">
+                      Checkout
+                    </Text>
+                  </TouchableOpacity>
                 </View>
-                <TouchableOpacity
-                  className={`px-12 py-4 rounded-xl flex-row items-center min-w-[200px] justify-center ${
-                    totalCartItems === 0
-                      ? "bg-gray-300"
-                      : "bg-purple-600 active:bg-purple-700"
-                  }`}
-                  disabled={totalCartItems === 0}
-                  onPress={() => {
-                    if (workingOrder.items.length > 0) {
-                      router.push("/main/checkout");
-                    }
-                  }}
-                >
-                  <Ionicons name="bag" size={24} color="white" />
-                  <Text className="text-white text-xl font-semibold ml-3">
-                    Checkout
-                  </Text>
-                </TouchableOpacity>
               </View>
             </View>
           </View>
-        </View>
+        </LinearGradient>
+      )}
 
-        {/* Item Customization Modal */}
-        <ItemCustomizationModal
-          visible={!!itemCustomization}
-          onClose={closeModal}
-        />
-      </View>
+      {/* Item Customization Modal */}
+      <ItemCustomizationModal
+        visible={!!itemCustomization}
+        onClose={closeModal}
+      />
     </SafeAreaView>
   );
 }
