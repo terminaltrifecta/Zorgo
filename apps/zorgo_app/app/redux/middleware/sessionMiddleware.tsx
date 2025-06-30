@@ -45,7 +45,7 @@ const sessionRedirectMiddleware =
         if (source !== "token_refresh") {
           store.dispatch(fetchLocations(currentSession.user.id));
           store.dispatch(enableInterfacesThunk());
-          store.dispatch(discoverPrintersThunk({}));
+          store.dispatch(discoverPrintersThunk({ timeout: 5000 }));
 
           router.replace("/authPages/locationSelect");
         }

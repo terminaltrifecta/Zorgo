@@ -175,7 +175,7 @@ const CategorySection: React.FC<CategorySectionProps> = ({
   const itemsInCategory = useMemo(() => {
     return items.filter(
       (item) =>
-        item.category_id === category.category_id && item.status_id === 1,
+        item.category_id === category.category_id && item.item_status_id === 1
     );
   }, [items, category.category_id]);
 
@@ -205,10 +205,10 @@ const CategorySection: React.FC<CategorySectionProps> = ({
 
 const OrdersScreen = () => {
   const categories = useAppSelector(
-    (state: RootState) => state.restaurant.Categories,
+    (state: RootState) => state.restaurant.Categories
   );
   const menuItems = useAppSelector(
-    (state: RootState) => state.restaurant.MenuItems,
+    (state: RootState) => state.restaurant.MenuItems
   );
 
   const [currentOrder, setCurrentOrder] = useState<OrderItem[]>([]);
@@ -217,13 +217,13 @@ const OrdersScreen = () => {
   const handleAddItemToOrder = (itemToAdd: MenuItemData) => {
     setCurrentOrder((prevOrder) => {
       const existingItem = prevOrder.find(
-        (item) => item.item_id === itemToAdd.item_id,
+        (item) => item.item_id === itemToAdd.item_id
       );
       if (existingItem) {
         return prevOrder.map((item) =>
           item.item_id === itemToAdd.item_id
             ? { ...item, quantity: item.quantity + 1 }
-            : item,
+            : item
         );
       } else {
         return [...prevOrder, { ...itemToAdd, quantity: 1 }];
@@ -238,7 +238,7 @@ const OrdersScreen = () => {
         return prevOrder.map((item) =>
           item.item_id === itemId
             ? { ...item, quantity: item.quantity - 1 }
-            : item,
+            : item
         );
       } else {
         return prevOrder.filter((item) => item.item_id !== itemId);
@@ -249,7 +249,7 @@ const OrdersScreen = () => {
   const calculateSubtotal = () => {
     return currentOrder.reduce(
       (sum, item) => sum + item.price * item.quantity,
-      0,
+      0
     );
   };
 

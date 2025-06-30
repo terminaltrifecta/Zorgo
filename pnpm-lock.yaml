@@ -389,6 +389,9 @@ importers:
       react:
         specifier: ^18.3.1
         version: 18.3.1
+      react-native:
+        specifier: 0.76.9
+        version: 0.76.9(@babel/core@7.27.1)(@babel/preset-env@7.27.2(@babel/core@7.27.1))(@react-native-community/cli@18.0.0(typescript@5.8.3))(@types/react@18.3.12)(react@18.3.1)
       react-native-gesture-handler:
         specifier: ~2.20.2
         version: 2.20.2(react-native@0.76.9(@babel/core@7.27.1)(@babel/preset-env@7.27.2(@babel/core@7.27.1))(@react-native-community/cli@18.0.0(typescript@5.8.3))(@types/react@18.3.12)(react@18.3.1))(react@18.3.1)
@@ -480,9 +483,6 @@ importers:
       prettier:
         specifier: ^3.5.3
         version: 3.5.3
-      react-native:
-        specifier: 0.76.9
-        version: 0.76.9(@babel/core@7.27.1)(@babel/preset-env@7.27.2(@babel/core@7.27.1))(@react-native-community/cli@18.0.0(typescript@5.8.3))(@types/react@18.3.12)(react@18.3.1)
       react-native-star-io10:
         specifier: ^1.8.0
         version: 1.9.0(@types/react-native@0.73.0(@babel/core@7.27.1)(@babel/preset-env@7.27.2(@babel/core@7.27.1))(@react-native-community/cli@18.0.0(typescript@5.8.3))(@types/react@18.3.12)(react@18.3.1))(react-native@0.76.9(@babel/core@7.27.1)(@babel/preset-env@7.27.2(@babel/core@7.27.1))(@react-native-community/cli@18.0.0(typescript@5.8.3))(@types/react@18.3.12)(react@18.3.1))(react@18.3.1)

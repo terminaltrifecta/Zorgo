@@ -35,7 +35,7 @@ export const fetchMenuItems = createAsyncThunk(
       const state = getState() as RootState;
       const franchise_id = state.restaurant.SelectedLocation?.franchise_id;
       const { data, error } = await supabase
-      .schema("staging")
+        .schema("staging")
         .from("menu_items")
         .select("*")
         .eq("franchise_id", franchise_id);
@@ -52,7 +52,7 @@ export const createMenuItem = createAsyncThunk(
   async (newItem: MenuItemData, { rejectWithValue }) => {
     try {
       const { data, error } = await supabase
-      .schema("staging")
+        .schema("staging")
         .from("menu_items")
         .insert(newItem)
         .select()
@@ -73,7 +73,7 @@ export const updateMenuItem = createAsyncThunk(
   ) => {
     try {
       const { data, error } = await supabase
-      .schema("staging")
+        .schema("staging")
         .from("menu_items")
         .update(changes)
         .eq("item_id", id)
@@ -92,7 +92,7 @@ export const deleteMenuItem = createAsyncThunk(
   async (itemId: number, { rejectWithValue }) => {
     try {
       const { error } = await supabase
-      .schema("staging")
+        .schema("staging")
         .from("menu_items")
         .delete()
         .eq("item_id", itemId);
@@ -110,7 +110,7 @@ export const fetchModifications = createAsyncThunk(
   async (_, { rejectWithValue }) => {
     try {
       const { data, error } = await supabase
-      .schema("staging")
+        .schema("staging")
         .from("menu_modifications")
         .select("*");
       if (error) throw error;
@@ -126,7 +126,7 @@ export const createModification = createAsyncThunk(
   async (newMod: Modification, { rejectWithValue }) => {
     try {
       const { data, error } = await supabase
-      .schema("staging")
+        .schema("staging")
         .from("menu_modifications")
         .insert(newMod)
         .select()
@@ -147,7 +147,7 @@ export const updateModification = createAsyncThunk(
   ) => {
     try {
       const { data, error } = await supabase
-      .schema("staging")
+        .schema("staging")
         .from("menu_modifications")
         .update(changes)
         .eq("modification_id", id)
@@ -166,7 +166,7 @@ export const deleteModification = createAsyncThunk(
   async (modId: number, { rejectWithValue }) => {
     try {
       const { error } = await supabase
-      .schema("staging")
+        .schema("staging")
         .from("menu_modifications")
         .delete()
         .eq("modification_id", modId);
@@ -184,7 +184,7 @@ export const fetchCategories = createAsyncThunk(
   async (_, { rejectWithValue }) => {
     try {
       const { data, error } = await supabase
-      .schema("staging")
+        .schema("staging")
         .from("_category_item")
         .select("*");
       if (error) throw error;
@@ -200,7 +200,7 @@ export const createCategory = createAsyncThunk(
   async (newCat: CategoryData, { rejectWithValue }) => {
     try {
       const { data, error } = await supabase
-      .schema("staging")
+        .schema("staging")
         .from("_category_item")
         .insert(newCat)
         .select()
@@ -218,7 +218,7 @@ export const deleteCategory = createAsyncThunk(
   async (catId: number, { rejectWithValue }) => {
     try {
       const { error } = await supabase
-      .schema("staging")
+        .schema("staging")
         .from("_category_item")
         .delete()
         .eq("category_id", catId);
@@ -236,7 +236,7 @@ export const fetchPromotions = createAsyncThunk(
   async (franchiseId: number, { rejectWithValue }) => {
     try {
       const { data, error } = await supabase
-      .schema("staging")
+        .schema("staging")
         .from("promotions")
         .select("*")
         .eq("franchise_id", franchiseId);
@@ -253,7 +253,7 @@ export const createPromotion = createAsyncThunk(
   async (newPromo: PromotionData, { rejectWithValue }) => {
     try {
       const { data, error } = await supabase
-      .schema("staging")
+        .schema("staging")
         .from("promotions")
         .insert(newPromo)
         .select()
@@ -274,7 +274,7 @@ export const updatePromotion = createAsyncThunk(
   ) => {
     try {
       const { data, error } = await supabase
-      .schema("staging")
+        .schema("staging")
         .from("promotions")
         .update(changes)
         .eq("id", id)
@@ -293,7 +293,7 @@ export const deletePromotion = createAsyncThunk(
   async (promoId: number, { rejectWithValue }) => {
     try {
       const { error } = await supabase
-      .schema("staging")
+        .schema("staging")
         .from("promotions")
         .delete()
         .eq("id", promoId);
@@ -308,15 +308,24 @@ export const deletePromotion = createAsyncThunk(
 // Locations
 export const fetchLocations = createAsyncThunk(
   "restaurant/fetchLocations",
-  async (_, { rejectWithValue }) => {
+  async (userId: string, { rejectWithValue }) => {
     try {
+      console.log("App: Attempting to fetch locations for user:", userId);
       const { data, error } = await supabase
-        .schema("staging")
-        .from("store_locations")
-        .select("*");
-      if (error) throw error;
+        .schema("public")
+        .from("locations")
+        .select("*")
+        .eq("user_id", userId);
+
+      if (error) {
+        console.error("App: Error fetching locations:", error.message);
+        throw error;
+      }
+
+      console.log("App: Successfully fetched locations:", data?.length || 0);
       return data as Location[];
     } catch (err: any) {
+      console.error("App: Exception while fetching locations:", err.message);
       return rejectWithValue(err.message);
     }
   }
@@ -399,8 +408,15 @@ const restaurantSlice = createSlice({
         );
       })
       // Locations
+      .addCase(fetchLocations.pending, (state) => {
+        // Optionally add loading state if needed
+      })
       .addCase(fetchLocations.fulfilled, (state, action) => {
         state.AvailableLocations = action.payload;
+      })
+      .addCase(fetchLocations.rejected, (state, action) => {
+        console.error("Failed to fetch locations:", action.error.message);
+        state.AvailableLocations = [];
       });
   },
 });

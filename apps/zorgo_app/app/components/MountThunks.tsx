@@ -1,7 +1,6 @@
 import { useEffect } from "react";
 import {
   fetchCategories,
-  fetchLocations,
   fetchMenuItems,
 } from "../redux/slices/restaurantSlice";
 import { useAppDispatch } from "../redux/store"; // Adjust the import path
@@ -19,6 +18,7 @@ import { timeInitialized } from "../redux/slices/sessionSlice";
 import { store } from "../redux/store";
 import { logoutUser } from "../redux/slices/sessionSlice";
 import { startPrintRequestSubscriptionThunk } from "../redux/slices/printSlice";
+import { fetchTemplatesThunk } from "../redux/slices/receiptSlice";
 /*
 this file is the component where all stthe async thunks are mounted
 async thunks are shit like supabase requests and stuff
@@ -29,7 +29,7 @@ function MountThunks() {
   const dispatch = useAppDispatch();
 
   useEffect(() => {
-    store.dispatch(fetchLocations());
+    // fetchLocations is now handled by sessionMiddleware with proper userId
     store.dispatch(fetchCategories());
     store.dispatch(fetchMenuItems());
     store.dispatch(fetchModifications());
@@ -37,6 +37,8 @@ function MountThunks() {
     store.dispatch(startPrintRequestSubscriptionThunk());
     //printer data
     store.dispatch(timeInitialized());
+    // Load receipt templates
+    store.dispatch(fetchTemplatesThunk());
   }, [dispatch]);
 
   return null;
