@@ -2,6 +2,7 @@
 from fastapi import APIRouter, HTTPException, Depends
 import numpy as np
 from sklearn.metrics.pairwise import cosine_similarity
+from ml.vector_database_adapter import vector_db
 
 # Placeholder for ML data cache - in a real app, you'd get this via dependency injection or a service class
 from ml.embedding_generator import ML_DATA_CACHE
@@ -149,4 +150,18 @@ async def record_swipe_and_update_profile(
         "item_id": item_id,
         "message": f"Recorded {action} for item {item_id}"
     }
+
+@router.get("/{user_id}/clouds")
+async def list_user_clouds(user_id: str | int):
+    """Return all taste-clouds for a given user."""
+    clouds = await vector_db.list_taste_clouds(str(user_id))
+    return {"user_id": user_id, "clouds": clouds}
+
+@router.get("/cloud/{cloud_id}")
+async def recommendations_for_cloud(cloud_id: int, limit: int = 10):
+    """Get recommendations relative to a specific taste-cloud."""
+    recs = await vector_db.get_cloud_recommendations(cloud_id, limit)
+    if not recs:
+        raise HTTPException(status_code=404, detail="Cloud not found or has no recommendations")
+    return {"cloud_id": cloud_id, "recommendations": recs}
 

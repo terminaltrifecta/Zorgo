@@ -179,12 +179,12 @@ class RecommendationService:
                 
             item_embedding = self.item_embeddings[item_id]
             similarity = cosine_similarity([user_pref], [item_embedding])[0][0]
-            
-            recommendations.append({
-                'item_id': item_id,
+                
+                recommendations.append({
+                    'item_id': item_id,
                 'name': item['name'],
                 'price': item['price'],
-                'similarity_score': float(similarity),
+                    'similarity_score': float(similarity),
                 'confidence': float(similarity * 100),  # Add confidence as percentage for frontend
                 'ingredients': item.get('ingredients', [])
             })
@@ -332,7 +332,7 @@ class RecommendationService:
                 insights["preference_strength"] = "easy to please"
             elif dislikes > likes:
                 insights["preference_strength"] = "selective"
-            else:
+                        else:
                 insights["preference_strength"] = "balanced"
         
         if order_history:
