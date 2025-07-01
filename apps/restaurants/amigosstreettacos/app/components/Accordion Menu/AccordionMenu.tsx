@@ -187,11 +187,15 @@ export default function AccordionMenuOrder() {
 
             <div className="space-y-1">
               {menu.modifications
-                .filter(
-                  (modification: ModificationData) =>
-                    modification.category_id === selectedItem?.category_id ||
-                    modification.item_id === selectedItem?.item_id
-                )
+                .filter((modification: ModificationData) => {
+                  const isForItem = modification.item_id === selectedItem?.item_id;
+                  const isForCategory =
+                    modification.modifications_per_category &&
+                    modification.modifications_per_category.some(
+                      (mod_per_cat) => mod_per_cat.category_id === selectedItem?.category_id
+                    );
+                  return isForItem || isForCategory;
+                })
                 .map((modification: ModificationData) => (
                   <div
                     key={modification.modification_id}

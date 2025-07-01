@@ -11,6 +11,7 @@ export async function fetchOrderObjects({
 }: any): Promise<Order[]> {
   try {
     const { data: orders, error } = await supabase
+      .schema("staging")
       .from("orders")
       .select("order_id")
       .eq("location_id", location_id)
@@ -57,6 +58,7 @@ async function getRawOrderData(orderIds: number[]) {
   try {
     //fetches order data
     const { data: ordersData, error: ordersError } = await supabase
+      .schema("staging")
       .from("orders")
       .select(
         `
@@ -81,25 +83,25 @@ async function getRawOrderData(orderIds: number[]) {
 
     //fetches item data data
     const { data: orderedItemsData, error: orderedItemsError } = await supabase
+      .schema("staging")
       .from("ordered_items")
       .select(
         `
         ordered_item_id,
-
         order_id,
         comments,
         quantity,
-        items (
+        menu_items (  
           item_id,
           name,
           price
         ),
-        ordered_item_id,
-        modified_ordered_items (
+        ordered_modifications (
           modification_id,
-          modifications (
-            modification
-            )
+          modifications:menu_modifications (
+            modification,
+            price
+          )
         )
 
       `
@@ -114,12 +116,16 @@ async function getRawOrderData(orderIds: number[]) {
     //fetches modification data
     const { data: modificationsData, error: modificationsError } =
       await supabase
-        .from("modified_ordered_items")
+        .schema("staging")
+        .from("ordered_modifications")
         .select(
           `
           modification_id,
           ordered_item_id,
-          modifications(*),
+          modifications:menu_modifications (
+            modification,
+            price
+          ),
           ordered_items!inner (
             order_id
           )
@@ -148,9 +154,9 @@ function formatOrderData({
     const orderItems = orderedItemsData
       .filter((item: any) => item.order_id === orderData.order_id)
       .map((item: any) => {
-        const itemDetails = Array.isArray(item.items)
-          ? item.items[0]
-          : item.items;
+        const itemDetails = Array.isArray(item.menu_items)
+          ? item.menu_items[0]
+          : item.menu_items;
 
         const itemModifications = modificationsData
           ?.filter((modification: any) => {
@@ -259,4 +265,53 @@ export function calculateOrderTotal(order: Order): number {
   const total = subtotal + tax;
 
   return total;
+export async function fetchSingleSupplierOrder(
+  order_id: number
+): Promise<SupplierOrderPrint | null> {
+  try {
+    // Get supplier order with supplier join
+    const { data: orderData, error: orderError } = await supabase
+      .schema("staging")
+      .from("supplier_orders")
+      .select("id, created_at, supplier:suppliers(name)")
+      .eq("id", order_id)
+      .single();
+
+    if (orderError || !orderData) {
+      throw new Error(orderError?.message || "Supplier order not found");
+    }
+
+    const { data: itemsData, error: itemsError } = await supabase
+      .schema("staging")
+      .from("supplier_order_items")
+      .select(
+        "quantity, price_per_package, grams_per_package, ingredient:ingredients(name)"
+      )
+      .eq("order_id", order_id);
+
+    if (itemsError || !itemsData) {
+      throw new Error(itemsError?.message || "No items for supplier order");
+    }
+
+    const items: SupplierOrderItemPrint[] = itemsData.map((row: any) => ({
+      ingredient_name: Array.isArray(row.ingredient)
+        ? row.ingredient[0]?.name
+        : row.ingredient?.name || "Ingredient",
+      quantity: row.quantity,
+      price_per_package: row.price_per_package,
+      grams_per_package: row.grams_per_package,
+    }));
+
+    return {
+      order_id: orderData.id,
+      supplier_name: Array.isArray((orderData as any).supplier)
+        ? (orderData as any).supplier[0]?.name
+        : (orderData as any).supplier?.name || "Supplier",
+      created_at: orderData.created_at,
+      items,
+    } as SupplierOrderPrint;
+  } catch (err) {
+    console.error("fetchSingleSupplierOrder error", err);
+    return null;
+  }
 }

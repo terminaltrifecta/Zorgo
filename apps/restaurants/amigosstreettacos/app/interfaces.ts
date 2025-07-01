@@ -47,7 +47,7 @@ export interface ModificationData {
   modification: string;
   location_id: number;
   price: number;
-  category_id: number;
+  modifications_per_category: { category_id: number }[];
   item_id: number;
 }
 

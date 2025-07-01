@@ -36,7 +36,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       });
     }
 
-    // Get Stripe account ID for the location to match payment intent context
+    // Get Stripe account ID for the location (same logic as payment intent creation)
     console.log("🔍 Getting Stripe account ID for location:", locationId);
     const stripeAccountId = await getStripeAccountIdForLocation(
       supabase,
@@ -44,41 +44,18 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     );
     console.log("✅ Found Stripe account ID:", stripeAccountId);
 
-    // Create connection token on the SAME connected account as payment intents
+    // Create connection token for the same connected account used for payment intents
+    const connectionToken = await stripe.terminal.connectionTokens.create(
+      {}, // connection token params
+      {
+        stripeAccount: stripeAccountId, // 🔑 KEY: Use same account as payment intent
+      }
+    );
+
     console.log(
-      "🔗 Creating connection token on connected account:",
+      "✅ Connection token created successfully for account:",
       stripeAccountId
     );
-    const connectionToken = await stripe.terminal.connectionTokens.create(
-      {},
-      { stripeAccount: stripeAccountId }
-    );
-
-    // TODO: In production, uncomment the logic below to use connected accounts for real readers
-    /*
-    let connectionToken;
-
-    if (forSimulatedReader) {
-      // For simulated readers, create a connection token on your main Stripe account
-      console.log("🤖 Creating connection token for simulated reader on main account");
-      connectionToken = await stripe.terminal.connectionTokens.create({});
-    } else {
-      // For real readers, use the connected account logic
-      console.log("🔍 Getting Stripe account ID for location:", locationId);
-      const stripeAccountId = await getStripeAccountIdForLocation(
-        supabase,
-        locationId.toString()
-      );
-      console.log("✅ Found Stripe account ID:", stripeAccountId);
-
-      connectionToken = await stripe.terminal.connectionTokens.create(
-        {},
-        { stripeAccount: stripeAccountId }
-      );
-    }
-    */
-
-    console.log("✅ Connection token created successfully");
     console.log(
       "🔗 Token preview:",
       connectionToken.secret.substring(0, 20) + "..."

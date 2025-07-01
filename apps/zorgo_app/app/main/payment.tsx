@@ -20,6 +20,7 @@ import {
   completeSimulatedPayment,
   createConnectionToken,
 } from "../redux/slices/salesSlice";
+import { processPayment, fetchConnectionToken } from "../utils/stripeTerminal";
 import { useRouter } from "expo-router";
 
 // Platform-specific imports

@@ -25,9 +25,9 @@ import { setLocations, LocationState } from "@/slices/locationSlice";
 
 export async function initializeMenu(dispatch: Dispatch) {
   try {
-    const { data, error } = await supabase.from("category").select("*");
+    const { data, error } = await supabase.from("_category_item").select("*");
     //.eq("franchise_id", process.env.NEXT_PUBLIC_FRANCHISE_ID!);
-    if (error || !data) {
+    if (error) {
       throw new Error("Failed to fetch menu categories");
     } else {
       dispatch(setCategories(data));
@@ -40,7 +40,7 @@ export async function initializeMenu(dispatch: Dispatch) {
   // Fetches menu items
   try {
     const { data, error } = await supabase
-      .from("items")
+      .from("menu_items")
       .select("*")
       .eq("franchise_id", process.env.NEXT_PUBLIC_FRANCHISE_ID!);
     if (error || !data) {
@@ -56,23 +56,27 @@ export async function initializeMenu(dispatch: Dispatch) {
   // Fetches modifications
   try {
     const { data, error } = await supabase
-      .from("modifications")
-      .select("*")
-      .eq("location_id", 2);
+      .from("menu_modifications")
+      .select("*, modifications_per_category(category_id)")
+      .eq("franchise_id", process.env.NEXT_PUBLIC_FRANCHISE_ID!);
+
     if (error || !data) {
       throw new Error("Failed to fetch modifications");
-    } else {
-      dispatch(setModifications(data));
     }
+
+    dispatch(setModifications(data));
   } catch (err) {
     console.error(err);
     throw new Error("Failed to fetch modifications");
   }
+  
+
+
 
   // Fetches locations
   try {
     const { data, error } = await supabase
-      .from("locations")
+      .from("store_locations")
       .select("*")
       .eq("franchise_id", process.env.NEXT_PUBLIC_FRANCHISE_ID!);
     if (error || !data) {
@@ -87,9 +91,11 @@ export async function initializeMenu(dispatch: Dispatch) {
   }
 
   // Fetches popular items
+
+  
   try {
     const { data, error } = await supabase
-      .from("popularity")
+      .from("metrics_popularity")
       .select(
         `
             item_id,
@@ -99,12 +105,12 @@ export async function initializeMenu(dispatch: Dispatch) {
             )
           `
       )
-      .eq("items.franchise_id", process.env.NEXT_PUBLIC_FRANCHISE_ID!)
+      .eq("menu_items.franchise_id", process.env.NEXT_PUBLIC_FRANCHISE_ID!)
       .order("total_quantity", { ascending: false }) // Order by total_quantity DESC
       .limit(3); // Limit to 3 rows
 
-    if (error || !data) {
-      throw new Error("Failed to fetch locations");
+    if (error) {
+      throw new Error("Failed to fetch popular items");
     } else {
       console.log("Dispatched popular items!");
       const popularItems = data.map((item: any) => ({
@@ -118,6 +124,7 @@ export async function initializeMenu(dispatch: Dispatch) {
     throw new Error("Failed to fetch popular items");
   }
 }
+
 
 export async function initializeHours(
   dispatch: Dispatch,

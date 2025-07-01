@@ -11,6 +11,7 @@ import {
 } from "react-native";
 import { MenuList } from "../components/MenuList";
 import OrderPill from "@/components/ui/thePill";
+import React from "react";
 
 export default function MenuScreen() {
   // Track which tab is active wid da the pill

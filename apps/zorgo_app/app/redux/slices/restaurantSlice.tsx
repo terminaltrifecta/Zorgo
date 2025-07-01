@@ -7,7 +7,7 @@ import {
   Location,
 } from "../../interfaces";
 import { RootState } from "../store";
-import { supabase } from "@/app/supabase/supabase";
+import { supabase } from "../../supabase/supabase";
 
 interface RestaurantState {
   MenuItems: MenuItemData[];
@@ -35,7 +35,8 @@ export const fetchMenuItems = createAsyncThunk(
       const state = getState() as RootState;
       const franchise_id = state.restaurant.SelectedLocation?.franchise_id;
       const { data, error } = await supabase
-        .from("items")
+        .schema("staging")
+        .from("menu_items")
         .select("*")
         .eq("franchise_id", franchise_id);
       if (error) throw error;
@@ -51,7 +52,8 @@ export const createMenuItem = createAsyncThunk(
   async (newItem: MenuItemData, { rejectWithValue }) => {
     try {
       const { data, error } = await supabase
-        .from("items")
+        .schema("staging")
+        .from("menu_items")
         .insert(newItem)
         .select()
         .single();
@@ -71,7 +73,8 @@ export const updateMenuItem = createAsyncThunk(
   ) => {
     try {
       const { data, error } = await supabase
-        .from("items")
+        .schema("staging")
+        .from("menu_items")
         .update(changes)
         .eq("item_id", id)
         .select()
@@ -89,7 +92,8 @@ export const deleteMenuItem = createAsyncThunk(
   async (itemId: number, { rejectWithValue }) => {
     try {
       const { error } = await supabase
-        .from("items")
+        .schema("staging")
+        .from("menu_items")
         .delete()
         .eq("item_id", itemId);
       if (error) throw error;
@@ -105,7 +109,10 @@ export const fetchModifications = createAsyncThunk(
   "restaurant/fetchModifications",
   async (_, { rejectWithValue }) => {
     try {
-      const { data, error } = await supabase.from("modifications").select("*");
+      const { data, error } = await supabase
+        .schema("staging")
+        .from("menu_modifications")
+        .select("*");
       if (error) throw error;
       return data as Modification[];
     } catch (err: any) {
@@ -119,7 +126,8 @@ export const createModification = createAsyncThunk(
   async (newMod: Modification, { rejectWithValue }) => {
     try {
       const { data, error } = await supabase
-        .from("modifications")
+        .schema("staging")
+        .from("menu_modifications")
         .insert(newMod)
         .select()
         .single();
@@ -139,13 +147,13 @@ export const updateModification = createAsyncThunk(
   ) => {
     try {
       const { data, error } = await supabase
-        .from("modifications")
+        .schema("staging")
+        .from("menu_modifications")
         .update(changes)
         .eq("modification_id", id)
         .select()
         .single();
       if (error) throw error;
-      console.log(data);
       return data as Modification;
     } catch (err: any) {
       return rejectWithValue(err.message);
@@ -158,7 +166,8 @@ export const deleteModification = createAsyncThunk(
   async (modId: number, { rejectWithValue }) => {
     try {
       const { error } = await supabase
-        .from("modifications")
+        .schema("staging")
+        .from("menu_modifications")
         .delete()
         .eq("modification_id", modId);
       if (error) throw error;
@@ -174,7 +183,10 @@ export const fetchCategories = createAsyncThunk(
   "restaurant/fetchCategories",
   async (_, { rejectWithValue }) => {
     try {
-      const { data, error } = await supabase.from("category").select("*");
+      const { data, error } = await supabase
+        .schema("staging")
+        .from("_category_item")
+        .select("*");
       if (error) throw error;
       return data as CategoryData[];
     } catch (err: any) {
@@ -188,7 +200,8 @@ export const createCategory = createAsyncThunk(
   async (newCat: CategoryData, { rejectWithValue }) => {
     try {
       const { data, error } = await supabase
-        .from("category")
+        .schema("staging")
+        .from("_category_item")
         .insert(newCat)
         .select()
         .single();
@@ -205,7 +218,8 @@ export const deleteCategory = createAsyncThunk(
   async (catId: number, { rejectWithValue }) => {
     try {
       const { error } = await supabase
-        .from("category")
+        .schema("staging")
+        .from("_category_item")
         .delete()
         .eq("category_id", catId);
       if (error) throw error;
@@ -222,6 +236,7 @@ export const fetchPromotions = createAsyncThunk(
   async (franchiseId: number, { rejectWithValue }) => {
     try {
       const { data, error } = await supabase
+        .schema("staging")
         .from("promotions")
         .select("*")
         .eq("franchise_id", franchiseId);
@@ -238,6 +253,7 @@ export const createPromotion = createAsyncThunk(
   async (newPromo: PromotionData, { rejectWithValue }) => {
     try {
       const { data, error } = await supabase
+        .schema("staging")
         .from("promotions")
         .insert(newPromo)
         .select()
@@ -258,6 +274,7 @@ export const updatePromotion = createAsyncThunk(
   ) => {
     try {
       const { data, error } = await supabase
+        .schema("staging")
         .from("promotions")
         .update(changes)
         .eq("id", id)
@@ -276,6 +293,7 @@ export const deletePromotion = createAsyncThunk(
   async (promoId: number, { rejectWithValue }) => {
     try {
       const { error } = await supabase
+        .schema("staging")
         .from("promotions")
         .delete()
         .eq("id", promoId);
@@ -292,13 +310,22 @@ export const fetchLocations = createAsyncThunk(
   "restaurant/fetchLocations",
   async (userId: string, { rejectWithValue }) => {
     try {
+      console.log("App: Attempting to fetch locations for user:", userId);
       const { data, error } = await supabase
+        .schema("public")
         .from("locations")
         .select("*")
         .eq("user_id", userId);
-      if (error) throw error;
+
+      if (error) {
+        console.error("App: Error fetching locations:", error.message);
+        throw error;
+      }
+
+      console.log("App: Successfully fetched locations:", data?.length || 0);
       return data as Location[];
     } catch (err: any) {
+      console.error("App: Exception while fetching locations:", err.message);
       return rejectWithValue(err.message);
     }
   }
@@ -381,8 +408,15 @@ const restaurantSlice = createSlice({
         );
       })
       // Locations
+      .addCase(fetchLocations.pending, (state) => {
+        // Optionally add loading state if needed
+      })
       .addCase(fetchLocations.fulfilled, (state, action) => {
         state.AvailableLocations = action.payload;
+      })
+      .addCase(fetchLocations.rejected, (state, action) => {
+        console.error("Failed to fetch locations:", action.error.message);
+        state.AvailableLocations = [];
       });
   },
 });

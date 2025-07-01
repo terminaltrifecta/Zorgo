@@ -1,16 +1,16 @@
 import { createListenerMiddleware } from "@reduxjs/toolkit";
-import { myAction } from "../slices/salesSlice";
 
 const listenerMiddleware = createListenerMiddleware();
 
 listenerMiddleware.startListening({
   predicate: (action, currentState: any, previousState: any) => {
-    const prev = previousState.salesSlice.orderComplete;
-    const next = currentState.salesSlice.orderComplete;
+    const prev = previousState.sales?.orderPaid;
+    const next = currentState.sales?.orderPaid;
 
     return prev !== true && next === true;
   },
   effect: async (action, listenerApi) => {
-    listenerApi.dispatch(myAction());
+    // TODO: Add any action that should happen when order is complete
+    console.log("Order completed!");
   },
 });
