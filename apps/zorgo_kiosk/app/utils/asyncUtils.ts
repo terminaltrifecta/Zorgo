@@ -1,8 +1,9 @@
-import { store } from "../redux/store";
+import { getStoreState } from "./storeUtils";
 import { CustomerData, Modification, Order, OrderedItem } from "../interfaces";
 import { setOldOrders, addNewOrder } from "../redux/slices/orderSlice";
 import { supabase } from "../supabase/supabase";
 import { PaymentIntentParams, processPayment } from "./stripeTerminal";
+import type { OrderedItemData } from "@zorgo/shared";
 
 export async function fetchOrderObjects({
   status_id,
@@ -176,7 +177,8 @@ function formatOrderData({
 
     const customerData: CustomerData = {
       customer_id: orderData.customers.customer_id,
-      name: `${orderData.customers.first_name || ""} ${orderData.customers.last_name || ""}`.trim(),
+      first_name: orderData.customers.first_name || "",
+      last_name: orderData.customers.last_name || "",
       phone_number: orderData.customers.phone_number,
     };
 
@@ -214,30 +216,58 @@ const testSupabaseConnection = async () => {
 
 // Add this function to calculate payment amount from order
 export function createPaymentParamsFromOrder(
-  order: Order
+  order:
+    | Order
+    | {
+        items: OrderedItem[];
+        customer: {
+          first_name: string;
+          last_name: string;
+          phone_number: string;
+        };
+      },
+  franchiseId?: number
 ): PaymentIntentParams {
-  const totalAmount = calculateOrderTotal(order);
-  const amountInCents = Math.round(totalAmount * 100);
+  // Convert OrderedItem[] to OrderedItemData[] format expected by backend
+  const cart: OrderedItemData[] = order.items.map((item) => ({
+    item_id: item.item_id,
+    quantity: item.quantity,
+    comments: item.comments || undefined,
+    modifications: (item.modifications || []).map((mod) => ({
+      modification_id: mod.modification_id,
+    })),
+  }));
+
+  // If it's a full Order type, use its location_id, otherwise use the selected location from state
+  const location_id =
+    "location_id" in order
+      ? order.location_id
+      : getStoreState().restaurant.SelectedLocation?.location_id;
+
+  if (!location_id) {
+    throw new Error("No location ID available");
+  }
 
   return {
-    amount: amountInCents,
-    currency: "usd",
-    customer_name: order.customer.name,
-    customer_email: order.customer.email,
-    metadata: {
-      order_id: order.order_id.toString(),
-      location_id: order.location_id.toString(),
-      customer_id: order.customer.customer_id.toString(),
-    },
+    cart: cart,
+    time: 15,
+    location: location_id,
+    promoCode: undefined, // POS doesn't support promo codes yet
+    paymentType: "POS", // Explicitly set payment type for POS transactions
+    franchiseId: franchiseId, // Should be passed from restaurant state
+    firstName: order.customer.first_name,
+    lastName: order.customer.last_name,
+    phone: order.customer.phone_number,
   };
 }
+
 export function calculateOrderTotal(order: Order): number {
   // Calculate subtotal - summing item prices and modifications
   const subtotal = order.items.reduce((sum, item) => {
     const basePrice = item.price * item.quantity;
-    const modificationTotal = 
+    const modificationTotal =
       (item.modifications || []).reduce(
-        (modSum, mod) => modSum + mod.price/100, 
+        (modSum, mod) => modSum + mod.price / 100,
         0
       ) * item.quantity; // Apply mods to quantity
 

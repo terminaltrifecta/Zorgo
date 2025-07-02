@@ -19,11 +19,12 @@ export interface CategoryData {
 }
 
 export interface CustomerData {
-  customer_id: number;
-  name: string;
+  customer_id?: number;
+  first_name: string;
+  last_name: string;
   email?: string;
   points?: number;
-  phone_number?: string | number;
+  phone_number: string;
 }
 
 export interface OrderedItem {
@@ -43,6 +44,7 @@ export interface Modification {
   modification: string;
   price: number;
   category_id?: number;
+  item_id?: number;
 }
 
 export interface Order {
@@ -102,3 +104,8 @@ export interface PrinterSettings {
   interfaceType: InterfaceType | string;
   identifier: string;
 }
+
+// Default export for expo-router
+export default {
+  // Export an empty object to satisfy expo-router's requirement for default exports
+};

@@ -13,8 +13,10 @@
     "skipLibCheck": true,
     "resolveJsonModule": true,
     "isolatedModules": true,
-    "noEmit": true
+    "jsx": "react-jsx",
+    "outDir": "./dist",
+    "outDir": "./dist"
   },
-  "include": ["**/*.ts"],
+  "include": ["src/index.ts"],
   "exclude": ["node_modules", "dist"]
 }

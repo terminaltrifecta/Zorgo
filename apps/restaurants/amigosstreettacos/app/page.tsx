@@ -52,7 +52,7 @@ export default function Home() {
           img="/static/assets/home/carryout.jpg"
         />
         <Tab
-          text="We have amazing deals as well! Get 5 tacos for ten dollars anyday, or a special $2.00 per street taco on Taco Tuesdays!"
+          text="We have amazing deals as well! $10 for 5 of the same taco on Sunday, and a special $2 per street taco on Taco Tuesdays!"
           textRight="true"
           img="/static/assets/home/tacosdeal.jpeg"
         />

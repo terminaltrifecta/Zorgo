@@ -12,6 +12,7 @@ import salesSlice from "./slices/salesSlice";
 
 import sessionMiddleware from "./middleware/sessionMiddleware";
 import orderSortMiddleware from "./middleware/orderSortMiddleware";
+import { setStoreRef } from "../utils/storeUtils";
 
 const rootReducer = combineReducers({
   orders: orderSlice,
@@ -29,7 +30,21 @@ export type RootState = ReturnType<typeof rootReducer>;
 const persistConfig: PersistConfig<RootState> = {
   key: "kiosk-root",
   storage: AsyncStorage,
-  // blacklist: [], 
+  version: 1, // Bump version to trigger migration
+  // Migration to handle new stripeTerminal state
+  migrate: (state: any) => {
+    // If this is an old state without stripeTerminal, add it
+    if (state && state.sales && !state.sales.stripeTerminal) {
+      state.sales.stripeTerminal = {
+        connectedReader: null,
+        sdkInitialized: false,
+        lastConnectionError: null,
+      };
+    }
+    return state;
+  },
+  // Exclude the printer discovery manager from persistence
+  blacklist: ["print"],
 };
 
 // 3. Create a persisted reducer
@@ -42,11 +57,26 @@ export const store = configureStore({
     getDefaultMiddleware({
       serializableCheck: {
         // Ignore these action types for redux-persist
-        ignoredActions: ['persist/PERSIST', 'persist/REHYDRATE', 'persist/PURGE'],
+        ignoredActions: [
+          "persist/PERSIST",
+          "persist/REHYDRATE",
+          "persist/PURGE",
+          "session/initializeAuthListener/fulfilled",
+          "print/setDiscoveryManager",
+          "print/discoverPrinters/fulfilled",
+        ],
+        ignoredPaths: [
+          "payload.subscription",
+          "session.subscription",
+          "print.discoveryManager",
+        ],
       },
     }).concat(sessionMiddleware as Middleware<{}, RootState>),
   // (you can also disable serializableCheck for redux-persist actions if you hit warnings)
 });
+
+// Set store reference in storeUtils
+setStoreRef(store);
 
 // 5. Create the persistor
 export const persistor = persistStore(store);
@@ -56,3 +86,9 @@ export type AppDispatch = typeof store.dispatch;
 
 export const useAppDispatch = useDispatch.withTypes<AppDispatch>();
 export const useAppSelector = useSelector.withTypes<RootState>();
+
+// Export default to fix expo-router issue
+export default {
+  store,
+  persistor,
+};

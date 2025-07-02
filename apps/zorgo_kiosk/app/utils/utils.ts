@@ -18,3 +18,5 @@ export function formatPhoneNumber(phoneNumber: number): string {
 
   return cleaned;
 }
+
+export default {};

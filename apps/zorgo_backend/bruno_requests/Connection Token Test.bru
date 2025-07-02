@@ -6,6 +6,12 @@ meta {
 
 post {
   url: http://api.zorgotech.com/connection-token
-  body: none
+  body: json
   auth: inherit
+}
+
+body:json {
+  {
+    "locationId": 2
+  }
 }

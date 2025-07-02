@@ -18,23 +18,22 @@ config.resolver.nodeModulesPaths = [
 config.resolver.resolveSymlinks = false;
 
 // Block other apps in the monorepo to prevent conflicts
-const otherApps = ['zorgo_app', 'web', 'docs', 'zorgo_site', 'zorgo_backend'];
+const otherApps = ["zorgo_app", "web", "docs", "zorgo_site", "zorgo_backend"];
 const blockListEntries = otherApps.map(
-  appDir => 
+  (appDir) =>
     new RegExp(
-      `^${path.resolve(workspaceRoot, `apps/${appDir}`).replace(/[/\\]/g, '[/\\\\]')}[/\\\\].*`
+      `^${path.resolve(workspaceRoot, `apps/${appDir}`).replace(/[/\\]/g, "[/\\\\]")}[/\\\\].*`
     )
 );
 
 // More robust way to extend blockList
-const existingBlockList = Array.isArray(config.resolver.blockList) 
-  ? config.resolver.blockList 
-  : (config.resolver.blockList ? [config.resolver.blockList] : []); // If it exists but not array (e.g. single RegExp), wrap it. If null/undefined, empty array.
+const existingBlockList = Array.isArray(config.resolver.blockList)
+  ? config.resolver.blockList
+  : config.resolver.blockList
+    ? [config.resolver.blockList]
+    : []; // If it exists but not array (e.g. single RegExp), wrap it. If null/undefined, empty array.
 
-config.resolver.blockList = [
-  ...existingBlockList,
-  ...blockListEntries,
-];
+config.resolver.blockList = [...existingBlockList, ...blockListEntries];
 
 config.resolver.extraNodeModules = {
   ...config.resolver.extraNodeModules,
@@ -42,4 +41,7 @@ config.resolver.extraNodeModules = {
   "@babel/core": path.resolve(workspaceRoot, "node_modules/@babel/core"),
 };
 
-module.exports = withNativeWind(config, { input: "./global.css" });
+module.exports = withNativeWind(config, {
+  input: "./global.css",
+  inlineNativeRem: 16, // Explicitly set base rem value for iOS
+});

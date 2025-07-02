@@ -113,7 +113,9 @@ export function OrderCard({ order }: OrderCardProps) {
       >
         <View>
           <Text className="text-lg text-white font-semibold flex-row justify-between items-center mb-2">
-            {(order.customer.name)}
+            {capitalizeWords(
+              `${order.customer.first_name} ${order.customer.last_name}`.trim()
+            )}
           </Text>
           <View className="flex-row items-center">
             <Ionicons

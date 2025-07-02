@@ -35,7 +35,7 @@ export const handleGoogleLogin = async () => {
       }
       return null;
     } else {
-      const redirectUrl = "com.anonymous.ZorgoApplication://";
+      const redirectUrl = "zorgokiosk://main/kiosk";
 
       const { data, error } = await supabase.auth.signInWithOAuth({
         provider: "google",
@@ -121,7 +121,10 @@ export const webGoogleLogin = async (): Promise<any> => {
 // Fetch current user from Supabase
 export const fetchAvailableUsers = async () => {
   try {
-    const { data: { user }, error } = await supabase.auth.getUser();
+    const {
+      data: { user },
+      error,
+    } = await supabase.auth.getUser();
     if (error) {
       console.error("Kiosk: Error fetching user:", error.message);
       return null;
@@ -151,7 +154,10 @@ export const useAuthDeepLinking = () => {
       const url = new URL(event.url);
       // Check if the URL path is the expected callback path
       // This path should match the one used in nativeRedirectTo in sessionSlice.tsx
-      if (url.pathname === "/authcallback" || url.searchParams.has("access_token")) { 
+      if (
+        url.pathname === "/authcallback" ||
+        url.searchParams.has("access_token")
+      ) {
         console.log("Kiosk: Deep link received for auth:", event.url);
         // When a deep link is received, Supabase's onAuthStateChange should typically handle it.
         // However, explicitly fetching the session can be a fallback or ensure faster UI update.
@@ -175,4 +181,33 @@ export const useAuthDeepLinking = () => {
       subscription.remove();
     };
   }, []);
+};
+
+// Function to clean up all auth subscriptions when needed
+export const cleanupAuthSubscriptions = () => {
+  // For React Native environment
+  const global = globalThis as {
+    authCleanupFunctions?: Record<string, () => void>;
+  };
+
+  if (global.authCleanupFunctions) {
+    console.log("Cleaning up auth subscriptions...");
+    Object.values(global.authCleanupFunctions).forEach((cleanup) => {
+      if (typeof cleanup === "function") {
+        try {
+          cleanup();
+        } catch (e) {
+          console.error("Error during auth cleanup:", e);
+        }
+      }
+    });
+
+    // Reset the cleanup functions object
+    global.authCleanupFunctions = {};
+  }
+};
+
+export default {
+  useAuthDeepLinking,
+  // Add other exported functions here
 };

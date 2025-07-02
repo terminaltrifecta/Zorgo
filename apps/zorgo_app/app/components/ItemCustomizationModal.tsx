@@ -1,5 +1,5 @@
 // src/components/ItemCustomizationModal.tsx
-import React, { useEffect } from "react";
+import React, { useEffect, useState } from "react";
 import {
   View,
   Text,
@@ -7,6 +7,7 @@ import {
   TextInput,
   ScrollView,
   Modal,
+  ActivityIndicator,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useAppDispatch, useAppSelector } from "../redux/store";
@@ -15,7 +16,6 @@ import { MenuItemData, OrderedItem, Modification } from "../interfaces";
 import {
   startItemCustomization,
   clearItemCustomization,
-  setCustomizationQuantity,
   incrementCustomizationQuantity,
   decrementCustomizationQuantity,
   setCustomizationComments,
@@ -42,13 +42,15 @@ const ItemCustomizationModal: React.FC<ItemCustomizationModalProps> = ({
   availableModifications,
 }) => {
   const dispatch = useAppDispatch();
+  const [isInitializing, setIsInitializing] = useState(true);
+
   const categories = useAppSelector(
-    (state: RootState) => state.restaurant.Categories,
+    (state: RootState) => state.restaurant.Categories
   );
 
   // Get customization state from Redux
   const itemCustomization = useAppSelector(
-    (state: RootState) => state.sales.itemCustomization,
+    (state: RootState) => state.sales.itemCustomization
   );
 
   // Get total price from selector
@@ -56,26 +58,58 @@ const ItemCustomizationModal: React.FC<ItemCustomizationModalProps> = ({
 
   // Initialize customization when modal opens
   useEffect(() => {
-    if (visible && menuItem) {
-      dispatch(
-        startItemCustomization({
-          menuItem: menuItem as MenuItemData,
-          mode,
-          existingOrderedItem,
-        }),
-      );
-    }
+    let mounted = true;
+
+    const initializeCustomization = async () => {
+      if (visible && menuItem) {
+        setIsInitializing(true);
+        try {
+          await dispatch(
+            startItemCustomization({
+              menuItem: menuItem as MenuItemData,
+              mode,
+              existingOrderedItem,
+            })
+          )
+        } catch (error) {
+          console.error("Failed to initialize customization:", error);
+        }
+        if (mounted) {
+          setIsInitializing(false);
+        }
+      }
+    };
+
+    initializeCustomization();
+
+    return () => {
+      mounted = false;
+    };
   }, [visible, menuItem, mode, existingOrderedItem, dispatch]);
 
   // Clear customization when modal closes
   useEffect(() => {
     if (!visible) {
       dispatch(clearItemCustomization());
+      setIsInitializing(true);
     }
   }, [visible, dispatch]);
 
-  // If no customization state, don't render
-  if (!itemCustomization) return null;
+  // Show loading state while initializing
+  if (isInitializing && visible) {
+    return (
+      <Modal visible={visible} transparent onRequestClose={onClose}>
+        <View className="flex-1 bg-black/50 justify-center items-center">
+          <View className="bg-white rounded-xl p-8">
+            <ActivityIndicator size="large" color="#8b5cf6" />
+          </View>
+        </View>
+      </Modal>
+    );
+  }
+
+  // Don't render if not visible or no customization state
+  if (!visible || !itemCustomization) return null;
 
   const modsByCategory = availableModifications.reduce(
     (acc, mod) => {
@@ -90,7 +124,7 @@ const ItemCustomizationModal: React.FC<ItemCustomizationModalProps> = ({
       acc[catId].mods.push(mod);
       return acc;
     },
-    {} as Record<number, { name: string; mods: Modification[] }>,
+    {} as Record<number, { name: string; mods: Modification[] }>
   );
 
   const handleSave = () => {
@@ -104,21 +138,11 @@ const ItemCustomizationModal: React.FC<ItemCustomizationModalProps> = ({
   };
 
   return (
-    <Modal
-      visible={visible}
-      transparent
-      animationType="fade"
-      onRequestClose={handleClose}
-    >
-      <TouchableOpacity
-        className="flex-1 bg-black/50 justify-center items-center p-4"
-        activeOpacity={1}
-        onPress={handleClose}
-      >
+    <Modal visible={visible} transparent onRequestClose={handleClose}>
+      <View className="flex-1 bg-black/50 justify-center items-center p-4">
         <TouchableOpacity
           className="bg-white rounded-xl w-full max-w-lg max-h-[80%] overflow-hidden"
           activeOpacity={1}
-          onPress={() => {}}
         >
           {/* Header */}
           <View className="bg-purple-600 px-4 py-3 flex-row items-center justify-between">
@@ -200,14 +224,14 @@ const ItemCustomizationModal: React.FC<ItemCustomizationModalProps> = ({
                     {categoryData.mods.map((mod) => {
                       const isSelected =
                         itemCustomization.selectedModIds.includes(
-                          mod.modification_id,
+                          mod.modification_id
                         );
                       return (
                         <TouchableOpacity
                           key={mod.modification_id}
                           onPress={() =>
                             dispatch(
-                              toggleCustomizationMod(mod.modification_id),
+                              toggleCustomizationMod(mod.modification_id)
                             )
                           }
                           className={`flex-row items-center justify-between p-3 rounded-lg mb-2 ${
@@ -250,7 +274,7 @@ const ItemCustomizationModal: React.FC<ItemCustomizationModalProps> = ({
                       );
                     })}
                   </View>
-                ),
+                )
               )
             ) : (
               <View className="p-4">
@@ -291,7 +315,7 @@ const ItemCustomizationModal: React.FC<ItemCustomizationModalProps> = ({
             </View>
           </View>
         </TouchableOpacity>
-      </TouchableOpacity>
+      </View>
     </Modal>
   );
 };

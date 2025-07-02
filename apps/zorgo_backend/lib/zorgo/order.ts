@@ -6,16 +6,15 @@
 import { addMinutes } from "date-fns";
 import type { OrderedItemData, PostData } from "@zorgo/shared";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { supabase } from "./supabaseClient";
+import type { Order } from "./types";
 
 export async function createTemporaryOrder(
   supabase: SupabaseClient,
   cart: OrderedItemData[],
   locationId: number,
   timeRequested: number,
-  promotionId?: number,
-  firstName?: string,
-  lastName?: string,
-  phone?: string
+  promotionId?: number
 ): Promise<number> {
   try {
     const { data, error } = await supabase
@@ -26,9 +25,6 @@ export async function createTemporaryOrder(
           location_id: locationId,
           time_requested: timeRequested,
           promotion_id: promotionId,
-          first_name: firstName || null,
-          last_name: lastName || null,
-          phone: phone || null,
         },
       ])
       .select("temporary_order_id")
@@ -82,7 +78,7 @@ export async function fetchAndFormatCart(
       promotion_id: data.promotion_id,
     });
 
-    const result = {
+    const formattedResult = {
       cart: data.cart,
       timeRequested: data.time_requested,
       location: data.location_id,
@@ -93,13 +89,13 @@ export async function fetchAndFormatCart(
     };
 
     console.log(`[FETCH_CART LOG] Formatted result:`, {
-      firstName: result.firstName,
-      lastName: result.lastName,
-      phone: result.phone,
-      cart_length: result.cart?.length || 0,
+      firstName: formattedResult.firstName,
+      lastName: formattedResult.lastName,
+      phone: formattedResult.phone,
+      cart_length: formattedResult.cart?.length || 0,
     });
 
-    return result;
+    return formattedResult;
   } catch (err) {
     console.error(err);
     throw new Error("Failed to fetch and format cart data");
@@ -198,4 +194,84 @@ export async function sendCartData(
     console.error("Unexpected error in sendCartData:", error);
     throw error;
   }
+}
+
+export async function getOrderDetails(orderId: number): Promise<Order> {
+  const { data, error } = await supabase
+    .from("orders")
+    .select(
+      `
+            order_id,
+            status_id,
+            time_requested,
+            time_placed,
+            customers (*),
+            locations (
+                *,
+                franchise (*)
+            ),
+            ordered_items (
+                quantity,
+                comments,
+                items (*),
+                modified_ordered_items(
+                    modifications(*)
+                )
+            )
+        `
+    )
+    .eq("order_id", orderId)
+    .single();
+
+  if (error) {
+    console.error("Error fetching order details:", error);
+    throw new Error(`Failed to fetch order details for orderId: ${orderId}`);
+  }
+
+  // Calculate ready time by adding the requested number of minutes to time_placed
+  const readyDate = addMinutes(new Date(data.time_placed), data.time_requested);
+
+  const customerData = Array.isArray(data.customers)
+    ? data.customers[0]
+    : data.customers;
+  const locationData = Array.isArray(data.locations)
+    ? data.locations[0]
+    : data.locations;
+  const franchiseData = locationData?.franchise ?? null;
+
+  // Compute total: (item price + modification price sum) * quantity, summed across items
+  const calculatedTotal = data.ordered_items.reduce(
+    (acc: number, item: any) => {
+      const baseCents =
+        Math.round((item.items.price || 0) * 100) * item.quantity;
+      const modsCentsPerUnit = item.modified_ordered_items.reduce(
+        (mAcc: number, mod: any) => mAcc + (mod.modifications.price || 0),
+        0
+      );
+      const modsCents = modsCentsPerUnit * item.quantity;
+      return acc + baseCents + modsCents;
+    },
+    0
+  );
+
+  const mappedOrder: Order = {
+    order_id: data.order_id,
+    customer: customerData,
+    location: locationData,
+    franchise: franchiseData,
+    orderItems: data.ordered_items.map((item: any) => ({
+      item_id: item.items.item_id,
+      name: item.items.name,
+      price: item.items.price,
+      quantity: item.quantity,
+      comments: item.comments,
+      modifications: item.modified_ordered_items.map(
+        (mod: any) => mod.modifications
+      ),
+    })),
+    readyTime: readyDate.toISOString(),
+    total: calculatedTotal,
+  };
+
+  return mappedOrder;
 }
