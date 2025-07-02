@@ -20,7 +20,7 @@ class SupabaseCustomerService:
         # Initialize Supabase client
         try:
             supabase_url = os.getenv("SUPABASE_URL")
-            supabase_key = os.getenv("SUPABASE_SECRET_KEY")
+            supabase_key = os.getenv("SUPABASE_SECRET_KEY") or os.getenv("SUPABASE_KEY")
             
             if supabase_url and supabase_key:
                 self.supabase = create_client(supabase_url, supabase_key)
