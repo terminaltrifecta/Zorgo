@@ -8,5 +8,5 @@ supabase
 fastapi
 uvicorn[standard]
 redis
-upstash-redis==0.10.0
+upstash-redis==1.2.0
 psycopg[binary]==3.1.18
