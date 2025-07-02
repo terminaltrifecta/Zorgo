@@ -1,16 +1,19 @@
-# Root-level Railway configuration for Zorgo monorepo
-# Single service: Python ML API in apps/python_ml_api
+# Railway config-as-code (schema compliant)
 
 [[services]]
-name       = "zorgo-ml-api"
-workDir    = "apps/python_ml_api"   # sub-folder to build/deploy
-builder    = "NIXPACKS"
-buildCommand  = "pip install -r requirements.txt"
-startCommand  = "uvicorn app.main:app --host 0.0.0.0 --port $PORT"
-healthcheckPath    = "/health"
-healthcheckTimeout = 300
-restartPolicyType  = "ON_FAILURE"
-restartPolicyMaxRetries = 3
+name          = "zorgo-ml-api"
+rootDirectory = "apps/python_ml_api"            # build context
+
+  [services.build]
+  builder    = "DOCKERFILE"                     # use the Dockerfile we already have
+  dockerfile = "apps/python_ml_api/Dockerfile"
+
+  [services.deploy]
+  startCommand       = "uvicorn app.main:app --host 0.0.0.0 --port $PORT"
+  healthcheckPath    = "/health"
+  healthcheckTimeout = 300
+  restartPolicyType  = "ON_FAILURE"
+  restartPolicyMaxRetries = 3
 
   [services.env]
   ENVIRONMENT           = "staging"
@@ -37,14 +40,14 @@ restartPolicyMaxRetries = 3
   LOG_LEVEL = "INFO" 
 
 [[services]]
-name       = "vector-worker"
-workDir    = "apps/vector_worker"
-builder    = "NIXPACKS"
-buildCommand = "pip install -r requirements.txt"
-startCommand = "python main.py"
-schedule      = "*/5 * * * *"   # every 5 minutes
+name          = "vector-worker"
+rootDirectory = "apps/vector_worker"
 
-  [services.env]
-  DATABASE_SCHEMA       = "staging"
-  # Optional override: batch size and DB URL (defaults inherit from ML API env)
-  WORKER_BATCH          = "100" 
+  [services.build]
+  # vector worker is plain Python; nixpacks is fine
+  builder = "NIXPACKS"
+
+  [services.deploy]
+  startCommand = "bash run_nightly.sh"          # sequential nightly tasks
+  # run once a day at 02:00 UTC
+  schedule     = "0 2 * * *" 
