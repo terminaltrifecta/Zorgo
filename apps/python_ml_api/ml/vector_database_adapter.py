@@ -171,7 +171,7 @@ class VectorDatabaseAdapter:
                                    confidence_score: float = 0.0, metadata: Dict = None) -> bool:
         """DEPRECATED: This method interacts with the old single-vector user profile table."""
         logger.warning("DEPRECATED: save_user_taste_vector is called. Use taste clouds instead.")
-            return False
+        return False
     
     # ==========================================
     # RECOMMENDATION GENERATION
@@ -181,7 +181,7 @@ class VectorDatabaseAdapter:
                                        limit: int = 10, personality: str = 'balanced') -> List[Dict]:
         """DEPRECATED: This method uses a single vector. Use get_cloud_recommendations instead."""
         logger.warning("DEPRECATED: get_vector_recommendations is called. Use get_cloud_recommendations instead.")
-            return []
+        return []
     
     # ==========================================
     # DATA ACCESS & INTERACTIONS
@@ -193,7 +193,7 @@ class VectorDatabaseAdapter:
         DEPRECATED. Use update_user_profile_from_interaction, which also records the interaction.
         """
         logger.warning("DEPRECATED: record_interaction is called. Use update_user_profile_from_interaction instead.")
-            return False
+        return False
     
     async def get_item_flavor_vector(self, item_id: int) -> Optional[np.ndarray]:
         """Get item's 64-dimensional flavor vector"""
