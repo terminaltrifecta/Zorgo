@@ -8,7 +8,6 @@ import {
   ScrollView,
 } from "react-native";
 import { useAppSelector, useAppDispatch } from "../redux/store";
-import { createPaymentParamsFromOrder } from "../utils/asyncUtils";
 import {
   clearWorkingOrder,
   requestBluetoothPermissions,
@@ -21,6 +20,7 @@ import {
   createConnectionToken,
 } from "../redux/slices/salesSlice";
 import { useRouter } from "expo-router";
+import { createPaymentParamsFromOrder } from "../utils/asyncUtils";
 
 // Platform-specific imports
 let useStripeTerminal: any;
@@ -180,7 +180,7 @@ function PaymentContent() {
       reader: reader,
       locationId: locationIdToUse,
       autoReconnectOnUnexpectedDisconnect: true,
-   };
+    };
     dispatch(
       connectToReader({
         connectReader: connectReaderSDK,

@@ -168,6 +168,8 @@ function formatOrderData({
               modification_id: modification.modification_id,
               modification: modification.modifications.modification,
               price: modification.modifications.price,
+              category_id: modification.modifications.category_id,
+              item_id: modification.modifications.item_id,
             };
           });
 
@@ -271,6 +273,7 @@ export async function fetchSingleSupplierOrder(
     console.error("fetchSingleSupplierOrder error", err);
     return null;
   }
+}
 // Add this function to calculate payment amount from order
 export function createPaymentParamsFromOrder(
   order: Order,
@@ -278,11 +281,18 @@ export function createPaymentParamsFromOrder(
 ): PaymentIntentParams {
   // Convert OrderedItem[] to OrderedItemData[] format expected by backend
   const cart: OrderedItemData[] = order.items.map((item) => ({
+    item_name: item.name,
     item_id: item.item_id,
+    price: item.price,
     quantity: item.quantity,
-    comments: item.comments || undefined,
+    comments: item.comments || "",
     modifications: (item.modifications || []).map((mod) => ({
       modification_id: mod.modification_id,
+      modification: mod.modification,
+      location_id: order.location_id,
+      price: mod.price,
+      category_id: mod.category_id,
+      item_id: mod.item_id,
     })),
   }));
 

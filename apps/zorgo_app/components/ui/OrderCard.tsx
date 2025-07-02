@@ -128,7 +128,7 @@ export function OrderCard({ order }: OrderCardProps) {
           </View>
           {order.customer.phone_number && (
             <Text className="text-white text-sm">
-              {formatPhoneNumber(order.customer.phone_number)}
+              {formatPhoneNumber(Number(order.customer.phone_number))}
             </Text>
           )}
         </View>
@@ -186,15 +186,13 @@ export function OrderCard({ order }: OrderCardProps) {
               <View className="bg-violet-100 px-2 py-0.5 rounded-full">
                 <Text className="text-xs font-medium">{item.quantity}x</Text>
               </View>
-              <Text className="font-medium flex-1">
-                {(item.name)}
-              </Text>
+              <Text className="font-medium flex-1">{item.name}</Text>
               <Text className="text-sm text-gray-600">
                 $
                 {(
                   item.quantity *
                   (item.price +
-                    item.modifications?.reduce(
+                    item.modifications!.reduce(
                       (modSum, modification) =>
                         modSum + modification.price! / 100,
                       0
@@ -219,7 +217,7 @@ export function OrderCard({ order }: OrderCardProps) {
                 className="ml-6 mt-1 pl-2 border-l border-gray-200"
               >
                 <Text className="text-sm text-purple-700">
-                  {(mod.modification)}
+                  {mod.modification}
                   {mod.price! > 0 && `  $${(mod.price! / 100).toFixed(2)}`}
                 </Text>
               </View>

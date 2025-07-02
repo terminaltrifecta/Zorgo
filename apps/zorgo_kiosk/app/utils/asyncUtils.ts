@@ -230,11 +230,18 @@ export function createPaymentParamsFromOrder(
 ): PaymentIntentParams {
   // Convert OrderedItem[] to OrderedItemData[] format expected by backend
   const cart: OrderedItemData[] = order.items.map((item) => ({
+    item_name: item.name,
     item_id: item.item_id,
+    price: item.price,
     quantity: item.quantity,
-    comments: item.comments || undefined,
+    comments: item.comments || "",
     modifications: (item.modifications || []).map((mod) => ({
       modification_id: mod.modification_id,
+      modification: mod.modification,
+      location_id: location_id || 0,
+      price: mod.price || 0,
+      category_id: mod.category_id || 0,
+      item_id: mod.item_id || item.item_id,
     })),
   }));
 

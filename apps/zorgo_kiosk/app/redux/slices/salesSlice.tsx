@@ -480,6 +480,8 @@ export const lookupCustomerByPhone = createAsyncThunk(
         .eq("phone_number", phoneNumber)
         .single();
 
+      console.log("🔍 Customer lookup result:", data, "error:", error);
+
       if (error && error.code !== "PGRST116") {
         // PGRST116 is the "no rows returned" error - that's expected for new customers
         throw new Error(`Database error: ${error.message}`);

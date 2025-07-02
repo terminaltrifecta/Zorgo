@@ -149,3 +149,6 @@ export interface PromoValidationResult {
   message?: string;
   promotion?: PromotionData;
 }
+
+// Export types from types folder
+export * from "./types";

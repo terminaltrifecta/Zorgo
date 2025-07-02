@@ -126,7 +126,7 @@ export default function ReceiptBuilder() {
               onClick={() => setMode(mode === "simple" ? "advanced" : "simple")}
               variant="outline"
               size="sm"
-              className="border-[#6636bf] text-[#6636bf] hover:bg-purple-50"
+              className="border-[#6636bf] text-[#6636bf]"
             >
               {mode === "simple" ? (
                 <>
