@@ -39,6 +39,8 @@ COPY --from=builder /opt/app/requirements.txt .
 # Install dependencies
 # Ensure these are installed as the non-root user or fix permissions later
 RUN pip install --no-cache /wheels/*
+# Ensure psycopg-binary is installed for async Postgres support
+RUN pip install --no-cache psycopg-binary==3.1.18
 
 # Copy the application code into the container
 # Ensure the paths here match your project structure within python_ml_api
