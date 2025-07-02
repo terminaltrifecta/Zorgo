@@ -95,6 +95,10 @@ app.include_router(ml_router.router, prefix="/api/v1/ml", tags=["Legacy ML"])
 # New unified dual-ML router (the main attraction!)
 app.include_router(unified_ml_router.router, prefix="/api/v2/unified-ml", tags=["Unified Dual-ML"])
 
+# Phone-number convenience wrapper
+from .routers import phone_router
+app.include_router(phone_router.router, prefix="/api/v2/phone", tags=["Phone login"])
+
 # Health check endpoint
 @app.get("/health", tags=["Health"])
 async def health_check():

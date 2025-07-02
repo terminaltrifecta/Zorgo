@@ -11,6 +11,49 @@ from typing import Dict, List, Optional
 import asyncio
 from datetime import datetime
 import logging
+import os
+import json
+from upstash_redis import Redis
+import psycopg
+
+# --- DB Configuration ---
+DB_URL = os.getenv("DATABASE_URL")
+
+# --- Redis Configuration ---
+UPSTASH_URL = os.getenv("UPSTASH_REDIS_REST_URL")
+UPSTASH_TOKEN = os.getenv("UPSTASH_REDIS_REST_TOKEN")
+redis_client = None
+if UPSTASH_URL and UPSTASH_TOKEN:
+    try:
+        redis_client = Redis(url=UPSTASH_URL, token=UPSTASH_TOKEN)
+        redis_client.ping()
+        logging.info("Successfully connected to Upstash Redis for API.")
+    except Exception as e:
+        logging.warning(f"Could not connect to Redis: {e}. Recommendation cache will be disabled.")
+else:
+    logging.warning("Redis environment variables not set. Cache is disabled.")
+
+# --- DB Helper for Enqueueing ---
+async def enqueue_contextual_update(user_id: str, item_id: int, liked: bool, context: dict):
+    """
+    Connects to the database and inserts a new job into the contextual update queue.
+    """
+    if not DB_URL:
+        logging.error("DATABASE_URL is not set. Cannot enqueue contextual update.")
+        return
+    
+    query = """
+    INSERT INTO staging.contextual_update_queue (user_id, item_id, liked, interaction_context)
+    VALUES (%s, %s, %s, %s);
+    """
+    try:
+        # Use a new connection for this async task to avoid blocking
+        async with await psycopg.AsyncConnection.connect(DB_URL) as aconn:
+            async with aconn.cursor() as acur:
+                await acur.execute(query, (user_id, item_id, liked, json.dumps(context or {})))
+        logging.info(f"Successfully enqueued contextual update for user {user_id}, item {item_id}")
+    except Exception as e:
+        logging.error(f"Failed to enqueue contextual update: {e}", exc_info=True)
 
 # Import our unified ML system
 from ml.unified_dual_ml_system import unified_ml_api
@@ -37,7 +80,8 @@ class FeedbackRequest(BaseModel):
 
 class RecommendationRequest(BaseModel):
     """Recommendation request"""
-    user_id: str = Field(..., description="User identifier")
+    user_id: str = Field(..., description="User identifier (UUID)")
+    franchise_id: int = Field(..., description="The franchise for which to get recommendations")
     context: Optional[ContextModel] = Field(None, description="Contextual information")
     exclude_items: Optional[List[int]] = Field([], description="Items to exclude from recommendations")
     top_k: Optional[int] = Field(10, ge=1, le=50, description="Number of recommendations to return")
@@ -59,16 +103,19 @@ class RecommendationResponse(BaseModel):
 @router.post("/feedback", 
             summary="Record user feedback",
             description="Record user's like/dislike for an item with contextual information")
-async def record_feedback(request: FeedbackRequest) -> Dict:
+async def record_feedback(request: FeedbackRequest, background_tasks: BackgroundTasks) -> Dict:
     """
     Record user feedback with contextual information.
     This updates both the ingredient ML and chemical ML systems,
     and contributes to taste personality clustering.
+
+    It now also enqueues a background job to process contextual and meta vector updates.
     """
     try:
         # Convert context to dict if provided
-        context_dict = request.context.dict() if request.context else None
+        context_dict = request.context.dict() if request.context else {}
         
+        # This is the original, fast-responding part of the feedback
         result = await unified_ml_api.record_feedback(
             user_identifier=request.user_id,
             item_id=request.item_id,
@@ -76,7 +123,16 @@ async def record_feedback(request: FeedbackRequest) -> Dict:
             context=context_dict
         )
         
-        logger.info(f"Recorded feedback for user {request.user_id}: item {request.item_id} = {request.liked}")
+        # --- NEW: Enqueue the deep processing task in the background ---
+        background_tasks.add_task(
+            enqueue_contextual_update,
+            request.user_id,
+            request.item_id,
+            request.liked,
+            context_dict
+        )
+
+        logger.info(f"Recorded feedback for user {request.user_id} and enqueued deep processing task.")
         return result
         
     except Exception as e:
@@ -86,31 +142,51 @@ async def record_feedback(request: FeedbackRequest) -> Dict:
 @router.post("/recommendations",
             response_model=RecommendationResponse,
             summary="Get unified ML recommendations",
-            description="Get personalized recommendations using both ingredient and chemical ML")
+            description="Get personalized recommendations using both ingredient and chemical ML. Results are cached.")
 async def get_recommendations(request: RecommendationRequest) -> RecommendationResponse:
     """
     Get personalized recommendations using the unified dual-ML system.
-    
-    This combines:
-    - Ingredient-based ML recommendations
-    - Chemical/nutritional ML recommendations  
-    - Taste personality clustering
-    - Context-aware recommendation weighting
+
+    This endpoint first attempts to fetch pre-computed recommendations from the Redis
+    cache for maximum speed. If no cached result is found (a cache miss), it
+    falls back to the live ML models to compute the recommendations in real-time.
     """
+    # 1. Attempt to fetch from Redis Cache
+    if redis_client:
+        try:
+            redis_key = f"recs:{request.user_id}:{request.franchise_id}"
+            cached_recs = redis_client.get(redis_key)
+
+            if cached_recs:
+                logger.info(f"Cache HIT for user {request.user_id} at franchise {request.franchise_id}")
+                item_ids = json.loads(cached_recs)
+                # We need to format this to match the full RecommendationResponse model
+                # This is a simplified response for now.
+                # In a real scenario, you might fetch item details here.
+                return RecommendationResponse(
+                    recommendations=[{"item_id": item_id, "name": f"Item {item_id}", "score": 0.99} for item_id in item_ids],
+                    active_personality={"name": "cached_retrieval", "description": "Recommendations served from pre-computed cache.", "confidence": 1.0},
+                    metadata={"source": "redis_cache", "timestamp": datetime.now().isoformat()}
+                )
+        except Exception as e:
+            logger.error(f"Redis cache lookup failed: {e}. Falling back to live model.")
+
+    # 2. Fallback to Live ML Model on Cache Miss or Redis Failure
+    logger.info(f"Cache MISS for user {request.user_id} at franchise {request.franchise_id}. Using live model.")
     try:
         # Convert context to dict if provided
         context_dict = request.context.dict() if request.context else None
-        
+
         result = await unified_ml_api.get_recommendations(
             user_identifier=request.user_id,
             context=context_dict,
             exclude_items=request.exclude_items,
             top_k=request.top_k
         )
-        
-        logger.info(f"Generated {len(result['recommendations'])} recommendations for user {request.user_id}")
+
+        logger.info(f"Generated {len(result['recommendations'])} live recommendations for user {request.user_id}")
         return RecommendationResponse(**result)
-        
+
     except Exception as e:
         logger.error(f"Error generating recommendations: {e}")
         raise HTTPException(status_code=500, detail=f"Error generating recommendations: {str(e)}")

@@ -134,61 +134,43 @@ class VectorDatabaseAdapter:
             logger.error(f"Error getting user vector: {e}")
             return None
     
-    async def save_user_taste_vector(self, user_id: str, taste_vector: np.ndarray, 
-                                   confidence_score: float = 0.0, metadata: Dict = None) -> bool:
-        """Save or update user's 64-dimensional taste vector"""
+    async def update_user_profile_from_interaction(self, user_id: str, item_id: int, interaction_type: str) -> Optional[int]:
+        """
+        Records a user interaction and triggers the taste cloud update logic in the database.
+        This is the primary method for updating a user's taste profile.
+        """
         try:
-            if taste_vector.shape[0] != self.vector_dimensions:
-                raise ValueError(f"Vector must be {self.vector_dimensions}-dimensional")
-            
             if not self.pg_connection:
                 await self.connect()
             
-            # Extract segments
-            molecular_segment = taste_vector[0:16].tolist()
-            semantic_segment = taste_vector[16:32].tolist()
-            contextual_segment = taste_vector[32:48].tolist()
-            meta_segment = taste_vector[48:64].tolist()
-            
-            # Upsert query
+            # The 'update_user_vector_from_interaction' function in SQL does all the heavy lifting:
+            # 1. Records the interaction.
+            # 2. Finds the item's vector.
+            # 3. Finds the user's closest taste cloud.
+            # 4. If close enough, updates the cloud. If not, creates a new one.
+            # It returns the ID of the cloud that was affected.
             query = f"""
-                INSERT INTO {self.schema}.user_taste_vectors (
-                    user_id, taste_vector, molecular_segment, semantic_segment,
-                    contextual_segment, meta_segment, confidence_score, 
-                    taste_personality, created_at, updated_at
-                ) VALUES (
-                    $1, $2, $3, $4, $5, $6, $7, $8, NOW(), NOW()
-                )
-                ON CONFLICT (user_id) 
-                DO UPDATE SET 
-                    taste_vector = EXCLUDED.taste_vector,
-                    molecular_segment = EXCLUDED.molecular_segment,
-                    semantic_segment = EXCLUDED.semantic_segment,
-                    contextual_segment = EXCLUDED.contextual_segment,
-                    meta_segment = EXCLUDED.meta_segment,
-                    confidence_score = EXCLUDED.confidence_score,
-                    taste_personality = EXCLUDED.taste_personality,
-                    updated_at = NOW()
-                RETURNING id
+                SELECT {self.schema}.update_user_vector_from_interaction($1, $2, $3);
             """
             
-            result = await self.pg_connection.fetchval(
-                query,
-                user_id,
-                taste_vector.tolist(),
-                molecular_segment,
-                semantic_segment, 
-                contextual_segment,
-                meta_segment,
-                confidence_score,
-                metadata.get('taste_personality', 'balanced') if metadata else 'balanced'
-            )
-            
-            logger.info(f"📊 Saved 64D vector for user {user_id} (ID: {result})")
-            return True
+            affected_cloud_id = await self.pg_connection.fetchval(query, user_id, item_id, interaction_type)
+
+            if affected_cloud_id:
+                logger.info(f"✅ User {user_id} profile updated by item {item_id}. Affected cloud: {affected_cloud_id}.")
+                return affected_cloud_id
+            else:
+                logger.warning(f"⚠️ User profile update for {user_id} with item {item_id} did not affect any cloud.")
+                return None
             
         except Exception as e:
-            logger.error(f"Error saving user vector: {e}")
+            logger.error(f"❌ Database error updating user profile for {user_id}: {e}")
+            # Consider more specific error handling here
+            raise e
+    
+    async def save_user_taste_vector(self, user_id: str, taste_vector: np.ndarray, 
+                                   confidence_score: float = 0.0, metadata: Dict = None) -> bool:
+        """DEPRECATED: This method interacts with the old single-vector user profile table."""
+        logger.warning("DEPRECATED: save_user_taste_vector is called. Use taste clouds instead.")
             return False
     
     # ==========================================
@@ -197,96 +179,21 @@ class VectorDatabaseAdapter:
     
     async def get_vector_recommendations(self, user_vector: np.ndarray, context: str = None, 
                                        limit: int = 10, personality: str = 'balanced') -> List[Dict]:
-        """Get recommendations using 64-dimensional vector similarity"""
-        try:
-            if not self.pg_connection:
-                await self.connect()
-            
-            # Use database function for optimal performance
-            query = f"""
-                SELECT * FROM {self.schema}.get_vector_recommendations($1, $2, $3)
-            """
-            
-            user_id_temp = f"temp_{hash(user_vector.tobytes())}"  # Temporary ID for function
-            
-            # First, temporarily store the vector for the function
-            await self.save_user_taste_vector(user_id_temp, user_vector, confidence_score=1.0)
-            
-            rows = await self.pg_connection.fetch(query, user_id_temp, limit, context)
-            
-            recommendations = []
-            for row in rows:
-                # Get item details from staging.items
-                item_query = f"""
-                    SELECT item_id, name, description, price, category
-                    FROM {self.schema}.items
-                    WHERE item_id = $1
-                """
-                
-                item_row = await self.pg_connection.fetchrow(item_query, row['item_id'])
-                
-                if item_row:
-                    recommendations.append({
-                        'item_id': row['item_id'],
-                        'item_name': item_row['name'],
-                        'description': item_row['description'],
-                        'price': float(item_row['price']) if item_row['price'] else None,
-                        'category': item_row['category'],
-                        'similarity_score': float(row['similarity_score']),
-                        'molecular_similarity': float(row['molecular_sim']),
-                        'semantic_similarity': float(row['semantic_sim']),
-                        'contextual_similarity': float(row['contextual_sim']),
-                        'context': context,
-                        'personality_match': personality
-                    })
-            
-            # Clean up temporary vector
-            await self.pg_connection.execute(
-                f"DELETE FROM {self.schema}.user_taste_vectors WHERE user_id = $1",
-                user_id_temp
-            )
-            
-            logger.info(f"📊 Generated {len(recommendations)} recommendations (context: {context})")
-            return recommendations
-            
-        except Exception as e:
-            logger.error(f"Error generating recommendations: {e}")
+        """DEPRECATED: This method uses a single vector. Use get_cloud_recommendations instead."""
+        logger.warning("DEPRECATED: get_vector_recommendations is called. Use get_cloud_recommendations instead.")
             return []
     
     # ==========================================
-    # INTERACTION RECORDING
+    # DATA ACCESS & INTERACTIONS
     # ==========================================
     
     async def record_interaction(self, user_id: str, item_id: int, interaction_type: str,
                                quantity: int = 1, context: str = None) -> bool:
-        """Record user interaction and update vector using database function"""
-        try:
-            if not self.pg_connection:
-                await self.connect()
-            
-            # Use database function for real-time vector learning
-            query = f"""
-                SELECT {self.schema}.update_user_vector_from_interaction($1, $2, $3, $4, $5)
-            """
-            
-            result = await self.pg_connection.fetchval(
-                query, user_id, item_id, interaction_type, quantity, context
-            )
-            
-            if result:
-                logger.info(f"📊 Recorded {interaction_type} interaction: user {user_id} → item {item_id}")
-                return True
-            else:
-                logger.warning(f"📊 Failed to record interaction: user {user_id} → item {item_id}")
-                return False
-                
-        except Exception as e:
-            logger.error(f"Error recording interaction: {e}")
+        """
+        DEPRECATED. Use update_user_profile_from_interaction, which also records the interaction.
+        """
+        logger.warning("DEPRECATED: record_interaction is called. Use update_user_profile_from_interaction instead.")
             return False
-    
-    # ==========================================
-    # ITEM VECTOR OPERATIONS
-    # ==========================================
     
     async def get_item_flavor_vector(self, item_id: int) -> Optional[np.ndarray]:
         """Get item's 64-dimensional flavor vector"""
@@ -370,7 +277,7 @@ class VectorDatabaseAdapter:
         try:
             if not self.pg_connection:
                 await self.connect()
-
+            
             # Existing stats query
             stats_query = f"""
                 SELECT 
@@ -383,7 +290,7 @@ class VectorDatabaseAdapter:
                 WHERE user_id = $1
             """
             stats_row = await self.pg_connection.fetchrow(stats_query, user_id)
-
+            
             # New: cloud count and most-active cloud
             cloud_query = f"""
                 SELECT cloud_id, interaction_ct
@@ -417,7 +324,7 @@ class VectorDatabaseAdapter:
                     'last_interaction': row['last_interaction'].isoformat() if row['last_interaction'] else None
                 } for row in interaction_rows}
             }
-
+            
             if stats_row:
                 base_stats.update({
                     'confidence_score': float(stats_row['confidence_score'] or 0.0),

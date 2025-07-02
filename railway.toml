@@ -35,3 +35,16 @@ restartPolicyMaxRetries = 3
   USDA_API_KEY = "DEMO_KEY"
 
   LOG_LEVEL = "INFO" 
+
+[[services]]
+name       = "vector-worker"
+workDir    = "apps/vector_worker"
+builder    = "NIXPACKS"
+buildCommand = "pip install -r requirements.txt"
+startCommand = "python main.py"
+schedule      = "*/5 * * * *"   # every 5 minutes
+
+  [services.env]
+  DATABASE_SCHEMA       = "staging"
+  # Optional override: batch size and DB URL (defaults inherit from ML API env)
+  WORKER_BATCH          = "100" 

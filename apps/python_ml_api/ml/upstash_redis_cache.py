@@ -396,5 +396,35 @@ class UpstashVectorCache:
         except Exception as e:
             logger.error(f"Error closing connections: {e}")
 
+    # ==========================================
+    # GENERIC API RESPONSE CACHING
+    # ==========================================
+
+    async def cache_api_response(self, cache_key: str, response_data: Any, ttl: int = 600) -> bool:
+        """Cache a generic JSON-serializable API response using Upstash."""
+        try:
+            await self._redis_command('SETEX', cache_key, ttl, json.dumps(response_data))
+            logger.info(f"🔴 Cached API response for key: {cache_key} (TTL: {ttl}s)")
+            return True
+        except Exception as e:
+            logger.error(f"Error caching API response for key {cache_key}: {e}")
+            return False
+
+    async def get_api_response(self, cache_key: str) -> Optional[Any]:
+        """Get a cached API response from Upstash."""
+        try:
+            cached_data = await self._redis_command('GET', cache_key)
+            if cached_data:
+                logger.info(f"🔴 ✅ Cache hit: API response for key: {cache_key}")
+                if isinstance(cached_data, bytes):
+                    return json.loads(cached_data.decode('utf-8'))
+                return json.loads(cached_data)
+
+            logger.info(f"🔴 ❌ Cache miss: API response for key: {cache_key}")
+            return None
+        except Exception as e:
+            logger.error(f"Error getting API response from cache for key {cache_key}: {e}")
+            return None
+
 # Global cache instance
 upstash_cache = UpstashVectorCache() 
