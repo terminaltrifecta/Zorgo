@@ -15,30 +15,6 @@ rootDirectory = "apps/python_ml_api"            # build context
   restartPolicyType  = "ON_FAILURE"
   restartPolicyMaxRetries = 3
 
-  [services.env]
-  ENVIRONMENT           = "staging"
-  VECTOR_DIMENSIONS     = "64"
-  DATABASE_SCHEMA       = "staging"
-
-  UPSTASH_REDIS_REST_URL=https://sunny-elephant-18030.upstash.io
-  UPSTASH_REDIS_REST_TOKEN=AUZuAAIjcDFhMDYyNTYxOGZmNzI0ZDJjYWI5NDZlYzkwMjE5NWQ0ZHAxMA
-  UPSTASH_REDIS_URL=redis://default:AUZuAAIjcDFhMDYyNTYxOGZmNzI0ZDJjYWI5NDZlYzkwMjE5NWQ0ZHAxMA@sunny-elephant-18030.upstash.io:6379,
-    
-  # Supabase Vector Database (Staging Only)
-  SUPABASE_URL = "https://dhnpoxorllfdobwftkyb.supabase.co",
-  SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZS1kZW1vIiwicm9sZSI6ImFub24iLCJleHAiOjE5ODM4MTI5OTZ9.CRXP1A7WOeoJeXxjNni43kdQwgnWNReilDMblYTn_I0",
-    
-
-  # --- Optional performance tuning ---
-  VECTOR_CACHE_TTL      = "7200"
-  SIMILARITY_CACHE_TTL  = "1800"
-  USDA_CACHE_TTL        = "86400"
-
-  # USDA API key (optional)
-  USDA_API_KEY = "DEMO_KEY"
-
-  LOG_LEVEL = "INFO" 
-
 [[services]]
 name          = "vector-worker"
 rootDirectory = "apps/vector_worker"
