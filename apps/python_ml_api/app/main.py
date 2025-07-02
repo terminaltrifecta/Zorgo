@@ -94,7 +94,7 @@ async def read_root():
 # --- Include Routers ---
 
 # Legacy routers (maintained for backward compatibility)
-app.include_router(recommendation_routers.router, prefix="/api/v1/recommendations", tags=["Legacy Recommendations"])
+app.include_router(recommendation_routers.router, prefix="/api/v1", tags=["Legacy Recommendations"])
 app.include_router(customer_router.router, prefix="/api/v1/customers", tags=["Legacy Customers"])
 app.include_router(ml_router.router, prefix="/api/v1/ml", tags=["Legacy ML"])
 
