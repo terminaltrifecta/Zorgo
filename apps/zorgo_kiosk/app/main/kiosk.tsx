@@ -13,7 +13,6 @@ import {
   StatusBar,
   NativeSyntheticEvent,
   NativeScrollEvent,
-  Modal,
 } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { Ionicons } from "@expo/vector-icons";
@@ -37,10 +36,6 @@ import {
 // Interface Imports
 import type { MenuItemData, CategoryData, Modification } from "../interfaces";
 
-// ML Integration Imports
-import { lookupUserByPhone, createUser, type User } from "../services/mlApiService";
-import TinderSwipe from "../components/TinderSwipe";
-
 export default function ZorgoKiosk() {
   const dispatch = useAppDispatch();
   const router = useRouter();
@@ -57,16 +52,6 @@ export default function ZorgoKiosk() {
   // Local UI state
   const [activeCategoryName, setActiveCategoryName] = useState<string>("");
   const [searchTerm, setSearchTerm] = useState<string>("");
-  
-  // ML and user-related state
-  const [showMlRecommendations, setShowMlRecommendations] = useState(false);
-  const [mlRecommendations, setMlRecommendations] = useState<MenuItemData[]>([]);
-  const [currentUser, setCurrentUser] = useState<User | null>(null);
-  const [loadingUser, setLoadingUser] = useState(false);
-  const [showTinderSwipe, setShowTinderSwipe] = useState(false);
-
-  // Track if user has completed the initial phone/swipe flow
-  const [hasCompletedOnboarding, setHasCompletedOnboarding] = useState(true);
 
   // Get data from Redux store
   const {
@@ -75,21 +60,6 @@ export default function ZorgoKiosk() {
     status: restaurantDataStatus,
     error: restaurantDataError,
   } = useAppSelector((state) => state.restaurant);
-  
-  // Create combined categories list with ML recommendations
-  const combinedCategories = React.useMemo(() => {
-    const categories = [...allCategories];
-    
-    // Add ML recommendations category at the top if available
-    if (showMlRecommendations && mlRecommendations.length > 0) {
-      categories.unshift({
-        category_id: -1,
-        name: 'Zorgo-Powered Recommendations'
-      });
-    }
-    
-    return categories;
-  }, [allCategories, showMlRecommendations, mlRecommendations]);
 
   const { workingOrder, itemCustomization } = useAppSelector(
     (state) => state.sales
@@ -173,86 +143,6 @@ export default function ZorgoKiosk() {
     [allCategories, activeCategoryName]
   );
 
-  const handleSwipeComplete = async () => {
-    setShowTinderSwipe(false);
-    
-    // Fetch ML recommendations for this user
-    if (currentUser) {
-      try {
-        console.log('🎯 Fetching ML recommendations for user:', currentUser.customer_id);
-        
-        const response = await fetch(`http://localhost:8000/api/v1/ml/recommendations/${currentUser.customer_id.toString()}?top_k=8`);
-        const data = await response.json();
-        
-        if (data.success && data.recommendations) {
-          // Transform ML recommendations to MenuItemData format
-          const mlItems: MenuItemData[] = data.recommendations.map((rec: any) => ({
-            item_id: rec.item_id,
-            name: rec.name,
-            price: 12.99, // Default price - could be fetched from database
-            ingredients: rec.ingredients,
-            franchise_id: 1,
-            item_status_id: 1,
-            category_id: -1, // Special category ID for ML recommendations
-            image: [`https://via.placeholder.com/300x200/A855F7/FFFFFF?text=${encodeURIComponent(rec.name)}`],
-            confidence: rec.confidence,
-            similarity_score: rec.similarity_score
-          }));
-          
-          setMlRecommendations(mlItems);
-          setShowMlRecommendations(true);
-          console.log(`✅ Loaded ${mlItems.length} ML recommendations`);
-          
-          // Auto-scroll to the ML recommendations category
-          setTimeout(() => {
-            scrollToCategory('Zorgo-Powered Recommendations');
-          }, 500);
-        }
-      } catch (error) {
-        console.error('❌ Error fetching ML recommendations:', error);
-      }
-    }
-  };
-
-  const handleSwipeSkip = () => {
-    setShowTinderSwipe(false);
-    // User skipped swipe session, continue to regular menu
-  };
-
-  // Function to get recommendations using stored phone number
-  const handleGetRecommendationsWithStoredPhone = async () => {
-    const storedPhoneNumber = workingOrder.customer.phone_number;
-    
-    if (!storedPhoneNumber || storedPhoneNumber.length !== 10) {
-      console.error('No valid phone number found in working order');
-      return;
-    }
-    
-    setLoadingUser(true);
-    
-    try {
-      // Look up user by stored phone number
-      let user = await lookupUserByPhone(storedPhoneNumber);
-      
-      if (!user) {
-        // Create new user if not found
-        console.log('New user detected, creating account...');
-        user = await createUser(storedPhoneNumber);
-      } else {
-        console.log('Existing user found:', user.first_name || user.phone_number);
-      }
-      
-      setCurrentUser(user);
-      setShowTinderSwipe(true); // Show Tinder swipe interface directly
-      
-    } catch (error) {
-      console.error('Error handling stored phone number:', error);
-      // Fallback: continue without recommendations
-    } finally {
-      setLoadingUser(false);
-    }
-  };
-
   // --- UI Rendering Functions ---
   const renderMenuItem = ({ item }: { item: MenuItemData }) => (
     <TouchableOpacity
@@ -289,104 +179,7 @@ export default function ZorgoKiosk() {
     </TouchableOpacity>
   );
 
-  // Special renderer for ML recommendation items
-  const renderMlRecommendationItem = ({ item }: { item: MenuItemData & { confidence?: number, similarity_score?: number } }) => (
-    <TouchableOpacity
-      className="bg-gradient-to-br from-purple-50 to-pink-50 rounded-xl mb-4 mx-1 shadow-lg active:scale-95 w-[46%] border-2 border-purple-200"
-      onPress={() => openItemModal(item)}
-      activeOpacity={0.8}
-    >
-      <View className="aspect-video rounded-t-xl overflow-hidden relative">
-        <LinearGradient colors={["#A855F7", "#9333EA"]} className="flex-1">
-          <Image
-            source={{
-              uri:
-                item.image && item.image.length > 0
-                  ? item.image[0]
-                  : `https://via.placeholder.com/300x200.png?text=${encodeURIComponent(item.name)}`,
-            }}
-            className="w-full h-full opacity-80"
-            resizeMode="stretch"
-          />
-        </LinearGradient>
-        
-        {/* AI Badge */}
-        <View className="absolute top-2 right-2">
-          <View className="bg-white/90 px-2 py-1 rounded-full flex-row items-center">
-            <Ionicons name="bulb" size={12} color="#9333EA" />
-            <Text className="text-purple-700 font-bold ml-1 text-xs">AI</Text>
-          </View>
-        </View>
-        
-        {/* Confidence Badge */}
-        {item.confidence && (
-          <View className="absolute top-2 left-2">
-            <View className="bg-green-500/90 px-2 py-1 rounded-full">
-              <Text className="text-white font-bold text-xs">
-                {Math.round(item.confidence)}% Match
-              </Text>
-            </View>
-          </View>
-        )}
-      </View>
-      
-      <View className="p-2 h-[60px] flex flex-col justify-between">
-        <Text
-          className="text-sm font-semibold text-gray-800 flex-shrink mr-2"
-          numberOfLines={2}
-          ellipsizeMode="tail"
-        >
-          {item.name}
-        </Text>
-        <Text className="text-base font-bold text-purple-600 mt-1 self-end">
-          ${item.price.toFixed(2)}
-        </Text>
-      </View>
-    </TouchableOpacity>
-  );
-
   const renderCategorySection = (category: CategoryData) => {
-    // Handle special ML recommendations category
-    if (category.category_id === -1 && category.name === 'Zorgo-Powered Recommendations') {
-      return (
-        <View
-          key={category.category_id}
-          onLayout={(event) => {
-            categoryPositions.current[category.name] = event.nativeEvent.layout.y;
-          }}
-          className="mb-8"
-        >
-          {/* Special header for ML recommendations */}
-          <View className="mb-4">
-            <View className="flex-row items-center mb-2">
-              <LinearGradient 
-                colors={["#A855F7", "#9333EA"]} 
-                className="w-8 h-8 rounded-full items-center justify-center mr-3"
-              >
-                <Ionicons name="bulb" size={20} color="white" />
-              </LinearGradient>
-              <Text className="text-2xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-purple-600 to-pink-600">
-                {category.name}
-              </Text>
-            </View>
-            <Text className="text-gray-600 text-sm ml-11">
-              Personalized picks based on your taste profile ✨
-            </Text>
-          </View>
-          
-          <FlatList
-            data={mlRecommendations}
-            renderItem={renderMlRecommendationItem}
-            keyExtractor={(item) => `ml-${item.item_id!.toString()}`}
-            numColumns={2}
-            scrollEnabled={false}
-            columnWrapperStyle={{ justifyContent: 'space-between' }}
-          />
-        </View>
-      );
-    }
-
-    // Handle regular categories
     const categoryItems = filteredMenuItems.filter(
       (item) => item.category_id === category.category_id
     );
@@ -465,241 +258,118 @@ export default function ZorgoKiosk() {
   return (
     <SafeAreaView className="flex-1">
       <StatusBar barStyle="light-content" backgroundColor="#000000" />
-      
-      {/* Show Tinder Swipe if user is set and swipe is active */}
-      {showTinderSwipe && currentUser && (
-        <TinderSwipe
-          user={currentUser}
-          onSwipeComplete={handleSwipeComplete}
-          onSkip={handleSwipeSkip}
-        />
-      )}
-      
-      {/* Show regular kiosk interface when not swiping */}
-      {!showTinderSwipe && hasCompletedOnboarding && (
-        <LinearGradient colors={["#F3E8FF", "#E9D5FF"]} className="flex-1">
-          <View className="flex-1 bg-white overflow-hidden shadow-2xl">
-            {/* Header */}
-            <View className="bg-black p-6 flex-row items-center justify-between">
-              <TouchableOpacity onPress={handleLogoTap}>
-                <Text className="text-4xl font-bold text-white">Zorgo</Text>
-              </TouchableOpacity>
-              
-              {/* Show user info if available */}
-              {currentUser && (
-                <View className="flex-1 max-w-xs mx-4">
-                  <Text className="text-white text-lg font-semibold">
-                    Welcome back, {currentUser.first_name}!
-                  </Text>
-                  <Text className="text-purple-200 text-sm">
-                    Personalized recommendations ready
-                  </Text>
-                </View>
-              )}
-              
-              <View className="flex-1 max-w-lg mx-8">
-                <View className="relative">
-                  <Ionicons
-                    name="search"
-                    size={20}
-                    color="#9CA3AF"
-                    className="absolute left-3 top-3 z-10"
-                    style={{ position: "absolute", left: 12, top: 12, zIndex: 1 }}
-                  />
-                  <TextInput
-                    className="bg-white text-black border-2 border-purple-200 rounded-full py-3 pl-10 pr-4 text-lg"
-                    placeholder="Search all items"
-                    value={searchTerm}
-                    onChangeText={setSearchTerm}
-                    placeholderTextColor="#9CA3AF"
-                  />
-                </View>
-              </View>
-              
-              {/* Customer recommendation buttons */}
-              <View className="flex-row gap-3">
-                {currentUser ? (
-                  // Returning customer - show discover button
-                  <TouchableOpacity
-                    className="bg-purple-600 px-4 py-2 rounded-full active:bg-purple-700"
-                    onPress={() => setShowTinderSwipe(true)}
-                  >
-                    <View className="flex-row items-center">
-                      <Ionicons name="heart" size={20} color="white" />
-                      <Text className="text-white font-semibold ml-2">Discover More</Text>
-                    </View>
-                  </TouchableOpacity>
-                ) : (
-                  // New customer - show get recommendations button
-                  <TouchableOpacity
-                    className="bg-gradient-to-r from-purple-600 to-pink-600 px-6 py-3 rounded-full active:opacity-80"
-                    onPress={handleGetRecommendationsWithStoredPhone}
-                  >
-                    <View className="flex-row items-center">
-                      <Ionicons name="sparkles" size={20} color="white" />
-                      <Text className="text-white font-bold ml-2">Get My Recommendations</Text>
-                    </View>
-                  </TouchableOpacity>
-                )}
-              </View>
-            </View>
-
-            <View className="flex-1 flex-row">
-              {/* Categories Sidebar */}
-              <View className="w-64 bg-gray-50 border-r-4 border-gray-200 relative">
-                <ScrollView className="p-6" showsVerticalScrollIndicator={false}>
-                  {combinedCategories.map((category) => (
-                    <TouchableOpacity
-                      key={category.category_id}
-                      className={`w-full p-3 rounded-lg mb-2 transition-all duration-200 ${
-                        category.category_id === -1 
-                          ? (activeCategoryName === category.name ? "bg-gradient-to-r from-purple-100 to-pink-100" : "bg-gradient-to-r from-purple-50 to-pink-50")
-                          : (activeCategoryName === category.name ? "text-purple-600 bg-purple-50" : "text-gray-700")
-                      }`}
-                      onPress={() => scrollToCategory(category.name)}
-                      onLayout={(event) => {
-                        const layout = event.nativeEvent.layout;
-                        categoryLinkLayouts.current[category.name] = { y: layout.y, height: layout.height };
-                      }}
-                    >
-                      {category.category_id === -1 ? (
-                        // Special ML recommendations category
-                        <View className="flex-row items-center">
-                          <Ionicons 
-                            name="bulb" 
-                            size={18} 
-                            color={activeCategoryName === category.name ? "#9333EA" : "#A855F7"} 
-                          />
-                          <Text
-                            className={`text-lg font-bold ml-2 ${
-                              activeCategoryName === category.name ? "text-purple-700" : "text-purple-600"
-                            }`}
-                          >
-                            {category.name}
-                          </Text>
-                        </View>
-                      ) : (
-                        // Regular categories
-                        <Text
-                          className={`text-xl font-bold ${
-                            activeCategoryName === category.name ? "text-purple-600" : "text-gray-700"
-                          }`}
-                        >
-                          {category.name}
-                        </Text>
-                      )}
-                    </TouchableOpacity>
-                  ))}
-                </ScrollView>
-
-                {/* Dynamic Purple Divider - Position based on actual layout of active category link */}
-                <View className="absolute right-0 top-0 w-1 h-full bg-gray-300">
-                  {combinedCategories.map((category) => {
-                    const isActive = activeCategoryName === category.name;
-                    const layout = categoryLinkLayouts.current[category.name];
-                    
-                    // Get the y position and height from the stored layout if available
-                    // The p-6 of the ScrollView needs to be accounted for if layout.y is relative to ScrollView content
-                    const topPosition = layout ? layout.y + 24 : 0; // Add ScrollView padding (p-6 -> 24px)
-                    const height = layout ? layout.height : 0;
-
-                    if (!isActive || !layout) {
-                      // Render a standard thin gray line if not active or layout not yet available
-                      return (
-                          <View
-                              key={`divider-${category.category_id}`}
-                              className={`absolute right-0 bg-gray-300 w-1`}
-                              style={{
-                                  top: topPosition, 
-                                  height: height, 
-                              }}
-                          />
-                      );
-                    }
-
-                    return (
-                      <View
-                        key={`divider-${category.category_id}`}
-                        className={`absolute right-0 transition-all duration-300 bg-purple-600 w-2`}
-                        style={{
-                          top: topPosition,
-                          height: height,
-                        }}
-                      />
-                    );
-                  })}
-                </View>
-              </View>
-
-              {/* Menu Items */}
-              <View className="flex-1">
-                <ScrollView
-                  ref={menuScrollRef}
-                  className="flex-1 p-6"
-                  showsVerticalScrollIndicator={false}
-                  onScroll={(event) => {
-                    const scrollY = event.nativeEvent.contentOffset.y;
-                    let newActiveCatName = combinedCategories.length > 0 ? combinedCategories[0].name : "";
-                    const scrollOffset = scrollY + 20; 
-                    for (const category of combinedCategories) {
-                      const position = categoryPositions.current[category.name];
-                      if (position !== undefined && position <= scrollOffset) { 
-                        newActiveCatName = category.name;
-                      }
-                    }
-                    if (newActiveCatName !== activeCategoryName) {
-                      setActiveCategoryName(newActiveCatName);
-                    }
-                  }}
-                  scrollEventThrottle={16}
-                >
-                  {restaurantDataStatus === 'succeeded' && combinedCategories.length === 0 && (
-                      <Text className="text-center text-gray-500 p-8">No categories found.</Text>
-                  )}
-                  {combinedCategories.map(renderCategorySection)} 
-                </ScrollView>
-
-                {/* Cart Footer */}
-                <View className="bg-white gap-4 p-6 flex md:flex-row justify-start md:justify-between border-t border-gray-200">
-                  <View className="flex-1">
-                    <Text className="text-sm text-gray-600 mb-1">
-                      {totalCartItems} {totalCartItems === 1 ? "item" : "items"}{" "}
-                      in cart
-                    </Text>
-                    <Text className="text-3xl font-bold text-purple-600">
-                      ${totalCartPrice.toFixed(2)}
-                    </Text>
-                  </View>
-                  <TouchableOpacity
-                    className={`px-12 py-4 rounded-xl flex-row items-center min-w-[200px] justify-center ${
-                      totalCartItems === 0
-                        ? "bg-gray-300"
-                        : "bg-purple-600 active:bg-purple-700"
-                    }`}
-                    disabled={totalCartItems === 0}
-                    onPress={() => {
-                      if (workingOrder.items.length > 0) {
-                        router.push("/main/checkout");
-                      }
-                    }}
-                  >
-                    <Ionicons name="bag" size={24} color="white" />
-                    <Text className="text-white text-xl font-semibold ml-3">
-                      Checkout
-                    </Text>
-                  </TouchableOpacity>
-                </View>
+      <View className="flex-1 bg-[#F3E8FF]">
+        <View className="flex-1 bg-white overflow-hidden border border-gray-200 rounded-t-xl">
+          {/* Header */}
+          <View className="bg-black p-6 flex-row items-center justify-between">
+            <TouchableOpacity onPress={handleLogoTap}>
+              <Text className="text-4xl font-bold text-white">Zorgo</Text>
+            </TouchableOpacity>
+            <View className="flex-1 max-w-lg mx-8">
+              <View className="relative">
+                <Ionicons
+                  name="search"
+                  size={20}
+                  color="#9CA3AF"
+                  className="absolute left-3 top-3 z-10"
+                />
+                <TextInput
+                  className="bg-white text-black border-2 border-purple-200 rounded-full py-3 pl-10 pr-4 text-lg"
+                  placeholder="Search all items"
+                  value={searchTerm}
+                  onChangeText={setSearchTerm}
+                  placeholderTextColor="#9CA3AF"
+                />
               </View>
             </View>
           </View>
-        </LinearGradient>
-      )}
 
-      {/* Item Customization Modal */}
-      <ItemCustomizationModal
-        visible={!!itemCustomization}
-        onClose={closeModal}
-      />
+          <View className="flex-1 flex-row">
+            {/* Categories Sidebar */}
+            <View className="w-48 md:w-64 bg-gray-50 border-r border-gray-200">
+              <ScrollView className="p-6" showsVerticalScrollIndicator={false}>
+                {allCategories.map((category) => (
+                  <TouchableOpacity
+                    key={category.category_id}
+                    className={`w-full p-3 rounded-lg mb-2 transition-all duration-200 ${
+                      activeCategoryName === category.name
+                        ? "bg-purple-100 border-r-4 border-purple-600"
+                        : "border-r-4 border-transparent"
+                    }`}
+                    onPress={() => scrollToCategory(category.name)}
+                  >
+                    <Text
+                      className={`text-xl font-bold ${
+                        activeCategoryName === category.name
+                          ? "text-purple-600"
+                          : "text-gray-700"
+                      }`}
+                    >
+                      {category.name}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </ScrollView>
+            </View>
+
+            {/* Menu Items */}
+            <View className="flex-1">
+              <ScrollView
+                ref={menuScrollRef}
+                className="flex-1 p-6"
+                showsVerticalScrollIndicator={false}
+                onScroll={handleScroll}
+                scrollEventThrottle={16}
+              >
+                {restaurantDataStatus === "succeeded" &&
+                  allCategories.length === 0 && (
+                    <Text className="text-center text-gray-500 p-8">
+                      No categories found.
+                    </Text>
+                  )}
+                {allCategories.map(renderCategorySection)}
+              </ScrollView>
+
+              {/* Cart Footer */}
+              <View className="bg-white gap-4 p-6 flex md:flex-row justify-start md:justify-between border-t border-gray-200">
+                <View className="flex-1">
+                  <Text className="text-sm text-gray-600 mb-1">
+                    {totalCartItems} {totalCartItems === 1 ? "item" : "items"}{" "}
+                    in cart
+                  </Text>
+                  <Text className="text-3xl font-bold text-purple-600">
+                    ${totalCartPrice.toFixed(2)}
+                  </Text>
+                </View>
+                <TouchableOpacity
+                  className={`px-12 py-4 rounded-xl flex-row items-center min-w-[200px] justify-center ${
+                    totalCartItems === 0
+                      ? "bg-gray-300"
+                      : "bg-purple-600 active:bg-purple-700"
+                  }`}
+                  disabled={totalCartItems === 0}
+                  onPress={() => {
+                    if (workingOrder.items.length > 0) {
+                      router.push("/main/checkout");
+                    }
+                  }}
+                >
+                  <Ionicons name="bag" size={24} color="white" />
+                  <Text className="text-white text-xl font-semibold ml-3">
+                    Checkout
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          </View>
+        </View>
+
+        {/* Item Customization Modal */}
+        <ItemCustomizationModal
+          visible={!!itemCustomization}
+          onClose={closeModal}
+        />
+      </View>
     </SafeAreaView>
   );
 }
