@@ -18,6 +18,7 @@ import {
   type User 
 } from '../services/mlApiService';
 import type { MenuItemData } from '../interfaces';
+import { config } from '../config/environment';
 
 const { width: screenWidth, height: screenHeight } = Dimensions.get('window');
 const SWIPE_THRESHOLD = screenWidth * 0.3;
@@ -39,6 +40,8 @@ interface SwipeableItem {
   recommendation_reason?: string;
   similar_to_items?: number[];
 }
+
+const ML_API_BASE_URL = config.ML_API_URL;
 
 const TinderSwipe: React.FC<TinderSwipeProps> = ({ user, onSwipeComplete, onSkip }) => {
   const [items, setItems] = useState<SwipeableItem[]>([]);
@@ -111,7 +114,7 @@ const TinderSwipe: React.FC<TinderSwipeProps> = ({ user, onSwipeComplete, onSkip
       console.log('📊 Current session state:', { swipedItems, likedItems, dislikedItems });
       
       // Use smart adaptive recommendations
-      const response = await fetch('http://localhost:8000/api/v1/ml/smart-swipe-recommendations', {
+      const response = await fetch(`${ML_API_BASE_URL}/api/v1/ml/smart-swipe-recommendations`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -235,7 +238,7 @@ const TinderSwipe: React.FC<TinderSwipeProps> = ({ user, onSwipeComplete, onSkip
 
   const loadExplanation = async (itemId: number) => {
     try {
-      const response = await fetch(`http://localhost:8000/api/v1/ml/explain/${user.customer_id.toString()}/${itemId}`);
+      const response = await fetch(`${ML_API_BASE_URL}/api/v1/ml/explain/${user.customer_id.toString()}/${itemId}`);
       const data = await response.json();
       
       if (data.success) {
@@ -270,7 +273,7 @@ const TinderSwipe: React.FC<TinderSwipeProps> = ({ user, onSwipeComplete, onSkip
 
     try {
       // Record swipe in ML API
-      const response = await fetch('http://localhost:8000/api/v1/ml/swipe', {
+      const response = await fetch(`${ML_API_BASE_URL}/api/v1/ml/swipe`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

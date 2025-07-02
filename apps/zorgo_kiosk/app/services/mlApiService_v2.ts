@@ -4,7 +4,8 @@
  * Enhanced with chemical ML + taste personality clustering
  */
 
-const ML_API_BASE_URL = 'http://localhost:8000';
+import { config } from '../config/environment';
+const ML_API_BASE_URL = config.ML_API_URL;
 
 export interface User {
   customer_id: number;

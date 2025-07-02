@@ -84,7 +84,7 @@ export async function createUser(phoneNumber: string, firstName?: string, lastNa
 // ML API interactions
 export const getRecommendations = async (user: User, limit: number = 10): Promise<MLRecommendationResponse> => {
   try {
-    const response = await fetch(`${ML_API_BASE_URL}/api/v1/recommendations/${user.customer_id}?limit=${limit}`, {
+    const response = await fetch(`${ML_API_BASE_URL}/api/v1/ml/recommendations/${user.customer_id}?top_k=${limit}`, {
       method: 'GET',
       headers: {
         'Content-Type': 'application/json',
@@ -111,7 +111,7 @@ export const recordSwipe = async (user: User, itemId: number, action: 'like' | '
       action: action
     };
 
-    const response = await fetch(`${ML_API_BASE_URL}/api/v1/recommendations/swipe`, {
+    const response = await fetch(`${ML_API_BASE_URL}/api/v1/ml/swipe`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -152,7 +152,7 @@ export const getItemDetails = async (itemIds: (string | number)[]): Promise<any[
     // Transform the data to match expected format
     return (data || []).map(item => ({
       ...item,
-      image: [`https://images.unsplash.com/photo-1565299624946-b28f40a0ca4b?w=400&auto=format&fit=crop&q=60&ixlib=rb-4.0.3`], // Default food image
+      image: [`https://placehold.co/400x300?text=${encodeURIComponent(item.name)}`], // Placeholder image when no photo
       ingredients: Array.isArray(item.ingredients) ? item.ingredients : [item.ingredients]
     }));
   } catch (error) {

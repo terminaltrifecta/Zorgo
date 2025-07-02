@@ -13,11 +13,13 @@ import {
   StatusBar,
   NativeSyntheticEvent,
   NativeScrollEvent,
+  Modal,
 } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { Ionicons } from "@expo/vector-icons";
 import ItemCustomizationModal from "../components/ItemCustomizationModal";
 import { router, useRouter } from "expo-router";
+import { getRecommendations, getItemDetails, type User, lookupUserByPhone } from "../services/mlApiService";
 
 // Redux Imports
 import { useAppDispatch, useAppSelector } from "../redux/store";
@@ -53,6 +55,10 @@ export default function ZorgoKiosk() {
   const [activeCategoryName, setActiveCategoryName] = useState<string>("");
   const [searchTerm, setSearchTerm] = useState<string>("");
 
+  // 👉 NEW: Recommendation state
+  const [recommendations, setRecommendations] = useState<MenuItemData[]>([]);
+  const [isFetchingRecs, setIsFetchingRecs] = useState<boolean>(false);
+
   // Get data from Redux store
   const {
     MenuItems: allMenuItems,
@@ -78,6 +84,15 @@ export default function ZorgoKiosk() {
       ),
     [allMenuItems, searchTerm]
   );
+
+  // 👉 NEW: build categories list that includes Zorgo Recommendations first
+  const categoriesWithRecs = React.useMemo(() => {
+    if (recommendations.length === 0) return allCategories;
+    return [
+      { category_id: -1, name: "Zorgo Recommendations" } as CategoryData,
+      ...allCategories,
+    ];
+  }, [allCategories, recommendations]);
 
   // Fetch initial data from Supabase via Redux thunks
   useEffect(() => {
@@ -143,6 +158,37 @@ export default function ZorgoKiosk() {
     [allCategories, activeCategoryName]
   );
 
+  const fetchRecommendations = async () => {
+    try {
+      if (isFetchingRecs) return;
+      setIsFetchingRecs(true);
+
+      // Lookup current customer from Redux state
+      const customerPhone = workingOrder.customer.phone_number;
+      if (!customerPhone) {
+        console.warn("No customer phone number yet; cannot fetch recommendations");
+        return;
+      }
+
+      const userObj = await lookupUserByPhone(customerPhone);
+
+      if (!userObj) {
+        console.warn("Customer not found; cannot fetch recommendations");
+        return;
+      }
+
+      const recResp = await getRecommendations(userObj, 10);
+      const details = await getItemDetails(
+        recResp.recommendations.map((r) => r.item_id)
+      );
+      setRecommendations(details);
+    } catch (e) {
+      console.error("Failed to fetch recommendations", e);
+    } finally {
+      setIsFetchingRecs(false);
+    }
+  };
+
   // --- UI Rendering Functions ---
   const renderMenuItem = ({ item }: { item: MenuItemData }) => (
     <TouchableOpacity
@@ -180,9 +226,12 @@ export default function ZorgoKiosk() {
   );
 
   const renderCategorySection = (category: CategoryData) => {
-    const categoryItems = filteredMenuItems.filter(
-      (item) => item.category_id === category.category_id
-    );
+    const categoryItems =
+      category.category_id === -1
+        ? recommendations
+        : filteredMenuItems.filter(
+            (item) => item.category_id === category.category_id
+          );
     if (categoryItems.length === 0 && searchTerm.length > 0) return null;
     if (
       categoryItems.length === 0 &&
@@ -282,13 +331,25 @@ export default function ZorgoKiosk() {
                 />
               </View>
             </View>
+
+            {/* Recommendation button */}
+            <TouchableOpacity
+              onPress={() => router.push("/main/swipe")}
+              disabled={isFetchingRecs}
+              className="ml-4 flex-row items-center px-4 py-2 bg-purple-600 rounded-full active:bg-purple-700"
+            >
+              <Ionicons name="flash" size={20} color="#FFFFFF" />
+              <Text className="text-white font-semibold ml-2">
+                {isFetchingRecs ? "Loading..." : "Recommend"}
+              </Text>
+            </TouchableOpacity>
           </View>
 
           <View className="flex-1 flex-row">
             {/* Categories Sidebar */}
             <View className="w-48 md:w-64 bg-gray-50 border-r border-gray-200">
               <ScrollView className="p-6" showsVerticalScrollIndicator={false}>
-                {allCategories.map((category) => (
+                {categoriesWithRecs.map((category) => (
                   <TouchableOpacity
                     key={category.category_id}
                     className={`w-full p-3 rounded-lg mb-2 transition-all duration-200 ${
@@ -327,7 +388,7 @@ export default function ZorgoKiosk() {
                       No categories found.
                     </Text>
                   )}
-                {allCategories.map(renderCategorySection)}
+                {categoriesWithRecs.map(renderCategorySection)}
               </ScrollView>
 
               {/* Cart Footer */}
