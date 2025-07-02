@@ -4,7 +4,7 @@ from typing import List, Optional
 
 from ml.vector_database_adapter import vector_db
 from ml.upstash_redis_cache import UpstashVectorCache  # Use Upstash cache
-from .models import (
+from ..models import (
     InteractionRequest,
     InteractionResponse,
     RecommendationResponse,
