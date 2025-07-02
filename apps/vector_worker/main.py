@@ -513,11 +513,26 @@ async def update_ingredient_metadata(conn, ingredient_names: list, liked: bool):
         return
     
     column_to_update = "like_count" if liked else "dislike_count"
+
+    # single query updates counters and derived popularity metrics
     query = f"""
-    UPDATE {SCHEMA}.ingredient_metadata
-    SET {column_to_update} = {column_to_update} + 1, order_count = order_count + 1, updated_at = NOW()
-    WHERE ingredient_name = ANY(%s);
+    WITH upd AS (
+        UPDATE {SCHEMA}.ingredient_metadata AS m
+        SET {column_to_update} = {column_to_update} + 1,
+            order_count   = order_count + 1,
+            updated_at    = NOW()
+        WHERE ingredient_name = ANY(%s)
+        RETURNING ingredient_name, like_count, dislike_count
+    )
+    UPDATE {SCHEMA}.ingredient_metadata AS m
+    SET popularity_score = CASE
+            WHEN (m.like_count + m.dislike_count) = 0 THEN 0
+            ELSE m.like_count::float / (m.like_count + m.dislike_count) END,
+        recent_trend = m.like_count - m.dislike_count
+    FROM upd
+    WHERE m.ingredient_name = upd.ingredient_name;
     """
+
     async with conn.cursor() as cur:
         await cur.execute(query, (ingredient_names,))
 
