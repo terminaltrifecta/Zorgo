@@ -3,6 +3,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 import numpy as np
+from os import getenv
 
 # --- Import routers ---
 from .routers import recommendation_routers
@@ -22,18 +23,23 @@ app = FastAPI(
 # --- CORS Configuration ---
 
 origins = [
-    "http://localhost:3000",  # Default Next.js development port for zorgo_site
-    "http://localhost:8081",  # Expo development server
-    "http://localhost:19006", # Expo web
-    "*",  # Allow all origins for development
+    "http://localhost:3000",   # Next.js dev
+    "http://localhost:8081",   # Expo native dev
+    "http://localhost:19006",  # Expo web dev
+    "http://localhost:19000",  # Expo Go on mobile
+    "http://127.0.0.1:19006",  # Alternate Expo web
 ]
+
+# Additional domain patterns – e.g. all `*.up.railway.app` subdomains (production & preview deployments)
+railway_regex = getenv("RAILWAY_CORS_REGEX", r"https?://([a-zA-Z0-9_-]+\.)*up\.railway\.app")
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=origins,  # Allows specific origins
-    allow_credentials=True, # Allows cookies to be included in requests
-    allow_methods=["*"],    # Allows all methods (GET, POST, PUT, DELETE, etc.)
-    allow_headers=["*"],    # Allows all headers
+    allow_origins=origins,
+    allow_origin_regex=railway_regex,  # Covers prod & preview Railway URLs
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
 )
 
 # --- ML Model Loading on Startup ---
