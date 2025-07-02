@@ -14,6 +14,8 @@ sqlalchemy==2.0.23
 # Redis Caching
 redis[hiredis]==5.0.1
 httpx==0.24.1
+# Upstash Redis client (needed by unified_ml_router)
+upstash-redis==0.10.0  # Provides `upstash_redis` import
 
 # ML & Scientific Computing
 numpy==1.26.4

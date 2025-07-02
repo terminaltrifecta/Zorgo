@@ -8,3 +8,4 @@ supabase
 fastapi
 uvicorn[standard]
 redis
+upstash-redis==0.10.0
