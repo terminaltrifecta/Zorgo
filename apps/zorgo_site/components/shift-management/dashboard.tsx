@@ -42,6 +42,7 @@ import {
   MapPin,
   User,
   AlertTriangle,
+  Pencil,
 } from "lucide-react";
 import { ShiftTimeline } from "./shift-timeline";
 import useShiftManagerStore from "@/stores/shift-manager-store";
@@ -94,6 +95,7 @@ export default function PremiumDashboard() {
     locations,
     shiftStatuses,
     ui,
+    // @ts-expect-error – analytics is derived in store but not on public type
     analytics,
     setSelectedDate,
     setSelectedLocation,
@@ -109,6 +111,9 @@ export default function PremiumDashboard() {
     createRole,
     createWorkPeriod,
     deleteEmployee,
+    updateShift,
+    unassignEmployee,
+    deleteShift,
   } = useShiftManagerStore();
 
   const today = new Date();
@@ -149,11 +154,12 @@ export default function PremiumDashboard() {
     notes: "",
   });
 
-  // Form state for creating new shift
-  const [newShift, setNewShift] = useState({
+  // Form state for creating / editing a shift (string fields for simplicity)
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const [newShift, setNewShift] = useState<any>({
     workPeriodId: "",
-    roleId: "",
     date: "",
+    roleId: "",
     startTime: "",
     endTime: "",
     assignedEmployeeId: "unassigned",
@@ -168,6 +174,9 @@ export default function PremiumDashboard() {
     startDate: "",
     endDate: "",
   });
+
+  const [isEditMode, setIsEditMode] = useState(false);
+  const [editingShiftId, setEditingShiftId] = useState<number | null>(null);
 
   // Generate calendar days for the current calendar month
   const generateCalendarDays = (date: Date) => {
@@ -240,6 +249,17 @@ export default function PremiumDashboard() {
     const dateISO = selectedDate.toISOString().split("T")[0];
     if (dateISO) {
       setSelectedDate(dateISO);
+
+      // Auto-switch work period if date falls in another period
+      const wpForDate = Object.values(workPeriods).find((wp)=> {
+        const start = new Date(wp.start_date);
+        const end = wp.end_date ? new Date(wp.end_date) : start;
+        const d = new Date(dateISO + "T00:00:00Z");
+        return d >= start && d <= end;
+      });
+      if (wpForDate && wpForDate.work_period_id !== selectedWorkPeriodId) {
+        setSelectedWorkPeriodId(Number(wpForDate.work_period_id));
+      }
     }
   };
 
@@ -297,16 +317,17 @@ export default function PremiumDashboard() {
     }
   };
 
-  // Get filtered shifts based on selected work period
+  // -------------------------
+  // Location-aware filtering
+  // -------------------------
   const getFilteredShifts = () => {
-    if (!selectedWorkPeriodId) {
-      return shifts; // Return all shifts if no work period selected
-    }
-    
     return Object.fromEntries(
-      Object.entries(shifts).filter(([_, shift]) => 
-        (shift as any).work_period_id === selectedWorkPeriodId
-      )
+      Object.entries(shifts).filter(([_, shift]) => {
+        const s = shift as any;
+        const matchesLocation = ui.selectedLocationId ? s.location_id === ui.selectedLocationId : true;
+        const matchesPeriod = selectedWorkPeriodId ? s.work_period_id === selectedWorkPeriodId : true;
+        return matchesLocation && matchesPeriod;
+      })
     );
   };
 
@@ -319,6 +340,7 @@ export default function PremiumDashboard() {
     const today = new Date().toISOString().split("T")[0];
     setNewShift((prev) => ({
       ...prev,
+      workPeriodId: ui.selectedWorkPeriodId ? ui.selectedWorkPeriodId.toString() : prev.workPeriodId,
       date: prev.date || today!, // Ensure it's always a string
     }));
     
@@ -359,12 +381,13 @@ export default function PremiumDashboard() {
 
     try {
       await createEmployee({
-        first_name: newEmployee.firstName,
-        last_name: newEmployee.lastName,
-        phone_number: newEmployee.phone ? parseInt(newEmployee.phone) : undefined,
-        pay_rate: newEmployee.hourlyRate ? parseInt(newEmployee.hourlyRate) : undefined, // smallint in DB
-        location_id: ui.selectedLocationId, // Required field
-        // Note: role_id doesn't exist in staging schema
+        firstName: newEmployee.firstName,
+        lastName: newEmployee.lastName,
+        phone: newEmployee.phone,
+        payRate: newEmployee.hourlyRate ? parseInt(newEmployee.hourlyRate) : undefined,
+        locationId: ui.selectedLocationId,
+        primaryRoleId: newEmployee.primaryRoleId,
+        notes: newEmployee.notes,
       });
 
       setNewEmployee({
@@ -460,48 +483,19 @@ export default function PremiumDashboard() {
         is_published: typeof shiftData.is_published
       });
 
-      await createShift(shiftData as any);
-      console.log("Shift created successfully!");
+      const created = await createShift(shiftData as any);
 
-      // If employee is assigned, assign them to the shift
       if (newShift.assignedEmployeeId && newShift.assignedEmployeeId !== "unassigned") {
-        console.log(`Assigning employee ${newShift.assignedEmployeeId} to shift...`);
-        
-        // We'll need to get the created shift ID - for now, refetch and assign
-        setTimeout(async () => {
-          try {
-            const latestShifts = Object.values(shifts);
-            const newlyCreatedShift = latestShifts[latestShifts.length - 1];
-            if (newlyCreatedShift) {
-              const now = new Date().toISOString();
-              await assignEmployee({
-                employee_id: parseInt(newShift.assignedEmployeeId),
-                shift_id: newlyCreatedShift.shift_id,
-                shift_status_id: 1, // Default to "scheduled" status
-                is_active: true,
-                created_at: now,
-                updated_at: now,
-              });
-              console.log("Employee assigned successfully!");
-            } else {
-              console.error("Could not find newly created shift for employee assignment");
-            }
-          } catch (assignError) {
-            console.error("Failed to assign employee to shift:", assignError);
-          }
-        }, 500);
+        await assignEmployee({
+          employeeId: parseInt(newShift.assignedEmployeeId),
+          shiftId: created.shift_id,
+          statusId: 1,
+          isActive: true,
+        });
       }
 
-      // Reset form and close on success
-      setNewShift({
-        workPeriodId: "",
-        roleId: "",
-        date: "",
-        startTime: "",
-        endTime: "",
-        assignedEmployeeId: "unassigned",
-        notes: "",
-      });
+      // Close drawer & reset
+      resetShiftForm();
       setShowAddShiftForm(false);
       console.log("Shift creation process completed!");
       
@@ -615,25 +609,25 @@ export default function PremiumDashboard() {
     return `${startStr} - ${endStr}`;
   };
 
-  const showAnyForm = showAddShiftForm || showAddEmployeeForm || showManageRolesView || showManageWorkPeriodsView;
+  const hideActionButtons = showAddEmployeeForm || showManageRolesView || showManageWorkPeriodsView;
 
   // Get analytics data with fallbacks
   const activeShiftsCount = analytics?.activeShiftCount || Object.keys(shifts).length;
-  const onlineStaffCount = Object.values(employees as Record<number, Employee>).length;
-  const totalStaffCount = Object.keys(employees).length;
   const laborCost = analytics?.laborCost?.totalCost || 0;
 
   // Get employees array for display with assigned colors
-  const employeesArray = Object.values(employees as Record<number, Employee>).map((employee: Employee, index) => ({
-    id: employee.employee_id,
-    name: `${employee.first_name} ${employee.last_name}`,
-    role: "Staff", // Since role_id doesn't exist in staging schema, use default
-    availability: "Available",
-    image: "/placeholder.svg",
-    status: "online" as const,
-    hourlyRate: employee.pay_rate || 15,
-    colorClass: employeeColors[index % employeeColors.length],
-  }));
+  const employeesArray = Object.values(employees as Record<number, Employee>)
+    .filter((emp) => !ui.selectedLocationId || emp.location_id === ui.selectedLocationId)
+    .map((employee: Employee, index) => ({
+      id: employee.employee_id,
+      name: `${employee.first_name} ${employee.last_name}`,
+      role: "Staff", // Since role_id doesn't exist in staging schema, use default
+      availability: "Available",
+      image: "/placeholder.svg",
+      status: "online" as const,
+      payRate: employee.pay_rate ?? null,
+      colorClass: employeeColors[index % employeeColors.length],
+    }));
 
   // Get current work period name
   const getCurrentWorkPeriodName = () => {
@@ -697,6 +691,99 @@ export default function PremiumDashboard() {
     });
   };
 
+  /* ------------------------------------------------------------------
+   * Responsive calendar visibility (tablet < lg)
+   * ----------------------------------------------------------------- */
+  const [showCalendar, setShowCalendar] = useState(false);
+
+  // Automatically show calendar on desktop (≥1024px)
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const handler = () => setShowCalendar(window.innerWidth >= 1024);
+      handler();
+      window.addEventListener('resize', handler);
+      return () => window.removeEventListener('resize', handler);
+    }
+  }, []);
+
+  const handleEditShift = (shift: any) => {
+    // Prefill form
+    const start = new Date(shift.start_time);
+    const end = new Date(shift.end_time);
+    const toTime = (d: Date) => `${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2,'0').padEnd(2,'0')}`;
+
+    setNewShift({
+      workPeriodId: shift.work_period_id?.toString() || "",
+      date: shift.start_time.substring(0,10),
+      roleId: shift.role_id?.toString() || "",
+      startTime: toTime(start),
+      endTime: toTime(end),
+      assignedEmployeeId: shift.assignments?.[0]?.employee_id?.toString() || "unassigned",
+      notes: shift.notes ?? "",
+    });
+    setEditingShiftId(shift.shift_id);
+    setIsEditMode(true);
+    setShowAddShiftForm(true);
+  };
+
+  const resetShiftForm = () => {
+    setNewShift({
+      workPeriodId: "",
+      date: "",
+      roleId: "",
+      startTime: "",
+      endTime: "",
+      assignedEmployeeId: "unassigned",
+      notes: "",
+    });
+    setIsEditMode(false);
+    setEditingShiftId(null);
+  };
+
+  /* ------------------------------------------------------------------
+   * Save Changes handler (edit mode)
+   * ------------------------------------------------------------------ */
+  const handleSaveEditShift = async () => {
+    if (!editingShiftId) return;
+    const payload: any = {
+      work_period_id: newShift.workPeriodId ? parseInt(newShift.workPeriodId) : undefined,
+      role_id: newShift.roleId ? parseInt(newShift.roleId) : undefined,
+      start_time: `${newShift.date}T${newShift.startTime}:00.000Z`,
+      end_time: `${newShift.date}T${newShift.endTime}:00.000Z`,
+      notes: newShift.notes,
+    };
+
+    const existing = shifts[editingShiftId] as any;
+    const currentEmpShift = existing.assignments?.[0];
+    const currentEmpId = currentEmpShift?.employee_id;
+    const desiredEmpId = newShift.assignedEmployeeId === "unassigned" ? null : parseInt(newShift.assignedEmployeeId);
+
+    try {
+      await updateShift(editingShiftId, payload);
+
+      // Handle (re)assignment logic
+      if (currentEmpId !== desiredEmpId) {
+        if (currentEmpId && currentEmpShift) {
+          await unassignEmployee(currentEmpShift.employee_shift_id);
+        }
+        if (desiredEmpId) {
+          await assignEmployee({
+            employeeId: desiredEmpId,
+            shiftId: editingShiftId,
+            statusId: 1,
+            isActive: true,
+          });
+        }
+      }
+
+      // Close & reset
+      resetShiftForm();
+      setShowAddShiftForm(false);
+    } catch (e) {
+      console.error(e);
+    }
+  };
+
   return (
     <div className="space-y-6">
       <motion.div
@@ -708,7 +795,7 @@ export default function PremiumDashboard() {
         {/* Stats Cards */}
         <motion.div
           variants={itemVariants}
-          className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6"
+          className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6"
         >
           <Card className="bg-zirple-300 text-white border-0 shadow-sm">
             <CardContent className="p-6">
@@ -725,24 +812,6 @@ export default function PremiumDashboard() {
                   icon={Calendar}
                   className="w-8 h-8 text-purple-200"
                 />
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card className="bg-white border border-gray-200 shadow-sm">
-            <CardContent className="p-6">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-gray-500 text-sm">Staff Online</p>
-                  <p className="text-3xl font-semibold text-gray-900">
-                    {onlineStaffCount}/{totalStaffCount}
-                  </p>
-                  <div className="text-gray-500 text-xs flex items-center gap-1 mt-1">
-                    <div className="w-2 h-2 bg-green-500 rounded-full animate-pulse"></div>
-                    All positions covered
-                  </div>
-                </div>
-                <IconWrapper icon={Users} className="w-8 h-8 text-gray-400" />
               </div>
             </CardContent>
           </Card>
@@ -770,7 +839,7 @@ export default function PremiumDashboard() {
         </motion.div>
 
         {/* Action Buttons */}
-        {!showAnyForm && (
+        {!hideActionButtons && (
           <motion.div
             variants={itemVariants}
             className="flex justify-between items-center mb-6"
@@ -812,133 +881,177 @@ export default function PremiumDashboard() {
           </motion.div>
         )}
 
-        {/* Shift Timeline */}
-        <motion.div variants={itemVariants}>
-          <ShiftTimeline 
-            filteredShifts={getFilteredShifts()}
-            selectedWorkPeriodId={selectedWorkPeriodId}
-            workPeriods={workPeriods}
-            onWorkPeriodChange={handleWorkPeriodChange}
-            getWorkPeriodName={getWorkPeriodName}
-          />
-        </motion.div>
-
-        {/* Enhanced Shift Preview */}
-        <motion.div variants={itemVariants}>
-          <Card className="bg-white border border-gray-200 shadow-sm">
-            <CardHeader className="pb-4">
-              <CardTitle className="text-xl text-gray-900">
-                Shift Calendar
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="p-4">
-              <div className="flex items-center justify-between mb-6">
-                <Button 
-                  variant="ghost" 
-                  size="sm" 
-                  className="hover:bg-gray-100"
-                  onClick={handlePreviousMonth}
-                >
-                  <IconWrapper icon={ChevronLeft} className="w-4 h-4" />
-                </Button>
-                <h3 className="font-semibold text-gray-900 text-lg">
-                  {currentMonthState}
-                </h3>
-                <Button 
-                  variant="ghost" 
-                  size="sm" 
-                  className="hover:bg-gray-100"
-                  onClick={handleNextMonth}
-                >
-                  <IconWrapper icon={ChevronRight} className="w-4 h-4" />
-                </Button>
-              </div>
-
-              <div className="max-w-md mx-auto">
-                <div className="grid grid-cols-7 gap-1 mb-4">
-                  {[
-                    "Sunday",
-                    "Monday",
-                    "Tuesday",
-                    "Wednesday",
-                    "Thursday",
-                    "Friday",
-                    "Saturday",
-                  ].map((day, index) => (
-                    <div
-                      key={`day-header-${index}`}
-                      className="text-center text-sm font-semibold text-gray-700 py-2"
+        {/* Side-by-side Calendar ⇄ Schedule (tablet toggle) */}
+        <motion.div
+          variants={itemVariants}
+          className="flex flex-col lg:flex-row gap-6 items-stretch"
+        >
+          {/* Calendar Panel – 30% on large screens, toggle on tablet */}
+          {showCalendar && (
+            <div className="lg:w-1/4 order-2 lg:order-1 flex flex-col h-full">
+              <Card className="bg-white border border-gray-200 shadow-sm min-h-[360px] flex flex-col h-full">
+                <CardHeader className="pb-4">
+                  <CardTitle className="text-xl text-gray-900 flex items-center gap-2">
+                    Shift Calendar
+                    {(() => {
+                      const label = selectedWorkPeriodId && workPeriods[selectedWorkPeriodId]
+                        ? getWorkPeriodName(workPeriods[selectedWorkPeriodId].start_date, workPeriods[selectedWorkPeriodId].end_date)
+                        : getCurrentWorkPeriodName();
+                      return label ? (
+                        <Badge variant="secondary" className="text-xs whitespace-nowrap">
+                          {label}
+                        </Badge>
+                      ) : null;
+                    })()}
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="p-4 flex-1 flex flex-col">
+                  <div className="flex items-center justify-between mb-6">
+                    <Button 
+                      variant="ghost" 
+                      size="sm" 
+                      className="hover:bg-gray-100"
+                      onClick={handlePreviousMonth}
                     >
-                      {day.substring(0, 3)}
+                      <IconWrapper icon={ChevronLeft} className="w-4 h-4" />
+                    </Button>
+                    <h3 className="font-semibold text-gray-900 text-lg">
+                      {currentMonthState}
+                    </h3>
+                    <Button 
+                      variant="ghost" 
+                      size="sm" 
+                      className="hover:bg-gray-100"
+                      onClick={handleNextMonth}
+                    >
+                      <IconWrapper icon={ChevronRight} className="w-4 h-4" />
+                    </Button>
+                  </div>
+
+                  <div className="max-w-md mx-auto">
+                    <div className="grid grid-cols-7 gap-1 mb-4">
+                      {[
+                        "Sunday",
+                        "Monday",
+                        "Tuesday",
+                        "Wednesday",
+                        "Thursday",
+                        "Friday",
+                        "Saturday",
+                      ].map((day, index) => (
+                        <div
+                          key={`day-header-${index}`}
+                          className="text-center text-sm font-semibold text-gray-700 py-2"
+                        >
+                          {day.substring(0, 3)}
+                        </div>
+                      ))}
                     </div>
-                  ))}
-                </div>
 
-                <div className="grid grid-cols-7 gap-1 mb-6">
-                  {calendarDays.flat().map((day, index) => (
-                    <div
-                      key={index}
-                      className="aspect-square flex items-center justify-center"
-                    >
-                      {day && (
-                        <motion.button
-                          whileHover={{ scale: 1.1 }}
-                          whileTap={{ scale: 0.95 }}
-                          className={`w-10 h-10 rounded-full text-sm font-medium transition-all relative ${
-                            day === selectedDateLocal && 
-                            calendarDate.getMonth() === today.getMonth() && 
-                            calendarDate.getFullYear() === today.getFullYear()
-                              ? "bg-violet-600 text-white shadow-md"
-                              : day === currentDay && 
+                    <div className="grid grid-cols-7 gap-1 mb-6">
+                      {calendarDays.flat().map((day, index) => (
+                        <div
+                          key={index}
+                          className="aspect-square flex items-center justify-center"
+                        >
+                          {day && (
+                            <motion.button
+                              whileHover={{ scale: 1.1 }}
+                              whileTap={{ scale: 0.95 }}
+                              className={`w-10 h-10 rounded-full text-sm font-medium transition-all relative ${
+                                day === selectedDateLocal && 
                                 calendarDate.getMonth() === today.getMonth() && 
                                 calendarDate.getFullYear() === today.getFullYear()
-                                ? "bg-gray-100 text-gray-900 ring-2 ring-gray-300"
-                                : "text-gray-700 hover:bg-gray-100"
-                          }`}
-                          onClick={() => handleDateSelect(day)}
-                        >
-                          {day}
-                        </motion.button>
-                      )}
+                                  ? "bg-violet-600 text-white shadow-md"
+                                  : day === currentDay && 
+                                    calendarDate.getMonth() === today.getMonth() && 
+                                    calendarDate.getFullYear() === today.getFullYear()
+                                    ? "bg-gray-100 text-gray-900 ring-2 ring-gray-300"
+                                    : "text-gray-700 hover:bg-gray-100"
+                              }`}
+                              onClick={() => handleDateSelect(day)}
+                            >
+                              {day}
+                            </motion.button>
+                          )}
+                        </div>
+                      ))}
                     </div>
-                  ))}
-                </div>
-              </div>
+                  </div>
 
-              <div className="bg-gray-50 rounded-lg p-4 max-w-md mx-auto">
-                <div className="grid grid-cols-2 gap-4 text-sm">
-                  <div className="flex justify-between">
-                    <span className="text-gray-600 font-medium">Date</span>
-                    <span className="font-semibold text-gray-900">
-                      {calendarDate.toLocaleDateString("en-US", { 
-                        month: "long", 
-                        day: "numeric", 
-                        year: "numeric" 
-                      })}
-                    </span>
+                  <div className="bg-gray-50 rounded-lg p-4 max-w-md mx-auto">
+                    <div className="grid grid-cols-2 gap-4 text-sm">
+                      <div className="flex justify-between">
+                        <span className="text-gray-600 font-medium">Date</span>
+                        <span className="font-semibold text-gray-900">
+                          {calendarDate.toLocaleDateString("en-US", { 
+                            month: "long", 
+                            day: "numeric", 
+                            year: "numeric" 
+                          })}
+                        </span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-gray-600 font-medium">Shifts</span>
+                        <span className="font-semibold text-gray-900">
+                          {activeShiftsCount} scheduled
+                        </span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-gray-600 font-medium">Cost</span>
+                        <span className="font-semibold text-gray-900">
+                          ${laborCost.toFixed(0)}
+                        </span>
+                      </div>
+                    </div>
                   </div>
-                  <div className="flex justify-between">
-                    <span className="text-gray-600 font-medium">Shifts</span>
-                    <span className="font-semibold text-gray-900">
-                      {activeShiftsCount} scheduled
-                    </span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-gray-600 font-medium">Staff</span>
-                    <span className="font-semibold text-gray-900">
-                      {onlineStaffCount} online
-                    </span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-gray-600 font-medium">Cost</span>
-                    <span className="font-semibold text-gray-900">
-                      ${laborCost.toFixed(0)}
-                    </span>
-                  </div>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
+                </CardContent>
+              </Card>
+            </div>
+          )}
+
+          {/* Toggle button visible on tablet */}
+          {!showCalendar && (
+            <div className="lg:hidden flex justify-center mb-4 order-2">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setShowCalendar(true)}
+                className="gap-2 border-zirple-300 text-zirple-300"
+              >
+                <IconWrapper icon={Calendar} className="w-4 h-4" />
+                Show Calendar
+              </Button>
+            </div>
+          )}
+
+          {/* Timeline Panel – 70% on large screens */}
+          <div className="lg:flex-1 order-1 lg:order-2 flex flex-col h-full">
+            <ShiftTimeline 
+              filteredShifts={getFilteredShifts()}
+              selectedWorkPeriodId={selectedWorkPeriodId}
+              workPeriods={workPeriods}
+              onWorkPeriodChange={handleWorkPeriodChange}
+              getWorkPeriodName={getWorkPeriodName}
+              onBackgroundDoubleClick={handleShowAddShiftForm}
+              onShiftClick={(shift) => handleEditShift(shift)}
+              focusDateISO={ui.selectedDate}
+              onCreateShift={({dateISO,startHour,endHour})=>{
+                 setNewShift({
+                   // Pre-select current work-period (auto-created by store)
+                   workPeriodId: selectedWorkPeriodId ? selectedWorkPeriodId.toString() : "",
+                   date: dateISO,
+                   startTime: `${String(Math.floor(startHour)).padStart(2,'0')}:${startHour%1===0?"00":"30"}`,
+                   endTime: `${String(Math.floor(endHour)).padStart(2,'0')}:${endHour%1===0?"00":"30"}`,
+                   // Choose first available role so form is ready-to-save
+                   roleId: (()=>{ const key = Object.keys(employeeRoles)[0]; return key ? key.toString() : ""; })(),
+                   assignedEmployeeId: "unassigned",
+                   notes: ""
+                 });
+                 setShowAddShiftForm(true);
+              }}
+            />
+          </div>
         </motion.div>
 
         {/* Enhanced Employee Management */}
@@ -984,15 +1097,12 @@ export default function PremiumDashboard() {
                         <div>
                           <p className="font-semibold text-gray-900">{employee.name}</p>
                           <p className="text-sm text-gray-600">
-                            {employee.role} • ${employee.hourlyRate}/hr
+                            {employee.role}{employee.payRate ? ` • $${employee.payRate}/hr` : ""}
                           </p>
                         </div>
                       </div>
 
                       <div className="flex items-center gap-3">
-                        <Badge className="bg-green-100 text-green-700 hover:bg-green-200">
-                          Available
-                        </Badge>
                         <Button
                           size="icon"
                           variant="ghost"
@@ -1043,17 +1153,17 @@ export default function PremiumDashboard() {
                     <Button
                       variant="ghost"
                       size="sm"
-                      onClick={() => setShowAddShiftForm(false)}
+                      onClick={() => { setShowAddShiftForm(false); resetShiftForm(); }}
                       className="hover:bg-gray-100"
                     >
                       <IconWrapper icon={X} className="w-4 h-4" />
                     </Button>
                   </div>
                   <CardTitle className="text-xl text-gray-900">
-                    Create New Shift
+                    {isEditMode ? "Edit Shift" : "Create New Shift"}
                   </CardTitle>
                   <p className="text-sm text-gray-500">
-                    Schedule your team efficiently
+                    {isEditMode ? "Update shift details" : "Schedule your team efficiently"}
                   </p>
                 </CardHeader>
                 <CardContent className="space-y-6 px-0">
@@ -1224,13 +1334,39 @@ export default function PremiumDashboard() {
                     >
                       Cancel
                     </Button>
-                    <Button
-                      className="flex-1 bg-zirple-300 hover:bg-zirple-200 text-white shadow-sm"
-                      onClick={handleCreateShift}
-                      disabled={ui.loading || !ui.selectedLocationId}
-                    >
-                      {ui.loading ? "Creating..." : "Create Shift"}
-                    </Button>
+                    {isEditMode ? (
+                      <div className="flex gap-2 flex-1">
+                        <Button
+                          variant="destructive"
+                          className="flex-1"
+                          onClick={async () => {
+                            if (!editingShiftId) return;
+                            if (confirm("Delete this shift?")) {
+                              await deleteShift(editingShiftId);
+                              resetShiftForm();
+                              setShowAddShiftForm(false);
+                            }
+                          }}
+                        >
+                          Delete Shift
+                        </Button>
+                        <Button
+                          className="flex-1 bg-zirple-300 hover:bg-zirple-200 text-white shadow-sm"
+                          onClick={handleSaveEditShift}
+                          disabled={ui.loading}
+                        >
+                          {ui.loading ? "Saving..." : "Save Changes"}
+                        </Button>
+                      </div>
+                    ) : (
+                      <Button
+                        className="flex-1 bg-zirple-300 hover:bg-zirple-200 text-white shadow-sm"
+                        onClick={handleCreateShift}
+                        disabled={ui.loading || !ui.selectedLocationId}
+                      >
+                        {ui.loading ? "Creating..." : "Create Shift"}
+                      </Button>
+                    )}
                   </div>
                 </CardContent>
               </Card>

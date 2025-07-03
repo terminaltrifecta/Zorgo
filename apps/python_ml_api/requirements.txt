@@ -14,3 +14,5 @@ torchvision
 torchaudio
 # OR
 # tensorflow
+
+psycopg2-binary

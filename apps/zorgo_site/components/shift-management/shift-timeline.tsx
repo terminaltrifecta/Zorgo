@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useState, useMemo, useRef, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -12,8 +12,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Clock, Users, MapPin, Plus, User } from "lucide-react";
+import { Clock, Users, MapPin, Plus, User, Trash2 } from "lucide-react";
 import useShiftManagerStore from "@/stores/shift-manager-store";
+import React from "react";
 
 // Type assertion wrapper to fix React 19 compatibility
 const IconWrapper = ({
@@ -40,6 +41,7 @@ interface TimelineShift {
   endTimeFormatted: string; // for display (e.g., "11:20")
   stackLevel?: number; // For smart positioning
   isCompact?: boolean; // For compact display logic
+  originalShift?: any; // raw shift object for editing
 }
 
 // Employee colors for consistency (Snapchat-style)
@@ -62,6 +64,10 @@ interface ShiftTimelineProps {
   workPeriods?: Record<number, any>;
   onWorkPeriodChange?: (workPeriodId: number | null) => void;
   getWorkPeriodName?: (startDate: string, endDate?: string) => string;
+  onShiftClick?: (shift: any) => void;
+  onBackgroundDoubleClick?: () => void;
+  onCreateShift?: (details: { dateISO: string; startHour: number; endHour: number; }) => void;
+  focusDateISO?: string; // external date selection to focus day
 }
 
 export function ShiftTimeline({ 
@@ -69,9 +75,13 @@ export function ShiftTimeline({
   selectedWorkPeriodId, 
   workPeriods: externalWorkPeriods,
   onWorkPeriodChange,
-  getWorkPeriodName: externalGetWorkPeriodName
+  getWorkPeriodName: externalGetWorkPeriodName,
+  onShiftClick,
+  onBackgroundDoubleClick,
+  onCreateShift,
+  focusDateISO
 }: ShiftTimelineProps = {}) {
-  const { shifts, locations, employees, workPeriods, employeeRoles, assignEmployee } = useShiftManagerStore();
+  const { shifts, locations, employees, workPeriods, employeeRoles, assignEmployee, updateShift, deleteShift } = useShiftManagerStore();
   
   // Use external work periods if provided, otherwise use store
   const workPeriodsToUse = externalWorkPeriods || workPeriods;
@@ -80,24 +90,61 @@ export function ShiftTimeline({
   const shiftsToDisplay = filteredShifts || shifts;
 
   // Hours of operation (adjustable based on business needs)
-  const HOURS_START = 1; 
-  const HOURS_END = 24;   
+  const HOURS_START = 0; // 12 AM
+  const HOURS_END = 24;  // 12 AM next day
   const TOTAL_HOURS = HOURS_END - HOURS_START;
 
-  // Days of week starting Monday for UX coherence
+  // Days of week Sunday-first, plus helper dates for current week
   const daysOfWeek = [
+    "Sunday",
     "Monday",
     "Tuesday",
-    "Wednesday", 
+    "Wednesday",
     "Thursday",
     "Friday",
     "Saturday",
-    "Sunday",
   ] as const;
 
+  // Compute Date objects for the current week (starts on Sunday)
+  const today = new Date();
+  const weekStart = new Date(today);
+  weekStart.setUTCHours(0, 0, 0, 0);
+  weekStart.setUTCDate(weekStart.getUTCDate() - weekStart.getUTCDay());
+  const weekDates = daysOfWeek.map((_, idx) => {
+    const d = new Date(weekStart);
+    d.setUTCDate(weekStart.getUTCDate() + idx);
+    return d;
+  });
+
   const [selectedDay, setSelectedDay] =
-    useState<(typeof daysOfWeek)[number]>("Monday");
+    useState<(typeof daysOfWeek)[number]>("Sunday");
   const [hoveredShift, setHoveredShift] = useState<number | null>(null);
+  const [hourStep, setHourStep] = useState(2);
+
+  /* Sync selected day when parent passes focusDateISO */
+  useEffect(() => {
+    if (!focusDateISO) return;
+    const dateObj = new Date(focusDateISO + "T00:00:00Z");
+    if (isNaN(dateObj.getTime())) return;
+    const dayName = daysOfWeek[dateObj.getUTCDay()];
+    if (dayName && dayName !== selectedDay) {
+      setSelectedDay(dayName);
+    }
+  }, [focusDateISO]);
+
+  // Responsive hour label density
+  useEffect(() => {
+    const calcStep = () => {
+      if (typeof window === 'undefined') return;
+      const w = window.innerWidth;
+      if (w < 640) setHourStep(6);      // every 6 h
+      else if (w < 1024) setHourStep(3); // every 3 h
+      else setHourStep(2);               // every 2 h
+    };
+    calcStep();
+    window.addEventListener('resize', calcStep);
+    return () => window.removeEventListener('resize', calcStep);
+  }, []);
 
   // Get current work period name
   const getCurrentWorkPeriodName = () => {
@@ -105,50 +152,130 @@ export function ShiftTimeline({
     if (selectedWorkPeriodId) {
       const selectedWorkPeriod = workPeriodsToUse[selectedWorkPeriodId];
       if (selectedWorkPeriod) {
-        const start = new Date(selectedWorkPeriod.start_date);
-        const end = selectedWorkPeriod.end_date ? new Date(selectedWorkPeriod.end_date) : start;
-        const startStr = start.toLocaleDateString('en-US', { month: 'numeric', day: 'numeric' });
-        const endStr = end.toLocaleDateString('en-US', { month: 'numeric', day: 'numeric' });
-        return `${startStr} - ${endStr}`;
+        try {
+          const start = new Date(selectedWorkPeriod.start_date);
+          const end = selectedWorkPeriod.end_date ? new Date(selectedWorkPeriod.end_date) : start;
+          
+          // Check if dates are valid
+          if (isNaN(start.getTime()) || isNaN(end.getTime())) {
+            console.warn("Invalid work period dates:", selectedWorkPeriod);
+            return "Invalid Period";
+          }
+          
+          const startStr = start.toLocaleDateString('en-US', { month: 'numeric', day: 'numeric' });
+          const endStr = end.toLocaleDateString('en-US', { month: 'numeric', day: 'numeric' });
+          return `${startStr} - ${endStr}`;
+        } catch (error) {
+          console.warn("Error parsing work period dates:", error);
+          return "Invalid Period";
+        }
       }
     }
     
     // Otherwise find the current work period based on date
     const currentWorkPeriod = Object.values(workPeriodsToUse).find(wp => {
-      const start = new Date(wp.start_date);
-      const end = wp.end_date ? new Date(wp.end_date) : start;
-      const now = new Date();
-      return now >= start && now <= end;
+      try {
+        const start = new Date(wp.start_date);
+        const end = wp.end_date ? new Date(wp.end_date) : start;
+        const now = new Date();
+        
+        // Check if dates are valid
+        if (isNaN(start.getTime()) || isNaN(end.getTime()) || isNaN(now.getTime())) {
+          return false;
+        }
+        
+        return now >= start && now <= end;
+      } catch (error) {
+        console.warn("Error parsing work period dates for comparison:", error);
+        return false;
+      }
     });
     
     if (currentWorkPeriod) {
-      const start = new Date(currentWorkPeriod.start_date);
-      const end = currentWorkPeriod.end_date ? new Date(currentWorkPeriod.end_date) : start;
-      const startStr = start.toLocaleDateString('en-US', { month: 'numeric', day: 'numeric' });
-      const endStr = end.toLocaleDateString('en-US', { month: 'numeric', day: 'numeric' });
-      return `${startStr} - ${endStr}`;
+      try {
+        const start = new Date(currentWorkPeriod.start_date);
+        const end = currentWorkPeriod.end_date ? new Date(currentWorkPeriod.end_date) : start;
+        
+        // Check if dates are valid
+        if (isNaN(start.getTime()) || isNaN(end.getTime())) {
+          console.warn("Invalid current work period dates:", currentWorkPeriod);
+          return "Invalid Period";
+        }
+        
+        const startStr = start.toLocaleDateString('en-US', { month: 'numeric', day: 'numeric' });
+        const endStr = end.toLocaleDateString('en-US', { month: 'numeric', day: 'numeric' });
+        return `${startStr} - ${endStr}`;
+      } catch (error) {
+        console.warn("Error parsing current work period dates:", error);
+        return "Invalid Period";
+      }
     }
     
-    return selectedWorkPeriodId ? "Selected Period" : "Current Period";
+    return selectedWorkPeriodId ? "Selected Period" : "This period";
   };
 
   // Transform raw store data into timeline-friendly format with improved positioning
   const groupedShifts = useMemo(() => {
+    console.log("ShiftTimeline - Processing shifts:", shiftsToDisplay);
+    console.log("ShiftTimeline - Employees data:", employees);
+    
+    // Log sample shift data to identify date format issues
+    if (Object.keys(shiftsToDisplay).length > 0) {
+      const sampleShift = Object.values(shiftsToDisplay)[0];
+      console.log("Sample shift data:", {
+        shift_id: sampleShift.shift_id,
+        start_time: sampleShift.start_time,
+        end_time: sampleShift.end_time,
+        start_time_type: typeof sampleShift.start_time,
+        end_time_type: typeof sampleShift.end_time
+      });
+    }
+    
     const result: Record<string, TimelineShift[]> = {
+      Sunday: [],
       Monday: [],
       Tuesday: [],
       Wednesday: [],
       Thursday: [],
       Friday: [],
       Saturday: [],
-      Sunday: [],
     };
 
     const employeesArray = Object.values(employees as Record<number, any>);
+    console.log("ShiftTimeline - Employees array:", employeesArray);
 
     Object.values(shiftsToDisplay).forEach((shift) => {
-      const start = new Date(shift.start_time);
-      const end = new Date(shift.end_time);
+      // Validate that start_time and end_time exist and are valid
+      if (!shift.start_time || !shift.end_time) {
+        console.warn("Shift missing start_time or end_time:", shift);
+        return;
+      }
+
+      let start: Date;
+      let end: Date;
+      
+      try {
+        start = new Date(shift.start_time);
+        end = new Date(shift.end_time);
+        
+        // Check if the dates are valid
+        if (isNaN(start.getTime()) || isNaN(end.getTime())) {
+          console.warn("Invalid date values in shift:", {
+            shift_id: shift.shift_id,
+            start_time: shift.start_time,
+            end_time: shift.end_time
+          });
+          return;
+        }
+      } catch (error) {
+        console.warn("Error parsing dates for shift:", {
+          shift_id: shift.shift_id,
+          start_time: shift.start_time,
+          end_time: shift.end_time,
+          error
+        });
+        return;
+      }
 
       // Calculate decimal hours including minutes for accurate positioning
       const startHour = start.getUTCHours();
@@ -161,11 +288,9 @@ export function ShiftTimeline({
         return; // Skip shifts outside operating hours
       }
 
-      // JavaScript getDay(): 0 = Sunday, 1 = Monday, ...
+      // JavaScript getDay(): 0 = Sunday, 1 = Monday, ... matches our array index
       const jsDay = start.getUTCDay();
-      // Map sunday-first to monday-first array
-      const ourDayIndex = jsDay === 0 ? 6 : jsDay - 1;
-      const dayKey = daysOfWeek[ourDayIndex];
+      const dayKey = daysOfWeek[jsDay];
 
       // Skip if dayKey is undefined
       if (!dayKey) return;
@@ -176,6 +301,12 @@ export function ShiftTimeline({
       const assignedEmployees =
         shift.assignments?.map((asgmt: any, index: number) => {
           const emp = asgmt.employee;
+          // Skip if employee is undefined
+          if (!emp) {
+            console.warn("Employee assignment found without employee data:", asgmt);
+            return null;
+          }
+          
           const colorIndex = employeesArray.findIndex((e: any) => e.employee_id === emp.employee_id) % employeeColors.length;
           const color = employeeColors[colorIndex];
           return {
@@ -183,7 +314,7 @@ export function ShiftTimeline({
             name: `${emp.first_name} ${emp.last_name}`,
             color: color || "bg-gray-500", // ensure color is always defined
           };
-        }) ?? [];
+        }).filter(Boolean) ?? []; // Filter out null values
 
       const isAssigned = assignedEmployees.length > 0;
 
@@ -211,6 +342,7 @@ export function ShiftTimeline({
             minute: '2-digit',
             timeZone: 'UTC' // Force UTC to avoid timezone conversion
           }),
+          originalShift: shift,
         });
       }
     });
@@ -247,9 +379,14 @@ export function ShiftTimeline({
     return result;
   }, [shiftsToDisplay, locations, employees, employeeRoles]);
 
-  const hours = useMemo(() => 
-    Array.from({ length: TOTAL_HOURS + 1 }, (_, i) => HOURS_START + i), 
-  []);
+  const hours = useMemo(() => Array.from({ length: TOTAL_HOURS + 1 }, (_, i) => HOURS_START + i), []);
+
+  const fmtHour = (h:number) => {
+    const hr = h % 24;
+    const ampm = hr < 12 ? 'AM' : 'PM';
+    const display = hr === 0 ? 12 : hr>12? hr-12 : hr;
+    return `${display}:00 ${ampm}`;
+  };
 
   const getShiftPosition = (startTime: number, duration: number, stackLevel: number = 0) => {
     const adjustedStart = startTime - HOURS_START;
@@ -280,20 +417,16 @@ export function ShiftTimeline({
     return `${8 + spacing + (stackLevel * (shiftHeight + spacing))}%`;
   };
 
-  const selectedDayShifts = groupedShifts[selectedDay] || [];
-  const maxStackLevel = Math.max(0, ...selectedDayShifts.map(s => s.stackLevel || 0));
-  const totalStackLevels = maxStackLevel + 1;
+  const selectedDayShifts = [...(groupedShifts[selectedDay] || [])].sort((a,b)=>a.id-b.id);
+  const totalStackLevels = selectedDayShifts.length;
+  const dynamicMinHeight = 360 + (totalStackLevels - 1) * 40;
 
   const handleAssignEmployee = async (shiftId: number, employeeId: number) => {
     try {
-      const now = new Date().toISOString();
       await assignEmployee({
-        employee_id: employeeId,
-        shift_id: shiftId,
-        shift_status_id: 1, // scheduled
-        is_active: true,
-        created_at: now,
-        updated_at: now,
+        shiftId: shiftId,
+        employeeId: employeeId,
+        statusId: 1, // scheduled
       });
     } catch (error) {
       console.error("Failed to assign employee:", error);
@@ -306,8 +439,57 @@ export function ShiftTimeline({
     return widthPercent < 6; // Less than ~1.5 hours equivalent
   };
 
+  /* ------------------------------------------------------------------
+   *  Click-and-drag selection state
+   * ----------------------------------------------------------------- */
+  const [isSelecting, setIsSelecting] = useState(false);
+  const [selection, setSelection] = useState<{start:number; end:number}|null>(null);
+  const gridRef = useRef<HTMLDivElement>(null);
+  // Flag to know if the pointer originated on a shift item
+  const pointerOnShift = useRef(false);
+
+  const clearSelection = () => {
+    setIsSelecting(false);
+    setSelection(null);
+    pointerOnShift.current = false;
+  };
+
+  const handleMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (e.button !== 0) return; // left click only
+    if (pointerOnShift.current) return; // ignore if started over a shift
+    setIsSelecting(true);
+    setSelection({ start: e.clientX, end: e.clientX });
+  };
+
+  const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (!isSelecting) return;
+    setSelection(sel => sel ? { ...sel, end: e.clientX } : sel);
+  };
+
+  const handleMouseUp = () => {
+    if (!isSelecting || !selection || !gridRef.current) { clearSelection(); return; }
+    const rect = gridRef.current.getBoundingClientRect();
+    const startPx = Math.min(selection.start, selection.end) - rect.left;
+    const endPx = Math.max(selection.start, selection.end) - rect.left;
+    if (endPx - startPx < 10) { clearSelection(); return; } // ignore tiny drags
+
+    const pxToHour = (px:number)=> HOURS_START + (px/rect.width)*TOTAL_HOURS;
+    const snap = (h:number)=> Math.round(h*2)/2; // snap to 30m
+    const startHour = snap(pxToHour(startPx));
+    const endHour = snap(pxToHour(endPx));
+
+    // date of selectedDay
+    const dayIdx = daysOfWeek.indexOf(selectedDay);
+    const dateObj = weekDates[dayIdx] ?? new Date();
+    const dateISO = dateObj.toISOString().substring(0,10);
+
+    onCreateShift && onCreateShift({ dateISO, startHour, endHour });
+
+    clearSelection();
+  };
+
   return (
-    <Card className="bg-white border border-gray-200 shadow-sm">
+    <Card className="bg-white border border-gray-200 shadow-sm h-full flex flex-col">
       <div className="p-8">
         <div className="flex items-center justify-between mb-8">
           <div>
@@ -316,7 +498,7 @@ export function ShiftTimeline({
               Work Period Schedule
             </h3>
             <p className="text-gray-500 mt-2">
-              {getCurrentWorkPeriodName()} • Operating Hours: {HOURS_START}:00 - {HOURS_END}:00
+              {getCurrentWorkPeriodName()} • Operating Hours: {fmtHour(HOURS_START)} – {fmtHour(HOURS_END % 24)}
             </p>
           </div>
           <div className="flex items-center gap-4">
@@ -336,7 +518,6 @@ export function ShiftTimeline({
                     <SelectValue placeholder="Select work period" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="all">All Periods</SelectItem>
                     {Object.values(workPeriodsToUse).map((period) => (
                       <SelectItem
                         key={period.work_period_id}
@@ -368,13 +549,15 @@ export function ShiftTimeline({
 
         {/* Day Selector */}
         <div className="flex gap-3 mb-8 overflow-x-auto pb-2">
-          {daysOfWeek.map((day) => {
+          {daysOfWeek.map((day, idx) => {
+            const dateObj = weekDates[idx] ?? new Date();
+            const labelDate = `${dateObj.getUTCMonth() + 1}/${dateObj.getUTCDate()}`;
             const dayShifts = groupedShifts[day] || [];
             const assignedCount = dayShifts.filter(s => s.isAssigned).length;
             const totalCount = dayShifts.length;
             
             return (
-              <motion.button
+              <button
                 key={day}
                 onClick={() => setSelectedDay(day)}
                 className={`px-6 py-3 rounded-lg text-sm font-medium whitespace-nowrap transition-all ${
@@ -382,10 +565,8 @@ export function ShiftTimeline({
                     ? "bg-zirple-300 text-white shadow-md"
                     : "bg-gray-100 text-gray-600 hover:bg-gray-200"
                 }`}
-                whileHover={{ scale: 1.02 }}
-                whileTap={{ scale: 0.98 }}
               >
-                {day}
+                {day.substring(0,3)} {labelDate}
                 {totalCount > 0 && (
                   <div className="flex gap-1 mt-1">
                     <Badge className={`text-xs ${selectedDay === day ? 'bg-white/20 text-white' : 'bg-gray-200 text-gray-600'}`}>
@@ -393,24 +574,47 @@ export function ShiftTimeline({
                     </Badge>
                   </div>
                 )}
-              </motion.button>
+              </button>
             );
           })}
         </div>
 
-        {/* Timeline */}
-        <div className="relative">
+        {/* Timeline – horizontally scrollable container */}
+        <div 
+          className="relative overflow-x-auto"
+          onDoubleClick={() => onBackgroundDoubleClick && onBackgroundDoubleClick()}
+        >
           {/* Hour markers */}
-          <div className="flex justify-between text-sm text-gray-400 mb-4 px-2">
-            {[HOURS_START, HOURS_START + 3, HOURS_START + 6, HOURS_START + 9, HOURS_START + 12, HOURS_END].map((hour) => (
+          <div
+            className="flex justify-between text-sm text-gray-400 mb-4 px-2 min-w-full"
+          >
+            {hours.filter((_, i) => i % hourStep === 0).map((hour) => (
               <span key={hour} className="font-mono">
-                {hour > 12 ? hour - 12 : hour}:{hour >= 12 ? 'PM' : 'AM'}
+                {fmtHour(hour)}
               </span>
             ))}
           </div>
 
           {/* Timeline background */}
-          <div className="relative h-96 bg-gray-50 rounded-xl border border-gray-200">
+          <div
+            ref={gridRef}
+            onMouseDown={handleMouseDown}
+            onMouseMove={handleMouseMove}
+            onMouseUp={handleMouseUp}
+            className="relative bg-gray-50 rounded-xl border border-gray-200 min-h-[360px] select-none"
+            style={{ minHeight: `${dynamicMinHeight}px` }}
+          >
+            {/* Selection overlay */}
+            {isSelecting && selection && (
+              <div
+                className="absolute top-0 h-full bg-zirple-300/30 pointer-events-none"
+                style={{
+                  left: `${Math.min(selection.start, selection.end) - (gridRef.current?.getBoundingClientRect().left || 0)}px`,
+                  width: `${Math.abs(selection.end - selection.start)}px`,
+                }}
+              />
+            )}
+
             {/* Hour grid lines */}
             {hours.map((hour) => (
               <div
@@ -423,31 +627,65 @@ export function ShiftTimeline({
             {/* Shifts */}
             <AnimatePresence>
               {selectedDayShifts.map((shift, index) => {
-                const stackLevel = shift.stackLevel || 0;
-                const shiftTopPercent = getShiftTop(stackLevel, totalStackLevels);
+                const rowIndex = selectedDayShifts.indexOf(shift);
+                const shiftTopPercent = getShiftTop(rowIndex, totalStackLevels);
                 const isNarrow = isShiftNarrow(shift.duration);
                 const isNearBottom = parseInt(shiftTopPercent) > 60;
 
                 return (
                   <motion.div
                     key={shift.id}
-                    initial={{ opacity: 0, y: 20 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: -20 }}
-                    transition={{ delay: index * 0.1 }}
-                    className={`absolute rounded-lg shadow-md cursor-pointer transform transition-all duration-200 hover:scale-105 hover:shadow-lg border-2 ${
+                    className={`shift-item absolute rounded-lg shadow-md cursor-pointer transform transition-all duration-200 hover:scale-105 hover:shadow-lg border-2 ${
                       shift.isAssigned 
                         ? shift.employees[0]?.color + ' border-transparent' 
                         : 'bg-gray-200 border-gray-300 border-dashed'
                     }`}
                     style={{
-                      ...getShiftPosition(shift.startTime, shift.duration, stackLevel),
+                      ...getShiftPosition(shift.startTime, shift.duration, rowIndex),
                       top: shiftTopPercent,
-                      height: getShiftHeight(stackLevel, totalStackLevels),
-                      zIndex: hoveredShift === shift.id ? 10 : (stackLevel + 1),
+                      height: getShiftHeight(rowIndex, totalStackLevels),
+                      zIndex: hoveredShift === shift.id ? 10 : (rowIndex + 1),
+                    }}
+                    drag="x"
+                    dragMomentum={false}
+                    onDragEnd={(e, info) => {
+                      if (!gridRef.current) return;
+                      const rect = gridRef.current.getBoundingClientRect();
+                      const hourDelta = (info.offset.x / rect.width) * TOTAL_HOURS;
+                      if (Math.abs(hourDelta) < 0.25) return; // ignore tiny drags <15min
+                      const snap = (h:number)=> Math.round(h*2)/2;
+                      const newStart = snap(shift.startTime + hourDelta);
+                      let newStartClamped = Math.max(HOURS_START, Math.min(newStart, HOURS_END - shift.duration));
+                      const newEnd = newStartClamped + shift.duration;
+
+                      // Build ISO strings
+                      const dayIdx = daysOfWeek.indexOf(selectedDay);
+                      const baseDate = weekDates[dayIdx] ?? new Date();
+                      const dateISO = baseDate.toISOString().substring(0,10);
+                      const toISO = (decimal:number)=> {
+                        const h = Math.floor(decimal);
+                        const m = decimal%1===0?0:30;
+                        const hh = String(h).padStart(2,'0');
+                        const mm = m===0?"00":"30";
+                        return `${dateISO}T${hh}:${mm}:00.000Z`;
+                      };
+
+                      updateShift(shift.id, {
+                        start_time: toISO(newStartClamped),
+                        end_time: toISO(newEnd),
+                      });
                     }}
                     onMouseEnter={() => setHoveredShift(shift.id)}
                     onMouseLeave={() => setHoveredShift(null)}
+                    onClick={() => onShiftClick && onShiftClick(shift.originalShift || shift)}
+                    onPointerDown={(e)=> { pointerOnShift.current = true; e.stopPropagation(); }}
+                    onPointerUp={() => { pointerOnShift.current = false; }}
+                    onContextMenu={(e) => {
+                      e.preventDefault();
+                      if (confirm('Delete this shift?')) {
+                        deleteShift(shift.id);
+                      }
+                    }}
                   >
                     <div className={`p-2 h-full flex flex-col justify-center ${shift.isAssigned ? 'text-white' : 'text-gray-600'}`}>
                       {/* Show different content based on width */}
@@ -484,26 +722,18 @@ export function ShiftTimeline({
                               )}
                             </div>
                           </div>
-                          <div className="flex items-center justify-between">
-                            <p className="text-xs opacity-90 flex items-center gap-1">
-                              <IconWrapper icon={Clock} className="w-2 h-2" />
-                              {shift.startTimeFormatted} - {shift.endTimeFormatted}
+                          {shift.isAssigned && (
+                            <p className="text-xs opacity-90 font-medium truncate">
+                              {shift.employees[0]?.name.split(' ')[0]}
                             </p>
-                            {shift.isAssigned && (
-                              <p className="text-xs opacity-90 font-medium truncate">
-                                {shift.employees[0]?.name.split(' ')[0]}
-                              </p>
-                            )}
-                          </div>
+                          )}
                         </>
                       )}
                     </div>
 
                     {/* Hover tooltip */}
                     {hoveredShift === shift.id && (
-                      <motion.div
-                        initial={{ opacity: 0, scale: 0.9 }}
-                        animate={{ opacity: 1, scale: 1 }}
+                      <div
                         className={`absolute left-0 p-4 bg-white rounded-lg shadow-xl border border-gray-200 z-20 min-w-72 ${
                           isNearBottom ? "bottom-full mb-2" : "top-full mt-2"
                         }`}
@@ -541,7 +771,7 @@ export function ShiftTimeline({
                           </Badge>
                           
                           {/* Quick assign buttons for unassigned shifts */}
-                          {!shift.isAssigned && Object.keys(employees).length > 0 && (
+                          {Object.keys(employees).length > 0 && (
                             <div className="mt-3 pt-3 border-t border-gray-200">
                               <p className="text-xs font-medium text-gray-700 mb-2">Quick Assign:</p>
                               <div className="flex flex-wrap gap-1">
@@ -560,7 +790,7 @@ export function ShiftTimeline({
                             </div>
                           )}
                         </div>
-                      </motion.div>
+                      </div>
                     )}
                   </motion.div>
                 );
@@ -569,9 +799,7 @@ export function ShiftTimeline({
 
             {/* Empty state */}
             {selectedDayShifts.length === 0 && (
-              <motion.div
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
+              <div
                 className="absolute inset-0 flex items-center justify-center"
               >
                 <div className="text-center text-gray-400">
@@ -586,7 +814,7 @@ export function ShiftTimeline({
                     Click "Create Shift" to add one
                   </p>
                 </div>
-              </motion.div>
+              </div>
             )}
           </div>
         </div>
