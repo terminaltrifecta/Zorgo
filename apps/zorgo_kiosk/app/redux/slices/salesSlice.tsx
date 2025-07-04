@@ -34,6 +34,9 @@ interface SalesState {
     connectedReader: any | null;
     sdkInitialized: boolean;
     lastConnectionError: string | null;
+    paymentIntentReady: boolean;
+    currentPaymentIntent: any | null;
+    connectionStage: "idle" | "discovering" | "connecting" | "connected" | "error";
   };
 }
 
@@ -56,6 +59,9 @@ const initialState: SalesState = {
     connectedReader: null,
     sdkInitialized: false,
     lastConnectionError: null,
+    paymentIntentReady: false,
+    currentPaymentIntent: null,
+    connectionStage: "idle",
   },
 };
 
@@ -223,16 +229,40 @@ export const handlePayment = createAsyncThunk(
       collectPaymentMethod,
       confirmPaymentIntent,
       paymentParams,
+      prepareOnly = false,
     }: any,
-    { rejectWithValue }
+    {}
   ) => {
     try {
+      console.log("[REDUX] handlePayment called with prepareOnly:", prepareOnly);
+      
+      if (prepareOnly) {
+        // Just create the payment intent without processing
+        const paymentIntentData = await createPaymentIntentStagingAPI(paymentParams);
+        console.log("[REDUX] Payment intent created:", paymentIntentData?.id);
+        
+        const { paymentIntent, error: retrieveError } = await retrievePaymentIntent(
+          paymentIntentData.client_secret
+        );
+        
+        if (retrieveError) {
+          console.error("[REDUX] Failed to retrieve payment intent:", retrieveError);
+          throw new Error(`Retrieve failed: ${retrieveError.message}`);
+        }
+        
+        console.log("[REDUX] Payment intent retrieved successfully");
+        return { success: true, paymentIntent, prepared: true };
+      }
+      
       const result = await processPaymentStaging(
         { retrievePaymentIntent, collectPaymentMethod, confirmPaymentIntent },
         paymentParams
       );
+      
+      console.log("[REDUX] Payment processing result:", result);
       return result;
     } catch (error: any) {
+      console.error("[REDUX] Payment processing error:", error);
       return { error: error.message };
     }
   }
@@ -328,15 +358,27 @@ let salesSlice = createSlice({
     setConnectedReader: (state, action: PayloadAction<any>) => {
       state.stripeTerminal.connectedReader = action.payload;
       state.stripeTerminal.lastConnectionError = null;
+      state.stripeTerminal.connectionStage = "connected";
     },
     clearConnectedReader: (state) => {
       state.stripeTerminal.connectedReader = null;
+      state.stripeTerminal.connectionStage = "idle";
     },
     setSdkInitialized: (state, action: PayloadAction<boolean>) => {
       state.stripeTerminal.sdkInitialized = action.payload;
     },
     setConnectionError: (state, action: PayloadAction<string>) => {
       state.stripeTerminal.lastConnectionError = action.payload;
+      state.stripeTerminal.connectionStage = "error";
+    },
+    setConnectionStage: (state, action: PayloadAction<"idle" | "discovering" | "connecting" | "connected" | "error">) => {
+      state.stripeTerminal.connectionStage = action.payload;
+    },
+    setPaymentIntentReady: (state, action: PayloadAction<boolean>) => {
+      state.stripeTerminal.paymentIntentReady = action.payload;
+    },
+    setCurrentPaymentIntent: (state, action: PayloadAction<any>) => {
+      state.stripeTerminal.currentPaymentIntent = action.payload;
     },
     clearStripeTerminalState: (state) => {
       state.stripeTerminal = initialState.stripeTerminal;
@@ -360,6 +402,17 @@ let salesSlice = createSlice({
       })
       .addCase(connectToReader.rejected, (state, action) => {
         state.stripeTerminal.lastConnectionError = action.payload as string;
+        state.stripeTerminal.connectionStage = "error";
+      })
+      .addCase(handlePayment.fulfilled, (state, action) => {
+        if (action.payload && typeof action.payload === 'object' && 'prepared' in action.payload && action.payload.prepared) {
+          state.stripeTerminal.paymentIntentReady = true;
+          state.stripeTerminal.currentPaymentIntent = (action.payload as any).paymentIntent;
+        }
+      })
+      .addCase(handlePayment.rejected, (state) => {
+        state.stripeTerminal.paymentIntentReady = false;
+        state.stripeTerminal.currentPaymentIntent = null;
       })
       .addCase(lookupCustomerByPhone.fulfilled, (state, action) => {
         if (action.payload.exists && action.payload.customer) {
@@ -381,6 +434,9 @@ export const {
   clearConnectedReader,
   setSdkInitialized,
   setConnectionError,
+  setConnectionStage,
+  setPaymentIntentReady,
+  setCurrentPaymentIntent,
   clearStripeTerminalState,
 } = salesSlice.actions;
 
@@ -390,6 +446,16 @@ export const selectOrderTotal = selectCartTotalPrice;
 export const selectStripeTerminalState = createSelector(
   [(state: RootState) => state.sales.stripeTerminal],
   (stripeTerminal) => stripeTerminal
+);
+
+export const selectPaymentIntentReady = createSelector(
+  [(state: RootState) => state.sales.stripeTerminal.paymentIntentReady],
+  (paymentIntentReady) => paymentIntentReady
+);
+
+export const selectConnectionStage = createSelector(
+  [(state: RootState) => state.sales.stripeTerminal.connectionStage],
+  (connectionStage) => connectionStage
 );
 
 export default salesSlice.reducer;
