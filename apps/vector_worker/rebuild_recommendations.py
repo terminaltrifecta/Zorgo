@@ -12,12 +12,28 @@ logging.basicConfig(level=logging.INFO,
                     format="%(asctime)s %(levelname)s %(message)s")
 
 def fetch_pairs(cur):
-    # fetch user vectors
-    cur.execute("SELECT user_id, user_vector FROM staging.user_vectors")
+    """Return two lists:
+       users  → [(customer_id, taste_vector)]
+       items  → [(item_id, franchise_id, flavor_vector)]
+       Works with the current staging schema (user_taste_vectors & item_flavor_vectors).
+    """
+    # 1. User taste vectors (64-D)
+    cur.execute("SELECT customer_id, taste_vector FROM staging.user_taste_vectors WHERE taste_vector IS NOT NULL")
     users = cur.fetchall()
-    # fetch item vectors with franchise_id
-    cur.execute("SELECT item_id, franchise_id, item_vector FROM staging.item_vectors")
+
+    # 2. Item flavor vectors + franchise_id (join items → item_flavor_vectors)
+    cur.execute(
+        """
+        SELECT ifv.item_id,
+               it.franchise_id,
+               ifv.flavor_vector
+        FROM   staging.item_flavor_vectors  AS ifv
+        JOIN   staging.items               AS it  ON it.item_id = ifv.item_id
+        WHERE  ifv.flavor_vector IS NOT NULL
+        """
+    )
     items = cur.fetchall()
+
     return users, items
 
 import numpy as np
@@ -46,14 +62,14 @@ def main(db_url: str, redis_url: str):
             users, items = fetch_pairs(cur)
             # convert item vectors to Python list for numpy conversion
             items = [(iid, fid, list(vec)) for iid, fid, vec in items]
-            for user_id, user_vec in users:
+            for customer_id, user_vec in users:
                 recs_by_franchise = top_k(np.array(user_vec, dtype=float), items, k=6)
                 pipeline = r.pipeline()
                 for fid, recs in recs_by_franchise.items():
-                    key = f"rec:{fid}:{user_id}"
+                    key = f"rec:{fid}:{customer_id}"
                     pipeline.set(key, json.dumps(recs), ex=86400)  # expire in 1 day
                 pipeline.execute()
-                logging.info("Cached %d franchise lists for user %s", len(recs_by_franchise), user_id)
+                logging.info("Cached %d franchise lists for user %s", len(recs_by_franchise), customer_id)
 
 if __name__ == "__main__":
     if len(sys.argv) != 3:
