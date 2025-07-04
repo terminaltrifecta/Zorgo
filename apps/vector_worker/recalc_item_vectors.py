@@ -11,16 +11,24 @@ logging.basicConfig(level=logging.INFO,
 
 # Build full 64-D ingredient vector on the fly then average
 REFRESH_SQL = """
-INSERT INTO staging.item_vectors (item_id, item_vector, updated_at)
+INSERT INTO staging.item_flavor_vectors (item_id, flavor_vector, bio_profile, semantic_profile, contextual_profile, meta_profile, updated_at)
 SELECT ii.item_id,
-       AVG(iv.bio_vector || iv.semantic_vector || iv.contextual_vector || iv.meta_vector)::vector(64) AS item_vec,
+       AVG(iv.bio_vector || iv.semantic_vector || iv.contextual_vector || iv.meta_vector)::vector(64)                             AS flavor_vector,
+       AVG(iv.bio_vector)::vector(16)        AS bio_profile,
+       AVG(iv.semantic_vector)::vector(16)   AS semantic_profile,
+       AVG(iv.contextual_vector)::vector(16) AS contextual_profile,
+       AVG(iv.meta_vector)::vector(16)       AS meta_profile,
        NOW()
 FROM   staging.item_ingredients ii
 JOIN   staging.ingredient_vectors iv USING (ingredient_name)
 GROUP  BY ii.item_id
 ON CONFLICT (item_id) DO UPDATE
-SET item_vector = EXCLUDED.item_vector,
-    updated_at  = NOW();
+SET flavor_vector      = EXCLUDED.flavor_vector,
+    bio_profile        = EXCLUDED.bio_profile,
+    semantic_profile   = EXCLUDED.semantic_profile,
+    contextual_profile = EXCLUDED.contextual_profile,
+    meta_profile       = EXCLUDED.meta_profile,
+    updated_at         = NOW();
 """
 
 def main(db_url: str):
