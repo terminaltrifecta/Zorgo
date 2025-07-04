@@ -91,7 +91,7 @@ export default function ItemCustomizationModal({
     >
       <View className="w-screen h-screen bg-black/50 justify-center items-center">
         {hasRules ? (
-          <View className="bg-white rounded-xl m-8 flex-1 max-h-[90%] max-w-[90%]">
+          <View className="bg-white rounded-xl m-4 flex-1 max-h-[95%] w-[95%] max-w-4xl">
             <RuleBasedItemBuilder
               menuItem={itemCustomization.menuItem}
               initialQuantity={itemCustomization.quantity}

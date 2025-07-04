@@ -28,6 +28,7 @@ import {
   clearWorkingOrder,
   removeItemFromOrder,
   updateItemQuantityInOrder,
+  removeStagingItemFromOrder,
   startItemCustomization,
   clearItemCustomization,
 } from "../redux/slices/salesSlice";
@@ -36,10 +37,46 @@ import type { OrderedItem } from "../interfaces"; // For typing cartItems locall
 export default function CheckoutPage() {
   const dispatch = useAppDispatch();
 
-  // Get cart items from Redux store
-  const cartItemsFromState = useAppSelector(
+  // Determine which cart format we are using
+  const usingStaging = useAppSelector(
+    (state) => state.sales.workingOrder.useStaging
+  );
+
+  // Legacy cart items
+  const cartItemsLegacy = useAppSelector(
     (state) => state.sales.workingOrder.items
   );
+
+  // Staging cart items
+  const cartItemsStaging = useAppSelector(
+    (state) => state.sales.workingOrder.stagingItems || []
+  );
+
+  // Helper: convert a staging item to a lightweight structure compatible with UI
+  const convertStagingItem = (item: any): OrderedItem => {
+    return {
+      ordered_item_id: item.stagingOrderItemId,
+      comments: item.comments || "",
+      quantity: item.quantity,
+      name: item.item_name,
+      price: item.base_price / 100, // cents ➜ dollars for display
+      base_item_id: item.base_item_id,
+      category_id: 0,
+      image: [],
+      modifications: (item.components || []).map((c: any) => ({
+        modification_id: c.component_id,
+        modification: c.component_name,
+        price: c.price, // already in cents
+        category_id: 0,
+        item_id: item.base_item_id,
+      })),
+    } as OrderedItem;
+  };
+
+  // Unified cart items array used for rendering
+  const cartItems: OrderedItem[] = usingStaging
+    ? cartItemsStaging.map(convertStagingItem)
+    : cartItemsLegacy;
 
   // Get customer data from Redux
   const customer = useAppSelector((state) => state.sales.workingOrder.customer);
@@ -54,9 +91,6 @@ export default function CheckoutPage() {
   // Modal state
   const { itemCustomization } = useAppSelector((state) => state.sales);
 
-  // Use a local const for easier refactoring below, typed as OrderedItem[]
-  const cartItems: OrderedItem[] = cartItemsFromState;
-
   const handleUpdateQuantity = (orderedItemId: number, newQuantity: number) => {
     if (newQuantity === 0) {
       dispatch(removeItemFromOrder(orderedItemId));
@@ -68,7 +102,11 @@ export default function CheckoutPage() {
   };
 
   const handleRemove = (orderedItemId: number) => {
-    dispatch(removeItemFromOrder(orderedItemId));
+    if (usingStaging) {
+      dispatch(removeStagingItemFromOrder(orderedItemId));
+    } else {
+      dispatch(removeItemFromOrder(orderedItemId));
+    }
   };
 
   // New handlers for edit/delete functionality
@@ -80,14 +118,16 @@ export default function CheckoutPage() {
       name: item.name,
       category_id: item.category_id,
       status_id: 1, // Default value
-      variants: [{
-        item_id: item.base_item_id, // Use base_item_id as fallback
-        base_item_id: item.base_item_id,
-        name: item.name,
-        price: item.price,
-        status_id: 1,
-        image: item.image,
-      }],
+      variants: [
+        {
+          item_id: item.base_item_id, // Use base_item_id as fallback
+          base_item_id: item.base_item_id,
+          name: item.name,
+          price: item.price,
+          status_id: 1,
+          image: item.image,
+        },
+      ],
       rules: [], // No rules for editing existing items
     };
 
@@ -119,19 +159,8 @@ export default function CheckoutPage() {
 
   // Recalculate totals based on Redux state if not using selectors directly in JSX
   // Or, preferably, use selectors directly for these values if they are complex
-  const totalPrice = cartItems.reduce((total, item) => {
-    const itemBasePrice = item.price;
-    const itemModsPrice = item.modifications.reduce(
-      (modSum, mod) => modSum + mod.price / 100,
-      0
-    );
-    return total + (itemBasePrice + itemModsPrice) * item.quantity;
-  }, 0);
-
-  const totalItems = cartItems.reduce(
-    (total, item) => total + item.quantity,
-    0
-  );
+  const totalPrice = useAppSelector(selectCartTotalPrice);
+  const totalItems = useAppSelector(selectCartTotalItems);
 
   // Calculate derived values
   const tax = totalPrice * 0.06; // 6% tax - Recalculate based on totalPrice
@@ -171,8 +200,8 @@ export default function CheckoutPage() {
     });
   };
 
-  // If cart is empty, redirect or show message (logic from previous version)
-  if (!cartItems || cartItems.length === 0) {
+  // If cart is empty, show message
+  if (totalItems === 0) {
     return (
       <SafeAreaView className="flex-1">
         <StatusBar barStyle="light-content" backgroundColor="#000000" />
@@ -459,11 +488,9 @@ export default function CheckoutPage() {
                 <View className="flex-row items-center justify-between">
                   <View>
                     <Text className="text-lg font-semibold text-gray-800">
-                      {customer.first_name && customer.last_name ? (
-                        `${customer.first_name.charAt(0).toUpperCase() + customer.first_name.slice(1)} ${customer.last_name.charAt(0).toUpperCase() + customer.last_name.slice(1)}`
-                      ) : (
-                        "Returning Customer"
-                      )}
+                      {customer.first_name && customer.last_name
+                        ? `${customer.first_name.charAt(0).toUpperCase() + customer.first_name.slice(1)} ${customer.last_name.charAt(0).toUpperCase() + customer.last_name.slice(1)}`
+                        : "Returning Customer"}
                     </Text>
                     <Text className="text-gray-600">
                       {customer.phone_number &&

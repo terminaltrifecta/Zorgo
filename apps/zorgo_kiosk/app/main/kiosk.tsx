@@ -365,7 +365,7 @@ export default function ZorgoKiosk() {
                   }`}
                   disabled={totalCartItems === 0}
                   onPress={() => {
-                    if (workingOrder.items.length > 0) {
+                    if (totalCartItems > 0) {
                       router.push("/main/checkout");
                     }
                   }}

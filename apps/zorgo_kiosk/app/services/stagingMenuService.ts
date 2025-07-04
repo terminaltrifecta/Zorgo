@@ -479,10 +479,13 @@ function transformToCompleteMenuItems(
       `\n   📦 [Transform] Processing base item ${index + 1}/${baseItems.length}: "${baseItem.name}" (ID: ${baseItem.base_item_id})`
     );
 
-    // Get variants for this base item
-    const variants = items.filter(
-      (item) => item.base_item_id === baseItem.base_item_id
-    );
+    // Get variants for this base item and convert prices from cents to dollars
+    const variants = items
+      .filter((item) => item.base_item_id === baseItem.base_item_id)
+      .map((variant) => ({
+        ...variant,
+        price: variant.price / 100, // Convert from cents to dollars
+      }));
     console.log(
       `      🔄 Found ${variants.length} variants:`,
       variants.map((v) => ({ id: v.item_id, name: v.name, price: v.price }))
