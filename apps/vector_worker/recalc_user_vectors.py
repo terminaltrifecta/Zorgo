@@ -10,26 +10,22 @@ logging.basicConfig(level=logging.INFO,
                     format="%(asctime)s %(levelname)s %(message)s")
 
 REFRESH_SQL = """
-WITH liked AS (
-  SELECT umi.user_id, umi.item_id
-  FROM   staging.user_ml_interactions AS umi
-  WHERE  umi.liked = TRUE
-),
-agg AS (
-  SELECT
-    utv.customer_id    AS customer_id,
-    AVG(iv.flavor_vector)::vector(64) AS taste_vec
-  FROM liked l
-  JOIN staging.user_taste_vectors utv ON utv.user_id = l.user_id
-  JOIN staging.item_flavor_vectors  iv ON iv.item_id = l.item_id
-  GROUP BY utv.customer_id
+WITH order_vectors AS (
+    SELECT
+        o.customer_id                                       AS customer_id,
+        AVG(ifv.flavor_vector)::vector(64)                  AS taste_vec
+    FROM   staging.orders            o
+    JOIN   staging.ordered_items     oi ON oi.order_id = o.order_id
+    JOIN   staging.item_flavor_vectors ifv ON ifv.item_id = oi.item_id
+    GROUP  BY o.customer_id
 )
 INSERT INTO staging.user_taste_vectors (customer_id, taste_vector, updated_at)
 SELECT customer_id, taste_vec, NOW()
-FROM   agg
+FROM   order_vectors
+WHERE  taste_vec IS NOT NULL
 ON CONFLICT (customer_id) DO UPDATE
 SET taste_vector = EXCLUDED.taste_vector,
-    updated_at  = NOW();
+    updated_at   = NOW();
 """
 
 def main(db_url: str):
