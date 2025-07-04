@@ -32,7 +32,7 @@ SELECT ic.item_id,
 FROM   staging.item_components        AS ic
 JOIN   staging.component_ingredients  AS ci USING (component_id)
 JOIN   staging.ingredients            AS ing ON ing.id = ci.ingredient_id
-JOIN   staging.ingredient_vectors     iv ON iv.ingredient_name::int = ing.zorgo_ingredient_id
+JOIN   staging.ingredient_vectors     iv ON iv.ingredient_id = ing.id
 GROUP  BY ic.item_id
 ON CONFLICT (item_id) DO UPDATE
 SET flavor_vector      = EXCLUDED.flavor_vector,
