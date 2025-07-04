@@ -2093,7 +2093,6 @@ CREATE SEQUENCE IF NOT EXISTS "staging"."suppliers_id_seq"
     NO MAXVALUE
     CACHE 1;
 
-
 ALTER TABLE "staging"."suppliers_id_seq" OWNER TO "postgres";
 
 
@@ -2110,7 +2109,8 @@ CREATE TABLE IF NOT EXISTS "staging"."temporary_orders" (
     "promotion_id" bigint,
     "first_name" "text",
     "last_name" "text",
-    "phone" "text"
+    "phone" "text",
+    "email" "text"
 );
 
 

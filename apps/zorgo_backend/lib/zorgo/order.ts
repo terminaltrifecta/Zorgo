@@ -9,6 +9,174 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { supabase } from "./supabaseClient";
 import type { Order } from "./types";
 
+// Interface for the new staging cart structure
+interface CartItemDataStaging {
+  item_id: number;
+  item_name: string;
+  quantity: number;
+  base_price: number; // Price in cents
+  comments?: string;
+  components: ComponentSelection[];
+}
+
+interface ComponentSelection {
+  component_id: number;
+  component_name: string;
+  quantity: number;
+  price: number; // Price in cents
+}
+
+interface CartDataStaging {
+  items: CartItemDataStaging[];
+}
+
+export async function createTemporaryOrderStaging(
+  supabase: SupabaseClient,
+  cart: CartDataStaging,
+  locationId: number,
+  timeRequested: number,
+  promotionId?: number,
+  customerInfo?: {
+    firstName?: string;
+    lastName?: string;
+    email?: string;
+    phone?: string;
+  }
+): Promise<number> {
+  try {
+    const { data, error } = await supabase
+      .schema("staging")
+      .from("temporary_orders")
+      .insert([
+        {
+          cart: cart,
+          location_id: locationId,
+          time_requested: timeRequested,
+          promotion_id: promotionId,
+          first_name: customerInfo?.firstName || null,
+          last_name: customerInfo?.lastName || null,
+          email: customerInfo?.email || null,
+          phone: customerInfo?.phone || null,
+        },
+      ])
+      .select("temporary_order_id")
+      .single();
+
+    if (error) throw new Error(error.message);
+
+    console.log("Temporary order created with ID:", data.temporary_order_id);
+    return data.temporary_order_id;
+  } catch (err: any) {
+    console.error("Supabase insert error:", err.message);
+    throw new Error(`Failed to store temporary order - ${err.message}`);
+  }
+}
+
+export async function fetchAndFormatCartStaging(
+  supabase: SupabaseClient,
+  id: string
+): Promise<{
+  cart: CartDataStaging;
+  timeRequested: number;
+  location: number;
+  promotion_id?: number;
+  firstName?: string;
+  lastName?: string;
+  phone?: string;
+  email?: string;
+}> {
+  try {
+    console.log("Fetching staging temporary order id:", id);
+
+    let { data, error } = await supabase
+      .schema("staging")
+      .from("temporary_orders")
+      .select("*")
+      .eq("temporary_order_id", id)
+      .limit(1)
+      .single();
+
+    if (error) {
+      throw new Error(`Error fetching data: ${error.message}`);
+    }
+
+    if (!data) {
+      throw new Error("No data retrieved from Supabase");
+    }
+
+    console.log(`[FETCH_CART_STAGING LOG] Raw database data:`, {
+      first_name: data.first_name,
+      last_name: data.last_name,
+      phone: data.phone,
+      email: data.email,
+      cart_length: data.cart?.items?.length || 0,
+      promotion_id: data.promotion_id,
+    });
+
+    const formattedResult = {
+      cart: data.cart,
+      timeRequested: data.time_requested,
+      location: data.location_id,
+      promotion_id: data.promotion_id,
+      firstName: data.first_name || null,
+      lastName: data.last_name || null,
+      phone: data.phone || null,
+      email: data.email || null,
+    };
+
+    console.log(`[FETCH_CART_STAGING LOG] Formatted result:`, {
+      firstName: formattedResult.firstName,
+      lastName: formattedResult.lastName,
+      phone: formattedResult.phone,
+      email: formattedResult.email,
+      cart_length: formattedResult.cart?.items?.length || 0,
+    });
+
+    return formattedResult;
+  } catch (err) {
+    console.error(err);
+    throw new Error("Failed to fetch and format cart data");
+  }
+}
+
+export async function getOrderDetailsStaging(orderId: number): Promise<any> {
+  const { data, error } = await supabase
+    .schema("staging")
+    .from("orders")
+    .select(
+      `
+            order_id,
+            status_id,
+            time_requested,
+            time_placed,
+            customers (*),
+            locations (
+                *,
+                franchise (*)
+            ),
+            ordered_items (
+                quantity,
+                comments,
+                items (*),
+                ordered_item_details (
+                    component_id,
+                    quantity,
+                    components (*)
+                )
+            )
+        `
+    )
+    .eq("order_id", orderId)
+    .single();
+
+  if (error) {
+    console.error("Error fetching order details:", error);
+    throw new Error(`Failed to fetch order details for orderId: ${orderId}`);
+  }
+
+  return data;
+}
+
 export async function createTemporaryOrder(
   supabase: SupabaseClient,
   cart: OrderedItemData[],

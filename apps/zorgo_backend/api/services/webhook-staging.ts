@@ -1,0 +1,191 @@
+import type { VercelRequest, VercelResponse } from "@vercel/node";
+import Stripe from "stripe";
+import { buffer } from "micro";
+import {
+  formatName,
+  fetchAndFormatCartStaging,
+  supabase,
+  sendConfirmationEmailStaging,
+} from "../../lib";
+
+const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);
+const endpointSecret = process.env.WEBHOOK_SECRET!;
+
+export const config = {
+  api: {
+    bodyParser: false,
+  },
+};
+
+export default async function handler(req: VercelRequest, res: VercelResponse) {
+  res.setHeader("Access-Control-Allow-Origin", "*");
+  res.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");
+  res.setHeader(
+    "Access-Control-Allow-Headers",
+    "Content-Type, Authorization, Stripe-Signature"
+  );
+
+  if (req.method === "OPTIONS") {
+    return res.status(200).end();
+  }
+
+  if (req.method !== "POST") {
+    return res.status(405).json({ error: "Method not allowed" });
+  }
+
+  const rawBody = await buffer(req);
+  const sig = req.headers["stripe-signature"];
+  let event: Stripe.Event;
+
+  try {
+    event = stripe.webhooks.constructEvent(
+      rawBody,
+      sig as string,
+      endpointSecret
+    );
+  } catch (err: any) {
+    console.error("Webhook signature verification failed:", err.message);
+    return res
+      .status(400)
+      .json({ error: "Webhook signature verification failed" });
+  }
+
+  console.log("Webhook received (staging):", event.type, event.id);
+
+  try {
+    switch (event.type) {
+      case "payment_intent.succeeded":
+        await handlePaymentIntentSucceeded(event);
+        break;
+      case "charge.succeeded":
+        await handleChargeSucceeded(event);
+        break;
+      case "payment_intent.payment_failed":
+        await handlePaymentIntentFailed(event);
+        break;
+      default:
+        console.log(`Unhandled event type: ${event.type}`);
+    }
+
+    res.json({ received: true, eventType: event.type });
+  } catch (error: any) {
+    console.error("Webhook processing error:", error);
+    res
+      .status(500)
+      .json({ error: "Webhook processing failed", details: error.message });
+  }
+}
+
+async function handlePaymentIntentSucceeded(event: Stripe.Event) {
+  const paymentIntent = event.data.object as Stripe.PaymentIntent;
+  console.log(
+    "Payment succeeded (staging):",
+    paymentIntent.id,
+    "Amount:",
+    paymentIntent.amount
+  );
+}
+
+async function handleChargeSucceeded(event: Stripe.Event) {
+  const charge = event.data.object as Stripe.Charge;
+  console.log(
+    "Charge succeeded (staging):",
+    charge.id,
+    "Amount:",
+    charge.amount,
+    "Application Fee:",
+    charge.application_fee
+  );
+
+  try {
+    const id = charge.metadata?.internal_order_id;
+    if (!id) {
+      throw new Error("Order ID missing from charge metadata");
+    }
+
+    // Get cart data and customer info from the temporary order
+    const {
+      cart,
+      timeRequested,
+      location,
+      promotion_id,
+      firstName: posFirstName,
+      lastName: posLastName,
+      phone: posPhone,
+      email: posEmail,
+    } = await fetchAndFormatCartStaging(supabase, id);
+
+    const {
+      name,
+      email: billingEmail,
+      phone: billingPhone,
+    } = charge.billing_details || {};
+    const { firstName: billingFirstName, lastName: billingLastName } = name
+      ? formatName(name)
+      : { firstName: undefined, lastName: undefined };
+
+    const firstName = billingFirstName || posFirstName || "";
+    const lastName = billingLastName || posLastName || "";
+    const email = billingEmail || posEmail || "";
+    const phone = billingPhone || posPhone || "";
+
+    if (!phone.trim()) {
+      throw new Error(
+        "No phone number available - required for customer identification"
+      );
+    }
+
+    // Call the new RPC function to create the order
+    const { data: rpcResult, error: rpcError } = await supabase.rpc(
+      "create_customer_order_from_temp",
+      {
+        p_temporary_order_id: parseInt(id),
+      }
+    );
+
+    if (rpcError) {
+      console.error("RPC function error:", rpcError.message);
+      throw new Error(`Failed to create order via RPC: ${rpcError.message}`);
+    }
+
+    const orderId = rpcResult.order_id;
+    console.log("Order created successfully via RPC:", orderId);
+
+    // Send confirmation email if email is available
+    if (email) {
+      try {
+        const emailResult = await sendConfirmationEmailStaging(orderId);
+
+        if (emailResult.success) {
+          console.log("Email sent successfully");
+        } else {
+          console.warn("Email sending failed:", emailResult.error);
+        }
+      } catch (error: any) {
+        console.error("Error sending confirmation email:", error.message);
+      }
+    }
+
+    console.log(
+      "Order placed successfully for charge:",
+      charge.id,
+      "Amount:",
+      charge.amount,
+      "Application Fee:",
+      charge.application_fee_amount
+    );
+  } catch (error: any) {
+    console.error("Error processing charge succeeded:", error.message);
+    throw error;
+  }
+}
+
+async function handlePaymentIntentFailed(event: Stripe.Event) {
+  const paymentIntent = event.data.object as Stripe.PaymentIntent;
+  console.log(
+    "Payment failed (staging):",
+    paymentIntent.id,
+    "Error:",
+    paymentIntent.last_payment_error?.message
+  );
+}
