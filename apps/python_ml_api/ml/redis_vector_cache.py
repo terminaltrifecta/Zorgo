@@ -132,7 +132,7 @@ class VectorRedisCache:
     # ==========================================
     
     async def cache_item_vector(self, item_id: int, flavor_vector: np.ndarray,
-                               molecular_profile: np.ndarray, semantic_profile: np.ndarray,
+                               bio_profile: np.ndarray, semantic_profile: np.ndarray,
                                preparation_profile: np.ndarray, meta_profile: np.ndarray,
                                item_name: str, metadata: Dict = None) -> bool:
         """Cache item's complete flavor vector with profiles"""
@@ -143,7 +143,7 @@ class VectorRedisCache:
                 'item_id': item_id,
                 'item_name': item_name,
                 'flavor_vector': flavor_vector,
-                'molecular_profile': molecular_profile,
+                'bio_profile': bio_profile,
                 'semantic_profile': semantic_profile,
                 'preparation_profile': preparation_profile,
                 'meta_profile': meta_profile,
@@ -192,7 +192,7 @@ class VectorRedisCache:
     # ==========================================
     
     async def cache_similarity_scores(self, user_id: str, item_id: int,
-                                    molecular_similarity: float, semantic_similarity: float,
+                                    bio_similarity: float, semantic_similarity: float,
                                     unified_similarity: float, context_hash: str = "none") -> bool:
         """Cache similarity scores for fast retrieval"""
         try:
@@ -201,7 +201,7 @@ class VectorRedisCache:
             similarity_data = {
                 'user_id': user_id,
                 'item_id': item_id,
-                'molecular_similarity': molecular_similarity,
+                'bio_similarity': bio_similarity,
                 'semantic_similarity': semantic_similarity,
                 'unified_similarity': unified_similarity,
                 'context_hash': context_hash,
@@ -309,7 +309,7 @@ class VectorRedisCache:
                 cache_entry = {
                     'user_id': sim_data['user_id'],
                     'item_id': sim_data['item_id'],
-                    'molecular_similarity': sim_data['molecular_similarity'],
+                    'bio_similarity': sim_data['bio_similarity'],
                     'semantic_similarity': sim_data['semantic_similarity'],
                     'unified_similarity': sim_data['unified_similarity'],
                     'context_hash': sim_data.get('context_hash', 'none'),

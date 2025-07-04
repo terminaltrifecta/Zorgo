@@ -227,7 +227,7 @@ class UpstashVectorCache:
                     sim_data = {
                         'user_id': user_id,
                         'item_id': sim['item_id'],
-                        'molecular_sim': sim.get('molecular_similarity', 0.0),
+                        'bio_sim': sim.get('bio_similarity', 0.0),
                         'semantic_sim': sim.get('semantic_similarity', 0.0),
                         'contextual_sim': sim.get('contextual_similarity', 0.0),
                         'unified_sim': sim.get('unified_similarity', 0.0),
@@ -258,7 +258,7 @@ class UpstashVectorCache:
             sim_data = {
                 'user_id': user_id,
                 'item_id': item_id,
-                'molecular_sim': scores.get('molecular_similarity', 0.0),
+                'bio_sim': scores.get('bio_similarity', 0.0),
                 'semantic_sim': scores.get('semantic_similarity', 0.0),
                 'contextual_sim': scores.get('contextual_similarity', 0.0),
                 'unified_sim': scores.get('unified_similarity', 0.0),

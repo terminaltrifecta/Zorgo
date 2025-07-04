@@ -106,9 +106,10 @@ class VectorDatabaseAdapter:
                 SELECT 
                     user_id,
                     taste_vector,
-                    semantic_segment,
-                    contextual_segment,
-                    meta_segment,
+                    bio_taste,
+                    semantic_taste,
+                    contextual_taste,
+                    meta_taste,
                     confidence_score,
                     total_interactions,
                     taste_personality,
@@ -129,10 +130,10 @@ class VectorDatabaseAdapter:
                     'user_id': row['user_id'],
                     'taste_vector': taste_vector,
                     'segments': {
-                        'bio': np.array(taste_vector[0:16], dtype=np.float32),
-                        'semantic': np.array(row['semantic_segment'] or taste_vector[16:32], dtype=np.float32),
-                        'contextual': np.array(row['contextual_segment'] or taste_vector[32:48], dtype=np.float32),
-                        'meta': np.array(row['meta_segment'] or taste_vector[48:64], dtype=np.float32)
+                        'bio': np.array(row['bio_taste'] or taste_vector[0:16], dtype=np.float32),
+                        'semantic': np.array(row['semantic_taste'] or taste_vector[16:32], dtype=np.float32),
+                        'contextual': np.array(row['contextual_taste'] or taste_vector[32:48], dtype=np.float32),
+                        'meta': np.array(row['meta_taste'] or taste_vector[48:64], dtype=np.float32)
                     },
                     'metadata': {
                         'confidence_score': float(row['confidence_score'] or 0.0),
@@ -247,15 +248,15 @@ class VectorDatabaseAdapter:
             if not self.pg_connection:
                 await self.connect()
             
-            # Extract segments
-            molecular_profile = flavor_vector[0:16].tolist()
+            # Extract segment profiles
+            bio_profile = flavor_vector[0:16].tolist()
             semantic_profile = flavor_vector[16:32].tolist()
             contextual_profile = flavor_vector[32:48].tolist()
             meta_profile = flavor_vector[48:64].tolist()
             
             query = f"""
                 INSERT INTO {self.schema}.item_flavor_vectors (
-                    item_id, flavor_vector, molecular_profile, semantic_profile,
+                    item_id, flavor_vector, bio_profile, semantic_profile,
                     contextual_profile, meta_profile, created_at, updated_at
                 ) VALUES (
                     $1, $2, $3, $4, $5, $6, NOW(), NOW()
@@ -263,7 +264,7 @@ class VectorDatabaseAdapter:
                 ON CONFLICT (item_id)
                 DO UPDATE SET 
                     flavor_vector = EXCLUDED.flavor_vector,
-                    molecular_profile = EXCLUDED.molecular_profile,
+                    bio_profile = EXCLUDED.bio_profile,
                     semantic_profile = EXCLUDED.semantic_profile,
                     contextual_profile = EXCLUDED.contextual_profile,
                     meta_profile = EXCLUDED.meta_profile,
@@ -275,7 +276,7 @@ class VectorDatabaseAdapter:
                 query,
                 item_id,
                 flavor_vector.tolist(),
-                molecular_profile,
+                bio_profile,
                 semantic_profile,
                 contextual_profile,
                 meta_profile

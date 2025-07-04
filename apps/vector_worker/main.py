@@ -375,24 +375,24 @@ async def update_all_user_vectors(conn):
             new_taste_vector = np.mean(ingredient_vectors, axis=0)
             
             # Separate the vector into its components for storage
-            molecular_taste = new_taste_vector[0:16].tolist()
+            bio_taste = new_taste_vector[0:16].tolist()
             semantic_taste = new_taste_vector[16:32].tolist()
             # We don't update contextual taste here; that's handled by its own process.
-            meta_taste = new_taste_vector[32:48].tolist()
+            meta_taste = new_taste_vector[48:64].tolist()
 
 
             # Update the user's taste vector in the database
             update_query = f"""
             UPDATE {SCHEMA}.user_taste_vectors
             SET 
-                molecular_taste = %s,
+                bio_taste = %s,
                 semantic_taste = %s,
                 meta_taste = %s,
                 updated_at = NOW()
             WHERE user_id = %s;
             """
             async with conn.cursor() as cur:
-                await cur.execute(update_query, (molecular_taste, semantic_taste, meta_taste, user_id))
+                await cur.execute(update_query, (bio_taste, semantic_taste, meta_taste, user_id))
             
             logger.info(f"Successfully updated taste vector for user {user_id}.")
 
