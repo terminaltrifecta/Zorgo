@@ -24,12 +24,11 @@ def fetch_pairs(cur):
     # 2. Item flavor vectors + franchise_id (join items → item_flavor_vectors)
     cur.execute(
         """
-        SELECT ifv.item_id,
-               it.franchise_id,
-               ifv.flavor_vector
-        FROM   staging.item_flavor_vectors  AS ifv
-        JOIN   staging.items               AS it  ON it.item_id = ifv.item_id
-        WHERE  ifv.flavor_vector IS NOT NULL
+        SELECT item_id,
+               franchise_id,
+               flavor_vector
+        FROM   staging.item_flavor_vectors
+        WHERE  flavor_vector IS NOT NULL
         """
     )
     items = cur.fetchall()
