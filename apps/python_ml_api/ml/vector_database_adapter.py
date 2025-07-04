@@ -55,15 +55,27 @@ class VectorDatabaseAdapter:
             # Use environment variable if available
             return os.getenv('DATABASE_URL', self.supabase_url)
     
-    async def connect(self) -> bool:
-        """Establish direct PostgreSQL connection for vector operations"""
-        try:
-            self.pg_connection = await asyncpg.connect(self.db_url)
-            logger.info("✅ Direct PostgreSQL connection established")
-            return True
-        except Exception as e:
-            logger.error(f"Failed to connect to PostgreSQL: {e}")
-            return False
+    async def connect(self, retries: int = 5, delay: float = 0.5) -> bool:
+        """Establish direct PostgreSQL connection for vector operations.
+        Performs a few retries so that containers that boot before the Railway/Vercel
+        network is ready don't permanently end up with `pg_connection = None`.
+        Returns True once connected, False after all retries failed.
+        """
+        if self.pg_connection:
+            return True  # Already connected
+
+        for attempt in range(1, retries + 1):
+            try:
+                self.pg_connection = await asyncpg.connect(self.db_url)
+                logger.info("✅ Direct PostgreSQL connection established on attempt %s", attempt)
+                return True
+            except Exception as e:
+                logger.warning("Postgres connect attempt %s/%s failed: %s", attempt, retries, e)
+                await asyncio.sleep(delay)
+
+        logger.error("Failed to connect to PostgreSQL after %s attempts – continuing without DB." , retries)
+        self.pg_connection = None
+        return False
     
     async def close(self):
         """Close database connections"""
