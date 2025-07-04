@@ -73,26 +73,43 @@ class UserLookupService:
             normalized_phone = self.normalize_phone_number(phone_number)
             user_id = self.normalize_phone_to_user_id(phone_number)
             
+            # Try direct Postgres first (fastest for staging)
             if not self.db_adapter.pg_connection:
                 await self.db_adapter.connect()
-            
-            # Look up in staging.customers table
-            customer_query = f"""
-                SELECT 
-                    customer_id,
-                    phone_number,
-                    first_name,
-                    last_name,
-                    email,
-                    created_at
-                FROM {self.db_adapter.schema}.customers
-                WHERE phone_number = $1
-            """
-            
-            customer_row = await self.db_adapter.pg_connection.fetchrow(
-                customer_query, int(normalized_phone)
-            )
-            
+
+            customer_row = None
+            # 1️⃣ Direct Postgres path ----------------------------------
+            if self.db_adapter.pg_connection:
+                try:
+                    customer_query = f"""
+                        SELECT 
+                            customer_id,
+                            phone_number,
+                            first_name,
+                            last_name,
+                            email,
+                            created_at
+                        FROM {self.db_adapter.schema}.customers
+                        WHERE phone_number = $1
+                    """
+                    customer_row = await self.db_adapter.pg_connection.fetchrow(
+                        customer_query, int(normalized_phone)
+                    )
+                except Exception as pg_err:
+                    logger.warning("Postgres lookup failed, will try Supabase REST: %s", pg_err)
+
+            # 2️⃣ Supabase REST fallback -------------------------------
+            if customer_row is None:
+                try:
+                    supa = self.db_adapter.supabase
+                    resp = supa.table("customers").select("* ") \
+                        .eq("phone_number", normalized_phone) \
+                        .limit(1).execute()
+                    if resp.data:
+                        customer_row = resp.data[0]
+                except Exception as rest_err:
+                    logger.error("Supabase REST lookup failed: %s", rest_err)
+
             if customer_row:
                 # Customer exists - check if they have a vector
                 vector_data = await self.db_adapter.get_user_taste_vector(user_id)
@@ -112,8 +129,9 @@ class UserLookupService:
                 logger.info(f"📞 Found existing customer: {user_id} (ID: {customer_row['customer_id']})")
                 return result
             
-            logger.info(f"📞 No customer found for phone: {phone_number}")
-            return None
+            if customer_row is None:
+                logger.info("📞 No customer found for phone: %s", phone_number)
+                return None
             
         except Exception as e:
             logger.error(f"Error looking up user by phone: {e}")
