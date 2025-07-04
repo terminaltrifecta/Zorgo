@@ -14,6 +14,7 @@ import {
   createConnectionToken,
   selectOrderTotal,
   selectConnectedReader,
+  simulatePaymentSuccessThunk,
 } from "../redux/slices/salesSlice";
 import { useRouter, useFocusEffect } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
@@ -46,7 +47,6 @@ function PaymentContent() {
     "idle" | "initializing" | "discovering" | "connecting" | "connected" | "error"
   >("idle");
   const [connectError, setConnectError] = useState<string | null>(null);
-  const [paymentIntentReady, setPaymentIntentReady] = useState<boolean>(false);
   const animValue = useRef(new Animated.Value(0)).current;
   const initAttemptedRef = useRef(false);
   const discoveryTimeoutRef = useRef<NodeJS.Timeout | null>(null);
@@ -203,10 +203,9 @@ function PaymentContent() {
   useEffect(() => {
     if (connectedReader && paymentStatus === "idle" && !SIMULATED_MODE) {
       handlePaymentAction();
-    } else if (connectedReader && SIMULATED_MODE) {
-      // In simulated mode, prepare payment intent but don't auto-process
-      preparePaymentIntent();
     }
+    // In simulated mode, we don't need to prepare payment intent
+    // The simulate button will handle everything directly
   }, [connectedReader, paymentStatus]);
 
   // Retry connection
@@ -224,48 +223,10 @@ function PaymentContent() {
     // The useEffect hooks will handle reinitialization automatically
   };
 
-  const preparePaymentIntent = async () => {
-    if (!workingOrder.items.length || !selectedLocation?.location_id) {
-      console.log("[UI] Cannot prepare payment intent: missing items or location");
-      return;
-    }
-
-    console.log("[UI] Preparing payment intent for simulated mode...");
-    
-    const paymentParams = {
-      cart: { items: workingOrder.items },
-      time: Date.now(),
-      locationId: selectedLocation.location_id.toString(),
-      franchiseId: selectedLocation.franchise_id || 1,
-      paymentType: "POS",
-      customerInfo: {
-        firstName: workingOrder.customer.first_name,
-        lastName: workingOrder.customer.last_name,
-        email: workingOrder.customer.email,
-        phone: workingOrder.customer.phone_number,
-      },
-    };
-
-    try {
-      // Create payment intent but don't process it
-      const result: any = await dispatch(
-        handlePayment({ ...sdk, paymentParams, prepareOnly: true })
-      );
-      
-      if (result?.payload?.success || result?.payload?.paymentIntent) {
-        console.log("[UI] Payment intent prepared successfully");
-        setPaymentIntentReady(true);
-      } else {
-        console.error("[UI] Failed to prepare payment intent:", result);
-      }
-    } catch (error) {
-      console.error("[UI] Error preparing payment intent:", error);
-    }
-  };
 
   const simulatePaymentSuccess = async () => {
-    if (!paymentIntentReady || !connectedReader) {
-      console.log("[UI] Cannot simulate payment: not ready");
+    if (!workingOrder.items.length || !selectedLocation?.location_id) {
+      console.log("[UI] Cannot simulate payment: missing items or location");
       return;
     }
 
@@ -273,16 +234,12 @@ function PaymentContent() {
     setPaymentStatus("processing");
 
     try {
-      // Set a simulated card for success
-      await sdk.setSimulatedCard("4242424242424242");
-      console.log("[UI] Simulated card set successfully");
-
-      // Process the payment
+      // Create payment parameters for simulation
       const paymentParams = {
         cart: { items: workingOrder.items },
         time: Date.now(),
-        locationId: selectedLocation!.location_id.toString(),
-        franchiseId: selectedLocation!.franchise_id || 1,
+        locationId: selectedLocation.location_id.toString(),
+        franchiseId: selectedLocation.franchise_id || 1,
         paymentType: "POS",
         customerInfo: {
           firstName: workingOrder.customer.first_name,
@@ -292,21 +249,22 @@ function PaymentContent() {
         },
       };
 
+      // Call the simulate payment success endpoint
       const result: any = await dispatch(
-        handlePayment({ ...sdk, paymentParams })
+        simulatePaymentSuccessThunk(paymentParams)
       );
 
       if (!isMountedRef.current) return;
 
       if (result?.payload?.success) {
-        console.log("[UI] Simulated payment completed successfully");
+        console.log("[UI] Payment simulation completed successfully:", result.payload);
         runAnimationAndNavigate("success");
       } else {
-        console.error("[UI] Simulated payment failed:", result);
+        console.error("[UI] Payment simulation failed:", result);
         runAnimationAndNavigate("failure");
       }
     } catch (error) {
-      console.error("[UI] Error during simulated payment:", error);
+      console.error("[UI] Error during payment simulation:", error);
       if (isMountedRef.current) {
         runAnimationAndNavigate("failure");
       }
@@ -452,13 +410,10 @@ function PaymentContent() {
         {SIMULATED_MODE && connectStage === "connected" && paymentStatus === "idle" && (
           <TouchableOpacity
             onPress={simulatePaymentSuccess}
-            className={`p-4 rounded-lg mb-4 ${
-              paymentIntentReady ? "bg-purple-600" : "bg-gray-400"
-            }`}
-            disabled={!paymentIntentReady}
+            className="p-4 rounded-lg mb-4 bg-purple-600"
           >
             <Text className="text-white text-center text-lg font-bold">
-              {paymentIntentReady ? "Simulate Payment" : "Preparing Payment..."}
+              🎬 Simulate Payment Success
             </Text>
           </TouchableOpacity>
         )}

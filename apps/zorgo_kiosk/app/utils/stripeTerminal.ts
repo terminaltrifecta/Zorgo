@@ -100,6 +100,46 @@ export async function createPaymentIntentStaging(
   };
 }
 
+export async function simulatePaymentSuccess(
+  params: PaymentIntentParamsStaging
+) {
+  console.log("[SIMULATE] Simulating payment success with params:", {
+    locationId: params.locationId,
+    franchiseId: params.franchiseId,
+    itemCount: params.cart.items.length,
+    paymentType: params.paymentType
+  });
+  
+  const response = await fetch(
+    `${API_BASE_URL}/api/services/simulate-payment-success`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(params),
+    }
+  );
+
+  console.log(`[SIMULATE] Payment simulation response status: ${response.status}`);
+
+  if (!response.ok) {
+    const errorText = await response.text();
+    console.error(`[SIMULATE] Payment simulation failed: ${response.status} - ${errorText}`);
+    throw new Error(
+      `Failed to simulate payment: ${response.status} ${errorText}`
+    );
+  }
+
+  const data = await response.json();
+  console.log("[SIMULATE] Payment simulation successful:", {
+    success: data.success,
+    orderId: data.orderId,
+    totalAmount: data.totalAmount,
+    message: data.message
+  });
+  
+  return data;
+}
+
 export async function processPaymentStaging(
   terminalMethods: { [key: string]: Function },
   params: PaymentIntentParamsStaging

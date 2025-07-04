@@ -12,6 +12,7 @@ import {
   fetchConnectionToken,
   processPaymentStaging,
   createPaymentIntentStaging as createPaymentIntentStagingAPI,
+  simulatePaymentSuccess,
 } from "@/app/utils/stripeTerminal";
 
 // The definitive interface for the kiosk's working order (shopping cart).
@@ -268,6 +269,21 @@ export const handlePayment = createAsyncThunk(
   }
 );
 
+export const simulatePaymentSuccessThunk = createAsyncThunk(
+  "sales/simulatePaymentSuccess",
+  async (paymentParams: any, { rejectWithValue }) => {
+    try {
+      console.log("[REDUX] Simulating payment success with params:", paymentParams);
+      const result = await simulatePaymentSuccess(paymentParams);
+      console.log("[REDUX] Payment simulation result:", result);
+      return result;
+    } catch (error: any) {
+      console.error("[REDUX] Payment simulation error:", error);
+      return rejectWithValue(error.message);
+    }
+  }
+);
+
 export const createConnectionToken = createAsyncThunk(
   "sales/createConnectionToken",
   async (locationId: number, { rejectWithValue }) => {
@@ -411,6 +427,15 @@ let salesSlice = createSlice({
         }
       })
       .addCase(handlePayment.rejected, (state) => {
+        state.stripeTerminal.paymentIntentReady = false;
+        state.stripeTerminal.currentPaymentIntent = null;
+      })
+      .addCase(simulatePaymentSuccessThunk.fulfilled, (state) => {
+        // Reset payment state after successful simulation
+        state.stripeTerminal.paymentIntentReady = false;
+        state.stripeTerminal.currentPaymentIntent = null;
+      })
+      .addCase(simulatePaymentSuccessThunk.rejected, (state) => {
         state.stripeTerminal.paymentIntentReady = false;
         state.stripeTerminal.currentPaymentIntent = null;
       })

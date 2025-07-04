@@ -2,10 +2,10 @@ import type { VercelRequest, VercelResponse } from "@vercel/node";
 import {
   calculateCartPriceStaging,
   validatePromoCodeStaging,
-  getStripeAccountIdForLocationStaging,
-  createPaymentIntent,
   supabase, 
   createTemporaryOrderStaging,
+  fetchAndFormatCartStaging,
+  sendConfirmationEmailStaging,
 } from "../../lib";
 
 // Interface for the new cart structure expected by staging
@@ -91,12 +91,6 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     }
 
     try {
-      // Get Stripe account ID for the location
-      const stripeAccountId = await getStripeAccountIdForLocationStaging(
-        supabase,
-        locationId
-      );
-
       // Validate promo code and get promotion data
       const { promotion } = await validatePromoCodeStaging(
         supabase,
@@ -114,7 +108,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         customerInfo
       );
 
-      // Calculate cart total with tax
+      // Calculate cart total with tax for display
       const cartAmount = promoCode
         ? await calculateCartPriceStaging(
             supabase,
@@ -127,34 +121,81 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       const amount = Math.ceil(cartAmount * 1.06);
       console.log("Calculated cart total (in cents, after tax):", amount);
 
-      // Create payment intent
-      const paymentIntent = await createPaymentIntent(
-        amount,
-        orderId,
-        locationId,
-        paymentType,
-        stripeAccountId
+      // SIMULATE PAYMENT SUCCESS - Skip Stripe and process order directly
+      console.log("Simulating payment success for order:", orderId);
+
+      // Call the RPC function to create permanent order from temporary order
+      const { data: rpcResult, error: rpcError } = await supabase.rpc(
+        "create_customer_order_from_temp",
+        {
+          p_temporary_order_id: orderId,
+        }
       );
 
+      if (rpcError) {
+        console.error("RPC function error:", rpcError.message);
+        throw new Error(`Failed to create order via RPC: ${rpcError.message}`);
+      }
+
+      const permanentOrderId = rpcResult.order_id;
+      console.log("Order created successfully via RPC:", permanentOrderId);
+
+      // Send confirmation email if customer info is available
+      if (customerInfo?.email) {
+        try {
+          const emailResult = await sendConfirmationEmailStaging(permanentOrderId);
+          if (emailResult.success) {
+            console.log("Confirmation email sent successfully");
+          } else {
+            console.warn("Email sending failed:", emailResult.error);
+          }
+        } catch (error: any) {
+          console.error("Error sending confirmation email:", error.message);
+        }
+      }
+
+      // Queue receipt printing
+      try {
+        const printResponse = await fetch(`${process.env.VERCEL_URL || 'http://localhost:3000'}/api/services/print-receipt`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            locationId: parseInt(locationId),
+            orderId: permanentOrderId,
+            is_supplier_order: false,
+          }),
+        });
+
+        if (printResponse.ok) {
+          console.log("Receipt print request queued successfully");
+        } else {
+          console.warn("Failed to queue receipt print request");
+        }
+      } catch (error: any) {
+        console.error("Error queuing receipt print:", error.message);
+      }
+
+      // Return simulation success response
       res.json({
-        clientSecret: paymentIntent.client_secret,
-        paymentIntent: {
-          id: paymentIntent.id,
-          amount: paymentIntent.amount,
-          currency: paymentIntent.currency,
-          status: paymentIntent.status,
-        },
+        success: true,
+        orderId: permanentOrderId,
+        temporaryOrderId: orderId,
+        totalAmount: amount,
+        message: "Payment simulated successfully",
+        simulatedPayment: true,
       });
     } catch (err: any) {
-      console.error("Payment intent creation error:", err.message);
+      console.error("Payment simulation error:", err.message);
       return res.status(500).json({
         error: err.message,
       });
     }
   } catch (error: any) {
-    console.error("Payment intent creation error:", error);
+    console.error("Payment simulation error:", error);
     res.status(500).json({
-      error: "Failed to create payment intent",
+      error: "Failed to simulate payment",
       details: error.message,
     });
   }
