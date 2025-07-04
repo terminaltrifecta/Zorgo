@@ -19,9 +19,10 @@ SELECT ii.item_id,
        AVG(iv.contextual_vector)::vector(16) AS contextual_profile,
        AVG(iv.meta_vector)::vector(16)       AS meta_profile,
        NOW()
-FROM   staging.menu_item_ingredients mi
-JOIN   staging.ingredient_vectors iv USING (ingredient_name)
-GROUP  BY mi.item_id
+FROM   staging.item_components        AS ic
+JOIN   staging.component_ingredients  AS ci USING (component_id)
+JOIN   staging.ingredient_vectors     iv ON iv.ingredient_name = ci.ingredient_name
+GROUP  BY ic.item_id
 ON CONFLICT (item_id) DO UPDATE
 SET flavor_vector      = EXCLUDED.flavor_vector,
     bio_profile        = EXCLUDED.bio_profile,
