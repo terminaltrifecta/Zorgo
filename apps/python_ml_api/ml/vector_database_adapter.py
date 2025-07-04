@@ -109,13 +109,7 @@ class VectorDatabaseAdapter:
                     bio_taste,
                     semantic_taste,
                     contextual_taste,
-                    meta_taste,
-                    confidence_score,
-                    total_interactions,
-                    taste_personality,
-                    last_interaction_at,
-                    created_at,
-                    updated_at
+                    meta_taste
                 FROM {self.schema}.user_taste_vectors
                 WHERE user_id = $1
             """
@@ -136,12 +130,12 @@ class VectorDatabaseAdapter:
                         'meta': np.array(row['meta_taste'] or taste_vector[48:64], dtype=np.float32)
                     },
                     'metadata': {
-                        'confidence_score': float(row['confidence_score'] or 0.0),
-                        'total_interactions': int(row['total_interactions'] or 0),
-                        'taste_personality': row['taste_personality'] or 'balanced',
-                        'last_interaction_at': row['last_interaction_at'].isoformat() if row['last_interaction_at'] else None,
-                        'created_at': row['created_at'].isoformat() if row['created_at'] else None,
-                        'updated_at': row['updated_at'].isoformat() if row['updated_at'] else None
+                        'confidence_score': float(row.get('confidence_score', 0.0)),
+                        'total_interactions': int(row.get('total_interactions', 0)),
+                        'taste_personality': row.get('taste_personality', 'balanced'),
+                        'last_interaction_at': row.get('last_interaction_at').isoformat() if row.get('last_interaction_at') else None,
+                        'created_at': row.get('created_at').isoformat() if row.get('created_at') else None,
+                        'updated_at': row.get('updated_at').isoformat() if row.get('updated_at') else None
                     }
                 }
                 

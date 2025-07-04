@@ -87,8 +87,7 @@ class UserLookupService:
                             phone_number,
                             first_name,
                             last_name,
-                            email,
-                            created_at
+                            email
                         FROM {self.db_adapter.schema}.customers
                         WHERE phone_number = $1
                     """
@@ -121,7 +120,7 @@ class UserLookupService:
                     'first_name': customer_row['first_name'],
                     'last_name': customer_row['last_name'],
                     'email': customer_row['email'],
-                    'member_since': customer_row['created_at'].isoformat() if customer_row['created_at'] else None,
+                    'member_since': customer_row.get('created_at').isoformat() if customer_row.get('created_at') else None,
                     'has_taste_vector': vector_data is not None,
                     'vector_confidence': vector_data['metadata']['confidence_score'] if vector_data else 0.0
                 }
