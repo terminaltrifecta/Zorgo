@@ -150,40 +150,47 @@ export default function ZorgoKiosk() {
   );
 
   // --- UI Rendering Functions ---
-  const renderMenuItem = ({ item }: { item: MenuItemData }) => (
-    <TouchableOpacity
-      className="bg-white rounded-xl mb-4 mx-1 border border-gray-200 active:opacity-80 w-[46%]"
-      onPress={() => openItemModal(item)}
-      activeOpacity={0.8}
-    >
-      <View className="aspect-video rounded-t-xl overflow-hidden">
-        <LinearGradient colors={["#A855F7", "#9333EA"]} className="flex-1">
-          <Image
-            source={{
-              uri:
-                item.image && item.image.length > 0
-                  ? item.image[0]
-                  : `https://via.placeholder.com/300x200.png?text=${encodeURIComponent(item.name)}`,
-            }}
-            className="w-full h-full opacity-80"
-            resizeMode="stretch"
-          />
-        </LinearGradient>
-      </View>
-      <View className="p-2 h-[60px] flex flex-col justify-between">
-        <Text
-          className="text-sm font-semibold text-gray-800 flex-shrink mr-2"
-          numberOfLines={2}
-          ellipsizeMode="tail"
-        >
-          {item.name}
-        </Text>
-        <Text className="text-base font-bold text-purple-600 mt-1 self-end">
-          ${item.price.toFixed(2)}
-        </Text>
-      </View>
-    </TouchableOpacity>
-  );
+  const renderMenuItem = ({ item }: { item: MenuItemData }) => {
+    // Get the primary variant (first one) for display
+    const primaryVariant = item.variants[0];
+    const displayPrice = primaryVariant?.price || 0;
+    const displayImage =
+      primaryVariant?.image && primaryVariant.image.length > 0
+        ? primaryVariant.image[0]
+        : `https://via.placeholder.com/300x200.png?text=${encodeURIComponent(item.name)}`;
+
+    return (
+      <TouchableOpacity
+        className="bg-white rounded-xl mb-4 mx-1 border border-gray-200 active:opacity-80 w-[46%]"
+        onPress={() => openItemModal(item)}
+        activeOpacity={0.8}
+      >
+        <View className="aspect-video rounded-t-xl overflow-hidden">
+          <LinearGradient colors={["#A855F7", "#9333EA"]} className="flex-1">
+            <Image
+              source={{
+                uri: displayImage,
+              }}
+              className="w-full h-full opacity-80"
+              resizeMode="stretch"
+            />
+          </LinearGradient>
+        </View>
+        <View className="p-2 h-[60px] flex flex-col justify-between">
+          <Text
+            className="text-sm font-semibold text-gray-800 flex-shrink mr-2"
+            numberOfLines={2}
+            ellipsizeMode="tail"
+          >
+            {item.name}
+          </Text>
+          <Text className="text-base font-bold text-purple-600 mt-1 self-end">
+            ${displayPrice.toFixed(2)}
+          </Text>
+        </View>
+      </TouchableOpacity>
+    );
+  };
 
   const renderCategorySection = (category: CategoryData) => {
     const categoryItems = filteredMenuItems.filter(
@@ -213,7 +220,7 @@ export default function ZorgoKiosk() {
           <FlatList
             data={categoryItems}
             renderItem={renderMenuItem}
-            keyExtractor={(item) => item.item_id!.toString()}
+            keyExtractor={(item) => item.base_item_id.toString()}
             numColumns={2}
             scrollEnabled={false}
             columnWrapperStyle={{ justifyContent: "space-between" }}

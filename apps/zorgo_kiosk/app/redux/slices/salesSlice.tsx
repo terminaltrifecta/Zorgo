@@ -14,8 +14,7 @@ import {
   MenuItemData,
   Modification,
   CustomerData,
-  CustomerDataStaging,
-  CartItemDataStaging,
+  CartItemData,
 } from "../../interfaces";
 import { Platform, PermissionsAndroid, Alert, Linking } from "react-native";
 import {
@@ -25,17 +24,17 @@ import {
   createPaymentIntentStaging as createPaymentIntentStagingAPI,
 } from "@/app/utils/stripeTerminal";
 import { createPaymentParamsFromOrder } from "@/app/utils/asyncUtils";
-import { 
-  orderedItemsToCartDataStaging, 
-  createCustomerInfoForStaging 
+import {
+  orderedItemsToCartDataStaging,
+  createCustomerInfoForStaging,
 } from "@/app/utils/stagingTransformations";
 
 // Simplified Order interface for kiosk's working order (cart)
 interface KioskOrder {
   items: OrderedItem[];
-  customer: CustomerDataStaging;
+  customer: CustomerData;
   // Add staging cart support
-  stagingItems?: CartItemDataStaging[];
+  stagingItems?: CartItemData[];
   useStaging?: boolean; // Flag to indicate which cart format to use
 }
 
@@ -98,7 +97,7 @@ export const selectCustomizationTotal = createSelector(
   (customization, allModifications) => {
     if (!customization || !customization.menuItem) return 0;
 
-    const basePrice = customization.menuItem.price;
+    const basePrice = customization.menuItem.variants[0]?.price || 0;
     const modsPrice = customization.selectedModIds.reduce((sum, modId) => {
       const mod = allModifications.find((m) => m.modification_id === modId);
       return sum + (mod?.price || 0) / 100;
@@ -138,7 +137,8 @@ export const selectStagingCartTotalPrice = createSelector(
     return items.reduce((total, item) => {
       const itemBasePrice = item.base_price / 100; // Convert cents to dollars
       const componentsPrice = item.components.reduce(
-        (sum: number, component: any) => sum + (component.price / 100) * component.quantity,
+        (sum: number, component: any) =>
+          sum + (component.price / 100) * component.quantity,
         0
       );
       return total + (itemBasePrice + componentsPrice) * item.quantity;
@@ -206,29 +206,33 @@ export const sendOrder = createAsyncThunk(
 );
 
 export const createPaymentIntentStaging = createAsyncThunk(
-  "sales/createPaymentIntentStaging", 
+  "sales/createPaymentIntentStaging",
   async (_, { dispatch, rejectWithValue, getState }) => {
     try {
       const state = getState() as RootState;
       const selectedLocation = state.restaurant.SelectedLocation;
-      
+
       if (!selectedLocation?.location_id) {
         throw new Error("No location selected");
       }
 
       // Convert cart to staging format
-      const cartStaging = orderedItemsToCartDataStaging(state.sales.workingOrder.items);
-      
+      const cartStaging = orderedItemsToCartDataStaging(
+        state.sales.workingOrder.items
+      );
+
       // Convert customer info to staging format
-      const customerInfo = createCustomerInfoForStaging(state.sales.workingOrder.customer);
-      
+      const customerInfo = createCustomerInfoForStaging(
+        state.sales.workingOrder.customer
+      );
+
       const params = {
         cart: cartStaging,
         time: Date.now(),
         locationId: selectedLocation.location_id.toString(),
         franchiseId: selectedLocation.franchise_id || 1, // Default to 1 if not set
         paymentType: "POS",
-        customerInfo
+        customerInfo,
       };
 
       const paymentIntentData = await createPaymentIntentStagingAPI(params);
@@ -591,7 +595,7 @@ export const lookupCustomerByPhone = createAsyncThunk(
             phone_number: String(data.phone_number), // Ensure phone number is always a string
             email: data.email,
             points: data.points,
-          } as CustomerDataStaging,
+          } as CustomerData,
         };
       } else {
         // Customer not found
@@ -711,10 +715,10 @@ let salesSlice = createSlice({
           cust.mode === "edit" && cust.editingOrderedItemId
             ? cust.editingOrderedItemId
             : nextOrderedItemId++,
-        item_id: cust.menuItem.item_id!,
+        base_item_id: cust.menuItem.base_item_id,
         name: cust.menuItem.name,
-        price: cust.menuItem.price, // Base price, actual price calculated with mods
-        image: cust.menuItem.image, // Added image from menuItem
+        price: cust.menuItem.variants[0]?.price || 0, // Base price from first variant
+        image: cust.menuItem.variants[0]?.image, // Image from first variant
         quantity: cust.quantity,
         comments: cust.comments,
         modifications: resolvedModifications,
@@ -765,7 +769,7 @@ let salesSlice = createSlice({
     // New staging cart reducers
     addStagingItemToOrder: (
       state,
-      action: PayloadAction<CartItemDataStaging>
+      action: PayloadAction<CartItemData>
     ) => {
       const newItem = {
         ...action.payload,
@@ -779,10 +783,7 @@ let salesSlice = createSlice({
     },
 
     // New action to directly save a rule-based cart item
-    saveRuleBasedCartItem: (
-      state,
-      action: PayloadAction<CartItemDataStaging>
-    ) => {
+    saveRuleBasedCartItem: (state, action: PayloadAction<CartItemData>) => {
       const newItem = {
         ...action.payload,
         stagingOrderItemId: Date.now() + Math.random(),
@@ -798,9 +799,9 @@ let salesSlice = createSlice({
       state,
       action: PayloadAction<number> // stagingOrderItemId
     ) => {
-      state.workingOrder.stagingItems = (state.workingOrder.stagingItems || []).filter(
-        (item: any) => item.stagingOrderItemId !== action.payload
-      );
+      state.workingOrder.stagingItems = (
+        state.workingOrder.stagingItems || []
+      ).filter((item: any) => item.stagingOrderItemId !== action.payload);
     },
 
     updateStagingItemQuantity: (
@@ -814,7 +815,9 @@ let salesSlice = createSlice({
       if (item) {
         if (quantity <= 0) {
           // Remove item if quantity is 0 or negative
-          state.workingOrder.stagingItems = (state.workingOrder.stagingItems || []).filter(
+          state.workingOrder.stagingItems = (
+            state.workingOrder.stagingItems || []
+          ).filter(
             (item: any) => item.stagingOrderItemId !== stagingOrderItemId
           );
         } else {
@@ -837,10 +840,7 @@ let salesSlice = createSlice({
       state.workingOrder.customer.phone_number = action.payload;
     },
 
-    setCustomerInfo: (
-      state,
-      action: PayloadAction<CustomerDataStaging>
-    ) => {
+    setCustomerInfo: (state, action: PayloadAction<CustomerData>) => {
       state.workingOrder.customer = action.payload;
     },
 

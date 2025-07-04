@@ -1,12 +1,10 @@
 import type { 
   OrderedItem, 
-  CartItemDataStaging, 
+  CartItemData, 
   ComponentSelection,
   MenuItemData,
-  MenuItemDataStaging,
   CustomerData,
-  CustomerDataStaging,
-  CartDataStaging
+  CartData
 } from "../interfaces";
 
 /**
@@ -23,11 +21,11 @@ export const centsToDollars = (cents: number): number => {
 };
 
 /**
- * Convert an old OrderedItem to new CartItemDataStaging format
+ * Convert an old OrderedItem to new CartItemData format
  */
 export const orderItemToCartItemStaging = (
   orderedItem: OrderedItem
-): CartItemDataStaging => {
+): CartItemData => {
   // Convert modifications to components
   const components: ComponentSelection[] = orderedItem.modifications.map(mod => ({
     component_id: mod.modification_id,
@@ -37,7 +35,7 @@ export const orderItemToCartItemStaging = (
   }));
 
   return {
-    item_id: orderedItem.item_id,
+    base_item_id: orderedItem.base_item_id,
     item_name: orderedItem.name,
     quantity: orderedItem.quantity,
     base_price: dollarsTocents(orderedItem.price),
@@ -47,70 +45,24 @@ export const orderItemToCartItemStaging = (
 };
 
 /**
- * Convert an array of OrderedItems to CartDataStaging format
+ * Convert an array of OrderedItems to CartData format
  */
 export const orderedItemsToCartDataStaging = (
   orderedItems: OrderedItem[]
-): CartDataStaging => {
+): CartData => {
   return {
     items: orderedItems.map(orderItemToCartItemStaging)
   };
 };
 
-/**
- * Convert old MenuItemData to new MenuItemDataStaging format
- */
-export const menuItemToStaging = (
-  menuItem: MenuItemData
-): MenuItemDataStaging => {
-  return {
-    item_id: menuItem.item_id,
-    franchise_id: menuItem.franchise_id,
-    name: menuItem.name,
-    base_price: dollarsTocents(menuItem.price),
-    item_status_id: menuItem.item_status_id,
-    category_id: menuItem.category_id,
-    image: menuItem.image,
-    available_components: [] // Will be populated from components API
-  };
-};
+// Note: MenuItemData transformation no longer needed as we use the staging format directly
 
-/**
- * Convert old CustomerData to new CustomerDataStaging format
- */
-export const customerToStaging = (
-  customer: CustomerData
-): CustomerDataStaging => {
-  return {
-    customer_id: customer.customer_id,
-    first_name: customer.first_name,
-    last_name: customer.last_name,
-    phone_number: customer.phone_number,
-    email: customer.email,
-    points: customer.points
-  };
-};
-
-/**
- * Convert new CustomerDataStaging to old CustomerData format
- */
-export const customerFromStaging = (
-  customer: CustomerDataStaging
-): CustomerData => {
-  return {
-    customer_id: customer.customer_id,
-    first_name: customer.first_name || "",
-    last_name: customer.last_name || "",
-    phone_number: customer.phone_number,
-    email: customer.email,
-    points: customer.points
-  };
-};
+// Note: Customer data transformation no longer needed as both formats use the same interface
 
 /**
  * Calculate total price for a staging cart item including components
  */
-export const calculateCartItemTotal = (cartItem: CartItemDataStaging): number => {
+export const calculateCartItemTotal = (cartItem: CartItemData): number => {
   const baseTotal = cartItem.base_price * cartItem.quantity;
   const componentsTotal = cartItem.components.reduce((sum, component) => {
     return sum + (component.price * component.quantity);
@@ -121,7 +73,7 @@ export const calculateCartItemTotal = (cartItem: CartItemDataStaging): number =>
 /**
  * Calculate total price for entire cart in cents
  */
-export const calculateCartTotal = (cart: CartDataStaging): number => {
+export const calculateCartTotal = (cart: CartData): number => {
   return cart.items.reduce((total, item) => {
     return total + calculateCartItemTotal(item);
   }, 0);
@@ -139,7 +91,7 @@ export const formatPhoneForStaging = (phone: string): string => {
  * Create customer info object for staging API
  */
 export const createCustomerInfoForStaging = (
-  customer: CustomerDataStaging
+  customer: CustomerData
 ): {
   firstName?: string;
   lastName?: string;
@@ -157,9 +109,9 @@ export const createCustomerInfoForStaging = (
 /**
  * Validate that a cart item has all required staging fields
  */
-export const validateCartItemStaging = (item: CartItemDataStaging): boolean => {
+export const validateCartItemStaging = (item: CartItemData): boolean => {
   return !!(
-    item.item_id &&
+    item.base_item_id &&
     item.item_name &&
     item.quantity > 0 &&
     item.base_price >= 0 &&
@@ -170,7 +122,7 @@ export const validateCartItemStaging = (item: CartItemDataStaging): boolean => {
 /**
  * Validate that a cart has all required staging fields
  */
-export const validateCartStaging = (cart: CartDataStaging): boolean => {
+export const validateCartStaging = (cart: CartData): boolean => {
   return !!(
     cart.items &&
     Array.isArray(cart.items) &&

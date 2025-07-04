@@ -9,7 +9,10 @@ import {
 } from "../../interfaces";
 import { RootState } from "../store";
 import { supabase } from "@/app/supabase/supabase";
-import { defaultStagingMenuService, StagingMenuService } from "../../services/stagingMenuService";
+import {
+  fetchCompleteMenuItems as fetchStagingMenuItems,
+  fetchComponents as fetchStagingComponents,
+} from "../../services/stagingMenuService";
 
 interface RestaurantState {
   MenuItems: MenuItemData[];
@@ -48,16 +51,11 @@ export const fetchMenuItems = createAsyncThunk(
   "restaurant/fetchMenuItems",
   async (franchiseId: number, { rejectWithValue }) => {
     try {
-      // Create staging menu service instance for this franchise
-      const stagingMenuService = new StagingMenuService(franchiseId);
-      const stagingMenuItems = await stagingMenuService.fetchCompleteMenuItems();
+      // Fetch complete menu items directly from staging schema
+      const stagingMenuItems = await fetchStagingMenuItems(franchiseId);
 
-      // Convert to legacy format for backward compatibility
-      const legacyMenuItems = stagingMenuItems.map(item => 
-        StagingMenuService.toLegacyMenuItemData(item)
-      );
-      
-      return legacyMenuItems as MenuItemData[];
+      // Return staging data directly - no legacy conversion needed
+      return stagingMenuItems as MenuItemData[];
     } catch (err: any) {
       console.error("Error fetching staging menu items:", err);
       return rejectWithValue(err.message);
@@ -127,7 +125,10 @@ export const fetchModifications = createAsyncThunk(
   "restaurant/fetchModifications",
   async (_, { rejectWithValue }) => {
     try {
-      const { data, error } = await supabase.schema("staging").from("modifications").select("*");
+      const { data, error } = await supabase
+        .schema("staging")
+        .from("modifications")
+        .select("*");
       // Optionally, filter modifications by KIOSK_FRANCHISE_ID if modifications are franchise-specific
       // This depends on your database schema for modifications.
       // Example: .eq("franchise_id", KIOSK_FRANCHISE_ID)
@@ -143,9 +144,8 @@ export const fetchComponents = createAsyncThunk(
   "restaurant/fetchComponents",
   async (franchiseId: number, { rejectWithValue }) => {
     try {
-      // Create staging menu service instance for this franchise
-      const stagingMenuService = new StagingMenuService(franchiseId);
-      const components = await stagingMenuService.fetchComponents();
+      // Fetch components directly from staging schema
+      const components = await fetchStagingComponents(franchiseId);
       return components;
     } catch (err: any) {
       console.error("Error fetching staging components:", err);
@@ -216,15 +216,77 @@ export const deleteModification = createAsyncThunk(
 export const fetchCategories = createAsyncThunk(
   "restaurant/fetchCategories",
   async (franchiseId: number, { rejectWithValue }) => {
+    console.log(
+      `\n📂 [fetchCategories] Starting category fetch for franchise ${franchiseId}`
+    );
+    const startTime = Date.now();
+
     try {
+      console.log(`📋 [fetchCategories] Querying staging.categories...`);
+      console.log(`   Parameters: { franchise_id: ${franchiseId} }`);
+      console.log(`   Schema: staging`);
+      console.log(`   Table: categories`);
+
       const { data, error } = await supabase
         .schema("staging")
         .from("categories")
         .select("*")
         .eq("franchise_id", franchiseId);
-      if (error) throw error;
+
+      if (error) {
+        console.error(`❌ [fetchCategories] Database query failed:`, error);
+        console.error(`   Error code: ${error.code}`);
+        console.error(`   Error message: ${error.message}`);
+        console.error(`   Error details: ${error.details}`);
+        console.error(`   Error hint: ${error.hint}`);
+        throw error;
+      }
+
+      const endTime = Date.now();
+      const duration = endTime - startTime;
+
+      console.log(
+        `✅ [fetchCategories] Categories fetched successfully in ${duration}ms:`
+      );
+      console.log(`   Count: ${data?.length || 0}`);
+      console.log(`   Raw data:`, data);
+
+      if (data && data.length > 0) {
+        console.log(
+          `   Categories summary:`,
+          data.map((cat) => ({
+            id: cat.category_id,
+            name: cat.name,
+            franchise_id: cat.franchise_id,
+          }))
+        );
+      } else {
+        console.warn(
+          `⚠️  [fetchCategories] No categories found for franchise ${franchiseId}`
+        );
+        console.warn(`   This could indicate:`);
+        console.warn(
+          `   - No categories exist in staging.categories for franchise_id=${franchiseId}`
+        );
+        console.warn(`   - Database permissions issue`);
+        console.warn(`   - Wrong table/schema being queried`);
+      }
+
       return data as CategoryData[];
     } catch (err: any) {
+      const endTime = Date.now();
+      const duration = endTime - startTime;
+
+      console.error(`\n💥 [fetchCategories] FAILED after ${duration}ms`);
+      console.error(`   Franchise ID: ${franchiseId}`);
+      console.error(`   Error details:`, {
+        message: err.message,
+        code: err.code,
+        details: err.details,
+        hint: err.hint,
+        stack: err.stack,
+      });
+
       return rejectWithValue(err.message);
     }
   }
@@ -389,13 +451,13 @@ const restaurantSlice = createSlice({
       })
       .addCase(updateMenuItem.fulfilled, (state, action) => {
         const idx = state.MenuItems.findIndex(
-          (i: any) => i.item_id === action.payload.item_id
+          (i: any) => i.base_item_id === action.payload.base_item_id
         );
         if (idx !== -1) state.MenuItems[idx] = action.payload;
       })
       .addCase(deleteMenuItem.fulfilled, (state, action) => {
         state.MenuItems = state.MenuItems.filter(
-          (i: any) => i.item_id !== action.payload
+          (i: any) => i.base_item_id !== action.payload
         );
       })
       // Modifications

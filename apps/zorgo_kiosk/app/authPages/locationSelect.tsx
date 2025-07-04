@@ -16,6 +16,7 @@ import {
   fetchMenuItems,
   fetchComponents,
 } from "../redux/slices/restaurantSlice";
+import { testCategoriesAccess } from "../services/stagingMenuService";
 import { setFranchiseId } from "../redux/slices/sessionSlice";
 import {
   enableInterfacesThunk,
@@ -75,14 +76,22 @@ const LocationSelectScreen = () => {
         console.log("LocationSelect: Items fetch result:", itemsResult);
         console.log("LocationSelect: Components fetch result:", componentsResult);
         
+        // Test direct categories access for debugging
+        try {
+          console.log("LocationSelect: Testing direct categories access...");
+          await testCategoriesAccess(location.franchise_id);
+        } catch (error) {
+          console.error("LocationSelect: Categories test failed:", error);
+        }
+        
         // Check if all fetches were successful
         if (categoriesResult.type.endsWith('fulfilled') && 
             itemsResult.type.endsWith('fulfilled') && 
             componentsResult.type.endsWith('fulfilled')) {
           console.log("LocationSelect: All menu data fetched successfully");
-          console.log("LocationSelect: Categories count:", categoriesResult.payload?.length || 0);
-          console.log("LocationSelect: Items count:", itemsResult.payload?.length || 0);
-          console.log("LocationSelect: Components count:", componentsResult.payload?.length || 0);
+          console.log("LocationSelect: Categories count:", Array.isArray(categoriesResult.payload) ? categoriesResult.payload.length : 0);
+          console.log("LocationSelect: Items count:", Array.isArray(itemsResult.payload) ? itemsResult.payload.length : 0);
+          console.log("LocationSelect: Components count:", Array.isArray(componentsResult.payload) ? componentsResult.payload.length : 0);
         } else {
           console.error("LocationSelect: One or more menu data fetches failed");
           console.error("LocationSelect: Categories:", categoriesResult.type);

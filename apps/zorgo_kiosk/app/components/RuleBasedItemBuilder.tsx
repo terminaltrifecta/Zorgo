@@ -7,15 +7,15 @@ import {
   Alert,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { StagingMenuService, StagingMenuItemComplete, StagingItemRule } from "../services/stagingMenuService";
-import { CartItemDataStaging, ComponentSelection } from "../interfaces";
+import { hasCustomizationRules } from "../services/stagingMenuService";
+import { CartItemData, ComponentSelection, MenuItemData } from "../interfaces";
 
 interface RuleBasedItemBuilderProps {
-  menuItem: any; // Legacy menu item with staging data
+  menuItem: MenuItemData;
   initialQuantity?: number;
   initialComments?: string;
   initialComponents?: ComponentSelection[];
-  onItemBuilt: (cartItem: CartItemDataStaging) => void;
+  onItemBuilt: (cartItem: CartItemData) => void;
   onCancel: () => void;
 }
 
@@ -42,10 +42,9 @@ export default function RuleBasedItemBuilder({
   const [ruleStates, setRuleStates] = useState<Map<number, RuleState>>(new Map());
   const [totalPrice, setTotalPrice] = useState(0);
 
-  // Check if this item has staging data and rules
-  const hasRules = StagingMenuService.hasCustomizationRules(menuItem);
-  const stagingData: StagingMenuItemComplete | null = hasRules ? menuItem._stagingData : null;
-  const rules = stagingData?.rules || [];
+  // Check if this item has rules and get them
+  const hasRules = hasCustomizationRules(menuItem);
+  const rules = menuItem.rules || [];
 
   // Initialize rule states
   useEffect(() => {
@@ -87,7 +86,8 @@ export default function RuleBasedItemBuilder({
   }, [ruleStates, quantity, menuItem]);
 
   const calculateTotalPrice = () => {
-    const basePrice = menuItem.price || 0;
+    // Use the first variant's price as the base price
+    const basePrice = menuItem.variants[0]?.price || 0;
     let componentPrice = 0;
 
     ruleStates.forEach(ruleState => {
@@ -96,7 +96,7 @@ export default function RuleBasedItemBuilder({
       });
     });
 
-    // Convert dollars to cents for staging compatibility
+    // Convert to cents for cart compatibility
     const totalInCents = Math.round((basePrice + componentPrice / 100) * 100);
     setTotalPrice(totalInCents * quantity);
   };
@@ -223,12 +223,12 @@ export default function RuleBasedItemBuilder({
       });
     });
 
-    // Build the cart item in staging format
-    const cartItem: CartItemDataStaging = {
-      item_id: menuItem.item_id,
+    // Build the cart item
+    const cartItem: CartItemData = {
+      base_item_id: menuItem.base_item_id,
       item_name: menuItem.name,
       quantity: quantity,
-      base_price: Math.round((menuItem.price || 0) * 100), // Convert to cents
+      base_price: Math.round((menuItem.variants[0]?.price || 0) * 100), // Convert to cents
       comments: comments.trim() || undefined,
       components: allComponents,
     };
@@ -238,11 +238,11 @@ export default function RuleBasedItemBuilder({
 
   // Simple item without rules - just quantity and comments
   if (!hasRules || rules.length === 0) {
-    const simpleCartItem: CartItemDataStaging = {
-      item_id: menuItem.item_id,
+    const simpleCartItem: CartItemData = {
+      base_item_id: menuItem.base_item_id,
       item_name: menuItem.name,
       quantity: quantity,
-      base_price: Math.round((menuItem.price || 0) * 100),
+      base_price: Math.round((menuItem.variants[0]?.price || 0) * 100),
       comments: comments.trim() || undefined,
       components: [],
     };
@@ -253,7 +253,7 @@ export default function RuleBasedItemBuilder({
           {menuItem.name}
         </Text>
         <Text className="text-xl text-purple-600 font-semibold mb-6">
-          ${(menuItem.price || 0).toFixed(2)}
+          ${(menuItem.variants[0]?.price || 0).toFixed(2)}
         </Text>
 
         {/* Quantity selector */}
@@ -291,7 +291,7 @@ export default function RuleBasedItemBuilder({
             onPress={() => onItemBuilt(simpleCartItem)}
           >
             <Text className="text-lg font-semibold text-white">
-              Add to Cart - ${((menuItem.price || 0) * quantity).toFixed(2)}
+              Add to Cart - ${((menuItem.variants[0]?.price || 0) * quantity).toFixed(2)}
             </Text>
           </TouchableOpacity>
         </View>

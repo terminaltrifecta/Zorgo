@@ -73,15 +73,22 @@ export default function CheckoutPage() {
 
   // New handlers for edit/delete functionality
   const handleEditItem = (item: OrderedItem) => {
-    // Create a minimal menu item data structure for editing
+    // Create a minimal menu item data structure for editing (staging schema format)
     const menuItem = {
-      item_id: item.item_id,
-      name: item.name,
-      price: item.price,
-      image: item.image,
-      category_id: item.category_id,
+      base_item_id: item.base_item_id,
       franchise_id: 1, // Default value
-      item_status_id: 1, // Default value
+      name: item.name,
+      category_id: item.category_id,
+      status_id: 1, // Default value
+      variants: [{
+        item_id: item.base_item_id, // Use base_item_id as fallback
+        base_item_id: item.base_item_id,
+        name: item.name,
+        price: item.price,
+        status_id: 1,
+        image: item.image,
+      }],
+      rules: [], // No rules for editing existing items
     };
 
     dispatch(
