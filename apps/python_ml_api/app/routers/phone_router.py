@@ -7,7 +7,7 @@ identifies a user in the DB.
 from typing import List, Optional, Dict
 from datetime import datetime
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Body
 from pydantic import BaseModel, Field
 import logging
 import json
@@ -41,6 +41,9 @@ class PhoneRecommendationRequest(BaseModel):
     context: Optional[PhoneContextModel] = None
     exclude_items: Optional[List[int]] = []
     top_k: Optional[int] = Field(10, ge=1, le=50)
+
+class PhoneNumberRequest(BaseModel):
+    phone_number: str
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -94,10 +97,9 @@ async def get_recommendations(req: PhoneRecommendationRequest):
 # NEW ENDPOINT: get-or-create-user
 # ---------------------------------------------------------------------------
 @router.post("/get-or-create-user", summary="Get or create user by phone number")
-async def get_or_create_user(phone_number: str):
+async def get_or_create_user(payload: PhoneNumberRequest):
     """Return a canonical user_id for the phone number, creating user + default vector if needed."""
-    info = await get_user_id(phone_number)  # This already creates if needed
-    # get_user_id returns the user_id string only; we need full info from user_lookup
+    phone_number = payload.phone_number
     try:
         details = await user_lookup.get_or_create_user(phone_number)
         return details
