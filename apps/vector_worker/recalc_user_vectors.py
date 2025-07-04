@@ -11,17 +11,22 @@ logging.basicConfig(level=logging.INFO,
 
 REFRESH_SQL = """
 WITH liked AS (
-  SELECT user_id, item_id
-  FROM   staging.user_item_interactions
-  WHERE  direction = 'like'
+  SELECT umi.user_id, umi.item_id
+  FROM   staging.user_ml_interactions AS umi
+  WHERE  umi.liked = TRUE
+),
+agg AS (
+  SELECT
+    utv.customer_id    AS customer_id,
+    AVG(iv.flavor_vector)::vector(64) AS taste_vec
+  FROM liked l
+  JOIN staging.user_taste_vectors utv ON utv.user_id = l.user_id
+  JOIN staging.item_flavor_vectors  iv ON iv.item_id = l.item_id
+  GROUP BY utv.customer_id
 )
 INSERT INTO staging.user_taste_vectors (customer_id, taste_vector, updated_at)
-SELECT l.user_id,
-       AVG(iv.flavor_vector)::vector(64) AS taste_vec,
-       NOW()
-FROM   liked l
-JOIN   staging.item_flavor_vectors iv USING (item_id)
-GROUP  BY l.user_id
+SELECT customer_id, taste_vec, NOW()
+FROM   agg
 ON CONFLICT (customer_id) DO UPDATE
 SET taste_vector = EXCLUDED.taste_vector,
     updated_at  = NOW();
