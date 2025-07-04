@@ -76,7 +76,9 @@ class VectorDatabaseAdapter:
 
         for attempt in range(1, retries + 1):
             try:
-                self.pg_connection = await asyncpg.connect(self.db_url)
+                # Disable prepared-statement cache because PgBouncer in transaction mode
+                # does not support them. statement_cache_size=0 turns it off.
+                self.pg_connection = await asyncpg.connect(self.db_url, statement_cache_size=0)
                 logger.info("✅ Direct PostgreSQL connection established on attempt %s", attempt)
                 return True
             except Exception as e:
