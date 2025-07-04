@@ -12,6 +12,7 @@ from datetime import datetime
 import numpy as np
 import asyncpg
 from supabase import create_client, Client
+import re
 
 # Configure logging
 logging.basicConfig(level=logging.INFO)
@@ -96,32 +97,34 @@ class VectorDatabaseAdapter:
     # USER VECTOR OPERATIONS
     # ==========================================
     
-    async def get_user_taste_vector(self, user_id: str) -> Optional[Dict]:
+    async def get_user_taste_vector(self, customer_id: int) -> Optional[Dict]:
         """Get user's 64-dimensional taste vector from database"""
+        # customer_id is now integer primary key; no format validation needed
+
         try:
             if not self.pg_connection:
                 await self.connect()
             
             query = f"""
                 SELECT 
-                    user_id,
+                    customer_id,
                     taste_vector,
                     bio_taste,
                     semantic_taste,
                     contextual_taste,
                     meta_taste
                 FROM {self.schema}.user_taste_vectors
-                WHERE user_id = $1
+                WHERE customer_id = $1
             """
             
-            row = await self.pg_connection.fetchrow(query, user_id)
+            row = await self.pg_connection.fetchrow(query, customer_id)
             
             if row:
                 # Convert pgvector to numpy array
                 taste_vector = np.array(row['taste_vector'], dtype=np.float32)
                 
                 result = {
-                    'user_id': row['user_id'],
+                    'customer_id': customer_id,
                     'taste_vector': taste_vector,
                     'segments': {
                         'bio': np.array(row['bio_taste'] or taste_vector[0:16], dtype=np.float32),
@@ -139,17 +142,17 @@ class VectorDatabaseAdapter:
                     }
                 }
                 
-                logger.info(f"📊 Retrieved 64D vector for user {user_id} (confidence: {result['metadata']['confidence_score']:.2f})")
+                logger.info(f"📊 Retrieved 64D vector for customer {customer_id} (confidence: {result['metadata']['confidence_score']:.2f})")
                 return result
             
-            logger.info(f"📊 No vector found for user {user_id}")
+            logger.info(f"📊 No vector found for customer {customer_id}")
             return None
             
         except Exception as e:
             logger.error(f"Error getting user vector: {e}")
             return None
     
-    async def update_user_profile_from_interaction(self, user_id: str, item_id: int, interaction_type: str) -> Optional[int]:
+    async def update_user_profile_from_interaction(self, customer_id: int, item_id: int, interaction_type: str) -> Optional[int]:
         """
         Records a user interaction and triggers the taste cloud update logic in the database.
         This is the primary method for updating a user's taste profile.
@@ -168,21 +171,21 @@ class VectorDatabaseAdapter:
                 SELECT {self.schema}.update_user_vector_from_interaction($1, $2, $3);
             """
             
-            affected_cloud_id = await self.pg_connection.fetchval(query, user_id, item_id, interaction_type)
+            affected_cloud_id = await self.pg_connection.fetchval(query, customer_id, item_id, interaction_type)
 
             if affected_cloud_id:
-                logger.info(f"✅ User {user_id} profile updated by item {item_id}. Affected cloud: {affected_cloud_id}.")
+                logger.info(f"✅ Customer {customer_id} profile updated by item {item_id}. Affected cloud: {affected_cloud_id}.")
                 return affected_cloud_id
             else:
-                logger.warning(f"⚠️ User profile update for {user_id} with item {item_id} did not affect any cloud.")
+                logger.warning(f"⚠️ Customer profile update for {customer_id} with item {item_id} did not affect any cloud.")
                 return None
             
         except Exception as e:
-            logger.error(f"❌ Database error updating user profile for {user_id}: {e}")
+            logger.error(f"❌ Database error updating customer profile for {customer_id}: {e}")
             # Consider more specific error handling here
             raise e
     
-    async def save_user_taste_vector(self, user_id: str, taste_vector: np.ndarray, 
+    async def save_user_taste_vector(self, customer_id: int, taste_vector: np.ndarray, 
                                    confidence_score: float = 0.0, metadata: Dict = None) -> bool:
         """DEPRECATED: This method interacts with the old single-vector user profile table."""
         logger.warning("DEPRECATED: save_user_taste_vector is called. Use taste clouds instead.")
@@ -202,7 +205,7 @@ class VectorDatabaseAdapter:
     # DATA ACCESS & INTERACTIONS
     # ==========================================
     
-    async def record_interaction(self, user_id: str, item_id: int, interaction_type: str,
+    async def record_interaction(self, customer_id: int, item_id: int, interaction_type: str,
                                quantity: int = 1, context: str = None) -> bool:
         """
         DEPRECATED. Use update_user_profile_from_interaction, which also records the interaction.
@@ -287,7 +290,7 @@ class VectorDatabaseAdapter:
     # USER STATISTICS
     # ==========================================
     
-    async def get_user_stats(self, user_id: str) -> Dict:
+    async def get_user_stats(self, customer_id: int) -> Dict:
         """Get comprehensive user statistics, including cloud info."""
         try:
             if not self.pg_connection:
@@ -302,18 +305,18 @@ class VectorDatabaseAdapter:
                     last_interaction_at,
                     created_at
                 FROM {self.schema}.user_taste_vectors
-                WHERE user_id = $1
+                WHERE customer_id = $1
             """
-            stats_row = await self.pg_connection.fetchrow(stats_query, user_id)
+            stats_row = await self.pg_connection.fetchrow(stats_query, customer_id)
             
             # New: cloud count and most-active cloud
             cloud_query = f"""
                 SELECT cloud_id, interaction_ct
                 FROM {self.schema}.user_taste_clouds
-                WHERE user_id = $1
+                WHERE customer_id = $1
                 ORDER BY interaction_ct DESC
             """
-            cloud_rows = await self.pg_connection.fetch(cloud_query, user_id)
+            cloud_rows = await self.pg_connection.fetch(cloud_query, customer_id)
             cloud_count = len(cloud_rows)
             top_cloud_id = cloud_rows[0]["cloud_id"] if cloud_rows else None
 
@@ -324,14 +327,14 @@ class VectorDatabaseAdapter:
                     COUNT(*) as count,
                     MAX(interaction_timestamp) as last_interaction
                 FROM {self.schema}.user_interactions
-                WHERE user_id = $1
+                WHERE customer_id = $1
                 GROUP BY interaction_type
                 ORDER BY count DESC
             """
-            interaction_rows = await self.pg_connection.fetch(interactions_query, user_id)
+            interaction_rows = await self.pg_connection.fetch(interactions_query, customer_id)
 
             base_stats = {
-                'user_id': user_id,
+                'customer_id': customer_id,
                 'cloud_count': cloud_count,
                 'top_cloud_id': top_cloud_id,
                 'interaction_breakdown': {row['interaction_type']: {
@@ -421,7 +424,7 @@ class VectorDatabaseAdapter:
     # CLOUD SUPPORT (multi-profile taste clusters)
     # ==========================================
 
-    async def list_taste_clouds(self, user_id: str) -> List[Dict]:
+    async def list_taste_clouds(self, customer_id: int) -> List[Dict]:
         """Return all taste-cloud centroids and metadata for a user."""
         try:
             if not self.pg_connection:
@@ -430,10 +433,10 @@ class VectorDatabaseAdapter:
             query = f"""
                 SELECT cloud_id, centroid, interaction_ct, label, created_at, updated_at
                 FROM {self.schema}.user_taste_clouds
-                WHERE user_id = $1
+                WHERE customer_id = $1
                 ORDER BY created_at
             """
-            rows = await self.pg_connection.fetch(query, user_id)
+            rows = await self.pg_connection.fetch(query, customer_id)
             return [
                 {
                     "cloud_id": r["cloud_id"],

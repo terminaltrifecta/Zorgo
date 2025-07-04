@@ -111,7 +111,7 @@ class UserLookupService:
 
             if customer_row:
                 # Customer exists - check if they have a vector
-                vector_data = await self.db_adapter.get_user_taste_vector(user_id)
+                vector_data = await self.db_adapter.get_user_taste_vector(customer_row['customer_id'])
                 
                 result = {
                     'user_id': user_id,
