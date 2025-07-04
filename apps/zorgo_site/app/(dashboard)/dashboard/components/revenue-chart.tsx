@@ -10,22 +10,15 @@ import {
   ChartTooltip,
   ChartTooltipContent,
 } from "@/components/ui/chart";
-import {
-  Area,
-  AreaChart,
-  CartesianGrid,
-  XAxis,
-  YAxis,
-} from "recharts";
+import { Area, AreaChart, CartesianGrid, XAxis, YAxis } from "recharts";
 import useDashboardStore from "@/stores/dashboard-store";
-import { chartConfig } from "@/components/dashboard/config";
-
+import { chartConfig } from "@/app/(dashboard)/dashboard/components/config";
 
 export function RevenueChart({ mounted }: { mounted: boolean }) {
   // Get data directly from store
-  const data = useDashboardStore(state => state.performanceData);
-  const timeRange = useDashboardStore(state => state.timeRange);
-  const loading = useDashboardStore(state => state.loading);
+  const data = useDashboardStore((state) => state.performanceData);
+  const timeRange = useDashboardStore((state) => state.timeRange);
+  const loading = useDashboardStore((state) => state.loading);
   const hasData = data.length > 0;
 
   if (!mounted) {
@@ -33,9 +26,7 @@ export function RevenueChart({ mounted }: { mounted: boolean }) {
       <Card>
         <CardHeader>
           <CardTitle>Revenue Over Time</CardTitle>
-          <CardDescription>
-            Loading revenue data...
-          </CardDescription>
+          <CardDescription>Loading revenue data...</CardDescription>
         </CardHeader>
         <CardContent className="h-[300px] pt-4">
           <div className="flex items-center justify-center h-full">
@@ -51,12 +42,11 @@ export function RevenueChart({ mounted }: { mounted: boolean }) {
       <CardHeader>
         <CardTitle>Revenue Over Time</CardTitle>
         <CardDescription>
-          {loading 
-            ? "Loading revenue data..." 
-            : hasData 
+          {loading
+            ? "Loading revenue data..."
+            : hasData
               ? `Real-time revenue data from your franchise locations (${timeRange})`
-              : `Total revenue over the ${timeRange} (sample data)`
-          }
+              : `Total revenue over the ${timeRange} (sample data)`}
         </CardDescription>
       </CardHeader>
       <CardContent className="h-[300px] pt-4">
@@ -68,12 +58,7 @@ export function RevenueChart({ mounted }: { mounted: boolean }) {
           <ChartContainer config={chartConfig} className="h-full w-full">
             <AreaChart data={data} accessibilityLayer>
               <CartesianGrid strokeDasharray="3 3" vertical={false} />
-              <XAxis 
-                dataKey="date" 
-                angle={-45}
-                textAnchor="end"
-                height={60}
-              />
+              <XAxis dataKey="date" angle={-45} textAnchor="end" height={60} />
               <YAxis />
               <ChartTooltip content={<ChartTooltipContent />} />
               <Area
@@ -89,4 +74,4 @@ export function RevenueChart({ mounted }: { mounted: boolean }) {
       </CardContent>
     </Card>
   );
-} 
+}

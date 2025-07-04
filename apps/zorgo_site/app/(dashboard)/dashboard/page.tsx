@@ -1,96 +1,63 @@
 "use client";
 
-// Copied from original dashboard page but without Sidebar wrapper and import.
-
 import { useEffect, useState } from "react";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { DashboardHeader } from "@/components/dashboard/dashboard-header";
-import { WelcomeBanner } from "@/components/dashboard/welcome-banner";
-import { KPICards } from "@/components/dashboard/kpi-cards";
-import { SalesQuantityChart } from "@/components/dashboard/sales-quantity-chart";
-import { RevenueChart } from "@/components/dashboard/revenue-chart";
-import { QuantityRevenueChart } from "@/components/dashboard/quantity-revenue-chart";
-import { LocationComparisonChart } from "@/components/dashboard/location-comparison-chart";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Search, Edit3, Save, Plus, Settings, Loader2 } from "lucide-react";
+import { DashboardGrid } from "@/app/(dashboard)/dashboard/components/dashboard-grid";
+import { WidgetCatalog } from "@/app/(dashboard)/dashboard/components/widget-catalog";
+import { DashboardSettings } from "@/app/(dashboard)/dashboard/components/dashboard-settings";
 import useDashboardStore from "@/stores/dashboard-store";
 import { useAuth } from "@/hooks/use-auth";
-import { Loader2 } from "lucide-react";
+import { cn } from "@/lib/utils";
 
 export default function Dashboard() {
-  const [mounted, setMounted] = useState(false);
+  const { user, isAuthenticated, isLoading: authLoading } = useAuth(true);
+  const { isEditMode, setEditMode, saveLayoutConfig, init, isLoading, error } =
+    useDashboardStore();
 
-  // Authentication guard
-  const {
-    isAuthenticated,
-    isLoading: authLoading,
-    user,
-    franchiseInfo,
-    isReady,
-  } = useAuth(true);
+  const [showCatalog, setShowCatalog] = useState(false);
+  const [showSettings, setShowSettings] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
 
-  // Get data directly from store
-  const performanceData = useDashboardStore((state) => state.performanceData);
-  const activeTab = useDashboardStore((state) => state.activeTab);
-  const error = useDashboardStore((state) => state.error);
-  const setTab = useDashboardStore((state) => state.setTab);
-  const init = useDashboardStore((state) => state.init);
-
-  // Calculate KPI data only after mounted
-  const totalSales = mounted
-    ? performanceData.reduce((sum, item) => sum + (item?.revenue || 0), 0)
-    : 0;
-  const totalItems = mounted
-    ? performanceData.reduce((sum, item) => sum + (item?.quantity || 0), 0)
-    : 0;
-  const averageOrderValue =
-    mounted && totalItems > 0
-      ? Math.round((totalSales / totalItems) * 100) / 100
-      : 0;
-
-  // Initialize dashboard on mount with user's franchise
+  // Initialize dashboard when user is authenticated
   useEffect(() => {
-    if (isAuthenticated && franchiseInfo) {
-      setMounted(true);
-      init(franchiseInfo.franchise_id, franchiseInfo.user_locations);
+    if (user?.id && isAuthenticated) {
+      init(user.id);
     }
-  }, [init, isAuthenticated, franchiseInfo]);
+  }, [user?.id, isAuthenticated, init]);
 
-  // Handle tab change
-  const handleTabChange = (value: string) => {
-    setTab(value as "sales" | "items");
+  const handleSave = async () => {
+    if (!user?.id) return;
+
+    await saveLayoutConfig(user.id);
+    setEditMode(false);
   };
 
-  // Loading / auth guard handling remains unchanged
-  if (authLoading || !isReady) {
+  // Loading state
+  if (authLoading || isLoading) {
     return (
       <div className="min-h-screen flex items-center justify-center">
         <div className="text-center">
-          <Loader2 className="h-8 w-8 animate-spin mx-auto mb-4" />
+          <Loader2 className="h-8 w-8 animate-spin mx-auto mb-4 text-purple-600" />
           <p className="text-muted-foreground">
-            Initializing authentication...
+            {authLoading
+              ? "Checking authentication..."
+              : "Loading dashboard..."}
           </p>
         </div>
       </div>
     );
   }
 
+  // Authentication check
   if (!isAuthenticated) {
     return (
       <div className="min-h-screen flex items-center justify-center">
         <div className="text-center">
-          <Loader2 className="h-8 w-8 animate-spin mx-auto mb-4" />
-          <p className="text-muted-foreground">Redirecting to login...</p>
-        </div>
-      </div>
-    );
-  }
-
-  if (!franchiseInfo) {
-    return (
-      <div className="min-h-screen flex items-center justify-center">
-        <div className="text-center">
-          <Loader2 className="h-8 w-8 animate-spin mx-auto mb-4" />
+          <h2 className="text-2xl font-semibold mb-2">Access Denied</h2>
           <p className="text-muted-foreground">
-            Loading franchise information...
+            Please log in to access your dashboard.
           </p>
         </div>
       </div>
@@ -98,85 +65,103 @@ export default function Dashboard() {
   }
 
   return (
-    <div className="flex min-h-screen w-full flex-col bg-background">
-      <DashboardHeader mounted={mounted} />
-
-      <main className="flex-1 space-y-6 p-6">
-        <WelcomeBanner
-          franchiseInfo={franchiseInfo}
-          userName={user?.user_metadata?.full_name || user?.email}
-        />
-
-        {mounted && error && (
-          <div className="bg-destructive/15 text-destructive p-4 rounded-lg">
-            <p className="font-medium">Error loading dashboard data</p>
-            <p className="text-sm">{error}</p>
+    <div className="flex flex-col h-screen bg-background">
+      {/* Header */}
+      <header className="border-b border-border bg-card/50 backdrop-blur-sm sticky top-0 z-40">
+        <div className="flex items-center justify-between p-6">
+          <div className="flex-1 max-w-md">
+            <h1 className="text-3xl font-bold text-gray-900">
+              Dashboard
+            </h1>
+            <p className="text-gray-600 mt-1">
+              Customize your workspace with drag-and-drop widgets
+            </p>
           </div>
-        )}
 
-        {mounted ? (
-          <KPICards
-            totalSales={totalSales}
-            averageOrderValue={averageOrderValue}
-            totalItems={totalItems}
-          />
-        ) : (
-          <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-4">
-            {[...Array(4)].map((_, i) => (
-              <div
-                key={i}
-                className="h-[120px] bg-muted animate-pulse rounded-lg"
-              ></div>
-            ))}
-          </div>
-        )}
-
-        <Tabs
-          value={mounted ? activeTab : "sales"}
-          onValueChange={handleTabChange}
-          className="space-y-4"
-        >
-          <TabsList>
-            <TabsTrigger value="sales" disabled={!mounted}>
-              Sales Overview
-            </TabsTrigger>
-            <TabsTrigger value="items" disabled={!mounted}>
-              Top Items
-            </TabsTrigger>
-            <TabsTrigger value="comparison" disabled={!mounted}>
-              Comparison
-            </TabsTrigger>
-          </TabsList>
-
-          <TabsContent value="sales" className="space-y-4">
-            <SalesQuantityChart mounted={mounted} />
-
-            <div className="grid gap-4 md:grid-cols-2">
-              <RevenueChart mounted={mounted} />
-              <QuantityRevenueChart mounted={mounted} />
+          <div className="flex items-center gap-4">
+            <div className="relative">
+              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground w-4 h-4" />
+              <Input
+                placeholder="Search widgets..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="pl-10 w-64"
+              />
             </div>
-          </TabsContent>
 
-          <TabsContent value="items" className="space-y-4">
-            {mounted ? (
-              <div className="h-[400px] flex items-center justify-center border-2 border-dashed border-gray-300 rounded-lg">
-                <div className="text-center">
-                  <h3 className="text-lg font-medium text-gray-900">
-                    Top Selling Items
-                  </h3>
-                  <p className="text-gray-500">This feature is coming soon</p>
-                </div>
+            <Button
+              onClick={() => setShowSettings(true)}
+              variant="outline"
+              size="icon"
+              className="hover:border-purple-500"
+            >
+              <Settings className="h-4 w-4" />
+            </Button>
+
+            {isEditMode ? (
+              <div className="flex gap-2">
+                <Button
+                  onClick={() => setShowCatalog(true)}
+                  variant="outline"
+                  className="gap-2 hover:border-purple-500"
+                >
+                  <Plus className="w-4 h-4" />
+                  Add Widget
+                </Button>
+                <Button
+                  onClick={handleSave}
+                  className="gap-2 bg-purple-600 hover:bg-purple-700"
+                >
+                  <Save className="w-4 h-4" />
+                  Save Layout
+                </Button>
               </div>
             ) : (
-              <div className="h-[400px] bg-muted animate-pulse rounded-lg"></div>
+              <Button
+                onClick={() => setEditMode(true)}
+                variant="outline"
+                className="gap-2 hover:border-purple-500"
+              >
+                <Edit3 className="w-4 h-4" />
+                Edit Layout
+              </Button>
             )}
-          </TabsContent>
+          </div>
+        </div>
+      </header>
 
-          <TabsContent value="comparison" className="space-y-4">
-            <LocationComparisonChart mounted={mounted} />
-          </TabsContent>
-        </Tabs>
-      </main>
+      {/* Error Display */}
+      {error && (
+        <div className="mx-6 mt-4 p-4 bg-red-50 border border-red-200 rounded-lg">
+          <p className="text-sm text-red-800">{error}</p>
+        </div>
+      )}
+
+      {/* Dashboard Grid */}
+      <div className="flex-1 p-6 overflow-auto">
+        <div
+          className={cn(
+            "transition-all duration-200",
+            isEditMode && "ring-2 ring-purple-500/20 rounded-lg p-4"
+          )}
+        >
+          <DashboardGrid />
+        </div>
+      </div>
+
+      {/* Edit Mode Indicator */}
+      {isEditMode && (
+        <div className="fixed bottom-6 left-1/2 transform -translate-x-1/2 bg-purple-600 text-white px-4 py-2 rounded-full shadow-lg flex items-center gap-2">
+          <div className="h-2 w-2 bg-white rounded-full animate-pulse" />
+          <span className="text-sm font-medium">Edit Mode Active</span>
+        </div>
+      )}
+
+      {/* Widget Catalog Modal */}
+      <WidgetCatalog open={showCatalog} onOpenChange={setShowCatalog} />
+
+      {/* Settings Modal */}
+      <DashboardSettings open={showSettings} onOpenChange={setShowSettings} />
     </div>
   );
 }

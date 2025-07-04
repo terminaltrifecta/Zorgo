@@ -1,255 +1,368 @@
 import { create } from "zustand";
 import { devtools } from "zustand/middleware";
-import { getPerformanceTimeseries, type Location } from "@/utils/async-utils";
-import {
-  getDateRange,
-  getInterval,
-  transformTimeseriesData,
-  type ChartDataPoint,
-} from "@/utils/utils";
+import { supabase } from "@/lib/supabase";
 
-type DashboardStore = {
+// Types
+export interface DashboardWidget {
+  id: number;
+  name: string;
+  description: string;
+  width: number;
+  height: number;
+  component_key: string;
+  default_config: Record<string, any>;
+}
+
+export interface LayoutWidget {
+  i: string; // Unique instance ID
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  widget_id: number;
+  component_key: string;
+  config: Record<string, any>;
+  static?: boolean;
+}
+
+export interface UserSettings {
+  gridColumns: number;
+  theme: "light" | "dark";
+  compactMode: boolean;
+  showGridLines: boolean;
+}
+
+interface DashboardState {
   // State
-  franchiseId: number;
-  timeRange: string;
-  selectedLocationId: number | null;
-  comparisonLocationIds: number[];
-  activeTab: "sales" | "items";
-  locations: Location[];
-  performanceData: ChartDataPoint[];
-  locationData: Record<number, ChartDataPoint[]>;
-  topItems: {
-    item_id: number;
-    item_name: string;
-    total_quantity: number;
-    total_revenue: number;
-    average_price: number;
-  }[];
-  loading: boolean;
+  availableWidgets: DashboardWidget[];
+  layoutWidgets: LayoutWidget[];
+  userSettings: UserSettings;
+  isEditMode: boolean;
+  isDragging: boolean;
+  selectedWidget: string | null;
+  isLoading: boolean;
   error: string | null;
-  sidebarTab: string;
+  sidebarTab: string; // Added for sidebar compatibility
 
   // Actions
-  init: (franchiseId: number, userLocations: Location[]) => Promise<void>;
-  setTimeRange: (timeRange: string) => void;
-  setLocation: (selectedLocationId: number | null) => void;
-  setTab: (activeTab: "sales" | "items") => void;
-  addComparison: (id: number) => void;
-  removeComparison: (id: number) => void;
-  refresh: () => Promise<void>;
-  fetchItems: () => Promise<void>;
-  clearError: () => void;
-  setSidebarTab: (tab: string) => void;
+  init: (userId: string) => Promise<void>;
+  fetchUserLayout: (userId: string) => Promise<void>;
+  fetchAvailableWidgets: () => Promise<void>;
+  saveLayoutConfig: (userId: string) => Promise<void>;
+  updateUserSettings: (
+    userId: string,
+    settings: Partial<UserSettings>
+  ) => Promise<void>;
+  addWidgetToLayout: (widgetId: number) => void;
+  removeWidgetFromLayout: (instanceId: string) => void;
+  updateWidgetPosition: (instanceId: string, x: number, y: number) => void;
+  updateWidgetConfig: (instanceId: string, config: Record<string, any>) => void;
+  getWidgetDimensions: (
+    widgetId: number
+  ) => { width: number; height: number } | null;
+  setEditMode: (enabled: boolean) => void;
+  setDragging: (dragging: boolean) => void;
+  selectWidget: (instanceId: string | null) => void;
+  resetLayout: () => void;
+  findAvailablePosition: (
+    width: number,
+    height: number
+  ) => { x: number; y: number } | null;
+  setSidebarTab: (tab: string) => void; // Added for sidebar compatibility
+}
+
+const DEFAULT_SETTINGS: UserSettings = {
+  gridColumns: 8,
+  theme: "light",
+  compactMode: false,
+  showGridLines: false,
 };
 
-const useDashboardStore = create<DashboardStore>()(
+const useDashboardStore = create<DashboardState>()(
   devtools(
     (set, get) => ({
       // Initial state
-      franchiseId: 0,
-      timeRange: "year",
-      selectedLocationId: null,
-      comparisonLocationIds: [],
-      activeTab: "sales",
-      locations: [],
-      performanceData: [],
-      locationData: {},
-      topItems: [],
-      loading: false,
+      availableWidgets: [],
+      layoutWidgets: [],
+      userSettings: DEFAULT_SETTINGS,
+      isEditMode: false,
+      isDragging: false,
+      selectedWidget: null,
+      isLoading: false,
       error: null,
-      sidebarTab: "dashboard",
+      sidebarTab: "dashboard", // Added for sidebar compatibility
 
-      // Initialize dashboard with user-specific locations
-      init: async (franchiseId, userLocations) => {
-        set({ franchiseId, loading: true, error: null });
-
+      // Initialize dashboard
+      init: async (userId: string) => {
+        set({ isLoading: true, error: null });
         try {
-          // Use only the user's assigned locations
-          const defaultComparisons = userLocations
-            .slice(0, 3)
-            .map((l) => l.location_id);
-
-          set({
-            locations: userLocations,
-            comparisonLocationIds: defaultComparisons,
-          });
-
-          // Then fetch all data
-          await get().refresh();
+          await Promise.all([
+            get().fetchAvailableWidgets(),
+            get().fetchUserLayout(userId),
+          ]);
         } catch (error) {
-          set({
-            error:
-              error instanceof Error ? error.message : "Failed to initialize",
-          });
+          console.error("Dashboard initialization error:", error);
+          set({ error: "Failed to initialize dashboard" });
         } finally {
-          set({ loading: false });
+          set({ isLoading: false });
         }
       },
 
-      // Simple setters that auto-refresh
-      setTimeRange: (timeRange) => {
-        set({ timeRange });
-        get().refresh();
-      },
-
-      setLocation: (selectedLocationId) => {
-        set({ selectedLocationId });
-        get().refresh();
-      },
-
-      setTab: (activeTab) => {
-        set({ activeTab });
-        if (activeTab === "items") get().fetchItems();
-      },
-
-      addComparison: (id) => {
-        const comparisonLocationIds = get().comparisonLocationIds;
-        const userLocations = get().locations;
-
-        // Only allow adding locations that the user has access to
-        const hasAccess = userLocations.some((loc) => loc.location_id === id);
-        if (!hasAccess) {
-          console.warn("User does not have access to location:", id);
-          return;
-        }
-
-        if (!comparisonLocationIds.includes(id)) {
-          set({ comparisonLocationIds: [...comparisonLocationIds, id] });
-          get().refresh();
-        }
-      },
-
-      removeComparison: (id) => {
-        const comparisonLocationIds = get().comparisonLocationIds;
-        set({
-          comparisonLocationIds: comparisonLocationIds.filter(
-            (lid: number) => lid !== id
-          ),
-        });
-        get().refresh();
-      },
-
-      // Refresh all relevant data
-      refresh: async () => {
-        const franchiseId = get().franchiseId;
-        const timeRange = get().timeRange;
-        const selectedLocationId = get().selectedLocationId;
-        const comparisonLocationIds = get().comparisonLocationIds;
-        const activeTab = get().activeTab;
-        const userLocations = get().locations;
-
-        if (!franchiseId) return;
-
-        // Validate that selectedLocationId is accessible to user
-        if (
-          selectedLocationId &&
-          !userLocations.some((loc) => loc.location_id === selectedLocationId)
-        ) {
-          console.warn(
-            "User does not have access to selected location:",
-            selectedLocationId
-          );
-          set({ selectedLocationId: null });
-          return;
-        }
-
-        set({ loading: true, error: null });
-
+      // Fetch user's layout from database
+      fetchUserLayout: async (userId: string) => {
         try {
-          const { startDate, endDate } = getDateRange(timeRange);
-          const interval = getInterval(timeRange);
+          // Fetch layout
+          const { data: layoutData, error: layoutError } = await supabase
+            .schema("staging")
+            .from("dashboard_layouts")
+            .select("*")
+            .eq("user_id", userId)
+            .single();
 
-          // Fetch performance data - only for selected location if specified
-          const perfData = await getPerformanceTimeseries(
-            franchiseId,
-            startDate,
-            endDate,
-            interval,
-            selectedLocationId
-          );
-
-          // Fetch comparison data - only for user's accessible locations
-          const validComparisonIds = comparisonLocationIds.filter((id) =>
-            userLocations.some((loc) => loc.location_id === id)
-          );
-
-          const locationPromises = validComparisonIds.map(
-            async (locationId) => {
-              const data = await getPerformanceTimeseries(
-                franchiseId,
-                startDate,
-                endDate,
-                interval,
-                locationId
-              );
-              return {
-                locationId,
-                data: data ? transformTimeseriesData(data, timeRange) : [],
-              };
-            }
-          );
-
-          const locationResults = await Promise.all(locationPromises);
-          const locationData = Object.fromEntries(
-            locationResults.map(({ locationId, data }) => [locationId, data])
-          );
-
-          set({
-            performanceData: perfData
-              ? transformTimeseriesData(perfData, timeRange)
-              : [],
-            locationData,
-          });
-
-          // Fetch items if on items tab
-          if (activeTab === "items") {
-            await get().fetchItems();
+          if (layoutError && layoutError.code !== "PGRST116") {
+            throw layoutError;
           }
-        } catch (error) {
+
+          // Fetch user settings
+          const { data: settingsData, error: settingsError } = await supabase
+            .schema("staging")
+            .from("user_settings")
+            .select("*")
+            .eq("user_id", userId)
+            .single();
+
+          if (settingsError && settingsError.code !== "PGRST116") {
+            throw settingsError;
+          }
+
           set({
-            error:
-              error instanceof Error ? error.message : "Failed to refresh data",
+            layoutWidgets: layoutData?.layout_config || [],
+            userSettings: settingsData?.settings || DEFAULT_SETTINGS,
           });
-        } finally {
-          set({ loading: false });
+        } catch (error) {
+          console.error("Error fetching user layout:", error);
+          set({ error: "Failed to fetch layout" });
         }
       },
 
-      // Fetch top items (separate since it's tab-specific)
-      fetchItems: async () => {
-        // Mock data for now - replace with actual API call
-        const mockItems = [
-          {
-            item_id: 1,
-            item_name: "Chicken Tacos",
-            total_quantity: 150,
-            total_revenue: 1200,
-            average_price: 8.0,
-          },
-          {
-            item_id: 2,
-            item_name: "Beef Burrito",
-            total_quantity: 120,
-            total_revenue: 1440,
-            average_price: 12.0,
-          },
-          {
-            item_id: 3,
-            item_name: "Guacamole",
-            total_quantity: 200,
-            total_revenue: 800,
-            average_price: 4.0,
-          },
-        ];
+      // Fetch available widgets from database
+      fetchAvailableWidgets: async () => {
+        try {
+          const { data, error } = await supabase
+            .schema("staging")
+            .from("dashboard_widgets")
+            .select("*")
+            .order("name");
 
-        set({ topItems: mockItems });
+          if (error) {
+            console.error("❌ Database error:", error);
+            throw error;
+          }
+
+          set({ availableWidgets: data || [] });
+        } catch (error) {
+          console.error("Error fetching widgets:", error);
+          set({ error: "Failed to fetch widgets" });
+        }
       },
 
-      clearError: () => set({ error: null }),
+      // Save layout to database
+      saveLayoutConfig: async (userId: string) => {
+        const { layoutWidgets } = get();
 
-      setSidebarTab: (tab) => set({ sidebarTab: tab }),
+        try {
+          const { error } = await supabase
+            .schema("staging")
+            .from("dashboard_layouts")
+            .upsert(
+              {
+                user_id: userId,
+                layout_config: layoutWidgets,
+                updated_at: new Date().toISOString(),
+              },
+              {
+                onConflict: "user_id",
+              }
+            );
+
+          if (error) throw error;
+        } catch (error) {
+          console.error("Error saving layout:", error);
+          set({ error: "Failed to save layout" });
+        }
+      },
+
+      // Update user settings
+      updateUserSettings: async (
+        userId: string,
+        settings: Partial<UserSettings>
+      ) => {
+        const newSettings = { ...get().userSettings, ...settings };
+
+        try {
+          const { error } = await supabase
+            .schema("staging")
+            .from("user_settings")
+            .upsert(
+              {
+                user_id: userId,
+                settings: newSettings,
+                updated_at: new Date().toISOString(),
+              },
+              {
+                onConflict: "user_id",
+              }
+            );
+
+          if (error) throw error;
+
+          set({ userSettings: newSettings });
+        } catch (error) {
+          console.error("Error updating settings:", error);
+          set({ error: "Failed to update settings" });
+        }
+      },
+
+      // Add widget to layout
+      addWidgetToLayout: (widgetId: number) => {
+        const { availableWidgets, layoutWidgets, userSettings } = get();
+        const widget = availableWidgets.find((w) => w.id === widgetId);
+
+        if (!widget) return;
+
+        // Find available position
+        const position = get().findAvailablePosition(
+          widget.width,
+          widget.height
+        );
+
+        if (!position) {
+          set({ error: "No available space for this widget" });
+          return;
+        }
+
+        const newWidget: LayoutWidget = {
+          i: `widget-${Date.now()}`,
+          x: position.x,
+          y: position.y,
+          w: widget.width,
+          h: widget.height,
+          widget_id: widget.id,
+          component_key: widget.component_key,
+          config: widget.default_config,
+        };
+
+        set({ layoutWidgets: [...layoutWidgets, newWidget] });
+      },
+
+      // Remove widget from layout
+      removeWidgetFromLayout: (instanceId: string) => {
+        set((state) => ({
+          layoutWidgets: state.layoutWidgets.filter((w) => w.i !== instanceId),
+          selectedWidget:
+            state.selectedWidget === instanceId ? null : state.selectedWidget,
+        }));
+      },
+
+      // Update widget position
+      updateWidgetPosition: (instanceId: string, x: number, y: number) => {
+        set((state) => ({
+          layoutWidgets: state.layoutWidgets.map((w) =>
+            w.i === instanceId ? { ...w, x, y } : w
+          ),
+        }));
+      },
+
+      // Update widget config
+      updateWidgetConfig: (instanceId: string, config: Record<string, any>) => {
+        set((state) => ({
+          layoutWidgets: state.layoutWidgets.map((w) =>
+            w.i === instanceId
+              ? { ...w, config: { ...w.config, ...config } }
+              : w
+          ),
+        }));
+      },
+
+      // Get widget dimensions
+      getWidgetDimensions: (widgetId: number) => {
+        const widget = get().availableWidgets.find((w) => w.id === widgetId);
+        return widget ? { width: widget.width, height: widget.height } : null;
+      },
+
+      // Find available position for widget
+      findAvailablePosition: (width: number, height: number) => {
+        const { layoutWidgets, userSettings } = get();
+        const cols = userSettings.gridColumns;
+        const maxRows = 20; // Reasonable max height
+
+        // Create occupancy map
+        const occupancyMap: boolean[][] = Array(maxRows)
+          .fill(null)
+          .map(() => Array(cols).fill(false));
+
+        // Mark occupied cells
+        layoutWidgets.forEach((widget) => {
+          for (
+            let row = widget.y;
+            row < widget.y + widget.h && row < maxRows;
+            row++
+          ) {
+            for (
+              let col = widget.x;
+              col < widget.x + widget.w && col < cols;
+              col++
+            ) {
+              if (row >= 0 && col >= 0) {
+                occupancyMap[row]![col] = true;
+              }
+            }
+          }
+        });
+
+        // Find first available position
+        for (let y = 0; y <= maxRows - height; y++) {
+          for (let x = 0; x <= cols - width; x++) {
+            let canPlace = true;
+
+            // Check if all required cells are free
+            for (let dy = 0; dy < height && canPlace; dy++) {
+              for (let dx = 0; dx < width && canPlace; dx++) {
+                if (occupancyMap[y + dy]![x + dx]) {
+                  canPlace = false;
+                }
+              }
+            }
+
+            if (canPlace) {
+              return { x, y };
+            }
+          }
+        }
+
+        return null;
+      },
+
+      // UI state setters
+      setEditMode: (enabled: boolean) => set({ isEditMode: enabled }),
+      setDragging: (dragging: boolean) => set({ isDragging: dragging }),
+      selectWidget: (instanceId: string | null) =>
+        set({ selectedWidget: instanceId }),
+
+      // Reset layout
+      resetLayout: () => {
+        set({
+          layoutWidgets: [],
+          selectedWidget: null,
+        });
+      },
+
+      // Sidebar compatibility
+      setSidebarTab: (tab: string) => set({ sidebarTab: tab }),
     }),
-    { name: "dashboard" }
+    {
+      name: "dashboard-store",
+    }
   )
 );
 

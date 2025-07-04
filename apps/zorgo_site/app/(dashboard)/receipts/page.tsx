@@ -2,10 +2,10 @@
 
 import { useState, useEffect } from "react";
 import { useReceiptBuilderStore } from "@/stores/print-store";
-import { ComponentLibrary } from "@/app/(dashboard)/receipts/receipt-builder/component-library";
-import { ReceiptCanvas } from "@/app/(dashboard)/receipts/receipt-builder/receipt-canvas";
-import { PropertiesInspector } from "@/app/(dashboard)/receipts/receipt-builder/properties-inspector";
-import { TemplateManager } from "@/app/(dashboard)/receipts/receipt-builder/template-manager";
+import { ComponentLibrary } from "@/app/(dashboard)/receipts/components/component-library";
+import { ReceiptCanvas } from "@/app/(dashboard)/receipts/components/receipt-canvas";
+import { PropertiesInspector } from "@/app/(dashboard)/receipts/components/properties-inspector";
+import { TemplateManager } from "@/app/(dashboard)/receipts/components/template-manager";
 import { Button } from "@/components/ui/button";
 import { Eye, Settings } from "lucide-react";
 
