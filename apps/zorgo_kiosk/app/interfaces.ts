@@ -90,6 +90,7 @@ export interface ComponentSelection {
 export interface CartItemData {
   stagingOrderItemId: number; // A client-side unique ID for cart management.
   base_item_id: number;
+  item_id?: number; // specific variant item id (staging.items.item_id)
   item_name: string;
   quantity: number;
   base_price: number; // Base price of the item in CENTS.
@@ -106,7 +107,6 @@ export interface CartItemData {
 export interface CartData {
   items: CartItemData[];
 }
-
 
 // === SHARED & UTILITY INTERFACES ===
 
