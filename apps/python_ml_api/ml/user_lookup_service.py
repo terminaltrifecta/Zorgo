@@ -33,11 +33,11 @@ class UserLookupService:
         
         # Handle different formats
         if len(digits_only) == 10:
-            # US format without country code
-            normalized = f"1{digits_only}"
-        elif len(digits_only) == 11 and digits_only.startswith('1'):
-            # US format with country code
+            # US format without country code – keep as is (no leading 1)
             normalized = digits_only
+        elif len(digits_only) == 11 and digits_only.startswith('1'):
+            # US format with leading 1 – strip the leading 1 to store consistent 10-digit numbers
+            normalized = digits_only[1:]
         elif len(digits_only) > 11:
             # International format - keep as is
             normalized = digits_only
