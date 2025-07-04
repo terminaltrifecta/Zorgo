@@ -9,6 +9,7 @@ import sessionSlice from "./slices/sessionSlice";
 import restaurantSlice from "./slices/restaurantSlice";
 import printSlice from "./slices/printSlice";
 import salesSlice from "./slices/salesSlice";
+import customerSlice from "./slices/customerSlice";
 
 import sessionMiddleware from "./middleware/sessionMiddleware";
 import orderSortMiddleware from "./middleware/orderSortMiddleware";
@@ -20,6 +21,7 @@ const rootReducer = combineReducers({
   restaurant: restaurantSlice,
   print: printSlice,
   sales: salesSlice,
+  customer: customerSlice,
 });
 
 // Define RootState based on the rootReducer

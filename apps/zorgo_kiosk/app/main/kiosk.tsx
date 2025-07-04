@@ -14,9 +14,11 @@ import {
   NativeSyntheticEvent,
   NativeScrollEvent,
   Modal,
+  Alert,
+  StyleSheet,
 } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
-import { Ionicons } from "@expo/vector-icons";
+import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import ItemCustomizationModal from "../components/ItemCustomizationModal";
 import { router, useRouter } from "expo-router";
 import { getRecommendations, getItemDetails, type User, lookupUserByPhone } from "../services/mlApiService";
@@ -33,10 +35,14 @@ import {
   clearItemCustomization,
   selectWorkingOrderTotalItems,
   selectWorkingOrderTotalPrice,
+  setCustomerInfo,
 } from "../redux/slices/salesSlice";
 
 // Interface Imports
 import type { MenuItemData, CategoryData, Modification } from "../interfaces";
+
+// Add this import for PhoneNumberModal
+import PhoneNumberModal from "../components/PhoneNumberModal";
 
 export default function ZorgoKiosk() {
   const dispatch = useAppDispatch();
@@ -177,7 +183,7 @@ export default function ZorgoKiosk() {
         return;
       }
 
-      const recResp = await getRecommendations(userObj, 10);
+      const recResp = await getRecommendations(userObj.user_id, 10);
       const details = await getItemDetails(
         recResp.recommendations.map((r) => r.item_id)
       );
@@ -186,6 +192,38 @@ export default function ZorgoKiosk() {
       console.error("Failed to fetch recommendations", e);
     } finally {
       setIsFetchingRecs(false);
+    }
+  };
+
+  // Add state for phone modal
+  const [phoneModalVisible, setPhoneModalVisible] = useState(false);
+  const [isLoadingUser, setIsLoadingUser] = useState(false);
+
+  // Add function to handle phone number submission
+  const handlePhoneSubmit = async (phoneNumber: string) => {
+    setIsLoadingUser(true);
+    try {
+      const userObj = await lookupUserByPhone(phoneNumber);
+      if (userObj) {
+        // Update customer in Redux
+        dispatch(setCustomerInfo({
+          phone_number: phoneNumber,
+          first_name: "",
+          last_name: "",
+        }));
+        
+        // Navigate to swipe screen with user ID
+        router.push({
+          pathname: "/main/swipe",
+          params: { userId: userObj.user_id }
+        });
+      }
+    } catch (error) {
+      console.error("Error looking up user:", error);
+      Alert.alert("Error", "Could not retrieve user information. Please try again.");
+    } finally {
+      setIsLoadingUser(false);
+      setPhoneModalVisible(false);
     }
   };
 
@@ -272,6 +310,64 @@ export default function ZorgoKiosk() {
     );
   };
 
+  // Add this to the JSX, after the header section and before the menu categories
+  const recommendationButtonStyles = {
+    recommendationButton: {
+      margin: 16,
+      borderRadius: 16,
+      overflow: "hidden" as const,
+      elevation: 4,
+      shadowColor: "#9333ea",
+      shadowOffset: { width: 0, height: 4 },
+      shadowOpacity: 0.3,
+      shadowRadius: 8,
+    },
+    recommendationButtonGradient: {
+      paddingVertical: 16,
+      paddingHorizontal: 20,
+    },
+    recommendationButtonContent: {
+      flexDirection: "row" as const,
+      alignItems: "center" as const,
+    },
+    recommendationButtonTextContainer: {
+      flex: 1,
+      marginLeft: 16,
+    },
+    recommendationButtonTitle: {
+      color: "white",
+      fontSize: 18,
+      fontWeight: "bold" as const,
+    },
+    recommendationButtonSubtitle: {
+      color: "rgba(255, 255, 255, 0.8)",
+      fontSize: 14,
+    },
+  };
+
+  const renderRecommendationButton = () => (
+    <TouchableOpacity
+      style={recommendationButtonStyles.recommendationButton}
+      onPress={() => setPhoneModalVisible(true)}
+    >
+      <LinearGradient
+        colors={["#9333ea", "#7e22ce"]}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 0 }}
+        style={recommendationButtonStyles.recommendationButtonGradient}
+      >
+        <View style={recommendationButtonStyles.recommendationButtonContent}>
+          <MaterialCommunityIcons name="gesture-swipe-horizontal" size={28} color="white" />
+          <View style={recommendationButtonStyles.recommendationButtonTextContainer}>
+            <Text style={recommendationButtonStyles.recommendationButtonTitle}>Get Personal Recommendations</Text>
+            <Text style={recommendationButtonStyles.recommendationButtonSubtitle}>Help us learn your taste</Text>
+          </View>
+          <MaterialCommunityIcons name="chevron-right" size={28} color="white" />
+        </View>
+      </LinearGradient>
+    </TouchableOpacity>
+  );
+
   // UI for loading and error states
   if (restaurantDataStatus === "loading") {
     return (
@@ -305,8 +401,8 @@ export default function ZorgoKiosk() {
   }
 
   return (
-    <SafeAreaView className="flex-1">
-      <StatusBar barStyle="light-content" backgroundColor="#000000" />
+    <SafeAreaView style={{ flex: 1, backgroundColor: "#f3f4f6" }}>
+      <StatusBar barStyle="dark-content" backgroundColor="#f3f4f6" />
       <View className="flex-1 bg-[#F3E8FF]">
         <View className="flex-1 bg-white overflow-hidden border border-gray-200 rounded-t-xl">
           {/* Header */}
@@ -333,16 +429,7 @@ export default function ZorgoKiosk() {
             </View>
 
             {/* Recommendation button */}
-            <TouchableOpacity
-              onPress={() => router.push("/main/swipe")}
-              disabled={isFetchingRecs}
-              className="ml-4 flex-row items-center px-4 py-2 bg-purple-600 rounded-full active:bg-purple-700"
-            >
-              <Ionicons name="flash" size={20} color="#FFFFFF" />
-              <Text className="text-white font-semibold ml-2">
-                {isFetchingRecs ? "Loading..." : "Recommend"}
-              </Text>
-            </TouchableOpacity>
+            {renderRecommendationButton()}
           </View>
 
           <View className="flex-1 flex-row">
@@ -430,7 +517,50 @@ export default function ZorgoKiosk() {
           visible={!!itemCustomization}
           onClose={closeModal}
         />
+
+        {/* Phone Number Modal */}
+        <PhoneNumberModal
+          visible={phoneModalVisible}
+          onClose={() => setPhoneModalVisible(false)}
+          onSubmit={handlePhoneSubmit}
+          isLoading={isLoadingUser}
+        />
       </View>
     </SafeAreaView>
   );
 }
+
+// Add these styles to the StyleSheet at the bottom
+const styles = StyleSheet.create({
+  recommendationButton: {
+    margin: 16,
+    borderRadius: 16,
+    overflow: "hidden",
+    elevation: 4,
+    shadowColor: "#9333ea",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 8,
+  },
+  recommendationButtonGradient: {
+    paddingVertical: 16,
+    paddingHorizontal: 20,
+  },
+  recommendationButtonContent: {
+    flexDirection: "row",
+    alignItems: "center",
+  },
+  recommendationButtonTextContainer: {
+    flex: 1,
+    marginLeft: 16,
+  },
+  recommendationButtonTitle: {
+    color: "white",
+    fontSize: 18,
+    fontWeight: "bold",
+  },
+  recommendationButtonSubtitle: {
+    color: "rgba(255, 255, 255, 0.8)",
+    fontSize: 14,
+  },
+});

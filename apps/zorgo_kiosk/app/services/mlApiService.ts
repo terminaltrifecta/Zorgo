@@ -7,17 +7,14 @@ const supabase = createClient(config.SUPABASE_URL, config.SUPABASE_ANON_KEY);
 const ML_API_BASE_URL = config.ML_API_URL;
 
 export interface User {
-  customer_id: number;
-  first_name: string | null;
-  last_name: string | null;
-  email: string | null;
-  phone_number: number;
-  points: number;
+  user_id: string;
+  phone_number: string;
 }
 
 export interface MLRecommendation {
   item_id: string | number;
   score: number;
+  action: 'like' | 'dislike';
 }
 
 export interface MLRecommendationResponse {
@@ -31,30 +28,36 @@ export interface SwipeData {
   action: 'like' | 'dislike';
 }
 
-// Look up user by phone number using regular client (read-only)
+// Look up user by phone number using the ML API
 export async function lookupUserByPhone(phoneNumber: string): Promise<User | null> {
   try {
-    const phoneAsNumber = parseInt(phoneNumber, 10);
-    
-    const { data, error } = await supabase
-      .from('customers')
-      .select('*')
-      .eq('phone_number', phoneAsNumber)
-      .maybeSingle();
-    
-    if (error) {
-      console.error('Error looking up user:', error);
-      return null;
+    const response = await fetch(`${ML_API_BASE_URL}/api/v2/phone/get-or-create-user`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ phone_number: phoneNumber }),
+    });
+
+    if (!response.ok) {
+      const errorData = await response.json();
+      throw new Error(errorData.detail || "Failed to lookup or create user");
     }
     
-    return data;
+    const data = await response.json();
+    // The endpoint returns more data, but we only need the user_id and phone
+    return {
+      user_id: data.user_id,
+      phone_number: data.phone_number,
+    };
+
   } catch (error) {
     console.error('Error in lookupUserByPhone:', error);
     return null;
   }
 }
 
-// Create user via ML API backend (secure)
+// Create user via ML API backend (secure) - THIS IS NOW DEPRECATED by lookupUserByPhone
 export async function createUser(phoneNumber: string, firstName?: string, lastName?: string): Promise<User> {
   try {
     const response = await fetch(`${ML_API_BASE_URL}/api/v1/customers/`, {
@@ -82,13 +85,14 @@ export async function createUser(phoneNumber: string, firstName?: string, lastNa
 }
 
 // ML API interactions
-export const getRecommendations = async (user: User, limit: number = 10): Promise<MLRecommendationResponse> => {
+export const getRecommendations = async (userId: string, limit: number = 10): Promise<MLRecommendationResponse> => {
   try {
-    const response = await fetch(`${ML_API_BASE_URL}/api/v1/ml/recommendations/${user.customer_id}?top_k=${limit}`, {
-      method: 'GET',
+    const response = await fetch(`${ML_API_BASE_URL}/api/v2/unified-ml/recommendations`, {
+      method: 'POST',
       headers: {
         'Content-Type': 'application/json',
       },
+      body: JSON.stringify({ user_id: userId, top_k: limit, franchise_id: 1 }), // Assuming franchise_id 1 for now
     });
 
     if (!response.ok) {
@@ -103,15 +107,15 @@ export const getRecommendations = async (user: User, limit: number = 10): Promis
   }
 };
 
-export const recordSwipe = async (user: User, itemId: number, action: 'like' | 'dislike'): Promise<void> => {
+export const recordSwipe = async (userId: string, itemId: number, liked: boolean): Promise<void> => {
   try {
-    const swipeData: SwipeData = {
-      user_id: user.customer_id.toString(),
+    const swipeData = {
+      user_id: userId,
       item_id: itemId,
-      action: action
+      liked: liked
     };
 
-    const response = await fetch(`${ML_API_BASE_URL}/api/v1/ml/swipe`, {
+    const response = await fetch(`${ML_API_BASE_URL}/api/v2/unified-ml/feedback`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',

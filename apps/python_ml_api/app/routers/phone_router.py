@@ -88,4 +88,19 @@ async def get_recommendations(req: PhoneRecommendationRequest):
         return {"user_id": user_id, **result}
     except Exception as e:
         logger.error("Error generating recs: %s", e, exc_info=True)
-        raise HTTPException(500, str(e)) 
+        raise HTTPException(500, str(e))
+
+# ---------------------------------------------------------------------------
+# NEW ENDPOINT: get-or-create-user
+# ---------------------------------------------------------------------------
+@router.post("/get-or-create-user", summary="Get or create user by phone number")
+async def get_or_create_user(phone_number: str):
+    """Return a canonical user_id for the phone number, creating user + default vector if needed."""
+    info = await get_user_id(phone_number)  # This already creates if needed
+    # get_user_id returns the user_id string only; we need full info from user_lookup
+    try:
+        details = await user_lookup.get_or_create_user(phone_number)
+        return details
+    except Exception as e:
+        logger.error("Failed to get/create user: %s", e, exc_info=True)
+        raise HTTPException(500, "Failed to get or create user") 
