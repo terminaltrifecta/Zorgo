@@ -74,7 +74,7 @@ class VectorRedisCache:
     # ==========================================
     
     async def cache_user_vector(self, user_id: str, taste_vector: np.ndarray,
-                               molecular_segment: np.ndarray, semantic_segment: np.ndarray,
+                               bio_segment: np.ndarray, semantic_segment: np.ndarray,
                                contextual_segment: np.ndarray, meta_segment: np.ndarray,
                                metadata: Dict = None) -> bool:
         """Cache user's complete taste vector with segments"""
@@ -83,7 +83,7 @@ class VectorRedisCache:
             
             cache_data = {
                 'taste_vector': taste_vector,
-                'molecular_segment': molecular_segment,
+                'bio_segment': bio_segment,
                 'semantic_segment': semantic_segment,
                 'contextual_segment': contextual_segment,
                 'meta_segment': meta_segment,

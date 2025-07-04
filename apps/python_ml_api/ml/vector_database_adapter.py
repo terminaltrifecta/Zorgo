@@ -106,7 +106,6 @@ class VectorDatabaseAdapter:
                 SELECT 
                     user_id,
                     taste_vector,
-                    molecular_segment,
                     semantic_segment,
                     contextual_segment,
                     meta_segment,
@@ -130,7 +129,7 @@ class VectorDatabaseAdapter:
                     'user_id': row['user_id'],
                     'taste_vector': taste_vector,
                     'segments': {
-                        'molecular': np.array(row['molecular_segment'] or taste_vector[0:16], dtype=np.float32),
+                        'bio': np.array(taste_vector[0:16], dtype=np.float32),
                         'semantic': np.array(row['semantic_segment'] or taste_vector[16:32], dtype=np.float32),
                         'contextual': np.array(row['contextual_segment'] or taste_vector[32:48], dtype=np.float32),
                         'meta': np.array(row['meta_segment'] or taste_vector[48:64], dtype=np.float32)

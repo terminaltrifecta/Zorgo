@@ -142,7 +142,7 @@ class UpstashVectorCache:
     def _extract_vector_segments(self, vector: np.ndarray) -> Dict[str, np.ndarray]:
         """Extract 64-dimensional vector segments"""
         return {
-            'molecular': vector[0:16],      # USDA nutritional → taste
+            'bio': vector[0:16],      # USDA nutritional + molecular taste data
             'semantic': vector[16:32],      # Ingredients, cuisines, preparations  
             'contextual': vector[32:48],    # Time, mood, health goals
             'meta': vector[48:64]           # Confidence, personality, restrictions
@@ -331,7 +331,7 @@ class UpstashVectorCache:
                 'rest_api_available': True,
                 'redis_protocol_available': self.redis_client is not None,
                 'vector_dimensions': 64,
-                'cache_segments': ['molecular', 'semantic', 'contextual', 'meta']
+                'cache_segments': ['bio', 'semantic', 'contextual', 'meta']
             }
             
             # Count cached items by prefix
