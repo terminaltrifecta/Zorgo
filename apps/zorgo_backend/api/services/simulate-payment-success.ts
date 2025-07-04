@@ -2,7 +2,7 @@ import type { VercelRequest, VercelResponse } from "@vercel/node";
 import {
   calculateCartPriceStaging,
   validatePromoCodeStaging,
-  supabase, 
+  supabase,
   createTemporaryOrderStaging,
   fetchAndFormatCartStaging,
   sendConfirmationEmailStaging,
@@ -21,8 +21,14 @@ interface CartItemDataStaging {
 interface ComponentSelection {
   component_id: number;
   component_name: string;
-  quantity: number;
-  price: number; // Price in cents
+  quantity: number; // Legacy quantity
+  price: number; // Legacy price per serving in cents
+
+  // New optional fields
+  quantity_servings?: number;
+  price_per_serving_at_order?: number;
+  is_base_component?: boolean;
+  upcharge_price?: number;
 }
 
 interface CartDataStaging {
@@ -49,7 +55,6 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       time,
       promoCode,
       locationId,
-      paymentType,
       franchiseId,
       customerInfo,
     }: {
@@ -71,12 +76,6 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       return res
         .status(400)
         .json({ error: "Missing locationId in request body" });
-    }
-
-    if (!paymentType) {
-      return res
-        .status(400)
-        .json({ error: "Missing paymentType in request body" });
     }
 
     if (!franchiseId) {
@@ -126,7 +125,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
       // Call the RPC function to create permanent order from temporary order
       const { data: rpcResult, error: rpcError } = await supabase.rpc(
-        "create_customer_order_from_temp",
+        "create_order_from_temp",
         {
           p_temporary_order_id: orderId,
         }
@@ -138,35 +137,42 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       }
 
       const permanentOrderId = rpcResult.order_id;
-      console.log("Order created successfully via RPC:", permanentOrderId);
+      console.log(
+        "Order created successfully via RPC:",
+        permanentOrderId,
+        rpcResult
+      );
 
-      // Send confirmation email if customer info is available
-      if (customerInfo?.email) {
-        try {
-          const emailResult = await sendConfirmationEmailStaging(permanentOrderId);
-          if (emailResult.success) {
-            console.log("Confirmation email sent successfully");
-          } else {
-            console.warn("Email sending failed:", emailResult.error);
-          }
-        } catch (error: any) {
-          console.error("Error sending confirmation email:", error.message);
-        }
-      }
+      // Email sending disabled for this simulation endpoint
+      // if (customerInfo?.email) {
+      //   try {
+      //     const emailResult = await sendConfirmationEmailStaging(permanentOrderId);
+      //     if (emailResult.success) {
+      //       console.log("Confirmation email sent successfully");
+      //     } else {
+      //       console.warn("Email sending failed:", emailResult.error);
+      //     }
+      //   } catch (error: any) {
+      //     console.error("Error sending confirmation email:", error.message);
+      //   }
+      // }
 
       // Queue receipt printing
       try {
-        const printResponse = await fetch(`${process.env.VERCEL_URL || 'http://localhost:3000'}/api/services/print-receipt`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({
-            locationId: parseInt(locationId),
-            orderId: permanentOrderId,
-            is_supplier_order: false,
-          }),
-        });
+        const printResponse = await fetch(
+          `${process.env.VERCEL_URL || "http://localhost:3000"}/api/services/print-receipt`,
+          {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+              locationId: parseInt(locationId),
+              orderId: permanentOrderId,
+              is_supplier_order: false,
+            }),
+          }
+        );
 
         if (printResponse.ok) {
           console.log("Receipt print request queued successfully");

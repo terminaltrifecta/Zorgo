@@ -146,21 +146,24 @@ export async function getOrderDetailsStaging(orderId: number): Promise<any> {
     .select(
       `
             order_id,
-            status_id,
+            order_status,
             time_requested,
             time_placed,
             customers (*),
             locations (
                 *,
-                franchise (*)
+                franchises (*)
             ),
-            ordered_items (
+            order_items (
                 quantity,
                 comments,
                 items (*),
-                ordered_item_details (
+                order_item_details (
                     component_id,
-                    quantity,
+                    quantity_servings,
+                    price_per_serving_at_order,
+                    is_base_component,
+                    upcharge_at_order,
                     components (*)
                 )
             )
@@ -370,15 +373,15 @@ export async function getOrderDetails(orderId: number): Promise<Order> {
     .select(
       `
             order_id,
-            status_id,
+            order_status,
             time_requested,
             time_placed,
             customers (*),
             locations (
                 *,
-                franchise (*)
+                franchises (*)
             ),
-            ordered_items (
+            order_items (
                 quantity,
                 comments,
                 items (*),
@@ -408,26 +411,22 @@ export async function getOrderDetails(orderId: number): Promise<Order> {
   const franchiseData = locationData?.franchise ?? null;
 
   // Compute total: (item price + modification price sum) * quantity, summed across items
-  const calculatedTotal = data.ordered_items.reduce(
-    (acc: number, item: any) => {
-      const baseCents =
-        Math.round((item.items.price || 0) * 100) * item.quantity;
-      const modsCentsPerUnit = item.modified_ordered_items.reduce(
-        (mAcc: number, mod: any) => mAcc + (mod.modifications.price || 0),
-        0
-      );
-      const modsCents = modsCentsPerUnit * item.quantity;
-      return acc + baseCents + modsCents;
-    },
-    0
-  );
+  const calculatedTotal = data.order_items.reduce((acc: number, item: any) => {
+    const baseCents = Math.round((item.items.price || 0) * 100) * item.quantity;
+    const modsCentsPerUnit = item.modified_ordered_items.reduce(
+      (mAcc: number, mod: any) => mAcc + (mod.modifications.price || 0),
+      0
+    );
+    const modsCents = modsCentsPerUnit * item.quantity;
+    return acc + baseCents + modsCents;
+  }, 0);
 
   const mappedOrder: Order = {
     order_id: data.order_id,
     customer: customerData,
     location: locationData,
     franchise: franchiseData,
-    orderItems: data.ordered_items.map((item: any) => ({
+    orderItems: data.order_items.map((item: any) => ({
       item_id: item.items.item_id,
       name: item.items.name,
       price: item.items.price,

@@ -80,8 +80,13 @@ interface CartItemDataStaging {
 interface ComponentSelection {
   component_id: number;
   component_name: string;
-  quantity: number;
-  price: number; // Price in cents
+  quantity: number; // legacy field
+  price: number; // legacy price in cents
+  // optional granular fields
+  quantity_servings?: number;
+  price_per_serving_at_order?: number;
+  is_base_component?: boolean;
+  upcharge_price?: number;
 }
 
 interface CartDataStaging {
@@ -157,7 +162,12 @@ export async function calculateCartPriceStaging(
 
       // Add component prices (already in cents)
       for (const component of item.components) {
-        amount += component.quantity * component.price * item.quantity;
+        if (!component.is_base_component) {
+          const modPrice = component.upcharge_price
+            ? component.upcharge_price + component.price // add upcharge to base price
+            : component.price; // use base price
+          amount += component.quantity * modPrice;
+        }
       }
     }
 
