@@ -1,10 +1,11 @@
 import { InterfaceType } from "react-native-star-io10";
 
-// === STAGING SCHEMA INTERFACES (PRIMARY) ===
-// These interfaces match the staging schema structure and are the primary data format
+// === STAGING SCHEMA INTERFACES ===
+// These interfaces match the staging schema structure and are the primary data format for the kiosk.
 
 /**
- * Primary menu item interface matching staging schema structure
+ * Primary menu item interface matching staging schema structure.
+ * This is the main data structure for menu items fetched from the backend.
  */
 export interface MenuItemData {
   base_item_id: number;
@@ -16,7 +17,7 @@ export interface MenuItemData {
     item_id: number;
     base_item_id: number;
     name: string;
-    price: number;
+    price: number; // Price in DOLLARS for UI display, converted from cents.
     status_id: number;
     image?: string[];
   }>;
@@ -32,14 +33,14 @@ export interface MenuItemData {
       option_id: number;
       rule_id: number;
       component_id: number;
-      upcharge_price?: number;
+      upcharge_price?: number; // Price in CENTS.
       component: ComponentData;
     }>;
   }>;
 }
 
 /**
- * Primary category interface matching staging schema
+ * Primary category interface matching staging schema.
  */
 export interface CategoryData {
   category_id: number;
@@ -48,19 +49,19 @@ export interface CategoryData {
 }
 
 /**
- * Primary customer interface matching staging schema
+ * Primary customer interface matching staging schema.
  */
 export interface CustomerData {
   customer_id?: number;
   first_name?: string;
   last_name?: string;
-  phone_number: string; // Always required as primary key
-  email?: string; // Optional
+  phone_number: string; // Always required as primary key.
+  email?: string;
   points?: number;
 }
 
 /**
- * Component data matching staging schema
+ * Component data matching staging schema.
  */
 export interface ComponentData {
   component_id: number;
@@ -68,126 +69,46 @@ export interface ComponentData {
   component_type_id: number;
   serving_weight: number;
   in_container: boolean;
-  price_per_serving: number; // Price in cents
+  price_per_serving: number; // Price in CENTS.
   franchise_id: number;
 }
 
 /**
- * Component selection for cart items
+ * Represents a component selected by the user for a cart item.
  */
 export interface ComponentSelection {
   component_id: number;
   component_name: string;
   quantity: number;
-  price: number; // Price in cents
+  price: number; // Price in CENTS.
 }
 
 /**
- * Cart item data structure for staging schema
+ * The definitive cart item data structure for the staging schema.
+ * This is used for the shopping cart (`workingOrder`) in the Redux state.
  */
 export interface CartItemData {
+  stagingOrderItemId: number; // A client-side unique ID for cart management.
   base_item_id: number;
   item_name: string;
   quantity: number;
-  base_price: number; // Price in cents
+  base_price: number; // Base price of the item in CENTS.
   comments?: string;
   components: ComponentSelection[];
+  // For UI display purposes
+  image?: string[];
+  category_id: number;
 }
 
 /**
- * Complete cart data structure
+ * Complete cart data structure.
  */
 export interface CartData {
   items: CartItemData[];
 }
 
-/**
- * Ordered item structure that matches how items are stored in orders
- */
-export interface OrderedItem {
-  ordered_item_id: number;
-  comments: string | null;
-  quantity: number;
-  name: string;
-  price: number;
-  base_item_id: number; // Changed from item_id to base_item_id
-  modifications: Modification[];
-  category_id: number;
-  image?: string[];
-}
 
-// === LEGACY INTERFACES (DEPRECATED) ===
-// These exist for backward compatibility during transition
-
-/**
- * @deprecated Use MenuItemData instead - this matches staging schema
- * Legacy menu item format - being phased out
- */
-export interface MenuItemDataLegacy {
-  item_id?: number;
-  franchise_id: number;
-  name: string;
-  price: number;
-  ingredients?: any; // or a more specific type if known
-  item_status_id: number;
-  category_id: number;
-  image?: string[];
-}
-
-/**
- * @deprecated Use CartItemData instead
- * Legacy cart item structure
- */
-export interface CartItemDataStaging {
-  item_id: number;
-  item_name: string;
-  quantity: number;
-  base_price: number; // Price in cents
-  comments?: string;
-  components: ComponentSelection[];
-}
-
-/**
- * @deprecated Use CartData instead
- * Legacy cart data structure
- */
-export interface CartDataStaging {
-  items: CartItemDataStaging[];
-}
-
-/**
- * @deprecated Use CustomerData instead
- * Legacy customer data structure
- */
-export interface CustomerDataStaging {
-  customer_id?: number;
-  first_name?: string;
-  last_name?: string;
-  phone_number: string; // Always required as primary key
-  email?: string; // Optional
-  points?: number;
-}
-
-// === SHARED INTERFACES ===
-// These interfaces are used across the system
-
-export interface Modification {
-  modification_id: number;
-  modification: string;
-  price: number;
-  category_id?: number;
-  item_id?: number;
-}
-
-export interface Order {
-  order_id: number;
-  items: OrderedItem[];
-  time_placed: string;
-  time_requested: number;
-  order_status_id: number;
-  location_id: number;
-  customer: CustomerData;
-}
+// === SHARED & UTILITY INTERFACES ===
 
 export interface Location {
   location_id: number;

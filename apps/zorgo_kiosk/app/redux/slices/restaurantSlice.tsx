@@ -1,7 +1,6 @@
 import { createSlice, createAsyncThunk, PayloadAction } from "@reduxjs/toolkit";
 import {
   MenuItemData,
-  Modification,
   PromotionData,
   CategoryData,
   Location,
@@ -16,19 +15,17 @@ import {
 
 interface RestaurantState {
   MenuItems: MenuItemData[];
-  Modifications: Modification[];
   Categories: CategoryData[];
   Promotions: PromotionData[];
   AvailableLocations: Location[];
   SelectedLocation: Location | null;
-  Components: ComponentData[]; // New components for staging
+  Components: ComponentData[];
   status: "idle" | "loading" | "succeeded" | "failed";
   error: string | null | undefined;
 }
 
 const initialState: RestaurantState = {
   MenuItems: [],
-  Modifications: [],
   Categories: [],
   Promotions: [],
   AvailableLocations: [],
@@ -121,96 +118,6 @@ export const deleteMenuItem = createAsyncThunk(
 );
 
 // Modifications
-export const fetchModifications = createAsyncThunk(
-  "restaurant/fetchModifications",
-  async (_, { rejectWithValue }) => {
-    try {
-      const { data, error } = await supabase
-        .schema("staging")
-        .from("modifications")
-        .select("*");
-      // Optionally, filter modifications by KIOSK_FRANCHISE_ID if modifications are franchise-specific
-      // This depends on your database schema for modifications.
-      // Example: .eq("franchise_id", KIOSK_FRANCHISE_ID)
-      if (error) throw error;
-      return data as Modification[];
-    } catch (err: any) {
-      return rejectWithValue(err.message);
-    }
-  }
-);
-
-export const fetchComponents = createAsyncThunk(
-  "restaurant/fetchComponents",
-  async (franchiseId: number, { rejectWithValue }) => {
-    try {
-      // Fetch components directly from staging schema
-      const components = await fetchStagingComponents(franchiseId);
-      return components;
-    } catch (err: any) {
-      console.error("Error fetching staging components:", err);
-      return rejectWithValue(err.message);
-    }
-  }
-);
-
-export const createModification = createAsyncThunk(
-  "restaurant/createModification",
-  async (newMod: Modification, { rejectWithValue }) => {
-    try {
-      const { data, error } = await supabase
-        .schema("staging")
-        .from("modifications")
-        .insert(newMod)
-        .select()
-        .single();
-      if (error) throw error;
-      return data as Modification;
-    } catch (err: any) {
-      return rejectWithValue(err.message);
-    }
-  }
-);
-
-export const updateModification = createAsyncThunk(
-  "restaurant/updateModification",
-  async (
-    { id, changes }: { id: number; changes: Partial<Modification> },
-    { rejectWithValue }
-  ) => {
-    try {
-      const { data, error } = await supabase
-        .schema("staging")
-        .from("modifications")
-        .update(changes)
-        .eq("modification_id", id)
-        .select()
-        .single();
-      if (error) throw error;
-      console.log(data);
-      return data as Modification;
-    } catch (err: any) {
-      return rejectWithValue(err.message);
-    }
-  }
-);
-
-export const deleteModification = createAsyncThunk(
-  "restaurant/deleteModification",
-  async (modId: number, { rejectWithValue }) => {
-    try {
-      const { error } = await supabase
-        .schema("staging")
-        .from("modifications")
-        .delete()
-        .eq("modification_id", modId);
-      if (error) throw error;
-      return modId;
-    } catch (err: any) {
-      return rejectWithValue(err.message);
-    }
-  }
-);
 
 // Categories
 export const fetchCategories = createAsyncThunk(
@@ -420,6 +327,19 @@ export const fetchLocations = createAsyncThunk(
   }
 );
 
+// Components
+export const fetchComponents = createAsyncThunk(
+  "restaurant/fetchComponents",
+  async (franchiseId: number, { rejectWithValue }) => {
+    try {
+      const components = await fetchStagingComponents(franchiseId);
+      return components as ComponentData[];
+    } catch (err: any) {
+      return rejectWithValue(err.message);
+    }
+  }
+);
+
 const restaurantSlice = createSlice({
   name: "restaurant",
   initialState,
@@ -460,53 +380,7 @@ const restaurantSlice = createSlice({
           (i: any) => i.base_item_id !== action.payload
         );
       })
-      // Modifications
-      .addCase(fetchModifications.pending, (state) => {
-        state.status = "loading";
-        state.error = null;
-      })
-      .addCase(
-        fetchModifications.fulfilled,
-        (state, action: PayloadAction<Modification[]>) => {
-          state.status = "succeeded";
-          state.Modifications = action.payload;
-        }
-      )
-      .addCase(fetchModifications.rejected, (state, action) => {
-        state.status = "failed";
-        state.error = action.payload as string;
-      })
 
-      // Components
-      .addCase(fetchComponents.pending, (state) => {
-        state.status = "loading";
-        state.error = null;
-      })
-      .addCase(
-        fetchComponents.fulfilled,
-        (state, action: PayloadAction<ComponentData[]>) => {
-          state.status = "succeeded";
-          state.Components = action.payload;
-        }
-      )
-      .addCase(fetchComponents.rejected, (state, action) => {
-        state.status = "failed";
-        state.error = action.payload as string;
-      })
-      .addCase(createModification.fulfilled, (state, action) => {
-        state.Modifications.push(action.payload);
-      })
-      .addCase(updateModification.fulfilled, (state, action) => {
-        const idx = state.Modifications.findIndex(
-          (m: any) => m.modification_id === action.payload.modification_id
-        );
-        if (idx !== -1) state.Modifications[idx] = action.payload;
-      })
-      .addCase(deleteModification.fulfilled, (state, action) => {
-        state.Modifications = state.Modifications.filter(
-          (m: any) => m.modification_id !== action.payload
-        );
-      })
       // Categories
       .addCase(fetchCategories.pending, (state) => {
         state.status = "loading";
@@ -552,6 +426,22 @@ const restaurantSlice = createSlice({
       // Locations
       .addCase(fetchLocations.fulfilled, (state, action) => {
         state.AvailableLocations = action.payload;
+      })
+      // Components
+      .addCase(fetchComponents.pending, (state) => {
+        state.status = "loading";
+        state.error = null;
+      })
+      .addCase(
+        fetchComponents.fulfilled,
+        (state, action: PayloadAction<ComponentData[]>) => {
+          state.status = "succeeded";
+          state.Components = action.payload;
+        }
+      )
+      .addCase(fetchComponents.rejected, (state, action) => {
+        state.status = "failed";
+        state.error = action.payload as string;
       });
   },
 });

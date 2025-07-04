@@ -24,7 +24,6 @@ import { useAppDispatch, useAppSelector } from "../redux/store";
 import {
   fetchMenuItems,
   fetchCategories,
-  fetchModifications as fetchAllModifications,
   fetchComponents,
 } from "../redux/slices/restaurantSlice";
 import {
@@ -35,7 +34,7 @@ import {
 } from "../redux/slices/salesSlice";
 
 // Interface Imports
-import type { MenuItemData, CategoryData, Modification } from "../interfaces";
+import type { MenuItemData, CategoryData } from "../interfaces";
 
 export default function ZorgoKiosk() {
   const dispatch = useAppDispatch();
@@ -84,10 +83,8 @@ export default function ZorgoKiosk() {
   // Fetch initial data from Supabase via Redux thunks
   useEffect(() => {
     if (franchiseId) {
-      console.log("Kiosk: Fetching data for franchise:", franchiseId);
       dispatch(fetchMenuItems(franchiseId));
       dispatch(fetchCategories(franchiseId));
-      dispatch(fetchAllModifications());
       dispatch(fetchComponents(franchiseId));
     }
   }, [dispatch, franchiseId]);
@@ -259,7 +256,6 @@ export default function ZorgoKiosk() {
             if (franchiseId) {
               dispatch(fetchMenuItems(franchiseId));
               dispatch(fetchCategories(franchiseId));
-              dispatch(fetchAllModifications());
               dispatch(fetchComponents(franchiseId));
             }
           }}
