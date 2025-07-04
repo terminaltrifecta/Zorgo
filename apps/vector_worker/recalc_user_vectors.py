@@ -15,15 +15,15 @@ WITH liked AS (
   FROM   staging.user_item_interactions
   WHERE  direction = 'like'
 )
-INSERT INTO staging.user_vectors (user_id, user_vector, updated_at)
+INSERT INTO staging.user_taste_vectors (customer_id, taste_vector, updated_at)
 SELECT l.user_id,
-       AVG(iv.item_vector)::vector(64) AS user_vec,
+       AVG(iv.flavor_vector)::vector(64) AS taste_vec,
        NOW()
 FROM   liked l
-JOIN   staging.item_vectors iv USING (item_id)
+JOIN   staging.item_flavor_vectors iv USING (item_id)
 GROUP  BY l.user_id
-ON CONFLICT (user_id) DO UPDATE
-SET user_vector = EXCLUDED.user_vector,
+ON CONFLICT (customer_id) DO UPDATE
+SET taste_vector = EXCLUDED.taste_vector,
     updated_at  = NOW();
 """
 
