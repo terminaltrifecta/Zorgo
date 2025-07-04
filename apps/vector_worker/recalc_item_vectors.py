@@ -12,7 +12,7 @@ logging.basicConfig(level=logging.INFO,
 # Build full 64-D ingredient vector on the fly then average
 REFRESH_SQL = """
 INSERT INTO staging.item_flavor_vectors (item_id, flavor_vector, bio_profile, semantic_profile, contextual_profile, meta_profile, updated_at)
-SELECT ii.item_id,
+SELECT ic.item_id,
        AVG(iv.bio_vector || iv.semantic_vector || iv.contextual_vector || iv.meta_vector)::vector(64)                             AS flavor_vector,
        AVG(iv.bio_vector)::vector(16)        AS bio_profile,
        AVG(iv.semantic_vector)::vector(16)   AS semantic_profile,
@@ -21,7 +21,7 @@ SELECT ii.item_id,
        NOW()
 FROM   staging.item_components        AS ic
 JOIN   staging.component_ingredients  AS ci USING (component_id)
-JOIN   staging.ingredients            AS ing ON ing.ingredient_id = ci.ingredient_id
+JOIN   staging.ingredients            AS ing ON ing.id = ci.ingredient_id
 JOIN   staging.ingredient_vectors     iv ON iv.ingredient_name = ing.name
 GROUP  BY ic.item_id
 ON CONFLICT (item_id) DO UPDATE
