@@ -131,34 +131,33 @@ async def upsert_user_taste_vector(conn, user_id: str, vec: np.ndarray):
 
 async def generate_user_taste_vector(conn, user_id: str) -> np.ndarray:
     """
-    Generates a user's taste vector by averaging the vectors of all the
-    ingredients from all the items they have ever ordered.
+    Generates a user's 64-D taste vector by averaging the flavor vectors of
+    every item the customer has ever ordered.
+    Works with staging schema tables:
+        orders           (customer_id → ordered_items)
+        ordered_items    (item_id)
+        item_flavor_vectors (item_id, flavor_vector)
     """
-    # This query joins through orders, ordered_items, item_ingredients, and ingredient_vectors
-    # to find all ingredient vectors for a given user.
-    # Note: We use the 'customers' table to link orders to users.
+
     query = f"""
-    SELECT iv.full_vector
-    FROM {SCHEMA}.orders o
-    JOIN {SCHEMA}.ordered_items oi ON o.order_id = oi.order_id
-    JOIN {SCHEMA}.item_ingredients ii ON oi.item_id = ii.item_id
-    JOIN {SCHEMA}.ingredients i ON ii.ingredient_id = i.ingredient_id
-    JOIN {SCHEMA}.ingredient_vectors iv ON i.name = iv.ingredient_name
-    WHERE o.customer_id = %s;
+        SELECT ifv.flavor_vector
+        FROM {SCHEMA}.orders           o
+        JOIN {SCHEMA}.ordered_items    oi ON oi.order_id = o.order_id
+        JOIN {SCHEMA}.item_flavor_vectors ifv ON ifv.item_id = oi.item_id
+        WHERE o.customer_id = %s
+          AND ifv.flavor_vector IS NOT NULL;
     """
-    all_ingredient_vectors = []
+
     async with conn.cursor() as cur:
         await cur.execute(query, (user_id,))
         rows = await cur.fetchall()
-        all_ingredient_vectors = [np.array(row['full_vector']) for row in rows]
 
-    if not all_ingredient_vectors:
-        logger.warning(f"No order history found for user {user_id} to generate taste vector. Returning zero vector.")
-        return np.zeros(64) # Assuming VECTOR_DIMENSION is 64
+    if not rows:
+        logger.warning("No item vectors found for customer %s – returning zero vector", user_id)
+        return np.zeros(64, dtype=np.float32)
 
-    # Calculate the average vector
-    mean_vector = np.mean(all_ingredient_vectors, axis=0)
-    return mean_vector
+    vectors = np.array([row['flavor_vector'] for row in rows], dtype=float)
+    return np.mean(vectors, axis=0)
 
 
 async def process_vector_batch(conn):
