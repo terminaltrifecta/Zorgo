@@ -22,16 +22,16 @@ INSERT INTO staging.item_flavor_vectors (
         contextual_profile,
         meta_profile,
         updated_at)
-SELECT ii.item_id,
+SELECT mi.item_id,
        AVG(iv.bio_vector || iv.semantic_vector || iv.contextual_vector || iv.meta_vector)::vector(64)             AS flavor_vector,
        AVG(iv.bio_vector)::vector(16)        AS bio_profile,
        AVG(iv.semantic_vector)::vector(16)   AS semantic_profile,
        AVG(iv.contextual_vector)::vector(16) AS contextual_profile,
        AVG(iv.meta_vector)::vector(16)       AS meta_profile,
        NOW()
-FROM   staging.item_ingredients  AS ii
-JOIN   staging.ingredient_vectors iv USING (ingredient_name)
-GROUP  BY ii.item_id
+FROM   staging.menu_item_ingredients  AS mi
+JOIN   staging.ingredient_vectors      iv USING (ingredient_name)
+GROUP  BY mi.item_id
 ON CONFLICT (item_id) DO UPDATE
 SET flavor_vector      = EXCLUDED.flavor_vector,
     bio_profile        = EXCLUDED.bio_profile,
