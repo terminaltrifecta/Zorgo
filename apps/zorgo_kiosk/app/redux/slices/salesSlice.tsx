@@ -14,22 +14,29 @@ import {
   MenuItemData,
   Modification,
   CustomerData,
+  CustomerDataStaging,
+  CartItemDataStaging,
 } from "../../interfaces";
 import { Platform, PermissionsAndroid, Alert, Linking } from "react-native";
 import {
   fetchConnectionToken,
   processPayment,
+  processPaymentStaging,
+  createPaymentIntentStaging as createPaymentIntentStagingAPI,
 } from "@/app/utils/stripeTerminal";
 import { createPaymentParamsFromOrder } from "@/app/utils/asyncUtils";
+import { 
+  orderedItemsToCartDataStaging, 
+  createCustomerInfoForStaging 
+} from "@/app/utils/stagingTransformations";
 
 // Simplified Order interface for kiosk's working order (cart)
 interface KioskOrder {
   items: OrderedItem[];
-  customer: {
-    first_name: string;
-    last_name: string;
-    phone_number: string;
-  };
+  customer: CustomerDataStaging;
+  // Add staging cart support
+  stagingItems?: CartItemDataStaging[];
+  useStaging?: boolean; // Flag to indicate which cart format to use
 }
 
 // New interface for item being customized
@@ -59,10 +66,15 @@ interface SalesState {
 const createEmptyKioskOrder = (): KioskOrder => ({
   items: [],
   customer: {
-    first_name: "",
-    last_name: "",
-    phone_number: "",
+    phone_number: "", // Required field
+    first_name: undefined,
+    last_name: undefined,
+    email: undefined,
+    customer_id: undefined,
+    points: undefined,
   },
+  stagingItems: [],
+  useStaging: true, // Default to using staging format
 });
 
 const initialState: SalesState = {
@@ -119,6 +131,51 @@ export const selectWorkingOrderTotalItems = createSelector(
   }
 );
 
+// New staging cart selectors
+export const selectStagingCartTotalPrice = createSelector(
+  [(state: RootState) => state.sales.workingOrder.stagingItems || []],
+  (items: any[]) => {
+    return items.reduce((total, item) => {
+      const itemBasePrice = item.base_price / 100; // Convert cents to dollars
+      const componentsPrice = item.components.reduce(
+        (sum: number, component: any) => sum + (component.price / 100) * component.quantity,
+        0
+      );
+      return total + (itemBasePrice + componentsPrice) * item.quantity;
+    }, 0);
+  }
+);
+
+export const selectStagingCartTotalItems = createSelector(
+  [(state: RootState) => state.sales.workingOrder.stagingItems || []],
+  (items: any[]) => {
+    return items.reduce((total, item) => total + item.quantity, 0);
+  }
+);
+
+// Universal selectors that work with both old and staging formats
+export const selectCartTotalPrice = createSelector(
+  [
+    (state: RootState) => state.sales.workingOrder.useStaging,
+    selectWorkingOrderTotalPrice,
+    selectStagingCartTotalPrice,
+  ],
+  (useStaging, oldPrice, stagingPrice) => {
+    return useStaging ? stagingPrice : oldPrice;
+  }
+);
+
+export const selectCartTotalItems = createSelector(
+  [
+    (state: RootState) => state.sales.workingOrder.useStaging,
+    selectWorkingOrderTotalItems,
+    selectStagingCartTotalItems,
+  ],
+  (useStaging, oldItems, stagingItems) => {
+    return useStaging ? stagingItems : oldItems;
+  }
+);
+
 let nextOrderedItemId = 1; // Simple client-side ID generator for cart items
 
 // --- Payment Thunks (ported from zorgo_app) ---
@@ -131,6 +188,7 @@ export const sendOrder = createAsyncThunk(
       // Deep copy to avoid reference issues
       const workingOrder = JSON.parse(JSON.stringify(state.workingOrder));
       const { data, error } = await supabase
+        .schema("staging")
         .from("orders")
         .insert([workingOrder])
         .select();
@@ -141,6 +199,40 @@ export const sendOrder = createAsyncThunk(
         dispatch(clearWorkingOrder());
       }
       return { status, orderId };
+    } catch (err: any) {
+      return rejectWithValue(err.message);
+    }
+  }
+);
+
+export const createPaymentIntentStaging = createAsyncThunk(
+  "sales/createPaymentIntentStaging", 
+  async (_, { dispatch, rejectWithValue, getState }) => {
+    try {
+      const state = getState() as RootState;
+      const selectedLocation = state.restaurant.SelectedLocation;
+      
+      if (!selectedLocation?.location_id) {
+        throw new Error("No location selected");
+      }
+
+      // Convert cart to staging format
+      const cartStaging = orderedItemsToCartDataStaging(state.sales.workingOrder.items);
+      
+      // Convert customer info to staging format
+      const customerInfo = createCustomerInfoForStaging(state.sales.workingOrder.customer);
+      
+      const params = {
+        cart: cartStaging,
+        time: Date.now(),
+        locationId: selectedLocation.location_id.toString(),
+        franchiseId: selectedLocation.franchise_id || 1, // Default to 1 if not set
+        paymentType: "POS",
+        customerInfo
+      };
+
+      const paymentIntentData = await createPaymentIntentStagingAPI(params);
+      return paymentIntentData;
     } catch (err: any) {
       return rejectWithValue(err.message);
     }
@@ -475,6 +567,7 @@ export const lookupCustomerByPhone = createAsyncThunk(
       console.log("Looking up customer by phone:", phoneNumber);
 
       const { data, error } = await supabase
+        .schema("staging")
         .from("customers")
         .select("*")
         .eq("phone_number", phoneNumber)
@@ -488,13 +581,17 @@ export const lookupCustomerByPhone = createAsyncThunk(
       }
 
       if (data) {
-        // Customer found - return the data to be handled in fulfilled case
+        // Customer found - return the data in staging format
         return {
           exists: true,
           customer: {
-            ...data,
+            customer_id: data.customer_id,
+            first_name: data.first_name,
+            last_name: data.last_name,
             phone_number: String(data.phone_number), // Ensure phone number is always a string
-          } as CustomerData,
+            email: data.email,
+            points: data.points,
+          } as CustomerDataStaging,
         };
       } else {
         // Customer not found
@@ -665,6 +762,71 @@ let salesSlice = createSlice({
       nextOrderedItemId = 1; // Reset ID counter
     },
 
+    // New staging cart reducers
+    addStagingItemToOrder: (
+      state,
+      action: PayloadAction<CartItemDataStaging>
+    ) => {
+      const newItem = {
+        ...action.payload,
+        // Generate a unique ID for tracking
+        stagingOrderItemId: Date.now() + Math.random(),
+      };
+      state.workingOrder.stagingItems = state.workingOrder.stagingItems || [];
+      state.workingOrder.stagingItems.push(newItem as any);
+      // Ensure we're using staging mode when adding staging items
+      state.workingOrder.useStaging = true;
+    },
+
+    // New action to directly save a rule-based cart item
+    saveRuleBasedCartItem: (
+      state,
+      action: PayloadAction<CartItemDataStaging>
+    ) => {
+      const newItem = {
+        ...action.payload,
+        stagingOrderItemId: Date.now() + Math.random(),
+      };
+      state.workingOrder.stagingItems = state.workingOrder.stagingItems || [];
+      state.workingOrder.stagingItems.push(newItem as any);
+      state.workingOrder.useStaging = true;
+      // Clear the customization state
+      state.itemCustomization = null;
+    },
+
+    removeStagingItemFromOrder: (
+      state,
+      action: PayloadAction<number> // stagingOrderItemId
+    ) => {
+      state.workingOrder.stagingItems = (state.workingOrder.stagingItems || []).filter(
+        (item: any) => item.stagingOrderItemId !== action.payload
+      );
+    },
+
+    updateStagingItemQuantity: (
+      state,
+      action: PayloadAction<{ stagingOrderItemId: number; quantity: number }>
+    ) => {
+      const { stagingOrderItemId, quantity } = action.payload;
+      const item = (state.workingOrder.stagingItems || []).find(
+        (item: any) => item.stagingOrderItemId === stagingOrderItemId
+      );
+      if (item) {
+        if (quantity <= 0) {
+          // Remove item if quantity is 0 or negative
+          state.workingOrder.stagingItems = (state.workingOrder.stagingItems || []).filter(
+            (item: any) => item.stagingOrderItemId !== stagingOrderItemId
+          );
+        } else {
+          (item as any).quantity = quantity;
+        }
+      }
+    },
+
+    setStagingMode: (state, action: PayloadAction<boolean>) => {
+      state.workingOrder.useStaging = action.payload;
+    },
+
     setCustomerFirstName: (state, action: PayloadAction<string>) => {
       state.workingOrder.customer.first_name = action.payload;
     },
@@ -677,20 +839,19 @@ let salesSlice = createSlice({
 
     setCustomerInfo: (
       state,
-      action: PayloadAction<{
-        first_name: string;
-        last_name: string;
-        phone_number: string;
-      }>
+      action: PayloadAction<CustomerDataStaging>
     ) => {
       state.workingOrder.customer = action.payload;
     },
 
     clearCustomerLookup: (state) => {
       state.workingOrder.customer = {
-        first_name: "",
-        last_name: "",
         phone_number: "",
+        first_name: undefined,
+        last_name: undefined,
+        email: undefined,
+        customer_id: undefined,
+        points: undefined,
       };
     },
 
@@ -798,11 +959,7 @@ let salesSlice = createSlice({
       .addCase(lookupCustomerByPhone.fulfilled, (state, action) => {
         if (action.payload.exists && action.payload.customer) {
           // Set customer info in state when found
-          state.workingOrder.customer = {
-            first_name: action.payload.customer.first_name,
-            last_name: action.payload.customer.last_name,
-            phone_number: String(action.payload.customer.phone_number), // Ensure string type
-          };
+          state.workingOrder.customer = action.payload.customer;
         }
       });
   },
@@ -820,6 +977,11 @@ export const {
   removeItemFromOrder,
   updateItemQuantityInOrder,
   clearWorkingOrder,
+  addStagingItemToOrder,
+  saveRuleBasedCartItem,
+  removeStagingItemFromOrder,
+  updateStagingItemQuantity,
+  setStagingMode,
   setCustomerFirstName,
   setCustomerLastName,
   setCustomerPhone,

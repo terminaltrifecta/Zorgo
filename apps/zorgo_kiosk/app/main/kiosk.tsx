@@ -25,12 +25,13 @@ import {
   fetchMenuItems,
   fetchCategories,
   fetchModifications as fetchAllModifications,
+  fetchComponents,
 } from "../redux/slices/restaurantSlice";
 import {
   startItemCustomization,
   clearItemCustomization,
-  selectWorkingOrderTotalItems,
-  selectWorkingOrderTotalPrice,
+  selectCartTotalItems,
+  selectCartTotalPrice,
 } from "../redux/slices/salesSlice";
 
 // Interface Imports
@@ -64,11 +65,12 @@ export default function ZorgoKiosk() {
   const { workingOrder, itemCustomization } = useAppSelector(
     (state) => state.sales
   );
+  const { franchiseId } = useAppSelector((state) => state.session);
   const cartItems = workingOrder.items;
 
   // Selectors for derived data
-  const totalCartItems = useAppSelector(selectWorkingOrderTotalItems);
-  const totalCartPrice = useAppSelector(selectWorkingOrderTotalPrice);
+  const totalCartItems = useAppSelector(selectCartTotalItems);
+  const totalCartPrice = useAppSelector(selectCartTotalPrice);
 
   // Filter menu items based on search term
   const filteredMenuItems = React.useMemo(
@@ -81,10 +83,14 @@ export default function ZorgoKiosk() {
 
   // Fetch initial data from Supabase via Redux thunks
   useEffect(() => {
-    dispatch(fetchMenuItems());
-    dispatch(fetchCategories());
-    dispatch(fetchAllModifications());
-  }, [dispatch]);
+    if (franchiseId) {
+      console.log("Kiosk: Fetching data for franchise:", franchiseId);
+      dispatch(fetchMenuItems(franchiseId));
+      dispatch(fetchCategories(franchiseId));
+      dispatch(fetchAllModifications());
+      dispatch(fetchComponents(franchiseId));
+    }
+  }, [dispatch, franchiseId]);
 
   // --- Item Customization Modal Handlers ---
   const openItemModal = React.useCallback(
@@ -243,9 +249,12 @@ export default function ZorgoKiosk() {
         <Text className="text-center mb-4">{restaurantDataError}</Text>
         <TouchableOpacity
           onPress={() => {
-            dispatch(fetchMenuItems());
-            dispatch(fetchCategories());
-            dispatch(fetchAllModifications());
+            if (franchiseId) {
+              dispatch(fetchMenuItems(franchiseId));
+              dispatch(fetchCategories(franchiseId));
+              dispatch(fetchAllModifications());
+              dispatch(fetchComponents(franchiseId));
+            }
           }}
           className="bg-purple-500 p-3 rounded-lg mt-2"
         >

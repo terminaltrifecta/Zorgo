@@ -17,9 +17,12 @@ import {
   setCustomizationComments,
   toggleCustomizationMod,
   saveItemCustomization,
+  saveRuleBasedCartItem,
   selectCustomizationTotal,
 } from "../redux/slices/salesSlice";
-import type { Modification } from "../interfaces";
+import type { Modification, CartItemDataStaging, ComponentSelection } from "../interfaces";
+import RuleBasedItemBuilder from "./RuleBasedItemBuilder";
+import { StagingMenuService } from "../services/stagingMenuService";
 
 interface ItemCustomizationModalProps {
   visible: boolean;
@@ -60,9 +63,20 @@ export default function ItemCustomizationModal({
     onClose();
   };
 
+  const handleRuleBasedItemBuilt = (cartItem: CartItemDataStaging) => {
+    dispatch(saveRuleBasedCartItem(cartItem));
+    if (onSave) {
+      onSave();
+    }
+    onClose();
+  };
+
   if (!itemCustomization || !itemCustomization.menuItem) {
     return null;
   }
+
+  // Check if this item has staging rules - if so, use the rule-based builder
+  const hasRules = StagingMenuService.hasCustomizationRules(itemCustomization.menuItem);
 
   return (
     <Modal
@@ -72,7 +86,19 @@ export default function ItemCustomizationModal({
       onRequestClose={handleClose}
     >
       <View className="w-screen h-screen bg-black/50 justify-center items-center">
-        <View className="bg-white rounded-xl m-28">
+        {hasRules ? (
+          <View className="bg-white rounded-xl m-8 flex-1 max-h-[90%] max-w-[90%]">
+            <RuleBasedItemBuilder
+              menuItem={itemCustomization.menuItem}
+              initialQuantity={itemCustomization.quantity}
+              initialComments={itemCustomization.comments}
+              initialComponents={[]} // TODO: Handle editing existing items
+              onItemBuilt={handleRuleBasedItemBuilt}
+              onCancel={handleClose}
+            />
+          </View>
+        ) : (
+          <View className="bg-white rounded-xl m-28">
           <ScrollView
             className="p-6 flex-1"
             showsVerticalScrollIndicator={false}
@@ -233,7 +259,8 @@ export default function ItemCustomizationModal({
               </TouchableOpacity>
             </View>
           </View>
-        </View>
+          </View>
+        )}
       </View>
     </Modal>
   );

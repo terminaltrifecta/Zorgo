@@ -221,9 +221,10 @@ export function createPaymentParamsFromOrder(
     | {
         items: OrderedItem[];
         customer: {
-          first_name: string;
-          last_name: string;
+          first_name?: string;
+          last_name?: string;
           phone_number: string;
+          customer_id?: number;
         };
       },
   franchiseId?: number
@@ -262,8 +263,8 @@ export function createPaymentParamsFromOrder(
     promoCode: undefined, // POS doesn't support promo codes yet
     paymentType: "POS", // Explicitly set payment type for POS transactions
     franchiseId: franchiseId, // Should be passed from restaurant state
-    firstName: order.customer.first_name,
-    lastName: order.customer.last_name,
+    firstName: order.customer.first_name || "",
+    lastName: order.customer.last_name || "",
     phone: order.customer.phone_number,
   };
 }

@@ -36,6 +36,22 @@ export interface PaymentIntentParams {
   phone?: string;
 }
 
+// New staging-compatible payment intent params
+export interface PaymentIntentParamsStaging {
+  cart: any; // Will be CartDataStaging
+  time: number;
+  locationId: string;
+  promoCode?: string;
+  paymentType?: string;
+  franchiseId: number;
+  customerInfo?: {
+    firstName?: string;
+    lastName?: string;
+    email?: string;
+    phone?: string;
+  };
+}
+
 export interface PaymentResult {
   success: boolean;
   paymentIntent?: any;
@@ -81,7 +97,56 @@ export async function fetchConnectionToken(
   }
 }
 
-// Payment intent creator - shared across all restaurants
+// Payment intent creator for staging endpoint
+export async function createPaymentIntentStaging(params: PaymentIntentParamsStaging) {
+  const requestBody = {
+    cart: params.cart,
+    time: params.time,
+    locationId: params.locationId,
+    promoCode: params.promoCode,
+    paymentType: params.paymentType || "POS", // Default to POS for terminal payments
+    franchiseId: params.franchiseId,
+    customerInfo: params.customerInfo,
+  };
+
+  console.log("🚀 Creating payment intent (staging)...");
+  console.log("📍 API URL:", `${API_BASE_URL}/create-payment-intent-staging`);
+  console.log("📦 Request body:", JSON.stringify(requestBody, null, 2));
+
+  const response = await fetch(`${API_BASE_URL}/create-payment-intent-staging`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(requestBody),
+  });
+
+  if (!response.ok) {
+    let errorText: string;
+    try {
+      const errorData = await response.json();
+      errorText = JSON.stringify(errorData, null, 2);
+      console.error("❌ Error response body:", errorText);
+    } catch (parseError) {
+      errorText = await response.text();
+      console.error("❌ Error response text:", errorText);
+    }
+    throw new Error(
+      `Failed to create payment intent: ${response.status}\nError details: ${errorText}`
+    );
+  }
+
+  const data = await response.json();
+  console.log(
+    "✅ Payment intent created successfully:",
+    JSON.stringify(data, null, 2)
+  );
+
+  return {
+    ...data.paymentIntent,
+    client_secret: data.clientSecret,
+  };
+}
+
+// Payment intent creator - shared across all restaurants (legacy)
 export async function createPaymentIntent(params: PaymentIntentParams) {
   const requestBody = {
     cart: params.cart,
@@ -133,7 +198,84 @@ export async function createPaymentIntent(params: PaymentIntentParams) {
   };
 }
 
-// Main payment processing function
+// Main payment processing function for staging
+export async function processPaymentStaging(
+  terminalMethods: {
+    retrievePaymentIntent: (clientSecret: string) => Promise<any>;
+    collectPaymentMethod: (params: any) => Promise<any>;
+    confirmPaymentIntent: (params: any) => Promise<any>;
+  },
+  params: PaymentIntentParamsStaging
+): Promise<PaymentResult> {
+  try {
+    console.log(
+      "🔧 processPaymentStaging called with terminal methods:",
+      terminalMethods
+    );
+
+    if (!terminalMethods) {
+      throw new Error(
+        "Terminal methods object is undefined - SDK may not be initialized"
+      );
+    }
+
+    if (!terminalMethods.retrievePaymentIntent) {
+      throw new Error(
+        "Terminal methods missing retrievePaymentIntent - check SDK initialization"
+      );
+    }
+
+    // 1. Create payment intent using staging endpoint
+    const paymentIntentData = await createPaymentIntentStaging(params);
+
+    // 2. Retrieve payment intent in Terminal SDK
+    console.log(
+      "🔍 About to retrieve payment intent with client_secret:",
+      paymentIntentData.client_secret
+    );
+
+    const { paymentIntent, error: retrieveError } =
+      await terminalMethods.retrievePaymentIntent(
+        paymentIntentData.client_secret
+      );
+
+    if (retrieveError || !paymentIntent) {
+      throw new Error(
+        `Failed to retrieve payment intent: ${retrieveError?.message}`
+      );
+    }
+
+    // 3. Collect payment method
+    const { paymentIntent: collectedPaymentIntent, error: collectError } =
+      await terminalMethods.collectPaymentMethod({ paymentIntent });
+
+    if (collectError || !collectedPaymentIntent) {
+      throw new Error(
+        `Failed to collect payment method: ${collectError?.message}`
+      );
+    }
+
+    // 4. Confirm payment
+    const { paymentIntent: confirmedPaymentIntent, error: confirmError } =
+      await terminalMethods.confirmPaymentIntent({
+        paymentIntent: collectedPaymentIntent,
+      });
+
+    if (confirmError) {
+      throw new Error(`Failed to confirm payment: ${confirmError?.message}`);
+    }
+
+    return { success: true, paymentIntent: confirmedPaymentIntent };
+  } catch (error) {
+    console.error("Payment error:", error);
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : "Unknown error",
+    };
+  }
+}
+
+// Main payment processing function (legacy)
 export async function processPayment(
   terminalMethods: {
     retrievePaymentIntent: (clientSecret: string) => Promise<any>;
@@ -352,5 +494,8 @@ export async function connectToReader(
 
 export default {
   processPayment,
+  processPaymentStaging,
+  createPaymentIntent,
+  createPaymentIntentStaging,
   connectToReader,
 };

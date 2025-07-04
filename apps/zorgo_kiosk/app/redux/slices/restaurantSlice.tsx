@@ -5,9 +5,11 @@ import {
   PromotionData,
   CategoryData,
   Location,
+  ComponentData,
 } from "../../interfaces";
 import { RootState } from "../store";
 import { supabase } from "@/app/supabase/supabase";
+import { defaultStagingMenuService, StagingMenuService } from "../../services/stagingMenuService";
 
 interface RestaurantState {
   MenuItems: MenuItemData[];
@@ -16,6 +18,7 @@ interface RestaurantState {
   Promotions: PromotionData[];
   AvailableLocations: Location[];
   SelectedLocation: Location | null;
+  Components: ComponentData[]; // New components for staging
   status: "idle" | "loading" | "succeeded" | "failed";
   error: string | null | undefined;
 }
@@ -27,31 +30,36 @@ const initialState: RestaurantState = {
   Promotions: [],
   AvailableLocations: [],
   SelectedLocation: null,
+  Components: [],
   status: "idle",
   error: null,
 };
 
 // --- Async thunks for Supabase sync ---
 
-// IMPORTANT: Determine how franchise_id should be handled for the kiosk.
-// Option 1: Hardcode a franchise_id if the kiosk is for a specific one.
-// Option 2: Remove franchise_id filter if the kiosk should show all items.
-// Option 3: Make it configurable.
-// For now, using a placeholder franchise_id = 1. Please advise if this needs to change.
-const KIOSK_FRANCHISE_ID = 1;
+// Dynamic franchise ID - will be set based on selected location
+let CURRENT_FRANCHISE_ID: number | null = null;
+
+const setCurrentFranchiseId = (franchiseId: number) => {
+  CURRENT_FRANCHISE_ID = franchiseId;
+};
 
 export const fetchMenuItems = createAsyncThunk(
   "restaurant/fetchMenuItems",
-  async (_, { rejectWithValue }) => {
+  async (franchiseId: number, { rejectWithValue }) => {
     try {
-      const { data, error } = await supabase
-        .from("items")
-        .select("*")
-        .eq("franchise_id", KIOSK_FRANCHISE_ID); // Using KIOSK_FRANCHISE_ID
-      // .eq("item_status_id", 1); // Optionally, filter by item_status_id (e.g., 1 for available)
-      if (error) throw error;
-      return data as MenuItemData[];
+      // Create staging menu service instance for this franchise
+      const stagingMenuService = new StagingMenuService(franchiseId);
+      const stagingMenuItems = await stagingMenuService.fetchCompleteMenuItems();
+
+      // Convert to legacy format for backward compatibility
+      const legacyMenuItems = stagingMenuItems.map(item => 
+        StagingMenuService.toLegacyMenuItemData(item)
+      );
+      
+      return legacyMenuItems as MenuItemData[];
     } catch (err: any) {
+      console.error("Error fetching staging menu items:", err);
       return rejectWithValue(err.message);
     }
   }
@@ -62,6 +70,7 @@ export const createMenuItem = createAsyncThunk(
   async (newItem: MenuItemData, { rejectWithValue }) => {
     try {
       const { data, error } = await supabase
+        .schema("staging")
         .from("items")
         .insert(newItem)
         .select()
@@ -82,6 +91,7 @@ export const updateMenuItem = createAsyncThunk(
   ) => {
     try {
       const { data, error } = await supabase
+        .schema("staging")
         .from("items")
         .update(changes)
         .eq("item_id", id)
@@ -100,6 +110,7 @@ export const deleteMenuItem = createAsyncThunk(
   async (itemId: number, { rejectWithValue }) => {
     try {
       const { error } = await supabase
+        .schema("staging")
         .from("items")
         .delete()
         .eq("item_id", itemId);
@@ -116,7 +127,7 @@ export const fetchModifications = createAsyncThunk(
   "restaurant/fetchModifications",
   async (_, { rejectWithValue }) => {
     try {
-      const { data, error } = await supabase.from("modifications").select("*");
+      const { data, error } = await supabase.schema("staging").from("modifications").select("*");
       // Optionally, filter modifications by KIOSK_FRANCHISE_ID if modifications are franchise-specific
       // This depends on your database schema for modifications.
       // Example: .eq("franchise_id", KIOSK_FRANCHISE_ID)
@@ -128,11 +139,27 @@ export const fetchModifications = createAsyncThunk(
   }
 );
 
+export const fetchComponents = createAsyncThunk(
+  "restaurant/fetchComponents",
+  async (franchiseId: number, { rejectWithValue }) => {
+    try {
+      // Create staging menu service instance for this franchise
+      const stagingMenuService = new StagingMenuService(franchiseId);
+      const components = await stagingMenuService.fetchComponents();
+      return components;
+    } catch (err: any) {
+      console.error("Error fetching staging components:", err);
+      return rejectWithValue(err.message);
+    }
+  }
+);
+
 export const createModification = createAsyncThunk(
   "restaurant/createModification",
   async (newMod: Modification, { rejectWithValue }) => {
     try {
       const { data, error } = await supabase
+        .schema("staging")
         .from("modifications")
         .insert(newMod)
         .select()
@@ -153,6 +180,7 @@ export const updateModification = createAsyncThunk(
   ) => {
     try {
       const { data, error } = await supabase
+        .schema("staging")
         .from("modifications")
         .update(changes)
         .eq("modification_id", id)
@@ -172,6 +200,7 @@ export const deleteModification = createAsyncThunk(
   async (modId: number, { rejectWithValue }) => {
     try {
       const { error } = await supabase
+        .schema("staging")
         .from("modifications")
         .delete()
         .eq("modification_id", modId);
@@ -186,12 +215,13 @@ export const deleteModification = createAsyncThunk(
 // Categories
 export const fetchCategories = createAsyncThunk(
   "restaurant/fetchCategories",
-  async (_, { rejectWithValue }) => {
+  async (franchiseId: number, { rejectWithValue }) => {
     try {
-      const { data, error } = await supabase.from("category").select("*");
-      // Optionally, filter categories by KIOSK_FRANCHISE_ID if categories are franchise-specific
-      // This depends on your database schema for categories.
-      // Example: .eq("franchise_id", KIOSK_FRANCHISE_ID)
+      const { data, error } = await supabase
+        .schema("staging")
+        .from("categories")
+        .select("*")
+        .eq("franchise_id", franchiseId);
       if (error) throw error;
       return data as CategoryData[];
     } catch (err: any) {
@@ -205,6 +235,7 @@ export const createCategory = createAsyncThunk(
   async (newCat: CategoryData, { rejectWithValue }) => {
     try {
       const { data, error } = await supabase
+        .schema("staging")
         .from("category")
         .insert(newCat)
         .select()
@@ -222,6 +253,7 @@ export const deleteCategory = createAsyncThunk(
   async (catId: number, { rejectWithValue }) => {
     try {
       const { error } = await supabase
+        .schema("staging")
         .from("category")
         .delete()
         .eq("category_id", catId);
@@ -239,6 +271,7 @@ export const fetchPromotions = createAsyncThunk(
   async (franchiseId: number, { rejectWithValue }) => {
     try {
       const { data, error } = await supabase
+        .schema("staging")
         .from("promotions")
         .select("*")
         .eq("franchise_id", franchiseId);
@@ -255,6 +288,7 @@ export const createPromotion = createAsyncThunk(
   async (newPromo: PromotionData, { rejectWithValue }) => {
     try {
       const { data, error } = await supabase
+        .schema("staging")
         .from("promotions")
         .insert(newPromo)
         .select()
@@ -275,6 +309,7 @@ export const updatePromotion = createAsyncThunk(
   ) => {
     try {
       const { data, error } = await supabase
+        .schema("staging")
         .from("promotions")
         .update(changes)
         .eq("id", id)
@@ -293,6 +328,7 @@ export const deletePromotion = createAsyncThunk(
   async (promoId: number, { rejectWithValue }) => {
     try {
       const { error } = await supabase
+        .schema("staging")
         .from("promotions")
         .delete()
         .eq("id", promoId);
@@ -310,6 +346,7 @@ export const fetchLocations = createAsyncThunk(
   async (userId: string, { rejectWithValue }) => {
     try {
       const { data, error } = await supabase
+        .schema("staging")
         .from("locations")
         .select("*")
         .eq("user_id", userId);
@@ -377,6 +414,23 @@ const restaurantSlice = createSlice({
         state.status = "failed";
         state.error = action.payload as string;
       })
+
+      // Components
+      .addCase(fetchComponents.pending, (state) => {
+        state.status = "loading";
+        state.error = null;
+      })
+      .addCase(
+        fetchComponents.fulfilled,
+        (state, action: PayloadAction<ComponentData[]>) => {
+          state.status = "succeeded";
+          state.Components = action.payload;
+        }
+      )
+      .addCase(fetchComponents.rejected, (state, action) => {
+        state.status = "failed";
+        state.error = action.payload as string;
+      })
       .addCase(createModification.fulfilled, (state, action) => {
         state.Modifications.push(action.payload);
       })
@@ -441,4 +495,5 @@ const restaurantSlice = createSlice({
 });
 
 export const { selectLocation } = restaurantSlice.actions;
+export { setCurrentFranchiseId };
 export default restaurantSlice.reducer;

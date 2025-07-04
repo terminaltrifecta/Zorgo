@@ -12,7 +12,7 @@ import {
 } from "../slices/printSlice";
 import { Middleware } from "@reduxjs/toolkit";
 import { RootState, AppDispatch } from "../store";
-import { fetchLocations, selectLocation } from "../slices/restaurantSlice";
+import { fetchLocations, selectLocation, fetchCategories, fetchMenuItems, fetchComponents } from "../slices/restaurantSlice";
 import { Location } from "../../interfaces";
 import {
   isRootLayoutMounted,
@@ -57,19 +57,30 @@ const sessionMiddleware: Middleware<{}, RootState> =
             );
             if (fetchLocations.fulfilled.match(fetchLocationsAction)) {
               const locations = fetchLocationsAction.payload as Location[];
+              console.log("Kiosk: DEBUG - Fetched locations:", JSON.stringify(locations, null, 2));
               if (locations && locations.length > 0) {
                 if (locations.length === 1) {
                   const location = locations[0];
+                  console.log("Kiosk: DEBUG - Single location details:", JSON.stringify(location, null, 2));
                   dispatch(selectLocation(location));
                   dispatch(setFranchiseId(location.franchise_id));
                   console.log(
                     "Kiosk: Single location found. Franchise ID set to:",
                     location.franchise_id
                   );
+                  
+                  // Fetch menu data for the franchise
+                  if (location.franchise_id) {
+                    console.log("Kiosk: Fetching menu data for franchise:", location.franchise_id);
+                    dispatch(fetchCategories(location.franchise_id));
+                    dispatch(fetchMenuItems(location.franchise_id));
+                    dispatch(fetchComponents(location.franchise_id));
+                  }
+                  
                   dispatch(enableInterfacesThunk());
                   dispatch(discoverPrintersThunk({ timeout: 5000 }));
                   console.log("Kiosk: Navigating to main kiosk page.");
-                  waitForRootLayout(navigate, "/main/kiosk");
+                  waitForRootLayout(navigate, "/main/phone-lookup");
                 } else {
                   console.log(
                     "Kiosk: Multiple locations found. Navigating to location selection."

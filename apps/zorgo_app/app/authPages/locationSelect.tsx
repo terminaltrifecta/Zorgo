@@ -60,7 +60,7 @@ const SettingsScreen = () => {
                 >
                   <View className="rounded-lg justify-between items-center flex flex-row bg-purple-600 p-4">
                     <Text className="text-white font-medium">
-                      {item.location_name}
+                      {item.name}
                     </Text>
                     <Ionicons name="chevron-forward" size={18} color="white" />
                   </View>

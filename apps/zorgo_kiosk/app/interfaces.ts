@@ -12,6 +12,18 @@ export interface MenuItemData {
   image?: string[];
 }
 
+// Staging-compatible menu item data structure
+export interface MenuItemDataStaging {
+  item_id?: number;
+  franchise_id: number;
+  name: string;
+  base_price: number; // Price in cents
+  item_status_id: number;
+  category_id: number;
+  image?: string[];
+  available_components?: ComponentData[]; // Components available for this item
+}
+
 //interface for the categories table in supabase
 export interface CategoryData {
   category_id?: number;
@@ -25,6 +37,16 @@ export interface CustomerData {
   email?: string;
   points?: number;
   phone_number: string;
+}
+
+// Staging-compatible customer data structure
+export interface CustomerDataStaging {
+  customer_id?: number;
+  first_name?: string;
+  last_name?: string;
+  phone_number: string; // Always required as primary key
+  email?: string; // Optional
+  points?: number;
 }
 
 export interface OrderedItem {
@@ -47,6 +69,37 @@ export interface Modification {
   item_id?: number;
 }
 
+// New staging-compatible interfaces
+export interface ComponentSelection {
+  component_id: number;
+  component_name: string;
+  quantity: number;
+  price: number; // Price in cents
+}
+
+export interface CartItemDataStaging {
+  item_id: number;
+  item_name: string;
+  quantity: number;
+  base_price: number; // Price in cents
+  comments?: string;
+  components: ComponentSelection[];
+}
+
+export interface CartDataStaging {
+  items: CartItemDataStaging[];
+}
+
+export interface ComponentData {
+  component_id: number;
+  name: string;
+  component_type_id: number;
+  serving_weight: number;
+  in_container: boolean;
+  price_per_serving: number; // Price in cents
+  franchise_id: number;
+}
+
 export interface Order {
   order_id: number;
   items: OrderedItem[];
@@ -59,7 +112,7 @@ export interface Order {
 
 export interface Location {
   location_id: number;
-  location_name: string;
+  name: string;
   franchise_id: number | null;
   user_id: string;
   force_close: boolean;
