@@ -6,8 +6,6 @@ import {
 } from "../../lib/zorgo/location";
 import { supabase } from "../../lib/zorgo/supabaseClient";
 
-const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);
-
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   // Development CORS (current)
   res.setHeader("Access-Control-Allow-Origin", "*");
@@ -30,7 +28,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   try {
     const { locationId, schema } = req.body;
 
-    // Default to public schema unless explicitly set to "staging"
+    // Normalize schema name (default to public)
     const schemaName: string = (schema || "public").toString().toLowerCase();
 
     console.log("🔗 Connection token request for locationId:", locationId);
@@ -42,6 +40,20 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         error: "Missing locationId in request body",
       });
     }
+
+    // Pick correct Stripe secret key depending on the schema.
+    const stripeSecretKey =
+      schemaName === "staging"
+        ? process.env.TEST_STRIPE_SECRET_KEY
+        : process.env.STRIPE_SECRET_KEY;
+
+    if (!stripeSecretKey) {
+      return res.status(500).json({
+        error: `Stripe secret key for schema '${schemaName}' is not configured`,
+      });
+    }
+
+    const stripe = new Stripe(stripeSecretKey);
 
     // Get Stripe account ID for the location to match payment intent context
     console.log("🔍 Getting Stripe account ID for location:", locationId);
