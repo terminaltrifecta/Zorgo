@@ -10,6 +10,10 @@ const POSItemCard = ({
   onPress: () => void;
 }) => {
   const placeholderIconName = "fast-food-outline";
+  
+  // Get the primary variant (first one) for display price
+  const primaryVariant = item.variants[0];
+  const displayPrice = primaryVariant?.price || 0;
 
   return (
     <TouchableOpacity
@@ -31,7 +35,7 @@ const POSItemCard = ({
           {item.name}
         </Text>
         <Text className="text-purple-600 font-extrabold text-base mt-1 self-end">
-          ${item.price.toFixed(2)}
+          ${displayPrice.toFixed(2)}
         </Text>
       </View>
     </TouchableOpacity>

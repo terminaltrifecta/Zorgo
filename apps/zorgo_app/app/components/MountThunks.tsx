@@ -1,12 +1,7 @@
 import { useEffect } from "react";
-import {
-  fetchCategories,
-  fetchMenuItems,
-} from "../redux/slices/restaurantSlice";
 import { useAppDispatch } from "../redux/store"; // Adjust the import path
 import { fetchCurrentSession } from "../redux/slices/sessionSlice";
 import { fetchPromotions } from "../redux/slices/restaurantSlice";
-import { fetchModifications } from "../redux/slices/restaurantSlice";
 import {
   discoverPrintersThunk,
   enableInterfacesThunk,
@@ -30,9 +25,7 @@ function MountThunks() {
 
   useEffect(() => {
     // fetchLocations is now handled by sessionMiddleware with proper userId
-    store.dispatch(fetchCategories());
-    store.dispatch(fetchMenuItems());
-    store.dispatch(fetchModifications());
+    // fetchMenuItems, fetchCategories, fetchComponents are now handled by sessionMiddleware with franchiseId
     store.dispatch(fetchPastOrdersThunk());
     store.dispatch(startPrintRequestSubscriptionThunk());
     //printer data
