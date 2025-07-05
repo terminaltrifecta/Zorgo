@@ -44,6 +44,9 @@ import type { MenuItemData, CategoryData, Modification } from "../interfaces";
 // Add this import for PhoneNumberModal
 import PhoneNumberModal from "../components/PhoneNumberModal";
 
+// --- NEW: Import the voice assistant hook ---
+import { useVoiceAssistant } from "../../hooks/useVoiceAssistant";
+
 export default function ZorgoKiosk() {
   const dispatch = useAppDispatch();
   const router = useRouter();
@@ -64,6 +67,9 @@ export default function ZorgoKiosk() {
   // 👉 NEW: Recommendation state
   const [recommendations, setRecommendations] = useState<MenuItemData[]>([]);
   const [isFetchingRecs, setIsFetchingRecs] = useState<boolean>(false);
+
+  // 👉 NEW: Voice assistant hook
+  const { status, error, startListening, stopListening } = useVoiceAssistant();
 
   // Get data from Redux store
   const {
@@ -115,7 +121,7 @@ export default function ZorgoKiosk() {
     [dispatch]
   );
 
-  const closeModal = React.useCallback(() => {
+  const closeItemModal = React.useCallback(() => {
     dispatch(clearItemCustomization());
   }, [dispatch]);
 
@@ -225,6 +231,37 @@ export default function ZorgoKiosk() {
       setIsLoadingUser(false);
       setPhoneModalVisible(false);
     }
+  };
+
+  // --- NEW: Voice Control Button UI ---
+  const VoiceControlButton = () => {
+    let iconName: React.ComponentProps<typeof MaterialCommunityIcons>['name'] = 'microphone';
+    let text = 'Tap to Order';
+    let onPress = startListening;
+    let bgColor = 'bg-purple-600';
+
+    if (status === 'listening') {
+      iconName = 'microphone-outline';
+      text = 'Listening...';
+      onPress = stopListening;
+      bgColor = 'bg-green-500';
+    } else if (status === 'processing') {
+      iconName = 'brain';
+      text = 'Thinking...';
+      onPress = async () => {}; // Disable press while processing, but keep async
+      bgColor = 'bg-yellow-500';
+    }
+
+    return (
+      <TouchableOpacity
+        onPress={onPress}
+        disabled={status === 'processing'}
+        className={`${bgColor} px-6 py-3 rounded-full flex-row items-center justify-center shadow-lg`}
+      >
+        <MaterialCommunityIcons name={iconName} size={24} color="white" />
+        <Text className="text-white text-lg font-bold ml-3">{text}</Text>
+      </TouchableOpacity>
+    );
   };
 
   // --- UI Rendering Functions ---
@@ -428,8 +465,8 @@ export default function ZorgoKiosk() {
               </View>
             </View>
 
-            {/* Recommendation button */}
-            {renderRecommendationButton()}
+            {/* --- NEW: Voice Control Button --- */}
+            <VoiceControlButton />
           </View>
 
           <View className="flex-1 flex-row">
@@ -515,7 +552,7 @@ export default function ZorgoKiosk() {
         {/* Item Customization Modal */}
         <ItemCustomizationModal
           visible={!!itemCustomization}
-          onClose={closeModal}
+          onClose={closeItemModal}
         />
 
         {/* Phone Number Modal */}

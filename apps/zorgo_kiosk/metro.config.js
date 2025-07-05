@@ -30,13 +30,20 @@ const blockListEntries = otherApps.map(
 const existingBlockList = Array.isArray(config.resolver.blockList)
   ? config.resolver.blockList
   : config.resolver.blockList
-    ? [config.resolver.blockList]
-    : []; // If it exists but not array (e.g. single RegExp), wrap it. If null/undefined, empty array.
+  ? [config.resolver.blockList]
+  : []; // If it exists but not array (e.g. single RegExp), wrap it. If null/undefined, empty array.
 
-config.resolver.blockList = [...existingBlockList, ...blockListEntries];
+config.resolver.blockList = [
+  ...existingBlockList,
+  ...blockListEntries,
+  // Block react-test-renderer to prevent it from being bundled on the web.
+  /react-test-renderer/,
+];
 
 config.resolver.extraNodeModules = {
   ...config.resolver.extraNodeModules,
+  react: path.resolve(workspaceRoot, "node_modules/react"),
+  "react-dom": path.resolve(workspaceRoot, "node_modules/react-dom"),
   "expo-router": path.resolve(workspaceRoot, "node_modules/expo-router"),
   "@babel/core": path.resolve(workspaceRoot, "node_modules/@babel/core"),
 };

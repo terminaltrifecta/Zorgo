@@ -91,7 +91,7 @@ async def get_recommendations(req: PhoneRecommendationRequest):
         return {"user_id": user_id, **result}
     except Exception as e:
         logger.error("Error generating recs: %s", e, exc_info=True)
-        raise HTTPException(500, str(e))
+        raise HTTPException(500, str(e)) 
 
 # ---------------------------------------------------------------------------
 # NEW ENDPOINT: get-or-create-user

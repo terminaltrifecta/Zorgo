@@ -38,7 +38,7 @@ export async function lookupUserByPhone(phoneNumber: string): Promise<User | nul
       },
       body: JSON.stringify({ phone_number: phoneNumber }),
     });
-
+    
     if (!response.ok) {
       const errorData = await response.json();
       throw new Error(errorData.detail || "Failed to lookup or create user");

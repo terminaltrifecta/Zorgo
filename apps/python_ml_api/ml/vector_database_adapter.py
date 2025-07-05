@@ -80,14 +80,14 @@ class VectorDatabaseAdapter:
                 # does not support them. statement_cache_size=0 turns it off.
                 self.pg_connection = await asyncpg.connect(self.db_url, statement_cache_size=0)
                 logger.info("✅ Direct PostgreSQL connection established on attempt %s", attempt)
-                return True
-            except Exception as e:
+            return True
+        except Exception as e:
                 logger.warning("Postgres connect attempt %s/%s failed: %s", attempt, retries, e)
                 await asyncio.sleep(delay)
 
         logger.error("Failed to connect to PostgreSQL after %s attempts – continuing without DB." , retries)
         self.pg_connection = None
-        return False
+            return False
     
     async def close(self):
         """Close database connections"""
