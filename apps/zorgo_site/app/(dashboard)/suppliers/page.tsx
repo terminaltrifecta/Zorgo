@@ -4,6 +4,7 @@ import React from "react"
 import { useState, useRef, useEffect } from "react"
 import { useRouter } from "next/navigation"
 import { motion } from "framer-motion"
+import dynamic from "next/dynamic"
 
 import {
   Search,
@@ -120,7 +121,145 @@ const availableCategories = [
 
 // Renamed main component
 function SupplierManagementComponent() {
-  // Real hooks for data management  
+  // --- Hard-coded demo data --------------------------------------------------
+  // These will be used as a fallback until the backend/API is wired up.
+  const hardcodedSuppliers: Supplier[] = [
+    {
+      id: 1,
+      name: "Fresh Farm Co",
+      email: "sales@freshfarm.com",
+      phone: "555-1234",
+      address: "123 Farm Lane, Countryside",
+      categories: ["Vegetables", "Fruits"],
+      // orderCount and totalSpent will be derived dynamically
+    } as Supplier,
+    {
+      id: 2,
+      name: "Prime Meats Ltd",
+      email: "orders@primemeats.com",
+      phone: "555-5678",
+      address: "456 Butcher Blvd, City Centre",
+      categories: ["Meat"],
+    } as Supplier,
+    {
+      id: 3,
+      name: "Dairy Fresh",
+      email: "hello@dairyfresh.com",
+      phone: "555-9012",
+      address: "789 Milk St, Pasture Town",
+      categories: ["Dairy"],
+    } as Supplier,
+  ];
+
+  const hardcodedOrders: Order[] = [
+    {
+      id: 1,
+      supplierId: 1,
+      supplierName: "Fresh Farm Co",
+      orderDate: "07/05/2025 06:53 PM",
+      status: "waiting_to_be_placed",
+      totalAmount: 23.25,
+      formattedTotal: "$23.25",
+      itemCount: 2,
+      items: [
+        {
+          ingredientId: 1,
+          name: "Tomatoes",
+          quantity: 4,
+          unit: "kg",
+          pricePerUnit: 3.5,
+          total: 14,
+        },
+        {
+          ingredientId: 2,
+          name: "Lettuce",
+          quantity: 3,
+          unit: "units",
+          pricePerUnit: 3.0833,
+          total: 9.25,
+        },
+      ],
+    },
+    {
+      id: 2,
+      supplierId: 2,
+      supplierName: "Prime Meats Ltd",
+      orderDate: "2025-07-04T14:15:00Z",
+      status: "waiting_to_be_placed",
+      totalAmount: 320,
+      formattedTotal: "$320.00",
+      itemCount: 2,
+      items: [
+        {
+          ingredientId: 3,
+          name: "Beef Sirloin",
+          quantity: 20,
+          unit: "kg",
+          pricePerUnit: 10,
+          total: 200,
+        },
+        {
+          ingredientId: 4,
+          name: "Pork Belly",
+          quantity: 15,
+          unit: "kg",
+          pricePerUnit: 8,
+          total: 120,
+        },
+      ],
+    },
+    {
+      id: 3,
+      supplierId: 3,
+      supplierName: "Dairy Fresh",
+      orderDate: "2025-07-06T09:00:00Z",
+      status: "scheduled_order",
+      totalAmount: 135,
+      formattedTotal: "$135.00",
+      itemCount: 2,
+      items: [
+        {
+          ingredientId: 5,
+          name: "Whole Milk",
+          quantity: 30,
+          unit: "ltr",
+          pricePerUnit: 2.5,
+          total: 75,
+        },
+        {
+          ingredientId: 6,
+          name: "Cheddar Cheese",
+          quantity: 10,
+          unit: "kg",
+          pricePerUnit: 6,
+          total: 60,
+        },
+      ],
+    },
+  ];
+  // -------------------------------------------------------------------------
+
+  // Helper to attach metrics (orderCount & totalSpent) derived from orders
+  const attachSupplierMetrics = (suppliers: Supplier[], orders: Order[]): Supplier[] => {
+    return suppliers.map((supplier) => {
+      const supplierOrders = orders.filter((o) => o.supplierId === supplier.id)
+      const orderCount = supplierOrders.length
+      const totalSpent = supplierOrders.reduce((sum, o) => sum + (o.totalAmount || 0), 0)
+      const lastOrderDate =
+        supplierOrders.sort((a, b) => new Date(b.orderDate).getTime() - new Date(a.orderDate).getTime())[0]?.orderDate
+
+      return {
+        ...supplier,
+        orderCount,
+        totalSpent,
+        lastOrderDate,
+      }
+    })
+  }
+
+  const suppliersFallback = attachSupplierMetrics(hardcodedSuppliers, hardcodedOrders)
+
+  // Real hooks for data management
   const {
     suppliersList,
     ordersList,
@@ -139,9 +278,17 @@ function SupplierManagementComponent() {
     removeSupplierOrderItem,
   } = useSupplierManagement(1) // Using location ID 1 for now
 
-  // UI State
-  const [suppliers, setSuppliers] = useState(suppliersList.map((s: any) => ({ ...s, categories: s.categories || [] })))
-  const [orders, setOrders] = useState(ordersList.map((o: any) => ({ ...o, orderDate: o.orderDate || new Date().toISOString() })))
+  // UI State (falls back to hard-coded data if hooks return empty arrays)
+  const [suppliers, setSuppliers] = useState(
+    suppliersList && suppliersList.length > 0
+      ? suppliersList.map((s: any) => ({ ...s, categories: s.categories || [] }))
+      : suppliersFallback,
+  )
+  const [orders, setOrders] = useState(
+    ordersList && ordersList.length > 0
+      ? ordersList.map((o: any) => ({ ...o, orderDate: o.orderDate || new Date().toISOString() }))
+      : hardcodedOrders,
+  )
   const [searchTerm, setSearchTerm] = useState("")
   const [statusFilter, setStatusFilter] = useState("all")
   const [supplierFilter, setSupplierFilter] = useState("all")
@@ -174,30 +321,21 @@ function SupplierManagementComponent() {
   // Mock data for now (will be replaced with real data)
   const mockSupplierIngredients: Record<number, SupplierIngredient[]> = {}
 
-  // Mock spending data by supplier
+  // Mock spending data by supplier (deterministic to avoid hydration issues)
+  const generateDeterministicSeries = (base: number) => [
+    { month: "Jan", amount: base + 100 },
+    { month: "Feb", amount: base + 200 },
+    { month: "Mar", amount: base + 300 },
+    { month: "Apr", amount: base + 400 },
+    { month: "May", amount: base + 500 },
+    { month: "Jun", amount: base + 600 },
+  ]
+
   const spendingDataBySupplier: Record<string, Array<{ month: string; amount: number }>> = {
-    "all": [
-      { month: "Jan", amount: 2400 },
-      { month: "Feb", amount: 1398 },
-      { month: "Mar", amount: 3800 },
-      { month: "Apr", amount: 3908 },
-      { month: "May", amount: 4800 },
-      { month: "Jun", amount: 3800 },
-    ],
-    // Add individual supplier data as needed
+    all: generateDeterministicSeries(1000),
     ...Object.fromEntries(
-      suppliers.map(supplier => [
-        supplier.name,
-        [
-          { month: "Jan", amount: Math.floor(Math.random() * 1000) + 500 },
-          { month: "Feb", amount: Math.floor(Math.random() * 1000) + 500 },
-          { month: "Mar", amount: Math.floor(Math.random() * 1000) + 500 },
-          { month: "Apr", amount: Math.floor(Math.random() * 1000) + 500 },
-          { month: "May", amount: Math.floor(Math.random() * 1000) + 500 },
-          { month: "Jun", amount: Math.floor(Math.random() * 1000) + 500 },
-        ]
-      ])
-    )
+      suppliers.map((supplier, idx) => [supplier.name, generateDeterministicSeries(500 + idx * 200)])
+    ),
   }
 
   // Animation variants for flow-up effect
@@ -256,6 +394,29 @@ function SupplierManagementComponent() {
       return `${(grams / 1000).toFixed(1)}kg`
     }
     return `${grams.toFixed(0)}g`
+  }
+
+  // Nicely formats an ISO or other date string for the Orders tables
+  const formatOrderDate = (dateStr?: string) => {
+    if (!dateStr) return "N/A"
+    const d = new Date(dateStr)
+    return isNaN(d.getTime())
+      ? dateStr
+      : d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) + ","
+  }
+
+  const formatOrderTime = (dateStr?: string) => {
+    if (!dateStr) return ""
+    const d = new Date(dateStr)
+    return isNaN(d.getTime()) ? "" : d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", hour12: true })
+  }
+
+  // After formatOrderTime definition
+  const formatOrderDateWithAt = (dateStr?: string) => {
+    const datePart = formatOrderDate(dateStr).replace(/,$/, '')
+    const timePart = formatOrderTime(dateStr)
+    if (!datePart || !timePart) return datePart || timePart || "N/A"
+    return `${datePart} at ${timePart}`
   }
 
   const getStatusColor = (status: string) => {
@@ -321,7 +482,8 @@ function SupplierManagementComponent() {
   }
 
   const handlePrintInvoice = (order: any) => {
-    // In a real app, this would generate and print an actual invoice
+    const supplierInfo = suppliers.find((s) => s.id === order.supplierId)
+    console.log("[PrintReceipt] Supplier Order Data:", { order, supplier: supplierInfo })
     alert(`Printing invoice for Order #${order.id.toString().padStart(4, "0")} - ${order.supplierName}`)
   }
 
@@ -374,12 +536,7 @@ function SupplierManagementComponent() {
       const matchesSupplier = supplierFilter === "all" ? true : order.supplierName === supplierFilter
       return matchesSearch && matchesStatus && matchesSupplier
     })
-    .sort((a, b) => {
-      // Handle undefined dates and convert strings to dates for comparison
-      const dateA = a.orderDate ? new Date(a.orderDate).getTime() : 0
-      const dateB = b.orderDate ? new Date(b.orderDate).getTime() : 0
-      return dateB - dateA // Sort by most recent first
-    })
+    .sort((a, b) => b.id - a.id) // Sort by descending Order ID (e.g., 003, 002, 001)
 
   const filteredSuppliers = suppliers.filter((supplier: any) => {
     const matchesSearch =
@@ -665,7 +822,7 @@ function SupplierManagementComponent() {
                     <Table>
                       <TableHeader>
                         <TableRow>
-                          <TableHead className="w-1/6">Order ID</TableHead>
+                          <TableHead className="w-1/6 pl-6">Order ID</TableHead>
                           <TableHead className="w-1/4">Supplier</TableHead>
                           <TableHead className="w-1/6">Status</TableHead>
                           <TableHead className="w-1/6">Items</TableHead>
@@ -681,7 +838,7 @@ function SupplierManagementComponent() {
                             className="cursor-pointer hover:bg-purple-50 transition-colors"
                             onClick={() => setOrderDetailsModal(order)}
                           >
-                            <TableCell className="font-medium">#{order.id.toString().padStart(4, "0")}</TableCell>
+                            <TableCell className="font-medium pl-4">#{order.id.toString().padStart(4, "0")}</TableCell>
                             <TableCell>
                               <div className="flex items-center space-x-2">
                                 <Building2 className="h-4 w-4 text-gray-400" />
@@ -738,10 +895,8 @@ function SupplierManagementComponent() {
                             <TableCell className="font-medium">${order.totalAmount.toFixed(2)}</TableCell>
                             <TableCell>
                               <div className="text-sm">
-                                <div>{order.orderDate}</div>
-                                <div className="text-gray-500">
-                                  {order.orderDate ? formatLastUpdated(order.orderDate) : 'N/A'}
-                                </div>
+                                <div>{formatOrderDate(order.orderDate)}</div>
+                                <div className="text-gray-500 whitespace-nowrap">{formatOrderTime(order.orderDate)}</div>
                               </div>
                             </TableCell>
                             <TableCell>
@@ -998,10 +1153,8 @@ function SupplierManagementComponent() {
                           <TableCell className="font-medium">${order.totalAmount.toFixed(2)}</TableCell>
                           <TableCell>
                             <div className="text-sm">
-                              <div>{order.orderDate}</div>
-                              <div className="text-gray-500">
-                                {order.orderDate ? formatLastUpdated(order.orderDate) : 'N/A'}
-                              </div>
+                              <div>{formatOrderDate(order.orderDate)}</div>
+                              <div className="text-gray-500 whitespace-nowrap">{formatOrderTime(order.orderDate)}</div>
                             </div>
                           </TableCell>
                           <TableCell>
@@ -1075,10 +1228,8 @@ function SupplierManagementComponent() {
                             <TableCell className="font-medium">${order.totalAmount.toFixed(2)}</TableCell>
                             <TableCell>
                               <div className="text-sm">
-                                <div>{order.orderDate}</div>
-                                <div className="text-gray-500">
-                                  {order.orderDate ? formatLastUpdated(order.orderDate) : 'N/A'}
-                                </div>
+                                <div>{formatOrderDate(order.orderDate)}</div>
+                                <div className="text-gray-500 whitespace-nowrap">{formatOrderTime(order.orderDate)}</div>
                               </div>
                             </TableCell>
                           </TableRow>
@@ -1152,10 +1303,8 @@ function SupplierManagementComponent() {
                                 <TableCell className="font-medium">${order.totalAmount.toFixed(2)}</TableCell>
                                 <TableCell>
                                   <div className="text-sm">
-                                    <div>{order.orderDate}</div>
-                                    <div className="text-gray-500">
-                                      {order.orderDate ? formatLastUpdated(order.orderDate) : 'N/A'}
-                                    </div>
+                                    <div>{formatOrderDate(order.orderDate)}</div>
+                                    <div className="text-gray-500 whitespace-nowrap">{formatOrderTime(order.orderDate)}</div>
                                   </div>
                                 </TableCell>
                               </TableRow>
@@ -1325,10 +1474,7 @@ function SupplierManagementComponent() {
                   </div>
                   <div>
                     <Label>Order Date & Time</Label>
-                    <p>
-                      {orderDetailsModal.orderDate} at{" "}
-                      {formatLastUpdated(orderDetailsModal.orderDate)}
-                    </p>
+                    <p>{formatOrderDateWithAt(orderDetailsModal.orderDate)}</p>
                   </div>
                   <div>
                     <Label>Status</Label>
@@ -2352,7 +2498,6 @@ function SuppliersManagement({
   )
 }
 
-// New wrapper component with enhanced onboarding logic
-export default function SupplierManagement() {
-  return <SupplierManagementComponent />
-}
+const SupplierManagement = () => <SupplierManagementComponent />
+
+export default dynamic(() => Promise.resolve(SupplierManagement), { ssr: false })
