@@ -51,14 +51,17 @@ const WIDGET_ICONS: Record<string, React.ReactNode> = {
 };
 
 export function WidgetCatalog({ open, onOpenChange }: WidgetCatalogProps) {
-  const { availableWidgets, addWidgetToLayout } = useDashboardStore();
+  const { availableWidgets, layoutWidgets, addWidgetToLayout } = useDashboardStore();
   const [searchQuery, setSearchQuery] = useState("");
 
-  const filteredWidgets = (availableWidgets || []).filter(
-    (widget) =>
-      widget.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      widget.description?.toLowerCase().includes(searchQuery.toLowerCase())
-  );
+  // Remove widgets that already exist in the dashboard layout
+  const filteredWidgets = (availableWidgets || [])
+    .filter((widget) => !layoutWidgets.some((w) => w.widget_id === widget.id))
+    .filter(
+      (widget) =>
+        widget.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        widget.description?.toLowerCase().includes(searchQuery.toLowerCase())
+    );
 
   const handleAddWidget = (widgetId: number) => {
     addWidgetToLayout(widgetId);

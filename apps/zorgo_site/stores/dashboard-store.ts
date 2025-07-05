@@ -43,6 +43,8 @@ interface DashboardState {
   isLoading: boolean;
   error: string | null;
   sidebarTab: string; // Added for sidebar compatibility
+  selectedLocationId: number | "all";
+  userLocations: { location_id: number; location_name: string }[];
 
   // Actions
   init: (userId: string) => Promise<void>;
@@ -69,6 +71,8 @@ interface DashboardState {
     height: number
   ) => { x: number; y: number } | null;
   setSidebarTab: (tab: string) => void; // Added for sidebar compatibility
+  setSelectedLocationId: (id: number | "all") => void;
+  setUserLocations: (locs: { location_id: number; location_name: string }[]) => void;
 }
 
 const DEFAULT_SETTINGS: UserSettings = {
@@ -91,6 +95,8 @@ const useDashboardStore = create<DashboardState>()(
       isLoading: false,
       error: null,
       sidebarTab: "dashboard", // Added for sidebar compatibility
+      selectedLocationId: "all",
+      userLocations: [],
 
       // Initialize dashboard
       init: async (userId: string) => {
@@ -226,6 +232,12 @@ const useDashboardStore = create<DashboardState>()(
       // Add widget to layout
       addWidgetToLayout: (widgetId: number) => {
         const { availableWidgets, layoutWidgets, userSettings } = get();
+
+        // Prevent adding the same widget twice
+        if (layoutWidgets.some((w) => w.widget_id === widgetId)) {
+          return;
+        }
+
         const widget = availableWidgets.find((w) => w.id === widgetId);
 
         if (!widget) return;
@@ -257,11 +269,39 @@ const useDashboardStore = create<DashboardState>()(
 
       // Remove widget from layout
       removeWidgetFromLayout: (instanceId: string) => {
-        set((state) => ({
-          layoutWidgets: state.layoutWidgets.filter((w) => w.i !== instanceId),
-          selectedWidget:
-            state.selectedWidget === instanceId ? null : state.selectedWidget,
-        }));
+        set((state) => {
+          // Find the widget being removed to know its starting row (y)
+          const removedWidget = state.layoutWidgets.find((w) => w.i === instanceId);
+          if (!removedWidget) {
+            return {
+              layoutWidgets: state.layoutWidgets,
+              selectedWidget: state.selectedWidget === instanceId ? null : state.selectedWidget,
+            };
+          }
+
+          const rowRemoved = removedWidget.y; // top row index of removed widget
+
+          // Remove the widget first
+          let newLayout = state.layoutWidgets.filter((w) => w.i !== instanceId);
+
+          // Check if the removed row is now completely empty (no widget occupies it)
+          const rowStillOccupied = newLayout.some((w) =>
+            // Does widget occupy the removed row?
+            w.y <= rowRemoved && rowRemoved < w.y + (w.h || 1)
+          );
+
+          if (!rowStillOccupied) {
+            // Shift every widget below the removed row up by one row
+            newLayout = newLayout.map((w) =>
+              w.y > rowRemoved ? { ...w, y: w.y - 1 } : w
+            );
+          }
+
+          return {
+            layoutWidgets: newLayout,
+            selectedWidget: state.selectedWidget === instanceId ? null : state.selectedWidget,
+          };
+        });
       },
 
       // Update widget position
@@ -344,7 +384,11 @@ const useDashboardStore = create<DashboardState>()(
       },
 
       // UI state setters
-      setEditMode: (enabled: boolean) => set({ isEditMode: enabled }),
+      setEditMode: (enabled: boolean) =>
+        set((state) => ({
+          isEditMode: enabled,
+          selectedWidget: enabled ? state.selectedWidget : null,
+        })),
       setDragging: (dragging: boolean) => set({ isDragging: dragging }),
       selectWidget: (instanceId: string | null) =>
         set({ selectedWidget: instanceId }),
@@ -359,6 +403,8 @@ const useDashboardStore = create<DashboardState>()(
 
       // Sidebar compatibility
       setSidebarTab: (tab: string) => set({ sidebarTab: tab }),
+      setSelectedLocationId: (id) => set({ selectedLocationId: id }),
+      setUserLocations: (locs) => set({ userLocations: locs }),
     }),
     {
       name: "dashboard-store",

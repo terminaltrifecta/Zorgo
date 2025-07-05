@@ -1,5 +1,6 @@
 "use client";
 
+import React from "react";
 import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -22,10 +23,10 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import useDashboardStore from "@/stores/dashboard-store";
 import { Save, RotateCcw, X, Settings2 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
+import { ScrollArea } from "@/components/ui/scroll-area";
 
 interface WidgetPropertiesProps {
   open: boolean;
@@ -55,6 +56,17 @@ export function WidgetProperties({
     }
   }, [currentWidget]);
 
+  useEffect(() => {
+    if (open) {
+      document.body.style.overflow = "hidden";
+    } else {
+      document.body.style.overflow = "";
+    }
+    return () => {
+      document.body.style.overflow = "";
+    };
+  }, [open]);
+
   const handleSave = () => {
     if (widgetInstanceId) {
       updateWidgetConfig(widgetInstanceId, config);
@@ -79,6 +91,14 @@ export function WidgetProperties({
 
   const renderConfigField = (key: string, value: any) => {
     const fieldType = typeof value;
+
+    // Hide certain fields for specific widgets
+    if (
+      widgetDefinition?.component_key === "MetricCard" &&
+      (key === "value" || key === "change" || key === "icon")
+    ) {
+      return null;
+    }
 
     switch (fieldType) {
       case "boolean":
@@ -116,8 +136,13 @@ export function WidgetProperties({
           key.includes("Type") ||
           key.includes("theme") ||
           key.includes("color") ||
-          key.includes("orientation")
+          key.includes("orientation") ||
+          key === "timeRange"
         ) {
+          if (key === "timeFrame") {
+            // Hide deprecated field
+            return null;
+          }
           const options = getSelectOptions(
             key,
             widgetDefinition?.component_key || ""
@@ -137,7 +162,7 @@ export function WidgetProperties({
                 <SelectContent>
                   {options.map((option) => (
                     <SelectItem key={option} value={option}>
-                      {option}
+                      {option.charAt(0).toUpperCase() + option.slice(1)}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -194,6 +219,8 @@ export function WidgetProperties({
         return ["horizontal", "vertical"];
       case "view":
         return ["month", "week", "day"];
+      case "timeRange":
+        return ["daily", "weekly", "monthly", "yearly"];
       default:
         return [];
     }
@@ -226,10 +253,15 @@ export function WidgetProperties({
             <div className="flex-1 flex flex-col p-6 min-h-0">
               <Card className="bg-transparent border-0 shadow-none flex-1 flex flex-col min-h-0">
                 <CardHeader className="text-center pb-4 px-0 flex-shrink-0">
-                  <div className="flex items-center justify-between mb-4">
-                    <div className="w-12 h-12 bg-purple-600 rounded-lg mx-auto flex items-center justify-center">
-                      <Settings2 className="w-6 h-6 text-white" />
-                    </div>
+                  <div className="flex items-center justify-between mb-2">
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="bg-purple-600 hover:bg-purple-700 text-white"
+                      onClick={() => { /* placeholder future filter icon action */ }}
+                    >
+                      <Settings2 className="w-4 h-4" />
+                    </Button>
                     <Button
                       variant="ghost"
                       size="sm"
@@ -239,46 +271,38 @@ export function WidgetProperties({
                       <X className="w-4 h-4" />
                     </Button>
                   </div>
-                  <CardTitle className="text-xl text-gray-900">
-                    Widget Properties
+                  <CardTitle className="text-xl font-bold text-gray-900">
+                    {widgetDefinition.name}
                   </CardTitle>
                   <Badge variant="secondary" className="mx-auto">
-                    {widgetDefinition.name}
+                    Widget Properties
                   </Badge>
-                  <p className="text-sm text-gray-500 mt-2">
-                    Configure the settings for this widget instance
-                  </p>
                 </CardHeader>
                 <CardContent className="space-y-4 px-0 flex-1 flex flex-col min-h-0">
-                  <Card className="flex-shrink-0">
-                    <CardHeader>
-                      <CardTitle className="text-base">
-                        Widget Information
-                      </CardTitle>
-                      <CardDescription>
-                        {widgetDefinition.description}
-                      </CardDescription>
+                  <Card className="flex-shrink-0 bg-gray-50 border-gray-200">
+                    <CardHeader className="py-2 px-4">
+                      <CardTitle className="text-sm font-medium">Widget Info</CardTitle>
                     </CardHeader>
-                    <CardContent className="space-y-2">
-                      <div className="flex justify-between text-sm">
+                    <CardContent className="space-y-1 px-4 pb-3">
+                      <div className="flex justify-between text-xs">
                         <span className="text-muted-foreground">Size:</span>
                         <span>
                           {widgetDefinition.width}x{widgetDefinition.height}
                         </span>
                       </div>
-                      <div className="flex justify-between text-sm">
+                      <div className="flex justify-between text-xs">
                         <span className="text-muted-foreground">Type:</span>
                         <span>{widgetDefinition.component_key}</span>
                       </div>
                     </CardContent>
                   </Card>
 
-                  <div className="space-y-4 flex-1 flex flex-col min-h-0">
-                    <h3 className="text-lg font-semibold flex-shrink-0">
+                  <div className="space-y-2 flex-1 flex flex-col min-h-0">
+                    <h3 className="text-base font-semibold flex-shrink-0 mb-0 pl-2">
                       Configuration
                     </h3>
-                    <ScrollArea className="flex-1 pr-4">
-                      <div className="space-y-4 pb-4">
+                    <ScrollArea className="flex-1 widget-scroll relative z-20">
+                      <div className="space-y-3 pb-2 pr-4 pl-2">
                         {Object.entries(config).map(([key, value]) => (
                           <div key={key}>{renderConfigField(key, value)}</div>
                         ))}

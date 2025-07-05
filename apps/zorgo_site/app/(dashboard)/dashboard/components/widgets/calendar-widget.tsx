@@ -158,9 +158,9 @@ export function CalendarWidget({ config }: CalendarWidgetProps) {
       <div className="flex-1">
         {/* Day headers */}
         <div className="grid grid-cols-7 gap-1 mb-2">
-          {dayNames.map((day) => (
+          {dayNames.map((day, idx) => (
             <div
-              key={day}
+              key={`${day}-${idx}`}
               className="text-center text-xs font-medium text-muted-foreground"
             >
               {day}
