@@ -37,7 +37,7 @@ export default function Test() {
     time_placed: "2025-03-13T22:56:36.931165+00:00",
     time_requested: 20,
     location_id: 2,
-    order_status_id: 2,
+    order_status: 2,
   };
 
   return <OrderReceipt order={order} />;

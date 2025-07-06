@@ -70,36 +70,78 @@ export const enableInterfacesThunk = createAsyncThunk<
   void,
   { state: RootState }
 >("print/enableInterfaces", async (_, { getState }) => {
-  try {
-    let newInterfaceTypes: InterfaceType[] = [];
+  let newInterfaceTypes: InterfaceType[] = [];
 
-    // Always try to enable LAN first
+  // Always try to enable LAN first (most reliable)
+  try {
     if (!newInterfaceTypes.includes(InterfaceType.Lan)) {
       newInterfaceTypes.push(InterfaceType.Lan);
+      console.log("App: LAN interface enabled");
     }
-
-    // Only try Bluetooth on Android
-    if (Platform.OS === "android") {
-      try {
-        const granted = await PermissionsAndroid.request(
-          PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION
-        );
-        if (granted === PermissionsAndroid.RESULTS.GRANTED) {
-          if (!newInterfaceTypes.includes(InterfaceType.Bluetooth)) {
-            newInterfaceTypes.push(InterfaceType.Bluetooth);
-          }
-        }
-      } catch (permissionError) {
-        console.warn("Failed to get Bluetooth permissions:", permissionError);
-      }
-    }
-
-    console.log("App: Enabled interface types:", newInterfaceTypes);
-    return newInterfaceTypes;
-  } catch (error: any) {
-    console.error("App: Error enabling interfaces:", error);
-    throw error;
+  } catch (error) {
+    console.warn("App: Failed to enable LAN interface:", error);
   }
+
+  // Platform-specific interface setup
+  if (Platform.OS === "android") {
+    // Try to enable USB for Android (priority for direct connection)
+    try {
+      if (!newInterfaceTypes.includes(InterfaceType.Usb)) {
+        newInterfaceTypes.push(InterfaceType.Usb);
+        console.log("App: USB interface enabled for Android");
+      }
+    } catch (error) {
+      console.warn("App: Failed to enable USB interface on Android:", error);
+    }
+
+    // Try to enable Bluetooth on Android (optional)
+    try {
+      const granted = await PermissionsAndroid.request(
+        PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION
+      );
+      if (granted === PermissionsAndroid.RESULTS.GRANTED) {
+        if (!newInterfaceTypes.includes(InterfaceType.Bluetooth)) {
+          newInterfaceTypes.push(InterfaceType.Bluetooth);
+          console.log("App: Bluetooth interface enabled for Android");
+        }
+      } else {
+        console.warn("App: Bluetooth permissions not granted on Android");
+      }
+    } catch (permissionError) {
+      console.warn("App: Failed to get Bluetooth permissions on Android:", permissionError);
+    }
+  } else if (Platform.OS === "ios") {
+    // Try to enable USB for iOS (priority for iPad use case)
+    try {
+      if (!newInterfaceTypes.includes(InterfaceType.Usb)) {
+        newInterfaceTypes.push(InterfaceType.Usb);
+        console.log("App: USB interface enabled for iOS");
+      }
+    } catch (error) {
+      console.warn("App: Failed to enable USB interface on iOS:", error);
+    }
+
+    // Try to enable Bluetooth for iOS (for wireless printing)
+    try {
+      if (!newInterfaceTypes.includes(InterfaceType.Bluetooth)) {
+        newInterfaceTypes.push(InterfaceType.Bluetooth);
+        console.log("App: Bluetooth interface enabled for iOS");
+      }
+    } catch (bluetoothError) {
+      console.warn("App: Failed to enable Bluetooth interface on iOS:", bluetoothError);
+      console.warn("App: This may be due to missing NSBluetoothAlwaysUsageDescription in Info.plist");
+    }
+  }
+
+  console.log("App: Final enabled interface types:", newInterfaceTypes);
+  
+  // Return at least LAN and USB if available, don't fail the entire process
+  if (newInterfaceTypes.length === 0) {
+    console.warn("App: No interfaces available, falling back to LAN only");
+    newInterfaceTypes.push(InterfaceType.Lan);
+  }
+
+  return newInterfaceTypes;
 });
 
 // call this to discover available printers given the interface types
@@ -109,41 +151,69 @@ export const discoverPrintersThunk = createAsyncThunk<
   { state: RootState }
 >(
   "print/discoverPrinters",
-  async ({ timeout = 5000 }, { getState, dispatch }) => {
+  async ({ timeout = 15000 }, { getState, dispatch }) => {
+    console.log("🔍 DISCOVERY: Starting printer discovery process...");
+    
     try {
       const initialInterfaces = getState().print.availableInterfaces;
+      console.log("🔍 DISCOVERY: Initial interfaces from state:", initialInterfaces);
+      
       if (initialInterfaces.length === 0) {
         console.warn(
-          "App: No interface types available for discovery. Triggering enableInterfacesThunk first."
+          "🔍 DISCOVERY: No interface types available for discovery. Triggering enableInterfacesThunk first."
         );
         await dispatch(enableInterfacesThunk()).unwrap();
         const updatedInterfaces = getState().print.availableInterfaces;
+        console.log("🔍 DISCOVERY: Updated interfaces after enable:", updatedInterfaces);
         if (updatedInterfaces.length === 0) {
           throw new Error(
-            "App: Still no interface types available after attempting to enable."
+            "🔍 DISCOVERY: Still no interface types available after attempting to enable."
           );
         }
       }
 
       const currentInterfaces = getState().print.availableInterfaces;
+      console.log("🔍 DISCOVERY: Current interfaces for discovery:", currentInterfaces);
+      
       if (currentInterfaces.length === 0) {
         throw new Error(
-          "App: No interfaces enabled for discovery even after attempt."
+          "🔍 DISCOVERY: No interfaces enabled for discovery even after attempt."
         );
       }
 
-      const manager =
-        await StarDeviceDiscoveryManagerFactory.create(currentInterfaces);
+      console.log("🔍 DISCOVERY: Creating StarDeviceDiscoveryManager with interfaces:", currentInterfaces);
+      
+      let manager;
+      try {
+        manager = await StarDeviceDiscoveryManagerFactory.create(currentInterfaces);
+        console.log("🔍 DISCOVERY: StarDeviceDiscoveryManager created successfully");
+      } catch (managerError) {
+        console.error("🔍 DISCOVERY: Failed to create StarDeviceDiscoveryManager:", managerError);
+        throw managerError;
+      }
+      
       dispatch(setDiscoveryManager(manager as any));
 
       return new Promise<Printer[]>((resolve, reject) => {
         const foundPrinters: Printer[] = [];
+        console.log(`🔍 DISCOVERY: Starting discovery with ${timeout}ms timeout...`);
+        
         const discoveryTimeoutId = setTimeout(() => {
-          manager.stopDiscovery().catch(console.error);
+          console.log(`🔍 DISCOVERY: Discovery timed out after ${timeout}ms. Found ${foundPrinters.length} printers.`);
+          manager.stopDiscovery().catch((stopError) => {
+            console.error("🔍 DISCOVERY: Error stopping discovery:", stopError);
+          });
+          console.log("🔍 DISCOVERY: Final discovered printers:", foundPrinters);
           resolve(foundPrinters);
         }, timeout);
 
         manager.onPrinterFound = (printer: StarPrinter) => {
+          console.log("🖨️ PRINTER FOUND! Raw printer object:", printer);
+          console.log("🖨️ PRINTER FOUND! Connection settings:", printer.connectionSettings);
+          console.log("🖨️ PRINTER FOUND! Printer information:", printer.information);
+          console.log("🖨️ PRINTER FOUND! Interface type:", printer.connectionSettings.interfaceType);
+          console.log("🖨️ PRINTER FOUND! Identifier:", printer.connectionSettings.identifier);
+          
           const newPrinter: Printer = {
             id: printer.connectionSettings.identifier,
             name: printer.information?.model || "Unknown Printer",
@@ -151,18 +221,42 @@ export const discoverPrintersThunk = createAsyncThunk<
             model: printer.information?.model || "Unknown Model",
             status: "available",
           };
+          
+          console.log("🖨️ PRINTER FOUND! Converted printer object:", newPrinter);
+          
           if (!foundPrinters.some((p) => p.id === newPrinter.id)) {
             foundPrinters.push(newPrinter);
+            console.log(`🖨️ PRINTER ADDED! Total printers found: ${foundPrinters.length}`);
+            console.log("🖨️ PRINTER ADDED! Current printer list:", foundPrinters);
+          } else {
+            console.log("🖨️ PRINTER SKIPPED! Duplicate printer with ID:", newPrinter.id);
           }
         };
 
-        manager.startDiscovery().catch((error) => {
-          clearTimeout(discoveryTimeoutId);
-          reject(error);
-        });
+        console.log("🔍 DISCOVERY: Starting discovery manager...");
+        manager.startDiscovery()
+          .then(() => {
+            console.log("🔍 DISCOVERY: Discovery started successfully!");
+            
+            // Add additional USB-specific checks for iOS
+            if (Platform.OS === "ios") {
+              console.log("🔍 DISCOVERY: iOS detected - checking for USB external accessories...");
+              console.log("🔍 DISCOVERY: Make sure your STAR printer is:");
+              console.log("🔍 DISCOVERY: 1. Connected via USB cable to iPad");
+              console.log("🔍 DISCOVERY: 2. Powered ON");
+              console.log("🔍 DISCOVERY: 3. In ready/online state (not sleeping)");
+              console.log("🔍 DISCOVERY: 4. Using a compatible STAR printer model");
+            }
+          })
+          .catch((error) => {
+            console.error("🔍 DISCOVERY: Failed to start discovery:", error);
+            clearTimeout(discoveryTimeoutId);
+            reject(error);
+          });
       });
     } catch (error: any) {
-      console.error("App: Error during printer discovery:", error);
+      console.error("🔍 DISCOVERY: Critical error during printer discovery:", error);
+      console.error("🔍 DISCOVERY: Error stack:", error.stack);
       return []; // Return empty array on error
     }
   }

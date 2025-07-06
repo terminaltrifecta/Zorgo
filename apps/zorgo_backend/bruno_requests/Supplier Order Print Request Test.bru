@@ -1,0 +1,23 @@
+meta {
+  name: Supplier Order Print Request Test
+  type: http
+  seq: 7
+}
+
+post {
+  url: http://localhost:3000/print-receipt
+  body: json
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "locationId": 1,
+    "orderId": 1,
+    "is_supplier_order": true
+  }
+}

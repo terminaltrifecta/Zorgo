@@ -17,8 +17,8 @@ import {
 } from "../slices/orderSlice";
 import {
   fetchMenuItems,
-  fetchModifications,
   fetchCategories,
+  fetchComponents,
 } from "../slices/restaurantSlice";
 
 const sessionRedirectMiddleware =
@@ -58,9 +58,13 @@ const sessionRedirectMiddleware =
       store.dispatch(setDisplayMainContent(true));
       store.dispatch(fetchPastOrdersThunk());
       store.dispatch(fetchCurrentOrdersThunk()); // Fetch initial new/active orders
-      store.dispatch(fetchMenuItems());
-      store.dispatch(fetchCategories());
-      store.dispatch(fetchModifications());
+      const { SelectedLocation } = store.getState().restaurant;
+      const franchiseId = SelectedLocation?.franchise_id;
+      if (franchiseId) {
+        store.dispatch(fetchMenuItems(franchiseId));
+        store.dispatch(fetchCategories(franchiseId));
+        store.dispatch(fetchComponents(franchiseId));
+      }
       store.dispatch(startSupabaseSubscriptionThunk());
     }
 

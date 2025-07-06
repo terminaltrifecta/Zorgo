@@ -73,7 +73,8 @@ export default function SettingsScreen() {
     dispatch(clearPrinters());
     try {
       await dispatch(enableInterfacesThunk()).unwrap();
-      await dispatch(discoverPrintersThunk({ timeout: 3000 })).unwrap();
+      // Increased timeout to 15 seconds for USB discovery on iOS
+      await dispatch(discoverPrintersThunk({ timeout: 15000 })).unwrap();
     } catch (e) {
       console.error("Printer discovery failed", e);
     } finally {

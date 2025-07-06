@@ -270,19 +270,20 @@ export const ItemListComponent: React.FC<BaseComponentProps> = ({
                 </View>
                 {/* Show modifications */}
                 {showModifiers &&
-                  item.modifications &&
-                  item.modifications.length > 0 && (
+                  item.components &&
+                  item.components.length > 0 && (
                     <View className="ml-6">
-                      {item.modifications.map((mod: any, modIndex: number) => (
+                      {item.components.map((comp: any, compIndex: number) => (
                         <Text
-                          key={modIndex}
+                          key={compIndex}
                           className={twMerge(
                             "text-sm text-gray-600",
                             getFontSizeClass(fontSize)
                           )}
                         >
-                          • {mod.modification || mod.name}{" "}
-                          {mod.price && `($${(mod.price / 100).toFixed(2)})`}
+                          • {comp.component_name}{" "}
+                          {comp.total_price &&
+                            `($${(comp.total_price / 100).toFixed(2)})`}
                         </Text>
                       ))}
                     </View>
@@ -330,12 +331,12 @@ export const TotalsTableComponent: React.FC<BaseComponentProps> = ({
   if (order?.items) {
     subtotal = order.items.reduce((sum, item) => {
       const basePrice = item.price * item.quantity;
-      const modificationTotal =
-        (item.modifications || []).reduce(
-          (modSum, mod) => modSum + mod.price / 100,
+      const componentTotal =
+        (item.components || []).reduce(
+          (compSum: number, comp: any) => compSum + comp.total_price / 100,
           0
         ) * item.quantity;
-      return sum + basePrice + modificationTotal;
+      return sum + basePrice + componentTotal;
     }, 0);
     tax = subtotal * ((taxRate || 6) / 100);
     total = subtotal + tax;
