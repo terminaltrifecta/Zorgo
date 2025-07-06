@@ -16,10 +16,10 @@
     "assetBundlePatterns": ["**/*"],
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.anonymous.ZorgoApplication"
+      "bundleIdentifier": "com.zorgo.dashboard"
     },
     "android": {
-      "package": "com.anonymous.ZorgoApplication",
+      "package": "com.zorgo.dashboard",
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#6200EA"
