@@ -17,7 +17,15 @@ export default {
     },
     assetBundlePatterns: ["**/*"],
     ios: {
-      supportsTablet: true
+      bundleIdentifier: "com.zorgo.kiosk",
+      supportsTablet: true,
+      infoPlist: {
+        "NSBluetoothAlwaysUsageDescription": "This app uses Bluetooth to connect to payment card readers",
+        "NSBluetoothPeripheralUsageDescription": "This app uses Bluetooth to connect to payment card readers",
+        "NSMicrophoneUsageDescription": "This app needs access to your microphone for voice features.",
+        "NSSpeechRecognitionUsageDescription": "This app needs speech recognition to convert your voice to text.",
+        "UIBackgroundModes": ["bluetooth-central"]
+      }
     },
     android: {
       package: "com.anonymous.ZorgoKiosk",
@@ -30,7 +38,20 @@ export default {
       favicon: "./assets/favicon.png",
       bundler: "metro"
     },
-    plugins: ["expo-router", "expo-font", "expo-secure-store"],
+    plugins: [
+      "expo-router", 
+      "expo-font", 
+      "expo-secure-store",
+      [
+        "react-native-permissions",
+        {
+          "iosPermissions": [
+            "Microphone",
+            "SpeechRecognition"
+          ]
+        }
+      ]
+    ],
     extra: {
       router: {
         origin: false

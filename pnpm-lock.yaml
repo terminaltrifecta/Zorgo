@@ -586,6 +586,9 @@ importers:
       '@react-native-community/slider':
         specifier: 4.5.5
         version: 4.5.5
+      '@react-native-community/voice':
+        specifier: ^1.1.9
+        version: 1.1.9(react-native@0.76.9(@babel/core@7.27.1)(@babel/preset-env@7.28.0(@babel/core@7.27.1))(@react-native-community/cli@18.0.0(typescript@5.8.3))(@types/react@18.3.12)(react@18.3.1))
       '@react-native-masked-view/masked-view':
         specifier: ^0.3.2
         version: 0.3.2(react-native@0.76.9(@babel/core@7.27.1)(@babel/preset-env@7.28.0(@babel/core@7.27.1))(@react-native-community/cli@18.0.0(typescript@5.8.3))(@types/react@18.3.12)(react@18.3.1))(react@18.3.1)
@@ -700,6 +703,9 @@ importers:
       react-native-modal:
         specifier: ^13.0.1
         version: 13.0.2(react-native@0.76.9(@babel/core@7.27.1)(@babel/preset-env@7.28.0(@babel/core@7.27.1))(@react-native-community/cli@18.0.0(typescript@5.8.3))(@types/react@18.3.12)(react@18.3.1))(react@18.3.1)
+      react-native-permissions:
+        specifier: ^5.4.1
+        version: 5.4.1(react-native@0.76.9(@babel/core@7.27.1)(@babel/preset-env@7.28.0(@babel/core@7.27.1))(@react-native-community/cli@18.0.0(typescript@5.8.3))(@types/react@18.3.12)(react@18.3.1))(react@18.3.1)
       react-native-reanimated:
         specifier: ~3.16.1
         version: 3.16.7(@babel/core@7.27.1)(react-native@0.76.9(@babel/core@7.27.1)(@babel/preset-env@7.28.0(@babel/core@7.27.1))(@react-native-community/cli@18.0.0(typescript@5.8.3))(@types/react@18.3.12)(react@18.3.1))(react@18.3.1)
@@ -721,9 +727,6 @@ importers:
       react-native-view-shot:
         specifier: ^4.0.3
         version: 4.0.3(react-native@0.76.9(@babel/core@7.27.1)(@babel/preset-env@7.28.0(@babel/core@7.27.1))(@react-native-community/cli@18.0.0(typescript@5.8.3))(@types/react@18.3.12)(react@18.3.1))(react@18.3.1)
-      react-native-voice:
-        specifier: ^0.3.0
-        version: 0.3.0(react-native@0.76.9(@babel/core@7.27.1)(@babel/preset-env@7.28.0(@babel/core@7.27.1))(@react-native-community/cli@18.0.0(typescript@5.8.3))(@types/react@18.3.12)(react@18.3.1))
       react-native-web:
         specifier: ^0.19.13
         version: 0.19.13(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
@@ -3760,6 +3763,11 @@ packages:
 
   '@react-native-community/slider@4.5.5':
     resolution: {integrity: sha512-x2N415pg4ZxIltArOKczPwn7JEYh+1OxQ4+hTnafomnMsqs65HZuEWcX+Ch8c5r8V83DiunuQUf5hWGWlw8hQQ==}
+
+  '@react-native-community/voice@1.1.9':
+    resolution: {integrity: sha512-6QC51lIxdtPyIWyJEG7qsZ0nyRQFV7wUREcnvlQD3+xyk3p5na9LELR+rkIGdxVbLb3WJ73rhgjrc/ywyUh10Q==}
+    peerDependencies:
+      react-native: '>=0.40.0'
 
   '@react-native-masked-view/masked-view@0.3.2':
     resolution: {integrity: sha512-XwuQoW7/GEgWRMovOQtX3A4PrXhyaZm0lVUiY8qJDvdngjLms9Cpdck6SmGAUNqQwcj2EadHC1HwL0bEyoa/SQ==}
@@ -9090,6 +9098,16 @@ packages:
       react: 18.3.1
       react-native: '>=0.70.0'
 
+  react-native-permissions@5.4.1:
+    resolution: {integrity: sha512-MTou5DVn8IADr7OQjYePJzcxrVNEeODBvSpB8XOt5qBI9ui3HduSBn/KTNZECH/Ph2Y20OnZBMqe6Wp9IryrgQ==}
+    peerDependencies:
+      react: 18.3.1
+      react-native: '>=0.70.0'
+      react-native-windows: '>=0.70.0'
+    peerDependenciesMeta:
+      react-native-windows:
+        optional: true
+
   react-native-reanimated@3.16.7:
     resolution: {integrity: sha512-qoUUQOwE1pHlmQ9cXTJ2MX9FQ9eHllopCLiWOkDkp6CER95ZWeXhJCP4cSm6AD4jigL5jHcZf/SkWrg8ttZUsw==}
     peerDependencies:
@@ -9134,12 +9152,6 @@ packages:
     peerDependencies:
       react: 18.3.1
       react-native: '*'
-
-  react-native-voice@0.3.0:
-    resolution: {integrity: sha512-puSrXCNn1MM03UZkY8q+GW931OqBCEBCiupNK4vD8i49esGqRDDmzv8sRYyEgXj5ScVDKe6lnlKCmJSn5Wo2UA==}
-    deprecated: This module has been renamed to @react-native-community/voice. Updates will no longer be pushed to this package.
-    peerDependencies:
-      react-native: '>=0.40.0'
 
   react-native-web@0.19.13:
     resolution: {integrity: sha512-etv3bN8rJglrRCp/uL4p7l8QvUNUC++QwDbdZ8CB7BvZiMvsxfFIRM1j04vxNldG3uo2puRd6OSWR3ibtmc29A==}
@@ -14112,6 +14124,11 @@ snapshots:
       react-native: 0.76.9(@babel/core@7.27.1)(@babel/preset-env@7.28.0(@babel/core@7.27.1))(@react-native-community/cli@18.0.0(typescript@5.8.3))(@types/react@18.3.12)(react@18.3.1)
 
   '@react-native-community/slider@4.5.5': {}
+
+  '@react-native-community/voice@1.1.9(react-native@0.76.9(@babel/core@7.27.1)(@babel/preset-env@7.28.0(@babel/core@7.27.1))(@react-native-community/cli@18.0.0(typescript@5.8.3))(@types/react@18.3.12)(react@18.3.1))':
+    dependencies:
+      invariant: 2.2.4
+      react-native: 0.76.9(@babel/core@7.27.1)(@babel/preset-env@7.28.0(@babel/core@7.27.1))(@react-native-community/cli@18.0.0(typescript@5.8.3))(@types/react@18.3.12)(react@18.3.1)
 
   '@react-native-masked-view/masked-view@0.3.2(react-native@0.76.9(@babel/core@7.27.1)(@babel/preset-env@7.28.0(@babel/core@7.27.1))(@react-native-community/cli@18.0.0(typescript@5.8.3))(@types/react@18.3.12)(react@18.3.1))(react@18.3.1)':
     dependencies:
@@ -20610,6 +20627,11 @@ snapshots:
       react-native: 0.76.9(@babel/core@7.27.1)(@babel/preset-env@7.28.0(@babel/core@7.27.1))(@react-native-community/cli@18.0.0(typescript@5.8.3))(@types/react@18.3.12)(react@18.3.1)
       react-native-animatable: 1.4.0
 
+  react-native-permissions@5.4.1(react-native@0.76.9(@babel/core@7.27.1)(@babel/preset-env@7.28.0(@babel/core@7.27.1))(@react-native-community/cli@18.0.0(typescript@5.8.3))(@types/react@18.3.12)(react@18.3.1))(react@18.3.1):
+    dependencies:
+      react: 18.3.1
+      react-native: 0.76.9(@babel/core@7.27.1)(@babel/preset-env@7.28.0(@babel/core@7.27.1))(@react-native-community/cli@18.0.0(typescript@5.8.3))(@types/react@18.3.12)(react@18.3.1)
+
   react-native-reanimated@3.16.7(@babel/core@7.27.1)(react-native@0.76.9(@babel/core@7.27.1)(@babel/preset-env@7.28.0(@babel/core@7.27.1))(@react-native-community/cli@18.0.0(typescript@5.8.2))(@types/react@18.3.12)(react@18.3.1))(react@18.3.1):
     dependencies:
       '@babel/core': 7.27.1
@@ -20685,10 +20707,6 @@ snapshots:
     dependencies:
       html2canvas: 1.4.1
       react: 18.3.1
-      react-native: 0.76.9(@babel/core@7.27.1)(@babel/preset-env@7.28.0(@babel/core@7.27.1))(@react-native-community/cli@18.0.0(typescript@5.8.3))(@types/react@18.3.12)(react@18.3.1)
-
-  react-native-voice@0.3.0(react-native@0.76.9(@babel/core@7.27.1)(@babel/preset-env@7.28.0(@babel/core@7.27.1))(@react-native-community/cli@18.0.0(typescript@5.8.3))(@types/react@18.3.12)(react@18.3.1)):
-    dependencies:
       react-native: 0.76.9(@babel/core@7.27.1)(@babel/preset-env@7.28.0(@babel/core@7.27.1))(@react-native-community/cli@18.0.0(typescript@5.8.3))(@types/react@18.3.12)(react@18.3.1)
 
   react-native-web@0.19.13(react-dom@18.3.1(react@18.3.1))(react@18.3.1):
