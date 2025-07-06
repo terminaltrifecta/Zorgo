@@ -62,11 +62,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       });
     }
 
+
     // -----------------------------------------------------------
     // Ensure the order exists & belongs to the supplied location
     // (prevents printing the wrong order/location)
     // -----------------------------------------------------------
     const { data: orderRecord, error: orderError } = await supabase
+      .schema("staging")
       .from(is_supplier_order ? "supplier_orders" : "orders")
       .select(is_supplier_order ? "id, location_id" : "order_id, location_id")
       .eq(is_supplier_order ? "id" : "order_id", orderId)
@@ -85,6 +87,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     // Insert a new print request row
     // -----------------------------------------------------------
     const { data: printInsert, error: printInsertError } = await supabase
+      .schema("staging")
       .from("print_requests")
       .insert([
         {

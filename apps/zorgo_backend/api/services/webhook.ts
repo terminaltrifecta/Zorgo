@@ -1,3 +1,4 @@
+import { sendConfirmationEmail } from "../../lib/zorgo/email";
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 import Stripe from "stripe";
 import { buffer } from "micro";
@@ -6,9 +7,10 @@ import {
   getCustomer,
   fetchAndFormatCart,
   sendCartData,
+  getOrderDetails,
   supabase,
 } from "../../lib";
-import type { CustomerData, PostData } from "@zorgo/shared";
+import { PostData } from "@zorgo/shared";
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);
 const endpointSecret = process.env.WEBHOOK_SECRET!;
@@ -87,121 +89,109 @@ async function handlePaymentIntentSucceeded(event: Stripe.Event) {
     paymentIntent.amount
   );
 
-  // TODO: Add business logic (update database, send emails, etc.)
 }
 
 async function handleChargeSucceeded(event: Stripe.Event) {
   const charge = event.data.object as Stripe.Charge;
-  console.log("Charge succeeded:", charge.id, "Amount:", charge.amount, "Application Fee:", charge.application_fee);
+  console.log(
+    "Charge succeeded:",
+    charge.id,
+    "Amount:",
+    charge.amount,
+    "Application Fee:",
+    charge.application_fee
+  );
 
   try {
     const id = charge.metadata?.internal_order_id;
-    let firstName;
-    let lastName;
-    let email;
-    let phone;
-
     if (!id) {
       throw new Error("Order ID missing from charge metadata");
     }
 
-    // Get cart data and customer info
+    // Get cart data and fallback customer info from the temporary order
     const {
       cart,
       timeRequested,
       location,
       promotion_id,
-      firstName: POSfirstName,
-      lastName: POSlastName,
-      phone: POSphone,
+      firstName: posFirstName,
+      lastName: posLastName,
+      phone: posPhone,
     } = await fetchAndFormatCart(supabase, id);
-    console.log(`[WEBHOOK LOG] POSphone from fetchAndFormatCart: ${POSphone}`);
 
-    if (charge.billing_details?.name) {
-      console.log("[WEBHOOK LOG] Using charge.billing_details");
-      console.log(`[WEBHOOK LOG] billing_details object:`, {
-        name: charge.billing_details.name,
-        email: charge.billing_details.email,
-        phone: charge.billing_details.phone,
-        address: charge.billing_details.address,
-      });
+    const { name, email: billingEmail, phone: billingPhone } =
+      charge.billing_details || {};
+    const { firstName: billingFirstName, lastName: billingLastName } = name
+      ? formatName(name)
+      : { firstName: undefined, lastName: undefined };
 
-      const formattedName = formatName(charge.billing_details.name);
-      firstName = formattedName.firstName;
-      lastName = formattedName.lastName;
-      email = charge.billing_details?.email ?? "";
-      phone = charge.billing_details?.phone ?? "";
-      console.log(`[WEBHOOK LOG] Phone from billing_details: "${phone}"`);
+    const firstName = billingFirstName || posFirstName || "";
+    const lastName = billingLastName || posLastName || "";
+    const email = billingEmail || "";
+    const phone = billingPhone || posPhone || "";
 
-      // If billing details doesn't have phone, check if POS has it
-      if (!phone || phone.trim() === "") {
-        console.log(
-          `[WEBHOOK LOG] No phone in billing_details, checking POS data`
-        );
-        if (POSphone && POSphone.trim() !== "") {
-          phone = POSphone;
-          console.log(`[WEBHOOK LOG] Using POS phone: "${phone}"`);
-        } else {
-          console.error(
-            `[WEBHOOK LOG] ERROR: No phone number available in billing_details or POS data`
-          );
-          throw new Error(
-            "No phone number available - required for customer identification"
-          );
-        }
-      }
-    } else {
-      console.log("[WEBHOOK LOG] Using POS details (no billing_details.name)");
-      firstName = POSfirstName || "";
-      lastName = POSlastName || "";
-
-      if (POSphone && POSphone.trim() !== "") {
-        phone = POSphone;
-        console.log(`[WEBHOOK LOG] Using POS phone: "${phone}"`);
-      } else {
-        console.error(
-          `[WEBHOOK LOG] ERROR: No phone number available in POS data and no billing_details`
-        );
-        throw new Error(
-          "No phone number available - required for customer identification"
-        );
-      }
+    if (!phone.trim()) {
+      throw new Error(
+        "No phone number available - required for customer identification"
+      );
     }
-
-    console.log(`[WEBHOOK LOG] Final values before getCustomer:`, {
-      firstName,
-      lastName,
-      email: email || "",
-      phone,
-    });
 
     const customer = await getCustomer(
       supabase,
       firstName,
       lastName,
-      email || "",
+      email,
       phone
     );
 
-    // Prepare order data
+    // Prepare order data for insertion
     const packageData: PostData = {
+      customer_first_name: firstName,
+      customer_last_name: lastName,
+      email,
+      phone_number: phone,
       location_id: location,
       time_requested: timeRequested,
       location: null,
       is_pickup: true,
       status_id: 1,
-      cart: cart,
+      cart,
       customer_id: customer.customer_id,
       promotion_id: promotion_id || null,
     };
 
-    // Create the order
-    await sendCartData(supabase, packageData);
+    // Create the order in the database
+    const createdOrder = await sendCartData(supabase, packageData);
 
-    console.log("Order placed successfully for charge:", charge.id);
+    if (email) {
+      try {
+        const fullOrder = await getOrderDetails(createdOrder.order_id);
+        const emailResult = await sendConfirmationEmail({ order: fullOrder });
+
+        if (emailResult.success) {
+          console.log("Email sent successfully");
+        } else {
+          console.warn("Email sending failed:", emailResult.error);
+        }
+      } catch (error: any) {
+        console.error(
+          "Error retrieving order details for email or sending email:",
+          error.message
+        );
+      }
+    }
+
+    console.log(
+      "Order placed successfully for charge:",
+      charge.id,
+      "Amount:",
+      charge.amount,
+      "Application Fee:",
+      charge.application_fee_amount
+    );
   } catch (error: any) {
     console.error("Error processing charge succeeded:", error.message);
-    throw error;
+     throw error;
   }
 }
 
@@ -214,5 +204,4 @@ async function handlePaymentIntentFailed(event: Stripe.Event) {
     paymentIntent.last_payment_error?.message
   );
 
-  // TODO: Add business logic
 }

@@ -23,7 +23,7 @@ export interface OrderData {
   items: OrderedItemData[];
   time_placed?: string;
   time_requested?: number;
-  order_status_id?: number;
+  order_status?: number;
   location_id: number;
   customer: {
     first_name: string;

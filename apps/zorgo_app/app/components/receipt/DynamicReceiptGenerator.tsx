@@ -242,12 +242,12 @@ const HardcodedFallbackReceipt = forwardRef<ViewShot, { order: Order }>(
     // Calculate subtotal - summing item prices and modifications (original logic)
     const subtotal = order.items.reduce((sum, item) => {
       const basePrice = item.price * item.quantity;
-      const modificationTotal =
-        (item.modifications || []).reduce(
-          (modSum, mod) => modSum + mod.price / 100,
+      const componentTotal =
+        (item.components || []).reduce(
+          (compSum: number, comp: any) => compSum + comp.total_price / 100,
           0
         ) * item.quantity;
-      return sum + basePrice + modificationTotal;
+      return sum + basePrice + componentTotal;
     }, 0);
 
     const tax = subtotal * 0.06; // 6% tax
@@ -309,9 +309,11 @@ const HardcodedFallbackReceipt = forwardRef<ViewShot, { order: Order }>(
                     Comments: {item.comments}
                   </Text>
                 )}
-                {(item.modifications || []).map((mod, idx) => (
-                  <Text key={idx} className={twMerge("ml-4", textSize)}>
-                    • {mod.modification} (${formatCurrency(mod.price / 100)})
+                {(item.components || []).map((comp, idx) => (
+                  <Text key={idx} className="text-xs ml-6 text-gray-600">
+                    • {comp.component_name}{" "}
+                    {comp.total_price &&
+                      `($${(comp.total_price / 100).toFixed(2)})`}
                   </Text>
                 ))}
               </View>

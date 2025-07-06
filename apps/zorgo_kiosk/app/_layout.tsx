@@ -21,27 +21,10 @@ const InitialLayout = () => {
     // Set the flag when the root layout mounts using the utility function
     setRootLayoutMounted(true);
 
-    const promise = dispatch(initializeAuthListener());
+    dispatch(initializeAuthListener());
     return () => {
       // Clear the flag when the root layout unmounts
       setRootLayoutMounted(false);
-
-      promise
-        .then((action) => {
-          if (initializeAuthListener.fulfilled.match(action)) {
-            const unsubscribe = action.payload;
-            if (typeof unsubscribe === "function") {
-              console.log("Kiosk: Unsubscribing from auth state changes.");
-              unsubscribe();
-            }
-          }
-        })
-        .catch((error) => {
-          console.error(
-            "Kiosk: Error in auth listener promise during cleanup:",
-            error
-          );
-        });
     };
   }, [dispatch]);
 

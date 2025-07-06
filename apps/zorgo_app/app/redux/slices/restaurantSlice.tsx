@@ -1,236 +1,130 @@
 import { createSlice, createAsyncThunk, PayloadAction } from "@reduxjs/toolkit";
 import {
   MenuItemData,
-  Modification,
-  PromotionData,
   CategoryData,
   Location,
+  ComponentData,
+  PromotionData,
 } from "../../interfaces";
 import { RootState } from "../store";
 import { supabase } from "../../supabase/supabase";
+import {
+  fetchCompleteMenuItems as fetchStagingMenuItems,
+  fetchComponents as fetchStagingComponents,
+} from "../../services/stagingMenuService";
 
 interface RestaurantState {
   MenuItems: MenuItemData[];
-  Modifications: Modification[];
   Categories: CategoryData[];
   Promotions: PromotionData[];
   AvailableLocations: Location[];
   SelectedLocation: Location | null;
+  Components: ComponentData[];
+  status: "idle" | "loading" | "succeeded" | "failed";
+  error: string | null | undefined;
 }
 
 const initialState: RestaurantState = {
   MenuItems: [],
-  Modifications: [],
   Categories: [],
   Promotions: [],
   AvailableLocations: [],
   SelectedLocation: null,
+  Components: [],
+  status: "idle",
+  error: null,
 };
 
-// --- Async thunks for Supabase sync ---
+// --- Async thunks for Staging Schema ---
+
 export const fetchMenuItems = createAsyncThunk(
   "restaurant/fetchMenuItems",
-  async (_, { rejectWithValue, getState }) => {
+  async (franchiseId: number, { rejectWithValue }) => {
     try {
-      const state = getState() as RootState;
-      const franchise_id = state.restaurant.SelectedLocation?.franchise_id;
-      const { data, error } = await supabase
-        .schema("staging")
-        .from("menu_items")
-        .select("*")
-        .eq("franchise_id", franchise_id);
-      if (error) throw error;
-      return data as MenuItemData[];
+      // Fetch complete menu items directly from staging schema
+      const stagingMenuItems = await fetchStagingMenuItems(franchiseId);
+
+      // Return staging data directly - no legacy conversion needed
+      return stagingMenuItems as MenuItemData[];
     } catch (err: any) {
+      console.error("Error fetching staging menu items:", err);
       return rejectWithValue(err.message);
     }
   }
 );
 
-export const createMenuItem = createAsyncThunk(
-  "restaurant/createMenuItem",
-  async (newItem: MenuItemData, { rejectWithValue }) => {
-    try {
-      const { data, error } = await supabase
-        .schema("staging")
-        .from("menu_items")
-        .insert(newItem)
-        .select()
-        .single();
-      if (error) throw error;
-      return data as MenuItemData;
-    } catch (err: any) {
-      return rejectWithValue(err.message);
-    }
-  }
-);
-
-export const updateMenuItem = createAsyncThunk(
-  "restaurant/updateMenuItem",
-  async (
-    { id, changes }: { id: number; changes: MenuItemData },
-    { rejectWithValue }
-  ) => {
-    try {
-      const { data, error } = await supabase
-        .schema("staging")
-        .from("menu_items")
-        .update(changes)
-        .eq("item_id", id)
-        .select()
-        .single();
-      if (error) throw error;
-      return data as MenuItemData;
-    } catch (err: any) {
-      return rejectWithValue(err.message);
-    }
-  }
-);
-
-export const deleteMenuItem = createAsyncThunk(
-  "restaurant/deleteMenuItem",
-  async (itemId: number, { rejectWithValue }) => {
-    try {
-      const { error } = await supabase
-        .schema("staging")
-        .from("menu_items")
-        .delete()
-        .eq("item_id", itemId);
-      if (error) throw error;
-      return itemId;
-    } catch (err: any) {
-      return rejectWithValue(err.message);
-    }
-  }
-);
-
-// Modifications
-export const fetchModifications = createAsyncThunk(
-  "restaurant/fetchModifications",
-  async (_, { rejectWithValue }) => {
-    try {
-      const { data, error } = await supabase
-        .schema("staging")
-        .from("menu_modifications")
-        .select("*");
-      if (error) throw error;
-      return data as Modification[];
-    } catch (err: any) {
-      return rejectWithValue(err.message);
-    }
-  }
-);
-
-export const createModification = createAsyncThunk(
-  "restaurant/createModification",
-  async (newMod: Modification, { rejectWithValue }) => {
-    try {
-      const { data, error } = await supabase
-        .schema("staging")
-        .from("menu_modifications")
-        .insert(newMod)
-        .select()
-        .single();
-      if (error) throw error;
-      return data as Modification;
-    } catch (err: any) {
-      return rejectWithValue(err.message);
-    }
-  }
-);
-
-export const updateModification = createAsyncThunk(
-  "restaurant/updateModification",
-  async (
-    { id, changes }: { id: number; changes: Partial<Modification> },
-    { rejectWithValue }
-  ) => {
-    try {
-      const { data, error } = await supabase
-        .schema("staging")
-        .from("menu_modifications")
-        .update(changes)
-        .eq("modification_id", id)
-        .select()
-        .single();
-      if (error) throw error;
-      return data as Modification;
-    } catch (err: any) {
-      return rejectWithValue(err.message);
-    }
-  }
-);
-
-export const deleteModification = createAsyncThunk(
-  "restaurant/deleteModification",
-  async (modId: number, { rejectWithValue }) => {
-    try {
-      const { error } = await supabase
-        .schema("staging")
-        .from("menu_modifications")
-        .delete()
-        .eq("modification_id", modId);
-      if (error) throw error;
-      return modId;
-    } catch (err: any) {
-      return rejectWithValue(err.message);
-    }
-  }
-);
-
-// Categories
 export const fetchCategories = createAsyncThunk(
   "restaurant/fetchCategories",
-  async (_, { rejectWithValue }) => {
+  async (franchiseId: number, { rejectWithValue }) => {
+    console.log(
+      `\n📂 [fetchCategories] Starting category fetch for franchise ${franchiseId}`
+    );
+    const startTime = Date.now();
+
     try {
+      console.log(`📋 [fetchCategories] Querying staging.categories...`);
+      console.log(`   Parameters: { franchise_id: ${franchiseId} }`);
+
       const { data, error } = await supabase
         .schema("staging")
-        .from("_category_item")
-        .select("*");
-      if (error) throw error;
+        .from("categories")
+        .select("*")
+        .eq("franchise_id", franchiseId);
+
+      if (error) {
+        console.error(`❌ [fetchCategories] Database query failed:`, error);
+        throw error;
+      }
+
+      const endTime = Date.now();
+      const duration = endTime - startTime;
+
+      console.log(
+        `✅ [fetchCategories] Categories fetched successfully in ${duration}ms:`
+      );
+      console.log(`   Count: ${data?.length || 0}`);
+
+      if (data && data.length > 0) {
+        console.log(
+          `   Categories:`,
+          data.map((cat) => ({
+            id: cat.category_id,
+            name: cat.name,
+            franchise_id: cat.franchise_id,
+          }))
+        );
+      } else {
+        console.warn(
+          `⚠️  [fetchCategories] No categories found for franchise ${franchiseId}`
+        );
+      }
+
       return data as CategoryData[];
     } catch (err: any) {
+      const endTime = Date.now();
+      const duration = endTime - startTime;
+
+      console.error(`\n💥 [fetchCategories] FAILED after ${duration}ms`);
+      console.error(`   Franchise ID: ${franchiseId}`);
+      console.error(`   Error:`, err);
+
       return rejectWithValue(err.message);
     }
   }
 );
 
-export const createCategory = createAsyncThunk(
-  "restaurant/createCategory",
-  async (newCat: CategoryData, { rejectWithValue }) => {
+export const fetchComponents = createAsyncThunk(
+  "restaurant/fetchComponents",
+  async (franchiseId: number, { rejectWithValue }) => {
     try {
-      const { data, error } = await supabase
-        .schema("staging")
-        .from("_category_item")
-        .insert(newCat)
-        .select()
-        .single();
-      if (error) throw error;
-      return data as CategoryData;
+      const components = await fetchStagingComponents(franchiseId);
+      return components as ComponentData[];
     } catch (err: any) {
       return rejectWithValue(err.message);
     }
   }
 );
 
-export const deleteCategory = createAsyncThunk(
-  "restaurant/deleteCategory",
-  async (catId: number, { rejectWithValue }) => {
-    try {
-      const { error } = await supabase
-        .schema("staging")
-        .from("_category_item")
-        .delete()
-        .eq("category_id", catId);
-      if (error) throw error;
-      return catId;
-    } catch (err: any) {
-      return rejectWithValue(err.message);
-    }
-  }
-);
-
-// Promotions
 export const fetchPromotions = createAsyncThunk(
   "restaurant/fetchPromotions",
   async (franchiseId: number, { rejectWithValue }) => {
@@ -248,84 +142,18 @@ export const fetchPromotions = createAsyncThunk(
   }
 );
 
-export const createPromotion = createAsyncThunk(
-  "restaurant/createPromotion",
-  async (newPromo: PromotionData, { rejectWithValue }) => {
-    try {
-      const { data, error } = await supabase
-        .schema("staging")
-        .from("promotions")
-        .insert(newPromo)
-        .select()
-        .single();
-      if (error) throw error;
-      return data as PromotionData;
-    } catch (err: any) {
-      return rejectWithValue(err.message);
-    }
-  }
-);
-
-export const updatePromotion = createAsyncThunk(
-  "restaurant/updatePromotion",
-  async (
-    { id, changes }: { id: number; changes: Partial<PromotionData> },
-    { rejectWithValue }
-  ) => {
-    try {
-      const { data, error } = await supabase
-        .schema("staging")
-        .from("promotions")
-        .update(changes)
-        .eq("id", id)
-        .select()
-        .single();
-      if (error) throw error;
-      return data as PromotionData;
-    } catch (err: any) {
-      return rejectWithValue(err.message);
-    }
-  }
-);
-
-export const deletePromotion = createAsyncThunk(
-  "restaurant/deletePromotion",
-  async (promoId: number, { rejectWithValue }) => {
-    try {
-      const { error } = await supabase
-        .schema("staging")
-        .from("promotions")
-        .delete()
-        .eq("id", promoId);
-      if (error) throw error;
-      return promoId;
-    } catch (err: any) {
-      return rejectWithValue(err.message);
-    }
-  }
-);
-
-// Locations
 export const fetchLocations = createAsyncThunk(
   "restaurant/fetchLocations",
   async (userId: string, { rejectWithValue }) => {
     try {
-      console.log("App: Attempting to fetch locations for user:", userId);
       const { data, error } = await supabase
-        .schema("public")
+        .schema("staging")
         .from("locations")
         .select("*")
         .eq("user_id", userId);
-
-      if (error) {
-        console.error("App: Error fetching locations:", error.message);
-        throw error;
-      }
-
-      console.log("App: Successfully fetched locations:", data?.length || 0);
+      if (error) throw error;
       return data as Location[];
     } catch (err: any) {
-      console.error("App: Exception while fetching locations:", err.message);
       return rejectWithValue(err.message);
     }
   }
@@ -342,81 +170,64 @@ const restaurantSlice = createSlice({
   extraReducers: (builder) => {
     // MenuItems
     builder
-      .addCase(fetchMenuItems.fulfilled, (state, action) => {
-        state.MenuItems = action.payload;
+      .addCase(fetchMenuItems.pending, (state) => {
+        state.status = "loading";
+        state.error = null;
       })
-      .addCase(createMenuItem.fulfilled, (state, action) => {
-        state.MenuItems.push(action.payload);
+      .addCase(
+        fetchMenuItems.fulfilled,
+        (state, action: PayloadAction<MenuItemData[]>) => {
+          state.status = "succeeded";
+          state.MenuItems = action.payload;
+        }
+      )
+      .addCase(fetchMenuItems.rejected, (state, action) => {
+        state.status = "failed";
+        state.error = action.payload as string;
       })
-      .addCase(updateMenuItem.fulfilled, (state, action) => {
-        const idx = state.MenuItems.findIndex(
-          (i: any) => i.item_id === action.payload.item_id
-        );
-        if (idx !== -1) state.MenuItems[idx] = action.payload;
-      })
-      .addCase(deleteMenuItem.fulfilled, (state, action) => {
-        state.MenuItems = state.MenuItems.filter(
-          (i: any) => i.item_id !== action.payload
-        );
-      })
-      // Modifications
-      .addCase(fetchModifications.fulfilled, (state, action) => {
-        state.Modifications = action.payload;
-      })
-      .addCase(createModification.fulfilled, (state, action) => {
-        state.Modifications.push(action.payload);
-      })
-      .addCase(updateModification.fulfilled, (state, action) => {
-        const idx = state.Modifications.findIndex(
-          (m: any) => m.modification_id === action.payload.modification_id
-        );
-        if (idx !== -1) state.Modifications[idx] = action.payload;
-      })
-      .addCase(deleteModification.fulfilled, (state, action) => {
-        state.Modifications = state.Modifications.filter(
-          (m: any) => m.modification_id !== action.payload
-        );
-      })
+
       // Categories
-      .addCase(fetchCategories.fulfilled, (state, action) => {
-        state.Categories = action.payload;
+      .addCase(fetchCategories.pending, (state) => {
+        state.status = "loading";
+        state.error = null;
       })
-      .addCase(createCategory.fulfilled, (state, action) => {
-        state.Categories.push(action.payload);
+      .addCase(
+        fetchCategories.fulfilled,
+        (state, action: PayloadAction<CategoryData[]>) => {
+          state.status = "succeeded";
+          state.Categories = action.payload;
+        }
+      )
+      .addCase(fetchCategories.rejected, (state, action) => {
+        state.status = "failed";
+        state.error = action.payload as string;
       })
-      .addCase(deleteCategory.fulfilled, (state, action) => {
-        state.Categories = state.Categories.filter(
-          (c: any) => c.category_id !== action.payload
-        );
+
+      // Components
+      .addCase(fetchComponents.pending, (state) => {
+        state.status = "loading";
+        state.error = null;
       })
+      .addCase(
+        fetchComponents.fulfilled,
+        (state, action: PayloadAction<ComponentData[]>) => {
+          state.status = "succeeded";
+          state.Components = action.payload;
+        }
+      )
+      .addCase(fetchComponents.rejected, (state, action) => {
+        state.status = "failed";
+        state.error = action.payload as string;
+      })
+
       // Promotions
       .addCase(fetchPromotions.fulfilled, (state, action) => {
         state.Promotions = action.payload;
       })
-      .addCase(createPromotion.fulfilled, (state, action) => {
-        state.Promotions.push(action.payload);
-      })
-      .addCase(updatePromotion.fulfilled, (state, action) => {
-        const idx = state.Promotions.findIndex(
-          (p: any) => p.promotion_id === action.payload.id
-        );
-        if (idx !== -1) state.Promotions[idx] = action.payload;
-      })
-      .addCase(deletePromotion.fulfilled, (state, action) => {
-        state.Promotions = state.Promotions.filter(
-          (p: any) => p.promotion_id !== action.payload
-        );
-      })
+
       // Locations
-      .addCase(fetchLocations.pending, (state) => {
-        // Optionally add loading state if needed
-      })
       .addCase(fetchLocations.fulfilled, (state, action) => {
         state.AvailableLocations = action.payload;
-      })
-      .addCase(fetchLocations.rejected, (state, action) => {
-        console.error("Failed to fetch locations:", action.error.message);
-        state.AvailableLocations = [];
       });
   },
 });

@@ -42,6 +42,7 @@ export const setOrderStatus = createAsyncThunk(
   ) => {
     try {
       const { data, error } = await supabase
+        .schema("staging")
         .from("orders")
         .update({ status_id: status })
         .eq("order_id", orderId);

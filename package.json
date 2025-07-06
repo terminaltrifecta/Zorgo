@@ -47,6 +47,7 @@
   "version": "1.0.0",
   "dependencies": {
     "expo": "~52.0.46",
+    "minimatch": "^10.0.3",
     "react": "18.3.1",
     "react-native": "0.76.9"
   },
@@ -54,6 +55,28 @@
     "react": "18.3.1",
     "react-dom": "18.3.1",
     "@types/react": "18.3.12",
-    "react-test-renderer": "18.2.0"
+    "@types/react-dom": "18.3.1",
+    "react-test-renderer": "18.3.1"
+  },
+  "pnpm": {
+    "overrides": {
+      "react": "18.3.1",
+      "react-dom": "18.3.1",
+      "@types/react": "18.3.12",
+      "@types/react-dom": "18.3.1",
+      "react-test-renderer": "18.3.1"
+    },
+    "peerDependencyRules": {
+      "ignoreMissing": [
+        "@types/react",
+        "@types/react-dom"
+      ],
+      "allowedVersions": {
+        "react": "18",
+        "react-dom": "18",
+        "@types/react": "18",
+        "@types/react-dom": "18"
+      }
+    }
   }
 }

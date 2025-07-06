@@ -156,3 +156,19 @@
 body {
   letter-spacing: var(--tracking-normal);
 }
+
+/* Thin scrollbar for widget properties panel */
+.widget-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(0,0,0,0.2) transparent;
+}
+.widget-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+.widget-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.widget-scroll::-webkit-scrollbar-thumb {
+  background-color: rgba(0,0,0,0.2);
+  border-radius: 3px;
+}

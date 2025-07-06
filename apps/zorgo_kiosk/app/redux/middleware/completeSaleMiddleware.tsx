@@ -1,5 +1,5 @@
 import { createListenerMiddleware } from "@reduxjs/toolkit";
-import { myAction } from "../slices/salesSlice";
+import { clearWorkingOrder } from "../slices/salesSlice";
 
 const listenerMiddleware = createListenerMiddleware();
 
@@ -11,6 +11,6 @@ listenerMiddleware.startListening({
     return prev !== true && next === true;
   },
   effect: async (action, listenerApi) => {
-    listenerApi.dispatch(myAction());
+    listenerApi.dispatch(clearWorkingOrder());
   },
 });

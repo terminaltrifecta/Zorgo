@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { View, TouchableOpacity, FlatList, Text } from "react-native";
+import { View, TouchableOpacity, FlatList, Text, Alert } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { Order, OrderedItem } from "@/app/interfaces";
 import { capitalizeWords, formatPhoneNumber } from "@/app/utils/utils";
@@ -13,6 +13,7 @@ import { printImageThunk } from "@/app/redux/slices/printSlice";
 import { OrderReceipt } from "@/app/utils/ReceiptGen";
 import { useRef } from "react";
 import { useEffect } from "react";
+import * as Haptics from "expo-haptics";
 
 interface OrderCardProps {
   order: Order;
@@ -23,9 +24,48 @@ export function OrderCard({ order }: OrderCardProps) {
   const [expanded, setExpanded] = useState(false);
   const receiptRef = useRef<ViewShot>(null);
   const [toPrint, setToPrint] = useState(false);
+  const [isCompletingOrder, setIsCompletingOrder] = useState(false);
 
-  // When user taps “Print”
+  // When user taps "Print"
   const onPrintPress = () => setToPrint(true);
+
+  // Enhanced order completion handler
+  const handleCompleteOrder = async () => {
+    if (isCompletingOrder) return; // Prevent double clicks
+
+    setIsCompletingOrder(true);
+
+    try {
+      // Add haptic feedback
+      await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+
+      // Dispatch the action
+      const result = await dispatch(
+        setOrderStatus({
+          status: 2,
+          orderId: order.order_id,
+        })
+      ).unwrap();
+
+      // Show success feedback
+      Alert.alert(
+        "Order Completed",
+        `Order #${order.order_id} has been marked as completed.`,
+        [{ text: "OK" }]
+      );
+    } catch (error: any) {
+      // Handle errors
+      console.error("Failed to complete order:", error);
+      Alert.alert("Error", "Failed to complete order. Please try again.", [
+        { text: "OK" },
+      ]);
+
+      // Add error haptic feedback
+      await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+    } finally {
+      setIsCompletingOrder(false);
+    }
+  };
 
   useEffect(() => {
     // Only run the effect if we intend to print
@@ -72,12 +112,13 @@ export function OrderCard({ order }: OrderCardProps) {
 
   // Compute prices
   const subtotal = order.items.reduce((sum, item) => {
-    const modificationPrice =
-      item.modifications?.reduce(
-        (modSum, modification) => modSum + modification.price! / 100,
+    const componentsPrice =
+      item.components?.reduce(
+        (compSum: number, comp: any) =>
+          compSum + (comp.total_price ?? comp.unit_price * comp.quantity) / 100,
         0
       ) || 0;
-    return sum + (item.price + modificationPrice) * item.quantity;
+    return sum + (item.price + componentsPrice) * item.quantity;
   }, 0);
   const tax = subtotal * 0.06; // 6% MI sales tax
   const total = subtotal + tax;
@@ -128,7 +169,7 @@ export function OrderCard({ order }: OrderCardProps) {
           </View>
           {order.customer.phone_number && (
             <Text className="text-white text-sm">
-              {formatPhoneNumber(order.customer.phone_number)}
+              {formatPhoneNumber(parseInt(order.customer.phone_number))}
             </Text>
           )}
         </View>
@@ -166,15 +207,22 @@ export function OrderCard({ order }: OrderCardProps) {
       </View>
 
       {/* Order Completed Button (status_id === 1) */}
-      {order.order_status_id === 1 && (
+      {order.order_status === 1 && (
         <TouchableOpacity
-          onPress={() =>
-            dispatch(setOrderStatus({ status: 2, orderId: order.order_id }))
-          }
-          className="m-2 p-3 to-purple-600 text-center items-center flex flex-row rounded-lg gap-2 bg-purple-800"
+          onPress={handleCompleteOrder}
+          disabled={isCompletingOrder}
+          className={`m-2 p-3 text-center items-center flex flex-row rounded-lg gap-2 ${
+            isCompletingOrder ? "bg-purple-400" : "bg-purple-800"
+          }`}
         >
-          <Ionicons name="checkmark" size={16} color="white" />
-          <Text className="translate-y-[1px] text-white">Order Completed</Text>
+          {isCompletingOrder ? (
+            <Ionicons name="hourglass" size={16} color="white" />
+          ) : (
+            <Ionicons name="checkmark" size={16} color="white" />
+          )}
+          <Text className="translate-y-[1px] text-white">
+            {isCompletingOrder ? "Completing..." : "Order Completed"}
+          </Text>
         </TouchableOpacity>
       )}
 
@@ -186,19 +234,19 @@ export function OrderCard({ order }: OrderCardProps) {
               <View className="bg-violet-100 px-2 py-0.5 rounded-full">
                 <Text className="text-xs font-medium">{item.quantity}x</Text>
               </View>
-              <Text className="font-medium flex-1">
-                {(item.name)}
-              </Text>
+              <Text className="font-medium flex-1">{item.name}</Text>
               <Text className="text-sm text-gray-600">
                 $
                 {(
                   item.quantity *
                   (item.price +
-                    item.modifications?.reduce(
-                      (modSum, modification) =>
-                        modSum + modification.price! / 100,
+                    (item.components?.reduce(
+                      (compSum: number, comp: any) =>
+                        compSum +
+                        (comp.total_price ?? comp.unit_price * comp.quantity) /
+                          100,
                       0
-                    ))
+                    ) || 0))
                 ).toFixed(2)}
               </Text>
             </View>
@@ -212,15 +260,16 @@ export function OrderCard({ order }: OrderCardProps) {
               </View>
             )}
 
-            {/* Modifications */}
-            {item.modifications?.map((mod, mIdx) => (
+            {/* Components */}
+            {item.components?.map((comp, cIdx) => (
               <View
-                key={mIdx}
+                key={cIdx}
                 className="ml-6 mt-1 pl-2 border-l border-gray-200"
               >
                 <Text className="text-sm text-purple-700">
-                  {(mod.modification)}
-                  {mod.price! > 0 && `  $${(mod.price! / 100).toFixed(2)}`}
+                  {comp.component_name}
+                  {comp.total_price > 0 &&
+                    `  $${(comp.total_price / 100).toFixed(2)}`}
                 </Text>
               </View>
             ))}

@@ -1,6 +1,6 @@
 // src/screens/MenuScreen.tsx
 "use client";
-import React, { useState, useCallback } from "react";
+import React, { useState, useCallback, useEffect } from "react";
 import {
   View,
   Text,
@@ -14,22 +14,23 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { GestureHandlerRootView, FlatList } from "react-native-gesture-handler";
 import { useAppSelector, useAppDispatch } from "../redux/store";
 import { RootState } from "../redux/store";
+import { MenuItemData, CartItemData, ComponentSelection } from "../interfaces";
 import {
-  MenuItemData,
-  OrderedItem,
-  Modification,
-  ModificationData,
-} from "../interfaces";
-import {
-  addItem,
-  removeItem,
-  selectOrderReadiness,
   startItemCustomization,
   clearItemCustomization,
+  removeItemFromCart,
+  setOrderName,
+  setOrderPhone,
+  selectCartTotalPrice,
+  selectCartTotalItems,
 } from "../redux/slices/salesSlice";
+import {
+  fetchMenuItems,
+  fetchCategories,
+  fetchComponents,
+} from "../redux/slices/restaurantSlice";
 import POSItemCard from "../components/POSItemCard";
 import ItemCustomizationModal from "../components/ItemCustomizationModal";
-import CustomerInfoForm from "../components/CustomerInfoForm";
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 
@@ -74,7 +75,7 @@ const CategorySection = ({
               )}
             </View>
           )}
-          keyExtractor={(pair) => String(pair.top.item_id)}
+          keyExtractor={(pair) => String(pair.top.base_item_id)}
           horizontal
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={{ paddingHorizontal: 16, paddingVertical: 8 }}
@@ -85,7 +86,7 @@ const CategorySection = ({
           renderItem={({ item }) => (
             <POSItemCard item={item} onPress={() => onItemPress(item)} />
           )}
-          keyExtractor={(item) => String(item.item_id)}
+          keyExtractor={(item) => String(item.base_item_id)}
           horizontal
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={{ paddingHorizontal: 16, paddingVertical: 8 }}
@@ -99,110 +100,91 @@ const MenuScreen = () => {
   const dispatch = useAppDispatch();
   const router = useRouter();
   const state = useAppSelector((state: RootState) => state);
-  const { Categories, MenuItems } = state.restaurant;
-  const { workingOrder } = state.sales;
+  const { Categories, MenuItems, status: restaurantStatus } = state.restaurant;
+  const { workingOrder, itemCustomization } = state.sales;
+  const selectedLocation = state.restaurant.SelectedLocation;
   const cartItems = workingOrder.items;
 
-  const [modalVisible, setModalVisible] = useState(false);
-  const [modalItem, setModalItem] = useState<MenuItemData | null>(null);
-  const [editingItem, setEditingItem] = useState<OrderedItem | null>(null);
-  const [modalMode, setModalMode] = useState<"add" | "edit">("add");
-  const [availableMods, setAvailableMods] = useState<Modification[]>([]);
+  // Get franchise ID from selected location
+  const franchiseId = selectedLocation?.franchise_id;
 
-  // Fixed: Convert MenuItemData to OrderedItem structure for new items
-  const openModalForNew = useCallback((menuItem: MenuItemData) => {
-    setModalItem(menuItem);
-    setEditingItem(null);
-    setModalMode("add");
-    setAvailableMods([]);
-    setModalVisible(true);
-  }, []);
+  // Get derived data from selectors
+  const totalCartItems = useAppSelector(selectCartTotalItems);
+  const totalCartPrice = useAppSelector(selectCartTotalPrice);
 
-  const modifications = useAppSelector(
-    (state: RootState) => state.restaurant.Modifications
-  );
+  // Fetch initial data if not already loaded
+  useEffect(() => {
+    if (franchiseId && restaurantStatus !== "succeeded") {
+      dispatch(fetchMenuItems(franchiseId));
+      dispatch(fetchCategories(franchiseId));
+      dispatch(fetchComponents(franchiseId));
+    }
+  }, [dispatch, franchiseId, restaurantStatus]);
 
-  /*
-  function to take in an orderedItem, and return the available modifications by comparing the orderedItem's category property, and checking if it is equal to the category property of each modification, and returns those modifications upon being true:
-
-  */
-  const getAvailableMods = useCallback(
-    (item: MenuItemData | OrderedItem) => {
-      // For MenuItemData, use category_id; for OrderedItem, find the original menu item
-      let categoryId: number;
-      if ("category_id" in item) {
-        categoryId = item.category_id;
-      } else {
-        // For OrderedItem, find the original menu item to get category_id
-        const menuItem = MenuItems.find((m) => m.item_id === item.item_id);
-        categoryId = menuItem?.category_id || 0;
-      }
-
-      // Filter modifications by category_id (ModificationData has category_id)
-      const availableMods = modifications.filter(
-        (mod: ModificationData) => mod.category_id === categoryId
-      );
-      return availableMods;
+  // Item customization handlers
+  const openItemModal = useCallback(
+    (menuItem: MenuItemData) => {
+      dispatch(startItemCustomization({ menuItem, mode: "add" }));
     },
-    [modifications, MenuItems]
-  );
-
-  const openModalForEdit = useCallback(
-    (orderedItem: OrderedItem) => {
-      const menuItem = MenuItems.find((m) => m.item_id === orderedItem.item_id);
-      if (!menuItem)
-        return Alert.alert("Error", "Original menu item not found.");
-      setModalItem(menuItem);
-      setEditingItem(orderedItem);
-      setModalMode("edit");
-      setAvailableMods([]);
-      setModalVisible(true);
-    },
-    [MenuItems]
+    [dispatch]
   );
 
   const closeModal = useCallback(() => {
-    setModalVisible(false);
-    setTimeout(() => {
-      setModalItem(null);
-      setEditingItem(null);
-      setAvailableMods([]);
-    }, 100);
-  }, []);
-
-  const subtotal = cartItems.reduce((sum, item) => {
-    const modPrice = (item.modifications || []).reduce(
-      (modSum, mod) => modSum + mod.price,
-      0
-    );
-    return sum + (item.price + modPrice) * item.quantity;
-  }, 0);
-
-  const totalItemCount = cartItems.reduce(
-    (sum, item) => sum + item.quantity,
-    0
-  );
+    dispatch(clearItemCustomization());
+  }, [dispatch]);
 
   // Handle navigation to payment screen
-  const orderReadiness = useAppSelector(selectOrderReadiness);
-
   const handleCheckout = () => {
     if (cartItems.length === 0) {
       Alert.alert("Error", "Cannot checkout with an empty cart");
       return;
     }
 
-    if (!orderReadiness.isReady) {
-      Alert.alert(
-        "Error",
-        "Please complete all customer information before checkout"
-      );
+    if (!workingOrder.customer?.first_name?.trim()) {
+      Alert.alert("Error", "Please enter a customer name before checkout");
+      return;
+    }
+
+    if (!workingOrder.customer?.phone_number?.trim()) {
+      Alert.alert("Error", "Please enter a phone number before checkout");
       return;
     }
 
     // Navigate to payment screen
     router.push("/main/payment");
   };
+
+  // Loading state
+  if (restaurantStatus === "loading") {
+    return (
+      <SafeAreaView className="flex-1 items-center justify-center">
+        <Text className="text-xl text-purple-600">Loading menu...</Text>
+      </SafeAreaView>
+    );
+  }
+
+  // Error state
+  if (restaurantStatus === "failed") {
+    return (
+      <SafeAreaView className="flex-1 items-center justify-center p-4">
+        <Text className="text-xl text-red-600 text-center">
+          Could not load menu data.
+        </Text>
+        <TouchableOpacity
+          onPress={() => {
+            if (franchiseId) {
+              dispatch(fetchMenuItems(franchiseId));
+              dispatch(fetchCategories(franchiseId));
+              dispatch(fetchComponents(franchiseId));
+            }
+          }}
+          className="bg-purple-500 p-3 rounded-lg mt-2"
+        >
+          <Text className="text-white font-semibold">Try Again</Text>
+        </TouchableOpacity>
+      </SafeAreaView>
+    );
+  }
 
   return (
     <SafeAreaView
@@ -222,14 +204,14 @@ const MenuScreen = () => {
                 const items = MenuItems.filter(
                   (item) =>
                     item.category_id === category.category_id &&
-                    item.item_id !== undefined
+                    item.base_item_id !== undefined
                 );
                 return (
                   <CategorySection
                     key={category.category_id}
                     category={category.name}
                     items={items}
-                    onItemPress={openModalForNew}
+                    onItemPress={openItemModal}
                   />
                 );
               })}
@@ -238,9 +220,27 @@ const MenuScreen = () => {
 
           {/* Cart */}
           <View className="w-80 bg-white border-l border-gray-200">
-            {/* Customer Information Form */}
-            <View className="m-4">
-              <CustomerInfoForm />
+            {/* Customer Name Input */}
+            <View className="bg-white border-2 border-purple-500 rounded-xl shadow-sm m-4">
+              <TextInput
+                onChangeText={(text) => dispatch(setOrderName(text))}
+                value={workingOrder.customer?.first_name || ""}
+                placeholder="Customer First Name"
+                placeholderTextColor="#a78bfa"
+                className="w-full p-3 text-base text-purple-700"
+              />
+            </View>
+
+            {/* Phone Number Input */}
+            <View className="bg-white border-2 border-purple-500 rounded-xl shadow-sm mx-4 mb-4">
+              <TextInput
+                onChangeText={(text) => dispatch(setOrderPhone(text))}
+                value={workingOrder.customer?.phone_number || ""}
+                placeholder="Phone Number"
+                placeholderTextColor="#a78bfa"
+                className="w-full p-3 text-base text-purple-700"
+                keyboardType="phone-pad"
+              />
             </View>
 
             <View className="h-px bg-purple-200 mx-4" />
@@ -267,38 +267,46 @@ const MenuScreen = () => {
                 </View>
               ) : (
                 cartItems.map((item) => {
-                  const modPrice = (item.modifications || []).reduce(
-                    (sum, mod) => sum + mod.price,
+                  const componentsPrice = item.components.reduce(
+                    (sum: number, component: any) =>
+                      sum + component.total_price,
                     0
                   );
-                  const unitPrice = item.price + modPrice;
-                  const totalPrice = unitPrice * item.quantity;
+                  const unitPriceInCents = item.base_price + componentsPrice;
+                  const totalPriceInCents = unitPriceInCents * item.quantity;
+                  const unitPrice = unitPriceInCents / 100; // Convert to dollars
+                  const totalPrice = totalPriceInCents / 100; // Convert to dollars
 
                   return (
                     <TouchableOpacity
-                      key={item.ordered_item_id}
-                      onPress={() => openModalForEdit(item)}
+                      key={item.stagingOrderItemId}
                       className="bg-purple-50 p-3 mb-3 rounded-lg shadow border border-purple-200"
                     >
                       <View className="flex-row justify-between items-start">
                         <View className="flex-1 mr-2">
                           <Text className="text-base font-semibold text-purple-800">
-                            {item.quantity}x {item.name}
+                            {item.quantity}x {item.item_name}
                           </Text>
-                          {item.modifications &&
-                            item.modifications.length > 0 && (
-                              <Text
-                                className="text-xs text-purple-600 italic"
-                                numberOfLines={2}
-                              >
-                                {item.modifications
-                                  .map((m) => m.modification)
-                                  .join(", ")}
-                              </Text>
-                            )}
+                          {item.components.length > 0 && (
+                            <Text
+                              className="text-xs text-purple-600 italic"
+                              numberOfLines={3}
+                            >
+                              {item.components
+                                .map(
+                                  (component: ComponentSelection) =>
+                                    `${component.quantity}x ${component.component_name}${
+                                      component.total_price > 0
+                                        ? ` (+$${(component.total_price / 100).toFixed(2)})`
+                                        : ""
+                                    }`
+                                )
+                                .join(", ")}
+                            </Text>
+                          )}
                           <Text className="text-sm text-purple-700 mt-0.5 font-medium">
                             ${totalPrice.toFixed(2)}
-                            {(item.quantity > 1 || modPrice > 0) &&
+                            {(item.quantity > 1 || componentsPrice > 0) &&
                               ` (@ $${unitPrice.toFixed(2)} each)`}
                           </Text>
                           {item.comments && (
@@ -308,7 +316,11 @@ const MenuScreen = () => {
                           )}
                         </View>
                         <TouchableOpacity
-                          onPress={() => dispatch(removeItem(item))}
+                          onPress={() =>
+                            dispatch(
+                              removeItemFromCart(item.stagingOrderItemId)
+                            )
+                          }
                           className="p-1"
                         >
                           <Ionicons
@@ -329,7 +341,7 @@ const MenuScreen = () => {
               <View className="flex-row justify-between mb-2">
                 <Text className="text-base text-gray-700">Subtotal</Text>
                 <Text className="text-base text-gray-700">
-                  ${subtotal.toFixed(2)}
+                  ${totalCartPrice.toFixed(2)}
                 </Text>
               </View>
               <View className="flex-row justify-between mb-3">
@@ -337,7 +349,7 @@ const MenuScreen = () => {
                   Total
                 </Text>
                 <Text className="text-lg font-semibold text-gray-900">
-                  ${subtotal.toFixed(2)}
+                  ${totalCartPrice.toFixed(2)}
                 </Text>
               </View>
               <TouchableOpacity
@@ -345,8 +357,8 @@ const MenuScreen = () => {
                 onPress={handleCheckout}
               >
                 <Text className="text-white font-bold text-center text-base">
-                  Charge ${subtotal.toFixed(2)} ({totalItemCount}{" "}
-                  {totalItemCount === 1 ? "item" : "items"})
+                  Charge ${totalCartPrice.toFixed(2)} ({totalCartItems}{" "}
+                  {totalCartItems === 1 ? "item" : "items"})
                 </Text>
               </TouchableOpacity>
             </View>
@@ -354,17 +366,11 @@ const MenuScreen = () => {
         </View>
       </GestureHandlerRootView>
 
-      {/* Modal */}
-      {modalItem && (
-        <ItemCustomizationModal
-          visible={modalVisible}
-          onClose={closeModal}
-          menuItem={modalItem}
-          existingOrderedItem={editingItem ?? undefined}
-          mode={modalMode}
-          availableModifications={getAvailableMods(modalItem)}
-        />
-      )}
+      {/* Item Customization Modal */}
+      <ItemCustomizationModal
+        visible={!!itemCustomization}
+        onClose={closeModal}
+      />
 
       <ExpoStatusBar style="light" backgroundColor="#6b21a8" />
     </SafeAreaView>

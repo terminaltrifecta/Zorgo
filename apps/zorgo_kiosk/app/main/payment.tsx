@@ -1,254 +1,176 @@
-import React, { useState, useRef, useEffect } from "react";
+import React, { useState, useRef } from "react";
 import {
   View,
   Text,
   TouchableOpacity,
-  Alert,
-  Platform,
-  ScrollView,
   Animated,
+  ActivityIndicator,
 } from "react-native";
 import { useAppSelector, useAppDispatch } from "../redux/store";
-import { createPaymentParamsFromOrder } from "../utils/asyncUtils";
 import {
   clearWorkingOrder,
-  handlePayment,
-  createConnectionToken,
   selectOrderTotal,
-  selectConnectedReader,
-  selectConnectionError,
+  simulatePaymentSuccessThunk,
 } from "../redux/slices/salesSlice";
-import { useRouter } from "expo-router";
-import { useStripeTerminalFlow } from "../hooks/useStripeTerminalFlow";
+import { useRouter, useFocusEffect } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
-import { useFocusEffect } from "expo-router";
 
-// Platform-specific imports
-let StripeTerminalProvider: any;
-if (Platform.OS !== "web") {
-  // eslint-disable-next-line @typescript-eslint/no-var-requires
-  StripeTerminalProvider =
-    require("@stripe/stripe-terminal-react-native").StripeTerminalProvider;
-} else {
-  StripeTerminalProvider = ({ children }: { children: React.ReactNode }) => (
-    <>{children}</>
-  );
-}
-
-// Lightweight access to Stripe payment methods (used after reader connected)
-let useStripeTerminalLight: any = () => ({
-  retrievePaymentIntent: async () => ({ error: "web" }),
-  collectPaymentMethod: async () => ({ error: "web" }),
-  confirmPaymentIntent: async () => ({ error: "web" }),
-});
-
-if (Platform.OS !== "web") {
-  // eslint-disable-next-line @typescript-eslint/no-var-requires
-  useStripeTerminalLight =
-    require("@stripe/stripe-terminal-react-native").useStripeTerminal;
-}
-
-function PaymentContent() {
+function PaymentScreen() {
   const dispatch = useAppDispatch();
   const router = useRouter();
   const isMountedRef = useRef(true);
 
-  // Early access to location (needed for reader hook)
   const selectedLocation = useAppSelector(
     (state) => state.restaurant.SelectedLocation
   );
-
-  // Stripe Terminal flow (encapsulated)
-  const { connectionStatus, restartFlow } = useStripeTerminalFlow(
-    selectedLocation?.location_id
-  );
-
-  // Get state directly from Redux
-  const connectedReader = useAppSelector(selectConnectedReader);
-  const connectionError = useAppSelector(selectConnectionError);
-
-  // Stripe methods for payment collection
-  const {
-    retrievePaymentIntent: sdkRetrievePaymentIntent,
-    collectPaymentMethod: sdkCollectPaymentMethod,
-    confirmPaymentIntent: sdkConfirmPaymentIntent,
-  } = useStripeTerminalLight({});
-
-  // Redux selectors
   const workingOrder = useAppSelector((state) => state.sales.workingOrder);
   const orderTotal = useAppSelector(selectOrderTotal);
 
-  // Local state
-  const [isProcessing, setIsProcessing] = useState(false);
   const [paymentStatus, setPaymentStatus] = useState<
     "idle" | "processing" | "success" | "failure"
   >("idle");
-
-  // Animation value for success / failure icon
   const animValue = useRef(new Animated.Value(0)).current;
 
-  // Reset state each time page is focused
   useFocusEffect(
     React.useCallback(() => {
       setPaymentStatus("idle");
-      setIsProcessing(false);
       animValue.setValue(0);
-      // On focus return nothing cleanup
-      return () => {};
-    }, [])
+      isMountedRef.current = true;
+      return () => {
+        isMountedRef.current = false;
+      };
+    }, [animValue])
   );
 
-  // Track component mount status to avoid state updates on unmounted component
-  useEffect(() => {
-    return () => {
-      isMountedRef.current = false;
-    };
-  }, []);
-
-  // Auto-start payment when the reader is connected and we haven't started yet
-  useEffect(() => {
-    if (
-      Platform.OS !== "web" &&
-      connectedReader &&
-      paymentStatus === "idle" &&
-      !isProcessing
-    ) {
-      handlePaymentAction();
+  const simulatePaymentSuccess = async () => {
+    if (!workingOrder.items.length || !selectedLocation?.location_id) {
+      console.log("[UI] Cannot simulate payment: missing items or location");
+      return;
     }
-  }, [connectedReader, paymentStatus, isProcessing]);
 
-  const startSuccessAnimationAndNavigate = () => {
-    setPaymentStatus("success");
+    console.log("[UI] Simulating payment success...");
+    setPaymentStatus("processing");
 
-    // Animate checkmark scale
-    animValue.setValue(0);
+    try {
+      const paymentParams = {
+        cart: { items: workingOrder.items },
+        time: 15, // minutes until order is requested
+        locationId: selectedLocation.location_id.toString(),
+        franchiseId: selectedLocation.franchise_id || 1,
+        paymentType: "POS_SIMULATED",
+        customerInfo: {
+          firstName: workingOrder.customer.first_name,
+          lastName: workingOrder.customer.last_name,
+          email: workingOrder.customer.email,
+          phone: workingOrder.customer.phone_number,
+        },
+      };
+
+      const result: any = await dispatch(
+        simulatePaymentSuccessThunk(paymentParams)
+      );
+
+      if (!isMountedRef.current) return;
+
+      if (result?.payload?.success) {
+        console.log(
+          "[UI] Payment simulation completed successfully:",
+          result.payload
+        );
+        runAnimationAndNavigate("success");
+      } else {
+        console.error("[UI] Payment simulation failed:", result);
+        runAnimationAndNavigate("failure");
+      }
+    } catch (error) {
+      console.error("[UI] Error during payment simulation:", error);
+      if (isMountedRef.current) {
+        runAnimationAndNavigate("failure");
+      }
+    }
+  };
+
+  const runAnimationAndNavigate = (status: "success" | "failure") => {
+    setPaymentStatus(status);
     Animated.timing(animValue, {
       toValue: 1,
       duration: 600,
       useNativeDriver: true,
     }).start(() => {
-      // Wait a little, then navigate away
-      setTimeout(() => {
-        if (!isMountedRef.current) return;
-        dispatch(clearWorkingOrder());
-        router.replace("/main/order-complete");
-      }, 800);
+      if (status === "success") {
+        setTimeout(() => {
+          if (!isMountedRef.current) return;
+          dispatch(clearWorkingOrder());
+          router.replace("/main/order-complete");
+        }, 800);
+      }
     });
   };
 
-  const handlePaymentSuccess = () => {
-    startSuccessAnimationAndNavigate();
-  };
-
-  // Failure animation helper
-  const startFailureAnimation = () => {
-    setPaymentStatus("failure");
-
-    animValue.setValue(0);
-    Animated.timing(animValue, {
-      toValue: 1,
-      duration: 600,
-      useNativeDriver: true,
-    }).start();
-  };
-
-  const handlePaymentAction = () => {
-    if (!isMountedRef.current) return;
-
-    if (!workingOrder.items.length) {
-      Alert.alert("Error", "No items in order");
-      return;
-    }
-
-    if (!selectedLocation?.location_id) {
-      Alert.alert("Error", "No location selected");
-      return;
-    }
-
-    setIsProcessing(true);
-    setPaymentStatus("processing");
-
-    if (Platform.OS === "web") {
-      Alert.alert(
-        "Unsupported",
-        "Payments can only be processed on the connected kiosk device."
-      );
-      setIsProcessing(false);
-      setPaymentStatus("idle");
-      return;
-    } else {
-      // Real payment
-      const paymentParams = createPaymentParamsFromOrder(
-        workingOrder,
-        selectedLocation.franchise_id || undefined
-      );
-
-      dispatch(
-        handlePayment({
-          retrievePaymentIntent: sdkRetrievePaymentIntent,
-          collectPaymentMethod: sdkCollectPaymentMethod,
-          confirmPaymentIntent: sdkConfirmPaymentIntent,
-          paymentParams,
-          processPayment: require("../utils/stripeTerminal").processPayment,
-        })
-      ).then((result: any) => {
-        if (!isMountedRef.current) return;
-
-        setIsProcessing(false);
-        if (result?.payload?.success) {
-          handlePaymentSuccess();
-        } else {
-          startFailureAnimation();
-        }
-      });
-    }
-  };
+  if (!selectedLocation?.location_id) {
+    return (
+      <View className="flex-1 bg-gray-50 p-6 justify-center items-center">
+        <Text className="text-xl text-red-600 text-center mb-4">
+          Error: No location selected.
+        </Text>
+        <TouchableOpacity
+          onPress={() => router.back()}
+          className="bg-gray-500 p-4 rounded-lg"
+        >
+          <Text className="text-white text-center">Go Back</Text>
+        </TouchableOpacity>
+      </View>
+    );
+  }
 
   return (
-    <View className="flex-1 bg-gray-50 p-6">
-      {/* TOP: Order summary */}
+    <View className="flex-1 bg-gray-50 p-6 justify-between">
       <View>
-        <Text className="text-2xl font-bold text-center mb-6">Payment</Text>
+        <Text className="text-3xl font-bold text-center mb-2">Payment</Text>
+        <View className="bg-green-50 border border-green-200 p-3 rounded-lg mb-6 items-center">
+          <Text className="text-green-800 font-semibold text-lg">
+            💳 Payment Simulation Mode
+          </Text>
+          <Text className="text-green-700 text-sm mt-1">
+            No card reader required - testing mode enabled
+          </Text>
+        </View>
 
-        {/* Display simulation banner on web builds */}
-        {Platform.OS === "web" && (
-          <View className="bg-yellow-100 p-3 rounded-lg mb-4 border border-yellow-200">
-            <Text className="text-yellow-800 text-center">
-              Web simulation mode
+        <View className="bg-white p-6 rounded-xl border border-gray-200 shadow-sm">
+          <Text className="text-xl font-semibold mb-4 text-gray-800">
+            Order Summary
+          </Text>
+          <View className="flex-row justify-between items-center mb-2">
+            <Text className="text-gray-600 text-lg">Items:</Text>
+            <Text className="text-gray-800 text-lg font-medium">
+              {workingOrder.items.reduce((acc, item) => acc + item.quantity, 0)}
             </Text>
           </View>
-        )}
-
-        <View className="bg-white p-4 rounded-lg border border-gray-200">
-          <Text className="text-lg font-semibold mb-2">Order Summary</Text>
-          <Text className="text-gray-700">
-            Items: {workingOrder.items.length}
-          </Text>
-          <Text className="text-xl font-bold mt-2">
-            Total: ${orderTotal.toFixed(2)}
-          </Text>
+          <View className="border-t border-gray-200 my-3" />
+          <View className="flex-row justify-between items-center">
+            <Text className="text-xl font-bold text-gray-800">Total:</Text>
+            <Text className="text-2xl font-bold text-purple-600">
+              ${orderTotal.toFixed(2)}
+            </Text>
+          </View>
         </View>
       </View>
 
-      {/* MIDDLE: payment status / animation */}
       <View className="flex-1 items-center justify-center">
         {paymentStatus === "processing" && (
-          <Text className="text-2xl">Proceed on reader…</Text>
+          <View className="items-center">
+            <ActivityIndicator size="large" color="#7c3aed" />
+            <Text className="text-2xl mt-4 text-gray-700">
+              Processing payment...
+            </Text>
+            <Text className="text-gray-500 mt-1">
+              Creating order and sending confirmation
+            </Text>
+          </View>
         )}
-
         {paymentStatus === "success" && (
           <Animated.View
-            style={{
-              transform: [
-                {
-                  scale: animValue.interpolate({
-                    inputRange: [0, 1],
-                    outputRange: [0.3, 1],
-                  }),
-                },
-              ],
-              opacity: animValue,
-            }}
+            style={{ transform: [{ scale: animValue }], opacity: animValue }}
             className="items-center"
           >
             <Ionicons name="checkmark-circle" size={128} color="#16a34a" />
@@ -257,20 +179,9 @@ function PaymentContent() {
             </Text>
           </Animated.View>
         )}
-
         {paymentStatus === "failure" && (
           <Animated.View
-            style={{
-              transform: [
-                {
-                  scale: animValue.interpolate({
-                    inputRange: [0, 1],
-                    outputRange: [0.3, 1],
-                  }),
-                },
-              ],
-              opacity: animValue,
-            }}
+            style={{ transform: [{ scale: animValue }], opacity: animValue }}
             className="items-center"
           >
             <Ionicons name="close-circle" size={128} color="#dc2626" />
@@ -281,73 +192,38 @@ function PaymentContent() {
         )}
       </View>
 
-      {/* BOTTOM: Buttons */}
-      <View>
+      <View className="gap-3">
+        {paymentStatus === "idle" && (
+          <TouchableOpacity
+            onPress={simulatePaymentSuccess}
+            className="p-4 rounded-xl bg-purple-600 active:bg-purple-700 shadow-lg"
+            disabled={!workingOrder.items.length}
+          >
+            <Text className="text-white text-center text-xl font-bold">
+              💳 Simulate Payment
+            </Text>
+          </TouchableOpacity>
+        )}
         {paymentStatus === "failure" && (
           <TouchableOpacity
-            onPress={handlePaymentAction}
-            className="bg-red-600 p-4 rounded-lg mb-4"
+            onPress={simulatePaymentSuccess}
+            className="bg-red-600 p-4 rounded-lg active:bg-red-700 shadow-lg"
           >
             <Text className="text-white text-center text-lg font-bold">
               Try Again
             </Text>
           </TouchableOpacity>
         )}
-
         <TouchableOpacity
           onPress={() => router.back()}
-          className="bg-gray-500 p-4 rounded-lg"
+          className="bg-gray-200 p-4 rounded-xl active:bg-gray-300"
         >
-          <Text className="text-white text-center text-lg">Cancel</Text>
+          <Text className="text-gray-800 text-center text-lg font-semibold">
+            Cancel
+          </Text>
         </TouchableOpacity>
       </View>
     </View>
-  );
-}
-
-function PaymentScreen() {
-  const dispatch = useAppDispatch();
-  const router = useRouter();
-  const selectedLocation = useAppSelector(
-    (state) => state.restaurant.SelectedLocation
-  );
-
-  if (Platform.OS === "web") {
-    return <PaymentContent />;
-  }
-
-  if (!selectedLocation?.location_id) {
-    return (
-      <View className="flex-1 bg-gray-50 p-6">
-        <Text className="text-xl text-red-600 text-center">
-          Error: No location selected
-        </Text>
-        <TouchableOpacity
-          onPress={() => router.back()}
-          className="mt-4 bg-gray-500 p-4 rounded-lg"
-        >
-          <Text className="text-white text-center text-lg">Go Back</Text>
-        </TouchableOpacity>
-      </View>
-    );
-  }
-
-  const tokenProvider = async () => {
-    const result = await dispatch(
-      createConnectionToken(selectedLocation.location_id)
-    );
-    if (result.type.endsWith("/fulfilled")) {
-      return result.payload;
-    }
-    throw new Error(
-      (result.payload as string) || "Failed to create connection token"
-    );
-  };
-
-  return (
-    <StripeTerminalProvider tokenProvider={tokenProvider}>
-      <PaymentContent />
-    </StripeTerminalProvider>
   );
 }
 

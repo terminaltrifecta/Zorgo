@@ -7,7 +7,7 @@ import { MenuCategory } from "./MenuCategory";
 import { MenuItemCard } from "./MenuItemCard";
 import { useAppSelector } from "../redux/store";
 import { EditModal } from "./MenuModal";
-import { MenuItemData, Modification } from "../interfaces";
+import { MenuItemData } from "../interfaces";
 import { useAppDispatch } from "../redux/store";
 import { fetchMenuItems } from "../redux/slices/restaurantSlice";
 
@@ -19,7 +19,6 @@ export function MenuList({ isModifications }: MenuListProps) {
   const [expandedCategory, setExpandedCategory] = useState("");
   const reduxCategories = useAppSelector((s) => s.restaurant.Categories);
   const reduxItems = useAppSelector((s) => s.restaurant.MenuItems);
-  const reduxMods = useAppSelector((s) => s.restaurant.Modifications);
 
   // controls edit/add modal
   const [modalOpened, setModalOpened] = useState(false);
@@ -33,7 +32,7 @@ export function MenuList({ isModifications }: MenuListProps) {
     dispatch(fetchMenuItems());
   }, [dispatch]);
 
-  // common function to open modal in “edit” mode
+  // common function to open modal in "edit" mode
   function openEditModal(type: "item" | "modification", data: any) {
     setNewItemType(type);
     setEditData(data);
@@ -69,26 +68,7 @@ export function MenuList({ isModifications }: MenuListProps) {
             isAddCategory={false}
           />
 
-          {expandedCategory === cat.name && isModifications && (
-            <View className="flex flex-col gap-4 py-4">
-              <Text></Text>
-              {reduxMods
-                .filter(
-                  (mod: Modification) => mod.category_id === cat.category_id
-                )
-                .map((mod: Modification) => {
-                  return (
-                    <MenuItemCard
-                      modification={mod}
-                      onEdit={() => openEditModal("modification", mod)}
-                      onDelete={() =>
-                        handleDelete("modification", mod.modification_id)
-                      }
-                    />
-                  );
-                })}
-            </View>
-          )}
+          {/* Modifications tab deprecated */}
 
           {/* for the expanded category if its items */}
           {expandedCategory === cat.name && !isModifications && (
@@ -121,7 +101,7 @@ export function MenuList({ isModifications }: MenuListProps) {
             >
               <Plus size={18} color="#6b21a8" />
               <Text className="ml-2 text-purple-800 font-medium">
-                {isModifications ? "Add new modification" : "Add new menu item"}
+                {"Add new menu item"}
               </Text>
             </TouchableOpacity>
           )}

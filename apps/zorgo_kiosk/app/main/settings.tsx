@@ -237,7 +237,7 @@ export default function KioskSettingsScreen() {
             <View className="bg-white p-4 rounded-lg shadow-sm border border-gray-200">
               <Text className="text-sm text-gray-600">Current location:</Text>
               <Text className="text-base text-gray-800 font-medium mt-1">
-                {SelectedLocation.location_name || "N/A"}
+                {SelectedLocation.name || "N/A"}
               </Text>
               <Text
                 className="text-xs text-gray-400 font-mono mt-1"

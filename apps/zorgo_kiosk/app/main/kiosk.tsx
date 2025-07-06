@@ -21,25 +21,30 @@ import { LinearGradient } from "expo-linear-gradient";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import ItemCustomizationModal from "../components/ItemCustomizationModal";
 import { router, useRouter } from "expo-router";
-import { getRecommendations, getItemDetails, type User, lookupUserByPhone } from "../services/mlApiService";
+import {
+  getRecommendations,
+  getItemDetails,
+  type User,
+  lookupUserByPhone,
+} from "../services/mlApiService";
 
 // Redux Imports
 import { useAppDispatch, useAppSelector } from "../redux/store";
 import {
   fetchMenuItems,
   fetchCategories,
-  fetchModifications as fetchAllModifications,
+  fetchComponents,
 } from "../redux/slices/restaurantSlice";
 import {
   startItemCustomization,
   clearItemCustomization,
-  selectWorkingOrderTotalItems,
-  selectWorkingOrderTotalPrice,
+  selectCartTotalItems,
+  selectCartTotalPrice,
   setCustomerInfo,
 } from "../redux/slices/salesSlice";
 
 // Interface Imports
-import type { MenuItemData, CategoryData, Modification } from "../interfaces";
+import type { MenuItemData, CategoryData } from "../interfaces";
 
 // Add this import for PhoneNumberModal
 import PhoneNumberModal from "../components/PhoneNumberModal";
@@ -82,11 +87,12 @@ export default function ZorgoKiosk() {
   const { workingOrder, itemCustomization } = useAppSelector(
     (state) => state.sales
   );
+  const { franchiseId } = useAppSelector((state) => state.session);
   const cartItems = workingOrder.items;
 
   // Selectors for derived data
-  const totalCartItems = useAppSelector(selectWorkingOrderTotalItems);
-  const totalCartPrice = useAppSelector(selectWorkingOrderTotalPrice);
+  const totalCartItems = useAppSelector(selectCartTotalItems);
+  const totalCartPrice = useAppSelector(selectCartTotalPrice);
 
   // Filter menu items based on search term
   const filteredMenuItems = React.useMemo(
@@ -108,10 +114,12 @@ export default function ZorgoKiosk() {
 
   // Fetch initial data from Supabase via Redux thunks
   useEffect(() => {
-    dispatch(fetchMenuItems());
-    dispatch(fetchCategories());
-    dispatch(fetchAllModifications());
-  }, [dispatch]);
+    if (franchiseId) {
+      dispatch(fetchMenuItems(franchiseId));
+      dispatch(fetchCategories(franchiseId));
+      dispatch(fetchComponents(franchiseId));
+    }
+  }, [dispatch, franchiseId]);
 
   // --- Item Customization Modal Handlers ---
   const openItemModal = React.useCallback(
@@ -178,7 +186,9 @@ export default function ZorgoKiosk() {
       // Lookup current customer from Redux state
       const customerPhone = workingOrder.customer.phone_number;
       if (!customerPhone) {
-        console.warn("No customer phone number yet; cannot fetch recommendations");
+        console.warn(
+          "No customer phone number yet; cannot fetch recommendations"
+        );
         return;
       }
 
@@ -212,21 +222,26 @@ export default function ZorgoKiosk() {
       const userObj = await lookupUserByPhone(phoneNumber);
       if (userObj) {
         // Update customer in Redux
-        dispatch(setCustomerInfo({
-          phone_number: phoneNumber,
-          first_name: "",
-          last_name: "",
-        }));
-        
+        dispatch(
+          setCustomerInfo({
+            phone_number: phoneNumber,
+            first_name: "",
+            last_name: "",
+          })
+        );
+
         // Navigate to swipe screen with user ID
         router.push({
           pathname: "/main/swipe",
-          params: { userId: userObj.user_id }
+          params: { userId: userObj.user_id },
         });
       }
     } catch (error) {
       console.error("Error looking up user:", error);
-      Alert.alert("Error", "Could not retrieve user information. Please try again.");
+      Alert.alert(
+        "Error",
+        "Could not retrieve user information. Please try again."
+      );
     } finally {
       setIsLoadingUser(false);
       setPhoneModalVisible(false);
@@ -235,27 +250,28 @@ export default function ZorgoKiosk() {
 
   // --- NEW: Voice Control Button UI ---
   const VoiceControlButton = () => {
-    let iconName: React.ComponentProps<typeof MaterialCommunityIcons>['name'] = 'microphone';
-    let text = 'Tap to Order';
+    let iconName: React.ComponentProps<typeof MaterialCommunityIcons>["name"] =
+      "microphone";
+    let text = "Tap to Order";
     let onPress = startListening;
-    let bgColor = 'bg-purple-600';
+    let bgColor = "bg-purple-600";
 
-    if (status === 'listening') {
-      iconName = 'microphone-outline';
-      text = 'Listening...';
+    if (status === "listening") {
+      iconName = "microphone-outline";
+      text = "Listening...";
       onPress = stopListening;
-      bgColor = 'bg-green-500';
-    } else if (status === 'processing') {
-      iconName = 'brain';
-      text = 'Thinking...';
+      bgColor = "bg-green-500";
+    } else if (status === "processing") {
+      iconName = "brain";
+      text = "Thinking...";
       onPress = async () => {}; // Disable press while processing, but keep async
-      bgColor = 'bg-yellow-500';
+      bgColor = "bg-yellow-500";
     }
 
     return (
       <TouchableOpacity
         onPress={onPress}
-        disabled={status === 'processing'}
+        disabled={status === "processing"}
         className={`${bgColor} px-6 py-3 rounded-full flex-row items-center justify-center shadow-lg`}
       >
         <MaterialCommunityIcons name={iconName} size={24} color="white" />
@@ -265,40 +281,47 @@ export default function ZorgoKiosk() {
   };
 
   // --- UI Rendering Functions ---
-  const renderMenuItem = ({ item }: { item: MenuItemData }) => (
-    <TouchableOpacity
-      className="bg-white rounded-xl mb-4 mx-1 border border-gray-200 active:opacity-80 w-[46%]"
-      onPress={() => openItemModal(item)}
-      activeOpacity={0.8}
-    >
-      <View className="aspect-video rounded-t-xl overflow-hidden">
-        <LinearGradient colors={["#A855F7", "#9333EA"]} className="flex-1">
-          <Image
-            source={{
-              uri:
-                item.image && item.image.length > 0
-                  ? item.image[0]
-                  : `https://via.placeholder.com/300x200.png?text=${encodeURIComponent(item.name)}`,
-            }}
-            className="w-full h-full opacity-80"
-            resizeMode="stretch"
-          />
-        </LinearGradient>
-      </View>
-      <View className="p-2 h-[60px] flex flex-col justify-between">
-        <Text
-          className="text-sm font-semibold text-gray-800 flex-shrink mr-2"
-          numberOfLines={2}
-          ellipsizeMode="tail"
-        >
-          {item.name}
-        </Text>
-        <Text className="text-base font-bold text-purple-600 mt-1 self-end">
-          ${item.price.toFixed(2)}
-        </Text>
-      </View>
-    </TouchableOpacity>
-  );
+  const renderMenuItem = ({ item }: { item: MenuItemData }) => {
+    // Get the primary variant (first one) for display
+    const primaryVariant = item.variants[0];
+    const displayPrice = primaryVariant?.price || 0;
+    const displayImage =
+      primaryVariant?.image && primaryVariant.image.length > 0
+        ? primaryVariant.image[0]
+        : `https://via.placeholder.com/300x200.png?text=${encodeURIComponent(item.name)}`;
+
+    return (
+      <TouchableOpacity
+        className="bg-white rounded-xl mb-4 mx-1 border border-gray-200 active:opacity-80 w-[46%]"
+        onPress={() => openItemModal(item)}
+        activeOpacity={0.8}
+      >
+        <View className="aspect-video rounded-t-xl overflow-hidden">
+          <LinearGradient colors={["#A855F7", "#9333EA"]} className="flex-1">
+            <Image
+              source={{
+                uri: displayImage,
+              }}
+              className="w-full h-full opacity-80"
+              resizeMode="stretch"
+            />
+          </LinearGradient>
+        </View>
+        <View className="p-2 h-[60px] flex flex-col justify-between">
+          <Text
+            className="text-sm font-semibold text-gray-800 flex-shrink mr-2"
+            numberOfLines={2}
+            ellipsizeMode="tail"
+          >
+            {item.name}
+          </Text>
+          <Text className="text-base font-bold text-purple-600 mt-1 self-end">
+            ${displayPrice.toFixed(2)}
+          </Text>
+        </View>
+      </TouchableOpacity>
+    );
+  };
 
   const renderCategorySection = (category: CategoryData) => {
     const categoryItems =
@@ -331,7 +354,7 @@ export default function ZorgoKiosk() {
           <FlatList
             data={categoryItems}
             renderItem={renderMenuItem}
-            keyExtractor={(item) => item.item_id!.toString()}
+            keyExtractor={(item) => item.base_item_id.toString()}
             numColumns={2}
             scrollEnabled={false}
             columnWrapperStyle={{ justifyContent: "space-between" }}
@@ -394,12 +417,28 @@ export default function ZorgoKiosk() {
         style={recommendationButtonStyles.recommendationButtonGradient}
       >
         <View style={recommendationButtonStyles.recommendationButtonContent}>
-          <MaterialCommunityIcons name="gesture-swipe-horizontal" size={28} color="white" />
-          <View style={recommendationButtonStyles.recommendationButtonTextContainer}>
-            <Text style={recommendationButtonStyles.recommendationButtonTitle}>Get Personal Recommendations</Text>
-            <Text style={recommendationButtonStyles.recommendationButtonSubtitle}>Help us learn your taste</Text>
+          <MaterialCommunityIcons
+            name="gesture-swipe-horizontal"
+            size={28}
+            color="white"
+          />
+          <View
+            style={recommendationButtonStyles.recommendationButtonTextContainer}
+          >
+            <Text style={recommendationButtonStyles.recommendationButtonTitle}>
+              Get Personal Recommendations
+            </Text>
+            <Text
+              style={recommendationButtonStyles.recommendationButtonSubtitle}
+            >
+              Help us learn your taste
+            </Text>
           </View>
-          <MaterialCommunityIcons name="chevron-right" size={28} color="white" />
+          <MaterialCommunityIcons
+            name="chevron-right"
+            size={28}
+            color="white"
+          />
         </View>
       </LinearGradient>
     </TouchableOpacity>
@@ -425,9 +464,11 @@ export default function ZorgoKiosk() {
         <Text className="text-center mb-4">{restaurantDataError}</Text>
         <TouchableOpacity
           onPress={() => {
-            dispatch(fetchMenuItems());
-            dispatch(fetchCategories());
-            dispatch(fetchAllModifications());
+            if (franchiseId) {
+              dispatch(fetchMenuItems(franchiseId));
+              dispatch(fetchCategories(franchiseId));
+              dispatch(fetchComponents(franchiseId));
+            }
           }}
           className="bg-purple-500 p-3 rounded-lg mt-2"
         >
@@ -534,7 +575,7 @@ export default function ZorgoKiosk() {
                   }`}
                   disabled={totalCartItems === 0}
                   onPress={() => {
-                    if (workingOrder.items.length > 0) {
+                    if (totalCartItems > 0) {
                       router.push("/main/checkout");
                     }
                   }}

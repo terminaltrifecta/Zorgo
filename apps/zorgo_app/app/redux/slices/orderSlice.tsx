@@ -77,8 +77,9 @@ export const setOrderStatus = createAsyncThunk(
   ) => {
     try {
       const { data, error } = await supabase
+        .schema("staging")
         .from("orders")
-        .update({ status_id: status })
+        .update({ order_status: status })
         .eq("order_id", orderId);
       if (error) throw error;
       return { status, orderId };
@@ -217,7 +218,7 @@ const orderSlice = createSlice({
         (order) => order.order_id === action.payload.order_id
       );
       if (order) {
-        order.order_status_id = action.payload.status_id;
+        order.order_status = action.payload.status_id;
       }
     },
 
@@ -253,9 +254,19 @@ const orderSlice = createSlice({
         );
         if (index !== -1) {
           const [completedOrder] = state.newOrders.splice(index, 1);
-          completedOrder.order_status_id = status;
-          state.oldOrders.push(completedOrder);
+          completedOrder.order_status = status;
+          state.oldOrders.unshift(completedOrder); // Add to beginning for most recent first
+          
+          // Ensure oldOrders remain sorted by time_placed (most recent first)
+          state.oldOrders.sort(
+            (a, b) =>
+              new Date(b.time_placed).getTime() - new Date(a.time_placed).getTime()
+          );
         }
+      })
+      .addCase(setOrderStatus.rejected, (state, action) => {
+        console.error("Failed to update order status:", action.error.message);
+        // Could also add user notification here if needed
       })
       .addCase(fetchCurrentOrdersThunk.rejected, (state, action) => {
         console.error("Failed to fetch current orders:", action.error.message);

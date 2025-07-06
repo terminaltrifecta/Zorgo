@@ -1,9 +1,10 @@
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 import Stripe from "stripe";
-import { getStripeAccountIdForLocation } from "../../lib/zorgo/location";
+import {
+  getStripeAccountIdForLocation,
+  getStripeAccountIdForLocationStaging,
+} from "../../lib/zorgo/location";
 import { supabase } from "../../lib/zorgo/supabaseClient";
-
-const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   // Development CORS (current)
@@ -25,9 +26,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method !== "POST") return res.status(405).end();
 
   try {
-    const { locationId } = req.body;
+    const { locationId, schema } = req.body;
+
+    // Normalize schema name (default to public)
+    const schemaName: string = (schema || "public").toString().toLowerCase();
 
     console.log("🔗 Connection token request for locationId:", locationId);
+    console.log("🗄️  Using schema:", schemaName);
 
     if (!locationId) {
       console.log("❌ Missing locationId in connection token request");
@@ -36,26 +41,67 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       });
     }
 
-    // Get Stripe account ID for the location (same logic as payment intent creation)
+    // Pick correct Stripe secret key depending on the schema.
+    const stripeSecretKey =
+      schemaName === "staging"
+        ? process.env.TEST_STRIPE_SECRET_KEY
+        : process.env.STRIPE_SECRET_KEY;
+
+    if (!stripeSecretKey) {
+      return res.status(500).json({
+        error: `Stripe secret key for schema '${schemaName}' is not configured`,
+      });
+    }
+
+    const stripe = new Stripe(stripeSecretKey);
+
+    // Get Stripe account ID for the location to match payment intent context
     console.log("🔍 Getting Stripe account ID for location:", locationId);
-    const stripeAccountId = await getStripeAccountIdForLocation(
-      supabase,
-      locationId.toString()
-    );
+
+    const stripeAccountId =
+      schemaName === "staging"
+        ? await getStripeAccountIdForLocationStaging(
+            supabase,
+            locationId.toString()
+          )
+        : await getStripeAccountIdForLocation(supabase, locationId.toString());
     console.log("✅ Found Stripe account ID:", stripeAccountId);
 
-    // Create connection token for the same connected account used for payment intents
-    const connectionToken = await stripe.terminal.connectionTokens.create(
-      {}, // connection token params
-      {
-        stripeAccount: stripeAccountId, // 🔑 KEY: Use same account as payment intent
-      }
-    );
-
+    // Create connection token on the SAME connected account as payment intents
     console.log(
-      "✅ Connection token created successfully for account:",
+      "🔗 Creating connection token on connected account:",
       stripeAccountId
     );
+    const connectionToken = await stripe.terminal.connectionTokens.create(
+      {},
+      { stripeAccount: stripeAccountId }
+    );
+
+    // TODO: In production, uncomment the logic below to use connected accounts for real readers
+    /*
+    let connectionToken;
+
+    if (forSimulatedReader) {
+      // For simulated readers, create a connection token on your main Stripe account
+      console.log("🤖 Creating connection token for simulated reader on main account");
+      connectionToken = await stripe.terminal.connectionTokens.create({});
+    } else {
+      // For real readers, use the connected account logic
+      console.log("🔍 Getting Stripe account ID for location:", locationId);
+      const stripeAccountId = await getStripeAccountIdForLocation(
+        supabase,
+        locationId.toString()
+      );
+      console.log("✅ Found Stripe account ID:", stripeAccountId);
+
+      connectionToken = await stripe.terminal.connectionTokens.create(
+        {},
+        { stripeAccount: stripeAccountId }
+      );
+    }
+    */
+
+    console.log("✅ Connection token created successfully");
     console.log(
       "🔗 Token preview:",
       connectionToken.secret.substring(0, 20) + "..."

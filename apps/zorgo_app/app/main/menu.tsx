@@ -32,15 +32,10 @@ export default function MenuScreen() {
             showsVerticalScrollIndicator={false}
           >
             {/* Menu list content */}
-            <MenuList isModifications={activeTab === "modifications"} />
+            <MenuList isModifications={false} />
           </ScrollView>
 
-          {/* Pill Navigation pinned at bottom */}
-          <OrderPill
-            activeTab={activeTab}
-            setActiveTab={setActiveTab}
-            tabs={["items", "modifications"]}
-          />
+          {/* Tab navigation simplified - only items */}
         </View>
       </View>
     </SafeAreaView>

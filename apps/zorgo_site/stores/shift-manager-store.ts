@@ -10,13 +10,24 @@ import {
   type ShiftWithDetails,
   type WorkPeriod,
   type Location,
-  ShiftAnalytics,
-  ShiftsUIState,
+  type ShiftsUIState,
+  type CreateShiftForm,
+  type CreateEmployeeForm,
+  type CreateWorkPeriodForm,
+  type AssignEmployeeForm,
+  type ShiftFilters,
+  type TimelineShift,
 } from "@/interface";
 import { supabase } from "@/lib/supabase";
+import { format, parseISO, addDays, startOfWeek, endOfWeek } from 'date-fns';
+
+// Constants
+const DATE_RANGE_DAYS = 15; // Days to fetch before/after selected date
+const REALTIME_DEBOUNCE_MS = 1000; // Debounce time for realtime updates
 
 /**
  * Helper to map array results into record keyed by ID
+ * Handles bigint conversion from Supabase
  */
 function toRecord<T extends { [key: string]: any }>(
   array: T[],
@@ -24,13 +35,53 @@ function toRecord<T extends { [key: string]: any }>(
 ): Record<string | number, T> {
   return array.reduce(
     (acc, cur) => {
-      // eslint-disable-next-line @typescript-eslint/ban-ts-comment
-      // @ts-ignore – key access is safe
-      acc[cur[key]] = cur;
+      const keyValue = cur[key];
+      const normalizedKey = typeof keyValue === 'string' ? parseInt(keyValue, 10) : keyValue;
+      acc[normalizedKey] = cur;
       return acc;
     },
     {} as Record<string | number, T>
   );
+}
+
+/**
+ * Helper to build date range for shift queries
+ */
+function buildDateRange(date: string): { start: string; end: string } {
+  const baseDate = new Date(`${date}T00:00:00.000Z`);
+  const rangeStart = new Date(baseDate);
+  rangeStart.setUTCDate(rangeStart.getUTCDate() - DATE_RANGE_DAYS);
+  const rangeEnd = new Date(baseDate);
+  rangeEnd.setUTCDate(rangeEnd.getUTCDate() + DATE_RANGE_DAYS);
+  
+  return {
+    start: rangeStart.toISOString(),
+    end: rangeEnd.toISOString()
+  };
+}
+
+/**
+ * Helper to transform shift data into ShiftWithDetails
+ */
+function transformShiftData(shift: any, shiftStatuses: Record<number, ShiftStatus>): ShiftWithDetails {
+  const validAssignments = (shift.employee_shifts || []).filter((assignment: any) => {
+    if (!assignment.employees) {
+      console.warn("Found employee assignment without employee data:", assignment);
+      return false;
+    }
+    return true;
+  }).map((assignment: any) => ({
+    ...assignment,
+    employee: assignment.employees, // Map the joined employee data to the expected structure
+    shift_status: assignment.shift_statuses // Map the joined status data to the expected structure
+  }));
+
+  return {
+    ...shift,
+    work_period: shift.work_periods,
+    role: shift.employee_roles,
+    assignments: validAssignments
+  };
 }
 
 interface ShiftManagerStoreState {
@@ -41,55 +92,64 @@ interface ShiftManagerStoreState {
   employees: Record<number, Employee>;
   employeeRoles: Record<number, EmployeeRole>;
   shiftStatuses: Record<number, ShiftStatus>;
-
+  
   // UI & derived data
   ui: ShiftsUIState;
-  analytics: ShiftAnalytics | null;
+  
+  // Cache management
+  lastFetchTime: number;
+  isInitialized: boolean;
 }
 
 interface ShiftManagerActions {
   // Initialization & teardown
-  init: (initialLocationId: number | null, date: string) => Promise<void>;
+  init: (initialLocationId: number | null, date: string, allowedLocations?: number[]) => Promise<void>;
   cleanup: () => void;
 
-  // CRUD operations
-  createEmployee: (payload: Partial<Employee>) => Promise<void>;
-  updateEmployee: (
-    employeeId: number,
-    payload: Partial<Employee>
-  ) => Promise<void>;
-
-  createShift: (payload: Partial<Shift>) => Promise<void>;
-  updateShift: (shiftId: number, payload: Partial<Shift>) => Promise<void>;
-
-  assignEmployee: (employeeShift: Partial<EmployeeShift>) => Promise<void>;
-  updateEmployeeShiftStatus: (
-    employeeShiftId: number,
-    payload: Partial<EmployeeShift>
-  ) => Promise<void>;
-
-  unassignEmployee: (employeeShiftId: number) => Promise<void>;
-
+  // Employee CRUD operations
+  createEmployee: (payload: CreateEmployeeForm) => Promise<Employee>;
+  updateEmployee: (employeeId: number, payload: Partial<Employee>) => Promise<void>;
   deleteEmployee: (employeeId: number) => Promise<void>;
+  
+  // Shift CRUD operations
+  createShift: (payload: CreateShiftForm) => Promise<Shift>;
+  updateShift: (shiftId: number, payload: Partial<Shift>) => Promise<void>;
   deleteShift: (shiftId: number) => Promise<void>;
+  duplicateShift: (shiftId: number, newDate: string) => Promise<Shift>;
 
-  // Roles & Work Periods
+  // Shift assignment operations
+  assignEmployee: (payload: AssignEmployeeForm) => Promise<void>;
+  unassignEmployee: (employeeShiftId: number) => Promise<void>;
+  updateEmployeeShiftStatus: (employeeShiftId: number, statusId: number) => Promise<void>;
+
+  // Work Period CRUD operations
+  createWorkPeriod: (payload: CreateWorkPeriodForm) => Promise<WorkPeriod>;
+  updateWorkPeriod: (workPeriodId: number, payload: Partial<WorkPeriod>) => Promise<void>;
+  deleteWorkPeriod: (workPeriodId: number) => Promise<void>;
+
+  // Role CRUD operations
   createRole: (payload: Partial<EmployeeRole>) => Promise<void>;
   updateRole: (roleId: number, payload: Partial<EmployeeRole>) => Promise<void>;
   deleteRole: (roleId: number) => Promise<void>;
 
-  createWorkPeriod: (payload: Partial<WorkPeriod>) => Promise<void>;
-  updateWorkPeriod: (
-    workPeriodId: number,
-    payload: Partial<WorkPeriod>
-  ) => Promise<void>;
-  deleteWorkPeriod: (workPeriodId: number) => Promise<void>;
+  // Filtering and search
+  filterShifts: (filters: ShiftFilters) => ShiftWithDetails[];
+  getShiftsForDate: (date: string) => ShiftWithDetails[];
+  getShiftsForWorkPeriod: (workPeriodId: number) => ShiftWithDetails[];
+  getUnassignedShifts: () => ShiftWithDetails[];
+  getEmployeesByRole: (roleId: number) => Employee[];
 
-  // Loading helpers
-  refetch: () => Promise<void>;
+  // UI state management
   setSelectedDate: (date: string) => Promise<void>;
   setSelectedLocation: (locationId: number | null) => Promise<void>;
+  setSelectedWorkPeriod: (workPeriodId: number | null) => Promise<void>;
+  setViewMode: (mode: 'timeline' | 'calendar' | 'list') => void;
+  setFilters: (filters: Partial<ShiftFilters>) => void;
   clearError: () => void;
+
+  // Data management
+  refetch: () => Promise<void>;
+  refetchAll: () => Promise<void>;
 }
 
 const useShiftManagerStore = create<
@@ -97,10 +157,11 @@ const useShiftManagerStore = create<
 >()(
   devtools(
     (set, get) => {
-      // ---- internal helpers ----
+      // ---- internal state ----
       let realtimeChannel: ReturnType<typeof supabase.channel> | null = null;
       let refetchTimeout: NodeJS.Timeout | null = null;
 
+      // ---- internal helpers ----
       const setLoading = (loading: boolean) => {
         set((state) => ({
           ui: { ...state.ui, loading },
@@ -113,309 +174,413 @@ const useShiftManagerStore = create<
         }));
       };
 
-      // Fetchers
-      const fetchAllEntities = async (
-        locationId: number | null,
-        date: string
-      ) => {
-        console.log("fetchAllEntities called with:", { locationId, date });
-        setLoading(true);
-        try {
-          // Locations (filtered by id when provided)
-          const { data: locationsData, error: locErr } = await supabase
-            .schema("staging")
-            .from("locations")
-            .select("*");
-          if (locErr) throw locErr;
+      const debouncedRefetch = () => {
+        if (refetchTimeout) clearTimeout(refetchTimeout);
+        refetchTimeout = setTimeout(() => {
+          get().refetch();
+        }, REALTIME_DEBOUNCE_MS);
+      };
 
-          // Employees + status
-          const { data: employeesData, error: employeesErr } = await supabase
-            .schema("staging")
-            .from("employees")
-            .select("*");
-          if (employeesErr) throw employeesErr;
+      // ---- data fetchers ----
+      const fetchLocations = async (allowedLocations?: number[]) => {
+        let query = supabase
+          .schema("staging")
+          .from("locations")
+          .select("*");
+        if (allowedLocations && allowedLocations.length > 0) {
+          query = query.in("location_id", allowedLocations);
+        }
+        const { data, error } = await query;
+        if (error) throw error;
+        // Normalize location_name for UI compatibility
+        const normalized = (data || []).map(loc => ({
+          ...loc,
+          location_name: loc.location_name || loc.name || "Unnamed Location"
+        }));
+        return toRecord(normalized, "location_id");
+      };
 
-          // Roles
-          const { data: rolesData, error: rolesErr } = await supabase
-            .schema("staging")
-            .from("employee_roles")
-            .select("*");
-          if (rolesErr) throw rolesErr;
+      const fetchEmployees = async () => {
+        const { data, error } = await supabase
+          .schema("staging")
+          .from("employees")
+          .select("*");
+        if (error) throw error;
+        return toRecord(data || [], "employee_id");
+      };
 
-          // Shift Statuses
-          const { data: statuses, error: statusesErr } = await supabase
-            .schema("staging")
-            .from("shift_statuses")
-            .select("*");
-          if (statusesErr) throw statusesErr;
+      const fetchRoles = async () => {
+        const { data, error } = await supabase
+          .schema("staging")
+          .from("employee_roles")
+          .select("*");
+        if (error) throw error;
+        return toRecord(data || [], "role_id");
+      };
 
-          // Work Periods (optionally filtered by location)
-          let workPeriodsQuery = supabase
+      const fetchShiftStatuses = async () => {
+        const { data, error } = await supabase
+          .schema("staging")
+          .from("shift_statuses")
+          .select("*");
+        if (error) throw error;
+        return toRecord(data || [], "shift_status_id");
+      };
+
+      const fetchWorkPeriods = async (locationId: number | null) => {
+        let query = supabase
+          .schema("staging")
+          .from("work_periods")
+          .select("*");
+        
+        if (locationId !== null && locationId !== undefined) {
+          query = query.eq("location_id", locationId);
+        }
+        
+        const { data, error } = await query;
+        if (error) throw error;
+        return toRecord(data || [], "work_period_id");
+      };
+
+      const fetchShifts = async (locationId: number | null, date: string) => {
+        const { start: rangeStartStr, end: rangeEndStr } = buildDateRange(date);
+        
+        let query = supabase
+          .schema("staging")
+          .from("shifts")
+          .select(
+            `*, 
+             work_periods(*), 
+             employee_roles(*), 
+             employee_shifts(
+               *, 
+               employees(*), 
+               shift_statuses(*)
+             )`
+          )
+          .gte("start_time", rangeStartStr)
+          .lt("start_time", rangeEndStr);
+        
+        if (locationId !== null && locationId !== undefined) {
+          query = query.eq("location_id", locationId);
+        }
+        
+        const { data, error } = await query;
+        if (error) throw error;
+        
+        const shiftStatuses = get().shiftStatuses;
+        return toRecord(
+          (data || []).map(shift => transformShiftData(shift, shiftStatuses)),
+          "shift_id"
+        );
+      };
+
+      // Ensure a work period covering the given date exists; if not, create one
+      const ensureWorkPeriodForDate = async (locationId: number, dateISO: string): Promise<WorkPeriod> => {
+        const { workPeriods } = get();
+
+        const targetDate = new Date(dateISO + "T00:00:00.000Z");
+        const existing = Object.values(workPeriods).find((wp) => {
+          const start = new Date(wp.start_date);
+          const end = wp.end_date ? new Date(wp.end_date) : start;
+          // inclusive range
+          return start <= targetDate && targetDate <= end && wp.location_id === locationId;
+        });
+
+        if (existing) return existing;
+
+        // Build a new work-period spanning Sun-Sat of the week containing the date
+        const weekStart = new Date(targetDate);
+        weekStart.setUTCHours(0, 0, 0, 0);
+        weekStart.setUTCDate(weekStart.getUTCDate() - weekStart.getUTCDay());
+
+        const weekEnd = new Date(weekStart);
+        weekEnd.setUTCDate(weekStart.getUTCDate() + 6);
+
+        // Check DB for existing record with same start_date (unique constraint)
+        const { data: existingWP } = await supabase
+          .schema("staging")
+          .from("work_periods")
+          .select("*")
+          .eq("start_date", weekStart.toISOString())
+          .single();
+
+        let finalWP = existingWP as any;
+
+        if (!existingWP) {
+          const { data, error } = await supabase
             .schema("staging")
             .from("work_periods")
-            .select("*");
-          if (locationId !== null && locationId !== undefined) {
-            workPeriodsQuery = workPeriodsQuery.eq("location_id", locationId);
+            .insert({
+              start_date: weekStart.toISOString(),
+              end_date: weekEnd.toISOString(),
+              location_id: locationId,
+              is_published: true,
+            })
+            .select()
+            .single();
+
+          if (error || !data) {
+            throw error || new Error("Failed to create work period");
           }
-          const { data: workPeriods, error: wpErr } = await workPeriodsQuery;
-          if (wpErr) throw wpErr;
+          finalWP = data;
+        }
 
-          // Build date range - instead of just one day, fetch a broader range
-          // This ensures we get shifts for work periods and the timeline view
-          const baseDate = new Date(`${date}T00:00:00.000Z`);
-          
-          // Fetch shifts for a 2-week window around the selected date
-          // This covers most work periods and provides good timeline data
-          const rangeStart = new Date(baseDate);
-          rangeStart.setUTCDate(rangeStart.getUTCDate() - 7); // 1 week before
-          const rangeStartStr = rangeStart.toISOString();
-          
-          const rangeEnd = new Date(baseDate);
-          rangeEnd.setUTCDate(rangeEnd.getUTCDate() + 7); // 1 week after
-          const rangeEndStr = rangeEnd.toISOString();
+        // Merge into state
+        set((state) => ({
+          workPeriods: { ...state.workPeriods, [finalWP.work_period_id]: finalWP },
+          ui: { ...state.ui, selectedWorkPeriodId: finalWP.work_period_id },
+        }));
 
-          console.log("Fetching shifts in date range:", {
-            from: rangeStartStr,
-            to: rangeEndStr,
-            selectedDate: date
-          });
+        return finalWP as unknown as WorkPeriod;
+      };
 
-          let shiftsQuery = supabase
-            .schema("staging")
-            .from("shifts")
-            .select(
-              `*, employee_shifts(*, employees(*), shift_statuses(*)), work_periods(*), employee_roles(*)`
-            )
-            .gte("start_time", rangeStartStr)
-            .lt("start_time", rangeEndStr);
-          if (locationId !== null && locationId !== undefined) {
-            shiftsQuery = shiftsQuery.eq("location_id", locationId);
-          }
-          const { data: shiftsData, error: shiftsErr } = await shiftsQuery;
-          if (shiftsErr) throw shiftsErr;
-
-          console.log("Fetched shifts data:", {
-            count: shiftsData?.length || 0,
-            shifts: shiftsData?.map(s => ({
-              shift_id: s.shift_id,
-              start_time: s.start_time,
-              work_period_id: s.work_period_id
-            })) || []
-          });
-
-          // Map & transform
-          const locationsRec = toRecord<Location>(
-            locationsData ?? [],
-            "location_id"
-          );
-          const employees = toRecord<Employee>(
-            employeesData ?? [],
-            "employee_id"
-          );
-          const employeeRoles = toRecord<EmployeeRole>(
-            rolesData ?? [],
-            "role_id"
-          );
-          const shiftStatuses = toRecord<ShiftStatus>(
-            statuses ?? [],
-            "shift_status_id"
-          );
-          const workPeriodRecords = toRecord<WorkPeriod>(
-            workPeriods ?? [],
-            "work_period_id"
-          );
-
-          // Transform shifts into ShiftWithDetails
-          const shifts: Record<number, ShiftWithDetails> = {};
-          (shiftsData ?? []).forEach((s) => {
-            // Type cast due to Supabase returning any
-            const shift = s as any;
-            const assignments: EmployeeShiftWithEmployee[] = (
-              shift.employee_shifts || []
-            ).map((es: any) => ({
-              employee_shift_id: es.employee_shift_id,
-              employee_id: es.employee_id,
-              shift_id: es.shift_id,
-              shift_status_id: es.shift_status_id,
-              is_active: es.is_active,
-              notes: es.notes,
-              created_at: es.created_at,
-              updated_at: es.updated_at,
-              employee: es.employees as Employee,
-              shift_status: es.shift_statuses as ShiftStatus,
-            }));
-
-            shifts[shift.shift_id] = {
-              shift_id: shift.shift_id,
-              work_period_id: shift.work_period_id,
-              location_id: shift.location_id,
-              start_time: shift.start_time,
-              end_time: shift.end_time,
-              role_id: shift.role_id,
-              is_published: shift.is_published,
-              assignments,
-              work_period: workPeriodRecords[shift.work_period_id],
-              role: shift.employee_roles ?? null,
-            } as ShiftWithDetails;
-          });
-
-          console.log("Processed shifts:", {
-            totalShifts: Object.keys(shifts).length,
-            shiftIds: Object.keys(shifts)
-          });
+      const fetchAllEntities = async (locationId: number | null, date: string, allowedLocations?: number[]) => {
+        console.log("fetchAllEntities called with:", { locationId, date, allowedLocations });
+        setLoading(true);
+        
+        try {
+          // Fetch all entities in parallel for better performance
+          const [locations, employees, roles, statuses, workPeriods, shifts] = await Promise.all([
+            fetchLocations(allowedLocations),
+            fetchEmployees(),
+            fetchRoles(),
+            fetchShiftStatuses(),
+            fetchWorkPeriods(locationId),
+            fetchShifts(locationId, date)
+          ]);
 
           set({
-            locations: locationsRec,
+            locations,
             employees,
-            employeeRoles,
-            shiftStatuses,
-            workPeriods: workPeriodRecords,
+            employeeRoles: roles,
+            shiftStatuses: statuses,
+            workPeriods,
             shifts,
+            lastFetchTime: Date.now(),
+            isInitialized: true,
+            ui: {
+              ...get().ui,
+              loading: false,
+              error: null,
+              // Auto-select first location if none selected and locations are available
+              selectedLocationId: get().ui.selectedLocationId || 
+                (Object.keys(locations).length > 0 ? Number(Object.keys(locations)[0]) : null)
+            }
           });
 
-          setError(null);
-        } catch (err: any) {
-          console.error("[ShiftManagerStore] fetchAllEntities error", err);
-          setError(err.message ?? "Unknown error");
-        } finally {
+          // After basic entities are set, ensure a work-period exists for the selected date
+          const currentLocationId = (get().ui.selectedLocationId ?? null) as number | null;
+          if (currentLocationId !== null) {
+            try {
+              await ensureWorkPeriodForDate(currentLocationId, date);
+            } catch (wpErr) {
+              console.error("Failed ensuring work period:", wpErr);
+            }
+          }
+
+        } catch (error) {
+          console.error("Error fetching entities:", error);
+          setError(error instanceof Error ? error.message : "Failed to fetch data");
           setLoading(false);
         }
       };
 
-      // Real-time listener setup
+      // ---- realtime management ----
       const setupRealtime = () => {
-        if (realtimeChannel) return; // Already setup
+        if (realtimeChannel) return;
 
-        // Add debouncing to prevent rapid successive calls
-        const debouncedRefetch = () => {
-          if (refetchTimeout) {
-            clearTimeout(refetchTimeout);
-          }
-          refetchTimeout = setTimeout(() => {
-            get().refetch();
-          }, 100); // 100ms debounce
-        };
-
-        realtimeChannel = supabase
-          .channel("shifts_manager_channel")
-          .on(
-            "postgres_changes",
-            { event: "*", schema: "staging", table: "shifts" },
-            (payload) => {
-              // Only refetch on actual changes, not on initial load
-              if (
-                payload.eventType !== "INSERT" ||
-                Object.keys(get().shifts).length > 0
-              ) {
-                debouncedRefetch();
-              }
-            }
-          )
-          .on(
-            "postgres_changes",
-            { event: "*", schema: "staging", table: "employee_shifts" },
-            (payload) => {
-              debouncedRefetch();
-            }
-          )
-          .on(
-            "postgres_changes",
-            { event: "*", schema: "staging", table: "employees" },
-            () => debouncedRefetch()
-          )
-          .on(
-            "postgres_changes",
-            { event: "*", schema: "staging", table: "shift_statuses" },
-            () => debouncedRefetch()
-          )
+        realtimeChannel = supabase.channel("shift-manager-realtime")
+          .on("postgres_changes", {
+            event: "*",
+            schema: "staging",
+            table: "shifts"
+          }, debouncedRefetch)
+          .on("postgres_changes", {
+            event: "*",
+            schema: "staging",
+            table: "employee_shifts"
+          }, debouncedRefetch)
+          .on("postgres_changes", {
+            event: "*",
+            schema: "staging",
+            table: "work_periods"
+          }, debouncedRefetch)
           .subscribe();
       };
 
       const teardownRealtime = () => {
         if (realtimeChannel) {
-          supabase.removeChannel(realtimeChannel);
+          realtimeChannel.unsubscribe();
           realtimeChannel = null;
         }
-        // Clear any pending debounced refetch
         if (refetchTimeout) {
           clearTimeout(refetchTimeout);
           refetchTimeout = null;
         }
       };
 
-      // ---- store object ----
+      // ---- CRUD operations ----
+      const createEmployeeOperation = async (payload: CreateEmployeeForm): Promise<Employee> => {
+        const { data, error } = await supabase
+          .schema("staging")
+          .from("employees")
+          .insert({
+            first_name: payload.firstName,
+            last_name: payload.lastName,
+            phone_number: payload.phone ? parseInt(payload.phone, 10) : null,
+            location_id: payload.locationId,
+            pay_rate: payload.payRate ? parseFloat(payload.payRate.toString()) : null,
+          })
+          .select()
+          .single();
+
+        if (error) throw error;
+        return data;
+      };
+
+      const createShiftOperation = async (payload: any): Promise<Shift> => {
+        /*
+         * Normalise two possible payload shapes:
+         *   A) Refactored CreateShiftForm – { workPeriodId, roleId, date, startTime, endTime }
+         *   B) Legacy form – { work_period_id, role_id, start_time (ISO), end_time (ISO) }
+         */
+
+        // Extract identifiers (support both camelCase & snake_case)
+        const workPeriodId = payload.workPeriodId ?? payload.work_period_id;
+        const roleId = payload.roleId ?? payload.role_id;
+        const locationId = payload.location_id ?? (get().ui.selectedLocationId ?? 1);
+
+        if (!workPeriodId || !roleId) {
+          throw new Error("Shift payload missing workPeriodId or roleId");
+        }
+
+        // Build full ISO timestamps
+        let startDateTime: string;
+        let endDateTime: string;
+
+        if (payload.date && payload.startTime && payload.endTime) {
+          // New shape – assemble the date + time fragments
+          startDateTime = `${payload.date}T${payload.startTime}:00.000Z`;
+          endDateTime = `${payload.date}T${payload.endTime}:00.000Z`;
+        } else if (payload.start_time && payload.end_time) {
+          // Legacy shape already contains ISO strings
+          startDateTime = payload.start_time;
+          endDateTime = payload.end_time;
+        } else {
+          throw new Error("Invalid shift payload: missing date/time fields");
+        }
+
+        const { data, error } = await supabase
+          .schema("staging")
+          .from("shifts")
+          .insert({
+            work_period_id: workPeriodId,
+            location_id: locationId,
+            role_id: roleId,
+            start_time: startDateTime,
+            end_time: endDateTime,
+            is_published: false,
+          })
+          .select()
+          .single();
+
+        if (error) throw error;
+        return data;
+      };
+
+      const assignEmployeeOperation = async (payload: AssignEmployeeForm): Promise<void> => {
+        const { error } = await supabase
+          .schema("staging")
+          .from("employee_shifts")
+          .insert({
+            employee_id: payload.employeeId,
+            shift_id: payload.shiftId,
+            shift_status_id: payload.statusId || 1,
+            is_active: true,
+            notes: payload.notes,
+          });
+
+        if (error) throw error;
+      };
+
       return {
-        // ---- initial state ----
+        // Initial state
         locations: {},
         workPeriods: {},
         shifts: {},
         employees: {},
         employeeRoles: {},
         shiftStatuses: {},
+        lastFetchTime: 0,
+        isInitialized: false,
         ui: {
-          selectedDate: new Date().toISOString().slice(0, 10), // YYYY-MM-DD
+          selectedDate: format(new Date(), "yyyy-MM-dd"),
           selectedLocationId: null,
+          selectedWorkPeriodId: null,
           loading: false,
           error: null,
+          viewMode: 'timeline',
+          showUnassignedOnly: false,
+          showPublishedOnly: false,
         },
-        analytics: null,
 
-        // ---- actions ----
-        init: async (initialLocationId, date) => {
-          await fetchAllEntities(initialLocationId, date);
+        // Initialization & teardown
+        init: async (initialLocationId: number | null, date: string, allowedLocations?: number[]) => {
+          await fetchAllEntities(initialLocationId, date, allowedLocations);
           setupRealtime();
-          // Set location/date
-          set((state) => ({
-            ui: {
-              ...state.ui,
-              selectedLocationId: initialLocationId,
-              selectedDate: date,
-            },
-          }));
         },
 
         cleanup: () => {
           teardownRealtime();
         },
 
-        // CRUD: Employees
-        createEmployee: async (payload) => {
-          setLoading(true);
+        // Employee CRUD operations
+        createEmployee: async (payload: CreateEmployeeForm) => {
+          set((state) => ({ ui: { ...state.ui, loading: true, error: null } }));
+          
           try {
-            // Ensure location_id is provided to satisfy NOT NULL constraint
-            let finalPayload = { ...payload } as any;
-            if (
-              !("location_id" in finalPayload) ||
-              finalPayload.location_id == null
-            ) {
-              const state = get();
-              const fallbackLocationId =
-                state.ui.selectedLocationId ??
-                (Object.keys(state.locations).length > 0
-                  ? Number(Object.keys(state.locations)[0])
-                  : null);
-              if (fallbackLocationId == null) {
-                throw new Error(
-                  "No location_id provided and no default location available"
-                );
-              }
-              finalPayload.location_id = fallbackLocationId;
+            const response = await fetch('/api/employees', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                first_name: payload.firstName,
+                last_name: payload.lastName,
+                phone_number: payload.phone ? parseInt(payload.phone) : undefined,
+                location_id: payload.locationId || get().ui.selectedLocationId || 1,
+                pay_rate: payload.payRate ? parseInt(payload.payRate.toString()) : undefined,
+                // Additional fields that might be needed
+                employment_type: payload.employmentType,
+                notes: payload.notes,
+              }),
+            });
+            
+            if (!response.ok) {
+              throw new Error(`Failed to create employee: ${response.statusText}`);
             }
-
-            const { error } = await supabase
-              .schema("staging")
-              .from("employees")
-              .insert(finalPayload)
-              .select();
-            if (error) throw error;
-            await get().refetch();
-          } catch (err: any) {
-            setError(err.message);
-          } finally {
-            setLoading(false);
+            
+            const newEmployee = await response.json();
+            
+            set((state) => ({
+              employees: { ...state.employees, [newEmployee.employee_id]: newEmployee },
+              ui: { ...state.ui, loading: false },
+            }));
+            
+            return newEmployee;
+          } catch (error) {
+            console.error('Error creating employee:', error);
+            set((state) => ({
+              ui: { 
+                ...state.ui, 
+                loading: false, 
+                error: error instanceof Error ? error.message : 'Failed to create employee' 
+              },
+            }));
+            throw error;
           }
         },
-        updateEmployee: async (employeeId, payload) => {
+
+        updateEmployee: async (employeeId: number, payload: Partial<Employee>) => {
           setLoading(true);
           try {
             const { error } = await supabase
@@ -423,173 +588,256 @@ const useShiftManagerStore = create<
               .from("employees")
               .update(payload)
               .eq("employee_id", employeeId);
+
             if (error) throw error;
-            await get().refetch();
-          } catch (err: any) {
-            setError(err.message);
-          } finally {
+
+            // Update local state
+            set((state) => ({
+              employees: {
+                ...state.employees,
+                [employeeId]: { ...state.employees[employeeId], ...payload } as Employee,
+              },
+            }));
+
             setLoading(false);
+          } catch (error) {
+            console.error("Error updating employee:", error);
+            setError(error instanceof Error ? error.message : "Failed to update employee");
+            setLoading(false);
+            throw error;
           }
         },
 
-        // CRUD: Shifts
-        createShift: async (payload) => {
-          console.log("Store createShift called with payload:", payload);
+        deleteEmployee: async (employeeId: number) => {
           setLoading(true);
           try {
-            // Ensure location_id exists similarly
-            let finalPayload = { ...payload } as any;
-            console.log("Initial payload:", finalPayload);
+            // First, delete any employee shift assignments
+            const { error: shiftAssignmentsError } = await supabase
+              .schema("staging")
+              .from("employee_shifts")
+              .delete()
+              .eq("employee_id", employeeId);
 
-            // Resolve role_id from role_name if necessary
-            if (
-              (!("role_id" in finalPayload) || finalPayload.role_id == null) &&
-              finalPayload.role_name
-            ) {
-              console.log("Resolving role_id from role_name:", finalPayload.role_name);
-              const { employeeRoles } = get();
-              const match = Object.values(employeeRoles).find(
-                (r) => r.role_name === finalPayload.role_name
-              );
-              if (!match) {
-                throw new Error(`Role '${finalPayload.role_name}' not found`);
-              }
-              console.log("Found role:", match);
-              finalPayload.role_id = match.role_id;
-              delete finalPayload.role_name; // not a column
-            }
+            if (shiftAssignmentsError) throw shiftAssignmentsError;
 
-            if (!("role_id" in finalPayload) || finalPayload.role_id == null) {
-              throw new Error(
-                "role_id (or valid role_name) is required to create a shift"
-              );
-            }
+            // Now delete the employee
+            const { error } = await supabase
+              .schema("staging")
+              .from("employees")
+              .delete()
+              .eq("employee_id", employeeId);
 
-            if (
-              !("location_id" in finalPayload) ||
-              finalPayload.location_id == null
-            ) {
-              console.log("No location_id provided, attempting to use fallback");
-              const state = get();
-              const fallbackLocationId =
-                state.ui.selectedLocationId ??
-                (Object.keys(state.locations).length > 0
-                  ? Number(Object.keys(state.locations)[0])
-                  : null);
-              if (fallbackLocationId == null) {
-                throw new Error(
-                  "No location_id provided and no default location available"
-                );
-              }
-              console.log("Using fallback location_id:", fallbackLocationId);
-              finalPayload.location_id = fallbackLocationId;
-            }
+            if (error) throw error;
 
-            // Validate required fields match schema
-            const requiredFields = ['work_period_id', 'location_id', 'start_time', 'end_time', 'role_id', 'is_published'];
-            for (const field of requiredFields) {
-              if (!(field in finalPayload) || finalPayload[field] == null) {
-                throw new Error(`Required field '${field}' is missing or null`);
-              }
-            }
-
-            console.log("Final payload before database insert:", finalPayload);
-            console.log("Payload field types:", {
-              work_period_id: typeof finalPayload.work_period_id,
-              location_id: typeof finalPayload.location_id,
-              role_id: typeof finalPayload.role_id,
-              start_time: typeof finalPayload.start_time,
-              end_time: typeof finalPayload.end_time,
-              is_published: typeof finalPayload.is_published
+            // Update local state
+            set((state) => {
+              const { [employeeId]: deleted, ...remainingEmployees } = state.employees;
+              return { employees: remainingEmployees };
             });
+
+            setLoading(false);
+          } catch (error) {
+            console.error("Error deleting employee:", error);
+            setError(error instanceof Error ? error.message : "Failed to delete employee");
+            setLoading(false);
+            throw error;
+          }
+        },
+
+        // Shift CRUD operations
+        createShift: async (payload: CreateShiftForm) => {
+          setLoading(true);
+          try {
+            const data = await createShiftOperation(payload);
+
+            // If employee is assigned, create employee_shift record
+            if (payload.assignedEmployeeId) {
+              await assignEmployeeOperation({
+                shiftId: data.shift_id,
+                employeeId: payload.assignedEmployeeId,
+              });
+            }
+
+            await get().refetch();
+            setLoading(false);
+            return data;
+          } catch (error) {
+            console.error("Error creating shift:", error);
+            setError(error instanceof Error ? error.message : "Failed to create shift");
+            setLoading(false);
+            throw error;
+          }
+        },
+
+        updateShift: async (shiftId: number, payload: Partial<Shift>) => {
+          setLoading(true);
+          try {
+            const { error } = await supabase
+              .schema("staging")
+              .from("shifts")
+              .update(payload)
+              .eq("shift_id", shiftId);
+
+            if (error) throw error;
+
+            // Update local state
+            set((state) => ({
+              shifts: {
+                ...state.shifts,
+                [shiftId]: { ...state.shifts[shiftId], ...payload } as ShiftWithDetails,
+              },
+            }));
+
+            setLoading(false);
+          } catch (error) {
+            console.error("Error updating shift:", error);
+            setError(error instanceof Error ? error.message : "Failed to update shift");
+            setLoading(false);
+            throw error;
+          }
+        },
+
+        deleteShift: async (shiftId: number) => {
+          setLoading(true);
+          try {
+            // First, delete any employee shift assignments
+            const { error: shiftAssignmentsError } = await supabase
+              .schema("staging")
+              .from("employee_shifts")
+              .delete()
+              .eq("shift_id", shiftId);
+
+            if (shiftAssignmentsError) throw shiftAssignmentsError;
+
+            // Now delete the shift
+            const { error } = await supabase
+              .schema("staging")
+              .from("shifts")
+              .delete()
+              .eq("shift_id", shiftId);
+
+            if (error) throw error;
+
+            // Update local state immediately
+            set((state) => {
+              const { [shiftId]: deleted, ...remainingShifts } = state.shifts;
+              return { shifts: remainingShifts };
+            });
+
+            setLoading(false);
+          } catch (error) {
+            console.error("Error deleting shift:", error);
+            setError(error instanceof Error ? error.message : "Failed to delete shift");
+            setLoading(false);
+            throw error;
+          }
+        },
+
+        duplicateShift: async (shiftId: number, newDate: string) => {
+          setLoading(true);
+          try {
+            const originalShift = get().shifts[shiftId];
+            if (!originalShift) throw new Error("Shift not found");
+
+            const startTime = parseISO(originalShift.start_time);
+            const endTime = parseISO(originalShift.end_time);
+            
+            const newStartTime = `${newDate}T${format(startTime, "HH:mm:ss")}.000Z`;
+            const newEndTime = `${newDate}T${format(endTime, "HH:mm:ss")}.000Z`;
 
             const { data, error } = await supabase
               .schema("staging")
               .from("shifts")
-              .insert(finalPayload)
-              .select(); // Return the inserted data to see what was created
+              .insert({
+                work_period_id: originalShift.work_period_id,
+                location_id: originalShift.location_id,
+                role_id: originalShift.role_id,
+                start_time: newStartTime,
+                end_time: newEndTime,
+                is_published: false,
+              })
+              .select()
+              .single();
 
-            if (error) {
-              console.error("Database error during shift creation:", error);
-              throw error;
+            if (error) throw error;
+
+            await get().refetch();
+            setLoading(false);
+            return data;
+          } catch (error) {
+            console.error("Error duplicating shift:", error);
+            setError(error instanceof Error ? error.message : "Failed to duplicate shift");
+            setLoading(false);
+            throw error;
+          }
+        },
+
+        // Shift assignment operations
+        assignEmployee: async (payload: AssignEmployeeForm) => {
+          set((state) => ({ ui: { ...state.ui, loading: true, error: null } }));
+
+          try {
+            const nowISO = new Date().toISOString();
+            const { data: assignment, error } = await supabase
+              .schema("staging")
+              .from("employee_shifts")
+              .insert({
+                employee_id: payload.employeeId,
+                shift_id: payload.shiftId,
+                shift_status_id: payload.statusId || 1,
+                is_active: payload.isActive !== undefined ? payload.isActive : true,
+                notes: payload.notes,
+                created_at: nowISO,
+                updated_at: nowISO,
+              })
+              .select()
+              .single();
+            if (error || !assignment) {
+              throw error || new Error("Failed to insert assignment");
             }
+             
+            // Update the shift with the new assignment
+            set((state) => {
+              const updatedShifts = { ...state.shifts };
+              const shift = updatedShifts[payload.shiftId];
+              if (shift) {
+                const employee = state.employees[payload.employeeId];
+                const status = state.shiftStatuses[payload.statusId || 1];
+                
+                updatedShifts[payload.shiftId] = {
+                  ...shift,
+                  assignments: [
+                    ...shift.assignments,
+                    {
+                      ...assignment,
+                      employee,
+                      shift_status: status || null,
+                    },
+                  ],
+                };
+              }
               
-            console.log("Shift created successfully:", data);
-            await get().refetch();
-          } catch (err: any) {
-            console.error("Error in createShift:", err);
-            setError(err.message);
-            throw err; // Re-throw so the calling function can handle it
-          } finally {
-            setLoading(false);
-          }
-        },
-        updateShift: async (shiftId, payload) => {
-          setLoading(true);
-          try {
-            const { error } = await supabase
-              .schema("staging")
-              .from("shifts")
-              .update(payload)
-              .eq("shift_id", shiftId);
-            if (error) throw error;
-            await get().refetch();
-          } catch (err: any) {
-            setError(err.message);
-          } finally {
-            setLoading(false);
+              return {
+                shifts: updatedShifts,
+                ui: { ...state.ui, loading: false },
+              };
+            });
+            
+            return assignment;
+          } catch (error) {
+            console.error('Error assigning employee:', error);
+            set((state) => ({
+              ui: { 
+                ...state.ui, 
+                loading: false, 
+                error: error instanceof Error ? error.message : 'Failed to assign employee' 
+              },
+            }));
+            throw error;
           }
         },
 
-        // Employee shift assignment
-        assignEmployee: async (employeeShift) => {
-          setLoading(true);
-          try {
-            // Ensure created_at and updated_at are provided to satisfy NOT NULL constraints
-            const now = new Date().toISOString();
-            const employeeShiftWithDefaults = {
-              ...employeeShift,
-              created_at: employeeShift.created_at || now,
-              updated_at: employeeShift.updated_at || now
-            };
-            
-            const { error } = await supabase
-              .schema("staging")
-              .from("employee_shifts")
-              .upsert(employeeShiftWithDefaults);
-            if (error) throw error;
-            await get().refetch();
-          } catch (err: any) {
-            setError(err.message);
-          } finally {
-            setLoading(false);
-          }
-        },
-        updateEmployeeShiftStatus: async (employeeShiftId, payload) => {
-          setLoading(true);
-          try {
-            // Ensure updated_at is set when updating
-            const payloadWithUpdatedAt = {
-              ...payload,
-              updated_at: payload.updated_at || new Date().toISOString()
-            };
-            
-            const { error } = await supabase
-              .schema("staging")
-              .from("employee_shifts")
-              .update(payloadWithUpdatedAt)
-              .eq("employee_shift_id", employeeShiftId);
-            if (error) throw error;
-            await get().refetch();
-          } catch (err: any) {
-            setError(err.message);
-          } finally {
-            setLoading(false);
-          }
-        },
-
-        // Remove employee from a shift (delete employee_shift)
-        unassignEmployee: async (employeeShiftId) => {
+        unassignEmployee: async (employeeShiftId: number) => {
           setLoading(true);
           try {
             const { error } = await supabase
@@ -597,68 +845,201 @@ const useShiftManagerStore = create<
               .from("employee_shifts")
               .delete()
               .eq("employee_shift_id", employeeShiftId);
+
             if (error) throw error;
-            await get().refetch();
-          } catch (err: any) {
-            setError(err.message);
-          } finally {
+
+            // Update local state by removing the assignment
+            set((state) => {
+              const updatedShifts = { ...state.shifts };
+              Object.keys(updatedShifts).forEach(shiftId => {
+                const shift = updatedShifts[parseInt(shiftId)];
+                if (shift && shift.assignments) {
+                  shift.assignments = shift.assignments.filter(
+                    assignment => assignment.employee_shift_id !== employeeShiftId
+                  );
+                }
+              });
+              return { shifts: updatedShifts };
+            });
+
             setLoading(false);
+          } catch (error) {
+            console.error("Error unassigning employee:", error);
+            setError(error instanceof Error ? error.message : "Failed to unassign employee");
+            setLoading(false);
+            throw error;
           }
         },
 
-        // DELETE employees
-        deleteEmployee: async (employeeId) => {
+        updateEmployeeShiftStatus: async (employeeShiftId: number, statusId: number) => {
           setLoading(true);
           try {
             const { error } = await supabase
               .schema("staging")
-              .from("employees")
-              .delete()
-              .eq("employee_id", employeeId);
+              .from("employee_shifts")
+              .update({ shift_status_id: statusId })
+              .eq("employee_shift_id", employeeShiftId);
+
             if (error) throw error;
-            await get().refetch();
-          } catch (err: any) {
-            setError(err.message);
-          } finally {
+
+            // Update local state
+            set((state) => {
+              const updatedShifts = { ...state.shifts };
+              Object.keys(updatedShifts).forEach(shiftId => {
+                const shift = updatedShifts[parseInt(shiftId)];
+                if (shift && shift.assignments) {
+                  shift.assignments = shift.assignments.map(assignment => {
+                    if (assignment.employee_shift_id === employeeShiftId) {
+                      return {
+                        ...assignment,
+                        shift_status_id: statusId,
+                        shift_statuses: state.shiftStatuses[statusId]
+                      };
+                    }
+                    return assignment;
+                  });
+                }
+              });
+              return { shifts: updatedShifts };
+            });
+
             setLoading(false);
+          } catch (error) {
+            console.error("Error updating employee shift status:", error);
+            setError(error instanceof Error ? error.message : "Failed to update status");
+            setLoading(false);
+            throw error;
           }
         },
 
-        // DELETE shifts
-        deleteShift: async (shiftId) => {
+        // Work Period CRUD operations
+        createWorkPeriod: async (payload: CreateWorkPeriodForm) => {
+          setLoading(true);
+          try {
+            const { data, error } = await supabase
+              .schema("staging")
+              .from("work_periods")
+              .insert({
+                start_date: payload.startDate,
+                end_date: payload.endDate,
+                location_id: payload.locationId,
+                is_published: true,
+              })
+              .select()
+              .single();
+
+            if (error) throw error;
+
+            await get().refetch();
+            setLoading(false);
+            return data;
+          } catch (error) {
+            console.error("Error creating work period:", error);
+            setError(error instanceof Error ? error.message : "Failed to create work period");
+            setLoading(false);
+            throw error;
+          }
+        },
+
+        updateWorkPeriod: async (workPeriodId: number, payload: Partial<WorkPeriod>) => {
           setLoading(true);
           try {
             const { error } = await supabase
+              .schema("staging")
+              .from("work_periods")
+              .update(payload)
+              .eq("work_period_id", workPeriodId);
+
+            if (error) throw error;
+
+            // Update local state
+            set((state) => ({
+              workPeriods: {
+                ...state.workPeriods,
+                [workPeriodId]: { ...state.workPeriods[workPeriodId], ...payload } as WorkPeriod,
+              },
+            }));
+
+            setLoading(false);
+          } catch (error) {
+            console.error("Error updating work period:", error);
+            setError(error instanceof Error ? error.message : "Failed to update work period");
+            setLoading(false);
+            throw error;
+          }
+        },
+
+        deleteWorkPeriod: async (workPeriodId: number) => {
+          setLoading(true);
+          try {
+            // First, delete any shifts using this work period
+            const { error: shiftsError } = await supabase
               .schema("staging")
               .from("shifts")
               .delete()
-              .eq("shift_id", shiftId);
+              .eq("work_period_id", workPeriodId);
+
+            if (shiftsError) throw shiftsError;
+
+            // Now delete the work period
+            const { error } = await supabase
+              .schema("staging")
+              .from("work_periods")
+              .delete()
+              .eq("work_period_id", workPeriodId);
+
             if (error) throw error;
-            await get().refetch();
-          } catch (err: any) {
-            setError(err.message);
-          } finally {
+
+            // Update local state
+            set((state) => {
+              const { [workPeriodId]: deleted, ...remainingWorkPeriods } = state.workPeriods;
+              
+              // Also remove any shifts that were associated with this work period
+              const remainingShifts = { ...state.shifts };
+              Object.keys(remainingShifts).forEach(shiftId => {
+                const shift = remainingShifts[parseInt(shiftId)];
+                if (shift && shift.work_period_id === workPeriodId) {
+                  delete remainingShifts[parseInt(shiftId)];
+                }
+              });
+              
+              return { 
+                workPeriods: remainingWorkPeriods,
+                shifts: remainingShifts
+              };
+            });
+
             setLoading(false);
+          } catch (error) {
+            console.error("Error deleting work period:", error);
+            setError(error instanceof Error ? error.message : "Failed to delete work period");
+            setLoading(false);
+            throw error;
           }
         },
 
-        // CRUD: Roles
-        createRole: async (payload) => {
+        // Role CRUD operations
+        createRole: async (payload: Partial<EmployeeRole>) => {
           setLoading(true);
           try {
             const { error } = await supabase
               .schema("staging")
               .from("employee_roles")
               .insert(payload);
+
             if (error) throw error;
+
             await get().refetch();
-          } catch (err: any) {
-            setError(err.message);
-          } finally {
             setLoading(false);
+          } catch (error) {
+            console.error("Error creating role:", error);
+            setError(error instanceof Error ? error.message : "Failed to create role");
+            setLoading(false);
+            throw error;
           }
         },
-        updateRole: async (roleId, payload) => {
+
+        updateRole: async (roleId: number, payload: Partial<EmployeeRole>) => {
           setLoading(true);
           try {
             const { error } = await supabase
@@ -666,103 +1047,273 @@ const useShiftManagerStore = create<
               .from("employee_roles")
               .update(payload)
               .eq("role_id", roleId);
+
             if (error) throw error;
-            await get().refetch();
-          } catch (err: any) {
-            setError(err.message);
-          } finally {
+
+            // Update local state
+            set((state) => ({
+              employeeRoles: {
+                ...state.employeeRoles,
+                [roleId]: { ...state.employeeRoles[roleId], ...payload } as EmployeeRole,
+              },
+            }));
+
             setLoading(false);
+          } catch (error) {
+            console.error("Error updating role:", error);
+            setError(error instanceof Error ? error.message : "Failed to update role");
+            setLoading(false);
+            throw error;
           }
         },
-        deleteRole: async (roleId) => {
+
+        deleteRole: async (roleId: number) => {
           setLoading(true);
           try {
+            // Check if any shifts are using this role
+            const shiftsUsingRole = Object.values(get().shifts).filter(
+              shift => shift.role_id === roleId
+            );
+
+            if (shiftsUsingRole && shiftsUsingRole.length > 0) {
+              // Delete shifts using this role
+              const { error: shiftsError } = await supabase
+                .schema("staging")
+                .from("shifts")
+                .delete()
+                .eq("role_id", roleId);
+
+              if (shiftsError) throw shiftsError;
+            }
+
+            // Now delete the role
             const { error } = await supabase
               .schema("staging")
               .from("employee_roles")
               .delete()
               .eq("role_id", roleId);
+
             if (error) throw error;
-            await get().refetch();
-          } catch (err: any) {
-            setError(err.message);
-          } finally {
+
+            // Update local state immediately
+            set((state) => {
+              const { [roleId]: deleted, ...remainingRoles } = state.employeeRoles;
+              
+              // Also remove any shifts that were associated with this role
+              const remainingShifts = { ...state.shifts };
+              Object.keys(remainingShifts).forEach(shiftId => {
+                const shift = remainingShifts[parseInt(shiftId)];
+                if (shift && shift.role_id === roleId) {
+                  delete remainingShifts[parseInt(shiftId)];
+                }
+              });
+              
+              return { 
+                employeeRoles: remainingRoles,
+                shifts: remainingShifts
+              };
+            });
+
             setLoading(false);
+          } catch (error) {
+            console.error("Error deleting role:", error);
+            setError(error instanceof Error ? error.message : "Failed to delete role");
+            setLoading(false);
+            throw error;
           }
         },
 
-        // CRUD: Work Periods
-        createWorkPeriod: async (payload) => {
-          setLoading(true);
-          try {
-            const { error } = await supabase
-              .schema("staging")
-              .from("work_periods")
-              .insert(payload);
-            if (error) throw error;
-            await get().refetch();
-          } catch (err: any) {
-            setError(err.message);
-          } finally {
-            setLoading(false);
+        // Filtering and search
+        filterShifts: (filters: ShiftFilters) => {
+          const { shifts } = get();
+          let filteredShifts = Object.values(shifts);
+
+          if (filters.locationId) {
+            filteredShifts = filteredShifts.filter(shift => shift.location_id === filters.locationId);
           }
-        },
-        updateWorkPeriod: async (workPeriodId, payload) => {
-          setLoading(true);
-          try {
-            const { error } = await supabase
-              .schema("staging")
-              .from("work_periods")
-              .update(payload)
-              .eq("work_period_id", workPeriodId);
-            if (error) throw error;
-            await get().refetch();
-          } catch (err: any) {
-            setError(err.message);
-          } finally {
-            setLoading(false);
+
+          if (filters.workPeriodId) {
+            filteredShifts = filteredShifts.filter(shift => shift.work_period_id === filters.workPeriodId);
           }
-        },
-        deleteWorkPeriod: async (workPeriodId) => {
-          setLoading(true);
-          try {
-            const { error } = await supabase
-              .schema("staging")
-              .from("work_periods")
-              .delete()
-              .eq("work_period_id", workPeriodId);
-            if (error) throw error;
-            await get().refetch();
-          } catch (err: any) {
-            setError(err.message);
-          } finally {
-            setLoading(false);
+
+          if (filters.roleId) {
+            filteredShifts = filteredShifts.filter(shift => shift.role_id === filters.roleId);
           }
+
+          if (filters.employeeId) {
+            filteredShifts = filteredShifts.filter(shift => 
+              shift.assignments.some(assignment => assignment.employee_id === filters.employeeId)
+            );
+          }
+
+          if (filters.statusId) {
+            filteredShifts = filteredShifts.filter(shift => 
+              shift.assignments.some(assignment => assignment.shift_status_id === filters.statusId)
+            );
+          }
+
+          if (filters.dateRange) {
+            filteredShifts = filteredShifts.filter(shift => {
+              const shiftDate = new Date(shift.start_time);
+              const startDate = new Date(filters.dateRange!.start);
+              const endDate = new Date(filters.dateRange!.end);
+              return shiftDate >= startDate && shiftDate <= endDate;
+            });
+          }
+
+          if (filters.isPublished !== undefined) {
+            filteredShifts = filteredShifts.filter(shift => shift.is_published === filters.isPublished);
+          }
+
+          if (filters.isAssigned !== undefined) {
+            filteredShifts = filteredShifts.filter(shift => 
+              filters.isAssigned ? shift.assignments.length > 0 : shift.assignments.length === 0
+            );
+          }
+
+          return filteredShifts;
         },
 
-        // Reload current view
-        refetch: async () => {
-          const state = get();
-          await fetchAllEntities(
-            state.ui.selectedLocationId,
-            state.ui.selectedDate
-          );
+        getShiftsForDate: (date: string) => {
+          const { shifts } = get();
+          return Object.values(shifts).filter(shift => {
+            const shiftDate = format(parseISO(shift.start_time), "yyyy-MM-dd");
+            return shiftDate === date;
+          });
         },
 
-        setSelectedDate: async (date) => {
-          set((state) => ({ ui: { ...state.ui, selectedDate: date } }));
-          await get().refetch();
+        getShiftsForWorkPeriod: (workPeriodId: number) => {
+          const { shifts } = get();
+          return Object.values(shifts).filter(shift => shift.work_period_id === workPeriodId);
         },
-        setSelectedLocation: async (locationId) => {
+
+        getUnassignedShifts: () => {
+          const { shifts } = get();
+          return Object.values(shifts).filter(shift => shift.assignments.length === 0);
+        },
+
+        getEmployeesByRole: (roleId: number) => {
+          const { employees } = get();
+          // Since we don't have role assignments table, we'll return all employees
+          // This can be enhanced when role assignments are properly implemented
+          return Object.values(employees);
+        },
+
+        // UI state management
+        setSelectedDate: async (date: string) => {
           set((state) => ({
-            ui: { ...state.ui, selectedLocationId: locationId },
+            ui: { ...state.ui, selectedDate: date },
           }));
           await get().refetch();
         },
-        clearError: () => setError(null),
+
+        setSelectedLocation: async (locationId: number | null) => {
+          set((state) => ({
+            ui: { ...state.ui, selectedLocationId: locationId },
+          }));
+          // Only refetch if we don't have locations loaded yet
+          const { locations } = get();
+          if (Object.keys(locations).length === 0) {
+            await get().refetch();
+          }
+        },
+
+        setSelectedWorkPeriod: async (workPeriodId: number | null) => {
+          set((state) => ({
+            ui: { ...state.ui, selectedWorkPeriodId: workPeriodId },
+          }));
+        },
+
+        setViewMode: (mode: 'timeline' | 'calendar' | 'list') => {
+          set((state) => ({
+            ui: { ...state.ui, viewMode: mode },
+          }));
+        },
+
+        setFilters: (filters: Partial<ShiftFilters>) => {
+          set((state) => ({
+            ui: { ...state.ui, ...filters },
+          }));
+        },
+
+        clearError: () => {
+          set((state) => ({
+            ui: { ...state.ui, error: null },
+          }));
+        },
+
+        // Data management
+        refetch: async () => {
+          const { ui } = get();
+          await fetchAllEntities(ui.selectedLocationId, ui.selectedDate);
+        },
+
+        refetchAll: async () => {
+          setLoading(true);
+          try {
+            const { ui } = get();
+            
+            // Fetch all entities without date restrictions
+            const [locations, employees, roles, statuses, workPeriods] = await Promise.all([
+              fetchLocations(),
+              fetchEmployees(),
+              fetchRoles(),
+              fetchShiftStatuses(),
+              fetchWorkPeriods(ui.selectedLocationId)
+            ]);
+
+            // Fetch all shifts for the current location (no date restrictions)
+            let shiftsQuery = supabase
+              .schema("staging")
+              .from("shifts")
+              .select(
+                `*, 
+                 work_periods(*), 
+                 employee_roles(*), 
+                 employee_shifts(
+                   *, 
+                   employees(*), 
+                   shift_statuses(*)
+                 )`
+              );
+            
+            if (ui.selectedLocationId !== null && ui.selectedLocationId !== undefined) {
+              shiftsQuery = shiftsQuery.eq("location_id", ui.selectedLocationId);
+            }
+            
+            const { data: shiftsData, error: shiftsErr } = await shiftsQuery;
+            if (shiftsErr) throw shiftsErr;
+
+            // Transform shifts
+            const shifts = toRecord(
+              (shiftsData || []).map(shift => transformShiftData(shift, statuses)),
+              "shift_id"
+            );
+
+            // Update state with all fetched data
+            set({
+              locations,
+              employees,
+              employeeRoles: roles,
+              shiftStatuses: statuses,
+              workPeriods,
+              shifts,
+              lastFetchTime: Date.now(),
+            });
+
+            setLoading(false);
+          } catch (error) {
+            console.error("Error in comprehensive refetch:", error);
+            setError(error instanceof Error ? error.message : "Failed to refetch data");
+            setLoading(false);
+            throw error;
+          }
+        },
       };
     },
-    { name: "ShiftManagerStore" }
+    {
+      name: "shift-manager-store",
+    }
   )
 );
 
