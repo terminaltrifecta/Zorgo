@@ -20,6 +20,7 @@ import {
   clearItemCustomization,
   removeItemFromCart,
   setOrderName,
+  setOrderPhone,
   selectCartTotalPrice,
   selectCartTotalItems,
 } from "../redux/slices/salesSlice";
@@ -139,8 +140,13 @@ const MenuScreen = () => {
       return;
     }
 
-    if (!workingOrder.customer.first_name?.trim()) {
+    if (!workingOrder.customer?.first_name?.trim()) {
       Alert.alert("Error", "Please enter a customer name before checkout");
+      return;
+    }
+
+    if (!workingOrder.customer?.phone_number?.trim()) {
+      Alert.alert("Error", "Please enter a phone number before checkout");
       return;
     }
 
@@ -214,14 +220,26 @@ const MenuScreen = () => {
 
           {/* Cart */}
           <View className="w-80 bg-white border-l border-gray-200">
-            {/* Order Name Input */}
+            {/* Customer Name Input */}
             <View className="bg-white border-2 border-purple-500 rounded-xl shadow-sm m-4">
               <TextInput
                 onChangeText={(text) => dispatch(setOrderName(text))}
-                value={workingOrder.customer.first_name || ""}
-                placeholder="Order Name or Customer"
+                value={workingOrder.customer?.first_name || ""}
+                placeholder="Customer First Name"
                 placeholderTextColor="#a78bfa"
                 className="w-full p-3 text-base text-purple-700"
+              />
+            </View>
+
+            {/* Phone Number Input */}
+            <View className="bg-white border-2 border-purple-500 rounded-xl shadow-sm mx-4 mb-4">
+              <TextInput
+                onChangeText={(text) => dispatch(setOrderPhone(text))}
+                value={workingOrder.customer?.phone_number || ""}
+                placeholder="Phone Number"
+                placeholderTextColor="#a78bfa"
+                className="w-full p-3 text-base text-purple-700"
+                keyboardType="phone-pad"
               />
             </View>
 

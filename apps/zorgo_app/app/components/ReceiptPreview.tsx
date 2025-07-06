@@ -66,7 +66,7 @@ const getSampleOrder = (): Order => ({
   ],
   time_placed: new Date().toISOString(),
   time_requested: Date.now(),
-  order_status_id: 1,
+  order_status: 1,
   location_id: 1,
 });
 

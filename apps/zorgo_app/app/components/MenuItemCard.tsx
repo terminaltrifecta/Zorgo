@@ -2,7 +2,7 @@
 
 import { View, TouchableOpacity, Switch } from "react-native";
 import { Pencil, Trash2 } from "lucide-react-native";
-import { MenuItemData, Modification } from "../interfaces";
+import { MenuItemData } from "../interfaces";
 import { useState } from "react";
 import { Toggle } from "@/components/ui/toggle";
 import { updateMenuItem } from "../redux/slices/restaurantSlice";
@@ -10,20 +10,14 @@ import { useAppDispatch } from "../redux/hooks";
 import { Text } from "react-native";
 
 interface MenuItemCardProps {
-  item?: MenuItemData;
-  modification?: Modification;
+  item: MenuItemData;
   onEdit?: () => void;
   onDelete?: () => void;
 }
 
-export function MenuItemCard({
-  item,
-  modification,
-  onEdit,
-  onDelete,
-}: MenuItemCardProps) {
-  const name = item?.name || modification?.modification;
-  const price = item?.price || modification?.price! / 100;
+export function MenuItemCard({ item, onEdit, onDelete }: MenuItemCardProps) {
+  const name = item?.name;
+  const price = item?.price;
 
   const [enabled, setEnabled] = useState(item?.item_status_id == 1 || false);
 
@@ -48,7 +42,7 @@ export function MenuItemCard({
           <Text className="text-gray-800">{name}</Text>
         </View>
         <View className="flex-row items-center gap-2">
-          <Text>${price.toFixed(2)}</Text>
+          <Text>${price?.toFixed(2) || ""}</Text>
           <TouchableOpacity
             activeOpacity={0.7}
             onPress={onEdit} // ← call the parent callback

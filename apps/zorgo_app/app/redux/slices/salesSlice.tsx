@@ -9,7 +9,7 @@ import { MenuItemData, CustomerData, CartItemData } from "../../interfaces";
 import { supabase } from "@/app/supabase/supabase";
 
 // The definitive interface for the app's working order (shopping cart).
-interface WorkingOrder {
+export interface WorkingOrder {
   items: CartItemData[];
   customer: CustomerData;
 }
@@ -51,6 +51,22 @@ function createEmptyOrder(): WorkingOrder {
       points: 0,
     },
   };
+}
+
+// Function to ensure customer object is valid
+function ensureValidCustomer(
+  customer: CustomerData | null | undefined
+): CustomerData {
+  if (!customer) {
+    return {
+      phone_number: "",
+      first_name: "",
+      last_name: "",
+      email: "",
+      points: 0,
+    };
+  }
+  return customer;
 }
 
 const initialState: SalesState = {
@@ -176,16 +192,20 @@ const salesSlice = createSlice({
     },
 
     setCustomerInfo: (state, action: PayloadAction<CustomerData>) => {
-      state.workingOrder.customer = action.payload;
+      state.workingOrder.customer = ensureValidCustomer(action.payload);
     },
 
     setOrderName: (state, action: PayloadAction<string>) => {
       // For backward compatibility - map name to customer first_name
-      state.workingOrder.customer.first_name = action.payload;
+      if (state.workingOrder.customer) {
+        state.workingOrder.customer.first_name = action.payload;
+      }
     },
 
     setOrderPhone: (state, action: PayloadAction<string>) => {
-      state.workingOrder.customer.phone_number = action.payload;
+      if (state.workingOrder.customer) {
+        state.workingOrder.customer.phone_number = action.payload;
+      }
     },
 
     clearCustomerLookup: (state) => {
@@ -230,7 +250,9 @@ const salesSlice = createSlice({
   extraReducers: (builder) => {
     builder.addCase(lookupCustomerByPhone.fulfilled, (state, action) => {
       if (action.payload.exists && action.payload.customer) {
-        state.workingOrder.customer = action.payload.customer;
+        state.workingOrder.customer = ensureValidCustomer(
+          action.payload.customer
+        );
       }
     });
   },
@@ -276,7 +298,7 @@ export const selectOrderSummary = createSelector(
     selectTaxAmount,
     selectOrderTotal,
     selectTotalItemCount,
-    (state: RootState) => state.sales.workingOrder.customer.first_name,
+    (state: RootState) => state.sales.workingOrder.customer?.first_name,
   ],
   (subtotal, tax, total, itemCount, customerName) => ({
     subtotal,

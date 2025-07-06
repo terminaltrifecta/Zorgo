@@ -115,19 +115,8 @@ export interface OrderedItem {
   name: string;
   price: number;
   item_id: number;
-  modifications: Modification[];
+  components: ComponentSelection[];
   category_id: number;
-}
-
-/**
- * Legacy Modification interface for backwards compatibility.
- * This is gradually being replaced by ComponentSelection.
- */
-export interface Modification {
-  modification_id: number;
-  modification: string;
-  price: number;
-  category_id?: number;
 }
 
 export interface Order {
@@ -135,7 +124,7 @@ export interface Order {
   items: OrderedItem[];
   time_placed: string;
   time_requested: number;
-  order_status_id: number;
+  order_status: number;
   location_id: number;
   customer: CustomerData;
 }
@@ -186,4 +175,15 @@ export interface Printer {
 export interface PrinterSettings {
   interfaceType: InterfaceType | string;
   identifier: string;
+}
+
+/**
+ * DEPRECATED - kept only for legacy form components that haven't yet migrated.
+ * Will be removed in future cleanup.
+ */
+export interface Modification {
+  modification_id: number;
+  modification: string;
+  price: number;
+  category_id?: number;
 }

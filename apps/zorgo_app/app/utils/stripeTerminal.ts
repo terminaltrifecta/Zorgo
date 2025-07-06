@@ -78,8 +78,8 @@ export async function processPayment(
       locationId: locationId,
       paymentType: "POS",
       franchiseId: franchiseId,
-      name: order.name,
-      phone: order.phone,
+      name: order.customer.first_name || "",
+      phone: order.customer.phone_number || "",
     };
 
     // 1. Create payment intent
