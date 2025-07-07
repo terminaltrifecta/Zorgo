@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { devtools } from 'zustand/middleware';
-import { supabaseStaging as supabase } from '@/lib/supabase';
+import { supabase } from '@/lib/supabase';
 
 // Updated interfaces to match finalized SQL schema
 export interface LocationIngredient {
@@ -9,12 +9,6 @@ export interface LocationIngredient {
   ingredient_id: number
   current_quantity: number // Now proper decimal/number type
   low_threshold: number
-  notes?: string
-  price_per_unit?: number
-  zorgo_ingredient_id?: number
-  name?: string
-  is_processed?: boolean
-  category?: string | null
 }
 
 export interface LocationComponent {
@@ -378,35 +372,6 @@ export interface InventoryManagementState {
   // RPC state
   isCallingRpc: boolean;
   rpcError: string | null;
-
-  // New: aggregated combined transactions for UI
-  combinedTransactions: Array<{
-    id: number;
-    ingredient_name: string;
-    type: string;
-    quantity: number;
-    date: string;
-    user?: string;
-  }>;
-
-  // Separate arrays for ingredient and component transactions
-  uiIngredientTransactions: Array<{
-    id: number;
-    ingredient_name: string;
-    type: string;
-    quantity: number;
-    date: string;
-    user?: string;
-  }>;
-
-  uiComponentTransactions: Array<{
-    id: number;
-    component_name: string;
-    type: string;
-    quantity: number;
-    date: string;
-    user?: string;
-  }>;
 }
 
 // Store actions interface
@@ -427,10 +392,6 @@ export interface InventoryManagementActions {
   fetchCategories: () => Promise<void>;
   fetchItemRules: () => Promise<void>;
   fetchItemRuleOptions: () => Promise<void>;
-  fetchZorgoIngredients: () => Promise<void>;
-  fetchIngredients: () => Promise<void>;
-  fetchIngredientConstituents: () => Promise<void>;
-  fetchInventoryTransactions: (locationId: number) => Promise<void>;
   
   // Zorgo Ingredients (read-only from central catalog)
   getZorgoIngredients: () => ZorgoIngredient[];
@@ -467,7 +428,6 @@ export interface InventoryManagementActions {
   createItem: (locationId: number, payload: Partial<Item>) => Promise<Item>;
   updateItem: (itemId: number, payload: Partial<Item>) => Promise<void>;
   deleteItem: (itemId: number) => Promise<void>;
-  removeItem: (itemId: number) => void;
   
   // Categories CRUD
   createCategory: (franchiseId: number, name: string) => Promise<Category>;
@@ -585,113 +545,6 @@ export interface InventoryManagementActions {
   
   // Linking & Container Management
   assignComponentToContainer: (componentId: number, containerId: number, netGrams: number, servingsPerContainer: number) => Promise<void>;
-
-  // COMPREHENSIVE CRUD OPERATIONS FOR INVENTORY MANAGEMENT
-
-  // === INGREDIENT MANAGEMENT ===
-  
-  // Create new ingredient (links to zorgo_ingredients)
-  createIngredientFromZorgo: (franchiseId: number, zorgoIngredientId: number, isProcessed?: boolean) => Promise<Ingredient>;
-
-  // Initialize ingredient stock for a location
-  initializeIngredientStock: (locationId: number, ingredientId: number, initialQuantity?: number, lowThreshold?: number) => Promise<LocationIngredient>;
-
-  // === COMPONENT MANAGEMENT ===
-  
-  // Create new component
-  createComponentComplete: (payload: {
-    franchise_id: number;
-    name: string;
-    component_type_id: number;
-    serving_weight: number;
-    in_container: boolean;
-    ingredients: Array<{
-      ingredient_id: number;
-      grams_per_serving: number;
-    }>;
-  }) => Promise<Component>;
-
-  // Initialize component stock for a location
-  initializeComponentStock: (locationId: number, componentId: number, initialQuantity?: number, lowThreshold?: number) => Promise<LocationComponent>;
-
-  // === SUPPLIER MANAGEMENT ===
-  
-  // Create supplier with full validation
-  createSupplierComplete: (payload: {
-    location_id: number;
-    name: string;
-    email?: string;
-    phone_number?: string;
-    location: string;
-    categories: string[];
-  }) => Promise<Supplier>;
-
-  // === TRANSACTION MANAGEMENT ===
-  
-  // Receive stock from supplier (updates inventory and creates transaction)
-  receiveStockComplete: (payload: {
-    locationId: number;
-    ingredientId: number;
-    quantityGrams: number;
-    cost: number;
-    supplier?: string;
-    notes?: string;
-  }) => Promise<InventoryTransaction>;
-
-  // Log waste (reduces inventory and creates transaction)
-  logWasteComplete: (payload: {
-    locationId: number;
-    ingredientId: number;
-    quantityGrams: number;
-    reason: string;
-    notes?: string;
-  }) => Promise<InventoryTransaction>;
-
-  // Prep component (reduces ingredient stock, increases component stock)
-  prepComponentComplete: (payload: {
-    locationId: number;
-    componentId: number;
-    servings: number;
-    notes?: string;
-  }) => Promise<ComponentTransaction>;
-
-  // === HELPER FUNCTIONS ===
-  
-  // Get location ingredient ID
-  getLocationIngredientId: (locationId: number, ingredientId: number) => Promise<number>;
-
-  // Get location component ID
-  getLocationComponentId: (locationId: number, componentId: number) => Promise<number>;
-
-  // === FETCH FUNCTIONS ===
-  
-  // Fetch component ingredients
-  fetchComponentIngredients: () => Promise<void>;
-
-  // === SUPPLIER ORDER MANAGEMENT ===
-  
-  // Create supplier order with items
-  createSupplierOrderComplete: (payload: {
-    locationId: number;
-    supplierId: number;
-    items: Array<{
-      ingredientId: number;
-      gramsPerPackage: number;
-      pricePerPackage: number;
-      quantity: number;
-    }>;
-  }) => Promise<SupplierOrder>;
-
-  // === CONTAINER MANAGEMENT ===
-  
-  // Create container with proper validation
-  createContainerComplete: (payload: {
-    location_id: number;
-    name: string;
-    weight_grams: number;
-    container_type_id: number;
-    notes?: string;
-  }) => Promise<Container>;
 }
 
 // Helper to convert array to record
@@ -735,11 +588,6 @@ export const useInventoryManagementStore = create<InventoryManagementState & Inv
       error: null,
       isCallingRpc: false,
       rpcError: null,
-      combinedTransactions: [],
-      
-      // Separate arrays for ingredient and component transactions
-      uiIngredientTransactions: [],
-      uiComponentTransactions: [],
 
       // Initialization
       init: async (franchiseId: number, locationId?: number) => {
@@ -775,8 +623,7 @@ export const useInventoryManagementStore = create<InventoryManagementState & Inv
             supabase.from('suppliers').select('*'),
             supabase.from('containers').select('*'),
             supabase.from('locations').select('*'),
-            supabase.from('location_ingredients').select('*')
-            .eq('location_id', locationId),
+            supabase.from('location_ingredients').select('*, ingredient:ingredients(*, zorgo_ingredient:zorgo_ingredients(*))'),
             supabase.from('location_components').select('*, component:components(*, component_type:component_types(*))'),
             supabase.from('component_ingredients').select('*, ingredient:ingredients(*), component:components(*)'),
             supabase.from('component_containers').select('*, component:components(*), container:containers(*)'),
@@ -1065,46 +912,22 @@ export const useInventoryManagementStore = create<InventoryManagementState & Inv
       deleteBaseItem: async (itemId: number) => {
         set({ loading: true });
         try {
-          // First, delete all items that reference this base_item
-          // This is necessary because base_item_id is NOT NULL but constraint is ON DELETE SET NULL
-          const { error: itemsError } = await supabase
-            .schema('staging')
-            .from('items')
-            .delete()
-            .eq('base_item_id', itemId);
-
-          if (itemsError) throw itemsError;
-
-          // Now delete the base_item itself
-          const { error: baseItemError } = await supabase
-            .schema('staging')
+          const { error } = await supabase
             .from('base_items')
             .delete()
             .eq('base_item_id', itemId);
 
-          if (baseItemError) throw baseItemError;
+          if (error) throw error;
 
           set(state => {
-            // Remove base item from state
-            const { [itemId]: deletedBaseItem, ...restBaseItems } = state.baseItems;
-            
-            // Remove associated items from state  
-            const filteredItems = Object.fromEntries(
-              Object.entries(state.items).filter(([_, item]) => item.base_item_id !== itemId)
-            );
-            
-            return { 
-              baseItems: restBaseItems, 
-              items: filteredItems,
-              loading: false 
-            };
+            const { [itemId]: deleted, ...rest } = state.baseItems;
+            return { baseItems: rest, loading: false };
           });
         } catch (error) {
           set({ 
             error: error instanceof Error ? error.message : 'Failed to delete base item',
             loading: false 
           });
-          throw error; // Re-throw to allow component error handling
         }
       },
 
@@ -1187,15 +1010,6 @@ export const useInventoryManagementStore = create<InventoryManagementState & Inv
           set({ error: error.message, loading: false });
           throw error;
         }
-      },
-
-      // Optimistic removal for immediate UI updates
-      removeItem: (itemId: number) => {
-        set(state => {
-          const newItems = { ...state.items };
-          delete newItems[itemId];
-          return { items: newItems };
-        });
       },
 
       // Categories CRUD
@@ -1457,21 +1271,23 @@ export const useInventoryManagementStore = create<InventoryManagementState & Inv
       updateIngredientStock: async (locationId: number, ingredientId: number, currentQuantity: number, lowThreshold: number) => {
         set({ loading: true });
         try {
-          const { error } = await supabase
+          const { data, error } = await supabase
             .from('location_ingredients')
             .upsert({
               location_id: locationId,
               ingredient_id: ingredientId,
               current_quantity: currentQuantity,
               low_threshold: lowThreshold,
-            });
+            })
+            .select('*, ingredient:ingredients(*, zorgo_ingredient:zorgo_ingredients(*))')
+            .single();
 
           if (error) throw error;
 
-          // Refresh from server to sync state without deep joins
-          await get().fetchLocationIngredients(locationId);
-
-          set({ loading: false });
+          set(state => ({
+            locationIngredients: { ...state.locationIngredients, [data.location_ingredient_id]: data },
+            loading: false,
+          }));
         } catch (error) {
           set({ 
             error: error instanceof Error ? error.message : 'Failed to update ingredient stock',
@@ -1484,7 +1300,6 @@ export const useInventoryManagementStore = create<InventoryManagementState & Inv
         set({ loading: true });
         try {
           const { data, error } = await supabase
-            
             .from('location_components')
             .upsert({
               location_id: locationId,
@@ -2050,56 +1865,24 @@ export const useInventoryManagementStore = create<InventoryManagementState & Inv
 
       // Analytics and derived data
       getInventoryAnalytics: (locationId: number) => {
-        const lis = Object.values(get().locationIngredients).filter(li => li.location_id === locationId);
-        let totalValue = 0;
-        let lowStockCount = 0;
-        let outOfStockCount = 0;
-        lis.forEach(li => {
-          const qty = Number(li.current_quantity) || 0;
-          const price = Number(li.price_per_unit) || 0;
-          totalValue += qty * price;
-          if (qty === 0) outOfStockCount += 1;
-          else if (qty <= (li.low_threshold || 0)) lowStockCount += 1;
-        });
-        const totalItems = lis.length;
-        return { totalValue, lowStockCount, outOfStockCount, totalItems };
+        const totalValue = 0;
+        const lowStockCount = 0;
+        const outOfStockCount = 0;
+        const totalItems = 0;
+
+        return {
+          totalValue,
+          lowStockCount,
+          outOfStockCount,
+          totalItems,
+        };
       },
 
       getCostBreakdown: (locationId: number) => {
-        const costs: Record<string, number> = {};
-        const receiveTxs = (get().combinedTransactions ?? []).filter(tx => tx.type === 'RECEIVE');
-        
-        // For now, provide sample data or estimate costs based on location ingredients
-        const locationIngredients = get().locationIngredients || {};
-        const ingredients = get().ingredients || {};
-        const zorgoIngredients = get().zorgoIngredients || {};
-        
-        // If we have no receive transactions, generate sample data based on current inventory
-        if (receiveTxs.length === 0) {
-          Object.values(locationIngredients).forEach(li => {
-            const ingredient = ingredients[li.ingredient_id];
-            const zorgoIngredient = ingredient ? zorgoIngredients[ingredient.zorgo_ingredient_id] : null;
-            if (zorgoIngredient) {
-              // Estimate cost based on current quantity and a rough price per gram
-              const estimatedPricePerGram = li.is_processed ? 0.05 : 0.02; // $0.05 for processed, $0.02 for raw
-              const estimatedCost = (li.current_quantity || 0) * estimatedPricePerGram;
-              costs[zorgoIngredient.name] = estimatedCost;
-            }
-          });
-        } else {
-          receiveTxs.forEach(tx => {
-            // For actual transactions, use a reasonable price estimate
-            const pricePerGram = 0.03; // $0.03 per gram average
-            costs[tx.ingredient_name] = (costs[tx.ingredient_name] || 0) + (Math.abs(tx.quantity) * pricePerGram);
-          });
-        }
-        
-        const total = Object.values(costs).reduce((s, v) => s + v, 0) || 1;
-        return Object.entries(costs).map(([ingredient, cost]) => ({ ingredient, cost, percentage: (cost / total) * 100 }));
+        return [];
       },
 
       getSupplierPerformance: (locationId: number) => {
-        // Placeholder until supplier spend implemented
         return [];
       },
 
@@ -2107,57 +1890,19 @@ export const useInventoryManagementStore = create<InventoryManagementState & Inv
       fetchLocationIngredients: async (locationId: number) => {
         set({ loading: true });
         try {
-          // 1) Raw stock rows
-          const { data: liData, error: liErr } = await supabase
+          // Use simple query without complex joins to avoid 400 errors
+          const { data, error } = await supabase
             .from('location_ingredients')
             .select('*')
             .eq('location_id', locationId);
 
-          if (liErr) throw liErr;
+          if (error) throw error;
 
-          if (!liData || liData.length === 0) {
-            set({ locationIngredients: {}, loading: false });
-            return;
-          }
-
-          // 2) Fetch ingredient metadata in bulk
-          const ingredientIds = liData.map((row: any) => row.ingredient_id);
-
-          const { data: ingData, error: ingErr } = await supabase
-            .from('ingredients')
-            .select('id, is_processed, zorgo_ingredient_id, zorgo_ingredient:zorgo_ingredients(name)')
-            .in('id', ingredientIds);
-
-          if (ingErr) throw ingErr;
-
-          const ingDict = Object.fromEntries((ingData || []).map((ing: any) => [ing.id, ing]));
-
-          // Only keep ingredients that belong to the current franchise (i.e. those that have corresponding metadata
-          // in the `ingredients` table). Any rows without metadata are part of the global Zorgo catalogue and should
-          // be excluded from the restaurant's inventory view.
-          const normalised = liData
-            .filter((row: any) => ingDict[row.ingredient_id])
-            .map((row: any) => {
-              const ing = ingDict[row.ingredient_id];
-              return {
-                location_ingredient_id: row.location_ingredient_id,
-                location_id: row.location_id,
-                ingredient_id: row.ingredient_id,
-                current_quantity: Number(row.current_quantity) || 0,
-                low_threshold: Number(row.low_threshold) || 0,
-                zorgo_ingredient_id: ing.zorgo_ingredient_id,
-                name: ing.zorgo_ingredient?.name ?? 'Unknown Ingredient',
-                is_processed: ing.is_processed ?? false,
-                category: null,
-              };
-            });
-
-          set({
-            locationIngredients: toRecord(normalised, 'location_ingredient_id'),
+          set(state => ({
+            locationIngredients: { ...state.locationIngredients, ...toRecord(data || [], 'location_ingredient_id') },
             loading: false,
-          });
+          }));
         } catch (error) {
-          console.error('Failed to fetch location ingredients:', error);
           set({ 
             error: error instanceof Error ? error.message : 'Failed to fetch location ingredients',
             loading: false 
@@ -2166,94 +1911,32 @@ export const useInventoryManagementStore = create<InventoryManagementState & Inv
       },
 
       fetchLocationComponents: async (locationId: number) => {
-        set({ loading: true })
+        set({ loading: true });
         try {
-          // 1. Fetch location_components with joined component + type data
-          const { data: lcData, error: lcErr } = await supabase
-            
+          // Use simple query without complex joins to avoid 400 errors
+          const { data, error } = await supabase
             .from('location_components')
-            .select(`*, component:components(*, component_type:component_types(id,type_name))`)
-            .eq('location_id', locationId)
+            .select('*')
+            .eq('location_id', locationId);
 
-          if (lcErr) throw lcErr
+          if (error) throw error;
 
-          // Separate dictionaries we will enrich state with
-          const compDict: Record<number, any> = {}
-          const typeDict: Record<number, any> = {}
-
-          // Normalise location_components structure (store original fields)
-          const normalisedLC = (lcData || []).map((row: any) => {
-            if (row.component) {
-              compDict[row.component.id] = {
-                ...row.component,
-              }
-              if (row.component.component_type) {
-                typeDict[row.component.component_type.id] = {
-                  id: row.component.component_type.id,
-                  name: row.component.component_type.type_name,
-                }
-              }
-            }
-
-            return {
-              location_component_id: row.location_component_id,
-              location_id: row.location_id,
-              component_id: row.component_id,
-              current_quantity: row.current_quantity_grams ?? 0,
-              low_threshold: row.low_threshold,
-            }
-          })
-
-          // 2. Fetch component_ingredients & component_containers for these components so UI can show ingredients & container info
-          const compIds = Object.keys(compDict).map((id) => Number(id))
-          if (compIds.length > 0) {
-            const { data: ciData, error: ciErr } = await supabase
-              
-              .from('component_ingredients')
-              .select('*')
-              .in('component_id', compIds)
-
-            if (ciErr) throw ciErr
-
-            set((state) => ({
-              componentIngredients: [...ciData, ...(state.componentIngredients ?? [])],
-            }))
-
-            // containers
-            const { data: ccData, error: ccErr } = await supabase
-              
-              .from('component_containers')
-              .select('*')
-              .in('component_id', compIds)
-
-            if (ccErr) throw ccErr
-
-            set((state) => ({
-              componentContainers: [...ccData, ...(state.componentContainers ?? [])],
-            }))
-          }
-
-          // 3. Persist to state (note: current_quantity_grams mapped)
-          set((state) => ({
-            locationComponents: toRecord(normalisedLC, 'location_component_id'),
-            components: { ...state.components, ...compDict },
-            componentTypes: { ...state.componentTypes, ...typeDict },
+          set(state => ({
+            locationComponents: { ...state.locationComponents, ...toRecord(data || [], 'location_component_id') },
             loading: false,
-          }))
+          }));
         } catch (error) {
-          set({
+          set({ 
             error: error instanceof Error ? error.message : 'Failed to fetch location components',
-            loading: false,
-          })
+            loading: false 
+          });
         }
       },
 
       fetchSuppliers: async () => {
         set({ loading: true });
         try {
-          // Query the staging schema explicitly so we fetch data from staging.suppliers
           const { data, error } = await supabase
-            
             .from('suppliers')
             .select('*');
 
@@ -2325,7 +2008,6 @@ export const useInventoryManagementStore = create<InventoryManagementState & Inv
         set({ loading: true });
         try {
           const { data, error } = await supabase
-            .schema('staging')
             .from('base_items')
             .select('*, category:categories(*)');
 
@@ -2347,9 +2029,8 @@ export const useInventoryManagementStore = create<InventoryManagementState & Inv
         set({ loading: true });
         try {
           const { data, error } = await supabase
-            .schema('staging')
             .from('items')
-            .select('*, base_item:base_items(*, category:categories(*))');
+            .select('*, base_item:base_items(*)');
 
           if (error) throw error;
 
@@ -2369,7 +2050,6 @@ export const useInventoryManagementStore = create<InventoryManagementState & Inv
         set({ loading: true });
         try {
           const { data, error } = await supabase
-            .schema('staging')
             .from('categories')
             .select('*');
 
@@ -2391,7 +2071,6 @@ export const useInventoryManagementStore = create<InventoryManagementState & Inv
         set({ loading: true });
         try {
           const { data, error } = await supabase
-            .schema('staging')
             .from('item_rules')
             .select('*');
 
@@ -2413,7 +2092,6 @@ export const useInventoryManagementStore = create<InventoryManagementState & Inv
         set({ loading: true });
         try {
           const { data, error } = await supabase
-            .schema('staging')
             .from('item_rule_options')
             .select('*');
 
@@ -2427,32 +2105,6 @@ export const useInventoryManagementStore = create<InventoryManagementState & Inv
           set({ 
             error: error instanceof Error ? error.message : 'Failed to fetch item rule options',
             loading: false 
-          });
-        }
-      },
-
-      fetchZorgoIngredients: async () => {
-        set({ loading: true });
-        try {
-          // Fetch the entire catalog with all descriptive columns. We request an extremely
-          // high upper range to bypass PostgREST's default 1 000-row window. Adjust if the
-          // catalogue ever exceeds this number.
-          const { data, error } = await supabase
-            .schema('staging')
-            .from('zorgo_ingredients')
-            .select('*')
-            .range(0, 99999);
-
-          if (error) throw error;
-
-          set(state => ({
-            zorgoIngredients: { ...state.zorgoIngredients, ...toRecord(data || [], 'id') },
-            loading: false,
-          }));
-        } catch (error) {
-          set({
-            error: error instanceof Error ? error.message : 'Failed to fetch zorgo ingredients',
-            loading: false,
           });
         }
       },
@@ -2689,830 +2341,6 @@ export const useInventoryManagementStore = create<InventoryManagementState & Inv
           throw err;
         } finally {
           set({ isCallingRpc: false });
-        }
-      },
-
-      // Fetch all ingredients (staging.ingredients) for cross-reference / processed mapping
-      fetchIngredients: async () => {
-        set({ loading: true })
-        try {
-          const { data, error } = await supabase
-            .from('ingredients')
-            .select('*')
-
-          if (error) throw error
-
-          set(state => ({
-            ingredients: { ...state.ingredients, ...toRecord(data || [], 'id') },
-            loading: false,
-          }))
-        } catch (err) {
-          set({ error: err instanceof Error ? err.message : 'Failed to fetch ingredients', loading: false })
-        }
-      },
-
-      fetchIngredientConstituents: async () => {
-        set({ loading: true })
-        try {
-          const { data, error } = await supabase
-            
-            .from('ingredient_constituents')
-            .select('*')
-
-          if (error) throw error
-          // simply store in componentIngredients for now
-          set({ componentIngredients: data || [], loading: false })
-        } catch (err) {
-          set({ error: err instanceof Error ? err.message : 'Failed to fetch ingredient constituents', loading: false })
-        }
-      },
-
-      fetchInventoryTransactions: async (locationId: number) => {
-        console.log('Store: fetchInventoryTransactions started for location:', locationId)
-        set({ loading: true });
-        try {
-          // 1) Fetch ingredient transactions
-          // Get location_ingredients ids for this location
-          console.log('Store: Fetching location_ingredients for location:', locationId)
-          const { data: liIds, error: liErr } = await supabase
-            .schema('staging')
-            .from('location_ingredients')
-            .select('location_ingredient_id, ingredient_id')
-            .eq('location_id', locationId);
-
-          if (liErr) {
-            console.error('Store: Error fetching location_ingredients:', liErr)
-            throw liErr;
-          }
-          console.log('Store: Found location_ingredients:', liIds?.length || 0)
-
-          let ingredientTransactions: any[] = [];
-          if (liIds && liIds.length > 0) {
-            const idList = liIds.map((row: any) => row.location_ingredient_id);
-            console.log('Store: Fetching inventory_transactions for ids:', idList.length)
-
-            // Fetch inventory transactions
-            const { data: txData, error: txErr } = await supabase
-              .schema('staging')
-              .from('inventory_transactions')
-              .select('*')
-              .in('location_ingredient_id', idList)
-              .order('created_at', { ascending: false });
-
-            if (txErr) {
-              console.error('Store: Error fetching inventory_transactions:', txErr)
-              throw txErr;
-            }
-            console.log('Store: Found inventory_transactions:', txData?.length || 0)
-
-            // Map ingredient names via direct zorgo lookup
-            const zorgoIngredientIdSet = new Set<number>();
-            liIds.forEach((row: any) => zorgoIngredientIdSet.add(row.ingredient_id));
-            console.log('Store: Fetching zorgo_ingredients for ids:', zorgoIngredientIdSet.size)
-
-            const { data: zorgoData, error: zorgoErr } = await supabase
-              .schema('staging')
-              .from('zorgo_ingredients')
-              .select('id, name')
-              .in('id', Array.from(zorgoIngredientIdSet));
-
-            if (zorgoErr) {
-              console.error('Store: Error fetching zorgo_ingredients:', zorgoErr)
-              throw zorgoErr;
-            }
-            console.log('Store: Found zorgo_ingredients:', zorgoData?.length || 0)
-
-            const zorgoDict = Object.fromEntries((zorgoData || []).map((zi: any) => [zi.id, zi.name ?? 'Unknown']));
-
-            const liIdToIngredientName: Record<number, string> = {};
-            liIds.forEach((row: any) => {
-              liIdToIngredientName[row.location_ingredient_id] = zorgoDict[row.ingredient_id] || 'Unknown';
-            });
-
-            // Updated transaction type mappings based on TRANSACTION_TYPES_REFERENCE.md
-            const typeNames: Record<number, string> = {
-              1: 'INITIAL_STOCK',
-              2: 'SALE',
-              3: 'RECEIVE',
-              4: 'PREPARATION',
-              5: 'WASTE',
-              6: 'ADJUSTMENT',
-              8: 'DEPLETION',
-            };
-
-            ingredientTransactions = (txData || []).map((tx: any) => ({
-              id: tx.id,
-              ingredient_name: liIdToIngredientName[tx.location_ingredient_id] || 'Unknown',
-              type: typeNames[tx.transaction_type_id] || 'UNKNOWN',
-              quantity: tx.quantity_grams_change,
-              date: tx.created_at,
-              user: 'System', // placeholder - can be enhanced later
-            }));
-            console.log('Store: Processed ingredient transactions:', ingredientTransactions.length)
-          }
-
-          // 2) Fetch component transactions
-          // Get location_components ids for this location
-          console.log('Store: Fetching location_components for location:', locationId)
-          const { data: lcIds, error: lcErr } = await supabase
-            .schema('staging')
-            .from('location_components')
-            .select('location_component_id, component_id')
-            .eq('location_id', locationId);
-
-          if (lcErr) {
-            console.error('Store: Error fetching location_components:', lcErr)
-            throw lcErr;
-          }
-          console.log('Store: Found location_components:', lcIds?.length || 0)
-
-          let componentTransactions: any[] = [];
-          if (lcIds && lcIds.length > 0) {
-            const componentIdList = lcIds.map((row: any) => row.location_component_id);
-            console.log('Store: Fetching component_transactions for ids:', componentIdList.length)
-
-            // Fetch component transactions
-            const { data: ctxData, error: ctxErr } = await supabase
-              .schema('staging')
-              .from('component_transactions')
-              .select('*')
-              .in('location_component_id', componentIdList)
-              .order('created_at', { ascending: false });
-
-            if (ctxErr) {
-              console.error('Store: Error fetching component_transactions:', ctxErr)
-              throw ctxErr;
-            }
-            console.log('Store: Found component_transactions:', ctxData?.length || 0)
-
-            // Map component names
-            const componentIdSet = new Set<number>();
-            lcIds.forEach((row: any) => componentIdSet.add(row.component_id));
-            console.log('Store: Fetching components for ids:', componentIdSet.size)
-
-            const { data: componentData, error: componentErr } = await supabase
-              .schema('staging')
-              .from('components')
-              .select('id, name')
-              .in('id', Array.from(componentIdSet));
-
-            if (componentErr) {
-              console.error('Store: Error fetching components:', componentErr)
-              throw componentErr;
-            }
-            console.log('Store: Found components:', componentData?.length || 0)
-
-            const componentDict = Object.fromEntries((componentData || []).map((c: any) => [c.id, c.name ?? 'Unknown']));
-
-            const lcIdToComponentName: Record<number, string> = {};
-            lcIds.forEach((row: any) => {
-              lcIdToComponentName[row.location_component_id] = componentDict[row.component_id] || 'Unknown';
-            });
-
-            componentTransactions = (ctxData || []).map((tx: any) => ({
-              id: tx.id,
-              component_name: lcIdToComponentName[tx.location_component_id] || 'Unknown',
-              type: 'PREPARATION', // Component transactions are always preparation
-              quantity: tx.quantity_servings_changed,
-              date: tx.created_at,
-              user: 'System', // placeholder - can be enhanced later
-            }));
-            console.log('Store: Processed component transactions:', componentTransactions.length)
-          }
-
-          // 3) Combine for legacy UI
-          const combined = [...ingredientTransactions, ...componentTransactions].sort((a, b) => 
-            new Date(b.date).getTime() - new Date(a.date).getTime()
-          );
-          console.log('Store: Combined transactions:', combined.length)
-
-          console.log('Store: Setting transaction data in store')
-          set({ 
-            combinedTransactions: combined,
-            uiIngredientTransactions: ingredientTransactions,
-            uiComponentTransactions: componentTransactions,
-            loading: false 
-          });
-          console.log('Store: fetchInventoryTransactions completed successfully')
-        } catch (error) {
-          console.error('Store: fetchInventoryTransactions error:', error);
-          set({ error: 'Failed to fetch transactions', loading: false });
-        }
-      },
-
-      // COMPREHENSIVE CRUD OPERATIONS FOR INVENTORY MANAGEMENT
-
-      // === INGREDIENT MANAGEMENT ===
-      
-      // Create new ingredient (links to zorgo_ingredients)
-      createIngredientFromZorgo: async (franchiseId: number, zorgoIngredientId: number, isProcessed: boolean = false) => {
-        set({ isCallingRpc: true, rpcError: null });
-        try {
-          const { data, error } = await supabase
-            
-            .from('ingredients')
-            .insert({
-              franchise_id: franchiseId,
-              zorgo_ingredient_id: zorgoIngredientId,
-              is_processed: isProcessed,
-            })
-            .select('*, zorgo_ingredient:zorgo_ingredients(*)')
-            .single();
-
-          if (error) throw error;
-
-          set(state => ({
-            ingredients: { ...state.ingredients, [data.id]: data },
-            isCallingRpc: false,
-          }));
-
-          return data;
-        } catch (error) {
-          const message = error instanceof Error ? error.message : 'Failed to create ingredient';
-          set({ rpcError: message, isCallingRpc: false });
-          throw error;
-        }
-      },
-
-      // Initialize ingredient stock for a location
-      initializeIngredientStock: async (locationId: number, ingredientId: number, initialQuantity: number = 0, lowThreshold: number = 1000) => {
-        set({ isCallingRpc: true, rpcError: null });
-        try {
-          const { data, error } = await supabase
-            
-            .from('location_ingredients')
-            .insert({
-              location_id: locationId,
-              ingredient_id: ingredientId,
-              current_quantity: initialQuantity,
-              low_threshold: lowThreshold,
-            })
-            .select()
-            .single();
-
-          if (error) throw error;
-
-          // Refresh location ingredients to get the new data with joined info
-          await get().fetchLocationIngredients(locationId);
-
-          set({ isCallingRpc: false });
-          return data;
-        } catch (error) {
-          const message = error instanceof Error ? error.message : 'Failed to initialize ingredient stock';
-          set({ rpcError: message, isCallingRpc: false });
-          throw error;
-        }
-      },
-
-      // === COMPONENT MANAGEMENT ===
-      
-      // Create new component
-      createComponentComplete: async (payload: {
-        franchise_id: number;
-        name: string;
-        component_type_id: number;
-        serving_weight: number;
-        in_container: boolean;
-        ingredients: Array<{
-          ingredient_id: number;
-          grams_per_serving: number;
-        }>;
-      }) => {
-        set({ isCallingRpc: true, rpcError: null });
-        try {
-          // 1. Create the component
-          const { data: component, error: componentError } = await supabase
-            
-            .from('components')
-            .insert({
-              franchise_id: payload.franchise_id,
-              name: payload.name,
-              component_type_id: payload.component_type_id,
-              serving_weight: payload.serving_weight,
-              in_container: payload.in_container,
-            })
-            .select('*, component_type:component_types(*)')
-            .single();
-
-          if (componentError) throw componentError;
-
-          // 2. Add component ingredients
-          if (payload.ingredients.length > 0) {
-            const { error: ingredientsError } = await supabase
-              
-              .from('component_ingredients')
-              .insert(
-                payload.ingredients.map(ing => ({
-                  component_id: component.id,
-                  ingredient_id: ing.ingredient_id,
-                  grams_per_serving: ing.grams_per_serving,
-                }))
-              );
-
-            if (ingredientsError) throw ingredientsError;
-          }
-
-          // 3. Update state
-          set(state => ({
-            components: { ...state.components, [component.id]: component },
-            isCallingRpc: false,
-          }));
-
-          // 4. Refresh component ingredients
-          await get().fetchComponentIngredients();
-
-          return component;
-        } catch (error) {
-          const message = error instanceof Error ? error.message : 'Failed to create component';
-          set({ rpcError: message, isCallingRpc: false });
-          throw error;
-        }
-      },
-
-      // Initialize component stock for a location
-      initializeComponentStock: async (locationId: number, componentId: number, initialQuantity: number = 0, lowThreshold: number = 5) => {
-        set({ isCallingRpc: true, rpcError: null });
-        try {
-          const { data, error } = await supabase
-            .from('location_components')
-            .insert({
-              location_id: locationId,
-              component_id: componentId,
-              current_quantity_grams: initialQuantity, // assuming grams for components
-              low_threshold: lowThreshold,
-            })
-            .select()
-            .single();
-
-          if (error) throw error;
-
-          await get().fetchLocationComponents(locationId);
-
-          set({ isCallingRpc: false });
-          return data;
-        } catch (error) {
-          const message = error instanceof Error ? error.message : 'Failed to initialize component stock';
-          set({ rpcError: message, isCallingRpc: false });
-          throw error;
-        }
-      },
-
-      // === SUPPLIER MANAGEMENT ===
-      
-      // Create supplier with full validation
-      createSupplierComplete: async (payload: {
-        location_id: number;
-        name: string;
-        email?: string;
-        phone_number?: string;
-        location: string;
-        categories: string[];
-      }) => {
-        set({ isCallingRpc: true, rpcError: null });
-        try {
-          const { data, error } = await supabase
-            
-            .from('suppliers')
-            .insert({
-              location_id: payload.location_id,
-              name: payload.name,
-              email: payload.email,
-              phone_number: payload.phone_number,
-              location: payload.location,
-              categories: payload.categories,
-            })
-            .select()
-            .single();
-
-          if (error) throw error;
-
-          await get().fetchSuppliers();
-
-          set({ isCallingRpc: false });
-          return data;
-        } catch (error) {
-          const message = error instanceof Error ? error.message : 'Failed to create supplier';
-          set({ rpcError: message, isCallingRpc: false });
-          throw error;
-        }
-      },
-
-      // === TRANSACTION MANAGEMENT ===
-      
-      // Receive stock from supplier (updates inventory and creates transaction)
-      receiveStockComplete: async (payload: {
-        locationId: number;
-        ingredientId: number;
-        quantityGrams: number;
-        cost: number;
-        supplier?: string;
-        notes?: string;
-      }) => {
-        set({ isCallingRpc: true, rpcError: null });
-        try {
-          // 1. Update ingredient stock
-          const { data: currentStock, error: fetchError } = await supabase
-            
-            .from('location_ingredients')
-            .select('current_quantity')
-            .eq('location_id', payload.locationId)
-            .eq('ingredient_id', payload.ingredientId)
-            .single();
-
-          if (fetchError) throw fetchError;
-
-          const currentQty = Number(currentStock?.current_quantity ?? 0);
-          const newQuantity = currentQty + payload.quantityGrams;
-
-          const { error: updateError } = await supabase
-            
-            .from('location_ingredients')
-            .update({
-              current_quantity: newQuantity,
-            })
-            .eq('location_id', payload.locationId)
-            .eq('ingredient_id', payload.ingredientId);
-
-          if (updateError) throw updateError;
-
-                     // 2. Create inventory transaction
-           const { data: transaction, error: transactionError } = await supabase
-             
-             .from('inventory_transactions')
-             .insert({
-               location_ingredient_id: await get().getLocationIngredientId(payload.locationId, payload.ingredientId),
-               quantity_grams_change: payload.quantityGrams,
-               transaction_type_id: 3, // Stock Received
-               notes: `Stock received${payload.supplier ? ` from ${payload.supplier}` : ''}${payload.notes ? ` - ${payload.notes}` : ''}`,
-             })
-             .select()
-             .single();
-
-          if (transactionError) throw transactionError;
-
-          // 3. Refresh data
-          await get().fetchLocationIngredients(payload.locationId);
-
-          set({ isCallingRpc: false });
-          return transaction;
-        } catch (error) {
-          const message = error instanceof Error ? error.message : 'Failed to receive stock';
-          set({ rpcError: message, isCallingRpc: false });
-          throw error;
-        }
-      },
-
-      // Log waste (reduces inventory and creates transaction)
-      logWasteComplete: async (payload: {
-        locationId: number;
-        ingredientId: number;
-        quantityGrams: number;
-        reason: string;
-        notes?: string;
-      }) => {
-        set({ isCallingRpc: true, rpcError: null });
-        try {
-          // 1. Update ingredient stock
-          const { data: currentStock, error: fetchError } = await supabase
-            
-            .from('location_ingredients')
-            .select('current_quantity')
-            .eq('location_id', payload.locationId)
-            .eq('ingredient_id', payload.ingredientId)
-            .single();
-
-          if (fetchError) throw fetchError;
-
-          const currentQtyWaste = Number(currentStock?.current_quantity ?? 0);
-          const newQuantity = Math.max(0, currentQtyWaste - payload.quantityGrams);
-
-          const { error: updateError } = await supabase
-            
-            .from('location_ingredients')
-            .update({
-              current_quantity: newQuantity,
-            })
-            .eq('location_id', payload.locationId)
-            .eq('ingredient_id', payload.ingredientId);
-
-          if (updateError) throw updateError;
-
-                     // 2. Create inventory transaction
-           const { data: transaction, error: transactionError } = await supabase
-             
-             .from('inventory_transactions')
-             .insert({
-               location_ingredient_id: await get().getLocationIngredientId(payload.locationId, payload.ingredientId),
-               quantity_grams_change: -payload.quantityGrams,
-               transaction_type_id: 5, // Waste
-               notes: `Waste - ${payload.reason}${payload.notes ? ` - ${payload.notes}` : ''}`,
-             })
-             .select()
-             .single();
-
-          if (transactionError) throw transactionError;
-
-          // 3. Refresh data
-          await get().fetchLocationIngredients(payload.locationId);
-
-          set({ isCallingRpc: false });
-          return transaction;
-        } catch (error) {
-          const message = error instanceof Error ? error.message : 'Failed to log waste';
-          set({ rpcError: message, isCallingRpc: false });
-          throw error;
-        }
-      },
-
-      // Prep component (reduces ingredient stock, increases component stock)
-      prepComponentComplete: async (payload: {
-        locationId: number;
-        componentId: number;
-        servings: number;
-        notes?: string;
-      }) => {
-        set({ isCallingRpc: true, rpcError: null });
-        try {
-          // 1. Get component recipe
-          const { data: recipe, error: recipeError } = await supabase
-            
-            .from('component_ingredients')
-            .select('ingredient_id, grams_per_serving')
-            .eq('component_id', payload.componentId);
-
-          if (recipeError) throw recipeError;
-
-          if (!recipe || recipe.length === 0) {
-            throw new Error('No recipe found for this component');
-          }
-
-          // 2. Calculate total ingredient usage
-          const ingredientUsage = recipe.map(r => ({
-            ingredient_id: r.ingredient_id,
-            total_grams: r.grams_per_serving * payload.servings,
-          }));
-
-          // 3. Update ingredient stocks
-          for (const usage of ingredientUsage) {
-            const { data: currentStock, error: fetchError } = await supabase
-              
-              .from('location_ingredients')
-              .select('current_quantity')
-              .eq('location_id', payload.locationId)
-              .eq('ingredient_id', usage.ingredient_id)
-              .single();
-
-            if (fetchError) throw fetchError;
-
-            const newQuantity = Math.max(0, (currentStock?.current_quantity || 0) - usage.total_grams);
-
-            const { error: updateError } = await supabase
-              
-              .from('location_ingredients')
-              .update({
-                current_quantity: newQuantity,
-              })
-              .eq('location_id', payload.locationId)
-              .eq('ingredient_id', usage.ingredient_id);
-
-            if (updateError) throw updateError;
-
-                         // Create ingredient transaction
-             const { error: transactionError } = await supabase
-               
-               .from('inventory_transactions')
-               .insert({
-                 location_ingredient_id: await get().getLocationIngredientId(payload.locationId, usage.ingredient_id),
-                 quantity_grams_change: -usage.total_grams,
-                 transaction_type_id: 4, // Preparation
-                 notes: `Used in prep - ${payload.servings} servings${payload.notes ? ` - ${payload.notes}` : ''}`,
-               });
-
-            if (transactionError) throw transactionError;
-          }
-
-          // 4. Get component serving weight
-          const { data: component, error: componentError } = await supabase
-            
-            .from('components')
-            .select('serving_weight')
-            .eq('id', payload.componentId)
-            .single();
-
-          if (componentError) throw componentError;
-
-          // 5. Update component stock
-          const totalGrams = (component?.serving_weight || 0) * payload.servings;
-          
-          const { data: currentComponentStock, error: fetchComponentError } = await supabase
-            
-            .from('location_components')
-            .select('current_quantity_grams')
-            .eq('location_id', payload.locationId)
-            .eq('component_id', payload.componentId)
-            .single();
-
-          if (fetchComponentError) throw fetchComponentError;
-
-          const currentCompQty = Number(currentComponentStock?.current_quantity_grams ?? 0);
-          const newComponentQuantity = currentCompQty + totalGrams;
-
-          const { error: updateComponentError } = await supabase
-            
-            .from('location_components')
-            .update({
-              current_quantity_grams: newComponentQuantity,
-            })
-            .eq('location_id', payload.locationId)
-            .eq('component_id', payload.componentId);
-
-          if (updateComponentError) throw updateComponentError;
-
-          // 6. Create component transaction
-          const { data: componentTransaction, error: componentTransactionError } = await supabase
-            
-            .from('component_transactions')
-            .insert({
-              location_component_id: await get().getLocationComponentId(payload.locationId, payload.componentId),
-              quantity_servings_changed: payload.servings,
-              notes: `Prepared ${payload.servings} servings${payload.notes ? ` - ${payload.notes}` : ''}`,
-            })
-            .select()
-            .single();
-
-          if (componentTransactionError) throw componentTransactionError;
-
-          // 7. Refresh data
-          await get().fetchLocationIngredients(payload.locationId);
-          await get().fetchLocationComponents(payload.locationId);
-
-          set({ isCallingRpc: false });
-          return componentTransaction;
-        } catch (error) {
-          const message = error instanceof Error ? error.message : 'Failed to prep component';
-          set({ rpcError: message, isCallingRpc: false });
-          throw error;
-        }
-      },
-
-      // === HELPER FUNCTIONS ===
-      
-      // Get location ingredient ID
-      getLocationIngredientId: async (locationId: number, ingredientId: number): Promise<number> => {
-        const { data, error } = await supabase
-          
-          .from('location_ingredients')
-          .select('location_ingredient_id')
-          .eq('location_id', locationId)
-          .eq('ingredient_id', ingredientId)
-          .single();
-
-        if (error) throw error;
-        return data.location_ingredient_id;
-      },
-
-      // Get location component ID
-      getLocationComponentId: async (locationId: number, componentId: number): Promise<number> => {
-        const { data, error } = await supabase
-          
-          .from('location_components')
-          .select('location_component_id')
-          .eq('location_id', locationId)
-          .eq('component_id', componentId)
-          .single();
-
-        if (error) throw error;
-        return data.location_component_id;
-      },
-
-      // === FETCH FUNCTIONS ===
-      
-      // Fetch component ingredients
-      fetchComponentIngredients: async () => {
-        set({ loading: true });
-        try {
-          const { data, error } = await supabase
-            
-            .from('component_ingredients')
-            .select('*, ingredient:ingredients(*, zorgo_ingredient:zorgo_ingredients(*)), component:components(*)');
-
-          if (error) throw error;
-
-          set(state => ({
-            componentIngredients: data || [],
-            loading: false,
-          }));
-        } catch (error) {
-          set({ 
-            error: error instanceof Error ? error.message : 'Failed to fetch component ingredients',
-            loading: false 
-          });
-        }
-      },
-
-      // === SUPPLIER ORDER MANAGEMENT ===
-      
-      // Create supplier order with items
-      createSupplierOrderComplete: async (payload: {
-        locationId: number;
-        supplierId: number;
-        items: Array<{
-          ingredientId: number;
-          gramsPerPackage: number;
-          pricePerPackage: number;
-          quantity: number;
-        }>;
-      }) => {
-        set({ loading: true });
-        try {
-                     // 1. Create the order
-           const { data: order, error: orderError } = await supabase
-             
-             .from('supplier_orders')
-             .insert({
-               location_id: payload.locationId,
-               supplier_id: payload.supplierId,
-               status_id: 1, // Pending (requires supplier_order_statuses setup)
-             })
-             .select()
-             .single();
-
-          if (orderError) throw orderError;
-
-          // 2. Add order items
-          const { error: itemsError } = await supabase
-            
-            .from('supplier_order_items')
-            .insert(
-              payload.items.map(item => ({
-                order_id: order.id,
-                ingredient_id: item.ingredientId,
-                grams_per_package: item.gramsPerPackage,
-                price_per_package: item.pricePerPackage,
-                quantity: item.quantity,
-              }))
-            );
-
-          if (itemsError) throw itemsError;
-
-          // 3. Update state
-          set(state => ({
-            supplierOrders: { ...state.supplierOrders, [order.id]: order },
-            loading: false,
-          }));
-
-          // 4. Refresh supplier orders
-          await get().fetchSupplierOrders(payload.locationId);
-
-          return order;
-        } catch (error) {
-          set({ 
-            error: error instanceof Error ? error.message : 'Failed to create supplier order',
-            loading: false 
-          });
-          throw error;
-        }
-      },
-
-      // === CONTAINER MANAGEMENT ===
-      
-      // Create container with proper validation
-      createContainerComplete: async (payload: {
-        location_id: number;
-        name: string;
-        weight_grams: number;
-        container_type_id: number;
-        notes?: string;
-      }) => {
-        set({ loading: true });
-        try {
-          const { data, error } = await supabase
-            
-            .from('containers')
-            .insert({
-              location_id: payload.location_id,
-              name: payload.name,
-              weight_grams: payload.weight_grams,
-              container_type_id: payload.container_type_id,
-              notes: payload.notes,
-            })
-            .select()
-            .single();
-
-          if (error) throw error;
-
-          set(state => ({
-            containers: { ...state.containers, [data.id]: data },
-            loading: false,
-          }));
-
-          return data;
-        } catch (error) {
-          set({ 
-            error: error instanceof Error ? error.message : 'Failed to create container',
-            loading: false 
-          });
-          throw error;
         }
       },
     }),

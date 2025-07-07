@@ -1,7 +1,6 @@
 import { create } from 'zustand';
 import { devtools } from 'zustand/middleware';
 import { supabase } from '@/lib/supabase';
-import useGlobalDataStore from '@/stores/global-data-store';
 import {
   type InventoryStoreState,
   type IngredientWithStock,
@@ -164,7 +163,7 @@ const useInventoryStore = create<InventoryStoreState & InventoryActions>()(
         setLoading(true);
         try {
           const [
-            locationIngredientsResult,
+            ingredientsResult,
             componentsResult,
             itemsResult,
             suppliersResult,
@@ -174,6 +173,7 @@ const useInventoryStore = create<InventoryStoreState & InventoryActions>()(
             inventoryUnitsResult,
             itemStatusesResult,
             zorgoIngredientsResult,
+            ingredientStockResult,
             componentStockResult,
             ingredientTransactionsResult,
             componentTransactionsResult,
@@ -183,18 +183,18 @@ const useInventoryStore = create<InventoryStoreState & InventoryActions>()(
             supplierOrdersResult,
             supplierStatusesResult,
           ] = await Promise.all([
-            // Fetch location ingredients directly - they reference zorgo_ingredients, not staging.ingredients
-            supabase.schema('staging').from('location_ingredients').select('*').eq('location_id', locationId || 1),
+            supabase.schema('staging').from('ingredients').select('*'),
             supabase.schema('staging').from('components').select('*').eq('franchise_id', franchiseId),
-            supabase.schema('staging').from('items').select('*'),
+            supabase.schema('staging').from('items').select('*').eq('franchise_id', franchiseId),
             supabase.schema('staging').from('suppliers').select('*'),
             supabase.schema('staging').from('containers').select('*'),
-            supabase.schema('staging').from('categories').select('*').eq('franchise_id', franchiseId),
+            supabase.schema('staging').from('categories').select('*'),
             supabase.schema('staging').from('component_types').select('*'),
             supabase.schema('staging').from('inventory_units').select('*'),
             supabase.schema('staging').from('item_statuses').select('*'),
             supabase.schema('staging').from('zorgo_ingredients').select('*'),
-            supabase.schema('staging').from('location_components').select('*'),
+            supabase.schema('staging').from('location_ingredients_stock').select('*'),
+            supabase.schema('staging').from('location_components_stock').select('*'),
             supabase.schema('staging').from('ingredient_transactions').select('*'),
             supabase.schema('staging').from('component_transactions').select('*'),
             supabase.schema('staging').from('component_ingredients').select('*'),
@@ -206,10 +206,10 @@ const useInventoryStore = create<InventoryStoreState & InventoryActions>()(
 
           // Check for errors
           const results = [
-            locationIngredientsResult, componentsResult, itemsResult, suppliersResult,
+            ingredientsResult, componentsResult, itemsResult, suppliersResult,
             containersResult, categoriesResult, componentTypesResult, inventoryUnitsResult,
-            itemStatusesResult, zorgoIngredientsResult, componentStockResult,
-            ingredientTransactionsResult, componentTransactionsResult,
+            itemStatusesResult, zorgoIngredientsResult, ingredientStockResult,
+            componentStockResult, ingredientTransactionsResult, componentTransactionsResult,
             componentIngredientsResult, componentContainersResult, itemComponentsResult,
             supplierOrdersResult, supplierStatusesResult
           ];
@@ -222,32 +222,26 @@ const useInventoryStore = create<InventoryStoreState & InventoryActions>()(
           const filterByLocation = (data: any[], locationField: string) => 
             locationId ? data.filter(item => item[locationField] === locationId) : data;
 
-          // Convert to records with corrected field names and process joined data
-          const zorgoIngredientsMap = toRecord(zorgoIngredientsResult.data || [], 'id');
-          console.log('🔍 Debug - zorgoIngredientsMap sample:', Object.keys(zorgoIngredientsMap).slice(0, 5), Object.values(zorgoIngredientsMap).slice(0, 2));
-          
-          const processedIngredients = (locationIngredientsResult.data || []).map(ing => ({
-            ...ing,
-            id: ing.location_ingredient_id,
-            name: zorgoIngredientsMap[ing.ingredient_id]?.name || 'Unknown'
-          }));
-          console.log('🔍 Debug - processedIngredients sample:', processedIngredients.slice(0, 3));
-          
-          const ingredients = toRecord(processedIngredients, 'id');
-          const components = toRecord(componentsResult.data || [], 'id');
+          // Convert to records
+          const ingredients = toRecord(ingredientsResult.data || [], 'ingredient_id');
+          const components = toRecord(componentsResult.data || [], 'component_id');
           const items = toRecord(itemsResult.data || [], 'item_id');
           const suppliers = toRecord(suppliersResult.data || [], 'supplier_id');
           const containers = toRecord(containersResult.data || [], 'container_id');
           const categories = toRecord(categoriesResult.data || [], 'category_id');
-          const componentTypes = toRecord(componentTypesResult.data || [], 'id');
+          const componentTypes = toRecord(componentTypesResult.data || [], 'component_type_id');
           const inventoryUnits = toRecord(inventoryUnitsResult.data || [], 'unit_id');
           const itemStatuses = toRecord(itemStatusesResult.data || [], 'status_id');
-          const zorgoIngredients = toRecord(zorgoIngredientsResult.data || [], 'id');
+          const zorgoIngredients = toRecord(zorgoIngredientsResult.data || [], 'zorgo_ingredient_id');
 
-          // Stock data with corrected field names
+          // Stock data
+          const ingredientStock = toRecord(
+            filterByLocation(ingredientStockResult.data || [], 'location_id'),
+            'component_stock_id'
+          );
           const componentStock = toRecord(
             filterByLocation(componentStockResult.data || [], 'location_id'),
-            'location_component_id'
+            'stock_id'
           );
 
           // Transactions and relationships
@@ -265,21 +259,16 @@ const useInventoryStore = create<InventoryStoreState & InventoryActions>()(
           const enrichedItems: Record<number, ItemWithComponents> = {};
           const enrichedSuppliers: Record<number, SupplierWithOrders> = {};
 
-          // Enrich ingredients (now using location_ingredients data)
+          // Enrich ingredients
           Object.values(ingredients).forEach(ingredient => {
-            // Stock data is already included in location_ingredients, just map it to the expected structure
-            const stock = {
-              location_ingredient_id: ingredient.location_ingredient_id,
-              location_id: ingredient.location_id,
-              ingredient_id: ingredient.ingredient_id,
-              current_quantity: ingredient.current_quantity,
-              low_threshold: ingredient.low_threshold
-            };
+            const stock = Object.values(ingredientStock).find(
+              s => s.ingredient_id === ingredient.ingredient_id
+            );
             const transactions = ingredientTransactions.filter(
               t => t.ingredient_id === ingredient.ingredient_id
             );
             
-            enrichedIngredients[ingredient.id] = {
+            enrichedIngredients[ingredient.ingredient_id] = {
               ...ingredient,
               stock,
               transactions,
@@ -289,22 +278,22 @@ const useInventoryStore = create<InventoryStoreState & InventoryActions>()(
           // Enrich components
           Object.values(components).forEach(component => {
             const stock = Object.values(componentStock).find(
-              s => s.component_id === component.id
+              s => s.component_id === component.component_id
             );
             const componentType = component.component_type_id 
               ? componentTypes[component.component_type_id] 
               : undefined;
             const ingredients = componentIngredients.filter(
-              ci => ci.component_id === component.id
+              ci => ci.component_id === component.component_id
             );
             const containers = componentContainers.filter(
-              cc => cc.component_id === component.id
+              cc => cc.component_id === component.component_id
             );
             const transactions = componentTransactions.filter(
-              t => t.location_component_id === component.id
+              t => t.component_id === component.component_id
             );
 
-            enrichedComponents[component.id] = {
+            enrichedComponents[component.component_id] = {
               ...component,
               stock,
               component_type: componentType,
@@ -418,120 +407,7 @@ const useInventoryStore = create<InventoryStoreState & InventoryActions>()(
           set((state) => ({ 
             ui: { ...state.ui, selectedLocationId: locationId || null } 
           }));
-          
-          // Use centralized data instead of individual loading
-          const globalData = useGlobalDataStore.getState();
-          if (globalData.isInitialized && globalData.franchiseInfo?.franchise_id === franchiseId) {
-            // Data is already loaded, populate from global store
-            const enrichedIngredients: Record<number, IngredientWithStock> = {};
-            const enrichedComponents: Record<number, ComponentWithStock> = {};
-            const enrichedItems: Record<number, ItemWithComponents> = {};
-            const enrichedSuppliers: Record<number, SupplierWithOrders> = {};
-            
-            // Process franchise-specific ingredients (not location ingredients)
-            console.log('🔍 Debug - Processing franchise ingredients for franchise:', franchiseId);
-            console.log('🔍 Debug - Available franchise ingredients:', Object.keys(globalData.ingredients).length);
-            console.log('🔍 Debug - Zorgo ingredients available:', Object.keys(globalData.zorgoIngredients).length);
-            
-            // Process ingredients from staging.ingredients table
-            Object.values(globalData.ingredients).forEach(ingredient => {
-              const zorgoIngredient = globalData.zorgoIngredients[ingredient.zorgo_ingredient_id];
-              
-              // For now, create mock stock data since we're loading from ingredients table
-              const stock = {
-                location_ingredient_id: ingredient.id,
-                location_id: locationId || 1,
-                ingredient_id: ingredient.zorgo_ingredient_id,
-                current_quantity: 100, // Mock data
-                low_threshold: 10 // Mock data
-              };
-              
-              const transactions = globalData.ingredientTransactions.filter(
-                t => t.ingredient_id === ingredient.id
-              );
-              
-              enrichedIngredients[ingredient.id] = {
-                id: ingredient.id,
-                name: zorgoIngredient?.name || 'Unknown',
-                stock,
-                transactions,
-              } as IngredientWithStock;
-            });
-            
-            // Process components
-            Object.values(globalData.components).forEach(component => {
-              const componentType = globalData.componentTypes[component.component_type_id];
-              const ingredients = globalData.componentIngredients.filter(
-                ci => ci.component_id === component.id
-              );
-              const containers = globalData.componentContainers.filter(
-                cc => cc.component_id === component.id
-              );
-              const transactions = globalData.componentTransactions.filter(
-                t => t.component_id === component.id
-              );
-              
-              enrichedComponents[component.id] = {
-                ...component,
-                component_type: componentType,
-                ingredients,
-                containers,
-                transactions,
-              };
-            });
-            
-            // Process items
-            Object.values(globalData.items).forEach(item => {
-              const components = globalData.itemComponents.filter(
-                ic => ic.item_id === item.item_id
-              );
-              
-              enrichedItems[item.item_id] = {
-                ...item,
-                components,
-                component_details: components.map(ic => 
-                  enrichedComponents[ic.component_id]
-                ).filter(Boolean),
-              };
-            });
-            
-            // Process suppliers
-            Object.values(globalData.suppliers).forEach(supplier => {
-              const orders = globalData.supplierOrders.filter(
-                so => so.supplier_id === supplier.id
-              );
-              
-              enrichedSuppliers[supplier.id] = {
-                ...supplier,
-                orders,
-                order_statuses: [],
-              };
-            });
-            
-            // Update state with processed data
-            set({
-              ingredients: enrichedIngredients,
-              components: enrichedComponents,
-              items: enrichedItems,
-              suppliers: enrichedSuppliers,
-              containers: globalData.containers,
-              categories: globalData.categories,
-              componentTypes: globalData.componentTypes,
-              inventoryUnits: {}, // This might need to be populated from global data
-              itemStatuses: {}, // This might need to be populated from global data
-              zorgoIngredients: globalData.zorgoIngredients,
-            });
-            
-            // Update analytics and alerts
-            get().refreshAnalytics();
-            get().refreshAlerts();
-            
-            setLoading(false);
-            setError(null);
-          } else {
-            // Fallback to old loading method if global data not ready
-            await fetchInventoryData(franchiseId, locationId);
-          }
+          await fetchInventoryData(franchiseId, locationId);
         },
 
         cleanup: () => {
@@ -1212,7 +1088,7 @@ const useInventoryStore = create<InventoryStoreState & InventoryActions>()(
 
           const totalComponents = components.length;
           const lowStockComponents = components.filter(
-            comp => comp.stock && comp.stock.current_quantity_grams <= comp.stock.low_threshold
+            comp => comp.stock && comp.stock.current_quantity <= comp.stock.low_threshold
           ).length;
 
           const analytics: InventoryMetrics = {
@@ -1235,9 +1111,9 @@ const useInventoryStore = create<InventoryStoreState & InventoryActions>()(
           Object.values(state.ingredients).forEach(ingredient => {
             if (ingredient.stock && ingredient.stock.current_quantity <= ingredient.stock.low_threshold) {
               alerts.push({
-                id: `ingredient-${ingredient.id}`,
+                id: `ingredient-${ingredient.ingredient_id}`,
                 type: 'ingredient',
-                entity_id: ingredient.id,
+                entity_id: ingredient.ingredient_id,
                 entity_name: ingredient.name,
                 current_quantity: ingredient.stock.current_quantity,
                 low_threshold: ingredient.stock.low_threshold,
@@ -1250,17 +1126,17 @@ const useInventoryStore = create<InventoryStoreState & InventoryActions>()(
 
           // Check component alerts
           Object.values(state.components).forEach(component => {
-            if (component.stock && component.stock.current_quantity_grams <= component.stock.low_threshold) {
+            if (component.stock && component.stock.current_quantity <= component.stock.low_threshold) {
               alerts.push({
-                id: `component-${component.id}`,
+                id: `component-${component.component_id}`,
                 type: 'component',
-                entity_id: component.id,
+                entity_id: component.component_id,
                 entity_name: component.name,
-                current_quantity: component.stock.current_quantity_grams,
+                current_quantity: component.stock.current_quantity,
                 low_threshold: component.stock.low_threshold,
                 location_id: component.stock.location_id,
                 location_name: 'Unknown', // Would need location lookup
-                severity: component.stock.current_quantity_grams === 0 ? 'critical' : 'low',
+                severity: component.stock.current_quantity === 0 ? 'critical' : 'low',
               });
             }
           });
@@ -1273,13 +1149,7 @@ const useInventoryStore = create<InventoryStoreState & InventoryActions>()(
           const state = get();
           const items: InventoryItem[] = [];
           
-          console.log('🔍 Debug - getInventoryItems called');
-          console.log('🔍 Debug - state.ingredients count:', Object.keys(state.ingredients).length);
-          console.log('🔍 Debug - first few ingredient IDs:', Object.keys(state.ingredients).slice(0, 5));
-          console.log('🔍 Debug - sample ingredient:', Object.values(state.ingredients)[0]);
-          
           Object.values(state.ingredients).forEach(ingredient => {
-            // Process all franchise ingredients that have stock data
             if (ingredient.stock) {
               // Calculate usage from transactions (last 7 days)
               const recentTransactions = (ingredient.transactions || [])
@@ -1298,10 +1168,10 @@ const useInventoryStore = create<InventoryStoreState & InventoryActions>()(
               const usedInItems = Object.values(state.items)
                 .filter(item => 
                   item.component_details?.some(comp => 
-                    (comp as ComponentWithStock).ingredients?.some(ci => ci.ingredient_id === ingredient.id)
+                    (comp as ComponentWithStock).ingredients?.some(ci => ci.ingredient_id === ingredient.ingredient_id)
                   )
                 )
-                .map(item => item.name || 'Unknown');
+                .map(item => item.name);
 
               // Get supplier info
               const supplier = Object.values(state.suppliers)
@@ -1313,10 +1183,9 @@ const useInventoryStore = create<InventoryStoreState & InventoryActions>()(
                 ? new Date(lastTransaction.created_at).toISOString().split('T')[0]
                 : 'N/A';
 
-              const ingredientName = ingredient.name || 'Unknown';
               items.push({
-                id: ingredient.id,
-                ingredient: ingredientName,
+                id: ingredient.ingredient_id,
+                ingredient: ingredient.name,
                 totalUsed: `${totalUsed.toFixed(1)} g`,
                 remaining: ingredient.stock.current_quantity,
                 costPerUnit,
