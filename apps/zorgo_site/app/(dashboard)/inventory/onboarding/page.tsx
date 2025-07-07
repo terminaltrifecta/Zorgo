@@ -10,6 +10,7 @@ import { Label } from "@/components/ui/label"
 import { Badge } from "@/components/ui/badge"
 import { AlertTriangle, Package, CheckCircle, ArrowLeft, ArrowRight } from "lucide-react"
 import { motion } from "framer-motion"
+import { useInventoryManagementStore } from "@/stores/inventory-management-store"
 
 interface InventoryItem {
   id: string
@@ -28,6 +29,7 @@ export default function InventoryOnboardingPage() {
   const [currentStep, setCurrentStep] = useState<OnboardingStep>("check")
   const [inventoryItems, setInventoryItems] = useState<InventoryItem[]>([])
   const [isLoading, setIsLoading] = useState(true)
+  const store = useInventoryManagementStore()
 
   // Mock data - in real app this would come from menu onboarding data
   const mockInventoryItems: InventoryItem[] = [
@@ -91,13 +93,39 @@ export default function InventoryOnboardingPage() {
   const handleComplete = async () => {
     try {
       console.log("Saving initial inventory levels:", inventoryItems)
-      
+
+      // Persist each item's initial stock to the database
+      const DEFAULT_LOCATION = 1 // TODO: replace with dynamic location selection once available
+      for (const item of inventoryItems) {
+        const quantityNumeric = Number(item.currentStock || 0)
+        const lowThresholdNumeric = Number(item.lowThreshold || 0)
+
+        if (item.type === "ingredient") {
+          // Convert kilograms to grams for ingredients tracked in kg
+          const quantityGrams = item.unit === "kg" ? quantityNumeric * 1000 : quantityNumeric
+          await store.initializeIngredientStock(
+            DEFAULT_LOCATION,
+            parseInt(item.id, 10),
+            quantityGrams,
+            lowThresholdNumeric
+          )
+        } else {
+          // Components are stored in servings directly
+          await store.initializeComponentStock(
+            DEFAULT_LOCATION,
+            parseInt(item.id, 10),
+            quantityNumeric,
+            lowThresholdNumeric
+          )
+        }
+      }
+
       // Set inventory onboarding completion flag
-      localStorage.setItem('zorgo_inventory_onboarding_completed', 'true')
+      localStorage.setItem("zorgo_inventory_onboarding_completed", "true")
       console.log("Inventory onboarding completed")
 
       setCurrentStep("complete")
-      
+
       // Redirect after a short delay
       setTimeout(() => {
         router.push("/inventory")

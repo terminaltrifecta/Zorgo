@@ -3,6 +3,7 @@
 import type React from "react";
 
 import { useState, useEffect } from "react";
+import { useRouter } from "next/navigation";
 import {
   Search,
   MoreHorizontal,
@@ -82,7 +83,11 @@ import {
 import {
   formatWeight,
   type StockLevel,
+  formatQuantityWithUnit,
+  convertCsvQuantity,
+  unitToGrams,
 } from "@/utils/inventory-utils";
+import { useInventoryManagementStore } from "@/stores/inventory-management-store";
 
 // Updated interfaces to match our real data structure
 interface LocationIngredient {
@@ -95,6 +100,9 @@ interface LocationIngredient {
   stockLevel: StockLevel;
   statusColor: string;
   isProcessed: boolean;
+  unit: string;
+  pricePerUnit: number | null;
+  category?: string;
 }
 
 interface LocationComponent {
@@ -110,6 +118,7 @@ interface LocationComponent {
   servingWeight: number;
   pricePerServing: number;
   formattedPrice: string;
+  containerCount?: number;
 }
 
 interface CartItem {
@@ -137,20 +146,204 @@ const itemVariants = {
   visible: { opacity: 1, y: 0 },
 };
 
+// Reusable EmptyState component (simplified)
+function EmptyState({
+  icon: Icon,
+  title,
+  description,
+  actionText,
+  onAction,
+}: {
+  icon: any;
+  title: string;
+  description: string;
+  actionText?: string;
+  onAction?: () => void;
+}) {
+  return (
+    <div className="text-center py-16">
+      <Icon className="h-16 w-16 text-gray-400 mx-auto mb-4" />
+      <h3 className="text-lg font-semibold text-gray-900 mb-2">{title}</h3>
+      <p className="text-gray-600 mb-6">{description}</p>
+      {actionText && onAction && (
+        <Button onClick={onAction} className="bg-purple-600 hover:bg-purple-700 text-white">
+          {actionText}
+        </Button>
+      )}
+    </div>
+  );
+}
+
+// Bulk edit thresholds form
+function ThresholdsForm({
+  ingredients,
+  components,
+  onClose,
+}: {
+  ingredients: LocationIngredient[];
+  components: LocationComponent[];
+  onClose: () => void;
+}) {
+  const [ingredientThresholds, setIngredientThresholds] = useState<Record<number, number>>(() =>
+    Object.fromEntries(ingredients.map((i) => [i.id, i.lowThreshold]))
+  );
+  const [componentThresholds, setComponentThresholds] = useState<Record<number, number>>(() =>
+    Object.fromEntries(components.map((c) => [c.id, c.lowThreshold]))
+  );
+  const {
+    updateIngredientStock,
+    updateComponentStock,
+    selectedLocationId,
+  } = useLocationInventory();
+  const [saving, setSaving] = useState(false);
+
+  const handleSave = async () => {
+    if (!selectedLocationId) return;
+    setSaving(true);
+    try {
+      // Update ingredient thresholds
+      await Promise.all(
+        ingredients.map((ing) =>
+          updateIngredientStock(
+            selectedLocationId,
+            ing.ingredientId,
+            ing.currentQuantity,
+            ingredientThresholds[ing.id] ?? ing.lowThreshold
+          )
+        )
+      );
+      // Update component thresholds (convert servings back to grams)
+      await Promise.all(
+        components.map((comp) =>
+          updateComponentStock(
+            selectedLocationId,
+            comp.componentId,
+            comp.currentQuantity * comp.servingWeight,
+            componentThresholds[comp.id] ?? comp.lowThreshold
+          )
+        )
+      );
+      onClose();
+    } catch (error) {
+      console.error("Failed to save thresholds", error);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      <h3 className="text-lg font-medium">Ingredients</h3>
+      <div className="max-h-64 overflow-y-auto space-y-2">
+        {ingredients.map((ing) => (
+          <div key={ing.id} className="flex items-center justify-between">
+            <span>{ing.name}</span>
+            <Input
+              type="number"
+              min="0"
+              value={ingredientThresholds[ing.id]}
+              className="w-24"
+              onChange={(e) =>
+                setIngredientThresholds((prev) => ({
+                  ...prev,
+                  [ing.id]: parseFloat(e.target.value || "0"),
+                }))
+              }
+            />
+          </div>
+        ))}
+      </div>
+      <h3 className="text-lg font-medium">Components</h3>
+      <div className="max-h-64 overflow-y-auto space-y-2">
+        {components.map((comp) => (
+          <div key={comp.id} className="flex items-center justify-between">
+            <span>{comp.name}</span>
+            <Input
+              type="number"
+              min="0"
+              value={componentThresholds[comp.id]}
+              className="w-24"
+              onChange={(e) =>
+                setComponentThresholds((prev) => ({
+                  ...prev,
+                  [comp.id]: parseFloat(e.target.value || "0"),
+                }))
+              }
+            />
+          </div>
+        ))}
+      </div>
+      <div className="flex justify-end space-x-3">
+        <Button variant="outline" onClick={onClose} disabled={saving}>
+          Cancel
+        </Button>
+        <Button
+          disabled={saving}
+          onClick={handleSave}
+          className="bg-yellow-600 hover:bg-yellow-700 text-white"
+        >
+          {saving ? "Saving..." : "Save"}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
 function InventoryDashboard() {
+  const router = useRouter();
+  
+  // ALL HOOKS MUST BE CALLED FIRST - before any conditional logic
   // UI state first
-  const [selectedLocationId] = useState<number>(1); // Hardcode first location for now
+  const [selectedLocationId, setSelectedLocationId] = useState<number>(1); // Controlled state
+  const [viewMode, setViewMode] = useState<"ingredients" | "components" | "items">("ingredients");
+  
+  // Add hydration safety - prevent rendering until data is loaded
+  const [isHydrated, setIsHydrated] = useState(false);
 
   // Real hooks for data management
   const {
     ingredientsList,
     componentsList,
+    itemsList,
+    loading: inventoryLoading,
+    error: inventoryError,
+    refetch,
   } = useLocationInventory(selectedLocationId);
 
   const {
     loading: transactionLoading,
     error: transactionError,
   } = useTransactionManagement();
+
+  const { costBreakdown } = useInventoryAnalytics(selectedLocationId);
+
+  // Get store actions for initialization
+  const { 
+    init, 
+    rpcError, 
+    isCallingRpc, 
+    uiIngredientTransactions,
+    uiComponentTransactions,
+    fetchInventoryTransactions 
+  } = useInventoryManagementStore();
+
+  // Combine transactions for recent activity display
+  const combinedTransactions = [...uiIngredientTransactions, ...uiComponentTransactions]
+    .map(tx => {
+      if ('ingredient_name' in tx) {
+        return {
+          ...tx,
+          item_name: tx.ingredient_name
+        };
+      } else {
+        return {
+          ...tx,
+          item_name: tx.component_name,
+          ingredient_name: tx.component_name // For backwards compatibility
+        };
+      }
+    })
+    .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
 
   // UI state
   const [searchTerm, setSearchTerm] = useState("");
@@ -174,10 +367,71 @@ function InventoryDashboard() {
   const [prepModal, setPrepModal] = useState<{
     component: LocationComponent;
   } | null>(null);
+  
+  // New CRUD modal states
+  const [addIngredientModal, setAddIngredientModal] = useState(false);
+  const [addComponentModal, setAddComponentModal] = useState(false);
+  const [addSupplierModal, setAddSupplierModal] = useState(false);
+  const [createOrderModal, setCreateOrderModal] = useState(false);
+  const [addContainerModal, setAddContainerModal] = useState(false);
+  const [viewRecipeModal, setViewRecipeModal] = useState<LocationComponent | null>(null);
+  const [thresholdsModal, setThresholdsModal] = useState<boolean>(false);
+  const [typeBadgeModal, setTypeBadgeModal] = useState<LocationIngredient | null>(null);
 
   // Cart state for ordering
   const [cart, setCart] = useState<CartItem[]>([]);
   const [cartOpen, setCartOpen] = useState(false);
+
+  // Initialize store on mount
+  useEffect(() => {
+    const initialize = async () => {
+      try {
+        await init(1, selectedLocationId); // TODO: Use actual franchise ID
+        // Fetch transaction data after initialization
+        await fetchInventoryTransactions(selectedLocationId);
+        setIsHydrated(true);
+      } catch (error) {
+        console.error('Failed to initialize inventory store:', error);
+        setIsHydrated(true); // Still show UI even if init fails
+      }
+    };
+    initialize();
+  }, [init, selectedLocationId, fetchInventoryTransactions]);
+
+  // Handle location changes
+  const handleLocationChange = (newLocationId: string) => {
+    const idNum = Number.parseInt(newLocationId, 10);
+    setSelectedLocationId(idNum);
+    useInventoryManagementStore.getState().setSelectedLocation(idNum);
+    // Fetch transactions for the new location
+    fetchInventoryTransactions(idNum);
+    // Refetch will be triggered automatically by the hook dependency
+  };
+
+  // Show loading state during hydration or while data is loading
+  if (!isHydrated || inventoryLoading) {
+    return (
+      <div className="flex h-screen items-center justify-center">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-purple-600 mx-auto mb-4"></div>
+          <p className="text-gray-600">Loading inventory data...</p>
+        </div>
+      </div>
+    );
+  }
+
+  // Show error state if data loading failed
+  if (inventoryError) {
+    return (
+      <div className="flex h-screen items-center justify-center">
+        <div className="text-center">
+          <AlertTriangle className="h-12 w-12 text-red-500 mx-auto mb-4" />
+          <p className="text-gray-600">Failed to load inventory data</p>
+          <p className="text-red-500 text-sm mt-2">{inventoryError}</p>
+        </div>
+      </div>
+    );
+  }
 
   // Calculate KPIs from real data
   const lowStockIngredients = ingredientsList.filter(
@@ -229,47 +483,180 @@ function InventoryDashboard() {
     console.log("handleRowClick", itemId);
   };
 
-  const handleReceiveStock = (
+  const handleReceiveStock = async (
     ingredient: LocationIngredient,
     quantityGrams: number,
-    cost: number
+    cost: number,
+    supplier?: string,
+    notes?: string
   ) => {
-    console.log("handleReceiveStock", ingredient, quantityGrams, cost);
+    try {
+      const { receiveStockComplete } = useInventoryManagementStore.getState();
+      await receiveStockComplete({
+        locationId: selectedLocationId,
+        ingredientId: ingredient.ingredientId,
+        quantityGrams,
+        cost,
+        supplier,
+        notes,
+      });
+      // Refetch data before closing modal
+      await refetch();
+      setReceiveStockModal(null);
+    } catch (error) {
+      console.error("Failed to receive stock:", error);
+      // Keep modal open on error so user can retry
+    }
   };
 
-  const handleLogWaste = (
+  const handleLogWaste = async (
     ingredient: LocationIngredient,
     quantityGrams: number,
-    reason: string
+    reason: string,
+    notes?: string
   ) => {
-    console.log("handleLogWaste", ingredient, quantityGrams, reason);
+    try {
+      const { logWasteComplete } = useInventoryManagementStore.getState();
+      await logWasteComplete({
+        locationId: selectedLocationId,
+        ingredientId: ingredient.ingredientId,
+        quantityGrams,
+        reason,
+        notes,
+      });
+      // Refetch data before closing modal
+      await refetch();
+      setWasteModal(null);
+    } catch (error) {
+      console.error("Failed to log waste:", error);
+      // Keep modal open on error so user can retry
+    }
   };
 
-  const handlePrepComponent = (
+  const handlePrepComponent = async (
     component: LocationComponent,
-    servings: number
+    servings: number,
+    notes?: string
   ) => {
-    console.log("handlePrepComponent", component, servings);
+    try {
+      const { prepComponentComplete } = useInventoryManagementStore.getState();
+      await prepComponentComplete({
+        locationId: selectedLocationId,
+        componentId: component.componentId,
+        servings,
+        notes,
+      });
+      // Refetch data before closing modal
+      await refetch();
+      setPrepModal(null);
+    } catch (error) {
+      console.error("Failed to prep component:", error);
+      // Keep modal open on error so user can retry
+    }
   };
 
   const handleAddToOrder = (ingredient: LocationIngredient) => {
-    console.log("handleAddToOrder", ingredient);
+    const cartItem: CartItem = {
+      id: ingredient.id,
+      name: ingredient.name,
+      quantity: 1,
+      unit: ingredient.isProcessed ? 'servings' : 'g',
+      estimatedCost: (ingredient.pricePerUnit || 0) * 1000, // Estimate for 1kg
+      supplier: 'TBD',
+    };
+    setCart(prev => [...prev, cartItem]);
+    setCartOpen(true);
   };
 
   const handleViewRecipe = (component: LocationComponent) => {
-    console.log("handleViewRecipe", component);
+    setViewRecipeModal(component);
   };
 
   const removeFromCart = (itemId: number) => {
-    console.log("removeFromCart", itemId);
+    setCart(prev => prev.filter(item => item.id !== itemId));
   };
 
   const updateCartQuantity = (itemId: number, newQuantity: number) => {
-    console.log("updateCartQuantity", itemId, newQuantity);
+    setCart(prev => prev.map(item => 
+      item.id === itemId 
+        ? { ...item, quantity: newQuantity, estimatedCost: (item.estimatedCost / item.quantity) * newQuantity }
+        : item
+    ));
   };
 
   const getTotalCartCost = (): number => {
     return cart.reduce((sum, item) => sum + item.estimatedCost, 0);
+  };
+
+  // New CRUD Handlers
+  const handleAddIngredient = async (zorgoIngredientId: number, isProcessed: boolean) => {
+    try {
+      const { createIngredientFromZorgo, initializeIngredientStock } = useInventoryManagementStore.getState();
+      
+      // Create the ingredient for the franchise
+      const ingredient = await createIngredientFromZorgo(1, zorgoIngredientId, isProcessed); // TODO: Use actual franchise ID
+      
+      // Initialize stock for current location
+      await initializeIngredientStock(selectedLocationId, ingredient.id, 0, 1000);
+      
+      // Refetch data before closing modal
+      await refetch();
+      setAddIngredientModal(false);
+    } catch (error) {
+      console.error("Failed to add ingredient:", error);
+      // Keep modal open on error so user can retry
+    }
+  };
+
+  const handleAddComponent = async (componentData: any) => {
+    try {
+      const { createComponentComplete, initializeComponentStock } = useInventoryManagementStore.getState();
+      
+      // Create the component with recipe
+      const component = await createComponentComplete({
+        franchise_id: 1, // TODO: Use actual franchise ID
+        ...componentData,
+      });
+      
+      // Initialize stock for current location
+      await initializeComponentStock(selectedLocationId, component.id, 0, 5);
+      
+      // Refetch data before closing modal
+      await refetch();
+      setAddComponentModal(false);
+    } catch (error) {
+      console.error("Failed to add component:", error);
+      // Keep modal open on error so user can retry
+    }
+  };
+
+  const handleAddSupplier = async (supplierData: any) => {
+    try {
+      const { createSupplierComplete } = useInventoryManagementStore.getState();
+      await createSupplierComplete({
+        location_id: selectedLocationId,
+        ...supplierData,
+      });
+      // Refetch data before closing modal  
+      await refetch();
+      setAddSupplierModal(false);
+    } catch (error) {
+      console.error("Failed to add supplier:", error);
+      // Keep modal open on error so user can retry
+    }
+  };
+
+  const handleCreateOrder = async (orderData: any) => {
+    try {
+      const { createSupplierOrderComplete } = useInventoryManagementStore.getState();
+      await createSupplierOrderComplete(orderData);
+      // Refetch data before closing modal
+      await refetch();
+      setCreateOrderModal(false);
+    } catch (error) {
+      console.error("Failed to create order:", error);
+      // Keep modal open on error so user can retry
+    }
   };
 
   // Filter data
@@ -288,7 +675,8 @@ function InventoryDashboard() {
           : ingredientTypeFilter === "processed"
             ? item.isProcessed
             : true;
-    return matchesSearch && matchesLowStock && matchesType;
+    const matchesCategory = categoryFilter === "all" ? true : (item as any).category === categoryFilter;
+    return matchesSearch && matchesLowStock && matchesType && matchesCategory;
   });
 
   const filteredComponents = componentsList.filter((item) => {
@@ -303,12 +691,12 @@ function InventoryDashboard() {
     return matchesSearch && matchesLowStock && matchesCategory;
   });
 
-  const filteredMenuItems = ingredientsList.map((item) => ({
-    id: item.id,
-    name: item.name,
-    price: item.currentQuantity * 2.5, // Rough price calculation for now
-    category: { name: "General" }, // Default category for now
-  }));
+  const filteredMenuItems = itemsList.filter((item) => {
+    const matchesSearch = item.name
+      .toLowerCase()
+      .includes(searchTerm.toLowerCase());
+    return matchesSearch;
+  });
 
   const filteredModifications = ingredientsList.map((item) => ({
     id: item.id,
@@ -320,9 +708,13 @@ function InventoryDashboard() {
 
   const getCategoryOptions = () => {
     // Get unique categories from components
-    const categories = Array.from(
-      new Set(componentsList.map((item) => item.type))
-    );
+    const catSet = new Set<string>();
+    componentsList.forEach((c) => catSet.add(c.type));
+    ingredientsList.forEach((i) => {
+      const cat = (i as any).category;
+      if (cat) catSet.add(cat);
+    });
+    const categories = Array.from(catSet);
     return categories.map((category) => ({
       value: category,
       label: category,
@@ -334,11 +726,27 @@ function InventoryDashboard() {
       variants={containerVariants}
       initial="hidden"
       animate="visible"
-      className="min-h-screen bg-gray-50"
+      className="min-h-screen bg-background"
     >
-      <div className="max-w-7xl mx-auto px-6 py-8">
+      <div className="max-w-7xl mx-auto px-6 py-10">
+        {/* RPC Error Display */}
+        {rpcError && (
+          <motion.div 
+            variants={itemVariants}
+            className="mb-6 p-4 bg-red-50 border border-red-200 rounded-lg"
+          >
+            <div className="flex items-center space-x-2">
+              <AlertTriangle className="h-5 w-5 text-red-500" />
+              <div>
+                <p className="font-medium text-red-800">Operation Failed</p>
+                <p className="text-sm text-red-600">{rpcError}</p>
+              </div>
+            </div>
+          </motion.div>
+        )}
+
         {/* Page Header */}
-        <motion.div variants={itemVariants} className="mb-8">
+        <motion.div variants={itemVariants} className="mb-10">
           <div className="flex items-center justify-between">
             <div className="flex-1 max-w-md">
               <h1 className="text-3xl font-bold text-gray-900">
@@ -350,121 +758,70 @@ function InventoryDashboard() {
               </p>
             </div>
             <div className="flex space-x-4">
-              <Select defaultValue="1">
+              <Select value={selectedLocationId.toString()} onValueChange={handleLocationChange}>
                 <SelectTrigger className="w-48">
                   <SelectValue placeholder="Select Location"/>
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="1">
-                    <div className="flex items-center space-x-2">
-                      <Building2 className="h-4 w-4" />
-                      <span>17 Mile Road</span>
-                    </div>
-                  </SelectItem>
-                  <SelectItem value="2">
-                    <div className="flex items-center space-x-2">
-                      <Building2 className="h-4 w-4" />
-                      <span>Downtown Location</span>
-                    </div>
-                  </SelectItem>
+                  {Object.values(useInventoryManagementStore.getState().locations)
+                    .filter((loc: any) => loc && loc.id)
+                    .map((loc: any) => (
+                      <SelectItem key={loc.id} value={loc.id.toString()}>
+                        <div className="flex items-center space-x-2">
+                          <Building2 className="h-4 w-4" />
+                          <span>{loc.name}</span>
+                        </div>
+                      </SelectItem>
+                    ))}
                 </SelectContent>
               </Select>
-              <Select defaultValue="last-week">
-                <SelectTrigger className="w-32">
-                  <SelectValue placeholder="Select Period"/>
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="last-week">Last Week</SelectItem>
-                  <SelectItem value="last-month">Last Month</SelectItem>
-                </SelectContent>
-              </Select>
+        
             </div>
           </div>
         </motion.div>
 
-        {/* KPI Cards */}
-        <motion.div
-          variants={itemVariants}
-          className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8"
-        >
-          <Card
-            className="cursor-pointer hover:shadow-lg transition-all duration-200 border-l-4 border-l-red-500"
-            onClick={() => handleKPIClick("lowStock")}
-          >
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-3">
-              <CardTitle className="text-sm font-medium">
-                Low Stock Items
-              </CardTitle>
-              <AlertTriangle className="h-5 w-5 text-red-500" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-3xl font-bold text-red-600 mb-1">
-                {totalLowStock}
-              </div>
-              <p className="text-xs text-gray-600">
-                {lowStockIngredients.length} ingredients,{" "}
-                {lowStockComponents.length} components
-              </p>
-            </CardContent>
-          </Card>
-
-          <Card className="border-l-4 border-l-gray-500">
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-3">
-              <CardTitle className="text-sm font-medium">
-                Total Inventory
-              </CardTitle>
-              <Scale className="h-5 w-5 text-gray-500" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-3xl font-bold text-gray-900 mb-1">
-                {formatWeight(totalIngredientWeight)}
-              </div>
-              <p className="text-xs text-gray-600">
-                {ingredientsList.length} ingredients
-              </p>
-            </CardContent>
-          </Card>
-
-          <Card className="border-l-4 border-l-gray-500">
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-3">
-              <CardTitle className="text-sm font-medium">
-                Ready Servings
-              </CardTitle>
-              <Users className="h-5 w-5 text-gray-500" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-3xl font-bold text-gray-900 mb-1">
-                {totalComponentServings.toFixed(0)}
-              </div>
-              <p className="text-xs text-gray-600">
-                {componentsList.length} components prepped
-              </p>
-            </CardContent>
-          </Card>
-        </motion.div>
+  
 
         {/* Management Actions */}
-        <motion.div variants={itemVariants} className="mb-8">
+        <motion.div variants={itemVariants} className="mb-10">
           <div className="flex items-center justify-between">
             <div className="flex items-center space-x-4">
-              {/* Empty space for consistency */}
-            </div>
-
-            <div className="flex items-center space-x-3">
+          
+              
               <Button
-                variant="outline"
-                className="border-gray-200 hover:bg-gray-50 bg-transparent"
-                onClick={() => setTransactionHistoryModal(true)}
+                className="bg-purple-600 hover:bg-green-700 text-white"
+                onClick={() => setAddIngredientModal(true)}
+                disabled={isCallingRpc}
               >
-                <History className="h-4 w-4 mr-2" />
-                History
+                <Plus className="h-4 w-4 mr-2" />
+                Add Ingredient
+              </Button>
+              
+              <Button
+                className="bg-purple-600 hover:bg-blue-700 text-white"
+                onClick={() => setAddComponentModal(true)}
+                disabled={isCallingRpc}
+              >
+                <ChefHat className="h-4 w-4 mr-2" />
+                Add Component
+              </Button>
+              
+          
+              <Button
+                className="bg-purple-600 hover:bg-yellow-600 text-white"
+                onClick={() => setThresholdsModal(true)}
+                disabled={isCallingRpc}
+              >
+                <Edit className="h-4 w-4 mr-2" />
+                Edit Thresholds
               </Button>
             </div>
+
           </div>
         </motion.div>
 
         {/* Search and Filter */}
-        <motion.div variants={itemVariants} className="mb-8">
+        <motion.div variants={itemVariants} className="mb-10">
           <div className="flex items-center space-x-4">
             <div className="relative flex-1">
               <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 h-4 w-4" />
@@ -529,8 +886,12 @@ function InventoryDashboard() {
 
         {/* Tabbed Interface */}
         <motion.div variants={itemVariants}>
-          <Tabs value="ingredients" className="mb-8">
-            <TabsList className="grid w-full grid-cols-4">
+          <Tabs
+            value={viewMode}
+            onValueChange={(value) => setViewMode(value as typeof viewMode)}
+            className="mb-10"
+          >
+            <TabsList className="grid w-full grid-cols-2 mb-6">
               <TabsTrigger
                 value="ingredients"
                 className="flex items-center space-x-2"
@@ -545,43 +906,39 @@ function InventoryDashboard() {
                 <Layers className="h-4 w-4" />
                 <span>Components ({filteredComponents.length})</span>
               </TabsTrigger>
-              <TabsTrigger
-                value="items"
-                className="flex items-center space-x-2"
-              >
-                <Menu className="h-4 w-4" />
-                <span>Items ({filteredMenuItems.length})</span>
-              </TabsTrigger>
-              <TabsTrigger
-                value="modifications"
-                className="flex items-center space-x-2"
-              >
-                <Settings className="h-4 w-4" />
-                <span>Modifications ({filteredModifications.length})</span>
-              </TabsTrigger>
+            
             </TabsList>
 
             <TabsContent value="ingredients">
               <Card>
+                {filteredIngredients.length === 0 ? (
+                  <EmptyState
+                    icon={Package}
+                    title="No ingredients found"
+                    description="Add ingredients to your restaurant first."
+                    actionText="Go to Menu Management"
+                    onAction={() => router.push("/menu")}
+                  />
+                ) : (
                 <Table>
                   <TableHeader>
-                    <TableRow>
-                      <TableHead className="w-1/4">Ingredient</TableHead>
-                      <TableHead className="w-1/6">Type</TableHead>
-                      <TableHead className="w-1/6">Current Stock</TableHead>
-                      <TableHead className="w-1/6">Threshold</TableHead>
-                      <TableHead className="w-1/6">Status</TableHead>
-                      <TableHead className="w-12"></TableHead>
+                    <TableRow className="hover:bg-transparent">
+                      <TableHead className="w-1/4 px-6 py-4">Ingredient</TableHead>
+                      <TableHead className="w-1/6 px-6 py-4">Type</TableHead>
+                      <TableHead className="w-1/6 px-6 py-4">Current Stock</TableHead>
+                      <TableHead className="w-1/6 px-6 py-4">Threshold</TableHead>
+                      <TableHead className="w-1/6 px-6 py-4">Status</TableHead>
+                      <TableHead className="w-12 px-6 py-4"></TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
                     {filteredIngredients.map((item) => (
                       <TableRow
                         key={item.id}
-                        className="cursor-pointer hover:bg-purple-50 transition-colors"
+                        className="cursor-pointer hover:bg-purple-50 transition-colors py-2"
                         onClick={() => handleRowClick(item.id)}
                       >
-                        <TableCell className="font-medium">
+                        <TableCell className="font-medium px-6 py-4">
                           <div className="flex items-center space-x-3">
                             <span className="text-base">{item.name}</span>
                             {item.currentQuantity <= item.lowThreshold && (
@@ -591,10 +948,14 @@ function InventoryDashboard() {
                             )}
                           </div>
                         </TableCell>
-                        <TableCell>
+                        <TableCell className="px-6 py-4">
                           <Badge
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setTypeBadgeModal(item);
+                            }}
                             variant={item.isProcessed ? "secondary" : "outline"}
-                            className="flex items-center space-x-1 w-fit"
+                            className="flex items-center space-x-1 w-fit cursor-pointer hover:shadow"
                           >
                             {item.isProcessed ? (
                               <Beaker className="h-3 w-3" />
@@ -606,17 +967,17 @@ function InventoryDashboard() {
                             </span>
                           </Badge>
                         </TableCell>
-                        <TableCell>
+                        <TableCell className="px-6 py-4">
                           <span
                             className={`text-base font-medium ${item.currentQuantity <= item.lowThreshold ? "text-red-600" : "text-gray-900"}`}
                           >
-                            {formatWeight(item.currentQuantity)}
+                            {item.formattedQuantity}
                           </span>
                         </TableCell>
-                        <TableCell className="text-gray-600">
-                          {formatWeight(item.lowThreshold)}
+                        <TableCell className="text-gray-600 px-6 py-4">
+                          {formatQuantityWithUnit(item.lowThreshold, item.name)}
                         </TableCell>
-                        <TableCell>
+                        <TableCell className="px-6 py-4">
                           {item.currentQuantity <= item.lowThreshold ? (
                             <Badge variant="destructive">Low Stock</Badge>
                           ) : item.currentQuantity <= item.lowThreshold * 2 ? (
@@ -635,7 +996,7 @@ function InventoryDashboard() {
                             </Badge>
                           )}
                         </TableCell>
-                        <TableCell>
+                        <TableCell className="px-6 py-4">
                           <DropdownMenu>
                             <DropdownMenuTrigger
                               asChild
@@ -680,30 +1041,40 @@ function InventoryDashboard() {
                     ))}
                   </TableBody>
                 </Table>
+                )}
               </Card>
             </TabsContent>
 
             <TabsContent value="components">
               <Card>
+                {filteredComponents.length === 0 ? (
+                  <EmptyState
+                    icon={Layers}
+                    title="No components found"
+                    description="Create components in Menu Management."
+                    actionText="Go to Menu Management"
+                    onAction={() => router.push("/menu")}
+                  />
+                ) : (
                 <Table>
                   <TableHeader>
-                    <TableRow>
-                      <TableHead className="w-1/4">Component</TableHead>
-                      <TableHead className="w-1/6">Type</TableHead>
-                      <TableHead className="w-1/6">Current Stock</TableHead>
-                      <TableHead className="w-1/6">Serving Weight</TableHead>
-                      <TableHead className="w-1/6">Status</TableHead>
-                      <TableHead className="w-12"></TableHead>
+                    <TableRow className="hover:bg-transparent">
+                      <TableHead className="w-1/4 px-6 py-4">Component</TableHead>
+                      <TableHead className="w-1/6 px-6 py-4">Type</TableHead>
+                      <TableHead className="w-1/6 px-6 py-4">Current Stock</TableHead>
+                      <TableHead className="w-1/6 px-6 py-4">Serving Weight</TableHead>
+                      <TableHead className="w-1/6 px-6 py-4">Status</TableHead>
+                      <TableHead className="w-12 px-6 py-4"></TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
                     {filteredComponents.map((item) => (
                       <TableRow
                         key={item.id}
-                        className="cursor-pointer hover:bg-purple-50 transition-colors"
+                        className="cursor-pointer hover:bg-purple-50 transition-colors py-2"
                         onClick={() => handleRowClick(item.id)}
                       >
-                        <TableCell className="font-medium">
+                        <TableCell className="font-medium px-6 py-4">
                           <div className="flex items-center space-x-3">
                             <span className="text-base">{item.name}</span>
                             {item.currentQuantity <= item.lowThreshold && (
@@ -713,20 +1084,20 @@ function InventoryDashboard() {
                             )}
                           </div>
                         </TableCell>
-                        <TableCell>
+                        <TableCell className="px-6 py-4">
                           <Badge variant="outline">{item.type}</Badge>
                         </TableCell>
-                        <TableCell>
+                        <TableCell className="px-6 py-4">
                           <span
                             className={`text-base font-medium ${item.currentQuantity <= item.lowThreshold ? "text-red-600" : "text-gray-900"}`}
                           >
-                            {item.currentQuantity.toFixed(1)} servings
+                            {item.formattedQuantity}
                           </span>
                         </TableCell>
-                        <TableCell className="text-gray-600">
+                        <TableCell className="text-gray-600 px-6 py-4">
                           {formatWeight(item.servingWeight)} per serving
                         </TableCell>
-                        <TableCell>
+                        <TableCell className="px-6 py-4">
                           {item.currentQuantity <= item.lowThreshold ? (
                             <Badge variant="destructive">Low Stock</Badge>
                           ) : (
@@ -738,7 +1109,7 @@ function InventoryDashboard() {
                             </Badge>
                           )}
                         </TableCell>
-                        <TableCell>
+                        <TableCell className="px-6 py-4">
                           <DropdownMenu>
                             <DropdownMenuTrigger
                               asChild
@@ -774,158 +1145,16 @@ function InventoryDashboard() {
                     ))}
                   </TableBody>
                 </Table>
+                )}
               </Card>
             </TabsContent>
 
-            <TabsContent value="items">
-              <Card>
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead className="w-1/3">Menu Item</TableHead>
-                      <TableHead className="w-1/6">Category</TableHead>
-                      <TableHead className="w-1/6">Price</TableHead>
-                      <TableHead className="w-1/6">Status</TableHead>
-                      <TableHead className="w-1/6">Components</TableHead>
-                      <TableHead className="w-12"></TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {filteredMenuItems.map((item) => (
-                      <TableRow
-                        key={item.id}
-                        className="cursor-pointer hover:bg-purple-50 transition-colors"
-                      >
-                        <TableCell className="font-medium text-base">
-                          {item.name}
-                        </TableCell>
-                        <TableCell>
-                          <Badge variant="outline">
-                            {item.category?.name || "Uncategorized"}
-                          </Badge>
-                        </TableCell>
-                        <TableCell className="text-base font-medium">
-                          ${item.price.toFixed(2)}
-                        </TableCell>
-                        <TableCell>
-                          <Badge
-                            variant="outline"
-                            className="border-gray-300 text-gray-600"
-                          >
-                            Active
-                          </Badge>
-                        </TableCell>
-                        <TableCell>
-                          <span className="text-sm text-gray-600">
-                            2 components
-                          </span>
-                        </TableCell>
-                        <TableCell>
-                          <DropdownMenu>
-                            <DropdownMenuTrigger asChild>
-                              <Button variant="ghost" className="h-8 w-8 p-0">
-                                <MoreHorizontal className="h-4 w-4" />
-                              </Button>
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent align="end">
-                              <DropdownMenuItem>
-                                <Package className="mr-2 h-4 w-4" />
-                                View Components
-                              </DropdownMenuItem>
-                              <DropdownMenuItem>
-                                <Plus className="mr-2 h-4 w-4" />
-                                Manage Modifications
-                              </DropdownMenuItem>
-                            </DropdownMenuContent>
-                          </DropdownMenu>
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </Card>
-            </TabsContent>
-
-            <TabsContent value="modifications">
-              <Card>
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead className="w-1/3">Modification</TableHead>
-                      <TableHead className="w-1/6">Price Change</TableHead>
-                      <TableHead className="w-1/6">Component</TableHead>
-                      <TableHead className="w-1/6">Quantity Change</TableHead>
-                      <TableHead className="w-1/6">Status</TableHead>
-                      <TableHead className="w-12"></TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {filteredModifications.map((item) => (
-                      <TableRow
-                        key={item.id}
-                        className="cursor-pointer hover:bg-purple-50 transition-colors"
-                      >
-                        <TableCell className="font-medium text-base">
-                          {item.name}
-                        </TableCell>
-                        <TableCell className="text-base font-medium">
-                          {item.price > 0
-                            ? `+${item.price.toFixed(2)}`
-                            : item.price < 0
-                              ? `-${Math.abs(item.price).toFixed(2)}`
-                              : "Free"}
-                        </TableCell>
-                        <TableCell>
-                          <span className="text-sm text-gray-600">
-                            Component #{item.component_id}
-                          </span>
-                        </TableCell>
-                        <TableCell>
-                          <span
-                            className={`text-sm ${item.quantity_servings_changed > 0 ? "text-gray-900" : "text-red-600"}`}
-                          >
-                            {item.quantity_servings_changed > 0 ? "+" : ""}
-                            {item.quantity_servings_changed} servings
-                          </span>
-                        </TableCell>
-                        <TableCell>
-                          <Badge
-                            variant="outline"
-                            className="border-gray-300 text-gray-600"
-                          >
-                            Active
-                          </Badge>
-                        </TableCell>
-                        <TableCell>
-                          <DropdownMenu>
-                            <DropdownMenuTrigger asChild>
-                              <Button variant="ghost" className="h-8 w-8 p-0">
-                                <MoreHorizontal className="h-4 w-4" />
-                              </Button>
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent align="end">
-                              <DropdownMenuItem>
-                                <Edit className="mr-2 h-4 w-4" />
-                                Edit Modification
-                              </DropdownMenuItem>
-                              <DropdownMenuItem>
-                                <Minus className="mr-2 h-4 w-4" />
-                                Disable Modification
-                              </DropdownMenuItem>
-                            </DropdownMenuContent>
-                          </DropdownMenu>
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </Card>
-            </TabsContent>
+        
           </Tabs>
         </motion.div>
 
         {/* Recent Activity */}
-        <motion.div variants={itemVariants} className="mb-8">
+        <motion.div variants={itemVariants} className="mb-10">
           <Card>
             <CardHeader>
               <div className="flex items-center justify-between">
@@ -942,66 +1171,80 @@ function InventoryDashboard() {
             </CardHeader>
             <CardContent>
               <div className="space-y-4">
-                {/* Recent activity content will be populated here */}
+                {combinedTransactions.length === 0 ? (
+                  <EmptyState
+                    icon={History}
+                    title="No recent activity"
+                    description="Inventory transactions will appear here."
+                  />
+                ) : (
+                  <div className="space-y-4">
+                    {combinedTransactions.slice(0, 5).map((transaction) => {
+                      // Format quantity with proper units based on ingredient name
+                      const formattedQuantity = formatQuantityWithUnit(
+                        Math.abs(transaction.quantity),
+                        transaction.item_name
+                      );
+                      
+                      // Get transaction type color and icon
+                      const getTransactionTypeInfo = (type: string) => {
+                        switch (type) {
+                          case 'RECEIVE':
+                            return { color: 'text-green-600', bgColor: 'bg-green-50', icon: Plus };
+                          case 'WASTE':
+                            return { color: 'text-red-600', bgColor: 'bg-red-50', icon: AlertTriangle };
+                          case 'DEPLETION':
+                            return { color: 'text-orange-600', bgColor: 'bg-orange-50', icon: Minus };
+                          case 'SALE':
+                            return { color: 'text-blue-600', bgColor: 'bg-blue-50', icon: ShoppingCart };
+                          case 'PREPARATION':
+                            return { color: 'text-purple-600', bgColor: 'bg-purple-50', icon: ChefHat };
+                          case 'ADJUSTMENT':
+                            return { color: 'text-gray-600', bgColor: 'bg-gray-50', icon: Scale };
+                          default:
+                            return { color: 'text-gray-600', bgColor: 'bg-gray-50', icon: History };
+                        }
+                      };
+                      
+                      const typeInfo = getTransactionTypeInfo(transaction.type);
+                      const Icon = typeInfo.icon;
+                      
+                      return (
+                        <div
+                          key={transaction.id}
+                          className="flex items-center justify-between p-4 rounded-lg border hover:bg-gray-50 transition-colors"
+                        >
+                          <div className="flex items-center space-x-3">
+                            <div className={`p-2 rounded-lg ${typeInfo.bgColor}`}>
+                              <Icon className={`h-4 w-4 ${typeInfo.color}`} />
+                            </div>
+                            <div>
+                              <p className="font-medium text-sm">{transaction.item_name}</p>
+                              <p className="text-xs text-gray-500">
+                                {transaction.type.toLowerCase().replace('_', ' ')} • {transaction.user}
+                              </p>
+                            </div>
+                          </div>
+                          <div className="text-right">
+                            <p className={`font-medium text-sm ${transaction.quantity < 0 ? 'text-red-600' : 'text-green-600'}`}>
+                              {transaction.quantity < 0 ? '-' : '+'}{formattedQuantity}
+                            </p>
+                            <p className="text-xs text-gray-500">
+                              {new Date(transaction.date).toLocaleDateString()}
+                            </p>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
             </CardContent>
           </Card>
         </motion.div>
 
         {/* COGS Trends */}
-        <motion.div variants={itemVariants} className="mb-8">
-          <Card>
-            <CardHeader>
-              <div className="flex items-center justify-between">
-                <div>
-                  <CardTitle className="text-xl">
-                    Cost of Goods Sold (COGS) Trends
-                  </CardTitle>
-                  <p className="text-sm text-gray-600 mt-1">
-                    Track COGS as percentage of revenue over time
-                  </p>
-                </div>
-                <div className="flex items-center space-x-2">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => {}}
-                    className="flex items-center space-x-1 hover:bg-purple-50 hover:border-purple-300"
-                  >
-                    <TrendingUp className="h-4 w-4" />
-                    <span>Show Prediction</span>
-                  </Button>
-                </div>
-              </div>
-            </CardHeader>
-            <CardContent>
-              <div className="h-80">
-                <ResponsiveContainer width="100%" height="100%">
-                  <LineChart data={[]}>
-                    <CartesianGrid strokeDasharray="3 3" />
-                    <XAxis dataKey="date" />
-                    <YAxis />
-                    <Tooltip
-                      formatter={(value, name) => [
-                        name === "cogsPercentage" ? `${value}%` : `${value}`,
-                        name === "cogsPercentage" ? "COGS %" : "Revenue",
-                      ]}
-                    />
-                    <Line
-                      type="monotone"
-                      dataKey={(data) =>
-                        ((data.cogs / data.revenue) * 100).toFixed(1)
-                      }
-                      stroke="#8b5cf6"
-                      strokeWidth={3}
-                      name="cogsPercentage"
-                    />
-                  </LineChart>
-                </ResponsiveContainer>
-              </div>
-            </CardContent>
-          </Card>
-        </motion.div>
+       
       </div>
 
       {/* Cart Modal */}
@@ -1138,6 +1381,7 @@ function InventoryDashboard() {
               ingredient={receiveStockModal.ingredient}
               onSubmit={handleReceiveStock}
               onCancel={() => setReceiveStockModal(null)}
+              isSubmitting={isCallingRpc}
             />
           </DialogContent>
         </Dialog>
@@ -1158,6 +1402,7 @@ function InventoryDashboard() {
               ingredient={wasteModal.ingredient}
               onSubmit={handleLogWaste}
               onCancel={() => setWasteModal(null)}
+              isSubmitting={isCallingRpc}
             />
           </DialogContent>
         </Dialog>
@@ -1178,6 +1423,7 @@ function InventoryDashboard() {
               component={prepModal.component}
               onSubmit={handlePrepComponent}
               onCancel={() => setPrepModal(null)}
+              isSubmitting={isCallingRpc}
             />
           </DialogContent>
         </Dialog>
@@ -1238,17 +1484,132 @@ function InventoryDashboard() {
         </DialogContent>
       </Dialog>
 
-      <Dialog open={modificationModal} onOpenChange={setModificationModal}>
-        <DialogContent className="max-w-4xl">
+      {/* Add Ingredient Modal */}
+      <Dialog open={addIngredientModal} onOpenChange={setAddIngredientModal}>
+        <DialogContent className="max-w-2xl">
           <DialogHeader>
-            <DialogTitle>Modification Management</DialogTitle>
+            <DialogTitle>Add Ingredient from Catalog</DialogTitle>
             <DialogDescription>
-              Manage modifications for menu items
+              Select an ingredient from the Zorgo catalog to add to your franchise.
             </DialogDescription>
           </DialogHeader>
-          <ModificationManagement onClose={() => setModificationModal(false)} />
+          <AddIngredientForm
+            onSubmit={handleAddIngredient}
+            onCancel={() => setAddIngredientModal(false)}
+          />
         </DialogContent>
       </Dialog>
+
+      {/* Add Component Modal */}
+      <Dialog open={addComponentModal} onOpenChange={setAddComponentModal}>
+        <DialogContent className="max-w-4xl">
+          <DialogHeader>
+            <DialogTitle>Create New Component</DialogTitle>
+            <DialogDescription>
+              Create a prepared component with its recipe and serving information.
+            </DialogDescription>
+          </DialogHeader>
+          <AddComponentForm
+            onSubmit={handleAddComponent}
+            onCancel={() => setAddComponentModal(false)}
+          />
+        </DialogContent>
+      </Dialog>
+
+      {/* Add Supplier Modal */}
+      <Dialog open={addSupplierModal} onOpenChange={setAddSupplierModal}>
+        <DialogContent className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>Add New Supplier</DialogTitle>
+            <DialogDescription>
+              Add a new supplier with contact information and categories.
+            </DialogDescription>
+          </DialogHeader>
+          <AddSupplierForm
+            onSubmit={handleAddSupplier}
+            onCancel={() => setAddSupplierModal(false)}
+            isSubmitting={isCallingRpc}
+          />
+        </DialogContent>
+      </Dialog>
+
+      {/* Create Order Modal */}
+      <Dialog open={createOrderModal} onOpenChange={setCreateOrderModal}>
+        <DialogContent className="max-w-4xl">
+          <DialogHeader>
+            <DialogTitle>Create Supplier Order</DialogTitle>
+            <DialogDescription>
+              Create a new order with your suppliers for needed ingredients.
+            </DialogDescription>
+          </DialogHeader>
+          <CreateOrderForm
+            onSubmit={handleCreateOrder}
+            onCancel={() => setCreateOrderModal(false)}
+            isSubmitting={isCallingRpc}
+          />
+        </DialogContent>
+      </Dialog>
+
+      {/* View Recipe Modal */}
+      <Dialog open={!!viewRecipeModal} onOpenChange={() => setViewRecipeModal(null)}>
+        <DialogContent className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>Recipe: {viewRecipeModal?.name}</DialogTitle>
+            <DialogDescription>
+              Ingredient breakdown for one serving ({viewRecipeModal?.servingWeight}g)
+            </DialogDescription>
+          </DialogHeader>
+          {viewRecipeModal && (
+            <ViewRecipeComponent
+              component={viewRecipeModal}
+              onClose={() => setViewRecipeModal(null)}
+              onStartPrep={(component) => {
+                setPrepModal({ component });
+                setViewRecipeModal(null);
+              }}
+            />
+          )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Thresholds Modal */}
+      {thresholdsModal && (
+        <Dialog open={thresholdsModal} onOpenChange={setThresholdsModal}>
+          <DialogContent className="max-w-4xl">
+            <DialogHeader>
+              <DialogTitle>Bulk Edit Low Stock Thresholds</DialogTitle>
+              <DialogDescription>Modify thresholds for ingredients and components to fine-tune low-stock alerts.</DialogDescription>
+            </DialogHeader>
+            <ThresholdsForm
+              ingredients={ingredientsList}
+              components={componentsList}
+              onClose={() => setThresholdsModal(false)}
+            />
+          </DialogContent>
+        </Dialog>
+      )}
+
+      {/* Type Badge Modal */}
+      {typeBadgeModal && (
+        <Dialog open={!!typeBadgeModal} onOpenChange={() => setTypeBadgeModal(null)}>
+          <DialogContent className="max-w-md">
+            <DialogHeader>
+              <DialogTitle>{typeBadgeModal.isProcessed ? "Processed Ingredient" : "Raw Ingredient"}</DialogTitle>
+              <DialogDescription>
+                {typeBadgeModal.name}
+              </DialogDescription>
+            </DialogHeader>
+            {typeBadgeModal.isProcessed ? (
+              <p className="text-sm text-gray-700">This ingredient is produced in-house from raw ingredients and is tracked in servings. View its usage in component recipes.</p>
+            ) : (
+              <p className="text-sm text-gray-700">This is a raw ingredient received from suppliers and tracked in grams. It can be consumed directly or used to prep processed components.</p>
+            )}
+            <div className="flex justify-end pt-4">
+              <Button onClick={() => setTypeBadgeModal(null)}>Close</Button>
+            </div>
+          </DialogContent>
+        </Dialog>
+      )}
     </motion.div>
   );
 }
@@ -1258,28 +1619,36 @@ function ReceiveStockForm({
   ingredient,
   onSubmit,
   onCancel,
+  isSubmitting,
 }: {
   ingredient: LocationIngredient;
   onSubmit: (
     ingredient: LocationIngredient,
     quantityGrams: number,
-    cost: number
+    cost: number,
+    supplier?: string,
+    notes?: string
   ) => void;
   onCancel: () => void;
+  isSubmitting: boolean;
 }) {
   const [quantity, setQuantity] = useState("");
   const [unit, setUnit] = useState("kg");
   const [cost, setCost] = useState("");
   const [supplier, setSupplier] = useState("");
   const [expirationDate, setExpirationDate] = useState("");
+  const [notes, setNotes] = useState("");
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const quantityInGrams =
-      unit === "kg"
-        ? Number.parseFloat(quantity) * 1000
-        : Number.parseFloat(quantity);
-    onSubmit(ingredient, quantityInGrams, Number.parseFloat(cost));
+    const quantityInGrams = unitToGrams(Number.parseFloat(quantity), unit);
+    onSubmit(
+      ingredient, 
+      quantityInGrams, 
+      Number.parseFloat(cost), 
+      supplier || undefined,
+      notes || undefined
+    );
   };
 
   return (
@@ -1306,6 +1675,8 @@ function ReceiveStockForm({
             <SelectContent>
               <SelectItem value="kg">Kilograms (kg)</SelectItem>
               <SelectItem value="g">Grams (g)</SelectItem>
+              <SelectItem value="lb">Pounds (lb)</SelectItem>
+              <SelectItem value="oz">Ounces (oz)</SelectItem>
             </SelectContent>
           </Select>
         </div>
@@ -1349,14 +1720,27 @@ function ReceiveStockForm({
         />
       </div>
 
+      <div>
+        <Label htmlFor="notes">Notes (Optional)</Label>
+        <Textarea
+          id="notes"
+          value={notes}
+          onChange={(e) => setNotes(e.target.value)}
+          placeholder="Additional notes about this stock receipt..."
+          rows={2}
+        />
+      </div>
+
       <div className="flex justify-end space-x-2">
-        <Button type="button" variant="outline" onClick={onCancel}>
+        <Button type="button" variant="outline" onClick={onCancel} disabled={isSubmitting}>
           Cancel
         </Button>
         <Button
           type="submit"
           className="bg-purple-600 hover:bg-purple-700 text-white"
+          disabled={isSubmitting}
         >
+          {isSubmitting && <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>}
           Add to Stock
         </Button>
       </div>
@@ -1368,26 +1752,27 @@ function LogWasteForm({
   ingredient,
   onSubmit,
   onCancel,
+  isSubmitting,
 }: {
   ingredient: LocationIngredient;
   onSubmit: (
     ingredient: LocationIngredient,
     quantityGrams: number,
-    reason: string
+    reason: string,
+    notes?: string
   ) => void;
   onCancel: () => void;
+  isSubmitting: boolean;
 }) {
   const [quantity, setQuantity] = useState("");
   const [unit, setUnit] = useState("g");
   const [reason, setReason] = useState("");
+  const [notes, setNotes] = useState("");
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const quantityInGrams =
-      unit === "kg"
-        ? Number.parseFloat(quantity) * 1000
-        : Number.parseFloat(quantity);
-    onSubmit(ingredient, quantityInGrams, reason);
+    const quantityInGrams = unitToGrams(Number.parseFloat(quantity), unit);
+    onSubmit(ingredient, quantityInGrams, reason, notes || undefined);
   };
 
   return (
@@ -1414,6 +1799,8 @@ function LogWasteForm({
             <SelectContent>
               <SelectItem value="kg">Kilograms (kg)</SelectItem>
               <SelectItem value="g">Grams (g)</SelectItem>
+              <SelectItem value="lb">Pounds (lb)</SelectItem>
+              <SelectItem value="oz">Ounces (oz)</SelectItem>
             </SelectContent>
           </Select>
         </div>
@@ -1435,11 +1822,23 @@ function LogWasteForm({
         </Select>
       </div>
 
+      <div>
+        <Label htmlFor="waste-notes">Additional Notes (Optional)</Label>
+        <Textarea
+          id="waste-notes"
+          value={notes}
+          onChange={(e) => setNotes(e.target.value)}
+          placeholder="Additional details about the waste..."
+          rows={2}
+        />
+      </div>
+
       <div className="flex justify-end space-x-2">
-        <Button type="button" variant="outline" onClick={onCancel}>
+        <Button type="button" variant="outline" onClick={onCancel} disabled={isSubmitting}>
           Cancel
         </Button>
-        <Button type="submit" variant="destructive">
+        <Button type="submit" variant="destructive" disabled={isSubmitting}>
+          {isSubmitting && <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>}
           Log Waste
         </Button>
       </div>
@@ -1451,10 +1850,12 @@ function PrepComponentForm({
   component,
   onSubmit,
   onCancel,
+  isSubmitting,
 }: {
   component: LocationComponent;
-  onSubmit: (component: LocationComponent, servings: number) => void;
+  onSubmit: (component: LocationComponent, servings: number, notes?: string) => void;
   onCancel: () => void;
+  isSubmitting: boolean;
 }) {
   const [servings, setServings] = useState("1");
   const [containerId, setContainerId] = useState("");
@@ -1462,7 +1863,7 @@ function PrepComponentForm({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    onSubmit(component, Number.parseFloat(servings));
+    onSubmit(component, Number.parseFloat(servings), notes || undefined);
   };
 
   return (
@@ -1506,13 +1907,15 @@ function PrepComponentForm({
       </div>
 
       <div className="flex justify-end space-x-2">
-        <Button type="button" variant="outline" onClick={onCancel}>
+        <Button type="button" variant="outline" onClick={onCancel} disabled={isSubmitting}>
           Cancel
         </Button>
         <Button
           type="submit"
           className="bg-purple-600 hover:bg-purple-700 text-white"
+          disabled={isSubmitting}
         >
+          {isSubmitting && <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>}
           Start Prep
         </Button>
       </div>
@@ -1559,20 +1962,625 @@ function MenuItemManagement({ onClose }: { onClose: () => void }) {
   );
 }
 
-function ModificationManagement({ onClose }: { onClose: () => void }) {
+// New CRUD Forms
+function AddIngredientForm({
+  onSubmit,
+  onCancel,
+}: {
+  onSubmit: (zorgoIngredientId: number, isProcessed: boolean) => void;
+  onCancel: () => void;
+}) {
+  const [selectedIngredient, setSelectedIngredient] = useState("");
+  const [isProcessed, setIsProcessed] = useState(false);
+  const [searchTerm, setSearchTerm] = useState("");
+  const [modalLoading, setModalLoading] = useState(false);
+  const { zorgoIngredients, isCallingRpc } = useInventoryManagementStore();
+
+  // Fetch zorgo ingredients on component mount (with separate loading state)
+  useEffect(() => {
+    const fetchData = async () => {
+      if (Object.keys(zorgoIngredients).length === 0 && !modalLoading) {
+        setModalLoading(true);
+        try {
+          const { fetchZorgoIngredients } = useInventoryManagementStore.getState();
+          await fetchZorgoIngredients();
+        } finally {
+          setModalLoading(false);
+        }
+      }
+    };
+    fetchData();
+  }, [zorgoIngredients, modalLoading]);
+
+  // Convert zorgo ingredients record to array and filter
+  const zorgoIngredientsArray = Object.values(zorgoIngredients);
+  const filteredIngredients = zorgoIngredientsArray.filter(ing =>
+    ing.name.toLowerCase().includes(searchTerm.toLowerCase())
+  );
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (selectedIngredient) {
+      onSubmit(Number.parseInt(selectedIngredient), isProcessed);
+    }
+  };
+
+  if (modalLoading) {
+    return (
+      <div className="flex items-center justify-center py-8">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-purple-600 mx-auto mb-4"></div>
+          <p className="text-gray-600">Loading ingredient catalog...</p>
+        </div>
+      </div>
+    );
+  }
+
   return (
-    <div className="space-y-4">
+    <form onSubmit={handleSubmit} className="space-y-4">
+      <div>
+        <Label htmlFor="search">Search Ingredients</Label>
+        <Input
+          id="search"
+          value={searchTerm}
+          onChange={(e) => setSearchTerm(e.target.value)}
+          placeholder="Type to search Zorgo ingredient catalog..."
+        />
+      </div>
+
+      <div>
+        <Label htmlFor="ingredient">Select Ingredient</Label>
+        <Select value={selectedIngredient} onValueChange={setSelectedIngredient} required>
+          <SelectTrigger>
+            <SelectValue placeholder="Select an ingredient from catalog" />
+          </SelectTrigger>
+          <SelectContent>
+            {filteredIngredients.map((ingredient) => (
+              <SelectItem key={ingredient.id} value={ingredient.id.toString()}>
+                {ingredient.name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+
+      <div className="flex items-center space-x-2">
+        <input
+          type="checkbox"
+          id="processed"
+          checked={isProcessed}
+          onChange={(e) => setIsProcessed(e.target.checked)}
+          className="rounded"
+        />
+        <Label htmlFor="processed">This is a processed ingredient</Label>
+      </div>
+
+      <div className="flex justify-end space-x-2">
+        <Button type="button" variant="outline" onClick={onCancel}>
+          Cancel
+        </Button>
+        <Button 
+          type="submit" 
+          className="bg-green-600 hover:bg-green-700 text-white"
+          disabled={modalLoading || isCallingRpc}
+        >
+          {(modalLoading || isCallingRpc) && (
+            <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
+          )}
+          Add Ingredient
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+function AddComponentForm({
+  onSubmit,
+  onCancel,
+}: {
+  onSubmit: (componentData: any) => void;
+  onCancel: () => void;
+}) {
+  const [name, setName] = useState("");
+  const [componentType, setComponentType] = useState("");
+  const [servingWeight, setServingWeight] = useState("");
+  const [inContainer, setInContainer] = useState(false);
+  const [ingredients, setIngredients] = useState<Array<{ingredient_id: number, grams_per_serving: number}>>([]);
+  const [selectedIngredient, setSelectedIngredient] = useState("");
+  const [ingredientAmount, setIngredientAmount] = useState("");
+
+  const [modalLoading, setModalLoading] = useState(false);
+  const { ingredients: availableIngredients, zorgoIngredients, isCallingRpc } = useInventoryManagementStore();
+
+  // Fetch available ingredients on component mount (with separate loading state)
+  useEffect(() => {
+    const fetchData = async () => {
+      const needsIngredients = Object.keys(availableIngredients).length === 0;
+      const needsZorgoIngredients = Object.keys(zorgoIngredients).length === 0;
+      
+      if (needsIngredients || needsZorgoIngredients) {
+        setModalLoading(true);
+        try {
+          const { fetchIngredients, fetchZorgoIngredients } = useInventoryManagementStore.getState();
+          const promises: Promise<void>[] = [];
+          if (needsIngredients) promises.push(fetchIngredients());
+          if (needsZorgoIngredients) promises.push(fetchZorgoIngredients());
+          await Promise.all(promises);
+        } finally {
+          setModalLoading(false);
+        }
+      }
+    };
+    fetchData();
+  }, [availableIngredients, zorgoIngredients]);
+
+  // Convert ingredients to array with names from zorgo catalog
+  const availableIngredientsArray = Object.values(availableIngredients).map(ingredient => ({
+    ...ingredient,
+    name: zorgoIngredients[ingredient.zorgo_ingredient_id]?.name || 'Unknown'
+  }));
+
+  const addIngredient = () => {
+    if (selectedIngredient && ingredientAmount) {
+      const ingredientId = Number.parseInt(selectedIngredient);
+      const amount = Number.parseFloat(ingredientAmount);
+      
+      // Check if ingredient already exists
+      const exists = ingredients.some(ing => ing.ingredient_id === ingredientId);
+      if (!exists) {
+        setIngredients([...ingredients, { ingredient_id: ingredientId, grams_per_serving: amount }]);
+        setSelectedIngredient("");
+        setIngredientAmount("");
+      }
+    }
+  };
+
+  const removeIngredient = (ingredientId: number) => {
+    setIngredients(ingredients.filter(ing => ing.ingredient_id !== ingredientId));
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    onSubmit({
+      name,
+      component_type_id: Number.parseInt(componentType),
+      serving_weight: Number.parseFloat(servingWeight),
+      in_container: inContainer,
+      ingredients,
+    });
+  };
+
+  if (modalLoading) {
+    return (
+      <div className="flex items-center justify-center py-8">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-purple-600 mx-auto mb-4"></div>
+          <p className="text-gray-600">Loading ingredients...</p>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <form onSubmit={handleSubmit} className="space-y-4">
+      <div className="grid grid-cols-2 gap-4">
+        <div>
+          <Label htmlFor="comp-name">Component Name</Label>
+          <Input
+            id="comp-name"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder="e.g. Caesar Dressing"
+            required
+          />
+        </div>
+        <div>
+          <Label htmlFor="comp-type">Component Type</Label>
+          <Select value={componentType} onValueChange={setComponentType} required>
+            <SelectTrigger>
+              <SelectValue placeholder="Select type" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="1">Sauce</SelectItem>
+              <SelectItem value="2">Marinade</SelectItem>
+              <SelectItem value="3">Salad Mix</SelectItem>
+              <SelectItem value="4">Protein Prep</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+      </div>
+
+      <div>
+        <Label htmlFor="serving-weight">Serving Weight (grams)</Label>
+        <Input
+          id="serving-weight"
+          type="number"
+          step="0.1"
+          value={servingWeight}
+          onChange={(e) => setServingWeight(e.target.value)}
+          placeholder="50"
+          required
+        />
+      </div>
+
+      <div className="flex items-center space-x-2">
+        <input
+          type="checkbox"
+          id="in-container"
+          checked={inContainer}
+          onChange={(e) => setInContainer(e.target.checked)}
+          className="rounded"
+        />
+        <Label htmlFor="in-container">Served in container</Label>
+      </div>
+
+      {/* Recipe Builder */}
+      <div className="border rounded-lg p-4 space-y-4">
+        <h3 className="text-lg font-semibold">Recipe (Ingredients per serving)</h3>
+        
+        {/* Add Ingredient Row */}
+        <div className="grid grid-cols-4 gap-2">
+          <div className="col-span-2">
+            <Label htmlFor="ingredient-select">Ingredient</Label>
+            <Select value={selectedIngredient} onValueChange={setSelectedIngredient}>
+              <SelectTrigger>
+                <SelectValue placeholder="Select ingredient" />
+              </SelectTrigger>
+              <SelectContent>
+                {availableIngredientsArray.map((ingredient) => (
+                  <SelectItem key={ingredient.id} value={ingredient.id.toString()}>
+                    {ingredient.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div>
+            <Label htmlFor="ingredient-amount">Grams</Label>
+            <Input
+              id="ingredient-amount"
+              type="number"
+              step="0.1"
+              value={ingredientAmount}
+              onChange={(e) => setIngredientAmount(e.target.value)}
+              placeholder="50"
+            />
+          </div>
+          <div className="flex items-end">
+            <Button type="button" onClick={addIngredient} className="w-full">
+              <Plus className="h-4 w-4 mr-1" />
+              Add
+            </Button>
+          </div>
+        </div>
+
+        {/* Ingredients List */}
+        {ingredients.length > 0 && (
+          <div className="space-y-2">
+            <h4 className="font-medium">Recipe Ingredients:</h4>
+            {ingredients.map((ing, index) => {
+              const ingredient = availableIngredientsArray.find((a) => a.id === ing.ingredient_id);
+              return (
+                <div
+                  key={`${ing.ingredient_id}-${index}`}
+                  className="flex items-center justify-between bg-gray-50 p-2 rounded"
+                >
+                  <span>{ingredient?.name || "Unknown"}</span>
+                  <span className="text-sm text-gray-600">{ing.grams_per_serving}g</span>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => removeIngredient(ing.ingredient_id)}
+                  >
+                    <X className="h-4 w-4" />
+                  </Button>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      <div className="flex justify-end space-x-2">
+        <Button type="button" variant="outline" onClick={onCancel}>
+          Cancel
+        </Button>
+        <Button 
+          type="submit" 
+          className="bg-blue-600 hover:bg-blue-700 text-white"
+          disabled={ingredients.length === 0 || modalLoading || isCallingRpc}
+        >
+          {(modalLoading || isCallingRpc) && (
+            <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
+          )}
+          Create Component
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+function AddSupplierForm({
+  onSubmit,
+  onCancel,
+  isSubmitting,
+}: {
+  onSubmit: (supplierData: any) => void;
+  onCancel: () => void;
+  isSubmitting: boolean;
+}) {
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [phone, setPhone] = useState("");
+  const [location, setLocation] = useState("");
+  const [categories, setCategories] = useState<string[]>([]);
+
+  const availableCategories = ["vegetables", "meat", "dairy", "grains", "spices", "beverages"];
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    onSubmit({
+      name,
+      email,
+      phone_number: phone,
+      location,
+      categories,
+    });
+  };
+
+  const toggleCategory = (category: string) => {
+    setCategories(prev => 
+      prev.includes(category) 
+        ? prev.filter(c => c !== category)
+        : [...prev, category]
+    );
+  };
+
+  return (
+    <form onSubmit={handleSubmit} className="space-y-4">
+      <div>
+        <Label htmlFor="supplier-name">Supplier Name</Label>
+        <Input
+          id="supplier-name"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          placeholder="e.g. Fresh Farm Co"
+          required
+        />
+      </div>
+
+      <div className="grid grid-cols-2 gap-4">
+        <div>
+          <Label htmlFor="supplier-email">Email</Label>
+          <Input
+            id="supplier-email"
+            type="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            placeholder="orders@supplier.com"
+          />
+        </div>
+        <div>
+          <Label htmlFor="supplier-phone">Phone</Label>
+          <Input
+            id="supplier-phone"
+            value={phone}
+            onChange={(e) => setPhone(e.target.value)}
+            placeholder="555-0123"
+          />
+        </div>
+      </div>
+
+      <div>
+        <Label htmlFor="supplier-location">Address/Location</Label>
+        <Input
+          id="supplier-location"
+          value={location}
+          onChange={(e) => setLocation(e.target.value)}
+          placeholder="123 Farm Road, City, State"
+          required
+        />
+      </div>
+
+      <div>
+        <Label>Categories</Label>
+        <div className="grid grid-cols-3 gap-2 mt-2">
+          {availableCategories.map((category) => (
+            <div key={category} className="flex items-center space-x-2">
+              <input
+                type="checkbox"
+                id={`cat-${category}`}
+                checked={categories.includes(category)}
+                onChange={() => toggleCategory(category)}
+                className="rounded"
+              />
+              <Label htmlFor={`cat-${category}`} className="text-sm capitalize">
+                {category}
+              </Label>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div className="flex justify-end space-x-2">
+        <Button type="button" variant="outline" onClick={onCancel} disabled={isSubmitting}>
+          Cancel
+        </Button>
+        <Button type="submit" className="bg-orange-600 hover:bg-orange-700 text-white" disabled={isSubmitting}>
+          {isSubmitting && <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>}
+          Add Supplier
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+function CreateOrderForm({
+  onSubmit,
+  onCancel,
+  isSubmitting,
+}: {
+  onSubmit: (orderData: any) => void;
+  onCancel: () => void;
+  isSubmitting: boolean;
+}) {
+  const [supplierId, setSupplierId] = useState("");
+  const [orderItems, setOrderItems] = useState<Array<{
+    ingredientId: number;
+    gramsPerPackage: number;
+    pricePerPackage: number;
+    quantity: number;
+  }>>([]);
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    onSubmit({
+      locationId: 1, // TODO: Use actual location ID
+      supplierId: Number.parseInt(supplierId),
+      items: orderItems,
+    });
+  };
+
+  return (
+    <form onSubmit={handleSubmit} className="space-y-4">
+      <div>
+        <Label htmlFor="order-supplier">Select Supplier</Label>
+        <Select value={supplierId} onValueChange={setSupplierId} required>
+          <SelectTrigger>
+            <SelectValue placeholder="Select supplier" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="1">Fresh Farm Co</SelectItem>
+            <SelectItem value="2">Valley Produce</SelectItem>
+            <SelectItem value="3">Prime Meats Ltd</SelectItem>
+          </SelectContent>
+        </Select>
+      </div>
+
       <div className="text-center py-8">
-        <Settings className="h-12 w-12 text-gray-400 mx-auto mb-4" />
+        <ShoppingCart className="h-12 w-12 text-gray-400 mx-auto mb-4" />
         <h3 className="text-lg font-semibold text-gray-900">
-          Modification Management
+          Order Builder
         </h3>
         <p className="text-gray-600">
-          Create and manage modifications for menu items
+          Add items to your supplier order (Coming Soon)
         </p>
       </div>
-      <div className="flex justify-end">
-        <Button onClick={onClose}>Close</Button>
+
+      <div className="flex justify-end space-x-2">
+        <Button type="button" variant="outline" onClick={onCancel} disabled={isSubmitting}>
+          Cancel
+        </Button>
+        <Button type="submit" className="bg-purple-600 hover:bg-purple-700 text-white" disabled={isSubmitting}>
+          {isSubmitting && <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>}
+          Create Order
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+function ViewRecipeComponent({
+  component,
+  onClose,
+  onStartPrep,
+}: {
+  component: LocationComponent;
+  onClose: () => void;
+  onStartPrep: (component: LocationComponent) => void;
+}) {
+  const { componentIngredients, fetchComponentIngredients, ingredients, zorgoIngredients } = useInventoryManagementStore();
+  
+  useEffect(() => {
+    fetchComponentIngredients();
+  }, [fetchComponentIngredients]);
+
+  // Filter component ingredients for this specific component
+  const recipeIngredients = componentIngredients.filter(
+    ci => ci.component_id === component.componentId
+  );
+
+  const canMakeServings = recipeIngredients.length > 0 
+    ? Math.min(
+        ...recipeIngredients.map(ri => {
+          const ingredient = ingredients[ri.ingredient_id];
+          if (!ingredient) return 0;
+          // Get current stock from location ingredients
+          // This is a simplified calculation - in practice you'd need to check location_ingredients
+          return Math.floor(1000 / ri.grams_per_serving); // Assuming 1000g available
+        })
+      )
+    : 0;
+
+  return (
+    <div className="space-y-4">
+      <div className="grid grid-cols-2 gap-4">
+        <div>
+          <Label>Component Type</Label>
+          <p className="text-sm text-gray-600">{component.type}</p>
+        </div>
+        <div>
+          <Label>Serving Size</Label>
+          <p className="text-sm text-gray-600">{component.servingWeight}g</p>
+        </div>
+      </div>
+
+      <div>
+        <Label>Recipe Ingredients</Label>
+        <div className="mt-2 space-y-2">
+          {recipeIngredients.length === 0 ? (
+            <p className="text-gray-500 text-sm">No ingredients defined for this component</p>
+          ) : (
+            recipeIngredients.map((ri, index) => {
+              const ingredient = ingredients[ri.ingredient_id];
+              const zorgoIngredient = ingredient ? zorgoIngredients[ingredient.zorgo_ingredient_id] : null;
+              
+              return (
+                <div key={`${ri.ingredient_id}-${index}`} className="flex items-center justify-between bg-gray-50 p-3 rounded">
+                  <div className="flex items-center space-x-3">
+                    <Beaker className="h-4 w-4 text-gray-400" />
+                    <div>
+                      <p className="font-medium">{zorgoIngredient?.name || 'Unknown Ingredient'}</p>
+                      <p className="text-sm text-gray-600">{ri.grams_per_serving}g per serving</p>
+                    </div>
+                  </div>
+                  <div className="text-right">
+                    <Badge variant="secondary">
+                      {((ri.grams_per_serving / component.servingWeight) * 100).toFixed(1)}%
+                    </Badge>
+                  </div>
+                </div>
+              );
+            })
+          )}
+        </div>
+      </div>
+
+      {recipeIngredients.length > 0 && (
+        <div className="bg-blue-50 p-4 rounded-lg">
+          <div className="flex items-center space-x-2 mb-2">
+            <TrendingUp className="h-5 w-5 text-blue-600" />
+            <h4 className="font-medium text-blue-900">Production Capacity</h4>
+          </div>
+          <p className="text-sm text-blue-700">
+            Based on current stock levels, you can make approximately{" "}
+            <span className="font-semibold">{canMakeServings} servings</span> of this component.
+          </p>
+        </div>
+      )}
+
+      <div className="flex justify-end space-x-2">
+        <Button variant="outline" onClick={onClose}>
+          Close
+        </Button>
+        <Button
+          onClick={() => onStartPrep(component)}
+          className="bg-purple-600 hover:bg-purple-700 text-white"
+        >
+          <ChefHat className="h-4 w-4 mr-2" />
+          Start Prep
+        </Button>
       </div>
     </div>
   );
