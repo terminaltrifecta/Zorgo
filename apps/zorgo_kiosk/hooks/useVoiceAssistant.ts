@@ -1,8 +1,8 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect } from "react";
 import { Alert, Platform } from "react-native";
 import * as Speech from "expo-speech";
 import axios from "axios";
-import { request, check, PERMISSIONS, RESULTS } from 'react-native-permissions';
+import { request, check, PERMISSIONS, RESULTS } from "react-native-permissions";
 
 import { useAppDispatch, useAppSelector } from "../app/redux/store";
 import { startItemCustomization } from "../app/redux/slices/salesSlice";
@@ -13,14 +13,18 @@ import Voice, {
   SpeechResultsEvent,
 } from "@react-native-community/voice";
 
-const API_URL = "http://localhost:3005/process-order";
+const API_URL = "voice-api-production-5699.up.railway.app";
 
-export const useVoiceAssistant = () => {
+
+export const useVoiceAssistant = (debugMode: boolean = false) => {
   const dispatch = useAppDispatch();
   const [status, setStatus] = useState<"idle" | "listening" | "processing">(
     "idle"
   );
   const [error, setError] = useState("");
+  const [transcribedText, setTranscribedText] = useState("");
+  const [isSpeaking, setIsSpeaking] = useState(false);
+  const [userStoppedRecording, setUserStoppedRecording] = useState(false);
 
   const { userId, franchiseId } = useAppSelector((state: RootState) => ({
     userId: state.session.currentSession?.user.id,
@@ -28,7 +32,39 @@ export const useVoiceAssistant = () => {
   }));
 
   const speak = (text: string) => {
-    Speech.speak(text, { rate: 1.0 });
+    // Use improved voice settings for better quality
+    Speech.speak(text, {
+      rate: 0.9,
+      pitch: 1.1,
+      voice:
+        Platform.OS === "ios"
+          ? "com.apple.ttsbundle.Samantha-compact"
+          : "en-us-x-sfg#female_2-local",
+    });
+  };
+
+  const speakText = async (text: string) => {
+    if (!text.trim()) return;
+
+    setIsSpeaking(true);
+
+    // Use expo-speech with improved voice settings
+    Speech.speak(text, {
+      rate: 0.9,
+      pitch: 1.1,
+      voice:
+        Platform.OS === "ios"
+          ? "com.apple.ttsbundle.Samantha-compact"
+          : "en-us-x-sfg#female_2-local",
+      onDone: () => setIsSpeaking(false),
+      onError: () => setIsSpeaking(false),
+    });
+  };
+
+
+  const stopSpeaking = () => {
+    Speech.stop();
+    setIsSpeaking(false);
   };
 
   const processOrderText = async (text: string) => {
@@ -41,8 +77,7 @@ export const useVoiceAssistant = () => {
     setStatus("processing");
     try {
       const { data } = await axios.post(API_URL, {
-        transcribedText: text,
-        userId: userId,
+        input: text,
         franchiseId: franchiseId,
       });
 
@@ -85,7 +120,9 @@ export const useVoiceAssistant = () => {
   const onSpeechResults = (e: SpeechResultsEvent) => {
     const text = e.value?.[0] || "";
     if (text) {
-      processOrderText(text);
+      setTranscribedText(text);
+      // Always just store the text - never process automatically during speech
+      // Processing will happen when user stops recording (in stopListening)
     }
   };
 
@@ -144,7 +181,7 @@ export const useVoiceAssistant = () => {
   }, [userId, franchiseId]);
 
   const ensureVoicePermissions = async (): Promise<boolean> => {
-    if (Platform.OS === 'ios') {
+    if (Platform.OS === "ios") {
       try {
         // Check Microphone permission
         let micStatus = await check(PERMISSIONS.IOS.MICROPHONE);
@@ -158,18 +195,19 @@ export const useVoiceAssistant = () => {
           speechStatus = await request(PERMISSIONS.IOS.SPEECH_RECOGNITION);
         }
 
-        const hasPermissions = micStatus === RESULTS.GRANTED && speechStatus === RESULTS.GRANTED;
-        
+        const hasPermissions =
+          micStatus === RESULTS.GRANTED && speechStatus === RESULTS.GRANTED;
+
         if (!hasPermissions) {
-          console.log('Voice permissions denied:', { micStatus, speechStatus });
+          console.log("Voice permissions denied:", { micStatus, speechStatus });
         }
 
         return hasPermissions;
       } catch (error) {
-        console.error('Error checking voice permissions:', error);
+        console.error("Error checking voice permissions:", error);
         return false;
       }
-    } else if (Platform.OS === 'android') {
+    } else if (Platform.OS === "android") {
       try {
         // Check and request microphone permission for Android
         let micStatus = await check(PERMISSIONS.ANDROID.RECORD_AUDIO);
@@ -178,21 +216,26 @@ export const useVoiceAssistant = () => {
         }
         return micStatus === RESULTS.GRANTED;
       } catch (error) {
-        console.error('Error checking Android microphone permission:', error);
+        console.error("Error checking Android microphone permission:", error);
         return false;
       }
     }
-    
+
     return false;
   };
 
   const startListening = async () => {
     try {
+      // Clear any previous states immediately for clean start
+      setError("");
+      setTranscribedText("");
+      setUserStoppedRecording(false);
+
       console.log("Checking voice permissions...");
-      
+
       // Ensure we have all required permissions before starting voice recognition
       const hasPermissions = await ensureVoicePermissions();
-      
+
       if (!hasPermissions) {
         Alert.alert(
           "Permissions Required",
@@ -208,17 +251,22 @@ export const useVoiceAssistant = () => {
             },
           ]
         );
+        setStatus("idle");
         return;
       }
 
       console.log("Starting voice recognition...");
+      // Set status immediately for responsive UI
+      setStatus("listening");
+
       // Safe to call the voice library now that we have permissions
       await Voice.start("en-US");
-      setStatus("listening");
-      setError("");
     } catch (e) {
       const error = e as Error;
       console.error("Voice recognition error:", error);
+
+      // Always reset to idle immediately on error
+      setStatus("idle");
 
       // Handle specific permission errors
       if (
@@ -245,18 +293,53 @@ export const useVoiceAssistant = () => {
           [{ text: "OK", style: "default" }]
         );
       }
-      setStatus("idle");
     }
   };
 
   const stopListening = async () => {
+    // Set status immediately for responsive UI
+    setStatus("idle");
+
     try {
+      await Voice.cancel();
       await Voice.stop();
-      setStatus("idle");
+
+      // Handle the final transcribed text after stopping
+      if (transcribedText.trim()) {
+        if (debugMode) {
+          // In debug mode, just show the modal
+          setUserStoppedRecording(true);
+        } else {
+          // In non-debug mode, process the order
+          processOrderText(transcribedText);
+        }
+      }
     } catch (e) {
-      setError((e as Error).message);
+      const error = e as Error;
+      console.error("Error stopping voice recognition:", error.message);
+      setError(error.message);
+
+      // Still handle text processing if we have text, even if stop failed
+      if (transcribedText.trim()) {
+        if (debugMode) {
+          setUserStoppedRecording(true);
+        } else {
+          processOrderText(transcribedText);
+        }
+      }
     }
   };
 
-  return { status, error, startListening, stopListening };
+  return {
+    status,
+    error,
+    startListening,
+    stopListening,
+    transcribedText,
+    speakText,
+    isSpeaking,
+    stopSpeaking,
+    userStoppedRecording,
+    setUserStoppedRecording,
+  };
 };

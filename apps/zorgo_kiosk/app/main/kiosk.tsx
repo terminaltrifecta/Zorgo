@@ -13,9 +13,8 @@ import {
   StatusBar,
   NativeSyntheticEvent,
   NativeScrollEvent,
-  Modal,
   Alert,
-  StyleSheet,
+  Animated,
 } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
@@ -24,7 +23,6 @@ import { router, useRouter } from "expo-router";
 import {
   getRecommendations,
   getItemDetails,
-  type User,
   lookupUserByPhone,
 } from "../services/mlApiService";
 
@@ -73,8 +71,19 @@ export default function ZorgoKiosk() {
   const [recommendations, setRecommendations] = useState<MenuItemData[]>([]);
   const [isFetchingRecs, setIsFetchingRecs] = useState<boolean>(false);
 
-  // 👉 NEW: Voice assistant hook
-  const { status, error, startListening, stopListening } = useVoiceAssistant();
+  // 👉 NEW: Voice assistant hook in debug mode
+  const {
+    status,
+    error,
+    startListening,
+    stopListening,
+    transcribedText,
+    speakText,
+    isSpeaking,
+    stopSpeaking,
+    userStoppedRecording,
+    setUserStoppedRecording,
+  } = useVoiceAssistant(true);
 
   // Get data from Redux store
   const {
@@ -215,6 +224,69 @@ export default function ZorgoKiosk() {
   const [phoneModalVisible, setPhoneModalVisible] = useState(false);
   const [isLoadingUser, setIsLoadingUser] = useState(false);
 
+  // Remove modal state - using native alert instead
+
+  // Add animation ref for color pulse
+  const colorAnim = useRef(new Animated.Value(0)).current;
+
+  // Show native alert when user manually stops recording
+  useEffect(() => {
+    if (userStoppedRecording && transcribedText.trim()) {
+      // Immediately reset flag to prevent multiple triggers
+      setUserStoppedRecording(false);
+
+      Alert.alert(
+        "Speech Recognition Result",
+        transcribedText || "No text transcribed.",
+        [
+          {
+            text: "Read Aloud",
+            onPress: () => speakText(transcribedText),
+            style: "default",
+          },
+          {
+            text: "Close",
+            style: "cancel",
+          },
+        ]
+      );
+    }
+  }, [
+    userStoppedRecording,
+    transcribedText,
+    speakText,
+    setUserStoppedRecording,
+  ]);
+
+  // Color pulse animation for recording state
+  useEffect(() => {
+    if (status === "listening") {
+      // Start smooth color pulse animation
+      Animated.loop(
+        Animated.sequence([
+          Animated.timing(colorAnim, {
+            toValue: 1,
+            duration: 1500,
+            useNativeDriver: false, // Color animations can't use native driver
+          }),
+          Animated.timing(colorAnim, {
+            toValue: 0,
+            duration: 1500,
+            useNativeDriver: false,
+          }),
+        ])
+      ).start();
+    } else {
+      // Stop animation and reset
+      colorAnim.stopAnimation();
+      Animated.timing(colorAnim, {
+        toValue: 0,
+        duration: 300,
+        useNativeDriver: false,
+      }).start();
+    }
+  }, [status, colorAnim]);
+
   // Add function to handle phone number submission
   const handlePhoneSubmit = async (phoneNumber: string) => {
     setIsLoadingUser(true);
@@ -248,35 +320,93 @@ export default function ZorgoKiosk() {
     }
   };
 
-  // --- NEW: Voice Control Button UI ---
-  const VoiceControlButton = () => {
-    let iconName: React.ComponentProps<typeof MaterialCommunityIcons>["name"] =
-      "microphone";
-    let text = "Tap to Order";
-    let onPress = startListening;
-    let bgColor = "bg-purple-600";
+  // --- NEW: Debug Voice Control Buttons ---
+  const DebugVoiceButtons = () => {
+    let recordIconName: React.ComponentProps<
+      typeof MaterialCommunityIcons
+    >["name"] = "microphone";
+    let recordText = "Start Recording";
+    let recordOnPress = startListening;
 
     if (status === "listening") {
-      iconName = "microphone-outline";
-      text = "Listening...";
-      onPress = stopListening;
-      bgColor = "bg-green-500";
+      recordIconName = "stop";
+      recordText = "Stop Recording";
+      recordOnPress = stopListening;
     } else if (status === "processing") {
-      iconName = "brain";
-      text = "Thinking...";
-      onPress = async () => {}; // Disable press while processing, but keep async
-      bgColor = "bg-yellow-500";
+      recordIconName = "brain";
+      recordText = "Processing...";
+      recordOnPress = async () => {};
     }
 
+    const handleRecordPress = () => {
+      // Call the function without await for immediate UI response
+      recordOnPress();
+    };
+
+    // Text-to-speech button logic
+    const handleSpeakPress = () => {
+      if (isSpeaking) {
+        stopSpeaking();
+      } else {
+        // Don't await for immediate UI response
+        speakText(transcribedText);
+      }
+    };
+
+    // Interpolate background color for smooth pulse
+    const animatedBackgroundColor = colorAnim.interpolate({
+      inputRange: [0, 1],
+      outputRange: ["#9333ea", "#a855f7"], // purple-600 to purple-500
+    });
+
     return (
-      <TouchableOpacity
-        onPress={onPress}
-        disabled={status === "processing"}
-        className={`${bgColor} px-6 py-3 rounded-full flex-row items-center justify-center shadow-lg`}
-      >
-        <MaterialCommunityIcons name={iconName} size={24} color="white" />
-        <Text className="text-white text-lg font-bold ml-3">{text}</Text>
-      </TouchableOpacity>
+      <View className="flex-row gap-3">
+        <Animated.View
+          style={{
+            backgroundColor:
+              status === "listening" ? animatedBackgroundColor : "#9333ea",
+            borderRadius: 25,
+            paddingHorizontal: 24,
+            paddingVertical: 12,
+            shadowColor: "#000",
+            shadowOffset: { width: 0, height: 2 },
+            shadowOpacity: 0.25,
+            shadowRadius: 3.84,
+            elevation: 5,
+          }}
+        >
+          <TouchableOpacity
+            onPress={handleRecordPress}
+            disabled={status === "processing"}
+            className="flex-row items-center justify-center"
+            style={{ backgroundColor: "transparent" }}
+          >
+            <MaterialCommunityIcons
+              name={recordIconName}
+              size={24}
+              color="white"
+            />
+            <Text className="text-white text-lg font-bold ml-3">
+              {recordText}
+            </Text>
+          </TouchableOpacity>
+        </Animated.View>
+
+        <TouchableOpacity
+          onPress={handleSpeakPress}
+          disabled={!transcribedText.trim()}
+          className={`${!transcribedText.trim() ? "bg-gray-400" : isSpeaking ? "bg-red-600" : "bg-purple-600"} px-6 py-3 rounded-full flex-row items-center justify-center shadow-lg`}
+        >
+          <MaterialCommunityIcons
+            name={isSpeaking ? "stop" : "volume-high"}
+            size={24}
+            color="white"
+          />
+          <Text className="text-white text-lg font-bold ml-3">
+            {isSpeaking ? "Stop Reading" : "Read Text"}
+          </Text>
+        </TouchableOpacity>
+      </View>
     );
   };
 
@@ -370,79 +500,46 @@ export default function ZorgoKiosk() {
     );
   };
 
-  // Add this to the JSX, after the header section and before the menu categories
-  const recommendationButtonStyles = {
-    recommendationButton: {
-      margin: 16,
-      borderRadius: 16,
-      overflow: "hidden" as const,
-      elevation: 4,
-      shadowColor: "#9333ea",
-      shadowOffset: { width: 0, height: 4 },
-      shadowOpacity: 0.3,
-      shadowRadius: 8,
-    },
-    recommendationButtonGradient: {
-      paddingVertical: 16,
-      paddingHorizontal: 20,
-    },
-    recommendationButtonContent: {
-      flexDirection: "row" as const,
-      alignItems: "center" as const,
-    },
-    recommendationButtonTextContainer: {
-      flex: 1,
-      marginLeft: 16,
-    },
-    recommendationButtonTitle: {
-      color: "white",
-      fontSize: 18,
-      fontWeight: "bold" as const,
-    },
-    recommendationButtonSubtitle: {
-      color: "rgba(255, 255, 255, 0.8)",
-      fontSize: 14,
-    },
-  };
+  // --- FUTURE: Voice Order API Integration ---
+  // Uncomment and modify this function when ready to integrate voice ordering
+  /*
+  const processVoiceOrder = async (transcribedText: string) => {
+    try {
+      const response = await fetch('YOUR_API_ENDPOINT', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          text: transcribedText,
+          franchiseId: franchiseId,
+        }),
+      });
 
-  const renderRecommendationButton = () => (
-    <TouchableOpacity
-      style={recommendationButtonStyles.recommendationButton}
-      onPress={() => setPhoneModalVisible(true)}
-    >
-      <LinearGradient
-        colors={["#9333ea", "#7e22ce"]}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 0 }}
-        style={recommendationButtonStyles.recommendationButtonGradient}
-      >
-        <View style={recommendationButtonStyles.recommendationButtonContent}>
-          <MaterialCommunityIcons
-            name="gesture-swipe-horizontal"
-            size={28}
-            color="white"
-          />
-          <View
-            style={recommendationButtonStyles.recommendationButtonTextContainer}
-          >
-            <Text style={recommendationButtonStyles.recommendationButtonTitle}>
-              Get Personal Recommendations
-            </Text>
-            <Text
-              style={recommendationButtonStyles.recommendationButtonSubtitle}
-            >
-              Help us learn your taste
-            </Text>
-          </View>
-          <MaterialCommunityIcons
-            name="chevron-right"
-            size={28}
-            color="white"
-          />
-        </View>
-      </LinearGradient>
-    </TouchableOpacity>
-  );
+      const data = await response.json();
+      
+      // Expected response structure:
+      // {
+      //   "items": [item_id1, item_id2, ...],
+      //   "confirmation": "I've added a large pepperoni pizza and a Coke to your order."
+      // }
+      
+      if (data.confirmation) {
+        speakText(data.confirmation);
+        // Show success animation here
+      }
+      
+      if (data.items && data.items.length > 0) {
+        // Process items and add to cart
+        // const itemDetails = await getItemDetails(data.items);
+        // Add items to cart via Redux
+      }
+    } catch (error) {
+      console.error('Voice order processing failed:', error);
+      speakText('Sorry, I had trouble processing your order. Please try again.');
+    }
+  };
+  */
 
   // UI for loading and error states
   if (restaurantDataStatus === "loading") {
@@ -506,8 +603,8 @@ export default function ZorgoKiosk() {
               </View>
             </View>
 
-            {/* --- NEW: Voice Control Button --- */}
-            <VoiceControlButton />
+            {/* --- NEW: Debug Voice Control Buttons --- */}
+            <DebugVoiceButtons />
           </View>
 
           <View className="flex-1 flex-row">
@@ -607,38 +704,3 @@ export default function ZorgoKiosk() {
     </SafeAreaView>
   );
 }
-
-// Add these styles to the StyleSheet at the bottom
-const styles = StyleSheet.create({
-  recommendationButton: {
-    margin: 16,
-    borderRadius: 16,
-    overflow: "hidden",
-    elevation: 4,
-    shadowColor: "#9333ea",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-  },
-  recommendationButtonGradient: {
-    paddingVertical: 16,
-    paddingHorizontal: 20,
-  },
-  recommendationButtonContent: {
-    flexDirection: "row",
-    alignItems: "center",
-  },
-  recommendationButtonTextContainer: {
-    flex: 1,
-    marginLeft: 16,
-  },
-  recommendationButtonTitle: {
-    color: "white",
-    fontSize: 18,
-    fontWeight: "bold",
-  },
-  recommendationButtonSubtitle: {
-    color: "rgba(255, 255, 255, 0.8)",
-    fontSize: 14,
-  },
-});
