@@ -58,10 +58,6 @@ export async function getPerformanceTimeseries(
 }
 
 export async function getUserFranchiseInfo(userId: string): Promise<UserFranchiseInfo | null> {
-  // Allow overriding the userId via environment variable for development / testing scenarios.
-  // If NEXT_PUBLIC_OVERRIDE_USER_ID is defined, it will be used instead of the supplied userId.
-  const effectiveUserId = process.env.NEXT_PUBLIC_OVERRIDE_USER_ID || userId;
-
   type LocationWithFranchise = {
     location_id: number;
     location_name: string;
@@ -84,7 +80,7 @@ export async function getUserFranchiseInfo(userId: string): Promise<UserFranchis
         name
       )
     `)
-    .eq("user_id", effectiveUserId)
+    .eq("user_id", userId)
     .returns<LocationWithFranchise[]>();
 
   if (error) {
@@ -118,14 +114,11 @@ export async function getUserFranchiseInfo(userId: string): Promise<UserFranchis
 }
 
 export async function validateUserLocationAccess(userId: string, locationId: number): Promise<boolean> {
-  // Use the same override logic as above so access checks match the effective user.
-  const effectiveUserId = process.env.NEXT_PUBLIC_OVERRIDE_USER_ID || userId;
-
   const { data, error } = await supabase
     .schema("staging")
     .from("locations")
     .select("location_id")
-    .eq("user_id", effectiveUserId)
+    .eq("user_id", userId)
     .eq("location_id", locationId)
     .single();
 

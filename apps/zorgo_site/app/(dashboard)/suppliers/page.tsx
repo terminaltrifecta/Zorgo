@@ -4,6 +4,7 @@ import React from "react"
 import { useState, useRef, useEffect } from "react"
 import { useRouter } from "next/navigation"
 import { motion } from "framer-motion"
+import dynamic from "next/dynamic"
 
 import {
   Search,
@@ -49,7 +50,6 @@ import Sidebar from "@/components/sidebar"
 import { useSupplierManagement } from "@/hooks/use-inventory"
 import { useLocationInventory } from "@/hooks/use-inventory"
 import { formatPrice, formatLastUpdated } from "@/utils/inventory-utils"
-import { useSupplierStore } from '@/stores/supplier-store'
 
 // Updated interfaces to match real data
 interface CartItem {
@@ -121,16 +121,152 @@ const availableCategories = [
 
 // Renamed main component
 function SupplierManagementComponent() {
-  // Real hooks for data management  
+  // --- Hard-coded demo data --------------------------------------------------
+  // These will be used as a fallback until the backend/API is wired up.
+  const hardcodedSuppliers: Supplier[] = [
+    {
+      id: 1,
+      name: "Fresh Farm Co",
+      email: "sales@freshfarm.com",
+      phone: "555-1234",
+      address: "123 Farm Lane, Countryside",
+      categories: ["Vegetables", "Fruits"],
+      // orderCount and totalSpent will be derived dynamically
+    } as Supplier,
+    {
+      id: 2,
+      name: "Prime Meats Ltd",
+      email: "orders@primemeats.com",
+      phone: "555-5678",
+      address: "456 Butcher Blvd, City Centre",
+      categories: ["Meat"],
+    } as Supplier,
+    {
+      id: 3,
+      name: "Dairy Fresh",
+      email: "hello@dairyfresh.com",
+      phone: "555-9012",
+      address: "789 Milk St, Pasture Town",
+      categories: ["Dairy"],
+    } as Supplier,
+  ];
+
+  const hardcodedOrders: Order[] = [
+    {
+      id: 1,
+      supplierId: 1,
+      supplierName: "Fresh Farm Co",
+      orderDate: "07/05/2025 06:53 PM",
+      status: "waiting_to_be_placed",
+      totalAmount: 23.25,
+      formattedTotal: "$23.25",
+      itemCount: 2,
+      items: [
+        {
+          ingredientId: 1,
+          name: "Tomatoes",
+          quantity: 4,
+          unit: "kg",
+          pricePerUnit: 3.5,
+          total: 14,
+        },
+        {
+          ingredientId: 2,
+          name: "Lettuce",
+          quantity: 3,
+          unit: "units",
+          pricePerUnit: 3.0833,
+          total: 9.25,
+        },
+      ],
+    },
+    {
+      id: 2,
+      supplierId: 2,
+      supplierName: "Prime Meats Ltd",
+      orderDate: "2025-07-04T14:15:00Z",
+      status: "waiting_to_be_placed",
+      totalAmount: 320,
+      formattedTotal: "$320.00",
+      itemCount: 2,
+      items: [
+        {
+          ingredientId: 3,
+          name: "Beef Sirloin",
+          quantity: 20,
+          unit: "kg",
+          pricePerUnit: 10,
+          total: 200,
+        },
+        {
+          ingredientId: 4,
+          name: "Pork Belly",
+          quantity: 15,
+          unit: "kg",
+          pricePerUnit: 8,
+          total: 120,
+        },
+      ],
+    },
+    {
+      id: 3,
+      supplierId: 3,
+      supplierName: "Dairy Fresh",
+      orderDate: "2025-07-06T09:00:00Z",
+      status: "scheduled_order",
+      totalAmount: 135,
+      formattedTotal: "$135.00",
+      itemCount: 2,
+      items: [
+        {
+          ingredientId: 5,
+          name: "Whole Milk",
+          quantity: 30,
+          unit: "ltr",
+          pricePerUnit: 2.5,
+          total: 75,
+        },
+        {
+          ingredientId: 6,
+          name: "Cheddar Cheese",
+          quantity: 10,
+          unit: "kg",
+          pricePerUnit: 6,
+          total: 60,
+        },
+      ],
+    },
+  ];
+  // -------------------------------------------------------------------------
+
+  // Helper to attach metrics (orderCount & totalSpent) derived from orders
+  const attachSupplierMetrics = (suppliers: Supplier[], orders: Order[]): Supplier[] => {
+    return suppliers.map((supplier) => {
+      const supplierOrders = orders.filter((o) => o.supplierId === supplier.id)
+      const orderCount = supplierOrders.length
+      const totalSpent = supplierOrders.reduce((sum, o) => sum + (o.totalAmount || 0), 0)
+      const lastOrderDate =
+        supplierOrders.sort((a, b) => new Date(b.orderDate).getTime() - new Date(a.orderDate).getTime())[0]?.orderDate
+
+      return {
+        ...supplier,
+        orderCount,
+        totalSpent,
+        lastOrderDate,
+      }
+    })
+  }
+
+  const suppliersFallback = attachSupplierMetrics(hardcodedSuppliers, hardcodedOrders)
+
+  // Real hooks for data management
   const {
     suppliersList,
     ordersList,
-    supplierOrderItems,
     loading,
     error,
     selectedLocationId,
     setSelectedLocationId,
-    fetchSupplierOrderItems,
     createSupplier,
     updateSupplier,
     deleteSupplier,
@@ -140,14 +276,19 @@ function SupplierManagementComponent() {
     addSupplierOrderItem,
     updateSupplierOrderItem,
     removeSupplierOrderItem,
-  } = useSupplierManagement(2) // Using location ID 2 for now
+  } = useSupplierManagement(1) // Using location ID 1 for now
 
-  // Track which orders have had their items fetched to avoid infinite loops
-  const fetchedOrderIds = useRef<Set<number>>(new Set())
-
-  // UI State
-  const [suppliers, setSuppliers] = useState(suppliersList.map((s: any) => ({ ...s, categories: s.categories || [] })))
-  const [orders, setOrders] = useState(ordersList.map((o: any) => ({ ...o, orderDate: o.orderDate || new Date().toISOString() })))
+  // UI State (falls back to hard-coded data if hooks return empty arrays)
+  const [suppliers, setSuppliers] = useState(
+    suppliersList && suppliersList.length > 0
+      ? suppliersList.map((s: any) => ({ ...s, categories: s.categories || [] }))
+      : suppliersFallback,
+  )
+  const [orders, setOrders] = useState(
+    ordersList && ordersList.length > 0
+      ? ordersList.map((o: any) => ({ ...o, orderDate: o.orderDate || new Date().toISOString() }))
+      : hardcodedOrders,
+  )
   const [searchTerm, setSearchTerm] = useState("")
   const [statusFilter, setStatusFilter] = useState("all")
   const [supplierFilter, setSupplierFilter] = useState("all")
@@ -180,22 +321,22 @@ function SupplierManagementComponent() {
   // Mock data for now (will be replaced with real data)
   const mockSupplierIngredients: Record<number, SupplierIngredient[]> = {}
 
-  // Hydration-safe sample spending data (no Math.random)
-  const DEFAULT_SPENDING_TEMPLATE = [
-    { month: "Jan", amount: 1200 },
-    { month: "Feb", amount: 1500 },
-    { month: "Mar", amount: 1700 },
-    { month: "Apr", amount: 1600 },
-    { month: "May", amount: 1800 },
-    { month: "Jun", amount: 1900 },
-  ] as const;
+  // Mock spending data by supplier (deterministic to avoid hydration issues)
+  const generateDeterministicSeries = (base: number) => [
+    { month: "Jan", amount: base + 100 },
+    { month: "Feb", amount: base + 200 },
+    { month: "Mar", amount: base + 300 },
+    { month: "Apr", amount: base + 400 },
+    { month: "May", amount: base + 500 },
+    { month: "Jun", amount: base + 600 },
+  ]
 
   const spendingDataBySupplier: Record<string, Array<{ month: string; amount: number }>> = {
-    all: [...DEFAULT_SPENDING_TEMPLATE],
+    all: generateDeterministicSeries(1000),
     ...Object.fromEntries(
-      suppliers.map((supplier) => [supplier.name, [...DEFAULT_SPENDING_TEMPLATE]])
+      suppliers.map((supplier, idx) => [supplier.name, generateDeterministicSeries(500 + idx * 200)])
     ),
-  };
+  }
 
   // Animation variants for flow-up effect
   const containerVariants = {
@@ -253,6 +394,29 @@ function SupplierManagementComponent() {
       return `${(grams / 1000).toFixed(1)}kg`
     }
     return `${grams.toFixed(0)}g`
+  }
+
+  // Nicely formats an ISO or other date string for the Orders tables
+  const formatOrderDate = (dateStr?: string) => {
+    if (!dateStr) return "N/A"
+    const d = new Date(dateStr)
+    return isNaN(d.getTime())
+      ? dateStr
+      : d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) + ","
+  }
+
+  const formatOrderTime = (dateStr?: string) => {
+    if (!dateStr) return ""
+    const d = new Date(dateStr)
+    return isNaN(d.getTime()) ? "" : d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", hour12: true })
+  }
+
+  // After formatOrderTime definition
+  const formatOrderDateWithAt = (dateStr?: string) => {
+    const datePart = formatOrderDate(dateStr).replace(/,$/, '')
+    const timePart = formatOrderTime(dateStr)
+    if (!datePart || !timePart) return datePart || timePart || "N/A"
+    return `${datePart} at ${timePart}`
   }
 
   const getStatusColor = (status: string) => {
@@ -318,7 +482,8 @@ function SupplierManagementComponent() {
   }
 
   const handlePrintInvoice = (order: any) => {
-    // In a real app, this would generate and print an actual invoice
+    const supplierInfo = suppliers.find((s) => s.id === order.supplierId)
+    console.log("[PrintReceipt] Supplier Order Data:", { order, supplier: supplierInfo })
     alert(`Printing invoice for Order #${order.id.toString().padStart(4, "0")} - ${order.supplierName}`)
   }
 
@@ -355,9 +520,7 @@ function SupplierManagementComponent() {
   }
 
   const handleDeleteSupplier = (supplier: any) => {
-    deleteSupplier(supplier.id).then(() => {
-      setSuppliers(suppliers.filter((s) => s.id !== supplier.id))
-    })
+    setSuppliers(suppliers.filter((s) => s.id !== supplier.id))
     setDeleteConfirmModal(null)
   }
 
@@ -373,12 +536,7 @@ function SupplierManagementComponent() {
       const matchesSupplier = supplierFilter === "all" ? true : order.supplierName === supplierFilter
       return matchesSearch && matchesStatus && matchesSupplier
     })
-    .sort((a, b) => {
-      // Handle undefined dates and convert strings to dates for comparison
-      const dateA = a.orderDate ? new Date(a.orderDate).getTime() : 0
-      const dateB = b.orderDate ? new Date(b.orderDate).getTime() : 0
-      return dateB - dateA // Sort by most recent first
-    })
+    .sort((a, b) => b.id - a.id) // Sort by descending Order ID (e.g., 003, 002, 001)
 
   const filteredSuppliers = suppliers.filter((supplier: any) => {
     const matchesSearch =
@@ -392,21 +550,6 @@ function SupplierManagementComponent() {
   })
 
   const scheduledOrdersList = orders.filter((order) => order.status === "scheduled_order")
-
-  // Fetch order items for each order when orders list changes
-  useEffect(() => {
-    ordersList.forEach((order) => {
-      if (!fetchedOrderIds.current.has(order.id)) {
-        fetchSupplierOrderItems(order.id)
-        fetchedOrderIds.current.add(order.id)
-      }
-    })
-  }, [ordersList, fetchSupplierOrderItems])
-
-  useEffect(() => {
-    console.log('Orders:', ordersList)
-    console.log('Order items with ingredients:', supplierOrderItems)
-  }, [ordersList, supplierOrderItems])
 
   return (
       <motion.div 
@@ -679,7 +822,7 @@ function SupplierManagementComponent() {
                     <Table>
                       <TableHeader>
                         <TableRow>
-                          <TableHead className="w-1/6">Order ID</TableHead>
+                          <TableHead className="w-1/6 pl-6">Order ID</TableHead>
                           <TableHead className="w-1/4">Supplier</TableHead>
                           <TableHead className="w-1/6">Status</TableHead>
                           <TableHead className="w-1/6">Items</TableHead>
@@ -695,7 +838,7 @@ function SupplierManagementComponent() {
                             className="cursor-pointer hover:bg-purple-50 transition-colors"
                             onClick={() => setOrderDetailsModal(order)}
                           >
-                            <TableCell className="font-medium">#{order.id.toString().padStart(4, "0")}</TableCell>
+                            <TableCell className="font-medium pl-4">#{order.id.toString().padStart(4, "0")}</TableCell>
                             <TableCell>
                               <div className="flex items-center space-x-2">
                                 <Building2 className="h-4 w-4 text-gray-400" />
@@ -752,10 +895,8 @@ function SupplierManagementComponent() {
                             <TableCell className="font-medium">${order.totalAmount.toFixed(2)}</TableCell>
                             <TableCell>
                               <div className="text-sm">
-                                <div>{order.orderDate}</div>
-                                <div className="text-gray-500">
-                                  {order.orderDate ? formatLastUpdated(order.orderDate) : 'N/A'}
-                                </div>
+                                <div>{formatOrderDate(order.orderDate)}</div>
+                                <div className="text-gray-500 whitespace-nowrap">{formatOrderTime(order.orderDate)}</div>
                               </div>
                             </TableCell>
                             <TableCell>
@@ -811,7 +952,7 @@ function SupplierManagementComponent() {
               <TabsContent value="suppliers">
                 {filteredSuppliers.length === 0 ? (
                   <Card>
-                    <div className="flex flex-col items-center text-center py-16">
+                    <div className="text-center py-16">
                       <Building2 className="h-16 w-16 text-gray-400 mx-auto mb-4" />
                       <h3 className="text-lg font-semibold text-gray-900 mb-2">No suppliers found</h3>
                       <p className="text-gray-600 mb-6">
@@ -888,13 +1029,25 @@ function SupplierManagementComponent() {
                                 )}
                               </div>
                             </TableCell>
-                            <TableCell className="text-right pr-2">
-                              <div className="flex justify-end space-x-2">
-                                <Button size="sm" variant="outline" onClick={() => setSupplierDetailsModal(supplier)}>
-                                  <Edit className="h-3 w-3" />
+                            <TableCell>
+                              <div className="flex space-x-2" onClick={(e) => e.stopPropagation()}>
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  onClick={() => handleCreateOrder(supplier)}
+                                  className="flex items-center space-x-1"
+                                >
+                                  <ShoppingCart className="h-3 w-3" />
+                                  <span>Order</span>
                                 </Button>
-                                <Button size="sm" variant="ghost" onClick={() => handleDeleteSupplier(supplier)}>
-                                  <Trash2 className="h-3 w-3" />
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  onClick={() => handleSupplierHistory(supplier)}
+                                  className="flex items-center space-x-1"
+                                >
+                                  <History className="h-3 w-3" />
+                                  <span>History</span>
                                 </Button>
                               </div>
                             </TableCell>
@@ -1000,10 +1153,8 @@ function SupplierManagementComponent() {
                           <TableCell className="font-medium">${order.totalAmount.toFixed(2)}</TableCell>
                           <TableCell>
                             <div className="text-sm">
-                              <div>{order.orderDate}</div>
-                              <div className="text-gray-500">
-                                {order.orderDate ? formatLastUpdated(order.orderDate) : 'N/A'}
-                              </div>
+                              <div>{formatOrderDate(order.orderDate)}</div>
+                              <div className="text-gray-500 whitespace-nowrap">{formatOrderTime(order.orderDate)}</div>
                             </div>
                           </TableCell>
                           <TableCell>
@@ -1077,10 +1228,8 @@ function SupplierManagementComponent() {
                             <TableCell className="font-medium">${order.totalAmount.toFixed(2)}</TableCell>
                             <TableCell>
                               <div className="text-sm">
-                                <div>{order.orderDate}</div>
-                                <div className="text-gray-500">
-                                  {order.orderDate ? formatLastUpdated(order.orderDate) : 'N/A'}
-                                </div>
+                                <div>{formatOrderDate(order.orderDate)}</div>
+                                <div className="text-gray-500 whitespace-nowrap">{formatOrderTime(order.orderDate)}</div>
                               </div>
                             </TableCell>
                           </TableRow>
@@ -1154,10 +1303,8 @@ function SupplierManagementComponent() {
                                 <TableCell className="font-medium">${order.totalAmount.toFixed(2)}</TableCell>
                                 <TableCell>
                                   <div className="text-sm">
-                                    <div>{order.orderDate}</div>
-                                    <div className="text-gray-500">
-                                      {order.orderDate ? formatLastUpdated(order.orderDate) : 'N/A'}
-                                    </div>
+                                    <div>{formatOrderDate(order.orderDate)}</div>
+                                    <div className="text-gray-500 whitespace-nowrap">{formatOrderTime(order.orderDate)}</div>
                                   </div>
                                 </TableCell>
                               </TableRow>
@@ -1270,7 +1417,6 @@ function SupplierManagementComponent() {
             </DialogHeader>
             <SuppliersManagement
               suppliers={suppliers as any}
-              locationId={selectedLocationId || 2}
               onClose={() => setSuppliersModal(false)}
               onDeleteConfirm={(supplier) => setDeleteConfirmModal(supplier)}
               onSuppliersUpdate={handleSupplierUpdate}
@@ -1328,10 +1474,7 @@ function SupplierManagementComponent() {
                   </div>
                   <div>
                     <Label>Order Date & Time</Label>
-                    <p>
-                      {orderDetailsModal.orderDate} at{" "}
-                      {formatLastUpdated(orderDetailsModal.orderDate)}
-                    </p>
+                    <p>{formatOrderDateWithAt(orderDetailsModal.orderDate)}</p>
                   </div>
                   <div>
                     <Label>Status</Label>
@@ -2081,13 +2224,11 @@ function EditOrderModal({
 // Updated SuppliersManagement component
 function SuppliersManagement({
   suppliers,
-  locationId,
   onClose,
   onDeleteConfirm,
   onSuppliersUpdate,
 }: {
   suppliers: Supplier[]
-  locationId: number
   onClose: () => void
   onDeleteConfirm: (supplier: Supplier) => void
   onSuppliersUpdate: (suppliers: Supplier[]) => void
@@ -2102,54 +2243,48 @@ function SuppliersManagement({
     address: "",
     categories: [] as string[],
   })
-  const { createSupplier, updateSupplier, deleteSupplier } = useSupplierStore()
 
   // Update local suppliers when prop changes
   React.useEffect(() => {
     setLocalSuppliers(suppliers)
   }, [suppliers])
 
+  const availableCategories = [
+    "Vegetables",
+    "Fruits",
+    "Herbs",
+    "Meat",
+    "Poultry",
+    "Seafood",
+    "Dairy",
+    "Eggs",
+    "Grains",
+    "Spices",
+  ]
+
   const handleSave = () => {
     let updatedSuppliers: Supplier[]
 
     if (editingSupplier) {
-      updateSupplier(editingSupplier.id, {
-        location_id: locationId,
-        name: formData.name,
-        email: formData.email || null,
-        phone_number: formData.phone || null,
-        address: formData.address,
-        categories: formData.categories,
-      }).then((updated) => {
-        if (updated) {
-          const newList = localSuppliers.map((s) => (s.id === updated.id ? updated as any : s))
-          setLocalSuppliers(newList)
-          onSuppliersUpdate(newList)
-        }
-      })
+      updatedSuppliers = localSuppliers.map((supplier) =>
+        supplier.id === editingSupplier.id ? { ...supplier, ...formData } : supplier,
+      )
       setEditingSupplier(null)
     } else {
-      // Persist to DB via store
-      createSupplier({
-        location_id: locationId,
-        name: formData.name,
-        email: formData.email || null,
-        phone_number: formData.phone || null,
-        address: formData.address,
-        categories: formData.categories,
-      }).then((created) => {
-        if (created) {
-          updatedSuppliers = [...localSuppliers, created as any]
-          setLocalSuppliers(updatedSuppliers)
-          onSuppliersUpdate(updatedSuppliers)
-        }
-      })
+      const newSupplier = {
+        id: Math.max(...localSuppliers.map((s) => s.id), 0) + 1,
+        totalSpent: 0,
+        orderCount: 0,
+        lastOrderDate: undefined,
+        ...formData,
+      }
+      updatedSuppliers = [...localSuppliers, newSupplier]
       setIsCreating(false)
     }
 
-    if (!editingSupplier) {
-      resetForm()
-    }
+    setLocalSuppliers(updatedSuppliers)
+    onSuppliersUpdate(updatedSuppliers)
+    resetForm()
   }
 
   const resetForm = () => {
@@ -2201,98 +2336,87 @@ function SuppliersManagement({
     <div className="space-y-4">
       <div className="flex justify-between items-center">
         <h3 className="text-lg font-semibold">Supplier Management</h3>
-        {localSuppliers.length > 0 && (
-          <Button onClick={handleCreate} className="flex items-center space-x-2">
-            <Plus className="h-4 w-4" />
-            <span>Add Supplier</span>
-          </Button>
-        )}
+        <Button onClick={handleCreate} className="flex items-center space-x-2">
+          <Plus className="h-4 w-4" />
+          <span>Add Supplier</span>
+        </Button>
       </div>
 
-      {/* Empty state when there are no suppliers */}
-      {localSuppliers.length === 0 ? (
-        <Card>
-          <div className="flex flex-col items-center text-center py-16">
-            <Building2 className="h-16 w-16 text-gray-400 mx-auto mb-4" />
-            <h3 className="text-lg font-semibold text-gray-900 mb-2">No suppliers added yet</h3>
-            <p className="text-gray-600 mb-6">Add your first supplier to start creating purchase orders.</p>
-            <Button
-              onClick={handleCreate}
-              className="bg-purple-600 hover:bg-purple-700 text-white flex items-center space-x-2"
-            >
-              <Plus className="h-4 w-4" />
-              <span>Add Supplier</span>
-            </Button>
-          </div>
-        </Card>
-      ) : (
-        <div className="max-h-96 overflow-y-auto">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Supplier Name</TableHead>
-                <TableHead>Contact</TableHead>
-                <TableHead>Location</TableHead>
-                <TableHead>Categories</TableHead>
-                <TableHead className="w-24">Actions</TableHead>
+      <div className="max-h-96 overflow-y-auto">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Supplier Name</TableHead>
+              <TableHead>Contact</TableHead>
+              <TableHead>Location</TableHead>
+              <TableHead>Categories</TableHead>
+              <TableHead className="w-24">Actions</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {localSuppliers.map((supplier) => (
+              <TableRow key={supplier.id}>
+                <TableCell className="font-medium">{supplier.name}</TableCell>
+                <TableCell>
+                  <div className="space-y-1">
+                    {supplier.email && (
+                      <div className="flex items-center space-x-1 text-sm">
+                        <Mail className="h-3 w-3" />
+                        <span>{supplier.email}</span>
+                      </div>
+                    )}
+                    {supplier.phone && (
+                      <div className="flex items-center space-x-1 text-sm">
+                        <Phone className="h-3 w-3" />
+                        <span>{supplier.phone}</span>
+                      </div>
+                    )}
+                  </div>
+                </TableCell>
+                <TableCell>
+                  <div className="flex items-center space-x-1">
+                    <MapPin className="h-3 w-3" />
+                    <span className="text-sm">{supplier.address}</span>
+                  </div>
+                </TableCell>
+                <TableCell>
+                  <div className="flex flex-wrap gap-1">
+                    {((supplier as any).categories || []).slice(0, 2).map((category: string) => (
+                      <Badge key={category} variant="outline" className="text-xs">
+                        {category}
+                      </Badge>
+                    ))}
+                    {((supplier as any).categories || []).length > 2 && (
+                      <Badge variant="outline" className="text-xs">
+                        +{((supplier as any).categories || []).length - 2}
+                      </Badge>
+                    )}
+                  </div>
+                </TableCell>
+                <TableCell>
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button variant="ghost" className="h-8 w-8 p-0">
+                        <MoreHorizontal className="h-4 w-4" />
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                      <DropdownMenuItem onClick={() => handleEdit(supplier)}>
+                        <Edit className="mr-2 h-4 w-4" />
+                        Edit Supplier
+                      </DropdownMenuItem>
+                      <DropdownMenuItem onClick={() => handleDelete(supplier)}>
+                        <Trash2 className="mr-2 h-4 w-4" />
+                        Delete Supplier
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                </TableCell>
               </TableRow>
-            </TableHeader>
-            <TableBody>
-              {localSuppliers.map((supplier) => (
-                <TableRow key={supplier.id}>
-                  <TableCell className="font-medium">{supplier.name}</TableCell>
-                  <TableCell>
-                    <div className="space-y-1">
-                      {supplier.email && (
-                        <div className="flex items-center space-x-1 text-sm">
-                          <Mail className="h-3 w-3" />
-                          <span>{supplier.email}</span>
-                        </div>
-                      )}
-                      {supplier.phone && (
-                        <div className="flex items-center space-x-1 text-sm">
-                          <Phone className="h-3 w-3" />
-                          <span>{supplier.phone}</span>
-                        </div>
-                      )}
-                    </div>
-                  </TableCell>
-                  <TableCell>
-                    <div className="flex items-center space-x-1">
-                      <MapPin className="h-3 w-3" />
-                      <span className="text-sm">{supplier.address}</span>
-                    </div>
-                  </TableCell>
-                  <TableCell>
-                    <div className="flex flex-wrap gap-1">
-                      {((supplier as any).categories || []).slice(0, 2).map((category: string) => (
-                        <Badge key={category} variant="outline" className="text-xs">
-                          {category}
-                        </Badge>
-                      ))}
-                      {((supplier as any).categories || []).length > 2 && (
-                        <Badge variant="outline" className="text-xs">
-                          +{((supplier as any).categories || []).length - 2}
-                        </Badge>
-                      )}
-                    </div>
-                  </TableCell>
-                  <TableCell className="text-right pr-2">
-                    <div className="flex justify-end space-x-2">
-                      <Button size="sm" variant="outline" onClick={() => handleEdit(supplier)}>
-                        <Edit className="h-3 w-3" />
-                      </Button>
-                      <Button size="sm" variant="ghost" onClick={() => handleDelete(supplier)}>
-                        <Trash2 className="h-3 w-3" />
-                      </Button>
-                    </div>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </div>
-      )}
+            ))}
+          </TableBody>
+        </Table>
+      </div>
 
       {/* Edit/Create Form Modal */}
       <Dialog open={!!editingSupplier || isCreating} onOpenChange={handleCancel}>
@@ -2343,18 +2467,18 @@ function SuppliersManagement({
                 />
               </div>
             </div>
-            {/* Categories */}
+
             <div>
-              <Label>Categories <span className="text-red-500">*</span></Label>
+              <Label>Categories</Label>
               <div className="mt-2 grid grid-cols-3 gap-2">
                 {availableCategories.map((category) => (
                   <div key={category} className="flex items-center space-x-2">
                     <Checkbox
-                      id={`cat-${category}`}
+                      id={`category-${category}`}
                       checked={formData.categories.includes(category)}
                       onCheckedChange={() => toggleCategory(category)}
                     />
-                    <Label htmlFor={`cat-${category}`} className="text-sm">
+                    <Label htmlFor={`category-${category}`} className="text-sm">
                       {category}
                     </Label>
                   </div>
@@ -2366,9 +2490,7 @@ function SuppliersManagement({
             <Button variant="outline" onClick={handleCancel}>
               Cancel
             </Button>
-            <Button onClick={handleSave} disabled={formData.name.trim()==="" || formData.categories.length===0}>
-              {editingSupplier ? "Update" : "Create"}
-            </Button>
+            <Button onClick={handleSave}>{editingSupplier ? "Update" : "Create"}</Button>
           </div>
         </DialogContent>
       </Dialog>
@@ -2376,7 +2498,6 @@ function SuppliersManagement({
   )
 }
 
-// New wrapper component with enhanced onboarding logic
-export default function SupplierManagement() {
-  return <SupplierManagementComponent />
-}
+const SupplierManagement = () => <SupplierManagementComponent />
+
+export default dynamic(() => Promise.resolve(SupplierManagement), { ssr: false })
