@@ -49,10 +49,12 @@ export const fetchMenuItems = createAsyncThunk(
   async (franchiseId: number, { rejectWithValue }) => {
     try {
       // Fetch complete menu items directly from staging schema
-      const stagingMenuItems = await fetchStagingMenuItems(franchiseId);
-
-      // Return staging data directly - no legacy conversion needed
-      return stagingMenuItems as MenuItemData[];
+      const menuItems = await fetchStagingMenuItems(franchiseId);
+      
+      console.log(`[fetchMenuItems Redux] Received ${menuItems?.length || 0} items from staging service`);
+      
+      // Return staging data directly - NO MORE FLAWED CLIENT-SIDE FIXING
+      return menuItems as MenuItemData[];
     } catch (err: any) {
       console.error("Error fetching staging menu items:", err);
       return rejectWithValue(err.message);
@@ -360,6 +362,12 @@ const restaurantSlice = createSlice({
         (state, action: PayloadAction<MenuItemData[]>) => {
           state.status = "succeeded";
           state.MenuItems = action.payload;
+          console.log(`🏪 [Redux Store] MenuItems updated: ${action.payload.length} items stored`);
+          console.log('   First item in store:', action.payload[0] ? {
+            name: action.payload[0].name,
+            category_id: action.payload[0].category_id,
+            base_item_id: action.payload[0].base_item_id
+          } : 'No items');
         }
       )
       .addCase(fetchMenuItems.rejected, (state, action) => {

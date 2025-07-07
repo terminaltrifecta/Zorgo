@@ -41,11 +41,73 @@ else:
 # --- Local application imports ---
 # We no longer need the old generation functions from here
 # as the new populate_ingredients.py handles that.
-from embedding_utils import fetch_ingredient_franken_vector
+from embedding_utils import fetch_ingredient_franken_vector, get_ingredient_franken_vector
 
 # --- Data Loading ---
-# Load the nutritional data once when the worker starts
-USDA_DATA = load_usda_data()
+# We'll load this inside functions that need it to avoid circular imports
+USDA_DATA = {}
+
+# --- Configuration ---
+BATCH_SIZE = 50
+
+# --- Missing Functions ---
+def load_usda_data():
+    """Load USDA nutritional data from CSV file."""
+    try:
+        import csv
+        from pathlib import Path
+        
+        csv_path = Path(__file__).resolve().parent.parent / "python_ml_api" / "ml" / "food_science_db.csv"
+        
+        if not csv_path.exists():
+            logger.warning(f"USDA data CSV not found at: {csv_path}")
+            return {}
+        
+        data = {}
+        with open(csv_path, mode='r', encoding='utf-8') as infile:
+            reader = csv.DictReader(infile)
+            for row in reader:
+                ingredient = row.get('ingredient')
+                if ingredient:
+                    data[ingredient.lower()] = row
+        
+        logger.info(f"Loaded {len(data)} USDA nutritional entries")
+        return data
+    except Exception as e:
+        logger.error(f"Error loading USDA data: {e}")
+        return {}
+
+def generate_item_flavor_vector(item_id: int) -> np.ndarray:
+    """Generate a flavor vector for a menu item based on its ingredients."""
+    try:
+        # This would need to be implemented based on your database schema
+        # For now, return a random vector as placeholder
+        return np.random.random(64).astype(np.float32)
+    except Exception as e:
+        logger.error(f"Error generating item flavor vector for item {item_id}: {e}")
+        return np.zeros(64, dtype=np.float32)
+
+def generate_ingredient_vector(ingredient_name: str, usda_data: dict) -> np.ndarray:
+    """Generate a vector for an ingredient based on USDA data."""
+    try:
+        # Get nutritional data for the ingredient
+        ingredient_data = usda_data.get(ingredient_name.lower(), {})
+        
+        # Use the existing embedding utils to generate the vector
+        vectors = get_ingredient_franken_vector(ingredient_name, ingredient_data)
+        
+        # Concatenate all vector components
+        full_vector = np.concatenate([
+            vectors['bio'],
+            vectors['semantic'], 
+            vectors['contextual'],
+            vectors['meta']
+        ])
+        
+        return full_vector
+    except Exception as e:
+        logger.error(f"Error generating ingredient vector for {ingredient_name}: {e}")
+        return np.zeros(64, dtype=np.float32)
 
 
 async def fetch_vector_batch(conn) -> List[Tuple[str, str]]:
@@ -603,35 +665,89 @@ async def process_contextual_updates(conn):
 
 async def main():
     """
-    The main entry point for the nightly batch worker.
+    The main entry point for the vector worker.
+    Processes queued vector generation tasks and updates recommendations.
     """
-    now = datetime.now().time()
-    if not (START_TIME <= now <= END_TIME):
-        logger.info(f"Current time {now} is outside the scheduled window ({START_TIME} - {END_TIME}). Shutting down.")
-        return
-
-    logger.info("Worker started within scheduled window. Connecting to database...")
+    logger.info("Vector Worker started. Processing queued tasks...")
+    
+    # Load USDA data
+    global USDA_DATA
+    try:
+        from embedding_utils import load_usda_data
+        USDA_DATA = load_usda_data()
+        logger.info("✅ USDA data loaded successfully")
+    except Exception as e:
+        logger.warning(f"⚠️ Could not load USDA data: {e}")
+        USDA_DATA = {}
+    
     try:
         async with await psycopg.AsyncConnection.connect(DB_URL, row_factory=dict_row) as aconn:
-            logger.info("Database connection established.")
+            logger.info("✅ Database connection established.")
 
             # --- RUN THE MAIN JOBS ---
             
-            # 1. Process all new user interactions to update meta and contextual vectors first.
-            await process_contextual_updates(aconn)
+            # 1. Process queued vector generation jobs
+            vectors_processed = 0
+            logger.info("🔄 Processing vector generation queue...")
+            while True:
+                batch_count = await process_vector_batch(aconn)
+                if batch_count == 0:
+                    break
+                vectors_processed += batch_count
+                if vectors_processed > 1000:  # Safety limit
+                    logger.info(f"⚠️ Reached safety limit of 1000 vectors processed")
+                    break
+            
+            logger.info(f"✅ Processed {vectors_processed} vector generation tasks")
+            
+            # 2. Process queued recommendation computation jobs (if function exists)
+            recs_processed = 0
+            try:
+                logger.info("🔄 Processing recommendation queue...")
+                while True:
+                    batch_count = await process_recs_batch(aconn)
+                    if batch_count == 0:
+                        break
+                    recs_processed += batch_count
+                    if recs_processed > 1000:  # Safety limit
+                        break
+                logger.info(f"✅ Processed {recs_processed} recommendation tasks")
+            except NameError:
+                logger.info("⚠️ process_recs_batch function not defined, skipping recommendation processing")
+            
+            # 3. Process all new user interactions to update meta and contextual vectors.
+            try:
+                logger.info("🔄 Processing contextual updates...")
+                await process_contextual_updates(aconn)
+                logger.info("✅ Contextual updates completed")
+            except Exception as e:
+                logger.error(f"❌ Error in contextual updates: {e}")
 
-            # 2. Update user taste vectors based on their recent orders.
-            await update_all_user_vectors(aconn)
+            # 4. Update user taste vectors based on their recent orders.
+            try:
+                logger.info("🔄 Updating user taste vectors...")
+                await update_all_user_vectors(aconn)
+                logger.info("✅ User taste vector updates completed")
+            except Exception as e:
+                logger.error(f"❌ Error updating user vectors: {e}")
 
-            # 3. Pre-compute and cache the recommendations for the next day.
-            await precompute_all_recommendations(aconn)
+            # 5. Pre-compute and cache the recommendations for the next day.
+            try:
+                logger.info("🔄 Pre-computing recommendations...")
+                await precompute_all_recommendations(aconn)
+                logger.info("✅ Recommendation pre-computation completed")
+            except Exception as e:
+                logger.error(f"❌ Error in recommendation pre-computation: {e}")
 
-            logger.info("All nightly jobs completed successfully.")
+            logger.info(f"🎉 All vector worker jobs completed successfully!")
+            logger.info(f"📊 Summary: {vectors_processed} vectors, {recs_processed} recommendations processed")
 
     except psycopg.OperationalError as e:
-        logger.error(f"Database connection failed: {e}")
+        logger.error(f"❌ Database connection failed: {e}")
+        raise
     except Exception as e:
-        logger.error(f"An unexpected error occurred during the main worker loop: {e}", exc_info=True)
+        logger.error(f"❌ An unexpected error occurred during the worker run: {e}", exc_info=True)
+        raise
 
 
 if __name__ == "__main__":

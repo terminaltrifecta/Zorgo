@@ -85,35 +85,27 @@ class UnifiedDualMLAPI:
         
         logging.info("✅ Unified Dual-ML API initialized with REAL Molecular Flavor ML")
 
-    def _resolve_user_identifier(self, user_identifier: str) -> Tuple[str, Optional[Dict]]:
+    def _resolve_user_identifier(self, user_identifier: any) -> Tuple[str, Optional[Dict]]:
         """
-        Resolve user identifier - handle both phone numbers and customer IDs
+        Resolve user identifier. The system now exclusively uses integer customer_id.
         
         Returns:
-            Tuple of (resolved_identifier, customer_data)
+            Tuple of (resolved_identifier_as_string, customer_data)
         """
-        # If it looks like a phone number (10 digits), look up customer
-        if user_identifier.isdigit() and len(user_identifier) == 10:
-            customer_data = self.customer_service.get_customer_by_phone(user_identifier)
-            if customer_data:
-                # Use customer_id as the internal identifier
-                internal_id = str(customer_data['customer_id'])
-                logging.info(f"📱 Resolved phone {user_identifier} to customer ID {internal_id}")
-                return internal_id, customer_data
-            else:
-                # New customer - use phone number as identifier
-                logging.info(f"👤 New customer with phone {user_identifier}")
-                return user_identifier, None
-        else:
-            # Could be customer_id or test user
-            try:
-                customer_id = int(user_identifier)
-                # For existing customer_id, keep as is but try to get customer data
-                customer_data = None  # We don't have phone lookup for customer_id
-                return user_identifier, customer_data
-            except ValueError:
-                # Test user or other identifier
-                return user_identifier, None
+        # The user_identifier is now expected to be an integer customer_id
+        if isinstance(user_identifier, int):
+            internal_id = str(user_identifier)
+            # We don't have customer data here, but it's not strictly needed for the ML logic.
+            # The phone router holds the full user details.
+            return internal_id, None
+        
+        # Fallback for old string-based identifiers or test users
+        if isinstance(user_identifier, str):
+            logger.warning(f"Received a string user_identifier '{user_identifier}'. Assuming it's a legacy or test ID.")
+            return user_identifier, None
+            
+        # If it's something else, it's an error
+        raise TypeError(f"Unsupported user_identifier type: {type(user_identifier)}")
 
     def _get_active_personality(self, resolved_id: str, context: Dict) -> TastePersonality:
         """Get active personality for user based on context"""
@@ -248,40 +240,21 @@ class UnifiedDualMLAPI:
             await self._update_personality_clusters(resolved_id)
             
             # Check if item has molecular flavor profile
-            has_molecular_profile = item_id in self.chemical_ml.flavor_profiles
-            
-            processing_time = time.time() - start_time
-            
-            # Update system metrics
-            self.system_metrics['total_interactions'] += 1
-            self.system_metrics['likes' if liked else 'dislikes'] += 1
-            
-            response_data = {
-                'status': 'recorded',
-                'user_id': resolved_id,
-                'original_identifier': user_identifier,
-                'customer_data': customer_data,
-                'item_id': item_id,
-                'liked': liked,
-                'context': context,
-                'has_molecular_profile': has_molecular_profile,
-                'total_interactions': len(self.user_interactions[resolved_id]),
-                'processing_time_seconds': round(processing_time, 3),
-                'molecular_ml_active': True
-            }
-            
-            logger.info(f"👍👎 Customer {resolved_id} {'liked' if liked else 'disliked'} item {item_id} - molecular preferences updated")
-            return response_data
-            
-        except Exception as e:
-            logger.error(f"Error recording feedback: {e}")
+            if self.chemical_ml.get_item_profile(item_id):
+                feedback_status = "Processed by Dual-ML"
+            else:
+                feedback_status = "Processed by Ingredient-ML"
+                
             return {
-                'status': 'error',
-                'error': str(e),
-                'user_id': user_identifier,
-                'item_id': item_id,
-                'liked': liked
+                "status": "success",
+                "message": f"Feedback recorded for user {resolved_id}",
+                "feedback_status": feedback_status,
+                "timestamp": datetime.now().isoformat(),
+                "processing_time_ms": round((time.time() - start_time) * 1000, 2)
             }
+        except Exception as e:
+            logger.error(f"Error recording feedback for {user_identifier}: {e}", exc_info=True)
+            return {"status": "error", "message": str(e)}
 
     async def get_recommendations(self, user_identifier: str, context: Optional[Dict] = None, 
                                 exclude_items: Optional[List[int]] = None, 

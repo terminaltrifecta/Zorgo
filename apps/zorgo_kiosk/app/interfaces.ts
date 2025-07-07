@@ -58,6 +58,7 @@ export interface CustomerData {
   phone_number: string; // Always required as primary key.
   email?: string;
   points?: number;
+  ml_user_id?: string; // ML API user ID for recommendations
 }
 
 /**

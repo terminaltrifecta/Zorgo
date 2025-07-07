@@ -28,10 +28,35 @@ export interface SwipeData {
   action: 'like' | 'dislike';
 }
 
-// Look up user by phone number using the ML API
-export async function lookupUserByPhone(phoneNumber: string): Promise<User | null> {
+export interface RecommendedItem {
+  item_id: number;
+  name: string;
+  description: string;
+  price: number;
+  category: string;
+  image_url?: string;
+  is_available: boolean;
+  nutritional_info?: any;
+  recommendation_score: number;
+}
+
+export interface TinderSwipeData {
+  item_id: number;
+  item_name: string;
+  ingredients: string[];
+  liked: boolean;
+  context?: {
+    mood_score?: number;
+    health_conscious?: number;
+    social_dining?: number;
+    time_constraint?: number;
+  };
+}
+
+// Initialize user with phone number - NEW VERSION
+export async function initializeUser(phoneNumber: string): Promise<User | null> {
   try {
-    const response = await fetch(`${ML_API_BASE_URL}/api/v2/phone/get-or-create-user`, {
+    const response = await fetch(`${ML_API_BASE_URL}/api/v2/phone/initialize-user`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -41,20 +66,26 @@ export async function lookupUserByPhone(phoneNumber: string): Promise<User | nul
     
     if (!response.ok) {
       const errorData = await response.json();
-      throw new Error(errorData.detail || "Failed to lookup or create user");
+      throw new Error(errorData.detail || "Failed to initialize user");
     }
     
     const data = await response.json();
-    // The endpoint returns more data, but we only need the user_id and phone
+    console.log('User initialized:', data);
+    
     return {
       user_id: data.user_id,
       phone_number: data.phone_number,
     };
 
   } catch (error) {
-    console.error('Error in lookupUserByPhone:', error);
+    console.error('Error in initializeUser:', error);
     return null;
   }
+}
+
+// Look up user by phone number using the ML API (DEPRECATED - use initializeUser)
+export async function lookupUserByPhone(phoneNumber: string): Promise<User | null> {
+  return await initializeUser(phoneNumber);
 }
 
 // Create user via ML API backend (secure) - THIS IS NOW DEPRECATED by lookupUserByPhone
@@ -84,15 +115,94 @@ export async function createUser(phoneNumber: string, firstName?: string, lastNa
   }
 }
 
-// ML API interactions
+// Process Tinder Swipe interactions - NEW VERSION
+export const processTinderSwipe = async (
+  phoneNumber: string, 
+  franchiseId: number,
+  swipeData: TinderSwipeData[]
+): Promise<any> => {
+  try {
+    const response = await fetch(`${ML_API_BASE_URL}/api/v2/phone/tinder-swipe`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        phone_number: phoneNumber,
+        franchise_id: franchiseId,
+        swipe_data: swipeData
+      }),
+    });
+
+    if (!response.ok) {
+      const errorData = await response.json();
+      throw new Error(errorData.detail || `ML API error: ${response.status} ${response.statusText}`);
+    }
+
+    const result = await response.json();
+    console.log('Tinder swipe processed:', result);
+    return result;
+  } catch (error) {
+    console.error('Error processing tinder swipe:', error);
+    throw error;
+  }
+};
+
+// Get recommended items with full details - NEW VERSION
+export const getRecommendedItems = async (
+  phoneNumber: string, 
+  franchiseId: number, 
+  limit: number = 10,
+  excludeItems: number[] = []
+): Promise<RecommendedItem[]> => {
+  try {
+    // Definitive fix: Ensure franchiseId is always a number before the API call
+    const numericFranchiseId = typeof franchiseId === 'string'
+      ? parseInt(franchiseId, 10)
+      : franchiseId;
+
+    if (isNaN(numericFranchiseId)) {
+      throw new Error(`Invalid franchiseId provided: ${franchiseId}`);
+    }
+
+    const response = await fetch(`${ML_API_BASE_URL}/api/v2/phone/get-recommended-items`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        phone_number: phoneNumber,
+        franchise_id: numericFranchiseId, // Use the corrected numeric ID
+        top_k: limit,
+        exclude_items: excludeItems
+      }),
+    });
+
+    if (!response.ok) {
+      const errorData = await response.json();
+      throw new Error(errorData.detail || `ML API error: ${response.status} ${response.statusText}`);
+    }
+
+    const data = await response.json();
+    console.log('Got recommended items:', data);
+    return data.recommended_items || [];
+  } catch (error) {
+    console.error('Error getting recommended items:', error);
+    throw error;
+  }
+};
+
+// LEGACY FUNCTIONS - Kept for backward compatibility
 export const getRecommendations = async (userId: string, limit: number = 10): Promise<MLRecommendationResponse> => {
+  // This is a legacy function - use getRecommendedItems instead
+  console.warn('getRecommendations is deprecated. Use getRecommendedItems instead.');
   try {
     const response = await fetch(`${ML_API_BASE_URL}/api/v2/unified-ml/recommendations`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({ user_id: userId, top_k: limit, franchise_id: 1 }), // Assuming franchise_id 1 for now
+      body: JSON.stringify({ user_id: userId, top_k: limit, franchise_id: 1 }),
     });
 
     if (!response.ok) {
@@ -108,6 +218,8 @@ export const getRecommendations = async (userId: string, limit: number = 10): Pr
 };
 
 export const recordSwipe = async (userId: string, itemId: number, liked: boolean): Promise<void> => {
+  // This is a legacy function - use processTinderSwipe instead
+  console.warn('recordSwipe is deprecated. Use processTinderSwipe instead.');
   try {
     const swipeData = {
       user_id: userId,

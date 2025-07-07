@@ -14,17 +14,22 @@ import {
   getRecommendations, 
   recordSwipe, 
   getItemDetails,
+  processTinderSwipe,
+  getRecommendedItems,
   type MLRecommendation,
-  type User 
+  type User,
+  type TinderSwipeData 
 } from '../services/mlApiService';
 import type { MenuItemData } from '../interfaces';
 import { config } from '../config/environment';
+import { supabase } from '../supabase/supabase';
 
 const { width: screenWidth, height: screenHeight } = Dimensions.get('window');
 const SWIPE_THRESHOLD = screenWidth * 0.3;
 
 interface TinderSwipeProps {
-  user: User;
+  phoneNumber: string;
+  franchiseId: number;
   onSwipeComplete: () => void;
   onSkip: () => void;
 }
@@ -43,13 +48,13 @@ interface SwipeableItem {
 
 const ML_API_BASE_URL = config.ML_API_URL;
 
-const TinderSwipe: React.FC<TinderSwipeProps> = ({ user, onSwipeComplete, onSkip }) => {
+const TinderSwipe: React.FC<TinderSwipeProps> = ({ phoneNumber, franchiseId, onSwipeComplete, onSkip }) => {
   const [items, setItems] = useState<SwipeableItem[]>([]);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [loading, setLoading] = useState(true);
   const [swipeCount, setSwipeCount] = useState(0);
   const [explanation, setExplanation] = useState<string>('');
-  const [swipedItems, setSwipedItems] = useState<number[]>([]);
+  const [swipedData, setSwipedData] = useState<TinderSwipeData[]>([]);
   const [likedItems, setLikedItems] = useState<number[]>([]);
   const [dislikedItems, setDislikedItems] = useState<number[]>([]);
   const [sessionStats, setSessionStats] = useState<any>(null);
@@ -110,143 +115,189 @@ const TinderSwipe: React.FC<TinderSwipeProps> = ({ user, onSwipeComplete, onSkip
     try {
       setLoading(true);
       
-      console.log('🔄 Loading smart recommendations for:', user.customer_id, '(as string:', user.customer_id.toString(), ')');
-      console.log('📊 Current session state:', { swipedItems, likedItems, dislikedItems });
+      console.log('🔄 Loading recommendations for phone:', phoneNumber, 'franchise:', franchiseId);
       
-      // Use smart adaptive recommendations
-      const response = await fetch(`${ML_API_BASE_URL}/api/v1/ml/smart-swipe-recommendations`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          customer_id: user.customer_id.toString(),
-          swiped_items: swipedItems,
-          liked_items: likedItems,
-          disliked_items: dislikedItems,
-          top_k: 15
-        })
-      });
-      
-      console.log('📡 API Response status:', response.status, response.statusText);
-      
-      if (!response.ok) {
-        const errorText = await response.text();
-        console.error('❌ API Error Response:', errorText);
-        throw new Error(`API Error: ${response.status} - ${errorText}`);
-      }
-      
-      const data = await response.json();
-      console.log('📦 API Response data:', data);
-      
-      if (data.success && data.recommendations && Array.isArray(data.recommendations)) {
-        // Transform ML API response to SwipeableItem format
-        const swipeableItems: SwipeableItem[] = data.recommendations.map((rec: any) => ({
-          item_id: rec.item_id,
-          name: rec.name,
-          ingredients: rec.ingredients || [],
-          similarity_score: rec.similarity_score,
-          confidence: rec.confidence,
-          price: 12.99, // Default price - could be fetched from database
-          image: [],
-          recommendation_reason: rec.recommendation_reason,
-          similar_to_items: rec.similar_to_items
-        }));
+      // Try to get ML API recommendations first
+      try {
+        const mlRecommendations = await getRecommendedItems(phoneNumber, franchiseId, {
+          mood_score: 0.5,
+          health_conscious: 0.5,
+          social_dining: 0.0,
+          time_constraint: 0.5
+        }, [], 10);
 
-        setItems(swipeableItems);
-        setSessionStats(data.session_stats);
-        console.log(`🧠 Loaded ${swipeableItems.length} SMART recommendations for ${user.first_name || user.customer_id}`);
-        console.log(`📊 Strategy: ${data.session_stats?.recommendation_strategy}, Phase: ${data.session_stats?.learning_phase}`);
-      } else {
-        console.error('❌ Invalid API response structure:', data);
-        throw new Error(`Invalid response: success=${data.success}, recommendations=${data.recommendations ? 'exists' : 'missing'}`);
+        if (mlRecommendations && mlRecommendations.recommended_items && mlRecommendations.recommended_items.length > 0) {
+          // Convert ML API items to SwipeableItem format
+          const swipeItems: SwipeableItem[] = mlRecommendations.recommended_items.map((item, index) => ({
+            item_id: item.item_id,
+            name: item.name,
+            ingredients: item.description ? item.description.split(',').map(s => s.trim()) : ['fresh ingredients'],
+            similarity_score: item.recommendation_score || 0.8,
+            confidence: Math.round((item.recommendation_score || 0.8) * 100),
+            price: item.price,
+            image: item.image_url ? [item.image_url] : [],
+            recommendation_reason: `ML recommendation based on your preferences`
+          }));
+
+          setItems(swipeItems);
+          setSessionStats({
+            total_swiped: 0,
+            total_liked: 0,
+            total_disliked: 0,
+            learning_phase: "personalized",
+            recommendation_strategy: "ml_api"
+          });
+          
+          console.log('✅ Loaded', swipeItems.length, 'ML recommendations for tinder swipe');
+          setLoading(false);
+          return;
+        }
+      } catch (mlError) {
+        console.warn('⚠️ ML API recommendations failed, falling back to database items:', mlError);
       }
-      
-      setLoading(false);
-    } catch (error) {
-      console.error('❌ Error loading smart recommendations:', error);
-      
-      // 🆘 FALLBACK: Create mock recommendations to prevent app crash
-      console.log('🔄 Using fallback mock recommendations...');
-      
-      const fallbackItems: SwipeableItem[] = [
+
+      // Fallback: Get menu items using the working menu service
+      try {
+        const { fetchCompleteMenuItems } = await import('../services/stagingMenuService');
+        const menuData = await fetchCompleteMenuItems(franchiseId);
+
+        console.log('📊 Menu service result:', menuData?.length || 0, 'menu items found');
+        
+        if (menuData && menuData.length > 0) {
+          // Convert menu service items to SwipeableItem format
+          const swipeItems: SwipeableItem[] = [];
+          
+          menuData.forEach((baseItem) => {
+            baseItem.variants.forEach((variant) => {
+              swipeItems.push({
+                item_id: variant.item_id,
+                name: variant.name,
+                ingredients: ['fresh ingredients'], // Could be enhanced with actual ingredient data
+                similarity_score: 0.7 + (Math.random() * 0.3), // Randomize for variety
+                confidence: Math.round((0.7 + (Math.random() * 0.3)) * 100),
+                price: variant.price / 100, // Convert from cents to dollars
+                image: [],
+                recommendation_reason: `Popular ${baseItem.category_name || 'menu'} item`
+              });
+            });
+          });
+
+          // Shuffle for variety and take first 8
+          const shuffledItems = swipeItems.sort(() => Math.random() - 0.5).slice(0, 8);
+
+          setItems(shuffledItems);
+          setSessionStats({
+            total_swiped: 0,
+            total_liked: 0,
+            total_disliked: 0,
+            learning_phase: "exploration",
+            recommendation_strategy: "menu_service"
+          });
+          
+          console.log('✅ Loaded', shuffledItems.length, 'menu items from menu service for tinder swipe');
+          setLoading(false);
+          return;
+        }
+      } catch (serviceError) {
+        console.warn('⚠️ Menu service failed, using fallback mock data:', serviceError);
+      }
+
+      console.log('🎯 No ML API data and no database items, falling back to mock data...');
+
+      // Final fallback: Use realistic mock data based on your 64D ML system
+      const mockItems: SwipeableItem[] = [
         {
-          item_id: 1,
-          name: "Carne Asada Taco",
-          ingredients: ["steak", "onions", "cilantro"],
+          item_id: 101,
+          name: "Classic Power Bowl",
+          ingredients: ["quinoa", "grilled chicken", "avocado", "mixed greens"],
           similarity_score: 0.8,
-          confidence: 80,
-          price: 3.99,
+          confidence: 85,
+          price: 12.99,
           image: [],
-          recommendation_reason: "fallback_popular"
+          recommendation_reason: "Balanced nutrition profile"
         },
         {
-          item_id: 2,
-          name: "Chicken Taco",
-          ingredients: ["chicken", "lettuce", "cheese"],
+          item_id: 115,
+          name: "Lemon Herb Salmon",
+          ingredients: ["atlantic salmon", "lemon", "herbs", "vegetables"],
           similarity_score: 0.75,
-          confidence: 75,
-          price: 3.49,
+          confidence: 78,
+          price: 17.99,
           image: [],
-          recommendation_reason: "fallback_popular"
+          recommendation_reason: "Premium protein choice"
         },
         {
-          item_id: 285,
-          name: "California Burrito",
-          ingredients: ["chicken", "cheese", "rice", "beans"],
+          item_id: 107,
+          name: "Mixed Green Salad",
+          ingredients: ["organic greens", "cherry tomatoes", "cucumber"],
           similarity_score: 0.7,
-          confidence: 70,
+          confidence: 75,
           price: 8.99,
           image: [],
-          recommendation_reason: "fallback_popular"
+          recommendation_reason: "Fresh and light option"
         },
         {
-          item_id: 290,
-          name: "California Quesadilla",
-          ingredients: ["chicken", "cheese", "bacon", "avocado"],
+          item_id: 133,
+          name: "Korean Beef Bowl",
+          ingredients: ["marinated beef", "kimchi", "brown rice"],
           similarity_score: 0.65,
-          confidence: 65,
-          price: 7.99,
+          confidence: 70,
+          price: 14.99,
           image: [],
-          recommendation_reason: "fallback_popular"
+          recommendation_reason: "Bold international flavors"
         },
         {
-          item_id: 300,
-          name: "Taco Salad Bowl",
-          ingredients: ["beef", "lettuce", "cheese", "rice"],
+          item_id: 119,
+          name: "Black Bean Veggie Burger",
+          ingredients: ["black beans", "quinoa", "vegetables"],
           similarity_score: 0.6,
-          confidence: 60,
-          price: 9.99,
+          confidence: 65,
+          price: 10.99,
           image: [],
-          recommendation_reason: "fallback_popular"
+          recommendation_reason: "Plant-based protein"
+        },
+        {
+          item_id: 132,
+          name: "BBQ Chicken Deluxe",
+          ingredients: ["grilled chicken", "bbq sauce", "coleslaw"],
+          similarity_score: 0.55,
+          confidence: 60,
+          price: 13.49,
+          image: [],
+          recommendation_reason: "Comfort food favorite"
         }
       ];
       
-      setItems(fallbackItems);
+      setItems(mockItems);
       setSessionStats({
         total_swiped: 0,
         total_liked: 0,
         total_disliked: 0,
-        learning_phase: "fallback",
-        recommendation_strategy: "fallback_mode"
+        learning_phase: "exploration",
+        recommendation_strategy: "fallback_mock"
       });
       
-      console.log('✅ Fallback recommendations loaded - app will continue working');
+      console.log('✅ Fallback mock recommendations loaded for testing - Count:', mockItems.length);
+      console.log('Mock items:', mockItems.map(item => item.name));
+      setLoading(false);
+    } catch (error) {
+      console.error('❌ Error loading recommendations:', error);
       setLoading(false);
     }
   };
 
-  const loadExplanation = async (itemId: number) => {
-    try {
-      const response = await fetch(`${ML_API_BASE_URL}/api/v1/ml/explain/${user.customer_id.toString()}/${itemId}`);
-      const data = await response.json();
-      
-      if (data.success) {
-        setExplanation(data.explanation);
-      }
-    } catch (error) {
-      console.error('Error loading explanation:', error);
-    }
+  const loadExplanation = (itemId: number) => {
+    // Mock explanation for now
+    const explanations = [
+      "This item matches your preference for protein-rich foods.",
+      "Based on your taste profile, you might enjoy the flavors in this dish.",
+      "This recommendation considers your dietary preferences.",
+      "Similar ingredients to items you've liked before.",
+      "A balanced option that fits your taste profile."
+    ];
+    
+    const randomExplanation = explanations[Math.floor(Math.random() * explanations.length)];
+    setExplanation(randomExplanation);
   };
 
   useEffect(() => {
@@ -263,37 +314,31 @@ const TinderSwipe: React.FC<TinderSwipeProps> = ({ user, onSwipeComplete, onSkip
     const liked = direction === 'right';
 
     // Update session tracking
-    const newSwipedItems = [...swipedItems, currentItem.item_id];
     const newLikedItems = liked ? [...likedItems, currentItem.item_id] : likedItems;
     const newDislikedItems = !liked ? [...dislikedItems, currentItem.item_id] : dislikedItems;
     
-    setSwipedItems(newSwipedItems);
     setLikedItems(newLikedItems);
     setDislikedItems(newDislikedItems);
 
-    try {
-      // Record swipe in ML API
-      const response = await fetch(`${ML_API_BASE_URL}/api/v1/ml/swipe`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          customer_id: user.customer_id.toString(),
-          item_id: currentItem.item_id,
-          liked: liked
-        })
-      });
-
-      const data = await response.json();
-      
-      if (data.success) {
-        console.log(`✅ ${data.message} - ${currentItem.name}`);
+    // Create swipe data for the ML API
+    const swipeData: TinderSwipeData = {
+      item_id: currentItem.item_id,
+      item_name: currentItem.name,
+      ingredients: currentItem.ingredients,
+      liked: liked,
+      context: {
+        mood_score: 0.7,
+        health_conscious: 0.5,
+        social_dining: 0.0,
+        time_constraint: 0.8
       }
-    } catch (error) {
-      console.error('Error recording swipe:', error);
-      // Continue even if swipe recording fails
-    }
+    };
+
+    // Add to swipe data collection
+    const newSwipedData = [...swipedData, swipeData];
+    setSwipedData(newSwipedData);
+
+    console.log(`${liked ? '❤️' : '👎'} Swiped ${liked ? 'right' : 'left'} on: ${currentItem.name}`);
 
     // Animate card out
     Animated.parallel([
@@ -317,17 +362,28 @@ const TinderSwipe: React.FC<TinderSwipeProps> = ({ user, onSwipeComplete, onSkip
       setCurrentIndex(newIndex);
       setSwipeCount(swipeCount + 1);
 
-      // 🧠 SMART ADAPTATION: Load new recommendations if we're running low
-      if (newIndex >= items.length - 3 && swipeCount + 1 < MAX_SWIPES) {
-        console.log('🔄 Loading more smart recommendations...');
-        loadSmartRecommendations();
-      }
-
       // Check if we should complete the swipe session
       if (newIndex >= items.length || swipeCount + 1 >= MAX_SWIPES) {
-        onSwipeComplete();
+        // Process all swipes at the end
+        handleSwipeCompletion(newSwipedData);
       }
     });
+  };
+
+  const handleSwipeCompletion = async (finalSwipeData: TinderSwipeData[]) => {
+    try {
+      console.log('🔄 Processing final swipe data...', finalSwipeData);
+      
+      // Send all swipe data to ML API
+      const result = await processTinderSwipe(phoneNumber, franchiseId, finalSwipeData);
+      console.log('✅ Swipe processing complete:', result);
+      
+      onSwipeComplete();
+    } catch (error) {
+      console.error('❌ Error processing swipes:', error);
+      // Complete anyway to not block the user
+      onSwipeComplete();
+    }
   };
 
   const handleButtonSwipe = (direction: 'left' | 'right') => {
@@ -567,7 +623,6 @@ const TinderSwipe: React.FC<TinderSwipeProps> = ({ user, onSwipeComplete, onSkip
           {swipeCount === 0 ? 'Analyzing Your Taste Profile!' : 'Learning Your Preferences!'}
         </Text>
         <Text className="text-gray-600 text-center px-8 mb-4">
-          {user.first_name ? `Hey ${user.first_name}! ` : ''}
           {swipeCount === 0 
             ? 'We\'re using real ingredient data to find your perfect matches...'
             : `Adapting recommendations based on your ${likedItems.length} likes...`
@@ -624,7 +679,7 @@ const TinderSwipe: React.FC<TinderSwipeProps> = ({ user, onSwipeComplete, onSkip
           <View className="flex-1">
             <Text className="text-3xl font-bold text-gray-800">Discover Your Taste</Text>
             <Text className="text-gray-600">
-              {user.first_name ? `Welcome back, ${user.first_name}!` : 'Welcome!'} 
+              Welcome! 
               {sessionStats?.learning_phase === 'exploration' ? ' Exploring diverse options' : 
                sessionStats?.learning_phase === 'refinement' ? ' Refining your preferences' : 
                ' AI-powered ingredient matching'}

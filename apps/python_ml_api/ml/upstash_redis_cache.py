@@ -426,5 +426,11 @@ class UpstashVectorCache:
             logger.error(f"Error getting API response from cache for key {cache_key}: {e}")
             return None
 
-# Global cache instance
-upstash_cache = UpstashVectorCache() 
+# Global cache instance (optional for development)
+upstash_cache = None
+try:
+    upstash_cache = UpstashVectorCache()
+    print("✅ Upstash Redis cache initialized successfully")
+except Exception as e:
+    print(f"⚠️ Upstash Redis cache not available: {e}")
+    print("🔄 API will run without caching for development") 

@@ -41,9 +41,12 @@ const persistConfig: PersistConfig<RootState> = {
         connectedReader: null,
         sdkInitialized: false,
         lastConnectionError: null,
+        paymentIntentReady: false,
+        currentPaymentIntent: null,
+        connectionStage: "idle",
       };
     }
-    return state;
+    return Promise.resolve(state);
   },
   // Exclude the printer discovery manager from persistence
   blacklist: ["print"],

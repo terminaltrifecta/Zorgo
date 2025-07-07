@@ -38,42 +38,24 @@ class UserLookupService:
         elif len(digits_only) == 11 and digits_only.startswith('1'):
             # US format with leading 1 – strip the leading 1 to store consistent 10-digit numbers
             normalized = digits_only[1:]
-        elif len(digits_only) > 11:
-            # International format - keep as is
-            normalized = digits_only
         else:
-            # Invalid format - keep as is but log warning
-            logger.warning(f"Unusual phone number format: {phone_number}")
+            # Invalid format - just use the digits
             normalized = digits_only
         
         logger.debug(f"Normalized {phone_number} → {normalized}")
         return normalized
     
-    def normalize_phone_to_user_id(self, phone_number: str) -> str:
-        """Convert phone number to consistent user_id format"""
-        normalized = self.normalize_phone_number(phone_number)
-        user_id = f"phone_{normalized}"
-        
-        logger.debug(f"Phone to user_id: {phone_number} → {user_id}")
-        return user_id
-    
-    def extract_phone_from_user_id(self, user_id: str) -> Optional[str]:
-        """Extract phone number from user_id"""
-        if user_id.startswith('phone_'):
-            return user_id[6:]  # Remove 'phone_' prefix
-        return None
-    
     # ==========================================
     # USER LOOKUP & CREATION
     # ==========================================
     
-    async def lookup_user_by_phone(self, phone_number: str) -> Optional[Dict]:
-        """Look up user by phone number in staging.customers"""
+    async def get_or_create_user(self, phone_number: str, 
+                               additional_info: Dict = None) -> Dict:
+        """
+        Main entry point. Finds a user by phone, creating them if they don't exist.
+        The primary identifier is the customer_id from the customers table.
+        """
         try:
-            normalized_phone = self.normalize_phone_number(phone_number)
-            user_id = self.normalize_phone_to_user_id(phone_number)
-            
-            # Try direct Postgres first (fastest for staging)
             if not self.db_adapter.pg_connection:
                 await self.db_adapter.connect()
             
@@ -94,8 +76,8 @@ class UserLookupService:
             customer_row = await self.db_adapter.pg_connection.fetchrow(
                 customer_query, int(normalized_phone)
             )
-                except Exception as pg_err:
-                    logger.warning("Postgres lookup failed, will try Supabase REST: %s", pg_err)
+            except Exception as pg_err:
+            logger.warning("Postgres lookup failed, will try Supabase REST: %s", pg_err)
 
             # 2️⃣ Supabase REST fallback -------------------------------
             if customer_row is None:
@@ -155,203 +137,86 @@ class UserLookupService:
                     VALUES ($1, $2, $3, $4, NOW())
                     RETURNING customer_id
                 """
-                
-                customer_id = await self.db_adapter.pg_connection.fetchval(
-                    customer_query,
-                    int(normalized_phone),
-                    additional_info.get('first_name'),
-                    additional_info.get('last_name'),
-                    additional_info.get('email')
+                await self.db_adapter.pg_connection.execute(
+                    insert_query, customer_id, default_vector, 0.0, 0
                 )
-            
-            # Create default taste vector (neutral 64-dimensional vector)
-            import numpy as np
-            default_vector = np.zeros(64, dtype=np.float32)
-            
-            vector_saved = await self.db_adapter.save_user_taste_vector(
-                user_id, default_vector, confidence_score=0.0
-            )
-            
-            result = {
-                'user_id': user_id,
-                'phone_number': phone_number,
-                'customer_id': customer_id,
-                'is_new_user': True,
-                'has_taste_vector': vector_saved,
-                'vector_confidence': 0.0,
-                'created_at': datetime.now().isoformat()
-            }
-            
-            logger.info(f"📞 Created new user: {user_id} (customer_id: {customer_id})")
-            return result
-            
-        except Exception as e:
-            logger.error(f"Error creating user from phone: {e}")
-            return {
-                'user_id': self.normalize_phone_to_user_id(phone_number),
-                'phone_number': phone_number,
-                'error': str(e),
-                'is_new_user': True,
-                'has_taste_vector': False
-            }
-    
-    async def get_or_create_user(self, phone_number: str, 
-                               additional_info: Dict = None) -> Dict:
-        """Get existing user or create new one"""
-        try:
-            # Try to find existing user
-            existing_user = await self.lookup_user_by_phone(phone_number)
-            
-            if existing_user:
-                return existing_user
-            
-            # Create new user
-            return await self.create_user_from_phone(phone_number, additional_info)
-            
-        except Exception as e:
-            logger.error(f"Error in get_or_create_user: {e}")
-            return {
-                'user_id': self.normalize_phone_to_user_id(phone_number),
-                'phone_number': phone_number,
-                'error': str(e)
-            }
-    
-    # ==========================================
-    # BATCH OPERATIONS
-    # ==========================================
-    
-    async def lookup_multiple_users(self, phone_numbers: List[str]) -> List[Dict]:
-        """Look up multiple users by phone numbers"""
-        results = []
-        
-        for phone_number in phone_numbers:
-            user_data = await self.lookup_user_by_phone(phone_number)
-            if user_data:
-                results.append(user_data)
-        
-        logger.info(f"📞 Batch lookup: {len(results)}/{len(phone_numbers)} users found")
-        return results
-    
-    async def get_user_order_history(self, user_id: str, limit: int = 10) -> List[Dict]:
-        """Get user's order history for taste vector learning"""
-        try:
-            phone_number = self.extract_phone_from_user_id(user_id)
-            if not phone_number:
-                return []
-            
-            if not self.db_adapter.pg_connection:
-                await self.db_adapter.connect()
-            
-            # Get orders from staging.orders and staging.order_items
-            orders_query = f"""
-                SELECT DISTINCT
-                    oi.item_id,
-                    oi.quantity,
-                    o.created_at,
-                    i.name as item_name,
-                    i.category
-                FROM {self.db_adapter.schema}.orders o
-                JOIN {self.db_adapter.schema}.order_items oi ON o.order_id = oi.order_id
-                JOIN {self.db_adapter.schema}.items i ON oi.item_id = i.item_id
-                JOIN {self.db_adapter.schema}.customers c ON o.customer_id = c.customer_id
-                WHERE c.phone_number = $1
-                ORDER BY o.created_at DESC
-                LIMIT $2
-            """
-            
-            rows = await self.db_adapter.pg_connection.fetch(
-                orders_query, int(phone_number), limit
-            )
-            
-            order_history = []
-            for row in rows:
-                order_history.append({
-                    'item_id': row['item_id'],
-                    'item_name': row['item_name'],
-                    'category': row['category'],
-                    'quantity': row['quantity'],
-                    'ordered_at': row['created_at'].isoformat() if row['created_at'] else None
-                })
-            
-            logger.info(f"📞 Retrieved {len(order_history)} order items for {user_id}")
-            return order_history
-            
-        except Exception as e:
-            logger.error(f"Error getting order history: {e}")
-            return []
-    
-    # ==========================================
-    # PHONE NUMBER VALIDATION
-    # ==========================================
-    
-    def validate_phone_number(self, phone_number: str) -> Dict[str, any]:
-        """Validate phone number format and provide feedback"""
-        try:
-            original = phone_number
-            normalized = self.normalize_phone_number(phone_number)
-            
-            validation = {
-                'is_valid': True,
-                'original': original,
-                'normalized': normalized,
-                'user_id': self.normalize_phone_to_user_id(phone_number),
-                'warnings': []
-            }
-            
-            # Check length
-            if len(normalized) < 10:
-                validation['is_valid'] = False
-                validation['warnings'].append('Phone number too short')
-            elif len(normalized) > 15:
-                validation['warnings'].append('Unusually long phone number')
-            
-            # Check for US format
-            if len(normalized) == 11 and normalized.startswith('1'):
-                validation['format'] = 'US'
-            elif len(normalized) == 10:
-                validation['format'] = 'US (no country code)'
+                logger.info(f"✅ Created default taste vector for customer_id: {customer_id}")
+                has_taste_vector = True
+                vector_confidence = 0.0
             else:
-                validation['format'] = 'International'
-            
-            return validation
-            
-        except Exception as e:
+                has_taste_vector = True
+                vector_confidence = vector_data.get('metadata', {}).get('confidence_score', 0.0)
+
+            # 4. Fetch full customer details for the response
+            customer_details = await self.get_customer_details(customer_id)
+
             return {
-                'is_valid': False,
-                'original': phone_number,
-                'error': str(e)
+                'customer_id': customer_id,
+                'phone_number': phone_number,
+                'has_taste_vector': has_taste_vector,
+                'vector_confidence': vector_confidence,
+                **customer_details
             }
-    
-    # ==========================================
-    # INTEGRATION HELPERS
-    # ==========================================
-    
-    async def sync_user_with_customer(self, user_id: str) -> bool:
-        """Sync user vector with customer table data"""
-        try:
-            phone_number = self.extract_phone_from_user_id(user_id)
-            if not phone_number:
-                return False
-            
-            # Get order history and create interactions
-            order_history = await self.get_user_order_history(user_id, limit=50)
-            
-            # Record orders as interactions for vector learning
-            for order in order_history:
-                await self.db_adapter.record_interaction(
-                    user_id=user_id,
-                    item_id=order['item_id'],
-                    interaction_type='order',
-                    quantity=order['quantity'],
-                    context='historical'
-                )
-            
-            logger.info(f"📞 Synced {len(order_history)} historical orders for {user_id}")
-            return True
             
         except Exception as e:
-            logger.error(f"Error syncing user with customer: {e}")
-            return False
+            logger.error(f"❌ Critical error in get_or_create_user for phone {phone_number}: {e}", exc_info=True)
+            raise e
+
+    async def find_or_create_customer(self, phone_number: str, 
+                                   additional_info: Dict = None) -> Optional[int]:
+        """
+        Finds a customer by normalized phone number. If not found, creates one.
+        Returns the customer_id.
+        """
+        normalized_phone = self.normalize_phone_number(phone_number)
+        
+        # Try to find existing customer
+        find_query = f"SELECT customer_id FROM {self.db_adapter.schema}.customers WHERE phone_number = $1"
+        customer_id = await self.db_adapter.pg_connection.fetchval(find_query, int(normalized_phone))
+        
+        if customer_id:
+            logger.info(f"📱 Found existing customer ID {customer_id} for phone {phone_number}")
+            return customer_id
+            
+        # If not found, create a new customer
+        logger.info(f"👤 No customer found for phone {phone_number}. Creating new entry.")
+        first_name = additional_info.get('first_name') if additional_info else None
+        last_name = additional_info.get('last_name') if additional_info else None
+        
+        insert_query = f"""
+            INSERT INTO {self.db_adapter.schema}.customers (phone_number, first_name, last_name)
+            VALUES ($1, $2, $3)
+            RETURNING customer_id
+        """
+        try:
+            new_customer_id = await self.db_adapter.pg_connection.fetchval(
+                insert_query, int(normalized_phone), first_name, last_name
+            )
+            logger.info(f"✅ Created new customer with ID: {new_customer_id} for phone {phone_number}")
+            return new_customer_id
+        except asyncpg.exceptions.UniqueViolationError:
+            logger.warning(f"Race condition: Customer with phone {phone_number} was created by another process. Refetching.")
+            return await self.db_adapter.pg_connection.fetchval(find_query, int(normalized_phone))
+        except Exception as e:
+            logger.error(f"Failed to insert new customer for phone {phone_number}: {e}", exc_info=True)
+            return None
+
+    async def get_customer_details(self, customer_id: int) -> Dict:
+        """Fetches customer details from the customers table."""
+        query = f"""
+            SELECT first_name, last_name, email, created_at
+            FROM {self.db_adapter.schema}.customers
+            WHERE customer_id = $1
+        """
+        row = await self.db_adapter.pg_connection.fetchrow(query, customer_id)
+        if row:
+            return {
+                'first_name': row.get('first_name'),
+                'last_name': row.get('last_name'),
+                'email': row.get('email'),
+                'member_since': row.get('created_at').isoformat() if row.get('created_at') else None
+            }
+        return {}
 
 # Global user lookup service instance
 user_lookup = UserLookupService() 

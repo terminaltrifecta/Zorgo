@@ -3,7 +3,7 @@ from fastapi import APIRouter, HTTPException, Depends, Query
 from typing import List, Optional
 
 from ml.vector_database_adapter import vector_db
-from ml.upstash_redis_cache import UpstashVectorCache  # Use Upstash cache
+from ml.upstash_redis_cache import upstash_cache  # Use Upstash cache (optional)
 from ..models import (
     InteractionRequest,
     InteractionResponse,
@@ -14,8 +14,8 @@ from ..models import (
 
 router = APIRouter()
 
-# Instantiate the Upstash cache client
-redis_cache = UpstashVectorCache()
+# Use the global cache instance (may be None if not configured)
+redis_cache = upstash_cache
 
 # Dependency to ensure the database connection is available
 async def get_db():
@@ -95,9 +95,11 @@ async def get_recommendations_for_user(
     """
     # --- Caching Layer ---
     cache_key = f"api_recs:upstash:{user_id}:{cloud_id}:{limit}"
-    cached_response = await redis_cache.get_api_response(cache_key)
-    if cached_response:
-        return cached_response
+    cached_response = None
+    if redis_cache:
+        cached_response = await redis_cache.get_api_response(cache_key)
+        if cached_response:
+            return cached_response
     # --- End Caching Layer ---
     
     target_cloud_id = cloud_id
@@ -114,7 +116,8 @@ async def get_recommendations_for_user(
     response_data = {"user_id": user_id, "cloud_id": target_cloud_id, "recommendations": recs or []}
 
     # --- Caching Layer ---
-    await redis_cache.cache_api_response(cache_key, response_data, ttl=300) # Cache for 5 minutes
+    if redis_cache:
+        await redis_cache.cache_api_response(cache_key, response_data, ttl=300) # Cache for 5 minutes
     # --- End Caching Layer ---
 
     return response_data
