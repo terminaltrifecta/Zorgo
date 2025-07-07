@@ -2,7 +2,7 @@
 
 export const config = {
   // ML API Configuration
-  ML_API_URL: process.env.EXPO_PUBLIC_ML_API_URL || 'http://localhost:8000',
+  ML_API_URL: process.env.EXPO_PUBLIC_ML_API_URL || 'https://python-ml-api-staging.up.railway.app',
   
   // Supabase Configuration - Using actual credentials from supabase.ts
   SUPABASE_URL: process.env.EXPO_PUBLIC_SUPABASE_URL || 'https://dhnpoxorllfdobwftkyb.supabase.co',

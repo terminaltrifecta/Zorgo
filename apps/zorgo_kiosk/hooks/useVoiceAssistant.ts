@@ -5,18 +5,20 @@ import axios from "axios";
 import { request, check, PERMISSIONS, RESULTS } from "react-native-permissions";
 
 import { useAppDispatch, useAppSelector } from "../app/redux/store";
-import { startItemCustomization } from "../app/redux/slices/salesSlice";
+import {
+  startItemCustomization,
+  saveItemToCart,
+} from "../app/redux/slices/salesSlice";
 import { RootState } from "../app/redux/store";
-import { MenuItemData } from "../app/interfaces";
+import { MenuItemData, CartItemData } from "../app/interfaces";
 import Voice, {
   SpeechErrorEvent,
   SpeechResultsEvent,
 } from "@react-native-community/voice";
 
-const API_URL = "voice-api-production-5699.up.railway.app";
+const API_URL = "https://voice-api-production-5699.up.railway.app";
 
-
-export const useVoiceAssistant = (debugMode: boolean = false) => {
+export const useVoiceAssistant = (debugMode: boolean = true) => {
   const dispatch = useAppDispatch();
   const [status, setStatus] = useState<"idle" | "listening" | "processing">(
     "idle"
@@ -26,9 +28,9 @@ export const useVoiceAssistant = (debugMode: boolean = false) => {
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [userStoppedRecording, setUserStoppedRecording] = useState(false);
 
-  const { userId, franchiseId } = useAppSelector((state: RootState) => ({
+  const { userId, menuItems } = useAppSelector((state: RootState) => ({
     userId: state.session.currentSession?.user.id,
-    franchiseId: state.restaurant.SelectedLocation?.location_id,
+    menuItems: state.restaurant.MenuItems,
   }));
 
   const speak = (text: string) => {
@@ -61,39 +63,171 @@ export const useVoiceAssistant = (debugMode: boolean = false) => {
     });
   };
 
-
   const stopSpeaking = () => {
     Speech.stop();
     setIsSpeaking(false);
   };
 
   const processOrderText = async (text: string) => {
-    if (!userId || !franchiseId) {
+    const timestamp = new Date().toISOString();
+
+    if (debugMode) {
+      console.group(`🎤 [${timestamp}] processOrderText - Starting`);
+      console.log("📝 Input text:", text);
+      console.log("👤 User ID:", userId);
+      console.log("🏪 Franchise ID:", 3);
+    }
+
+    if (!userId) {
+      if (debugMode) {
+        console.log("❌ No user ID - stopping process");
+        console.groupEnd();
+      }
       speak("I'm sorry, please log in and select a location first.");
       setStatus("idle");
       return;
     }
 
     setStatus("processing");
-    try {
-      const { data } = await axios.post(API_URL, {
-        input: text,
-        franchiseId: franchiseId,
-      });
+    const startTime = Date.now();
 
-      if (data.responseText) {
-        speak(data.responseText);
+    try {
+      const requestPayload = {
+        input: text,
+        franchise_id: 3,
+      };
+
+      if (debugMode) {
+        console.log("📤 API Request:", {
+          url: API_URL + "/voice-order",
+          method: "POST",
+          payload: requestPayload,
+        });
       }
 
-      if (data.cartItems && data.cartItems.length > 0) {
-        const firstItem = data.cartItems[0] as MenuItemData;
-        dispatch(startItemCustomization({ menuItem: firstItem, mode: "add" }));
+      const { data } = await axios.post(
+        API_URL + "/voice-order",
+        requestPayload
+      );
+
+      const processingTime = Date.now() - startTime;
+
+      if (debugMode) {
+        console.log("📥 API Response received:", {
+          processingTime: `${processingTime}ms`,
+          fullResponse: data,
+          hasConfirmation: !!data.confirmation,
+          hasItems: !!data.items,
+          itemsCount: data.items?.length || 0,
+        });
+      }
+
+      // Handle response text (checking both possible response fields)
+      const responseText = data.confirmation || data.responseText;
+      if (responseText) {
+        if (debugMode) {
+          console.log("🔊 Speaking response:", responseText);
+        }
+        speak(responseText);
+      } else if (debugMode) {
+        console.log("⚠️ No response text found in API response");
+      }
+
+      // Handle cart items (checking both possible item fields)
+      const items = data.items; //array of variant IDs (item_id from items table)
+      if (items && items.length > 0) {
+        if (debugMode) {
+          console.log("🛒 Processing cart items (variant IDs):", items);
+        }
+
+        // Handle adding all the ITEMS to the cart based on the array of variant IDs
+        items.forEach((variantId: number) => {
+          // Find the menu item that contains this variant
+          let foundMenuItem: MenuItemData | undefined;
+          let foundVariant: MenuItemData["variants"][0] | undefined;
+
+          for (const menuItem of menuItems) {
+            const variant = menuItem.variants.find(
+              (v) => v.item_id === variantId
+            );
+            if (variant) {
+              foundMenuItem = menuItem;
+              foundVariant = variant;
+              if (debugMode) {
+                console.log(`🎯 Found match: Base Item "${menuItem.name}" -> Variant "${variant.name}" (ID: ${variantId})`);
+              }
+              break;
+            }
+          }
+
+          if (foundMenuItem && foundVariant) {
+            // Create cart item with default configuration (no customizations)
+            const cartItem: CartItemData = {
+              stagingOrderItemId: Date.now() + Math.random() + variantId,
+              base_item_id: foundMenuItem.base_item_id,
+              item_id: foundVariant.item_id, // Use the specific variant that was ordered
+              item_name: foundVariant.name,
+              quantity: 1, // Default quantity
+              base_price: Math.round(foundVariant.price * 100), // Convert variant price to cents
+              components: [], // No customizations - default configuration
+              image: foundVariant.image,
+              category_id: foundMenuItem.category_id,
+            };
+
+            dispatch(saveItemToCart(cartItem));
+
+            if (debugMode) {
+              console.log(
+                `✅ Added item to cart: ${foundVariant.name} (Variant ID: ${variantId})`
+              );
+            }
+          } else {
+            if (debugMode) {
+              console.warn(
+                `⚠️ Menu item variant not found for ID: ${variantId}`
+              );
+            }
+          }
+        });
+      } else if (debugMode) {
+        console.log("⚠️ No items found in API response");
+      }
+
+      if (debugMode) {
+        console.log("✅ processOrderText completed successfully");
+        console.groupEnd();
       }
     } catch (err) {
+      const processingTime = Date.now() - startTime;
+
+      if (debugMode) {
+        console.log("❌ API Error occurred:", {
+          processingTime: `${processingTime}ms`,
+          errorType: err instanceof Error ? err.constructor.name : typeof err,
+          errorMessage: err instanceof Error ? err.message : String(err),
+        });
+      }
+
       console.error("Error processing order:", err);
 
-      // Provide more specific error feedback
+      // Enhanced error logging
       if (axios.isAxiosError(err)) {
+        if (debugMode) {
+          console.log("🌐 Axios Error Details:", {
+            status: err.response?.status,
+            statusText: err.response?.statusText,
+            data: err.response?.data,
+            headers: err.response?.headers,
+            config: {
+              url: err.config?.url,
+              method: err.config?.method,
+              data: err.config?.data,
+            },
+            code: err.code,
+            message: err.message,
+          });
+        }
+
         if (err.response?.status === 404) {
           speak(
             "I couldn't find that item on the menu. Please try describing it differently."
@@ -110,7 +244,17 @@ export const useVoiceAssistant = (debugMode: boolean = false) => {
           speak("I had trouble with that request. Please try again.");
         }
       } else {
+        if (debugMode) {
+          console.log("🔥 Non-Axios Error:", {
+            error: err,
+            stack: err instanceof Error ? err.stack : "No stack trace",
+          });
+        }
         speak("I had trouble with that request. Please try again.");
+      }
+
+      if (debugMode) {
+        console.groupEnd();
       }
     } finally {
       setStatus("idle");
@@ -118,16 +262,50 @@ export const useVoiceAssistant = (debugMode: boolean = false) => {
   };
 
   const onSpeechResults = (e: SpeechResultsEvent) => {
+    const timestamp = new Date().toISOString();
     const text = e.value?.[0] || "";
+    const allResults = e.value || [];
+
+    if (debugMode) {
+      console.group(`🎙️ [${timestamp}] onSpeechResults`);
+      console.log("📝 Speech results received:", {
+        primaryText: text,
+        allResults: allResults,
+        resultCount: allResults.length,
+        hasText: !!text,
+      });
+    }
+
     if (text) {
       setTranscribedText(text);
+      if (debugMode) {
+        console.log("✅ Text stored for processing:", text);
+      }
       // Always just store the text - never process automatically during speech
       // Processing will happen when user stops recording (in stopListening)
+    } else if (debugMode) {
+      console.log("⚠️ No text received from speech recognition");
+    }
+
+    if (debugMode) {
+      console.groupEnd();
     }
   };
 
   const onSpeechError = (e: SpeechErrorEvent) => {
+    const timestamp = new Date().toISOString();
     const errorMessage = e.error?.message || "Unknown speech error";
+
+    if (debugMode) {
+      console.group(`❌ [${timestamp}] onSpeechError`);
+      console.log("🔥 Speech error details:", {
+        errorMessage,
+        errorCode: e.error?.code,
+        fullError: e.error,
+        eventData: e,
+      });
+    }
+
     console.error(
       "Speech recognition error:",
       errorMessage,
@@ -169,6 +347,11 @@ export const useVoiceAssistant = (debugMode: boolean = false) => {
     }
 
     setStatus("idle");
+
+    if (debugMode) {
+      console.log("🔄 Status set to idle after speech error");
+      console.groupEnd();
+    }
   };
 
   useEffect(() => {
@@ -178,7 +361,7 @@ export const useVoiceAssistant = (debugMode: boolean = false) => {
     return () => {
       Voice.destroy().then(Voice.removeAllListeners);
     };
-  }, [userId, franchiseId]);
+  }, [userId]);
 
   const ensureVoicePermissions = async (): Promise<boolean> => {
     if (Platform.OS === "ios") {
@@ -225,13 +408,25 @@ export const useVoiceAssistant = (debugMode: boolean = false) => {
   };
 
   const startListening = async () => {
+    const timestamp = new Date().toISOString();
+
+    if (debugMode) {
+      console.group(`🎤 [${timestamp}] startListening`);
+      console.log("🔄 Initializing voice recognition session");
+    }
+
     try {
       // Clear any previous states immediately for clean start
       setError("");
       setTranscribedText("");
       setUserStoppedRecording(false);
 
-      console.log("Checking voice permissions...");
+      if (debugMode) {
+        console.log("🧹 Cleared previous states");
+        console.log("🔐 Checking voice permissions...");
+      } else {
+        console.log("Checking voice permissions...");
+      }
 
       // Ensure we have all required permissions before starting voice recognition
       const hasPermissions = await ensureVoicePermissions();
@@ -341,5 +536,6 @@ export const useVoiceAssistant = (debugMode: boolean = false) => {
     stopSpeaking,
     userStoppedRecording,
     setUserStoppedRecording,
+    processOrderText,
   };
 };

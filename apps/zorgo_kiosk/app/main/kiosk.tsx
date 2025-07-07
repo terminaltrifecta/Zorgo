@@ -85,6 +85,7 @@ export default function ZorgoKiosk() {
     stopSpeaking,
     userStoppedRecording,
     setUserStoppedRecording,
+    processOrderText,
   } = useVoiceAssistant(true);
 
   // Get data from Redux store
@@ -118,8 +119,9 @@ export default function ZorgoKiosk() {
   const categoriesWithRecs = React.useMemo(() => {
     // If no categories loaded but we have menu items, create a fallback "All Items" category
     if (allCategories.length === 0 && allMenuItems.length > 0) {
-      console.log('⚠️ No categories loaded, showing all items in fallback category');
-      const fallbackCategories = [{ category_id: 0, name: "All Items" } as CategoryData];
+      const fallbackCategories = [
+        { category_id: 0, name: "All Items" } as CategoryData,
+      ];
       if (recommendations.length > 0) {
         return [
           { category_id: -1, name: "Zorgo Recommendations" } as CategoryData,
@@ -128,7 +130,7 @@ export default function ZorgoKiosk() {
       }
       return fallbackCategories;
     }
-    
+
     if (recommendations.length === 0) return allCategories;
     return [
       { category_id: -1, name: "Zorgo Recommendations" } as CategoryData,
@@ -145,27 +147,13 @@ export default function ZorgoKiosk() {
     }
   }, [dispatch, franchiseId]);
 
-  // Debug logging for menu items and categories
-  useEffect(() => {
-    console.log('🔍 Component state check - allMenuItems.length:', allMenuItems.length);
-    if (allMenuItems.length > 0) {
-      console.log('🍽️ All menu items loaded in component:', allMenuItems.length);
-      console.log('   Menu items with category IDs:', allMenuItems.map(item => `${item.name} (cat_id: ${item.category_id})`));
-      console.log('   Sample item structure:', {
-        base_item_id: allMenuItems[0]?.base_item_id,
-        name: allMenuItems[0]?.name,
-        category_id: allMenuItems[0]?.category_id,
-        variants_count: allMenuItems[0]?.variants?.length
-      });
-    } else {
-      console.log('⚠️ No menu items in component state yet');
-    }
-  }, [allMenuItems]);
-
   useEffect(() => {
     if (allCategories.length > 0) {
-      console.log('📂 All categories loaded:', allCategories.length);
-      console.log('   Categories:', allCategories.map(cat => `${cat.name} (ID: ${cat.category_id})`));
+      console.log("📂 All categories loaded:", allCategories.length);
+      console.log(
+        "   Categories:",
+        allCategories.map((cat) => `${cat.name} (ID: ${cat.category_id})`)
+      );
     }
   }, [allCategories]);
 
@@ -226,7 +214,6 @@ export default function ZorgoKiosk() {
     [allCategories, activeCategoryName]
   );
 
-
   // Add state for phone modal
   const [phoneModalVisible, setPhoneModalVisible] = useState(false);
   const [isLoadingUser, setIsLoadingUser] = useState(false);
@@ -252,6 +239,11 @@ export default function ZorgoKiosk() {
             style: "default",
           },
           {
+            text: "Process Order",
+            onPress: () => processOrderText(transcribedText),
+            style: "default",
+          },
+          {
             text: "Close",
             style: "cancel",
           },
@@ -263,6 +255,7 @@ export default function ZorgoKiosk() {
     transcribedText,
     speakText,
     setUserStoppedRecording,
+    processOrderText,
   ]);
 
   // Color pulse animation for recording state
@@ -300,7 +293,7 @@ export default function ZorgoKiosk() {
     try {
       // Use our new initialization API
       const userObj = await initializeUser(phoneNumber);
-      
+
       if (userObj) {
         // Update customer in Redux
         dispatch(
@@ -316,7 +309,7 @@ export default function ZorgoKiosk() {
         if (franchiseId) {
           router.push({
             pathname: "/main/swipe",
-            params: { 
+            params: {
               phoneNumber: phoneNumber,
               franchiseId: franchiseId.toString(),
             },
@@ -341,49 +334,59 @@ export default function ZorgoKiosk() {
   const fetchRecommendations = React.useCallback(async () => {
     const customerPhone = workingOrder.customer.phone_number;
     if (!customerPhone || !franchiseId) {
-      console.warn("No customer phone number or franchise ID; cannot fetch recommendations");
+      console.warn(
+        "No customer phone number or franchise ID; cannot fetch recommendations"
+      );
       return;
     }
 
     setIsFetchingRecs(true);
     try {
       // Ensure franchiseId is a number before sending
-      const numericFranchiseId = typeof franchiseId === 'string' 
-        ? parseInt(franchiseId, 10) 
-        : franchiseId;
+      const numericFranchiseId =
+        typeof franchiseId === "string"
+          ? parseInt(franchiseId, 10)
+          : franchiseId;
 
       if (isNaN(numericFranchiseId)) {
-        console.error("Invalid Franchise ID, cannot fetch recommendations:", franchiseId);
+        console.error(
+          "Invalid Franchise ID, cannot fetch recommendations:",
+          franchiseId
+        );
         setIsFetchingRecs(false);
         return;
       }
 
       const recommendedItems = await getRecommendedItems(
-        customerPhone, 
-        numericFranchiseId, 
+        customerPhone,
+        numericFranchiseId,
         10
       );
 
       // Convert recommended items to MenuItemData format
-      const menuItems: MenuItemData[] = recommendedItems.map(item => ({
+      const menuItems: MenuItemData[] = recommendedItems.map((item) => ({
         base_item_id: item.item_id,
         franchise_id: franchiseId, // franchiseId is now guaranteed to be non-null
         name: item.name,
         category_id: -1, // Special category for recommendations
         status_id: 1,
-        variants: [{
-          item_id: item.item_id,
-          base_item_id: item.item_id,
-          name: item.name,
-          price: item.price,
-          status_id: 1,
-          image: item.image_url ? [item.image_url] : []
-        }],
-        rules: []
+        variants: [
+          {
+            item_id: item.item_id,
+            base_item_id: item.item_id,
+            name: item.name,
+            price: item.price,
+            status_id: 1,
+            image: item.image_url ? [item.image_url] : [],
+          },
+        ],
+        rules: [],
       }));
 
       setRecommendations(menuItems);
-      console.log(`✅ Loaded ${menuItems.length} recommendations for ${customerPhone}`);
+      console.log(
+        `✅ Loaded ${menuItems.length} recommendations for ${customerPhone}`
+      );
     } catch (e) {
       console.error("Failed to fetch recommendations", e);
     } finally {
@@ -394,20 +397,24 @@ export default function ZorgoKiosk() {
   // Auto-fetch recommendations when user has phone number and returns to screen
   React.useEffect(() => {
     if (workingOrder.customer.phone_number) {
-      console.log('🔄 Customer found with phone number, fetching recommendations...');
+      console.log(
+        "🔄 Customer found with phone number, fetching recommendations..."
+      );
       fetchRecommendations();
     } else {
-      console.log('ℹ️ No customer phone number found, recommendations not fetched');
+      console.log(
+        "ℹ️ No customer phone number found, recommendations not fetched"
+      );
     }
   }, [workingOrder.customer.phone_number, fetchRecommendations]);
 
   // Debug effect to monitor recommendation state
   React.useEffect(() => {
-    console.log('📊 Recommendations state updated:', {
+    console.log("📊 Recommendations state updated:", {
       count: recommendations.length,
       isFetching: isFetchingRecs,
       customerPhone: workingOrder.customer.phone_number,
-      customerMLId: workingOrder.customer.ml_user_id
+      customerMLId: workingOrder.customer.ml_user_id,
     });
   }, [recommendations, isFetchingRecs, workingOrder.customer]);
 
@@ -417,93 +424,29 @@ export default function ZorgoKiosk() {
       "microphone";
     let onPress = startListening;
     let bgColor = "bg-purple-600";
-  // --- NEW: Debug Voice Control Buttons ---
-  const DebugVoiceButtons = () => {
-    let recordIconName: React.ComponentProps<
-      typeof MaterialCommunityIcons
-    >["name"] = "microphone";
-    let recordText = "Start Recording";
-    let recordOnPress = startListening;
+    let buttonText = "Voice Order";
 
     if (status === "listening") {
-      recordIconName = "stop";
-      recordText = "Stop Recording";
-      recordOnPress = stopListening;
+      iconName = "stop";
+      onPress = stopListening;
+      bgColor = "bg-red-600";
+      buttonText = "Stop";
     } else if (status === "processing") {
-      recordIconName = "brain";
-      recordText = "Processing...";
-      recordOnPress = async () => {};
+      iconName = "brain";
+      onPress = async () => {};
+      bgColor = "bg-orange-600";
+      buttonText = "Processing";
     }
 
-    const handleRecordPress = () => {
-      // Call the function without await for immediate UI response
-      recordOnPress();
-    };
-
-    // Text-to-speech button logic
-    const handleSpeakPress = () => {
-      if (isSpeaking) {
-        stopSpeaking();
-      } else {
-        // Don't await for immediate UI response
-        speakText(transcribedText);
-      }
-    };
-
-    // Interpolate background color for smooth pulse
-    const animatedBackgroundColor = colorAnim.interpolate({
-      inputRange: [0, 1],
-      outputRange: ["#9333ea", "#a855f7"], // purple-600 to purple-500
-    });
-
     return (
-      <View className="flex-row gap-3">
-        <Animated.View
-          style={{
-            backgroundColor:
-              status === "listening" ? animatedBackgroundColor : "#9333ea",
-            borderRadius: 25,
-            paddingHorizontal: 24,
-            paddingVertical: 12,
-            shadowColor: "#000",
-            shadowOffset: { width: 0, height: 2 },
-            shadowOpacity: 0.25,
-            shadowRadius: 3.84,
-            elevation: 5,
-          }}
-        >
-          <TouchableOpacity
-            onPress={handleRecordPress}
-            disabled={status === "processing"}
-            className="flex-row items-center justify-center"
-            style={{ backgroundColor: "transparent" }}
-          >
-            <MaterialCommunityIcons
-              name={recordIconName}
-              size={24}
-              color="white"
-            />
-            <Text className="text-white text-lg font-bold ml-3">
-              {recordText}
-            </Text>
-          </TouchableOpacity>
-        </Animated.View>
-
-        <TouchableOpacity
-          onPress={handleSpeakPress}
-          disabled={!transcribedText.trim()}
-          className={`${!transcribedText.trim() ? "bg-gray-400" : isSpeaking ? "bg-red-600" : "bg-purple-600"} px-6 py-3 rounded-full flex-row items-center justify-center shadow-lg`}
-        >
-          <MaterialCommunityIcons
-            name={isSpeaking ? "stop" : "volume-high"}
-            size={24}
-            color="white"
-          />
-          <Text className="text-white text-lg font-bold ml-3">
-            {isSpeaking ? "Stop Reading" : "Read Text"}
-          </Text>
-        </TouchableOpacity>
-      </View>
+      <TouchableOpacity
+        onPress={onPress}
+        disabled={status === "processing"}
+        className={`${bgColor} px-6 py-3 rounded-full flex-row items-center justify-center shadow-lg`}
+      >
+        <MaterialCommunityIcons name={iconName} size={24} color="white" />
+        <Text className="text-white text-lg font-bold ml-3">{buttonText}</Text>
+      </TouchableOpacity>
     );
   };
 
@@ -523,7 +466,7 @@ export default function ZorgoKiosk() {
     return (
       <TouchableOpacity
         className={`bg-white rounded-xl mb-4 mx-1 border border-gray-200 active:opacity-80 w-[46%] ${
-          isRecommendation ? 'border-purple-300 shadow-lg' : ''
+          isRecommendation ? "border-purple-300 shadow-lg" : ""
         }`}
         onPress={() => openItemModal(item)}
         activeOpacity={0.8}
@@ -567,18 +510,11 @@ export default function ZorgoKiosk() {
       category.category_id === -1
         ? recommendations
         : category.category_id === 0 // Fallback "All Items" category
-        ? filteredMenuItems
-        : filteredMenuItems.filter(
-            (item) => item.category_id === category.category_id
-          );
-    
-    console.log(`📂 Rendering category "${category.name}" (ID: ${category.category_id}): ${categoryItems.length} items`);
-    if (category.category_id === 0) {
-      console.log('   📋 Fallback category - showing all items:', categoryItems.map(item => item.name));
-    }
-    if (categoryItems.length > 0) {
-      console.log('   📋 Items in this category:', categoryItems.map(item => `${item.name} (cat_id: ${item.category_id})`));
-    }
+          ? filteredMenuItems
+          : filteredMenuItems.filter(
+              (item) => item.category_id === category.category_id
+            );
+
     if (categoryItems.length === 0 && searchTerm.length > 0) return null;
     if (
       categoryItems.length === 0 &&
@@ -618,47 +554,6 @@ export default function ZorgoKiosk() {
       </View>
     );
   };
-
-  // --- FUTURE: Voice Order API Integration ---
-  // Uncomment and modify this function when ready to integrate voice ordering
-  /*
-  const processVoiceOrder = async (transcribedText: string) => {
-    try {
-      const response = await fetch('YOUR_API_ENDPOINT', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          text: transcribedText,
-          franchiseId: franchiseId,
-        }),
-      });
-
-      const data = await response.json();
-      
-      // Expected response structure:
-      // {
-      //   "items": [item_id1, item_id2, ...],
-      //   "confirmation": "I've added a large pepperoni pizza and a Coke to your order."
-      // }
-      
-      if (data.confirmation) {
-        speakText(data.confirmation);
-        // Show success animation here
-      }
-      
-      if (data.items && data.items.length > 0) {
-        // Process items and add to cart
-        // const itemDetails = await getItemDetails(data.items);
-        // Add items to cart via Redux
-      }
-    } catch (error) {
-      console.error('Voice order processing failed:', error);
-      speakText('Sorry, I had trouble processing your order. Please try again.');
-    }
-  };
-  */
 
   // UI for loading and error states
   if (restaurantDataStatus === "loading") {
