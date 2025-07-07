@@ -1,12 +1,8 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  images: {
-    domains: ["picsum.photos"],
-  },
-  transpilePackages: ["recharts", "react-smooth", "fast-equals"],
-  experimental: {
-    esmExternals: "loose",
-  },
-};
+    images: {
+        domains: ['picsum.photos']
+    }
+}
 
-module.exports = nextConfig;
+module.exports = nextConfig
