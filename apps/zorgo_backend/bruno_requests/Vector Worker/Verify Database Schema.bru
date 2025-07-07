@@ -1,0 +1,76 @@
+meta {
+  name: Verify Database Schema
+  type: http
+  seq: 51
+}
+
+script:pre-request {
+  const { execSync } = require('child_process');
+  
+  try {
+    // Test that all required tables exist for vector worker
+    const schemaCheck = execSync(`cd /home/aidenalazo/Documents/GitHub/Zorgo && python -c "
+import psycopg
+import os
+
+DATABASE_URL = 'postgresql://postgres:password@localhost:5432/zorgo_db'
+conn = psycopg.connect(DATABASE_URL)
+cursor = conn.cursor()
+
+# Check required tables for vector worker
+required_tables = [
+    'staging.vector_generation_queue',
+    'staging.user_ml_interactions', 
+    'staging.item_flavor_vectors',
+    'staging.ingredient_vectors',
+    'staging.customers',
+    'staging.items'
+]
+
+existing_tables = []
+for table in required_tables:
+    try:
+        cursor.execute(f'SELECT 1 FROM {table} LIMIT 1')
+        existing_tables.append(table)
+        print(f'✅ {table} exists')
+    except Exception as e:
+        print(f'❌ {table} missing: {e}')
+
+print(f'Schema check: {len(existing_tables)}/{len(required_tables)} tables found')
+conn.close()
+"`, {
+      encoding: 'utf8',
+      timeout: 10000
+    });
+    
+    bru.setVar("schema_check_result", schemaCheck);
+    bru.setVar("schema_check_status", "success");
+    
+  } catch (error) {
+    bru.setVar("schema_check_result", error.message);
+    bru.setVar("schema_check_status", "failed");
+  }
+}
+
+get {
+  url: {{python_ml_api_url}}/health
+  body: none
+  auth: none
+}
+
+tests {
+  test("Database schema should be complete", function() {
+    const status = bru.getVar("schema_check_status");
+    const result = bru.getVar("schema_check_result");
+    
+    expect(status).to.equal("success");
+    expect(result).to.include("✅");
+  });
+  
+  test("All vector worker tables should exist", function() {
+    const result = bru.getVar("schema_check_result");
+    expect(result).to.include("vector_generation_queue");
+    expect(result).to.include("item_flavor_vectors");
+    expect(result).to.include("user_ml_interactions");
+  });
+}

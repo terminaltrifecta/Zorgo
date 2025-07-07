@@ -768,6 +768,10 @@ class MolecularFlavorML:
         
         return profile
     
+    def get_item_profile(self, item_id: int) -> Optional[MolecularFlavorProfile]:
+        """Get cached molecular profile for an item (sync version for unified ML)"""
+        return self.flavor_profiles.get(item_id)
+    
     def calculate_molecular_similarity(self, profile1: MolecularFlavorProfile, 
                                      profile2: MolecularFlavorProfile) -> float:
         """Calculate similarity between two molecular profiles"""
@@ -835,7 +839,7 @@ class MolecularFlavorML:
         recommendations = []
         
         # Process items in batches to manage API rate limits
-        batch_size = 3  # Smaller batches for FooDB API
+        batch_size = 5  # Increased batch size for faster processing
         for i in range(0, len(menu_items), batch_size):
             batch = menu_items[i:i + batch_size]
             batch_tasks = []
@@ -915,9 +919,9 @@ class MolecularFlavorML:
                         'error': str(e)
                     })
             
-            # Delay between batches to respect FooDB API limits
+            # Delay between batches to respect FooDB API limits (reduced for speed)
             if i + batch_size < len(menu_items):
-                await asyncio.sleep(2.0)  # 2 second delay for FooDB
+                await asyncio.sleep(0.5)  # Reduced delay for faster processing
         
         # Sort by molecular compatibility score and return top_k
         recommendations.sort(key=lambda x: x['score'], reverse=True)

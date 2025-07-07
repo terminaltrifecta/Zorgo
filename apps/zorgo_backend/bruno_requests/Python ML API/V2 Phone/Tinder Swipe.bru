@@ -1,0 +1,78 @@
+meta {
+  name: Tinder Swipe
+  type: http
+  seq: 32
+}
+
+post {
+  url: {{python_ml_api_url}}/api/v2/phone/tinder-swipe
+  body: json
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "phone_number": "{{test_phone_number}}",
+    "franchise_id": {{test_franchise_id}},
+    "swipe_data": [
+      {
+        "item_id": {{test_item_id}},
+        "item_name": "Test Burger",
+        "liked": true,
+        "context": {
+          "mood_score": 0.8,
+          "health_conscious": 0.5,
+          "social_dining": 0.2,
+          "time_constraint": 0.7
+        }
+      },
+      {
+        "item_id": 2,
+        "item_name": "Test Salad",
+        "liked": false,
+        "context": {
+          "mood_score": 0.6,
+          "health_conscious": 0.9,
+          "social_dining": 0.1,
+          "time_constraint": 0.3
+        }
+      }
+    ]
+  }
+}
+
+tests {
+  test("Status should be 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+  
+  test("Response should confirm swipe processing", function() {
+    const body = res.getBody();
+    expect(body).to.have.property('status');
+    expect(body).to.have.property('customer_id');
+    expect(body).to.have.property('processed_swipes');
+    expect(body.status).to.equal('success');
+  });
+  
+  test("Should process all swipe data", function() {
+    const body = res.getBody();
+    expect(body.processed_swipes).to.equal(2);
+  });
+  
+  test("Should store interactions in database", function() {
+    const body = res.getBody();
+    expect(body).to.have.property('stored_interactions');
+    expect(body.stored_interactions).to.be.a('number');
+    expect(body.stored_interactions).to.be.above(0);
+  });
+  
+  test("Should enqueue vector generation tasks", function() {
+    const body = res.getBody();
+    expect(body).to.have.property('enqueued_vector_tasks');
+    expect(body.enqueued_vector_tasks).to.be.a('number');
+  });
+}

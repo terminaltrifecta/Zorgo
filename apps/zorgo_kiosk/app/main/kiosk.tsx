@@ -24,6 +24,8 @@ import {
   getRecommendations,
   getItemDetails,
   lookupUserByPhone,
+  initializeUser,
+  getRecommendedItems,
 } from "../services/mlApiService";
 
 // Redux Imports
@@ -114,12 +116,25 @@ export default function ZorgoKiosk() {
 
   // 👉 NEW: build categories list that includes Zorgo Recommendations first
   const categoriesWithRecs = React.useMemo(() => {
+    // If no categories loaded but we have menu items, create a fallback "All Items" category
+    if (allCategories.length === 0 && allMenuItems.length > 0) {
+      console.log('⚠️ No categories loaded, showing all items in fallback category');
+      const fallbackCategories = [{ category_id: 0, name: "All Items" } as CategoryData];
+      if (recommendations.length > 0) {
+        return [
+          { category_id: -1, name: "Zorgo Recommendations" } as CategoryData,
+          ...fallbackCategories,
+        ];
+      }
+      return fallbackCategories;
+    }
+    
     if (recommendations.length === 0) return allCategories;
     return [
       { category_id: -1, name: "Zorgo Recommendations" } as CategoryData,
       ...allCategories,
     ];
-  }, [allCategories, recommendations]);
+  }, [allCategories, recommendations, allMenuItems]);
 
   // Fetch initial data from Supabase via Redux thunks
   useEffect(() => {
@@ -129,6 +144,30 @@ export default function ZorgoKiosk() {
       dispatch(fetchComponents(franchiseId));
     }
   }, [dispatch, franchiseId]);
+
+  // Debug logging for menu items and categories
+  useEffect(() => {
+    console.log('🔍 Component state check - allMenuItems.length:', allMenuItems.length);
+    if (allMenuItems.length > 0) {
+      console.log('🍽️ All menu items loaded in component:', allMenuItems.length);
+      console.log('   Menu items with category IDs:', allMenuItems.map(item => `${item.name} (cat_id: ${item.category_id})`));
+      console.log('   Sample item structure:', {
+        base_item_id: allMenuItems[0]?.base_item_id,
+        name: allMenuItems[0]?.name,
+        category_id: allMenuItems[0]?.category_id,
+        variants_count: allMenuItems[0]?.variants?.length
+      });
+    } else {
+      console.log('⚠️ No menu items in component state yet');
+    }
+  }, [allMenuItems]);
+
+  useEffect(() => {
+    if (allCategories.length > 0) {
+      console.log('📂 All categories loaded:', allCategories.length);
+      console.log('   Categories:', allCategories.map(cat => `${cat.name} (ID: ${cat.category_id})`));
+    }
+  }, [allCategories]);
 
   // --- Item Customization Modal Handlers ---
   const openItemModal = React.useCallback(
@@ -187,38 +226,6 @@ export default function ZorgoKiosk() {
     [allCategories, activeCategoryName]
   );
 
-  const fetchRecommendations = async () => {
-    try {
-      if (isFetchingRecs) return;
-      setIsFetchingRecs(true);
-
-      // Lookup current customer from Redux state
-      const customerPhone = workingOrder.customer.phone_number;
-      if (!customerPhone) {
-        console.warn(
-          "No customer phone number yet; cannot fetch recommendations"
-        );
-        return;
-      }
-
-      const userObj = await lookupUserByPhone(customerPhone);
-
-      if (!userObj) {
-        console.warn("Customer not found; cannot fetch recommendations");
-        return;
-      }
-
-      const recResp = await getRecommendations(userObj.user_id, 10);
-      const details = await getItemDetails(
-        recResp.recommendations.map((r) => r.item_id)
-      );
-      setRecommendations(details);
-    } catch (e) {
-      console.error("Failed to fetch recommendations", e);
-    } finally {
-      setIsFetchingRecs(false);
-    }
-  };
 
   // Add state for phone modal
   const [phoneModalVisible, setPhoneModalVisible] = useState(false);
@@ -291,7 +298,9 @@ export default function ZorgoKiosk() {
   const handlePhoneSubmit = async (phoneNumber: string) => {
     setIsLoadingUser(true);
     try {
-      const userObj = await lookupUserByPhone(phoneNumber);
+      // Use our new initialization API
+      const userObj = await initializeUser(phoneNumber);
+      
       if (userObj) {
         // Update customer in Redux
         dispatch(
@@ -299,14 +308,22 @@ export default function ZorgoKiosk() {
             phone_number: phoneNumber,
             first_name: "",
             last_name: "",
+            ml_user_id: userObj.user_id,
           })
         );
 
-        // Navigate to swipe screen with user ID
-        router.push({
-          pathname: "/main/swipe",
-          params: { userId: userObj.user_id },
-        });
+        // Navigate to swipe screen with phone number and franchise ID
+        if (franchiseId) {
+          router.push({
+            pathname: "/main/swipe",
+            params: { 
+              phoneNumber: phoneNumber,
+              franchiseId: franchiseId.toString(),
+            },
+          });
+        } else {
+          Alert.alert("Error", "Franchise ID not available. Please try again.");
+        }
       }
     } catch (error) {
       console.error("Error looking up user:", error);
@@ -320,6 +337,86 @@ export default function ZorgoKiosk() {
     }
   };
 
+  // Function to fetch recommendations using our new API
+  const fetchRecommendations = React.useCallback(async () => {
+    const customerPhone = workingOrder.customer.phone_number;
+    if (!customerPhone || !franchiseId) {
+      console.warn("No customer phone number or franchise ID; cannot fetch recommendations");
+      return;
+    }
+
+    setIsFetchingRecs(true);
+    try {
+      // Ensure franchiseId is a number before sending
+      const numericFranchiseId = typeof franchiseId === 'string' 
+        ? parseInt(franchiseId, 10) 
+        : franchiseId;
+
+      if (isNaN(numericFranchiseId)) {
+        console.error("Invalid Franchise ID, cannot fetch recommendations:", franchiseId);
+        setIsFetchingRecs(false);
+        return;
+      }
+
+      const recommendedItems = await getRecommendedItems(
+        customerPhone, 
+        numericFranchiseId, 
+        10
+      );
+
+      // Convert recommended items to MenuItemData format
+      const menuItems: MenuItemData[] = recommendedItems.map(item => ({
+        base_item_id: item.item_id,
+        franchise_id: franchiseId, // franchiseId is now guaranteed to be non-null
+        name: item.name,
+        category_id: -1, // Special category for recommendations
+        status_id: 1,
+        variants: [{
+          item_id: item.item_id,
+          base_item_id: item.item_id,
+          name: item.name,
+          price: item.price,
+          status_id: 1,
+          image: item.image_url ? [item.image_url] : []
+        }],
+        rules: []
+      }));
+
+      setRecommendations(menuItems);
+      console.log(`✅ Loaded ${menuItems.length} recommendations for ${customerPhone}`);
+    } catch (e) {
+      console.error("Failed to fetch recommendations", e);
+    } finally {
+      setIsFetchingRecs(false);
+    }
+  }, [workingOrder.customer.phone_number, franchiseId]);
+
+  // Auto-fetch recommendations when user has phone number and returns to screen
+  React.useEffect(() => {
+    if (workingOrder.customer.phone_number) {
+      console.log('🔄 Customer found with phone number, fetching recommendations...');
+      fetchRecommendations();
+    } else {
+      console.log('ℹ️ No customer phone number found, recommendations not fetched');
+    }
+  }, [workingOrder.customer.phone_number, fetchRecommendations]);
+
+  // Debug effect to monitor recommendation state
+  React.useEffect(() => {
+    console.log('📊 Recommendations state updated:', {
+      count: recommendations.length,
+      isFetching: isFetchingRecs,
+      customerPhone: workingOrder.customer.phone_number,
+      customerMLId: workingOrder.customer.ml_user_id
+    });
+  }, [recommendations, isFetchingRecs, workingOrder.customer]);
+
+  // --- NEW: Voice Control Button UI (Condensed) ---
+  const VoiceControlButton = () => {
+    let iconName: React.ComponentProps<typeof MaterialCommunityIcons>["name"] =
+      "microphone";
+    let onPress = startListening;
+    let bgColor = "bg-purple-600";
   // --- NEW: Debug Voice Control Buttons ---
   const DebugVoiceButtons = () => {
     let recordIconName: React.ComponentProps<
@@ -420,12 +517,24 @@ export default function ZorgoKiosk() {
         ? primaryVariant.image[0]
         : `https://via.placeholder.com/300x200.png?text=${encodeURIComponent(item.name)}`;
 
+    // Special styling for recommendation items
+    const isRecommendation = item.category_id === -1;
+
     return (
       <TouchableOpacity
-        className="bg-white rounded-xl mb-4 mx-1 border border-gray-200 active:opacity-80 w-[46%]"
+        className={`bg-white rounded-xl mb-4 mx-1 border border-gray-200 active:opacity-80 w-[46%] ${
+          isRecommendation ? 'border-purple-300 shadow-lg' : ''
+        }`}
         onPress={() => openItemModal(item)}
         activeOpacity={0.8}
       >
+        {isRecommendation && (
+          <View className="absolute top-2 right-2 z-10">
+            <View className="bg-purple-600 px-2 py-1 rounded-full">
+              <Text className="text-white text-xs font-bold">✨ For You</Text>
+            </View>
+          </View>
+        )}
         <View className="aspect-video rounded-t-xl overflow-hidden">
           <LinearGradient colors={["#A855F7", "#9333EA"]} className="flex-1">
             <Image
@@ -457,9 +566,19 @@ export default function ZorgoKiosk() {
     const categoryItems =
       category.category_id === -1
         ? recommendations
+        : category.category_id === 0 // Fallback "All Items" category
+        ? filteredMenuItems
         : filteredMenuItems.filter(
             (item) => item.category_id === category.category_id
           );
+    
+    console.log(`📂 Rendering category "${category.name}" (ID: ${category.category_id}): ${categoryItems.length} items`);
+    if (category.category_id === 0) {
+      console.log('   📋 Fallback category - showing all items:', categoryItems.map(item => item.name));
+    }
+    if (categoryItems.length > 0) {
+      console.log('   📋 Items in this category:', categoryItems.map(item => `${item.name} (cat_id: ${item.category_id})`));
+    }
     if (categoryItems.length === 0 && searchTerm.length > 0) return null;
     if (
       categoryItems.length === 0 &&
@@ -603,8 +722,8 @@ export default function ZorgoKiosk() {
               </View>
             </View>
 
-            {/* --- NEW: Debug Voice Control Buttons --- */}
-            <DebugVoiceButtons />
+            {/* --- NEW: Voice Control Button --- */}
+            <VoiceControlButton />
           </View>
 
           <View className="flex-1 flex-row">

@@ -1,0 +1,46 @@
+meta {
+  name: Test Database Connection
+  type: http
+  seq: 50
+}
+
+script:pre-request {
+  // Vector Worker is a background service, so we test via script execution
+  const { execSync } = require('child_process');
+  
+  try {
+    // Test database connection by running a simple Python script
+    const result = execSync('cd /home/aidenalazo/Documents/GitHub/Zorgo && python -c "import psycopg; conn = psycopg.connect(\'postgresql://postgres:password@localhost:5432/zorgo_db\'); print(\'Database connection successful\'); conn.close()"', {
+      encoding: 'utf8',
+      timeout: 5000
+    });
+    
+    bru.setVar("db_connection_result", result.trim());
+    bru.setVar("db_connection_status", "success");
+  } catch (error) {
+    bru.setVar("db_connection_result", error.message);
+    bru.setVar("db_connection_status", "failed");
+  }
+}
+
+get {
+  url: {{python_ml_api_url}}/health
+  body: none
+  auth: none
+}
+
+tests {
+  test("Database connection should be successful", function() {
+    const status = bru.getVar("db_connection_status");
+    const result = bru.getVar("db_connection_result");
+    
+    expect(status).to.equal("success");
+    expect(result).to.include("Database connection successful");
+  });
+  
+  test("Vector Worker database dependencies should be available", function() {
+    // This tests that the database has the required tables for vector worker
+    const status = bru.getVar("db_connection_status");
+    expect(status).to.equal("success");
+  });
+}

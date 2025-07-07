@@ -479,6 +479,9 @@ async def initialize_user(req: PhoneNumberRequest):
     try:
         # Get or create user
         user_details = await user_lookup.get_or_create_user(req.phone_number)
+        if not user_details:
+            raise HTTPException(500, "Failed to initialize user - could not create customer record")
+        
         customer_id = user_details["customer_id"]
         
         # Get cached recommendations if available
@@ -514,4 +517,25 @@ async def initialize_user(req: PhoneNumberRequest):
         
     except Exception as e:
         logger.error("Error initializing user: %s", e, exc_info=True)
-        raise HTTPException(500, f"Error initializing user: {str(e)}") 
+        raise HTTPException(500, f"Error initializing user: {str(e)}")
+
+# Debug endpoint to refresh menu cache
+@router.post("/debug/refresh-menu", summary="Refresh menu cache for debugging")
+async def refresh_menu_cache(franchise_id: int = 1):
+    """Refresh the menu cache to get latest staging data"""
+    try:
+        from ml.supabase_menu_loader import supabase_menu_loader
+        
+        logger.info(f"🔄 Refreshing menu cache for franchise {franchise_id}")
+        menu_items = supabase_menu_loader.refresh_menu_cache(franchise_id)
+        
+        return {
+            "status": "success",
+            "message": "Menu cache refreshed",
+            "franchise_id": franchise_id,
+            "items_loaded": len(menu_items),
+            "sample_items": menu_items[:3] if menu_items else []
+        }
+    except Exception as e:
+        logger.error("Error refreshing menu cache: %s", e, exc_info=True)
+        raise HTTPException(500, f"Error refreshing menu cache: {e}") 

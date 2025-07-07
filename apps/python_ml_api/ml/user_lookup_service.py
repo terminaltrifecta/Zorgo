@@ -45,6 +45,11 @@ class UserLookupService:
         logger.debug(f"Normalized {phone_number} → {normalized}")
         return normalized
     
+    def normalize_phone_to_user_id(self, phone_number: str) -> str:
+        """Convert phone number to a consistent user ID format"""
+        normalized = self.normalize_phone_number(phone_number)
+        return f"phone_{normalized}"
+    
     # ==========================================
     # USER LOOKUP & CREATION
     # ==========================================
@@ -56,6 +61,9 @@ class UserLookupService:
         The primary identifier is the customer_id from the customers table.
         """
         try:
+            normalized_phone = self.normalize_phone_number(phone_number)
+            user_id = self.normalize_phone_to_user_id(phone_number)
+            
             if not self.db_adapter.pg_connection:
                 await self.db_adapter.connect()
             
@@ -63,21 +71,21 @@ class UserLookupService:
             # 1️⃣ Direct Postgres path ----------------------------------
             if self.db_adapter.pg_connection:
                 try:
-            customer_query = f"""
-                SELECT 
-                    customer_id,
-                    phone_number,
-                    first_name,
-                    last_name,
-                            email
-                FROM {self.db_adapter.schema}.customers
-                WHERE phone_number = $1
-            """
-            customer_row = await self.db_adapter.pg_connection.fetchrow(
-                customer_query, int(normalized_phone)
-            )
-            except Exception as pg_err:
-            logger.warning("Postgres lookup failed, will try Supabase REST: %s", pg_err)
+                    customer_query = f"""
+                    SELECT 
+                        customer_id,
+                        phone_number,
+                        first_name,
+                        last_name,
+                        email
+                    FROM {self.db_adapter.schema}.customers
+                    WHERE phone_number = $1
+                    """
+                    customer_row = await self.db_adapter.pg_connection.fetchrow(
+                        customer_query, int(normalized_phone)
+                    )
+                except Exception as pg_err:
+                    logger.warning("Postgres lookup failed, will try Supabase REST: %s", pg_err)
 
             # 2️⃣ Supabase REST fallback -------------------------------
             if customer_row is None:
@@ -110,8 +118,25 @@ class UserLookupService:
                 logger.info(f"📞 Found existing customer: {user_id} (ID: {customer_row['customer_id']})")
                 return result
             
-            if customer_row is None:
-                logger.info("📞 No customer found for phone: %s", phone_number)
+            # Customer not found - create a new one
+            logger.info("📞 No customer found for phone: %s, creating new customer", phone_number)
+            customer_id = await self.find_or_create_customer(phone_number, additional_info)
+            
+            if customer_id:
+                result = {
+                    'user_id': user_id,
+                    'phone_number': phone_number,
+                    'customer_id': customer_id,
+                    'first_name': additional_info.get('first_name') if additional_info else None,
+                    'last_name': additional_info.get('last_name') if additional_info else None,
+                    'email': additional_info.get('email') if additional_info else None,
+                    'member_since': datetime.now().isoformat(),
+                    'has_taste_vector': False,
+                    'vector_confidence': 0.0
+                }
+                logger.info(f"✅ Created new customer: {user_id} (ID: {customer_id})")
+                return result
+            
             return None
             
         except Exception as e:
@@ -178,10 +203,10 @@ class UserLookupService:
             logger.info(f"📱 Found existing customer ID {customer_id} for phone {phone_number}")
             return customer_id
             
-        # If not found, create a new customer
+        # If not found, create a new customer with default names
         logger.info(f"👤 No customer found for phone {phone_number}. Creating new entry.")
-        first_name = additional_info.get('first_name') if additional_info else None
-        last_name = additional_info.get('last_name') if additional_info else None
+        first_name = additional_info.get('first_name') if additional_info else 'Guest'
+        last_name = additional_info.get('last_name') if additional_info else 'User'
         
         insert_query = f"""
             INSERT INTO {self.db_adapter.schema}.customers (phone_number, first_name, last_name)

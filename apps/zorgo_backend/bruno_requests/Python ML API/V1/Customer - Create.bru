@@ -1,0 +1,43 @@
+meta {
+  name: Customer - Create
+  type: http
+  seq: 10
+}
+
+post {
+  url: {{python_ml_api_url}}/api/v1/customers/
+  body: json
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "phone_number": "{{test_phone_number}}",
+    "first_name": "Test",
+    "last_name": "User"
+  }
+}
+
+tests {
+  test("Status should be 200 or 201", function() {
+    expect([200, 201]).to.include(res.getStatus());
+  });
+  
+  test("Response should contain customer data", function() {
+    const body = res.getBody();
+    expect(body).to.have.property('customer_id');
+    expect(body).to.have.property('phone_number');
+    expect(body.phone_number).to.equal('{{test_phone_number}}');
+  });
+  
+  test("Should store customer_id for later tests", function() {
+    const body = res.getBody();
+    if (body.customer_id) {
+      bru.setVar("created_customer_id", body.customer_id.toString());
+    }
+  });
+}

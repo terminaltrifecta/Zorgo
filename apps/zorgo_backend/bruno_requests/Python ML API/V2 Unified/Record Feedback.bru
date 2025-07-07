@@ -1,0 +1,53 @@
+meta {
+  name: Record Feedback
+  type: http
+  seq: 20
+}
+
+post {
+  url: {{python_ml_api_url}}/api/v2/unified-ml/feedback
+  body: json
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "user_id": "{{test_user_id}}",
+    "item_id": {{test_item_id}},
+    "liked": true,
+    "context": {
+      "mood_score": 0.8,
+      "health_conscious": 0.6,
+      "social_dining": 0.2,
+      "time_constraint": 0.5
+    }
+  }
+}
+
+tests {
+  test("Status should be 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+  
+  test("Response should confirm feedback recorded", function() {
+    const body = res.getBody();
+    expect(body).to.have.property('status');
+    expect(body.status).to.equal('success');
+  });
+  
+  test("Should include processing metadata", function() {
+    const body = res.getBody();
+    expect(body).to.have.property('feedback_status');
+    expect(body).to.have.property('processing_time_ms');
+    expect(body.processing_time_ms).to.be.a('number');
+  });
+  
+  test("Should indicate dual-ML processing", function() {
+    const body = res.getBody();
+    expect(body.feedback_status).to.include('ML');
+  });
+}

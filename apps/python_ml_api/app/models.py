@@ -2,7 +2,7 @@ from pydantic import BaseModel
 from typing import List, Optional
 
 class InteractionRequest(BaseModel):
-    user_id: str
+    customer_id: str
     item_id: int
     interaction_type: str # e.g., 'like', 'dislike', 'purchase'
 

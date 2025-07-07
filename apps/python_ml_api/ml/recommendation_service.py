@@ -44,15 +44,23 @@ class RecommendationService:
         self.customer_service = supabase_customer_service
         
     def record_swipe(self, user_identifier: str, item_id: int, liked: bool):
-        """Record a user's swipe/rating for an item"""
+        """Record a user's swipe/rating for an item and save to database"""
         if user_identifier not in self.user_swipe_history:
             self.user_swipe_history[user_identifier] = []
         
         import time
-        self.user_swipe_history[user_identifier].append((item_id, liked, time.time()))
+        timestamp = time.time()
+        self.user_swipe_history[user_identifier].append((item_id, liked, timestamp))
         
         # Update user preferences based on this swipe
         self._update_user_preferences(user_identifier)
+        
+        # Save to database (staging schema)
+        try:
+            import asyncio
+            asyncio.create_task(self._save_swipe_to_database(user_identifier, item_id, liked, timestamp))
+        except Exception as e:
+            print(f"⚠️ Failed to save swipe to database: {e}")
         
         action = "liked" if liked else "disliked"
         print(f"👍👎 Customer {user_identifier} {action} item {item_id} - preferences updated")
@@ -231,6 +239,10 @@ class RecommendationService:
     def update_customer_preferences(self, customer_id: str, item_id: int, liked: bool):
         """Legacy method - calls record_swipe"""
         return self.record_swipe(customer_id, item_id, liked)
+    
+    def update_preferences(self, user_identifier: str, item_id: int, liked: bool):
+        """Method expected by unified ML system - calls record_swipe"""
+        return self.record_swipe(user_identifier, item_id, liked)
 
     def get_similar_items(self, item_id: int, top_k: int = 5) -> List[Dict]:
         """Get items similar to a given item based on ingredients"""
@@ -346,6 +358,46 @@ class RecommendationService:
     def get_customer_preference_vector(self, customer_id: str):
         """Get customer's preference vector"""
         return self.user_preferences.get(customer_id, np.zeros(50))
+    
+    async def _save_swipe_to_database(self, user_identifier: str, item_id: int, liked: bool, timestamp: float):
+        """Save swipe interaction to staging database"""
+        try:
+            # Convert user_identifier to customer_id
+            customer_id = None
+            if user_identifier.isdigit():
+                customer_id = int(user_identifier)
+            else:
+                # For now, just use user_identifier as string ID
+                customer_id = user_identifier
+            
+            # Use vector database adapter to save interaction
+            from .vector_database_adapter import vector_db
+            if not vector_db.pg_connection:
+                await vector_db.connect()
+            
+            if vector_db.pg_connection:
+                # Save to staging.user_ml_interactions
+                interaction_query = """
+                    INSERT INTO staging.user_ml_interactions (
+                        customer_id, item_id, interaction_type, liked, 
+                        interaction_context, interaction_timestamp
+                    ) VALUES ($1, $2, $3, $4, $5, to_timestamp($6))
+                    ON CONFLICT DO NOTHING
+                """
+                
+                await vector_db.pg_connection.execute(
+                    interaction_query,
+                    customer_id,
+                    item_id,
+                    'swipe',
+                    liked,
+                    '{}',  # empty context for now
+                    timestamp
+                )
+                print(f"💾 Saved swipe to database: customer {customer_id}, item {item_id}, liked {liked}")
+            
+        except Exception as e:
+            print(f"❌ Error saving swipe to database: {e}")
 
 # Global instance
 recommendation_service = RecommendationService() 

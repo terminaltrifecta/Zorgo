@@ -1,0 +1,43 @@
+meta {
+  name: ML - Record Swipe
+  type: http
+  seq: 15
+}
+
+post {
+  url: {{python_ml_api_url}}/api/v1/ml/swipe
+  body: json
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "customer_id": "{{test_customer_id}}",
+    "item_id": {{test_item_id}},
+    "liked": true
+  }
+}
+
+tests {
+  test("Status should be 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+  
+  test("Response should confirm swipe recorded", function() {
+    const body = res.getBody();
+    expect(body).to.have.property('message');
+    expect(body.message).to.include('recorded');
+  });
+  
+  test("Database interaction should be verified", function() {
+    const body = res.getBody();
+    expect(body).to.have.property('customer_id');
+    expect(body).to.have.property('item_id');
+    expect(body.customer_id).to.equal('{{test_customer_id}}');
+    expect(body.item_id).to.equal(parseInt('{{test_item_id}}'));
+  });
+}

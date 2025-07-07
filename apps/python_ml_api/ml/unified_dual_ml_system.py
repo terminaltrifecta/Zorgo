@@ -282,15 +282,22 @@ class UnifiedDualMLAPI:
                 exclude_items=exclude_items
             )
             
-            # Get MOLECULAR FLAVOR ML recommendations
+            # Get MOLECULAR FLAVOR ML recommendations with timeout
             logger.info(f"🧬 Getting REAL molecular flavor recommendations for {resolved_id}")
             try:
-                molecular_recs = await self.chemical_ml.get_molecular_recommendations(
-                    user_id=resolved_id,
-                    context=context,
-                    top_k=max(top_k * 2, 20),
-                    exclude_items=exclude_items
+                # Add timeout to prevent hanging
+                molecular_recs = await asyncio.wait_for(
+                    self.chemical_ml.get_molecular_recommendations(
+                        user_id=resolved_id,
+                        context=context,
+                        top_k=max(top_k * 2, 20),
+                        exclude_items=exclude_items
+                    ),
+                    timeout=15.0  # 15 second timeout
                 )
+            except asyncio.TimeoutError:
+                logger.warning(f"Molecular recommendations timed out for {resolved_id}, falling back to ingredient-only")
+                molecular_recs = []
             except Exception as e:
                 logger.error(f"Error getting molecular recommendations: {e}")
                 molecular_recs = []

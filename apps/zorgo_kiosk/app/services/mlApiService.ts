@@ -247,18 +247,22 @@ export const recordSwipe = async (userId: string, itemId: number, liked: boolean
   }
 };
 
-// Get item details using existing items table
+// Get item details using staging items table
 export const getItemDetails = async (itemIds: (string | number)[]): Promise<any[]> => {
   try {
+    // Query staging schema items joined with base_items for franchise info
     const { data, error } = await supabase
+      .schema('staging')
       .from('items')
       .select(`
         item_id, 
         name, 
         price, 
-        ingredients,
-        category_id,
-        franchise_id
+        status_id,
+        base_items!inner(
+          franchise_id,
+          category_id
+        )
       `)
       .in('item_id', itemIds)
       .eq('status_id', 1); // Only available items
@@ -267,12 +271,16 @@ export const getItemDetails = async (itemIds: (string | number)[]): Promise<any[
     
     // Transform the data to match expected format
     return (data || []).map(item => ({
-      ...item,
-      image: [`https://placehold.co/400x300?text=${encodeURIComponent(item.name)}`], // Placeholder image when no photo
-      ingredients: Array.isArray(item.ingredients) ? item.ingredients : [item.ingredients]
+      item_id: item.item_id,
+      name: item.name,
+      price: item.price / 100, // Convert from cents to dollars
+      ingredients: ['fresh ingredients'], // Staging schema doesn't have ingredients field
+      category_id: item.base_items?.category_id,
+      franchise_id: item.base_items?.franchise_id,
+      image: [`https://placehold.co/400x300?text=${encodeURIComponent(item.name)}`] // Placeholder image
     }));
   } catch (error) {
-    console.error('Error getting item details:', error);
+    console.error('Error getting item details from staging:', error);
     throw error;
   }
 }; 

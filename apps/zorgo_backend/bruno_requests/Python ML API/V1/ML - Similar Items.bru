@@ -1,0 +1,54 @@
+meta {
+  name: ML - Similar Items
+  type: http
+  seq: 17
+}
+
+post {
+  url: {{python_ml_api_url}}/api/v1/ml/similar-items
+  body: json
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "item_id": {{test_item_id}},
+    "top_k": 5
+  }
+}
+
+tests {
+  test("Status should be 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+  
+  test("Response should contain similar items", function() {
+    const body = res.getBody();
+    expect(body).to.have.property('similar_items');
+    expect(body.similar_items).to.be.an('array');
+  });
+  
+  test("Similar items should have similarity scores", function() {
+    const body = res.getBody();
+    if (body.similar_items.length > 0) {
+      const item = body.similar_items[0];
+      expect(item).to.have.property('item_id');
+      expect(item).to.have.property('similarity_score');
+      expect(item.similarity_score).to.be.a('number');
+    }
+  });
+  
+  test("Should not include the original item", function() {
+    const body = res.getBody();
+    const originalItemId = parseInt('{{test_item_id}}');
+    const similarItems = body.similar_items;
+    
+    similarItems.forEach(item => {
+      expect(item.item_id).to.not.equal(originalItemId);
+    });
+  });
+}
