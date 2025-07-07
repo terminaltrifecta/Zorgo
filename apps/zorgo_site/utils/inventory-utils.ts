@@ -1,5 +1,4 @@
 import { format } from 'date-fns';
-import { InventoryItem } from "@/stores/inventory-store";
 
 // Types for calculations
 export interface StockLevel {
@@ -49,148 +48,6 @@ export interface MenuItemAnalytics {
   profitPerItem: number; // in cents
 }
 
-// ========== UNIT TYPES AND CONVERSION ==========
-
-export type UnitType = 'grams' | 'each' | 'pounds' | 'bags' | 'servings' | 'pieces' | 'gallons' | 'liters' | 'cans' | 'bottles' | 'cases' | 'boxes';
-
-export interface UnitMapping {
-  type: UnitType;
-  displayName: string;
-  multiplier?: number; // For converting to base unit
-  baseUnit?: string; // What this converts to
-}
-
-// Unit mappings for different ingredient types
-export const UNIT_MAPPINGS: Record<string, UnitMapping> = {
-  'pita bags (10 Each)': { type: 'bags', displayName: 'bags', multiplier: 10, baseUnit: 'each' },
-  'Each': { type: 'each', displayName: 'each' },
-  'Pound': { type: 'pounds', displayName: 'lbs' },
-  'Gallon': { type: 'gallons', displayName: 'gal' },
-  'Liter': { type: 'liters', displayName: 'L' },
-  'Can': { type: 'cans', displayName: 'cans' },
-  'Bottle': { type: 'bottles', displayName: 'bottles' },
-  'Case': { type: 'cases', displayName: 'cases' },
-  'Box': { type: 'boxes', displayName: 'boxes' },
-  'Bags (Bag)': { type: 'bags', displayName: 'bags' },
-  'Kilogram': { type: 'grams', displayName: 'kg', multiplier: 1000 },
-  'Tub': { type: 'pieces', displayName: 'tubs' },
-  'Sleeves': { type: 'pieces', displayName: 'sleeves' },
-};
-
-// Ingredient-specific unit mappings based on ingredient names
-export const INGREDIENT_UNIT_MAPPINGS: Record<string, UnitMapping> = {
-  'Bread, Pita': { type: 'bags', displayName: 'pita bags', multiplier: 10, baseUnit: 'pitas' },
-  'Bread, Dough Ball': { type: 'each', displayName: 'each' },
-  'Wrap, Gluten Free 9"': { type: 'each', displayName: 'wraps' },
-  'French Fries': { type: 'pounds', displayName: 'lbs' },
-  'Cucumbers, Fresh': { type: 'each', displayName: 'cucumbers' },
-  'Lettuce, Romaine': { type: 'cases', displayName: 'cases' },
-  'Onions, Red': { type: 'pounds', displayName: 'lbs' },
-  'Onions, Yellow': { type: 'pounds', displayName: 'lbs' },
-  'Tomatoes, Roma': { type: 'pounds', displayName: 'lbs' },
-  'Chicken, Breast': { type: 'pounds', displayName: 'lbs' },
-  'Gyro Cone, Large (Beef/Lamb)': { type: 'pounds', displayName: 'lbs' },
-  'Pork, Belly': { type: 'pounds', displayName: 'lbs' },
-  'Oil, Olive Extra Virgin': { type: 'liters', displayName: 'L' },
-  'Vinegar, Red Wine': { type: 'gallons', displayName: 'gal' },
-  'Vinegar, White': { type: 'gallons', displayName: 'gal' },
-  'Mayonnaise': { type: 'gallons', displayName: 'gal' },
-  'Greek Dressing': { type: 'gallons', displayName: 'gal' },
-  'Pepperoncini': { type: 'gallons', displayName: 'gal' },
-  'Peppers, Banana': { type: 'gallons', displayName: 'gal' },
-  'Peppers, Jalapeno Sliced': { type: 'gallons', displayName: 'gal' },
-  'Water, Bottled 16.9oz': { type: 'bottles', displayName: 'bottles' },
-  'Pure Leaf Iced Tea Unsweetened Green Tea 18.5oz Bottle': { type: 'bottles', displayName: 'bottles' },
-  'Pure Leaf Unsweetened Iced Black Tea 16.9oz Bottle': { type: 'bottles', displayName: 'bottles' },
-};
-
-/**
- * Detect unit type from ingredient name or unit description
- */
-export function detectUnitType(ingredientNameOrUnitDescription: string): UnitMapping {
-  // First check ingredient-specific mappings
-  if (INGREDIENT_UNIT_MAPPINGS[ingredientNameOrUnitDescription]) {
-    return INGREDIENT_UNIT_MAPPINGS[ingredientNameOrUnitDescription];
-  }
-  
-  // Check exact matches in general unit mappings
-  if (UNIT_MAPPINGS[ingredientNameOrUnitDescription]) {
-    return UNIT_MAPPINGS[ingredientNameOrUnitDescription];
-  }
-  
-  // Check for partial matches in ingredient name
-  const lowerName = ingredientNameOrUnitDescription.toLowerCase();
-  for (const [key, mapping] of Object.entries(INGREDIENT_UNIT_MAPPINGS)) {
-    if (lowerName.includes(key.toLowerCase())) {
-      return mapping;
-    }
-  }
-  
-  // Check for partial matches in general mappings
-  for (const [key, mapping] of Object.entries(UNIT_MAPPINGS)) {
-    if (lowerName.includes(key.toLowerCase())) {
-      return mapping;
-    }
-  }
-  
-  // Default to units if no match found
-  return { type: 'each', displayName: 'units' };
-}
-
-/**
- * Format quantity with proper unit type based on ingredient name
- */
-export function formatQuantityWithUnit(quantity: number, ingredientName: string): string {
-  const unitMapping = detectUnitType(ingredientName);
-  
-  if (unitMapping.type === 'grams') {
-    return formatWeight(quantity);
-  }
-  
-  // For other unit types, show the actual number with unit
-  const absQuantity = Math.abs(quantity);
-  
-  if (unitMapping.multiplier && unitMapping.baseUnit) {
-    // Convert to base units (e.g., pita bags to individual pitas)
-    const baseQuantity = quantity * unitMapping.multiplier;
-    return `${absQuantity.toFixed(0)} ${unitMapping.displayName} (${Math.abs(baseQuantity)} ${unitMapping.baseUnit})`;
-  }
-  
-  // Special handling for fractional units
-  if (absQuantity < 1 && (unitMapping.type === 'each' || unitMapping.type === 'pieces')) {
-    return `${absQuantity.toFixed(2)} ${unitMapping.displayName}`;
-  }
-  
-  return `${absQuantity.toFixed(absQuantity < 10 ? 1 : 0)} ${unitMapping.displayName}`;
-}
-
-/**
- * Convert CSV unit to proper display format
- */
-export function convertCsvQuantity(quantity: number, unitDescription: string): {
-  displayQuantity: number;
-  displayUnit: string;
-  formattedQuantity: string;
-} {
-  const unitMapping = detectUnitType(unitDescription);
-  
-  if (unitMapping.multiplier && unitMapping.baseUnit) {
-    // Convert to base units (e.g., -54.7 pita bags becomes -547 pitas)
-    const baseQuantity = quantity * unitMapping.multiplier;
-    return {
-      displayQuantity: baseQuantity,
-      displayUnit: unitMapping.baseUnit,
-      formattedQuantity: `${baseQuantity.toFixed(0)} ${unitMapping.baseUnit}`,
-    };
-  }
-  
-  return {
-    displayQuantity: quantity,
-    displayUnit: unitMapping.displayName,
-    formattedQuantity: `${quantity.toFixed(1)} ${unitMapping.displayName}`,
-  };
-}
-
 // ========== FORMATTING UTILITIES ==========
 
 /**
@@ -200,7 +57,7 @@ export function formatWeight(grams: number, precision: number = 1): string {
   if (grams >= 1000) {
     return `${(grams / 1000).toFixed(precision)}kg`;
   }
-  return `${grams.toFixed(0)} grams`;
+  return `${grams.toFixed(0)}g`;
 }
 
 /**
@@ -584,7 +441,7 @@ export function createInventorySearchFilter(searchTerm: string) {
 /**
  * Sort inventory items by various criteria
  */
-export function sortInventoryItemsGeneric<T extends { name: string }>(
+export function sortInventoryItems<T extends { name: string }>(
   items: T[],
   sortBy: 'name' | 'quantity' | 'cost' | 'lastUpdated',
   direction: 'asc' | 'desc' = 'asc'
@@ -646,101 +503,4 @@ export function prepareInventoryCSVData(
     .join('\n');
   
   return csvContent;
-}
-
-// ========== INVENTORY UTILITIES ==========
-
-// Utility functions for inventory calculations
-export const calculateTotalValue = (items: InventoryItem[]): number => {
-  return items.reduce((total, item) => total + item.totalCost, 0);
-};
-
-export const calculateAverageUsage = (items: InventoryItem[]): number => {
-  if (items.length === 0) return 0;
-  const totalUsage = items.reduce((total, item) => {
-    const usage = parseFloat(item.totalUsed.replace(/[^\d.]/g, ''));
-    return total + usage;
-  }, 0);
-  return totalUsage / items.length;
-};
-
-export const getLowStockItems = (items: InventoryItem[]): InventoryItem[] => {
-  return items.filter(item => item.isLowStock);
-};
-
-export const getCriticalStockItems = (items: InventoryItem[]): InventoryItem[] => {
-  return items.filter(item => item.remaining === 0);
-};
-
-export const getTopUsedItems = (items: InventoryItem[], limit: number = 5): InventoryItem[] => {
-  return items
-    .sort((a, b) => parseFloat(b.totalUsed.replace(/[^\d.]/g, '')) - parseFloat(a.totalUsed.replace(/[^\d.]/g, '')))
-    .slice(0, limit);
-};
-
-export const formatCurrency = (amount: number): string => {
-  return new Intl.NumberFormat('en-US', {
-    style: 'currency',
-    currency: 'USD'
-  }).format(amount);
-};
-
-export const calculateStockDays = (currentStock: number, dailyUsage: number): number => {
-  if (dailyUsage === 0) return Infinity;
-  return Math.floor(currentStock / dailyUsage);
-};
-
-export const getStockStatus = (item: InventoryItem): 'critical' | 'low' | 'normal' => {
-  if (item.remaining === 0) return 'critical';
-  if (item.isLowStock) return 'low';
-  return 'normal';
-};
-
-export const filterInventoryBySearch = (items: InventoryItem[], searchTerm: string): InventoryItem[] => {
-  if (!searchTerm) return items;
-  const term = searchTerm.toLowerCase();
-  return items.filter(item => 
-    item.ingredient.toLowerCase().includes(term) ||
-    item.supplier.toLowerCase().includes(term)
-  );
-};
-
-export const sortInventoryItems = (items: InventoryItem[], sortBy: string): InventoryItem[] => {
-  switch (sortBy) {
-    case 'name':
-      return [...items].sort((a, b) => a.ingredient.localeCompare(b.ingredient));
-    case 'remaining':
-      return [...items].sort((a, b) => b.remaining - a.remaining);
-    case 'cost':
-      return [...items].sort((a, b) => b.totalCost - a.totalCost);
-    case 'usage':
-      return [...items].sort((a, b) => 
-        parseFloat(b.totalUsed.replace(/[^\d.]/g, '')) - parseFloat(a.totalUsed.replace(/[^\d.]/g, ''))
-      );
-    case 'supplier':
-      return [...items].sort((a, b) => a.supplier.localeCompare(b.supplier));
-    default:
-      return items;
-  }
-};
-
-export function unitToGrams(quantity: number, unit: string): number {
-  switch (unit.toLowerCase()) {
-    case 'kg':
-    case 'kilograms':
-      return quantity * 1000;
-    case 'g':
-    case 'grams':
-      return quantity;
-    case 'lb':
-    case 'lbs':
-    case 'pounds':
-      return quantity * 453.592;
-    case 'oz':
-    case 'ounces':
-      return quantity * 28.3495;
-    default:
-      // Unknown unit – return quantity as-is (assume grams)
-      return quantity;
-  }
 } 
