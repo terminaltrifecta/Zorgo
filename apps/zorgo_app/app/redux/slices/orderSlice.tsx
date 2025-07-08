@@ -77,7 +77,7 @@ export const setOrderStatus = createAsyncThunk(
   "restaurant/setOrderStatus",
   async (
     { status, orderId }: { status: number; orderId: number },
-    { rejectWithValue }
+    { rejectWithValue, dispatch }
   ) => {
     try {
       const { data, error } = await supabase
@@ -85,6 +85,13 @@ export const setOrderStatus = createAsyncThunk(
         .update({ status_id: status })
         .eq("order_id", orderId);
       if (error) throw error;
+      
+      // If order is being marked as completed (status_id = 2), refresh past orders
+      if (status === 2) {
+        console.log(`Order ${orderId} completed, refreshing past orders`);
+        dispatch(fetchPastOrdersThunk());
+      }
+      
       return { status, orderId };
     } catch (err: any) {
       return rejectWithValue(err.message);
@@ -346,7 +353,17 @@ const orderSlice = createSlice({
         if (index !== -1) {
           const [completedOrder] = state.newOrders.splice(index, 1);
           completedOrder.order_status_id = status;
-          state.oldOrders.push(completedOrder);
+          
+          // If order is being marked as completed (status_id = 2), add to old orders
+          if (status === 2) {
+            // Add to beginning of old orders for immediate visibility
+            state.oldOrders.unshift(completedOrder);
+            // Keep old orders sorted by time placed (most recent first)
+            state.oldOrders.sort(
+              (a, b) =>
+                new Date(b.time_placed).getTime() - new Date(a.time_placed).getTime()
+            );
+          }
         }
       })
       .addCase(fetchCurrentOrdersThunk.rejected, (state, action) => {

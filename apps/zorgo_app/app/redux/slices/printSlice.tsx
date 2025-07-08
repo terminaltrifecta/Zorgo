@@ -14,6 +14,7 @@ import {
 } from "react-native-star-io10";
 import { RootState } from "../store";
 import { Printer } from "../../interfaces";
+import { secureStorage, STORAGE_KEYS } from "@/app/utils/utils";
 
 interface PrintSliceState {
   availableInterfaces: InterfaceType[];
@@ -52,39 +53,97 @@ const initialState: PrintSliceState = {
   lineSpacing: "gap-2",
 };
 
-// Add a thunk to restore printer selection from persisted state
+// Secure storage for printer
+export const saveSelectedPrinterSecurely = createAsyncThunk(
+  "print/saveSelectedPrinterSecurely",
+  async (printer: Printer, { rejectWithValue }) => {
+    try {
+      await secureStorage.setItem(STORAGE_KEYS.SELECTED_PRINTER, JSON.stringify(printer));
+      console.log("Printer saved securely:", printer.name);
+      return printer;
+    } catch (err: any) {
+      console.error("Error saving printer securely:", err);
+      return rejectWithValue(err.message);
+    }
+  }
+);
+
+export const loadSelectedPrinterSecurely = createAsyncThunk(
+  "print/loadSelectedPrinterSecurely",
+  async (_, { rejectWithValue }) => {
+    try {
+      const printerData = await secureStorage.getItem(STORAGE_KEYS.SELECTED_PRINTER);
+      if (printerData) {
+        const printer = JSON.parse(printerData) as Printer;
+        console.log("Printer loaded securely:", printer.name);
+        return printer;
+      }
+      return null;
+    } catch (err: any) {
+      console.error("Error loading printer securely:", err);
+      return rejectWithValue(err.message);
+    }
+  }
+);
+
+export const clearSelectedPrinterSecurely = createAsyncThunk(
+  "print/clearSelectedPrinterSecurely",
+  async (_, { rejectWithValue }) => {
+    try {
+      await secureStorage.removeItem(STORAGE_KEYS.SELECTED_PRINTER);
+      console.log("Printer cleared securely");
+      return null;
+    } catch (err: any) {
+      console.error("Error clearing printer securely:", err);
+      return rejectWithValue(err.message);
+    }
+  }
+);
+
+// Add a thunk to restore printer selection from secure storage
 export const restoreSelectedPrinterThunk = createAsyncThunk<
   void,
   void,
   { state: RootState }
 >("print/restoreSelectedPrinter", async (_, { getState, dispatch }) => {
   try {
-    const { selectedPrinter, availablePrinters } = (getState() as RootState).print;
+    console.log("Restoring printer from secure storage...");
     
-    // If we have a selected printer from persisted state but no available printers,
-    // try to discover printers first
-    if (selectedPrinter && availablePrinters.length === 0) {
-      console.log("Restoring printer selection, discovering printers first");
+    // First, try to load from secure storage
+    const securelyStoredPrinter = await dispatch(loadSelectedPrinterSecurely()).unwrap();
+    
+    if (securelyStoredPrinter) {
+      console.log("Found securely stored printer:", securelyStoredPrinter.name);
+      
+      // Enable interfaces and discover printers
       await dispatch(enableInterfacesThunk()).unwrap();
       await dispatch(discoverPrintersThunk({ timeout: 5000 })).unwrap();
       
       // Check if the previously selected printer is still available
       const updatedState = (getState() as RootState).print;
       const printerStillAvailable = updatedState.availablePrinters.find(
-        (p) => p.id === selectedPrinter.id
+        (p) => p.id === securelyStoredPrinter.id
       );
       
       if (printerStillAvailable) {
-        console.log("Previously selected printer is still available:", selectedPrinter.name);
-        dispatch(selectPrinterThunk(selectedPrinter.id));
+        console.log("Previously selected printer is still available:", securelyStoredPrinter.name);
+        dispatch(selectPrinterThunk(securelyStoredPrinter.id));
       } else {
         console.log("Previously selected printer is no longer available, selecting first available");
         if (updatedState.availablePrinters.length > 0) {
-          dispatch(selectPrinterThunk(updatedState.availablePrinters[0].id));
+          dispatch(selectAndSavePrinterSecurely(updatedState.availablePrinters[0]));
         }
       }
-    } else if (selectedPrinter) {
-      console.log("Restored selected printer from persisted state:", selectedPrinter.name);
+    } else {
+      console.log("No securely stored printer found, discovering printers");
+      await dispatch(enableInterfacesThunk()).unwrap();
+      await dispatch(discoverPrintersThunk({ timeout: 5000 })).unwrap();
+      
+      // Auto-select first available printer
+      const updatedState = (getState() as RootState).print;
+      if (updatedState.availablePrinters.length > 0) {
+        dispatch(selectAndSavePrinterSecurely(updatedState.availablePrinters[0]));
+      }
     }
   } catch (error) {
     console.error("Error restoring printer selection:", error);
@@ -216,6 +275,25 @@ export const selectPrinterThunk = createAsyncThunk<
   return printer;
 });
 
+// Combined thunk to select and save printer securely
+export const selectAndSavePrinterSecurely = createAsyncThunk(
+  "print/selectAndSavePrinterSecurely",
+  async (printer: Printer, { dispatch, rejectWithValue }) => {
+    try {
+      // Save to secure storage
+      await dispatch(saveSelectedPrinterSecurely(printer)).unwrap();
+      
+      // Update Redux state - cast to any to avoid TypeScript dispatch type issues
+      (dispatch as any)(selectPrinterThunk(printer.id));
+      
+      return printer;
+    } catch (err: any) {
+      console.error("Error selecting and saving printer securely:", err);
+      return rejectWithValue(err.message);
+    }
+  }
+);
+
 export const printImageThunk = createAsyncThunk<
   void,
   string,
@@ -319,6 +397,19 @@ const printSlice = createSlice({
       // selectPrinterThunk
       .addCase(selectPrinterThunk.fulfilled, (state, action) => {
         state.selectedPrinter = action.payload;
+      })
+      
+      // Secure printer storage
+      .addCase(saveSelectedPrinterSecurely.fulfilled, (state, action) => {
+        state.selectedPrinter = action.payload;
+      })
+      .addCase(loadSelectedPrinterSecurely.fulfilled, (state, action) => {
+        if (action.payload) {
+          state.selectedPrinter = action.payload;
+        }
+      })
+      .addCase(clearSelectedPrinterSecurely.fulfilled, (state) => {
+        state.selectedPrinter = null;
       })
 
       // printOrderThunk

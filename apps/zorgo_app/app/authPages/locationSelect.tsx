@@ -12,7 +12,7 @@ import { Ionicons } from "@expo/vector-icons";
 import Animated, { FadeIn } from "react-native-reanimated";
 import { router } from "expo-router";
 import { useSelector } from "react-redux";
-import { selectLocation } from "../redux/slices/restaurantSlice";
+import { selectAndSaveLocationSecurely } from "../redux/slices/restaurantSlice";
 import { setDisplayMainContent } from "../redux/slices/sessionSlice";
 import { Location } from "../interfaces";
 import { useAppDispatch, RootState } from "../redux/store";
@@ -29,7 +29,7 @@ const SettingsScreen = () => {
   );
 
   const handleLocationSelect = (location: Location) => {
-    dispatch(selectLocation(location));
+    dispatch(selectAndSaveLocationSecurely(location));
   };
 
   return (

@@ -1,4 +1,4 @@
-import { fetchLocations } from "../slices/restaurantSlice";
+import { fetchLocations, selectAndSaveLocationSecurely, loadSelectedLocationSecurely, setSelectedLocation, saveSelectedLocationSecurely } from "../slices/restaurantSlice";
 import { router } from "expo-router";
 import { setDisplayMainContent } from "../slices/sessionSlice";
 import { fetchCurrentSession, recoverSession } from "../slices/sessionSlice";
@@ -8,6 +8,7 @@ import {
   enableInterfacesThunk,
   selectPrinterThunk,
   restoreSelectedPrinterThunk,
+  selectAndSavePrinterSecurely,
 } from "../slices/printSlice";
 import { discoverPrintersThunk } from "../slices/printSlice";
 import {
@@ -40,7 +41,39 @@ const sessionRedirectMiddleware =
       if (currentSession?.user?.role === "authenticated") {
         store.dispatch(fetchLocations(currentSession.user.id));
         store.dispatch(restoreSelectedPrinterThunk()); // Restore printer selection
-        router.replace("/authPages/locationSelect");
+        
+        // Try to restore location from secure storage
+        store.dispatch(loadSelectedLocationSecurely()).then((result: any) => {
+          if (result.payload && result.payload !== null) {
+            console.log("Location restored from secure storage, initializing main app content");
+            
+            // Set the location in Redux state
+            store.dispatch(setSelectedLocation(result.payload));
+            
+            // Initialize main app content (same as manual location selection)
+            store.dispatch(setDisplayMainContent(true));
+            
+            // Fetch all required data
+            store.dispatch(fetchPastOrdersThunk());
+            store.dispatch(fetchCurrentOrdersThunk());
+            store.dispatch(fetchMenuItems());
+            store.dispatch(fetchCategories());
+            store.dispatch(fetchModifications());
+
+            // Setup subscription with delay (same as manual location selection)
+            setTimeout(() => {
+              console.log("Starting order subscription after restored location setup");
+              store.dispatch(cleanupSubscriptionThunk()).then(() => {
+                store.dispatch(startSupabaseSubscriptionThunk());
+              });
+            }, 500);
+            
+            router.replace("/main/orders");
+          } else {
+            console.log("No location found in secure storage, showing locationSelect");
+            router.replace("/authPages/locationSelect");
+          }
+        });
       }
     }
 
@@ -70,7 +103,38 @@ const sessionRedirectMiddleware =
         store.dispatch(enableInterfacesThunk());
         store.dispatch(restoreSelectedPrinterThunk());
         
-        router.replace("/authPages/locationSelect");
+        // Try to restore location from secure storage
+        store.dispatch(loadSelectedLocationSecurely()).then((result: any) => {
+          if (result.payload && result.payload !== null) {
+            console.log("Location restored from secure storage, initializing main app content");
+            
+            // Set the location in Redux state
+            store.dispatch(setSelectedLocation(result.payload));
+            
+            // Initialize main app content (same as manual location selection)
+            store.dispatch(setDisplayMainContent(true));
+            
+            // Fetch all required data
+            store.dispatch(fetchPastOrdersThunk());
+            store.dispatch(fetchCurrentOrdersThunk());
+            store.dispatch(fetchMenuItems());
+            store.dispatch(fetchCategories());
+            store.dispatch(fetchModifications());
+
+            // Setup subscription with delay (same as manual location selection)
+            setTimeout(() => {
+              console.log("Starting order subscription after restored location setup");
+              store.dispatch(cleanupSubscriptionThunk()).then(() => {
+                store.dispatch(startSupabaseSubscriptionThunk());
+              });
+            }, 500);
+            
+            router.replace("/main/orders");
+          } else {
+            console.log("No location found in secure storage, showing locationSelect");
+            router.replace("/authPages/locationSelect");
+          }
+        });
       } else {
         console.log("Invalid session, logging out");
         store.dispatch(logoutUser());
@@ -80,6 +144,10 @@ const sessionRedirectMiddleware =
     // Handle location selection
     if (action.type === "restaurant/selectLocation") {
       console.log("Location selected, initializing main app content");
+      
+      // Save location securely (without calling selectLocation again)
+      store.dispatch(saveSelectedLocationSecurely(action.payload));
+      
       store.dispatch(setDisplayMainContent(true));
       
       // Fetch order data
@@ -125,12 +193,12 @@ const sessionRedirectMiddleware =
     }
 
     // Handle printer discovery completion - select first available if none selected
-    if (action.type === "printer/discoverPrinters/fulfilled") {
+    if (action.type === "print/discoverPrinters/fulfilled") {
       const { selectedPrinter, availablePrinters } = store.getState().print;
       
       if (!selectedPrinter && availablePrinters.length > 0) {
         console.log("No printer selected, selecting first available:", availablePrinters[0].name);
-        store.dispatch(selectPrinterThunk(availablePrinters[0].id));
+        store.dispatch(selectAndSavePrinterSecurely(availablePrinters[0]));
       }
     }
 

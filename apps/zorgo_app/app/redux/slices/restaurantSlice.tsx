@@ -8,6 +8,7 @@ import {
 } from "../../interfaces";
 import { RootState } from "../store";
 import { supabase } from "@/app/supabase/supabase";
+import { secureStorage, STORAGE_KEYS } from "@/app/utils/utils";
 
 interface RestaurantState {
   MenuItems: MenuItemData[];
@@ -304,11 +305,80 @@ export const fetchLocations = createAsyncThunk(
   }
 );
 
+// Secure storage for location
+export const saveSelectedLocationSecurely = createAsyncThunk(
+  "restaurant/saveSelectedLocationSecurely",
+  async (location: Location, { rejectWithValue }) => {
+    try {
+      await secureStorage.setItem(STORAGE_KEYS.SELECTED_LOCATION, JSON.stringify(location));
+      console.log("Location saved securely:", location.location_name);
+      return location;
+    } catch (err: any) {
+      console.error("Error saving location securely:", err);
+      return rejectWithValue(err.message);
+    }
+  }
+);
+
+export const loadSelectedLocationSecurely = createAsyncThunk(
+  "restaurant/loadSelectedLocationSecurely",
+  async (_, { rejectWithValue }) => {
+    try {
+      const locationData = await secureStorage.getItem(STORAGE_KEYS.SELECTED_LOCATION);
+      if (locationData) {
+        const location = JSON.parse(locationData) as Location;
+        console.log("Location loaded securely:", location.location_name);
+        return location;
+      }
+      return null;
+    } catch (err: any) {
+      console.error("Error loading location securely:", err);
+      return rejectWithValue(err.message);
+    }
+  }
+);
+
+export const clearSelectedLocationSecurely = createAsyncThunk(
+  "restaurant/clearSelectedLocationSecurely",
+  async (_, { rejectWithValue }) => {
+    try {
+      await secureStorage.removeItem(STORAGE_KEYS.SELECTED_LOCATION);
+      console.log("Location cleared securely");
+      return null;
+    } catch (err: any) {
+      console.error("Error clearing location securely:", err);
+      return rejectWithValue(err.message);
+    }
+  }
+);
+
+// Combined thunk to select and save location securely
+export const selectAndSaveLocationSecurely = createAsyncThunk(
+  "restaurant/selectAndSaveLocationSecurely",
+  async (location: Location, { dispatch, rejectWithValue }) => {
+    try {
+      // Save to secure storage
+      await dispatch(saveSelectedLocationSecurely(location)).unwrap();
+      
+      // Update Redux state
+      dispatch(selectLocation(location));
+      
+      return location;
+    } catch (err: any) {
+      console.error("Error selecting and saving location securely:", err);
+      return rejectWithValue(err.message);
+    }
+  }
+);
+
 const restaurantSlice = createSlice({
   name: "restaurant",
   initialState,
   reducers: {
     selectLocation: (state, action: PayloadAction<Location>) => {
+      state.SelectedLocation = action.payload;
+    },
+    setSelectedLocation: (state, action: PayloadAction<Location | null>) => {
       state.SelectedLocation = action.payload;
     },
   },
@@ -383,9 +453,21 @@ const restaurantSlice = createSlice({
       // Locations
       .addCase(fetchLocations.fulfilled, (state, action) => {
         state.AvailableLocations = action.payload;
+      })
+      // Secure location storage
+      .addCase(saveSelectedLocationSecurely.fulfilled, (state, action) => {
+        state.SelectedLocation = action.payload;
+      })
+      .addCase(loadSelectedLocationSecurely.fulfilled, (state, action) => {
+        if (action.payload) {
+          state.SelectedLocation = action.payload;
+        }
+      })
+      .addCase(clearSelectedLocationSecurely.fulfilled, (state) => {
+        state.SelectedLocation = null;
       });
   },
 });
 
-export const { selectLocation } = restaurantSlice.actions;
+export const { selectLocation, setSelectedLocation } = restaurantSlice.actions;
 export default restaurantSlice.reducer;

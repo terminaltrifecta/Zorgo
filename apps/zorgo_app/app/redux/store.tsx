@@ -23,7 +23,35 @@ const rootReducer = combineReducers({
 const persistConfig: PersistConfig<ReturnType<typeof rootReducer>> = {
   key: "root", // top-level key in storage
   storage: AsyncStorage, // RN AsyncStorage
-  blacklist: ["orders"], // alternatively, exclude slices you don't need to persist
+  blacklist: ["orders"], // exclude orders slice from persistence
+  // Transform to exclude sensitive data that's now handled by secure storage
+  transforms: [
+    {
+      in: (state: any) => {
+        // Remove sensitive data before persisting to AsyncStorage
+        if (state.restaurant) {
+          return {
+            ...state,
+            restaurant: {
+              ...state.restaurant,
+              SelectedLocation: null, // Handled by secure storage
+            },
+          };
+        }
+        if (state.print) {
+          return {
+            ...state,
+            print: {
+              ...state.print,
+              selectedPrinter: null, // Handled by secure storage
+            },
+          };
+        }
+        return state;
+      },
+      out: (state: any) => state,
+    },
+  ],
 };
 
 // 3. Create a persisted reducer
