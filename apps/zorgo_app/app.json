@@ -1,7 +1,7 @@
 {
   "expo": {
     "name": "ZorgoApplication",
-    "slug": "ZorgoApplication",
+    "slug": "Zorgo Manager",
     "scheme": "com.anonymous.zorgoapplication",
     "version": "1.0.0",
     "newArchEnabled": true,
@@ -12,6 +12,8 @@
       "image": "./assets/splash.png",
       "resizeMode": "contain",
       "backgroundColor": "#6200EA"
+
+      
     },
     "assetBundlePatterns": ["**/*"],
     "ios": {
@@ -21,7 +23,7 @@
     "android": {
       "package": "com.anonymous.ZorgoApplication",
       "adaptiveIcon": {
-        "foregroundImage": "./assets/adaptive-icon.png",
+        "foregroundImage": "./assets/zorgo_manager.png",
         "backgroundColor": "#6200EA"
       },
       "intentFilters": [
