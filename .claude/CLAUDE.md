@@ -1,7 +1,12 @@
-# General thinking instructions
+# CLAUDE.md
 
-1. First think through the problem, read the codebase for relevant files, and write a plan to tasks/todo.md.
-2. The plan should have a list of todo items that you can check off as you complete them
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## General Workflow Instructions
+
+1. First think through the problem, read the codebase for relevant files, and write a plan to tasks/{feature-name}.md.
+2. The plan should have a list of todo items that you can check off as you complete them.
+3. This plan should be used to dictate the initial plan of what SHOULD be done, mark progress AS things are done, and help with bug fixing.
 3. Before you begin working, check in with me and I will verify the plan.
 4. Then, begin working on the todo items, marking them as complete as you go.
 5. Please every step of the way just give me a high level explanation of what changes you made
@@ -9,78 +14,60 @@
 7. Finally, add a review section to the [todo.md](http://todo.md/) file with a summary of the changes you made and any other relevant information.
 8. It is preferable to utilize existing infrastructure over making new ones.
 
+## Development Commands
 
-# Using Gemini CLI for Large Codebase Analysis
+### Database Management
+```bash
+pnpm run db:start          # Start Supabase locally
+pnpm run db:reset          # Reset database with migrations  
+pnpm run db:stop           # Stop local Supabase
+```
 
-When analyzing large codebases or multiple files that might exceed context limits, use the Gemini CLI with its massive
-context window. Use `gemini -p` to leverage Google Gemini's large context capacity.
+### Application Development
+```bash
+pnpm dev                   # Start all apps in development
+pnpm run app:start         # Start zorgo_app (POS mobile)
+pnpm run kiosk:start       # Start zorgo_kiosk (customer mobile)
+```
 
-## File and Directory Inclusion Syntax
+### Building & Type Checking
+```bash
+pnpm build                 # Build all apps
+pnpm check-types           # Type check all packages
+```
 
-Use the `@` syntax to include files and directories in your Gemini prompts. The paths should be relative to WHERE you run the
-  gemini command:
+### Mobile Builds (Android)
+```bash
+EXPO_USE_COMMUNITY_AUTOLINKING=1 pnpm turbo run build --filter=zorgo_app
+EXPO_USE_COMMUNITY_AUTOLINKING=1 pnpm turbo run build --filter=zorgo_kiosk
+```
 
-### Examples:
+## Architecture Overview
 
-**Single file analysis:**
-gemini -p "@src/main.py Explain this file's purpose and structure"
+**Zorgo** is a restaurant/POS platform built as a Turborepo monorepo with these core applications:
 
-Multiple files:
-gemini -p "@package.json @src/index.js Analyze the dependencies used in the code"
+- **`zorgo_app`** - Staff POS interface (React Native + Expo, Redux)
+- **`zorgo_kiosk`** - Customer self-service kiosk (React Native + Expo, Redux) 
+- **`zorgo_site`** - Business dashboard & website (Next.js 15, Zustand)
+- **`zorgo_backend`** - Serverless API layer (Vercel Functions)
+- **`python_ml_api`** - ML recommendation engine (FastAPI + Python)
 
-Entire directory:
-gemini -p "@src/ Summarize the architecture of this codebase"
+### Technology Stack
+- **Frontend**: React Native 0.76.9 + Expo ~52.0, Next.js 15.3.2, TypeScript
+- **Styling**: Tailwind CSS 3.4+ with NativeWind for mobile, Radix UI + Shadcn for web
+- **State**: Redux Toolkit (mobile), Zustand (web)
+- **Backend**: Supabase (PostgreSQL + Auth), Stripe payments, Vercel Functions
+- **Package Manager**: pnpm with Turborepo
 
-Multiple directories:
-gemini -p "@src/ @tests/ Analyze test coverage for the source code"
+### Database Architecture
+- **Supabase PostgreSQL** with two schemas:
+  - `public` - Traditional modification-based orders
+  - `staging` - Modern component-based inventory system
+- Row Level Security (RLS) enabled with realtime subscriptions
 
-Current directory and subdirectories:
-gemini -p "@./ Give me an overview of this entire project"
-
-# Or use --all_files flag:
-gemini --all_files -p "Analyze the project structure and dependencies"
-
-Implementation Verification Examples
-
-Check if a feature is implemented:
-gemini -p "@src/ @lib/ Has dark mode been implemented in this codebase? Show me the relevant files and functions"
-
-Verify authentication implementation:
-gemini -p "@src/ @middleware/ Is JWT authentication implemented? List all auth-related endpoints and middleware"
-
-Check for specific patterns:
-gemini -p "@src/ Are there any React hooks that handle WebSocket connections? List them with file paths"
-
-Verify error handling:
-gemini -p "@src/ @api/ Is proper error handling implemented for all API endpoints? Show examples of try-catch blocks"
-
-Check for rate limiting:
-gemini -p "@backend/ @middleware/ Is rate limiting implemented for the API? Show the implementation details"
-
-Verify caching strategy:
-gemini -p "@src/ @lib/ @services/ Is Redis caching implemented? List all cache-related functions and their usage"
-
-Check for specific security measures:
-gemini -p "@src/ @api/ Are SQL injection protections implemented? Show how user inputs are sanitized"
-
-Verify test coverage for features:
-gemini -p "@src/payment/ @tests/ Is the payment processing module fully tested? List all test cases"
-
-When to Use Gemini CLI
-
-Use gemini -p when:
-- Analyzing entire codebases or large directories
-- Comparing multiple large files
-- Need to understand project-wide patterns or architecture
-- Current context window is insufficient for the task
-- Working with files totaling more than 100KB
-- Verifying if specific features, patterns, or security measures are implemented
-- Checking for the presence of certain coding patterns across the entire codebase
-
-Important Notes
-
-- Paths in @ syntax are relative to your current working directory when invoking gemini
-- The CLI will include file contents directly in the context
-- No need for --yolo flag for read-only analysis
-- Gemini's context window can handle entire codebases that would overflow Claude's context
-- When checking implementations, be specific about what you're looking for to get accurate results
+### Key Patterns
+- Shared types in `packages/shared/src/types/`
+- Component-based architecture with reusable UI libraries
+- Service layer pattern for API interactions
+- Redux middleware for complex business logic (mobile)
+- Route-based API organization with clear service separation
