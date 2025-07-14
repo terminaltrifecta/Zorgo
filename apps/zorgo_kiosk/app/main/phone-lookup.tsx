@@ -36,6 +36,7 @@ export default function PhoneLookupScreen() {
   });
 
   const customer = useAppSelector((state) => state.sales.workingOrder.customer);
+  const franchiseId = useAppSelector((state) => state.session.franchiseId);
 
   useEffect(() => {
     // Clear any previous customer data when component mounts
@@ -73,12 +74,17 @@ export default function PhoneLookupScreen() {
       return;
     }
 
+    if (!franchiseId) {
+      setPhoneError("Please select a location first");
+      return;
+    }
+
     setIsLoading(true);
     setPhoneError("");
 
     try {
       const result = await dispatch(
-        lookupCustomerByPhone(phoneNumber)
+        lookupCustomerByPhone({ phoneNumber, franchiseId })
       ).unwrap();
 
       if (result.exists) {

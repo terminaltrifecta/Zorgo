@@ -59,6 +59,18 @@ export interface CustomerData {
   email?: string;
   points?: number;
   ml_user_id?: string; // ML API user ID for recommendations
+  ml_recommendations?: Array<{
+    item_id: number;
+    name: string;
+    description: string;
+    price: number;
+    category: string;
+    image_url?: string;
+    is_available: boolean;
+    nutritional_info?: any;
+    recommendation_score: number;
+  }>;
+  ml_cache_status?: 'hit' | 'miss' | 'fallback';
 }
 
 /**

@@ -131,7 +131,7 @@ export const simulatePaymentSuccessThunk = createAsyncThunk(
 
 export const lookupCustomerByPhone = createAsyncThunk(
   "sales/lookupCustomerByPhone",
-  async (phoneNumber: string, { rejectWithValue }) => {
+  async ({ phoneNumber, franchiseId }: { phoneNumber: string; franchiseId: number }, { rejectWithValue }) => {
     try {
       // Check if user exists in Supabase customers table first
       // Convert phone number to integer to match database bigint type
@@ -153,16 +153,19 @@ export const lookupCustomerByPhone = createAsyncThunk(
       const customer = data as CustomerData | null;
       console.log('Customer lookup result:', customer ? 'found' : 'not found');
 
-      // Try to initialize ML user in background (non-blocking)
+      // Try to initialize ML user with recommendations (non-blocking)
       let mlUser = null;
       try {
         const { initializeUser } = await import('../../services/mlApiService');
-        mlUser = await initializeUser(phoneNumber);
+        mlUser = await initializeUser(phoneNumber, franchiseId);
         console.log('ML user initialization:', mlUser ? 'success' : 'failed');
+        console.log('ML recommendations:', mlUser?.recommendations ? `${mlUser.recommendations.length} items` : 'none');
         
         // Add ML user ID to customer data if both exist
         if (customer && mlUser) {
           customer.ml_user_id = mlUser.user_id;
+          customer.ml_recommendations = mlUser.recommendations;
+          customer.ml_cache_status = mlUser.cache_status;
         }
       } catch (mlError) {
         console.warn('ML API not available, continuing without ML features:', mlError);

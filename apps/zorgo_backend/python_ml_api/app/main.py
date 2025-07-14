@@ -6,18 +6,15 @@ import numpy as np
 from os import getenv
 
 # --- Import routers ---
-from .routers import recommendation_routers
-from .routers import customer_router
-from .routers import ml_router
-from .routers import unified_ml_router  # New unified dual-ML router
+from .routers import phone_router
 
 # --- Import ML components ---
 from ml.embedding_generator import ML_DATA_CACHE, load_ml_components_into_cache
 
 app = FastAPI(
-    title="ZORGO Unified Dual-ML Recommendation API",
-    description="API for serving food recommendations using both ingredient and chemical ML with taste personality clustering. Now powered by live Supabase data!",
-    version="2.1.0",
+    title="ZORGO Kiosk ML API",
+    description="Streamlined ML API for kiosk phone-based authentication and personalized recommendations. Features 64-dimensional taste vectors with Redis caching.",
+    version="3.0.0",
 )
 
 # --- CORS Configuration ---
@@ -73,49 +70,41 @@ async def read_root():
     Root endpoint for the API.
     """
     return {
-        "message": "Welcome to the ZORGO Unified Dual-ML Recommendation API!",
+        "message": "Welcome to the ZORGO Kiosk ML API!",
         "features": [
-            "Ingredient-based ML recommendations (LIVE Supabase data)",
-            "Chemical/nutritional ML recommendations", 
-            "Taste personality clustering",
-            "Context-aware recommendations",
-            "Rate-limited Open Food Facts integration",
-            "Real-time menu updates from database"
+            "Phone-based user authentication",
+            "64-dimensional taste vectors (semantic, bio, contextual, meta)", 
+            "Redis-cached recommendations",
+            "Real-time preference learning",
+            "Unified dual-ML system"
         ],
-        "data_sources": [
-            "Live Supabase menu items",
-            "Customer order history from database",
-            "Open Food Facts nutritional database",
-            "Real-time user preference learning"
+        "endpoints": [
+            "POST /api/v2/phone/get-or-create-user",
+            "POST /api/v2/phone/get-recommended-items",
+            "POST /api/v2/phone/tinder-swipe",
+            "POST /api/v2/phone/feedback",
+            "GET /health"
         ],
-        "version": "2.1.0"
+        "version": "3.0.0"
     }
 
 # --- Include Routers ---
 
-# Legacy routers (maintained for backward compatibility)
-app.include_router(recommendation_routers.router, prefix="/api/v1", tags=["Legacy Recommendations"])
-app.include_router(customer_router.router, prefix="/api/v1/customers", tags=["Legacy Customers"])
-app.include_router(ml_router.router, prefix="/api/v1/ml", tags=["Legacy ML"])
-
-# New unified dual-ML router (the main attraction!)
-app.include_router(unified_ml_router.router, prefix="/api/v2/unified-ml", tags=["Unified Dual-ML"])
-
-# Phone-number convenience wrapper
-from .routers import phone_router
-app.include_router(phone_router.router, prefix="/api/v2/phone", tags=["Phone login"])
+# Essential kiosk router - phone-number based authentication and recommendations
+app.include_router(phone_router.router, prefix="/api/v2/phone", tags=["Kiosk Phone API"])
 
 # Health check endpoint
 @app.get("/health", tags=["Health"])
 async def health_check():
     return {
         "status": "healthy", 
-        "message": "Unified Dual-ML API is running!",
+        "message": "Kiosk ML API is running!",
         "features_active": [
-            "ingredient_ml",
-            "chemical_ml", 
-            "personality_clustering",
-            "rate_limited_api_client"
+            "phone_authentication",
+            "taste_vectors_64d",
+            "redis_caching", 
+            "unified_dual_ml",
+            "live_supabase_data"
         ]
     }
 

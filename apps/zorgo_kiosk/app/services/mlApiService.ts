@@ -9,6 +9,8 @@ const ML_API_BASE_URL = config.ML_API_URL;
 export interface User {
   user_id: string;
   phone_number: string;
+  recommendations?: RecommendedItem[];
+  cache_status?: 'hit' | 'miss' | 'fallback';
 }
 
 export interface MLRecommendation {
@@ -53,8 +55,8 @@ export interface TinderSwipeData {
   };
 }
 
-// Initialize user with phone number - NEW VERSION
-export async function initializeUser(phoneNumber: string): Promise<User | null> {
+// Initialize user with phone number and get recommendations - ENHANCED VERSION
+export async function initializeUser(phoneNumber: string, franchiseId: number = 1): Promise<User | null> {
   try {
     const response = await fetch(`${ML_API_BASE_URL}/api/v2/phone/initialize-user`, {
       method: 'POST',
@@ -72,9 +74,24 @@ export async function initializeUser(phoneNumber: string): Promise<User | null> 
     const data = await response.json();
     console.log('User initialized:', data);
     
+    // Get recommendations immediately for kiosk
+    let recommendations: RecommendedItem[] = [];
+    let cacheStatus: 'hit' | 'miss' | 'fallback' = 'fallback';
+    
+    try {
+      recommendations = await getRecommendedItems(phoneNumber, franchiseId, 6);
+      cacheStatus = 'hit'; // If we got recommendations, assume cache or ML worked
+      console.log(`Got ${recommendations.length} recommendations for user`);
+    } catch (recError) {
+      console.warn('Could not get recommendations during initialization:', recError);
+      // Continue without recommendations - kiosk will show default menu
+    }
+    
     return {
       user_id: data.user_id,
       phone_number: data.phone_number,
+      recommendations,
+      cache_status: cacheStatus,
     };
 
   } catch (error) {
@@ -84,8 +101,8 @@ export async function initializeUser(phoneNumber: string): Promise<User | null> 
 }
 
 // Look up user by phone number using the ML API (DEPRECATED - use initializeUser)
-export async function lookupUserByPhone(phoneNumber: string): Promise<User | null> {
-  return await initializeUser(phoneNumber);
+export async function lookupUserByPhone(phoneNumber: string, franchiseId: number = 1): Promise<User | null> {
+  return await initializeUser(phoneNumber, franchiseId);
 }
 
 // Create user via ML API backend (secure) - THIS IS NOW DEPRECATED by lookupUserByPhone
@@ -275,8 +292,8 @@ export const getItemDetails = async (itemIds: (string | number)[]): Promise<any[
       name: item.name,
       price: item.price / 100, // Convert from cents to dollars
       ingredients: ['fresh ingredients'], // Staging schema doesn't have ingredients field
-      category_id: item.base_items?.category_id,
-      franchise_id: item.base_items?.franchise_id,
+      category_id: item.base_items?.[0]?.category_id,
+      franchise_id: item.base_items?.[0]?.franchise_id,
       image: [`https://placehold.co/400x300?text=${encodeURIComponent(item.name)}`] // Placeholder image
     }));
   } catch (error) {
