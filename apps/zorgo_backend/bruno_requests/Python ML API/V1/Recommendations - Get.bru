@@ -1,0 +1,40 @@
+meta {
+  name: Recommendations - Get
+  type: http
+  seq: 14
+}
+
+get {
+  url: {{python_ml_api_url}}/api/v1/recommendations/{{test_user_id}}?limit=10
+  body: none
+  auth: none
+}
+
+tests {
+  test("Status should be 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+  
+  test("Response should contain recommendations", function() {
+    const body = res.getBody();
+    expect(body).to.have.property('user_id');
+    expect(body).to.have.property('recommendations');
+    expect(body.user_id).to.equal('{{test_user_id}}');
+    expect(body.recommendations).to.be.an('array');
+  });
+  
+  test("Recommendations should have proper structure", function() {
+    const body = res.getBody();
+    if (body.recommendations.length > 0) {
+      const rec = body.recommendations[0];
+      expect(rec).to.have.property('item_id');
+      expect(rec).to.have.property('item_name');
+      expect(rec).to.have.property('similarity_score');
+    }
+  });
+  
+  test("Should not exceed requested limit", function() {
+    const body = res.getBody();
+    expect(body.recommendations.length).to.be.at.most(10);
+  });
+}

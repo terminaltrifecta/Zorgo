@@ -133,17 +133,49 @@ export const lookupCustomerByPhone = createAsyncThunk(
   "sales/lookupCustomerByPhone",
   async (phoneNumber: string, { rejectWithValue }) => {
     try {
+      // Check if user exists in Supabase customers table first
+      // Convert phone number to integer to match database bigint type
+      const phoneNumberInt = parseInt(phoneNumber.replace(/\D/g, ''), 10);
+      console.log('Looking up customer with phone number:', phoneNumberInt);
+      
       const { data, error } = await supabase
         .schema("staging")
         .from("customers")
         .select("*")
-        .eq("phone_number", phoneNumber)
+        .eq("phone_number", phoneNumberInt)
         .single();
 
-      if (error && error.code !== "PGRST116") throw error;
+      if (error && error.code !== "PGRST116") {
+        console.error('Supabase error:', error);
+        throw error;
+      }
 
-      return { exists: !!data, customer: data as CustomerData | null };
+      const customer = data as CustomerData | null;
+      console.log('Customer lookup result:', customer ? 'found' : 'not found');
+
+      // Try to initialize ML user in background (non-blocking)
+      let mlUser = null;
+      try {
+        const { initializeUser } = await import('../../services/mlApiService');
+        mlUser = await initializeUser(phoneNumber);
+        console.log('ML user initialization:', mlUser ? 'success' : 'failed');
+        
+        // Add ML user ID to customer data if both exist
+        if (customer && mlUser) {
+          customer.ml_user_id = mlUser.user_id;
+        }
+      } catch (mlError) {
+        console.warn('ML API not available, continuing without ML features:', mlError);
+        // Don't fail the entire lookup if ML API is down
+      }
+
+      return { 
+        exists: !!data, 
+        customer,
+        mlUser // Include ML user data if available
+      };
     } catch (error: any) {
+      console.error('Error in lookupCustomerByPhone:', error);
       return rejectWithValue(error.message);
     }
   }

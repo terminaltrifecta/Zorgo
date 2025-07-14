@@ -8,6 +8,7 @@ import {
 import { setOldOrders, addNewOrder } from "../redux/slices/orderSlice";
 import { supabase } from "../supabase/supabase";
 import { PaymentIntentParams, processPayment } from "./stripeTerminal";
+import type { OrderedItemData } from "@zorgo/shared";
 import { SupplierOrderItemPrint, SupplierOrderPrint } from "@zorgo/shared";
 
 export async function fetchOrderObjects({
@@ -228,6 +229,52 @@ const testSupabaseConnection = async () => {
     return false;
   }
 };
+
+export function createPaymentParamsFromOrder(
+  order: Order,
+  franchiseId?: number
+): PaymentIntentParams {
+  // Convert OrderedItem[] to OrderedItemData[] format expected by backend
+  const cart: OrderedItemData[] = order.items.map((item) => ({
+    item_id: item.item_id,
+    quantity: item.quantity,
+    comments: item.comments || undefined,
+    modifications: (item.modifications || []).map((mod) => ({
+      modification_id: mod.modification_id,
+    })),
+  }));
+
+  return {
+    cart: cart,
+    time: 15,
+    location: order.location_id,
+    promoCode: undefined, // POS doesn't support promo codes yet
+    paymentType: "POS", // Explicitly set payment type for POS transactions
+    franchiseId: franchiseId, // Should be passed from restaurant state
+    firstName: order.customer.first_name,
+    lastName: order.customer.last_name,
+    phone: order.customer.phone_number,
+  };
+}
+
+export function calculateOrderTotal(order: Order): number {
+  // Calculate subtotal - summing item prices and modifications
+  const subtotal = order.items.reduce((sum, item) => {
+    const basePrice = item.price * item.quantity;
+    const modificationTotal =
+      (item.modifications || []).reduce(
+        (modSum, mod) => modSum + mod.price / 100,
+        0
+      ) * item.quantity; // Apply mods to quantity
+
+    return sum + basePrice + modificationTotal;
+  }, 0);
+
+  const tax = subtotal * 0.06; // 6% tax
+  const total = subtotal + tax;
+
+  return total;
+}
 
 export async function fetchSingleSupplierOrder(
   order_id: number

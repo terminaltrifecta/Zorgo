@@ -1,24 +1,26 @@
 import React, { useState } from "react";
 import { View, Text, TouchableOpacity, Alert, ScrollView } from "react-native";
 import { useAppSelector, useAppDispatch } from "../redux/store";
+import { createPaymentParamsFromOrder } from "../utils/asyncUtils";
 import {
   clearWorkingOrder,
   selectCartTotalPrice,
   selectCartTotalItems,
 } from "../redux/slices/salesSlice";
+import { processPayment, fetchConnectionToken } from "../utils/stripeTerminal";
 import { useRouter } from "expo-router";
 import { CartItemData } from "../interfaces";
 
 // Convert cart to backend API format
 const convertCartToBackendFormat = (cartItems: CartItemData[]) => {
   return {
-    items: cartItems.map(item => ({
+    items: cartItems.map((item) => ({
       item_id: item.item_id || item.base_item_id,
       item_name: item.item_name,
       quantity: item.quantity,
       base_price: item.base_price,
       comments: item.comments || "",
-      components: item.components.map(comp => ({
+      components: item.components.map((comp) => ({
         component_id: comp.component_id,
         component_name: comp.component_name,
         quantity: comp.quantity,
@@ -26,9 +28,9 @@ const convertCartToBackendFormat = (cartItems: CartItemData[]) => {
         quantity_servings: comp.quantity,
         price_per_serving_at_order: comp.unit_price,
         is_base_component: false,
-        upcharge_price: comp.total_price - (comp.unit_price * comp.quantity)
-      }))
-    }))
+        upcharge_price: comp.total_price - comp.unit_price * comp.quantity,
+      })),
+    })),
   };
 };
 
@@ -52,12 +54,12 @@ export default function PaymentScreen() {
 
   const handlePrintReceipt = async () => {
     if (!completedOrderId) return;
-    
+
     try {
       const response = await fetch(`https://api.zorgotech.com/print-receipt`, {
-        method: 'POST',
+        method: "POST",
         headers: {
-          'Content-Type': 'application/json',
+          "Content-Type": "application/json",
         },
         body: JSON.stringify({
           locationId: locationId,
@@ -91,33 +93,36 @@ export default function PaymentScreen() {
     setIsProcessing(true);
     try {
       const cart = convertCartToBackendFormat(workingOrder.items);
-      
-      const response = await fetch(`https://api.zorgotech.com/simulate-payment-success`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          cart,
-          time: 20,
-          locationId: locationId.toString(),
-          franchiseId: franchiseId,
-          customerInfo: {
-            firstName: workingOrder.customer.first_name,
-            lastName: workingOrder.customer.last_name,
-            phone: workingOrder.customer.phone_number,
-            email: workingOrder.customer.email
-          }
-        })
-      });
+
+      const response = await fetch(
+        `https://api.zorgotech.com/simulate-payment-success`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            cart,
+            time: 20,
+            locationId: locationId.toString(),
+            franchiseId: franchiseId,
+            customerInfo: {
+              firstName: workingOrder.customer.first_name,
+              lastName: workingOrder.customer.last_name,
+              phone: workingOrder.customer.phone_number,
+              email: workingOrder.customer.email,
+            },
+          }),
+        }
+      );
 
       if (response.ok) {
         const result = await response.json();
         setCompletedOrderId(result.orderId);
         setShowPrintOption(true);
-        
+
         Alert.alert(
-          "Payment Successful!", 
+          "Payment Successful!",
           `Order #${result.orderId} completed successfully!`,
           [
             {
@@ -130,7 +135,7 @@ export default function PaymentScreen() {
                 dispatch(clearWorkingOrder());
                 router.back();
               },
-              style: "default"
+              style: "default",
             },
           ]
         );
@@ -157,7 +162,7 @@ export default function PaymentScreen() {
       {/* Order Summary */}
       <View className="bg-white p-4 rounded-lg mb-6 shadow-sm">
         <Text className="text-lg font-semibold mb-4">Order Summary</Text>
-        
+
         <View className="space-y-2">
           <View className="flex-row justify-between">
             <Text className="text-gray-600">Customer:</Text>
@@ -165,19 +170,19 @@ export default function PaymentScreen() {
               {workingOrder.customer?.first_name || "No name"}
             </Text>
           </View>
-          
+
           <View className="flex-row justify-between">
             <Text className="text-gray-600">Phone:</Text>
             <Text className="font-medium">
               {workingOrder.customer?.phone_number || "No phone"}
             </Text>
           </View>
-          
+
           <View className="flex-row justify-between">
             <Text className="text-gray-600">Items:</Text>
             <Text className="font-medium">{totalItems}</Text>
           </View>
-          
+
           <View className="border-t border-gray-200 pt-2 mt-2">
             <View className="flex-row justify-between">
               <Text className="text-xl font-bold">Total:</Text>
@@ -189,7 +194,10 @@ export default function PaymentScreen() {
         </View>
 
         {/* Item Details */}
-        <ScrollView className="max-h-40 mt-4" showsVerticalScrollIndicator={false}>
+        <ScrollView
+          className="max-h-40 mt-4"
+          showsVerticalScrollIndicator={false}
+        >
           {workingOrder.items.map((item, index) => (
             <View key={index} className="border-t border-gray-100 pt-2 mt-2">
               <View className="flex-row justify-between items-start">
@@ -199,7 +207,9 @@ export default function PaymentScreen() {
                   </Text>
                   {item.components.length > 0 && (
                     <Text className="text-sm text-gray-500 mt-1">
-                      {item.components.map(comp => comp.component_name).join(", ")}
+                      {item.components
+                        .map((comp) => comp.component_name)
+                        .join(", ")}
                     </Text>
                   )}
                   {item.comments && (
@@ -209,7 +219,16 @@ export default function PaymentScreen() {
                   )}
                 </View>
                 <Text className="font-medium">
-                  ${((item.base_price + item.components.reduce((sum, comp) => sum + comp.total_price, 0)) * item.quantity / 100).toFixed(2)}
+                  $
+                  {(
+                    ((item.base_price +
+                      item.components.reduce(
+                        (sum, comp) => sum + comp.total_price,
+                        0
+                      )) *
+                      item.quantity) /
+                    100
+                  ).toFixed(2)}
                 </Text>
               </View>
             </View>
@@ -229,7 +248,9 @@ export default function PaymentScreen() {
         }`}
       >
         <Text className="text-white text-center text-lg font-bold">
-          {isProcessing ? "Processing..." : `Simulate Payment - $${orderTotal.toFixed(2)}`}
+          {isProcessing
+            ? "Processing..."
+            : `Simulate Payment - $${orderTotal.toFixed(2)}`}
         </Text>
       </TouchableOpacity>
 

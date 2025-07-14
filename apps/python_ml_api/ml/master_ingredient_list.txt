@@ -1,0 +1,870 @@
+Abalone
+Abiyuch
+Acerola
+Acorn
+Acorn squash
+Adzuki bean
+Agave
+Agar
+Alaska blackfish
+Alaska blueberry
+Alaska wild rhubarb
+Albacore tuna
+Alfalfa
+Alligator
+Allium
+Allspice
+Almond
+Almond milk
+Alpine sweetvetch
+Amaranth
+American butterfish
+American cranberry
+American lobster
+American shad
+Anatidae
+Anchovy
+Angelica
+Anguilliformes
+Anise
+Annual wild rice
+Apple
+Apple cider
+Apple juice
+Apricot
+Arabica coffee
+Arctic blackberry
+Arctic char
+Arrowhead
+Arrowroot
+Asparagus
+Atlantic cod
+Atlantic croaker
+Atlantic halibut
+Atlantic herring
+Atlantic mackerel
+Atlantic menhaden
+Atlantic pollock
+Atlantic salmon
+Atlantic wolffish
+Avocado
+Avocado oil
+Babassu palm
+Bagel
+Baked potato
+Bamboo shoots
+Banana
+Barley
+Bay-leaf
+Bayberry
+Bean
+Bear
+Beef
+Beefalo
+Beer
+Beet
+Berry wine
+Bilberry
+Bison
+Bitter gourd
+Bitter melon
+Bivalvia
+Black bean
+Black cabbage
+Black chokeberry
+Black crowberry
+Black currant
+Black elderberry
+Black gram
+Black huckleberry
+Black mulberry
+Black mustard
+Black-eyed pea
+Black-eyed pea
+Black plum
+Black raspberry
+Black raisin
+Black salsify
+Black tea
+Black walnut
+Blackberry
+Blackcurrant
+Blue cheese
+Blue crab
+Blue mussel
+Blue whiting
+Blueberry
+Bluefish
+Bog bilberry
+Borage
+Boysenberry
+Brain
+Brazil nut
+Bread
+Breadfruit
+Breadnut tree seed
+Breakfast cereal
+Broccoli
+Broad bean
+Brown rice
+Brussel sprouts
+Buckwheat
+Buffalo
+Buffalo currant
+Bulgur
+Burbot
+Burdock
+Butter
+Butter substitute
+Butterbur
+Butterfish
+Butterhead lettuce
+Buttermilk
+Butternut
+Butternut squash
+Cabbage
+Cacao bean
+Calabash
+Calamondin
+Camel
+Canada blueberry
+Canary seed
+Canaryseed oil
+Candlenut
+Candyleaf
+Canistel
+Canned tuna
+Cannellini bean
+Canola
+Canola oil
+Cantaloupe
+Capers
+Capon
+Caraway
+Caraway seed
+Cardamom
+Cardoon
+Caribou
+Carob
+Carp
+Carrot
+Cashew nut
+Cashew apple
+Cassava
+Cassia
+Catfish
+Cattail
+Cattle
+Cauliflower
+Celeriac
+Celery
+Celery leaves
+Celery stalks
+Celtuce
+Ceylon cinnamon
+Champagne
+Channel catfish
+Chanterelle
+Charr
+Chayote
+Cheddar Cheese
+Cheese
+Cherimoya
+Cherry
+Cherry tomato
+Chervil
+Chestnut
+Chia
+Chicken
+Chickpea
+Chicory
+Chicory leaves
+Chicory roots
+Chili pepper
+Chinese bayberry
+Chinese broccoli
+Chinese cabbage
+Chinese chives
+Chinese cinnamon
+Chinese chestnut
+Chinese mustard
+Chinese parsley
+Chinese pear
+Chinese plum
+Chinese water chestnut
+Chinook salmon
+Chives
+Chocolate
+Chokecherry
+Chrysanthemum
+Chum salmon
+Cilantro
+Cinnamon
+Cisco
+Citron
+Clam
+Clawed lobster
+Clementine
+Climbing bean
+Cloud ear fungus
+Cloudberry
+Cloves
+Clover
+Coalfish pollock
+Cocoa bean
+Cocoa butter
+Cocoa liquor
+Cocoa powder
+Coconut
+Coconut cream
+Coconut milk
+Coconut oil
+Cod
+Coffee
+Coho salmon
+Collard greens
+Colorado pinyon
+Columbidae
+Common bean
+Common beet
+Common cabbage
+Common carp
+Common chokecherry
+Common dab
+Common hazelnut
+Common ling
+Common mushroom
+Common octopus
+Common oregano
+Common pea
+Common persimmon
+Common sage
+Common verbena
+Conch
+Condensed milk
+Coriander
+Corn
+Corn oil
+Corn salad
+Cornbread
+Cornish game hen
+Cornmint
+Cos lettuce
+Cottage cheese
+Cottonseed
+Cottonseed oil
+Cow milk, pasteurized, vitamin A + D added, 0% fat
+Cow milk, pasteurized, vitamin A + D added, 1% fat
+Cow milk, pasteurized, vitamin A + D added, 2% fat
+Cow milk, pasteurized, vitamin D added, 3.25% fat
+Cowpea
+Crab
+Crab apple
+Cranberry
+Crayfish
+Cream
+Crisphead lettuce
+Crosne
+Croaker
+Cubanelle pepper
+Cucumber
+Cucurbita
+Cumin
+Cupuaçu
+Currant
+Curry powder
+Cusk
+Custard apple
+Cuttlefish
+Dab
+Daikon radish
+Dandelion
+Date
+Deer
+Deerberry
+Dessert wine
+Devilfish
+Dill
+Dock
+Dolphin fish
+Domestic goat
+Domestic pig
+Dried milk
+Duck
+Dungeness crab
+Durian
+Earthnut pea
+Eastern oyster
+Eel
+Eddoe
+Egg
+Egg substitute
+Egg yolk
+Eggplant
+Elderberry
+Elk
+Elliott's blueberry
+Emu
+Endive
+Enokitake
+Epazote
+European anchovy
+European chestnut
+European cranberry
+European plum
+Evaporated milk
+Evening primrose
+Evergreen huckleberry
+Fennel
+Fenugreek
+Feijoa
+Fig
+Filbert
+Fireweed
+Fish
+Fish oil
+Flatfish
+Flaxseed
+Flour
+Florida pompano
+Flounder
+Fowl
+Fox grape
+French plantain
+Freshwater drum
+Freshwater eel
+Frog
+Gadiformes
+Gadus
+Garfish
+Garland chrysanthemum
+Garlic
+Gentiana lutea
+German camomile
+Giant butterbur
+Gin
+Ginger
+Ginkgo nuts
+Ginseng
+Globe artichoke
+Goji
+Goose
+Gooseberry
+Gourd
+Gram bean
+Grape
+Grape juice
+Grape wine
+Grapeseed oil
+Grapefruit
+Grapefruit/Pummelo hybrid
+Grass pea
+Greenthread tea
+Green bean
+Green bell pepper
+Green cabbage
+Green grape
+Green lentil
+Green onion
+Green plum
+Green tea
+Green zucchini
+Greenland halibut/turbot
+Greylag goose
+Groundcherry
+Grouper
+Guarana
+Guava
+Guinea hen
+Haddock
+Hake
+Half-highbush blueberry
+Halibut
+Hard wheat
+Hare
+Hawthorn
+Hazelnut
+Heart of palm
+Hedge mustard
+Herbal tea
+Herring
+Hickory nut
+Highbush blueberry
+Honey
+Honeydew melon
+Horned melon
+Horse
+Horseradish
+Horseradish tree
+Hot chocolate
+Hyacinth bean
+Hyssop
+Iceberg lettuce
+Ilama
+Indian pea
+Irish moss
+Italian oregano
+Italian sweet red pepper
+Jackfruit
+Jalapeno pepper
+Jambi
+Japanese pumpkin
+Japanese sea bass
+Japanese walnut
+Java plum
+Jerusalem artichoke
+Jew's ear
+Jicama
+Jostaberry
+Jujube
+Juniperus communis
+Jute
+Kai-lan
+Kale
+Kefir
+Kelp
+Kohlrabi
+Komatsuna
+Kombu
+Kumquat
+Lambsquarters
+Lantern fruit
+Lard
+Large white-headed gull
+Lake trout
+Leavening agent
+Leek
+Lemon
+Lemon balm
+Lemon grass
+Lemon sole
+Lemon thyme
+Lemon verbena
+Lentils
+Lettuce
+Lichee
+Licorice
+Lima bean
+Lime
+Linden
+Lingcod
+Lingonberry
+Liquor
+Liquorice
+Liver
+Lobster
+Loganberry
+Longan
+Loquat
+Lotus
+Lovage
+Lowbush blueberry
+Lumpsucker
+Lupine
+Macadamia nut
+Macadamia nut (M. tetraphylla)
+Mackerel
+Madeira wine
+Maitake
+Malabar plum
+Malabar spinach
+Mallard duck
+Mammee apple
+Mandarin orange (Clementine, Tangerine)
+Mango
+Margarine
+Margarine-like spread
+Marine mussel
+Marjoram
+Mate
+Medlar
+Melon
+Mentha
+Mexican oregano
+Mikan
+Milk (Cow)
+Milk (Human)
+Milk (Other mammals)
+Milkfish
+Millet
+Mint
+Miso
+Molasses
+Monk fruit
+Monkfish
+Monterey Jack cheese
+Moose
+Morchella (Morel)
+Moth bean
+Mountain yam
+Mozzarella cheese
+Mugwort
+Mulberry
+Mule deer
+Mung bean
+Muscadine grape
+Muskmelon
+Mussel
+Mustard
+Mustard oil
+Mustard spinach
+Nance
+Nanking cherry
+Napa cabbage
+Naranjilla
+Natal plum
+Nectarine
+New Zealand spinach
+Nopal
+North Pacific giant octopus
+Northern bluefin tuna
+Northern pike
+Norway haddock
+Norway lobster
+Norway pout
+Nutmeg
+Nuttall cockle
+Oat
+Oat bread
+Ocean pout
+Octopus
+Ohelo berry
+Oil palm
+Okra
+Olive
+Olive oil
+Opossum
+Orange
+Orange bell pepper
+Orange mint
+Orange roughy
+Oregon yampah
+Oriental wheat
+Ostrich
+Ostrich fern
+Oyster
+Oyster mushroom
+Oxheart cabbage
+Pacific cod
+Pacific herring
+Pacific jack mackerel
+Pacific ocean perch
+Pacific oyster
+Pacific rockfish
+Pacific sardine
+Painted comber
+Pak choy
+Palm oil
+Papaya
+Paprika
+Parmesan cheese
+Parsley
+Parsnip
+Partridge berry
+Passion fruit
+Pasta
+Pea
+Pea shoots
+Peach
+Peach (var.)
+Peanut
+Peanut oil
+Pear
+Pecan nut
+Pectin
+Pepper
+Pepper (C. baccatum)
+Pepper (C. chinense)
+Pepper (C. frutescens)
+Pepper (C. pubescens)
+Pepper (Capsicum)
+Pepper (Spice)
+Peppermint
+Percoidei
+Perciformes
+Persian lime
+Persimmon
+Pheasant
+Phyllo dough
+Pigeon pea
+Pike
+Pikeperch
+Pili nut
+Pimento
+Pine nut
+Pineapple
+Pineappple sage
+Pink salmon
+Pistachio
+Pita bread
+Pitanga
+Pitaya
+Plain cream cheese
+Plains prickly pear
+Plantain
+Plum
+Pomegranate
+Pollock
+Poppy
+Pork
+Port wine
+Potato
+Potato bread
+Pot marjoram
+Poultry
+Prairie turnip
+Prickly pear
+Protein supplement
+Prune
+Prunus (Cherry, Plum)
+Pummelo
+Pumpkin
+Pumpkinseed sunfish
+Purple laver
+Purslane
+Quail
+Quince
+Quinoa
+Rabbit
+Raccoon
+Radish
+Radish (var.)
+Rainbow smelt
+Rainbow trout
+Raisin
+Raisin bread
+Rambutan
+Rape
+Rapeseed oil
+Rapini
+Raspberry
+Red beetroot
+Red bell pepper
+Red cabbage
+Red champagne
+Red clover
+Red grape
+Red grape juice
+Red huckleberry
+Red king crab
+Red onion
+Red raspberry
+Red rice
+Red tea
+Red wine
+Redcurrant
+Reindeer
+Rice
+Rice bread
+Robusta coffee
+Rocket salad (ssp.)
+Roe
+Romaine lettuce
+Roman camomile
+Rose hip
+Rosé wine
+Rosemary
+Roselle
+Rowal
+Rowanberry
+Rum
+Rutabaga
+Rye
+Rye bread
+Sablefish
+Sacred lotus
+Safflower
+Saffron
+Sage
+Sago palm
+Sake
+Salmon
+Salmonberry
+Salmonidae (Salmon, Trout)
+Salsify
+Salt
+Salted butter
+Sapodilla
+Saskatoon berry
+Satsuma orange
+Savory
+Savoy cabbage
+Scallop
+Scarlet bean
+Scup
+Sea cucumber
+Sea-buckthornberry
+Sea trout
+Semolina
+Sesame
+Sesame oil
+Sesbania flower
+Shad
+Shallot
+Shark
+Shea tree
+Sheep (Mutton, Lamb)
+Sheefish
+Sheepshead
+Shellfish
+Sherry
+Shiitake
+Shortening
+Shrimp
+Silver linden
+Skunk currant
+Skipjack tuna
+Small-leaf linden
+Smelt
+Snail
+Snapper
+Snow crab
+Sockeye salmon
+Soft-necked garlic
+Sole
+Sorghum
+Sorrel
+Soursop
+Sourdock
+Sourdough
+Sour orange
+Sour cream
+Soy bean
+Soy cream
+Soy milk
+Soy sauce
+Soybean oil
+Sparkleberry
+Spearmint
+Spelt
+Spinach
+Spirit
+Spirulina
+Spot croaker
+Squab
+Squash
+Squashberry
+Squid
+Star anise
+Star fruit
+Strawberry
+Strawberry guava
+Striped bass
+Striped mullet
+Sturgeon
+Sucker
+Sugar apple
+Sugar substitute
+Summer grape
+Summer savory
+Sunburst squash (pattypan squash)
+Sunflower
+Sunflower oil
+Swamp cabbage
+Swede
+Sweet basil
+Sweet bay
+Sweet cherry
+Sweet orange
+Sweet potato
+Sweet rowanberry
+Swiss chard
+Swiss cheese
+Swordfish
+Syrup
+Taco shell
+Tallow
+Tamarind
+Tangerine
+Tapioca pearl
+Taro
+Tarragon
+Tartary buckwheat
+Tea
+Tea leaf willow
+Teff
+Thistle
+Thunnus
+Thyme
+Tilefish
+Tinda
+Tofu
+Tomatillo
+Tomato
+Tortilla
+Tostada shell
+Towel gourd
+Tree fern
+Triticale
+Trout
+Tunicate
+Tuna
+Turbot
+Turkey
+Turmeric
+Turnip
+Ucuhuba
+Vaccinium (Blueberry, Cranberry, Huckleberry)
+Vanilla
+Veal
+Vegetable juice
+Vegetable oil
+Venison
+Vermouth
+Vinegar
+Vodka
+Wakame
+Walleye
+Walnut
+Wampee
+Wasabi
+Water chestnut
+Watercress
+Watermelon
+Water spinach
+Wax apple
+Wax gourd
+Waxgourd
+Welsh onion
+Whale
+Wheat
+Wheat bread
+Whelk
+Whisky
+White bread
+White cabbage
+White champagne
+White-fleshed nectarine
+White grape juice
+White lupine
+White mulberry
+White mustard
+White rice
+White sucker
+White tea
+White wine
+Whitefish
+Whiting
+Wild boar
+Wild carrot
+Wild celery
+Wild leek
+Wild rice
+Wine
+Winged bean
+Winter savory
+Winter squash
+Wonton wrapper
+Yam
+Yardlong bean
+Yautia
+Yau choy
+Yellow bell pepper
+Yellow pond-lily
+Yellow wax bean
+Yellow zucchini
+Yellowfin tuna
+Yellowtail amberjack
+Yogurt
+Zucchini
+Zwieback 

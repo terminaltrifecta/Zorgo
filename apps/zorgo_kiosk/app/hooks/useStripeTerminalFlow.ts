@@ -1,8 +1,6 @@
 import { useEffect, useState } from "react";
 import { useAppDispatch } from "../redux/store";
-import {
-  clearStripeTerminalState,
-} from "../redux/slices/salesSlice";
+import { clearStripeTerminalState } from "../redux/slices/salesSlice";
 
 interface UseStripeTerminalFlowReturn {
   connectionStatus: string;

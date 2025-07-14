@@ -1,0 +1,12 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(pnpm test:*)",
+      "Bash(pnpm install:*)",
+      "Bash(find:*)",
+      "Bash(curl:*)",
+      "Bash(rg:*)"
+    ],
+    "deny": []
+  }
+}

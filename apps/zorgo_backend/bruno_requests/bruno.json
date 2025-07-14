@@ -1,9 +1,47 @@
 {
   "version": "1",
-  "name": "Zorgo",
+  "name": "Zorgo API Collection",
   "type": "collection",
   "ignore": [
     "node_modules",
     ".git"
-  ]
+  ],
+  "environments": {
+    "local": {
+      "python_ml_api_url": "http://localhost:8000",
+      "database_url": "postgresql://postgres:password@localhost:5432/zorgo_db",
+      "test_phone_number": "1234567890",
+      "test_user_id": "test_user_123",
+      "test_franchise_id": "1",
+      "test_item_id": "1",
+      "test_customer_id": "1"
+    },
+    "development": {
+      "python_ml_api_url": "https://python-ml-api-production.up.railway.app",
+      "database_url": "postgresql://...",
+      "test_phone_number": "1234567890",
+      "test_user_id": "test_user_123",
+      "test_franchise_id": "1",
+      "test_item_id": "1",
+      "test_customer_id": "1"
+    },
+    "staging": {
+      "python_ml_api_url": "https://python-ml-api-staging.up.railway.app",
+      "database_url": "postgresql://...",
+      "test_phone_number": "1234567890",
+      "test_user_id": "staging_user_123",
+      "test_franchise_id": "1",
+      "test_item_id": "1",
+      "test_customer_id": "1"
+    },
+    "production": {
+      "python_ml_api_url": "https://python-ml-api.zorgotech.com",
+      "database_url": "postgresql://...",
+      "test_phone_number": "1234567890",
+      "test_user_id": "prod_user_123",
+      "test_franchise_id": "1",
+      "test_item_id": "1",
+      "test_customer_id": "1"
+    }
+  }
 }

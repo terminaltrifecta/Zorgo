@@ -1,0 +1,30 @@
+meta {
+  name: Customer - Get by Phone
+  type: http
+  seq: 11
+}
+
+get {
+  url: {{python_ml_api_url}}/api/v1/customers/{{test_phone_number}}
+  body: none
+  auth: none
+}
+
+tests {
+  test("Status should be 200", function() {
+    expect(res.getStatus()).to.equal(200);
+  });
+  
+  test("Response should contain customer data", function() {
+    const body = res.getBody();
+    expect(body).to.have.property('customer_id');
+    expect(body).to.have.property('phone_number');
+    expect(body.phone_number).to.equal('{{test_phone_number}}');
+  });
+  
+  test("Database interaction should be verified", function() {
+    const body = res.getBody();
+    expect(body.customer_id).to.be.a('number');
+    expect(body.customer_id).to.be.above(0);
+  });
+}

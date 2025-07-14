@@ -1,0 +1,67 @@
+meta {
+  name: Check Vector Queue
+  type: http
+  seq: 52
+}
+
+script:pre-request {
+  const { execSync } = require('child_process');
+  
+  try {
+    // Check vector generation queue status
+    const queueCheck = execSync(`cd /home/aidenalazo/Documents/GitHub/Zorgo && python -c "
+import psycopg
+
+DATABASE_URL = 'postgresql://postgres:password@localhost:5432/zorgo_db'
+conn = psycopg.connect(DATABASE_URL)
+cursor = conn.cursor()
+
+# Check vector generation queue
+cursor.execute('SELECT COUNT(*) FROM staging.vector_generation_queue')
+queue_count = cursor.fetchone()[0]
+print(f'Vector generation queue: {queue_count} items')
+
+# Check recent vector updates
+cursor.execute('SELECT COUNT(*) FROM staging.item_flavor_vectors WHERE updated_at > NOW() - INTERVAL \\'1 day\\'')
+recent_vectors = cursor.fetchone()[0]
+print(f'Recent vector updates: {recent_vectors} items')
+
+# Check user interactions
+cursor.execute('SELECT COUNT(*) FROM staging.user_ml_interactions WHERE interaction_timestamp > NOW() - INTERVAL \\'1 day\\'')
+recent_interactions = cursor.fetchone()[0]
+print(f'Recent interactions: {recent_interactions} items')
+
+conn.close()
+"`, {
+      encoding: 'utf8',
+      timeout: 10000
+    });
+    
+    bru.setVar("queue_check_result", queueCheck);
+    bru.setVar("queue_check_status", "success");
+    
+  } catch (error) {
+    bru.setVar("queue_check_result", error.message);
+    bru.setVar("queue_check_status", "failed");
+  }
+}
+
+get {
+  url: {{python_ml_api_url}}/health
+  body: none
+  auth: none
+}
+
+tests {
+  test("Vector queue check should succeed", function() {
+    const status = bru.getVar("queue_check_status");
+    expect(status).to.equal("success");
+  });
+  
+  test("Should report queue and vector statistics", function() {
+    const result = bru.getVar("queue_check_result");
+    expect(result).to.include("Vector generation queue:");
+    expect(result).to.include("Recent vector updates:");
+    expect(result).to.include("Recent interactions:");
+  });
+}

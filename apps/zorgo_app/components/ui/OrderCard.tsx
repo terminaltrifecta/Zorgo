@@ -32,35 +32,34 @@ export function OrderCard({ order }: OrderCardProps) {
   // Enhanced order completion handler
   const handleCompleteOrder = async () => {
     if (isCompletingOrder) return; // Prevent double clicks
-    
+
     setIsCompletingOrder(true);
-    
+
     try {
       // Add haptic feedback
       await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      
+
       // Dispatch the action
-      const result = await dispatch(setOrderStatus({ 
-        status: 2, 
-        orderId: order.order_id 
-      })).unwrap();
-      
+      const result = await dispatch(
+        setOrderStatus({
+          status: 2,
+          orderId: order.order_id,
+        })
+      ).unwrap();
+
       // Show success feedback
       Alert.alert(
-        "Order Completed", 
+        "Order Completed",
         `Order #${order.order_id} has been marked as completed.`,
         [{ text: "OK" }]
       );
-      
     } catch (error: any) {
       // Handle errors
       console.error("Failed to complete order:", error);
-      Alert.alert(
-        "Error", 
-        "Failed to complete order. Please try again.",
-        [{ text: "OK" }]
-      );
-      
+      Alert.alert("Error", "Failed to complete order. Please try again.", [
+        { text: "OK" },
+      ]);
+
       // Add error haptic feedback
       await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
     } finally {
@@ -155,7 +154,9 @@ export function OrderCard({ order }: OrderCardProps) {
       >
         <View>
           <Text className="text-lg text-white font-semibold flex-row justify-between items-center mb-2">
-            {order.customer.first_name} {order.customer.last_name}
+            {capitalizeWords(
+              `${order.customer.first_name} ${order.customer.last_name}`.trim()
+            )}
           </Text>
           <View className="flex-row items-center">
             <Ionicons

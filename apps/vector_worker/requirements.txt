@@ -1,0 +1,12 @@
+gensim
+psycopg2-binary
+python-dotenv
+numpy
+scipy
+pandas
+supabase
+fastapi
+uvicorn[standard]
+redis
+upstash-redis==1.2.0
+psycopg[binary]==3.1.18
