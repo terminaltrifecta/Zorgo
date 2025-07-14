@@ -1,0 +1,17 @@
+meta {
+  name: Connection Token Test
+  type: http
+  seq: 1
+}
+
+post {
+  url: http://api.zorgotech.com/connection-token
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "locationId": 2
+  }
+}

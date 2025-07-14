@@ -1,0 +1,18 @@
+# apps/python_ml_api/requirements.txt
+fastapi
+uvicorn[standard]
+pandas
+numpy
+scikit-learn # For cosine_similarity if needed, or general ML utilities
+nltk
+gensim
+supabase # For Supabase Python client
+python-dotenv # To load .env file
+
+torch
+torchvision
+torchaudio
+# OR
+# tensorflow
+
+psycopg2-binary

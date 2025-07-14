@@ -1,0 +1,35 @@
+meta {
+  name: Payment Intent Staging Minimal Test
+  type: http
+  seq: 5
+}
+
+post {
+  url: http://localhost:3000/api/services/create-payment-intent-staging
+  body: json
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "cart": {
+      "items": [
+        {
+          "item_id": 1,
+          "item_name": "Simple Burger",
+          "quantity": 1,
+          "base_price": 999,
+          "components": []
+        }
+      ]
+    },
+    "time": 15,
+    "locationId": "2",
+    "paymentType": "POS",
+    "franchiseId": 1
+  }
+} 

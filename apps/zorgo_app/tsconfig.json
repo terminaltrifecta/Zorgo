@@ -1,7 +1,10 @@
 {
   "extends": "expo/tsconfig.base",
   "compilerOptions": {
+    "esModuleInterop": true,
     "jsx": "react-jsx",
+    "module": "esnext",
+    "moduleResolution": "node",
     "strict": true,
     "allowJs": true,
     "baseUrl": ".",
@@ -10,7 +13,7 @@
       "@components/*": ["./components/*"],
       "@hooks/*": ["./hooks/*"],
       "@theme/*": ["./theme/*"],
-      "@store/*": ["./store/*"],
+      "@store/*": ["./utils/*"],
       "@utils/*": ["./utils/*"],
       "@assets/*": ["./assets/*"],
       "@types/*": ["./types/*"]

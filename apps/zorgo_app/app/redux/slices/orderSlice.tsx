@@ -3,7 +3,7 @@ import { Order } from "../../interfaces";
 import { fetchOrderObjects, fetchSingleOrder } from "@/app/utils/asyncUtils";
 import { RealtimeChannel } from "@supabase/supabase-js";
 import { RootState } from "../store";
-import { supabase } from "@/app/supabase/supabase";
+import { supabase } from "../../supabase/supabase";
 
 // Module-level variable to store current subscription (not in Redux state)
 let currentOrderSubscription: RealtimeChannel | null = null;
@@ -81,8 +81,9 @@ export const setOrderStatus = createAsyncThunk(
   ) => {
     try {
       const { data, error } = await supabase
+        .schema("staging")
         .from("orders")
-        .update({ status_id: status })
+        .update({ order_status: status })
         .eq("order_id", orderId);
       if (error) throw error;
       
@@ -213,7 +214,7 @@ export const startSupabaseSubscriptionThunk = createAsyncThunk(
           "postgres_changes",
           {
             event: "INSERT",
-            schema: "public",
+            schema: "staging",
             table: "orders",
             filter: `location_id=eq.${selected_location}`,
           },
@@ -316,7 +317,7 @@ const orderSlice = createSlice({
         (order) => order.order_id === action.payload.order_id
       );
       if (order) {
-        order.order_status_id = action.payload.status_id;
+        order.order_status = action.payload.status_id;
       }
     },
 
@@ -352,7 +353,7 @@ const orderSlice = createSlice({
         );
         if (index !== -1) {
           const [completedOrder] = state.newOrders.splice(index, 1);
-          completedOrder.order_status_id = status;
+          completedOrder.order_status = status;
           
           // If order is being marked as completed (status_id = 2), add to old orders
           if (status === 2) {
@@ -365,6 +366,10 @@ const orderSlice = createSlice({
             );
           }
         }
+      })
+      .addCase(setOrderStatus.rejected, (state, action) => {
+        console.error("Failed to update order status:", action.error.message);
+        // Could also add user notification here if needed
       })
       .addCase(fetchCurrentOrdersThunk.rejected, (state, action) => {
         console.error("Failed to fetch current orders:", action.error.message);

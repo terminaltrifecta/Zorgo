@@ -28,6 +28,8 @@ import { logoutUser } from "../redux/slices/sessionSlice";
 import { InterfaceType } from "react-native-star-io10";
 import { Text } from "react-native";
 import Slider from "@react-native-community/slider";
+import { TemplateSelector } from "../components/TemplateSelector";
+import { ReceiptPreview } from "../components/ReceiptPreview";
 
 export default function SettingsScreen() {
   const dispatch = useAppDispatch();
@@ -71,7 +73,8 @@ export default function SettingsScreen() {
     dispatch(clearPrinters());
     try {
       await dispatch(enableInterfacesThunk()).unwrap();
-      await dispatch(discoverPrintersThunk({ timeout: 3000 })).unwrap();
+      // Increased timeout to 15 seconds for USB discovery on iOS
+      await dispatch(discoverPrintersThunk({ timeout: 15000 })).unwrap();
     } catch (e) {
       console.error("Printer discovery failed", e);
     } finally {
@@ -134,6 +137,15 @@ export default function SettingsScreen() {
             />
             <Text className="text-white font-semibold text-base">Logout</Text>
           </TouchableOpacity>
+        </View>
+
+        {/* Receipt Template Section */}
+        <View className="gap-3">
+          <Text className="text-xl font-semibold text-gray-800">
+            Receipt Templates
+          </Text>
+          <TemplateSelector />
+          <ReceiptPreview />
         </View>
         {/* Printer Settings Section */}
         <TouchableOpacity

@@ -3,36 +3,62 @@
 import React, { useEffect } from "react";
 import Link from "next/link";
 import { gsap } from "gsap";
-import { ScrollTrigger } from "gsap/ScrollTrigger";
-import { SplitText } from "gsap/all";
+import { SplitText, ScrollTrigger } from "gsap/all";
 
-gsap.registerPlugin(ScrollTrigger, SplitText);
 export default function Page() {
-  useEffect(() => {
-    let split = SplitText.create(".zorgo");
+  gsap.registerPlugin(ScrollTrigger, SplitText);
 
-    gsap
-      .timeline()
-      .set(split.chars, {
-        y: "60dvh",
-        opacity: 0,
-      })
-      .to(split.chars, {
-        y: 0,
-        opacity: 1,
-        delay: 1,
-        stagger: 0.05,
-        duration: 0.4,
-        ease: "power2.inOut",
-      })
-      .to(split.chars, {
-        fontSize: "16rem",
-        stagger: 0.05,
-        duration: 0.4,
-        ease: "power2.inOut",
-        fontWeight: 900,
-        color: "#6636BF",
-      });
+  useEffect(() => {
+    let mm = gsap.matchMedia();
+
+    const splitText = new SplitText(".zorgo", { type: "chars" });
+    const chars = splitText.chars;
+
+    mm.add("(min-width: 1024px)", () => {
+      gsap
+        .timeline()
+        .set(chars, {
+          y: "60dvh",
+        })
+        .to(chars, {
+          y: 0,
+          delay: 1,
+          stagger: 0.05,
+          duration: 0.4,
+          ease: "power2.inOut",
+        })
+        .to(chars, {
+          fontSize: "16rem",
+          stagger: 0.05,
+          duration: 0.4,
+          ease: "power2.inOut",
+          fontWeight: 900,
+          color: "#6636BF",
+        });
+    });
+
+    mm.add("(max-width: 1023px)", () => {
+      gsap
+        .timeline()
+        .set(chars, {
+          y: "60dvh",
+        })
+        .to(chars, {
+          y: 0,
+          delay: 1,
+          stagger: 0.05,
+          duration: 0.4,
+          ease: "power2.inOut",
+        })
+        .to(chars, {
+          fontSize: "8rem",
+          stagger: 0.05,
+          duration: 0.4,
+          ease: "power2.inOut",
+          fontWeight: 900,
+          color: "#6636BF",
+        });
+    });
 
     // Using gsap.set to explicitly hide the element initially
     gsap.set(".typed-out", { opacity: 0, y: 50 });
@@ -48,14 +74,14 @@ export default function Page() {
         start: "top 80%",
         end: "bottom 20%",
         toggleActions: "play none none none",
-        markers: true,
+        // markers: true,
       },
     });
   }, []);
 
   return (
     <div>
-      <div className="zorgo -z-10 h-[90dvh] min-h-48 w-full flex justify-center items-center text-9xl font-extrabold tracking-wide text-zirple-100">
+      <div className="zorgo -z-10 h-[90dvh] min-h-48 w-full flex justify-center items-center text-2xl lg:text-9xl font-extrabold tracking-wide text-zirple-100">
         ZORGO
       </div>
       <div className="mainhero flex flex-col _hero lg:flex-row">
@@ -63,7 +89,7 @@ export default function Page() {
           <div className="font-semibold text-6xl tracking-wider w-fit typed-out">
             All in one.
           </div>
-          <div className="font-light tracking-wide text-2xl">
+          <div className="typed-out font-light tracking-wide text-2xl">
             No problem! Build your next site with Zorgo and get an online
             ordering system out the box!
           </div>

@@ -30,7 +30,7 @@ export default function OrderPill({
   };
 
   return (
-    <View className=" bg-white absolute bottom-0 py-3 left-0 right-0 px-4">
+    <View className="absolute bottom-0 py-3 left-0 right-0 px-4">
       <View className="flex items-center justify-center w-full">
         <View className="w-2/3 flex-row bg-white rounded-full shadow-xl p-1">
           {tabs.map((tab) => (

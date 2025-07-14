@@ -21,7 +21,7 @@ extensions.configure(com.facebook.react.ReactSettingsExtension) { ex ->
   }
 }
 
-rootProject.name = 'ZorgoApplication'
+rootProject.name = 'Zorgo Restaurant Dashboard'
 
 dependencyResolutionManagement {
   versionCatalogs {

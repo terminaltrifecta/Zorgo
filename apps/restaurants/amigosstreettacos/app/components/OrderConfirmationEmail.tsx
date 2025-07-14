@@ -30,7 +30,7 @@ interface VercelInviteUserEmailProps {
 
 const baseUrl = process.env.VERCEL_URL
   ? `https://${process.env.VERCEL_URL}`
-  : "https://localhost:3000";
+  : "https://localhost:3002";
 
 export const VercelInviteUserEmail = ({
   customerName,

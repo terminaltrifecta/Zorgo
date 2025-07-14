@@ -1,14 +1,18 @@
+import { navigationMenuTriggerStyle } from "@/components/ui/navigation-menu";
 import { animatePageOut } from "@/utils/animation";
+import { NavigationMenuLink } from "@radix-ui/react-navigation-menu";
 import { usePathname } from "next/navigation";
 import { useRouter } from "next/navigation";
 import React from "react";
+import Link from "next/link";
 
 interface props {
   href: string;
-  label: string;
+  children: any;
+  className: string;
 }
 
-export default function AnimatedLink({ href, label }: props) {
+export default function AnimatedLink({ href, children, className }: props) {
   const router = useRouter();
   const path = usePathname();
 
@@ -18,8 +22,11 @@ export default function AnimatedLink({ href, label }: props) {
     }
   }
   return (
-    <div className="h-full text-center items-center flex" onClick={handleClick}>
-      {label}
-    </div>
+    <NavigationMenuLink
+      className={navigationMenuTriggerStyle()}
+      onClick={handleClick}
+    >
+      {children}
+    </NavigationMenuLink>
   );
 }

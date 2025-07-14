@@ -1,5 +1,5 @@
 // store.ts
-import { configureStore, combineReducers } from "@reduxjs/toolkit";
+import { configureStore, combineReducers, Middleware } from "@reduxjs/toolkit";
 import { persistStore, persistReducer, PersistConfig } from "redux-persist";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
@@ -8,6 +8,8 @@ import orderSlice from "./slices/orderSlice";
 import sessionSlice from "./slices/sessionSlice";
 import restaurantSlice from "./slices/restaurantSlice";
 import printSlice from "./slices/printSlice";
+import salesSlice from "./slices/salesSlice";
+import receiptSlice from "./slices/receiptSlice";
 
 import sessionMiddleware from "./middleware/sessionMiddleware";
 import orderSortMiddleware from "./middleware/orderSortMiddleware";
@@ -17,13 +19,19 @@ const rootReducer = combineReducers({
   session: sessionSlice,
   restaurant: restaurantSlice,
   print: printSlice,
+  sales: salesSlice,
+  receipt: receiptSlice,
 });
 
+// Define RootState based on the rootReducer
+// This helps break the circular dependency for RootState type definition
+export type RootState = ReturnType<typeof rootReducer>;
+
 // 2. Configure persist options
-const persistConfig: PersistConfig<ReturnType<typeof rootReducer>> = {
-  key: "root", // top-level key in storage
+const persistConfig: PersistConfig<RootState> = {
+  key: "app-root", // top-level key in storage
   storage: AsyncStorage, // RN AsyncStorage
-  blacklist: ["orders"], // exclude orders slice from persistence
+  blacklist: ["orders", "print"], // exclude orders and print slices from persistence
   // Transform to exclude sensitive data that's now handled by secure storage
   transforms: [
     {
@@ -35,15 +43,6 @@ const persistConfig: PersistConfig<ReturnType<typeof rootReducer>> = {
             restaurant: {
               ...state.restaurant,
               SelectedLocation: null, // Handled by secure storage
-            },
-          };
-        }
-        if (state.print) {
-          return {
-            ...state,
-            print: {
-              ...state.print,
-              selectedPrinter: null, // Handled by secure storage
             },
           };
         }
@@ -60,8 +59,25 @@ const persistedReducer = persistReducer(persistConfig, rootReducer);
 // 4. Create the store with the persisted reducer
 export const store = configureStore({
   reducer: persistedReducer,
-  middleware: (getDefault) =>
-    getDefault().concat(sessionMiddleware, orderSortMiddleware),
+  middleware: (getDefaultMiddleware) =>
+    getDefaultMiddleware({
+      serializableCheck: {
+        // Ignore these action types for redux-persist and non-serializable values
+        ignoredActions: [
+          "persist/PERSIST",
+          "persist/REHYDRATE",
+          "persist/PURGE",
+          "print/setDiscoveryManager",
+        ],
+        // Ignore these field paths in all actions
+        ignoredActionsPaths: ["meta.arg", "payload.timestamp"],
+        // Ignore these paths in the state
+        ignoredPaths: ["print.discoveryManager"],
+      },
+    }).concat(
+      sessionMiddleware as Middleware<{}, RootState>,
+      orderSortMiddleware as Middleware<{}, RootState>
+    ),
   // (you can also disable serializableCheck for redux-persist actions if you hit warnings)
 });
 
@@ -69,7 +85,6 @@ export const store = configureStore({
 export const persistor = persistStore(store);
 
 // 6. Export types + hooks
-export type RootState = ReturnType<typeof store.getState>;
 export type AppDispatch = typeof store.dispatch;
 
 export const useAppDispatch = useDispatch.withTypes<AppDispatch>();

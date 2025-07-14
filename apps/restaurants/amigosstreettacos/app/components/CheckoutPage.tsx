@@ -46,6 +46,30 @@ export default function CheckoutPage({ amount, clientSecret }: any) {
     },
   };
 
+  // Helper: format digits as (123) 456-7890 while typing. Supports up to 11 US digits (leading 1 removed from formatting)
+  const formatPhoneNumber = (value: string) => {
+    const cleaned = value.replace(/\D/g, ""); // remove non-digits
+    const hasCountryCode = cleaned.length > 10; // leading 1
+
+    // drop leading country code for formatting purposes, keep for storage
+    const digitsForMask = hasCountryCode ? cleaned.slice(1) : cleaned;
+
+    const match = digitsForMask.match(/^(\d{0,3})(\d{0,3})(\d{0,4})$/);
+    if (!match) return value;
+
+    const [, area, prefix, line] = match;
+    let formatted = "";
+    if (area) formatted = `(${area}`;
+    if (area && area.length === 3) formatted += ") ";
+    if (prefix) formatted += prefix;
+    if (prefix && prefix.length === 3) formatted += "-";
+    if (line) formatted += line;
+
+    // Prepend country code back if present
+    if (hasCountryCode) formatted = `+1 ${formatted}`;
+    return formatted;
+  };
+
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setLoading(true);
@@ -55,13 +79,18 @@ export default function CheckoutPage({ amount, clientSecret }: any) {
       firstName: firstName.trim() === "",
       lastName: lastName.trim() === "",
       email: email.trim() === "" || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email),
-      phone: phone.trim() === "" || !/^[0-9]*$/.test(phone), // Basic phone validation: not empty and digits only
+            phone: phone.trim().length !== 10,
     };
 
     setErrors(newErrors);
 
     // Check for errors using the current newErrors object
-    if (newErrors.firstName || newErrors.lastName || newErrors.email || newErrors.phone) {
+    if (
+      newErrors.firstName ||
+      newErrors.lastName ||
+      newErrors.email ||
+      newErrors.phone
+    ) {
       const errorMessages = [];
       if (newErrors.firstName) errorMessages.push("First name is required");
       if (newErrors.lastName) errorMessages.push("Last name is required");
@@ -74,7 +103,7 @@ export default function CheckoutPage({ amount, clientSecret }: any) {
         errorMessages.push(
           phone.trim() === ""
             ? "Phone number is required"
-            : "Invalid phone number format"
+            : "Invalid phone number – please enter 10 digits (e.g. 555-123-4567)"
         );
       }
 
@@ -96,7 +125,9 @@ export default function CheckoutPage({ amount, clientSecret }: any) {
       return;
     }
 
-    const baseUrl = process.env.NEXT_PUBLIC_VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.NEXT_PUBLIC_VERCEL_PROJECT_PRODUCTION_URL}` : 'http://localhost:3000';
+    const baseUrl = process.env.NEXT_PUBLIC_VERCEL_PROJECT_PRODUCTION_URL
+      ? `https://${process.env.NEXT_PUBLIC_VERCEL_PROJECT_PRODUCTION_URL}`
+      : "http://localhost:3002";
     const { error } = await stripe.confirmPayment({
       elements,
       clientSecret,
@@ -106,7 +137,7 @@ export default function CheckoutPage({ amount, clientSecret }: any) {
           billing_details: {
             name: firstName + " " + lastName,
             email: email,
-            phone: phone
+            phone: phone.length === 11 ? `+${phone}` : `+1${phone}`,
           },
         },
       },
@@ -160,15 +191,22 @@ export default function CheckoutPage({ amount, clientSecret }: any) {
         } normal-case`}
         placeholder="Email Address"
       />
+      {/* Phone number input with dynamic formatting */}
       <input
+        type="tel"
+        value={formatPhoneNumber(phone)}
         onChange={(e) => {
-          setPhone(e.target.value);
+          const digitsOnly = e.target.value.replace(/\D/g, "");
+          setPhone(digitsOnly);
           setErrors((prev) => ({ ...prev, phone: false }));
         }}
         className={`p-3 rounded-xl border-1 ${
           errors.phone ? " border-red-500 bg-red-100" : "border-slate-300"
         } normal-case`}
-        placeholder="Phone Number"
+        placeholder="(555) 123-4567"
+        inputMode="tel"
+        
+        maxLength={17} // e.g. +1 (123) 456-7890
       />
       {clientSecret && <PaymentElement options={paymentElementOptions} />}
       {errorMessage && (

@@ -1,0 +1,21 @@
+meta {
+  name: Test Email
+  type: http
+  seq: 3
+}
+
+post {
+  url: http://localhost:3000/api/services/send-receipt
+  body: json
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "order_id": 1315
+  }
+}

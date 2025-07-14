@@ -17,15 +17,15 @@ export const cartSlice = createSlice({
           );
         }
       );
-      
+
       if (existingItemIndex !== -1) {
-        // Update quantity of existing item
-        state.value[existingItemIndex] = {
-          ...state.value[existingItemIndex],
-          quantity: state.value[existingItemIndex].quantity + payload.quantity
-        };
+        // Item already exists in cart – increase its quantity
+        const existingItem = state.value[existingItemIndex];
+        if (existingItem) {
+          existingItem.quantity += payload.quantity;
+        }
       } else {
-        // Add new item
+        // Add as new cart entry
         state.value.push(payload);
       }
     },
@@ -41,7 +41,7 @@ export const cartSlice = createSlice({
     },
     setQuantity: (state: CartState, { payload }) => {
       const updatedQuantity = payload.quantity < 1 ? 1 : payload.quantity;
-      
+
       state.value = state.value.map((cartItem: OrderedItemData) =>
         cartItem.item_name === payload.item_name &&
         cartItem.comments === payload.comments &&
@@ -66,17 +66,24 @@ export const cartSlice = createSlice({
       }: PayloadAction<{ itemIndex: number; modificationIndex: number }>
     ) => {
       const { itemIndex, modificationIndex } = payload;
+      const targetItem = state.value[itemIndex];
+
       if (
-        state.value[itemIndex] && 
-        state.value[itemIndex].modifications && 
-        state.value[itemIndex].modifications.length > modificationIndex
+        targetItem &&
+        Array.isArray(targetItem.modifications) &&
+        targetItem.modifications.length > modificationIndex
       ) {
-        const removedModification = state.value[itemIndex].modifications[modificationIndex];
-        state.value[itemIndex] = {
-          ...state.value[itemIndex],
-          modifications: state.value[itemIndex].modifications.filter((_, index) => index !== modificationIndex),
-          price: state.value[itemIndex].price - removedModification.price/100
-        };
+        const removedModification = targetItem.modifications[modificationIndex];
+
+        if (removedModification) {
+          targetItem.modifications = targetItem.modifications.filter(
+            (_, index) => index !== modificationIndex
+          );
+          targetItem.price = Math.max(
+            0,
+            targetItem.price - removedModification.price / 100
+          );
+        }
       }
     },
   },
@@ -84,37 +91,33 @@ export const cartSlice = createSlice({
 
 // Helper function to properly compare modifications
 const areModificationsEqual = (
-  modsA: ModificationData[] | undefined,
-  modsB: ModificationData[] | undefined
+  modsA?: ModificationData[],
+  modsB?: ModificationData[]
 ): boolean => {
-  // If both are undefined or empty, they're equal
+  // Treat "no modifications" and empty arrays as equivalent
   if (!modsA?.length && !modsB?.length) return true;
-  // If only one is undefined or empty, they're not equal
   if (!modsA?.length || !modsB?.length) return false;
-  // If lengths differ, they're not equal
+
   if (modsA.length !== modsB.length) return false;
-  
-  // Sort both arrays to ensure consistent comparison
-  const sortedA = [...modsA].sort((a, b) => a.modification_id - b.modification_id);
-  const sortedB = [...modsB].sort((a, b) => a.modification_id - b.modification_id);
-  
-  // Compare each modification
-  for (let i = 0; i < sortedA.length; i++) {
-    const a = sortedA[i];
-    const b = sortedB[i];
-    
-    // Compare all properties that define a modification's identity
-    if (
-      a.modification_id !== b.modification_id ||
-      a.modification !== b.modification ||
-      a.category_id !== b.category_id ||
-      a.item_id !== b.item_id
-    ) {
-      return false;
-    }
-  }
-  
-  return true;
+
+  // Sort by a stable key before comparison
+  const sortedA = [...modsA].sort(
+    (a, b) => a.modification_id - b.modification_id
+  );
+  const sortedB = [...modsB].sort(
+    (a, b) => a.modification_id - b.modification_id
+  );
+
+  return sortedA.every((a, index) => {
+    const b = sortedB[index];
+    return (
+      b &&
+      a.modification_id === b.modification_id &&
+      a.modification === b.modification &&
+      a.category_id === b.category_id &&
+      a.item_id === b.item_id
+    );
+  });
 };
 
 export const {

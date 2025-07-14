@@ -1,8 +1,8 @@
 {
   "expo": {
     "name": "ZorgoApplication",
-    "slug": "Zorgo Manager",
-    "scheme": "com.anonymous.zorgoapplication",
+    "slug": "ZorgoApplication",
+    "scheme": "zorgoapplication",
     "version": "1.0.0",
     "newArchEnabled": true,
     "orientation": "landscape",
@@ -32,7 +32,7 @@
           "autoVerify": true,
           "data": [
             {
-              "scheme": "com.anonymous.zorgoapplication"
+              "scheme": "zorgoapplication"
             }
           ],
           "category": ["BROWSABLE", "DEFAULT"]

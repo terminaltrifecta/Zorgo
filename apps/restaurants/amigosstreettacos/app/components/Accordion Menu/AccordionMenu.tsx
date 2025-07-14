@@ -185,13 +185,17 @@ export default function AccordionMenuOrder() {
               </div>
             </div>
 
-            <div className="space-y-1">
+            <div className="space-y-1 max-h-32 overflow-y-auto">
               {menu.modifications
-                .filter(
-                  (modification: ModificationData) =>
-                    modification.category_id === selectedItem?.category_id ||
-                    modification.item_id === selectedItem?.item_id
-                )
+                .filter((modification: ModificationData) => {
+                  const isForItem = modification.item_id === selectedItem?.item_id;
+                  const isForCategory =
+                    modification.modifications_per_category &&
+                    modification.modifications_per_category.some(
+                      (mod_per_cat) => mod_per_cat.category_id === selectedItem?.category_id
+                    );
+                  return isForItem || isForCategory;
+                })
                 .map((modification: ModificationData) => (
                   <div
                     key={modification.modification_id}
@@ -236,14 +240,14 @@ export default function AccordionMenuOrder() {
               className="btn btn-danger w-full"
               onClick={() => handleAddToCart(selectedItem as MenuItemData)}
             >
-              <div className="normal-case">Add</div>
+              <div className="uppercase">Add</div>
             </div>
 
             <div
               className="btn btn-light w-full"
               onClick={() => setOpen(false)}
             >
-              <div className="normal-case">Cancel</div>
+              <div className="uppercase">Cancel</div>
             </div>
           </div>
         </div>

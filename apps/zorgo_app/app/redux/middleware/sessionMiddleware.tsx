@@ -20,8 +20,8 @@ import {
 } from "../slices/orderSlice";
 import {
   fetchMenuItems,
-  fetchModifications,
   fetchCategories,
+  fetchComponents,
 } from "../slices/restaurantSlice";
 
 const sessionRedirectMiddleware =
@@ -31,7 +31,7 @@ const sessionRedirectMiddleware =
     // Handle successful Google login
     if (action.type === "session/loginWithGoogle/fulfilled") {
       console.log("Google login successful, fetching current session");
-      store.dispatch(fetchCurrentSession());
+      store.dispatch(fetchCurrentSession({ source: "init" }));
     }
 
     // Handle session recovery on app start
@@ -58,7 +58,7 @@ const sessionRedirectMiddleware =
             store.dispatch(fetchCurrentOrdersThunk());
             store.dispatch(fetchMenuItems());
             store.dispatch(fetchCategories());
-            store.dispatch(fetchModifications());
+            store.dispatch(fetchComponents());
 
             // Setup subscription with delay (same as manual location selection)
             setTimeout(() => {
@@ -95,46 +95,58 @@ const sessionRedirectMiddleware =
     // Handle successful session fetch
     if (action.type === "session/fetchCurrentSession/fulfilled") {
       const { currentSession } = store.getState().session;
-      if (currentSession?.user?.role === "authenticated") {
-        console.log("Session fetched successfully, setting up user data");
-        store.dispatch(fetchLocations(currentSession.user.id));
-        
-        // Initialize printer interfaces and restore selection
-        store.dispatch(enableInterfacesThunk());
-        store.dispatch(restoreSelectedPrinterThunk());
-        
-        // Try to restore location from secure storage
-        store.dispatch(loadSelectedLocationSecurely()).then((result: any) => {
-          if (result.payload && result.payload !== null) {
-            console.log("Location restored from secure storage, initializing main app content");
-            
-            // Set the location in Redux state
-            store.dispatch(setSelectedLocation(result.payload));
-            
-            // Initialize main app content (same as manual location selection)
-            store.dispatch(setDisplayMainContent(true));
-            
-            // Fetch all required data
-            store.dispatch(fetchPastOrdersThunk());
-            store.dispatch(fetchCurrentOrdersThunk());
-            store.dispatch(fetchMenuItems());
-            store.dispatch(fetchCategories());
-            store.dispatch(fetchModifications());
+      const source = action.payload?.source;
 
-            // Setup subscription with delay (same as manual location selection)
-            setTimeout(() => {
-              console.log("Starting order subscription after restored location setup");
-              store.dispatch(cleanupSubscriptionThunk()).then(() => {
-                store.dispatch(startSupabaseSubscriptionThunk());
-              });
-            }, 500);
-            
-            router.replace("/main/orders");
-          } else {
-            console.log("No location found in secure storage, showing locationSelect");
-            router.replace("/authPages/locationSelect");
-          }
-        });
+      // Skip navigation logic for token refreshes - just update the session
+      if (source === "token_refresh") {
+        console.log("Token refreshed successfully, session updated");
+        return result;
+      }
+
+      // Handle initial login and regular session fetches
+      if (currentSession?.user?.role === "authenticated") {
+        // Only dispatch these if it's not a token refresh
+        if (source !== "token_refresh") {
+          console.log("Session fetched successfully, setting up user data");
+          store.dispatch(fetchLocations(currentSession.user.id));
+          
+          // Initialize printer interfaces and restore selection
+          store.dispatch(enableInterfacesThunk());
+          store.dispatch(restoreSelectedPrinterThunk());
+          
+          // Try to restore location from secure storage
+          store.dispatch(loadSelectedLocationSecurely()).then((result: any) => {
+            if (result.payload && result.payload !== null) {
+              console.log("Location restored from secure storage, initializing main app content");
+              
+              // Set the location in Redux state
+              store.dispatch(setSelectedLocation(result.payload));
+              
+              // Initialize main app content (same as manual location selection)
+              store.dispatch(setDisplayMainContent(true));
+              
+              // Fetch all required data
+              store.dispatch(fetchPastOrdersThunk());
+              store.dispatch(fetchCurrentOrdersThunk());
+              store.dispatch(fetchMenuItems());
+              store.dispatch(fetchCategories());
+              store.dispatch(fetchComponents());
+
+              // Setup subscription with delay (same as manual location selection)
+              setTimeout(() => {
+                console.log("Starting order subscription after restored location setup");
+                store.dispatch(cleanupSubscriptionThunk()).then(() => {
+                  store.dispatch(startSupabaseSubscriptionThunk());
+                });
+              }, 500);
+              
+              router.replace("/main/orders");
+            } else {
+              console.log("No location found in secure storage, showing locationSelect");
+              router.replace("/authPages/locationSelect");
+            }
+          });
+        }
       } else {
         console.log("Invalid session, logging out");
         store.dispatch(logoutUser());
@@ -154,10 +166,14 @@ const sessionRedirectMiddleware =
       store.dispatch(fetchPastOrdersThunk());
       store.dispatch(fetchCurrentOrdersThunk());
       
-      // Fetch menu data
-      store.dispatch(fetchMenuItems());
-      store.dispatch(fetchCategories());
-      store.dispatch(fetchModifications());
+      // Fetch menu data with proper franchise ID
+      const { SelectedLocation } = store.getState().restaurant;
+      const franchiseId = SelectedLocation?.franchise_id;
+      if (franchiseId) {
+        store.dispatch(fetchMenuItems(franchiseId));
+        store.dispatch(fetchCategories(franchiseId));
+        store.dispatch(fetchComponents(franchiseId));
+      }
 
       // Ensure clean subscription setup with slight delay
       setTimeout(() => {
@@ -183,13 +199,20 @@ const sessionRedirectMiddleware =
 
     // Handle session fetch failures
     if (action.type === "session/fetchCurrentSession/rejected") {
-      console.log("Session fetch failed, redirecting to login");
-      
-      // Clean up subscriptions
-      store.dispatch(cleanupSubscriptionThunk());
-      
-      router.replace("/authPages/login");
-      store.dispatch(setDisplayMainContent(false));
+      const source = action.meta?.arg?.source;
+
+      // Only redirect to login if this wasn't a token refresh failure
+      if (source !== "token_refresh") {
+        console.log("Session fetch failed, redirecting to login");
+        
+        // Clean up subscriptions
+        store.dispatch(cleanupSubscriptionThunk());
+        
+        router.replace("/authPages/login");
+        store.dispatch(setDisplayMainContent(false));
+      } else {
+        console.log("Token refresh failed, but keeping current session");
+      }
     }
 
     // Handle printer discovery completion - select first available if none selected

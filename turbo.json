@@ -1,6 +1,14 @@
 {
   "$schema": "https://turbo.build/schema.json",
   "extends": ["//"],
+  "globalEnv": [
+    "SUPABASE_SECRET_KEY",
+    "STRIPE_SECRET_KEY",
+    "WEBHOOK_SECRET",
+    "RESEND_API_KEY",
+    "NEXT_PUBLIC_SUPABASE_URL",
+    "NEXT_PUBLIC_SUPABASE_ANON_KEY"
+  ],
   "globalDependencies": ["**/.env.*local"],
   "tasks": {
     "build": {

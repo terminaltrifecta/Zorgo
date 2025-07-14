@@ -11,6 +11,7 @@ import {
 } from "react-native";
 import { MenuList } from "../components/MenuList";
 import OrderPill from "@/components/ui/thePill";
+import React from "react";
 
 export default function MenuScreen() {
   // Track which tab is active wid da the pill
@@ -31,15 +32,10 @@ export default function MenuScreen() {
             showsVerticalScrollIndicator={false}
           >
             {/* Menu list content */}
-            <MenuList isModifications={activeTab === "modifications"} />
+            <MenuList isModifications={false} />
           </ScrollView>
 
-          {/* Pill Navigation pinned at bottom */}
-          <OrderPill
-            activeTab={activeTab}
-            setActiveTab={setActiveTab}
-            tabs={["items", "modifications"]}
-          />
+          {/* Tab navigation simplified - only items */}
         </View>
       </View>
     </SafeAreaView>

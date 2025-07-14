@@ -6,8 +6,10 @@ import { useSelector } from "react-redux";
 import { RootState } from "../redux/store";
 import NetInfo from "@react-native-community/netinfo";
 import { useAppDispatch } from "../redux/store";
+import { supabase } from "../supabase/supabase";
 
 const menuItems = [
+  { id: "sales", label: "Sales" },
   { id: "orders", label: "Orders" },
   { id: "menu", label: "Menu" },
   { id: "settings", label: "Settings" },
@@ -25,7 +27,7 @@ const Sidebar: React.FC<SidebarProps> = ({
   initialActiveItem = "orders",
 }) => {
   const [activeItem, setActiveItem] = useState<string | null>(
-    initialActiveItem
+    initialActiveItem,
   );
   const [isWifi, setIsWifi] = useState(false);
   const [isServer, setIsServer] = useState(false);
@@ -35,10 +37,10 @@ const Sidebar: React.FC<SidebarProps> = ({
   const firstItemRef = useRef<typeof TouchableOpacity | null>(null);
 
   const hasPrinters = useSelector(
-    (state: RootState) => state.print.selectedPrinter !== null
+    (state: RootState) => state.print.selectedPrinter !== null,
   );
   const allowButtons = useSelector(
-    (state: RootState) => state.session.displayMainContent
+    (state: RootState) => state.session.displayMainContent,
   );
   const subscriptionStatus = useSelector(
     (state: RootState) => state.orders.subscriptionStatus
@@ -49,7 +51,25 @@ const Sidebar: React.FC<SidebarProps> = ({
   const serverResetTimer = useRef<NodeJS.Timeout | null>(null);
 
   const onServerQuintupleTap = () => {
-    router.replace("/main/debug");
+    forceTokenRefresh();
+  };
+
+  const forceTokenRefresh = async () => {
+    try {
+      console.log("🔄 Forcing token refresh...");
+      const { data, error } = await supabase.auth.refreshSession();
+
+      if (error) {
+        console.error("❌ Token refresh failed:", error);
+        return false;
+      }
+
+      console.log("✅ Token refresh successful:", data);
+      return true;
+    } catch (err) {
+      console.error("❌ Token refresh error:", err);
+      return false;
+    }
   };
 
   useEffect(() => {
