@@ -1,0 +1,28 @@
+# Railway config for Zorgo Vector Worker
+# Background processing for ML vector updates and recommendation caching
+
+[build]
+builder = "NIXPACKS"
+
+[deploy]
+startCommand = "python main.py"
+restartPolicyType = "NEVER"  # Worker runs once then exits
+
+# Run nightly at 2 AM UTC
+cronSchedule = "0 2 * * *"
+
+# Resource limits for background processing
+[deploy.resources]
+memoryLimit = 1024
+cpuLimit = 1.0
+
+# Environment variables for vector processing
+[env]
+BATCH_SIZE = "50"
+RECOMMENDATION_COUNT = "6"
+PYTHON_VERSION = "3.13.5"
+
+# Required environment variables to be set in Railway dashboard:
+# DATABASE_URL - PostgreSQL connection string (same as ML API)
+# UPSTASH_REDIS_REST_URL - Redis REST URL (same as ML API)
+# UPSTASH_REDIS_REST_TOKEN - Redis auth token (same as ML API)
