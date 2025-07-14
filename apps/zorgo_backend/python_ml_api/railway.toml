@@ -1,5 +1,6 @@
 # Railway config for Zorgo Kiosk ML API
 # Streamlined API with 5 essential phone-based endpoints
+# Optimized for < 2GB image size
 
 [build]
 builder = "NIXPACKS"
