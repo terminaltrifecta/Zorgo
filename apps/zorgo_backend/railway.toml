@@ -2,11 +2,11 @@
 
 [[services]]
 name          = "zorgo-ml-api"
-rootDirectory = "apps/python_ml_api"            # build context
+rootDirectory = "python_ml_api"            # build context relative to zorgo_backend
 
   [services.build]
   builder    = "DOCKERFILE"                     # use the Dockerfile we already have
-  dockerfile = "apps/python_ml_api/Dockerfile"
+  dockerfile = "python_ml_api/Dockerfile"
 
   [services.deploy]
   startCommand       = "uvicorn app.main:app --host 0.0.0.0 --port $PORT"
@@ -17,7 +17,7 @@ rootDirectory = "apps/python_ml_api"            # build context
 
 [[services]]
 name          = "vector-worker"
-rootDirectory = "apps/vector_worker"
+rootDirectory = "vector_worker"
 
   [services.build]
   # vector worker is plain Python; nixpacks is fine

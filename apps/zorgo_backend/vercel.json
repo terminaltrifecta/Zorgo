@@ -9,7 +9,7 @@
   "routes": [
     {
       "src": "/email",
-      "dest": "/api/services/email.ts"
+      "dest": "/api/services/send-receipt.ts"
     },
     {
       "src": "/send-receipt",
@@ -22,6 +22,17 @@
     {
       "src": "^/$",
       "dest": "/api/index.ts"
+    }
+  ],
+  "functions": {
+    "api/**/*.ts": {
+      "maxDuration": 30
+    }
+  },
+  "rewrites": [
+    {
+      "source": "/api/(.*)",
+      "destination": "/api/$1"
     }
   ]
 }
