@@ -12,28 +12,45 @@ from fastapi import APIRouter, HTTPException, Body
 from pydantic import BaseModel, Field
 import logging
 import json
-from upstash_redis import Redis
 
-from ml.user_lookup_service import user_lookup
-from ml.unified_dual_ml_system import unified_ml_api
-
+# Configure logging
+logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
 router = APIRouter()
 
 # --- Redis Configuration ---
+redis_client = None
 UPSTASH_URL = os.getenv("UPSTASH_REDIS_REST_URL")
 UPSTASH_TOKEN = os.getenv("UPSTASH_REDIS_REST_TOKEN")
-redis_client = None
+
 if UPSTASH_URL and UPSTASH_TOKEN:
     try:
+        from upstash_redis import Redis
         redis_client = Redis(url=UPSTASH_URL, token=UPSTASH_TOKEN)
         redis_client.ping()
-        logger.info("Successfully connected to Upstash Redis for phone router.")
+        logger.info("✅ Successfully connected to Upstash Redis for phone router.")
     except Exception as e:
-        logger.warning(f"Could not connect to Redis: {e}. Recommendation cache will be disabled.")
+        logger.warning(f"⚠️  Could not connect to Redis: {e}. Recommendation cache will be disabled.")
+        redis_client = None
 else:
-    logger.warning("Redis environment variables not set. Cache is disabled.")
+    logger.warning("⚠️  Redis environment variables not set. Cache is disabled.")
+
+# --- ML System Imports (with error handling) ---
+user_lookup = None
+unified_ml_api = None
+
+try:
+    from ml.user_lookup_service import user_lookup
+    logger.info("✅ User lookup service imported successfully")
+except Exception as e:
+    logger.warning(f"⚠️  User lookup service failed to import: {e}")
+
+try:
+    from ml.unified_dual_ml_system import unified_ml_api
+    logger.info("✅ Unified ML API imported successfully")
+except Exception as e:
+    logger.warning(f"⚠️  Unified ML API failed to import: {e}")
 
 # ---------------------------------------------------------------------------
 # Pydantic models
@@ -78,6 +95,8 @@ class TinderSwipeRequest(BaseModel):
 async def get_customer_id_from_phone(phone_number: str) -> int:
     """Return customer_id for a phone number, creating the user if needed."""
     try:
+        if not user_lookup:
+            raise HTTPException(500, "User lookup service not available")
         info = await user_lookup.get_or_create_user(phone_number)
         customer_id = info.get("customer_id")
         if not customer_id:
@@ -95,6 +114,8 @@ async def record_feedback(req: PhoneFeedbackRequest):
     customer_id = await get_customer_id_from_phone(req.phone_number)
     ctx = req.context.dict() if req.context else {}
     try:
+        if not unified_ml_api:
+            raise HTTPException(500, "Unified ML API not available")
         result = await unified_ml_api.record_feedback(
             user_identifier=customer_id,
             item_id=req.item_id,
@@ -112,6 +133,8 @@ async def get_recommendations(req: PhoneRecommendationRequest):
     customer_id = await get_customer_id_from_phone(req.phone_number)
     ctx = req.context.dict() if req.context else None
     try:
+        if not unified_ml_api:
+            raise HTTPException(500, "Unified ML API not available")
         result = await unified_ml_api.get_recommendations(
             user_identifier=customer_id,
             context=ctx,
@@ -130,6 +153,8 @@ async def get_recommendations(req: PhoneRecommendationRequest):
 async def get_or_create_user(payload: PhoneNumberRequest):
     """Returns customer details for the phone number, creating user + default vector if needed."""
     try:
+        if not user_lookup:
+            raise HTTPException(500, "User lookup service not available")
         details = await user_lookup.get_or_create_user(payload.phone_number)
         return details
     except Exception as e:
@@ -147,6 +172,8 @@ async def process_tinder_swipe(req: TinderSwipeRequest):
     """
     try:
         # Get or create user to get customer_id
+        if not user_lookup:
+            raise HTTPException(500, "User lookup service not available")
         user_details = await user_lookup.get_or_create_user(req.phone_number)
         customer_id = user_details["customer_id"]
         
@@ -282,6 +309,8 @@ async def get_cached_recommendations(req: PhoneRecommendationRequest):
         customer_id = await get_customer_id_from_phone(req.phone_number)
         ctx = req.context.dict() if req.context else None
         
+        if not unified_ml_api:
+            raise HTTPException(500, "Unified ML API not available")
         result = await unified_ml_api.get_recommendations(
             user_identifier=customer_id,
             context=ctx,
@@ -335,6 +364,8 @@ async def get_recommended_items(req: PhoneRecommendationRequest):
                     # Try ML only if Redis is working (safer environment)
                     try:
                         import asyncio
+                        if not unified_ml_api:
+                            raise HTTPException(500, "Unified ML API not available")
                         result = await asyncio.wait_for(
                             unified_ml_api.get_recommendations(
                                 user_identifier=customer_id,
@@ -477,6 +508,8 @@ async def initialize_user(req: PhoneNumberRequest):
     This is called when a user first enters their phone number in the kiosk.
     """
     try:
+        if not user_lookup:
+            raise HTTPException(500, "User lookup service not available")
         # Get or create user
         user_details = await user_lookup.get_or_create_user(req.phone_number)
         if not user_details:

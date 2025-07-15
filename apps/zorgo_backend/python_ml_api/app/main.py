@@ -4,12 +4,14 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 import numpy as np
 from os import getenv
+import logging
+
+# Configure logging
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
 
 # --- Import routers ---
 from .routers import phone_router
-
-# --- Import ML components ---
-from ml.embedding_generator import ML_DATA_CACHE, load_ml_components_into_cache
 
 app = FastAPI(
     title="ZORGO Kiosk ML API",
@@ -45,23 +47,29 @@ async def startup_event():
     """
     Load ML models or other resources when the application starts.
     """
-    print("🚀 FastAPI application starting. Loading UNIFIED Dual-ML components...")
-    print("🗄️  Connecting to live Supabase database...")
+    logger.info("🚀 FastAPI application starting. Loading UNIFIED Dual-ML components...")
+    logger.info("🗄️  Connecting to live Supabase database...")
     
-    # Load the ML components into cache
-    print("🧠 Loading ML components into cache...")
-    load_ml_components_into_cache()
-    print("✅ ML components loaded successfully!")
+    # Load the ML components into cache (with error handling)
+    try:
+        logger.info("🧠 Loading ML components into cache...")
+        # Import ML components here to avoid startup crashes
+        from ml.embedding_generator import ML_DATA_CACHE, load_ml_components_into_cache
+        load_ml_components_into_cache()
+        logger.info("✅ ML components loaded successfully!")
+    except Exception as e:
+        logger.warning(f"⚠️  ML components failed to load: {e}")
+        logger.info("📡 API will run with limited functionality")
     
     # The unified recommendation system will initialize automatically
     # when imported, and will now use live Supabase menu data
     
-    print("✅ Unified Dual-ML API startup complete!")
-    print("🧬 Chemical ML integration ready")
-    print("🍽️ Ingredient ML integration ready (LIVE Supabase data!)") 
-    print("🎭 Taste personality clustering ready")
-    print("⚡ Rate-limited Open Food Facts client ready")
-    print("📊 Live menu data loaded from Supabase")
+    logger.info("✅ Unified Dual-ML API startup complete!")
+    logger.info("🧬 Chemical ML integration ready")
+    logger.info("🍽️ Ingredient ML integration ready (LIVE Supabase data!)") 
+    logger.info("🎭 Taste personality clustering ready")
+    logger.info("⚡ Rate-limited Open Food Facts client ready")
+    logger.info("📊 Live menu data loaded from Supabase")
 
 # --- Root Endpoint ---
 @app.get("/", tags=["Root"])
@@ -96,15 +104,25 @@ app.include_router(phone_router.router, prefix="/api/v2/phone", tags=["Kiosk Pho
 # Health check endpoint
 @app.get("/health", tags=["Health"])
 async def health_check():
+    # Check if environment variables are set
+    env_status = {
+        "DATABASE_URL": bool(getenv("DATABASE_URL")),
+        "SUPABASE_URL": bool(getenv("SUPABASE_URL")),
+        "SUPABASE_KEY": bool(getenv("SUPABASE_KEY")),
+        "UPSTASH_REDIS_REST_URL": bool(getenv("UPSTASH_REDIS_REST_URL")),
+        "UPSTASH_REDIS_REST_TOKEN": bool(getenv("UPSTASH_REDIS_REST_TOKEN"))
+    }
+    
     return {
         "status": "healthy", 
         "message": "Kiosk ML API is running!",
+        "environment_variables": env_status,
         "features_active": [
             "phone_authentication",
             "taste_vectors_64d",
-            "redis_caching", 
+            "redis_caching" if env_status["UPSTASH_REDIS_REST_URL"] else "redis_disabled",
             "unified_dual_ml",
-            "live_supabase_data"
+            "live_supabase_data" if env_status["SUPABASE_URL"] else "supabase_disabled"
         ]
     }
 

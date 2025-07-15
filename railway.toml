@@ -1,0 +1,45 @@
+# Railway configuration for Zorgo Kiosk ML System
+# Multi-service deployment configuration
+
+[[services]]
+name = "python_ml_api"
+rootDirectory = "apps/zorgo_backend/python_ml_api"
+
+[services.build]
+builder = "NIXPACKS"
+
+[services.deploy]
+startCommand = "uvicorn app.main:app --host 0.0.0.0 --port $PORT"
+healthcheckPath = "/health"
+healthcheckTimeout = 300
+restartPolicyType = "ON_FAILURE"
+restartPolicyMaxRetries = 3
+
+[services.deploy.resources]
+memoryLimit = 512
+cpuLimit = 0.5
+
+[services.variables]
+PORT = "8000"
+PYTHON_VERSION = "3.13.5"
+
+[[services]]
+name = "vector_worker"
+rootDirectory = "apps/zorgo_backend/vector_worker"
+
+[services.build]
+builder = "NIXPACKS"
+
+[services.deploy]
+startCommand = "python main.py"
+restartPolicyType = "NEVER"
+cronSchedule = "0 2 * * *"
+
+[services.deploy.resources]
+memoryLimit = 1024
+cpuLimit = 1.0
+
+[services.variables]
+BATCH_SIZE = "50"
+RECOMMENDATION_COUNT = "6"
+PYTHON_VERSION = "3.13.5" 
