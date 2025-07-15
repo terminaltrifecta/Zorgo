@@ -27,4 +27,4 @@ PYTHON_VERSION = "3.13.5"
 # SUPABASE_URL - Supabase project URL
 # SUPABASE_KEY - Supabase anon key
 # UPSTASH_REDIS_REST_URL - Redis REST URL
-# UPSTASH_REDIS_REST_TOKEN - Redis auth token
+# UPSTASH_REDIS_REST_TOKEN - Redis auth token 
