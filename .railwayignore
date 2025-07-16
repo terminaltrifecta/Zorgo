@@ -4,6 +4,11 @@
 # Exclude everything by default
 *
 
+# Specifically exclude problematic UTF-16 files
+apps/restaurants/
+apps/restaurants/**
+apps/restaurants/amigosstreettacos/database.types.ts
+
 # Then include only what Railway needs
 !railway.toml
 !.railwayignore
