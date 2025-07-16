@@ -13,7 +13,10 @@
     "moduleResolution": "node",
     "noImplicitAny": false
   },
-  "include": ["index.ts"],
+  "include": [
+    "index.ts",
+    "database.types.ts"
+  ],
   "exclude": [
     "node_modules",
     "dist",

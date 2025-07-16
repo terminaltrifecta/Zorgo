@@ -14,7 +14,8 @@
     "noImplicitAny": false
   },
   "include": [
-    "index.ts"
+    "index.ts",
+    "database.types.ts"
   ],
   "exclude": [
     "node_modules",

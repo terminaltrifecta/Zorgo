@@ -2,6 +2,7 @@ import express from 'express';
 import cors from 'cors';
 import Stripe from 'stripe';
 import { createClient } from '@supabase/supabase-js';
+import { Database } from './database.types';
 
 const app = express();
 const PORT = parseInt(process.env.PORT || '3000', 10);
@@ -11,7 +12,7 @@ app.use(cors());
 app.use(express.json());
 
 // Supabase client
-const supabase = createClient(
+const supabase = createClient<Database>(
   process.env.SUPABASE_URL!,
   process.env.SUPABASE_KEY!
 );
