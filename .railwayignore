@@ -1,0 +1,22 @@
+# Exclude entire restaurant apps from Railway builds
+apps/restaurants/
+
+# Exclude other apps that aren't needed for Railway services
+apps/web/
+apps/docs/
+apps/zorgo_site/
+apps/zorgo_app/
+apps/zorgo_kiosk/
+
+# Include only the backend services we need
+!apps/zorgo_backend/railway_services/
+!apps/zorgo_backend/python_ml_api/
+!apps/zorgo_backend/vector_worker/
+!apps/voice_ordering_service/
+
+# Exclude node_modules except in service directories
+node_modules/
+!apps/zorgo_backend/railway_services/*/node_modules/
+!apps/zorgo_backend/python_ml_api/node_modules/
+!apps/zorgo_backend/vector_worker/node_modules/
+!apps/voice_ordering_service/node_modules/
