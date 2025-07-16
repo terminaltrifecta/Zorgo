@@ -25,13 +25,11 @@ export interface PromotionData {
   customer_id?: number; // Nullable: If set, applies only to this customer
 }
 
-//Interface for promotions
 export interface PromotionTypes {
   id: number; // Unique identifier for the promotion
   promotion_type_id: "percentage" | "fixed"; // Type of discount
 }
 
-//interface for each item in the cart
 export interface OrderedItemData {
   item_name: string;
   item_id: number;
@@ -41,7 +39,6 @@ export interface OrderedItemData {
   comments: string;
 }
 
-//interface for each modification in the cart
 export interface ModificationData {
   modification_id: number;
   modification: string;
@@ -51,25 +48,21 @@ export interface ModificationData {
   item_id: number;
 }
 
-//interface for items table in supabase
 export interface MenuItemData {
+  base_item_id: number;
   item_id: number;
-  franchise_id: number;
   name: string;
   price: number;
-  ingredients: any; // or a more specific type if known
   status_id: number;
-  category_id: number;
+  category_id: number; // get this from corresponding base item that references the category_id FK
 }
 
-//interface for the categories table in supabase
 export interface CategoryData {
   category_id: number;
   name: string;
   location_id: number;
 }
 
-//interface for the entire order data
 export interface PostData {
   customer_first_name: string;
   customer_last_name: string;
@@ -111,26 +104,9 @@ export interface LocationHoursData {
   sunday_close: string | null;
 }
 
+// from transition schema
 export interface LocationData {
-  force_close: boolean;
-  franchise_id: number;
-  friday_close: string | null;
-  friday_open: string | null;
-  location: unknown;
-  location_id: number;
-  location_name: string | null;
-  monday_close: string | null;
-  monday_open: string | null;
-  saturday_close: string | null;
-  saturday_open: string | null;
-  schedule: any;
-  sunday_close: string | null;
-  sunday_open: string | null;
-  thursday_close: string | null;
-  thursday_open: string | null;
-  tuesday_close: string | null;
-  tuesday_open: string | null;
-  user_id: string | null;
-  wednesday_close: string | null;
-  wednesday_open: string | null;
+location_id: number;
+name: string;
+force_close: boolean;
 }

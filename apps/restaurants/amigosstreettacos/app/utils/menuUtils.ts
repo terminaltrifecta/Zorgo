@@ -25,11 +25,12 @@ import { setLocations, LocationState } from "@/slices/locationSlice";
 
 export async function initializeMenu(dispatch: Dispatch) {
   try {
-    const { data, error } = await supabase.from("_category_item").select("*");
-    //.eq("franchise_id", process.env.NEXT_PUBLIC_FRANCHISE_ID!);
+    const { data, error } = await supabase.from("categories").select("*");
     if (error) {
+      console.log(error)
       throw new Error("Failed to fetch menu categories");
     } else {
+      console.log(data)
       dispatch(setCategories(data));
     }
   } catch (err) {
@@ -40,43 +41,39 @@ export async function initializeMenu(dispatch: Dispatch) {
   // Fetches menu items
   try {
     const { data, error } = await supabase
-      .from("menu_items")
-      .select("*")
+      .from("base_items")
+      .select("base_item_id, name, category_id, items!inner(item_id, price, status_id)")
       .eq("franchise_id", process.env.NEXT_PUBLIC_FRANCHISE_ID!);
+
     if (error || !data) {
-      throw new Error("Failed to fetch menu items");
+      console.log(error)
+      throw new Error("Failed to fetch menu items", error);
     } else {
-      dispatch(setMenuItems(data));
+      const menuItems = data.flatMap(baseItem => 
+        baseItem.items.map(item => ({
+          category_id: baseItem.category_id,
+          base_item_id: baseItem.base_item_id,
+          item_id: item.item_id,
+          name: baseItem.name,
+          price: item.price,
+          status_id: item.status_id
+        
+        }))
+      );
+      dispatch(setMenuItems(menuItems));
     }
   } catch (err) {
     console.error(err);
     throw new Error("Failed to fetch menu items");
   }
 
-  // Fetches modifications
-  try {
-    const { data, error } = await supabase
-      .from("menu_modifications")
-      .select("*, modifications_per_category(category_id)")
-      .eq("franchise_id", process.env.NEXT_PUBLIC_FRANCHISE_ID!);
-
-    if (error || !data) {
-      throw new Error("Failed to fetch modifications");
-    }
-
-    dispatch(setModifications(data));
-  } catch (err) {
-    console.error(err);
-    throw new Error("Failed to fetch modifications");
-  }
-  
 
 
 
   // Fetches locations
   try {
     const { data, error } = await supabase
-      .from("store_locations")
+      .from("locations")
       .select("*")
       .eq("franchise_id", process.env.NEXT_PUBLIC_FRANCHISE_ID!);
     if (error || !data) {
@@ -92,8 +89,8 @@ export async function initializeMenu(dispatch: Dispatch) {
 
   // Fetches popular items
 
-  
-  try {
+  /*
+   try {
     const { data, error } = await supabase
       .from("metrics_popularity")
       .select(
@@ -123,9 +120,11 @@ export async function initializeMenu(dispatch: Dispatch) {
     console.error(err);
     throw new Error("Failed to fetch popular items");
   }
+  */
+ 
 }
 
-
+/*
 export async function initializeHours(
   dispatch: Dispatch,
   locations: LocationData[],
@@ -135,7 +134,7 @@ export async function initializeHours(
   if (!location) {
     throw new Error("Location not found in Redux store");
   } else {
-    // Extract hours from location object
+    // todo: add hours to transition schema
     const hoursData: LocationHoursData = {
       monday_open: location.monday_open,
       monday_close: location.monday_close,
@@ -155,6 +154,8 @@ export async function initializeHours(
     dispatch(setHours(hoursData));
   }
 }
+
+*/
 
 export async function calculateCartPrice(
   cart: OrderedItemData[],
