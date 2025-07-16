@@ -7,7 +7,7 @@ import Animated, {
   withSpring,
   withTiming,
 } from "react-native-reanimated";
-import { formatPhoneNumber } from "../utils/phone";
+import { formatPhoneNumber } from "../lib/utils/formatters";
 
 const { width: screenWidth } = Dimensions.get("window");
 

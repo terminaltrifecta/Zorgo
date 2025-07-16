@@ -8,7 +8,10 @@
       "Bash(rg:*)",
       "Bash(rm:*)",
       "Bash(mv:*)",
-      "Bash(mkdir:*)"
+      "Bash(mkdir:*)",
+      "mcp__ide__getDiagnostics",
+      "Bash(npx tsc:*)",
+      "Bash(pnpm add:*)"
     ],
     "deny": []
   }

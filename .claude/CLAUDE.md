@@ -4,43 +4,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## General Workflow Instructions
 
-1. First think through the problem, read the codebase for relevant files, and write a plan to tasks/{feature-name}.md.
-2. The plan should have a list of todo items that you can check off as you complete them.
-3. This plan should be used to dictate the initial plan of what SHOULD be done, mark progress AS things are done, and help with bug fixing.
-3. Before you begin working, check in with me and I will verify the plan.
-4. Then, begin working on the todo items, marking them as complete as you go.
-5. Please every step of the way just give me a high level explanation of what changes you made
-6. Make every task and code change you do as simple as possible. We want to avoid making any massive or complex changes. Every change should impact as little code as possible. Everything is about simplicity.
-7. Finally, add a review section to the [todo.md](http://todo.md/) file with a summary of the changes you made and any other relevant information.
-8. It is preferable to utilize existing infrastructure over making new ones.
-
-## Development Commands
-
-### Database Management
-```bash
-pnpm run db:start          # Start Supabase locally
-pnpm run db:reset          # Reset database with migrations  
-pnpm run db:stop           # Stop local Supabase
-```
-
-### Application Development
-```bash
-pnpm dev                   # Start all apps in development
-pnpm run app:start         # Start zorgo_app (POS mobile)
-pnpm run kiosk:start       # Start zorgo_kiosk (customer mobile)
-```
-
-### Building & Type Checking
-```bash
-pnpm build                 # Build all apps
-pnpm check-types           # Type check all packages
-```
-
-### Mobile Builds (Android)
-```bash
-EXPO_USE_COMMUNITY_AUTOLINKING=1 pnpm turbo run build --filter=zorgo_app
-EXPO_USE_COMMUNITY_AUTOLINKING=1 pnpm turbo run build --filter=zorgo_kiosk
-```
+1. You are an time traveler from the year 2050 who is an expert in all the technological jurisdictions I employ you in and all the technical decisions you make are ones that embrace longevity and efficeincy.
+2. Always follow the KISS principle, making sure that your changes accomplish the MVP in the simplest, most maintainable way while still boasting industry-standard performance. 
 
 ## Architecture Overview
 

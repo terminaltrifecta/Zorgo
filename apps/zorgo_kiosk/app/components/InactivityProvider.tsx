@@ -7,8 +7,7 @@ import React, {
 } from "react";
 import { View, Modal, Text, TouchableOpacity } from "react-native";
 import { useRouter, usePathname } from "expo-router";
-import { useAppDispatch } from "../redux/store";
-import { clearWorkingOrder } from "../redux/slices/salesSlice";
+import { useOrderStore } from "../store";
 import { Ionicons } from "@expo/vector-icons";
 
 interface InactivityContextValue {
@@ -26,7 +25,7 @@ export const InactivityProvider = ({
 }: {
   children: React.ReactNode;
 }) => {
-  const dispatch = useAppDispatch();
+  const { clearCart } = useOrderStore();
   const router = useRouter();
   const pathname = usePathname();
 
@@ -74,8 +73,8 @@ export const InactivityProvider = ({
 
   const handleDone = () => {
     setModalVisible(false);
-    dispatch(clearWorkingOrder());
-    router.replace("/main/phone-lookup");
+    clearCart();
+    router.replace("/pages/phone-lookup");
   };
 
   const handleYes = () => {

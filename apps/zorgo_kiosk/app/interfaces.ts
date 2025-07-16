@@ -53,8 +53,8 @@ export interface CategoryData {
  */
 export interface CustomerData {
   customer_id?: number;
-  first_name?: string;
-  last_name?: string;
+  first_name: string;
+  last_name: string;
   phone_number: string; // Always required as primary key.
   email?: string;
   points?: number;

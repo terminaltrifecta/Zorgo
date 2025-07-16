@@ -1,14 +1,12 @@
 import React from "react";
 import { View, ActivityIndicator, Text } from "react-native";
-import { useAppSelector } from "./redux/store";
-import LoginPage from "./authPages/LoginPage";
+import { useAppStore } from "./store";
+import LoginPage from "./pages/loginPage";
 import { Redirect } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 const RootIndexPage = () => {
-  const { loginStatus, displayMainContent, franchiseId } = useAppSelector(
-    (state) => state.session
-  );
+  const { loginStatus, displayMainContent, franchiseId } = useAppStore();
 
   if (loginStatus === "pending") {
     return (
@@ -24,10 +22,10 @@ const RootIndexPage = () => {
   if (loginStatus === "logged_in" && displayMainContent) {
     if (franchiseId) {
       // Kiosk is set up with a location - go to phone lookup for customers
-      return <Redirect href="/main/phone-lookup" />;
+      return <Redirect href="/pages/phone-lookup" />;
     } else {
       // Logged in but no location selected - go to location setup
-      return <Redirect href="/authPages/locationSelect" />;
+      return <Redirect href="/pages/locationSelect" />;
     }
   }
 
