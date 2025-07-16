@@ -1,0 +1,17 @@
+# Service-specific Railway ignore file
+# Exclude problematic UTF-16 files
+
+# Exclude restaurants directory with UTF-16 files
+../../../restaurants/
+../../../restaurants/**
+../../../restaurants/amigosstreettacos/database.types.ts
+../../../../apps/restaurants/
+../../../../apps/restaurants/**
+../../../../apps/restaurants/amigosstreettacos/database.types.ts
+
+# Standard exclusions
+node_modules/
+dist/
+*.log
+.env
+.env.local 

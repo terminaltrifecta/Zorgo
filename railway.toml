@@ -138,6 +138,7 @@ rootDirectory = "apps/zorgo_backend/railway_services/webhook"
 
 [services.build]
 builder = "NIXPACKS"
+buildContext = "apps/zorgo_backend/railway_services/webhook"
 
 [services.deploy]
 startCommand = "npm start"
@@ -160,6 +161,7 @@ rootDirectory = "apps/zorgo_backend/railway_services/create-payment-intent"
 
 [services.build]
 builder = "NIXPACKS"
+buildContext = "apps/zorgo_backend/railway_services/create-payment-intent"
 
 [services.deploy]
 startCommand = "npm start"
