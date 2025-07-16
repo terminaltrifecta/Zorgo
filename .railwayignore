@@ -1,22 +1,29 @@
-# Exclude entire restaurant apps from Railway builds
-apps/restaurants/
+# Railway should ONLY build the specific service directories
+# This prevents scanning of problematic UTF-16 files in other parts of the repo
 
-# Exclude other apps that aren't needed for Railway services
-apps/web/
-apps/docs/
-apps/zorgo_site/
-apps/zorgo_app/
-apps/zorgo_kiosk/
+# Exclude everything by default
+*
 
-# Include only the backend services we need
+# Then include only what Railway needs
+!railway.toml
+!.railwayignore
+
+# Include only Railway service directories
 !apps/zorgo_backend/railway_services/
-!apps/zorgo_backend/python_ml_api/
-!apps/zorgo_backend/vector_worker/
-!apps/voice_ordering_service/
+!apps/zorgo_backend/railway_services/**
 
-# Exclude node_modules except in service directories
-node_modules/
-!apps/zorgo_backend/railway_services/*/node_modules/
-!apps/zorgo_backend/python_ml_api/node_modules/
-!apps/zorgo_backend/vector_worker/node_modules/
-!apps/voice_ordering_service/node_modules/
+# Include Python ML API
+!apps/zorgo_backend/python_ml_api/
+!apps/zorgo_backend/python_ml_api/**
+
+# Include Vector Worker
+!apps/zorgo_backend/vector_worker/
+!apps/zorgo_backend/vector_worker/**
+
+# Include Voice Ordering Service
+!apps/voice_ordering_service/
+!apps/voice_ordering_service/**
+
+# Include necessary config files
+!package.json
+!turbo.json
