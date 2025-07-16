@@ -236,7 +236,7 @@ app.get('/health', (req, res) => {
 });
 
 // Send receipt endpoint - keeping identical logic to original
-app.post('/', async (req, res) => {
+app.post('/', async (req: any, res: any) => {
   try {
     const { order_id } = req.body;
 

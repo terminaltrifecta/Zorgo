@@ -158,7 +158,7 @@ app.get('/health', (req, res) => {
 });
 
 // Webhook handler - keeping identical logic to original
-app.post('/webhook', async (req, res) => {
+app.post('/webhook', async (req: any, res: any) => {
   res.setHeader("Access-Control-Allow-Origin", "*");
   res.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");
   res.setHeader(

@@ -230,7 +230,7 @@ app.get('/health', (req, res) => {
 });
 
 // Simulate payment success endpoint - keeping identical logic to original
-app.post('/', async (req, res) => {
+app.post('/', async (req: any, res: any) => {
   // Development CORS (current)
   res.setHeader("Access-Control-Allow-Origin", "*");
   res.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");

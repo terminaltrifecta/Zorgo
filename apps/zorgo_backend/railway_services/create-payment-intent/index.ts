@@ -171,7 +171,8 @@ async function calculateCartPrice(
         throw new Error(`Price not found for item ID: ${item.item_id}`);
       }
       // Convert dollars to cents and multiply by quantity
-      amount += item.quantity * (price || 0) * 100;
+      const priceValue = typeof price === 'number' ? price : 0;
+      amount += item.quantity * priceValue * 100;
 
       // Add the modifications (assumed to be in cents)
       for (const mod of item.modifications) {
@@ -371,7 +372,7 @@ app.get('/health', (req, res) => {
 });
 
 // Create payment intent endpoint - keeping identical logic to original
-app.post('/', async (req, res) => {
+app.post('/', async (req: any, res: any) => {
   // Development CORS (current) - identical to original
   res.setHeader("Access-Control-Allow-Origin", "*");
   res.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");
