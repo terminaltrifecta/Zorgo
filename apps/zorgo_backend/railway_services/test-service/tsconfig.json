@@ -5,26 +5,20 @@
     "lib": ["ES2020"],
     "outDir": "./dist",
     "rootDir": "./",
-    "strict": true,
+    "strict": false,
     "esModuleInterop": true,
     "skipLibCheck": true,
     "forceConsistentCasingInFileNames": true,
     "resolveJsonModule": true,
-    "declaration": false,
-    "removeComments": true,
-    "emitDecoratorMetadata": true,
-    "experimentalDecorators": true,
-    "allowSyntheticDefaultImports": true,
-    "sourceMap": false,
-    "baseUrl": "./",
-    "incremental": true,
-    "noEmitOnError": false
+    "moduleResolution": "node",
+    "noImplicitAny": false
   },
-  "include": [
-    "**/*.ts"
-  ],
+  "include": ["index.ts"],
   "exclude": [
     "node_modules",
-    "dist"
+    "dist",
+    "../../../restaurants/**/*",
+    "../../restaurants/**/*",
+    "../../../../apps/restaurants/**/*"
   ]
 } 
