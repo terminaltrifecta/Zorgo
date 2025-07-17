@@ -1,18 +1,11 @@
 import express from 'express';
-import cors from 'cors';
 import Stripe from 'stripe';
 import { createClient } from '@supabase/supabase-js';
-import { Database } from './database.types';
 
-const app = express();
-const PORT = parseInt(process.env.PORT || '3000', 10);
-
-// Middleware
-app.use(cors());
-app.use(express.json());
+const router = express.Router();
 
 // Supabase client
-const supabase = createClient<Database>(
+const supabase = createClient(
   process.env.SUPABASE_URL!,
   process.env.SUPABASE_KEY!
 );
@@ -48,7 +41,7 @@ interface PromotionData {
   end_date: string;
 }
 
-// Utility functions - keeping identical to original Vercel version
+// Utility functions
 async function validatePromoCode(
   supabase: any,
   promoCode: string,
@@ -80,7 +73,6 @@ async function validatePromoCode(
     };
   }
 
-  // Type assertion to ensure we have the correct shape
   const promotion = promo as PromotionData;
 
   if (promotion.location_id && promotion.location_id !== locationId) {
@@ -112,9 +104,9 @@ async function calculateCartPrice(
   franchiseId: number,
   promoCode?: string
 ): Promise<number> {
-  let amount = 0; // Base amount in cents
+  let amount = 0;
   try {
-    // 1. Fetch item prices
+    // Fetch item prices
     const itemIds = cart.map((item) => item.item_id);
     const { data: itemsData, error: itemsError } = await supabase
       .from("items")
@@ -122,20 +114,17 @@ async function calculateCartPrice(
       .in("item_id", itemIds);
 
     if (itemsError) {
-      throw new Error(
-        `Supabase error fetching item prices: ${itemsError.message}`
-      );
+      throw new Error(`Supabase error fetching item prices: ${itemsError.message}`);
     }
     if (!itemsData || itemsData.length === 0) {
       throw new Error("No items found for the given item IDs");
     }
 
-    // Create a lookup for item prices (assumed to be in dollars)
     const itemPriceMap = new Map(
       itemsData.map((item: any) => [item.item_id, item.price])
     );
 
-    // 2. Fetch modification prices
+    // Fetch modification prices
     let modificationPriceMap = new Map<number, number>();
     const modificationIds = cart
       .flatMap((item) => item.modifications || [])
@@ -149,48 +138,39 @@ async function calculateCartPrice(
           .in("modification_id", modificationIds);
 
       if (modificationsError) {
-        throw new Error(
-          `Supabase error fetching modification prices: ${modificationsError.message}`
-        );
+        throw new Error(`Supabase error fetching modification prices: ${modificationsError.message}`);
       }
       if (!modificationsData || modificationsData.length === 0) {
-        throw new Error(
-          "No modifications found for the given modification IDs"
-        );
+        throw new Error("No modifications found for the given modification IDs");
       }
 
-      // Create a lookup for modification prices (assumed to already be in cents)
       modificationPriceMap = new Map(
         modificationsData.map((mod: any) => [mod.modification_id, mod.price])
       );
     }
 
-    // 3. Calculate the base amount (subtotal) in cents
+    // Calculate the base amount (subtotal) in cents
     for (const item of cart) {
       const price = itemPriceMap.get(item.item_id);
       if (price === undefined) {
         throw new Error(`Price not found for item ID: ${item.item_id}`);
       }
-      // Convert dollars to cents and multiply by quantity
       const priceValue = typeof price === 'number' ? price : 0;
       amount += item.quantity * priceValue * 100;
 
-      // Add the modifications (assumed to be in cents)
+      // Add the modifications
       for (const mod of item.modifications) {
         const modPrice = modificationPriceMap.get(mod.modification_id);
         if (modPrice === undefined) {
-          throw new Error(
-            `Price not found for modification ID: ${mod.modification_id}`
-          );
+          throw new Error(`Price not found for modification ID: ${mod.modification_id}`);
         }
         amount += modPrice * item.quantity;
       }
     }
 
-    // 4. Apply promotion if promoCode is provided
+    // Apply promotion if promoCode is provided
     let discount = 0;
     if (promoCode) {
-      // Fetch the promotion record from the promotions table
       const { valid, promotion, message } = await validatePromoCode(
         supabase,
         promoCode,
@@ -200,18 +180,16 @@ async function calculateCartPrice(
       if (!valid) {
         console.error("Error fetching promotion:", message);
       } else if (promotion) {
-        // Validate the promotion's eligibility (date check, etc.)
         if (promotion.promotion_type_id === 1) {
-          //percentage
+          // percentage
           discount = amount * (promotion.discount_value / 100);
         } else if (promotion.promotion_type_id === 2) {
-          //fixed
+          // fixed
           discount = promotion.discount_value;
         }
       }
     }
 
-    // 5. Compute the final amount (ensure it never drops below zero)
     const finalAmount = Math.max(amount - discount, 0);
     return finalAmount;
   } catch (err: any) {
@@ -234,9 +212,7 @@ async function getStripeAccountIdForLocation(
     if (locationError) throw locationError;
 
     if (!locationData || !locationData.stripe_account_id) {
-      throw new Error(
-        `Stripe account not found for location ID: ${locationId}`
-      );
+      throw new Error(`Stripe account not found for location ID: ${locationId}`);
     }
 
     return locationData.stripe_account_id;
@@ -277,10 +253,7 @@ async function createTemporaryOrder(
   }
 }
 
-function calculateApplicationFee(
-  amount: number,
-  paymentType: string
-): number {
+function calculateApplicationFee(amount: number, paymentType: string): number {
   const upperPaymentType = paymentType.toUpperCase();
 
   if (upperPaymentType === "ONLINE") {
@@ -288,9 +261,7 @@ function calculateApplicationFee(
   } else if (upperPaymentType === "POS") {
     return Math.floor(0.01 * amount);
   } else {
-    throw new Error(
-      `Invalid payment type: ${paymentType}. Must be 'POS' or 'Online'.`
-    );
+    throw new Error(`Invalid payment type: ${paymentType}. Must be 'POS' or 'Online'.`);
   }
 }
 
@@ -310,7 +281,6 @@ async function createPaymentIntent(
   console.log(`  Application Fee Amount (cents): ${applicationFeeAmount}`);
 
   try {
-    // Base parameters shared across all payment flows
     const paymentIntentParams: Stripe.PaymentIntentCreateParams = {
       amount,
       currency: "usd",
@@ -324,30 +294,21 @@ async function createPaymentIntent(
     const upperPaymentType = paymentType.toUpperCase();
 
     if (upperPaymentType === "POS") {
-      // Terminal (in-person) payments require `card_present` method types
       paymentIntentParams.payment_method_types = ["card_present"];
-      // For most in-person flows, automatic capture is acceptable. If you
-      // migrate to tip-adjust or partial capture later, switch to "manual".
       paymentIntentParams.capture_method = "automatic";
     } else if (upperPaymentType === "ONLINE") {
-      // Online payments can rely on Automatic Payment Methods so that Stripe
-      // dynamically presents eligible payment types. Explicitly disallow
-      // redirect-based methods because they are not supported in our flow.
       paymentIntentParams.automatic_payment_methods = {
         enabled: true,
         allow_redirects: "never",
       };
     } else {
-      throw new Error(
-        `Unsupported paymentType '${paymentType}'. Expected 'POS' or 'ONLINE'.`
-      );
+      throw new Error(`Unsupported paymentType '${paymentType}'. Expected 'POS' or 'ONLINE'.`);
     }
 
     if (applicationFeeAmount > 0) {
       paymentIntentParams.application_fee_amount = applicationFeeAmount;
     }
 
-    // Create PaymentIntent directly on the connected account for application fees
     const paymentIntent = await stripe.paymentIntents.create(
       paymentIntentParams,
       {
@@ -363,8 +324,8 @@ async function createPaymentIntent(
   }
 }
 
-// Health check endpoint
-app.get('/health', (req, res) => {
+// Health check for this specific route
+router.get('/health', (req, res) => {
   res.json({ 
     status: 'healthy',
     service: 'create-payment-intent',
@@ -372,19 +333,12 @@ app.get('/health', (req, res) => {
   });
 });
 
-// Create payment intent endpoint - keeping identical logic to original
-app.post('/', async (req: any, res: any) => {
-  // Development CORS (current) - identical to original
+// Create payment intent endpoint
+router.post('/', async (req: any, res: any) => {
+  // Development CORS
   res.setHeader("Access-Control-Allow-Origin", "*");
   res.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");
   res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
-
-  // Production CORS (uncomment and replace above in production)
-  // res.setHeader("Access-Control-Allow-Origin", "https://yourdomain.com");
-  // res.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");
-  // res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
-  // res.setHeader("Access-Control-Allow-Credentials", "true");
-  // res.setHeader("Access-Control-Max-Age", "86400"); // Cache preflight for 24 hours
 
   try {
     const {
@@ -404,34 +358,29 @@ app.post('/', async (req: any, res: any) => {
     } = req.body;
 
     if (!locationId) {
-      return res
-        .status(400)
-        .json({ error: "Missing locationId in request body" });
+      res.status(400).json({ error: "Missing locationId in request body" });
+      return;
     }
 
     if (!paymentType) {
-      return res
-        .status(400)
-        .json({ error: "Missing paymentType in request body" });
+      res.status(400).json({ error: "Missing paymentType in request body" });
+      return;
     }
 
     if (!franchiseId) {
-      return res
-        .status(400)
-        .json({ error: "Missing franchiseId in request body" });
+      res.status(400).json({ error: "Missing franchiseId in request body" });
+      return;
     }
 
     if (!cart || cart.length === 0) {
       console.log("Cart is empty, payment intent was not created.");
-      return res.status(200).json({});
+      res.status(200).json({});
+      return;
     }
 
     try {
       // Get Stripe account ID for the location
-      const stripeAccountId = await getStripeAccountIdForLocation(
-        supabase,
-        locationId
-      );
+      const stripeAccountId = await getStripeAccountIdForLocation(supabase, locationId);
 
       // Validate promo code and get promotion data
       const { promotion } = await validatePromoCode(
@@ -477,9 +426,10 @@ app.post('/', async (req: any, res: any) => {
       });
     } catch (err: any) {
       console.error("Payment intent creation error:", err.message);
-      return res.status(500).json({
+      res.status(500).json({
         error: err.message,
       });
+      return;
     }
   } catch (error: any) {
     console.error("Payment intent creation error:", error);
@@ -491,25 +441,11 @@ app.post('/', async (req: any, res: any) => {
 });
 
 // OPTIONS handler for CORS
-app.options('/', (req, res) => {
+router.options('/', (req, res) => {
   res.setHeader("Access-Control-Allow-Origin", "*");
   res.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");
   res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
   res.status(200).end();
 });
 
-// Handle 404
-app.use('*', (req, res) => {
-  res.status(404).json({
-    error: "Route not found",
-    service: "create-payment-intent",
-    path: req.path,
-    method: req.method
-  });
-});
-
-// Start server
-app.listen(PORT, '0.0.0.0', () => {
-  console.log(`🚀 Create Payment Intent Service running on port ${PORT}`);
-  console.log(`📋 Health check: http://localhost:${PORT}/health`);
-});
+export default router;

@@ -1,15 +1,9 @@
 import express from 'express';
-import cors from 'cors';
 
-const app = express();
-const PORT = parseInt(process.env.PORT || '3000', 10);
+const router = express.Router();
 
-// Middleware
-app.use(cors());
-app.use(express.json());
-
-// Health check endpoint
-app.get('/health', (req, res) => {
+// Health check for this specific route
+router.get('/health', (req, res) => {
   res.json({ 
     status: 'healthy',
     service: 'test-service',
@@ -18,7 +12,7 @@ app.get('/health', (req, res) => {
 });
 
 // GET endpoint
-app.get('/', (req, res) => {
+router.get('/', (req, res) => {
   console.log(`[${new Date().toISOString()}] --- test-service GET handler HIT ---`);
   
   res.status(200).json({
@@ -31,7 +25,7 @@ app.get('/', (req, res) => {
 });
 
 // POST endpoint
-app.post('/', (req, res) => {
+router.post('/', (req, res) => {
   console.log(`[${new Date().toISOString()}] --- test-service POST handler HIT ---`);
   
   res.status(201).json({
@@ -43,18 +37,4 @@ app.post('/', (req, res) => {
   });
 });
 
-// Handle 404
-app.use('*', (req, res) => {
-  res.status(404).json({
-    error: "Route not found",
-    service: "test-service",
-    path: req.path,
-    method: req.method
-  });
-});
-
-// Start server
-app.listen(PORT, '0.0.0.0', () => {
-  console.log(`🚀 Test Service running on port ${PORT}`);
-  console.log(`📋 Health check: http://localhost:${PORT}/health`);
-}); 
+export default router;

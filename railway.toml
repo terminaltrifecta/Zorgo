@@ -1,9 +1,31 @@
 # Railway configuration for Zorgo System
-# Multi-service deployment configuration
+# Optimized multi-service deployment with clean architecture
 
 [[services]]
-name = "python_ml_api"
-rootDirectory = "apps/zorgo_backend/python_ml_api"
+name = "main_api_service"
+rootDirectory = "apps/zorgo_backend/api/main_service"
+
+[services.build]
+builder = "NIXPACKS"
+
+[services.deploy]
+startCommand = "npm start"
+healthcheckPath = "/health"
+healthcheckTimeout = 300
+restartPolicyType = "ON_FAILURE"
+restartPolicyMaxRetries = 3
+
+[services.deploy.resources]
+memoryLimit = 1024
+cpuLimit = 1.0
+
+[services.variables]
+PORT = "3000"
+NODE_ENV = "production"
+
+[[services]]
+name = "ml_api_service"
+rootDirectory = "apps/zorgo_backend/api/ml_api"
 
 [services.build]
 builder = "NIXPACKS"
@@ -24,8 +46,8 @@ PORT = "8000"
 PYTHON_VERSION = "3.13.5"
 
 [[services]]
-name = "vector_worker"
-rootDirectory = "apps/zorgo_backend/vector_worker"
+name = "vector_worker_service"
+rootDirectory = "apps/zorgo_backend/api/vector_worker"
 
 [services.build]
 builder = "NIXPACKS"
@@ -64,180 +86,4 @@ cpuLimit = 0.25
 
 [services.variables]
 PORT = "3005"
-NODE_ENV = "production"
-
-[[services]]
-name = "test_service"
-rootDirectory = "apps/zorgo_backend/railway_services/test-service"
-
-[services.build]
-builder = "NIXPACKS"
-
-[services.deploy]
-startCommand = "npm start"
-healthcheckPath = "/health"
-healthcheckTimeout = 300
-restartPolicyType = "ON_FAILURE"
-restartPolicyMaxRetries = 3
-
-[services.deploy.resources]
-memoryLimit = 256
-cpuLimit = 0.25
-
-[services.variables]
-PORT = "3000"
-NODE_ENV = "production"
-
-[[services]]
-name = "connection_token"
-rootDirectory = "apps/zorgo_backend/railway_services/connection-token"
-
-[services.build]
-builder = "NIXPACKS"
-
-[services.deploy]
-startCommand = "npm start"
-healthcheckPath = "/health"
-healthcheckTimeout = 300
-restartPolicyType = "ON_FAILURE"
-restartPolicyMaxRetries = 3
-
-[services.deploy.resources]
-memoryLimit = 256
-cpuLimit = 0.25
-
-[services.variables]
-PORT = "3000"
-NODE_ENV = "production"
-
-[[services]]
-name = "print_receipt"
-rootDirectory = "apps/zorgo_backend/railway_services/print-receipt"
-
-[services.build]
-builder = "NIXPACKS"
-
-[services.deploy]
-startCommand = "npm start"
-healthcheckPath = "/health"
-healthcheckTimeout = 300
-restartPolicyType = "ON_FAILURE"
-restartPolicyMaxRetries = 3
-
-[services.deploy.resources]
-memoryLimit = 256
-cpuLimit = 0.25
-
-[services.variables]
-PORT = "3000"
-NODE_ENV = "production"
-
-[[services]]
-name = "webhook"
-rootDirectory = "apps/zorgo_backend/railway_services/webhook"
-
-[services.build]
-builder = "NIXPACKS"
-
-[services.deploy]
-startCommand = "npm start"
-healthcheckPath = "/health"
-healthcheckTimeout = 300
-restartPolicyType = "ON_FAILURE"
-restartPolicyMaxRetries = 3
-
-[services.deploy.resources]
-memoryLimit = 256
-cpuLimit = 0.25
-
-[services.variables]
-PORT = "3000"
-NODE_ENV = "production"
-
-[[services]]
-name = "create_payment_intent"
-rootDirectory = "apps/zorgo_backend/railway_services/create-payment-intent"
-
-[services.build]
-builder = "NIXPACKS"
-
-[services.deploy]
-startCommand = "npm start"
-healthcheckPath = "/health"
-healthcheckTimeout = 300
-restartPolicyType = "ON_FAILURE"
-restartPolicyMaxRetries = 3
-
-[services.deploy.resources]
-memoryLimit = 512
-cpuLimit = 0.5
-
-[services.variables]
-PORT = "3000"
-NODE_ENV = "production"
-
-[[services]]
-name = "simulate_payment_success"
-rootDirectory = "apps/zorgo_backend/railway_services/simulate-payment-success"
-
-[services.build]
-builder = "NIXPACKS"
-
-[services.deploy]
-startCommand = "npm start"
-healthcheckPath = "/health"
-healthcheckTimeout = 300
-restartPolicyType = "ON_FAILURE"
-restartPolicyMaxRetries = 3
-
-[services.deploy.resources]
-memoryLimit = 256
-cpuLimit = 0.25
-
-[services.variables]
-PORT = "3000"
-NODE_ENV = "production"
-
-[[services]]
-name = "send_receipt"
-rootDirectory = "apps/zorgo_backend/railway_services/send-receipt"
-
-[services.build]
-builder = "NIXPACKS"
-
-[services.deploy]
-startCommand = "npm start"
-healthcheckPath = "/health"
-healthcheckTimeout = 300
-restartPolicyType = "ON_FAILURE"
-restartPolicyMaxRetries = 3
-
-[services.deploy.resources]
-memoryLimit = 256
-cpuLimit = 0.25
-
-[services.variables]
-PORT = "3000"
-NODE_ENV = "production"
-
-[[services]]
-name = "webhook_staging"
-rootDirectory = "apps/zorgo_backend/railway_services/webhook-staging"
-
-[services.build]
-builder = "NIXPACKS"
-
-[services.deploy]
-startCommand = "npm start"
-healthcheckPath = "/health"
-healthcheckTimeout = 300
-restartPolicyType = "ON_FAILURE"
-restartPolicyMaxRetries = 3
-
-[services.deploy.resources]
-memoryLimit = 256
-cpuLimit = 0.25
-
-[services.variables]
-PORT = "3000"
 NODE_ENV = "production" 

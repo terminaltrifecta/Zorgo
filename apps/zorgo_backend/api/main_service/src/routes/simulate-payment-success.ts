@@ -1,15 +1,8 @@
 import express from 'express';
-import cors from 'cors';
 import { createClient } from '@supabase/supabase-js';
-// Use built-in fetch for Node.js 18+
+
+const router = express.Router();
 const fetch = globalThis.fetch;
-
-const app = express();
-const PORT = parseInt(process.env.PORT || '3000', 10);
-
-// Middleware
-app.use(cors());
-app.use(express.json());
 
 // Supabase client
 const supabase = createClient(
@@ -17,7 +10,7 @@ const supabase = createClient(
   process.env.SUPABASE_KEY!
 );
 
-// Interface for the new cart structure expected by staging
+// Interface for the cart structure expected by staging
 interface CartItemDataStaging {
   item_id: number;
   item_name: string;
@@ -30,10 +23,8 @@ interface CartItemDataStaging {
 interface ComponentSelection {
   component_id: number;
   component_name: string;
-  quantity: number; // Legacy quantity
-  price: number; // Legacy price per serving in cents
-
-  // New optional fields
+  quantity: number;
+  price: number;
   quantity_servings?: number;
   price_per_serving_at_order?: number;
   is_base_component?: boolean;
@@ -44,7 +35,7 @@ interface CartDataStaging {
   items: CartItemDataStaging[];
 }
 
-// Utility functions - keeping identical to original Vercel version
+// Utility functions
 async function validatePromoCodeStaging(
   supabase: any,
   promoCode: string,
@@ -105,9 +96,9 @@ async function calculateCartPriceStaging(
   franchiseId: number,
   promoCode?: string
 ): Promise<number> {
-  let amount = 0; // Base amount in cents
+  let amount = 0;
   try {
-    // 1. Calculate cart total using the component-based structure
+    // Calculate cart total using the component-based structure
     for (const item of cart.items) {
       // Item base price is already in cents
       amount += item.quantity * item.base_price;
@@ -116,17 +107,16 @@ async function calculateCartPriceStaging(
       for (const component of item.components) {
         if (!component.is_base_component) {
           const modPrice = component.upcharge_price
-            ? component.upcharge_price + component.price // add upcharge to base price
-            : component.price; // use base price
+            ? component.upcharge_price + component.price
+            : component.price;
           amount += component.quantity * modPrice;
         }
       }
     }
 
-    // 2. Apply promotion if promoCode is provided
+    // Apply promotion if promoCode is provided
     let discount = 0;
     if (promoCode) {
-      // Fetch the promotion record from the promotions table
       const { valid, promotion, message } = await validatePromoCodeStaging(
         supabase,
         promoCode,
@@ -136,7 +126,6 @@ async function calculateCartPriceStaging(
       if (!valid) {
         console.error("Error fetching promotion:", message);
       } else if (promotion) {
-        // Validate the promotion's eligibility (date check, etc.)
         if (promotion.promotion_type_id === 1) {
           //percentage
           discount = amount * (promotion.discount_value / 100);
@@ -147,7 +136,6 @@ async function calculateCartPriceStaging(
       }
     }
 
-    // 3. Compute the final amount (ensure it never drops below zero)
     const finalAmount = Math.max(amount - discount, 0);
     return finalAmount;
   } catch (err: any) {
@@ -198,30 +186,8 @@ async function createTemporaryOrderStaging(
   }
 }
 
-async function sendConfirmationEmailStaging(
-  orderId: number
-): Promise<{ success: boolean; error?: string; data?: any }> {
-  try {
-    console.log("Sending confirmation email for staging order:", orderId);
-
-    // For now, return success without actually sending email
-    // This can be enhanced later to format the email with the new schema structure
-    console.log(
-      "Email sending logic for staging order - implementation needed"
-    );
-
-    return {
-      success: true,
-      data: { message: "Staging email functionality placeholder" },
-    };
-  } catch (error: any) {
-    console.error("Error sending staging email:", error);
-    return { success: false, error: error.message };
-  }
-}
-
-// Health check endpoint
-app.get('/health', (req, res) => {
+// Health check for this specific route
+router.get('/health', (req, res) => {
   res.json({ 
     status: 'healthy',
     service: 'simulate-payment-success',
@@ -229,9 +195,9 @@ app.get('/health', (req, res) => {
   });
 });
 
-// Simulate payment success endpoint - keeping identical logic to original
-app.post('/', async (req: any, res: any) => {
-  // Development CORS (current)
+// Simulate payment success endpoint
+router.post('/', async (req: any, res: any) => {
+  // Development CORS
   res.setHeader("Access-Control-Allow-Origin", "*");
   res.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");
   res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
@@ -260,20 +226,19 @@ app.post('/', async (req: any, res: any) => {
     } = req.body;
 
     if (!locationId) {
-      return res
-        .status(400)
-        .json({ error: "Missing locationId in request body" });
+      res.status(400).json({ error: "Missing locationId in request body" });
+      return;
     }
 
     if (!franchiseId) {
-      return res
-        .status(400)
-        .json({ error: "Missing franchiseId in request body" });
+      res.status(400).json({ error: "Missing franchiseId in request body" });
+      return;
     }
 
     if (!cart || cart.items.length === 0) {
       console.log("Cart is empty, payment intent was not created.");
-      return res.status(200).json({});
+      res.status(200).json({});
+      return;
     }
 
     try {
@@ -296,12 +261,7 @@ app.post('/', async (req: any, res: any) => {
 
       // Calculate cart total with tax for display
       const cartAmount = promoCode
-        ? await calculateCartPriceStaging(
-            supabase,
-            cart,
-            franchiseId,
-            promoCode
-          )
+        ? await calculateCartPriceStaging(supabase, cart, franchiseId, promoCode)
         : await calculateCartPriceStaging(supabase, cart, franchiseId);
 
       const amount = Math.ceil(cartAmount * 1.06);
@@ -324,25 +284,7 @@ app.post('/', async (req: any, res: any) => {
       }
 
       const permanentOrderId = rpcResult.order_id;
-      console.log(
-        "Order created successfully via RPC:",
-        permanentOrderId,
-        rpcResult
-      );
-
-      // Email sending disabled for this simulation endpoint
-      // if (customerInfo?.email) {
-      //   try {
-      //     const emailResult = await sendConfirmationEmailStaging(permanentOrderId);
-      //     if (emailResult.success) {
-      //       console.log("Confirmation email sent successfully");
-      //     } else {
-      //       console.warn("Email sending failed:", emailResult.error);
-      //     }
-      //   } catch (error: any) {
-      //     console.error("Error sending confirmation email:", error.message);
-      //   }
-      // }
+      console.log("Order created successfully via RPC:", permanentOrderId, rpcResult);
 
       // Queue receipt printing
       try {
@@ -381,9 +323,10 @@ app.post('/', async (req: any, res: any) => {
       });
     } catch (err: any) {
       console.error("Payment simulation error:", err.message);
-      return res.status(500).json({
+      res.status(500).json({
         error: err.message,
       });
+      return;
     }
   } catch (error: any) {
     console.error("Payment simulation error:", error);
@@ -395,25 +338,11 @@ app.post('/', async (req: any, res: any) => {
 });
 
 // OPTIONS handler for CORS
-app.options('/', (req, res) => {
+router.options('/', (req, res) => {
   res.setHeader("Access-Control-Allow-Origin", "*");
   res.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");
   res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
   res.status(200).end();
 });
 
-// Handle 404
-app.use('*', (req, res) => {
-  res.status(404).json({
-    error: "Route not found",
-    service: "simulate-payment-success",
-    path: req.path,
-    method: req.method
-  });
-});
-
-// Start server
-app.listen(PORT, '0.0.0.0', () => {
-  console.log(`🚀 Simulate Payment Success Service running on port ${PORT}`);
-  console.log(`📋 Health check: http://localhost:${PORT}/health`);
-});
+export default router;
