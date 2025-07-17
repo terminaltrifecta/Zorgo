@@ -7,19 +7,19 @@ import React from "react";
 
 export default function AuthCallback() {
   const router = useRouter();
-  const { fetchCurrentSession } = useAppStore();
+  const { getCurrentSession } = useAppStore();
   const params = useLocalSearchParams();
 
   useEffect(() => {
     // Try to fetch session and redirect
     const handleAuth = async () => {
       // Optionally, you can parse tokens from params if present
-      await fetchCurrentSession();
-      // Redirect to main page after session is set
-      router.replace("/pages/kiosk");
+      await getCurrentSession();
+      // Auth middleware will handle redirects automatically
+      router.replace("/");
     };
     handleAuth();
-  }, [fetchCurrentSession, router]);
+  }, [getCurrentSession, router]);
 
   return (
     <View

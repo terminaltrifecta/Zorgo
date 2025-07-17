@@ -289,7 +289,7 @@ export default function CheckoutPage() {
                     [
                       {
                         text: "Add Info",
-                        onPress: () => router.replace("/pages/phone-lookup"),
+                        onPress: () => router.replace("/pages/phoneLookup"),
                       },
                       {
                         text: "Continue as Guest",

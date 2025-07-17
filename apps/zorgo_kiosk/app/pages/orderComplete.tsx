@@ -4,7 +4,7 @@ import { useRouter } from "expo-router";
 
 /**
  * A simple confirmation screen displayed after a successful payment.
- * Automatically returns to the phone-lookup screen after a short delay,
+ * Automatically returns to the phoneLookup screen after a short delay,
  * while also giving staff a manual button to start the next order immediately.
  */
 export default function OrderComplete() {
@@ -13,7 +13,7 @@ export default function OrderComplete() {
   // Auto-redirect after 5 seconds so the kiosk is ready for the next customer
   useEffect(() => {
     const timeout = setTimeout(() => {
-      router.replace("/pages/phone-lookup");
+      router.replace("/pages/phoneLookup");
     }, 5000);
     return () => clearTimeout(timeout);
   }, [router]);
@@ -28,7 +28,7 @@ export default function OrderComplete() {
       </Text>
 
       <TouchableOpacity
-        onPress={() => router.replace("/pages/phone-lookup")}
+        onPress={() => router.replace("/pages/phoneLookup")}
         className="bg-green-600 px-6 py-3 rounded-lg"
       >
         <Text className="text-white text-lg font-semibold">

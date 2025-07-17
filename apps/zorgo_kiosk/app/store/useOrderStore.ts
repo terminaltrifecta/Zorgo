@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { persist } from 'zustand/middleware';
+import { persist, devtools } from 'zustand/middleware';
 import { CartItemData, CustomerData, MenuItemData } from '../interfaces';
 
 interface ItemModal {
@@ -42,8 +42,9 @@ const createEmptyCustomer = (): CustomerData => ({
 });
 
 export const useOrderStore = create<OrderState>()(
-  persist(
-    (set, get) => ({
+  devtools(
+    persist(
+      (set, get) => ({
       // Initial state
       items: [],
       customer: createEmptyCustomer(),
@@ -129,12 +130,16 @@ export const useOrderStore = create<OrderState>()(
         return getTotalPrice() + getTax();
       },
     }),
+      {
+        name: 'order-storage',
+        partialize: (state) => ({
+          items: state.items,
+          customer: state.customer,
+        }),
+      }
+    ),
     {
-      name: 'order-storage',
-      partialize: (state) => ({
-        items: state.items,
-        customer: state.customer,
-      }),
+      name: 'order-store',
     }
   )
 );

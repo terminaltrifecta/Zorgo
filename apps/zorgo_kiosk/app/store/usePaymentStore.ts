@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { devtools } from 'zustand/middleware';
 import { PaymentIntentParams } from '../lib/schemas/payment';
 
 interface StripeTerminalState {
@@ -59,7 +60,9 @@ const initialState: StripeTerminalState = {
   simulationMode: true, // Default to simulation for easy testing
 };
 
-export const usePaymentStore = create<PaymentState>()((set, get) => ({
+export const usePaymentStore = create<PaymentState>()(
+  devtools(
+    (set, get) => ({
   ...initialState,
   isProcessing: false,
   lastTransactionId: null,
@@ -270,4 +273,9 @@ export const usePaymentStore = create<PaymentState>()((set, get) => ({
     const { simulationMode, connectedReader } = get();
     return simulationMode || !connectedReader;
   },
-}));
+}),
+    {
+      name: 'payment-store',
+    }
+  )
+);

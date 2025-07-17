@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect } from "react";
 import {
   View,
   TouchableOpacity,
@@ -13,17 +13,26 @@ import { useAppStore } from "../store";
 import { Location } from "../interfaces";
 
 const LocationSelectScreen = () => {
-  const { 
+  const {
     availableLocations,
     setSelectedLocation,
     setFranchiseId,
     fetchMenuItems,
     fetchCategories,
     fetchComponents,
-    discoverPrinters
+    fetchAvailableLocations,
+    discoverPrinters,
   } = useAppStore();
-  
+
   const params = useLocalSearchParams();
+
+  // Fetch available locations on component mount
+  useEffect(() => {
+    console.log("LocationSelect: Fetching available locations...");
+    fetchAvailableLocations().catch((error) => {
+      console.error("LocationSelect: Error fetching locations:", error);
+    });
+  }, [fetchAvailableLocations]);
 
   // Debug logging
   console.log(
@@ -51,30 +60,32 @@ const LocationSelectScreen = () => {
         "LocationSelect: Starting menu data fetch for franchise:",
         location.franchise_id
       );
-      
+
       try {
         await Promise.all([
           fetchCategories(location.franchise_id),
           fetchMenuItems(location.franchise_id),
-          fetchComponents(location.franchise_id)
+          fetchComponents(location.franchise_id),
         ]);
-        
+
         console.log("LocationSelect: All menu data fetched successfully");
       } catch (error) {
         console.error("LocationSelect: Error fetching menu data:", error);
       }
     } else {
-      console.error("LocationSelect: No franchise ID available for menu data fetch");
+      console.error(
+        "LocationSelect: No franchise ID available for menu data fetch"
+      );
     }
 
     // Start printer discovery
     discoverPrinters();
-    
-    console.log("LocationSelect: About to navigate to phone-lookup");
+
+    console.log("LocationSelect: About to navigate to phoneLookup");
     if (params.from === "settings") {
       router.back();
     } else {
-      router.replace("/pages/phone-lookup");
+      router.replace("/pages/phoneLookup");
     }
   };
 
