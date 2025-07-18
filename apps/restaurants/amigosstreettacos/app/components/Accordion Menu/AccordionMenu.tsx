@@ -18,7 +18,6 @@ import {
 import Modal from "../Modal";
 import NumberInput from "../numberInput/numberInput";
 import { RootState } from "@/lib/store";
-import { initializeMenu, isClosed } from "@/app/utils/menuUtils";
 import Button from "../Button";
 import { CartPlus } from "iconoir-react/regular";
 
@@ -122,7 +121,7 @@ export default function AccordionMenuOrder() {
                 </div>
                 <div className="flex gap-4">
                   <div className="text-xl font-bold">{item.name}</div>
-                  <div className="text-xl">${item.price}</div>
+                  <div className="text-xl">${(item.price / 100).toFixed(2)}</div>
                 </div>
               </div>
 
@@ -158,7 +157,7 @@ export default function AccordionMenuOrder() {
                       key={item.item_id}
                       className="d-flex justify-content-between align-items-center"
                     >
-                      <span>{item.name + " - $" + item.price}</span>
+                      <span>{item.name + " - $" + (item.price / 100).toFixed(2)}</span>
                       <div
                         className="icon"
                         onClick={() => openModifications(item)}

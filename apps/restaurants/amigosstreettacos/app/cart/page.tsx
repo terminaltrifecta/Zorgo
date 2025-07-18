@@ -41,7 +41,7 @@ export default function Cart() {
   }, [hours, locationState]);
 
   const subtotal = useMemo(() => {
-    return cart.reduce((a, v) => a + v.quantity * v.price, 0);
+    return cart.reduce((a, v) => a + v.quantity * (v.price / 100), 0);
   }, [cart]);
 
   const savings = useMemo(() => {
@@ -89,7 +89,7 @@ export default function Cart() {
             key={item.item_name}
             item_name={item.item_name}
             item_index={i}
-            price={item.price}
+            price={(item.price / 100).toFixed(2)}
             quantity={item.quantity}
             comments={item.comments}
             modifications={item.modifications}
