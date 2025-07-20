@@ -9,9 +9,10 @@
       "Bash(rm:*)",
       "Bash(mv:*)",
       "Bash(mkdir:*)",
-      "mcp__ide__getDiagnostics",
-      "Bash(npx tsc:*)",
-      "Bash(pnpm add:*)"
+      "mcp__context7__resolve-library-id",
+      "mcp__context7__get-library-docs",
+      "Bash(pnpm build:*)",
+      "Bash(timeout 3 pnpm start)"
     ],
     "deny": []
   }
