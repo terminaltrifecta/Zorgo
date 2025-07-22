@@ -1,32 +1,29 @@
 import { create } from 'zustand';
 import { persist, devtools } from 'zustand/middleware';
-import { CartItemData, CustomerData, MenuItemData } from '../interfaces';
+import { MenuItem, Customer, OrderItem, Order } from '../interfaces';
+import { supabase } from "../supabase/supabase"
 
+
+// this modal should be used to add/edit/remove items from the cart
 interface ItemModal {
-  menuItem: MenuItemData;
-  mode: 'add' | 'edit';
+  menuItem: MenuItem;
+  mode: 'add' | 'edit' | 'remove';
   editingItemId?: number;
 }
 
-interface OrderState {
+interface CartState {
   // Cart state
-  items: CartItemData[];
-  customer: CustomerData;
-  itemModal: ItemModal | null;
-  
+  order: Order;
   // Actions
-  addItem: (item: CartItemData) => void;
-  updateItem: (item: CartItemData) => void;
-  removeItem: (stagingOrderItemId: number) => void;
+  addItem: (item: OrderItem) => void;
+  updateItem: (item: OrderItem) => void;
+  removeItem: (item_id: number) => void;
   clearCart: () => void;
   
   // Customer actions
-  setCustomer: (customer: CustomerData) => void;
+  fetchCustomerData: (phone_number: number) => Promise<Customer | null>;
+  setCustomer: (customer: Customer) => void;
   clearCustomer: () => void;
-  
-  // Modal actions
-  openItemModal: (menuItem: MenuItemData, mode: 'add' | 'edit', editingItemId?: number) => void;
-  closeItemModal: () => void;
   
   // Computed values
   getTotalPrice: () => number;
@@ -35,89 +32,156 @@ interface OrderState {
   getFinalTotal: () => number;
 }
 
-const createEmptyCustomer = (): CustomerData => ({
-  phone_number: '',
-  first_name: '',
-  last_name: '',
+const createEmptyCustomer = (): Customer => ({
+  customerId: 0,
+  phone: '',
+  email: '',
+  firstName: '',
+  lastName: '',
 });
 
-export const useOrderStore = create<OrderState>()(
+const createEmptyOrder = (): Order => ({
+  customer: createEmptyCustomer(),
+  locationId: 0,
+  methodId: 0,
+  typeId: 0,
+  items: [],
+});
+
+export const useOrderStore = create<CartState>()(
   devtools(
     persist(
       (set, get) => ({
       // Initial state
-      items: [],
-      customer: createEmptyCustomer(),
-      itemModal: null,
+      order: createEmptyOrder(),
 
       // Cart actions
-      addItem: (item) => {
+      addItem: (item: OrderItem) => {
         set((state) => ({
-          items: [...state.items, item]
+          order: {
+            ...state.order,
+            items: [...state.order.items, item]
+          }
         }));
       },
 
-      updateItem: (updatedItem) => {
+      updateItem: (updatedItem: OrderItem) => {
         set((state) => ({
-          items: state.items.map(item => 
-            item.stagingOrderItemId === updatedItem.stagingOrderItemId 
+          order: {
+            ...state.order,
+            items: state.order.items.map(item => 
+            item.itemId === updatedItem.itemId 
               ? updatedItem 
               : item
-          )
+            )
+          }
         }));
       },
 
-      removeItem: (stagingOrderItemId) => {
+      //remove item given its index in the items array of the order object
+      removeItem: (index: number) => {
         set((state) => ({
-          items: state.items.filter(item => item.stagingOrderItemId !== stagingOrderItemId)
+          order: {  
+            ...state.order,
+            items: state.order.items.filter((item, i) => i !== index)
+          }
         }));
       },
 
       clearCart: () => {
         set({
-          items: [],
-          customer: createEmptyCustomer(),
-          itemModal: null,
+          order: createEmptyOrder(),
         });
       },
 
-      // Customer actions
-      setCustomer: (customer) => {
-        set({ customer });
+      fetchCustomerData: async (phone_number: number) => {
+        try {
+          const { data: existingCustomer, error: existingCustomerError } = await supabase
+            .from('customers')
+            .select('*')
+            .eq('phone_number', phone_number)
+            .single();
+
+          if (existingCustomerError && existingCustomerError.code !== 'PGRST116') {
+            console.error('Error fetching existing customer:', existingCustomerError);
+            throw existingCustomerError;
+          }
+
+          if (existingCustomer) {
+            return existingCustomer as Customer;
+          }
+
+          const emptyCustomer = createEmptyCustomer();
+          const { data: newCustomer, error: newCustomerError } = await supabase
+            .from('customers')
+            .insert({
+              phone_number: phone_number,
+              first_name: emptyCustomer.firstName,
+              last_name: emptyCustomer.lastName,
+              email: emptyCustomer.email,
+            })
+            .select()
+            .single();
+
+          if (newCustomerError) {
+            console.error('Error creating new customer:', newCustomerError);
+            throw newCustomerError;
+          }
+
+          return newCustomer as Customer;
+        } catch (error) {
+          console.error('Error in fetchCustomerData:', error);
+          throw error;
+        }
+      },
+
+      setCustomer: (customer: Customer) => {
+        set({ order: { ...get().order, customer } });
       },
 
       clearCustomer: () => {
-        set({ customer: createEmptyCustomer() });
+        set({ order: { ...get().order, customer: createEmptyCustomer() } });
       },
 
-      // Modal actions
-      openItemModal: (menuItem, mode, editingItemId) => {
-        set({
-          itemModal: { menuItem, mode, editingItemId }
-        });
+      addCustomerName: async ( firstName: string, lastName: string) => {
+        try{
+          const { data, error } = await supabase
+            .from('customers')
+            .update({ first_name: firstName, last_name: lastName })
+            .eq('customer_id', get().order.customer.customerId)
+            .select()
+            .single();
+
+          if (error) {
+            console.error('Error adding customer name:', error);
+            throw error;
+          }
+
+          return data;
+        } catch (error) {
+          console.error('Error adding customer name:', error);
+          throw error;
+        }
       },
 
-      closeItemModal: () => {
-        set({ itemModal: null });
-      },
 
       // Computed values
       getTotalPrice: () => {
-        const { items } = get();
-        return items.reduce((total, item) => {
-          const itemBasePrice = item.base_price;
+        const { order } = get();
+        return order.items.reduce((total, item) => {
+          const itemBasePrice = item.price;
           const componentsPrice = item.components.reduce(
-            (sum, component) => sum + component.price * component.quantity,
+            (sum, component) => sum + component.pricePerServing * component.servingsPerItem,
             0
           );
           const totalItemPriceInCents = (itemBasePrice + componentsPrice) * item.quantity;
           return total + totalItemPriceInCents;
-        }, 0) / 100; // Convert from cents to dollars
+        }, 0);
       },
 
       getTotalItems: () => {
-        const { items } = get();
-        return items.reduce((total, item) => total + item.quantity, 0);
+        const { order } = get();
+        return order.items.reduce((total, item) => total + item.quantity, 0);
       },
 
       getTax: () => {
@@ -133,8 +197,7 @@ export const useOrderStore = create<OrderState>()(
       {
         name: 'order-storage',
         partialize: (state) => ({
-          items: state.items,
-          customer: state.customer,
+          order: state.order,
         }),
       }
     ),
@@ -143,3 +206,21 @@ export const useOrderStore = create<OrderState>()(
     }
   )
 );
+
+/*
+## sketched functions for order store
+
+
+payOrder(OrderObject) {
+  // 1. send OrderObject to zorgo api to get payment intent
+  // 2. confirm payment intent with client secret
+  // 3. recieve charge
+  // 4. confirm charge with payment details as necessary
+  // 5. return charge status (error success etc)
+  // 6. clear cart, reset UI
+}
+
+
+
+*/
+

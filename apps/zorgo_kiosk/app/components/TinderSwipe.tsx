@@ -11,8 +11,8 @@ import {
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 // ML API removed - using local menu data
-import type { MenuItemData } from '../interfaces';
-import { useAppStore } from '../store';
+import type { MenuItem } from '../interfaces';
+import { useAppStore } from '../store/useAppStore';
 
 const { width: screenWidth, height: screenHeight } = Dimensions.get('window');
 const SWIPE_THRESHOLD = screenWidth * 0.3;

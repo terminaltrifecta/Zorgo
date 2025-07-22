@@ -1,5 +1,5 @@
 import React, { useEffect } from "react";
-import { useAppStore } from "../store";
+import { useAppStore } from "../store/useAppStore";
 
 interface StoreInitializerProps {
   children: React.ReactNode;

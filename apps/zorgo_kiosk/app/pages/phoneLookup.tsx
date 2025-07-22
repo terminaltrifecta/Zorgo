@@ -12,13 +12,13 @@ import {
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
-import { useOrderStore } from "../store";
+import { useOrderStore } from "../store/useOrderStore";
 import { supabase } from "../supabase/supabase";
 import CustomKeypad from "../components/CustomKeypad";
 
 export default function PhoneLookupScreen() {
   const router = useRouter();
-  const { customer, setCustomer, clearCustomer } = useOrderStore();
+  const { order, setCustomer, clearCustomer, fetchCustomerData } = useOrderStore();
 
   const [phoneNumber, setPhoneNumber] = useState("");
   const [firstName, setFirstName] = useState("");
@@ -71,27 +71,11 @@ export default function PhoneLookupScreen() {
     setPhoneError("");
 
     try {
-      // Simple customer lookup using Supabase directly
-      const { data: customers, error } = await supabase
-        .from('customers')
-        .select('*')
-        .eq('phone_number', phoneNumber)
-        .limit(1);
-
-      if (error) throw error;
-
-      if (customers && customers.length > 0) {
-        // Customer found, set their info and proceed
-        const existingCustomer = customers[0];
-        setCustomer({
-          first_name: existingCustomer.first_name,
-          last_name: existingCustomer.last_name,
-          phone_number: phoneNumber,
-          email: existingCustomer.email || undefined,
-        });
+      const customer = await fetchCustomerData(Number(phoneNumber));
+      if (customer) {
+        setCustomer(customer);
         router.replace("/pages/kiosk");
       } else {
-        // New customer, show name input
         setShowNameInput(true);
       }
     } catch (error: any) {
@@ -101,30 +85,6 @@ export default function PhoneLookupScreen() {
     }
   };
 
-  const validateNames = (): boolean => {
-    const errors = {
-      firstName: firstName.trim().length === 0,
-      lastName: lastName.trim().length === 0,
-    };
-
-    setNameErrors(errors);
-    return !errors.firstName && !errors.lastName;
-  };
-
-  const handleCreateCustomer = () => {
-    if (!validateNames()) {
-      return;
-    }
-
-    // Set customer info in store and proceed to menu
-    setCustomer({
-      first_name: firstName.trim(),
-      last_name: lastName.trim(),
-      phone_number: phoneNumber, // Already just digits from keypad
-    });
-
-    router.replace("/pages/kiosk");
-  };
 
   const handleBackToPhone = () => {
     setShowNameInput(false);
@@ -132,6 +92,8 @@ export default function PhoneLookupScreen() {
     setLastName("");
     setNameErrors({ firstName: false, lastName: false });
   };
+
+
 
   if (showNameInput) {
     return (
@@ -220,7 +182,6 @@ export default function PhoneLookupScreen() {
             {/* Continue Button at Bottom */}
             <View className="px-4 pb-6">
               <TouchableOpacity
-                onPress={handleCreateCustomer}
                 className="w-full bg-purple-600 p-4 rounded-xl shadow-lg"
                 disabled={isLoading}
               >

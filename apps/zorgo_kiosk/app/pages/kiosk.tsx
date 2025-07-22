@@ -26,7 +26,8 @@ import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 
 // Store imports
-import { useOrderStore, useAppStore } from "../store";
+import { useOrderStore } from "../store/useOrderStore";
+import { useAppStore } from "../store/useAppStore";
 import { formatCurrency, formatImageUrl } from "../lib/utils/formatters";
 
 // Component imports
@@ -305,22 +306,7 @@ export default function ZorgoKiosk() {
         <Text className="text-2xl font-bold text-gray-800 mb-4">
           {category.name}
         </Text>
-        {categoryItems.length > 0 ? (
-          <FlatList
-            data={categoryItems}
-            renderItem={renderMenuItem}
-            keyExtractor={(item) => item.base_item_id.toString()}
-            numColumns={2}
-            scrollEnabled={false}
-            columnWrapperStyle={{ justifyContent: "space-between" }}
-          />
-        ) : (
-          searchTerm.length === 0 && (
-            <Text className="text-gray-500 p-4">
-              No items in this category currently.
-            </Text>
-          )
-        )}
+   
       </View>
     );
   };

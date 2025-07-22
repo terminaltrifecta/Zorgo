@@ -13,7 +13,7 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons, MaterialIcons } from "@expo/vector-icons";
-import { useAppStore } from "../store";
+import { useAppStore } from "../store/useAppStore";
 import { InterfaceType } from "react-native-star-io10";
 import { Printer } from "../interfaces";
 import { useRouter } from "expo-router";

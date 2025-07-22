@@ -2,10 +2,10 @@ import { create } from "zustand";
 import { persist, devtools } from "zustand/middleware";
 import { Session } from "@supabase/supabase-js";
 import {
-  MenuItemData,
-  CategoryData,
-  ComponentData,
-  Location,
+  MenuItem,
+  Category,
+  Component,
+  Location as LocationInterface,
 } from "../interfaces";
 import { supabase } from "../supabase/supabase";
 import { router } from "expo-router";
@@ -21,23 +21,14 @@ interface AppState {
   franchiseId: number | null;
 
   // Menu state
-  menuItems: MenuItemData[];
-  categories: CategoryData[];
-  components: ComponentData[];
-  availableLocations: Location[];
-  selectedLocation: Location | null;
+  availableLocations: LocationInterface[];
+  selectedLocation: LocationInterface | null;
+  menuItems: MenuItem[];
+  categories: Category[];
+  components: Component[];
   menuStatus: "idle" | "loading" | "succeeded" | "failed";
   menuError: string | null;
 
-  // Printer state
-  printers: any[];
-  selectedPrinter: any | null;
-  isDiscovering: boolean;
-  printerConnectionStatus:
-    | "disconnected"
-    | "connecting"
-    | "connected"
-    | "error";
 
   // Auth actions
   setSession: (session: Session | null) => void;
@@ -51,40 +42,20 @@ interface AppState {
   setTimeInitialized: (time: number) => void;
   clearSession: () => void;
   loginWithGoogle: () => Promise<void>;
-  logout: () => Promise<void>;
+  logoutWithGoogle: () => Promise<void>;
   initializeAuth: () => Promise<void>;
   getCurrentSession: () => Promise<void>;
-
+  getFranchiseId: () => Promise<void>;
   // Menu actions
-  setMenuItems: (items: MenuItemData[]) => void;
-  setCategories: (categories: CategoryData[]) => void;
-  setComponents: (components: ComponentData[]) => void;
-  setAvailableLocations: (locations: Location[]) => void;
-  setSelectedLocation: (location: Location | null) => void;
+  setMenuItems: (items: MenuItem[]) => void;
+  setCategories: (categories: Category[]) => void;
+  setComponents: (components: Component[]) => void;
   setMenuStatus: (status: "idle" | "loading" | "succeeded" | "failed") => void;
   setMenuError: (error: string | null) => void;
   fetchMenuItems: (franchiseId: number) => Promise<void>;
   fetchCategories: (franchiseId: number) => Promise<void>;
   fetchComponents: (franchiseId: number) => Promise<void>;
   fetchAvailableLocations: () => Promise<void>;
-
-  // Printer actions
-  setPrinters: (printers: any[]) => void;
-  setSelectedPrinter: (printer: any | null) => void;
-  setIsDiscovering: (discovering: boolean) => void;
-  setPrinterConnectionStatus: (
-    status: "disconnected" | "connecting" | "connected" | "error"
-  ) => void;
-  discoverPrinters: () => Promise<void>;
-  connectToPrinter: (printer: any) => Promise<void>;
-  disconnectPrinter: () => Promise<void>;
-  printReceipt: (receiptData: any) => Promise<void>;
-
-  // Computed values
-  getMenuItemById: (itemId: number) => MenuItemData | undefined;
-  getMenuItemsByCategory: (categoryId: number) => MenuItemData[];
-  getCategoryById: (categoryId: number) => CategoryData | undefined;
-  isPrinterConnected: () => boolean;
 }
 
 // Auth guard rules moved to route-based protection in index.tsx
@@ -111,11 +82,6 @@ export const useAppStore = create<AppState>()(
         menuStatus: "idle",
         menuError: null,
 
-        // Initial printer state
-        printers: [],
-        selectedPrinter: null,
-        isDiscovering: false,
-        printerConnectionStatus: "disconnected",
 
         // Auth actions
         setSession: (session) => {
@@ -129,12 +95,26 @@ export const useAppStore = create<AppState>()(
 
         setDisplayMainContent: (display) =>
           set({ displayMainContent: display }),
-        setLoginStatus: (status) => set({ loginStatus: status }),
-        setIsRefreshing: (refreshing) => set({ isRefreshing: refreshing }),
-        setIsOAuthInProgress: (inProgress) =>
-          set({ isOAuthInProgress: inProgress }),
-        setFranchiseId: (franchiseId) => set({ franchiseId }),
-        setTimeInitialized: (time) => set({ timeInitialized: time }),
+
+        setLoginStatus: (status) => {
+          set({ loginStatus: status });
+        },
+
+        setIsRefreshing: (refreshing) => {
+          set({ isRefreshing: refreshing });
+        },
+
+        setIsOAuthInProgress: (inProgress) => {
+          set({ isOAuthInProgress: inProgress });
+        },
+
+        setFranchiseId: (franchiseId) => {
+          set({ franchiseId });
+        },
+
+        setTimeInitialized: (time) => {
+          set({ timeInitialized: time });
+        },
 
         clearSession: () => {
           set({
@@ -148,7 +128,7 @@ export const useAppStore = create<AppState>()(
         },
 
         loginWithGoogle: async () => {
-          const { setLoginStatus, setSession, setIsOAuthInProgress } = get();
+          const { setLoginStatus, setSession, setIsOAuthInProgress, setFranchiseId } = get();
 
           try {
             setLoginStatus("pending");
@@ -160,34 +140,21 @@ export const useAppStore = create<AppState>()(
             if (sessionData?.session) {
               setSession(sessionData.session);
               setLoginStatus("logged_in");
-              console.log(
-                "[AUTH] Existing session found, checking location status"
-              );
-              console.log("[AUTH] Session details:", {
-                userId: sessionData.session.user?.id,
-                email: sessionData.session.user?.email,
-                expiresAt: sessionData.session.expires_at,
-              });
 
-              // Handle routing manually since we removed aggressive middleware
               const currentState = get();
               if (!currentState.franchiseId) {
-                console.log(
-                  "[AUTH] No location selected, redirecting to location select"
-                );
                 router.replace("/pages/locationSelect");
               } else {
-                console.log("[AUTH] Has location, redirecting to kiosk");
                 router.replace("/pages/phoneLookup");
               }
               return;
             }
 
-            // Set OAuth in progress before starting OAuth flow
+         
+    
             setIsOAuthInProgress(true);
-            console.log(
-              "[AUTH] Starting OAuth flow - middleware will be paused"
-            );
+    
+
 
             const { error } = await supabase.auth.signInWithOAuth({
               provider: "google",
@@ -208,7 +175,7 @@ export const useAppStore = create<AppState>()(
           }
         },
 
-        logout: async () => {
+        logoutWithGoogle: async () => {
           try {
             const { error } = await supabase.auth.signOut();
             if (error) throw error;
@@ -240,10 +207,11 @@ export const useAppStore = create<AppState>()(
         },
 
         initializeAuth: async () => {
-          const { setSession, setTimeInitialized, getCurrentSession } = get();
+          const { setSession, setTimeInitialized, getCurrentSession, getFranchiseId } = get();
 
           setTimeInitialized(Date.now());
           await getCurrentSession();
+          await getFranchiseId();
 
           supabase.auth.onAuthStateChange((event, session) => {
             console.log(
@@ -274,100 +242,67 @@ export const useAppStore = create<AppState>()(
           });
         },
 
+        getFranchiseId: async () => {
+          const { currentSession, setFranchiseId } = get();
+          if (!currentSession) throw new Error("No session found");
+          try {
+            const { data, error } = await supabase
+              .from("franchises")
+              .select("*")
+              .eq("manager_id", currentSession.user?.id)
+              .single();
+            if (error) throw error;
+            setFranchiseId(data.franchise_id);
+          }
+          catch (error: any) {
+            console.error("Failed to fetch franchise ID:", error);
+          }
+        },
+
         // Menu actions
-        setMenuItems: (items) => set({ menuItems: items }),
-        setCategories: (categories) => set({ categories }),
-        setComponents: (components) => set({ components }),
-        setAvailableLocations: (locations) =>
-          set({ availableLocations: locations }),
-        setSelectedLocation: (location) => set({ selectedLocation: location }),
-        setMenuStatus: (status) => set({ menuStatus: status }),
-        setMenuError: (error) => set({ menuError: error }),
+        setMenuItems: (items) => {
+          set({ menuItems: items });
+        },
+
+        setCategories: (categories) => {
+          set({ categories });
+        },
+
+        setComponents: (components) => {
+          set({ components });
+        },
+
+        setAvailableLocations: (locations: LocationInterface[]) => {
+          set({ availableLocations: locations });
+        },
+
+        setSelectedLocation: (location: LocationInterface) => {
+          set({ selectedLocation: location });
+        },
+
+        setMenuStatus: (status) => {
+          set({ menuStatus: status });
+        },
+
+        setMenuError: (error) => {
+          set({ menuError: error });
+        },
 
         fetchMenuItems: async (franchiseId: number) => {
           const { setMenuStatus, setMenuError, setMenuItems } = get();
-
           try {
-            setMenuStatus("loading");
-            setMenuError(null);
-
             const { data, error } = await supabase
-              .schema("staging")
               .from("base_items")
-              .select(
-                `
-              *,
-              items:items(
-                item_id,
-                base_item_id,
-                name,
-                price,
-                status_id,
-                image
-              ),
-              rules:rules(
-                rule_id,
-                category_id,
-                item_id,
-                group_name,
-                min_selection,
-                max_selection,
-                included_quantity,
-                options:rule_options(
-                  option_id,
-                  rule_id,
-                  component_id,
-                  upcharge_price,
-                  component:components(*)
-                )
-              )
-            `
-              )
-              .eq("franchise_id", franchiseId)
-              .eq("status_id", 1);
-
+              .select("base_item_id, category_id, franchise_id, items (item_id, name, price)")
+              .eq("franchise_id", franchiseId);
             if (error) throw error;
+            
+            const formattedMenuData = data as unknown as MenuItem[];
+            console.log("[MENU] Menu items fetched successfully:", formattedMenuData);
+            setMenuItems(formattedMenuData || []);
+          }
 
-            const transformedItems: MenuItemData[] = (data || []).map(
-              (item) => ({
-                base_item_id: item.base_item_id,
-                franchise_id: item.franchise_id,
-                name: item.name,
-                category_id: item.category_id,
-                status_id: item.status_id,
-                variants:
-                  item.items?.map((variant: any) => ({
-                    item_id: variant.item_id,
-                    base_item_id: variant.base_item_id,
-                    name: variant.name,
-                    price: variant.price / 100,
-                    status_id: variant.status_id,
-                    image: variant.image,
-                  })) || [],
-                rules:
-                  item.rules?.map((rule: any) => ({
-                    rule_id: rule.rule_id,
-                    category_id: rule.category_id,
-                    item_id: rule.item_id,
-                    group_name: rule.group_name,
-                    min_selection: rule.min_selection,
-                    max_selection: rule.max_selection,
-                    included_quantity: rule.included_quantity,
-                    options:
-                      rule.options?.map((option: any) => ({
-                        option_id: option.option_id,
-                        rule_id: option.rule_id,
-                        component_id: option.component_id,
-                        upcharge_price: option.upcharge_price,
-                        component: option.component,
-                      })) || [],
-                  })) || [],
-              })
-            );
-
-            setMenuItems(transformedItems);
-            setMenuStatus("succeeded");
-          } catch (error: any) {
+           catch (error: any) {
             console.error("Failed to fetch menu items:", error);
             setMenuError(error.message);
             setMenuStatus("failed");
@@ -377,13 +312,16 @@ export const useAppStore = create<AppState>()(
         fetchCategories: async (franchiseId: number) => {
           try {
             const { data, error } = await supabase
-              .schema("staging")
               .from("categories")
               .select("*")
               .eq("franchise_id", franchiseId);
 
             if (error) throw error;
-            set({ categories: data || [] });
+            const formattedCategories = data.map((category) => ({ 
+              categoryId: category.category_id,
+              name: category.name,
+            }));
+            set({ categories: formattedCategories || [] });
           } catch (error: any) {
             console.error("Failed to fetch categories:", error);
             set({ menuError: error.message });
@@ -392,16 +330,14 @@ export const useAppStore = create<AppState>()(
 
         fetchComponents: async (franchiseId: number) => {
           try {
-            const { data, error } = await supabase
-              .schema("staging")
+            const { data, error } = await supabase  
               .from("components")
               .select("*")
               .eq("franchise_id", franchiseId);
-
             if (error) throw error;
-            set({ components: data || [] });
+           const formattedComponents = data as Component[];
+            set({ components: formattedComponents || [] });
           } catch (error: any) {
-            console.error("Failed to fetch components:", error);
             set({ menuError: error.message });
           }
         },
@@ -411,7 +347,6 @@ export const useAppStore = create<AppState>()(
             console.log("[LOCATIONS] Starting to fetch available locations...");
 
             const { data, error } = await supabase
-              .schema("staging")
               .from("locations")
               .select("*");
 
@@ -424,10 +359,7 @@ export const useAppStore = create<AppState>()(
               data?.length || 0,
               "locations"
             );
-            console.log(
-              "[LOCATIONS] Location details:",
-              JSON.stringify(data, null, 2)
-            );
+       
 
             set({ availableLocations: data || [] });
           } catch (error: any) {
@@ -436,119 +368,16 @@ export const useAppStore = create<AppState>()(
           }
         },
 
-        // Printer actions
-        setPrinters: (printers) => set({ printers }),
-        setSelectedPrinter: (printer) => {
-          set({
-            selectedPrinter: printer,
-            printerConnectionStatus: printer ? "connected" : "disconnected",
-          });
-        },
-        setIsDiscovering: (discovering) => set({ isDiscovering: discovering }),
-        setPrinterConnectionStatus: (status) =>
-          set({ printerConnectionStatus: status }),
 
-        discoverPrinters: async () => {
-          const { setIsDiscovering, setPrinters } = get();
 
-          try {
-            setIsDiscovering(true);
-            console.log("[PRINTER] Starting printer discovery...");
-
-            await new Promise((resolve) => setTimeout(resolve, 2000));
-
-            const mockPrinters = [
-              {
-                id: "mock_printer_1",
-                name: "Star TSP143III LAN",
-                modelName: "TSP143III",
-                interfaceType: "LAN",
-                connectionSettings: { identifier: "192.168.1.100" },
-              },
-            ];
-
-            setPrinters(mockPrinters);
-            console.log("[PRINTER] Discovery completed");
-          } catch (error: any) {
-            console.error("[PRINTER] Discovery failed:", error);
-            setPrinters([]);
-          } finally {
-            setIsDiscovering(false);
-          }
-        },
-
-        connectToPrinter: async (printer) => {
-          const { setPrinterConnectionStatus, setSelectedPrinter } = get();
-
-          try {
-            setPrinterConnectionStatus("connecting");
-            console.log("[PRINTER] Connecting to printer:", printer);
-
-            await new Promise((resolve) => setTimeout(resolve, 1000));
-
-            setSelectedPrinter(printer);
-            setPrinterConnectionStatus("connected");
-            console.log("[PRINTER] Successfully connected to printer");
-          } catch (error: any) {
-            console.error("[PRINTER] Connection failed:", error);
-            setPrinterConnectionStatus("error");
-            throw error;
-          }
-        },
-
-        disconnectPrinter: async () => {
-          const { setSelectedPrinter, setPrinterConnectionStatus } = get();
-
-          try {
-            console.log("[PRINTER] Disconnecting printer...");
-            setSelectedPrinter(null);
-            setPrinterConnectionStatus("disconnected");
-            console.log("[PRINTER] Printer disconnected");
-          } catch (error: any) {
-            console.error("[PRINTER] Disconnection failed:", error);
-            throw error;
-          }
-        },
-
-        printReceipt: async (receiptData) => {
-          const { isPrinterConnected } = get();
-
-          if (!isPrinterConnected()) {
-            throw new Error("No printer connected");
-          }
-
-          try {
-            console.log("[PRINTER] Printing receipt...", receiptData);
-            await new Promise((resolve) => setTimeout(resolve, 500));
-            console.log("[PRINTER] Receipt printed successfully");
-          } catch (error: any) {
-            console.error("[PRINTER] Print failed:", error);
-            throw error;
-          }
-        },
-
-        // Computed values
-        getMenuItemById: (itemId: number) => {
-          const { menuItems } = get();
-          return menuItems.find((item) => item.base_item_id === itemId);
-        },
-
-        getMenuItemsByCategory: (categoryId: number) => {
-          const { menuItems } = get();
-          return menuItems.filter((item) => item.category_id === categoryId);
-        },
 
         getCategoryById: (categoryId: number) => {
           const { categories } = get();
           return categories.find(
-            (category) => category.category_id === categoryId
+            (category) => category.categoryId === categoryId
           );
         },
 
-        isPrinterConnected: () => {
-          const { selectedPrinter, printerConnectionStatus } = get();
-          return !!selectedPrinter && printerConnectionStatus === "connected";
-        },
       }),
       {
         name: "app-storage",

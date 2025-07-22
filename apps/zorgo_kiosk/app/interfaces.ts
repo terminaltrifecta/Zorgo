@@ -1,50 +1,93 @@
-import { InterfaceType } from "react-native-star-io10";
-
-export interface Printer {
-  id: string; // Unique identifier for the printer (e.g., MAC address, IP)
-  name: string; // Display name for the printer
-  interfaceType: InterfaceType; // Connection type (Bluetooth, LAN, USB)
-  model: string; // Printer model name
-  status: "available" | "offline" | "error" | "printing"; // Current printer status
-  ipAddress?: string; // Optional IP address for network printers
-  macAddress?: string; // Optional MAC address
-  errorMessage?: string; // Optional error message if status is 'error'
-}
-
-export interface PrinterSettings {
-  interfaceType: InterfaceType | string;
-  identifier: string;
-}
-
 // Menu Interfaces
-
-export interface MenuItem {
-  itemId: number;
+export interface Location {
+  locationId: number;
   name: string;
-  basePrice: number;
-  defaultComponents: Component[];
-  customizationRules: any[];
+  forceClose?: boolean;
 }
 
-// Order interfaces
+export interface Category {
+  categoryId: number;
+  name: string;
+}
 
+export interface BaseItem {
+  baseItemId: number;
+  categoryId: number;
+  name: string;
+  statusId?: number;
+}
+
+export interface MenuItem extends BaseItem {
+  itemId: number;
+  itemName?: string;
+  price: number;
+  defaultComponents: Component[];
+  rules: Rule[];
+}
+
+// Component System
 export interface Component {
   componentId: number;
-  quantityServings: number;
-  isBaseComponent: boolean;
-  ruleId?: number; //rule that this component is associated with
+  servingsPerItem: number; // How many servings this provides to the item
+  isBase: boolean; // Is this a default component?
+  pricePerServing: number;
+  componentType: number;
+  servingWeight: number;
 }
 
-export interface Item {
+// Rule System - The heart of customization
+export interface Rule {
+  ruleId: number;
+  groupName: string; // "Choose your flavor", "Select Two Sides"
+  minSelection: number;
+  maxSelection: number;
+  includedQuantity: number; // How many are free with base price
+  items?: RuleItem[]; // For item-based rules (sides, add-ons)
+  components?: RuleComponent[]; // For component-based rules (flavors, toppings)
+}
+
+export interface RuleItem {
+  itemId: number;
+  name: string;
+  upchargePrice: number; // Additional cost beyond included quantity
+}
+
+export interface RuleComponent {
+  componentId: number;
+  name: string;
+  upchargePrice: number;
+}
+
+// Order Interfaces
+export interface OrderItem {
   itemId: number;
   quantity: number;
-  price: number;
-  components: Component[];
-  attachedItems?: Item[];
+  price: number; // Final calculated price
+  components: OrderComponent[]; // All components (base + selected)
+  selections: RuleSelection[]; // Track all rule-based selections
+  attachedItems?: OrderItem[]; // For combos or linked items
   notes?: string;
 }
 
+export interface OrderComponent extends Component {
+  ruleId?: number; // Which rule added this component
+  upcharge?: number; // Any additional charge for this specific component
+}
+
+export interface RuleSelection {
+  ruleId: number;
+  selections: Selection[];
+}
+
+export interface Selection {
+  type: "item" | "component";
+  id: number; // itemId or componentId based on type
+  quantity: number; // Handles multiple of same selection
+  upcharge: number; // Track individual upcharges
+}
+
 export interface Customer {
+  customerId?: number;
   firstName: string;
   lastName: string;
   phone: string;
@@ -54,7 +97,8 @@ export interface Customer {
 export interface Order {
   customer: Customer;
   locationId: number;
-  methodId: number; //method of ordering (kiosk, pos, etc)
-  typeId: number; //what type of order (delivery, pickup, dine-in)
-  items: Item[];
+  methodId: number; // kiosk, pos, etc
+  typeId: number; // delivery, pickup, dine-in
+  items: OrderItem[];
+  requestedTime?: number; // Unix timestamp
 }

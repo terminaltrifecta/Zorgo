@@ -9,7 +9,7 @@ import {
   TextInput,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { useOrderStore } from "../store";
+import { useOrderStore } from "../store/useOrderStore";
 import type { CartItemData, ComponentSelection, MenuItemData } from "../interfaces";
 
 interface ItemModalProps {

@@ -1,8 +1,8 @@
 import { createClient, SupabaseClientOptions } from "@supabase/supabase-js";
 
-const supabaseUrl = "https://dhnpoxorllfdobwftkyb.supabase.co";
+const supabaseUrl = "https://qjlxxwvzvowwuafdxzdx.supabase.co";
 const publicKey =
-  "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRobnBveG9ybGxmZG9id2Z0a3liIiwicm9sZSI6ImFub24iLCJpYXQiOjE3MzkwNTQxMDgsImV4cCI6MjA1NDYzMDEwOH0.zI8PwbgKwijHZ1QmxJqmaPrFvg02w1vOY2Qcs7SddzI";
+  "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFqbHh4d3Z6dm93d3VhZmR4emR4Iiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc1MjgxNjg4MywiZXhwIjoyMDY4MzkyODgzfQ.dWuCJM8dsempjWopZ0ChQscRzIRCNzH6e_iyBZLZMTo";
 
 let supabaseOptions: SupabaseClientOptions<"public"> = {
   auth: {

@@ -5,11 +5,11 @@ import {
   TouchableOpacity,
   ActivityIndicator,
 } from "react-native";
-import { useAppStore } from "../store";
+import { useAppStore } from "../store/useAppStore";
 
 
 const LoginPage = () => {
-  const { loginStatus, loginWithGoogle, logout, currentSession } = useAppStore();
+  const { loginStatus, loginWithGoogle, currentSession } = useAppStore();
 
   const handleLogin = async () => {
     try {
@@ -58,7 +58,7 @@ const LoginPage = () => {
         {/* Debug: Show logout button if user has session */}
         {currentSession?.user?.id && (
           <TouchableOpacity
-            onPress={logout}
+            onPress={() => {}}
             className="w-72 py-3 bg-red-600 rounded-lg active:bg-red-700 mt-4"
           >
             <Text className="text-center text-sm text-white font-semibold">

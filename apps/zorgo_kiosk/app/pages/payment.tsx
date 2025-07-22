@@ -10,7 +10,9 @@ import { useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 
 // Store imports
-import { useOrderStore, usePaymentStore, useAppStore } from "../store";
+import { useOrderStore } from "../store/useOrderStore";
+import { usePaymentStore } from "../store/usePaymentStore";
+import { useAppStore } from "../store/useAppStore";
 import { ErrorModal } from "../components/ErrorModal";
 import { formatCurrency, formatQuantity } from "../lib/utils/formatters";
 

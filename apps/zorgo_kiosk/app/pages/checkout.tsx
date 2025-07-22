@@ -21,8 +21,8 @@ import { formatPhoneDisplay } from "../lib/utils/formatters";
 import { validateCustomer } from "../lib/utils/validators";
 
 // Zustand Imports
-import { useOrderStore } from "../store";
-import type { CartItemData } from "../interfaces";
+import { useOrderStore } from "../store/useOrderStore";
+import type { CartItemData, MenuItem } from "../interfaces";
 
 export default function CheckoutPage() {
   const {

@@ -9,19 +9,16 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { router, useLocalSearchParams } from "expo-router";
-import { useAppStore } from "../store";
-import { Location } from "../interfaces";
+import { useAppStore } from "../store/useAppStore";
+import { Location as LocationType } from "../interfaces";
 
 const LocationSelectScreen = () => {
   const {
     availableLocations,
-    setSelectedLocation,
-    setFranchiseId,
     fetchMenuItems,
     fetchCategories,
     fetchComponents,
     fetchAvailableLocations,
-    discoverPrinters,
   } = useAppStore();
 
   const params = useLocalSearchParams();
@@ -35,37 +32,27 @@ const LocationSelectScreen = () => {
   }, [fetchAvailableLocations]);
 
   // Debug logging
-  console.log(
-    "LocationSelect: DEBUG - Available locations:",
-    JSON.stringify(availableLocations, null, 2)
-  );
+
   console.log(
     "LocationSelect: DEBUG - Number of locations:",
     availableLocations.length
   );
 
-  const handleLocationSelect = async (location: Location) => {
-    console.log(
-      "LocationSelect: DEBUG - Selected location:",
-      JSON.stringify(location, null, 2)
-    );
-    console.log("LocationSelect: DEBUG - Franchise ID:", location.franchise_id);
-
-    setSelectedLocation(location);
-    setFranchiseId(location.franchise_id);
+  const handleLocationSelect = async (location: LocationType ) => {
+  
 
     // Fetch menu data for the selected franchise
-    if (location.franchise_id) {
+    if (location.location_id) {
       console.log(
-        "LocationSelect: Starting menu data fetch for franchise:",
-        location.franchise_id
+        "LocationSelect: Starting menu data fetch for location:",
+        location.location_id
       );
 
       try {
         await Promise.all([
-          fetchCategories(location.franchise_id),
-          fetchMenuItems(location.franchise_id),
-          fetchComponents(location.franchise_id),
+          fetchCategories(2),
+          fetchMenuItems(2),
+          fetchComponents(2),
         ]);
 
         console.log("LocationSelect: All menu data fetched successfully");
@@ -74,13 +61,11 @@ const LocationSelectScreen = () => {
       }
     } else {
       console.error(
-        "LocationSelect: No franchise ID available for menu data fetch"
+        "LocationSelect: No location ID available for menu data fetch"
       );
     }
 
     // Start printer discovery
-    discoverPrinters();
-
     console.log("LocationSelect: About to navigate to phoneLookup");
     if (params.from === "settings") {
       router.back();
@@ -111,7 +96,7 @@ const LocationSelectScreen = () => {
               return (
                 <TouchableOpacity onPress={() => handleLocationSelect(item)}>
                   <View className="rounded-lg justify-between items-center flex flex-row bg-purple-600 p-4">
-                    <Text className="text-white font-medium">{item.name}</Text>
+                    <Text className="text-white font-medium">{item.location_name}</Text>
                     <Ionicons name="chevron-forward" size={18} color="white" />
                   </View>
                 </TouchableOpacity>

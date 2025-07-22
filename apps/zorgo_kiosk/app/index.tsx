@@ -1,6 +1,6 @@
 import React, { useEffect } from "react";
 import { View, ActivityIndicator, Text } from "react-native";
-import { useAppStore } from "./store";
+import { useAppStore } from "./store/useAppStore";
 import LoginPage from "./pages/loginPage";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useSegments, useRouter } from "expo-router";

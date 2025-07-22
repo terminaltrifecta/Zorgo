@@ -7,7 +7,7 @@ import React, {
 } from "react";
 import { View, Modal, Text, TouchableOpacity } from "react-native";
 import { useRouter, usePathname } from "expo-router";
-import { useOrderStore } from "../store";
+import { useOrderStore } from "../store/useOrderStore";
 import { Ionicons } from "@expo/vector-icons";
 
 interface InactivityContextValue {
