@@ -1,0 +1,34 @@
+# Railway should ONLY build the specific service directories
+# This prevents scanning of problematic UTF-16 files in other parts of the repo
+
+# Exclude everything by default
+*
+
+# Specifically exclude problematic UTF-16 files
+apps/restaurants/
+apps/restaurants/**
+apps/restaurants/amigosstreettacos/database.types.ts
+
+# Then include only what Railway needs
+!railway.toml
+!.railwayignore
+
+# Include only Railway service directories
+!apps/zorgo_backend/railway_services/
+!apps/zorgo_backend/railway_services/**
+
+# Include Python ML API
+!apps/zorgo_backend/python_ml_api/
+!apps/zorgo_backend/python_ml_api/**
+
+# Include Vector Worker
+!apps/zorgo_backend/vector_worker/
+!apps/zorgo_backend/vector_worker/**
+
+# Include Voice Ordering Service
+!apps/voice_ordering_service/
+!apps/voice_ordering_service/**
+
+# Include necessary config files
+!package.json
+!turbo.json
