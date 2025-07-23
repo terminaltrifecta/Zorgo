@@ -1,11 +1,10 @@
 import { createSlice, createAsyncThunk, PayloadAction } from "@reduxjs/toolkit";
 import {
-  MenuItemData,
-  CategoryData,
+  MenuItem,
+  Category,
   Location,
-  ComponentData,
-  PromotionData,
-} from "../../interfaces";
+  Component,
+} from "@zorgo/shared";
 import { RootState } from "../store";
 import { supabase } from "../../supabase/supabase";
 import { secureStorage, STORAGE_KEYS } from "@/app/utils/utils";
@@ -15,12 +14,11 @@ import {
 } from "../../services/stagingMenuService";
 
 interface RestaurantState {
-  MenuItems: MenuItemData[];
-  Categories: CategoryData[];
-  Promotions: PromotionData[];
+  MenuItems: MenuItem[];
+  Categories: Category[];
   AvailableLocations: Location[];
   SelectedLocation: Location | null;
-  Components: ComponentData[];
+  Components: Component[];
   status: "idle" | "loading" | "succeeded" | "failed";
   error: string | null | undefined;
 }
@@ -28,7 +26,6 @@ interface RestaurantState {
 const initialState: RestaurantState = {
   MenuItems: [],
   Categories: [],
-  Promotions: [],
   AvailableLocations: [],
   SelectedLocation: null,
   Components: [],
@@ -246,7 +243,7 @@ const restaurantSlice = createSlice({
       })
       .addCase(
         fetchMenuItems.fulfilled,
-        (state, action: PayloadAction<MenuItemData[]>) => {
+        (state, action: PayloadAction<MenuItem[]>) => {
           state.status = "succeeded";
           state.MenuItems = action.payload;
         }
@@ -263,7 +260,7 @@ const restaurantSlice = createSlice({
       })
       .addCase(
         fetchCategories.fulfilled,
-        (state, action: PayloadAction<CategoryData[]>) => {
+        (state, action: PayloadAction<Category[]>) => {
           state.status = "succeeded";
           state.Categories = action.payload;
         }
@@ -280,7 +277,7 @@ const restaurantSlice = createSlice({
       })
       .addCase(
         fetchComponents.fulfilled,
-        (state, action: PayloadAction<ComponentData[]>) => {
+        (state, action: PayloadAction<Component[]>) => {
           state.status = "succeeded";
           state.Components = action.payload;
         }

@@ -1,4 +1,4 @@
-import { MenuItemData } from "../interfaces";
+import { MenuItem } from "@zorgo/shared";
 import { TouchableOpacity, View, Text } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 
@@ -6,7 +6,7 @@ const POSItemCard = ({
   item,
   onPress,
 }: {
-  item: MenuItemData;
+  item: MenuItem;
   onPress: () => void;
 }) => {
   const placeholderIconName = "fast-food-outline";

@@ -9,13 +9,13 @@ import {
 } from "../redux/slices/salesSlice";
 import { processPayment, fetchConnectionToken } from "../utils/stripeTerminal";
 import { useRouter } from "expo-router";
-import { CartItemData } from "../interfaces";
+import { OrderItem } from "@zorgo/shared";
 
 // Convert cart to backend API format
-const convertCartToBackendFormat = (cartItems: CartItemData[]) => {
+const convertCartToBackendFormat = (cartItems: OrderItem[]) => {
   return {
     items: cartItems.map((item) => ({
-      item_id: item.item_id || item.base_item_id,
+      item_id: item.base_item_id,
       item_name: item.item_name,
       quantity: item.quantity,
       base_price: item.base_price,
@@ -24,11 +24,11 @@ const convertCartToBackendFormat = (cartItems: CartItemData[]) => {
         component_id: comp.component_id,
         component_name: comp.component_name,
         quantity: comp.quantity,
-        price: comp.unit_price,
+        price: comp.total_price / comp.quantity, // unit price calculated from total
         quantity_servings: comp.quantity,
-        price_per_serving_at_order: comp.unit_price,
+        price_per_serving_at_order: comp.total_price / comp.quantity,
         is_base_component: false,
-        upcharge_price: comp.total_price - comp.unit_price * comp.quantity,
+        upcharge_price: comp.total_price,
       })),
     })),
   };
@@ -109,7 +109,7 @@ export default function PaymentScreen() {
             customerInfo: {
               firstName: workingOrder.customer.first_name,
               lastName: workingOrder.customer.last_name,
-              phone: workingOrder.customer.phone_number,
+              phone: workingOrder.customer.phone,
               email: workingOrder.customer.email,
             },
           }),
@@ -174,7 +174,7 @@ export default function PaymentScreen() {
           <View className="flex-row justify-between">
             <Text className="text-gray-600">Phone:</Text>
             <Text className="font-medium">
-              {workingOrder.customer?.phone_number || "No phone"}
+              {workingOrder.customer?.phone || "No phone"}
             </Text>
           </View>
 

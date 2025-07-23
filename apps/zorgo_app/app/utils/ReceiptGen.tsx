@@ -2,7 +2,7 @@
 import React, { forwardRef, RefObject } from "react";
 import { View, Text } from "react-native";
 import ViewShot, { CaptureOptions } from "react-native-view-shot";
-import { Order } from "../interfaces";
+import { Order } from "@zorgo/shared"; // Use new interfaces
 import { captureRef } from "react-native-view-shot";
 import { useAppSelector } from "../redux/hooks";
 import { DynamicReceiptGenerator } from "../components/receipt/DynamicReceiptGenerator";

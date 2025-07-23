@@ -8,13 +8,13 @@ import {
   TextInput,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { CartItemData, ComponentSelection, MenuItemData } from "../interfaces";
+import { MenuItem, OrderItem, OrderComponent } from "@zorgo/shared";
 
 interface RuleBasedItemBuilderProps {
-  menuItem: MenuItemData;
+  menuItem: MenuItem;
   mode: "add" | "edit";
-  existingCartItem?: CartItemData;
-  onItemBuilt: (cartItem: CartItemData) => void;
+  existingCartItem?: OrderItem;
+  onItemBuilt: (cartItem: OrderItem) => void;
   onCancel: () => void;
 }
 
@@ -23,7 +23,7 @@ interface RuleState {
   groupName: string;
   minSelection: number;
   maxSelection: number;
-  selectedOptions: Map<number, ComponentSelection>; // component_id -> selection
+  selectedOptions: Map<number, OrderComponent>; // component_id -> selection
 }
 
 export default function RuleBasedItemBuilder({
@@ -47,14 +47,14 @@ export default function RuleBasedItemBuilder({
   useEffect(() => {
     const newRuleStates = new Map<number, RuleState>();
     rules.forEach((rule) => {
-      const existingSelections = new Map<number, ComponentSelection>();
+      const existingSelections = new Map<number, OrderComponent>();
       if (mode === "edit" && existingCartItem) {
         rule.options.forEach((option) => {
           const existingComp = existingCartItem.components.find(
-            (c) => c.component_id === option.component_id
+            (c) => c.component_id === option.component.component_id
           );
           if (existingComp) {
-            existingSelections.set(option.component_id, existingComp);
+            existingSelections.set(option.component.component_id, existingComp);
           }
         });
       }
@@ -71,9 +71,10 @@ export default function RuleBasedItemBuilder({
 
   // Calculate total price whenever selections change
   useEffect(() => {
-    const basePriceInCents = Math.round(
-      (menuItem.variants[0]?.price || 0) * 100
-    );
+    // Use the first variant's price or fallback to 0
+    const basePriceInCents = menuItem.variants && menuItem.variants.length > 0 
+      ? Math.round(menuItem.variants[0].price * 100)
+      : 0;
     let componentsPriceInCents = 0;
     ruleStates.forEach((ruleState) => {
       ruleState.selectedOptions.forEach((selection) => {
@@ -111,10 +112,7 @@ export default function RuleBasedItemBuilder({
           component_id: componentId,
           component_name: componentName,
           quantity: 1,
-          unit_price: price,
           total_price: price,
-          rule_id: ruleId,
-          group_name: ruleState.groupName,
         });
       }
       newStates.set(ruleId, { ...ruleState, selectedOptions: newSelections });
@@ -143,7 +141,7 @@ export default function RuleBasedItemBuilder({
         newSelections.set(componentId, {
           ...selection,
           quantity: newQuantity,
-          total_price: selection.unit_price * newQuantity,
+          total_price: (selection.total_price / selection.quantity) * newQuantity,
         });
       }
       newStates.set(ruleId, { ...ruleState, selectedOptions: newSelections });
@@ -192,24 +190,26 @@ export default function RuleBasedItemBuilder({
       }
     }
 
-    const allComponents: ComponentSelection[] = [];
+    const allComponents: OrderComponent[] = [];
     ruleStates.forEach((ruleState) => {
       ruleState.selectedOptions.forEach((selection) =>
         allComponents.push(selection)
       );
     });
 
-    const cartItem: CartItemData = {
+    const cartItem: OrderItem = {
       stagingOrderItemId:
         existingCartItem?.stagingOrderItemId || Date.now() + Math.random(),
       base_item_id: menuItem.base_item_id,
-      item_id: menuItem.variants[0]?.item_id,
+      // item_id removed - not part of OrderItem interface
       item_name: menuItem.name,
       quantity: quantity,
-      base_price: Math.round((menuItem.variants[0]?.price || 0) * 100),
+      base_price: menuItem.variants && menuItem.variants.length > 0 
+        ? Math.round(menuItem.variants[0].price * 100)
+        : 0,
       comments: comments.trim() || undefined,
       components: allComponents,
-      image: menuItem.variants[0]?.image,
+      // image removed - not part of OrderItem interface
       category_id: menuItem.category_id,
     };
 
@@ -224,7 +224,7 @@ export default function RuleBasedItemBuilder({
           {menuItem.name}
         </Text>
         <Text className="text-xl text-purple-600 font-semibold mb-6">
-          ${(menuItem.variants[0]?.price || 0).toFixed(2)}
+          ${(menuItem.variants && menuItem.variants.length > 0 ? menuItem.variants[0].price : 0).toFixed(2)}
         </Text>
 
         <View className="mb-6">
@@ -330,10 +330,10 @@ export default function RuleBasedItemBuilder({
         <View className="space-y-3">
           {currentRule.options.map((option) => {
             const isSelected = currentRuleState.selectedOptions.has(
-              option.component_id
+              option.component.component_id
             );
             const selection = currentRuleState.selectedOptions.get(
-              option.component_id
+              option.component.component_id
             );
             const upchargePrice =
               option.upcharge_price ?? option.component.price_per_serving ?? 0;
@@ -348,7 +348,7 @@ export default function RuleBasedItemBuilder({
                   onPress={() =>
                     handleComponentToggle(
                       currentRule.rule_id,
-                      option.component_id,
+                      option.component.component_id,
                       option.component.name,
                       upchargePrice
                     )
@@ -373,7 +373,7 @@ export default function RuleBasedItemBuilder({
                           onPress={() =>
                             handleComponentQuantityChange(
                               currentRule.rule_id,
-                              option.component_id,
+                              option.component.component_id,
                               -1
                             )
                           }
@@ -388,7 +388,7 @@ export default function RuleBasedItemBuilder({
                           onPress={() =>
                             handleComponentQuantityChange(
                               currentRule.rule_id,
-                              option.component_id,
+                              option.component.component_id,
                               1
                             )
                           }

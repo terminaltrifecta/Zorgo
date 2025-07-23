@@ -1,7 +1,7 @@
 import React from "react";
 import { View, Text, Image } from "react-native";
 import { twMerge } from "tailwind-merge";
-import type { Order } from "../../interfaces";
+import type { Order } from "@zorgo/shared"; // Use new interfaces
 
 interface BaseComponentProps {
   props: Record<string, any>;

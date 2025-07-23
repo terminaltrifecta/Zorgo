@@ -1,9 +1,9 @@
 import { useStripeTerminal } from "@stripe/stripe-terminal-react-native";
-import { OrderedItem } from "../interfaces";
+import { OrderItem } from "@zorgo/shared";
 import { WorkingOrder } from "../redux/slices/salesSlice";
 
 export interface PaymentIntentParams {
-  cart: OrderedItem[];
+  cart: OrderItem[];
   time: number;
   locationId: number;
   paymentType: string;
@@ -79,7 +79,7 @@ export async function processPayment(
       paymentType: "POS",
       franchiseId: franchiseId,
       name: order.customer.first_name || "",
-      phone: order.customer.phone_number || "",
+      phone: order.customer.phone || "",
     };
 
     // 1. Create payment intent

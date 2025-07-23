@@ -15,7 +15,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 
 import { RootState, useAppSelector } from "../redux/store";
-import { MenuItemData, CategoryData } from "../interfaces";
+import { MenuItem, Category } from "@zorgo/shared";
 interface CustomCardProps extends ViewProps {
   children?: React.ReactNode;
 }
@@ -130,12 +130,12 @@ const CustomButton: React.FC<CustomButtonProps> = ({
 };
 
 // POS Screen Code
-interface OrderItem extends MenuItemData {
+interface OrderItem extends MenuItem {
   quantity: number;
 }
 
 interface POSItemCardProps {
-  item: MenuItemData;
+  item: MenuItem;
   onPress: () => void;
 }
 
@@ -162,9 +162,9 @@ const POSItemCard: React.FC<POSItemCardProps> = ({ item, onPress }) => {
 };
 
 interface CategorySectionProps {
-  category: CategoryData;
-  items: MenuItemData[];
-  onAddItemToOrder: (item: MenuItemData) => void;
+  category: Category;
+  items: MenuItem[];
+  onAddItemToOrder: (item: MenuItem) => void;
 }
 
 const CategorySection: React.FC<CategorySectionProps> = ({
@@ -175,7 +175,7 @@ const CategorySection: React.FC<CategorySectionProps> = ({
   const itemsInCategory = useMemo(() => {
     return items.filter(
       (item) =>
-        item.category_id === category.category_id && item.item_status_id === 1
+        item.category_id === category.category_id
     );
   }, [items, category.category_id]);
 
@@ -193,7 +193,7 @@ const CategorySection: React.FC<CategorySectionProps> = ({
         renderItem={({ item }) => (
           <POSItemCard item={item} onPress={() => onAddItemToOrder(item)} />
         )}
-        keyExtractor={(item) => item.item_id!.toString()}
+        keyExtractor={(item) => item.base_item_id.toString()}
         horizontal
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={{ paddingHorizontal: 16, minHeight: 130 }} // Adjusted minHeight
@@ -214,14 +214,14 @@ const OrdersScreen = () => {
   const [currentOrder, setCurrentOrder] = useState<OrderItem[]>([]);
   const [customerName, setCustomerName] = useState("");
 
-  const handleAddItemToOrder = (itemToAdd: MenuItemData) => {
+  const handleAddItemToOrder = (itemToAdd: MenuItem) => {
     setCurrentOrder((prevOrder) => {
       const existingItem = prevOrder.find(
-        (item) => item.item_id === itemToAdd.item_id
+        (item) => item.base_item_id === itemToAdd.base_item_id
       );
       if (existingItem) {
         return prevOrder.map((item) =>
-          item.item_id === itemToAdd.item_id
+          item.base_item_id === itemToAdd.base_item_id
             ? { ...item, quantity: item.quantity + 1 }
             : item
         );
@@ -233,15 +233,15 @@ const OrdersScreen = () => {
 
   const handleRemoveItemFromOrder = (itemId: number) => {
     setCurrentOrder((prevOrder) => {
-      const existingItem = prevOrder.find((item) => item.item_id === itemId);
+      const existingItem = prevOrder.find((item) => item.base_item_id === itemId);
       if (existingItem && existingItem.quantity > 1) {
         return prevOrder.map((item) =>
-          item.item_id === itemId
+          item.base_item_id === itemId
             ? { ...item, quantity: item.quantity - 1 }
             : item
         );
       } else {
-        return prevOrder.filter((item) => item.item_id !== itemId);
+        return prevOrder.filter((item) => item.base_item_id !== itemId);
       }
     });
   };
@@ -306,7 +306,7 @@ const OrdersScreen = () => {
               </View>
               <FlatList
                 data={currentOrder}
-                keyExtractor={(item) => item.item_id!.toString()}
+                keyExtractor={(item) => item.base_item_id.toString()}
                 renderItem={({ item }) => (
                   <View className="flex-row justify-between items-center p-3 border-b border-gray-200">
                     <View className="flex-1">
@@ -321,7 +321,7 @@ const OrdersScreen = () => {
                       ${(item.price * item.quantity).toFixed(2)}
                     </Text>
                     <TouchableOpacity
-                      onPress={() => handleRemoveItemFromOrder(item.item_id!)}
+                      onPress={() => handleRemoveItemFromOrder(item.base_item_id))
                       className="p-1"
                     >
                       <Text className="text-red-600 text-xs">Remove</Text>

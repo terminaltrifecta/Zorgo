@@ -14,7 +14,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { GestureHandlerRootView, FlatList } from "react-native-gesture-handler";
 import { useAppSelector, useAppDispatch } from "../redux/store";
 import { RootState } from "../redux/store";
-import { MenuItemData, CartItemData, ComponentSelection } from "../interfaces";
+import { MenuItem, OrderItem, OrderComponent } from "@zorgo/shared";
 import {
   startItemCustomization,
   clearItemCustomization,
@@ -40,8 +40,8 @@ const CategorySection = ({
   onItemPress,
 }: {
   category: string;
-  items: MenuItemData[];
-  onItemPress: (item: MenuItemData) => void;
+  items: MenuItem[];
+  onItemPress: (item: MenuItem) => void;
 }) => {
   const MAX_SINGLE_ROW = 6;
 
@@ -53,7 +53,7 @@ const CategorySection = ({
       {items.length > MAX_SINGLE_ROW ? (
         <FlatList
           data={(() => {
-            const pairs: { top: MenuItemData; bottom?: MenuItemData }[] = [];
+            const pairs: { top: MenuItem; bottom?: MenuItem }[] = [];
             for (let i = 0; i < items.length; i += 2) {
               pairs.push({ top: items[i], bottom: items[i + 1] });
             }
@@ -123,7 +123,7 @@ const MenuScreen = () => {
 
   // Item customization handlers
   const openItemModal = useCallback(
-    (menuItem: MenuItemData) => {
+    (menuItem: MenuItem) => {
       dispatch(startItemCustomization({ menuItem, mode: "add" }));
     },
     [dispatch]
@@ -145,7 +145,7 @@ const MenuScreen = () => {
       return;
     }
 
-    if (!workingOrder.customer?.phone_number?.trim()) {
+    if (!workingOrder.customer?.phone?.trim()) {
       Alert.alert("Error", "Please enter a phone number before checkout");
       return;
     }
@@ -235,7 +235,7 @@ const MenuScreen = () => {
             <View className="bg-white border-2 border-purple-500 rounded-xl shadow-sm mx-4 mb-4">
               <TextInput
                 onChangeText={(text) => dispatch(setOrderPhone(text))}
-                value={workingOrder.customer?.phone_number || ""}
+                value={workingOrder.customer?.phone || ""}
                 placeholder="Phone Number"
                 placeholderTextColor="#a78bfa"
                 className="w-full p-3 text-base text-purple-700"
@@ -294,7 +294,7 @@ const MenuScreen = () => {
                             >
                               {item.components
                                 .map(
-                                  (component: ComponentSelection) =>
+                                  (component: any) =>
                                     `${component.quantity}x ${component.component_name}${
                                       component.total_price > 0
                                         ? ` (+$${(component.total_price / 100).toFixed(2)})`

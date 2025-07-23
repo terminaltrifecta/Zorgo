@@ -5,7 +5,7 @@ import { twMerge } from "tailwind-merge";
 import { useAppSelector } from "../../redux/hooks";
 import { ReceiptComponent } from "./ReceiptComponents";
 import { TemplateService } from "../../utils/TemplateService";
-import type { Order } from "../../interfaces";
+import type { Order } from "@zorgo/shared"; // Use new interfaces
 import type {
   ReceiptTemplate,
   ReceiptLayout,

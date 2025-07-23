@@ -4,7 +4,7 @@ import ViewShot from 'react-native-view-shot';
 import { useAppDispatch, useAppSelector } from '../redux/store';
 import { printImageThunk } from '../redux/slices/printSlice';
 import { OrderReceipt } from '../utils/ReceiptGen';
-import { Order } from '../interfaces';
+import { Order } from '@zorgo/shared';
 import { InteractionManager } from 'react-native';
 
 interface AutoPrintHandlerProps {

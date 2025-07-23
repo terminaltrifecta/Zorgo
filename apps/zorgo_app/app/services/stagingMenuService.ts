@@ -1,5 +1,5 @@
 import { supabase } from "../supabase/supabase";
-import { ComponentData } from "../interfaces";
+import { Component } from "@zorgo/shared";
 
 // Staging-specific interfaces based on the schema
 export interface StagingBaseItem {
@@ -48,7 +48,7 @@ export interface StagingMenuItemComplete {
     StagingItemRule & {
       options: Array<
         StagingItemRuleOption & {
-          component: ComponentData;
+          component: Component;
         }
       >;
     }
@@ -274,7 +274,7 @@ export async function fetchCompleteMenuItems(
  */
 export async function fetchComponents(
   franchiseId: number
-): Promise<ComponentData[]> {
+): Promise<Component[]> {
   console.log(
     `\n🧩 [fetchComponents] Starting fetch for franchise ${franchiseId}`
   );
@@ -308,7 +308,7 @@ export async function fetchComponents(
       })) || []
     );
 
-    // Map staging data to ComponentData interface
+    // Map staging data to Component interface
     const transformedComponents = (data || []).map((item: any) => ({
       component_id: item.id,
       name: item.name,
@@ -553,7 +553,7 @@ function transformToCompleteMenuItems(
             );
           }
           return isValid;
-        }) as Array<StagingItemRuleOption & { component: ComponentData }>;
+        }) as Array<StagingItemRuleOption & { component: Component }>;
 
       console.log(
         `            ✅ Rule "${rule.group_name}" processed with ${optionsWithComponents.length} valid options`

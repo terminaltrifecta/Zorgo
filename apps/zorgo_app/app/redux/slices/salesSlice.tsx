@@ -5,20 +5,20 @@ import {
   createSelector,
 } from "@reduxjs/toolkit";
 import { RootState } from "../store";
-import { MenuItemData, CustomerData, CartItemData } from "../../interfaces";
+import { MenuItem, Customer, OrderItem } from "@zorgo/shared";
 import { supabase } from "@/app/supabase/supabase";
 
 // The definitive interface for the app's working order (shopping cart).
 export interface WorkingOrder {
-  items: CartItemData[];
-  customer: CustomerData;
+  items: OrderItem[];
+  customer: Customer;
 }
 
 // This interface defines the state for the item currently being customized in the modal.
 interface ItemCustomization {
-  menuItem: MenuItemData;
+  menuItem: MenuItem;
   mode: "add" | "edit";
-  editingItemId?: number; // The stagingOrderItemId of the cart item being edited.
+  editingItemId?: number; // The item_id of the cart item being edited.
 }
 
 interface SalesState {
@@ -44,26 +44,24 @@ function createEmptyOrder(): WorkingOrder {
   return {
     items: [],
     customer: {
-      phone_number: "",
+      phone: "",
       first_name: "",
       last_name: "",
       email: "",
-      points: 0,
     },
   };
 }
 
 // Function to ensure customer object is valid
 function ensureValidCustomer(
-  customer: CustomerData | null | undefined
-): CustomerData {
+  customer: Customer | null | undefined
+): Customer {
   if (!customer) {
     return {
-      phone_number: "",
+      phone: "",
       first_name: "",
       last_name: "",
       email: "",
-      points: 0,
     };
   }
   return customer;
@@ -152,7 +150,7 @@ const salesSlice = createSlice({
     startItemCustomization: (
       state,
       action: PayloadAction<{
-        menuItem: MenuItemData;
+        menuItem: MenuItem;
         mode: "add" | "edit";
         editingItemId?: number;
       }>
@@ -191,7 +189,7 @@ const salesSlice = createSlice({
       state.itemCustomization = null;
     },
 
-    setCustomerInfo: (state, action: PayloadAction<CustomerData>) => {
+    setCustomerInfo: (state, action: PayloadAction<Customer>) => {
       state.workingOrder.customer = ensureValidCustomer(action.payload);
     },
 
@@ -204,7 +202,7 @@ const salesSlice = createSlice({
 
     setOrderPhone: (state, action: PayloadAction<string>) => {
       if (state.workingOrder.customer) {
-        state.workingOrder.customer.phone_number = action.payload;
+        state.workingOrder.customer.phone = action.payload;
       }
     },
 

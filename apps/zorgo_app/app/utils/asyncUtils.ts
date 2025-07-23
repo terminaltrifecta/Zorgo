@@ -1,10 +1,13 @@
 import { store } from "../redux/store";
 import {
-  CustomerData,
-  ComponentSelection,
+  Customer,
   Order,
-  OrderedItem,
-} from "../interfaces";
+  OrderItem,
+  OrderComponent,
+  Component,
+  RuleSelection,
+  Selection,
+} from "@zorgo/shared"; // Reference new interfaces globally
 import { setOldOrders, addNewOrder } from "../redux/slices/orderSlice";
 import { supabase } from "../supabase/supabase";
 import { PaymentIntentParams, processPayment } from "./stripeTerminal";
@@ -19,21 +22,36 @@ export async function fetchOrderObjects({
     const { data: orders, error } = await supabase
       .schema("staging")
       .from("orders")
-      .select("order_id")
+      .select(`
+        order_id,
+        location_id,
+        method_id,
+        type_id,
+        requested_time,
+        time_placed,
+        order_status,
+        customers (
+          customer_id,
+          first_name,
+          last_name,
+          phone_number,
+          email
+        )
+      `)
       .eq("location_id", location_id)
-      .eq("order_status", status_id); //id for completed orders
+      .eq("order_status", status_id);
 
     if (error || !orders) {
-      throw new Error("Error fetching order IDs: " + error?.message);
+      throw new Error("Error fetching orders: " + error?.message);
     }
 
-    const order_ids: number[] = orders.flatMap((order) => order.order_id);
+    const order_ids: number[] = orders.map((order) => order.order_id);
 
-    const { ordersData, orderedItemsData, itemComponentsData } =
-      await getRawOrderData(order_ids);
+    const { orderedItemsData, itemComponentsData } =
+      await getRawOrderItemsData(order_ids);
 
-    return formatOrderData({
-      ordersData,
+    return formatNewOrderData({
+      ordersData: orders,
       orderedItemsData,
       itemComponentsData,
     });
@@ -45,11 +63,37 @@ export async function fetchOrderObjects({
 
 export async function fetchSingleOrder(order_id: number): Promise<Order[]> {
   try {
-    const { ordersData, orderedItemsData, itemComponentsData } =
-      await getRawOrderData([order_id]);
+    // Fetch single order with customer info
+    const { data: orders, error } = await supabase
+      .schema("staging")
+      .from("orders")
+      .select(`
+        order_id,
+        location_id,
+        method_id,
+        type_id,
+        requested_time,
+        time_placed,
+        order_status,
+        customers (
+          customer_id,
+          first_name,
+          last_name,
+          phone_number,
+          email
+        )
+      `)
+      .eq("order_id", order_id);
 
-    return formatOrderData({
-      ordersData,
+    if (error || !orders) {
+      throw new Error("Error fetching single order: " + error?.message);
+    }
+
+    const { orderedItemsData, itemComponentsData } =
+      await getRawOrderItemsData([order_id]);
+
+    return formatNewOrderData({
+      ordersData: orders,
       orderedItemsData,
       itemComponentsData,
     });
@@ -59,34 +103,10 @@ export async function fetchSingleOrder(order_id: number): Promise<Order[]> {
   }
 }
 
-//this function fetches the raw orders, items, and component selections
-async function getRawOrderData(orderIds: number[]) {
+//this function fetches the raw order items and component selections
+async function getRawOrderItemsData(orderIds: number[]) {
   try {
-    //fetches order data
-    const { data: ordersData, error: ordersError } = await supabase
-      .schema("staging")
-      .from("orders")
-      .select(
-        `
-        order_id,
-        time_placed,
-        time_requested,
-        order_status,
-        location_id,
-        customers (
-          customer_id,
-          first_name,
-          last_name,
-          phone_number
-        )
-      `
-      )
-      .in("order_id", orderIds);
-    if (ordersError || !ordersData) {
-      throw new Error("Error fetching orders: " + ordersError?.message);
-    }
-
-    //fetches item data data
+    // Fetch order items with item details
     const { data: orderedItemsData, error: orderedItemsError } = await supabase
       .schema("staging")
       .from("order_items")
@@ -94,17 +114,19 @@ async function getRawOrderData(orderIds: number[]) {
         `
         order_item_id,
         order_id,
-        comments,
+        item_id,
         quantity,
+        price,
+        notes,
         items (  
           item_id,
           name,
           price
         )
-
       `
       )
       .in("order_id", orderIds);
+    
     if (orderedItemsError || !orderedItemsData) {
       throw new Error(
         "Error fetching ordered items: " + orderedItemsError?.message
@@ -127,7 +149,15 @@ async function getRawOrderData(orderIds: number[]) {
         quantity_servings,
         price_per_serving_at_order,
         upcharge_at_order,
-        components:components ( name )
+        rule_id,
+        components:components ( 
+          id,
+          name,
+          component_type_id,
+          serving_weight,
+          in_container,
+          price_per_serving
+        )
       `
       )
       .in("ordered_item_id", orderedItemIds);
@@ -138,75 +168,78 @@ async function getRawOrderData(orderIds: number[]) {
       );
     }
 
-    return { ordersData, orderedItemsData, itemComponentsData };
+    return { orderedItemsData, itemComponentsData };
   } catch (error) {
-    throw new Error("Error fetching raw data: " + error);
+    throw new Error("Error fetching raw order items data: " + error);
   }
 }
 
-//this function formats all the data in an easy to manage manner and returns an array of Order
-function formatOrderData({
+//this function formats all the data according to new interfaces and returns an array of Order
+function formatNewOrderData({
   ordersData,
   orderedItemsData,
   itemComponentsData,
 }: any): Order[] {
   return ordersData.map((orderData: any) => {
-    const orderItems = orderedItemsData
+    const orderItems: OrderItem[] = orderedItemsData
       .filter((item: any) => item.order_id === orderData.order_id)
       .map((item: any) => {
         const itemDetails = Array.isArray(item.items)
           ? item.items[0]
           : item.items;
 
-        const itemComponents: ComponentSelection[] | undefined =
-          itemComponentsData
-            ?.filter(
-              (detail: any) => detail.ordered_item_id === item.ordered_item_id
-            )
-            .map((detail: any): ComponentSelection => {
-              const unitPriceCents =
-                (detail.price_per_serving_at_order || 0) +
-                (detail.upcharge_at_order || 0);
-              return {
-                component_id: detail.component_id,
-                component_name: Array.isArray(detail.components)
-                  ? detail.components[0]?.name
-                  : detail.components?.name,
-                quantity: detail.quantity_servings || 0,
-                unit_price: unitPriceCents,
-                total_price: unitPriceCents * (detail.quantity_servings || 0),
-                rule_id: 0,
-                group_name: "",
-              };
-            });
+        // Map components to OrderComponent format
+        const orderComponents: OrderComponent[] = itemComponentsData
+          ?.filter(
+            (detail: any) => detail.ordered_item_id === item.order_item_id
+          )
+          .map((detail: any): OrderComponent => {
+            const component = Array.isArray(detail.components)
+              ? detail.components[0]
+              : detail.components;
+            
+            return {
+              component_id: component?.id || detail.component_id,
+              servings_per_item: detail.quantity_servings || 0,
+              is_base: false, // Determine based on rule or default logic
+              price_per_serving: detail.price_per_serving_at_order || 0,
+              rule_id: detail.rule_id,
+              upcharge: detail.upcharge_at_order || 0,
+            };
+          }) || [];
+
+        // Create empty rule selections for now (can be populated if needed)
+        const ruleSelections: RuleSelection[] = [];
 
         return {
-          ordered_item_id: item.ordered_item_id,
-          comments: item.comments || null,
-          quantity: item.quantity || null,
-          name: itemDetails?.name || null,
-          price: itemDetails?.price || null,
-          item_id: itemDetails?.item_id || null,
-          components: itemComponents || [],
-        } as OrderedItem;
+          item_id: item.item_id,
+          quantity: item.quantity || 1,
+          price: item.price || 0, // Final calculated price from order_items
+          components: orderComponents,
+          selections: ruleSelections,
+          notes: item.notes || undefined,
+        };
       });
 
-    const customerData: CustomerData = {
-      customer_id: orderData.customers.customer_id,
-      first_name: orderData.customers.first_name,
-      last_name: orderData.customers.last_name,
-      phone_number: orderData.customers.phone_number,
+    const customer: Customer = {
+      customer_id: orderData.customers?.customer_id,
+      first_name: orderData.customers?.first_name || "",
+      last_name: orderData.customers?.last_name || "",
+      phone: orderData.customers?.phone_number || "",
+      email: orderData.customers?.email,
     };
 
     return {
-      order_id: orderData.order_id,
-      items: orderItems,
-      time_placed: orderData.time_placed,
-      time_requested: orderData.time_requested ?? 0,
+      order_id: orderData.order_id, // Add order_id for compatibility with existing code
+      customer,
       location_id: orderData.location_id,
-      order_status: orderData.order_status,
-      customer: customerData,
-    } as Order;
+      method_id: orderData.method_id || 1, // Default to POS if not specified
+      type_id: orderData.type_id || 1, // Default to pickup if not specified
+      items: orderItems,
+      requested_time: orderData.requested_time,
+      time_placed: orderData.time_placed || new Date().toISOString(), // Add time_placed for sorting
+      order_status: orderData.order_status || 1, // Add order_status for status management
+    } as Order & { order_id: number; time_placed: string; order_status: number };
   });
 }
 

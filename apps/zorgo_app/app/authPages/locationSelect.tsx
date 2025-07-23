@@ -14,7 +14,7 @@ import { router } from "expo-router";
 import { useSelector } from "react-redux";
 import { selectAndSaveLocationSecurely } from "../redux/slices/restaurantSlice";
 import { setDisplayMainContent } from "../redux/slices/sessionSlice";
-import { Location } from "../interfaces";
+import { Location } from "@zorgo/shared";
 import { useAppDispatch, RootState } from "../redux/store";
 
 const { height: screenHeight } = Dimensions.get("window");
