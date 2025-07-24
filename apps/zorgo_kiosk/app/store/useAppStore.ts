@@ -91,16 +91,6 @@ export const useAppStore = create<AppState>()(
 
         // Auth actions
         setSession: (session) => {
-          // Statically override user id for development
-          if (session && session.user) {
-            session = {
-              ...session,
-              user: {
-                ...session.user,
-                id: "11c5f020-1e84-4018-9168-f175f209f34d",
-              },
-            };
-          }
           set((state) => ({
             currentSession: session,
             loginStatus: session ? "logged_in" : "logged_out",
