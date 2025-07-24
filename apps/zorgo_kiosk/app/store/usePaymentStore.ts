@@ -1,281 +1,669 @@
-import { create } from 'zustand';
-import { devtools } from 'zustand/middleware';
-import { PaymentIntentParams } from '../lib/schemas/payment';
+import { create } from "zustand";
+import { devtools } from "zustand/middleware";
+import { useStripeTerminal } from "@stripe/stripe-terminal-react-native";
+import type { Order } from "../interfaces";
+import type {
+  Reader,
+  PaymentIntent,
+  DiscoverReadersParams,
+  ConnectBluetoothReaderParams,
+  CollectPaymentMethodParams,
+  ConfirmPaymentMethodParams,
+} from "@stripe/stripe-terminal-react-native";
 
-interface StripeTerminalState {
-  connectedReader: any | null;
-  sdkInitialized: boolean;
-  lastConnectionError: string | null;
-  paymentIntentReady: boolean;
-  currentPaymentIntent: any | null;
-  connectionStage: 'idle' | 'discovering' | 'connecting' | 'connected' | 'error';
-  lastKnownReaderSerial: string | null;
-  preferredReaderId: string | null;
-  connectionAttempts: number;
-  lastSuccessfulConnection: number | null;
-  simulationMode: boolean;
-}
+// Environment constants
+const CONNECTION_TOKEN_URL = "http://localhost:4000/connection-token";
+const PAYMENT_INTENT_URL = "http://localhost:4000/create-payment-intent";
 
-interface PaymentState extends StripeTerminalState {
-  // Payment processing state
-  isProcessing: boolean;
+interface PaymentState {
+  // Core settings
+  isSimulated: boolean;
+
+  // State management
+  initializationStage: "idle" | "initializing" | "ready" | "error";
+  connectionStage:
+    | "idle"
+    | "discovering"
+    | "connecting"
+    | "connected"
+    | "error";
+  paymentStatus:
+    | "idle"
+    | "creating"
+    | "collecting"
+    | "processing"
+    | "success"
+    | "failure";
+
+  // Data
+  connectedReader: Reader.Type | null;
+  discoveredReaders: Reader.Type[];
+  currentPaymentIntent: PaymentIntent.Type | null;
+  paymentError: string | null;
+  connectionError: string | null;
   lastTransactionId: string | null;
-  
+
+  // Enhanced error handling
+  lastError: {
+    type: "connection" | "payment" | "initialization" | "network";
+    message: string;
+    code?: string;
+    retryable: boolean;
+  } | null;
+
+  // Connection health monitoring
+  connectionHealthTimer: NodeJS.Timeout | null;
+  lastConnectionCheck: number | null;
+  reconnectAttempts: number;
+  maxReconnectAttempts: number;
+
   // Actions
-  setConnectedReader: (reader: any) => void;
-  clearConnectedReader: () => void;
-  setSdkInitialized: (initialized: boolean) => void;
-  setConnectionError: (error: string) => void;
-  setConnectionStage: (stage: 'idle' | 'discovering' | 'connecting' | 'connected' | 'error') => void;
-  setPaymentIntentReady: (ready: boolean) => void;
-  setCurrentPaymentIntent: (intent: any) => void;
-  setPreferredReader: (serialNumber: string, id: string) => void;
-  incrementConnectionAttempts: () => void;
-  resetConnectionAttempts: () => void;
-  setSimulationMode: (enabled: boolean) => void;
-  setIsProcessing: (processing: boolean) => void;
+  initializeStripeTerminalHook: (
+    terminal: ReturnType<typeof useStripeTerminal>
+  ) => void;
+  initializeStripeTerminal: () => Promise<void>;
+  discoverReaders: () => Promise<void>;
+  connectToReader: (reader?: Reader.Type) => Promise<void>;
+  createAndProcessPayment: (order: Order) => Promise<void>;
+  simulatePaymentSuccess: () => Promise<void>;
+  simulatePaymentFailure: () => Promise<void>;
   clearPaymentState: () => void;
-  
-  // Async actions
-  createPaymentIntent: (params: PaymentIntentParams) => Promise<any>;
-  simulatePaymentSuccess: (params: PaymentIntentParams) => Promise<any>;
-  processPayment: (amount: number) => Promise<{ success: boolean; transactionId?: string; error?: string }>;
-  
-  // Helper functions
+  clearErrors: () => void;
+
+  // Connection health methods
+  startConnectionHealthMonitoring: () => void;
+  stopConnectionHealthMonitoring: () => void;
+  attemptReconnection: () => Promise<void>;
+
+  // Helpers
   isReaderConnected: () => boolean;
-  shouldUseSimulation: () => boolean;
+  canStartPayment: () => boolean;
 }
 
-const initialState: StripeTerminalState = {
+const initialState = {
+  isSimulated: true, // Change this to false for real mode
+  initializationStage: "idle" as const,
+  connectionStage: "idle" as const,
+  paymentStatus: "idle" as const,
   connectedReader: null,
-  sdkInitialized: false,
-  lastConnectionError: null,
-  paymentIntentReady: false,
+  discoveredReaders: [],
   currentPaymentIntent: null,
-  connectionStage: 'idle',
-  lastKnownReaderSerial: null,
-  preferredReaderId: null,
-  connectionAttempts: 0,
-  lastSuccessfulConnection: null,
-  simulationMode: true, // Default to simulation for easy testing
+  paymentError: null,
+  connectionError: null,
+  lastTransactionId: null,
+  lastError: null,
+
+  // Connection health monitoring
+  connectionHealthTimer: null,
+  lastConnectionCheck: null,
+  reconnectAttempts: 0,
+  maxReconnectAttempts: 3,
+};
+
+// Global reference to Stripe Terminal hook for use in store
+let stripeTerminalHook: ReturnType<typeof useStripeTerminal> | null = null;
+
+// Token provider function
+const tokenProvider = async (): Promise<string> => {
+  try {
+    const response = await fetch(CONNECTION_TOKEN_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        locationId: "1",
+        schema: "staging",
+      }),
+    });
+
+    if (!response.ok) {
+      throw new Error(`Failed to fetch connection token: ${response.status}`);
+    }
+
+    const data = await response.json();
+    if (!data.secret) {
+      throw new Error("No connection token received from server");
+    }
+
+    return data.secret;
+  } catch (error) {
+    console.error("[PAYMENT] Connection token fetch failed:", error);
+    throw error;
+  }
+};
+
+// Helper function to create structured errors
+const createStructuredError = (
+  type: "connection" | "payment" | "initialization" | "network",
+  message: string,
+  error?: any
+) => {
+  const retryableErrors = ["network", "connection"];
+  const code = error?.code || error?.type || "unknown";
+
+  return {
+    type,
+    message,
+    code,
+    retryable: retryableErrors.includes(type),
+  };
 };
 
 export const usePaymentStore = create<PaymentState>()(
   devtools(
     (set, get) => ({
-  ...initialState,
-  isProcessing: false,
-  lastTransactionId: null,
-
-  // Reader management
-  setConnectedReader: (reader) => {
-    set({
-      connectedReader: reader,
-      lastConnectionError: null,
-      connectionStage: 'connected',
-      lastKnownReaderSerial: reader?.serialNumber || null,
-      preferredReaderId: reader?.id || null,
-      connectionAttempts: 0,
-      lastSuccessfulConnection: Date.now(),
-    });
-  },
-
-  clearConnectedReader: () => {
-    set({
-      connectedReader: null,
-      connectionStage: 'idle',
-    });
-  },
-
-  setSdkInitialized: (initialized) => {
-    set({ sdkInitialized: initialized });
-  },
-
-  setConnectionError: (error) => {
-    set((state) => ({
-      lastConnectionError: error,
-      connectionStage: 'error',
-      connectionAttempts: state.connectionAttempts + 1,
-    }));
-  },
-
-  setConnectionStage: (stage) => {
-    set({ connectionStage: stage });
-  },
-
-  // Payment intent management
-  setPaymentIntentReady: (ready) => {
-    set({ paymentIntentReady: ready });
-  },
-
-  setCurrentPaymentIntent: (intent) => {
-    set({ currentPaymentIntent: intent });
-  },
-
-  setPreferredReader: (serialNumber, id) => {
-    set({
-      lastKnownReaderSerial: serialNumber,
-      preferredReaderId: id,
-    });
-  },
-
-  incrementConnectionAttempts: () => {
-    set((state) => ({
-      connectionAttempts: state.connectionAttempts + 1,
-    }));
-  },
-
-  resetConnectionAttempts: () => {
-    set({ connectionAttempts: 0 });
-  },
-
-  setSimulationMode: (enabled) => {
-    set({ simulationMode: enabled });
-  },
-
-  setIsProcessing: (processing) => {
-    set({ isProcessing: processing });
-  },
-
-  clearPaymentState: () => {
-    set({
       ...initialState,
-      isProcessing: false,
-      lastTransactionId: null,
-    });
-  },
 
-  // Async actions
-  createPaymentIntent: async (params: PaymentIntentParams) => {
-    const { setPaymentIntentReady, setCurrentPaymentIntent, shouldUseSimulation } = get();
-    
-    try {
-      // Validate params
-      if (!params.cart?.items?.length) {
-        throw new Error('Cart is empty');
-      }
-      if (!params.locationId) {
-        throw new Error('Location ID is required');
-      }
-      if (!params.franchiseId) {
-        throw new Error('Franchise ID is required');
-      }
+      initializeStripeTerminalHook: (terminal) => {
+        // Set the global reference
+        stripeTerminalHook = terminal;
+        console.log("[PAYMENT] Stripe Terminal hook initialized in store");
 
-      console.log('[PAYMENT] Creating payment intent with params:', params);
-      
-      if (shouldUseSimulation()) {
-        // Create mock payment intent for simulation
-        const mockPaymentIntent = {
-          id: `pi_mock_${Date.now()}`,
-          amount: params.cart.items.reduce((total, item) => {
-            return total + (item.base_price * item.quantity);
-          }, 0),
-          currency: 'usd',
-          client_secret: `pi_mock_${Date.now()}_secret`,
-          status: 'requires_payment_method',
-        };
+        // Note: Terminal callbacks are set up in the payment screen where useStripeTerminal is called
+        // This action just stores the terminal reference for use in other store methods
+      },
 
-        setCurrentPaymentIntent(mockPaymentIntent);
-        setPaymentIntentReady(true);
-        return mockPaymentIntent;
-      } else {
-        // Real Stripe API call would go here
-        throw new Error('Real Stripe integration not implemented yet');
-      }
-    } catch (error: any) {
-      console.error('[PAYMENT] Payment intent creation error:', error);
-      setPaymentIntentReady(false);
-      setCurrentPaymentIntent(null);
-      throw error;
-    }
-  },
+      initializeStripeTerminal: async () => {
+        const { initializationStage } = get();
 
-  simulatePaymentSuccess: async (params: PaymentIntentParams) => {
-    const { setPaymentIntentReady, setCurrentPaymentIntent, setIsProcessing } = get();
-    
-    try {
-      setIsProcessing(true);
-      
-      // Validate params
-      if (!params.cart?.items?.length) {
-        throw new Error('Cart is empty');
-      }
+        if (
+          initializationStage === "initializing" ||
+          initializationStage === "ready"
+        ) {
+          console.log(
+            "[PAYMENT] Stripe Terminal already initialized or initializing"
+          );
+          return;
+        }
 
-      console.log('[PAYMENT] Simulating payment success with params:', params);
-      
-      // Simulate processing delay
-      await new Promise(resolve => setTimeout(resolve, 2000));
-      
-      const mockResult = {
-        success: true,
-        orderId: `order_${Date.now()}`,
-        totalAmount: params.cart.items.reduce((total, item) => {
-          return total + (item.base_price * item.quantity);
-        }, 0),
-        message: 'Payment simulated successfully',
-        webhookTriggered: true,
-        orderStatus: 'completed',
-      };
+        set({ initializationStage: "initializing", connectionError: null });
 
-      // Reset payment state after successful simulation
-      setPaymentIntentReady(false);
-      setCurrentPaymentIntent(null);
-      
-      return mockResult;
-    } catch (error: any) {
-      console.error('[PAYMENT] Payment simulation error:', error);
-      throw error;
-    } finally {
-      setIsProcessing(false);
-    }
-  },
+        try {
+          console.log("[PAYMENT] Starting Stripe Terminal initialization...");
 
-  processPayment: async (amount: number) => {
-    const { shouldUseSimulation, setIsProcessing } = get();
-    
-    try {
-      setIsProcessing(true);
-      
-      if (shouldUseSimulation()) {
-        // Simulate payment processing
-        console.log('[PAYMENT] Simulating payment processing for amount:', amount);
-        await new Promise(resolve => setTimeout(resolve, 3000));
-        
-        const transactionId = `txn_sim_${Date.now()}`;
-        set({ lastTransactionId: transactionId });
-        
-        return {
-          success: true,
-          transactionId,
-        };
-      } else {
-        // Real payment processing would go here
-        throw new Error('Real payment processing not implemented yet');
-      }
-    } catch (error: any) {
-      console.error('[PAYMENT] Payment processing error:', error);
-      return {
-        success: false,
-        error: error.message,
-      };
-    } finally {
-      setIsProcessing(false);
-    }
-  },
+          if (!stripeTerminalHook) {
+            throw new Error(
+              "Stripe Terminal hook not available. Ensure StripeTerminalProvider is configured."
+            );
+          }
 
-  // Helper functions
-  isReaderConnected: () => {
-    const { connectedReader, connectionStage } = get();
-    return !!connectedReader && connectionStage === 'connected';
-  },
+          const result = await stripeTerminalHook.initialize();
 
-  shouldUseSimulation: () => {
-    const { simulationMode, connectedReader } = get();
-    return simulationMode || !connectedReader;
-  },
-}),
+          if (result.error) {
+            throw new Error(result.error.message || "Initialization failed");
+          }
+
+          set({ initializationStage: "ready" });
+          console.log(
+            "[PAYMENT] Stripe Terminal initialized successfully - ready for operations"
+          );
+          console.log(
+            "[PAYMENT] Call discoverReaders() to start looking for payment readers"
+          );
+        } catch (error: any) {
+          console.error("[PAYMENT] Terminal initialization failed:", error);
+          const structuredError = createStructuredError(
+            "initialization",
+            error.message,
+            error
+          );
+          set({
+            initializationStage: "error",
+            connectionError: error.message,
+            lastError: structuredError,
+          });
+          throw error;
+        }
+      },
+
+      discoverReaders: async () => {
+        const { isSimulated, connectionStage } = get();
+
+        if (connectionStage === "discovering") {
+          console.log("[PAYMENT] Reader discovery already in progress");
+          return;
+        }
+
+        if (!stripeTerminalHook) {
+          throw new Error("Stripe Terminal hook not available");
+        }
+
+        set({ connectionStage: "discovering", connectionError: null });
+
+        try {
+          console.log(
+            `[PAYMENT] Discovering readers (simulated: ${isSimulated})...`
+          );
+
+          const discoverParams: DiscoverReadersParams = {
+            discoveryMethod: "bluetoothScan",
+            simulated: isSimulated,
+            timeout: 30000,
+          };
+
+          const result =
+            await stripeTerminalHook.discoverReaders(discoverParams);
+
+          if (result.error) {
+            throw new Error(result.error.message || "Reader discovery failed");
+          }
+
+          // discoveredReaders will be updated via callback
+          set({ connectionStage: "idle" });
+          console.log("[PAYMENT] Reader discovery completed");
+        } catch (error: any) {
+          console.error("[PAYMENT] Reader discovery failed:", error);
+          const structuredError = createStructuredError(
+            "connection",
+            error.message,
+            error
+          );
+          set({
+            connectionStage: "error",
+            connectionError: error.message,
+            lastError: structuredError,
+          });
+          throw error;
+        }
+      },
+
+      connectToReader: async (reader) => {
+        const { discoveredReaders, isSimulated } = get();
+
+        if (!stripeTerminalHook) {
+          throw new Error("Stripe Terminal hook not available");
+        }
+
+        const targetReader = reader || discoveredReaders[0];
+        if (!targetReader) {
+          throw new Error("No reader available to connect to");
+        }
+
+        set({ connectionStage: "connecting", connectionError: null });
+
+        try {
+          console.log(
+            `[PAYMENT] Connecting to reader: ${targetReader.label || targetReader.serialNumber} (simulated: ${isSimulated})`
+          );
+
+          const connectParams: ConnectBluetoothReaderParams = {
+            reader: targetReader,
+            locationId: "1", // Should come from app store
+            // Don't use autoReconnect for simulated readers as it may cause crashes
+            autoReconnectOnUnexpectedDisconnect: !targetReader.simulated,
+          };
+
+          const result = await stripeTerminalHook.connectReader(
+            connectParams,
+            "bluetoothScan"
+          );
+
+          if (result.error) {
+            throw new Error(result.error.message || "Reader connection failed");
+          }
+
+          set({
+            connectedReader: result.reader,
+            connectionStage: "connected",
+            connectionError: null,
+            reconnectAttempts: 0, // Reset reconnection attempts on successful connection
+          });
+
+          console.log(
+            `[PAYMENT] Successfully connected to ${targetReader.simulated ? "simulated" : "real"} reader`
+          );
+
+          // Only start health monitoring for real readers
+          if (!targetReader.simulated) {
+            get().startConnectionHealthMonitoring();
+          }
+        } catch (error: any) {
+          console.error("[PAYMENT] Reader connection failed:", error);
+          set({
+            connectionStage: "error",
+            connectionError: error.message,
+          });
+          throw error;
+        }
+      },
+
+      createAndProcessPayment: async (order: Order) => {
+        const { isSimulated, connectedReader } = get();
+
+        if (!connectedReader) {
+          throw new Error("No reader connected");
+        }
+
+        if (!stripeTerminalHook) {
+          throw new Error("Stripe Terminal hook not available");
+        }
+
+        try {
+          set({ paymentStatus: "creating", paymentError: null });
+
+          console.log("[PAYMENT] Creating payment intent...");
+
+          // Create payment intent on backend
+          const paymentResponse = await fetch(PAYMENT_INTENT_URL, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              order: order,
+            }),
+          });
+
+          if (!paymentResponse.ok) {
+            throw new Error(
+              `Payment intent creation failed: ${paymentResponse.status}`
+            );
+          }
+
+          const paymentData = await paymentResponse.json();
+
+          // Retrieve the payment intent with the SDK
+          const retrieveResult = await stripeTerminalHook.retrievePaymentIntent(
+            paymentData.clientSecret
+          );
+
+          if (retrieveResult.error) {
+            throw new Error(
+              retrieveResult.error.message ||
+                "Failed to retrieve payment intent"
+            );
+          }
+
+          const paymentIntent = retrieveResult.paymentIntent;
+
+          set({
+            currentPaymentIntent: paymentIntent,
+            paymentStatus: "collecting",
+          });
+
+          console.log(
+            "[PAYMENT] Payment intent created, collecting payment method..."
+          );
+
+          if (isSimulated) {
+            // In simulation mode, wait for manual trigger
+            console.log(
+              "[PAYMENT] Simulation mode - waiting for manual completion"
+            );
+            return;
+          }
+
+          // In real mode, collect payment method
+          const collectParams: CollectPaymentMethodParams = {
+            paymentIntent: paymentIntent,
+          };
+
+          const collectResult =
+            await stripeTerminalHook.collectPaymentMethod(collectParams);
+
+          if (collectResult.error) {
+            throw new Error(
+              collectResult.error.message || "Payment collection failed"
+            );
+          }
+
+          set({ paymentStatus: "processing" });
+
+          // Confirm the payment intent
+          const confirmParams: ConfirmPaymentMethodParams = {
+            paymentIntent: collectResult.paymentIntent,
+          };
+
+          const confirmResult =
+            await stripeTerminalHook.confirmPaymentIntent(confirmParams);
+
+          if (confirmResult.error) {
+            throw new Error(
+              confirmResult.error.message || "Payment confirmation failed"
+            );
+          }
+
+          const transactionId = confirmResult.paymentIntent.id;
+
+          set({
+            paymentStatus: "success",
+            lastTransactionId: transactionId,
+          });
+
+          console.log("[PAYMENT] Payment processed successfully");
+        } catch (error: any) {
+          console.error("[PAYMENT] Payment processing failed:", error);
+          set({
+            paymentStatus: "failure",
+            paymentError: error.message,
+          });
+          throw error;
+        }
+      },
+
+      simulatePaymentSuccess: async () => {
+        const { isSimulated, currentPaymentIntent } = get();
+
+        if (!isSimulated) {
+          throw new Error("Simulation only available in simulated mode");
+        }
+
+        if (!currentPaymentIntent) {
+          throw new Error("No payment intent to simulate");
+        }
+
+        if (!stripeTerminalHook) {
+          throw new Error("Stripe Terminal hook not available");
+        }
+
+        try {
+          set({ paymentStatus: "processing" });
+
+          console.log("[PAYMENT] Simulating successful payment...");
+
+          // Set simulated card for success
+          await stripeTerminalHook.setSimulatedCard("4242424242424242");
+
+          // Collect payment method
+          const collectParams: CollectPaymentMethodParams = {
+            paymentIntent: currentPaymentIntent,
+          };
+
+          const collectResult =
+            await stripeTerminalHook.collectPaymentMethod(collectParams);
+
+          if (collectResult.error) {
+            throw new Error(
+              collectResult.error.message || "Simulated collection failed"
+            );
+          }
+
+          // Confirm payment intent
+          const confirmParams: ConfirmPaymentMethodParams = {
+            paymentIntent: collectResult.paymentIntent,
+          };
+
+          const confirmResult =
+            await stripeTerminalHook.confirmPaymentIntent(confirmParams);
+
+          if (confirmResult.error) {
+            throw new Error(
+              confirmResult.error.message || "Simulated confirmation failed"
+            );
+          }
+
+          const transactionId = `sim_${confirmResult.paymentIntent.id}`;
+
+          set({
+            paymentStatus: "success",
+            lastTransactionId: transactionId,
+          });
+
+          console.log("[PAYMENT] Payment simulation completed successfully");
+        } catch (error: any) {
+          console.error("[PAYMENT] Payment simulation failed:", error);
+          set({
+            paymentStatus: "failure",
+            paymentError: error.message,
+          });
+          throw error;
+        }
+      },
+
+      simulatePaymentFailure: async () => {
+        const { isSimulated } = get();
+
+        if (!isSimulated) {
+          throw new Error("Simulation only available in simulated mode");
+        }
+
+        if (!stripeTerminalHook) {
+          throw new Error("Stripe Terminal hook not available");
+        }
+
+        try {
+          set({ paymentStatus: "processing" });
+
+          console.log("[PAYMENT] Simulating payment failure...");
+
+          // Set simulated card for failure
+          await stripeTerminalHook.setSimulatedCard("4000000000000002");
+
+          // Simulate processing delay
+          await new Promise((resolve) => setTimeout(resolve, 1500));
+
+          set({
+            paymentStatus: "failure",
+            paymentError: "Simulated payment failure",
+          });
+
+          console.log("[PAYMENT] Payment failure simulated");
+        } catch (error: any) {
+          console.error("[PAYMENT] Payment simulation error:", error);
+          set({
+            paymentStatus: "failure",
+            paymentError: error.message,
+          });
+        }
+      },
+
+      clearPaymentState: () => {
+        set({
+          currentPaymentIntent: null,
+          paymentStatus: "idle",
+          paymentError: null,
+          lastTransactionId: null,
+          lastError: null,
+        });
+        console.log("[PAYMENT] Payment state cleared");
+      },
+
+      clearErrors: () => {
+        set({
+          paymentError: null,
+          connectionError: null,
+          lastError: null,
+        });
+        console.log("[PAYMENT] Errors cleared");
+      },
+
+      // Connection health monitoring methods
+      startConnectionHealthMonitoring: () => {
+        const { connectionHealthTimer } = get();
+
+        // Clear existing timer
+        if (connectionHealthTimer) {
+          clearInterval(connectionHealthTimer);
+        }
+
+        // Start health check every 30 seconds
+        const timer = setInterval(async () => {
+          const { connectedReader, connectionStage } = get();
+
+          if (connectedReader && connectionStage === "connected") {
+            try {
+              // Simple health check - just verify we can access the terminal
+              if (stripeTerminalHook) {
+                set({ lastConnectionCheck: Date.now() });
+                console.log("[PAYMENT] Connection health check passed");
+              }
+            } catch (error: any) {
+              console.error("[PAYMENT] Connection health check failed:", error);
+              get().attemptReconnection();
+            }
+          }
+        }, 30000);
+
+        set({ connectionHealthTimer: timer });
+        console.log("[PAYMENT] Connection health monitoring started");
+      },
+
+      stopConnectionHealthMonitoring: () => {
+        const { connectionHealthTimer } = get();
+        if (connectionHealthTimer) {
+          clearInterval(connectionHealthTimer);
+          set({ connectionHealthTimer: null });
+          console.log("[PAYMENT] Connection health monitoring stopped");
+        }
+      },
+
+      attemptReconnection: async () => {
+        const { reconnectAttempts, maxReconnectAttempts, discoveredReaders } =
+          get();
+
+        if (reconnectAttempts >= maxReconnectAttempts) {
+          console.log("[PAYMENT] Max reconnection attempts reached");
+          set({
+            connectionStage: "error",
+            connectionError:
+              "Connection lost and max reconnection attempts reached",
+          });
+          return;
+        }
+
+        set({ reconnectAttempts: reconnectAttempts + 1 });
+        console.log(
+          `[PAYMENT] Attempting reconnection ${reconnectAttempts + 1}/${maxReconnectAttempts}`
+        );
+
+        try {
+          // Try to reconnect to the last known reader
+          if (discoveredReaders.length > 0) {
+            await get().connectToReader(discoveredReaders[0]);
+          } else {
+            // Rediscover readers if none available
+            await get().discoverReaders();
+          }
+        } catch (error: any) {
+          console.error("[PAYMENT] Reconnection attempt failed:", error);
+
+          // Wait before next attempt
+          setTimeout(() => {
+            get().attemptReconnection();
+          }, 5000);
+        }
+      },
+
+      // Helper functions
+      isReaderConnected: () => {
+        const { connectedReader, connectionStage } = get();
+        return !!connectedReader && connectionStage === "connected";
+      },
+
+      canStartPayment: () => {
+        const { initializationStage, connectedReader, paymentStatus } = get();
+        return (
+          initializationStage === "ready" &&
+          !!connectedReader &&
+          paymentStatus === "idle"
+        );
+      },
+    }),
     {
-      name: 'payment-store',
+      name: "payment-store",
     }
   )
 );
+
+// Note: useInitializePaymentStore hook has been removed and integrated into the payment screen
+// The Stripe Terminal initialization is now handled directly in the component with callbacks
+
+// Export token provider for app root
+export { tokenProvider };

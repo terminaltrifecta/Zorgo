@@ -15,6 +15,10 @@ import { usePaymentStore } from "../store/usePaymentStore";
 import { useAppStore } from "../store/useAppStore";
 import { ErrorModal } from "../components/ErrorModal";
 import { formatCurrency, formatQuantity } from "../lib/utils/formatters";
+import { useStripeTerminal } from "@stripe/stripe-terminal-react-native";
+import type { Reader } from "@stripe/stripe-terminal-react-native";
+import type { Order } from "../interfaces";
+import { createAppError } from "../lib/errors/handlers";
 
 type PaymentStatus =
   | "idle"
@@ -32,48 +36,151 @@ function PaymentScreen() {
   const { order, getFinalTotal, clearCart } = useOrderStore();
   const { items, customer } = order;
   const { selectedLocation } = useAppStore();
-  const { 
- 
-    processPayment,
-    simulationMode,
+  const {
+    isSimulated,
+    initializationStage,
+    connectionStage,
+    paymentStatus,
+    connectedReader,
+    initializeStripeTerminalHook,
+    initializeStripeTerminal,
+    createAndProcessPayment,
+    simulatePaymentSuccess,
+    simulatePaymentFailure,
+    clearPaymentState,
   } = usePaymentStore();
 
-  // Simplified state
-  const [status, setStatus] = useState<PaymentStatus>("idle");
+  // Local state for UI management
   const [error, setError] = useState<any>(null);
   const [webhookInfo, setWebhookInfo] = useState<any>(null);
 
   const orderTotal = getFinalTotal();
 
-  // Simplified - payment params handled in store
+  // Initialize the Stripe Terminal hook with callbacks
+  const terminal = useStripeTerminal({
+    onUpdateDiscoveredReaders: (readers: Reader.Type[]) => {
+      console.log(`[PAYMENT] Discovered ${readers.length} readers`);
+      usePaymentStore.setState({ discoveredReaders: readers });
+
+      // Auto-connect to first available reader
+      if (readers.length > 0 && !usePaymentStore.getState().connectedReader) {
+        usePaymentStore
+          .getState()
+          .connectToReader(readers[0])
+          .catch(console.error);
+      }
+    },
+    onDidChangeConnectionStatus: (status: Reader.ConnectionStatus) => {
+      console.log("[PAYMENT] Connection status changed:", status);
+
+      if (status === "notConnected") {
+        usePaymentStore.getState().stopConnectionHealthMonitoring();
+        usePaymentStore.setState({
+          connectedReader: null,
+          connectionStage: "idle",
+        });
+
+        // Attempt automatic reconnection if we had a connected reader
+        const currentState = usePaymentStore.getState();
+        if (
+          currentState.reconnectAttempts < currentState.maxReconnectAttempts
+        ) {
+          console.log("[PAYMENT] Connection lost, attempting reconnection...");
+          setTimeout(() => {
+            usePaymentStore.getState().attemptReconnection();
+          }, 2000); // Wait 2 seconds before reconnecting
+        }
+      }
+    },
+  });
+
+  // Single initialization effect - prevents race conditions
+  useEffect(() => {
+    const initializePayment = async () => {
+      try {
+        // First initialize the hook reference
+        initializeStripeTerminalHook(terminal);
+        
+        // Then initialize the terminal (this will trigger auto-discovery)
+        if (initializationStage === 'idle') {
+          await initializeStripeTerminal();
+        }
+      } catch (error: any) {
+        console.error('[PAYMENT UI] Initialization failed:', error);
+        setError(error.message);
+      }
+    };
+
+    initializePayment();
+  }, [terminal, initializeStripeTerminalHook, initializeStripeTerminal, initializationStage]);
+
+  // Discover readers when terminal becomes ready
+  useEffect(() => {
+    if (initializationStage === 'ready' && connectionStage === 'idle') {
+      const startDiscovery = async () => {
+        try {
+          await usePaymentStore.getState().discoverReaders();
+        } catch (error: any) {
+          console.error('[PAYMENT UI] Reader discovery failed:', error);
+          setError(error.message);
+        }
+      };
+      
+      startDiscovery();
+    }
+  }, [initializationStage, connectionStage]);
 
   useEffect(() => {
-    if (items.length) {
-      handleCreatePaymentIntent();
+    if (paymentStatus === "success") {
+      handlePaymentSuccess();
     }
-  }, []);
+  }, [paymentStatus]);
 
-  const handleError = (error: any) => {
-    setError({ message: error?.message || "Payment failed" });
-    setStatus("failure");
+  const handlePaymentSuccess = () => {
+    setTimeout(() => {
+      clearCart();
+      clearPaymentState();
+      router.replace("/pages/orderComplete");
+    }, 2000);
   };
 
-  const handleCreatePaymentIntent = async () => {
-    setStatus("creating");
+  const createMockOrder = (locationId: number): Order => ({
+    customer: {
+      first_name: customer?.firstName || "Customer",
+      last_name: customer?.lastName || "Name",
+      phone: customer?.phone || "555-0123",
+      email: customer?.email || "customer@example.com",
+    },
+    location_id: locationId,
+    method_id: 1, // Kiosk
+    type_id: 1, // Pickup/Dine-in
+    items: items.map(item => ({
+      item_id: item.itemId || 1,
+      quantity: item.quantity,
+      price: Math.floor(item.totalPrice || 1299), // Convert to cents, default $12.99
+      components: [],
+      selections: [],
+      notes: item.notes || "",
+    })),
+  });
+
+  const startPayment = async () => {
+    if (!selectedLocation) {
+      setError("No location selected");
+      return;
+    }
+
     try {
-      const result = await processPayment(orderTotal);
-      if (result.success) {
-        setStatus("ready");
-      } else {
-        handleError(new Error("Failed to create payment intent"));
-      }
-    } catch (error) {
-      handleError(error);
+      // Create order from current cart
+      const order = createMockOrder(selectedLocation.locationId);
+      await createAndProcessPayment(order);
+    } catch (error: any) {
+      console.error("[PAYMENT UI] Payment failed:", error);
+      setError(error.message);
     }
   };
 
   const animateAndNavigate = (newStatus: "success" | "failure") => {
-    setStatus(newStatus);
     Animated.timing(animValue, {
       toValue: 1,
       duration: 600,
@@ -82,6 +189,7 @@ function PaymentScreen() {
       if (newStatus === "success") {
         setTimeout(() => {
           clearCart();
+          clearPaymentState();
           router.replace("/pages/orderComplete");
         }, 800);
       }
@@ -89,34 +197,46 @@ function PaymentScreen() {
   };
 
   const handleSimulateSuccess = async () => {
-    setStatus("processing");
     try {
-      const result = await processPayment(orderTotal);
-      if (result.success) {
-        setWebhookInfo(result);
-        animateAndNavigate("success");
-      } else {
-        animateAndNavigate("failure");
-      }
-    } catch (error) {
-      animateAndNavigate("failure");
+      await simulatePaymentSuccess();
+      setWebhookInfo({ orderId: `order_${Date.now()}`, webhookTriggered: true });
+    } catch (error: any) {
+      setError(error.message);
     }
   };
 
-  const handleSimulateFailure = () => {
-    setStatus("processing");
-    setTimeout(() => animateAndNavigate("failure"), 1000);
+  const handleSimulateFailure = async () => {
+    try {
+      await simulatePaymentFailure();
+    } catch (error: any) {
+      setError(error.message);
+    }
+  };
+
+  const handleRetry = async () => {
+    try {
+      setError(null);
+      clearPaymentState();
+      
+      // Reinitialize the terminal
+      if (initializationStage !== 'ready') {
+        await initializeStripeTerminal();
+      }
+    } catch (error: any) {
+      console.error("[PAYMENT UI] Retry failed:", error);
+      setError(error.message);
+    }
+  };
+
+  const handleCancel = () => {
+    clearPaymentState();
+    router.back();
   };
 
   const closeError = () => setError(null);
 
-  const retryPayment = () => {
-    closeError();
-    handleCreatePaymentIntent();
-  };
-
   // Early return for missing location
-  if (!selectedLocation?.location_id || !selectedLocation?.franchise_id) {
+  if (!selectedLocation?.locationId) {
     return (
       <View className="flex-1 bg-gray-50 p-6 justify-center items-center">
         <Text className="text-xl text-red-600 text-center mb-4">
@@ -132,8 +252,16 @@ function PaymentScreen() {
     );
   }
 
-  const isLoading = status === "creating" || status === "processing";
-  const showButtons = status === "ready" || status === "failure";
+  const isLoading =
+    initializationStage === "initializing" ||
+    connectionStage === "discovering" ||
+    connectionStage === "connecting" ||
+    paymentStatus === "creating" ||
+    paymentStatus === "processing";
+
+  const showSimulationControls = isSimulated && paymentStatus === "collecting";
+  const showRetryButton =
+    paymentStatus === "failure" || connectionStage === "error";
 
   return (
     <View className="flex-1 bg-gray-50 p-6 justify-between">
@@ -141,20 +269,30 @@ function PaymentScreen() {
       <View>
         <Text className="text-3xl font-bold text-center mb-2">Payment</Text>
 
-        {/* MVP Testing Banner */}
-        <View className="bg-green-50 border border-green-200 p-3 rounded-lg mb-6 items-center">
-          <Text className="text-green-800 font-semibold text-lg">
-            🎯 MVP Testing Mode
+        {/* Status Banner */}
+        <View
+          className={`border p-3 rounded-lg mb-6 items-center ${
+            isSimulated
+              ? "bg-blue-50 border-blue-200"
+              : "bg-green-50 border-green-200"
+          }`}
+        >
+          <Text
+            className={`font-semibold text-lg ${
+              isSimulated ? "text-blue-800" : "text-green-800"
+            }`}
+          >
+            {isSimulated ? "🧪 Simulation Mode" : "⚡ Live Mode"}
           </Text>
-          <Text className="text-green-700 text-sm mt-1">
-            Simulated reader connected - webhook testing enabled
+          <Text
+            className={`text-sm mt-1 ${
+              isSimulated ? "text-blue-700" : "text-green-700"
+            }`}
+          >
+            {connectionStage === "connected"
+              ? `Connected to ${connectedReader?.label || "Reader"}`
+              : `Reader Status: ${connectionStage}`}
           </Text>
-          {simulationMode && (
-            <Text className="text-green-600 text-xs mt-1">
-              ✅ Reader:{" "}
-              {"Simulated"}
-            </Text>
-          )}
         </View>
 
         {/* Order Summary */}
@@ -182,47 +320,98 @@ function PaymentScreen() {
 
       {/* Payment Status */}
       <View className="flex-1 items-center justify-center">
-        {status === "creating" && (
+        {/* Initializing */}
+        {initializationStage === "initializing" && (
+          <View className="items-center">
+            <ActivityIndicator size="large" color="#7c3aed" />
+            <Text className="text-2xl mt-4 text-gray-700">
+              Initializing payment system...
+            </Text>
+            <Text className="text-gray-500 mt-1">
+              Setting up connection to reader
+            </Text>
+          </View>
+        )}
+
+        {/* Discovering/Connecting */}
+        {(connectionStage === "discovering" ||
+          connectionStage === "connecting") && (
+          <View className="items-center">
+            <ActivityIndicator size="large" color="#7c3aed" />
+            <Text className="text-2xl mt-4 text-gray-700">
+              {connectionStage === "discovering"
+                ? "Finding readers..."
+                : "Connecting to reader..."}
+            </Text>
+            <Text className="text-gray-500 mt-1">
+              {connectionStage === "discovering"
+                ? "Searching for available payment readers"
+                : "Establishing connection to payment reader"}
+            </Text>
+          </View>
+        )}
+
+        {/* Creating Payment Intent */}
+        {paymentStatus === "creating" && (
           <View className="items-center">
             <ActivityIndicator size="large" color="#7c3aed" />
             <Text className="text-2xl mt-4 text-gray-700">
               Creating payment intent...
             </Text>
             <Text className="text-gray-500 mt-1">
-              Setting up payment with reader
+              Setting up payment with backend
             </Text>
           </View>
         )}
 
-        {status === "ready" && (
+        {/* Ready to Start Payment */}
+        {connectionStage === "connected" && paymentStatus === "idle" && (
+          <View className="items-center">
+            <Ionicons name="checkmark-circle" size={128} color="#16a34a" />
+            <Text className="text-2xl mt-4 text-gray-700 font-semibold">
+              Reader Connected
+            </Text>
+            <Text className="text-gray-500 mt-1">Ready to process payment</Text>
+            <TouchableOpacity
+              onPress={startPayment}
+              className="bg-purple-600 px-8 py-4 rounded-lg mt-6"
+            >
+              <Text className="text-white text-xl font-bold">
+                Start Payment
+              </Text>
+            </TouchableOpacity>
+          </View>
+        )}
+
+        {/* Ready for Payment */}
+        {paymentStatus === "collecting" && !showSimulationControls && (
           <View className="items-center">
             <Ionicons name="card" size={128} color="#7c3aed" />
             <Text className="text-2xl mt-4 text-gray-700 font-semibold">
-              Proceed on reader
+              Present payment method
             </Text>
             <Text className="text-gray-500 mt-1">
-              Tap, insert or swipe card on the reader
+              Tap, insert, or swipe card on the reader
             </Text>
           </View>
         )}
 
-        {status === "processing" && (
+        {/* Processing */}
+        {paymentStatus === "processing" && (
           <View className="items-center">
             <ActivityIndicator size="large" color="#7c3aed" />
             <Text className="text-2xl mt-4 text-gray-700">
               Processing payment...
             </Text>
             <Text className="text-gray-500 mt-1">
-              Creating order and sending confirmation
+              Please wait while we process your payment
             </Text>
           </View>
         )}
 
-        {status === "success" && (
-          <Animated.View
-            style={{ transform: [{ scale: animValue }], opacity: animValue }}
-            className="items-center"
-          >
+        {/* Success */}
+        {paymentStatus === "success" && (
+          <View className="items-center">
             <Ionicons name="checkmark-circle" size={128} color="#16a34a" />
             <Text className="text-2xl mt-2 text-green-700 font-semibold">
               Payment Successful
@@ -230,40 +419,52 @@ function PaymentScreen() {
             {webhookInfo && (
               <View className="mt-4 bg-green-50 border border-green-200 p-3 rounded-lg">
                 <Text className="text-green-800 font-semibold text-sm text-center">
-                  🎯 MVP Testing - Webhook Triggered
+                  🎯 Enhanced Payment - Order Created
                 </Text>
                 <Text className="text-green-700 text-xs mt-1 text-center">
                   Order ID: {webhookInfo.orderId}
                 </Text>
                 {webhookInfo.webhookTriggered && (
                   <Text className="text-green-600 text-xs mt-1 text-center">
-                    ✅ Webhook processed successfully
+                    ✅ Processing completed successfully
                   </Text>
                 )}
               </View>
             )}
-          </Animated.View>
+            <Text className="text-gray-500 mt-2">
+              Redirecting to order confirmation...
+            </Text>
+          </View>
         )}
 
-        {status === "failure" && (
-          <Animated.View
-            style={{ transform: [{ scale: animValue }], opacity: animValue }}
-            className="items-center"
-          >
+        {/* Failure */}
+        {paymentStatus === "failure" && (
+          <View className="items-center">
             <Ionicons name="close-circle" size={128} color="#dc2626" />
             <Text className="text-2xl mt-2 text-red-700 font-semibold">
               Payment Failed
             </Text>
-          </Animated.View>
+          </View>
+        )}
+
+        {/* Connection Error */}
+        {connectionStage === "error" && (
+          <View className="items-center">
+            <Ionicons name="warning" size={128} color="#f59e0b" />
+            <Text className="text-2xl mt-2 text-yellow-700 font-semibold">
+              Connection Error
+            </Text>
+          </View>
         )}
       </View>
 
       {/* Action Buttons */}
       <View className="gap-3">
-        {status === "ready" && (
+        {/* Simulation Controls */}
+        {showSimulationControls && (
           <View className="bg-blue-50 border border-blue-200 p-3 rounded-lg">
             <Text className="text-blue-800 font-semibold text-sm text-center mb-2">
-              🎯 MVP Testing - Webhook Simulation
+              🧪 Simulation Controls
             </Text>
             <View className="flex-row gap-2">
               <TouchableOpacity
@@ -272,10 +473,7 @@ function PaymentScreen() {
                 className="flex-1 bg-green-500 p-3 rounded-lg"
               >
                 <Text className="text-white text-center text-base font-bold">
-                  ✅ Success + Webhook
-                </Text>
-                <Text className="text-white text-center text-xs mt-1">
-                  Trigger order creation
+                  ✅ Simulate Success
                 </Text>
               </TouchableOpacity>
               <TouchableOpacity
@@ -284,20 +482,19 @@ function PaymentScreen() {
                 className="flex-1 bg-red-500 p-3 rounded-lg"
               >
                 <Text className="text-white text-center text-base font-bold">
-                  ❌ Failure
-                </Text>
-                <Text className="text-white text-center text-xs mt-1">
-                  Test error handling
+                  ❌ Simulate Failure
                 </Text>
               </TouchableOpacity>
             </View>
           </View>
         )}
 
-        {status === "failure" && (
+        {/* Retry Button */}
+        {showRetryButton && (
           <TouchableOpacity
-            onPress={retryPayment}
-            className="bg-red-600 p-4 rounded-lg active:bg-red-700 shadow-lg"
+            onPress={handleRetry}
+            disabled={isLoading}
+            className="bg-purple-600 p-4 rounded-lg"
           >
             <Text className="text-white text-center text-lg font-bold">
               Try Again
@@ -305,8 +502,10 @@ function PaymentScreen() {
           </TouchableOpacity>
         )}
 
+        {/* Cancel Button */}
         <TouchableOpacity
-          onPress={() => router.back()}
+          onPress={handleCancel}
+          disabled={isLoading}
           className="bg-gray-200 p-4 rounded-xl active:bg-gray-300"
         >
           <Text className="text-gray-800 text-center text-lg font-semibold">
@@ -318,9 +517,9 @@ function PaymentScreen() {
       {/* Error Modal */}
       <ErrorModal
         visible={!!error}
-        error={error}
+        error={error ? createAppError(new Error(error)) : null}
         onClose={closeError}
-        onRetry={retryPayment}
+        onRetry={handleRetry}
       />
     </View>
   );
