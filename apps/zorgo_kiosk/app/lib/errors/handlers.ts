@@ -28,7 +28,7 @@ export function createAppError(
 
   // Handle Zod validation errors
   if (error instanceof ZodError) {
-    const firstError = error.errors[0];
+    const firstError = error.issues[0];
     return {
       id: errorId,
       type: ERROR_CATEGORIES.VALIDATION_ERROR,
@@ -39,7 +39,7 @@ export function createAppError(
       retryCount: 0,
       maxRetries: 0,
       timestamp,
-      context: { ...context, zodErrors: error.errors },
+      context: { ...context, zodErrors: error.issues },
       recoveryActions: [RECOVERY_ACTIONS.NONE],
       ...overrides,
     };

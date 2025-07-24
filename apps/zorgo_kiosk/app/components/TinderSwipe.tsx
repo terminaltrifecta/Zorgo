@@ -134,8 +134,8 @@ const TinderSwipe: React.FC<TinderSwipeProps> = ({ phoneNumber, franchiseId, onS
         // Convert menu items to SwipeableItem format
         const swipeItems: SwipeableItem[] = [];
         
-        menuItems.forEach((baseItem: MenuItemData) => {
-          baseItem.variants.forEach((variant) => {
+        menuItems.forEach((baseItem: any) => {
+          baseItem.items.forEach((variant: any) => {
             swipeItems.push({
               item_id: variant.item_id,
               name: variant.name,

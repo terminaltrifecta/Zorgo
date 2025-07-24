@@ -17,7 +17,7 @@ interface CartState {
   // Actions
   addItem: (item: OrderItem) => void;
   updateItem: (item: OrderItem) => void;
-  removeItem: (item_id: number) => void;
+  removeItem: (cartItemId: string) => void;
   clearCart: () => void;
   
   // Customer actions
@@ -70,7 +70,7 @@ export const useOrderStore = create<CartState>()(
           order: {
             ...state.order,
             items: state.order.items.map(item => 
-            item.itemId === updatedItem.itemId 
+            item.cartItemId === updatedItem.cartItemId 
               ? updatedItem 
               : item
             )
@@ -78,12 +78,12 @@ export const useOrderStore = create<CartState>()(
         }));
       },
 
-      //remove item given its index in the items array of the order object
-      removeItem: (index: number) => {
+      //remove item given its item's ID
+      removeItem: (cartItemId: string) => {
         set((state) => ({
           order: {  
             ...state.order,
-            items: state.order.items.filter((item, i) => i !== index)
+            items: state.order.items.filter((item) => item.cartItemId !== cartItemId)
           }
         }));
       },
@@ -96,6 +96,8 @@ export const useOrderStore = create<CartState>()(
 
       fetchCustomerData: async (phone_number: number) => {
         try {
+          console.log('[ORDER_STORE] Fetching customer data for phone:', phone_number);
+          
           const { data: existingCustomer, error: existingCustomerError } = await supabase
             .from('customers')
             .select('*')
@@ -108,9 +110,23 @@ export const useOrderStore = create<CartState>()(
           }
 
           if (existingCustomer) {
-            return existingCustomer as Customer;
+            console.log('[ORDER_STORE] Found existing customer:', existingCustomer);
+            
+            // Map database fields to Customer interface
+            const customer: Customer = {
+              customerId: existingCustomer.customer_id,
+              firstName: existingCustomer.first_name || '',
+              lastName: existingCustomer.last_name || '',
+              phone: existingCustomer.phone_number?.toString() || '',
+              email: existingCustomer.email || '',
+            };
+            
+            console.log('[ORDER_STORE] Mapped customer:', customer);
+            return customer;
           }
 
+          console.log('[ORDER_STORE] No existing customer found, creating new one');
+          
           const emptyCustomer = createEmptyCustomer();
           const { data: newCustomer, error: newCustomerError } = await supabase
             .from('customers')
@@ -128,7 +144,18 @@ export const useOrderStore = create<CartState>()(
             throw newCustomerError;
           }
 
-          return newCustomer as Customer;
+          console.log('[ORDER_STORE] Created new customer:', newCustomer);
+
+          // Map database fields to Customer interface for new customer too
+          const customer: Customer = {
+            customerId: newCustomer.customer_id,
+            firstName: newCustomer.first_name || '',
+            lastName: newCustomer.last_name || '',
+            phone: newCustomer.phone_number?.toString() || '',
+            email: newCustomer.email || '',
+          };
+
+          return customer;
         } catch (error) {
           console.error('Error in fetchCustomerData:', error);
           throw error;
@@ -169,13 +196,13 @@ export const useOrderStore = create<CartState>()(
       getTotalPrice: () => {
         const { order } = get();
         return order.items.reduce((total, item) => {
-          const itemBasePrice = item.price;
+          const itemBasePriceInDollars = item.price; // Already in dollars
           const componentsPrice = item.components.reduce(
-            (sum, component) => sum + component.pricePerServing * component.servingsPerItem,
+            (sum, component) => sum + (component.pricePerServing / 100) * component.servingsPerItem, // Convert cents to dollars
             0
           );
-          const totalItemPriceInCents = (itemBasePrice + componentsPrice) * item.quantity;
-          return total + totalItemPriceInCents;
+          const totalItemPriceInDollars = (itemBasePriceInDollars + componentsPrice) * item.quantity;
+          return total + totalItemPriceInDollars;
         }, 0);
       },
 

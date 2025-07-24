@@ -29,7 +29,8 @@ function PaymentScreen() {
   const animValue = useRef(new Animated.Value(0)).current;
 
   // Store hooks
-  const { items, customer, getFinalTotal, clearCart } = useOrderStore();
+  const { order, getFinalTotal, clearCart } = useOrderStore();
+  const { items, customer } = order;
   const { selectedLocation } = useAppStore();
   const { 
  

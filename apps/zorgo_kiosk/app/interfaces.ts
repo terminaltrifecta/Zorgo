@@ -17,6 +17,23 @@ export interface BaseItem {
   statusId?: number;
 }
 
+// Individual item variant within a base item
+export interface ItemVariant {
+  item_id: number;
+  name: string;
+  price: number; // Price in cents
+}
+
+// Base menu item that can have multiple variants
+export interface BaseMenuItem {
+  base_item_id: number;
+  category_id: number;
+  franchise_id: number;
+  name: string;
+  items: ItemVariant[]; // Array of variants for this base item
+}
+
+// Legacy MenuItem interface - keeping for compatibility
 export interface MenuItem extends BaseItem {
   itemId: number;
   itemName?: string;
@@ -38,6 +55,8 @@ export interface Component {
 // Rule System - The heart of customization
 export interface Rule {
   ruleId: number;
+  categoryId?: number;
+  itemId?: number; // Rules are linked to specific items, not base_items
   groupName: string; // "Choose your flavor", "Select Two Sides"
   minSelection: number;
   maxSelection: number;
@@ -60,7 +79,9 @@ export interface RuleComponent {
 
 // Order Interfaces
 export interface OrderItem {
+  cartItemId: string; // Unique identifier for this specific cart item instance
   itemId: number;
+  name?: string; // Add name field that was missing
   quantity: number;
   price: number; // Final calculated price
   components: OrderComponent[]; // All components (base + selected)
@@ -70,6 +91,7 @@ export interface OrderItem {
 }
 
 export interface OrderComponent extends Component {
+  name?: string; // Component name for display
   ruleId?: number; // Which rule added this component
   upcharge?: number; // Any additional charge for this specific component
 }

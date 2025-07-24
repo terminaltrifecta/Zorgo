@@ -39,7 +39,7 @@ export const InactivityProvider = ({
   const resetInactivityTimer = () => {
     if (disableTimer) return; // Disable timer on phoneLookup screen
       if (inactivityTimer.current) clearTimeout(inactivityTimer.current);
-    inactivityTimer.current = setTimeout(() => setModalVisible(true), 45000); // 45s
+    inactivityTimer.current = setTimeout(() => setModalVisible(true), 90000); // 90s (doubled from 45s)
   };
 
   // Register any user interaction

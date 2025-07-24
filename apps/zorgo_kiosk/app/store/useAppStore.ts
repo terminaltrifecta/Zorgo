@@ -3,14 +3,16 @@ import { persist, devtools } from "zustand/middleware";
 import { Session } from "@supabase/supabase-js";
 import {
   MenuItem,
+  BaseMenuItem,
   Category,
   Component,
   Location as LocationInterface,
+  Rule,
 } from "../interfaces";
 import { supabase } from "../supabase/supabase";
 import { router } from "expo-router";
 
-interface AppState {
+export interface AppState {
   // Auth state
   currentSession: Session | null;
   timeInitialized: number;
@@ -23,9 +25,10 @@ interface AppState {
   // Menu state
   availableLocations: LocationInterface[];
   selectedLocation: LocationInterface | null;
-  menuItems: MenuItem[];
+  menuItems: BaseMenuItem[];
   categories: Category[];
   components: Component[];
+  rules: Rule[];
   menuStatus: "idle" | "loading" | "succeeded" | "failed";
   menuError: string | null;
 
@@ -47,14 +50,16 @@ interface AppState {
   getCurrentSession: () => Promise<void>;
   getFranchiseId: () => Promise<void>;
   // Menu actions
-  setMenuItems: (items: MenuItem[]) => void;
+  setMenuItems: (items: BaseMenuItem[]) => void;
   setCategories: (categories: Category[]) => void;
   setComponents: (components: Component[]) => void;
+  setRules: (rules: Rule[]) => void;
   setMenuStatus: (status: "idle" | "loading" | "succeeded" | "failed") => void;
   setMenuError: (error: string | null) => void;
   fetchMenuItems: (franchiseId: number) => Promise<void>;
   fetchCategories: (franchiseId: number) => Promise<void>;
   fetchComponents: (franchiseId: number) => Promise<void>;
+  fetchRules: (franchiseId: number) => Promise<void>;
   fetchAvailableLocations: () => Promise<void>;
 }
 
@@ -77,6 +82,7 @@ export const useAppStore = create<AppState>()(
         menuItems: [],
         categories: [],
         components: [],
+        rules: [],
         availableLocations: [],
         selectedLocation: null,
         menuStatus: "idle",
@@ -85,6 +91,16 @@ export const useAppStore = create<AppState>()(
 
         // Auth actions
         setSession: (session) => {
+          // Statically override user id for development
+          if (session && session.user) {
+            session = {
+              ...session,
+              user: {
+                ...session.user,
+                id: "11c5f020-1e84-4018-9168-f175f209f34d",
+              },
+            };
+          }
           set((state) => ({
             currentSession: session,
             loginStatus: session ? "logged_in" : "logged_out",
@@ -272,6 +288,10 @@ export const useAppStore = create<AppState>()(
           set({ components });
         },
 
+        setRules: (rules) => {
+          set({ rules });
+        },
+
         setAvailableLocations: (locations: LocationInterface[]) => {
           set({ availableLocations: locations });
         },
@@ -290,19 +310,33 @@ export const useAppStore = create<AppState>()(
 
         fetchMenuItems: async (franchiseId: number) => {
           const { setMenuStatus, setMenuError, setMenuItems } = get();
+          setMenuStatus("loading");
           try {
             const { data, error } = await supabase
               .from("base_items")
-              .select("base_item_id, category_id, franchise_id, items (item_id, name, price)")
+              .select(`
+                base_item_id, 
+                category_id, 
+                franchise_id, 
+                name,
+                items (item_id, name, price)
+              `)
               .eq("franchise_id", franchiseId);
             if (error) throw error;
             
-            const formattedMenuData = data as unknown as MenuItem[];
-            console.log("[MENU] Menu items fetched successfully:", formattedMenuData);
-            setMenuItems(formattedMenuData || []);
-          }
-
-           catch (error: any) {
+            // Format data to match BaseMenuItem interface
+            const formattedMenuData = data?.map(baseItem => ({
+              base_item_id: baseItem.base_item_id,
+              category_id: baseItem.category_id,
+              franchise_id: baseItem.franchise_id,
+              name: baseItem.name,
+              items: baseItem.items || []
+            })) || [];
+            
+            console.log("[MENU] Base items fetched successfully:", formattedMenuData);
+            setMenuItems(formattedMenuData);
+            setMenuStatus("succeeded");
+          } catch (error: any) {
             console.error("Failed to fetch menu items:", error);
             setMenuError(error.message);
             setMenuStatus("failed");
@@ -338,6 +372,79 @@ export const useAppStore = create<AppState>()(
            const formattedComponents = data as Component[];
             set({ components: formattedComponents || [] });
           } catch (error: any) {
+            set({ menuError: error.message });
+          }
+        },
+
+        fetchRules: async (franchiseId: number) => {
+          try {
+            const { menuItems, categories } = get();
+            if (!menuItems.length || !categories.length) {
+              console.log("No menu items or categories loaded yet, skipping rules fetch");
+              return;
+            }
+
+            // Get all category_ids from base items
+            const allCategoryIds = [...new Set(menuItems.map(baseItem => baseItem.category_id))];
+            
+            // Get all item_ids from all variants
+            const allItemIds = menuItems.flatMap(baseItem => 
+              baseItem.items.map(item => item.item_id)
+            );
+
+            if (allCategoryIds.length === 0 && allItemIds.length === 0) {
+              console.log("No category IDs or item IDs found, skipping rules fetch");
+              return;
+            }
+
+            console.log("[RULES] Fetching rules for categories:", allCategoryIds);
+            console.log("[RULES] Fetching rules for items:", allItemIds);
+
+            const { data, error } = await supabase
+              .from("item_rules")
+              .select(`
+                rule_id,
+                category_id,
+                item_id,
+                group_name,
+                min_selection,
+                max_selection,
+                included_quantity,
+                rule_components (
+                  option_id,
+                  component_id,
+                  upcharge_price,
+                  components (
+                    id,
+                    name,
+                    component_type_id,
+                    serving_weight
+                  )
+                )
+              `)
+              .or(`category_id.in.(${allCategoryIds.join(',')}),item_id.in.(${allItemIds.join(',')})`);
+            
+            if (error) throw error;
+
+            const formattedRules = data.map(rule => ({
+              ruleId: rule.rule_id,
+              categoryId: rule.category_id,
+              itemId: rule.item_id, // This will be null for category-based rules
+              groupName: rule.group_name,
+              minSelection: rule.min_selection,
+              maxSelection: rule.max_selection,
+              includedQuantity: rule.included_quantity,
+              components: rule.rule_components?.map(rc => ({
+                componentId: rc.component_id,
+                name: (rc.components as any)?.name || `Component ${rc.component_id}`,
+                upchargePrice: rc.upcharge_price || 0,
+              })) || [],
+            }));
+
+            console.log("[RULES] Fetched category-based rules:", formattedRules);
+            set({ rules: formattedRules });
+          } catch (error: any) {
+            console.error("Failed to fetch rules:", error);
             set({ menuError: error.message });
           }
         },
@@ -388,6 +495,7 @@ export const useAppStore = create<AppState>()(
           menuItems: state.menuItems,
           categories: state.categories,
           components: state.components,
+          rules: state.rules,
           availableLocations: state.availableLocations,
           selectedLocation: state.selectedLocation,
         }),

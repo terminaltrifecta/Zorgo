@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import { Dimensions } from "react-native";
 import {
   View,
   Text,
@@ -9,18 +10,31 @@ import {
   ActivityIndicator,
   SafeAreaView,
   StatusBar,
+  LayoutChangeEvent,
+  StyleSheet,
+  Pressable,
 } from "react-native";
+import { LinearGradient } from "expo-linear-gradient";
+import Animated, { useSharedValue, withTiming, useAnimatedStyle, withRepeat, withSequence } from "react-native-reanimated";
 import { Ionicons } from "@expo/vector-icons";
+import { formatPhoneNumber } from "../lib/utils/formatters";
 import { useRouter } from "expo-router";
 import { useOrderStore } from "../store/useOrderStore";
 import { supabase } from "../supabase/supabase";
 import CustomKeypad from "../components/CustomKeypad";
+import NewCustomerModal from "../components/NewCustomerModal";
 
 export default function PhoneLookupScreen() {
   const router = useRouter();
   const { order, setCustomer, clearCustomer, fetchCustomerData } = useOrderStore();
 
   const [phoneNumber, setPhoneNumber] = useState("");
+  const progress = useSharedValue(0);
+  const textPulse = useSharedValue(1);
+
+  const { width: screenWidth } = Dimensions.get("window");
+  const componentWidth = Math.min(screenWidth * 0.8, 400);
+  const [barWidth, setBarWidth] = useState(0);
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
   const [isLoading, setIsLoading] = useState(false);
@@ -30,11 +44,37 @@ export default function PhoneLookupScreen() {
     firstName: false,
     lastName: false,
   });
+  const [showNewCustomerModal, setShowNewCustomerModal] = useState(false);
+  const [isCreatingCustomer, setIsCreatingCustomer] = useState(false);
+
+  const { height: screenHeight } = Dimensions.get("window");
+
+  // removed interactive card styles
 
   useEffect(() => {
-    // Clear any previous customer data when component mounts
-    clearCustomer();
-  }, [clearCustomer]);
+    progress.value = withTiming(phoneNumber.length / 10, { duration: 300 });
+
+    if (phoneNumber.length === 10) {
+      textPulse.value = withRepeat(
+        withSequence(
+          withTiming(0.5, { duration: 600 }),
+          withTiming(1, { duration: 600 })
+        ),
+        -1,
+        true
+      );
+    } else {
+      textPulse.value = 1;
+    }
+  }, [phoneNumber]);
+
+  const animatedProgressStyle = useAnimatedStyle(() => ({
+    width: barWidth * progress.value,
+  }));
+
+  const animatedTextStyle = useAnimatedStyle(() => ({
+    opacity: textPulse.value,
+  }));
 
   const handleKeyPress = (key: string) => {
     if (phoneNumber.length < 10) {
@@ -57,6 +97,15 @@ export default function PhoneLookupScreen() {
     }
   };
 
+  const handleClear = () => {
+    setPhoneNumber("");
+
+    // Clear error when user starts typing
+    if (phoneError) {
+      setPhoneError("");
+    }
+  };
+
   const validatePhoneNumber = (phone: string): boolean => {
     return phone.length === 10;
   };
@@ -71,20 +120,75 @@ export default function PhoneLookupScreen() {
     setPhoneError("");
 
     try {
-      const customer = await fetchCustomerData(Number(phoneNumber));
-      if (customer) {
-        setCustomer(customer);
-        router.replace("/pages/kiosk");
+      // Check if customer exists
+      const { data: existingCustomers, error: lookupError } = await supabase
+        .from("customers")
+        .select("*")
+        .eq("phone_number", parseInt(phoneNumber))
+        .limit(1);
+
+      if (lookupError) throw lookupError;
+
+      if (existingCustomers && existingCustomers.length > 0) {
+        // Existing customer - proceed to menu
+        const customer = existingCustomers[0];
+        setCustomer({
+          customerId: customer.customer_id,
+          firstName: customer.first_name,
+          lastName: customer.last_name,
+          phone: customer.phone_number?.toString() || '',
+          email: customer.email || '',
+        });
+        router.push("/pages/kiosk");
       } else {
-        setShowNameInput(true);
+        // New customer - show onboarding modal
+        setShowNewCustomerModal(true);
       }
-    } catch (error: any) {
-      setPhoneError(error.message || "Error looking up customer");
+    } catch (error) {
+      console.error("Error looking up customer:", error);
+      setPhoneError("An error occurred. Please try again.");
     } finally {
       setIsLoading(false);
     }
   };
 
+  const handleNewCustomerSubmit = async (data: { firstName: string; lastName: string; email?: string }) => {
+    setIsCreatingCustomer(true);
+    try {
+      // Create new customer
+      const { data: newCustomer, error: createError } = await supabase
+        .from("customers")
+        .insert([
+          {
+            phone_number: parseInt(phoneNumber),
+            first_name: data.firstName,
+            last_name: data.lastName,
+            email: data.email,
+          },
+        ])
+        .select()
+        .single();
+
+      if (createError) throw createError;
+
+      // Set the newly created customer in the store
+      setCustomer({
+        customerId: newCustomer.customer_id,
+        firstName: newCustomer.first_name,
+        lastName: newCustomer.last_name,
+        phone: newCustomer.phone_number?.toString() || '',
+        email: newCustomer.email || '',
+      });
+
+      // Navigate to menu
+      router.push("/pages/kiosk");
+    } catch (error) {
+      console.error("Error creating customer:", error);
+      setPhoneError("An error occurred while creating your account. Please try again.");
+    } finally {
+      setIsCreatingCustomer(false);
+    }
+  };
 
   const handleBackToPhone = () => {
     setShowNameInput(false);
@@ -181,10 +285,11 @@ export default function PhoneLookupScreen() {
 
             {/* Continue Button at Bottom */}
             <View className="px-4 pb-6">
-              <TouchableOpacity
-                className="w-full bg-purple-600 p-4 rounded-xl shadow-lg"
-                disabled={isLoading}
-              >
+                          <TouchableOpacity
+              className="w-full bg-purple-600 p-4 rounded-xl shadow-lg"
+              disabled={isLoading}
+              onPress={handleCreateNewCustomer}
+            >
                 {isLoading ? (
                   <ActivityIndicator size="small" color="white" />
                 ) : (
@@ -202,63 +307,185 @@ export default function PhoneLookupScreen() {
 
   return (
     <SafeAreaView className="flex-1 bg-white">
-      <StatusBar barStyle="dark-content" backgroundColor="#ffffff" />
+      <StatusBar barStyle="dark-content" backgroundColor="#FFFFFF" />
 
-      <View className="flex-1 px-8 py-6">
-        {/* Header */}
-        <View className="items-center mb-8">
-          <Text className="text-5xl font-bold text-gray-800 mb-2">
-            Let's Get Started
-          </Text>
-          <Text className="text-xl text-gray-600 text-center">
-            Enter your phone number to begin your order
-          </Text>
-        </View>
+      <View className="flex-1 items-center justify-center px-6">
+        <View className="w-full">
+          {/* Header */}
+          <View className="items-center mb-12">
+            <Text className="text-6xl font-black text-purple-600 mb-6">
+              Zorgo
+            </Text>
+            <Text className="text-2xl font-bold text-gray-800">
+              Enter Phone Number
+            </Text>
+          </View>
 
-        {/* Content Area */}
-        <View className="flex-1 justify-center">
-          <CustomKeypad
-            onKeyPress={handleKeyPress}
-            onBackspace={handleBackspace}
-            currentValue={phoneNumber}
-            maxLength={10}
-          />
+          {/* Phone Display Card */}
+          <View className="items-center mb-8">
+            <Text className="text-sm font-medium text-gray-500 uppercase tracking-wide mb-4">
+              Phone Number
+            </Text>
+            
+            {/* Individual Digit Containers */}
+            <View className="flex-row items-center justify-center mb-6">
+              {/* First 3 digits with parentheses */}
+              <Text className="text-2xl text-gray-400 mr-2">(</Text>
+              {[0, 1, 2].map((index) => (
+                <View
+                  key={index}
+                  className={`w-12 h-16 mx-1 rounded-xl border-2 items-center justify-center ${
+                    phoneNumber[index] ? 'border-gray-200 bg-gray-50' : 'border-gray-200 bg-gray-50'
+                  }`}
+                >
+                  <Text className="text-2xl font-bold text-gray-800">
+                    {phoneNumber[index] || '_'}
+                  </Text>
+                </View>
+              ))}
+              <Text className="text-2xl text-gray-400 mx-2">)</Text>
 
-          {phoneError ? (
-            <View className="mt-6 p-4 bg-red-50 border border-red-200 rounded-xl">
-              <Text className="text-red-600 text-center font-medium">
-                {phoneError}
-              </Text>
+              {/* Next 3 digits */}
+              {[3, 4, 5].map((index) => (
+                <View
+                  key={index}
+                  className={`w-12 h-16 mx-1 rounded-xl border-2 items-center justify-center ${
+                    phoneNumber[index] ? 'border-gray-200 bg-gray-50' : 'border-gray-200 bg-gray-50'
+                  }`}
+                >
+                  <Text className="text-2xl font-bold text-gray-800">
+                    {phoneNumber[index] || '_'}
+                  </Text>
+                </View>
+              ))}
+
+              <Text className="text-2xl text-gray-400 mx-2">-</Text>
+
+              {/* Last 4 digits */}
+              {[6, 7, 8, 9].map((index) => (
+                <View
+                  key={index}
+                  className={`w-12 h-16 mx-1 rounded-xl border-2 items-center justify-center ${
+                    phoneNumber[index] ? 'border-gray-200 bg-gray-50' : 'border-gray-200 bg-gray-50'
+                  }`}
+                >
+                  <Text className="text-2xl font-bold text-gray-800">
+                    {phoneNumber[index] || '_'}
+                  </Text>
+                </View>
+              ))}
             </View>
-          ) : null}
-        </View>
 
-        {/* Continue Button at Bottom */}
-        <View className="px-4 pb-6">
-          <TouchableOpacity
-            onPress={handlePhoneLookup}
-            disabled={phoneNumber.length !== 10 || isLoading}
-            className={`w-full p-4 rounded-xl shadow-lg ${
-              phoneNumber.length === 10 && !isLoading
-                ? "bg-purple-600"
-                : "bg-gray-400"
-            }`}
-          >
-            {isLoading ? (
-              <View className="flex-row items-center justify-center">
-                <ActivityIndicator size="small" color="white" />
-                <Text className="text-white text-xl font-bold ml-2">
-                  Looking up...
+            {/* Progress Bar */}
+            <View className="w-full px-4">
+              <View
+                className="bg-gray-200 h-2 rounded-full overflow-hidden"
+                onLayout={(e: LayoutChangeEvent) => setBarWidth(e.nativeEvent.layout.width)}
+              >
+                <Animated.View
+                  style={[
+                    {
+                      height: "100%",
+                      borderRadius: 9999,
+                    },
+                    animatedProgressStyle,
+                  ]}
+                >
+                  <LinearGradient
+                    colors={["#8b5cf6", "#7c3aed", "#6d28d9"]}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 0 }}
+                    style={{ flex: 1 }}
+                  />
+                </Animated.View>
+              </View>
+              <View className="flex-row justify-between mt-2">
+                <Text className="text-sm text-gray-500">{phoneNumber.length}/10 digits</Text>
+                <Text className="text-sm text-purple-600">
+                  {phoneNumber.length === 10 ? "Complete!" : `${10 - phoneNumber.length} remaining`}
                 </Text>
               </View>
-            ) : (
-              <Text className="text-white text-xl font-bold text-center">
-                Continue
-              </Text>
-            )}
-          </TouchableOpacity>
+            </View>
+          </View>
+
+          {/* Keypad */}
+          <View className="items-center mb-8">
+            <View className="w-full">
+              <CustomKeypad
+                onKeyPress={handleKeyPress}
+                onBackspace={handleBackspace}
+                onClear={handleClear}
+                currentValue={phoneNumber}
+                maxLength={10}
+              />
+            </View>
+
+            {phoneError ? (
+              <View className="mt-4 p-4 bg-red-50 border border-red-200 rounded-xl w-full mx-4">
+                <Text className="text-red-600 text-center font-medium">
+                  {phoneError}
+                </Text>
+              </View>
+            ) : null}
+          </View>
+
+          {/* Continue Button */}
+          <View className="items-center">
+            <TouchableOpacity
+              onPress={handlePhoneLookup}
+              disabled={phoneNumber.length !== 10 || isLoading}
+              className="h-16 rounded-2xl items-center justify-center w-full mx-4"
+              style={{
+                backgroundColor: phoneNumber.length === 10 && !isLoading ? 'transparent' : '#D1D5DB',
+              }}
+            >
+              {phoneNumber.length === 10 && !isLoading && (
+                <LinearGradient
+                  colors={["#9333ea", "#7e22ce", "#5b21b6"]}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 0 }}
+                  style={{ ...StyleSheet.absoluteFillObject, borderRadius: 16 }}
+                />
+              )}
+              <Animated.View
+                style={[{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                }, animatedTextStyle]}
+              >
+                <View style={{ 
+                  width: 20, 
+                  height: 20, 
+                  borderRadius: 10, 
+                  backgroundColor: 'rgba(255,255,255,0.2)', 
+                  alignItems: 'center', 
+                  justifyContent: 'center',
+                  marginRight: 8
+                }}>
+                  <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: '#ffffff' }} />
+                </View>
+                <Text
+                  style={{
+                    fontSize: 18,
+                    fontWeight: '700',
+                    color: phoneNumber.length === 10 ? '#FFFFFF' : '#6B7280',
+                  }}
+                >
+                  {phoneNumber.length === 10 ? "Continue to Order" : "Enter Phone Number"}
+                </Text>
+              </Animated.View>
+            </TouchableOpacity>
+          </View>
         </View>
       </View>
+
+      {/* New Customer Modal */}
+      <NewCustomerModal
+        visible={showNewCustomerModal}
+        onClose={() => setShowNewCustomerModal(false)}
+        onSubmit={handleNewCustomerSubmit}
+        isLoading={isCreatingCustomer}
+      />
     </SafeAreaView>
   );
 }
