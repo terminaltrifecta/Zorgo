@@ -1,6 +1,7 @@
 import React, { useEffect } from "react";
 import { useFonts } from "expo-font";
 import { Slot, SplashScreen } from "expo-router";
+import { GestureHandlerRootView } from "react-native-gesture-handler";
 import "../global.css";
 import { InactivityProvider } from "./components/InactivityProvider";
 import { StoreInitializer } from "./components/StoreInitializer";
@@ -26,10 +27,12 @@ export default function RootLayout() {
   }
 
   return (
-    <StoreInitializer>
-      <InactivityProvider>
-        <Slot />
-      </InactivityProvider>
-    </StoreInitializer>
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <StoreInitializer>
+        <InactivityProvider>
+          <Slot />
+        </InactivityProvider>
+      </StoreInitializer>
+    </GestureHandlerRootView>
   );
 }

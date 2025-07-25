@@ -9,7 +9,7 @@ export default function MainLayout() {
       <Stack.Screen name="kiosk" />
       <Stack.Screen name="checkout" />
       <Stack.Screen name="payment" />
-      <Stack.Screen name="order-complete" />
+      <Stack.Screen name="orderComplete" />
       <Stack.Screen name="phoneLookup" />
       <Stack.Screen name="settings" />
     </Stack>

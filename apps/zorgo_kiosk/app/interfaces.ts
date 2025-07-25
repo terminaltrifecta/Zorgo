@@ -1,8 +1,9 @@
 // Menu Interfaces
 export interface Location {
-  locationId: number;
+  location_id: number;
+  franchise_id: number;
   name: string;
-  forceClose?: boolean;
+  force_close?: boolean;
 }
 
 export interface Category {
@@ -11,10 +12,10 @@ export interface Category {
 }
 
 export interface BaseItem {
-  baseItemId: number;
-  categoryId: number;
+  base_item_id: number;
+  category_id: number;
   name: string;
-  statusId?: number;
+  status_id?: number;
 }
 
 // Individual item variant within a base item
@@ -35,58 +36,58 @@ export interface BaseMenuItem {
 
 // Legacy MenuItem interface - keeping for compatibility
 export interface MenuItem extends BaseItem {
-  itemId: number;
-  itemName?: string;
+  item_id: number;
+  item_name?: string;
   price: number;
-  defaultComponents: Component[];
+  default_components: Component[];
   rules: Rule[];
 }
 
 // Component System
 export interface Component {
-  componentId: number;
-  servingsPerItem: number; // How many servings this provides to the item
-  isBase: boolean; // Is this a default component?
-  pricePerServing: number;
-  componentType: number;
-  servingWeight: number;
+  component_id: number;
+  servings_per_item: number; // How many servings this provides to the item
+  is_base: boolean; // Is this a default component?
+  price_per_serving: number;
+  component_type: number;
+  serving_weight: number;
 }
 
 // Rule System - The heart of customization
 export interface Rule {
-  ruleId: number;
-  categoryId?: number;
-  itemId?: number; // Rules are linked to specific items, not base_items
-  groupName: string; // "Choose your flavor", "Select Two Sides"
-  minSelection: number;
-  maxSelection: number;
-  includedQuantity: number; // How many are free with base price
+  rule_id: number;
+  category_id?: number;
+  item_id?: number; // Rules are linked to specific items, not base_items
+  group_name: string; // "Choose your flavor", "Select Two Sides"
+  min_selection: number;
+  max_selection: number;
+  included_quantity: number; // How many are free with base price
   items?: RuleItem[]; // For item-based rules (sides, add-ons)
   components?: RuleComponent[]; // For component-based rules (flavors, toppings)
 }
 
 export interface RuleItem {
-  itemId: number;
+  item_id: number;
   name: string;
-  upchargePrice: number; // Additional cost beyond included quantity
+  upcharge_price: number; // Additional cost beyond included quantity
 }
 
 export interface RuleComponent {
-  componentId: number;
+  component_id: number;
   name: string;
-  upchargePrice: number;
+  upcharge_price: number;
 }
 
 // Order Interfaces
 export interface OrderItem {
-  cartItemId: string; // Unique identifier for this specific cart item instance
-  itemId: number;
+  cart_item_id: string; // Unique identifier for this specific cart item instance
+  item_id: number;
   name?: string; // Add name field that was missing
   quantity: number;
   price: number; // Final calculated price
   components: OrderComponent[]; // All components (base + selected)
   selections: RuleSelection[]; // Track all rule-based selections
-  attachedItems?: OrderItem[]; // For combos or linked items
+  attached_items?: OrderItem[]; // For combos or linked items
   notes?: string;
 }
 
@@ -97,30 +98,30 @@ export interface OrderComponent extends Component {
 }
 
 export interface RuleSelection {
-  ruleId: number;
+  rule_id: number;
   selections: Selection[];
 }
 
 export interface Selection {
   type: "item" | "component";
-  id: number; // itemId or componentId based on type
+  id: number; // item_id or component_id based on type
   quantity: number; // Handles multiple of same selection
   upcharge: number; // Track individual upcharges
 }
 
 export interface Customer {
-  customerId?: number;
-  firstName: string;
-  lastName: string;
+  customer_id?: number;
+  first_name: string;
+  last_name: string;
   phone: string;
   email?: string;
 }
 
 export interface Order {
   customer: Customer;
-  locationId: number;
-  methodId: number; // kiosk, pos, etc
-  typeId: number; // delivery, pickup, dine-in
+  location_id: number;
+  method_id: number; // kiosk, pos, etc
+  type_id: number; // delivery, pickup, dine-in
   items: OrderItem[];
   requestedTime?: number; // Unix timestamp
 }

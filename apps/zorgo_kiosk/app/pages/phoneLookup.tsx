@@ -15,7 +15,13 @@ import {
   Pressable,
 } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
-import Animated, { useSharedValue, withTiming, useAnimatedStyle, withRepeat, withSequence } from "react-native-reanimated";
+import Animated, {
+  useSharedValue,
+  withTiming,
+  useAnimatedStyle,
+  withRepeat,
+  withSequence,
+} from "react-native-reanimated";
 import { Ionicons } from "@expo/vector-icons";
 import { formatPhoneNumber } from "../lib/utils/formatters";
 import { useRouter } from "expo-router";
@@ -26,7 +32,8 @@ import NewCustomerModal from "../components/NewCustomerModal";
 
 export default function PhoneLookupScreen() {
   const router = useRouter();
-  const { order, setCustomer, clearCustomer, fetchCustomerData } = useOrderStore();
+  const { order, setCustomer, clearCustomer, fetchCustomerData } =
+    useOrderStore();
 
   const [phoneNumber, setPhoneNumber] = useState("");
   const progress = useSharedValue(0);
@@ -133,11 +140,11 @@ export default function PhoneLookupScreen() {
         // Existing customer - proceed to menu
         const customer = existingCustomers[0];
         setCustomer({
-          customerId: customer.customer_id,
-          firstName: customer.first_name,
-          lastName: customer.last_name,
-          phone: customer.phone_number?.toString() || '',
-          email: customer.email || '',
+          customer_id: customer.customer_id,
+          first_name: customer.first_name,
+          last_name: customer.last_name,
+          phone: customer.phone_number?.toString() || "",
+          email: customer.email || "",
         });
         router.push("/pages/kiosk");
       } else {
@@ -152,7 +159,11 @@ export default function PhoneLookupScreen() {
     }
   };
 
-  const handleNewCustomerSubmit = async (data: { firstName: string; lastName: string; email?: string }) => {
+  const handleNewCustomerSubmit = async (data: {
+    firstName: string;
+    lastName: string;
+    email?: string;
+  }) => {
     setIsCreatingCustomer(true);
     try {
       // Create new customer
@@ -172,19 +183,15 @@ export default function PhoneLookupScreen() {
       if (createError) throw createError;
 
       // Set the newly created customer in the store
-      setCustomer({
-        customerId: newCustomer.customer_id,
-        firstName: newCustomer.first_name,
-        lastName: newCustomer.last_name,
-        phone: newCustomer.phone_number?.toString() || '',
-        email: newCustomer.email || '',
-      });
+      setCustomer(newCustomer);
 
       // Navigate to menu
       router.push("/pages/kiosk");
     } catch (error) {
       console.error("Error creating customer:", error);
-      setPhoneError("An error occurred while creating your account. Please try again.");
+      setPhoneError(
+        "An error occurred while creating your account. Please try again."
+      );
     } finally {
       setIsCreatingCustomer(false);
     }
@@ -196,8 +203,6 @@ export default function PhoneLookupScreen() {
     setLastName("");
     setNameErrors({ firstName: false, lastName: false });
   };
-
-
 
   if (showNameInput) {
     return (
@@ -285,11 +290,11 @@ export default function PhoneLookupScreen() {
 
             {/* Continue Button at Bottom */}
             <View className="px-4 pb-6">
-                          <TouchableOpacity
-              className="w-full bg-purple-600 p-4 rounded-xl shadow-lg"
-              disabled={isLoading}
-              onPress={handleCreateNewCustomer}
-            >
+              <TouchableOpacity
+                className="w-full bg-purple-600 p-4 rounded-xl shadow-lg"
+                disabled={isLoading}
+                onPress={() => handleNewCustomerSubmit({ firstName, lastName })}
+              >
                 {isLoading ? (
                   <ActivityIndicator size="small" color="white" />
                 ) : (
@@ -326,20 +331,22 @@ export default function PhoneLookupScreen() {
             <Text className="text-sm font-medium text-gray-500 uppercase tracking-wide mb-4">
               Phone Number
             </Text>
-            
+
             {/* Individual Digit Containers */}
             <View className="flex-row items-center justify-center mb-6">
               {/* First 3 digits with parentheses */}
               <Text className="text-2xl text-gray-400 mr-2">(</Text>
               {[0, 1, 2].map((index) => (
                 <View
-                  key={index}
+                  key={`phone-digit-${index}`}
                   className={`w-12 h-16 mx-1 rounded-xl border-2 items-center justify-center ${
-                    phoneNumber[index] ? 'border-gray-200 bg-gray-50' : 'border-gray-200 bg-gray-50'
+                    phoneNumber[index]
+                      ? "border-gray-200 bg-gray-50"
+                      : "border-gray-200 bg-gray-50"
                   }`}
                 >
                   <Text className="text-2xl font-bold text-gray-800">
-                    {phoneNumber[index] || '_'}
+                    {phoneNumber[index] || "_"}
                   </Text>
                 </View>
               ))}
@@ -348,13 +355,15 @@ export default function PhoneLookupScreen() {
               {/* Next 3 digits */}
               {[3, 4, 5].map((index) => (
                 <View
-                  key={index}
+                  key={`phone-digit-${index}`}
                   className={`w-12 h-16 mx-1 rounded-xl border-2 items-center justify-center ${
-                    phoneNumber[index] ? 'border-gray-200 bg-gray-50' : 'border-gray-200 bg-gray-50'
+                    phoneNumber[index]
+                      ? "border-gray-200 bg-gray-50"
+                      : "border-gray-200 bg-gray-50"
                   }`}
                 >
                   <Text className="text-2xl font-bold text-gray-800">
-                    {phoneNumber[index] || '_'}
+                    {phoneNumber[index] || "_"}
                   </Text>
                 </View>
               ))}
@@ -364,13 +373,15 @@ export default function PhoneLookupScreen() {
               {/* Last 4 digits */}
               {[6, 7, 8, 9].map((index) => (
                 <View
-                  key={index}
+                  key={`phone-digit-${index}`}
                   className={`w-12 h-16 mx-1 rounded-xl border-2 items-center justify-center ${
-                    phoneNumber[index] ? 'border-gray-200 bg-gray-50' : 'border-gray-200 bg-gray-50'
+                    phoneNumber[index]
+                      ? "border-gray-200 bg-gray-50"
+                      : "border-gray-200 bg-gray-50"
                   }`}
                 >
                   <Text className="text-2xl font-bold text-gray-800">
-                    {phoneNumber[index] || '_'}
+                    {phoneNumber[index] || "_"}
                   </Text>
                 </View>
               ))}
@@ -380,7 +391,9 @@ export default function PhoneLookupScreen() {
             <View className="w-full px-4">
               <View
                 className="bg-gray-200 h-2 rounded-full overflow-hidden"
-                onLayout={(e: LayoutChangeEvent) => setBarWidth(e.nativeEvent.layout.width)}
+                onLayout={(e: LayoutChangeEvent) =>
+                  setBarWidth(e.nativeEvent.layout.width)
+                }
               >
                 <Animated.View
                   style={[
@@ -400,9 +413,13 @@ export default function PhoneLookupScreen() {
                 </Animated.View>
               </View>
               <View className="flex-row justify-between mt-2">
-                <Text className="text-sm text-gray-500">{phoneNumber.length}/10 digits</Text>
+                <Text className="text-sm text-gray-500">
+                  {phoneNumber.length}/10 digits
+                </Text>
                 <Text className="text-sm text-purple-600">
-                  {phoneNumber.length === 10 ? "Complete!" : `${10 - phoneNumber.length} remaining`}
+                  {phoneNumber.length === 10
+                    ? "Complete!"
+                    : `${10 - phoneNumber.length} remaining`}
                 </Text>
               </View>
             </View>
@@ -436,7 +453,10 @@ export default function PhoneLookupScreen() {
               disabled={phoneNumber.length !== 10 || isLoading}
               className="h-16 rounded-2xl items-center justify-center w-full mx-4"
               style={{
-                backgroundColor: phoneNumber.length === 10 && !isLoading ? 'transparent' : '#D1D5DB',
+                backgroundColor:
+                  phoneNumber.length === 10 && !isLoading
+                    ? "transparent"
+                    : "#D1D5DB",
               }}
             >
               {phoneNumber.length === 10 && !isLoading && (
@@ -448,30 +468,44 @@ export default function PhoneLookupScreen() {
                 />
               )}
               <Animated.View
-                style={[{
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                }, animatedTextStyle]}
+                style={[
+                  {
+                    flexDirection: "row",
+                    alignItems: "center",
+                  },
+                  animatedTextStyle,
+                ]}
               >
-                <View style={{ 
-                  width: 20, 
-                  height: 20, 
-                  borderRadius: 10, 
-                  backgroundColor: 'rgba(255,255,255,0.2)', 
-                  alignItems: 'center', 
-                  justifyContent: 'center',
-                  marginRight: 8
-                }}>
-                  <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: '#ffffff' }} />
+                <View
+                  style={{
+                    width: 20,
+                    height: 20,
+                    borderRadius: 10,
+                    backgroundColor: "rgba(255,255,255,0.2)",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    marginRight: 8,
+                  }}
+                >
+                  <View
+                    style={{
+                      width: 8,
+                      height: 8,
+                      borderRadius: 4,
+                      backgroundColor: "#ffffff",
+                    }}
+                  />
                 </View>
                 <Text
                   style={{
                     fontSize: 18,
-                    fontWeight: '700',
-                    color: phoneNumber.length === 10 ? '#FFFFFF' : '#6B7280',
+                    fontWeight: "700",
+                    color: phoneNumber.length === 10 ? "#FFFFFF" : "#6B7280",
                   }}
                 >
-                  {phoneNumber.length === 10 ? "Continue to Order" : "Enter Phone Number"}
+                  {phoneNumber.length === 10
+                    ? "Continue to Order"
+                    : "Enter Phone Number"}
                 </Text>
               </Animated.View>
             </TouchableOpacity>

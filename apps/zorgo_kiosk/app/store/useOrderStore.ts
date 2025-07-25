@@ -1,5 +1,6 @@
 import { create } from 'zustand';
-import { persist, devtools } from 'zustand/middleware';
+import { persist, devtools, createJSONStorage } from 'zustand/middleware';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { MenuItem, Customer, OrderItem, Order } from '../interfaces';
 import { supabase } from "../supabase/supabase"
 
@@ -223,6 +224,7 @@ export const useOrderStore = create<CartState>()(
     }),
       {
         name: 'order-storage',
+        storage: createJSONStorage(() => AsyncStorage),
         partialize: (state) => ({
           order: state.order,
         }),

@@ -34,7 +34,6 @@ function PaymentScreen() {
 
   // Store hooks
   const { order, getFinalTotal, clearCart } = useOrderStore();
-  const { items, customer } = order;
   const { selectedLocation } = useAppStore();
   const {
     isSimulated,
@@ -144,26 +143,6 @@ function PaymentScreen() {
     }, 2000);
   };
 
-  const createMockOrder = (locationId: number): Order => ({
-    customer: {
-      first_name: customer?.firstName || "Customer",
-      last_name: customer?.lastName || "Name",
-      phone: customer?.phone || "555-0123",
-      email: customer?.email || "customer@example.com",
-    },
-    location_id: locationId,
-    method_id: 1, // Kiosk
-    type_id: 1, // Pickup/Dine-in
-    items: items.map(item => ({
-      item_id: item.itemId || 1,
-      quantity: item.quantity,
-      price: Math.floor(item.totalPrice || 1299), // Convert to cents, default $12.99
-      components: [],
-      selections: [],
-      notes: item.notes || "",
-    })),
-  });
-
   const startPayment = async () => {
     if (!selectedLocation) {
       setError("No location selected");
@@ -171,8 +150,6 @@ function PaymentScreen() {
     }
 
     try {
-      // Create order from current cart
-      const order = createMockOrder(selectedLocation.locationId);
       await createAndProcessPayment(order);
     } catch (error: any) {
       console.error("[PAYMENT UI] Payment failed:", error);
@@ -236,7 +213,7 @@ function PaymentScreen() {
   const closeError = () => setError(null);
 
   // Early return for missing location
-  if (!selectedLocation?.locationId) {
+  if (!selectedLocation?.location_id) {
     return (
       <View className="flex-1 bg-gray-50 p-6 justify-center items-center">
         <Text className="text-xl text-red-600 text-center mb-4">
@@ -304,7 +281,7 @@ function PaymentScreen() {
             <Text className="text-gray-600 text-lg">Items:</Text>
             <Text className="text-gray-800 text-lg font-medium">
               {formatQuantity(
-                items.reduce((acc: number, item: any) => acc + item.quantity, 0)
+                order.items.reduce((acc: number, item: any) => acc + item.quantity, 0)
               )}
             </Text>
           </View>

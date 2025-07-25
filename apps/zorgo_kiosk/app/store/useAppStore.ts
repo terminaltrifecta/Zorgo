@@ -1,5 +1,6 @@
 import { create } from "zustand";
-import { persist, devtools } from "zustand/middleware";
+import { persist, devtools, createJSONStorage } from "zustand/middleware";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Session } from "@supabase/supabase-js";
 import {
   MenuItem,
@@ -11,6 +12,8 @@ import {
 } from "../interfaces";
 import { supabase } from "../supabase/supabase";
 import { router } from "expo-router";
+import * as WebBrowser from "expo-web-browser";
+import * as QueryParams from "expo-auth-session/build/QueryParams";
 
 export interface AppState {
   // Auth state
@@ -31,7 +34,6 @@ export interface AppState {
   rules: Rule[];
   menuStatus: "idle" | "loading" | "succeeded" | "failed";
   menuError: string | null;
-
 
   // Auth actions
   setSession: (session: Session | null) => void;
@@ -88,7 +90,6 @@ export const useAppStore = create<AppState>()(
         menuStatus: "idle",
         menuError: null,
 
-
         // Auth actions
         setSession: (session) => {
           set((state) => ({
@@ -134,7 +135,12 @@ export const useAppStore = create<AppState>()(
         },
 
         loginWithGoogle: async () => {
-          const { setLoginStatus, setSession, setIsOAuthInProgress, setFranchiseId } = get();
+          const {
+            setLoginStatus,
+            setSession,
+            setIsOAuthInProgress,
+            setFranchiseId,
+          } = get();
 
           try {
             setLoginStatus("pending");
@@ -156,28 +162,75 @@ export const useAppStore = create<AppState>()(
               return;
             }
 
-         
-    
             setIsOAuthInProgress(true);
-    
 
+            // Complete auth session for web
+            WebBrowser.maybeCompleteAuthSession();
 
-            const { error } = await supabase.auth.signInWithOAuth({
+            const redirectTo = "zorgokiosk://authcallback";
+
+            const { data, error } = await supabase.auth.signInWithOAuth({
               provider: "google",
               options: {
-                redirectTo: "http://localhost:8081/authcallback",
+                redirectTo,
+                skipBrowserRedirect: true,
                 queryParams: { prompt: "consent" },
               },
             });
 
             if (error) throw error;
 
-            // Note: OAuth success is handled by auth state change listener
-            // isOAuthInProgress will be reset when session is established
+            const res = await WebBrowser.openAuthSessionAsync(
+              data?.url ?? "",
+              redirectTo
+            );
+
+            if (res.type === "success") {
+              const { params, errorCode } = QueryParams.getQueryParams(res.url);
+
+              if (errorCode) throw new Error(errorCode);
+              const { access_token, refresh_token } = params;
+
+              if (!access_token) return;
+
+              const { data: sessionData, error: sessionError } =
+                await supabase.auth.setSession({
+                  access_token,
+                  refresh_token,
+                });
+
+              if (sessionError) throw sessionError;
+
+              setSession(sessionData.session);
+              setLoginStatus("logged_in");
+              setIsOAuthInProgress(false);
+
+              const currentState = get();
+              if (!currentState.franchiseId) {
+                router.replace("/pages/locationSelect");
+              } else {
+                router.replace("/pages/phoneLookup");
+              }
+            } else if (res.type === "cancel") {
+              console.log("User cancelled Google login");
+              setLoginStatus("logged_out");
+              setIsOAuthInProgress(false);
+            } else {
+              console.log("Google login dismissed or failed:", res.type);
+              setLoginStatus("failed");
+              setIsOAuthInProgress(false);
+            }
           } catch (error: any) {
             console.error("Google login failed:", error);
             setLoginStatus("failed");
-            setIsOAuthInProgress(false); // Reset OAuth state on error
+            setIsOAuthInProgress(false);
+
+            // Additional error logging for debugging
+            if (error.message?.includes("UserCancel")) {
+              console.log("User cancelled the authentication flow");
+            } else if (error.message?.includes("timeout")) {
+              console.log("Authentication flow timed out");
+            }
           }
         },
 
@@ -213,7 +266,12 @@ export const useAppStore = create<AppState>()(
         },
 
         initializeAuth: async () => {
-          const { setSession, setTimeInitialized, getCurrentSession, getFranchiseId } = get();
+          const {
+            setSession,
+            setTimeInitialized,
+            getCurrentSession,
+            getFranchiseId,
+          } = get();
 
           setTimeInitialized(Date.now());
           await getCurrentSession();
@@ -259,8 +317,7 @@ export const useAppStore = create<AppState>()(
               .single();
             if (error) throw error;
             setFranchiseId(data.franchise_id);
-          }
-          catch (error: any) {
+          } catch (error: any) {
             console.error("Failed to fetch franchise ID:", error);
           }
         },
@@ -304,26 +361,32 @@ export const useAppStore = create<AppState>()(
           try {
             const { data, error } = await supabase
               .from("base_items")
-              .select(`
+              .select(
+                `
                 base_item_id, 
                 category_id, 
                 franchise_id, 
                 name,
                 items (item_id, name, price)
-              `)
+              `
+              )
               .eq("franchise_id", franchiseId);
             if (error) throw error;
-            
+
             // Format data to match BaseMenuItem interface
-            const formattedMenuData = data?.map(baseItem => ({
-              base_item_id: baseItem.base_item_id,
-              category_id: baseItem.category_id,
-              franchise_id: baseItem.franchise_id,
-              name: baseItem.name,
-              items: baseItem.items || []
-            })) || [];
-            
-            console.log("[MENU] Base items fetched successfully:", formattedMenuData);
+            const formattedMenuData =
+              data?.map((baseItem) => ({
+                base_item_id: baseItem.base_item_id,
+                category_id: baseItem.category_id,
+                franchise_id: baseItem.franchise_id,
+                name: baseItem.name,
+                items: baseItem.items || [],
+              })) || [];
+
+            console.log(
+              "[MENU] Base items fetched successfully:",
+              formattedMenuData
+            );
             setMenuItems(formattedMenuData);
             setMenuStatus("succeeded");
           } catch (error: any) {
@@ -341,7 +404,7 @@ export const useAppStore = create<AppState>()(
               .eq("franchise_id", franchiseId);
 
             if (error) throw error;
-            const formattedCategories = data.map((category) => ({ 
+            const formattedCategories = data.map((category) => ({
               categoryId: category.category_id,
               name: category.name,
             }));
@@ -354,12 +417,12 @@ export const useAppStore = create<AppState>()(
 
         fetchComponents: async (franchiseId: number) => {
           try {
-            const { data, error } = await supabase  
+            const { data, error } = await supabase
               .from("components")
               .select("*")
               .eq("franchise_id", franchiseId);
             if (error) throw error;
-           const formattedComponents = data as Component[];
+            const formattedComponents = data as Component[];
             set({ components: formattedComponents || [] });
           } catch (error: any) {
             set({ menuError: error.message });
@@ -370,29 +433,39 @@ export const useAppStore = create<AppState>()(
           try {
             const { menuItems, categories } = get();
             if (!menuItems.length || !categories.length) {
-              console.log("No menu items or categories loaded yet, skipping rules fetch");
+              console.log(
+                "No menu items or categories loaded yet, skipping rules fetch"
+              );
               return;
             }
 
             // Get all category_ids from base items
-            const allCategoryIds = [...new Set(menuItems.map(baseItem => baseItem.category_id))];
-            
+            const allCategoryIds = [
+              ...new Set(menuItems.map((baseItem) => baseItem.category_id)),
+            ];
+
             // Get all item_ids from all variants
-            const allItemIds = menuItems.flatMap(baseItem => 
-              baseItem.items.map(item => item.item_id)
+            const allItemIds = menuItems.flatMap((baseItem) =>
+              baseItem.items.map((item) => item.item_id)
             );
 
             if (allCategoryIds.length === 0 && allItemIds.length === 0) {
-              console.log("No category IDs or item IDs found, skipping rules fetch");
+              console.log(
+                "No category IDs or item IDs found, skipping rules fetch"
+              );
               return;
             }
 
-            console.log("[RULES] Fetching rules for categories:", allCategoryIds);
+            console.log(
+              "[RULES] Fetching rules for categories:",
+              allCategoryIds
+            );
             console.log("[RULES] Fetching rules for items:", allItemIds);
 
             const { data, error } = await supabase
               .from("item_rules")
-              .select(`
+              .select(
+                `
                 rule_id,
                 category_id,
                 item_id,
@@ -411,27 +484,30 @@ export const useAppStore = create<AppState>()(
                     serving_weight
                   )
                 )
-              `)
-              .or(`category_id.in.(${allCategoryIds.join(',')}),item_id.in.(${allItemIds.join(',')})`);
-            
+              `
+              )
+              .or(
+                `category_id.in.(${allCategoryIds.join(",")}),item_id.in.(${allItemIds.join(",")})`
+              );
+
             if (error) throw error;
 
-            const formattedRules = data.map(rule => ({
-              ruleId: rule.rule_id,
-              categoryId: rule.category_id,
-              itemId: rule.item_id, // This will be null for category-based rules
-              groupName: rule.group_name,
-              minSelection: rule.min_selection,
-              maxSelection: rule.max_selection,
-              includedQuantity: rule.included_quantity,
-              components: rule.rule_components?.map(rc => ({
-                componentId: rc.component_id,
-                name: (rc.components as any)?.name || `Component ${rc.component_id}`,
-                upchargePrice: rc.upcharge_price || 0,
-              })) || [],
+            const formattedRules = data.map((rule) => ({
+              ...rule,
+              components:
+                rule.rule_components?.map((rc) => ({
+                  component_id: rc.component_id,
+                  name:
+                    (rc.components as any)?.name ||
+                    `Component ${rc.component_id}`,
+                  upcharge_price: rc.upcharge_price || 0,
+                })) || [],
             }));
 
-            console.log("[RULES] Fetched category-based rules:", formattedRules);
+            console.log(
+              "[RULES] Fetched category-based rules:",
+              formattedRules
+            );
             set({ rules: formattedRules });
           } catch (error: any) {
             console.error("Failed to fetch rules:", error);
@@ -456,7 +532,6 @@ export const useAppStore = create<AppState>()(
               data?.length || 0,
               "locations"
             );
-       
 
             set({ availableLocations: data || [] });
           } catch (error: any) {
@@ -465,19 +540,16 @@ export const useAppStore = create<AppState>()(
           }
         },
 
-
-
-
         getCategoryById: (categoryId: number) => {
           const { categories } = get();
           return categories.find(
             (category) => category.categoryId === categoryId
           );
         },
-
       }),
       {
         name: "app-storage",
+        storage: createJSONStorage(() => AsyncStorage),
         partialize: (state) => ({
           currentSession: state.currentSession,
           franchiseId: state.franchiseId,

@@ -39,6 +39,35 @@ import type { AppState } from "../store/useAppStore";
 
 export default function ZorgoKiosk() {
   const router = useRouter();
+  
+  // Safe navigation wrapper with better error handling
+  const safeNavigate = (path: string | { pathname: string; params: any }) => {
+    try {
+      if (!router) {
+        console.log('⚠️ Router not available, attempted path:', path);
+        return;
+      }
+      
+      if (typeof router.push !== 'function') {
+        console.log('⚠️ Router.push not available, attempted path:', path);
+        return;
+      }
+      
+      router.push(path as any);
+    } catch (error) {
+      console.error('❌ Navigation failed:', error);
+      // Fallback: try to navigate after a short delay
+      setTimeout(() => {
+        try {
+          if (router && router.push) {
+            router.push(path as any);
+          }
+        } catch (retryError) {
+          console.error('❌ Retry navigation also failed:', retryError);
+        }
+      }, 100);
+    }
+  };
 
   // Store hooks
   const { 
@@ -71,6 +100,14 @@ export default function ZorgoKiosk() {
   } = useAppStore() as unknown as {
     menuItems: BaseMenuItem[];
   } & Omit<AppState, 'menuItems'>;
+  
+  console.log('🏪 ZorgoKiosk initialized with:', {
+    franchiseId,
+    restaurantDataStatus,
+    categoriesLength: allCategories.length,
+    menuItemsLength: allMenuItems.length,
+    orderCustomer: order.customer?.first_name
+  });
 
   // Refs for scroll functionality
   const tapCount = useRef(0);
@@ -86,6 +123,7 @@ export default function ZorgoKiosk() {
   const [isLoadingUser, setIsLoadingUser] = useState(false);
   const [itemModalVisible, setItemModalVisible] = useState(false);
   const [selectedItem, setSelectedItem] = useState<any>(null);
+  const [isRouterReady, setIsRouterReady] = useState(false);
 
   const totalCartItems = useMemo(() => getTotalItems(), [order.items]);
   const totalCartPrice = useMemo(() => getTotalPrice(), [order.items]);
@@ -97,6 +135,12 @@ export default function ZorgoKiosk() {
 
   // Memoized data
   const categoriesWithRecs = useMemo(() => {
+    console.log('🏷️ Categories calculation:', {
+      allCategoriesLength: allCategories.length,
+      allMenuItemsLength: allMenuItems.length,
+      recommendationsLength: recommendations.length
+    });
+    
     if (allCategories.length === 0 && allMenuItems.length > 0) {
       const fallbackCategories = [
         { categoryId: 0, name: "All Items" } as Category,
@@ -117,19 +161,49 @@ export default function ZorgoKiosk() {
     ];
   }, [allCategories, recommendations, allMenuItems]);
 
-  // Effects
+  // Check router readiness
   useEffect(() => {
-    if (franchiseId) {
+    const checkRouter = () => {
+      if (router && typeof router.push === 'function') {
+        setIsRouterReady(true);
+      } else {
+        // Retry after a short delay
+        setTimeout(checkRouter, 50);
+      }
+    };
+    checkRouter();
+  }, [router]);
+
+  // Effects - Data fetching
+  useEffect(() => {
+    console.log('🔍 Data fetch useEffect running:', {
+      franchiseId,
+      restaurantDataStatus,
+      categoriesLength: allCategories.length,
+      menuItemsLength: allMenuItems.length
+    });
+    
+    if (franchiseId && restaurantDataStatus === 'idle') {
+      console.log('📡 Starting data fetch for franchiseId:', franchiseId);
       const loadMenuData = async () => {
-        await fetchMenuItems(franchiseId);
-        await fetchCategories(franchiseId);
-        await fetchComponents(franchiseId);
-        // Fetch rules after menu items are loaded
-        await fetchRules(franchiseId);
+        try {
+          await fetchMenuItems(franchiseId);
+          console.log('✅ Menu items fetched, count:', allMenuItems.length);
+          await fetchCategories(franchiseId);
+          console.log('✅ Categories fetched, count:', allCategories.length);
+          await fetchComponents(franchiseId);
+          console.log('✅ Components fetched');
+          await fetchRules(franchiseId);
+          console.log('✅ Rules fetched');
+        } catch (error) {
+          console.error('❌ Error fetching data:', error);
+        }
       };
       loadMenuData();
+    } else {
+      console.log('❌ Skipping data fetch - franchiseId:', franchiseId, 'status:', restaurantDataStatus);
     }
-  }, [franchiseId, fetchMenuItems, fetchCategories, fetchComponents, fetchRules]);
+  }, [franchiseId, restaurantDataStatus]);
 
   // Initialize active category when categories load
   useEffect(() => {
@@ -161,6 +235,8 @@ export default function ZorgoKiosk() {
   }, []);
 
   const handleLogoTap = useCallback(() => {
+    if (!isRouterReady) return;
+    
     const now = Date.now();
     if (now - lastTapTime.current < 700) {
       tapCount.current += 1;
@@ -171,9 +247,9 @@ export default function ZorgoKiosk() {
 
     if (tapCount.current >= 10) {
       tapCount.current = 0;
-      router.push("/pages/settings");
+      safeNavigate("/pages/settings");
     }
-  }, [router]);
+  }, [router, isRouterReady, safeNavigate]);
 
   const handleScroll = useCallback(
     (event: NativeSyntheticEvent<NativeScrollEvent>) => {
@@ -205,7 +281,7 @@ export default function ZorgoKiosk() {
       }
 
       if (franchiseId) {
-        router.push({
+        safeNavigate({
           pathname: "/pages/swipe",
           params: {
             phoneNumber: phoneNumber,
@@ -251,56 +327,56 @@ export default function ZorgoKiosk() {
     const displayImage = formatImageUrl([], item.name);
     const isRecommendation = item.category_id === -1;
 
+    const ItemComponent = isRouterReady ? TouchableOpacity : View;
+    const itemProps = isRouterReady ? {
+      key: item.base_item_id,
+      className: `bg-white rounded-3xl shadow-sm border border-gray-100 overflow-hidden ${
+        isRecommendation ? "border-purple-200 shadow-lg" : "border-gray-100"
+      }`,
+      onPress: () => handleOpenItemModal(item),
+      activeOpacity: 0.95,
+      style: {
+        shadowColor: isRecommendation ? '#A855F7' : '#000',
+        shadowOffset: { width: 0, height: 4 },
+        shadowOpacity: isRecommendation ? 0.2 : 0.1,
+        shadowRadius: 8,
+        elevation: isRecommendation ? 8 : 4,
+      }
+    } : {
+      key: item.base_item_id,
+      className: `bg-white rounded-3xl shadow-sm border border-gray-100 overflow-hidden ${
+        isRecommendation ? "border-purple-200 shadow-lg" : "border-gray-100"
+      }`,
+      style: {
+        shadowColor: isRecommendation ? '#A855F7' : '#000',
+        shadowOffset: { width: 0, height: 4 },
+        shadowOpacity: isRecommendation ? 0.2 : 0.1,
+        shadowRadius: 8,
+        elevation: isRecommendation ? 8 : 4,
+      }
+    };
+
     return (
-      <TouchableOpacity
-        key={item.base_item_id}
-        className={`bg-white rounded-3xl shadow-sm border border-gray-100 overflow-hidden ${
-          isRecommendation ? "border-purple-200 shadow-lg" : "border-gray-100"
-        }`}
-        onPress={() => handleOpenItemModal(item)}
-        activeOpacity={0.95}
-        style={{
-          shadowColor: isRecommendation ? '#A855F7' : '#000',
-          shadowOffset: { width: 0, height: 4 },
-          shadowOpacity: isRecommendation ? 0.2 : 0.1,
-          shadowRadius: 8,
-          elevation: isRecommendation ? 8 : 4,
-        }}
-      >
+      <ItemComponent {...itemProps}>
         {isRecommendation && (
           <View className="absolute top-3 right-3 z-10">
-            <LinearGradient
-              colors={['#A855F7', '#9333EA']}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 0 }}
-              className="px-3 py-1 rounded-full shadow-lg"
-            >
+            <View className="bg-purple-600 px-3 py-1 rounded-full shadow-lg">
               <View className="flex-row items-center">
                 <Ionicons name="sparkles" size={12} color="white" />
                 <Text className="text-white text-xs font-bold ml-1">For You</Text>
               </View>
-            </LinearGradient>
+            </View>
           </View>
         )}
         {variants.length > 1 && (
           <View className="absolute top-3 left-3 z-10">
-            <LinearGradient
-              colors={['#A855F7', '#9333EA']}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 0 }}
-              className="px-3 py-1 rounded-full shadow-lg"
-            >
+            <View className="bg-purple-600 px-3 py-1 rounded-full shadow-lg">
               <Text className="text-white text-xs font-bold">{variants.length} options</Text>
-            </LinearGradient>
+            </View>
           </View>
         )}
         <View className="aspect-[5/3] rounded-t-3xl overflow-hidden">
-          <LinearGradient
-            colors={['#F3F4F6', '#E5E7EB', '#D1D5DB']}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            className="flex-1 items-center justify-center"
-          >
+          <View className="bg-gray-200 flex-1 items-center justify-center">
             <Ionicons name="camera" size={32} color="#9CA3AF" />
             <Image
               source={{ uri: displayImage }}
@@ -310,7 +386,7 @@ export default function ZorgoKiosk() {
                 // Image failed to load, keep showing placeholder
               }}
             />
-          </LinearGradient>
+          </View>
         </View>
         <View className="p-4">
           <Text className="text-base font-bold text-gray-900 mb-2 leading-tight" numberOfLines={2}>
@@ -320,11 +396,12 @@ export default function ZorgoKiosk() {
             <Text className="text-lg font-bold text-purple-600 leading-tight">{priceText}</Text>
           </View>
         </View>
-      </TouchableOpacity>
+      </ItemComponent>
     );
   };
 
   const renderCategorySection = (category: { categoryId: number; name: string }) => {
+    console.log('🏷️ Rendering category section:', category.name, 'ID:', category.categoryId);
     let categoryItems: BaseMenuItem[] = [];
     
     if (category.categoryId === -1) {
@@ -347,6 +424,8 @@ export default function ZorgoKiosk() {
       // Filter by specific category
       categoryItems = allMenuItems.filter(baseItem => baseItem.category_id === category.categoryId);
     }
+    
+    console.log('🍽️ Category items found:', categoryItems.length, 'for', category.name);
 
     // Apply search filter
     if (searchTerm.length > 0) {
@@ -367,7 +446,7 @@ export default function ZorgoKiosk() {
 
     return (
       <View
-        key={category.categoryId}
+        key={`category-section-${category.categoryId}-${category.name}`}
         onLayout={(event) => {
           categoryPositions.current[category.name] = event.nativeEvent.layout.y;
         }}
@@ -380,7 +459,7 @@ export default function ZorgoKiosk() {
         <View className="flex-row flex-wrap justify-start">
           {categoryItems.map((baseItem: BaseMenuItem, index) => (
             <View 
-              key={baseItem.base_item_id} 
+              key={`item-${baseItem.base_item_id}-${index}`} 
               style={{ 
                 width: '31%', 
                 marginBottom: 20,
@@ -397,10 +476,11 @@ export default function ZorgoKiosk() {
 
   // Loading state
   if (restaurantDataStatus === "loading") {
+    console.log('⏳ Showing loading state');
     return (
       <SafeAreaView className="flex-1">
         <LinearGradient
-          colors={['#F3E8FF', '#FFFFFF', '#F3E8FF']}
+          colors={['#FFFFFF', '#F9FAFB', '#FFFFFF']}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
           className="flex-1 items-center justify-center"
@@ -411,6 +491,8 @@ export default function ZorgoKiosk() {
                     transform: [{ rotate: '0deg' }]
                   }} />
             <Text className="text-2xl font-semibold text-purple-600">Loading deliciousness...</Text>
+            <Text className="text-sm text-gray-500 mt-2">Status: {restaurantDataStatus}</Text>
+            <Text className="text-sm text-gray-500">FranchiseID: {franchiseId || 'Not set'}</Text>
           </View>
         </LinearGradient>
       </SafeAreaView>
@@ -419,10 +501,11 @@ export default function ZorgoKiosk() {
 
   // Error state
   if (restaurantDataStatus === "failed") {
+    console.log('❌ Showing error state:', restaurantDataError);
     return (
       <SafeAreaView className="flex-1">
         <LinearGradient
-          colors={['#F3E8FF', '#FFFFFF', '#F3E8FF']}
+          colors={['#FFFFFF', '#F9FAFB', '#FFFFFF']}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
           className="flex-1 items-center justify-center p-4"
@@ -430,6 +513,7 @@ export default function ZorgoKiosk() {
           <View className="bg-white rounded-2xl p-6 shadow-lg border border-red-200 max-w-md">
             <Text className="text-xl text-red-600 text-center mb-2 font-bold">Could not load menu data.</Text>
             <Text className="text-center mb-4 text-red-500">{restaurantDataError}</Text>
+            <Text className="text-center mb-4 text-gray-500 text-sm">FranchiseID: {franchiseId || 'Not set'}</Text>
             <TouchableOpacity
               onPress={() => {
                 if (franchiseId) {
@@ -449,16 +533,12 @@ export default function ZorgoKiosk() {
     );
   }
 
-  return (
-    <SafeAreaView className="flex-1" style={{ backgroundColor: '#F3E8FF' }}>
-      <StatusBar barStyle="dark-content" backgroundColor="#F3E8FF" />
-      <LinearGradient
-        colors={['#F3E8FF', '#FFFFFF', '#F3E8FF']}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        className="flex-1"
-      >
-        <View className="flex-1 bg-white/80 overflow-hidden border border-gray-100 rounded-t-3xl shadow-2xl" 
+  // Wrap entire render in error boundary for navigation issues
+  try {
+    return (
+      <SafeAreaView className="flex-1 bg-white">
+        <StatusBar barStyle="dark-content" backgroundColor="#FFFFFF" />
+        <View className="flex-1 bg-white overflow-hidden border border-gray-100 rounded-t-3xl shadow-2xl" 
               style={{
                 shadowColor: '#A855F7',
                 shadowOffset: { width: 0, height: -4 },
@@ -468,13 +548,8 @@ export default function ZorgoKiosk() {
               }}>
           
           {/* Header */}
-          <LinearGradient
-            colors={['#FFFFFF', '#F9F7FF']}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 0 }}
-            className="p-6 flex-row items-center justify-between border-b border-purple-100"
-          >
-            <TouchableOpacity onPress={handleLogoTap} className="group" activeOpacity={0.8}>
+          <View className="bg-gray-50 p-6 flex-row items-center justify-between border-b border-purple-100">
+            <TouchableOpacity onPress={handleLogoTap} activeOpacity={0.8}>
               <View className="bg-white rounded-xl px-5 py-3">
                 <Text className="text-5xl font-black text-purple-600">Zorgo</Text>
               </View>
@@ -513,47 +588,55 @@ export default function ZorgoKiosk() {
                 />
               </View>
             </View>
-          </LinearGradient>
+          </View>
 
           <View className="flex-1 flex-row">
             {/* Categories Sidebar */}
-            <LinearGradient
-              colors={['#F3E8FF', '#FFFFFF']}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 0, y: 1 }}
-              className="w-48 border-r border-purple-100"
-            >
+            <View className="w-48 bg-gray-50 border-r border-purple-100">
               <View className="flex-1 flex flex-col">
                 <ScrollView className="flex-1" showsVerticalScrollIndicator={false}>
-                  <View className="p-5 space-y-2">
-                    {categoriesWithRecs.map((category) => (
-                      <TouchableOpacity
-                        key={category.categoryId}
-                        className={`w-full p-4 rounded-xl relative overflow-hidden ${
+                  <View className="p-5">
+                    {categoriesWithRecs.map((category) => {
+                      const CategoryComponent = isRouterReady ? TouchableOpacity : View;
+                      const categoryProps = isRouterReady ? {
+                        key: `category-${category.categoryId}-${category.name}`,
+                        className: `w-full p-4 rounded-xl relative overflow-hidden mb-2 ${
                           activeCategoryName === category.name
                             ? "shadow-lg transform scale-105"
                             : "hover:transform hover:scale-102"
-                        }`}
-                        onPress={() => {
+                        }`,
+                        onPress: () => {
                           scrollToCategory(category.name);
                           setActiveCategoryName(category.name);
-                        }}
-                        activeOpacity={0.8}
-                        style={{
+                        },
+                        activeOpacity: 0.8,
+                        style: {
                           shadowColor: activeCategoryName === category.name ? '#A855F7' : '#000',
                           shadowOffset: { width: 0, height: 4 },
                           shadowOpacity: activeCategoryName === category.name ? 0.3 : 0,
                           shadowRadius: 8,
                           elevation: activeCategoryName === category.name ? 8 : 0,
-                        }}
-                      >
+                        }
+                      } : {
+                        key: `category-${category.categoryId}-${category.name}`,
+                        className: `w-full p-4 rounded-xl relative overflow-hidden mb-2 ${
+                          activeCategoryName === category.name
+                            ? "shadow-lg transform scale-105"
+                            : "hover:transform hover:scale-102"
+                        }`,
+                        style: {
+                          shadowColor: activeCategoryName === category.name ? '#A855F7' : '#000',
+                          shadowOffset: { width: 0, height: 4 },
+                          shadowOpacity: activeCategoryName === category.name ? 0.3 : 0,
+                          shadowRadius: 8,
+                          elevation: activeCategoryName === category.name ? 8 : 0,
+                        }
+                      };
+                      
+                      return (
+                        <CategoryComponent {...categoryProps}>
                         {activeCategoryName === category.name ? (
-                          <LinearGradient
-                            colors={['#A855F7', '#9333EA']}
-                            start={{ x: 0, y: 0 }}
-                            end={{ x: 1, y: 0 }}
-                            className="absolute inset-0 rounded-xl"
-                          />
+                          <View className="absolute inset-0 rounded-xl bg-purple-600" />
                         ) : null}
                         
                         <View className="flex-row items-center justify-between">
@@ -565,12 +648,13 @@ export default function ZorgoKiosk() {
                           
                           {activeCategoryName === category.name && (
                             <View className="ml-2">
-                              <View className="w-2 h-2 bg-white rounded-full animate-pulse" />
+                              <View className="w-2 h-2 bg-white rounded-full" />
                             </View>
                           )}
                         </View>
-                      </TouchableOpacity>
-                    ))}
+                        </CategoryComponent>
+                      );
+                    })}
                   </View>
                 </ScrollView>
 
@@ -583,27 +667,34 @@ export default function ZorgoKiosk() {
                     <View className="ml-3 flex-1">
                       <Text className="text-sm text-gray-500">Welcome</Text>
                       <Text className="text-base font-bold text-gray-800" numberOfLines={1}>
-                        {(order.customer?.firstName && order.customer?.lastName)
-                          ? `${order.customer.firstName} ${order.customer.lastName}`
-                          : (order.customer?.firstName || order.customer?.lastName || 'Guest')}
+                        {(order.customer?.first_name && order.customer?.last_name)
+                          ? `${order.customer.first_name} ${order.customer.last_name}`
+                          : (order.customer?.first_name || order.customer?.last_name || 'Guest')}
                       </Text>
                     </View>
                   </View>
-                  <TouchableOpacity
-                    onPress={() => {
-                      clearCustomer();
-                      clearCart();
-                      router.push("/pages/phoneLookup");
-                    }}
-                    className="flex-row items-center justify-center bg-red-50 rounded-xl p-3"
-                    activeOpacity={0.8}
-                  >
-                    <Ionicons name="log-out-outline" size={18} color="#EF4444" />
-                    <Text className="ml-2 text-red-600 font-medium">Sign Out</Text>
-                  </TouchableOpacity>
+                  {isRouterReady ? (
+                    <TouchableOpacity
+                      onPress={() => {
+                        clearCustomer();
+                        clearCart();
+                        safeNavigate("/pages/phoneLookup");
+                      }}
+                      className="flex-row items-center justify-center bg-red-50 rounded-xl p-3"
+                      activeOpacity={0.8}
+                    >
+                      <Ionicons name="log-out-outline" size={18} color="#EF4444" />
+                      <Text className="ml-2 text-red-600 font-medium">Sign Out</Text>
+                    </TouchableOpacity>
+                  ) : (
+                    <View className="flex-row items-center justify-center bg-gray-100 rounded-xl p-3">
+                      <Ionicons name="log-out-outline" size={18} color="#9CA3AF" />
+                      <Text className="ml-2 text-gray-400 font-medium">Loading...</Text>
+                    </View>
+                  )}
                 </View>
               </View>
-            </LinearGradient>
+            </View>
 
             {/* Menu Items */}
             <View className="flex-1 flex-col">
@@ -623,24 +714,19 @@ export default function ZorgoKiosk() {
                       <Text className="text-xl text-gray-500">No categories found.</Text>
                     </View>
                   )}
-                {categoriesWithRecs.map(renderCategorySection)}
+                {categoriesWithRecs.map((category) => renderCategorySection(category))}
               </ScrollView>
 
               {/* Cart Footer */}
-              <LinearGradient
-                colors={['#FFFFFF', '#F9F7FF']}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 0 }}
-                className="border-t border-purple-100 p-6"
-              >
+              <View className="bg-gray-50 border-t border-purple-100 p-6">
                 <View className="flex-row items-center justify-between">
                   <View className="flex-1">
-                    <View className="space-y-1">
-                      <View className="flex-row justify-between items-center">
+                    <View>
+                      <View className="flex-row justify-between items-center mb-1">
                         <Text className="text-lg font-semibold text-gray-900">Subtotal</Text>
                         <Text className="text-lg font-bold text-gray-900">{formatCurrency(totalCartPrice)}</Text>
                       </View>
-                      <View className="flex-row justify-between items-center">
+                      <View className="flex-row justify-between items-center mb-1">
                         <Text className="text-sm text-gray-600">Tax</Text>
                         <Text className="text-sm text-gray-600">{formatCurrency(tax)}</Text>
                       </View>
@@ -654,19 +740,18 @@ export default function ZorgoKiosk() {
                   </View>
                   <View className="ml-8 items-center">
                     {totalCartItems > 0 && (
-                      <View className="mb-3 flex-row items-center space-x-2">
+                      <View className="mb-3 flex-row items-center">
                         <Ionicons name="cart" size={16} color="#6B7280" />
-                        <Text className="text-lg font-bold text-gray-700">
+                        <Text className="text-lg font-bold text-gray-700 ml-2">
                           {totalCartItems} {totalCartItems === 1 ? "item" : "items"}
                         </Text>
                       </View>
                     )}
-                    {totalCartItems > 0 ? (
-                      <LinearGradient
-                        colors={['#10B981', '#059669']}
-                        start={{ x: 0, y: 0 }}
-                        end={{ x: 1, y: 0 }}
-                        className="px-8 py-4 rounded-2xl shadow-lg"
+                    {totalCartItems > 0 && isRouterReady ? (
+                      <TouchableOpacity
+                        onPress={() => safeNavigate("/pages/checkout")}
+                        activeOpacity={0.8}
+                        className="bg-green-600 px-8 py-4 rounded-2xl shadow-lg"
                         style={{
                           shadowColor: '#10B981',
                           shadowOffset: { width: 0, height: 4 },
@@ -675,21 +760,18 @@ export default function ZorgoKiosk() {
                           elevation: 8,
                         }}
                       >
-                        <TouchableOpacity
-                          onPress={() => router.push("/pages/checkout")}
-                          activeOpacity={0.8}
-                        >
-                                                        <Text className="text-white text-lg font-semibold text-center">View Cart</Text>
-                        </TouchableOpacity>
-                      </LinearGradient>
+                        <Text className="text-white text-lg font-semibold text-center">View Cart</Text>
+                      </TouchableOpacity>
                     ) : (
                       <View className="px-8 py-4 rounded-2xl bg-gray-200">
-                                                    <Text className="text-gray-500 text-lg font-semibold">View Cart</Text>
+                        <Text className="text-gray-500 text-lg font-semibold">
+                          {totalCartItems > 0 && !isRouterReady ? "Loading..." : "View Cart"}
+                        </Text>
                       </View>
                     )}
                   </View>
                 </View>
-              </LinearGradient>
+              </View>
             </View>
           </View>
         </View>
@@ -708,7 +790,19 @@ export default function ZorgoKiosk() {
           onSubmit={handlePhoneSubmit}
           isLoading={isLoadingUser}
         />
-      </LinearGradient>
-    </SafeAreaView>
-  );
+      </SafeAreaView>
+    );
+  } catch (error) {
+    console.error('❌ Render error caught:', error);
+    return (
+      <SafeAreaView className="flex-1 bg-white">
+        <View className="flex-1 items-center justify-center p-4">
+          <Text className="text-xl text-red-600 text-center mb-4">Render Error</Text>
+          <Text className="text-gray-600 text-center mb-4">Categories: {allCategories.length}</Text>
+          <Text className="text-gray-600 text-center mb-4">Menu Items: {allMenuItems.length}</Text>
+          <Text className="text-gray-600 text-center">FranchiseId: {franchiseId}</Text>
+        </View>
+      </SafeAreaView>
+    );
+  }
 }

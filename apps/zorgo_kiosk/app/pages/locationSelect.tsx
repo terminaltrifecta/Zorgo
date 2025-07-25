@@ -10,7 +10,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { router, useLocalSearchParams } from "expo-router";
 import { useAppStore } from "../store/useAppStore";
-import { Location as LocationType } from "../interfaces";
+import { Location } from "../interfaces";
 
 const LocationSelectScreen = () => {
   const {
@@ -19,6 +19,7 @@ const LocationSelectScreen = () => {
     fetchCategories,
     fetchComponents,
     fetchAvailableLocations,
+    setFranchiseId,
   } = useAppStore();
 
   const params = useLocalSearchParams();
@@ -38,22 +39,22 @@ const LocationSelectScreen = () => {
     availableLocations.length
   );
 
-  const handleLocationSelect = async (location: LocationType ) => {
-  
-
+  const handleLocationSelect = async (location: Location) => {
     // Fetch menu data for the selected franchise
     if (location.location_id) {
       console.log(
         "LocationSelect: Starting menu data fetch for location:",
-        location.location_id
+        location
       );
 
       try {
         await Promise.all([
-          fetchCategories(2),
-          fetchMenuItems(2),
-          fetchComponents(2),
+          fetchCategories(location.franchise_id),
+          fetchMenuItems(location.franchise_id),
+          fetchComponents(location.franchise_id),
         ]);
+
+        setFranchiseId(location.franchise_id);
 
         console.log("LocationSelect: All menu data fetched successfully");
       } catch (error) {
@@ -91,12 +92,12 @@ const LocationSelectScreen = () => {
 
           <FlatList
             data={availableLocations}
-            keyExtractor={(item) => item.location_id.toString()}
+            keyExtractor={(item) => item.location_id?.toString() || ""}
             renderItem={({ item }) => {
               return (
                 <TouchableOpacity onPress={() => handleLocationSelect(item)}>
                   <View className="rounded-lg justify-between items-center flex flex-row bg-purple-600 p-4">
-                    <Text className="text-white font-medium">{item.location_name}</Text>
+                    <Text className="text-white font-medium">{item.name}</Text>
                     <Ionicons name="chevron-forward" size={18} color="white" />
                   </View>
                 </TouchableOpacity>
