@@ -26,7 +26,8 @@ import { useOrderStore } from "../store/useOrderStore";
 import { useAppStore } from "../store/useAppStore";
 import type { OrderItem } from "../interfaces";
 
-const AnimatedTouchableOpacity = Animated.createAnimatedComponent(TouchableOpacity);
+const AnimatedTouchableOpacity =
+  Animated.createAnimatedComponent(TouchableOpacity);
 
 export default function CheckoutPage() {
   const router = useRouter();
@@ -50,16 +51,24 @@ export default function CheckoutPage() {
   const handleQuantityChange = (item: OrderItem, delta: number) => {
     const newQuantity = item.quantity + delta;
     if (newQuantity <= 0) {
-      setItemToDelete(item.cartItemId);
+      setItemToDelete(item.cart_item_id);
     } else {
       updateItem({ ...item, quantity: newQuantity });
     }
   };
 
   const handleEditItem = (item: OrderItem) => {
-    console.log('[CHECKOUT] handleEditItem called with:', JSON.stringify(item, null, 2));
-    console.log('[CHECKOUT] item.itemId specifically:', item.itemId, 'type:', typeof item.itemId);
-    console.log('[CHECKOUT] All fields on item:', Object.keys(item));
+    console.log(
+      "[CHECKOUT] handleEditItem called with:",
+      JSON.stringify(item, null, 2)
+    );
+    console.log(
+      "[CHECKOUT] item.itemId specifically:",
+      item.item_id,
+      "type:",
+      typeof item.item_id
+    );
+    console.log("[CHECKOUT] All fields on item:", Object.keys(item));
     setItemToEdit(item);
   };
 
@@ -83,23 +92,27 @@ export default function CheckoutPage() {
   const getItemPriceBreakdown = (item: OrderItem) => {
     const basePrice = item.price || 0;
     let upchargeTotal = 0;
-    
+
     // Calculate upcharges from components
     if (item.components) {
       upchargeTotal = item.components.reduce((sum, component) => {
-        return sum + (component.pricePerServing / 100) * component.servingsPerItem;
+        return (
+          sum +
+          (component.price_per_serving / 100) * component.servings_per_item
+        );
       }, 0);
     }
-    
+
     return {
       basePrice,
       upchargeTotal,
       totalPerItem: basePrice + upchargeTotal,
-      totalForQuantity: (basePrice + upchargeTotal) * item.quantity
+      totalForQuantity: (basePrice + upchargeTotal) * item.quantity,
     };
   };
 
-  const isCustomerInfoValid = customer && customer.customerId && customer.customerId > 0;
+  const isCustomerInfoValid =
+    customer && customer.customer_id && customer.customer_id > 0;
   const totalItems = getTotalItems();
 
   return (
@@ -121,29 +134,33 @@ export default function CheckoutPage() {
           // Empty cart state
           <View className="flex-1 items-center justify-center py-16">
             <Ionicons name="cart-outline" size={80} color="#9CA3AF" />
-            <Text className="text-xl font-bold text-gray-600 mt-4 mb-2">Your cart is empty</Text>
+            <Text className="text-xl font-bold text-gray-600 mt-4 mb-2">
+              Your cart is empty
+            </Text>
             <TouchableOpacity
               onPress={() => router.back()}
               className="bg-purple-600 px-6 py-3 rounded-lg shadow-lg mt-4"
             >
-              <Text className="text-white text-base font-semibold">Return to Menu</Text>
+              <Text className="text-white text-base font-semibold">
+                Return to Menu
+              </Text>
             </TouchableOpacity>
           </View>
         ) : (
           <View>
             {cartItems.map((item) => {
               const priceBreakdown = getItemPriceBreakdown(item);
-              
+
               return (
                 <View
-                  key={item.cartItemId}
+                  key={item.cart_item_id}
                   className="bg-white rounded-2xl shadow-sm p-4 mb-4 border border-gray-100"
                 >
                   <View className="flex-row items-start justify-between">
                     <View className="flex-row flex-1">
                       <View className="w-20 h-20 rounded-xl mr-4 overflow-hidden">
                         <LinearGradient
-                          colors={['#F3F4F6', '#E5E7EB', '#D1D5DB']}
+                          colors={["#F3F4F6", "#E5E7EB", "#D1D5DB"]}
                           start={{ x: 0, y: 0 }}
                           end={{ x: 1, y: 1 }}
                           className="flex-1 items-center justify-center"
@@ -152,7 +169,7 @@ export default function CheckoutPage() {
                           <Image
                             source={{
                               uri: `https://via.placeholder.com/300x200.png?text=${encodeURIComponent(
-                                item.name || 'Item'
+                                item.name || "Item"
                               )}`,
                             }}
                             className="absolute inset-0 w-full h-full opacity-90"
@@ -164,22 +181,34 @@ export default function CheckoutPage() {
                         </LinearGradient>
                       </View>
                       <View className="flex-1">
-                        <Text className="text-lg font-bold text-gray-800 mb-1">{item.name || 'Item Name Missing'}</Text>
+                        <Text className="text-lg font-bold text-gray-800 mb-1">
+                          {item.name || "Item Name Missing"}
+                        </Text>
                         <Text className="text-base font-semibold text-purple-600 mb-2">
                           {formatCurrency(priceBreakdown.basePrice)}
                         </Text>
-                        
+
                         {/* Components/Rules Selected */}
                         {item.components && item.components.length > 0 && (
                           <View className="mb-2">
                             {item.components.map((comp, index) => (
-                              <View key={`${comp.componentId}-${index}`} className="flex-row items-center">
+                              <View
+                                key={`${comp.component_id}-${index}`}
+                                className="flex-row items-center"
+                              >
                                 <Text className="text-sm text-gray-500">
-                                  - {comp.name || `Component ${comp.componentId}`}
+                                  -{" "}
+                                  {comp.name ||
+                                    `Component ${comp.component_id}`}
                                 </Text>
-                                {comp.pricePerServing > 0 && (
+                                {comp.price_per_serving > 0 && (
                                   <Text className="text-sm text-purple-600 font-medium ml-1">
-                                    (+{formatCurrency((comp.pricePerServing / 100) * comp.servingsPerItem)})
+                                    (+
+                                    {formatCurrency(
+                                      (comp.price_per_serving / 100) *
+                                        comp.servings_per_item
+                                    )}
+                                    )
                                   </Text>
                                 )}
                               </View>
@@ -190,13 +219,17 @@ export default function CheckoutPage() {
                         {/* Notes */}
                         {item.notes && (
                           <View className="mt-2">
-                            <Text className="text-sm font-semibold text-gray-600">Notes:</Text>
-                            <Text className="text-sm text-gray-500">{item.notes}</Text>
+                            <Text className="text-sm font-semibold text-gray-600">
+                              Notes:
+                            </Text>
+                            <Text className="text-sm text-gray-500">
+                              {item.notes}
+                            </Text>
                           </View>
                         )}
                       </View>
                     </View>
-                    
+
                     {/* Action buttons on the right */}
                     <View className="flex-col items-end justify-start ml-4 space-y-4">
                       <View className="flex-row items-center gap-2">
@@ -204,7 +237,9 @@ export default function CheckoutPage() {
                           onPress={() => handleQuantityChange(item, -1)}
                           className="w-8 h-8 bg-gray-100 rounded-full items-center justify-center"
                         >
-                          <Text className="text-xl font-bold text-gray-600">-</Text>
+                          <Text className="text-xl font-bold text-gray-600">
+                            -
+                          </Text>
                         </TouchableOpacity>
                         <Text className="text-lg font-bold text-gray-800 w-8 text-center">
                           {item.quantity}
@@ -213,7 +248,9 @@ export default function CheckoutPage() {
                           onPress={() => handleQuantityChange(item, 1)}
                           className="w-8 h-8 bg-gray-100 rounded-full items-center justify-center"
                         >
-                          <Text className="text-xl font-bold text-gray-600">+</Text>
+                          <Text className="text-xl font-bold text-gray-600">
+                            +
+                          </Text>
                         </TouchableOpacity>
                       </View>
                       <View className="flex-row space-x-3">
@@ -222,14 +259,18 @@ export default function CheckoutPage() {
                           className="flex-row items-center space-x-1 p-2 bg-gray-100 rounded-lg"
                         >
                           <Ionicons name="pencil" size={16} color="#4B5563" />
-                          <Text className="text-sm font-medium text-gray-600">Modify</Text>
+                          <Text className="text-sm font-medium text-gray-600">
+                            Modify
+                          </Text>
                         </TouchableOpacity>
                         <TouchableOpacity
-                          onPress={() => setItemToDelete(item.cartItemId)}
+                          onPress={() => setItemToDelete(item.cart_item_id)}
                           className="flex-row items-center space-x-1 p-2 bg-red-100 rounded-lg"
                         >
                           <Ionicons name="trash" size={16} color="#EF4444" />
-                          <Text className="text-sm font-medium text-red-600">Remove</Text>
+                          <Text className="text-sm font-medium text-red-600">
+                            Remove
+                          </Text>
                         </TouchableOpacity>
                       </View>
                     </View>
@@ -241,52 +282,76 @@ export default function CheckoutPage() {
         )}
 
         <View className="mt-8">
-          <Text className="text-2xl font-bold text-gray-800 mb-4">Order Summary</Text>
+          <Text className="text-2xl font-bold text-gray-800 mb-4">
+            Order Summary
+          </Text>
           <View className="bg-white rounded-2xl shadow-sm p-6 border border-gray-100 space-y-3">
             <View className="flex-row justify-between items-center">
               <Text className="text-lg text-gray-600">Subtotal</Text>
-              <Text className="text-lg font-semibold text-gray-800">{formatCurrency(getTotalPrice())}</Text>
+              <Text className="text-lg font-semibold text-gray-800">
+                {formatCurrency(getTotalPrice())}
+              </Text>
             </View>
             <View className="flex-row justify-between items-center">
               <Text className="text-lg text-gray-600">Tax (6%)</Text>
-              <Text className="text-lg font-semibold text-gray-800">{formatCurrency(getTax())}</Text>
+              <Text className="text-lg font-semibold text-gray-800">
+                {formatCurrency(getTax())}
+              </Text>
             </View>
             <View className="border-t border-gray-200 mt-3 pt-3 flex-row justify-between items-center">
               <Text className="text-xl font-bold text-gray-800">Total</Text>
-              <Text className="text-2xl font-bold text-purple-600">{formatCurrency(getFinalTotal())}</Text>
+              <Text className="text-2xl font-bold text-purple-600">
+                {formatCurrency(getFinalTotal())}
+              </Text>
             </View>
           </View>
         </View>
 
         {isCustomerInfoValid ? (
           <View className="mt-8">
-            <Text className="text-2xl font-bold text-gray-800 mb-4">Customer Information</Text>
+            <Text className="text-2xl font-bold text-gray-800 mb-4">
+              Customer Information
+            </Text>
             <View className="bg-white rounded-2xl shadow-sm p-6 border border-gray-100 flex-row justify-between items-center">
               <View>
                 <Text className="text-lg font-semibold text-gray-800">
-                  {(customer.firstName && customer.lastName) 
-                    ? `${customer.firstName} ${customer.lastName}` 
-                    : (customer.firstName || customer.lastName || 'Guest')}
+                  {customer.first_name && customer.last_name
+                    ? `${customer.first_name} ${customer.last_name}`
+                    : customer.first_name || customer.last_name || "Guest"}
                 </Text>
-                <Text className="text-gray-600 mt-1">{formatPhoneDisplay(customer.phone)}</Text>
+                <Text className="text-gray-600 mt-1">
+                  {formatPhoneDisplay(customer.phone)}
+                </Text>
                 {customer.email && (
                   <Text className="text-gray-600 mt-1">{customer.email}</Text>
                 )}
               </View>
-              <Ionicons name="person-circle-outline" size={32} color="#10B981" />
+              <Ionicons
+                name="person-circle-outline"
+                size={32}
+                color="#10B981"
+              />
             </View>
           </View>
         ) : (
           <View className="mt-8">
-            <Text className="text-2xl font-bold text-gray-800 mb-4">Customer Information</Text>
+            <Text className="text-2xl font-bold text-gray-800 mb-4">
+              Customer Information
+            </Text>
             <View className="bg-white rounded-2xl shadow-sm p-6 border border-gray-100 flex-row justify-between items-center">
               <View>
                 <Text className="text-lg font-semibold text-gray-600">
                   Guest Customer
                 </Text>
-                <Text className="text-gray-500 mt-1">No customer information available</Text>
+                <Text className="text-gray-500 mt-1">
+                  No customer information available
+                </Text>
               </View>
-              <Ionicons name="person-circle-outline" size={32} color="#9CA3AF" />
+              <Ionicons
+                name="person-circle-outline"
+                size={32}
+                color="#9CA3AF"
+              />
             </View>
           </View>
         )}
@@ -300,7 +365,7 @@ export default function CheckoutPage() {
           disabled={totalItems === 0}
           onPress={() => {
             if (totalItems === 0) return;
-            
+
             if (!isCustomerInfoValid) {
               Alert.alert(
                 "Guest Checkout",
@@ -321,20 +386,22 @@ export default function CheckoutPage() {
             }
           }}
         >
-          <Ionicons 
-            name="shield-checkmark-outline" 
-            size={24} 
-            color={totalItems === 0 ? "#6B7280" : "white"} 
+          <Ionicons
+            name="shield-checkmark-outline"
+            size={24}
+            color={totalItems === 0 ? "#6B7280" : "white"}
           />
-          <Text className={`text-xl font-bold ml-3 ${
-            totalItems === 0 ? "text-gray-600" : "text-white"
-          }`}>
-            {totalItems === 0 
-              ? "Add items to continue" 
-              : isCustomerInfoValid 
-                ? "Proceed to Payment" 
-                : "Continue as Guest"
-            } - {formatCurrency(getFinalTotal())}
+          <Text
+            className={`text-xl font-bold ml-3 ${
+              totalItems === 0 ? "text-gray-600" : "text-white"
+            }`}
+          >
+            {totalItems === 0
+              ? "Add items to continue"
+              : isCustomerInfoValid
+                ? "Proceed to Payment"
+                : "Continue as Guest"}{" "}
+            - {formatCurrency(getFinalTotal())}
           </Text>
         </TouchableOpacity>
       </View>
@@ -344,29 +411,48 @@ export default function CheckoutPage() {
         onClose={handleCloseModal}
         menuItem={(() => {
           if (!itemToEdit) return undefined;
-          
-          console.log('[CHECKOUT] ===========================================');
-          console.log('[CHECKOUT] DEBUGGING EDIT ITEM MODAL');
-          console.log('[CHECKOUT] Edit item:', JSON.stringify(itemToEdit, null, 2));
-          console.log('[CHECKOUT] Edit item.itemId:', itemToEdit.itemId, 'type:', typeof itemToEdit.itemId);
-          
-          // Find the base item that contains this item variant
-          const baseItem = allMenuItems.find(base => 
-            base.items?.some(item => Number(item.item_id) === Number(itemToEdit.itemId))
+
+          console.log("[CHECKOUT] ===========================================");
+          console.log("[CHECKOUT] DEBUGGING EDIT ITEM MODAL");
+          console.log(
+            "[CHECKOUT] Edit item:",
+            JSON.stringify(itemToEdit, null, 2)
           );
-          
-          console.log('[CHECKOUT] Found base item:', baseItem);
-          
+          console.log(
+            "[CHECKOUT] Edit item.itemId:",
+            itemToEdit.item_id,
+            "type:",
+            typeof itemToEdit.item_id
+          );
+
+          // Find the base item that contains this item variant
+          const baseItem = allMenuItems.find((base) =>
+            base.items?.some(
+              (item) => Number(item.item_id) === Number(itemToEdit.item_id)
+            )
+          );
+
+          console.log("[CHECKOUT] Found base item:", baseItem);
+
           if (!baseItem) {
-            console.log('[CHECKOUT] ERROR: Could not find base item for itemId:', itemToEdit.itemId);
-            console.log('[CHECKOUT] Available menu items:', allMenuItems.map(item => ({
-              base_item_id: item.base_item_id,
-              name: item.name,
-              items: item.items?.map(i => ({ item_id: i.item_id, name: i.name }))
-            })));
+            console.log(
+              "[CHECKOUT] ERROR: Could not find base item for itemId:",
+              itemToEdit.item_id
+            );
+            console.log(
+              "[CHECKOUT] Available menu items:",
+              allMenuItems.map((item) => ({
+                base_item_id: item.base_item_id,
+                name: item.name,
+                items: item.items?.map((i) => ({
+                  item_id: i.item_id,
+                  name: i.name,
+                })),
+              }))
+            );
             return undefined;
           }
-          
+
           return baseItem;
         })()}
         mode="edit"
