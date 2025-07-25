@@ -5,18 +5,29 @@ import {
   createSelector,
 } from "@reduxjs/toolkit";
 import { RootState } from "../store";
-import { MenuItem, Customer, OrderItem } from "@zorgo/shared";
+import { MenuItem, BaseItem, Customer, OrderItem, OrderComponent } from "../../interfaces";
 import { supabase } from "@/app/supabase/supabase";
+
+// Extended OrderItem for cart with staging info
+interface CartItemData extends OrderItem {
+  stagingOrderItemId: number;
+  base_item_id: number;
+  item_name: string;
+  base_price: number;
+  category_id: number;
+  comments?: string;
+}
 
 // The definitive interface for the app's working order (shopping cart).
 export interface WorkingOrder {
-  items: OrderItem[];
+  items: CartItemData[];
   customer: Customer;
 }
 
 // This interface defines the state for the item currently being customized in the modal.
 interface ItemCustomization {
-  menuItem: MenuItem;
+  baseItem?: BaseItem; // For base item selection (will show variants)
+  menuItem?: MenuItem; // For direct menu item selection or selected variant
   mode: "add" | "edit";
   editingItemId?: number; // The item_id of the cart item being edited.
 }
@@ -85,18 +96,15 @@ const initialState: SalesState = {
 export const selectCartTotalPrice = createSelector(
   [(state: RootState) => state.sales.workingOrder.items],
   (items: CartItemData[]) => {
-    return (
-      items.reduce((total, item) => {
-        const itemBasePrice = item.base_price; // Already in cents
-        const componentsPrice = item.components.reduce(
-          (sum, component) => sum + component.total_price,
-          0
-        );
-        const totalItemPriceInCents =
-          (itemBasePrice + componentsPrice) * item.quantity;
-        return total + totalItemPriceInCents;
-      }, 0) / 100
-    ); // Convert final total from cents to dollars for display
+    return items.reduce((total, item) => {
+      const itemBasePrice = item.base_price; // Already in dollars
+      const componentsPrice = item.components.reduce(
+        (sum, component) => sum + (component.upcharge || 0),
+        0
+      );
+      const totalItemPrice = (itemBasePrice + componentsPrice) * item.quantity;
+      return total + totalItemPrice;
+    }, 0); // Price is already in dollars, no conversion needed
   }
 );
 
@@ -126,7 +134,7 @@ export const lookupCustomerByPhone = createAsyncThunk(
   async (phoneNumber: string, { rejectWithValue }) => {
     try {
       const { data, error } = await supabase
-        .schema("staging")
+        .schema("public")
         .from("customers")
         .select("*")
         .eq("phone_number", phoneNumber)
@@ -134,7 +142,7 @@ export const lookupCustomerByPhone = createAsyncThunk(
 
       if (error && error.code !== "PGRST116") throw error;
 
-      return { exists: !!data, customer: data as CustomerData | null };
+      return { exists: !!data, customer: data as Customer | null };
     } catch (error: any) {
       return rejectWithValue(error.message);
     }
@@ -150,12 +158,29 @@ const salesSlice = createSlice({
     startItemCustomization: (
       state,
       action: PayloadAction<{
-        menuItem: MenuItem;
+        baseItem?: BaseItem;
+        menuItem?: MenuItem;
         mode: "add" | "edit";
         editingItemId?: number;
       }>
     ) => {
       state.itemCustomization = action.payload;
+    },
+
+    // New action for starting customization with base item
+    startBaseItemCustomization: (
+      state,
+      action: PayloadAction<{
+        baseItem: BaseItem;
+        mode: "add" | "edit";
+        editingItemId?: number;
+      }>
+    ) => {
+      state.itemCustomization = {
+        baseItem: action.payload.baseItem,
+        mode: action.payload.mode,
+        editingItemId: action.payload.editingItemId,
+      };
     },
 
     clearItemCustomization: (state) => {
@@ -258,6 +283,7 @@ const salesSlice = createSlice({
 
 export const {
   startItemCustomization,
+  startBaseItemCustomization,
   clearItemCustomization,
   saveItemToCart,
   removeItemFromCart,

@@ -20,16 +20,14 @@ export async function fetchOrderObjects({
 }: any): Promise<Order[]> {
   try {
     const { data: orders, error } = await supabase
-      .schema("staging")
+      .schema("public")
       .from("orders")
       .select(`
         order_id,
         location_id,
-        method_id,
-        type_id,
-        requested_time,
         time_placed,
         order_status,
+        customer_id,
         customers (
           customer_id,
           first_name,
@@ -65,7 +63,7 @@ export async function fetchSingleOrder(order_id: number): Promise<Order[]> {
   try {
     // Fetch single order with customer info
     const { data: orders, error } = await supabase
-      .schema("staging")
+      .schema("public")
       .from("orders")
       .select(`
         order_id,
@@ -116,8 +114,7 @@ async function getRawOrderItemsData(orderIds: number[]) {
         order_id,
         item_id,
         quantity,
-        price,
-        notes,
+        price_at_order,
         items (  
           item_id,
           name,
@@ -138,8 +135,13 @@ async function getRawOrderItemsData(orderIds: number[]) {
       (item: any) => item.order_item_id
     );
 
-    const { data: itemComponentsData, error: componentsError } = await supabase
-      .schema("staging")
+    let itemComponentsData = null;
+    let componentsError = null;
+
+    // Only query for component details if we have ordered item IDs
+    if (orderedItemIds.length > 0) {
+      const result = await supabase
+        .schema("staging")
       .from("order_item_details")
       .select(
         `
@@ -161,6 +163,13 @@ async function getRawOrderItemsData(orderIds: number[]) {
       `
       )
       .in("ordered_item_id", orderedItemIds);
+      
+      itemComponentsData = result.data;
+      componentsError = result.error;
+    } else {
+      // No ordered items, so no component data
+      itemComponentsData = [];
+    }
 
     if (componentsError) {
       console.warn(
@@ -217,7 +226,6 @@ function formatNewOrderData({
           price: item.price || 0, // Final calculated price from order_items
           components: orderComponents,
           selections: ruleSelections,
-          notes: item.notes || undefined,
         };
       });
 
@@ -315,7 +323,7 @@ export async function fetchSingleSupplierOrder(
   try {
     // Get supplier order with supplier join
     const { data: orderData, error: orderError } = await supabase
-      .schema("staging")
+      .schema("public")
       .from("supplier_orders")
       .select("id, created_at, supplier:suppliers(name)")
       .eq("id", order_id)
@@ -326,7 +334,7 @@ export async function fetchSingleSupplierOrder(
     }
 
     const { data: itemsData, error: itemsError } = await supabase
-      .schema("staging")
+      .schema("public")
       .from("supplier_order_items")
       .select(
         "quantity, price_per_package, grams_per_package, ingredient:ingredients(name)"

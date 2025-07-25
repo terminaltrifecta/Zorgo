@@ -5,7 +5,7 @@ import { twMerge } from "tailwind-merge";
 import { useAppSelector } from "../../redux/hooks";
 import { ReceiptComponent } from "./ReceiptComponents";
 import { TemplateService } from "../../utils/TemplateService";
-import type { Order } from "@zorgo/shared"; // Use new interfaces
+import type { Order } from "../../interfaces"; // Use local interfaces
 import type {
   ReceiptTemplate,
   ReceiptLayout,
@@ -244,7 +244,7 @@ const HardcodedFallbackReceipt = forwardRef<ViewShot, { order: Order }>(
       const basePrice = item.price * item.quantity;
       const componentTotal =
         (item.components || []).reduce(
-          (compSum: number, comp: any) => compSum + comp.total_price / 100,
+          (compSum: number, comp: any) => compSum + comp.total_price,
           0
         ) * item.quantity;
       return sum + basePrice + componentTotal;
@@ -313,7 +313,7 @@ const HardcodedFallbackReceipt = forwardRef<ViewShot, { order: Order }>(
                   <Text key={idx} className="text-xs ml-6 text-gray-600">
                     • {comp.component_name}{" "}
                     {comp.total_price &&
-                      `($${(comp.total_price / 100).toFixed(2)})`}
+                      `($${comp.total_price.toFixed(2)})`}
                   </Text>
                 ))}
               </View>

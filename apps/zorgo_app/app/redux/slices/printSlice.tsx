@@ -118,6 +118,12 @@ export const restoreSelectedPrinterThunk = createAsyncThunk<
   void,
   { state: RootState }
 >("print/restoreSelectedPrinter", async (_, { getState, dispatch }) => {
+  // Skip printer operations on web platform
+  if (Platform.OS === 'web') {
+    console.log("Web platform detected, skipping printer restore operations");
+    return;
+  }
+
   try {
     console.log("Restoring printer from secure storage...");
     
@@ -168,6 +174,12 @@ export const enableInterfacesThunk = createAsyncThunk<
   void,
   { state: RootState }
 >("print/enableInterfaces", async (_, { getState }) => {
+  // Skip printer interfaces on web platform
+  if (Platform.OS === 'web') {
+    console.log("App: Web platform detected, skipping printer interface setup");
+    return [];
+  }
+
   let newInterfaceTypes: InterfaceType[] = [];
 
   // Always try to enable LAN first (most reliable)
@@ -251,6 +263,12 @@ export const discoverPrintersThunk = createAsyncThunk<
   "print/discoverPrinters",
   async ({ timeout = 15000 }, { getState, dispatch }) => {
     console.log("🔍 DISCOVERY: Starting printer discovery process...");
+    
+    // Skip printer discovery on web platform
+    if (Platform.OS === 'web') {
+      console.log("🔍 DISCOVERY: Web platform detected, skipping printer discovery");
+      return [];
+    }
     
     try {
       const initialInterfaces = getState().print.availableInterfaces;
@@ -397,6 +415,12 @@ export const printImageThunk = createAsyncThunk<
   string,
   { state: RootState }
 >("print/printImage", async (uri, { getState }) => {
+  // Skip print operations on web platform
+  if (Platform.OS === 'web') {
+    console.log("Web platform detected, skipping print operation");
+    return;
+  }
+
   const { selectedPrinter, printerWidth: imageWidth } = (
     getState() as RootState
   ).print;
@@ -465,7 +489,7 @@ export const startPrintRequestSubscriptionThunk = createAsyncThunk<
       "postgres_changes",
       {
         event: "INSERT",
-        schema: "staging",
+        schema: "public",
         table: "print_requests",
         filter: `location_id=eq.${locationId}`,
       },

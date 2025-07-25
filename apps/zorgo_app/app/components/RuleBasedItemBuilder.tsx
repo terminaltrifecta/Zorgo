@@ -8,7 +8,7 @@ import {
   TextInput,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { MenuItem, OrderItem, OrderComponent } from "@zorgo/shared";
+import { MenuItem, OrderItem, OrderComponent } from "../interfaces";
 
 interface RuleBasedItemBuilderProps {
   menuItem: MenuItem;
@@ -82,7 +82,7 @@ export default function RuleBasedItemBuilder({
       });
     });
     const totalInDollars =
-      ((basePriceInCents + componentsPriceInCents) / 100) * quantity;
+      (basePriceInCents + componentsPriceInCents) * quantity;
     setTotalPrice(totalInDollars);
   }, [ruleStates, quantity, menuItem]);
 
@@ -360,7 +360,7 @@ export default function RuleBasedItemBuilder({
                     </Text>
                     {upchargePrice > 0 && (
                       <Text className="text-purple-600 font-medium">
-                        +${(upchargePrice / 100).toFixed(2)}
+                        +${upchargePrice.toFixed(2)}
                       </Text>
                     )}
                   </View>

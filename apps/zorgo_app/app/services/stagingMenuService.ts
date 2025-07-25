@@ -1,5 +1,5 @@
 import { supabase } from "../supabase/supabase";
-import { Component } from "@zorgo/shared";
+import { Component } from "../interfaces";
 
 // Staging-specific interfaces based on the schema
 export interface StagingBaseItem {
@@ -72,7 +72,7 @@ export async function fetchCompleteMenuItems(
     console.log(`   Parameters: { franchise_id: ${franchiseId} }`);
 
     const { data: baseItems, error: baseItemsError } = await supabase
-      .schema("staging")
+      .schema("public")
       .from("base_items")
       .select("*")
       .eq("franchise_id", franchiseId);
@@ -107,7 +107,7 @@ export async function fetchCompleteMenuItems(
     console.log(`   Parameters: { base_item_id: [${baseItemIds.join(", ")}] }`);
 
     const { data: items, error: itemsError } = await supabase
-      .schema("staging")
+      .schema("public")
       .from("items")
       .select("*")
       .in("base_item_id", baseItemIds);
@@ -134,7 +134,7 @@ export async function fetchCompleteMenuItems(
     console.log(`   Parameters: { item_id: [${itemIds.join(", ")}] }`);
 
     const { data: rules, error: rulesError } = await supabase
-      .schema("staging")
+      .schema("public")
       .from("item_rules")
       .select("*")
       .in("item_id", itemIds);
@@ -161,21 +161,50 @@ export async function fetchCompleteMenuItems(
     console.log(`\n⚙️  [Step 4/6] Fetching rule options...`);
     console.log(`   Parameters: { rule_id: [${ruleIds.join(", ")}] }`);
 
-    const { data: ruleOptions, error: ruleOptionsError } = await supabase
-      .schema("staging")
-      .from("item_rule_options")
-      .select("*")
-      .in("rule_id", ruleIds);
+    let ruleOptions: any[] = [];
+    
+    // Skip query if no rule IDs to prevent empty array query errors
+    if (ruleIds.length === 0) {
+      console.log(`⚠️  [Step 4/6] No rule IDs to query, skipping rule options fetch`);
+      ruleOptions = [];
+    } else {
+      try {
+        const { data: ruleOptionsData, error: ruleOptionsError } = await supabase
+          .schema("public")
+          .from("item_rule_options")
+          .select("*")
+          .in("rule_id", ruleIds);
 
-    if (ruleOptionsError) {
-      console.error(
-        `❌ [Step 4/6] Rule options fetch failed:`,
-        ruleOptionsError
-      );
-      throw ruleOptionsError;
+        if (ruleOptionsError) {
+          // Check if it's a "table doesn't exist" error
+          if (ruleOptionsError.code === "42P01") {
+            console.warn(
+              `⚠️  [Step 4/6] Table 'item_rule_options' doesn't exist in schema, continuing without rule options`
+            );
+            ruleOptions = [];
+          } else {
+            console.error(
+              `❌ [Step 4/6] Rule options fetch failed:`,
+              ruleOptionsError
+            );
+            throw ruleOptionsError;
+          }
+        } else {
+          ruleOptions = ruleOptionsData || [];
+        }
+      } catch (err: any) {
+        if (err.code === "42P01") {
+          console.warn(
+            `⚠️  [Step 4/6] Table 'item_rule_options' doesn't exist in schema, continuing without rule options`
+          );
+          ruleOptions = [];
+        } else {
+          throw err;
+        }
+      }
     }
 
-    console.log(`✅ [Step 4/6] Rule options fetched successfully:`);
+    console.log(`✅ [Step 4/6] Rule options handled successfully:`);
     console.log(`   Count: ${ruleOptions?.length || 0}`);
     console.log(
       `   Options:`,
@@ -194,7 +223,7 @@ export async function fetchCompleteMenuItems(
     console.log(`   Parameters: { id: [${componentIds.join(", ")}] }`);
 
     const { data: components, error: componentsError } = await supabase
-      .schema("staging")
+      .schema("public")
       .from("components")
       .select("*")
       .in("id", componentIds);
@@ -285,7 +314,7 @@ export async function fetchComponents(
     console.log(`   Parameters: { franchise_id: ${franchiseId} }`);
 
     const { data, error } = await supabase
-      .schema("staging")
+      .schema("public")
       .from("components")
       .select("*")
       .eq("franchise_id", franchiseId);
@@ -311,12 +340,9 @@ export async function fetchComponents(
     // Map staging data to Component interface
     const transformedComponents = (data || []).map((item: any) => ({
       component_id: item.id,
-      name: item.name,
-      component_type_id: item.component_type_id,
-      serving_weight: item.serving_weight,
-      in_container: item.in_container,
+      servings_per_item: item.serving_weight || 1, // Use serving_weight as servings_per_item or default to 1
+      is_base: false, // Default to false for non-base components
       price_per_serving: item.price_per_serving || 0,
-      franchise_id: item.franchise_id,
     }));
 
     const endTime = Date.now();
@@ -325,10 +351,10 @@ export async function fetchComponents(
     console.log(`🔧 Data transformation completed:`);
     console.log(
       `   Transformed components:`,
-      transformedComponents.map((comp) => ({
-        component_id: comp.component_id,
-        name: comp.name,
-        price_per_serving: comp.price_per_serving,
+      (data || []).map((item, index) => ({
+        component_id: transformedComponents[index]?.component_id,
+        name: item.name, // Use original name from data
+        price_per_serving: transformedComponents[index]?.price_per_serving,
       }))
     );
 
@@ -369,7 +395,7 @@ export async function testCategoriesAccess(
     console.log(`   Parameters: { franchise_id: ${franchiseId} }`);
 
     const { data, error } = await supabase
-      .schema("staging")
+      .schema("public")
       .from("categories")
       .select("*")
       .eq("franchise_id", franchiseId);
@@ -391,7 +417,7 @@ export async function testCategoriesAccess(
       `\n🔍 [Test] Checking all categories in staging.categories (no filter)...`
     );
     const { data: allData, error: allError } = await supabase
-      .schema("staging")
+      .schema("public")
       .from("categories")
       .select("*");
 
@@ -535,12 +561,9 @@ function transformToCompleteMenuItems(
             component: component
               ? {
                   component_id: component.id,
-                  name: component.name,
-                  component_type_id: component.component_type_id,
-                  serving_weight: component.serving_weight,
-                  in_container: component.in_container,
+                  servings_per_item: component.serving_weight || 1,
+                  is_base: false,
                   price_per_serving: component.price_per_serving || 0,
-                  franchise_id: component.franchise_id,
                 }
               : null,
           };

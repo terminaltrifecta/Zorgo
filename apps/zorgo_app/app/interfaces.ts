@@ -1,140 +1,111 @@
 import { InterfaceType } from "react-native-star-io10";
 
-// === STAGING SCHEMA INTERFACES ===
-// These interfaces match the staging schema structure and are the primary data format for the app.
-
-/**
- * Primary menu item interface matching staging schema structure.
- * This is the main data structure for menu items fetched from the backend.
- */
-export interface MenuItemData {
-  base_item_id: number;
-  franchise_id: number;
-  name: string;
-  category_id: number;
-  status_id: number;
-  variants: Array<{
-    item_id: number;
-    base_item_id: number;
-    name: string;
-    price: number; // Price in DOLLARS for UI display, converted from cents.
-    status_id: number;
-    image?: string[];
-  }>;
-  rules: Array<{
-    rule_id: number;
-    category_id?: number;
-    item_id?: number;
-    group_name: string;
-    min_selection: number;
-    max_selection: number;
-    included_quantity: number;
-    options: Array<{
-      option_id: number;
-      rule_id: number;
-      component_id: number;
-      upcharge_price?: number; // Price in CENTS.
-      component: ComponentData;
-    }>;
-  }>;
-}
-
-/**
- * Primary category interface matching staging schema.
- */
-export interface CategoryData {
-  category_id: number;
-  franchise_id: number;
-  name: string;
-}
-
-/**
- * Primary customer interface matching staging schema.
- */
-export interface CustomerData {
-  customer_id?: number;
-  first_name?: string;
-  last_name?: string;
-  phone_number: string; // Always required as primary key.
-  email?: string;
-  points?: number;
-}
-
-/**
- * Component data matching staging schema.
- */
-export interface ComponentData {
-  component_id: number;
-  name: string;
-  component_type_id: number;
-  serving_weight: number;
-  in_container: boolean;
-  price_per_serving: number; // Price in CENTS.
-  franchise_id: number;
-}
-
-/**
- * Component selection for cart items.
- */
-export interface ComponentSelection {
-  component_id: number;
-  component_name: string;
-  quantity: number;
-  unit_price: number; // Price per unit in CENTS.
-  total_price: number; // Total price for this selection in CENTS.
-  rule_id: number;
-  group_name: string;
-}
-
-/**
- * The definitive cart item data structure for the staging schema.
- * This is used for the shopping cart (`workingOrder`) in the Redux state.
- */
-export interface CartItemData {
-  stagingOrderItemId: number; // A client-side unique ID for cart management.
-  base_item_id: number;
-  item_id?: number; // specific variant item id (staging.items.item_id)
-  item_name: string;
-  quantity: number;
-  base_price: number; // Base price of the item in CENTS.
-  comments?: string;
-  components: ComponentSelection[];
-  // For UI display purposes
-  image?: string[];
-  category_id: number;
-}
-
-/**
- * Legacy OrderedItem interface for backwards compatibility.
- * This is gradually being replaced by CartItemData.
- */
-export interface OrderedItem {
-  ordered_item_id: number;
-  comments: string | null;
-  quantity: number;
-  name: string;
-  price: number;
-  item_id: number;
-  components: ComponentSelection[];
-  category_id: number;
-}
-
-export interface Order {
-  order_id: number;
-  items: OrderedItem[];
-  time_placed: string;
-  time_requested: number;
-  order_status: number;
-  location_id: number;
-  customer: CustomerData;
-}
-
+// Menu Interfaces
 export interface Location {
   location_id: number;
   name: string;
-  franchise_id: number | null;
+  franchise_id: number;
   user_id: string;
-  force_close: boolean;
+  force_close?: boolean;
+}
+
+export interface Category {
+  category_id: number;
+  name: string;
+}
+
+export interface BaseItem {
+  base_item_id: number;
+  name: string;
+  category_id: number;
+  status_id?: number;
+  // Price range calculated from associated items
+}
+
+export interface MenuItem {
+  item_id: number;
+  base_item_id: number;
+  name: string;
+  price: number;
+  category_id: number;
+  default_components: Component[];
+  rules: Rule[];
+}
+
+// Component System
+export interface Component {
+  component_id: number;
+  servings_per_item: number; // How many servings this provides to the item
+  is_base: boolean; // Is this a default component?
+  price_per_serving: number;
+}
+
+// Rule System - The heart of customization
+export interface Rule {
+  rule_id: number;
+  group_name: string; // "Choose your flavor", "Select Two Sides"
+  min_selection: number;
+  max_selection: number;
+  included_quantity: number; // How many are free with base price
+  items?: RuleItem[]; // For item-based rules (sides, add-ons)
+  components?: RuleComponent[]; // For component-based rules (flavors, toppings)
+}
+
+export interface RuleItem {
+  item_id: number;
+  name: string;
+  upcharge_price: number; // Additional cost beyond included quantity
+}
+
+export interface RuleComponent {
+  component_id: number;
+  name: string;
+  upcharge_price: number;
+}
+
+// Order Interfaces
+export interface OrderItem {
+  item_id: number;
+  quantity: number;
+  price: number; // Final calculated price
+  components: OrderComponent[]; // All components (base + selected)
+  selections: RuleSelection[]; // Track all rule-based selections
+  attached_items?: OrderItem[]; // For combos or linked items
+  notes?: string;
+}
+
+export interface OrderComponent extends Component {
+  rule_id?: number; // Which rule added this component
+  upcharge?: number; // Any additional charge for this specific component
+}
+
+export interface RuleSelection {
+  rule_id: number;
+  selections: Selection[];
+}
+
+export interface Selection {
+  type: "item" | "component";
+  id: number; // item_id or component_id based on type
+  quantity: number; // Handles multiple of same selection
+  upcharge: number; // Track individual upcharges
+}
+
+export interface Customer {
+  customer_id?: number;
+  first_name: string;
+  last_name: string;
+  phone: string;
+  email?: string;
+}
+
+export interface Order {
+  customer: Customer;
+  location_id: number;
+  method_id: number; // kiosk, pos, etc
+  type_id: number; // delivery, pickup, dine-in
+  items: OrderItem[];
+  requested_time?: number; // Unix timestamp
 }
 
 export interface User {

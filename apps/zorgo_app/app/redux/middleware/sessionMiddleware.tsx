@@ -22,6 +22,7 @@ import {
   fetchMenuItems,
   fetchCategories,
   fetchComponents,
+  fetchBaseItems,
 } from "../slices/restaurantSlice";
 
 const sessionRedirectMiddleware =
@@ -53,14 +54,20 @@ const sessionRedirectMiddleware =
             // Initialize main app content (same as manual location selection)
             store.dispatch(setDisplayMainContent(true));
             
-            // Fetch all required data
+            // Fetch order data
             store.dispatch(fetchPastOrdersThunk());
             store.dispatch(fetchCurrentOrdersThunk());
-            store.dispatch(fetchMenuItems());
-            store.dispatch(fetchCategories());
-            store.dispatch(fetchComponents());
+            
+            // Fetch menu data with proper franchise ID
+            const franchiseId = result.payload?.franchise_id;
+            if (franchiseId) {
+              store.dispatch(fetchBaseItems(franchiseId));
+              store.dispatch(fetchMenuItems(franchiseId));
+              store.dispatch(fetchCategories(franchiseId));
+              store.dispatch(fetchComponents(franchiseId));
+            }
 
-            // Setup subscription with delay (same as manual location selection)
+            // Setup subscription with delay
             setTimeout(() => {
               console.log("Starting order subscription after restored location setup");
               store.dispatch(cleanupSubscriptionThunk()).then(() => {
@@ -68,10 +75,15 @@ const sessionRedirectMiddleware =
               });
             }, 500);
             
-            router.replace("/main/orders");
+            // Navigate to main app since we have a restored location
+            setTimeout(() => {
+              router.replace("/main/orders");
+            }, 100);
           } else {
             console.log("No location found in secure storage, showing locationSelect");
-            router.replace("/authPages/locationSelect");
+            setTimeout(() => {
+              router.replace("/authPages/locationSelect");
+            }, 100);
           }
         });
       }
@@ -128,9 +140,15 @@ const sessionRedirectMiddleware =
               // Fetch all required data
               store.dispatch(fetchPastOrdersThunk());
               store.dispatch(fetchCurrentOrdersThunk());
-              store.dispatch(fetchMenuItems());
-              store.dispatch(fetchCategories());
-              store.dispatch(fetchComponents());
+              
+              // Get franchise ID from restored location
+              const franchiseId = result.payload?.franchise_id;
+              if (franchiseId) {
+                store.dispatch(fetchBaseItems(franchiseId));
+                store.dispatch(fetchMenuItems(franchiseId));
+                store.dispatch(fetchCategories(franchiseId));
+                store.dispatch(fetchComponents(franchiseId));
+              }
 
               // Setup subscription with delay (same as manual location selection)
               setTimeout(() => {
@@ -140,10 +158,15 @@ const sessionRedirectMiddleware =
                 });
               }, 500);
               
-              router.replace("/main/orders");
+              // Navigate to main app since we have a restored location
+              setTimeout(() => {
+                router.replace("/main/orders");
+              }, 100);
             } else {
               console.log("No location found in secure storage, showing locationSelect");
-              router.replace("/authPages/locationSelect");
+              setTimeout(() => {
+                router.replace("/authPages/locationSelect");
+              }, 100);
             }
           });
         }

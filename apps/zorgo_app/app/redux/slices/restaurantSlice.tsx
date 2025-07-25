@@ -1,19 +1,24 @@
 import { createSlice, createAsyncThunk, PayloadAction } from "@reduxjs/toolkit";
 import {
   MenuItem,
+  BaseItem,
   Category,
   Location,
   Component,
-} from "@zorgo/shared";
+  Rule,
+  RuleComponent,
+} from "../../interfaces";
 import { RootState } from "../store";
 import { supabase } from "../../supabase/supabase";
 import { secureStorage, STORAGE_KEYS } from "@/app/utils/utils";
 import {
   fetchCompleteMenuItems as fetchStagingMenuItems,
   fetchComponents as fetchStagingComponents,
+  StagingMenuItemComplete,
 } from "../../services/stagingMenuService";
 
 interface RestaurantState {
+  BaseItems: BaseItem[];
   MenuItems: MenuItem[];
   Categories: Category[];
   AvailableLocations: Location[];
@@ -24,6 +29,7 @@ interface RestaurantState {
 }
 
 const initialState: RestaurantState = {
+  BaseItems: [],
   MenuItems: [],
   Categories: [],
   AvailableLocations: [],
@@ -35,17 +41,132 @@ const initialState: RestaurantState = {
 
 // --- Async thunks for Staging Schema ---
 
+export const fetchBaseItems = createAsyncThunk(
+  "restaurant/fetchBaseItems",
+  async (franchiseId: number, { rejectWithValue }) => {
+    console.log(`🔍 [fetchBaseItems] Starting with franchiseId: ${franchiseId}`);
+    
+    // Add parameter validation to prevent undefined franchise_id
+    if (franchiseId === undefined || franchiseId === null || isNaN(franchiseId)) {
+      const errorMsg = `Invalid franchise_id provided: ${franchiseId}`;
+      console.error(`❌ [fetchBaseItems] ${errorMsg}`);
+      return rejectWithValue(errorMsg);
+    }
+
+    try {
+      console.log(`🔍 [fetchBaseItems] Calling fetchStagingMenuItems...`);
+      // Fetch complete menu items from staging schema
+      const stagingMenuItems = await fetchStagingMenuItems(franchiseId);
+      console.log(`🔍 [fetchBaseItems] Got ${stagingMenuItems.length} staging menu items`);
+
+      // Transform to BaseItem interface (one per base_item_id)
+      const baseItems: BaseItem[] = stagingMenuItems.map((stagingItem) => ({
+        base_item_id: stagingItem.base_item_id,
+        name: stagingItem.name,
+        category_id: stagingItem.category_id,
+        status_id: stagingItem.status_id,
+      }));
+
+      console.log(`🔍 [fetchBaseItems] Transformed to ${baseItems.length} BaseItems, returning to Redux`);
+      console.log(`🔍 [fetchBaseItems] Sample BaseItems:`, baseItems.slice(0, 3));
+      return baseItems;
+    } catch (err: any) {
+      console.error("❌ [fetchBaseItems] Error fetching staging base items:", err);
+      return rejectWithValue(err.message);
+    }
+  }
+);
+
 export const fetchMenuItems = createAsyncThunk(
   "restaurant/fetchMenuItems",
   async (franchiseId: number, { rejectWithValue }) => {
+    // Add parameter validation to prevent undefined franchise_id
+    if (franchiseId === undefined || franchiseId === null || isNaN(franchiseId)) {
+      const errorMsg = `Invalid franchise_id provided: ${franchiseId}`;
+      console.error(`❌ [fetchMenuItems] ${errorMsg}`);
+      return rejectWithValue(errorMsg);
+    }
+
     try {
       // Fetch complete menu items directly from staging schema
       const stagingMenuItems = await fetchStagingMenuItems(franchiseId);
 
-      // Return staging data directly - no legacy conversion needed
-      return stagingMenuItems as MenuItemData[];
+      // Transform staging data to interface format
+      const transformedMenuItems: MenuItem[] = stagingMenuItems.flatMap((stagingItem) => 
+        stagingItem.variants.map(variant => ({
+          item_id: variant.item_id,
+          base_item_id: stagingItem.base_item_id,
+          name: variant.name,
+          price: variant.price, // Already converted to dollars by staging service
+          category_id: stagingItem.category_id,
+          default_components: [], // Will be populated from components service
+          rules: stagingItem.rules.map(rule => ({
+            rule_id: rule.rule_id,
+            group_name: rule.group_name,
+            min_selection: rule.min_selection,
+            max_selection: rule.max_selection,
+            included_quantity: rule.included_quantity,
+            components: rule.options.map(option => ({
+              component_id: option.component_id,
+              name: option.component.name,
+              upcharge_price: (option.upcharge_price || 0) / 100 // Convert cents to dollars for consistency
+            })) as RuleComponent[]
+          })) as Rule[]
+        }))
+      );
+
+      return transformedMenuItems;
     } catch (err: any) {
       console.error("Error fetching staging menu items:", err);
+      return rejectWithValue(err.message);
+    }
+  }
+);
+
+// Helper function to get variants for a base item
+export const getVariantsForBaseItem = createAsyncThunk(
+  "restaurant/getVariantsForBaseItem",
+  async ({ baseItemId, franchiseId }: { baseItemId: number; franchiseId: number }, { getState, rejectWithValue }) => {
+    try {
+      const state = getState() as RootState;
+      
+      // Check if we already have menu items loaded
+      if (state.restaurant.MenuItems.length === 0) {
+        // Fetch menu items first if not already loaded
+        const stagingMenuItems = await fetchStagingMenuItems(franchiseId);
+        
+        // Transform staging data to interface format
+        const transformedMenuItems: MenuItem[] = stagingMenuItems.flatMap((stagingItem) => 
+          stagingItem.variants.map(variant => ({
+            item_id: variant.item_id,
+            base_item_id: stagingItem.base_item_id,
+            name: variant.name,
+            price: variant.price,
+            category_id: stagingItem.category_id,
+            default_components: [],
+            rules: stagingItem.rules.map(rule => ({
+              rule_id: rule.rule_id,
+              group_name: rule.group_name,
+              min_selection: rule.min_selection,
+              max_selection: rule.max_selection,
+              included_quantity: rule.included_quantity,
+              components: rule.options.map(option => ({
+                component_id: option.component_id,
+                name: option.component.name,
+                upcharge_price: (option.upcharge_price || 0) / 100
+              })) as RuleComponent[]
+            })) as Rule[]
+          }))
+        );
+        
+        // Return variants for the specific base item
+        return transformedMenuItems.filter(item => item.base_item_id === baseItemId);
+      } else {
+        // Use already loaded menu items
+        return state.restaurant.MenuItems.filter(item => item.base_item_id === baseItemId);
+      }
+    } catch (err: any) {
+      console.error("Error getting variants for base item:", err);
       return rejectWithValue(err.message);
     }
   }
@@ -54,6 +175,13 @@ export const fetchMenuItems = createAsyncThunk(
 export const fetchCategories = createAsyncThunk(
   "restaurant/fetchCategories",
   async (franchiseId: number, { rejectWithValue }) => {
+    // Add parameter validation to prevent undefined franchise_id
+    if (franchiseId === undefined || franchiseId === null || isNaN(franchiseId)) {
+      const errorMsg = `Invalid franchise_id provided: ${franchiseId}`;
+      console.error(`❌ [fetchCategories] ${errorMsg}`);
+      return rejectWithValue(errorMsg);
+    }
+
     console.log(
       `\n📂 [fetchCategories] Starting category fetch for franchise ${franchiseId}`
     );
@@ -64,7 +192,7 @@ export const fetchCategories = createAsyncThunk(
       console.log(`   Parameters: { franchise_id: ${franchiseId} }`);
 
       const { data, error } = await supabase
-        .schema("staging")
+        .schema("public")
         .from("categories")
         .select("*")
         .eq("franchise_id", franchiseId);
@@ -97,7 +225,7 @@ export const fetchCategories = createAsyncThunk(
         );
       }
 
-      return data as CategoryData[];
+      return data as Category[];
     } catch (err: any) {
       const endTime = Date.now();
       const duration = endTime - startTime;
@@ -114,9 +242,16 @@ export const fetchCategories = createAsyncThunk(
 export const fetchComponents = createAsyncThunk(
   "restaurant/fetchComponents",
   async (franchiseId: number, { rejectWithValue }) => {
+    // Add parameter validation to prevent undefined franchise_id
+    if (franchiseId === undefined || franchiseId === null || isNaN(franchiseId)) {
+      const errorMsg = `Invalid franchise_id provided: ${franchiseId}`;
+      console.error(`❌ [fetchComponents] ${errorMsg}`);
+      return rejectWithValue(errorMsg);
+    }
+
     try {
       const components = await fetchStagingComponents(franchiseId);
-      return components as ComponentData[];
+      return components as Component[];
     } catch (err: any) {
       return rejectWithValue(err.message);
     }
@@ -128,7 +263,7 @@ export const fetchPromotions = createAsyncThunk(
   async (franchiseId: number, { rejectWithValue }) => {
     try {
       const { data, error } = await supabase
-        .schema("staging")
+        .schema("public")
         .from("promotions")
         .select("*")
         .eq("franchise_id", franchiseId);
@@ -145,7 +280,7 @@ export const fetchLocations = createAsyncThunk(
   async (userId: string, { rejectWithValue }) => {
     try {
       const { data, error } = await supabase
-        .schema("staging")
+        .schema("public")
         .from("locations")
         .select("*")
         .eq("user_id", userId);
@@ -163,7 +298,7 @@ export const saveSelectedLocationSecurely = createAsyncThunk(
   async (location: Location, { rejectWithValue }) => {
     try {
       await secureStorage.setItem(STORAGE_KEYS.SELECTED_LOCATION, JSON.stringify(location));
-      console.log("Location saved securely:", location.location_name);
+      console.log("Location saved securely:", location.name);
       return location;
     } catch (err: any) {
       console.error("Error saving location securely:", err);
@@ -179,7 +314,7 @@ export const loadSelectedLocationSecurely = createAsyncThunk(
       const locationData = await secureStorage.getItem(STORAGE_KEYS.SELECTED_LOCATION);
       if (locationData) {
         const location = JSON.parse(locationData) as Location;
-        console.log("Location loaded securely:", location.location_name);
+        console.log("Location loaded securely:", location.name);
         return location;
       }
       return null;
@@ -235,8 +370,30 @@ const restaurantSlice = createSlice({
     },
   },
   extraReducers: (builder) => {
-    // MenuItems
+    // BaseItems
     builder
+      .addCase(fetchBaseItems.pending, (state) => {
+        console.log(`🔍 [fetchBaseItems.pending] Setting status to loading`);
+        state.status = "loading";
+        state.error = null;
+      })
+      .addCase(
+        fetchBaseItems.fulfilled,
+        (state, action: PayloadAction<BaseItem[]>) => {
+          console.log(`🔍 [fetchBaseItems.fulfilled] Got ${action.payload.length} BaseItems, updating Redux state`);
+          console.log(`🔍 [fetchBaseItems.fulfilled] Sample items:`, action.payload.slice(0, 3));
+          state.status = "succeeded";
+          state.BaseItems = action.payload;
+          console.log(`🔍 [fetchBaseItems.fulfilled] Redux state updated successfully`);
+        }
+      )
+      .addCase(fetchBaseItems.rejected, (state, action) => {
+        console.log(`🔍 [fetchBaseItems.rejected] Error:`, action.payload);
+        state.status = "failed";
+        state.error = action.payload as string;
+      })
+      
+    // MenuItems
       .addCase(fetchMenuItems.pending, (state) => {
         state.status = "loading";
         state.error = null;
@@ -251,6 +408,17 @@ const restaurantSlice = createSlice({
       .addCase(fetchMenuItems.rejected, (state, action) => {
         state.status = "failed";
         state.error = action.payload as string;
+      })
+      
+    // Get variants for base item
+      .addCase(getVariantsForBaseItem.fulfilled, (state, action: PayloadAction<MenuItem[]>) => {
+        // Update MenuItems with the variants if not already present
+        action.payload.forEach(variant => {
+          const exists = state.MenuItems.some(item => item.item_id === variant.item_id);
+          if (!exists) {
+            state.MenuItems.push(variant);
+          }
+        });
       })
 
       // Categories

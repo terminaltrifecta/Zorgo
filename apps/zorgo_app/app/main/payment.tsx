@@ -9,7 +9,7 @@ import {
 } from "../redux/slices/salesSlice";
 import { processPayment, fetchConnectionToken } from "../utils/stripeTerminal";
 import { useRouter } from "expo-router";
-import { OrderItem } from "@zorgo/shared";
+import { OrderItem } from "../interfaces";
 
 // Convert cart to backend API format
 const convertCartToBackendFormat = (cartItems: OrderItem[]) => {
