@@ -2,9 +2,11 @@ import React, { useEffect } from "react";
 import { useFonts } from "expo-font";
 import { Slot, SplashScreen } from "expo-router";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
+import { StripeTerminalProvider } from "@stripe/stripe-terminal-react-native";
 import "../global.css";
 import { InactivityProvider } from "./components/InactivityProvider";
 import { StoreInitializer } from "./components/StoreInitializer";
+import { tokenProvider } from "./store/usePaymentStore";
 
 SplashScreen.preventAutoHideAsync();
 
@@ -28,11 +30,16 @@ export default function RootLayout() {
 
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
-      <StoreInitializer>
-        <InactivityProvider>
-          <Slot />
-        </InactivityProvider>
-      </StoreInitializer>
+      <StripeTerminalProvider
+        logLevel="verbose"
+        tokenProvider={tokenProvider}
+      >
+        <StoreInitializer>
+          <InactivityProvider>
+            <Slot />
+          </InactivityProvider>
+        </StoreInitializer>
+      </StripeTerminalProvider>
     </GestureHandlerRootView>
   );
 }

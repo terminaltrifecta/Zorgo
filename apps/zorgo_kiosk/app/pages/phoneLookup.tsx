@@ -328,9 +328,6 @@ export default function PhoneLookupScreen() {
 
           {/* Phone Display Card */}
           <View className="items-center mb-8">
-            <Text className="text-sm font-medium text-gray-500 uppercase tracking-wide mb-4">
-              Phone Number
-            </Text>
 
             {/* Individual Digit Containers */}
             <View className="flex-row items-center justify-center mb-6">
@@ -385,43 +382,6 @@ export default function PhoneLookupScreen() {
                   </Text>
                 </View>
               ))}
-            </View>
-
-            {/* Progress Bar */}
-            <View className="w-full px-4">
-              <View
-                className="bg-gray-200 h-2 rounded-full overflow-hidden"
-                onLayout={(e: LayoutChangeEvent) =>
-                  setBarWidth(e.nativeEvent.layout.width)
-                }
-              >
-                <Animated.View
-                  style={[
-                    {
-                      height: "100%",
-                      borderRadius: 9999,
-                    },
-                    animatedProgressStyle,
-                  ]}
-                >
-                  <LinearGradient
-                    colors={["#8b5cf6", "#7c3aed", "#6d28d9"]}
-                    start={{ x: 0, y: 0 }}
-                    end={{ x: 1, y: 0 }}
-                    style={{ flex: 1 }}
-                  />
-                </Animated.View>
-              </View>
-              <View className="flex-row justify-between mt-2">
-                <Text className="text-sm text-gray-500">
-                  {phoneNumber.length}/10 digits
-                </Text>
-                <Text className="text-sm text-purple-600">
-                  {phoneNumber.length === 10
-                    ? "Complete!"
-                    : `${10 - phoneNumber.length} remaining`}
-                </Text>
-              </View>
             </View>
           </View>
 
