@@ -1,36 +1,38 @@
-import express from 'express';
-import Stripe from 'stripe';
-import { createClient } from '@supabase/supabase-js';
+import express from "express";
+import Stripe from "stripe";
+import { supabase } from "../../lib/clients";
+import {
+  getOrderFromRedis,
+  processOrderToDatabase,
+  sendOrderConfirmation,
+} from "../../lib/utils";
 
 const router = express.Router();
-
-// Supabase client
-const supabase = createClient(
-  process.env.SUPABASE_URL!,
-  process.env.SUPABASE_KEY!
-);
 
 // Stripe setup
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);
 const endpointSecret = process.env.WEBHOOK_SECRET!;
 
 // Health check for this specific route
-router.get('/health', (req, res) => {
-  res.json({ 
-    status: 'healthy',
-    service: 'webhook',
-    timestamp: new Date().toISOString()
+router.get("/health", (req, res) => {
+  res.json({
+    status: "healthy",
+    service: "webhook",
+    timestamp: new Date().toISOString(),
   });
 });
 
 // Webhook handler for Stripe events
-router.post('/', async (req, res) => {
+router.post("/", async (req, res) => {
   res.setHeader("Access-Control-Allow-Origin", "*");
   res.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");
-  res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization, Stripe-Signature");
+  res.setHeader(
+    "Access-Control-Allow-Headers",
+    "Content-Type, Authorization, Stripe-Signature"
+  );
 
   const rawBody = req.body;
-  const sig = req.headers['stripe-signature'];
+  const sig = req.headers["stripe-signature"];
   let event: Stripe.Event;
 
   try {
@@ -40,23 +42,17 @@ router.post('/', async (req, res) => {
       endpointSecret
     );
   } catch (err: any) {
-    console.error('Webhook signature verification failed:', err.message);
-    res.status(400).json({ error: 'Webhook signature verification failed' });
+    console.error("Webhook signature verification failed:", err.message);
+    res.status(400).json({ error: "Webhook signature verification failed" });
     return;
   }
 
-  console.log('Webhook received:', event.type, event.id);
+  console.log("Webhook received:", event.type, event.id);
 
   try {
     switch (event.type) {
-      case 'payment_intent.succeeded':
-        await handlePaymentIntentSucceeded(event);
-        break;
-      case 'charge.succeeded':
+      case "charge.succeeded":
         await handleChargeSucceeded(event);
-        break;
-      case 'payment_intent.payment_failed':
-        await handlePaymentIntentFailed(event);
         break;
       default:
         console.log(`Unhandled event type: ${event.type}`);
@@ -64,32 +60,69 @@ router.post('/', async (req, res) => {
 
     res.json({ received: true, eventType: event.type });
   } catch (error: any) {
-    console.error('Webhook processing error:', error);
-    res.status(500).json({ error: 'Webhook processing failed', details: error.message });
+    console.error("Webhook processing error:", error);
+    res
+      .status(500)
+      .json({ error: "Webhook processing failed", details: error.message });
   }
 });
 
 // Webhook event handlers
-async function handlePaymentIntentSucceeded(event: Stripe.Event) {
-  console.log('Payment intent succeeded:', event.id);
-  // TODO: Implement payment success logic
-}
-
 async function handleChargeSucceeded(event: Stripe.Event) {
-  console.log('Charge succeeded:', event.id);
-  // TODO: Implement charge success logic
-}
+  console.log("Charge succeeded:", event.id);
 
-async function handlePaymentIntentFailed(event: Stripe.Event) {
-  console.log('Payment intent failed:', event.id);
-  // TODO: Implement payment failure logic
+  try {
+    const charge = event.data.object as Stripe.Charge;
+    const paymentIntent = charge.payment_intent as string;
+
+    // Extract redis key from payment intent metadata
+    const pi = await stripe.paymentIntents.retrieve(paymentIntent);
+    const redisKey = pi.metadata.redis_key;
+
+    if (!redisKey) {
+      throw new Error("No redis_key found in payment intent metadata");
+    }
+
+    console.log(
+      `[WEBHOOK] Processing charge success for redis key: ${redisKey}`
+    );
+
+    // 1. Retrieve order from Redis
+    const order = await getOrderFromRedis(redisKey);
+    if (!order) {
+      throw new Error(`No order found for redis key: ${redisKey}`);
+    }
+
+    // 2. Process order to database
+    const orderId = await processOrderToDatabase(order, supabase);
+    console.log(`[WEBHOOK] Order processed to database with ID: ${orderId}`);
+
+    // 3. Send confirmation email
+    await sendOrderConfirmation(order, orderId, supabase);
+    console.log(`[WEBHOOK] Confirmation email sent`);
+
+    // 4. Clean up Redis (optional - could keep for audit)
+
+    console.log(
+      `[WEBHOOK] Successfully processed charge ${charge.id} for order ${orderId}`
+    );
+  } catch (error: any) {
+    console.error(
+      `[WEBHOOK] Error processing charge ${event.id}:`,
+      error.message
+    );
+    throw error; // Re-throw to trigger webhook retry
+  }
 }
 
 // OPTIONS handler for CORS
-router.options('/', (req, res) => {
+router.options("/", (req, res) => {
   res.setHeader("Access-Control-Allow-Origin", "*");
   res.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");
-  res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization, Stripe-Signature");
+  res.setHeader(
+    "Access-Control-Allow-Headers",
+    "Content-Type, Authorization, Stripe-Signature"
+  );
   res.status(200).end();
 });
 

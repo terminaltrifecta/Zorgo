@@ -2,18 +2,16 @@ import express from "express";
 import cors from "cors";
 import dotenv from "dotenv";
 
-// Import route handlers
+// Load environment variables FIRST
+dotenv.config();
+
+// Import route handlers (after env vars are loaded)
 import connectionTokenRoute from "./routes/connection-token";
 import createPaymentIntentRoute from "./routes/create-payment-intent";
 import printReceiptRoute from "./routes/print-receipt";
 import sendReceiptRoute from "./routes/send-receipt";
-import simulatePaymentSuccessRoute from "./routes/simulate-payment-success";
 import testServiceRoute from "./routes/test-service";
 import webhookRoute from "./routes/webhook";
-import webhookStagingRoute from "./routes/webhook-staging";
-
-// Load environment variables
-dotenv.config();
 
 const app = express();
 const PORT = parseInt(process.env.PORT || "3000", 10);
@@ -56,13 +54,11 @@ app.use("/connection-token", connectionTokenRoute);
 app.use("/create-payment-intent", createPaymentIntentRoute);
 app.use("/print-receipt", printReceiptRoute);
 app.use("/send-receipt", sendReceiptRoute);
-app.use("/simulate-payment-success", simulatePaymentSuccessRoute);
 app.use("/test-service", testServiceRoute);
 app.use("/webhook", webhookRoute);
-app.use("/webhook-staging", webhookStagingRoute);
 
-// Handle 404
-app.use("*", (req, res) => {
+// Handle 404 - use proper Express syntax without problematic wildcard
+app.use((req, res) => {
   res.status(404).json({
     error: "Route not found",
     service: "main-api-service",
@@ -74,10 +70,8 @@ app.use("*", (req, res) => {
       "/create-payment-intent",
       "/print-receipt",
       "/send-receipt",
-      "/simulate-payment-success",
       "/test-service",
       "/webhook",
-      "/webhook-staging",
     ],
   });
 });
