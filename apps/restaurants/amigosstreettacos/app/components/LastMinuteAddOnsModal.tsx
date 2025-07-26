@@ -183,7 +183,7 @@ export default function LastMinuteAddOnsModal({
                 {selectedItem.name}
               </div>
               <div className="text-sm text-gray-500">
-                {"$" + (price * quantity).toFixed(2)}
+                {"$" + ((price * quantity)).toFixed(2)}
               </div>
             </div>
             {/* Modifications list */}

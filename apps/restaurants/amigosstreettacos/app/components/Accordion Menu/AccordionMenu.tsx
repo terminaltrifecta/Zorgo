@@ -180,7 +180,7 @@ export default function AccordionMenuOrder() {
                 {selectedItem?.name}
               </div>
               <div className="text-sm text-gray-500">
-                {"$" + (price * quantity).toFixed(2)}
+                {"$" + ((price * quantity) / 100).toFixed(2)}
               </div>
             </div>
 

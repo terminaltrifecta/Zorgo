@@ -29,7 +29,7 @@ export default function CartItem({
           {/* Display the name of the item as the card title */}
           <div className="cardTitle fw-light">
             {" "}
-            ${(price * quantity).toFixed(2)}
+            ${((price * quantity) / 100).toFixed(2)}
           </div>
         </div>
         <div className="d-flex">
