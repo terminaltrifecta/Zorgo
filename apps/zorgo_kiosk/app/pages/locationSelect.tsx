@@ -19,6 +19,7 @@ const LocationSelectScreen = () => {
     fetchCategories,
     fetchComponents,
     fetchAvailableLocations,
+    fetchRules,
     setFranchiseId,
   } = useAppStore();
 
@@ -52,6 +53,7 @@ const LocationSelectScreen = () => {
           fetchCategories(location.franchise_id),
           fetchMenuItems(location.franchise_id),
           fetchComponents(location.franchise_id),
+          fetchRules(location.franchise_id),
         ]);
 
         setFranchiseId(location.franchise_id);

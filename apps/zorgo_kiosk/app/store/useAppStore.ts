@@ -430,42 +430,12 @@ export const useAppStore = create<AppState>()(
         },
 
         fetchRules: async (franchiseId: number) => {
+          const { setMenuStatus, setMenuError, setRules } = get();
+          setMenuStatus("loading");
           try {
-            const { menuItems, categories } = get();
-            if (!menuItems.length || !categories.length) {
-              console.log(
-                "No menu items or categories loaded yet, skipping rules fetch"
-              );
-              return;
-            }
-
-            // Get all category_ids from base items
-            const allCategoryIds = [
-              ...new Set(menuItems.map((baseItem) => baseItem.category_id)),
-            ];
-
-            // Get all item_ids from all variants
-            const allItemIds = menuItems.flatMap((baseItem) =>
-              baseItem.items.map((item) => item.item_id)
-            );
-
-            if (allCategoryIds.length === 0 && allItemIds.length === 0) {
-              console.log(
-                "No category IDs or item IDs found, skipping rules fetch"
-              );
-              return;
-            }
-
-            console.log(
-              "[RULES] Fetching rules for categories:",
-              allCategoryIds
-            );
-            console.log("[RULES] Fetching rules for items:", allItemIds);
-
             const { data, error } = await supabase
               .from("item_rules")
-              .select(
-                `
+              .select(`
                 rule_id,
                 category_id,
                 item_id,
@@ -474,44 +444,55 @@ export const useAppStore = create<AppState>()(
                 max_selection,
                 included_quantity,
                 rule_components (
-                  option_id,
                   component_id,
                   upcharge_price,
                   components (
-                    id,
-                    name,
-                    component_type_id,
-                    serving_weight
+                    name
                   )
+                ),
+                rule_items (
+                  item_id,
+                  upcharge_price,
+                  items (
+                    name
+                  )
+                ),
+                categories!inner (
+                  franchise_id
                 )
-              `
-              )
-              .or(
-                `category_id.in.(${allCategoryIds.join(",")}),item_id.in.(${allItemIds.join(",")})`
-              );
+              `)
+              .eq("categories.franchise_id", franchiseId);
 
             if (error) throw error;
 
-            const formattedRules = data.map((rule) => ({
-              ...rule,
-              components:
-                rule.rule_components?.map((rc) => ({
-                  component_id: rc.component_id,
-                  name:
-                    (rc.components as any)?.name ||
-                    `Component ${rc.component_id}`,
-                  upcharge_price: rc.upcharge_price || 0,
-                })) || [],
-            }));
+            // Transform data to match Rule interface
+            const formattedRules: Rule[] = data?.map((rule) => ({
+              rule_id: rule.rule_id,
+              category_id: rule.category_id,
+              item_id: rule.item_id,
+              group_name: rule.group_name,
+              min_selection: rule.min_selection,
+              max_selection: rule.max_selection,
+              included_quantity: rule.included_quantity,
+              components: rule.rule_components?.map((rc: any) => ({
+                component_id: rc.component_id,
+                name: rc.components?.name || "",
+                upcharge_price: rc.upcharge_price || 0,
+              })) || [],
+              items: rule.rule_items?.map((ri: any) => ({
+                item_id: ri.item_id,
+                name: ri.items?.name || "",
+                upcharge_price: ri.upcharge_price || 0,
+              })) || [],
+            })) || [];
 
-            console.log(
-              "[RULES] Fetched category-based rules:",
-              formattedRules
-            );
-            set({ rules: formattedRules });
+            console.log("[RULES] Rules fetched successfully:", formattedRules);
+            setRules(formattedRules);
+            setMenuStatus("succeeded");
           } catch (error: any) {
             console.error("Failed to fetch rules:", error);
-            set({ menuError: error.message });
+            setMenuError(error.message);
+            setMenuStatus("failed");
           }
         },
 
@@ -554,10 +535,6 @@ export const useAppStore = create<AppState>()(
           currentSession: state.currentSession,
           franchiseId: state.franchiseId,
           timeInitialized: state.timeInitialized,
-          menuItems: state.menuItems,
-          categories: state.categories,
-          components: state.components,
-          rules: state.rules,
           availableLocations: state.availableLocations,
           selectedLocation: state.selectedLocation,
         }),
