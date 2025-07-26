@@ -51,7 +51,9 @@ const CategoryButton = ({ category, activeCategoryName, onPress }: any) => {
   // useAnimatedStyle correctly handles animations off the main thread
   const animatedContainerStyle = useAnimatedStyle(() => {
     return {
-      transform: [{ scale: withTiming(isActive ? 1.05 : 1, { duration: 200 }) }],
+      transform: [
+        { scale: withTiming(isActive ? 1.05 : 1, { duration: 200 }) },
+      ],
       backgroundColor: withTiming(isActive ? "#8B5CF6" : "#FFFFFF", {
         duration: 200,
       }),
@@ -122,7 +124,10 @@ export default function ZorgoKiosk() {
 
   // Memoized values
   const totalCartItems = useMemo(() => getTotalItems(), [order.items]);
-  const finalTotal = useMemo(() => getFinalTotal(), [order.items]);
+  const finalTotal = useMemo(() => {
+    console.log("finalTotal", getFinalTotal());
+    return getFinalTotal();
+  }, [order.items]);
 
   const categoriesWithRecs = useMemo(() => {
     // For now, no special "recommendations" category
@@ -169,7 +174,8 @@ export default function ZorgoKiosk() {
     }
   }, []);
 
-  const handleScroll = useCallback((event: NativeSyntheticEvent<NativeScrollEvent>) => {
+  const handleScroll = useCallback(
+    (event: NativeSyntheticEvent<NativeScrollEvent>) => {
       if (isScrolling) return;
       const scrollY = event.nativeEvent.contentOffset.y;
       const scrollOffset = scrollY + 150; // Offset for better accuracy
@@ -184,7 +190,8 @@ export default function ZorgoKiosk() {
       if (newActiveCatName !== activeCategoryName) {
         setActiveCategoryName(newActiveCatName);
       }
-    }, [isScrolling, categoriesWithRecs, activeCategoryName]
+    },
+    [isScrolling, categoriesWithRecs, activeCategoryName]
   );
 
   // Render Functions
@@ -200,29 +207,41 @@ export default function ZorgoKiosk() {
         resizeMode="cover"
       />
       <View className="p-4">
-        <Text className="text-base font-bold text-gray-900 mb-2" numberOfLines={2}>{item.name}</Text>
-        <Text className="text-lg font-bold text-purple-600">{formatCurrency((item.items?.[0]?.price ?? 0) / 100)}</Text>
+        <Text
+          className="text-base font-bold text-gray-900 mb-2"
+          numberOfLines={2}
+        >
+          {item.name}
+        </Text>
+        <Text className="text-lg font-bold text-purple-600">
+          {formatCurrency((item.items?.[0]?.price ?? 0) / 100)}
+        </Text>
       </View>
     </Pressable>
   );
 
   const renderCategorySection = (category: Category) => {
-    const categoryItems = allMenuItems.filter((item) =>
-      item.category_id === category.categoryId &&
-      item.name?.toLowerCase().includes(searchTerm.toLowerCase())
+    const categoryItems = allMenuItems.filter(
+      (item) =>
+        item.category_id === category.categoryId &&
+        item.name?.toLowerCase().includes(searchTerm.toLowerCase())
     );
     if (categoryItems.length === 0) return null;
     return (
       <View
         key={category.categoryId}
-        onLayout={(e) => { categoryPositions.current[category.name] = e.nativeEvent.layout.y; }}
+        onLayout={(e) => {
+          categoryPositions.current[category.name] = e.nativeEvent.layout.y;
+        }}
         className="mb-12"
       >
-        <Text className="text-3xl font-bold text-gray-900 mb-6">{category.name}</Text>
+        <Text className="text-3xl font-bold text-gray-900 mb-6">
+          {category.name}
+        </Text>
         <View className="flex-row flex-wrap">
           {categoryItems.map((item, index) => (
             <View key={item.base_item_id} className="w-1/3 p-2">
-               {renderBaseItem({ item })}
+              {renderBaseItem({ item })}
             </View>
           ))}
         </View>
@@ -233,7 +252,9 @@ export default function ZorgoKiosk() {
   if (restaurantDataStatus === "loading") {
     return (
       <View className="flex-1 items-center justify-center bg-gray-50">
-        <Text className="text-xl text-purple-600 font-semibold">Loading Kiosk...</Text>
+        <Text className="text-xl text-purple-600 font-semibold">
+          Loading Kiosk...
+        </Text>
       </View>
     );
   }
@@ -265,7 +286,11 @@ export default function ZorgoKiosk() {
           </ScrollView>
           <View className="p-4 border-t border-gray-200">
             <Pressable
-              onPress={() => { clearCart(); clearCustomer(); router.push("/pages/phoneLookup"); }}
+              onPress={() => {
+                clearCart();
+                clearCustomer();
+                router.push("/pages/phoneLookup");
+              }}
               className="flex-row items-center justify-center bg-purple-50 rounded-xl p-3"
             >
               <Ionicons name="log-out-outline" size={18} color="#7c3aed" />
@@ -278,7 +303,12 @@ export default function ZorgoKiosk() {
         <View className="flex-1 flex flex-col">
           <View className="p-6 border-b border-gray-200">
             <View className="relative">
-              <Ionicons name="search" size={20} color="#9CA3AF" className="absolute left-3 top-3.5 z-10" />
+              <Ionicons
+                name="search"
+                size={20}
+                color="#9CA3AF"
+                className="absolute left-3 top-3.5 z-10"
+              />
               <TextInput
                 className="bg-gray-100 rounded-xl h-12 pl-10 pr-4 text-base"
                 placeholder="Search menu..."
@@ -304,14 +334,20 @@ export default function ZorgoKiosk() {
             <View className="p-4 bg-white shadow-2xl">
               <View className="flex-row justify-between items-center">
                 <View>
-                  <Text className="text-lg font-bold">{totalCartItems} Items in Cart</Text>
-                  <Text className="text-2xl font-black text-purple-700">{formatCurrency(finalTotal)}</Text>
+                  <Text className="text-lg font-bold">
+                    {totalCartItems} Items in Cart
+                  </Text>
+                  <Text className="text-2xl font-black text-purple-700">
+                    {formatCurrency(finalTotal)}
+                  </Text>
                 </View>
                 <Pressable
                   onPress={() => router.push("/pages/checkout")}
                   className="bg-purple-600 px-10 py-4 rounded-xl shadow-lg"
                 >
-                  <Text className="text-white text-lg font-semibold">Checkout</Text>
+                  <Text className="text-white text-lg font-semibold">
+                    Checkout
+                  </Text>
                 </Pressable>
               </View>
             </View>
@@ -319,7 +355,12 @@ export default function ZorgoKiosk() {
         </View>
       </View>
 
-      <ItemModal visible={itemModalVisible} onClose={handleCloseModal} menuItem={selectedItem} mode="add" />
+      <ItemModal
+        visible={itemModalVisible}
+        onClose={handleCloseModal}
+        menuItem={selectedItem}
+        mode="add"
+      />
     </SafeAreaView>
   );
 }

@@ -34,18 +34,18 @@ interface CartState {
 }
 
 const createEmptyCustomer = (): Customer => ({
-  customerId: 0,
+  customer_id: 0,
   phone: '',
   email: '',
-  firstName: '',
-  lastName: '',
+  first_name: '',
+  last_name: '',
 });
 
 const createEmptyOrder = (): Order => ({
   customer: createEmptyCustomer(),
-  locationId: 0,
-  methodId: 0,
-  typeId: 0,
+  location_id: 0,
+  method_id: 0,
+  type_id: 0,
   items: [],
 });
 
@@ -115,9 +115,9 @@ export const useOrderStore = create<CartState>()(
             
             // Map database fields to Customer interface
             const customer: Customer = {
-              customerId: existingCustomer.customer_id,
-              firstName: existingCustomer.first_name || '',
-              lastName: existingCustomer.last_name || '',
+              customer_id: existingCustomer.customer_id,
+              first_name: existingCustomer.first_name || '',
+              last_name: existingCustomer.last_name || '',
               phone: existingCustomer.phone_number?.toString() || '',
               email: existingCustomer.email || '',
             };
@@ -133,8 +133,8 @@ export const useOrderStore = create<CartState>()(
             .from('customers')
             .insert({
               phone_number: phone_number,
-              first_name: emptyCustomer.firstName,
-              last_name: emptyCustomer.lastName,
+              first_name: emptyCustomer.first_name,
+              last_name: emptyCustomer.last_name,
               email: emptyCustomer.email,
             })
             .select()
@@ -149,9 +149,9 @@ export const useOrderStore = create<CartState>()(
 
           // Map database fields to Customer interface for new customer too
           const customer: Customer = {
-            customerId: newCustomer.customer_id,
-            firstName: newCustomer.first_name || '',
-            lastName: newCustomer.last_name || '',
+            customer_id: newCustomer.customer_id,
+            first_name: newCustomer.first_name || '',
+            last_name: newCustomer.last_name || '',
             phone: newCustomer.phone_number?.toString() || '',
             email: newCustomer.email || '',
           };
@@ -176,7 +176,7 @@ export const useOrderStore = create<CartState>()(
           const { data, error } = await supabase
             .from('customers')
             .update({ first_name: firstName, last_name: lastName })
-            .eq('customer_id', get().order.customer.customerId)
+            .eq('customer_id', get().order.customer.customer_id)
             .select()
             .single();
 
@@ -197,9 +197,15 @@ export const useOrderStore = create<CartState>()(
       getTotalPrice: () => {
         const { order } = get();
         return order.items.reduce((total, item) => {
+          // Use calculatedSubtotal if available (from optimized pricing), otherwise fall back to old calculation
+          if (item.calculatedSubtotal !== undefined) {
+            return total + item.calculatedSubtotal;
+          }
+          
+          // Fallback calculation for items without calculatedSubtotal
           const itemBasePriceInDollars = item.price; // Already in dollars
           const componentsPrice = item.components.reduce(
-            (sum, component) => sum + (component.pricePerServing / 100) * component.servingsPerItem, // Convert cents to dollars
+            (sum, component) => sum + (component.price_per_serving / 100) * component.servings_per_item, // Convert cents to dollars
             0
           );
           const totalItemPriceInDollars = (itemBasePriceInDollars + componentsPrice) * item.quantity;

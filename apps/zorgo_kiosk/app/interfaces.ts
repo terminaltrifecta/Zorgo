@@ -85,6 +85,7 @@ export interface OrderItem {
   name?: string; // Add name field that was missing
   quantity: number;
   price: number; // Final calculated price
+  calculatedSubtotal?: number; // Optimized subtotal from rule-based pricing calculations
   components: OrderComponent[]; // All components (base + selected)
   selections: RuleSelection[]; // Track all rule-based selections
   attached_items?: OrderItem[]; // For combos or linked items

@@ -14,7 +14,8 @@
       "Bash(pnpm build:*)",
       "Bash(timeout 3 pnpm start)",
       "Bash(git checkout:*)",
-      "Bash(git add:*)"
+      "Bash(git add:*)",
+      "mcp__ide__getDiagnostics"
     ],
     "deny": []
   }
