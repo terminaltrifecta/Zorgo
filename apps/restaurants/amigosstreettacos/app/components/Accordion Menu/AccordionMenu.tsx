@@ -12,8 +12,10 @@ import { supabase } from "@/app/supabase";
 import {
   CategoryData,
   MenuItemData,
-  ModificationData,
+  ComponentSelection,
   OrderedItemData,
+  Rule,
+  RuleComponent,
 } from "@/app/interfaces";
 import Modal from "../Modal";
 import NumberInput from "../numberInput/numberInput";
@@ -26,18 +28,31 @@ interface Popup {
   message: string;
 }
 
+// Interface for tracking selections per rule
+interface RuleSelection {
+  ruleId: number;
+  groupName: string;
+  minSelection: number;
+  maxSelection: number;
+  selectedComponents: ComponentSelection[];
+}
+
 export default function AccordionMenuOrder() {
   // Redux state and dispatch
   const dispatch = useAppDispatch();
   const menu = useAppSelector((state: RootState) => state.menu);
   const popularItems = useAppSelector((state) => state.menu.popularItems);
 
+  // Debug logging
+  console.log("Menu state:", menu);
+  console.log("Menu items:", menu.menuItems);
+  console.log("Rules:", menu.rules);
+  console.log("Components:", menu.components);
+
   //current item state for modal
   const [selectedItem, setSelectedItem] = useState<MenuItemData | null>(null);
   const [price, setPrice] = useState(0);
-  const [selectedModifications, setSelectedModifications] = useState<
-    ModificationData[]
-  >([]);
+  const [ruleSelections, setRuleSelections] = useState<RuleSelection[]>([]);
   const [quantity, setQuantity] = useState(1);
   const [instructions, setInstructions] = useState("");
 
@@ -52,23 +67,43 @@ export default function AccordionMenuOrder() {
   };
 
   function openModifications(item: MenuItemData) {
+    console.log("Opening modifications for item:", item);
+    console.log("Item rules:", item.rules);
+    
     setSelectedItem(item);
-    setPrice(item.price);
+    setPrice(item.price); // Keep in cents for consistency
     setQuantity(1);
     setInstructions("");
-    setSelectedModifications([]);
+    
+    // Initialize rule selections for this item
+    const initialRuleSelections: RuleSelection[] = (item.rules || []).map(rule => {
+      console.log("Processing rule:", rule);
+      return {
+        ruleId: rule.rule_id,
+        groupName: rule.group_name,
+        minSelection: rule.min_selection,
+        maxSelection: rule.max_selection,
+        selectedComponents: []
+      };
+    });
+    
+    console.log("Initial rule selections:", initialRuleSelections);
+    setRuleSelections(initialRuleSelections);
     setOpen(true);
   }
 
   function handleAddToCart(item: MenuItemData) {
+    // Flatten all selected components from all rules
+    const allSelectedComponents = ruleSelections.flatMap(rule => rule.selectedComponents);
+    
     // Converts from MenuItemData to OrderedItemData
     const orderedItem: OrderedItemData = {
       item_name: item.name,
       item_id: item.item_id,
-      price: price,
+      price: price, // Price is already in cents
       quantity: quantity,
       comments: instructions,
-      modifications: selectedModifications,
+      components: allSelectedComponents,
     };
 
     dispatch(addToCart(orderedItem));
@@ -91,19 +126,89 @@ export default function AccordionMenuOrder() {
     }, 3000);
   }
 
-  const handleModificationChange = (modification: ModificationData) => {
-    if (selectedModifications.includes(modification)) {
-      setPrice(price - modification.price / 100);
-      setSelectedModifications(
-        selectedModifications.filter((modId) => modId !== modification)
+  const handleComponentChange = (ruleId: number, component: RuleComponent) => {
+    setRuleSelections(prevSelections => {
+      const ruleIndex = prevSelections.findIndex(rule => rule.ruleId === ruleId);
+      if (ruleIndex === -1) return prevSelections;
+
+      const rule = prevSelections[ruleIndex];
+      const existingComponent = rule.selectedComponents.find(
+        (comp) => comp.component_id === component.component_id
       );
-    } else {
-      setPrice(price + modification.price / 100);
-      setSelectedModifications((prevSelectedMods) => [
-        ...prevSelectedMods,
-        modification,
-      ]);
+
+      let newSelectedComponents: ComponentSelection[];
+      let priceChange = 0;
+
+      if (existingComponent) {
+        // Remove component
+        newSelectedComponents = rule.selectedComponents.filter(
+          (comp) => comp.component_id !== component.component_id
+        );
+        priceChange = -(component.upcharge_price);
+      } else {
+        // Check if adding would exceed max selection
+        if (rule.selectedComponents.length >= rule.maxSelection) {
+          // If max is 1, replace the current selection
+          if (rule.maxSelection === 1) {
+            const removedComponent = rule.selectedComponents[0];
+            newSelectedComponents = [{
+              component_id: component.component_id,
+              component_name: component.component_name,
+              quantity: 1,
+              price: 0,
+              upcharge_price: component.upcharge_price,
+            }];
+            priceChange = component.upcharge_price - (removedComponent?.upcharge_price || 0);
+          } else {
+            // Don't add if max reached and max > 1
+            return prevSelections;
+          }
+        } else {
+          // Add component normally
+          newSelectedComponents = [
+            ...rule.selectedComponents,
+            {
+              component_id: component.component_id,
+              component_name: component.component_name,
+              quantity: 1,
+              price: 0,
+              upcharge_price: component.upcharge_price,
+            },
+          ];
+          priceChange = component.upcharge_price;
+        }
+      }
+
+      // Update price
+      setPrice(prev => prev + priceChange);
+
+      // Update the rule selection
+      const newSelections = [...prevSelections];
+      newSelections[ruleIndex] = {
+        ...rule,
+        selectedComponents: newSelectedComponents
+      };
+
+      return newSelections;
+    });
+  };
+
+  // Check if all rules are valid (meet min selection requirements)
+  const areAllRulesValid = () => {
+    return ruleSelections.every(rule => 
+      rule.selectedComponents.length >= rule.minSelection
+    );
+  };
+
+  // Get validation message for a rule
+  const getRuleValidationMessage = (rule: RuleSelection) => {
+    if (rule.selectedComponents.length < rule.minSelection) {
+      return `Please select at least ${rule.minSelection} option${rule.minSelection > 1 ? 's' : ''}`;
     }
+    if (rule.selectedComponents.length > rule.maxSelection) {
+      return `Please select no more than ${rule.maxSelection} option${rule.maxSelection > 1 ? 's' : ''}`;
+    }
+    return null;
   };
 
   return (
@@ -184,33 +289,67 @@ export default function AccordionMenuOrder() {
               </div>
             </div>
 
-            <div className="space-y-1 max-h-32 overflow-y-auto">
-              {menu.modifications
-                .filter((modification: ModificationData) => {
-                  const isForItem = modification.item_id === selectedItem?.item_id;
-                  const isForCategory =
-                    modification.modifications_per_category &&
-                    modification.modifications_per_category.some(
-                      (mod_per_cat) => mod_per_cat.category_id === selectedItem?.category_id
-                    );
-                  return isForItem || isForCategory;
-                })
-                .map((modification: ModificationData) => (
-                  <div
-                    key={modification.modification_id}
-                    className="flex space-x-2 cursor-pointer"
-                    onClick={() => handleModificationChange(modification)}
-                  >
-                    <input
-                      type="checkbox"
-                      checked={selectedModifications.includes(modification)}
-                    />
-                    <div className="text-gray-500">
-                      {modification.modification}
-                    </div>
-                    <div>${(modification.price / 100).toFixed(2)}</div>
+            <div className="space-y-4 max-h-64 overflow-y-auto">
+              {ruleSelections.map((ruleSelection) => (
+                <div key={ruleSelection.ruleId} className="space-y-2">
+                  {/* Rule Group Header */}
+                  <div className="text-sm font-semibold text-gray-700 border-b border-gray-200 pb-1">
+                    {ruleSelection.groupName}
+                    <span className="text-xs text-gray-500 ml-2">
+                      {ruleSelection.maxSelection === 1 
+                        ? `(Choose 1)` 
+                        : `(${ruleSelection.selectedComponents.length}/${ruleSelection.maxSelection})`
+                      }
+                    </span>
                   </div>
-                ))}
+                  
+                  {/* Validation Message */}
+                  {getRuleValidationMessage(ruleSelection) && (
+                    <div className="text-xs text-red-500">
+                      {getRuleValidationMessage(ruleSelection)}
+                    </div>
+                  )}
+
+                  {/* Components for this rule */}
+                  <div className="space-y-1">
+                    {(() => {
+                      const rule = selectedItem?.rules?.find(r => r.rule_id === ruleSelection.ruleId);
+                      console.log("Rendering components for rule:", ruleSelection.ruleId, "Found rule:", rule);
+                      console.log("Rule components:", rule?.components);
+                      
+                      if (!rule) {
+                        console.log("No rule found for ruleId:", ruleSelection.ruleId);
+                        return <div className="text-xs text-gray-500">No components available for this rule</div>;
+                      }
+                      
+                      if (!rule.components || rule.components.length === 0) {
+                        console.log("Rule has no components:", rule);
+                        return <div className="text-xs text-gray-500">No components available for this rule</div>;
+                      }
+                      
+                      return rule.components.map((component: RuleComponent) => (
+                        <div
+                          key={component.component_id}
+                          className="flex space-x-2 cursor-pointer"
+                          onClick={() => handleComponentChange(ruleSelection.ruleId, component)}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={ruleSelection.selectedComponents.some(
+                              (comp) => comp.component_id === component.component_id
+                            )}
+                            readOnly
+                          />
+                          <div className="text-gray-500">
+                            {component.component_name}
+                          </div>
+                          <div>${(component.upcharge_price / 100).toFixed(2)}</div>
+                        </div>
+                      ));
+                    })()}
+                  </div>
+                </div>
+              ))}
             </div>
 
             <NumberInput
@@ -236,10 +375,16 @@ export default function AccordionMenuOrder() {
           </div>
           <div className="flex gap-4 w-full">
             <div
-              className="btn btn-danger w-full"
-              onClick={() => handleAddToCart(selectedItem as MenuItemData)}
+              className={`btn w-full ${areAllRulesValid() ? 'btn-danger' : 'btn-secondary'}`}
+              onClick={() => {
+                if (areAllRulesValid()) {
+                  handleAddToCart(selectedItem as MenuItemData);
+                }
+              }}
             >
-              <div className="uppercase">Add</div>
+              <div className="uppercase">
+                {areAllRulesValid() ? 'Add' : 'Complete Selection'}
+              </div>
             </div>
 
             <div

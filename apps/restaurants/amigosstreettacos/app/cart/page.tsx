@@ -46,36 +46,43 @@ export default function Cart() {
 
   const savings = useMemo(() => {
     if (!selectedPromotion) return 0;
-    let discount = 0;
     if (selectedPromotion.promotion_type_id === 1) {
-      //percentage
-      discount = subtotal * (selectedPromotion.discount_value / 100);
-    } else if (selectedPromotion.promotion_type_id === 2) {
-      //fixed
-      discount = selectedPromotion.discount_value;
+      // percentage
+      return subtotal * (selectedPromotion.discount_value / 100);
+    } else {
+      // fixed
+      return selectedPromotion.discount_value / 100;
     }
-
-    return Math.min(discount, subtotal);
-  }, [selectedPromotion, subtotal]);
+  }, [subtotal, selectedPromotion]);
 
   const tax = useMemo(() => {
-    return (subtotal - savings) * 0.06;
-  }, [subtotal, savings]);
+    return subtotal * 0.08; // 8% tax
+  }, [subtotal]);
 
   const total = useMemo(() => {
     return subtotal - savings + tax;
   }, [subtotal, savings, tax]);
 
-  async function onApplyPromotion() {
-    if (selectedPromotion) {
-      return;
+  const onApplyPromotion = async (promoCode: string) => {
+    try {
+      const { valid, promotion, message } = await validatePromoCode(
+        promoCode,
+        1,
+        locationState.selectedLocation || undefined,
+        cart.map((item) => item.item_id)
+      );
+
+      if (valid && promotion) {
+        dispatch(setSelectedPromotion(promotion));
+        alert("Promo code applied successfully!");
+      } else {
+        alert(message || "Invalid promo code.");
+      }
+    } catch (error) {
+      console.error("Error applying promo code:", error);
+      alert("Error applying promo code.");
     }
-    const result = await validatePromoCode(promocode, 1);
-    console.log("result", result);
-    if (result.valid) {
-      dispatch(setSelectedPromotion(result.promotion));
-    }
-  }
+  };
 
   return (
     <div className="p-4">
@@ -92,7 +99,7 @@ export default function Cart() {
             price={(item.price).toFixed(2)}
             quantity={item.quantity}
             comments={item.comments}
-            modifications={item.modifications}
+            components={item.components}
           />
         ))
       )}

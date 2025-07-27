@@ -35,10 +35,45 @@ export interface OrderedItemData {
   item_id: number;
   price: number;
   quantity: number;
-  modifications: ModificationData[];
+  components: ComponentSelection[];
   comments: string;
 }
 
+// New component-based system interfaces
+export interface ComponentSelection {
+  component_id: number;
+  component_name: string;
+  quantity: number;
+  price: number; // Price in cents
+  upcharge_price?: number; // Additional price in cents
+}
+
+export interface Rule {
+  rule_id: number;
+  group_name: string; // "Choose your flavor", "Select Two Sides"
+  min_selection: number;
+  max_selection: number;
+  included_quantity: number; // How many are free with base price
+  item_id?: number; // Optional: specific item this rule applies to
+  category_id?: number; // Optional: specific category this rule applies to
+  components: RuleComponent[];
+}
+
+export interface RuleComponent {
+  component_id: number;
+  component_name: string;
+  upcharge_price: number; // Price in cents
+}
+
+export interface Component {
+  component_id: number;
+  name: string;
+  price_per_serving: number; // Price in cents
+  serving_weight?: number;
+  component_type_id?: number;
+}
+
+// Legacy modification interface for backward compatibility (will be removed)
 export interface ModificationData {
   modification_id: number;
   modification: string;
@@ -55,6 +90,7 @@ export interface MenuItemData {
   price: number;
   status_id: number;
   category_id: number; // get this from corresponding base item that references the category_id FK
+  rules?: Rule[]; // New: rules for this item
 }
 
 export interface CategoryData {

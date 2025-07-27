@@ -1,17 +1,17 @@
+import { createSlice, PayloadAction } from "@reduxjs/toolkit";
 import {
   CategoryData,
-  LocationHoursData,
   MenuItemData,
-  ModificationData,
-  PromotionData,
-} from "@/app/interfaces";
-import { createSlice } from "@reduxjs/toolkit";
-import type { PayloadAction } from "@reduxjs/toolkit";
+  Component,
+  Rule,
+  LocationHoursData,
+} from "../app/interfaces";
 
 export interface MenuState {
   menuItems: MenuItemData[];
   categories: CategoryData[];
-  modifications: ModificationData[];
+  components: Component[];
+  rules: Rule[];
   popularItems: MenuItemData[];
   hours: LocationHoursData;
 }
@@ -21,7 +21,8 @@ export const menuSlice = createSlice({
   initialState: {
     menuItems: [],
     categories: [],
-    modifications: [],
+    components: [],
+    rules: [],
     popularItems: [],
     hours: {
       monday_open: "",
@@ -60,11 +61,17 @@ export const menuSlice = createSlice({
     ) => {
       state.categories = payload;
     },
-    setModifications: (
+    setComponents: (
       state: MenuState,
-      { payload }: PayloadAction<ModificationData[]>
+      { payload }: PayloadAction<Component[]>
     ) => {
-      state.modifications = payload;
+      state.components = payload;
+    },
+    setRules: (
+      state: MenuState,
+      { payload }: PayloadAction<Rule[]>
+    ) => {
+      state.rules = payload;
     },
     setHours: (
       state: MenuState,
@@ -75,7 +82,13 @@ export const menuSlice = createSlice({
   },
 });
 
-export const { setMenuItems, setCategories, setModifications, setHours, setPopularItems } =
-  menuSlice.actions;
+export const {
+  setPopularItems,
+  setMenuItems,
+  setCategories,
+  setComponents,
+  setRules,
+  setHours,
+} = menuSlice.actions;
 
 export default menuSlice.reducer;

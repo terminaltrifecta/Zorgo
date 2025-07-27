@@ -2,7 +2,8 @@ import {
   setCategories,
   setHours,
   setMenuItems,
-  setModifications,
+  setComponents,
+  setRules,
   setPopularItems,
 } from "@/slices/menuSlice";
 import { supabase } from "../supabase";
@@ -12,10 +13,12 @@ import {
   LocationData,
   LocationHoursData,
   MenuItemData,
-  ModificationData,
+  ComponentSelection,
   OrderedItemData,
   PopularityItem,
   PromotionData,
+  Rule,
+  Component,
 } from "../interfaces";
 import { formatInTimeZone } from "date-fns-tz";
 import { useSelector, useDispatch } from "react-redux";
@@ -38,7 +41,7 @@ export async function initializeMenu(dispatch: Dispatch) {
     throw new Error("Failed to fetch menu categories");
   }
 
-  // Fetches menu items
+  // Fetches menu items with rules
   try {
     const { data, error } = await supabase
       .from("base_items")
@@ -56,8 +59,8 @@ export async function initializeMenu(dispatch: Dispatch) {
           item_id: item.item_id,
           name: baseItem.name,
           price: item.price,
-          status_id: item.status_id
-        
+          status_id: item.status_id,
+          rules: [] // Will be populated below
         }))
       );
       dispatch(setMenuItems(menuItems));
@@ -67,8 +70,120 @@ export async function initializeMenu(dispatch: Dispatch) {
     throw new Error("Failed to fetch menu items");
   }
 
+  // Fetches rules for all items
+  try {
+    const { data: rulesData, error: rulesError } = await supabase
+      .from("item_rules")
+      .select(`
+        rule_id,
+        category_id,
+        item_id,
+        group_name,
+        min_selection,
+        max_selection,
+        included_quantity,
+        rule_components (
+          component_id,
+          upcharge_price,
+          components (
+            id,
+            name
+          )
+        ),
+        categories!inner (
+          category_id,
+          franchise_id
+        )
+      `)
+      .eq("categories.franchise_id", process.env.NEXT_PUBLIC_FRANCHISE_ID!);
 
+    if (rulesError) {
+      console.error("Failed to fetch rules:", rulesError);
+    } else {
+      console.log("Rules data fetched:", rulesData);
+      
+      // Transform rules data
+      const rules: Rule[] = rulesData?.map((rule: any) => ({
+        rule_id: rule.rule_id,
+        group_name: rule.group_name,
+        min_selection: rule.min_selection,
+        max_selection: rule.max_selection,
+        included_quantity: rule.included_quantity,
+        item_id: rule.item_id,
+        category_id: rule.category_id,
+        components: rule.rule_components?.map((rc: any) => ({
+          component_id: rc.component_id,
+          component_name: rc.components?.name || "",
+          upcharge_price: rc.upcharge_price || 0,
+        })) || [],
+      })) || [];
 
+      console.log("Transformed rules:", rules);
+      dispatch(setRules(rules));
+
+      // Update menu items with rules - fetch menu items again and update them
+      const { data: menuItemsData } = await supabase
+        .from("base_items")
+        .select("base_item_id, name, category_id, items!inner(item_id, price, status_id)")
+        .eq("franchise_id", process.env.NEXT_PUBLIC_FRANCHISE_ID!);
+
+      if (menuItemsData) {
+        const updatedMenuItems = menuItemsData.flatMap(baseItem => 
+          baseItem.items.map(item => {
+            // Find rules that apply to this item based on category_id
+            // Rules can be associated with either a specific item_id or a category_id
+            const itemRules = rules.filter(rule => 
+              (rule.item_id && rule.item_id === item.item_id) || 
+              (rule.category_id && rule.category_id === baseItem.category_id)
+            );
+            
+            console.log(`Item ${item.item_id} (${baseItem.name}) in category ${baseItem.category_id} has ${itemRules.length} rules`);
+            
+            return {
+              category_id: baseItem.category_id,
+              base_item_id: baseItem.base_item_id,
+              item_id: item.item_id,
+              name: baseItem.name,
+              price: item.price,
+              status_id: item.status_id,
+              rules: itemRules
+            };
+          })
+        );
+        console.log("Updated menu items with rules:", updatedMenuItems);
+        dispatch(setMenuItems(updatedMenuItems));
+      }
+    }
+  } catch (err) {
+    console.error("Failed to fetch rules:", err);
+  }
+
+  // Fetches components
+  try {
+    const { data: componentsData, error: componentsError } = await supabase
+      .from("components")
+      .select("*")
+      .eq("franchise_id", process.env.NEXT_PUBLIC_FRANCHISE_ID!);
+
+    if (componentsError) {
+      console.error("Failed to fetch components:", componentsError);
+    } else {
+      console.log("Components data fetched:", componentsData);
+      
+      const components: Component[] = componentsData?.map((comp: any) => ({
+        component_id: comp.id,
+        name: comp.name,
+        price_per_serving: comp.price_per_serving || 0,
+        serving_weight: comp.serving_weight,
+        component_type_id: comp.component_type_id,
+      })) || [];
+
+      console.log("Transformed components:", components);
+      dispatch(setComponents(components));
+    }
+  } catch (err) {
+    console.error("Failed to fetch components:", err);
+  }
 
   // Fetches locations
   try {
@@ -184,58 +299,23 @@ export async function calculateCartPrice(
       itemsData.map((item: any) => [item.item_id, item.price])
     );
 
-    // 2. Fetch modification prices
-    let modificationPriceMap = new Map<number, number>();
-    const modificationIds = cart
-      .flatMap((item) => item.modifications || [])
-      .map((mod) => mod.modification_id);
-
-    if (modificationIds.length > 0) {
-      const { data: modificationsData, error: modificationsError } =
-        await supabase
-          .from("modifications")
-          .select("modification_id, price")
-          .in("modification_id", modificationIds);
-
-      if (modificationsError) {
-        throw new Error(
-          `Supabase error fetching modification prices: ${modificationsError.message}`
-        );
-      }
-      if (!modificationsData || modificationsData.length === 0) {
-        throw new Error(
-          "No modifications found for the given modification IDs"
-        );
-      }
-
-      // Create a lookup for modification prices (assumed to already be in cents)
-      modificationPriceMap = new Map(
-        modificationsData.map((mod: any) => [mod.modification_id, mod.price])
-      );
-    }
-
-    // 3. Calculate the base amount (subtotal) in cents
+    // 2. Calculate the base amount (subtotal) in cents
     for (const item of cart) {
       const price = itemPriceMap.get(item.item_id);
       if (price === undefined) {
         throw new Error(`Price not found for item ID: ${item.item_id}`);
       }
       // Convert dollars to cents and multiply by quantity
-      amount += item.quantity * price * 100;
+      amount += item.quantity * price;
 
-      // Add the modifications (assumed to be in cents)
-      for (const mod of item.modifications) {
-        const modPrice = modificationPriceMap.get(mod.modification_id);
-        if (modPrice === undefined) {
-          throw new Error(
-            `Price not found for modification ID: ${mod.modification_id}`
-          );
-        }
-        amount += modPrice * item.quantity;
+      // Add the components (upcharge_price is in cents)
+      for (const component of item.components) {
+        const componentPrice = component.upcharge_price || 0;
+        amount += component.quantity * componentPrice;
       }
     }
 
-    // 4. Apply promotion if promoCode is provided
+    // 3. Apply promotion if promoCode is provided
     let discount = 0;
     if (promoCode) {
       // Fetch the promotion record from the promotions table
@@ -258,7 +338,7 @@ export async function calculateCartPrice(
       }
     }
 
-    // 5. Compute the final amount (ensure it never drops below zero)
+    // 4. Compute the final amount (ensure it never drops below zero)
     const finalAmount = Math.max(amount - discount, 0);
     return finalAmount;
   } catch (err: any) {
