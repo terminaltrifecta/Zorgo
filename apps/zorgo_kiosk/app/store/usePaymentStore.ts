@@ -149,7 +149,7 @@ const createStructuredError = (
   };
 };
 
-// Helper function to check payment permissions
+// Helper function to check payment permissions - ALWAYS REQUIRED
 const checkPaymentPermissionsGuard = async (): Promise<boolean> => {
   try {
     const canProceed = await useAppStore.getState().checkPaymentPermissionsStatus();
@@ -160,6 +160,16 @@ const checkPaymentPermissionsGuard = async (): Promise<boolean> => {
     return true;
   } catch (error: any) {
     console.error("[PAYMENT] Permission check failed:", error);
+    usePaymentStore.setState({
+      initializationStage: "error",
+      connectionStage: "error", 
+      connectionError: error.message || "Failed to check permissions",
+      lastError: {
+        type: "permission",
+        message: error.message || "Failed to check payment permissions",
+        retryable: true
+      }
+    });
     return false;
   }
 };
@@ -189,6 +199,14 @@ export const usePaymentStore = create<PaymentState>()(
             "[PAYMENT] Stripe Terminal already initialized or initializing"
           );
           return;
+        }
+
+        // MANDATORY PERMISSION CHECK - DO NOT PROCEED WITHOUT PERMISSIONS
+        console.log("[PAYMENT] Checking permissions before terminal initialization...");
+        const hasPermissions = await checkPaymentPermissionsGuard();
+        if (!hasPermissions) {
+          console.log("[PAYMENT] BLOCKING terminal initialization - permissions denied");
+          throw new Error("Location permission is required to initialize payment terminal");
         }
 
         set({ initializationStage: "initializing", connectionError: null });
@@ -307,6 +325,15 @@ export const usePaymentStore = create<PaymentState>()(
         if (!stripeTerminalHook) {
           throw new Error("Stripe Terminal hook not available");
         }
+
+        // MANDATORY PERMISSION CHECK - ALWAYS REQUIRED (even for simulated mode on real devices)
+        console.log("[PAYMENT] MANDATORY permission check before reader connection...");
+        const hasPermissions = await checkPaymentPermissionsGuard();
+        if (!hasPermissions) {
+          console.log("[PAYMENT] BLOCKING reader connection - permissions denied");
+          throw new Error("Location permission is required to connect to Bluetooth payment readers");
+        }
+        console.log("[PAYMENT] Permissions verified, proceeding with connection");
 
         const targetReader = reader || discoveredReaders[0];
         if (!targetReader) {

@@ -101,15 +101,25 @@ function PaymentScreen() {
     },
   });
 
-  // Single initialization effect - prevents race conditions
+  // Permission-first initialization - BLOCKS until permissions granted
   useEffect(() => {
     const initializePayment = async () => {
       try {
         // First initialize the hook reference
         initializeStripeTerminalHook(terminal);
         
-        // Then initialize the terminal (this will trigger auto-discovery)
+        // MANDATORY PERMISSION CHECK - ALWAYS REQUIRED (even for simulated mode)
         if (initializationStage === 'idle') {
+          console.log('[PAYMENT UI] MANDATORY permission check before any initialization...');
+          const hasPermissions = await checkPaymentPermissionsStatus();
+          
+          if (!hasPermissions) {
+            console.log('[PAYMENT UI] Permissions not granted - BLOCKING all initialization');
+            // Do not proceed - let the UI show permission request
+            return;
+          }
+          
+          console.log('[PAYMENT UI] Permissions verified - proceeding with initialization');
           await initializeStripeTerminal();
         }
       } catch (error: any) {
@@ -119,7 +129,7 @@ function PaymentScreen() {
     };
 
     initializePayment();
-  }, [terminal, initializeStripeTerminalHook, initializeStripeTerminal, initializationStage]);
+  }, [terminal, initializeStripeTerminalHook, initializeStripeTerminal, initializationStage, checkPaymentPermissionsStatus]);
 
   // Discover readers when terminal becomes ready
   useEffect(() => {
@@ -225,17 +235,26 @@ function PaymentScreen() {
       
       // Check permissions first if not in simulation mode
       if (!isSimulated) {
+        console.log("[PAYMENT UI] Checking permissions before retry...");
         const hasPermissions = await checkPaymentPermissionsStatus();
         if (!hasPermissions) {
           console.log("[PAYMENT UI] Permissions not granted, requesting...");
-          await handlePermissionRequest();
-          return;
+          const granted = await requestPaymentPermissionsIfNeeded();
+          if (!granted) {
+            setError("Location permission is required to connect to payment readers. Please grant permission to continue.");
+            return;
+          }
         }
+        console.log("[PAYMENT UI] Permissions verified, proceeding with retry...");
       }
       
       // Reinitialize the terminal
       if (initializationStage !== 'ready') {
+        console.log("[PAYMENT UI] Reinitializing Stripe Terminal...");
         await initializeStripeTerminal();
+      } else if (connectionStage === 'error' || connectionStage === 'idle') {
+        console.log("[PAYMENT UI] Attempting to discover readers...");
+        await usePaymentStore.getState().discoverReaders();
       }
     } catch (error: any) {
       console.error("[PAYMENT UI] Retry failed:", error);
@@ -354,29 +373,35 @@ function PaymentScreen() {
           </View>
         )}
 
-        {/* Permission Required */}
-        {!permissionChecking && permissions.location !== 'granted' && !isSimulated && connectionStage === 'error' && (
+        {/* Permission Required - BLOCKS ALL OPERATIONS */}
+        {!permissionChecking && permissions.location !== 'granted' && (
           <View className="items-center">
             <Ionicons name="location" size={128} color="#f59e0b" />
             <Text className="text-2xl mt-4 text-gray-700 font-semibold">
               Location Permission Required
             </Text>
             <Text className="text-gray-500 mt-1 text-center px-4">
-              {permissionError || "Location access is needed to discover Bluetooth payment readers"}
+              {permissionError || "Location access is needed to discover Bluetooth payment readers for secure payments"}
+            </Text>
+            <Text className="text-gray-400 mt-2 text-center px-4 text-sm">
+              This permission is required by iOS/Android to scan for nearby Bluetooth devices
+            </Text>
+            <Text className="text-red-500 mt-2 text-center px-4 text-sm font-semibold">
+              Payment system is blocked until permission is granted
             </Text>
             <TouchableOpacity
               onPress={handlePermissionRequest}
               className="bg-purple-600 px-8 py-4 rounded-lg mt-6"
             >
               <Text className="text-white text-xl font-bold">
-                Grant Permission
+                Grant Location Permission
               </Text>
             </TouchableOpacity>
           </View>
         )}
 
         {/* Initializing */}
-        {initializationStage === "initializing" && !permissionChecking && (
+        {initializationStage === "initializing" && !permissionChecking && permissions.location === 'granted' && (
           <View className="items-center">
             <ActivityIndicator size="large" color="#7c3aed" />
             <Text className="text-2xl mt-4 text-gray-700">
@@ -390,7 +415,7 @@ function PaymentScreen() {
 
         {/* Discovering/Connecting */}
         {(connectionStage === "discovering" ||
-          connectionStage === "connecting") && (
+          connectionStage === "connecting") && permissions.location === 'granted' && (
           <View className="items-center">
             <ActivityIndicator size="large" color="#7c3aed" />
             <Text className="text-2xl mt-4 text-gray-700">
