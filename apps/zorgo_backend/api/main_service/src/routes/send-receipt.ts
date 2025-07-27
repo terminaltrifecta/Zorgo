@@ -1,13 +1,7 @@
 import express from 'express';
-import { createClient } from '@supabase/supabase-js';
+import { supabase } from '../../lib/clients';
 
 const router = express.Router();
-
-// Supabase client
-const supabase = createClient(
-  process.env.SUPABASE_URL!,
-  process.env.SUPABASE_KEY!
-);
 
 // Health check for this specific route
 router.get('/health', (req, res) => {
