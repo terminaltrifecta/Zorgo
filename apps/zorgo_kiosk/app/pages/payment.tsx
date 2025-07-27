@@ -49,8 +49,10 @@ function PaymentScreen() {
     connectionStage,
     paymentStatus,
     connectedReader,
+    discoveredReaders,
     initializeStripeTerminalHook,
     initializeStripeTerminal,
+    connectToReader,
     createAndProcessPayment,
     simulatePaymentSuccess,
     simulatePaymentFailure,
@@ -63,59 +65,36 @@ function PaymentScreen() {
 
   const orderTotal = getFinalTotal();
 
-  // Initialize the Stripe Terminal hook with callbacks
+  // Initialize the Stripe Terminal hook with simplified callbacks
   const terminal = useStripeTerminal({
     onUpdateDiscoveredReaders: (readers: Reader.Type[]) => {
       console.log(`[PAYMENT] Discovered ${readers.length} readers`);
       usePaymentStore.setState({ discoveredReaders: readers });
-
-      // Auto-connect to first available reader
-      if (readers.length > 0 && !usePaymentStore.getState().connectedReader) {
-        usePaymentStore
-          .getState()
-          .connectToReader(readers[0])
-          .catch(console.error);
-      }
     },
     onDidChangeConnectionStatus: (status: Reader.ConnectionStatus) => {
       console.log("[PAYMENT] Connection status changed:", status);
 
       if (status === "notConnected") {
-        usePaymentStore.getState().stopConnectionHealthMonitoring();
         usePaymentStore.setState({
           connectedReader: null,
           connectionStage: "idle",
         });
-
-        // Attempt automatic reconnection if we had a connected reader
-        const currentState = usePaymentStore.getState();
-        if (
-          currentState.reconnectAttempts < currentState.maxReconnectAttempts
-        ) {
-          console.log("[PAYMENT] Connection lost, attempting reconnection...");
-          setTimeout(() => {
-            usePaymentStore.getState().attemptReconnection();
-          }, 2000); // Wait 2 seconds before reconnecting
-        }
       }
     },
   });
 
-  // Permission-first initialization - BLOCKS until permissions granted
+  // Single initialization effect
   useEffect(() => {
     const initializePayment = async () => {
       try {
-        // First initialize the hook reference
         initializeStripeTerminalHook(terminal);
         
-        // MANDATORY PERMISSION CHECK - ALWAYS REQUIRED (even for simulated mode)
         if (initializationStage === 'idle') {
-          console.log('[PAYMENT UI] MANDATORY permission check before any initialization...');
+          console.log('[PAYMENT UI] Checking permissions before initialization...');
           const hasPermissions = await checkPaymentPermissionsStatus();
           
           if (!hasPermissions) {
-            console.log('[PAYMENT UI] Permissions not granted - BLOCKING all initialization');
-            // Do not proceed - let the UI show permission request
+            console.log('[PAYMENT UI] Permissions not granted - waiting for user to grant');
             return;
           }
           
@@ -131,7 +110,7 @@ function PaymentScreen() {
     initializePayment();
   }, [terminal, initializeStripeTerminalHook, initializeStripeTerminal, initializationStage, checkPaymentPermissionsStatus]);
 
-  // Discover readers when terminal becomes ready
+  // Auto-discover readers when terminal becomes ready (but don't auto-connect)
   useEffect(() => {
     if (initializationStage === 'ready' && connectionStage === 'idle') {
       const startDiscovery = async () => {
@@ -223,6 +202,16 @@ function PaymentScreen() {
       }
     } catch (error: any) {
       console.error("[PAYMENT UI] Permission request failed:", error);
+      setError(error.message);
+    }
+  };
+
+  const handleConnectToReader = async (reader?: Reader.Type) => {
+    try {
+      setError(null);
+      await connectToReader(reader);
+    } catch (error: any) {
+      console.error("[PAYMENT UI] Connection failed:", error);
       setError(error.message);
     }
   };
@@ -441,6 +430,29 @@ function PaymentScreen() {
             <Text className="text-gray-500 mt-1">
               Setting up payment with backend
             </Text>
+          </View>
+        )}
+
+        {/* Readers Discovered - Manual Connection */}
+        {connectionStage === "idle" && discoveredReaders.length > 0 && !connectedReader && (
+          <View className="items-center">
+            <Ionicons name="radio" size={128} color="#7c3aed" />
+            <Text className="text-2xl mt-4 text-gray-700 font-semibold">
+              Readers Found
+            </Text>
+            <Text className="text-gray-500 mt-1 mb-4">Select a reader to connect</Text>
+            {discoveredReaders.map((reader, index) => (
+              <TouchableOpacity
+                key={reader.serialNumber || index}
+                onPress={() => handleConnectToReader(reader)}
+                className="bg-purple-600 px-6 py-3 rounded-lg mt-2 min-w-[200px]"
+              >
+                <Text className="text-white text-lg font-bold text-center">
+                  {reader.label || reader.serialNumber || `Reader ${index + 1}`}
+                  {reader.simulated && " (Simulated)"}
+                </Text>
+              </TouchableOpacity>
+            ))}
           </View>
         )}
 

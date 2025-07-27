@@ -703,22 +703,13 @@ export const useAppStore = create<AppState>()(
           const { permissionChecking } = get();
 
           if (permissionChecking) {
-            console.log("[APP STORE] Permission request already in progress");
             return false;
           }
 
           set({ permissionChecking: true, permissionError: null });
 
           try {
-            console.log("[APP STORE] Requesting payment permissions...");
             const result = await requestPaymentPermissions();
-
-            const success = result.canProceed;
-            const errorMessage = success 
-              ? null 
-              : result.location.status === 'blocked'
-                ? "Location permission is permanently denied. Please enable it in Settings to use payment features."
-                : result.location.message || "Location permission is required for payment functionality";
 
             set((state) => ({
               permissions: {
@@ -726,25 +717,21 @@ export const useAppStore = create<AppState>()(
                 location: result.location.status,
               },
               permissionChecking: false,
-              permissionError: errorMessage,
+              permissionError: result.canProceed
+                ? null
+                : result.location.message || null,
             }));
 
-            if (success) {
-              console.log("[APP STORE] Payment permissions granted successfully");
-            } else {
-              console.log("[APP STORE] Payment permissions denied:", errorMessage);
-            }
-
-            return success;
+            return result.canProceed;
           } catch (error: any) {
             console.error(
               "[APP STORE] Payment permission request failed:",
               error
             );
-            const errorMessage = error.message || "Failed to request payment permissions";
             set({
               permissionChecking: false,
-              permissionError: errorMessage,
+              permissionError:
+                error.message || "Failed to request payment permissions",
             });
             return false;
           }

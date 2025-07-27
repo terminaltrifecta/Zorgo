@@ -13,8 +13,10 @@ import type {
 } from "@stripe/stripe-terminal-react-native";
 
 // Environment constants
-const CONNECTION_TOKEN_URL = "http://localhost:4000/connection-token";
-const PAYMENT_INTENT_URL = "http://localhost:4000/create-payment-intent";
+const BASE_URL = "https://railway.zorgotech.com";
+
+const CONNECTION_TOKEN_URL = `${BASE_URL}/connection-token`;
+const PAYMENT_INTENT_URL = `${BASE_URL}/create-payment-intent`;
 
 interface PaymentState {
   // Core settings
@@ -52,11 +54,6 @@ interface PaymentState {
     retryable: boolean;
   } | null;
 
-  // Connection health monitoring
-  connectionHealthTimer: NodeJS.Timeout | null;
-  lastConnectionCheck: number | null;
-  reconnectAttempts: number;
-  maxReconnectAttempts: number;
 
   // Actions
   initializeStripeTerminalHook: (
@@ -71,10 +68,6 @@ interface PaymentState {
   clearPaymentState: () => void;
   clearErrors: () => void;
 
-  // Connection health methods
-  startConnectionHealthMonitoring: () => void;
-  stopConnectionHealthMonitoring: () => void;
-  attemptReconnection: () => Promise<void>;
 
   // Helpers
   isReaderConnected: () => boolean;
@@ -94,11 +87,6 @@ const initialState = {
   lastTransactionId: null,
   lastError: null,
 
-  // Connection health monitoring
-  connectionHealthTimer: null,
-  lastConnectionCheck: null,
-  reconnectAttempts: 0,
-  maxReconnectAttempts: 3,
 };
 
 // Global reference to Stripe Terminal hook for use in store
@@ -149,30 +137,6 @@ const createStructuredError = (
   };
 };
 
-// Helper function to check payment permissions - ALWAYS REQUIRED
-const checkPaymentPermissionsGuard = async (): Promise<boolean> => {
-  try {
-    const canProceed = await useAppStore.getState().checkPaymentPermissionsStatus();
-    if (!canProceed) {
-      console.log("[PAYMENT] Location permission not granted, requesting...");
-      return await useAppStore.getState().requestPaymentPermissionsIfNeeded();
-    }
-    return true;
-  } catch (error: any) {
-    console.error("[PAYMENT] Permission check failed:", error);
-    usePaymentStore.setState({
-      initializationStage: "error",
-      connectionStage: "error", 
-      connectionError: error.message || "Failed to check permissions",
-      lastError: {
-        type: "permission",
-        message: error.message || "Failed to check payment permissions",
-        retryable: true
-      }
-    });
-    return false;
-  }
-};
 
 export const usePaymentStore = create<PaymentState>()(
   devtools(
@@ -201,14 +165,6 @@ export const usePaymentStore = create<PaymentState>()(
           return;
         }
 
-        // MANDATORY PERMISSION CHECK - DO NOT PROCEED WITHOUT PERMISSIONS
-        console.log("[PAYMENT] Checking permissions before terminal initialization...");
-        const hasPermissions = await checkPaymentPermissionsGuard();
-        if (!hasPermissions) {
-          console.log("[PAYMENT] BLOCKING terminal initialization - permissions denied");
-          throw new Error("Location permission is required to initialize payment terminal");
-        }
-
         set({ initializationStage: "initializing", connectionError: null });
 
         try {
@@ -229,9 +185,6 @@ export const usePaymentStore = create<PaymentState>()(
           set({ initializationStage: "ready" });
           console.log(
             "[PAYMENT] Stripe Terminal initialized successfully - ready for operations"
-          );
-          console.log(
-            "[PAYMENT] Call discoverReaders() to start looking for payment readers"
           );
         } catch (error: any) {
           console.error("[PAYMENT] Terminal initialization failed:", error);
@@ -259,25 +212,6 @@ export const usePaymentStore = create<PaymentState>()(
 
         if (!stripeTerminalHook) {
           throw new Error("Stripe Terminal hook not available");
-        }
-
-        // Check permissions before discovering readers (only for real mode)
-        if (!isSimulated) {
-          console.log("[PAYMENT] Checking permissions before reader discovery...");
-          const hasPermissions = await checkPaymentPermissionsGuard();
-          if (!hasPermissions) {
-            const permissionError = createStructuredError(
-              "permission",
-              "Location permission is required to discover Bluetooth payment readers",
-            );
-            set({
-              connectionStage: "error",
-              connectionError: "Location permission required for Bluetooth scanning",
-              lastError: permissionError,
-            });
-            throw new Error("Location permission required for Bluetooth scanning");
-          }
-          console.log("[PAYMENT] Permissions granted, proceeding with discovery");
         }
 
         set({ connectionStage: "discovering", connectionError: null });
@@ -326,15 +260,6 @@ export const usePaymentStore = create<PaymentState>()(
           throw new Error("Stripe Terminal hook not available");
         }
 
-        // MANDATORY PERMISSION CHECK - ALWAYS REQUIRED (even for simulated mode on real devices)
-        console.log("[PAYMENT] MANDATORY permission check before reader connection...");
-        const hasPermissions = await checkPaymentPermissionsGuard();
-        if (!hasPermissions) {
-          console.log("[PAYMENT] BLOCKING reader connection - permissions denied");
-          throw new Error("Location permission is required to connect to Bluetooth payment readers");
-        }
-        console.log("[PAYMENT] Permissions verified, proceeding with connection");
-
         const targetReader = reader || discoveredReaders[0];
         if (!targetReader) {
           throw new Error("No reader available to connect to");
@@ -349,9 +274,9 @@ export const usePaymentStore = create<PaymentState>()(
 
           const connectParams: ConnectBluetoothReaderParams = {
             reader: targetReader,
-            locationId: "1", // Should come from app store
-            // Don't use autoReconnect for simulated readers as it may cause crashes
-            autoReconnectOnUnexpectedDisconnect: !targetReader.simulated,
+            locationId: "1",
+            // Disable autoReconnect for simulated readers to prevent conflicts
+            autoReconnectOnUnexpectedDisconnect: false,
           };
 
           const result = await stripeTerminalHook.connectReader(
@@ -367,17 +292,11 @@ export const usePaymentStore = create<PaymentState>()(
             connectedReader: result.reader,
             connectionStage: "connected",
             connectionError: null,
-            reconnectAttempts: 0, // Reset reconnection attempts on successful connection
           });
 
           console.log(
             `[PAYMENT] Successfully connected to ${targetReader.simulated ? "simulated" : "real"} reader`
           );
-
-          // Only start health monitoring for real readers
-          if (!targetReader.simulated) {
-            get().startConnectionHealthMonitoring();
-          }
         } catch (error: any) {
           console.error("[PAYMENT] Reader connection failed:", error);
           set({
@@ -626,82 +545,6 @@ export const usePaymentStore = create<PaymentState>()(
         console.log("[PAYMENT] Errors cleared");
       },
 
-      // Connection health monitoring methods
-      startConnectionHealthMonitoring: () => {
-        const { connectionHealthTimer } = get();
-
-        // Clear existing timer
-        if (connectionHealthTimer) {
-          clearInterval(connectionHealthTimer);
-        }
-
-        // Start health check every 30 seconds
-        const timer = setInterval(async () => {
-          const { connectedReader, connectionStage } = get();
-
-          if (connectedReader && connectionStage === "connected") {
-            try {
-              // Simple health check - just verify we can access the terminal
-              if (stripeTerminalHook) {
-                set({ lastConnectionCheck: Date.now() });
-                console.log("[PAYMENT] Connection health check passed");
-              }
-            } catch (error: any) {
-              console.error("[PAYMENT] Connection health check failed:", error);
-              get().attemptReconnection();
-            }
-          }
-        }, 30000);
-
-        set({ connectionHealthTimer: timer });
-        console.log("[PAYMENT] Connection health monitoring started");
-      },
-
-      stopConnectionHealthMonitoring: () => {
-        const { connectionHealthTimer } = get();
-        if (connectionHealthTimer) {
-          clearInterval(connectionHealthTimer);
-          set({ connectionHealthTimer: null });
-          console.log("[PAYMENT] Connection health monitoring stopped");
-        }
-      },
-
-      attemptReconnection: async () => {
-        const { reconnectAttempts, maxReconnectAttempts, discoveredReaders } =
-          get();
-
-        if (reconnectAttempts >= maxReconnectAttempts) {
-          console.log("[PAYMENT] Max reconnection attempts reached");
-          set({
-            connectionStage: "error",
-            connectionError:
-              "Connection lost and max reconnection attempts reached",
-          });
-          return;
-        }
-
-        set({ reconnectAttempts: reconnectAttempts + 1 });
-        console.log(
-          `[PAYMENT] Attempting reconnection ${reconnectAttempts + 1}/${maxReconnectAttempts}`
-        );
-
-        try {
-          // Try to reconnect to the last known reader
-          if (discoveredReaders.length > 0) {
-            await get().connectToReader(discoveredReaders[0]);
-          } else {
-            // Rediscover readers if none available
-            await get().discoverReaders();
-          }
-        } catch (error: any) {
-          console.error("[PAYMENT] Reconnection attempt failed:", error);
-
-          // Wait before next attempt
-          setTimeout(() => {
-            get().attemptReconnection();
-          }, 5000);
-        }
-      },
 
       // Helper functions
       isReaderConnected: () => {
