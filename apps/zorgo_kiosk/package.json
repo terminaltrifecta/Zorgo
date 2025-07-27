@@ -1,7 +1,7 @@
 {
   "name": "zorgo_kiosk",
   "version": "1.0.0",
-  "main": "expo-router/entry",
+"main": "expo-router/entry",
   "scripts": {
     "start": "expo start",
     "start-ios-dev": "expo start --dev-client --localhost",

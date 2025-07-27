@@ -34,7 +34,15 @@ function PaymentScreen() {
 
   // Store hooks
   const { order, getFinalTotal, clearCart } = useOrderStore();
-  const { selectedLocation } = useAppStore();
+  const { 
+    selectedLocation,
+    permissions,
+    permissionChecking,
+    permissionError,
+    checkPaymentPermissionsStatus,
+    requestPaymentPermissionsIfNeeded,
+    clearPermissionErrors,
+  } = useAppStore();
   const {
     isSimulated,
     initializationStage,
@@ -190,10 +198,40 @@ function PaymentScreen() {
     }
   };
 
+  const handlePermissionRequest = async () => {
+    try {
+      clearPermissionErrors();
+      setError(null);
+      
+      const granted = await requestPaymentPermissionsIfNeeded();
+      if (granted) {
+        console.log("[PAYMENT UI] Permissions granted, reinitializing terminal");
+        // Reinitialize terminal after permissions are granted
+        if (initializationStage !== 'ready') {
+          await initializeStripeTerminal();
+        }
+      }
+    } catch (error: any) {
+      console.error("[PAYMENT UI] Permission request failed:", error);
+      setError(error.message);
+    }
+  };
+
   const handleRetry = async () => {
     try {
       setError(null);
       clearPaymentState();
+      clearPermissionErrors();
+      
+      // Check permissions first if not in simulation mode
+      if (!isSimulated) {
+        const hasPermissions = await checkPaymentPermissionsStatus();
+        if (!hasPermissions) {
+          console.log("[PAYMENT UI] Permissions not granted, requesting...");
+          await handlePermissionRequest();
+          return;
+        }
+      }
       
       // Reinitialize the terminal
       if (initializationStage !== 'ready') {
@@ -214,6 +252,8 @@ function PaymentScreen() {
 
   // Early return for missing location
   if (!selectedLocation?.location_id) {
+    console.log("No location selected", selectedLocation);
+
     return (
       <View className="flex-1 bg-gray-50 p-6 justify-center items-center">
         <Text className="text-xl text-red-600 text-center mb-4">
@@ -234,7 +274,8 @@ function PaymentScreen() {
     connectionStage === "discovering" ||
     connectionStage === "connecting" ||
     paymentStatus === "creating" ||
-    paymentStatus === "processing";
+    paymentStatus === "processing" ||
+    permissionChecking;
 
   const showSimulationControls = isSimulated && paymentStatus === "collecting";
   const showRetryButton =
@@ -297,8 +338,45 @@ function PaymentScreen() {
 
       {/* Payment Status */}
       <View className="flex-1 items-center justify-center">
+        {/* Checking/Requesting Permissions */}
+        {permissionChecking && (
+          <View className="items-center">
+            <ActivityIndicator size="large" color="#7c3aed" />
+            <Text className="text-2xl mt-4 text-gray-700">
+              Checking permissions...
+            </Text>
+            <Text className="text-gray-500 mt-1">
+              {permissions.location === 'denied' 
+                ? "Requesting location access for Bluetooth scanning"
+                : "Verifying payment permissions"
+              }
+            </Text>
+          </View>
+        )}
+
+        {/* Permission Required */}
+        {!permissionChecking && permissions.location !== 'granted' && !isSimulated && connectionStage === 'error' && (
+          <View className="items-center">
+            <Ionicons name="location" size={128} color="#f59e0b" />
+            <Text className="text-2xl mt-4 text-gray-700 font-semibold">
+              Location Permission Required
+            </Text>
+            <Text className="text-gray-500 mt-1 text-center px-4">
+              {permissionError || "Location access is needed to discover Bluetooth payment readers"}
+            </Text>
+            <TouchableOpacity
+              onPress={handlePermissionRequest}
+              className="bg-purple-600 px-8 py-4 rounded-lg mt-6"
+            >
+              <Text className="text-white text-xl font-bold">
+                Grant Permission
+              </Text>
+            </TouchableOpacity>
+          </View>
+        )}
+
         {/* Initializing */}
-        {initializationStage === "initializing" && (
+        {initializationStage === "initializing" && !permissionChecking && (
           <View className="items-center">
             <ActivityIndicator size="large" color="#7c3aed" />
             <Text className="text-2xl mt-4 text-gray-700">

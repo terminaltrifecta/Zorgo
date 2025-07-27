@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { devtools } from "zustand/middleware";
 import { useStripeTerminal } from "@stripe/stripe-terminal-react-native";
+import { useAppStore } from "./useAppStore";
 import type { Order } from "../interfaces";
 import type {
   Reader,
@@ -45,7 +46,7 @@ interface PaymentState {
 
   // Enhanced error handling
   lastError: {
-    type: "connection" | "payment" | "initialization" | "network";
+    type: "connection" | "payment" | "initialization" | "network" | "permission";
     message: string;
     code?: string;
     retryable: boolean;
@@ -133,11 +134,11 @@ const tokenProvider = async (): Promise<string> => {
 
 // Helper function to create structured errors
 const createStructuredError = (
-  type: "connection" | "payment" | "initialization" | "network",
+  type: "connection" | "payment" | "initialization" | "network" | "permission",
   message: string,
   error?: any
 ) => {
-  const retryableErrors = ["network", "connection"];
+  const retryableErrors = ["network", "connection", "permission"];
   const code = error?.code || error?.type || "unknown";
 
   return {
@@ -146,6 +147,21 @@ const createStructuredError = (
     code,
     retryable: retryableErrors.includes(type),
   };
+};
+
+// Helper function to check payment permissions
+const checkPaymentPermissionsGuard = async (): Promise<boolean> => {
+  try {
+    const canProceed = await useAppStore.getState().checkPaymentPermissionsStatus();
+    if (!canProceed) {
+      console.log("[PAYMENT] Location permission not granted, requesting...");
+      return await useAppStore.getState().requestPaymentPermissionsIfNeeded();
+    }
+    return true;
+  } catch (error: any) {
+    console.error("[PAYMENT] Permission check failed:", error);
+    return false;
+  }
 };
 
 export const usePaymentStore = create<PaymentState>()(
@@ -225,6 +241,25 @@ export const usePaymentStore = create<PaymentState>()(
 
         if (!stripeTerminalHook) {
           throw new Error("Stripe Terminal hook not available");
+        }
+
+        // Check permissions before discovering readers (only for real mode)
+        if (!isSimulated) {
+          console.log("[PAYMENT] Checking permissions before reader discovery...");
+          const hasPermissions = await checkPaymentPermissionsGuard();
+          if (!hasPermissions) {
+            const permissionError = createStructuredError(
+              "permission",
+              "Location permission is required to discover Bluetooth payment readers",
+            );
+            set({
+              connectionStage: "error",
+              connectionError: "Location permission required for Bluetooth scanning",
+              lastError: permissionError,
+            });
+            throw new Error("Location permission required for Bluetooth scanning");
+          }
+          console.log("[PAYMENT] Permissions granted, proceeding with discovery");
         }
 
         set({ connectionStage: "discovering", connectionError: null });

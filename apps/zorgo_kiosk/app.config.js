@@ -22,6 +22,7 @@ export default {
       infoPlist: {
         "NSBluetoothAlwaysUsageDescription": "This app uses Bluetooth to connect to payment card readers",
         "NSBluetoothPeripheralUsageDescription": "This app uses Bluetooth to connect to payment card readers",
+        "NSLocationWhenInUseUsageDescription": "This app needs location access to scan for Bluetooth payment card readers",
         "NSMicrophoneUsageDescription": "This app needs access to your microphone for voice features.",
         "NSSpeechRecognitionUsageDescription": "This app needs speech recognition to convert your voice to text.",
         "UIBackgroundModes": ["bluetooth-central"]
@@ -46,6 +47,7 @@ export default {
         "react-native-permissions",
         {
           "iosPermissions": [
+            "LocationWhenInUse",
             "Microphone",
             "SpeechRecognition"
           ]

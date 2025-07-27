@@ -9,11 +9,21 @@ import {
   Component,
   Location as LocationInterface,
   Rule,
+  Location,
 } from "../interfaces";
 import { supabase } from "../supabase/supabase";
 import { router } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
 import * as QueryParams from "expo-auth-session/build/QueryParams";
+import {
+  AppPermissionType,
+  AppPermissionStatus,
+  PermissionResult,
+  checkPermission,
+  requestPermission,
+  checkPaymentPermissions,
+  requestPaymentPermissions,
+} from "../lib/utils/permissions";
 
 export interface AppState {
   // Auth state
@@ -26,14 +36,19 @@ export interface AppState {
   franchiseId: number | null;
 
   // Menu state
-  availableLocations: LocationInterface[];
-  selectedLocation: LocationInterface | null;
+  availableLocations: Location[];
+  selectedLocation: Location | null;
   menuItems: BaseMenuItem[];
   categories: Category[];
   components: Component[];
   rules: Rule[];
   menuStatus: "idle" | "loading" | "succeeded" | "failed";
   menuError: string | null;
+
+  // Permission state
+  permissions: Record<AppPermissionType, AppPermissionStatus>;
+  permissionChecking: boolean;
+  permissionError: string | null;
 
   // Auth actions
   setSession: (session: Session | null) => void;
@@ -43,6 +58,8 @@ export interface AppState {
   ) => void;
   setIsRefreshing: (refreshing: boolean) => void;
   setIsOAuthInProgress: (inProgress: boolean) => void;
+  setAvailableLocations: (locations: Location[]) => void;
+  setSelectedLocation: (location: Location | null) => Promise<void>;
   setFranchiseId: (franchiseId: number | null) => void;
   setTimeInitialized: (time: number) => void;
   clearSession: () => void;
@@ -63,6 +80,14 @@ export interface AppState {
   fetchComponents: (franchiseId: number) => Promise<void>;
   fetchRules: (franchiseId: number) => Promise<void>;
   fetchAvailableLocations: () => Promise<void>;
+
+  // Permission actions
+  checkPermissions: (type?: AppPermissionType) => Promise<boolean>;
+  requestPermissions: (type: AppPermissionType) => Promise<boolean>;
+  getPermissionStatus: (type: AppPermissionType) => AppPermissionStatus;
+  clearPermissionErrors: () => void;
+  checkPaymentPermissionsStatus: () => Promise<boolean>;
+  requestPaymentPermissionsIfNeeded: () => Promise<boolean>;
 }
 
 // Auth guard rules moved to route-based protection in index.tsx
@@ -89,6 +114,15 @@ export const useAppStore = create<AppState>()(
         selectedLocation: null,
         menuStatus: "idle",
         menuError: null,
+
+        // Initial permission state
+        permissions: {
+          location: "denied",
+          microphone: "denied",
+          speechRecognition: "denied",
+        } as Record<AppPermissionType, AppPermissionStatus>,
+        permissionChecking: false,
+        permissionError: null,
 
         // Auth actions
         setSession: (session) => {
@@ -339,12 +373,27 @@ export const useAppStore = create<AppState>()(
           set({ rules });
         },
 
-        setAvailableLocations: (locations: LocationInterface[]) => {
+        setAvailableLocations: (locations) => {
           set({ availableLocations: locations });
         },
 
-        setSelectedLocation: (location: LocationInterface) => {
+        setSelectedLocation: async (location) => {
+          const {
+            fetchCategories,
+            fetchMenuItems,
+            fetchComponents,
+            fetchRules,
+          } = get();
           set({ selectedLocation: location });
+
+          if (location?.franchise_id) {
+            await Promise.all([
+              fetchCategories(location.franchise_id),
+              fetchMenuItems(location.franchise_id),
+              fetchComponents(location.franchise_id),
+              fetchRules(location.franchise_id),
+            ]);
+          }
         },
 
         setMenuStatus: (status) => {
@@ -435,7 +484,8 @@ export const useAppStore = create<AppState>()(
           try {
             const { data, error } = await supabase
               .from("item_rules")
-              .select(`
+              .select(
+                `
                 rule_id,
                 category_id,
                 item_id,
@@ -460,31 +510,35 @@ export const useAppStore = create<AppState>()(
                 categories!inner (
                   franchise_id
                 )
-              `)
+              `
+              )
               .eq("categories.franchise_id", franchiseId);
 
             if (error) throw error;
 
             // Transform data to match Rule interface
-            const formattedRules: Rule[] = data?.map((rule) => ({
-              rule_id: rule.rule_id,
-              category_id: rule.category_id,
-              item_id: rule.item_id,
-              group_name: rule.group_name,
-              min_selection: rule.min_selection,
-              max_selection: rule.max_selection,
-              included_quantity: rule.included_quantity,
-              components: rule.rule_components?.map((rc: any) => ({
-                component_id: rc.component_id,
-                name: rc.components?.name || "",
-                upcharge_price: rc.upcharge_price || 0,
-              })) || [],
-              items: rule.rule_items?.map((ri: any) => ({
-                item_id: ri.item_id,
-                name: ri.items?.name || "",
-                upcharge_price: ri.upcharge_price || 0,
-              })) || [],
-            })) || [];
+            const formattedRules: Rule[] =
+              data?.map((rule) => ({
+                rule_id: rule.rule_id,
+                category_id: rule.category_id,
+                item_id: rule.item_id,
+                group_name: rule.group_name,
+                min_selection: rule.min_selection,
+                max_selection: rule.max_selection,
+                included_quantity: rule.included_quantity,
+                components:
+                  rule.rule_components?.map((rc: any) => ({
+                    component_id: rc.component_id,
+                    name: rc.components?.name || "",
+                    upcharge_price: rc.upcharge_price || 0,
+                  })) || [],
+                items:
+                  rule.rule_items?.map((ri: any) => ({
+                    item_id: ri.item_id,
+                    name: ri.items?.name || "",
+                    upcharge_price: ri.upcharge_price || 0,
+                  })) || [],
+              })) || [];
 
             console.log("[RULES] Rules fetched successfully:", formattedRules);
             setRules(formattedRules);
@@ -518,6 +572,168 @@ export const useAppStore = create<AppState>()(
           } catch (error: any) {
             console.error("[LOCATIONS] Failed to fetch locations:", error);
             set({ menuError: error.message });
+          }
+        },
+
+        // Permission actions
+        checkPermissions: async (type?: AppPermissionType) => {
+          const { permissionChecking } = get();
+
+          if (permissionChecking) {
+            return false;
+          }
+
+          set({ permissionChecking: true, permissionError: null });
+
+          try {
+            if (type) {
+              // Check specific permission
+              const result = await checkPermission(type);
+              set((state) => ({
+                permissions: {
+                  ...state.permissions,
+                  [type]: result.status,
+                },
+                permissionChecking: false,
+              }));
+              return result.status === "granted";
+            } else {
+              // Check all permissions
+              const locationResult = await checkPermission("location");
+              const microphoneResult = await checkPermission("microphone");
+              const speechResult = await checkPermission("speechRecognition");
+
+              set({
+                permissions: {
+                  location: locationResult.status,
+                  microphone: microphoneResult.status,
+                  speechRecognition: speechResult.status,
+                },
+                permissionChecking: false,
+              });
+
+              return (
+                locationResult.status === "granted" &&
+                microphoneResult.status === "granted" &&
+                speechResult.status === "granted"
+              );
+            }
+          } catch (error: any) {
+            console.error("[APP STORE] Permission check failed:", error);
+            set({
+              permissionChecking: false,
+              permissionError: error.message || "Failed to check permissions",
+            });
+            return false;
+          }
+        },
+
+        requestPermissions: async (type: AppPermissionType) => {
+          const { permissionChecking } = get();
+
+          if (permissionChecking) {
+            return false;
+          }
+
+          set({ permissionChecking: true, permissionError: null });
+
+          try {
+            const result = await requestPermission(type);
+
+            set((state) => ({
+              permissions: {
+                ...state.permissions,
+                [type]: result.status,
+              },
+              permissionChecking: false,
+              permissionError:
+                result.status === "granted" ? null : result.message || null,
+            }));
+
+            return result.status === "granted";
+          } catch (error: any) {
+            console.error(
+              `[APP STORE] Permission request failed for ${type}:`,
+              error
+            );
+            set({
+              permissionChecking: false,
+              permissionError:
+                error.message || `Failed to request ${type} permission`,
+            });
+            return false;
+          }
+        },
+
+        getPermissionStatus: (type: AppPermissionType) => {
+          const { permissions } = get();
+          return permissions[type];
+        },
+
+        clearPermissionErrors: () => {
+          set({ permissionError: null });
+        },
+
+        checkPaymentPermissionsStatus: async () => {
+          try {
+            const result = await checkPaymentPermissions();
+
+            set((state) => ({
+              permissions: {
+                ...state.permissions,
+                location: result.location.status,
+              },
+            }));
+
+            return result.canProceed;
+          } catch (error: any) {
+            console.error(
+              "[APP STORE] Payment permission check failed:",
+              error
+            );
+            set({
+              permissionError:
+                error.message || "Failed to check payment permissions",
+            });
+            return false;
+          }
+        },
+
+        requestPaymentPermissionsIfNeeded: async () => {
+          const { permissionChecking } = get();
+
+          if (permissionChecking) {
+            return false;
+          }
+
+          set({ permissionChecking: true, permissionError: null });
+
+          try {
+            const result = await requestPaymentPermissions();
+
+            set((state) => ({
+              permissions: {
+                ...state.permissions,
+                location: result.location.status,
+              },
+              permissionChecking: false,
+              permissionError: result.canProceed
+                ? null
+                : result.location.message || null,
+            }));
+
+            return result.canProceed;
+          } catch (error: any) {
+            console.error(
+              "[APP STORE] Payment permission request failed:",
+              error
+            );
+            set({
+              permissionChecking: false,
+              permissionError:
+                error.message || "Failed to request payment permissions",
+            });
+            return false;
           }
         },
 

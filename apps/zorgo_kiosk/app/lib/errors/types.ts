@@ -34,6 +34,7 @@ export const RECOVERY_ACTIONS = {
   RESTART_FLOW: 'restart_flow',
   RECONNECT_READER: 'reconnect_reader',
   REINITIALIZE_SDK: 'reinitialize_sdk',
+  REQUEST_PERMISSIONS: 'request_permissions',
   CONTACT_SUPPORT: 'contact_support',
   REFRESH_APP: 'refresh_app',
   NONE: 'none',
@@ -126,8 +127,8 @@ export const ERROR_MESSAGES: Record<ErrorCategory, { title: string; message: str
   },
   [ERROR_CATEGORIES.PERMISSION_ERROR]: {
     title: "Permission Required",
-    message: "This action requires additional permissions.",
-    actions: [RECOVERY_ACTIONS.CONTACT_SUPPORT],
+    message: "Location access is needed to discover Bluetooth payment readers.",
+    actions: [RECOVERY_ACTIONS.REQUEST_PERMISSIONS, RECOVERY_ACTIONS.RETRY],
   },
   [ERROR_CATEGORIES.UNKNOWN_ERROR]: {
     title: "Something Went Wrong",

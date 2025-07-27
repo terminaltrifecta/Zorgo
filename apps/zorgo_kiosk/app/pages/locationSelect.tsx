@@ -13,15 +13,8 @@ import { useAppStore } from "../store/useAppStore";
 import { Location } from "../interfaces";
 
 const LocationSelectScreen = () => {
-  const {
-    availableLocations,
-    fetchMenuItems,
-    fetchCategories,
-    fetchComponents,
-    fetchAvailableLocations,
-    fetchRules,
-    setFranchiseId,
-  } = useAppStore();
+  const { availableLocations, fetchAvailableLocations, setSelectedLocation } =
+    useAppStore();
 
   const params = useLocalSearchParams();
 
@@ -41,39 +34,24 @@ const LocationSelectScreen = () => {
   );
 
   const handleLocationSelect = async (location: Location) => {
-    // Fetch menu data for the selected franchise
-    if (location.location_id) {
-      console.log(
-        "LocationSelect: Starting menu data fetch for location:",
-        location
-      );
-
-      try {
-        await Promise.all([
-          fetchCategories(location.franchise_id),
-          fetchMenuItems(location.franchise_id),
-          fetchComponents(location.franchise_id),
-          fetchRules(location.franchise_id),
-        ]);
-
-        setFranchiseId(location.franchise_id);
-
-        console.log("LocationSelect: All menu data fetched successfully");
-      } catch (error) {
-        console.error("LocationSelect: Error fetching menu data:", error);
-      }
-    } else {
-      console.error(
-        "LocationSelect: No location ID available for menu data fetch"
-      );
+    if (!location.location_id) {
+      console.error("LocationSelect: No location ID available");
+      return;
     }
 
-    // Start printer discovery
-    console.log("LocationSelect: About to navigate to phoneLookup");
-    if (params.from === "settings") {
-      router.back();
-    } else {
-      router.replace("/pages/phoneLookup");
+    console.log("LocationSelect: Starting menu data fetch for location:", location);
+
+    try {
+      await setSelectedLocation(location);
+      console.log("LocationSelect: All menu data fetched successfully");
+      
+      if (params.from === "settings") {
+        router.back();
+      } else {
+        router.replace("/pages/phoneLookup");
+      }
+    } catch (error) {
+      console.error("LocationSelect: Error fetching menu data:", error);
     }
   };
 
