@@ -13,8 +13,7 @@ import type {
 } from "@stripe/stripe-terminal-react-native";
 
 // Environment constants
-const CONNECTION_TOKEN_URL = "http://localhost:4000/connection-token";
-const PAYMENT_INTENT_URL = "http://localhost:4000/create-payment-intent";
+const BASE_URL = "https://railway.zorgotech.com";
 
 interface PaymentState {
   // Core settings
@@ -46,7 +45,12 @@ interface PaymentState {
 
   // Enhanced error handling
   lastError: {
-    type: "connection" | "payment" | "initialization" | "network" | "permission";
+    type:
+      | "connection"
+      | "payment"
+      | "initialization"
+      | "network"
+      | "permission";
     message: string;
     code?: string;
     retryable: boolean;
@@ -107,7 +111,7 @@ let stripeTerminalHook: ReturnType<typeof useStripeTerminal> | null = null;
 // Token provider function
 const tokenProvider = async (): Promise<string> => {
   try {
-    const response = await fetch(CONNECTION_TOKEN_URL, {
+    const response = await fetch(`${BASE_URL}/connection-token`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -152,7 +156,9 @@ const createStructuredError = (
 // Helper function to check payment permissions
 const checkPaymentPermissionsGuard = async (): Promise<boolean> => {
   try {
-    const canProceed = await useAppStore.getState().checkPaymentPermissionsStatus();
+    const canProceed = await useAppStore
+      .getState()
+      .checkPaymentPermissionsStatus();
     if (!canProceed) {
       console.log("[PAYMENT] Location permission not granted, requesting...");
       return await useAppStore.getState().requestPaymentPermissionsIfNeeded();
@@ -245,21 +251,28 @@ export const usePaymentStore = create<PaymentState>()(
 
         // Check permissions before discovering readers (only for real mode)
         if (!isSimulated) {
-          console.log("[PAYMENT] Checking permissions before reader discovery...");
+          console.log(
+            "[PAYMENT] Checking permissions before reader discovery..."
+          );
           const hasPermissions = await checkPaymentPermissionsGuard();
           if (!hasPermissions) {
             const permissionError = createStructuredError(
               "permission",
-              "Location permission is required to discover Bluetooth payment readers",
+              "Location permission is required to discover Bluetooth payment readers"
             );
             set({
               connectionStage: "error",
-              connectionError: "Location permission required for Bluetooth scanning",
+              connectionError:
+                "Location permission required for Bluetooth scanning",
               lastError: permissionError,
             });
-            throw new Error("Location permission required for Bluetooth scanning");
+            throw new Error(
+              "Location permission required for Bluetooth scanning"
+            );
           }
-          console.log("[PAYMENT] Permissions granted, proceeding with discovery");
+          console.log(
+            "[PAYMENT] Permissions granted, proceeding with discovery"
+          );
         }
 
         set({ connectionStage: "discovering", connectionError: null });
@@ -378,13 +391,16 @@ export const usePaymentStore = create<PaymentState>()(
           console.log("[PAYMENT] Creating payment intent...");
 
           // Create payment intent on backend
-          const paymentResponse = await fetch(PAYMENT_INTENT_URL, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              order: order,
-            }),
-          });
+          const paymentResponse = await fetch(
+            `${BASE_URL}/create-payment-intent`,
+            {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                order: order,
+              }),
+            }
+          );
 
           if (!paymentResponse.ok) {
             throw new Error(

@@ -67,7 +67,7 @@ export function OrderConfirmationTemplate({
               </Heading>
               
               {orderItems.map((item, index) => (
-                <OrderItemDisplay key={index} item={item} />
+                <OrderItemDisplay item={item} />
               ))}
             </Section>
 
@@ -177,7 +177,7 @@ function OrderItemDisplay({ item }: { item: EmailOrderItem }) {
       {item.selections.length > 0 && (
         <Section className="ml-4">
           {item.selections.map((selection, index) => (
-            <SelectionDisplay key={index} selection={selection} />
+            <SelectionDisplay selection={selection} />
           ))}
         </Section>
       )}
@@ -187,7 +187,7 @@ function OrderItemDisplay({ item }: { item: EmailOrderItem }) {
         <Section className="ml-4 mt-2">
           <Text className="text-sm font-medium text-gray-700 mb-2">Includes:</Text>
           {item.attachedItems.map((attachedItem, index) => (
-            <OrderItemDisplay key={index} item={attachedItem} />
+            <OrderItemDisplay item={attachedItem} />
           ))}
         </Section>
       )}
