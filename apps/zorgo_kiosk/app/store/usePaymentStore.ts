@@ -2,6 +2,7 @@ import { create } from "zustand";
 import { devtools } from "zustand/middleware";
 import { useStripeTerminal } from "@stripe/stripe-terminal-react-native";
 import { useAppStore } from "./useAppStore";
+import { useCallback } from "react";
 import type { Order } from "../interfaces";
 import type {
   Reader,
@@ -203,10 +204,22 @@ export const usePaymentStore = create<PaymentState>()(
       },
 
       discoverReaders: async () => {
-        const { isSimulated, connectionStage } = get();
+        const { isSimulated, connectionStage, discoveredReaders, connectedReader } = get();
 
         if (connectionStage === "discovering") {
           console.log("[PAYMENT] Reader discovery already in progress");
+          return;
+        }
+
+        // Don't discover if already connected to a reader
+        if (connectedReader) {
+          console.log("[PAYMENT] Already connected to reader, skipping discovery");
+          return;
+        }
+
+        // Prevent redundant discovery if readers already found and not connected
+        if (connectionStage === "idle" && discoveredReaders.length > 0) {
+          console.log("[PAYMENT] Readers already discovered, skipping discovery");
           return;
         }
 
@@ -235,8 +248,8 @@ export const usePaymentStore = create<PaymentState>()(
           }
 
           // discoveredReaders will be updated via callback
-          set({ connectionStage: "idle" });
-          console.log("[PAYMENT] Reader discovery completed");
+          // connectionStage will be set to "idle" when discovery actually completes
+          console.log("[PAYMENT] Reader discovery initiated, waiting for completion...");
         } catch (error: any) {
           console.error("[PAYMENT] Reader discovery failed:", error);
           const structuredError = createStructuredError(
@@ -254,7 +267,13 @@ export const usePaymentStore = create<PaymentState>()(
       },
 
       connectToReader: async (reader) => {
-        const { discoveredReaders, isSimulated } = get();
+        const { discoveredReaders, isSimulated, connectionStage, connectedReader } = get();
+
+        // Prevent multiple connection attempts
+        if (connectionStage === "connecting" || connectedReader) {
+          console.log("[PAYMENT] Already connecting or connected to reader");
+          return;
+        }
 
         if (!stripeTerminalHook) {
           throw new Error("Stripe Terminal hook not available");
