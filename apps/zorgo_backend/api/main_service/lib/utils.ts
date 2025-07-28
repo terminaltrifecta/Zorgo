@@ -542,6 +542,28 @@ export async function sendOrderConfirmation(
   }
 }
 
+// === ORDER TOTAL CALCULATION ===
+
+export function calculateOrderTotal(order: Order): number {
+  return order.items.reduce((total, item) => {
+    // Base item price * quantity
+    const itemTotal = item.price * item.quantity;
+
+    // Add component costs
+    const componentTotal = item.components.reduce((compSum, component) => {
+      // Only charge for non-base components that have a price
+      if (!component.is_base && component.price_per_serving) {
+        return (
+          compSum + component.price_per_serving * component.servings_per_item
+        );
+      }
+      return compSum;
+    }, 0);
+
+    return total + itemTotal + componentTotal;
+  }, 0);
+}
+
 // === STRIPE/PAYMENT OPERATIONS ===
 
 export function calculateApplicationFee(

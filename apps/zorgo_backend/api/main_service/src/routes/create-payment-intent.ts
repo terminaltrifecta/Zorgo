@@ -4,31 +4,11 @@ import {
   createPaymentIntent,
   getStripeAccountIdForLocation,
   storeOrderInRedis,
+  calculateOrderTotal,
 } from "../../lib/utils";
 import { Order } from "../../lib/types";
 
 const router = express.Router();
-
-// Helper function to calculate order total
-function calculateOrderTotal(order: Order): number {
-  return order.items.reduce((total, item) => {
-    // Base item price * quantity
-    const itemTotal = item.price * item.quantity;
-
-    // Add component costs
-    const componentTotal = item.components.reduce((compSum, component) => {
-      // Only charge for non-base components that have a price
-      if (!component.is_base && component.price_per_serving) {
-        return (
-          compSum + component.price_per_serving * component.servings_per_item
-        );
-      }
-      return compSum;
-    }, 0);
-
-    return total + itemTotal + componentTotal;
-  }, 0);
-}
 
 // Health check for this specific route
 router.get("/health", (req, res) => {
@@ -38,7 +18,7 @@ router.get("/health", (req, res) => {
     timestamp: new Date().toISOString(),
   });
 });
-
+ 
 // Create payment intent endpoint
 router.post("/", async (req: any, res: any) => {
   // Development CORS
