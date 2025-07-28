@@ -21,6 +21,10 @@ interface CartState {
   removeItem: (cartItemId: string) => void;
   clearCart: () => void;
   
+  // Order management actions
+  setOrderType: (type_id: number) => void;
+  syncWithAppStore: () => void;
+  
   // Customer actions
   fetchCustomerData: (phone_number: number) => Promise<Customer | null>;
   setCustomer: (customer: Customer) => void;
@@ -93,6 +97,30 @@ export const useOrderStore = create<CartState>()(
         set({
           order: createEmptyOrder(),
         });
+      },
+
+      // Order management actions
+      setOrderType: (type_id: number) => {
+        set((state) => ({
+          order: {
+            ...state.order,
+            type_id
+          }
+        }));
+      },
+
+      syncWithAppStore: () => {
+        // Import useAppStore dynamically to avoid circular dependency
+        const { useAppStore } = require('./useAppStore');
+        const { selectedLocation } = useAppStore.getState();
+        
+        set((state) => ({
+          order: {
+            ...state.order,
+            location_id: selectedLocation?.location_id || 0,
+            method_id: 1, // Always 1 for kiosks
+          }
+        }));
       },
 
       fetchCustomerData: async (phone_number: number) => {

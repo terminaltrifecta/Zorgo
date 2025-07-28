@@ -22,7 +22,7 @@ function PaymentScreen() {
   const router = useRouter();
   
   // Store data
-  const { order, getFinalTotal, clearCart } = useOrderStore();
+  const { order, getFinalTotal, clearCart, syncWithAppStore } = useOrderStore();
   const {
     isSimulated,
     flowStage,
@@ -157,6 +157,23 @@ function PaymentScreen() {
     try {
       setFlowStage("creating_payment");
       setError(null);
+
+      // Sync order data with app store before payment
+      syncWithAppStore();
+      
+      // Validate required order fields
+      if (!order.location_id || order.location_id === 0) {
+        console.log(" [Payment] order : ", JSON.stringify(order));
+        throw new Error("Location not selected. Please select a location in settings.");
+      }
+      
+      if (!order.type_id || order.type_id === 0) {
+        throw new Error("Order type not selected. Please select dine-in or carry-out.");
+      }
+      
+      if (!order.items || order.items.length === 0) {
+        throw new Error("No items in order");
+      }
 
       // Create payment intent
       const paymentResponse = await fetch(PAYMENT_INTENT_URL, {

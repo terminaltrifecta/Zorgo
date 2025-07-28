@@ -40,6 +40,7 @@ export default function CheckoutPage() {
     getTotalItems,
     getTax,
     getFinalTotal,
+    setOrderType,
   } = useOrderStore();
 
   const { rules: allRules, menuItems: allMenuItems } = useAppStore();
@@ -47,6 +48,7 @@ export default function CheckoutPage() {
 
   const [itemToEdit, setItemToEdit] = useState<OrderItem | null>(null);
   const [itemToDelete, setItemToDelete] = useState<string | null>(null);
+  const [selectedOrderType, setSelectedOrderType] = useState<number>(1); // Default to dine-in
 
   const handleQuantityChange = (item: OrderItem, delta: number) => {
     const newQuantity = item.quantity + delta;
@@ -86,6 +88,11 @@ export default function CheckoutPage() {
   const handleUpdateItem = (updatedItem: OrderItem) => {
     updateItem(updatedItem);
     setItemToEdit(null);
+  };
+
+  const handleOrderTypeChange = (type_id: number) => {
+    setSelectedOrderType(type_id);
+    setOrderType(type_id);
   };
 
   // Calculate individual item pricing breakdown
@@ -355,6 +362,58 @@ export default function CheckoutPage() {
             </View>
           </View>
         )}
+
+        {/* Order Type Selection */}
+        <View className="mt-8">
+          <Text className="text-2xl font-bold text-gray-800 mb-4">
+            Order Type
+          </Text>
+          <View className="flex-row gap-4">
+            <TouchableOpacity
+              onPress={() => handleOrderTypeChange(1)}
+              className={`flex-1 p-6 rounded-2xl border-2 items-center ${
+                selectedOrderType === 1
+                  ? "bg-purple-50 border-purple-600"
+                  : "bg-white border-gray-200"
+              }`}
+            >
+              <Ionicons
+                name="restaurant"
+                size={32}
+                color={selectedOrderType === 1 ? "#7C3AED" : "#6B7280"}
+              />
+              <Text
+                className={`text-lg font-semibold mt-2 ${
+                  selectedOrderType === 1 ? "text-purple-600" : "text-gray-600"
+                }`}
+              >
+                Dine In
+              </Text>
+            </TouchableOpacity>
+            
+            <TouchableOpacity
+              onPress={() => handleOrderTypeChange(2)}
+              className={`flex-1 p-6 rounded-2xl border-2 items-center ${
+                selectedOrderType === 2
+                  ? "bg-purple-50 border-purple-600"
+                  : "bg-white border-gray-200"
+              }`}
+            >
+              <Ionicons
+                name="bag"
+                size={32}
+                color={selectedOrderType === 2 ? "#7C3AED" : "#6B7280"}
+              />
+              <Text
+                className={`text-lg font-semibold mt-2 ${
+                  selectedOrderType === 2 ? "text-purple-600" : "text-gray-600"
+                }`}
+              >
+                Carry Out
+              </Text>
+            </TouchableOpacity>
+          </View>
+        </View>
       </ScrollView>
 
       <View className="absolute bottom-0 left-0 right-0 p-6 bg-white border-t border-gray-200">
