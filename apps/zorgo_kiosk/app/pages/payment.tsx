@@ -101,13 +101,22 @@ function PaymentScreen() {
     try {
       console.log("[PAYMENT] Starting reader discovery...");
 
-      // disconnect any connected reader
-      await terminal.disconnectReader();
+      // disconnect any connected reader first
+      try {
+        await terminal.disconnectReader();
+        console.log("[PAYMENT] Disconnected any existing reader");
+      } catch (e) {
+        // Ignore disconnection errors if no reader was connected
+        console.log("[PAYMENT] No existing reader to disconnect");
+      }
+
+      // Add a small delay to ensure cleanup is complete
+      await new Promise(resolve => setTimeout(resolve, 500));
 
       const result = await terminal.discoverReaders({
         discoveryMethod: "bluetoothScan",
         simulated: isSimulated,
-        timeout: 30000,
+        timeout: 15000, // Reduced timeout from 30s to 15s
       });
 
       if (result.error) {
@@ -321,9 +330,13 @@ function PaymentScreen() {
     console.log("[PAYMENT] Setting up payment flow");
     setFlowStage("initializing");
     
-    // Cleanup only - no reset to prevent loops
+    // Cleanup function to cancel any ongoing operations
     return () => {
-      console.log("[PAYMENT] Component unmounting");
+      console.log("[PAYMENT] Component unmounting, cleaning up...");
+      // Disconnect any connected reader
+      terminal.disconnectReader().catch(() => {
+        // Ignore errors during cleanup
+      });
     };
   }, []); // Empty dependency array - only run on mount
 
