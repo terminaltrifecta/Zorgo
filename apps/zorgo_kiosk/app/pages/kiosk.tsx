@@ -261,7 +261,8 @@ export default function ZorgoKiosk() {
 
   // Main Render
   return (
-    <SafeAreaView className="flex-1 bg-white">
+    <>
+      <SafeAreaView className="flex-1 bg-white">
       <StatusBar barStyle="dark-content" />
       <View className="flex-1 flex-row">
         {/* Sidebar */}
@@ -354,6 +355,7 @@ export default function ZorgoKiosk() {
           )}
         </View>
       </View>
+    </SafeAreaView>
 
       <ItemModal
         visible={itemModalVisible}
@@ -361,6 +363,6 @@ export default function ZorgoKiosk() {
         menuItem={selectedItem}
         mode="add"
       />
-    </SafeAreaView>
+    </>
   );
 }

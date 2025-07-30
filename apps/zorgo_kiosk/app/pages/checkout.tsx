@@ -123,7 +123,8 @@ export default function CheckoutPage() {
   const totalItems = getTotalItems();
 
   return (
-    <SafeAreaView className="flex-1 bg-gray-50">
+    <>
+      <SafeAreaView className="flex-1 bg-gray-50">
       <StatusBar barStyle="dark-content" />
       <View className="p-6 bg-white border-b border-gray-200 flex-row items-center justify-between">
         <TouchableOpacity onPress={() => router.back()} className="p-2">
@@ -238,7 +239,7 @@ export default function CheckoutPage() {
                     </View>
 
                     {/* Action buttons on the right */}
-                    <View className="flex-col items-end justify-start ml-4 space-y-4">
+                    <View className="flex-col items-end justify-start ml-4 space-y-6">
                       <View className="flex-row items-center gap-2">
                         <TouchableOpacity
                           onPress={() => handleQuantityChange(item, -1)}
@@ -260,7 +261,7 @@ export default function CheckoutPage() {
                           </Text>
                         </TouchableOpacity>
                       </View>
-                      <View className="flex-row space-x-3">
+                      <View className="flex-row space-x-4 mt-1">
                         <TouchableOpacity
                           onPress={() => handleEditItem(item)}
                           className="flex-row items-center space-x-1 p-2 bg-gray-100 rounded-lg"
@@ -464,11 +465,12 @@ export default function CheckoutPage() {
           </Text>
         </TouchableOpacity>
       </View>
+    </SafeAreaView>
 
-      <ItemModal
-        visible={!!itemToEdit}
-        onClose={handleCloseModal}
-        menuItem={(() => {
+    <ItemModal
+      visible={!!itemToEdit}
+      onClose={handleCloseModal}
+      menuItem={(() => {
           if (!itemToEdit) return undefined;
 
           console.log("[CHECKOUT] ===========================================");
@@ -527,6 +529,6 @@ export default function CheckoutPage() {
         onConfirm={confirmDelete}
         onCancel={() => setItemToDelete(null)}
       />
-    </SafeAreaView>
+    </>
   );
 }

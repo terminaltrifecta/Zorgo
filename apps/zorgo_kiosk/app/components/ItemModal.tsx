@@ -7,12 +7,11 @@ import {
   Modal,
   Alert,
   TextInput,
-  Image,
+  useWindowDimensions,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useOrderStore } from "../store/useOrderStore";
 import { useAppStore } from "../store/useAppStore";
-import { formatImageUrl } from "../lib/utils/formatters";
 import type {
   BaseMenuItem,
   ItemVariant,
@@ -334,6 +333,10 @@ export default function ItemModal({
     onClose();
   };
 
+  // Calculate responsive dimensions for the modal (must be before conditional return)
+  const { width: screenWidth, height: screenHeight } = useWindowDimensions();
+  const isLandscape = screenWidth > screenHeight;
+
   const getCategoryName = () => {
     const category = categories.find(
       (cat) => cat.categoryId === menuItem?.category_id
@@ -342,6 +345,10 @@ export default function ItemModal({
   };
 
   if (!menuItem) return null;
+  
+  // Modal dimensions that work well in both orientations
+  const modalWidth = Math.min(screenWidth * 0.9, isLandscape ? 800 : 600);
+  const modalMaxHeight = screenHeight * 0.95;
 
   return (
     <Modal
@@ -349,36 +356,36 @@ export default function ItemModal({
       transparent
       onRequestClose={onClose}
     >
-      <View className="flex-1 bg-black/50 justify-center items-center">
-        <View className="bg-white rounded-2xl m-6 flex-1 max-h-[80%] w-[90%] max-w-3xl">
+      <View className="w-screen h-screen bg-black/50 justify-center items-center px-4">
+        <View 
+          className="bg-white rounded-2xl flex"
+          style={{ 
+            width: modalWidth, 
+            maxHeight: modalMaxHeight,
+            minHeight: Math.min(600, screenHeight * 0.7)
+          }}
+        >
           {/* Header */}
           <View className="p-6 border-b border-gray-200">
-            <View className="flex-row justify-between items-start">
-              <View className="flex-1">
-                <Text className="text-2xl font-bold text-gray-800">
-                  {selectedVariant?.name || menuItem.name}
-                </Text>
-                <Text className="text-lg text-gray-500">
-                  {getCategoryName()}
-                </Text>
-                <Text className="text-xl font-bold text-purple-600">
-                  {selectedVariant
-                    ? `$${(selectedVariant.price / 100).toFixed(2)}`
-                    : variants.length === 1
-                      ? `$${(variants[0].price / 100).toFixed(2)}`
-                      : `From $${Math.min(...variants.map((v) => v.price / 100)).toFixed(2)}`}
-                </Text>
-              </View>
-              <Image
-                source={{ uri: formatImageUrl([], menuItem.name) }}
-                className="w-24 h-24 rounded-lg bg-gray-200"
-                resizeMode="cover"
-              />
+            <View className="items-center">
+              <Text className="text-2xl font-bold text-gray-800 text-center">
+                {selectedVariant?.name || menuItem.name}
+              </Text>
+              <Text className="text-lg text-gray-500 text-center mt-1">
+                {getCategoryName()}
+              </Text>
+              <Text className="text-xl font-bold text-purple-600 text-center mt-2">
+                {selectedVariant
+                  ? `$${(selectedVariant.price / 100).toFixed(2)}`
+                  : variants.length === 1
+                    ? `$${(variants[0].price / 100).toFixed(2)}`
+                    : `From $${Math.min(...variants.map((v) => v.price / 100)).toFixed(2)}`}
+              </Text>
             </View>
           </View>
 
           {/* Content */}
-          <ScrollView className="flex-1 p-6">
+          <ScrollView className="p-6" style={{ flex: 1 }}>
             {/* Variant Selection */}
             {hasMultipleVariants && (
               <View className="mb-6">
@@ -442,12 +449,9 @@ export default function ItemModal({
                   
                   return (
                     <View key={rule.rule_id} className="mb-6">
-                      <View className="flex-row items-center justify-between mb-3">
+                      <View className="mb-3">
                         <Text className="text-lg font-semibold">
                           {rule.group_name}
-                        </Text>
-                        <Text className={`text-sm font-medium ${isValid ? 'text-green-600' : 'text-red-500'}`}>
-                          {totalSelected}/{rule.min_selection}-{rule.max_selection}
                         </Text>
                       </View>
                       {!isValid && (
