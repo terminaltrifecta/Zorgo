@@ -48,7 +48,7 @@ export default function CheckoutPage() {
 
   const [itemToEdit, setItemToEdit] = useState<OrderItem | null>(null);
   const [itemToDelete, setItemToDelete] = useState<string | null>(null);
-  const [selectedOrderType, setSelectedOrderType] = useState<number>(1); // Default to dine-in
+  const [selectedOrderType, setSelectedOrderType] = useState<number>(order.type_id || 0); // Use order's type_id or 0 if not set
 
   const handleQuantityChange = (item: OrderItem, delta: number) => {
     const newQuantity = item.quantity + delta;
@@ -420,11 +420,20 @@ export default function CheckoutPage() {
       <View className="absolute bottom-0 left-0 right-0 p-6 bg-white border-t border-gray-200">
         <TouchableOpacity
           className={`w-full rounded-2xl py-5 flex-row items-center justify-center shadow-lg ${
-            totalItems === 0 ? "bg-gray-300" : "bg-purple-600"
+            totalItems === 0 || order.type_id === 0 ? "bg-gray-300" : "bg-purple-600"
           }`}
-          disabled={totalItems === 0}
+          disabled={totalItems === 0 || order.type_id === 0}
           onPress={() => {
             if (totalItems === 0) return;
+            
+            if (order.type_id === 0) {
+              Alert.alert(
+                "Order Type Required",
+                "Please select either Dine In or Carry Out to continue.",
+                [{ text: "OK" }]
+              );
+              return;
+            }
 
             if (!isCustomerInfoValid) {
               Alert.alert(
@@ -449,18 +458,20 @@ export default function CheckoutPage() {
           <Ionicons
             name="shield-checkmark-outline"
             size={24}
-            color={totalItems === 0 ? "#6B7280" : "white"}
+            color={totalItems === 0 || order.type_id === 0 ? "#6B7280" : "white"}
           />
           <Text
             className={`text-xl font-bold ml-3 ${
-              totalItems === 0 ? "text-gray-600" : "text-white"
+              totalItems === 0 || order.type_id === 0 ? "text-gray-600" : "text-white"
             }`}
           >
             {totalItems === 0
               ? "Add items to continue"
-              : isCustomerInfoValid
-                ? "Proceed to Payment"
-                : "Continue as Guest"}{" "}
+              : order.type_id === 0
+                ? "Select order type to continue"
+                : isCustomerInfoValid
+                  ? "Proceed to Payment"
+                  : "Continue as Guest"}{" "}
             - {formatCurrency(getFinalTotal())}
           </Text>
         </TouchableOpacity>

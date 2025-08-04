@@ -394,6 +394,10 @@ export const useAppStore = create<AppState>()(
               fetchRules(location.franchise_id),
             ]);
           }
+
+          // Sync the selected location with the order store
+          const { useOrderStore } = require('./useOrderStore');
+          useOrderStore.getState().syncWithAppStore();
         },
 
         setMenuStatus: (status) => {

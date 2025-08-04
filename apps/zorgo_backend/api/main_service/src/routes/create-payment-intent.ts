@@ -27,6 +27,10 @@ router.post("/", async (req: any, res: any) => {
   res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
 
   try {
+
+    // Logging
+    console.log("Received request body:", req.body);
+
     const { order }: { order: Order } = req.body;
 
     if (!order) {
@@ -49,7 +53,7 @@ router.post("/", async (req: any, res: any) => {
       const redisKey = await storeOrderInRedis(order);
 
       // 2. Calculate cart total from order items
-      const amount = calculateOrderTotal(order);
+      const amount = await calculateOrderTotal(order);
       console.log(
         `[PAYMENT] Calculated order total: $${amount / 100} (${amount} cents)`
       );

@@ -22,7 +22,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - **Styling**: Tailwind CSS 3.4+ with NativeWind for mobile, Radix UI + Shadcn for web
 - **State**: Redux Toolkit (mobile), Zustand (web)
 - **Backend**: Supabase (PostgreSQL + Auth), Stripe payments, Vercel Functions
-- **Package Manager**: pnpm with Turborepo
+- **Package Manager**: pnpm with Turborepo (ALWAYS USE PNPM. NEVER USE NPM)
 
 ### Database Architecture
 - **Supabase PostgreSQL** with two schemas:

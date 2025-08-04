@@ -544,24 +544,59 @@ export async function sendOrderConfirmation(
 
 // === ORDER TOTAL CALCULATION ===
 
-export function calculateOrderTotal(order: Order): number {
+export async function calculateOrderTotal(order: Order): Promise<number> {
+  
+  // create a map of item_id to price
+  const itemPriceMap = await getItemPrices(
+    order.items.map((item) => item.item_id)
+  );
+
+  console.log("Item price map:", itemPriceMap);
+
   return order.items.reduce((total, item) => {
+    // reference the securely calculated price
+    const itemPrice = itemPriceMap.get(item.item_id);
+    if (!itemPrice) {
+      throw new Error(`Item price not found for item_id: ${item.item_id}`);
+    }
+
     // Base item price * quantity
-    const itemTotal = item.price * item.quantity;
+    const itemTotal = itemPrice * item.quantity;
 
     // Add component costs
     const componentTotal = item.components.reduce((compSum, component) => {
       // Only charge for non-base components that have a price
       if (!component.is_base && component.price_per_serving) {
         return (
-          compSum + component.price_per_serving * component.servings_per_item
+          compSum + (component.price_per_serving * component.servings_per_item)
         );
       }
       return compSum;
     }, 0);
 
+    console.log("Item total:", itemTotal);
+    console.log("Component total:", componentTotal);
+    console.log("Total:", total + itemTotal + componentTotal);
+
     return total + itemTotal + componentTotal;
   }, 0);
+}
+
+export async function getItemPrices(
+  itemIds: number[]
+): Promise<Map<number, number>> {
+  const { data, error } = await supabase
+    .from("items")
+    .select("item_id, price")
+    .in("item_id", itemIds);
+
+  if (error) throw error;
+
+  const itemPriceMap = new Map<number, number>();
+  data.forEach((item: any) => {
+    itemPriceMap.set(item.item_id, item.price);
+  });
+  return itemPriceMap;
 }
 
 // === STRIPE/PAYMENT OPERATIONS ===

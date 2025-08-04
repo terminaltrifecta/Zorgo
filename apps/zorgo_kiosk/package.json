@@ -1,7 +1,7 @@
 {
   "name": "zorgo_kiosk",
   "version": "1.0.0",
-"main": "expo-router/entry",
+  "main": "expo-router/entry",
   "scripts": {
     "start": "expo start",
     "start-ios-dev": "expo start --dev-client --localhost",
@@ -28,7 +28,7 @@
     "@react-native-community/voice": "^1.1.9",
     "@react-native-masked-view/masked-view": "^0.3.2",
     "@sentry/react-native": "^6.17.0",
-    "@stripe/stripe-terminal-react-native": "^0.0.1-beta.25",
+    "@stripe/stripe-terminal-react-native": "0.0.1-beta.25",
     "@zorgo/shared": "workspace:*",
     "axios": "^1.5.1",
     "babel": "^6.23.0",
