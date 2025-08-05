@@ -7,12 +7,15 @@ import type {
 
 // Environment constants
 const BASE_URL = "https://railway.zorgotech.com";
-
 const CONNECTION_TOKEN_URL = `${BASE_URL}/connection-token`;
 
 interface PaymentState {
   // Core settings
   isSimulated: boolean;
+
+  // SDK State (no terminal instance stored here!)
+  sdkInitialized: boolean;
+  initializationError: string | null;
 
   // Simplified state machine
   flowStage: 
@@ -28,10 +31,6 @@ interface PaymentState {
     | "success"
     | "error";
 
-  // Initialization tracking
-  initializationAttempts: number;
-  isTerminalInitialized: boolean;
-
   // Data
   discoveredReaders: Reader.Type[];
   connectedReader: Reader.Type | null;
@@ -40,28 +39,31 @@ interface PaymentState {
   error: string | null;
 
   // Actions
+  markSDKInitialized: () => void;
   setFlowStage: (stage: PaymentState["flowStage"]) => void;
   setError: (error: string | null) => void;
   setDiscoveredReaders: (readers: Reader.Type[]) => void;
   setConnectedReader: (reader: Reader.Type | null) => void;
   setCurrentPaymentIntent: (paymentIntent: PaymentIntent.Type | null) => void;
   setLastTransactionId: (transactionId: string | null) => void;
-  reset: () => void;
+  connectToReader: (reader: Reader.Type) => void;
+  
+  // Cleanup Actions
+  softReset: () => void; // Reset everything except SDK initialization
+  hardReset: () => void; // Full reset including SDK state
 }
 
 const initialState = {
   isSimulated: true, // Change this to false for real mode
+  sdkInitialized: false,
+  initializationError: null,
   flowStage: "idle" as const,
-  initializationAttempts: 0,
-  isTerminalInitialized: false,
   connectedReader: null,
   discoveredReaders: [],
   currentPaymentIntent: null,
   lastTransactionId: null,
   error: null,
 };
-
-// Note: Stripe Terminal SDK operations are now handled in the component
 
 // Token provider function
 const tokenProvider = async (): Promise<string> => {
@@ -91,14 +93,18 @@ const tokenProvider = async (): Promise<string> => {
   }
 };
 
-// Payment processing logic moved to component
-
-
 export const usePaymentStore = create<PaymentState>()(
   devtools(
-    (set) => ({
+    (set, get) => ({
       ...initialState,
 
+      // Mark SDK as initialized (called by TerminalProvider)
+      markSDKInitialized: () => {
+        console.log("[STORE] SDK marked as initialized");
+        set({ sdkInitialized: true, flowStage: "idle" });
+      },
+
+      // UI Actions
       setFlowStage: (stage) => {
         set({ flowStage: stage });
       },
@@ -109,10 +115,20 @@ export const usePaymentStore = create<PaymentState>()(
 
       setDiscoveredReaders: (readers) => {
         set({ discoveredReaders: readers });
+        
+        // Auto-select first reader if discovering
+        const { flowStage } = get();
+        if (flowStage === "discovering_readers" && readers.length > 0) {
+          console.log("[STORE] First reader found, will connect");
+          // Connection will be handled by PaymentScreen
+        }
       },
 
       setConnectedReader: (reader) => {
         set({ connectedReader: reader });
+        if (reader) {
+          set({ flowStage: "ready" });
+        }
       },
 
       setCurrentPaymentIntent: (paymentIntent) => {
@@ -123,17 +139,32 @@ export const usePaymentStore = create<PaymentState>()(
         set({ lastTransactionId: transactionId });
       },
 
-      reset: () => {
-        set({ ...initialState });
-        console.log("[PAYMENT] Store reset");
+      connectToReader: (reader) => {
+        console.log("[STORE] Reader selected for connection:", reader.label);
+        // Actual connection will be handled by PaymentScreen with terminal instance
+      },
+
+      // Reset Actions
+      softReset: () => {
+        // Reset everything except SDK initialization
+        const { sdkInitialized } = get();
+        set({
+          ...initialState,
+          sdkInitialized,
+          flowStage: "idle"
+        });
+        console.log("[STORE] Soft reset (keeping SDK initialized)");
+      },
+
+      hardReset: () => {
+        // Full reset including SDK state
+        set(initialState);
+        console.log("[STORE] Hard reset (clearing everything)");
       },
     }),
     { name: "payment-store" }
   )
 );
-
-// Note: useInitializePaymentStore hook has been removed and integrated into the payment screen
-// The Stripe Terminal initialization is now handled directly in the component with callbacks
 
 // Export token provider for app root
 export { tokenProvider };

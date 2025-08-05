@@ -1,0 +1,118 @@
+import React, { createContext, useContext, useEffect, useState } from "react";
+import { useStripeTerminal } from "@stripe/stripe-terminal-react-native";
+import { usePaymentStore } from "../store/usePaymentStore";
+import type { Reader } from "@stripe/stripe-terminal-react-native";
+
+/**
+ * Terminal Context
+ * 
+ * This context provides the actual terminal instance to components.
+ * We use Context instead of Zustand because the terminal object
+ * contains native module references that can't be properly serialized
+ * in a state store.
+ */
+
+interface TerminalContextType {
+  terminal: ReturnType<typeof useStripeTerminal> | null;
+  isReady: boolean;
+}
+
+const TerminalContext = createContext<TerminalContextType>({
+  terminal: null,
+  isReady: false,
+});
+
+export function TerminalProvider({ children }: { children: React.ReactNode }) {
+  const [isReady, setIsReady] = useState(false);
+  const {
+    setDiscoveredReaders,
+    connectToReader,
+    flowStage,
+    markSDKInitialized,
+  } = usePaymentStore();
+
+  // Get terminal instance - this stays in React land, not in Zustand
+  const terminal = useStripeTerminal({
+    onUpdateDiscoveredReaders: (readers: Reader.Type[]) => {
+      console.log(`[TERMINAL_PROVIDER] ${readers.length} readers discovered`);
+      setDiscoveredReaders(readers);
+      
+      // Auto-connect to first reader if in discovery phase
+      if (flowStage === "discovering_readers" && readers.length > 0) {
+        // We'll handle connection through the payment flow
+        console.log("[TERMINAL_PROVIDER] Reader available for connection");
+      }
+    },
+    onDidChangeConnectionStatus: (status: Reader.ConnectionStatus) => {
+      console.log("[TERMINAL_PROVIDER] Connection status changed:", status);
+    },
+    onDidChangeOfflineStatus: (status: any) => {
+      console.log("[TERMINAL_PROVIDER] Offline status changed:", status);
+    },
+  });
+
+  // Initialize SDK once when provider mounts
+  useEffect(() => {
+    const initializeSDK = async () => {
+      if (!terminal || terminal.isInitialized) {
+        if (terminal?.isInitialized) {
+          console.log("[TERMINAL_PROVIDER] SDK already initialized");
+          setIsReady(true);
+          markSDKInitialized();
+        }
+        return;
+      }
+
+      try {
+        console.log("[TERMINAL_PROVIDER] Initializing SDK...");
+        const result = await terminal.initialize();
+        
+        if (result.error) {
+          throw new Error(result.error.message);
+        }
+
+        console.log("[TERMINAL_PROVIDER] SDK initialized successfully");
+        
+        // Wait for SDK to settle
+        await new Promise(resolve => setTimeout(resolve, 1000));
+        
+        setIsReady(true);
+        markSDKInitialized();
+        console.log("[TERMINAL_PROVIDER] Terminal ready for use");
+        
+      } catch (error: any) {
+        console.error("[TERMINAL_PROVIDER] SDK initialization failed:", error);
+        setIsReady(false);
+      }
+    };
+
+    initializeSDK();
+  }, [terminal?.isInitialized]);
+
+  return (
+    <TerminalContext.Provider value={{ terminal, isReady }}>
+      {children}
+    </TerminalContext.Provider>
+  );
+}
+
+// Custom hook to use terminal
+export function useTerminal() {
+  const context = useContext(TerminalContext);
+  
+  if (!context) {
+    throw new Error("useTerminal must be used within TerminalProvider");
+  }
+  
+  if (!context.terminal) {
+    throw new Error("Terminal not initialized");
+  }
+  
+  return context.terminal;
+}
+
+// Custom hook to check if terminal is ready
+export function useTerminalReady() {
+  const context = useContext(TerminalContext);
+  return context?.isReady ?? false;
+}

@@ -6,6 +6,7 @@ import { StripeTerminalProvider } from "@stripe/stripe-terminal-react-native";
 import "../global.css";
 import { InactivityProvider } from "./components/InactivityProvider";
 import { StoreInitializer } from "./components/StoreInitializer";
+import { TerminalProvider } from "./components/TerminalInitializer";
 import { tokenProvider } from "./store/usePaymentStore";
 
 SplashScreen.preventAutoHideAsync();
@@ -30,15 +31,14 @@ export default function RootLayout() {
 
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
-      <StripeTerminalProvider
-        logLevel="verbose"
-        tokenProvider={tokenProvider}
-      >
-        <StoreInitializer>
-          <InactivityProvider>
-            <Slot />
-          </InactivityProvider>
-        </StoreInitializer>
+      <StripeTerminalProvider logLevel="verbose" tokenProvider={tokenProvider}>
+        <TerminalProvider>
+          <StoreInitializer>
+            <InactivityProvider>
+              <Slot />
+            </InactivityProvider>
+          </StoreInitializer>
+        </TerminalProvider>
       </StripeTerminalProvider>
     </GestureHandlerRootView>
   );
