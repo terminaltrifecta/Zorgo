@@ -35,28 +35,51 @@ function PaymentScreen() {
   const orderTotal = getFinalTotal();
 
   // 1. Initialize Stripe Terminal
-  const terminal = useStripeTerminal({
+  const { 
+    initialize,
+    discoverReaders,
+    connectReader: connectStripeReader,
+    disconnectReader,
+    retrievePaymentIntent,
+    collectPaymentMethod,
+    confirmPaymentIntent,
+    setSimulatedCard,
+    isInitialized,
+    loading
+  } = useStripeTerminal({
     onUpdateDiscoveredReaders: (readers: Reader.Type[]) => {
-      console.log(`[PAYMENT] ${readers.length} readers discovered`);
+      console.log(`[TERMINAL] ${readers.length} readers discovered`);
       setDiscoveredReaders(readers);
       if (flowStage === "discovering_readers" && readers.length > 0) {
         connectToReader(readers[0]);
       }
     },
     onDidChangeConnectionStatus: (status: Reader.ConnectionStatus) => {
-      console.log("[PAYMENT] Connection status changed:", status);
+      console.log("[TERMINAL] Connection status changed:", status);
     },
   });
 
-  // 2. Core payment flow functions
+  // 2. Terminal initialization
+  const initializeTerminal = async () => {
+    try {
+      console.log("[TERMINAL] initialize() starting");
+      setFlowStage("initializing");
+      const initResult = await initialize();
+      if (initResult.error) throw new Error(initResult.error.message);
+      console.log("[TERMINAL] initialize() success");
+      setFlowStage("idle"); // Reset to idle so useEffect can trigger runPaymentFlow
+      return true;
+    } catch (error: any) {
+      console.error("[TERMINAL] initialize() failed:", error);
+      setError(error.message);
+      return false;
+    }
+  };
+
+  // 3. Core payment flow functions
   const runPaymentFlow = async () => {
     try {
-      // Step 1: Initialize terminal
-      setFlowStage("initializing");
-      const initResult = await terminal.initialize();
-      if (initResult.error) throw new Error(initResult.error.message);
-
-      // Step 2: Request permissions
+      // Step 1: Request permissions
       setFlowStage("requesting_permissions");
       const hasPermissions = await checkPaymentPermissionsStatus();
       if (!hasPermissions) {
@@ -64,22 +87,26 @@ function PaymentScreen() {
         if (!granted) throw new Error("Location permissions required");
       }
 
-      // Step 3: Discover readers
+      // Step 2: Discover readers
       setFlowStage("discovering_readers");
       setDiscoveredReaders([]); // Clear previous readers
       // Ensure clean disconnect before discovering
-      await terminal.disconnectReader().catch((err) => {
+      console.log("[TERMINAL] disconnectReader() starting");
+      await disconnectReader().catch((err) => {
         console.log(
-          "[PAYMENT] Pre-discovery disconnect (expected):",
+          "[TERMINAL] Pre-discovery disconnect (expected):",
           err?.message
         );
       });
+      console.log("[TERMINAL] disconnectReader() completed");
 
-      const discoverResult = await terminal.discoverReaders({
+      console.log("[TERMINAL] discoverReaders() starting");
+      const discoverResult = await discoverReaders({
         discoveryMethod: "bluetoothScan",
         simulated: isSimulated,
         timeout: 10000,
       });
+      console.log("[TERMINAL] discoverReaders() success");
       if (discoverResult.error) throw new Error(discoverResult.error.message);
     } catch (error: any) {
       console.error("[PAYMENT] Flow failed:", error);
@@ -89,17 +116,19 @@ function PaymentScreen() {
 
   const connectToReader = async (reader: Reader.Type) => {
     try {
+      console.log("[TERMINAL] connectReader() starting");
       setFlowStage("connecting_reader");
-      const result = await terminal.connectReader(
+      const result = await connectStripeReader(
         { reader, locationId: "1", autoReconnectOnUnexpectedDisconnect: false },
         "bluetoothScan"
       );
       if (result.error) throw new Error(result.error.message);
+      console.log("[TERMINAL] connectReader() success");
 
       setConnectedReader(result.reader);
       processPayment();
     } catch (error: any) {
-      console.error("[PAYMENT] Connection failed:", error);
+      console.error("[TERMINAL] connectReader() failed:", error);
       setError(`Reader connection failed: ${error.message}`);
     }
   };
@@ -135,8 +164,10 @@ function PaymentScreen() {
       if (!response.ok) console.log("Payment intent creation failed", response);
 
       const { clientSecret } = await response.json();
-      const retrieveResult = await terminal.retrievePaymentIntent(clientSecret);
+      console.log("[TERMINAL] retrievePaymentIntent() starting");
+      const retrieveResult = await retrievePaymentIntent(clientSecret);
       if (retrieveResult.error) throw new Error(retrieveResult.error.message);
+      console.log("[TERMINAL] retrievePaymentIntent() success");
 
       setCurrentPaymentIntent(retrieveResult.paymentIntent);
       setFlowStage("collecting_payment");
@@ -147,15 +178,19 @@ function PaymentScreen() {
         return;
       }
 
-      const collectResult = await terminal.collectPaymentMethod({
+      console.log("[TERMINAL] collectPaymentMethod() starting");
+      const collectResult = await collectPaymentMethod({
         paymentIntent: retrieveResult.paymentIntent,
       });
       if (collectResult.error) throw new Error(collectResult.error.message);
+      console.log("[TERMINAL] collectPaymentMethod() success");
 
       setFlowStage("processing_payment");
-      const confirmResult = await terminal.confirmPaymentIntent({
+      console.log("[TERMINAL] confirmPaymentIntent() starting");
+      const confirmResult = await confirmPaymentIntent({
         paymentIntent: collectResult.paymentIntent,
       });
+      console.log("[TERMINAL] confirmPaymentIntent() success");
       if (confirmResult.error) throw new Error(confirmResult.error.message);
 
       setLastTransactionId(confirmResult.paymentIntent.id);
@@ -166,21 +201,26 @@ function PaymentScreen() {
     }
   };
 
-  // 3. Simulation functions
+  // 5. Simulation functions
   const simulatePaymentSuccess = async () => {
     if (!isSimulated || !currentPaymentIntent)
       return setError("Cannot simulate");
     try {
       setFlowStage("processing_payment");
-      await terminal.setSimulatedCard("4242424242424242");
-      const collectResult = await terminal.collectPaymentMethod({
+      console.log("[TERMINAL] setSimulatedCard() starting");
+      await setSimulatedCard("4242424242424242");
+      console.log("[TERMINAL] setSimulatedCard() success");
+      console.log("[TERMINAL] collectPaymentMethod() starting (simulation)");
+      const collectResult = await collectPaymentMethod({
         paymentIntent: currentPaymentIntent,
       });
-      console.log("collectResult", collectResult);
+      console.log("[TERMINAL] collectPaymentMethod() success (simulation)", collectResult);
       if (collectResult.error) throw new Error(collectResult.error.message);
-      const confirmResult = await terminal.confirmPaymentIntent({
+      console.log("[TERMINAL] confirmPaymentIntent() starting (simulation)");
+      const confirmResult = await confirmPaymentIntent({
         paymentIntent: currentPaymentIntent,
       });
+      console.log("[TERMINAL] confirmPaymentIntent() success (simulation)");
       if (confirmResult.error) throw new Error(confirmResult.error.message);
       setLastTransactionId(`sim_${confirmResult.paymentIntent.id}`);
       setFlowStage("success");
@@ -193,47 +233,66 @@ function PaymentScreen() {
     if (!isSimulated)
       return setError("Simulation only available in simulated mode");
     setFlowStage("processing_payment");
-    await terminal.setSimulatedCard("4000000000000002");
+    console.log("[TERMINAL] setSimulatedCard() starting (failure)");
+    await setSimulatedCard("4000000000000002");
+    console.log("[TERMINAL] setSimulatedCard() success (failure)");
     setError("Simulated payment failure");
   };
 
-  const retryFlow = () => {
+  const retryFlow = async () => {
+    console.log("[TERMINAL] Retrying flow - resetting state");
     reset();
-    runPaymentFlow();
+    const ready = await initializeTerminal();
+    if (ready) {
+      runPaymentFlow();
+    }
   };
 
   // 4. Effects
   useEffect(() => {
     console.log("[PAYMENT] Starting payment flow - resetting state first");
     reset(); // Clear any previous payment state
-    runPaymentFlow();
+    initializeTerminal();
+    
     return () => {
       console.log("[PAYMENT] Component unmounting - cleaning up terminal");
       // Reset store state
       reset();
       // Disconnect terminal and clear readers
-      terminal.disconnectReader().catch((err) => {
-        console.log("[PAYMENT] Disconnect error (expected):", err?.message);
+      disconnectReader().catch((err: any) => {
+        console.log("[TERMINAL] Disconnect error (expected):", err?.message);
       });
     };
   }, []);
+
+  // Watch for terminal initialization completion
+  useEffect(() => {
+    console.log("[TERMINAL] isInitialized state:", isInitialized, "flowStage:", flowStage);
+    if (isInitialized && flowStage === 'idle') {
+      console.log("[TERMINAL] Terminal ready - starting payment flow");
+      runPaymentFlow();
+    }
+  }, [isInitialized, flowStage]);
 
   useEffect(() => {
     if (flowStage === "success") {
       clearCart();
       router.replace("/pages/orderComplete");
     }
+    console.log("flowStage", flowStage);
   }, [flowStage, clearCart, router]);
 
   const handleCancel = async () => {
     console.log("[PAYMENT] Canceling payment - cleaning up");
     // Disconnect terminal before navigating away
-    await terminal.disconnectReader().catch((err) => {
+    console.log("[TERMINAL] Cancel disconnect starting");
+    await disconnectReader().catch((err: any) => {
       console.log(
-        "[PAYMENT] Cancel disconnect error (expected):",
+        "[TERMINAL] Cancel disconnect error (expected):",
         err?.message
       );
     });
+    console.log("[TERMINAL] Cancel disconnect completed");
     reset();
     router.back();
   };
