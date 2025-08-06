@@ -26,7 +26,7 @@ function PaymentScreen() {
   const isTerminalReady = useTerminalReady();
   const hasStartedFlow = useRef(false);
 
-  const { order, getFinalTotal, clearCart, syncWithAppStore } = useOrderStore();
+  const { order, getFinalTotal, syncWithAppStore } = useOrderStore();
   const { checkPaymentPermissionsStatus, requestPaymentPermissionsIfNeeded } =
     useAppStore();
   const orderTotal = getFinalTotal();
@@ -139,6 +139,8 @@ function PaymentScreen() {
     try {
       setFlowStage("creating_payment");
       syncWithAppStore();
+
+      console.log("[PAYMENT] Order:", order);
 
       // Validate order
       if (!order.location_id) throw new Error("Location not selected");
@@ -272,7 +274,6 @@ function PaymentScreen() {
   // Handle success navigation
   useEffect(() => {
     if (flowStage === "success") {
-      clearCart();
       const timer = setTimeout(() => {
         router.replace("/pages/orderComplete");
       }, 1500);

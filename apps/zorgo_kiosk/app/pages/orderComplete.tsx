@@ -1,6 +1,7 @@
 import React, { useEffect } from "react";
 import { View, Text, TouchableOpacity } from "react-native";
 import { useRouter } from "expo-router";
+import { useOrderStore } from "../store/useOrderStore";
 
 /**
  * A simple confirmation screen displayed after a successful payment.
@@ -9,14 +10,16 @@ import { useRouter } from "expo-router";
  */
 export default function OrderComplete() {
   const router = useRouter();
+  const { clearCart } = useOrderStore();
 
-  // Auto-redirect after 5 seconds so the kiosk is ready for the next customer
+  // Clear cart for next customer and auto-redirect after 5 seconds
   useEffect(() => {
+    clearCart();
     const timeout = setTimeout(() => {
       router.replace("/pages/phoneLookup");
     }, 5000);
     return () => clearTimeout(timeout);
-  }, [router]);
+  }, [router, clearCart]);
 
   return (
     <View className="flex-1 items-center justify-center bg-green-50 p-6">
@@ -28,7 +31,10 @@ export default function OrderComplete() {
       </Text>
 
       <TouchableOpacity
-        onPress={() => router.replace("/pages/phoneLookup")}
+        onPress={() => {
+          clearCart();
+          router.replace("/pages/phoneLookup");
+        }}
         className="bg-green-600 px-6 py-3 rounded-lg"
       >
         <Text className="text-white text-lg font-semibold">
