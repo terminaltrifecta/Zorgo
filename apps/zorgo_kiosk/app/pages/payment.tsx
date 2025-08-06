@@ -5,7 +5,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { useOrderStore } from "../store/useOrderStore";
 import { usePaymentStore } from "../store/usePaymentStore";
 import { useAppStore } from "../store/useAppStore";
-import { formatCurrency, formatQuantity } from "../lib/utils/formatters";
+import { formatCurrency } from "../lib/utils/formatters";
 import {
   useTerminal,
   useTerminalReady,
@@ -276,7 +276,7 @@ function PaymentScreen() {
     if (flowStage === "success") {
       const timer = setTimeout(() => {
         router.replace("/pages/orderComplete");
-      }, 1500);
+      }, 500);
       return () => clearTimeout(timer);
     }
   }, [flowStage]);
@@ -319,57 +319,14 @@ function PaymentScreen() {
     <View className="flex-1 bg-gray-50 p-6 justify-between">
       {/* Header */}
       <View>
-        <Text className="text-3xl font-bold text-center mb-2">Payment</Text>
+        <Text className="text-3xl font-bold text-center mb-8">Payment</Text>
 
-        {/* Mode Indicator */}
-        <View
-          className={`border p-3 rounded-lg mb-6 items-center ${
-            isSimulated
-              ? "bg-blue-50 border-blue-200"
-              : "bg-green-50 border-green-200"
-          }`}
-        >
-          <Text
-            className={`font-semibold text-lg ${
-              isSimulated ? "text-blue-800" : "text-green-800"
-            }`}
-          >
-            {isSimulated ? "🧪 Simulation Mode" : "⚡ Live Mode"}
+        {/* Order Total */}
+        <View className="bg-white p-8 rounded-xl border border-gray-200 shadow-sm items-center">
+          <Text className="text-gray-600 text-lg mb-2">Total Amount</Text>
+          <Text className="text-4xl font-bold text-purple-600">
+            {formatCurrency(orderTotal)}
           </Text>
-          {connectedReader && (
-            <Text
-              className={`text-sm mt-1 ${
-                isSimulated ? "text-blue-700" : "text-green-700"
-              }`}
-            >
-              Connected to {connectedReader.label || "Reader"}
-            </Text>
-          )}
-        </View>
-
-        {/* Order Summary */}
-        <View className="bg-white p-6 rounded-xl border border-gray-200 shadow-sm">
-          <Text className="text-xl font-semibold mb-4 text-gray-800">
-            Order Summary
-          </Text>
-          <View className="flex-row justify-between items-center mb-2">
-            <Text className="text-gray-600 text-lg">Items:</Text>
-            <Text className="text-gray-800 text-lg font-medium">
-              {formatQuantity(
-                order.items.reduce(
-                  (acc: number, item: any) => acc + item.quantity,
-                  0
-                )
-              )}
-            </Text>
-          </View>
-          <View className="border-t border-gray-200 my-3" />
-          <View className="flex-row justify-between items-center">
-            <Text className="text-xl font-bold text-gray-800">Total:</Text>
-            <Text className="text-2xl font-bold text-purple-600">
-              {formatCurrency(orderTotal)}
-            </Text>
-          </View>
         </View>
       </View>
 
@@ -397,7 +354,7 @@ function PaymentScreen() {
         )}
 
         {flowStage === "success" && (
-          <SuccessStatus transactionId={lastTransactionId} />
+          <ProcessingStatus stage="completing_order" />
         )}
 
         {flowStage === "error" && (
@@ -410,7 +367,7 @@ function PaymentScreen() {
         {flowStage === "error" && (
           <TouchableOpacity
             onPress={handleRetry}
-            className="bg-purple-600 p-4 rounded-lg"
+            className="bg-purple-600 p-4 rounded-xl"
           >
             <Text className="text-white text-center text-lg font-bold">
               Try Again
@@ -449,10 +406,10 @@ const PermissionRequest = () => (
   <View className="items-center">
     <Ionicons name="location" size={128} color="#f59e0b" />
     <Text className="text-2xl mt-4 text-gray-700 font-semibold">
-      Requesting Permissions
+      Setting up payment system...
     </Text>
     <Text className="text-gray-500 mt-1 text-center px-4">
-      Location access is needed to discover Bluetooth payment readers
+      Please wait while we prepare your payment
     </Text>
     <ActivityIndicator size="large" color="#7c3aed" className="mt-6" />
   </View>
@@ -471,6 +428,8 @@ const ProcessingStatus = ({ stage }: { stage: string }) => {
         return "Creating payment...";
       case "processing_payment":
         return "Processing payment...";
+      case "completing_order":
+        return "Completing your order...";
       default:
         return "Processing...";
     }
@@ -503,36 +462,26 @@ const SimulationControls = ({
   onSuccess: () => void;
   onFailure: () => void;
 }) => (
-  <View className="bg-blue-50 border-2 border-blue-200 p-6 rounded-xl">
-    <Text className="text-blue-900 font-bold text-lg text-center mb-4">
-      🧪 Simulation Mode
-    </Text>
-    <View className="flex-row gap-3">
+  <View className="w-full">
+    <View className="bg-blue-50 border-2 border-blue-200 p-6 rounded-xl mb-6">
+      <Text className="text-blue-900 font-bold text-lg text-center mb-4">
+        🧪 Simulation Mode
+      </Text>
+    </View>
+    <View className="gap-3">
       <TouchableOpacity
         onPress={onSuccess}
-        className="flex-1 bg-green-600 p-4 rounded-xl"
+        className="bg-purple-600 p-4 rounded-xl"
       >
-        <Text className="text-white font-semibold text-center">✅ Success</Text>
+        <Text className="text-white text-center text-lg font-semibold">✅ Success</Text>
       </TouchableOpacity>
       <TouchableOpacity
         onPress={onFailure}
-        className="flex-1 bg-red-600 p-4 rounded-xl"
+        className="bg-white border-2 border-purple-600 p-4 rounded-xl"
       >
-        <Text className="text-white font-semibold text-center">❌ Failure</Text>
+        <Text className="text-purple-600 text-center text-lg font-semibold">❌ Failure</Text>
       </TouchableOpacity>
     </View>
-  </View>
-);
-
-const SuccessStatus = ({ transactionId }: { transactionId: string | null }) => (
-  <View className="items-center">
-    <Ionicons name="checkmark-circle" size={128} color="#16a34a" />
-    <Text className="text-2xl mt-2 text-green-700 font-semibold">
-      Payment Successful
-    </Text>
-    {transactionId && (
-      <Text className="text-gray-500 mt-2 text-xs">ID: {transactionId}</Text>
-    )}
   </View>
 );
 

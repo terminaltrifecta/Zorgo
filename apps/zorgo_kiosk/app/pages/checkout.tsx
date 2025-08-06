@@ -18,7 +18,7 @@ import Animated, { Layout, FadeIn, FadeOut } from "react-native-reanimated";
 
 import ItemModal from "../components/ItemModal";
 import ConfirmationModal from "../components/ConfirmationModal";
-import { formatPhoneDisplay, formatCurrency } from "../lib/utils/formatters";
+import { formatCurrency } from "../lib/utils/formatters";
 import { validateCustomer } from "../lib/utils/validators";
 
 // Zustand Imports
@@ -309,54 +309,6 @@ export default function CheckoutPage() {
             </View>
           </View>
 
-          {isCustomerInfoValid ? (
-            <View className="mt-8">
-              <Text className="text-2xl font-bold text-gray-800 mb-4">
-                Customer Information
-              </Text>
-              <View className="bg-white rounded-2xl shadow-sm p-6 border border-gray-100 flex-row justify-between items-center">
-                <View>
-                  <Text className="text-lg font-semibold text-gray-800">
-                    {customer.first_name && customer.last_name
-                      ? `${customer.first_name} ${customer.last_name}`
-                      : customer.first_name || customer.last_name || "Guest"}
-                  </Text>
-                  <Text className="text-gray-600 mt-1">
-                    {formatPhoneDisplay(customer.phone)}
-                  </Text>
-                  {customer.email && (
-                    <Text className="text-gray-600 mt-1">{customer.email}</Text>
-                  )}
-                </View>
-                <Ionicons
-                  name="person-circle-outline"
-                  size={32}
-                  color="#10B981"
-                />
-              </View>
-            </View>
-          ) : (
-            <View className="mt-8">
-              <Text className="text-2xl font-bold text-gray-800 mb-4">
-                Customer Information
-              </Text>
-              <View className="bg-white rounded-2xl shadow-sm p-6 border border-gray-100 flex-row justify-between items-center">
-                <View>
-                  <Text className="text-lg font-semibold text-gray-600">
-                    Guest Customer
-                  </Text>
-                  <Text className="text-gray-500 mt-1">
-                    No customer information available
-                  </Text>
-                </View>
-                <Ionicons
-                  name="person-circle-outline"
-                  size={32}
-                  color="#9CA3AF"
-                />
-              </View>
-            </View>
-          )}
 
           {/* Order Type Selection */}
           <View className="mt-8">
