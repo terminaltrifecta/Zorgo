@@ -16,6 +16,10 @@ interface PaymentState {
   // SDK State (no terminal instance stored here!)
   sdkInitialized: boolean;
   initializationError: string | null;
+  
+  // Flow control
+  isPaymentInProgress: boolean;
+  lastPermissionCheck: number | null;
 
   // Simplified state machine
   flowStage: 
@@ -41,6 +45,9 @@ interface PaymentState {
   // Actions
   markSDKInitialized: () => void;
   setFlowStage: (stage: PaymentState["flowStage"]) => void;
+  setPaymentInProgress: (inProgress: boolean) => void;
+  markPermissionChecked: () => void;
+  shouldCheckPermissions: () => boolean;
   setError: (error: string | null) => void;
   setDiscoveredReaders: (readers: Reader.Type[]) => void;
   setConnectedReader: (reader: Reader.Type | null) => void;
@@ -49,7 +56,10 @@ interface PaymentState {
   connectToReader: (reader: Reader.Type) => void;
   
   // Cleanup Actions
-  softReset: () => void; // Reset everything except SDK initialization
+  clearPaymentState: () => void; // Clear payment-specific state, preserve reader
+  resetForRetry: () => void; // Reset flow stage and errors, keep reader connected
+  cancelPayment: () => void; // Full cleanup when actually canceling
+  softReset: () => void; // Legacy - will be replaced
   hardReset: () => void; // Full reset including SDK state
 }
 
@@ -57,6 +67,8 @@ const initialState = {
   isSimulated: true, // Change this to false for real mode
   sdkInitialized: false,
   initializationError: null,
+  isPaymentInProgress: false,
+  lastPermissionCheck: null,
   flowStage: "idle" as const,
   connectedReader: null,
   discoveredReaders: [],
@@ -106,7 +118,24 @@ export const usePaymentStore = create<PaymentState>()(
 
       // UI Actions
       setFlowStage: (stage) => {
-        set({ flowStage: stage });
+        const inProgress = !["idle", "success", "error"].includes(stage);
+        set({ flowStage: stage, isPaymentInProgress: inProgress });
+      },
+
+      setPaymentInProgress: (inProgress) => {
+        set({ isPaymentInProgress: inProgress });
+      },
+
+      markPermissionChecked: () => {
+        set({ lastPermissionCheck: Date.now() });
+      },
+
+      shouldCheckPermissions: () => {
+        const { lastPermissionCheck } = get();
+        if (!lastPermissionCheck) return true;
+        
+        const fiveMinutes = 5 * 60 * 1000; // 5 minutes in milliseconds
+        return Date.now() - lastPermissionCheck > fiveMinutes;
       },
 
       setError: (error) => {
@@ -145,8 +174,42 @@ export const usePaymentStore = create<PaymentState>()(
       },
 
       // Reset Actions
+      clearPaymentState: () => {
+        // Clear only payment-specific state, preserve reader connections
+        set({
+          currentPaymentIntent: null,
+          lastTransactionId: null,
+          error: null,
+          flowStage: "idle"
+        });
+        console.log("[STORE] Payment state cleared (preserving reader connection)");
+      },
+
+      resetForRetry: () => {
+        // Reset for retry but keep reader connected
+        const { connectedReader } = get();
+        set({
+          error: null,
+          flowStage: connectedReader ? "ready" : "idle",
+          currentPaymentIntent: null,
+          lastTransactionId: null,
+        });
+        console.log("[STORE] Reset for retry (keeping reader connection)");
+      },
+
+      cancelPayment: () => {
+        // Full cleanup only when actually canceling payment flow
+        const { sdkInitialized } = get();
+        set({
+          ...initialState,
+          sdkInitialized,
+          flowStage: "idle"
+        });
+        console.log("[STORE] Payment canceled (full cleanup)");
+      },
+
       softReset: () => {
-        // Reset everything except SDK initialization
+        // Legacy method - kept for backwards compatibility
         const { sdkInitialized } = get();
         set({
           ...initialState,

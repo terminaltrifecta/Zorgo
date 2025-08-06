@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from "react";
+import React, { useEffect } from "react";
 import { View, Text, TouchableOpacity, ActivityIndicator } from "react-native";
 import { useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
@@ -24,7 +24,6 @@ function PaymentScreen() {
   const router = useRouter();
   const terminal = useTerminal(); // Get terminal from context, not store
   const isTerminalReady = useTerminalReady();
-  const hasStartedFlow = useRef(false);
 
   const { order, getFinalTotal, syncWithAppStore } = useOrderStore();
   const { checkPaymentPermissionsStatus, requestPaymentPermissionsIfNeeded } =
@@ -41,44 +40,53 @@ function PaymentScreen() {
     currentPaymentIntent,
     error,
     lastTransactionId,
+    isPaymentInProgress,
     setFlowStage,
     setError,
     setConnectedReader,
     setCurrentPaymentIntent,
     setLastTransactionId,
-    softReset,
+    clearPaymentState,
+    resetForRetry,
+    cancelPayment,
+    markPermissionChecked,
+    shouldCheckPermissions,
   } = usePaymentStore();
 
   // Run payment flow
   const runPaymentFlow = async () => {
-    if (hasStartedFlow.current) return;
-    hasStartedFlow.current = true;
+    if (isPaymentInProgress) return;
 
     try {
       console.log("[PAYMENT] Starting payment flow");
 
-      // Step 1: Check permissions
-      setFlowStage("requesting_permissions");
-      const hasPermissions = await checkPaymentPermissionsStatus();
+      // Step 1: Check permissions (with caching)
+      if (shouldCheckPermissions()) {
+        setFlowStage("requesting_permissions");
+        const hasPermissions = await checkPaymentPermissionsStatus();
 
-      if (!hasPermissions) {
-        const granted = await requestPaymentPermissionsIfNeeded();
-        if (!granted) {
-          throw new Error(
-            "Location permissions are required for payment processing"
-          );
+        if (!hasPermissions) {
+          const granted = await requestPaymentPermissionsIfNeeded();
+          if (!granted) {
+            throw new Error(
+              "Location permissions are required for payment processing"
+            );
+          }
         }
+        markPermissionChecked();
+      } else {
+        console.log("[PAYMENT] Using cached permission status");
       }
 
-      // Step 2: Clear any existing connections
-      try {
-        await terminal.disconnectReader();
-        console.log("[PAYMENT] Cleared existing reader connection");
-      } catch (e) {
-        // Expected if no reader connected
+      // Step 2: Check existing connection (skip disconnect to maintain speed)
+      if (connectedReader) {
+        console.log("[PAYMENT] Using existing connected reader:", connectedReader.label);
+        // TODO: Add terminal.getConnectionStatus() check if connection issues arise
+        setFlowStage("ready");
+        return; // Skip discovery, use existing connection
       }
 
-      // Step 3: Discover readers
+      // Step 3: Discover readers (only if no existing connection)
       setFlowStage("discovering_readers");
 
       console.log("[PAYMENT] Starting reader discovery...");
@@ -96,7 +104,6 @@ function PaymentScreen() {
     } catch (error: any) {
       console.error("[PAYMENT] Flow failed:", error);
       setError(error.message);
-      hasStartedFlow.current = false;
     }
   };
 
@@ -253,13 +260,11 @@ function PaymentScreen() {
     }
 
     console.log("[PAYMENT] Component mounted, terminal ready");
-    softReset();
-    hasStartedFlow.current = false;
+    clearPaymentState();
     runPaymentFlow();
 
     return () => {
       console.log("[PAYMENT] Leaving payment screen");
-      hasStartedFlow.current = false;
     };
   }, [isTerminalReady, sdkInitialized]);
 
@@ -284,8 +289,7 @@ function PaymentScreen() {
   // Retry handler
   const handleRetry = () => {
     console.log("[PAYMENT] Retrying payment");
-    hasStartedFlow.current = false;
-    softReset();
+    resetForRetry();
     runPaymentFlow();
   };
 
@@ -297,7 +301,7 @@ function PaymentScreen() {
     try {
       await terminal.disconnectReader();
     } catch (e) {}
-    softReset();
+    cancelPayment();
     router.back();
   };
 
@@ -358,7 +362,7 @@ function PaymentScreen() {
         )}
 
         {flowStage === "error" && (
-          <ErrorStatus error={error} onRetry={handleRetry} />
+          <ErrorStatus error={error} />
         )}
       </View>
 
@@ -487,10 +491,8 @@ const SimulationControls = ({
 
 const ErrorStatus = ({
   error,
-  onRetry,
 }: {
   error: string | null;
-  onRetry: () => void;
 }) => (
   <View className="items-center">
     <Ionicons name="close-circle" size={128} color="#dc2626" />
