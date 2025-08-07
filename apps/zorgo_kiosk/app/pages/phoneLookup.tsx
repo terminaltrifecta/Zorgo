@@ -13,6 +13,7 @@ import {
   LayoutChangeEvent,
   StyleSheet,
   Pressable,
+  Alert,
 } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import Animated, {
@@ -166,6 +167,29 @@ export default function PhoneLookupScreen() {
   }) => {
     setIsCreatingCustomer(true);
     try {
+      // Check for duplicate email if one is provided
+      if (data.email && data.email.trim()) {
+        const { data: existingEmails, error: emailError } = await supabase
+          .from('customers')
+          .select('customer_id, email')
+          .eq('email', data.email.trim());
+
+        if (emailError) {
+          console.error('Error checking for duplicate email:', emailError);
+          throw new Error('Failed to check for duplicate email');
+        }
+
+        if (existingEmails && existingEmails.length > 0) {
+          Alert.alert(
+            'Email Already Exists',
+            'This email address is already associated with another account. Please use a different email.',
+            [{ text: 'OK' }]
+          );
+          setIsCreatingCustomer(false);
+          return;
+        }
+      }
+
       // Create new customer
       const { data: newCustomer, error: createError } = await supabase
         .from("customers")
@@ -182,16 +206,34 @@ export default function PhoneLookupScreen() {
 
       if (createError) throw createError;
 
+      // Map database fields to Customer interface
+      const mappedCustomer = {
+        customer_id: newCustomer.customer_id,
+        first_name: newCustomer.first_name || '',
+        last_name: newCustomer.last_name || '',
+        phone: newCustomer.phone_number?.toString() || '',
+        email: newCustomer.email || '',
+      };
+
       // Set the newly created customer in the store
-      setCustomer(newCustomer);
+      setCustomer(mappedCustomer);
 
       // Navigate to menu
       router.push("/pages/kiosk");
     } catch (error) {
       console.error("Error creating customer:", error);
-      setPhoneError(
-        "An error occurred while creating your account. Please try again."
-      );
+      
+      // Show more specific error message
+      let errorMessage = "An error occurred while creating your account. Please try again.";
+      
+      // Handle specific error cases
+      if (error instanceof Error) {
+        if (error.message === 'Failed to check for duplicate email') {
+          errorMessage = "Unable to verify email uniqueness. Please try again.";
+        }
+      }
+      
+      setPhoneError(errorMessage);
     } finally {
       setIsCreatingCustomer(false);
     }
