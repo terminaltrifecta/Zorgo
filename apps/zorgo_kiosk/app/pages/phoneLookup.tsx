@@ -57,7 +57,7 @@ export default function PhoneLookupScreen() {
 
   const { height: screenHeight } = Dimensions.get("window");
 
-  // removed interactive card styles
+
 
   useEffect(() => {
     progress.value = withTiming(phoneNumber.length / 10, { duration: 300 });
@@ -153,7 +153,7 @@ export default function PhoneLookupScreen() {
         setShowNewCustomerModal(true);
       }
     } catch (error) {
-      console.error("Error looking up customer:", error);
+
       setPhoneError("An error occurred. Please try again.");
     } finally {
       setIsLoading(false);
@@ -175,7 +175,7 @@ export default function PhoneLookupScreen() {
           .eq('email', data.email.trim());
 
         if (emailError) {
-          console.error('Error checking for duplicate email:', emailError);
+
           throw new Error('Failed to check for duplicate email');
         }
 
@@ -221,7 +221,7 @@ export default function PhoneLookupScreen() {
       // Navigate to menu
       router.push("/pages/kiosk");
     } catch (error) {
-      console.error("Error creating customer:", error);
+
       
       // Show more specific error message
       let errorMessage = "An error occurred while creating your account. Please try again.";
@@ -371,9 +371,7 @@ export default function PhoneLookupScreen() {
           {/* Phone Display Card */}
           <View className="items-center mb-8">
 
-            {/* Individual Digit Containers */}
             <View className="flex-row items-center justify-center mb-6">
-              {/* First 3 digits with parentheses */}
               <Text className="text-2xl text-gray-400 mr-2">(</Text>
               {[0, 1, 2].map((index) => (
                 <View
@@ -391,7 +389,7 @@ export default function PhoneLookupScreen() {
               ))}
               <Text className="text-2xl text-gray-400 mx-2">)</Text>
 
-              {/* Next 3 digits */}
+
               {[3, 4, 5].map((index) => (
                 <View
                   key={`phone-digit-${index}`}
@@ -409,7 +407,7 @@ export default function PhoneLookupScreen() {
 
               <Text className="text-2xl text-gray-400 mx-2">-</Text>
 
-              {/* Last 4 digits */}
+
               {[6, 7, 8, 9].map((index) => (
                 <View
                   key={`phone-digit-${index}`}

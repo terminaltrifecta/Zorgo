@@ -12,17 +12,14 @@ import {
 } from "../components/TerminalInitializer";
 import { Reader } from "@stripe/stripe-terminal-react-native";
 
-const PAYMENT_INTENT_URL = "http://localhost:4000/create-payment-intent";
+import { config } from '../config/environment';
 
-/**
- * Payment Screen
- *
- * Uses the terminal instance from context (not from Zustand)
- * to avoid native bridge issues with stored references.
- */
+const PAYMENT_INTENT_URL = config.PAYMENT_INTENT_URL;
+
+
 function PaymentScreen() {
   const router = useRouter();
-  const terminal = useTerminal(); // Get terminal from context, not store
+  const terminal = useTerminal();
   const isTerminalReady = useTerminalReady();
 
   const { order, getFinalTotal, syncWithAppStore } = useOrderStore();
@@ -58,7 +55,7 @@ function PaymentScreen() {
     if (isPaymentInProgress) return;
 
     try {
-      console.log("[PAYMENT] Starting payment flow");
+
 
       // Step 1: Check permissions (with caching)
       if (shouldCheckPermissions()) {
@@ -75,13 +72,12 @@ function PaymentScreen() {
         }
         markPermissionChecked();
       } else {
-        console.log("[PAYMENT] Using cached permission status");
+
       }
 
       // Step 2: Check existing connection (skip disconnect to maintain speed)
       if (connectedReader) {
-        console.log("[PAYMENT] Using existing connected reader:", connectedReader.label);
-        // TODO: Add terminal.getConnectionStatus() check if connection issues arise
+
         setFlowStage("ready");
         return; // Skip discovery, use existing connection
       }
@@ -89,7 +85,6 @@ function PaymentScreen() {
       // Step 3: Discover readers (only if no existing connection)
       setFlowStage("discovering_readers");
 
-      console.log("[PAYMENT] Starting reader discovery...");
       const discoverResult = await terminal.discoverReaders({
         discoveryMethod: "bluetoothScan",
         simulated: isSimulated,
@@ -100,9 +95,9 @@ function PaymentScreen() {
         throw new Error(discoverResult.error.message);
       }
 
-      console.log("[PAYMENT] Discovery started, waiting for readers...");
+
     } catch (error: any) {
-      console.error("[PAYMENT] Flow failed:", error);
+
       setError(error.message);
     }
   };
@@ -117,7 +112,7 @@ function PaymentScreen() {
   // Connect to reader
   const connectToReader = async (reader: Reader.Type) => {
     try {
-      console.log("[PAYMENT] Connecting to reader:", reader.label);
+
       setFlowStage("connecting_reader");
 
       const result = await terminal.connectReader(
@@ -133,10 +128,10 @@ function PaymentScreen() {
         throw new Error(result.error.message);
       }
 
-      console.log("[PAYMENT] Connected successfully");
+
       setConnectedReader(result.reader);
     } catch (error: any) {
-      console.error("[PAYMENT] Reader connection failed:", error);
+
       setError(`Reader connection failed: ${error.message}`);
     }
   };
@@ -147,16 +142,20 @@ function PaymentScreen() {
       setFlowStage("creating_payment");
       syncWithAppStore();
 
-      console.log("[PAYMENT] Order:", order);
+
 
       // Validate order
       if (!order.location_id) throw new Error("Location not selected");
       if (!order.type_id) throw new Error("Order type not selected");
       if (!order.items?.length) throw new Error("No items in order");
 
-      console.log("[PAYMENT] Creating payment intent...");
+
 
       // Create payment intent on backend
+      if (!PAYMENT_INTENT_URL) {
+        throw new Error("Payment URL not configured");
+      }
+
       const response = await fetch(PAYMENT_INTENT_URL, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -181,10 +180,7 @@ function PaymentScreen() {
       setFlowStage("collecting_payment");
 
       // If simulated mode, wait for user action
-      if (isSimulated) {
-        console.log("[PAYMENT] Waiting for simulation action...");
-        return;
-      }
+      if (isSimulated) return;
 
       // Real payment collection
       const collectResult = await terminal.collectPaymentMethod({
@@ -209,7 +205,7 @@ function PaymentScreen() {
       setLastTransactionId(confirmResult.paymentIntent.id);
       setFlowStage("success");
     } catch (error: any) {
-      console.error("[PAYMENT] Payment processing failed:", error);
+
       setError(error.message);
     }
   };
@@ -254,24 +250,19 @@ function PaymentScreen() {
 
   // Start flow when component mounts
   useEffect(() => {
-    if (!isTerminalReady || !sdkInitialized) {
-      console.log("[PAYMENT] Terminal not ready yet");
-      return;
-    }
+    if (!isTerminalReady || !sdkInitialized) return;
 
-    console.log("[PAYMENT] Component mounted, terminal ready");
+
     clearPaymentState();
     runPaymentFlow();
 
-    return () => {
-      console.log("[PAYMENT] Leaving payment screen");
-    };
+    return () => {};
   }, [isTerminalReady, sdkInitialized]);
 
   // Process payment when reader connects
   useEffect(() => {
     if (flowStage === "ready" && connectedReader) {
-      console.log("[PAYMENT] Reader ready, processing payment");
+
       processPayment();
     }
   }, [flowStage, connectedReader]);
@@ -288,7 +279,7 @@ function PaymentScreen() {
 
   // Retry handler
   const handleRetry = () => {
-    console.log("[PAYMENT] Retrying payment");
+
     resetForRetry();
     runPaymentFlow();
   };

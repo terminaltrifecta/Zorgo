@@ -1,9 +1,13 @@
 import { createClient, SupabaseClientOptions } from "@supabase/supabase-js";
 
-const supabaseUrl = "https://qjlxxwvzvowwuafdxzdx.supabase.co";
+import { config } from '../config/environment';
 
-const publicKey =
-  "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFqbHh4d3Z6dm93d3VhZmR4emR4Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTI4MTY4ODMsImV4cCI6MjA2ODM5Mjg4M30.jplTvtUtKSSFonYk8FejvIyfzpR6ixSTy769sLB0BKw";
+if (!config.SUPABASE_URL || !config.SUPABASE_ANON_KEY) {
+  throw new Error('Supabase configuration missing. Please check your environment variables.');
+}
+
+const supabaseUrl = config.SUPABASE_URL;
+const publicKey = config.SUPABASE_ANON_KEY;
 
 export const supabase = createClient(supabaseUrl, publicKey);
 

@@ -3,11 +3,7 @@ import { View, Text, TouchableOpacity } from "react-native";
 import { useRouter } from "expo-router";
 import { useOrderStore } from "../store/useOrderStore";
 
-/**
- * A simple confirmation screen displayed after a successful payment.
- * Automatically returns to the phoneLookup screen after a short delay,
- * while also giving staff a manual button to start the next order immediately.
- */
+
 export default function OrderComplete() {
   const router = useRouter();
   const { clearCart } = useOrderStore();

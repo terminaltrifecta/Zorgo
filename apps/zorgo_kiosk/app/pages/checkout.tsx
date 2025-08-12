@@ -15,13 +15,13 @@ import {
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
-import Animated, { Layout, FadeIn, FadeOut } from "react-native-reanimated";
+import Animated from "react-native-reanimated";
 
 import ItemModal from "../components/ItemModal";
 import ConfirmationModal from "../components/ConfirmationModal";
 import NewCustomerModal from "../components/NewCustomerModal";
 import { formatCurrency } from "../lib/utils/formatters";
-import { validateCustomer } from "../lib/utils/validators";
+
 import { supabase } from "../supabase/supabase";
 
 
@@ -46,7 +46,7 @@ export default function CheckoutPage() {
     setOrderType,
   } = useOrderStore();
 
-  const { rules: allRules, menuItems: allMenuItems } = useAppStore();
+  const { menuItems: allMenuItems } = useAppStore();
   const { items: cartItems, customer } = order;
 
   const [itemToEdit, setItemToEdit] = useState<OrderItem | null>(null);
@@ -64,17 +64,6 @@ export default function CheckoutPage() {
   };
 
   const handleEditItem = (item: OrderItem) => {
-    console.log(
-      "[CHECKOUT] handleEditItem called with:",
-      JSON.stringify(item, null, 2)
-    );
-    console.log(
-      "[CHECKOUT] item.itemId specifically:",
-      item.item_id,
-      "type:",
-      typeof item.item_id
-    );
-    console.log("[CHECKOUT] All fields on item:", Object.keys(item));
     setItemToEdit(item);
   };
 
@@ -189,9 +178,7 @@ export default function CheckoutPage() {
                                 opacity: 0.9
                               }}
                               resizeMode="cover"
-                              onError={() => {
-
-                              }}
+                                            onError={() => {}}
                             />
                           </LinearGradient>
                         </View>
@@ -203,7 +190,7 @@ export default function CheckoutPage() {
                             {formatCurrency(priceBreakdown.basePrice)}
                           </Text>
 
-                          {/* Components/Rules Selected */}
+                
                           {item.components && item.components.length > 0 && (
                             <View className="mb-2">
                               {item.components.map((comp, index) => (
@@ -231,7 +218,7 @@ export default function CheckoutPage() {
                             </View>
                           )}
 
-                          {/* Notes */}
+                
                           {item.notes && (
                             <View className="mt-2">
                               <Text className="text-sm font-semibold text-gray-600">
@@ -245,7 +232,7 @@ export default function CheckoutPage() {
                         </View>
                       </View>
 
-                      {/* Action buttons on the right */}
+                
                       <View className="flex-col items-end justify-start ml-4 space-y-6">
                         <View className="flex-row items-center gap-2">
                           <TouchableOpacity
@@ -354,17 +341,13 @@ export default function CheckoutPage() {
             </View>
           </View>
 
-          {/* Order Type Selection */}
           <View className="mt-8">
             <Text className="text-2xl font-bold text-gray-800 mb-4">
               Order Type
             </Text>
             <View className="flex-row gap-4">
               <TouchableOpacity
-                onPress={() => {
-                  console.log('[CHECKOUT] Pressed Dine In');
-                  setOrderType(1);
-                }}
+                onPress={() => setOrderType(1)}
                 activeOpacity={0.7}
                 className={`flex-1 p-6 rounded-2xl border-2 items-center ${
                   order.type_id === 1
@@ -387,10 +370,7 @@ export default function CheckoutPage() {
               </TouchableOpacity>
 
               <TouchableOpacity
-                onPress={() => {
-                  console.log('[CHECKOUT] Pressed Carry Out');
-                  setOrderType(2);
-                }}
+                onPress={() => setOrderType(2)}
                 activeOpacity={0.7}
                 className={`flex-1 p-6 rounded-2xl border-2 items-center ${
                   order.type_id === 2
@@ -488,18 +468,7 @@ export default function CheckoutPage() {
         menuItem={(() => {
           if (!itemToEdit) return undefined;
 
-          console.log("[CHECKOUT] ===========================================");
-          console.log("[CHECKOUT] DEBUGGING EDIT ITEM MODAL");
-          console.log(
-            "[CHECKOUT] Edit item:",
-            JSON.stringify(itemToEdit, null, 2)
-          );
-          console.log(
-            "[CHECKOUT] Edit item.itemId:",
-            itemToEdit.item_id,
-            "type:",
-            typeof itemToEdit.item_id
-          );
+
 
 
           const baseItem = allMenuItems.find((base) =>
@@ -508,24 +477,7 @@ export default function CheckoutPage() {
             )
           );
 
-          console.log("[CHECKOUT] Found base item:", baseItem);
-
           if (!baseItem) {
-            console.log(
-              "[CHECKOUT] ERROR: Could not find base item for itemId:",
-              itemToEdit.item_id
-            );
-            console.log(
-              "[CHECKOUT] Available menu items:",
-              allMenuItems.map((item) => ({
-                base_item_id: item.base_item_id,
-                name: item.name,
-                items: item.items?.map((i) => ({
-                  item_id: i.item_id,
-                  name: i.name,
-                })),
-              }))
-            );
             return undefined;
           }
 
@@ -545,7 +497,7 @@ export default function CheckoutPage() {
         onCancel={() => setItemToDelete(null)}
       />
 
-      {/* Only render the edit modal when isEditingCustomer is true and we have customer data */}
+
       {isEditingCustomer && customer && (
         <NewCustomerModal
           visible={true}
@@ -614,20 +566,11 @@ export default function CheckoutPage() {
                 }
               }
               
-              console.log('Attempting to update customer:', {
-                customer_id: customer.customer_id,
-                phone_number: phoneToCheck,
-                data
-              });
-
-
               const { data: existingCustomer, error: fetchError } = await supabase
                 .from('customers')
                 .select('*')
                 .eq('customer_id', customer.customer_id)
                 .single();
-
-              console.log('Existing customer:', existingCustomer);
 
               if (fetchError || !existingCustomer) {
                 console.error('Error fetching customer:', fetchError);
@@ -641,9 +584,6 @@ export default function CheckoutPage() {
                 phone_number: parseInt(phoneToCheck),
                 email: data.email || null
               };
-              console.log('Sending update with data:', updateData);
-
-
               const { data: updateResult, error: updateError } = await supabase
                 .from('customers')
                 .update(updateData)
@@ -654,9 +594,6 @@ export default function CheckoutPage() {
                 console.error('Update failed:', updateError);
                 throw updateError;
               }
-
-              console.log('Update result:', updateResult);
-
 
               const { data: updatedCustomer, error: fetchError2 } = await supabase
                 .from('customers')
@@ -673,9 +610,6 @@ export default function CheckoutPage() {
                 console.error('No customer data returned after update');
                 throw new Error('Failed to fetch updated customer information');
               }
-
-              console.log('Successfully updated customer:', updatedCustomer);
-
 
               const mappedCustomer = {
                 customer_id: updatedCustomer.customer_id,

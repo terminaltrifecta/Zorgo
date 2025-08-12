@@ -11,7 +11,7 @@ import {
   View,
   Text,
   TextInput,
-  Pressable, // Switched to Pressable for stability
+  Pressable,
   ScrollView,
   Image,
   SafeAreaView,
@@ -26,7 +26,7 @@ import { useRouter } from "expo-router";
 import Animated, {
   useAnimatedStyle,
   withTiming,
-} from "react-native-reanimated"; // Import Reanimated hooks
+} from "react-native-reanimated";
 
 // Store imports
 import { useOrderStore } from "../store/useOrderStore";
@@ -41,14 +41,14 @@ import PhoneNumberModal from "../components/PhoneNumberModal";
 import type { Category, BaseMenuItem } from "../interfaces";
 import type { AppState } from "../store/useAppStore";
 
-// Create an animated version of Pressable
+
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
-// A stable, animated category button component
+
 const CategoryButton = ({ category, activeCategoryName, onPress }: any) => {
   const isActive = category.name === activeCategoryName;
 
-  // useAnimatedStyle correctly handles animations off the main thread
+
   const animatedContainerStyle = useAnimatedStyle(() => {
     return {
       transform: [
@@ -108,8 +108,7 @@ export default function ZorgoKiosk() {
   } & Omit<AppState, "menuItems">;
 
   // Refs
-  const tapCount = useRef(0);
-  const lastTapTime = useRef(0);
+
   const menuScrollRef = useRef<ScrollView>(null);
   const categoryPositions = useRef<{ [key: string]: number }>({});
   const scrollTimeoutRef = useRef<NodeJS.Timeout>();
@@ -125,12 +124,12 @@ export default function ZorgoKiosk() {
   // Memoized values
   const totalCartItems = useMemo(() => getTotalItems(), [order.items]);
   const finalTotal = useMemo(() => {
-    console.log("finalTotal", getFinalTotal());
+
     return getFinalTotal();
   }, [order.items]);
 
   const categoriesWithRecs = useMemo(() => {
-    // For now, no special "recommendations" category
+  
     return allCategories;
   }, [allCategories]);
 
@@ -145,7 +144,9 @@ export default function ZorgoKiosk() {
           fetchRules(franchiseId),
         ]);
       };
-      loadData().catch(console.error);
+      loadData().catch(error => {
+        Alert.alert('Error', 'Failed to load menu data. Please try again.');
+      });
     }
   }, [franchiseId, restaurantDataStatus]);
 

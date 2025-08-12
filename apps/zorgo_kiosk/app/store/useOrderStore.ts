@@ -109,14 +109,12 @@ export const useOrderStore = create<CartState>()(
 
         // Order management actions
         setOrderType: (type_id: number) => {
-          console.log(`[ORDER_STORE] Setting order type from ${get().order.type_id} to ${type_id}`);
           set((state) => ({
             order: {
               ...state.order,
               type_id,
             },
           }));
-          console.log(`[ORDER_STORE] Order type updated to ${type_id}`);
         },
 
         syncWithAppStore: () => {
