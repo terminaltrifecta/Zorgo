@@ -11,7 +11,6 @@ import { supabase } from "../supabase";
 import { Dispatch } from "redux";
 import {
   LocationData,
-  LocationHoursData,
   MenuItemData,
   ComponentSelection,
   OrderedItemData,
@@ -239,7 +238,7 @@ export async function initializeMenu(dispatch: Dispatch) {
  
 }
 
-/*
+
 export async function initializeHours(
   dispatch: Dispatch,
   locations: LocationData[],
@@ -249,8 +248,8 @@ export async function initializeHours(
   if (!location) {
     throw new Error("Location not found in Redux store");
   } else {
-    // todo: add hours to transition schema
-    const hoursData: LocationHoursData = {
+    const hoursData: LocationData = {
+      ...location,
       monday_open: location.monday_open,
       monday_close: location.monday_close,
       tuesday_open: location.tuesday_open,
@@ -270,7 +269,6 @@ export async function initializeHours(
   }
 }
 
-*/
 
 export async function calculateCartPrice(
   cart: OrderedItemData[],
@@ -349,7 +347,7 @@ export async function calculateCartPrice(
 
 export function isClosed(
   time: Date,
-  hours: LocationHoursData,
+  hours: LocationData,
   forceClose: boolean | undefined
 ): boolean {
   if (forceClose) {
@@ -368,8 +366,8 @@ export function isClosed(
   ];
   const dayName = days[dayOfWeek];
 
-  const openKey = `${dayName}_open` as keyof LocationHoursData;
-  const closeKey = `${dayName}_close` as keyof LocationHoursData;
+  const openKey = `${dayName}_open` as keyof LocationData;
+  const closeKey = `${dayName}_close` as keyof LocationData;
 
   const openTimeStr = hours[openKey];
   const closeTimeStr = hours[closeKey];
@@ -383,17 +381,17 @@ export function isClosed(
     2025,
     1,
     1,
-    parseInt(openTimeStr.split(":")[0] || "0"),
-    parseInt(openTimeStr.split(":")[1] || "0"),
-    parseInt(openTimeStr.split(":")[2] || "0")
+    parseInt(openTimeStr.toString().split(":")[0] || "0"),
+    parseInt(openTimeStr.toString().split(":")[1] || "0"),
+    parseInt(openTimeStr.toString().split(":")[2] || "0")
   );
   const closeTime = new Date(
     2025,
     1,
     1,
-    parseInt(closeTimeStr.split(":")[0] || "0"),
-    parseInt(closeTimeStr.split(":")[1] || "0"),
-    parseInt(closeTimeStr.split(":")[2] || "0")
+    parseInt(closeTimeStr.toString().split(":")[0] || "0"),
+    parseInt(closeTimeStr.toString().split(":")[1] || "0"),
+    parseInt(closeTimeStr.toString().split(":")[2] || "0")
   );
 
   // Convert the input 'time' (which is in UTC from new Date()) to EST
@@ -402,9 +400,9 @@ export function isClosed(
     2025,
     1,
     1,
-    parseInt(timeInEst.split(":")[0] || "0"),
-    parseInt(timeInEst.split(":")[1] || "0"),
-    parseInt(timeInEst.split(":")[2] || "0")
+    parseInt(timeInEst.toString().split(":")[0] || "0"),
+    parseInt(timeInEst.toString().split(":")[1] || "0"),
+    parseInt(timeInEst.toString().split(":")[2] || "0")
   );
 
   // Check if the current time (in EST) is within the open interval [openDateEst, closeDateEst)

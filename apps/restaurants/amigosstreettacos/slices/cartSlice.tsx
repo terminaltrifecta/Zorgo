@@ -79,9 +79,11 @@ export const cartSlice = createSlice({
           targetItem.components = targetItem.components.filter(
             (_, index) => index !== componentIndex
           );
+          const centsToSubtract =
+            removedComponent.upcharge_price ?? removedComponent.price ?? 0;
           targetItem.price = Math.max(
             0,
-            targetItem.price - removedComponent.price / 100
+            targetItem.price - centsToSubtract
           );
         }
       }

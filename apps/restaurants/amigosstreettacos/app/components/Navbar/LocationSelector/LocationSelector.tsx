@@ -35,7 +35,7 @@ export default function LocationSelector() {
                 initializeHours(dispatch, locationState.locations, location.location_id);
               }}
             >
-              {location.location_name}
+              {location.name}
             </div>
           );
         })}

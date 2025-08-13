@@ -164,7 +164,7 @@ export default function LastMinuteAddOnsModal({
                         {item.name}
                       </span>
                       <span className="text-amigosblack font-semibold">
-                        ${item.price.toFixed(2)}
+                        ${(item.price / 100).toFixed(2)}
                       </span>
                     </div>
                   </div>

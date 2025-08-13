@@ -37,7 +37,7 @@ export default function Cart() {
     const location = locationState.locations.find(
       (loc) => loc.location_id === locationState.selectedLocation
     );
-    setClosed(isClosed(new Date(), hours, location?.force_close));
+    setClosed(isClosed(new Date(), location!, location?.force_close));
   }, [hours, locationState]);
 
   const subtotal = useMemo(() => {
@@ -56,7 +56,7 @@ export default function Cart() {
   }, [subtotal, selectedPromotion]);
 
   const tax = useMemo(() => {
-    return subtotal * 0.08; // 8% tax
+    return subtotal * 0.06; // 6% tax
   }, [subtotal]);
 
   const total = useMemo(() => {
@@ -96,7 +96,7 @@ export default function Cart() {
             key={item.item_name}
             item_name={item.item_name}
             item_index={i}
-            price={(item.price).toFixed(2)}
+            price={(item.price)}
             quantity={item.quantity}
             comments={item.comments}
             components={item.components}
