@@ -1,0 +1,93 @@
+import { View, Text, StyleSheet, TouchableOpacity, FlatList, Image } from "react-native"
+
+interface CategoryRowProps {
+  category: {
+    name: string;
+    items: {
+      name: string;
+      price: number;
+      imageUrl: string;
+    }[];
+  }
+}
+
+const CategoryRow = (props:CategoryRowProps) => {
+  return (
+    <View style={{marginBottom:40}}>
+
+      <View style={styles.header}>
+        <View style={styles.bar}></View>
+        <Text style={styles.headerText}>{props.category.name}</Text>
+      </View>
+
+      <FlatList
+        data={props.category.items}
+        renderItem={({item}) => {return (
+            <TouchableOpacity>
+              <View style={styles.itemContainer}>
+                <Image style={styles.itemImage} source={{uri: item.imageUrl}}/>
+                <Text style={styles.itemName}>{item.name}</Text>
+                <Text style={styles.itemPrice}>${item.price.toFixed(2)}</Text>
+              </View>
+            </TouchableOpacity>
+          )
+
+        }}
+        horizontal={true}
+      />
+    </View>
+  )
+}
+
+const styles = StyleSheet.create({
+    header:{
+      flexDirection:"row",
+      alignItems:"center",
+      marginBottom:20,
+    },
+    bar:{
+      backgroundColor:"rgb(153,67,233)",
+      height:30,
+      width:4,
+      borderRadius:20,
+      marginTop:4,
+      marginRight:10
+    },
+    headerText:{
+      fontSize:24,
+      fontWeight:700,
+      color:"rgb(50,50,50)",
+    },
+
+    itemContainer:{
+      borderColor:"rgba(0,0,0,0.1)",
+      borderWidth:2,
+      padding:5,
+      borderRadius:10,
+      marginRight:20,
+      backgroundColor:"rgb(255,255,255)",
+      overflow:"hidden",
+  
+    },
+    itemImage:{
+      width:160,
+      aspectRatio:1,
+      borderTopRightRadius:5,
+      borderTopLeftRadius:5,
+    },
+    itemName:{
+      padding:10,
+      fontWeight:700,
+      paddingBottom:0,
+      color:"rgb(50,50,50)",
+      width:160,
+    },
+    itemPrice:{
+      padding:10,
+      paddingTop:0,
+      fontWeight:700,
+      color:"rgb(153,67,233)"
+    }
+});
+
+export default CategoryRow
