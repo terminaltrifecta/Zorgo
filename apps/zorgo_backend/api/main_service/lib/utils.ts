@@ -74,8 +74,26 @@ export async function storeOrderInRedis(order: Order): Promise<string> {
       storedAt: new Date().toISOString(),
     };
 
+    // Debug: Log what we're trying to store
+    console.log(`[ORDER] Attempting to store order data:`, {
+      orderKeys: Object.keys(order),
+      orderDataKeys: Object.keys(orderData),
+      orderType: typeof order,
+      orderDataType: typeof orderData
+    });
+
+    // Test JSON serialization before storing
+    try {
+      const testJson = JSON.stringify(orderData);
+      console.log(`[ORDER] JSON serialization test successful, length: ${testJson.length}`);
+    } catch (jsonError) {
+      console.error(`[ORDER] JSON serialization failed:`, jsonError);
+      throw new Error(`Order cannot be serialized to JSON: ${jsonError}`);
+    }
+
     // Store with 1 hour expiry (3600 seconds)
-    await redis.setex(redisKey, 3600, JSON.stringify(orderData));
+    // Upstash Redis handles serialization automatically, so don't JSON.stringify
+    await redis.setex(redisKey, 3600, orderData);
 
     console.log(`[ORDER] Stored order in Redis with key: ${redisKey}`);
     return key;
@@ -87,7 +105,8 @@ export async function storeOrderInRedis(order: Order): Promise<string> {
 
 export async function getOrderFromRedis(key: string): Promise<Order | null> {
   try {
-    const redisKey = `payment_order:${key}`;
+    // Handle both short keys and full Redis keys
+    const redisKey = key.startsWith('payment_order:') ? key : `payment_order:${key}`;
     const orderData = await redis.get(redisKey);
 
     if (!orderData) {
@@ -95,9 +114,17 @@ export async function getOrderFromRedis(key: string): Promise<Order | null> {
       return null;
     }
 
-    const parsedOrder = JSON.parse(orderData as string);
+    // Debug: Log what we retrieved
+    console.log(`[ORDER] Retrieved raw data from Redis:`, {
+      key: redisKey,
+      dataType: typeof orderData,
+      dataLength: orderData ? String(orderData).length : 0,
+      dataPreview: orderData ? String(orderData).substring(0, 100) : 'null'
+    });
+
+    // Upstash Redis returns the object directly, no need to JSON.parse
     console.log(`[ORDER] Retrieved order from Redis with key: ${redisKey}`);
-    return parsedOrder;
+    return orderData as Order;
   } catch (error) {
     console.error("[ORDER] Failed to retrieve order from Redis:", error);
     return null;
@@ -111,37 +138,59 @@ export async function processOrderToDatabase(
   supabase: any
 ): Promise<number> {
   try {
-    // 1. Create or find customer
-    let customerId = order.customer.customer_id;
+    // 1. Handle customer (create default if missing)
+    let customerId: number;
 
-    if (!customerId) {
-      // Try to find existing customer by phone
-      const { data: existingCustomer } = await supabase
-        .from("customers")
-        .select("customer_id")
-        .eq("phone_number", order.customer.phone)
-        .single();
+    if (order.customer) {
+      // Use provided customer data
+      customerId = order.customer.customer_id || 0;
 
-      if (existingCustomer) {
-        customerId = existingCustomer.customer_id;
-      } else {
-        // Create new customer
-        const { data: newCustomer, error: customerError } = await supabase
+      if (!customerId) {
+        // Try to find existing customer by phone
+        const { data: existingCustomer } = await supabase
           .from("customers")
-          .insert([
-            {
-              first_name: order.customer.first_name,
-              last_name: order.customer.last_name,
-              phone_number: order.customer.phone,
-              email: order.customer.email,
-            },
-          ])
           .select("customer_id")
+          .eq("phone_number", order.customer.phone)
           .single();
 
-        if (customerError) throw customerError;
-        customerId = newCustomer.customer_id;
+        if (existingCustomer) {
+          customerId = existingCustomer.customer_id;
+        } else {
+          // Create new customer
+          const { data: newCustomer, error: customerError } = await supabase
+            .from("customers")
+            .insert([
+              {
+                first_name: order.customer.first_name,
+                last_name: order.customer.last_name,
+                phone_number: order.customer.phone,
+                email: order.customer.email,
+              },
+            ])
+            .select("customer_id")
+            .single();
+
+          if (customerError) throw customerError;
+          customerId = newCustomer.customer_id;
+        }
       }
+    } else {
+      // Create default customer for testing
+      const { data: defaultCustomer, error: customerError } = await supabase
+        .from("customers")
+        .insert([
+          {
+            first_name: "Test",
+            last_name: "Customer",
+            phone_number: "5551234567",
+            email: "test@example.com",
+          },
+        ])
+        .select("customer_id")
+        .single();
+
+      if (customerError) throw customerError;
+      customerId = defaultCustomer.customer_id;
     }
 
     // 2. Create main order
@@ -151,7 +200,7 @@ export async function processOrderToDatabase(
         {
           customer_id: customerId,
           location_id: order.location_id,
-          order_type_id: order.type_id,
+          order_type_id: order.type_id || 1, // Default to pickup (1) if missing
           order_method: order.method_id,
           time_placed: new Date().toISOString(),
           order_status: 1, // pending/confirmed
@@ -387,14 +436,15 @@ export async function sendOrderConfirmation(
   supabase: any
 ): Promise<void> {
   try {
+    // Check if customer exists and has required fields
+    if (!order.customer || !order.customer.email) {
+      console.log("[EMAIL] No customer or email address provided, skipping email");
+      return;
+    }
+
     const { Resend } = await import("resend");
     const { render } = await import("@react-email/render");
     const resend = new Resend(process.env.RESEND_API_KEY);
-
-    if (!order.customer.email) {
-      console.log("[EMAIL] No email address provided, skipping email");
-      return;
-    }
 
     // Fetch restaurant information
     const restaurant = await getRestaurantInfo(supabase, order.location_id);
@@ -472,7 +522,7 @@ export async function sendOrderConfirmation(
                 selection.type === "item"
                   ? itemMap.get(selection.id) || `Item ${selection.id}`
                   : componentMap.get(selection.id) ||
-                    `Component ${selection.id}`,
+                  `Component ${selection.id}`,
               quantity: selection.quantity,
               upcharge: selection.upcharge,
             })),
@@ -488,16 +538,25 @@ export async function sendOrderConfirmation(
 
     // Calculate totals
     const subtotal = order.items.reduce((sum, item) => {
-      let itemTotal = item.price * item.quantity;
-      for (const ruleSelection of item.selections) {
-        for (const selection of ruleSelection.selections) {
-          itemTotal += selection.upcharge * selection.quantity;
-        }
-      }
-      return sum + itemTotal;
+      const itemTotal = item.price * item.quantity;
+      const selectionsTotal = item.selections.reduce(
+        (ruleSum: number, ruleSelection: any) => {
+          return (
+            ruleSum +
+            ruleSelection.selections.reduce(
+              (selectionSum: number, selection: any) => {
+                return selectionSum + selection.upcharge * selection.quantity;
+              },
+              0
+            )
+          );
+        },
+        0
+      );
+      return sum + itemTotal + selectionsTotal;
     }, 0);
 
-    const tax = Math.floor(subtotal * 0.06); // 6% tax
+    const tax = Math.floor(subtotal * 0.0825); // 8.25% tax rate
     const total = subtotal + tax;
 
     // Prepare email template props
@@ -545,7 +604,7 @@ export async function sendOrderConfirmation(
 // === ORDER TOTAL CALCULATION ===
 
 export async function calculateOrderTotal(order: Order): Promise<number> {
-  
+
   // create a map of item_id to price
   const itemPriceMap = await getItemPrices(
     order.items.map((item) => item.item_id)
@@ -634,11 +693,30 @@ export async function createPaymentIntent(
   console.log(`  Application Fee: ${applicationFeeAmount} cents`);
 
   try {
+    // Determine payment method types based on method ID
+    let paymentMethodTypes: string[];
+    let captureMethod: "automatic" | "manual";
+
+    switch (methodId) {
+      case 1: // Kiosk
+      case 2: // POS
+        paymentMethodTypes = ["card_present"];
+        captureMethod = "automatic";
+        break;
+      case 3: // Online
+        paymentMethodTypes = ["card"];
+        captureMethod = "automatic";
+        break;
+      default:
+        paymentMethodTypes = ["card_present"];
+        captureMethod = "automatic";
+    }
+
     const paymentIntentParams: Stripe.PaymentIntentCreateParams = {
       amount,
       currency: "usd",
-      payment_method_types: ["card_present"],
-      capture_method: "automatic",
+      payment_method_types: paymentMethodTypes,
+      capture_method: captureMethod,
       metadata: {
         redis_key: redisKey,
         location_id: locationId.toString(),

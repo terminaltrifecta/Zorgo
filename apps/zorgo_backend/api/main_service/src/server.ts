@@ -18,7 +18,17 @@ const PORT = parseInt(process.env.PORT || "3000", 10);
 
 // Middleware
 app.use(cors());
-app.use(express.json());
+
+// Configure raw body for webhook routes, JSON parsing for others
+app.use((req, res, next) => {
+  if (req.path.startsWith('/webhook')) {
+    // For webhook routes, preserve raw body
+    express.raw({ type: 'application/json' })(req, res, next);
+  } else {
+    // For all other routes, parse JSON
+    express.json()(req, res, next);
+  }
+});
 
 // Health check endpoint
 app.get("/health", (req, res) => {

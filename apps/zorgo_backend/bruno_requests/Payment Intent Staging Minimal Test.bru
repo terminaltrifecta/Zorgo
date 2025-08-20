@@ -5,7 +5,7 @@ meta {
 }
 
 post {
-  url: http://localhost:3000/api/services/create-payment-intent-staging
+  url: http://localhost:3000/create-payment-intent
   body: json
   auth: none
 }
@@ -16,7 +16,7 @@ headers {
 
 body:json {
   {
-    "cart": {
+    "order": {
       "items": [
         {
           "item_id": 1,
@@ -25,11 +25,10 @@ body:json {
           "base_price": 999,
           "components": []
         }
-      ]
-    },
-    "time": 15,
-    "locationId": "2",
-    "paymentType": "POS",
-    "franchiseId": 1
+      ],
+      "location_id": "2",
+      "method_id": "POS",
+      "payment_method": "pm_card_visa"
+    }
   }
-} 
+}
