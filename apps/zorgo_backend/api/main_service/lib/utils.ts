@@ -8,7 +8,7 @@ import { v4 as uuidv4 } from "uuid";
 import { addMinutes } from "date-fns";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { redis, supabase } from "./clients";
-import { Order, OrderItem } from "./types";
+import { Customer, Order, OrderItem } from "./types";
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);
 
@@ -133,95 +133,119 @@ export async function getOrderFromRedis(key: string): Promise<Order | null> {
 
 // === DATABASE PROCESSING ===
 
+export const createCustomer = async (customer: Customer): Promise<number> => {
+  // Explicitly specify only the columns we want to insert
+  const customerData = {
+    first_name: customer.first_name,
+    last_name: customer.last_name,
+    email: customer.email,
+    phone_number: parseInt(customer.phone, 10)
+  };
+
+  const { data: customerResult, error: customerError } = await supabase
+    .from("customers")
+    .insert([customerData])
+    .select("customer_id")
+    .single();
+
+  if (customerError) throw customerError;
+  return customerResult.customer_id;
+}
+
 export async function processOrderToDatabase(
   order: Order,
   supabase: any
 ): Promise<number> {
   try {
-    // 1. Handle customer (create default if missing)
+    // Handle missing customer by creating a default one
     let customerId: number;
 
     if (order.customer) {
-      // Use provided customer data
-      customerId = order.customer.customer_id || 0;
+      // Handle both customer as object and customer as array
+      let customerData: Customer;
 
-      if (!customerId) {
-        // Try to find existing customer by phone
-        const { data: existingCustomer } = await supabase
-          .from("customers")
-          .select("customer_id")
-          .eq("phone_number", order.customer.phone)
-          .single();
-
-        if (existingCustomer) {
-          customerId = existingCustomer.customer_id;
-        } else {
-          // Create new customer
-          const { data: newCustomer, error: customerError } = await supabase
-            .from("customers")
-            .insert([
-              {
-                first_name: order.customer.first_name,
-                last_name: order.customer.last_name,
-                phone_number: order.customer.phone,
-                email: order.customer.email,
-              },
-            ])
-            .select("customer_id")
-            .single();
-
-          if (customerError) throw customerError;
-          customerId = newCustomer.customer_id;
-        }
+      if (Array.isArray(order.customer)) {
+        // Customer is an array, take the first one
+        customerData = order.customer[0];
+        console.log("Customer was array, using first element:", customerData);
+      } else {
+        // Customer is an object
+        customerData = order.customer;
+        console.log("Customer was object:", customerData);
       }
+
+      customerId = customerData.customer_id ? customerData.customer_id : await createCustomer(customerData);
     } else {
       // Create default customer for testing
-      const { data: defaultCustomer, error: customerError } = await supabase
-        .from("customers")
-        .insert([
-          {
-            first_name: "Test",
-            last_name: "Customer",
-            phone_number: "5551234567",
-            email: "test@example.com",
-          },
-        ])
-        .select("customer_id")
-        .single();
-
-      if (customerError) throw customerError;
-      customerId = defaultCustomer.customer_id;
+      const defaultCustomer: Customer = {
+        first_name: "Test",
+        last_name: "Customer",
+        phone: "5551234567",
+        email: "test@example.com"
+      };
+      customerId = await createCustomer(defaultCustomer);
     }
 
-    // 2. Create main order
-    const { data: orderData, error: orderError } = await supabase
+    console.log("Order data:", order);
+
+    // Map order fields to database schema (don't spread the entire order object)
+    const orderData = {
+      customer_id: customerId,
+      // Coerce to number in case caller passed strings
+      location_id: Number(order.location_id),
+      order_type_id: order.type_id || 1, // Default to pickup (1) if missing
+      order_method: order.method_id,
+      time_placed: new Date().toISOString(),
+      // time_requested is timestamptz; derive from unix seconds if provided
+      time_requested: order.requested_time ? new Date(order.requested_time * 1000).toISOString() : null,
+      order_status: 1,
+    } as const;
+
+    console.log("constructed order data:", orderData);
+
+    const { data: orderResult, error: orderError } = await supabase
       .from("orders")
-      .insert([
-        {
-          customer_id: customerId,
-          location_id: order.location_id,
-          order_type_id: order.type_id || 1, // Default to pickup (1) if missing
-          order_method: order.method_id,
-          time_placed: new Date().toISOString(),
-          order_status: 1, // pending/confirmed
-        },
-      ])
+      .insert(orderData)
       .select("order_id")
       .single();
 
     if (orderError) throw orderError;
-    const orderId = orderData.order_id;
+    const orderId = orderResult.order_id;
+
+    // Build a set of all item_ids we will create order_items for (including selections/attached)
+    const allItemIds = new Set<number>();
+    const collectItemIds = (items: OrderItem[]) => {
+      for (const it of items) {
+        allItemIds.add(it.item_id);
+        // From rule selections, collect selected items
+        for (const ruleSel of it.selections || []) {
+          for (const sel of ruleSel.selections || []) {
+            if (sel.type === "item") {
+              allItemIds.add(sel.id);
+            }
+          }
+        }
+        // Recurse into attached items
+        if (it.attached_items && it.attached_items.length > 0) {
+          collectItemIds(it.attached_items);
+        }
+      }
+    };
+    collectItemIds(order.items);
+
+    // Fetch base prices for all referenced items
+    const itemPriceMap = await getItemPrices(Array.from(allItemIds));
 
     // 3. Process each order item
     for (const orderItem of order.items) {
-      await processOrderItem(supabase, orderId, orderItem, null);
+      await processOrderItem(supabase, orderId, orderItem, null, itemPriceMap);
     }
 
     console.log(`[ORDER] Successfully processed order ${orderId} to database`);
     return orderId;
   } catch (error) {
     console.error("[ORDER] Failed to process order to database:", error);
-    throw new Error(`Database processing failed: ${error}`);
+    throw new Error(`Database processing failed: ${(error as any).message}`);
   }
 }
 
@@ -229,9 +253,14 @@ async function processOrderItem(
   supabase: any,
   orderId: number,
   orderItem: OrderItem,
-  parentOrderItemId: number | null
+  parentOrderItemId: number | null,
+  itemPriceMap: Map<number, number>
 ): Promise<number> {
-  // Insert order item
+  // Resolve price_at_order from DB base price times quantity. Upcharges are tracked separately.
+  const baseItemPrice = itemPriceMap.get(orderItem.item_id);
+  const priceAtOrder = (baseItemPrice || 0) * (orderItem.quantity || 0);
+
+  // Insert order item (only valid columns; include order_id)
   const { data: orderItemData, error: orderItemError } = await supabase
     .from("order_items")
     .insert([
@@ -239,8 +268,8 @@ async function processOrderItem(
         order_id: orderId,
         item_id: orderItem.item_id,
         quantity: orderItem.quantity,
-        price_at_order: orderItem.price,
-        parent_order_item_id: parentOrderItemId,
+        price_at_order: priceAtOrder,
+        comments: orderItem.notes,
       },
     ])
     .select("order_item_id")
@@ -250,8 +279,8 @@ async function processOrderItem(
   const orderItemId = orderItemData.order_item_id;
 
   // Process rule selections
-  for (const ruleSelection of orderItem.selections) {
-    for (const selection of ruleSelection.selections) {
+  for (const ruleSelection of (orderItem.selections ?? [])) {
+    for (const selection of (ruleSelection.selections ?? [])) {
       if (selection.type === "component") {
         // Insert component selection
         await supabase.from("order_item_selected_components").insert([
@@ -281,18 +310,18 @@ async function processOrderItem(
         const childOrderItem: OrderItem = {
           item_id: selection.id,
           quantity: selection.quantity,
-          price: 0, // Price handled in parent's selection table
+          price: 0, // Price handled via price_at_order and selection tables
           components: [],
           selections: [],
           attached_items: [],
         };
-        await processOrderItem(supabase, orderId, childOrderItem, orderItemId);
+        await processOrderItem(supabase, orderId, childOrderItem, orderItemId, itemPriceMap);
       }
     }
   }
 
   // Process order item components for inventory tracking
-  for (const component of orderItem.components) {
+  for (const component of (orderItem.components ?? [])) {
     await supabase.from("order_item_components").insert([
       {
         order_item_id: orderItemId,
@@ -306,7 +335,7 @@ async function processOrderItem(
   // Process attached items (combos)
   if (orderItem.attached_items) {
     for (const attachedItem of orderItem.attached_items) {
-      await processOrderItem(supabase, orderId, attachedItem, orderItemId);
+      await processOrderItem(supabase, orderId, attachedItem, orderItemId, itemPriceMap);
     }
   }
 
@@ -666,13 +695,14 @@ export function calculateApplicationFee(
 ): number {
   // Method IDs: 1=kiosk, 2=pos, 3=online, etc.
   switch (methodId) {
-    case 1: // Kiosk
-    case 2: // POS
-      return Math.floor(0.01 * amount); // 1%
-    case 3: // Online
+    case 1:
+      return 10;
+    case 2:
+      return Math.floor(0.01 * amount);
+    case 3:
       return Math.floor(0.02 * amount); // 2%
     default:
-      return Math.floor(0.01 * amount); // Default 1%
+      return Math.floor(0.01 * amount);
   }
 }
 
