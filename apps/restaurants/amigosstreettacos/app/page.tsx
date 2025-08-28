@@ -18,7 +18,7 @@ export default function Home() {
 
       initializeMenu(dispatch);
     
-  }, []);
+  }, [dispatch]);
 
   return (
     <>

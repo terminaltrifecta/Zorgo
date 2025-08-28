@@ -107,6 +107,6 @@ export interface LocationHoursData {
 // from transition schema
 export interface LocationData {
 location_id: number;
-name: string;
+location_name: string;
 force_close: boolean;
 }
