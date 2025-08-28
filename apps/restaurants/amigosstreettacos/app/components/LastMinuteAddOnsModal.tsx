@@ -191,7 +191,9 @@ export default function LastMinuteAddOnsModal({
               {modifications
                 .filter(
                   (modification) =>
-                    modification.category_id === selectedItem.category_id ||
+                    modification.modifications_per_category.some(
+                      (cat) => cat.category_id === selectedItem.category_id
+                    ) ||
                     modification.item_id === selectedItem.item_id
                 )
                 .map((modification) => (
