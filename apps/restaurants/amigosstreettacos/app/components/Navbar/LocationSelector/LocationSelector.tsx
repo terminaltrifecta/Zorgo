@@ -6,7 +6,6 @@ import { useAppDispatch, useAppSelector } from "@/lib/hooks";
 import { setLocation } from "@/slices/locationSlice";
 import { RootState } from "@/lib/store";
 import { LocationData } from "@/app/interfaces";
-import { initializeHours } from "@/app/utils/menuUtils";
 
 export default function LocationSelector() {
   const [open, setOpen] = useState(false);
@@ -32,7 +31,6 @@ export default function LocationSelector() {
               className={locationState.selectedLocation == location.location_id ? "selectedLocation" : "option"}
               onClick={() => {
                 dispatch(setLocation(location.location_id));
-                initializeHours(dispatch, locationState.locations, location.location_id);
               }}
             >
               {location.location_name}
