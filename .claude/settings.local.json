@@ -8,7 +8,16 @@
       "Bash(rg:*)",
       "Bash(rm:*)",
       "Bash(mv:*)",
-      "Bash(mkdir:*)"
+      "Bash(mkdir:*)",
+      "mcp__context7__resolve-library-id",
+      "mcp__context7__get-library-docs",
+      "Bash(pnpm build:*)",
+      "Bash(timeout 3 pnpm start)",
+      "Bash(git checkout:*)",
+      "Bash(git add:*)",
+      "mcp__ide__getDiagnostics",
+      "Bash(grep:*)",
+      "Bash(ls:*)"
     ],
     "deny": []
   }

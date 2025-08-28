@@ -2027,6 +2027,29 @@ PODS:
     - ReactCommon/turbomodule/bridging
     - ReactCommon/turbomodule/core
     - Yoga
+  - RNSentry (6.17.0):
+    - DoubleConversion
+    - glog
+    - hermes-engine
+    - RCT-Folly (= 2024.10.14.00)
+    - RCTRequired
+    - RCTTypeSafety
+    - React-Core
+    - React-debug
+    - React-Fabric
+    - React-featureflags
+    - React-graphics
+    - React-hermes
+    - React-ImageManager
+    - React-NativeModulesApple
+    - React-RCTFabric
+    - React-rendererdebug
+    - React-utils
+    - ReactCodegen
+    - ReactCommon/turbomodule/bridging
+    - ReactCommon/turbomodule/core
+    - Sentry/HybridSDK (= 8.53.1)
+    - Yoga
   - RNSVG (15.8.0):
     - DoubleConversion
     - glog
@@ -2091,6 +2114,7 @@ PODS:
     - ReactCommon/turbomodule/bridging
     - ReactCommon/turbomodule/core
     - Yoga
+  - Sentry/HybridSDK (8.53.1)
   - SocketRocket (0.7.1)
   - stripe-terminal-react-native (0.0.1-beta.25):
     - React-Core
@@ -2199,6 +2223,7 @@ DEPENDENCIES:
   - RNPermissions (from `../../../node_modules/react-native-permissions`)
   - RNReanimated (from `../../../node_modules/react-native-reanimated`)
   - RNScreens (from `../../../node_modules/react-native-screens`)
+  - "RNSentry (from `../../../node_modules/@sentry/react-native`)"
   - RNSVG (from `../../../node_modules/react-native-svg`)
   - RNVectorIcons (from `../../../node_modules/react-native-vector-icons`)
   - "stripe-terminal-react-native (from `../../../node_modules/@stripe/stripe-terminal-react-native`)"
@@ -2209,6 +2234,7 @@ SPEC REPOS:
     - ios-voice-processor
     - Porcupine-iOS
     - React-Codegen
+    - Sentry
     - SocketRocket
     - StripeTerminal
 
@@ -2410,6 +2436,8 @@ EXTERNAL SOURCES:
     :path: "../../../node_modules/react-native-reanimated"
   RNScreens:
     :path: "../../../node_modules/react-native-screens"
+  RNSentry:
+    :path: "../../../node_modules/@sentry/react-native"
   RNSVG:
     :path: "../../../node_modules/react-native-svg"
   RNVectorIcons:
@@ -2518,16 +2546,18 @@ SPEC CHECKSUMS:
   RNCPicker: 4995c384c0a33966352c70cc800012a4ee658a37
   RNDateTimePicker: d1b3b7412981ec0d4f9136b7b2566bc612b0045b
   RNGestureHandler: fffddeb8af59709c6d8de11b6461a6af63cad532
-  RNPermissions: 2ea48cfeb5563abb9bb0dfb114a8fedfd1175dfc
+  RNPermissions: a1a1d2915a4545be82583387b43ae8a174de56c4
   RNReanimated: 9a144772d5bc0f36e269cf244b37ac686b4c6959
   RNScreens: 362f4c861dd155f898908d5035d97b07a3f1a9d1
+  RNSentry: 614041549090e3352fb1d0f2b21da72439cb91d3
   RNSVG: b889dc9c1948eeea0576a16cc405c91c37a12c19
   RNVectorIcons: 3bf5f38dcb1aaf587c4101e9f3fcad5c8f5a88b2
+  Sentry: 1e4e974d45f09d153af4b30b42acfb1c79e957d3
   SocketRocket: d4aabe649be1e368d1318fdf28a022d714d65748
   stripe-terminal-react-native: 455af8e7252fb8063efe25b9f90c2b3b93b9b6ee
   StripeTerminal: 056d0d3b5e2f2edbc5f8b6314ec5f2b037898c72
   Yoga: feb4910aba9742cfedc059e2b2902e22ffe9954a
 
-PODFILE CHECKSUM: aebfdcf870f33e3b2d22cf01f2a7a4149c9c48b2
+PODFILE CHECKSUM: 58586674bfadf5e793a4949b9de4197367faacc2
 
 COCOAPODS: 1.16.2
