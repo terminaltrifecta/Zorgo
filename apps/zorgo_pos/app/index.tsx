@@ -1,135 +1,123 @@
-import { SafeAreaView, StyleSheet, Text, TouchableOpacity, FlatList, View, TextInput } from "react-native";
-import SideOptions from "./components/SideOptions";
-import CategoryRow from "./components/CategoryRow";
-import { Search } from 'iconoir-react-native';
+import { SafeAreaView, StyleSheet, Text, TouchableOpacity, FlatList, View, TextInput, Image } from "react-native";
+import { Link } from "expo-router";
 
+import { useState, useEffect } from "react"; 
 
-
-const menu = [
-  {
-    name:"Breakfast",
-    items: [
-      {name:"Breakfast Option 1",price: 7.00, imageUrl:"https://www.tacobell.com/images/22963_beef_grilled_cheese_burrito_640x650.jpg"},
-      {name:"Breakfast Option 2",price: 7.00, imageUrl:"https://www.tacobell.com/images/22963_beef_grilled_cheese_burrito_640x650.jpg"},
-      {name:"Breakfast Option 3",price: 7.00, imageUrl:"https://www.tacobell.com/images/22963_beef_grilled_cheese_burrito_640x650.jpg"},
-      {name:"Breakfast Option 4",price: 7.00, imageUrl:"https://www.tacobell.com/images/22963_beef_grilled_cheese_burrito_640x650.jpg"}
-    ]
-  },
-
-  {
-    name:"Burritos",
-    items: [
-      {name:"BR1",price: 7.50, imageUrl:"https://www.tacobell.com/images/22963_beef_grilled_cheese_burrito_640x650.jpg"},
-      {name:"BR2",price: 7.00, imageUrl:"https://www.tacobell.com/images/22963_beef_grilled_cheese_burrito_640x650.jpg"},
-      {name:"BR3",price: 7.00, imageUrl:"https://www.tacobell.com/images/22963_beef_grilled_cheese_burrito_640x650.jpg"},
-      {name:"BR4",price: 7.00, imageUrl:"https://www.tacobell.com/images/22963_beef_grilled_cheese_burrito_640x650.jpg"}
-    ]
-  },
-
-  {
-    name:"Quesadillas",
-    items: [
-      {name:"BR1",price: 7.00, imageUrl:"https://www.tacobell.com/images/22963_beef_grilled_cheese_burrito_640x650.jpg"},
-      {name:"BR2",price: 7.00, imageUrl:"https://www.tacobell.com/images/22963_beef_grilled_cheese_burrito_640x650.jpg"},
-      {name:"BR3",price: 7.00, imageUrl:"https://www.tacobell.com/images/22963_beef_grilled_cheese_burrito_640x650.jpg"},
-      {name:"BR4",price: 7.00, imageUrl:"https://www.tacobell.com/images/22963_beef_grilled_cheese_burrito_640x650.jpg"}
-    ]
-  },
-]
+const ZORGO_PURPLE = "rgb(153,67,233)";
 
 export default function Index() {
+
+  // update time and date
+  const [currentDate, setCurrentDate] = useState(new Date());
+  
+  useEffect(() => {
+    const timerId = setInterval(() => {
+      setCurrentDate(new Date());
+    }, 60000);
+
+    return () => clearInterval(timerId);
+  }, []);
+
+  const formattedDate = currentDate.toLocaleDateString('en-US', {
+    weekday: 'long',
+    month: 'long',
+    day: 'numeric',
+  });
+
+  const formattedTime = currentDate.toLocaleTimeString('en-US', {
+    hour: 'numeric',
+    minute: '2-digit',
+  });
+
+
   return (
 
     
+    
 
-    <SafeAreaView style={{flex:1, backgroundColor:"rgb(247,247,247)"}}>
-
-      <View style={{flexDirection:"column", flex:1}}>
-
-        {/*Search bar area*/}
-        <View style={styles.upperContainer}>
-          <Text style={styles.logoText}>Zorgo</Text>
-          <View style={styles.searchContainer}>
-            <Search color="rgb(153,67,233)" width={14} strokeWidth={3} style={{marginRight:10}}/>
-            <TextInput style={styles.searchInput} placeholder="Search menu items..." placeholderTextColor={"rgba(0,0,0,0.4)"}></TextInput>
-          </View>
+    <SafeAreaView style={styles.body}>
+        {/* Date and time */}
+        <View style={{alignItems:"center"}}>
+          <Text style={styles.date}>{formattedDate}</Text>
+          <Text style={styles.time}>{formattedTime}</Text>
         </View>
 
-        {/*Menu items*/}
-        <View style={styles.lowerContainer}>
+        {/* Nav buttons */}
+        <View>
 
-          <View style={styles.leftSide}>
-            <SideOptions currentlyOn="Breakfast" menu={menu}/>
-          </View>
+          <View style={styles.navRow}>
 
-
-          <View style={styles.rightSide}>
-            <FlatList 
-              data={menu}
-              renderItem={({item}) => {
-                return(
-                  <CategoryRow category={item}/>
-                )
-              }}
-            />
-            {/*Checkout summary*/}
-          </View>
+            
+              <TouchableOpacity style={styles.navButton}>
+                <Link href="/menu">
+                <Image style={styles.navImage} source={require("../assets/images/menu-icon.png")} />
+                </Link>
+              </TouchableOpacity>
     
+
+            <TouchableOpacity style={styles.navButton}>
+              <Image style={styles.navImage} source={require("../assets/images/orders-icon.png")} />
+            </TouchableOpacity>
+
+          </View>
+
+          <View style={styles.navRow}>
+
+            <TouchableOpacity style={styles.navButton}>
+              <Image style={styles.navImage} source={require("../assets/images/devices-icon.png")} />
+            </TouchableOpacity>
+
+            <TouchableOpacity style={styles.navButton}>
+              <Image style={styles.navImage} source={require("../assets/images/users-icon.png")} />
+            </TouchableOpacity>
+
+        
+          </View>
+
         </View>
-    
-      </View>
-
-
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
+  body:{
+    flex:1,
+    justifyContent:"space-evenly",
+    alignItems:"center",
+    width:"100%",
+    backgroundColor:"rgb(247,247,247)",
+  },
+
+  navImage:{
+    width:80,
+    height:80
+  },
+
+  navButton:{
+    backgroundColor:ZORGO_PURPLE,
+    borderRadius:40,
+    padding:20,
+    margin:20
+  },
+
+  navRow:{
+    flexDirection:"row",
+  },
+
   logoText:{
     fontWeight:800,
     fontSize:35,
     color:"rgb(153,67,233)",
-    flex:1,
-    textAlign:"center"
   },
 
-  searchContainer:{
-    flex:4,
-    flexDirection:"row",
-    alignItems:"center",
-    borderWidth:2,
-    borderRadius:12,
-    padding:5,
-    paddingLeft:10,
-    borderColor:"rgba(0,0,0,0.1)",
-    height:"auto"
+  date:{
+    fontWeight:800,
+    color:"rgb(50,50,50)",
+    fontSize:25
   },
-
-  searchInput:{
-    flex:1,
-    fontWeight:400
-  },
-
-  upperContainer:{
-    flexDirection:"row",
-    justifyContent:"space-between",
-    alignItems:"center",
-    padding:20,
-  },
-  lowerContainer:{
-    flex:1,
-    flexDirection:"row",
-  },
-
-  leftSide:{
-    flex:1,
-    padding:5,
-    flexDirection:"column"
-  },
-  rightSide:{
-    flex:4,
-    padding:30,
-    borderLeftColor:"rgba(153,67,233,0.15)",
-    borderLeftWidth:1
+  time:{
+    color:"rgb(50,50,50)",
+    fontWeight:800,
+    fontSize:70
   }
 })
