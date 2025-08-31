@@ -18,6 +18,12 @@ const SidePanel = (props:SidePanelProps) => {
         <LinearGradient colors={['rgba(153,67,233,0.25)', 'rgba(247,247,247,1)']} style={{flex: 1, padding:15}}>
 
             {pages.map((page, index) => (
+
+                index == 0 ?
+                <Link href={page[1] as Href} dismissTo key={index} 
+                style={props.current === page[0] ? styles.linkSelected : styles.link}
+                >{page[0]}</Link>
+                :
                 <Link href={page[1] as Href} key={index} 
                 style={props.current === page[0] ? styles.linkSelected : styles.link}
                 >{page[0]}</Link>

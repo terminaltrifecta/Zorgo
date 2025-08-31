@@ -22,9 +22,23 @@ export default function Index() {
     
 
     <SafeAreaView style={styles.body}>
-        <SidePanel current="Menu"/>
+        <SidePanel current="Orders"/>
         <View style={styles.right}>
-          <Text>Righ</Text>
+          <View style={{padding:30}}>
+
+            <View style={styles.header}>
+              <View style={styles.bar}></View>
+              <Text style={styles.headerText}>Orders</Text>
+
+              
+            </View>
+
+            <FlatList data={[1,2,3]} renderItem={({item,index}) => {
+                return (<Text>hello</Text>);
+              }}/>
+
+          </View>
+          
         </View>
     </SafeAreaView>
   );
@@ -36,6 +50,25 @@ const styles = StyleSheet.create({
     flexDirection:"row"
   },
   right:{
-    flex:3
-  }
+    flex:3,
+  },
+
+  header:{
+    flexDirection:"row",
+    alignItems:"center",
+    marginBottom:20,
+  },
+  bar:{
+    backgroundColor:ZORGO_PURPLE,
+    height:30,
+    width:4,
+    borderRadius:20,
+    marginTop:4,
+    marginRight:10
+  },
+  headerText:{
+    fontSize:24,
+    fontWeight:700,
+    color:"rgb(50,50,50)",
+  },
 })
