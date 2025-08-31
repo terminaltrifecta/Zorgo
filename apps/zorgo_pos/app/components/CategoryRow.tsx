@@ -8,10 +8,20 @@ interface CategoryRowProps {
       price: number;
       imageUrl: string;
     }[];
-  }
+  };
+
+  search:string
 }
 
 const CategoryRow = (props:CategoryRowProps) => {
+
+  let empty = true;
+  for(let i of props.category.items){
+    if(i.name.toLowerCase().includes(props.search.toLowerCase())) empty = false;
+  }
+
+  if(empty) return <></>
+
   return (
     <View style={{marginBottom:40}}>
 
@@ -23,13 +33,16 @@ const CategoryRow = (props:CategoryRowProps) => {
       <FlatList
         data={props.category.items}
         renderItem={({item}) => {return (
+
+            
+            item.name.toLowerCase().includes(props.search.toLowerCase()) ?
             <TouchableOpacity>
               <View style={styles.itemContainer}>
                 <Image style={styles.itemImage} source={{uri: item.imageUrl}}/>
                 <Text style={styles.itemName}>{item.name}</Text>
                 <Text style={styles.itemPrice}>${item.price.toFixed(2)}</Text>
               </View>
-            </TouchableOpacity>
+            </TouchableOpacity> : <></>
           )
 
         }}
@@ -67,6 +80,7 @@ const styles = StyleSheet.create({
       marginRight:20,
       backgroundColor:"rgb(255,255,255)",
       overflow:"hidden",
+      marginBottom:10,
   
     },
     itemImage:{

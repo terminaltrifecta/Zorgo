@@ -1,34 +1,57 @@
 import { SafeAreaView, StyleSheet, Text, TouchableOpacity, FlatList, View, TextInput, Image } from "react-native";
 import { Link } from "expo-router";
-
+import { useFonts, Poppins_400Regular, Poppins_600SemiBold, Poppins_800ExtraBold } from "@expo-google-fonts/poppins";
 import { useState, useEffect } from "react"; 
+import SidePanel from "./components/SidePanel";
+import CategoryRow from "./components/CategoryRow";
+import CheckoutSummary from "./components/CheckoutSummary";
 
 const ZORGO_PURPLE = "rgb(153,67,233)";
 
+// dummy data
+const menu = [
+  {
+    name:"Breakfast",
+    items: [
+      {name:"Breakfast Option 1",price: 7.00, imageUrl:"https://www.tacobell.com/images/22963_beef_grilled_cheese_burrito_640x650.jpg"},
+      {name:"Breakfast Option 2",price: 7.00, imageUrl:"https://www.tacobell.com/images/22963_beef_grilled_cheese_burrito_640x650.jpg"},
+      {name:"Breakfast Option 3",price: 7.00, imageUrl:"https://www.tacobell.com/images/22963_beef_grilled_cheese_burrito_640x650.jpg"},
+      {name:"Breakfast Option 4",price: 7.00, imageUrl:"https://www.tacobell.com/images/22963_beef_grilled_cheese_burrito_640x650.jpg"}
+    ]
+  },
+
+  {
+    name:"Burritos",
+    items: [
+      {name:"BR1",price: 7.50, imageUrl:"https://www.tacobell.com/images/22963_beef_grilled_cheese_burrito_640x650.jpg"},
+      {name:"BR2",price: 7.00, imageUrl:"https://www.tacobell.com/images/22963_beef_grilled_cheese_burrito_640x650.jpg"},
+      {name:"BR3",price: 7.00, imageUrl:"https://www.tacobell.com/images/22963_beef_grilled_cheese_burrito_640x650.jpg"},
+      {name:"BR4",price: 7.00, imageUrl:"https://www.tacobell.com/images/22963_beef_grilled_cheese_burrito_640x650.jpg"}
+    ]
+  },
+
+  {
+    name:"Quesadillas",
+    items: [
+      {name:"BR1",price: 7.00, imageUrl:"https://www.tacobell.com/images/22963_beef_grilled_cheese_burrito_640x650.jpg"},
+      {name:"BR2",price: 7.00, imageUrl:"https://www.tacobell.com/images/22963_beef_grilled_cheese_burrito_640x650.jpg"},
+      {name:"BR3",price: 7.00, imageUrl:"https://www.tacobell.com/images/22963_beef_grilled_cheese_burrito_640x650.jpg"},
+      {name:"BR4",price: 7.00, imageUrl:"https://www.tacobell.com/images/22963_beef_grilled_cheese_burrito_640x650.jpg"}
+    ]
+  },
+]
+
 export default function Index() {
 
-  // update time and date
-  const [currentDate, setCurrentDate] = useState(new Date());
-  
-  useEffect(() => {
-    const timerId = setInterval(() => {
-      setCurrentDate(new Date());
-    }, 60000);
 
-    return () => clearInterval(timerId);
-  }, []);
-
-  const formattedDate = currentDate.toLocaleDateString('en-US', {
-    weekday: 'long',
-    month: 'long',
-    day: 'numeric',
+  // load fonts
+  let [fontsLoaded] = useFonts({
+    Poppins_400Regular,
+    Poppins_600SemiBold,
+    Poppins_800ExtraBold,
   });
 
-  const formattedTime = currentDate.toLocaleTimeString('en-US', {
-    hour: 'numeric',
-    minute: '2-digit',
-  });
-
+  const [search, setSearch] = useState("");
 
   return (
 
@@ -36,43 +59,29 @@ export default function Index() {
     
 
     <SafeAreaView style={styles.body}>
-        {/* Date and time */}
-        <View style={{alignItems:"center"}}>
-          <Text style={styles.date}>{formattedDate}</Text>
-          <Text style={styles.time}>{formattedTime}</Text>
-        </View>
+        <SidePanel current="Menu"/>
+        <View style={styles.right}>
+          
+          <View style={{padding:30, flex:1}}>
 
-        {/* Nav buttons */}
-        <View>
+            <View style={styles.searchContainer}>
+              <TextInput style={styles.searchInput} placeholder="Search menu items..." placeholderTextColor={"rgba(0,0,0,0.4)"} value={search} onChangeText={setSearch}></TextInput>
+            </View>
 
-          <View style={styles.navRow}>
 
-            
-              <TouchableOpacity style={styles.navButton}>
-                <Link href="/menu">
-                <Image style={styles.navImage} source={require("../assets/images/menu-icon.png")} />
-                </Link>
-              </TouchableOpacity>
-    
-
-            <TouchableOpacity style={styles.navButton}>
-              <Image style={styles.navImage} source={require("../assets/images/orders-icon.png")} />
-            </TouchableOpacity>
-
+            <FlatList 
+              data={menu}
+              renderItem={({item,index}) => {
+                return(
+                  <CategoryRow key={index} category={item} search={search}/>
+                )
+              }}
+            />
           </View>
 
-          <View style={styles.navRow}>
+          <CheckoutSummary count={3} taxRate={0.06} subTotal={24.5} />
 
-            <TouchableOpacity style={styles.navButton}>
-              <Image style={styles.navImage} source={require("../assets/images/devices-icon.png")} />
-            </TouchableOpacity>
-
-            <TouchableOpacity style={styles.navButton}>
-              <Image style={styles.navImage} source={require("../assets/images/users-icon.png")} />
-            </TouchableOpacity>
-
-        
-          </View>
+          
 
         </View>
     </SafeAreaView>
@@ -82,42 +91,25 @@ export default function Index() {
 const styles = StyleSheet.create({
   body:{
     flex:1,
-    justifyContent:"space-evenly",
-    alignItems:"center",
-    width:"100%",
-    backgroundColor:"rgb(247,247,247)",
+    flexDirection:"row"
+  },
+  right:{
+    flex:3
   },
 
-  navImage:{
-    width:80,
-    height:80
-  },
-
-  navButton:{
-    backgroundColor:ZORGO_PURPLE,
-    borderRadius:40,
-    padding:20,
-    margin:20
-  },
-
-  navRow:{
+  searchContainer:{
     flexDirection:"row",
+    alignItems:"center",
+    borderWidth:2,
+    borderRadius:12,
+    padding:5,
+    paddingLeft:10,
+    borderColor:"rgba(0,0,0,0.1)",
+    marginBottom:20,
   },
 
-  logoText:{
-    fontWeight:800,
-    fontSize:35,
-    color:"rgb(153,67,233)",
+  searchInput:{
+    flex:1,
+    fontWeight:400
   },
-
-  date:{
-    fontWeight:800,
-    color:"rgb(50,50,50)",
-    fontSize:25
-  },
-  time:{
-    color:"rgb(50,50,50)",
-    fontWeight:800,
-    fontSize:70
-  }
 })
