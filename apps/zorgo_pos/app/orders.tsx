@@ -3,8 +3,47 @@ import { Link } from "expo-router";
 import { useFonts, Poppins_400Regular, Poppins_600SemiBold, Poppins_800ExtraBold } from "@expo-google-fonts/poppins";
 import { useState, useEffect } from "react"; 
 import SidePanel from "./components/SidePanel";
+import OrderSummary from "./components/OrderSummary";
 
 const ZORGO_PURPLE = "rgb(153,67,233)";
+
+// dummy data 
+
+/*
+interface OrderSummaryProps {
+    name:string,
+    timeStamp:number,
+    taxRate:number,
+    items:{
+        name:string,
+        cost:string,
+        specs:string[]
+    }[]
+
+}
+    */
+
+const orders = [
+  {
+    name:"Jerry",
+    timeStamp:1678886400000,
+    taxRate:0.06,
+    items:[
+      {name:"Burger",cost:5,specs:["NO CHEESE", "NO MUSTARD"]},
+      {name:"Taco",cost:8.5,specs:[]}
+    ]
+  },
+
+
+  {
+    name:"Thomas",
+    timeStamp:1678886300000,
+    taxRate:0.06,
+    items:[
+      {name:"Fries",cost:3.15,specs:[]},
+    ]
+  }
+]
 
 export default function Index() {
 
@@ -33,8 +72,10 @@ export default function Index() {
               
             </View>
 
-            <FlatList data={[1,2,3]} renderItem={({item,index}) => {
-                return (<Text>hello</Text>);
+            <FlatList data={orders} renderItem={({item,index}) => {
+                return (
+                  <OrderSummary key={index} name={item.name} timeStamp={item.timeStamp} taxRate={item.taxRate} items ={item.items}/>
+                );
               }}/>
 
           </View>

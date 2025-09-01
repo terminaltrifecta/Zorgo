@@ -3,18 +3,22 @@ import { Link } from "expo-router";
 import { useFonts, Poppins_400Regular, Poppins_600SemiBold, Poppins_800ExtraBold } from "@expo-google-fonts/poppins";
 import { useState, useEffect } from "react"; 
 import SidePanel from "./components/SidePanel";
+import UserBlock from "./components/UserBlock";
 
 const ZORGO_PURPLE = "rgb(153,67,233)";
 
+// dummy data
+const users = ["Michael Jordan","Barry Allen", "John Smith"];
+
 export default function Index() {
 
+  const [current, setCurrent] = useState(0);
 
-  // load fonts
-  let [fontsLoaded] = useFonts({
-    Poppins_400Regular,
-    Poppins_600SemiBold,
-    Poppins_800ExtraBold,
-  });
+  const notSignedIn = [];
+  for(let i = 0; i < users.length; i++){
+    if(i == current) continue;
+    notSignedIn.push(users[i]);
+  }
 
   return (
 
@@ -28,8 +32,18 @@ export default function Index() {
 
             <View style={styles.header}>
               <View style={styles.bar}></View>
-              <Text style={styles.headerText}>Users</Text>
+               <Text style={styles.headerText}>Switch User</Text>
             </View>
+
+            
+
+              <UserBlock name={users[current]} signedIn={true}/>
+              <FlatList style={{flex:1}}
+                data={notSignedIn}
+                renderItem={({item,index}) => {return (
+                  <UserBlock name={item} signedIn={false}/>
+                )}}
+              />
 
           </View>
           
