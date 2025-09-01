@@ -2,6 +2,12 @@ import { Json } from "@/database.types";
 
 export interface CartState {
   value: OrderedItemData[];
+  customer: {
+    first_name: string;
+    last_name: string;
+    phone: string;
+    email: string;
+  };
 }
 
 export interface PopularityItem {

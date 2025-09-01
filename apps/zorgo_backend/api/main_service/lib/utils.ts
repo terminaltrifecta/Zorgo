@@ -79,13 +79,15 @@ export async function storeOrderInRedis(order: Order): Promise<string> {
       orderKeys: Object.keys(order),
       orderDataKeys: Object.keys(orderData),
       orderType: typeof order,
-      orderDataType: typeof orderData
+      orderDataType: typeof orderData,
     });
 
     // Test JSON serialization before storing
     try {
       const testJson = JSON.stringify(orderData);
-      console.log(`[ORDER] JSON serialization test successful, length: ${testJson.length}`);
+      console.log(
+        `[ORDER] JSON serialization test successful, length: ${testJson.length}`
+      );
     } catch (jsonError) {
       console.error(`[ORDER] JSON serialization failed:`, jsonError);
       throw new Error(`Order cannot be serialized to JSON: ${jsonError}`);
@@ -106,7 +108,9 @@ export async function storeOrderInRedis(order: Order): Promise<string> {
 export async function getOrderFromRedis(key: string): Promise<Order | null> {
   try {
     // Handle both short keys and full Redis keys
-    const redisKey = key.startsWith('payment_order:') ? key : `payment_order:${key}`;
+    const redisKey = key.startsWith("payment_order:")
+      ? key
+      : `payment_order:${key}`;
     const orderData = await redis.get(redisKey);
 
     if (!orderData) {
@@ -119,7 +123,7 @@ export async function getOrderFromRedis(key: string): Promise<Order | null> {
       key: redisKey,
       dataType: typeof orderData,
       dataLength: orderData ? String(orderData).length : 0,
-      dataPreview: orderData ? String(orderData).substring(0, 100) : 'null'
+      dataPreview: orderData ? String(orderData).substring(0, 100) : "null",
     });
 
     // Upstash Redis returns the object directly, no need to JSON.parse
@@ -139,7 +143,7 @@ export const createCustomer = async (customer: Customer): Promise<number> => {
     first_name: customer.first_name,
     last_name: customer.last_name,
     email: customer.email,
-    phone_number: parseInt(customer.phone, 10)
+    phone_number: parseInt(customer.phone, 10),
   };
 
   const { data: customerResult, error: customerError } = await supabase
@@ -150,7 +154,7 @@ export const createCustomer = async (customer: Customer): Promise<number> => {
 
   if (customerError) throw customerError;
   return customerResult.customer_id;
-}
+};
 
 export async function processOrderToDatabase(
   order: Order,
@@ -174,14 +178,16 @@ export async function processOrderToDatabase(
         console.log("Customer was object:", customerData);
       }
 
-      customerId = customerData.customer_id ? customerData.customer_id : await createCustomer(customerData);
+      customerId = customerData.customer_id
+        ? customerData.customer_id
+        : await createCustomer(customerData);
     } else {
       // Create default customer for testing
       const defaultCustomer: Customer = {
         first_name: "Test",
         last_name: "Customer",
         phone: "5551234567",
-        email: "test@example.com"
+        email: "test@example.com",
       };
       customerId = await createCustomer(defaultCustomer);
     }
@@ -197,7 +203,9 @@ export async function processOrderToDatabase(
       order_method: order.method_id,
       time_placed: new Date().toISOString(),
       // time_requested is timestamptz; derive from unix seconds if provided
-      time_requested: order.requested_time ? new Date(order.requested_time * 1000).toISOString() : null,
+      time_requested: order.requested_time
+        ? new Date(order.requested_time * 1000).toISOString()
+        : null,
       order_status: 1,
     } as const;
 
@@ -279,8 +287,8 @@ async function processOrderItem(
   const orderItemId = orderItemData.order_item_id;
 
   // Process rule selections
-  for (const ruleSelection of (orderItem.selections ?? [])) {
-    for (const selection of (ruleSelection.selections ?? [])) {
+  for (const ruleSelection of orderItem.selections ?? []) {
+    for (const selection of ruleSelection.selections ?? []) {
       if (selection.type === "component") {
         // Insert component selection
         await supabase.from("order_item_selected_components").insert([
@@ -315,13 +323,19 @@ async function processOrderItem(
           selections: [],
           attached_items: [],
         };
-        await processOrderItem(supabase, orderId, childOrderItem, orderItemId, itemPriceMap);
+        await processOrderItem(
+          supabase,
+          orderId,
+          childOrderItem,
+          orderItemId,
+          itemPriceMap
+        );
       }
     }
   }
 
   // Process order item components for inventory tracking
-  for (const component of (orderItem.components ?? [])) {
+  for (const component of orderItem.components ?? []) {
     await supabase.from("order_item_components").insert([
       {
         order_item_id: orderItemId,
@@ -335,7 +349,13 @@ async function processOrderItem(
   // Process attached items (combos)
   if (orderItem.attached_items) {
     for (const attachedItem of orderItem.attached_items) {
-      await processOrderItem(supabase, orderId, attachedItem, orderItemId, itemPriceMap);
+      await processOrderItem(
+        supabase,
+        orderId,
+        attachedItem,
+        orderItemId,
+        itemPriceMap
+      );
     }
   }
 
@@ -467,7 +487,9 @@ export async function sendOrderConfirmation(
   try {
     // Check if customer exists and has required fields
     if (!order.customer || !order.customer.email) {
-      console.log("[EMAIL] No customer or email address provided, skipping email");
+      console.log(
+        "[EMAIL] No customer or email address provided, skipping email"
+      );
       return;
     }
 
@@ -551,7 +573,7 @@ export async function sendOrderConfirmation(
                 selection.type === "item"
                   ? itemMap.get(selection.id) || `Item ${selection.id}`
                   : componentMap.get(selection.id) ||
-                  `Component ${selection.id}`,
+                    `Component ${selection.id}`,
               quantity: selection.quantity,
               upcharge: selection.upcharge,
             })),
@@ -633,7 +655,6 @@ export async function sendOrderConfirmation(
 // === ORDER TOTAL CALCULATION ===
 
 export async function calculateOrderTotal(order: Order): Promise<number> {
-
   // create a map of item_id to price
   const itemPriceMap = await getItemPrices(
     order.items.map((item) => item.item_id)
@@ -656,7 +677,7 @@ export async function calculateOrderTotal(order: Order): Promise<number> {
       // Only charge for non-base components that have a price
       if (!component.is_base && component.price_per_serving) {
         return (
-          compSum + (component.price_per_serving * component.servings_per_item)
+          compSum + component.price_per_serving * component.servings_per_item
         );
       }
       return compSum;
@@ -729,12 +750,12 @@ export async function createPaymentIntent(
 
     switch (methodId) {
       case 1: // Kiosk
-      case 2: // POS
-        paymentMethodTypes = ["card_present"];
+      case 2: // Website
+        paymentMethodTypes = ["card"];
         captureMethod = "automatic";
         break;
-      case 3: // Online
-        paymentMethodTypes = ["card"];
+      case 3: // Pos
+        paymentMethodTypes = ["card_present"];
         captureMethod = "automatic";
         break;
       default:

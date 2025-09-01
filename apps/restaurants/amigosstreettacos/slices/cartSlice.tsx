@@ -1,10 +1,20 @@
-import { OrderedItemData, ComponentSelection, CartState } from "@/app/interfaces";
+import {
+  OrderedItemData,
+  ComponentSelection,
+  CartState,
+} from "@/app/interfaces";
 import { createSlice, PayloadAction } from "@reduxjs/toolkit";
 
 export const cartSlice = createSlice({
   name: "cart",
   initialState: {
     value: [] as OrderedItemData[],
+    customer: {
+      first_name: "Michael",
+      last_name: "McGuffie",
+      phone: "",
+      email: "",
+    },
   } as CartState,
   reducers: {
     addToCart: (state: CartState, { payload }) => {
@@ -61,9 +71,7 @@ export const cartSlice = createSlice({
     },
     removeComponent: (
       state: CartState,
-      {
-        payload,
-      }: PayloadAction<{ itemIndex: number; componentIndex: number }>
+      { payload }: PayloadAction<{ itemIndex: number; componentIndex: number }>
     ) => {
       const { itemIndex, componentIndex } = payload;
       const targetItem = state.value[itemIndex];
@@ -81,12 +89,12 @@ export const cartSlice = createSlice({
           );
           const centsToSubtract =
             removedComponent.upcharge_price ?? removedComponent.price ?? 0;
-          targetItem.price = Math.max(
-            0,
-            targetItem.price - centsToSubtract
-          );
+          targetItem.price = Math.max(0, targetItem.price - centsToSubtract);
         }
       }
+    },
+    setCustomer: (state: CartState, { payload }) => {
+      state.customer = { ...state.customer, ...payload };
     },
   },
 });
@@ -103,12 +111,8 @@ const areComponentsEqual = (
   if (compsA.length !== compsB.length) return false;
 
   // Sort by a stable key before comparison
-  const sortedA = [...compsA].sort(
-    (a, b) => a.component_id - b.component_id
-  );
-  const sortedB = [...compsB].sort(
-    (a, b) => a.component_id - b.component_id
-  );
+  const sortedA = [...compsA].sort((a, b) => a.component_id - b.component_id);
+  const sortedB = [...compsB].sort((a, b) => a.component_id - b.component_id);
 
   return sortedA.every((a, index) => {
     const b = sortedB[index];
@@ -129,6 +133,7 @@ export const {
   setQuantity,
   setInstructions,
   removeComponent,
+  setCustomer,
 } = cartSlice.actions;
 
 export default cartSlice.reducer;
