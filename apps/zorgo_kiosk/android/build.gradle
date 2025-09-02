@@ -41,4 +41,28 @@ allprojects {
             dirs "$rootDir/../../../node_modules/react-native-star-io10/android/src/lib"
         }
     }
+    configurations.all {
+        resolutionStrategy {
+            force 'com.google.android.material:material:1.11.0'
+            force 'androidx.appcompat:appcompat:1.7.1'
+            force 'androidx.appcompat:appcompat-resources:1.7.1'
+        }
+    }
+}
+
+subprojects { subProject ->
+    if (subProject.name == 'react-native-star-io10') {
+        subProject.tasks.configureEach { t ->
+            if (t.name.toLowerCase().contains('lint')) {
+                t.enabled = false
+            }
+        }
+    }
+    if (subProject.name == 'react-native-view-shot') {
+        subProject.tasks.configureEach { t ->
+            if (t.name.toLowerCase().contains('lint')) {
+                t.enabled = false
+            }
+        }
+    }
 }
