@@ -53,14 +53,14 @@ allprojects {
 subprojects { subProject ->
     if (subProject.name == 'react-native-star-io10') {
         subProject.tasks.configureEach { t ->
-            if (t.name.toLowerCase().contains('lint')) {
+            if (t.name.toLowerCase().startsWith('lint')) {
                 t.enabled = false
             }
         }
     }
     if (subProject.name == 'react-native-view-shot') {
         subProject.tasks.configureEach { t ->
-            if (t.name.toLowerCase().contains('lint')) {
+            if (t.name.toLowerCase().startsWith('lint')) {
                 t.enabled = false
             }
         }
