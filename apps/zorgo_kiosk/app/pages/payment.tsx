@@ -1,30 +1,26 @@
-import React, { useEffect, useRef } from "react";
+import React, { useEffect } from "react";
 import { View, Text, TouchableOpacity, ActivityIndicator } from "react-native";
 import { useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { useOrderStore } from "../store/useOrderStore";
 import { usePaymentStore } from "../store/usePaymentStore";
 import { useAppStore } from "../store/useAppStore";
-import { formatCurrency, formatQuantity } from "../lib/utils/formatters";
+import { formatCurrency } from "../lib/utils/formatters";
 import {
   useTerminal,
   useTerminalReady,
 } from "../components/TerminalInitializer";
 import { Reader } from "@stripe/stripe-terminal-react-native";
 
-const PAYMENT_INTENT_URL = "http://localhost:4000/create-payment-intent";
+import { config } from '../config/environment';
 
-/**
- * Payment Screen
- *
- * Uses the terminal instance from context (not from Zustand)
- * to avoid native bridge issues with stored references.
- */
+const PAYMENT_INTENT_URL = config.PAYMENT_INTENT_URL;
+
+
 function PaymentScreen() {
   const router = useRouter();
-  const terminal = useTerminal(); // Get terminal from context, not store
+  const terminal = useTerminal();
   const isTerminalReady = useTerminalReady();
-  const hasStartedFlow = useRef(false);
 
   const { order, getFinalTotal, syncWithAppStore } = useOrderStore();
   const { checkPaymentPermissionsStatus, requestPaymentPermissionsIfNeeded } =
@@ -41,47 +37,54 @@ function PaymentScreen() {
     currentPaymentIntent,
     error,
     lastTransactionId,
+    isPaymentInProgress,
     setFlowStage,
     setError,
     setConnectedReader,
     setCurrentPaymentIntent,
     setLastTransactionId,
-    softReset,
+    clearPaymentState,
+    resetForRetry,
+    cancelPayment,
+    markPermissionChecked,
+    shouldCheckPermissions,
   } = usePaymentStore();
 
   // Run payment flow
   const runPaymentFlow = async () => {
-    if (hasStartedFlow.current) return;
-    hasStartedFlow.current = true;
+    if (isPaymentInProgress) return;
 
     try {
-      console.log("[PAYMENT] Starting payment flow");
 
-      // Step 1: Check permissions
-      setFlowStage("requesting_permissions");
-      const hasPermissions = await checkPaymentPermissionsStatus();
 
-      if (!hasPermissions) {
-        const granted = await requestPaymentPermissionsIfNeeded();
-        if (!granted) {
-          throw new Error(
-            "Location permissions are required for payment processing"
-          );
+      // Step 1: Check permissions (with caching)
+      if (shouldCheckPermissions()) {
+        setFlowStage("requesting_permissions");
+        const hasPermissions = await checkPaymentPermissionsStatus();
+
+        if (!hasPermissions) {
+          const granted = await requestPaymentPermissionsIfNeeded();
+          if (!granted) {
+            throw new Error(
+              "Location permissions are required for payment processing"
+            );
+          }
         }
+        markPermissionChecked();
+      } else {
+
       }
 
-      // Step 2: Clear any existing connections
-      try {
-        await terminal.disconnectReader();
-        console.log("[PAYMENT] Cleared existing reader connection");
-      } catch (e) {
-        // Expected if no reader connected
+      // Step 2: Check existing connection (skip disconnect to maintain speed)
+      if (connectedReader) {
+
+        setFlowStage("ready");
+        return; // Skip discovery, use existing connection
       }
 
-      // Step 3: Discover readers
+      // Step 3: Discover readers (only if no existing connection)
       setFlowStage("discovering_readers");
 
-      console.log("[PAYMENT] Starting reader discovery...");
       const discoverResult = await terminal.discoverReaders({
         discoveryMethod: "bluetoothScan",
         simulated: isSimulated,
@@ -92,11 +95,10 @@ function PaymentScreen() {
         throw new Error(discoverResult.error.message);
       }
 
-      console.log("[PAYMENT] Discovery started, waiting for readers...");
+
     } catch (error: any) {
-      console.error("[PAYMENT] Flow failed:", error);
+
       setError(error.message);
-      hasStartedFlow.current = false;
     }
   };
 
@@ -110,7 +112,7 @@ function PaymentScreen() {
   // Connect to reader
   const connectToReader = async (reader: Reader.Type) => {
     try {
-      console.log("[PAYMENT] Connecting to reader:", reader.label);
+
       setFlowStage("connecting_reader");
 
       const result = await terminal.connectReader(
@@ -126,10 +128,10 @@ function PaymentScreen() {
         throw new Error(result.error.message);
       }
 
-      console.log("[PAYMENT] Connected successfully");
+
       setConnectedReader(result.reader);
     } catch (error: any) {
-      console.error("[PAYMENT] Reader connection failed:", error);
+
       setError(`Reader connection failed: ${error.message}`);
     }
   };
@@ -140,16 +142,20 @@ function PaymentScreen() {
       setFlowStage("creating_payment");
       syncWithAppStore();
 
-      console.log("[PAYMENT] Order:", order);
+
 
       // Validate order
       if (!order.location_id) throw new Error("Location not selected");
       if (!order.type_id) throw new Error("Order type not selected");
       if (!order.items?.length) throw new Error("No items in order");
 
-      console.log("[PAYMENT] Creating payment intent...");
+
 
       // Create payment intent on backend
+      if (!PAYMENT_INTENT_URL) {
+        throw new Error("Payment URL not configured");
+      }
+
       const response = await fetch(PAYMENT_INTENT_URL, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -174,10 +180,7 @@ function PaymentScreen() {
       setFlowStage("collecting_payment");
 
       // If simulated mode, wait for user action
-      if (isSimulated) {
-        console.log("[PAYMENT] Waiting for simulation action...");
-        return;
-      }
+      if (isSimulated) return;
 
       // Real payment collection
       const collectResult = await terminal.collectPaymentMethod({
@@ -202,7 +205,7 @@ function PaymentScreen() {
       setLastTransactionId(confirmResult.paymentIntent.id);
       setFlowStage("success");
     } catch (error: any) {
-      console.error("[PAYMENT] Payment processing failed:", error);
+
       setError(error.message);
     }
   };
@@ -247,26 +250,19 @@ function PaymentScreen() {
 
   // Start flow when component mounts
   useEffect(() => {
-    if (!isTerminalReady || !sdkInitialized) {
-      console.log("[PAYMENT] Terminal not ready yet");
-      return;
-    }
+    if (!isTerminalReady || !sdkInitialized) return;
 
-    console.log("[PAYMENT] Component mounted, terminal ready");
-    softReset();
-    hasStartedFlow.current = false;
+
+    clearPaymentState();
     runPaymentFlow();
 
-    return () => {
-      console.log("[PAYMENT] Leaving payment screen");
-      hasStartedFlow.current = false;
-    };
+    return () => {};
   }, [isTerminalReady, sdkInitialized]);
 
   // Process payment when reader connects
   useEffect(() => {
     if (flowStage === "ready" && connectedReader) {
-      console.log("[PAYMENT] Reader ready, processing payment");
+
       processPayment();
     }
   }, [flowStage, connectedReader]);
@@ -276,16 +272,15 @@ function PaymentScreen() {
     if (flowStage === "success") {
       const timer = setTimeout(() => {
         router.replace("/pages/orderComplete");
-      }, 1500);
+      }, 500);
       return () => clearTimeout(timer);
     }
   }, [flowStage]);
 
   // Retry handler
   const handleRetry = () => {
-    console.log("[PAYMENT] Retrying payment");
-    hasStartedFlow.current = false;
-    softReset();
+
+    resetForRetry();
     runPaymentFlow();
   };
 
@@ -297,7 +292,7 @@ function PaymentScreen() {
     try {
       await terminal.disconnectReader();
     } catch (e) {}
-    softReset();
+    cancelPayment();
     router.back();
   };
 
@@ -319,57 +314,14 @@ function PaymentScreen() {
     <View className="flex-1 bg-gray-50 p-6 justify-between">
       {/* Header */}
       <View>
-        <Text className="text-3xl font-bold text-center mb-2">Payment</Text>
+        <Text className="text-3xl font-bold text-center mb-8">Payment</Text>
 
-        {/* Mode Indicator */}
-        <View
-          className={`border p-3 rounded-lg mb-6 items-center ${
-            isSimulated
-              ? "bg-blue-50 border-blue-200"
-              : "bg-green-50 border-green-200"
-          }`}
-        >
-          <Text
-            className={`font-semibold text-lg ${
-              isSimulated ? "text-blue-800" : "text-green-800"
-            }`}
-          >
-            {isSimulated ? "🧪 Simulation Mode" : "⚡ Live Mode"}
+        {/* Order Total */}
+        <View className="bg-white p-8 rounded-xl border border-gray-200 shadow-sm items-center">
+          <Text className="text-gray-600 text-lg mb-2">Total Amount</Text>
+          <Text className="text-4xl font-bold text-purple-600">
+            {formatCurrency(orderTotal)}
           </Text>
-          {connectedReader && (
-            <Text
-              className={`text-sm mt-1 ${
-                isSimulated ? "text-blue-700" : "text-green-700"
-              }`}
-            >
-              Connected to {connectedReader.label || "Reader"}
-            </Text>
-          )}
-        </View>
-
-        {/* Order Summary */}
-        <View className="bg-white p-6 rounded-xl border border-gray-200 shadow-sm">
-          <Text className="text-xl font-semibold mb-4 text-gray-800">
-            Order Summary
-          </Text>
-          <View className="flex-row justify-between items-center mb-2">
-            <Text className="text-gray-600 text-lg">Items:</Text>
-            <Text className="text-gray-800 text-lg font-medium">
-              {formatQuantity(
-                order.items.reduce(
-                  (acc: number, item: any) => acc + item.quantity,
-                  0
-                )
-              )}
-            </Text>
-          </View>
-          <View className="border-t border-gray-200 my-3" />
-          <View className="flex-row justify-between items-center">
-            <Text className="text-xl font-bold text-gray-800">Total:</Text>
-            <Text className="text-2xl font-bold text-purple-600">
-              {formatCurrency(orderTotal)}
-            </Text>
-          </View>
         </View>
       </View>
 
@@ -397,11 +349,11 @@ function PaymentScreen() {
         )}
 
         {flowStage === "success" && (
-          <SuccessStatus transactionId={lastTransactionId} />
+          <ProcessingStatus stage="completing_order" />
         )}
 
         {flowStage === "error" && (
-          <ErrorStatus error={error} onRetry={handleRetry} />
+          <ErrorStatus error={error} />
         )}
       </View>
 
@@ -410,7 +362,7 @@ function PaymentScreen() {
         {flowStage === "error" && (
           <TouchableOpacity
             onPress={handleRetry}
-            className="bg-purple-600 p-4 rounded-lg"
+            className="bg-purple-600 p-4 rounded-xl"
           >
             <Text className="text-white text-center text-lg font-bold">
               Try Again
@@ -449,10 +401,10 @@ const PermissionRequest = () => (
   <View className="items-center">
     <Ionicons name="location" size={128} color="#f59e0b" />
     <Text className="text-2xl mt-4 text-gray-700 font-semibold">
-      Requesting Permissions
+      Setting up payment system...
     </Text>
     <Text className="text-gray-500 mt-1 text-center px-4">
-      Location access is needed to discover Bluetooth payment readers
+      Please wait while we prepare your payment
     </Text>
     <ActivityIndicator size="large" color="#7c3aed" className="mt-6" />
   </View>
@@ -471,6 +423,8 @@ const ProcessingStatus = ({ stage }: { stage: string }) => {
         return "Creating payment...";
       case "processing_payment":
         return "Processing payment...";
+      case "completing_order":
+        return "Completing your order...";
       default:
         return "Processing...";
     }
@@ -503,45 +457,33 @@ const SimulationControls = ({
   onSuccess: () => void;
   onFailure: () => void;
 }) => (
-  <View className="bg-blue-50 border-2 border-blue-200 p-6 rounded-xl">
-    <Text className="text-blue-900 font-bold text-lg text-center mb-4">
-      🧪 Simulation Mode
-    </Text>
-    <View className="flex-row gap-3">
+  <View className="w-full">
+    <View className="bg-blue-50 border-2 border-blue-200 p-6 rounded-xl mb-6">
+      <Text className="text-blue-900 font-bold text-lg text-center mb-4">
+        🧪 Simulation Mode
+      </Text>
+    </View>
+    <View className="gap-3">
       <TouchableOpacity
         onPress={onSuccess}
-        className="flex-1 bg-green-600 p-4 rounded-xl"
+        className="bg-purple-600 p-4 rounded-xl"
       >
-        <Text className="text-white font-semibold text-center">✅ Success</Text>
+        <Text className="text-white text-center text-lg font-semibold">✅ Success</Text>
       </TouchableOpacity>
       <TouchableOpacity
         onPress={onFailure}
-        className="flex-1 bg-red-600 p-4 rounded-xl"
+        className="bg-white border-2 border-purple-600 p-4 rounded-xl"
       >
-        <Text className="text-white font-semibold text-center">❌ Failure</Text>
+        <Text className="text-purple-600 text-center text-lg font-semibold">❌ Failure</Text>
       </TouchableOpacity>
     </View>
   </View>
 );
 
-const SuccessStatus = ({ transactionId }: { transactionId: string | null }) => (
-  <View className="items-center">
-    <Ionicons name="checkmark-circle" size={128} color="#16a34a" />
-    <Text className="text-2xl mt-2 text-green-700 font-semibold">
-      Payment Successful
-    </Text>
-    {transactionId && (
-      <Text className="text-gray-500 mt-2 text-xs">ID: {transactionId}</Text>
-    )}
-  </View>
-);
-
 const ErrorStatus = ({
   error,
-  onRetry,
 }: {
   error: string | null;
-  onRetry: () => void;
 }) => (
   <View className="items-center">
     <Ionicons name="close-circle" size={128} color="#dc2626" />

@@ -55,17 +55,7 @@ const LoginPage = () => {
           </Text>
         </TouchableOpacity>
 
-        {/* Debug: Show logout button if user has session */}
-        {currentSession?.user?.id && (
-          <TouchableOpacity
-            onPress={() => {}}
-            className="w-72 py-3 bg-red-600 rounded-lg active:bg-red-700 mt-4"
-          >
-            <Text className="text-center text-sm text-white font-semibold">
-              Logout (Debug)
-            </Text>
-          </TouchableOpacity>
-        )}
+
 
         {loginStatus === "failed" && (
           <View className="mt-5 bg-red-100 p-3 rounded-lg max-w-xs w-full">

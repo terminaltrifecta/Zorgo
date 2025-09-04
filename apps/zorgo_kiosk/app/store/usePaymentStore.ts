@@ -4,9 +4,10 @@ import type {
   Reader,
   PaymentIntent,
 } from "@stripe/stripe-terminal-react-native";
+import { config } from '../config/environment';
 
 // Environment constants
-const BASE_URL = "https://railway.zorgotech.com";
+const BASE_URL = config.PUBLIC_PAYMENT_BASE_URL;
 const CONNECTION_TOKEN_URL = `${BASE_URL}/connection-token`;
 
 interface PaymentState {
@@ -16,6 +17,10 @@ interface PaymentState {
   // SDK State (no terminal instance stored here!)
   sdkInitialized: boolean;
   initializationError: string | null;
+  
+  // Flow control
+  isPaymentInProgress: boolean;
+  lastPermissionCheck: number | null;
 
   // Simplified state machine
   flowStage: 
@@ -41,6 +46,9 @@ interface PaymentState {
   // Actions
   markSDKInitialized: () => void;
   setFlowStage: (stage: PaymentState["flowStage"]) => void;
+  setPaymentInProgress: (inProgress: boolean) => void;
+  markPermissionChecked: () => void;
+  shouldCheckPermissions: () => boolean;
   setError: (error: string | null) => void;
   setDiscoveredReaders: (readers: Reader.Type[]) => void;
   setConnectedReader: (reader: Reader.Type | null) => void;
@@ -49,14 +57,19 @@ interface PaymentState {
   connectToReader: (reader: Reader.Type) => void;
   
   // Cleanup Actions
-  softReset: () => void; // Reset everything except SDK initialization
-  hardReset: () => void; // Full reset including SDK state
+  clearPaymentState: () => void;
+  resetForRetry: () => void;
+  cancelPayment: () => void;
+  softReset: () => void;
+  hardReset: () => void;
 }
 
 const initialState = {
-  isSimulated: true, // Change this to false for real mode
+  isSimulated: false,
   sdkInitialized: false,
   initializationError: null,
+  isPaymentInProgress: false,
+  lastPermissionCheck: null,
   flowStage: "idle" as const,
   connectedReader: null,
   discoveredReaders: [],
@@ -88,7 +101,6 @@ const tokenProvider = async (): Promise<string> => {
 
     return data.secret;
   } catch (error) {
-    console.error("[PAYMENT] Connection token fetch failed:", error);
     throw error;
   }
 };
@@ -98,15 +110,29 @@ export const usePaymentStore = create<PaymentState>()(
     (set, get) => ({
       ...initialState,
 
-      // Mark SDK as initialized (called by TerminalProvider)
       markSDKInitialized: () => {
-        console.log("[STORE] SDK marked as initialized");
         set({ sdkInitialized: true, flowStage: "idle" });
       },
 
-      // UI Actions
       setFlowStage: (stage) => {
-        set({ flowStage: stage });
+        const inProgress = !["idle", "success", "error"].includes(stage);
+        set({ flowStage: stage, isPaymentInProgress: inProgress });
+      },
+
+      setPaymentInProgress: (inProgress) => {
+        set({ isPaymentInProgress: inProgress });
+      },
+
+      markPermissionChecked: () => {
+        set({ lastPermissionCheck: Date.now() });
+      },
+
+      shouldCheckPermissions: () => {
+        const { lastPermissionCheck } = get();
+        if (!lastPermissionCheck) return true;
+        
+        const fiveMinutes = 5 * 60 * 1000;
+        return Date.now() - lastPermissionCheck > fiveMinutes;
       },
 
       setError: (error) => {
@@ -116,11 +142,9 @@ export const usePaymentStore = create<PaymentState>()(
       setDiscoveredReaders: (readers) => {
         set({ discoveredReaders: readers });
         
-        // Auto-select first reader if discovering
         const { flowStage } = get();
         if (flowStage === "discovering_readers" && readers.length > 0) {
           console.log("[STORE] First reader found, will connect");
-          // Connection will be handled by PaymentScreen
         }
       },
 
@@ -141,30 +165,51 @@ export const usePaymentStore = create<PaymentState>()(
 
       connectToReader: (reader) => {
         console.log("[STORE] Reader selected for connection:", reader.label);
-        // Actual connection will be handled by PaymentScreen with terminal instance
       },
 
-      // Reset Actions
-      softReset: () => {
-        // Reset everything except SDK initialization
+      clearPaymentState: () => {
+        set({
+          currentPaymentIntent: null,
+          lastTransactionId: null,
+          error: null,
+          flowStage: "idle"
+        });
+      },
+
+      resetForRetry: () => {
+        const { connectedReader } = get();
+        set({
+          error: null,
+          flowStage: connectedReader ? "ready" : "idle",
+          currentPaymentIntent: null,
+          lastTransactionId: null,
+        });
+      },
+
+      cancelPayment: () => {
         const { sdkInitialized } = get();
         set({
           ...initialState,
           sdkInitialized,
           flowStage: "idle"
         });
-        console.log("[STORE] Soft reset (keeping SDK initialized)");
+      },
+
+      softReset: () => {
+        const { sdkInitialized } = get();
+        set({
+          ...initialState,
+          sdkInitialized,
+          flowStage: "idle"
+        });
       },
 
       hardReset: () => {
-        // Full reset including SDK state
         set(initialState);
-        console.log("[STORE] Hard reset (clearing everything)");
       },
     }),
     { name: "payment-store" }
   )
 );
 
-// Export token provider for app root
 export { tokenProvider };
