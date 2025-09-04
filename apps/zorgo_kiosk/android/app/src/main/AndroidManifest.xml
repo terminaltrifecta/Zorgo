@@ -28,6 +28,7 @@
         <category android:name="android.intent.category.BROWSABLE"/>
         <data android:scheme="zorgokiosk"/>
         <data android:scheme="com.anonymous.zorgokiosk"/>
+        <data android:scheme="exp+zorgokiosk"/>
       </intent-filter>
     </activity>
   </application>
