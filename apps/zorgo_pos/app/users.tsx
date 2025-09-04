@@ -41,7 +41,7 @@ export default function Index() {
               <FlatList style={{flex:1}}
                 data={notSignedIn}
                 renderItem={({item,index}) => {return (
-                  <UserBlock name={item} signedIn={false}/>
+                  <UserBlock key={index} name={item} signedIn={false}/>
                 )}}
               />
 

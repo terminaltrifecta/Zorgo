@@ -32,11 +32,11 @@ const CategoryRow = (props:CategoryRowProps) => {
 
       <FlatList
         data={props.category.items}
-        renderItem={({item}) => {return (
+        renderItem={({item, index}) => {return (
 
             
             item.name.toLowerCase().includes(props.search.toLowerCase()) ?
-            <TouchableOpacity>
+            <TouchableOpacity key={index}>
               <View style={styles.itemContainer}>
                 <Image style={styles.itemImage} source={{uri: item.imageUrl}}/>
                 <Text style={styles.itemName}>{item.name}</Text>
@@ -56,6 +56,7 @@ const styles = StyleSheet.create({
     header:{
       flexDirection:"row",
       alignItems:"center",
+      marginTop:20,
       marginBottom:20,
     },
     bar:{
@@ -74,7 +75,7 @@ const styles = StyleSheet.create({
 
     itemContainer:{
       borderColor:"rgba(0,0,0,0.1)",
-      borderWidth:2,
+      borderWidth:0,
       padding:5,
       borderRadius:10,
       marginRight:20,

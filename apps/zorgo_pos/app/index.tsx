@@ -1,57 +1,36 @@
 import { SafeAreaView, StyleSheet, Text, TouchableOpacity, FlatList, View, TextInput, Image } from "react-native";
-import { Link } from "expo-router";
-import { useFonts, Poppins_400Regular, Poppins_600SemiBold, Poppins_800ExtraBold } from "@expo-google-fonts/poppins";
 import { useState, useEffect } from "react"; 
 import SidePanel from "./components/SidePanel";
-import CategoryRow from "./components/CategoryRow";
-import CheckoutSummary from "./components/CheckoutSummary";
+import OrderSummary from "./components/OrderSummary";
+import Navbar from "./components/Navbar";
 
 const ZORGO_PURPLE = "rgb(153,67,233)";
 
-// dummy data
-const menu = [
+// dummy data 
+
+const orders = [
   {
-    name:"Breakfast",
-    items: [
-      {name:"Breakfast Option 1",price: 7.00, imageUrl:"https://www.tacobell.com/images/22963_beef_grilled_cheese_burrito_640x650.jpg"},
-      {name:"Breakfast Option 2",price: 7.00, imageUrl:"https://www.tacobell.com/images/22963_beef_grilled_cheese_burrito_640x650.jpg"},
-      {name:"Breakfast Option 3",price: 7.00, imageUrl:"https://www.tacobell.com/images/22963_beef_grilled_cheese_burrito_640x650.jpg"},
-      {name:"Breakfast Option 4",price: 7.00, imageUrl:"https://www.tacobell.com/images/22963_beef_grilled_cheese_burrito_640x650.jpg"}
+    name:"Jerry",
+    timeStamp:1678886400000,
+    taxRate:0.06,
+    items:[
+      {name:"Burger",cost:5,specs:["NO CHEESE", "NO MUSTARD"]},
+      {name:"Taco",cost:8.5,specs:[]}
     ]
   },
 
-  {
-    name:"Burritos",
-    items: [
-      {name:"BR1",price: 7.50, imageUrl:"https://www.tacobell.com/images/22963_beef_grilled_cheese_burrito_640x650.jpg"},
-      {name:"BR2",price: 7.00, imageUrl:"https://www.tacobell.com/images/22963_beef_grilled_cheese_burrito_640x650.jpg"},
-      {name:"BR3",price: 7.00, imageUrl:"https://www.tacobell.com/images/22963_beef_grilled_cheese_burrito_640x650.jpg"},
-      {name:"BR4",price: 7.00, imageUrl:"https://www.tacobell.com/images/22963_beef_grilled_cheese_burrito_640x650.jpg"}
-    ]
-  },
 
   {
-    name:"Quesadillas",
-    items: [
-      {name:"BR1",price: 7.00, imageUrl:"https://www.tacobell.com/images/22963_beef_grilled_cheese_burrito_640x650.jpg"},
-      {name:"BR2",price: 7.00, imageUrl:"https://www.tacobell.com/images/22963_beef_grilled_cheese_burrito_640x650.jpg"},
-      {name:"BR3",price: 7.00, imageUrl:"https://www.tacobell.com/images/22963_beef_grilled_cheese_burrito_640x650.jpg"},
-      {name:"BR4",price: 7.00, imageUrl:"https://www.tacobell.com/images/22963_beef_grilled_cheese_burrito_640x650.jpg"}
+    name:"Thomas",
+    timeStamp:1678886300000,
+    taxRate:0.06,
+    items:[
+      {name:"Fries",cost:3.15,specs:[]},
     ]
-  },
+  }
 ]
 
 export default function Index() {
-
-
-  // load fonts
-  let [fontsLoaded] = useFonts({
-    Poppins_400Regular,
-    Poppins_600SemiBold,
-    Poppins_800ExtraBold,
-  });
-
-  const [search, setSearch] = useState("");
 
   return (
 
@@ -59,30 +38,25 @@ export default function Index() {
     
 
     <SafeAreaView style={styles.body}>
-        <SidePanel current="Menu"/>
-        <View style={styles.right}>
-          
-          <View style={{padding:30, flex:1}}>
+        <Navbar onOrders={true} />
+        <View style={styles.main}>
+          <View style={{padding:30}}>
 
-            <View style={styles.searchContainer}>
-              <TextInput style={styles.searchInput} placeholder="Search menu items..." placeholderTextColor={"rgba(0,0,0,0.4)"} value={search} onChangeText={setSearch}></TextInput>
+            <View style={styles.header}>
+              <View style={styles.bar}></View>
+              <Text style={styles.headerText}>Active Orders</Text>
+
+              
             </View>
 
+            <FlatList data={orders} renderItem={({item,index}) => {
+                return (
+                  <OrderSummary key={index} name={item.name} timeStamp={item.timeStamp} taxRate={item.taxRate} items ={item.items}/>
+                );
+              }}/>
 
-            <FlatList 
-              data={menu}
-              renderItem={({item,index}) => {
-                return(
-                  <CategoryRow key={index} category={item} search={search}/>
-                )
-              }}
-            />
           </View>
-
-          <CheckoutSummary count={3} taxRate={0.06} subTotal={24.5} />
-
           
-
         </View>
     </SafeAreaView>
   );
@@ -91,25 +65,28 @@ export default function Index() {
 const styles = StyleSheet.create({
   body:{
     flex:1,
-    flexDirection:"row"
+    backgroundColor:"rgb(237,237,237)"
   },
-  right:{
-    flex:3
+  main:{
+    flex:1,
   },
 
-  searchContainer:{
+  header:{
     flexDirection:"row",
     alignItems:"center",
-    borderWidth:2,
-    borderRadius:12,
-    padding:5,
-    paddingLeft:10,
-    borderColor:"rgba(0,0,0,0.1)",
     marginBottom:20,
   },
-
-  searchInput:{
-    flex:1,
-    fontWeight:400
+  bar:{
+    backgroundColor:ZORGO_PURPLE,
+    height:30,
+    width:4,
+    borderRadius:20,
+    marginTop:4,
+    marginRight:10
+  },
+  headerText:{
+    fontSize:24,
+    fontWeight:700,
+    color:"rgb(50,50,50)",
   },
 })

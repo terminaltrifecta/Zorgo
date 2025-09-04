@@ -13,42 +13,59 @@ const CheckoutSummary = (props: CheckoutSummaryProps) => {
     const tax = props.subTotal * props.taxRate;
     const total = props.subTotal + tax;
 
+
+
     return (
         <View style={styles.container}>
-            <View style={styles.left}>
+                <View style={styles.left}>
 
-                <View style={styles.leftRow}>
-                    <Text style={{fontWeight:800}}>Subtotal</Text>
-                    <Text style={{fontWeight:800}}>${props.subTotal.toFixed(2)}</Text>
-                </View>
+                    <View style={[styles.leftRow, {opacity:.75}]}>
+                        <Text style={styles.leftText}>Subtotal</Text>
+                        <Text style={styles.leftText}>${props.subTotal.toFixed(2)}</Text>
+                    </View>
 
-                <View style={styles.leftRow}>
-                    <Text style={{color:"rgb(100,100,100)"}}>Tax</Text>
-                    <Text style={{color:"rgb(100,100,100)"}}>${tax.toFixed(2)}</Text>
-                </View>
-                
-                <View style={styles.leftRow}>
-                    <Text style={{color:ZORGO_PURPLE, fontWeight:800}}>Total</Text>
-                    <Text style={{color:ZORGO_PURPLE, fontWeight:800}}>${total.toFixed(2)}</Text>
-                </View>
+                    <View style={[styles.leftRow, {opacity:.75}]}>
+                        <Text style={styles.leftText}>Tax</Text>
+                        <Text style={styles.leftText}>${tax.toFixed(2)}</Text>
+                    </View>
+                    
+                    <View style={styles.leftRow}>
+                        <Text style={[styles.leftText, {fontSize:20}]}>Total</Text>
+                        <Text style={[styles.leftText, {fontSize:20}]}>${total.toFixed(2)}</Text>
+                    </View>
 
+                </View>
+                <View style={styles.right}>
+                    <Text style={{marginBottom:10,fontWeight:600, color:"rgb(75,75,75)", fontSize:16}}>{props.count} item(s)</Text>
+                    <TouchableOpacity style={styles.cartButton} >
+                        <Text style={styles.cartText}>View Cart</Text>
+                    </TouchableOpacity>
+                </View>
             </View>
-            <View style={styles.right}>
-                <Text style={{marginBottom:10,fontWeight:600, color:"rgb(75,75,75)"}}>{props.count} item(s)</Text>
-                <TouchableOpacity style={styles.cartButton} >
-                    <Text style={styles.cartText}>View Cart</Text>
-                </TouchableOpacity>
-            </View>
-        </View>
     )
 }
 
 const styles = StyleSheet.create({
     container:{
+        padding:30,
+        backgroundColor:"rgba(0,0,0,.05)",
+        borderWidth:0,
+        borderColor:"rgba(0,0,0,0.1)",
+        borderRadius:10,
+        marginLeft:30,
+        marginRight:30,
+        alignItems:"center",
+        marginBottom:10,
         flexDirection:"row",
-        padding:15,
-        borderTopWidth:1,
-        borderTopColor:"rgba(0,0,0,0.0)"
+    },
+
+    horBar:{
+        width:"50%",
+        marginBottom:20,
+        marginTop:0,
+        height:4,
+        borderRadius:100,
+        backgroundColor:"rgba(0,0,0,0.2)"
     },
 
     left:{
@@ -58,13 +75,22 @@ const styles = StyleSheet.create({
     leftRow:{
         flexDirection:"row",
         justifyContent:"space-between",
-        marginBottom:10
+        marginBottom:5
+    },
+
+    leftText:{
+        fontSize:18,
+        fontWeight:600,
+        color:"rgb(50,50,50)"
     },
 
     right:{
         paddingLeft:20,
         justifyContent:"center",
         alignItems:"center",
+        borderLeftWidth:3,
+        borderLeftColor:"rgba(0,0,0,0.1)",
+        marginLeft:20,
     },
 
     cartButton:{
@@ -76,7 +102,7 @@ const styles = StyleSheet.create({
         
     },
     cartText:{
-        fontSize:15,
+        fontSize:18,
         color:"rgb(255,255,255)",
         fontWeight:700,
     }

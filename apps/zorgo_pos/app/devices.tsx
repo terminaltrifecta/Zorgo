@@ -42,7 +42,7 @@ export default function Index() {
           <FlatList 
             data={printers} 
             renderItem={({item,index}) => { return (
-              <PrinterSummary name={item.name} connected={item.connected}/>
+              <PrinterSummary key={index} name={item.name} connected={item.connected}/>
             );
           }}/>
         

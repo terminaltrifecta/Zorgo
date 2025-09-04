@@ -1,7 +1,7 @@
 import { View, Text, StyleSheet, TouchableOpacity, Image} from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
-import { Link } from "expo-router";
-import { Href } from "expo-router";
+import { Link, Href } from "expo-router";
+
 
 
 interface SidePanelProps {

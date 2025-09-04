@@ -40,12 +40,13 @@ const OrderSummary = (props:OrderSummaryProps) => {
 
         { hidden == false ?
         <View style={styles.content}>
+            <View style={[styles.horBar, {marginTop:0}]}></View>
             <FlatList
                 
                 data={props.items}
                 renderItem={({item,index}) => {
                     return (
-                        <View style={{marginBottom:20}}>
+                        <View key={index} style={{marginBottom:20}}>
                             <View style={{flexDirection:"row",justifyContent:"space-between"}}>
                                 <Text style={styles.itemName}>{item.name}</Text>
                                 <Text style={styles.itemName}>{"$" + item.cost.toFixed(2)}</Text>
@@ -59,7 +60,6 @@ const OrderSummary = (props:OrderSummaryProps) => {
                 }}
             />
 
-            <View style={styles.horBar}></View>
 
             <View style={{flexDirection:"row",justifyContent:"space-between"}}>
                 <Text style={styles.itemName}>Total (+tax)</Text>
@@ -78,7 +78,7 @@ const styles = StyleSheet.create({
         backgroundColor:"rgb(255,255,255)",
         width:"100%",
         borderColor:"rgba(0,0,0,0.2)",
-        borderWidth:2,
+        borderWidth:0,
         padding:0,
         borderRadius:15,
         marginBottom:20,
@@ -89,6 +89,7 @@ const styles = StyleSheet.create({
     content:{
         
         padding:20,
+        paddingTop:0,
         borderRadius:8,
     },
 
@@ -96,20 +97,20 @@ const styles = StyleSheet.create({
         flexDirection:"row",
         justifyContent:"space-between",
         alignItems:"center",
-        backgroundColor:"rgb(245,236,252)",
+        backgroundColor:"rgba(153,67,233,0.0)",
         padding:20,
         borderRadius:0,
     },
 
     name:{
-        fontSize:25,
+        fontSize:22,
         fontWeight:600,
         color:"rgb(50,50,50)",
     },
     time:{
         fontWeight:600,
         fontSize:16,
-        color:"rgb(75,75,75)"
+        color:"rgb(50,50,50)"
     },
 
     itemName:{
