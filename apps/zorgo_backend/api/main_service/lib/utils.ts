@@ -9,6 +9,10 @@ import { addMinutes } from "date-fns";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { redis, supabase } from "./clients";
 import { Customer, Order, OrderItem } from "./types";
+import { resend } from "./clients";
+import { render } from "@react-email/render";
+import OrderConfirmationEmail from "./OrderConfirmationEmail";
+
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);
 
@@ -362,270 +366,58 @@ async function processOrderItem(
   return orderItemId;
 }
 
-// === DATABASE FETCHING FOR EMAIL ===
-
-export async function getRestaurantInfo(
-  supabase: any,
-  locationId: number
-): Promise<any> {
-  try {
-    const { data, error } = await supabase
-      .from("locations")
-      .select(
-        `
-        name,
-        address,
-        franchises (
-          name,
-        )
-      `
-      )
-      .eq("location_id", locationId)
-      .single();
-
-    if (error) throw error;
-
-    return {
-      name: data.franchises?.name || "Restaurant",
-      locationName: data.name || `Location ${locationId}`,
-      address: data.address,
-    };
-  } catch (error) {
-    console.warn("[EMAIL] Failed to fetch restaurant info:", error);
-    return {
-      name: "Restaurant",
-      locationName: `Location ${locationId}`,
-    };
-  }
-}
-
-export async function getItemDetails(
-  supabase: any,
-  itemIds: number[]
-): Promise<Map<number, any>> {
-  try {
-    const { data, error } = await supabase
-      .from("items")
-      .select("item_id, name")
-      .in("item_id", itemIds);
-
-    if (error) throw error;
-
-    const itemMap = new Map();
-    data.forEach((item: any) => {
-      itemMap.set(item.item_id, item.name);
-    });
-
-    return itemMap;
-  } catch (error) {
-    console.warn("[EMAIL] Failed to fetch item details:", error);
-    return new Map();
-  }
-}
-
-export async function getComponentDetails(
-  supabase: any,
-  componentIds: number[]
-): Promise<Map<number, any>> {
-  try {
-    const { data, error } = await supabase
-      .from("components")
-      .select("id, name")
-      .in("id", componentIds);
-
-    if (error) throw error;
-
-    const componentMap = new Map();
-    data.forEach((component: any) => {
-      componentMap.set(component.id, component.name);
-    });
-
-    return componentMap;
-  } catch (error) {
-    console.warn("[EMAIL] Failed to fetch component details:", error);
-    return new Map();
-  }
-}
-
-export async function getRuleDetails(
-  supabase: any,
-  ruleIds: number[]
-): Promise<Map<number, any>> {
-  try {
-    const { data, error } = await supabase
-      .from("item_rules")
-      .select("rule_id, group_name")
-      .in("rule_id", ruleIds);
-
-    if (error) throw error;
-
-    const ruleMap = new Map();
-    data.forEach((rule: any) => {
-      ruleMap.set(rule.rule_id, rule.group_name);
-    });
-
-    return ruleMap;
-  } catch (error) {
-    console.warn("[EMAIL] Failed to fetch rule details:", error);
-    return new Map();
-  }
-}
-
 // === EMAIL OPERATIONS ===
 
-export async function sendOrderConfirmation(
-  order: Order,
-  orderId: number,
-  supabase: any
-): Promise<void> {
+export async function sendOrderConfirmation(order: Order): Promise<void> {
   try {
-    // Check if customer exists and has required fields
+    // 1. Get order details
     if (!order.customer || !order.customer.email) {
-      console.log(
-        "[EMAIL] No customer or email address provided, skipping email"
-      );
+      console.log("[EMAIL] No customer or email provided, skipping email");
       return;
     }
 
-    const { Resend } = await import("resend");
-    const { render } = await import("@react-email/render");
-    const resend = new Resend(process.env.RESEND_API_KEY);
+    // Get location info (single DB query)
+    const { data: locationData } = await supabase
+      .from("locations")
+      .select("name, address, franchises(name)")
+      .eq("location_id", order.location_id)
+      .single();
 
-    // Fetch restaurant information
-    const restaurant = await getRestaurantInfo(supabase, order.location_id);
+    const restaurant = {
+      name: (locationData?.franchises as any)?.name || "Restaurant",
+      locationName: locationData?.name || `Location ${order.location_id}`,
+      address: locationData?.address,
+    };
 
-    // Collect all item and component IDs
-    const allItemIds = new Set<number>();
-    const allComponentIds = new Set<number>();
-    const allRuleIds = new Set<number>();
-
-    function collectIds(items: any[]) {
-      for (const item of items) {
-        allItemIds.add(item.item_id);
-
-        for (const component of item.components) {
-          allComponentIds.add(component.component_id);
-        }
-
-        for (const ruleSelection of item.selections) {
-          allRuleIds.add(ruleSelection.rule_id);
-          for (const selection of ruleSelection.selections) {
-            if (selection.type === "item") {
-              allItemIds.add(selection.id);
-            } else if (selection.type === "component") {
-              allComponentIds.add(selection.id);
-            }
-          }
-        }
-
-        if (item.attached_items) {
-          collectIds(item.attached_items);
-        }
-      }
-    }
-
-    collectIds(order.items);
-
-    // Fetch all necessary data
-    const [itemMap, componentMap, ruleMap] = await Promise.all([
-      getItemDetails(supabase, Array.from(allItemIds)),
-      getComponentDetails(supabase, Array.from(allComponentIds)),
-      getRuleDetails(supabase, Array.from(allRuleIds)),
-    ]);
-
-    // Convert order items to email format
-    function convertOrderItems(items: any[]): any[] {
-      return items.map((item) => {
-        const itemTotal = item.price * item.quantity;
-        const selectionsTotal = item.selections.reduce(
-          (sum: number, ruleSelection: any) => {
-            return (
-              sum +
-              ruleSelection.selections.reduce(
-                (ruleSum: number, selection: any) => {
-                  return ruleSum + selection.upcharge * selection.quantity;
-                },
-                0
-              )
-            );
-          },
-          0
-        );
-
-        return {
-          name: itemMap.get(item.item_id) || `Item ${item.item_id}`,
-          quantity: item.quantity,
-          basePrice: item.price,
-          totalPrice: itemTotal + selectionsTotal,
-          notes: item.notes,
-          selections: item.selections.map((ruleSelection: any) => ({
-            ruleName:
-              ruleMap.get(ruleSelection.rule_id) ||
-              `Rule ${ruleSelection.rule_id}`,
-            items: ruleSelection.selections.map((selection: any) => ({
-              name:
-                selection.type === "item"
-                  ? itemMap.get(selection.id) || `Item ${selection.id}`
-                  : componentMap.get(selection.id) ||
-                    `Component ${selection.id}`,
-              quantity: selection.quantity,
-              upcharge: selection.upcharge,
-            })),
-          })),
-          attachedItems: item.attached_items
-            ? convertOrderItems(item.attached_items)
-            : undefined,
-        };
-      });
-    }
-
-    const emailOrderItems = convertOrderItems(order.items);
-
-    // Calculate totals
+    // Calculate totals directly from order data
     const subtotal = order.items.reduce((sum, item) => {
       const itemTotal = item.price * item.quantity;
-      const selectionsTotal = item.selections.reduce(
-        (ruleSum: number, ruleSelection: any) => {
-          return (
-            ruleSum +
-            ruleSelection.selections.reduce(
-              (selectionSum: number, selection: any) => {
-                return selectionSum + selection.upcharge * selection.quantity;
-              },
-              0
-            )
-          );
-        },
-        0
-      );
+      const selectionsTotal = item.selections?.reduce((ruleSum, ruleSelection) => {
+        return ruleSum + ruleSelection.selections.reduce((selSum, selection) => {
+          return selSum + (selection.upcharge * selection.quantity);
+        }, 0);
+      }, 0) || 0;
       return sum + itemTotal + selectionsTotal;
     }, 0);
 
-    const tax = Math.floor(subtotal * 0.0825); // 8.25% tax rate
+    const tax = Math.floor(subtotal * 0.06); // michigan state tax
     const total = subtotal + tax;
 
-    // Prepare email template props
+    // 2. Feed order through React template
     const templateProps = {
-      customerName: `${order.customer.first_name} ${order.customer.last_name}`,
-      restaurant, // contains franchise name, location name, and address
-      orderItems: emailOrderItems,
+      order,
+      restaurant,
       subtotal,
       tax,
       total,
-      readyTime: order.requested_time
-        ? new Date(order.requested_time * 1000).toLocaleTimeString()
-        : "Soon",
-      orderNumber: orderId.toString(),
+      orderNumber: Date.now().toString(), // Generate order number from timestamp
     };
 
-    // Import and render email template
-    const { default: OrderConfirmationTemplate } = await import(
-      "./OrderConfirmationTemplate"
-    );
-    const emailHtml = await render(OrderConfirmationTemplate(templateProps));
-
+    // 3. Send email content    
+    const emailHtml = await render(OrderConfirmationEmail(templateProps));
+    
     const { data, error } = await resend.emails.send({
-      from: process.env.FROM_EMAIL || "confirmation@zorgotech.com",
+      from: "confirmation@zorgotech.com",
       to: order.customer.email,
       subject: `Order Confirmation - ${restaurant.name}`,
       react: emailHtml,
@@ -636,17 +428,12 @@ export async function sendOrderConfirmation(
       throw error;
     }
 
-    console.log(
-      `[EMAIL] Order confirmation sent to ${order.customer.email}:`,
-      data?.id
-    );
+    console.log(`[EMAIL] Order confirmation sent to ${order.customer.email}:`, data?.id);
   } catch (error) {
     console.error("[EMAIL] Error sending order confirmation:", error);
     throw new Error(`Email sending failed: ${error}`);
   }
 }
-
-// === ORDER TOTAL CALCULATION ===
 
 export async function calculateOrderTotal(order: Order): Promise<number> {
   // create a map of item_id to price

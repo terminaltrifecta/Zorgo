@@ -159,7 +159,7 @@ async function handlePaymentIntentSucceeded(event: Stripe.Event) {
     console.log(`[WEBHOOK] Order processed to database with ID: ${orderId}`);
 
     // 3. Send confirmation email
-    await sendOrderConfirmation(order, orderId, supabase);
+    await sendOrderConfirmation(order);
     console.log(`[WEBHOOK] Confirmation email sent`);
 
     console.log(
