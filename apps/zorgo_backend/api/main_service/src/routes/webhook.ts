@@ -35,6 +35,20 @@ router.post("/", async (req, res) => {
   const sig = req.headers["stripe-signature"];
   let event: Stripe.Event;
 
+  if (!sig) {
+    console.error("[WEBHOOK] Missing Stripe-Signature header");
+    res.status(400).json({ error: "Missing Stripe-Signature header" });
+    return;
+  }
+
+  if (!Buffer.isBuffer(rawBody)) {
+    console.error("[WEBHOOK] Body is not a Buffer, got:", typeof rawBody);
+    res
+      .status(400)
+      .json({ error: "Body must be raw Buffer for signature verification" });
+    return;
+  }
+
   try {
     // Verify the webhook signature using the raw body
     event = stripe.webhooks.constructEvent(
@@ -91,13 +105,14 @@ async function handleChargeSucceeded(event: Stripe.Event) {
       id: charge.id,
       payment_intent: paymentIntentId,
       amount: charge.amount,
-      currency: charge.currency
+      currency: charge.currency,
     });
 
     // For now, let's skip charge.succeeded and focus on payment_intent.succeeded
     // which gives us direct access to the metadata
-    console.log("Skipping charge.succeeded - use payment_intent.succeeded instead");
-
+    console.log(
+      "Skipping charge.succeeded - use payment_intent.succeeded instead"
+    );
   } catch (error: any) {
     console.error(
       `[WEBHOOK] Error processing charge ${event.id}:`,
@@ -131,10 +146,12 @@ async function handlePaymentIntentSucceeded(event: Stripe.Event) {
     // Debug: Log the actual order structure
     console.log(`[WEBHOOK] Retrieved order structure:`, {
       orderKeys: Object.keys(order),
-      customerKeys: order.customer ? Object.keys(order.customer) : 'NO_CUSTOMER',
+      customerKeys: order.customer
+        ? Object.keys(order.customer)
+        : "NO_CUSTOMER",
       customerType: typeof order.customer,
       orderType: typeof order,
-      orderPreview: JSON.stringify(order, null, 2).substring(0, 500)
+      orderPreview: JSON.stringify(order, null, 2).substring(0, 500),
     });
 
     // 2. Process order to database

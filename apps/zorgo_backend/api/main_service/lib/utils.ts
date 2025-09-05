@@ -373,13 +373,10 @@ export async function getRestaurantInfo(
       .from("locations")
       .select(
         `
-        location_name,
+        name,
         address,
-        phone,
         franchises (
-          franchise_name,
-          logo_url,
-          primary_color
+          name,
         )
       `
       )
@@ -389,12 +386,9 @@ export async function getRestaurantInfo(
     if (error) throw error;
 
     return {
-      name: data.franchises?.franchise_name || "Restaurant",
-      locationName: data.location_name || `Location ${locationId}`,
-      logoUrl: data.franchises?.logo_url,
-      primaryColor: data.franchises?.primary_color,
+      name: data.franchises?.name || "Restaurant",
+      locationName: data.name || `Location ${locationId}`,
       address: data.address,
-      phone: data.phone,
     };
   } catch (error) {
     console.warn("[EMAIL] Failed to fetch restaurant info:", error);
@@ -613,7 +607,7 @@ export async function sendOrderConfirmation(
     // Prepare email template props
     const templateProps = {
       customerName: `${order.customer.first_name} ${order.customer.last_name}`,
-      restaurant,
+      restaurant, // contains franchise name, location name, and address
       orderItems: emailOrderItems,
       subtotal,
       tax,
@@ -631,10 +625,10 @@ export async function sendOrderConfirmation(
     const emailHtml = await render(OrderConfirmationTemplate(templateProps));
 
     const { data, error } = await resend.emails.send({
-      from: process.env.FROM_EMAIL || "orders@zorgo.app",
+      from: process.env.FROM_EMAIL || "confirmation@zorgotech.com",
       to: order.customer.email,
       subject: `Order Confirmation - ${restaurant.name}`,
-      html: emailHtml,
+      react: emailHtml,
     });
 
     if (error) {
