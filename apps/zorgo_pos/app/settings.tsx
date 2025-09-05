@@ -2,13 +2,19 @@ import { SafeAreaView, StyleSheet, Text, TouchableOpacity, FlatList, View, TextI
 import { Link } from "expo-router";
 import { useFonts, Poppins_400Regular, Poppins_600SemiBold, Poppins_800ExtraBold } from "@expo-google-fonts/poppins";
 import { useState, useEffect } from "react"; 
-import SidePanel from "./components/SidePanel";
+import Navbar from "./components/Navbar";
 import UserBlock from "./components/UserBlock";
+import PrinterSummary from "./components/PrinterSummary";
 
 const ZORGO_PURPLE = "rgb(153,67,233)";
 
 // dummy data
 const users = ["Michael Jordan","Barry Allen", "John Smith"];
+const printers = [
+  {name:"Printer 1", connected:true},
+  {name:"Printer 2", connected:true},
+  {name:"Printer 3", connected:false}
+]
 
 export default function Index() {
 
@@ -26,24 +32,41 @@ export default function Index() {
     
 
     <SafeAreaView style={styles.body}>
-        <SidePanel current="Users"/>
-        <View style={styles.right}>
+        <Navbar onOrders={false}/>
+
+        <View style={styles.main}>
           <View style={{padding:30}}>
 
+            {/* Accounts/Users section */}
             <View style={styles.header}>
               <View style={styles.bar}></View>
-               <Text style={styles.headerText}>Switch User</Text>
+               <Text style={styles.headerText}>Accounts</Text>
             </View>
 
             
 
-              <UserBlock name={users[current]} signedIn={true}/>
-              <FlatList style={{flex:1}}
-                data={notSignedIn}
-                renderItem={({item,index}) => {return (
-                  <UserBlock key={index} name={item} signedIn={false}/>
-                )}}
-              />
+            <UserBlock name={users[current]} signedIn={true}/>
+            <FlatList 
+              data={notSignedIn}
+              renderItem={({item,index}) => {return (
+                <UserBlock key={index} name={item} signedIn={false}/>
+              )}}
+            />
+
+            <View style={{height:40}}></View>
+
+
+            <View style={styles.header}>
+              <View style={styles.bar}></View>
+              <Text style={styles.headerText}>Devices</Text>
+            </View>
+
+            <FlatList 
+              data={printers} 
+              renderItem={({item,index}) => { return (
+                <PrinterSummary key={index} name={item.name} connected={item.connected}/>
+              );
+            }}/>
 
           </View>
           
@@ -55,10 +78,10 @@ export default function Index() {
 const styles = StyleSheet.create({
   body:{
     flex:1,
-    flexDirection:"row"
+    backgroundColor:"rgb(237,237,237)"
   },
-  right:{
-    flex:3,
+  main:{
+    flex:1,
   },
 
   header:{

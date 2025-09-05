@@ -38,7 +38,7 @@ const CategoryRow = (props:CategoryRowProps) => {
             item.name.toLowerCase().includes(props.search.toLowerCase()) ?
             <TouchableOpacity key={index}>
               <View style={styles.itemContainer}>
-                <Image style={styles.itemImage} source={{uri: item.imageUrl}}/>
+                <Image style={styles.itemImage} source={item.imageUrl=="none" ? require("../../assets/images/placeholder-item.png"): {uri: item.imageUrl}}/>
                 <Text style={styles.itemName}>{item.name}</Text>
                 <Text style={styles.itemPrice}>${item.price.toFixed(2)}</Text>
               </View>
@@ -47,6 +47,7 @@ const CategoryRow = (props:CategoryRowProps) => {
 
         }}
         horizontal={true}
+        showsHorizontalScrollIndicator={false}
       />
     </View>
   )
@@ -86,9 +87,8 @@ const styles = StyleSheet.create({
     },
     itemImage:{
       width:160,
-      aspectRatio:1,
-      borderTopRightRadius:5,
-      borderTopLeftRadius:5,
+      height:160,
+      borderRadius:8,
     },
     itemName:{
       padding:10,
