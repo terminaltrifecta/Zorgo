@@ -12,14 +12,13 @@ const ZORGO_PURPLE = "rgb(153,67,233)";
 const UserBlock = (props:UserBlockProps) => {
   return (
     <TouchableOpacity style={props.signedIn ? [styles.container, styles.transp]: styles.container}>
-        <View style={styles.content}>
-            <Image style={styles.userIcon} source={require("../../assets/images/account-icon.png")}/>
-            <View>
-                <Text style={styles.name}>{props.name}</Text>
-                {props.signedIn ? <Text>Currently Signed in</Text> : <></>}
-            </View>
+     
+        <Image style={styles.userIcon} source={require("../../assets/images/account-icon.png")}/>
+        <View>
+            <Text style={styles.name}>{props.name}</Text>
+            {props.signedIn ? <Text>Currently Signed in</Text> : <></>}
         </View>
-        
+   
     </TouchableOpacity>
   )
 }
@@ -28,10 +27,10 @@ const styles = StyleSheet.create({
     container:{
         backgroundColor:"rgb(255,255,255)",
         width:"100%",
-        borderColor:"rgba(0,0,0,0.1)",
-        borderWidth:2,
-        padding:5,
-        borderRadius:100,
+        padding:10,
+        flexDirection:"row",
+        alignItems:"center",
+        borderRadius:20,
         marginBottom:10,
     },
 
@@ -40,7 +39,6 @@ const styles = StyleSheet.create({
     },
 
     content:{
-        backgroundColor:"rgb(247,247,247)",
         padding:5,
         borderRadius:100,
         flexDirection:"row",

@@ -36,7 +36,7 @@ const CheckoutSummary = (props: CheckoutSummaryProps) => {
 
                 </View>
                 <View style={styles.right}>
-                    <Text style={{marginBottom:10,fontWeight:600, color:"rgb(75,75,75)", fontSize:16}}>{props.count} item(s)</Text>
+                    <Text style={{marginBottom:10,fontWeight:600, color:"rgb(75,75,75)", fontSize:18}}>{props.count} item(s)</Text>
                     <TouchableOpacity style={styles.cartButton} >
                         <Text style={styles.cartText}>View Cart</Text>
                     </TouchableOpacity>

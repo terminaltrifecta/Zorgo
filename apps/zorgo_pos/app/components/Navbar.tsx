@@ -33,19 +33,22 @@ const Navbar = (props:NavbarProps) => {
         <View style={{flexDirection:"row", alignItems:"center"}}>
 
             { props.onOrders ? 
-                <Link href={"/menu" as Href} style={{marginRight:10}}>
-                    <View style={[styles.navButton,{backgroundColor:ZORGO_PURPLE}]}>
-                        <Image style={styles.navImage} source={require("../../assets/images/plus-icon.png")}/>
-                    </View>
-                </Link>:<></>
-            }
+                <>
+                    <Link href={"/menu" as Href} style={{marginRight:10}}>
+                        <View style={[styles.navButton,{backgroundColor:ZORGO_PURPLE}]}>
+                            <Image style={styles.navImage} source={require("../../assets/images/plus-icon.png")}/>
+                        </View>
+                    </Link>:<></>
+                
 
-            
-            <Link href={"/users"}>
-                <View style={styles.navButton}>
-                    <Image style={styles.navImage} source={require("../../assets/images/settings-icon.png")}/>
-                </View>
-            </Link>        
+                
+                    <Link href={"/settings"}>
+                        <View style={styles.navButton}>
+                            <Image style={styles.navImage} source={require("../../assets/images/settings-icon.png")}/>
+                        </View>
+                    </Link>
+                </>:<></>  
+            }      
 
         </View>
     </View>

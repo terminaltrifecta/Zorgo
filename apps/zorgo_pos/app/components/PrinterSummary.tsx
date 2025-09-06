@@ -12,16 +12,13 @@ const ZORGO_PURPLE = "rgb(153,67,233)";
 const PrinterSummary = (props:PrinterSummaryProps) => {
   return (
     <View style={styles.container}>
-        <View style={styles.content}>
-            <View style={{flexDirection:"row", alignItems:"center"}}>
-                <View style={props.connected ? styles.greenDot : styles.redDot}></View>
-                <Text style={styles.name}>{props.name}</Text>
-            </View>
+        <View style={props.connected ? styles.greenDot : styles.redDot}></View>
 
-            <View>
-                <Text style={styles.detail}>Connected: {props.connected ? "True" : "False"}</Text>
-            </View>
+        <View style={{marginLeft:15}}>
+            <Text style={styles.name}>{props.name}</Text>
+            <Text style={styles.detail}>Connected: {props.connected ? "True" : "False"}</Text>
         </View>
+
         
     </View>
   )
@@ -31,19 +28,14 @@ const styles = StyleSheet.create({
     container:{
         backgroundColor:"rgb(255,255,255)",
         width:"100%",
-        borderColor:"rgba(0,0,0,0.1)",
-        borderWidth:2,
-        padding:5,
-        borderRadius:10,
+        padding:10,
+        paddingLeft:20,
+        borderRadius:20,
         marginBottom:10,
+        flexDirection:"row",
+        alignItems:"center",
     },
 
-    content:{
-        backgroundColor:"rgb(247,247,247)",
-        padding:5,
-        borderRadius:8,
-        paddingLeft:10,
-    },
 
     greenDot:{
         width:10,
@@ -61,14 +53,12 @@ const styles = StyleSheet.create({
 
     name:{
         fontSize:20,
-        marginLeft:10,
         fontWeight:600,
         
     },
 
     detail:{
         color:"rgb(100,100,100)",
-        marginTop:10,
     }
 
 
