@@ -1,7 +1,12 @@
 import { Stack } from "expo-router";
+import AppInitializer from "./components/AppInitializer";
 
 export default function RootLayout() {
-  return <Stack screenOptions={{ headerShown: false }}>
-    <Stack.Screen name="index" />
-  </Stack>;
+  return (
+    <AppInitializer>
+      <Stack screenOptions={{ headerShown: false }}>
+        <Stack.Screen name="index" />
+      </Stack>
+    </AppInitializer>
+  );
 }

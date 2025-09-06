@@ -1,8 +1,9 @@
 import { supabase } from "@/app/lib/supabase";
 import { Order, Customer, OrderItem, OrderComponent, RuleSelection, Selection } from "@/app/config/interfaces";
+import { addOrders, getOrderIds } from "@/app/store/slices/orders";
 
 // get new orders and returns order id
-const orderListener = supabase
+export const orderListener = supabase
     .channel('schema-db-changes')
     .on(
         'postgres_changes',
@@ -13,13 +14,13 @@ const orderListener = supabase
         },
         async (payload) => {
             const order: Order = payload.new as Order;
-            console.log(order.order_id);
+            const orders = await getOrders([order.order_id]);
         }
     )
     .subscribe()
 
 
-const getOrders = async (order_ids: number[]): Promise<Order[]> => {
+const getOrders = async (order_ids: number[]): Promise<void> => {
     try {
         const { data, error } = await supabase
             .from('orders')
@@ -65,7 +66,6 @@ const getOrders = async (order_ids: number[]): Promise<Order[]> => {
 
         if (error) {
             console.log("order query error", error)
-            return [];
         }
         else if (data) {
             const orders = data.map((raw) => {
@@ -102,11 +102,11 @@ const getOrders = async (order_ids: number[]): Promise<Order[]> => {
                     })
                 }
             })
-            return orders;
+            addOrders(orders);
+            console.log("orders added", orders);
         }
         else {
             console.log("order query data is empty", error)
-            return [];
         }
 
     }
@@ -117,7 +117,33 @@ const getOrders = async (order_ids: number[]): Promise<Order[]> => {
 
 }
 
+// startup orders for specific location
+// get all current order ids stored
+// get all order ids for current location
+//for all order ids that are not stored in the current location, retrieve their order ids
+
+
+export const startupOrders = async (location_id: number): Promise<void> => {
+    const order_ids = getOrderIds();
+    const { data, error } = await supabase
+        .from('orders')
+        .select('order_id')
+        .in('order_id', order_ids)
+        .eq('location_id', location_id)
+
+    if (error) {
+        console.log("order query error", error)
+    }
+    else if (data) {
+        const order_ids = data.map((raw) => {
+            return raw.order_id
+        })
+        getOrders(order_ids);
+    }
+    else {
+        console.log("order query data is empty", error)
+    }
+}
 
 
 
-export { orderListener, getOrders };
