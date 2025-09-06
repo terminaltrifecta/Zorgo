@@ -49,7 +49,8 @@ export default function Cart() {
     const location = locationState.locations.find(
       (loc) => loc.location_id === locationState.selectedLocation
     );
-    setClosed(isClosed(new Date(), location!, location?.force_close));
+    // setClosed(isClosed(new Date(), location!, location?.force_close));
+    setClosed(false);
   }, [hours, locationState]);
 
   const subtotal = useMemo(() => {

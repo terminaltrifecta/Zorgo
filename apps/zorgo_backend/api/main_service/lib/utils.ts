@@ -13,7 +13,6 @@ import { resend } from "./clients";
 import { render } from "@react-email/render";
 import OrderConfirmationEmail from "./OrderConfirmationEmail";
 
-
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);
 
 // === DATABASE OPERATIONS ===
@@ -207,9 +206,7 @@ export async function processOrderToDatabase(
       order_method: order.method_id,
       time_placed: new Date().toISOString(),
       // time_requested is timestamptz; derive from unix seconds if provided
-      time_requested: order.requested_time
-        ? new Date(order.requested_time * 1000).toISOString()
-        : null,
+      time_requested: addMinutes(new Date(), order.requested_time!),
       order_status: 1,
     } as const;
 
@@ -392,18 +389,22 @@ export async function sendOrderConfirmation(order: Order): Promise<void> {
     // Calculate totals directly from order data
     const subtotal = order.items.reduce((sum, item) => {
       const itemTotal = item.price * item.quantity;
-      const selectionsTotal = item.selections?.reduce((ruleSum, ruleSelection) => {
-        return ruleSum + ruleSelection.selections.reduce((selSum, selection) => {
-          return selSum + (selection.upcharge * selection.quantity);
-        }, 0);
-      }, 0) || 0;
+      const selectionsTotal =
+        item.selections?.reduce((ruleSum, ruleSelection) => {
+          return (
+            ruleSum +
+            ruleSelection.selections.reduce((selSum, selection) => {
+              return selSum + selection.upcharge * selection.quantity;
+            }, 0)
+          );
+        }, 0) || 0;
       return sum + itemTotal + selectionsTotal;
     }, 0);
 
     const tax = Math.floor(subtotal * 0.06); // michigan state tax
     const total = subtotal + tax;
 
-    // 2. Feed order through React template
+    // 2. Prepare data for React template
     const templateProps = {
       order,
       restaurant,
@@ -413,14 +414,33 @@ export async function sendOrderConfirmation(order: Order): Promise<void> {
       orderNumber: Date.now().toString(), // Generate order number from timestamp
     };
 
-    // 3. Send email content    
-    const emailHtml = await render(OrderConfirmationEmail(templateProps));
-    
+    // Fetch item display names using base item context (single round trip group)
+    const uniqueItemIds = Array.from(
+      new Set(order.items.map((it) => it.item_id))
+    );
+    let itemNamesObj: Record<number, string> = {};
+    try {
+      itemNamesObj = await getItemDisplayNames(uniqueItemIds);
+    } catch (e) {
+      console.warn(
+        "[EMAIL] Failed to compute item display names, falling back to IDs",
+        e
+      );
+    }
+
+    // 3. Send email content
+    const emailHtml = await render(
+      OrderConfirmationEmail({
+        ...templateProps,
+        itemNames: itemNamesObj,
+      })
+    );
+
     const { data, error } = await resend.emails.send({
       from: "confirmation@zorgotech.com",
       to: order.customer.email,
       subject: `Order Confirmation - ${restaurant.name}`,
-      react: emailHtml,
+      html: emailHtml,
     });
 
     if (error) {
@@ -428,7 +448,10 @@ export async function sendOrderConfirmation(order: Order): Promise<void> {
       throw error;
     }
 
-    console.log(`[EMAIL] Order confirmation sent to ${order.customer.email}:`, data?.id);
+    console.log(
+      `[EMAIL] Order confirmation sent to ${order.customer.email}:`,
+      data?.id
+    );
   } catch (error) {
     console.error("[EMAIL] Error sending order confirmation:", error);
     throw new Error(`Email sending failed: ${error}`);
@@ -487,6 +510,93 @@ export async function getItemPrices(
     itemPriceMap.set(item.item_id, item.price);
   });
   return itemPriceMap;
+}
+
+export async function getItemNames(
+  itemIds: number[]
+): Promise<Map<number, string>> {
+  const { data, error } = await supabase
+    .from("items")
+    .select("item_id, name")
+    .in("item_id", itemIds);
+
+  if (error) throw error;
+
+  const itemNameMap = new Map<number, string>();
+  data.forEach((item: any) => {
+    itemNameMap.set(item.item_id, item.name);
+  });
+  return itemNameMap;
+}
+
+/**
+ * Build display names for items with base item context.
+ * If a base item has multiple items, display as "<item.name> <base_items.name>".
+ * If a base item has a single item, display just base_items.name.
+ */
+export async function getItemDisplayNames(
+  itemIds: number[]
+): Promise<Record<number, string>> {
+  if (itemIds.length === 0) return {};
+
+  // 1) Fetch items with their base_item_id and item name
+  const { data: itemsData, error: itemsError } = await supabase
+    .from("items")
+    .select("item_id, base_item_id, name")
+    .in("item_id", itemIds);
+
+  if (itemsError) throw itemsError;
+
+  // 2) Collect all referenced base_item_id's
+  const baseIds = Array.from(
+    new Set((itemsData || []).map((row: any) => row.base_item_id))
+  );
+
+  // 3) Fetch counts per base_item_id to know if there are multiple items per base
+  const { data: baseItemsCounts, error: baseItemsError } = await supabase
+    .from("items")
+    .select("base_item_id, item_id")
+    .in("base_item_id", baseIds);
+
+  if (baseItemsError) throw baseItemsError;
+
+  const baseIdToCount = new Map<number, number>();
+  for (const row of baseItemsCounts || []) {
+    const baseId = row.base_item_id as number;
+    baseIdToCount.set(baseId, (baseIdToCount.get(baseId) || 0) + 1);
+  }
+
+  // 4) Fetch base item names
+  const { data: baseData, error: baseError } = await supabase
+    .from("base_items")
+    .select("base_item_id, name")
+    .in("base_item_id", baseIds);
+
+  if (baseError) throw baseError;
+
+  const baseIdToName = new Map<number, string>();
+  for (const row of baseData || []) {
+    baseIdToName.set(row.base_item_id as number, row.name as string);
+  }
+
+  // 5) Build display name per item
+  const result: Record<number, string> = {};
+  for (const row of itemsData || []) {
+    const itemId = row.item_id as number;
+    const baseId = row.base_item_id as number;
+    const itemName = row.name as string;
+    const baseName = baseIdToName.get(baseId) || "";
+    const countForBase = baseIdToCount.get(baseId) || 0;
+
+    // If more than one item under the same base, show "itemName baseName"
+    // Else show just baseName
+    const displayName =
+      countForBase > 1 ? `${itemName} ${baseName}` : baseName || itemName;
+
+    result[itemId] = displayName.trim();
+  }
+
+  return result;
 }
 
 // === STRIPE/PAYMENT OPERATIONS ===

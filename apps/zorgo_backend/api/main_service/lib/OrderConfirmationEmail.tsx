@@ -13,6 +13,7 @@ import {
   Text,
 } from "@react-email/components";
 import * as React from "react";
+import { addMinutes } from "date-fns";
 import { Order } from "./types";
 
 interface OrderConfirmationEmailProps {
@@ -26,6 +27,7 @@ interface OrderConfirmationEmailProps {
   tax: number;
   total: number;
   orderNumber: string;
+  itemNames?: Record<number, string>;
 }
 
 export const OrderConfirmationEmail = ({
@@ -35,16 +37,25 @@ export const OrderConfirmationEmail = ({
   tax,
   total,
   orderNumber,
+  itemNames,
 }: OrderConfirmationEmailProps) => {
   const customerName = `${order.customer.first_name} ${order.customer.last_name}`;
-  const readyTime = order.requested_time 
-    ? new Date(order.requested_time * 1000).toLocaleTimeString() 
-    : "Soon";
+  const readyTime = (() => {
+    const rt = order.requested_time;
+    if (!rt && rt !== 0) return "Soon";
+    const date =
+      rt < 100000
+        ? addMinutes(new Date(), rt)
+        : rt < 1e12
+          ? new Date(rt * 1000)
+          : new Date(rt);
+    return date.toLocaleTimeString();
+  })();
   const previewText = `Order at ${restaurant.name} was successful!`;
-  
+
   return (
     <Html>
-      <Head /> 
+      <Head />
       <Preview>{previewText}</Preview>
       <Tailwind>
         <Body className="bg-white my-auto mx-auto font-sans px-2 text-center">
@@ -58,31 +69,40 @@ export const OrderConfirmationEmail = ({
                 className="my-0 mx-auto"
               /> */}
             </Section>
-            
+
             <Heading className="text-black text-[24px] font-normal text-center p-0 my-[30px] mx-0">
-              We have received your order for <strong>
-                {restaurant.name}
-              </strong>{" "}
+              We have received your order for <strong>{restaurant.name}</strong>{" "}
               at <strong>{restaurant.locationName}</strong>
             </Heading>
-            
+
             <Text className="text-black text-[14px] leading-[24px]">
-              Hello {customerName}. Order #{orderNumber}
+              Hello,{" "}
+              {customerName.charAt(0).toUpperCase() + customerName.slice(1)},
+              Order #{orderNumber}
             </Text>
-            
+
             <Section>
               {order.items.map((item, index) => {
                 const itemTotal = item.price * item.quantity;
-                const selectionsTotal = item.selections?.reduce((sum, ruleSelection) => {
-                  return sum + ruleSelection.selections.reduce((selSum, selection) => {
-                    return selSum + (selection.upcharge * selection.quantity);
-                  }, 0);
-                }, 0) || 0;
-                
+                const selectionsTotal =
+                  item.selections?.reduce((sum, ruleSelection) => {
+                    return (
+                      sum +
+                      ruleSelection.selections.reduce((selSum, selection) => {
+                        return selSum + selection.upcharge * selection.quantity;
+                      }, 0)
+                    );
+                  }, 0) || 0;
+
+                const displayName =
+                  itemNames?.[item.item_id] ||
+                  (item as any).name ||
+                  `Item ${item.item_id}`;
+
                 return (
                   <Section key={index} className="m-2 border-2 border-black">
                     <Text className="m-0">
-                      {item.quantity} x <strong>Item {item.item_id}</strong> - ${" "}
+                      {item.quantity} x <strong>{displayName}</strong> - ${" "}
                       {((itemTotal + selectionsTotal) / 100).toFixed(2)}
                     </Text>
                     {item.notes && (
@@ -92,18 +112,24 @@ export const OrderConfirmationEmail = ({
                     )}
                     <Section>
                       {item.selections?.map((ruleSelection, ruleIndex) => (
-                        <div key={ruleIndex}>
-                          <Text className="m-0 font-semibold">Rule {ruleSelection.rule_id}:</Text>
-                          {ruleSelection.selections.map((selection, selIndex) => (
-                            <Row key={selIndex}>
-                              <Text className="m-0 ml-2">
-                                {selection.quantity}x {selection.type} {selection.id}{" "}
-                                {selection.upcharge > 0 &&
-                                  " - $" + (selection.upcharge / 100).toFixed(2)}
-                              </Text>
-                            </Row>
-                          ))}
-                        </div>
+                        <Section key={ruleIndex}>
+                          <Text className="m-0 font-semibold">
+                            Rule {ruleSelection.rule_id}:
+                          </Text>
+                          {ruleSelection.selections.map(
+                            (selection, selIndex) => (
+                              <Row key={selIndex}>
+                                <Text className="m-0 ml-2">
+                                  {selection.quantity}x {selection.type}{" "}
+                                  {selection.id}{" "}
+                                  {selection.upcharge > 0 &&
+                                    " - $" +
+                                      (selection.upcharge / 100).toFixed(2)}
+                                </Text>
+                              </Row>
+                            )
+                          )}
+                        </Section>
                       ))}
                     </Section>
                     <Hr className="border border-solid border-[#eaeaea]  mx-0 w-full" />
@@ -111,7 +137,7 @@ export const OrderConfirmationEmail = ({
                 );
               })}
             </Section>
-            
+
             <Section className="">
               <Text className="text-lg m-0">
                 Subtotal: ${(subtotal / 100).toFixed(2)}
@@ -120,13 +146,12 @@ export const OrderConfirmationEmail = ({
                 Tax: ${(tax / 100).toFixed(2)}
               </Text>
               <Text className="text-lg m-0">
-                <strong>Total:</strong> $
-                {(total / 100).toFixed(2)}
+                <strong>Total:</strong> ${(total / 100).toFixed(2)}
               </Text>
             </Section>
-            
+
             <Hr className="border border-solid border-[#eaeaea] my-[26px] mx-0 w-full" />
-            
+
             <Section className="text-center">
               <table className="w-full">
                 <tr className="w-full">
