@@ -22,33 +22,6 @@ COMMENT ON SCHEMA "public" IS 'standard public schema';
 
 
 
-CREATE OR REPLACE FUNCTION "public"."calculate_meta_vector"("_likes" integer, "_dislikes" integer) RETURNS "public"."vector"
-    LANGUAGE "plpgsql"
-    AS $$
-declare
-    ratio       float := coalesce(_likes::float / nullif(_likes + _dislikes,0), 0.5);
-    dislike_r   float := 1 - ratio;
-begin
-    /*
-      Toy encoding:
-        0  like ratio         1  dislike ratio
-        2  likes count        3  dislikes count
-        4-15 zeros (reserve for future)
-    */
-    return array[
-        ratio,
-        dislike_r,
-        _likes::float,
-        _dislikes::float,
-        0,0,0,0,0,0,0,0,0,0,0,0
-    ]::vector;
-end;
-$$;
-
-
-ALTER FUNCTION "public"."calculate_meta_vector"("_likes" integer, "_dislikes" integer) OWNER TO "postgres";
-
-
 CREATE OR REPLACE FUNCTION "public"."calculate_meta_vector"("p_like_count" bigint, "p_dislike_count" bigint, "p_order_count" bigint) RETURNS "public"."vector"
     LANGUAGE "plpgsql" IMMUTABLE STRICT SECURITY DEFINER
     AS $$
@@ -65,198 +38,6 @@ $$;
 
 
 ALTER FUNCTION "public"."calculate_meta_vector"("p_like_count" bigint, "p_dislike_count" bigint, "p_order_count" bigint) OWNER TO "postgres";
-
-
-CREATE OR REPLACE FUNCTION "public"."create_order_from_temp"("p_temporary_order_id" integer) RETURNS "jsonb"
-    LANGUAGE "plpgsql"
-    AS $$
-DECLARE
-  temp_order_record    RECORD;
-  customer_record      RECORD;
-  new_order_id         INTEGER;
-  cart_item            JSONB;
-  component_item       JSONB;
-  new_order_item_id    BIGINT;
-  total_price          INTEGER := 0;
-  item_price           INTEGER;
-BEGIN
-  -- 1. Fetch temp order
-  SELECT * INTO temp_order_record
-  FROM   staging.temporary_orders
-  WHERE  temporary_order_id = p_temporary_order_id;
-
-  IF NOT FOUND THEN
-    RAISE EXCEPTION 'Temporary order not found with ID: %', p_temporary_order_id;
-  END IF;
-
-  -- 2. Find or create customer
-  SELECT *
-  INTO   customer_record
-  FROM   staging.customers
-  WHERE  phone_number = temp_order_record.phone::bigint
-  LIMIT  1;
-
-  IF NOT FOUND THEN
-    INSERT INTO staging.customers (
-      first_name, last_name, email, phone_number
-    ) VALUES (
-      COALESCE(temp_order_record.first_name, ''),
-      COALESCE(temp_order_record.last_name,  ''),
-      COALESCE(temp_order_record.email,     ''),
-      NULLIF(temp_order_record.phone, '')::bigint
-    ) RETURNING * INTO customer_record;
-  END IF;
-
-  -- 3. Create order header
-  INSERT INTO staging.orders (
-    customer_id, location_id, order_type_id, order_method,
-    time_placed, time_requested, order_status
-  ) VALUES (
-    customer_record.customer_id,
-    temp_order_record.location_id,
-    1, 1,                      -- order_type / method
-    NOW(),
-    COALESCE(
-      temp_order_record.time_created +
-      (temp_order_record.time_requested || ' minutes')::interval,
-      NOW() + interval '15 minutes'
-    ),
-    1
-  ) RETURNING order_id INTO new_order_id;
-
-  -- 4. Promote each cart item
-  FOR cart_item IN SELECT * FROM jsonb_array_elements(temp_order_record.cart->'items')
-  LOOP
-    -- calculate item price
-    item_price := (cart_item->>'base_price')::int;
-    FOR component_item IN SELECT * FROM jsonb_array_elements(cart_item->'components')
-    LOOP
-      item_price := item_price + COALESCE((component_item->>'upcharge_price')::int,0);
-    END LOOP;
-    item_price := item_price * (cart_item->>'quantity')::int;
-    total_price := total_price + item_price;
-
-    -- insert into order_items
-    INSERT INTO staging.order_items (
-      order_id, item_id, quantity, comments
-    ) VALUES (
-      new_order_id,
-      (cart_item->>'item_id')::int,
-      (cart_item->>'quantity')::smallint,
-      cart_item->>'comments'
-    ) RETURNING order_item_id INTO new_order_item_id;
-
-    -- insert components
-    FOR component_item IN SELECT * FROM jsonb_array_elements(cart_item->'components')
-    LOOP
-      INSERT INTO staging.order_item_details (
-        order_item_id, component_id, quantity_servings,
-        price_per_serving_at_order, is_base_component, upcharge_at_order
-      ) VALUES (
-        new_order_item_id,
-        (component_item->>'component_id')::int,
-        (component_item->>'quantity_servings')::smallint,
-        (component_item->>'price_per_serving_at_order')::smallint,
-        (component_item->>'is_base_component')::boolean,
-        (component_item->>'upcharge_price')::int
-      );
-    END LOOP;
-  END LOOP;
-
-  -- 5. Clean up temp order
-  DELETE FROM staging.temporary_orders
-  WHERE  temporary_order_id = p_temporary_order_id;
-
-  -- 6. Return
-  RETURN jsonb_build_object(
-    'success', true,
-    'order_id', new_order_id,
-    'customer_id', customer_record.customer_id,
-    'total_estimated_price', total_price,
-    'message', 'Order created successfully'
-  );
-
-EXCEPTION
-  WHEN OTHERS THEN
-    RAISE NOTICE 'Error creating order: %', SQLERRM;
-    RETURN jsonb_build_object(
-      'success', false,
-      'error',   SQLERRM,
-      'message', 'Failed to create order'
-    );
-END;
-$$;
-
-
-ALTER FUNCTION "public"."create_order_from_temp"("p_temporary_order_id" integer) OWNER TO "postgres";
-
-
-CREATE OR REPLACE FUNCTION "public"."get_customers_who_have_ordered"() RETURNS TABLE("customer_id" bigint, "first_name" "text", "last_name" "text", "phone_number" "text")
-    LANGUAGE "sql"
-    AS $$
-    SELECT DISTINCT
-        c.customer_id,
-        c.first_name,
-        c.last_name,
-        c.phone_number
-    FROM staging.orders o
-    JOIN staging.customers c ON o.customer_id = c.customer_id
-    WHERE c.phone_number IS NOT NULL;
-$$;
-
-
-ALTER FUNCTION "public"."get_customers_who_have_ordered"() OWNER TO "postgres";
-
-
-CREATE OR REPLACE FUNCTION "public"."get_customers_who_have_ordered"("days_since_last_order" integer) RETURNS TABLE("customer_id" integer, "phone_number" "text", "last_order_date" timestamp with time zone)
-    LANGUAGE "plpgsql"
-    AS $$
-BEGIN
-    RETURN QUERY
-    SELECT
-        c.customer_id,
-        c.phone_number::text,
-        MAX(o.time_placed) as last_order_date
-    FROM
-        staging.customers c
-    JOIN
-        staging.orders o ON c.customer_id = o.customer_id
-    WHERE
-        c.phone_number IS NOT NULL AND c.phone_number::text != ''
-        AND o.time_placed >= NOW() - (days_since_last_order || ' days')::interval
-    GROUP BY
-        c.customer_id, c.phone_number;
-END;
-$$;
-
-
-ALTER FUNCTION "public"."get_customers_who_have_ordered"("days_since_last_order" integer) OWNER TO "postgres";
-
-
-CREATE OR REPLACE FUNCTION "public"."get_location_ingredients"("p_location_id" integer) RETURNS TABLE("location_ingredient_id" integer, "location_id" integer, "ingredient_id" integer, "current_quantity" numeric, "low_threshold" numeric, "zorgo_ingredient_id" integer, "ingredient_name" character varying, "is_processed" boolean)
-    LANGUAGE "plpgsql"
-    AS $$
-BEGIN
-  RETURN QUERY
-  SELECT 
-    li.location_ingredient_id,
-    li.location_id,
-    li.ingredient_id,
-    li.current_quantity,
-    li.low_threshold,
-    COALESCE(i.zorgo_ingredient_id, li.ingredient_id) as zorgo_ingredient_id,
-    COALESCE(zi_franchise.name, zi_direct.name) as ingredient_name,
-    COALESCE(i.is_processed, false) as is_processed
-  FROM staging.location_ingredients li
-  LEFT JOIN staging.ingredients i ON li.ingredient_id = i.id
-  LEFT JOIN staging.zorgo_ingredients zi_franchise ON i.zorgo_ingredient_id = zi_franchise.id
-  LEFT JOIN staging.zorgo_ingredients zi_direct ON li.ingredient_id = zi_direct.id
-  WHERE li.location_id = p_location_id;
-END;
-$$;
-
-
-ALTER FUNCTION "public"."get_location_ingredients"("p_location_id" integer) OWNER TO "postgres";
 
 
 CREATE OR REPLACE FUNCTION "public"."get_performance_summary"("p_franchise_id" bigint, "p_start_date" timestamp with time zone, "p_end_date" timestamp with time zone, "p_location_id" bigint DEFAULT NULL::bigint) RETURNS TABLE("location_id" bigint, "location_name" "text", "total_sales" numeric, "order_count" bigint, "average_order_value" numeric)
@@ -1193,39 +974,9 @@ GRANT USAGE ON SCHEMA "public" TO "service_role";
 
 
 
-GRANT ALL ON FUNCTION "public"."calculate_meta_vector"("_likes" integer, "_dislikes" integer) TO "anon";
-GRANT ALL ON FUNCTION "public"."calculate_meta_vector"("_likes" integer, "_dislikes" integer) TO "authenticated";
-GRANT ALL ON FUNCTION "public"."calculate_meta_vector"("_likes" integer, "_dislikes" integer) TO "service_role";
-
-
-
 GRANT ALL ON FUNCTION "public"."calculate_meta_vector"("p_like_count" bigint, "p_dislike_count" bigint, "p_order_count" bigint) TO "anon";
 GRANT ALL ON FUNCTION "public"."calculate_meta_vector"("p_like_count" bigint, "p_dislike_count" bigint, "p_order_count" bigint) TO "authenticated";
 GRANT ALL ON FUNCTION "public"."calculate_meta_vector"("p_like_count" bigint, "p_dislike_count" bigint, "p_order_count" bigint) TO "service_role";
-
-
-
-GRANT ALL ON FUNCTION "public"."create_order_from_temp"("p_temporary_order_id" integer) TO "anon";
-GRANT ALL ON FUNCTION "public"."create_order_from_temp"("p_temporary_order_id" integer) TO "authenticated";
-GRANT ALL ON FUNCTION "public"."create_order_from_temp"("p_temporary_order_id" integer) TO "service_role";
-
-
-
-GRANT ALL ON FUNCTION "public"."get_customers_who_have_ordered"() TO "anon";
-GRANT ALL ON FUNCTION "public"."get_customers_who_have_ordered"() TO "authenticated";
-GRANT ALL ON FUNCTION "public"."get_customers_who_have_ordered"() TO "service_role";
-
-
-
-GRANT ALL ON FUNCTION "public"."get_customers_who_have_ordered"("days_since_last_order" integer) TO "anon";
-GRANT ALL ON FUNCTION "public"."get_customers_who_have_ordered"("days_since_last_order" integer) TO "authenticated";
-GRANT ALL ON FUNCTION "public"."get_customers_who_have_ordered"("days_since_last_order" integer) TO "service_role";
-
-
-
-GRANT ALL ON FUNCTION "public"."get_location_ingredients"("p_location_id" integer) TO "anon";
-GRANT ALL ON FUNCTION "public"."get_location_ingredients"("p_location_id" integer) TO "authenticated";
-GRANT ALL ON FUNCTION "public"."get_location_ingredients"("p_location_id" integer) TO "service_role";
 
 
 
@@ -1464,3 +1215,5 @@ ALTER DEFAULT PRIVILEGES FOR ROLE "postgres" IN SCHEMA "public" GRANT ALL ON TAB
 
 
 RESET ALL;
+
+

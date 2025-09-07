@@ -16,13 +16,13 @@ import Animated, {
   Easing,
 } from 'react-native-reanimated';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
-import type { BaseMenuItem } from '../interfaces';
+import type { MenuItemData } from '../interfaces';
 
 const ROTATION_RANGE = 30;
 const SWIPE_THRESHOLD_PERCENTAGE = 0.3;
 
 interface SwipeableCardProps {
-  item: any; // Using any for now since this component needs refactoring
+  item: MenuItemData;
   isActive: boolean;
   onSwipe: (liked: boolean) => void;
 }

@@ -1,49 +1,41 @@
 import React, { useMemo, useCallback } from "react";
-import { View, Text, useWindowDimensions, TouchableWithoutFeedback } from "react-native";
+import { View, Text, Dimensions, Pressable } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
   withSpring,
   withTiming,
-  withSequence,
 } from "react-native-reanimated";
+import { formatPhoneNumber } from "../utils/phone";
 
+const { width: screenWidth } = Dimensions.get("window");
 
 interface CustomKeypadProps {
   onKeyPress: (key: string) => void;
   onBackspace: () => void;
-  /**
-   * Called when the user hits the clear button to wipe the current value.
-   */
-  onClear: () => void;
   maxLength?: number;
   currentValue: string;
 }
 
-const AnimatedView = Animated.createAnimatedComponent(View);
+const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
 export default function CustomKeypad({
   onKeyPress,
   onBackspace,
-  onClear,
   maxLength = 10,
   currentValue,
 }: CustomKeypadProps) {
-  const { width: screenWidth, height: screenHeight } = useWindowDimensions();
-  const isLandscape = screenWidth > screenHeight;
-  
-  const keypadWidth = screenWidth - 48;
-  const keyWidth = (keypadWidth - 60) / 3;
-  const keyHeight = isLandscape ? 56 : 64;
+  const keypadWidth = Math.min(screenWidth * 0.8, 400);
+  const keySize = (keypadWidth - 60) / 3; // 3 keys per row with spacing
 
-
+  // Memoise the keys array so its reference is stable across renders
   const keys = useMemo(
     () => [
       ["1", "2", "3"],
       ["4", "5", "6"],
       ["7", "8", "9"],
-      ["clear", "0", "backspace"],
+      ["", "0", "backspace"],
     ],
     []
   );
@@ -51,65 +43,53 @@ export default function CustomKeypad({
   const KeyButton = React.memo(
     ({
       value,
-      onPress: onPressProp,
+      onPress,
       isBackspace = false,
       isEmpty = false,
-      isClear = false,
     }: {
       value: string;
       onPress: () => void;
       isBackspace?: boolean;
       isEmpty?: boolean;
-      isClear?: boolean;
     }) => {
-
-      const isPressed = useSharedValue(false);
       const scale = useSharedValue(1);
+      const opacity = useSharedValue(1);
 
-      const animatedStyle = useAnimatedStyle(() => {
-        return {
-          transform: [{ scale: scale.value }],
-          backgroundColor: isPressed.value ? "#F3E8FF" : "#FFFFFF",
-          borderColor: isPressed.value ? "#C4B5FD" : "#E5E7EB",
-        };
-      });
+      const animatedStyle = useAnimatedStyle(() => ({
+        transform: [{ scale: scale.value }],
+        opacity: opacity.value,
+      }));
 
       const handlePressIn = () => {
-
-        isPressed.value = true;
-        scale.value = 0.95;
+        scale.value = withSpring(0.95, { damping: 15, stiffness: 200 });
+        opacity.value = withTiming(0.7, { duration: 100 });
       };
 
       const handlePressOut = () => {
-        scale.value = withSpring(1, { damping: 10, stiffness: 200, mass: 0.5 });
-        setTimeout(() => {
-          isPressed.value = false;
-        }, 250);
+        scale.value = withSpring(1, { damping: 15, stiffness: 200 });
+        opacity.value = withTiming(1, { duration: 100 });
       };
-
-
 
       if (isEmpty) {
         return (
           <View
             style={{
-              width: keyWidth,
-              height: keyHeight,
+              width: keySize,
+              height: keySize,
               margin: 5,
             }}
           />
         );
       }
 
-
-      const isDisabled = !isBackspace && !isClear && currentValue.length >= maxLength;
+      const isDisabled = !isBackspace && currentValue.length >= maxLength;
 
       return (
-        <AnimatedView
+        <AnimatedPressable
           style={[
             {
-              width: keyWidth,
-              height: keyHeight,
+              width: keySize,
+              height: keySize,
               margin: 5,
               borderRadius: 16,
               backgroundColor: isDisabled ? "#E5E7EB" : "#FFFFFF",
@@ -122,23 +102,13 @@ export default function CustomKeypad({
               elevation: isDisabled ? 0 : 4,
               justifyContent: "center",
               alignItems: "center",
-
             },
             animatedStyle,
           ]}
-          onTouchStart={(e) => {
-            e.stopPropagation();
-            if (!isDisabled) {
-              handlePressIn();
-              onPressProp();
-            }
-          }}
-          onTouchEnd={(e) => {
-            e.stopPropagation();
-            if (!isDisabled) {
-              handlePressOut();
-            }
-          }}
+          onPressIn={handlePressIn}
+          onPressOut={handlePressOut}
+          onPress={onPress}
+          disabled={isDisabled}
         >
           {isBackspace ? (
             <Ionicons
@@ -146,16 +116,6 @@ export default function CustomKeypad({
               size={28}
               color={currentValue.length > 0 ? "#9333EA" : "#9CA3AF"}
             />
-          ) : isClear ? (
-            <Text
-              style={{
-                fontSize: 16,
-                fontWeight: "700",
-                color: "#DC2626",
-              }}
-            >
-              Clear
-            </Text>
           ) : (
             <Text
               style={{
@@ -167,23 +127,21 @@ export default function CustomKeypad({
               {value}
             </Text>
           )}
-        </AnimatedView>
+        </AnimatedPressable>
       );
     }
   );
 
-
+  // Stable callbacks so children are not recreated unnecessarily
   const handleKeyWrapper = useCallback(
     (key: string) => {
       if (key === "backspace") {
         onBackspace();
-      } else if (key === "clear") {
-        onClear();
       } else if (key && key !== "") {
         onKeyPress(key);
       }
     },
-    [onBackspace, onKeyPress, onClear]
+    [onBackspace, onKeyPress]
   );
 
   return (
@@ -203,7 +161,43 @@ export default function CustomKeypad({
         elevation: 8,
       }}
     >
-      {/* No header/display – parent handles phone info */}
+      {/* Header */}
+      <View style={{ marginBottom: 20, alignItems: "center" }}>
+        <Text
+          style={{
+            fontSize: 18,
+            fontWeight: "600",
+            color: "#6B7280",
+            marginBottom: 8,
+          }}
+        >
+          Enter Phone Number
+        </Text>
+        <View
+          style={{
+            backgroundColor: "#F3E8FF",
+            paddingHorizontal: 20,
+            paddingVertical: 12,
+            borderRadius: 12,
+            borderWidth: 1,
+            borderColor: "#D8B4FE",
+            minWidth: 220,
+            alignItems: "center",
+          }}
+        >
+          <Text
+            style={{
+              fontSize: 24,
+              fontWeight: "700",
+              color: "#9333EA",
+              fontFamily: "monospace",
+              letterSpacing: 1,
+            }}
+          >
+            {formatPhoneNumber(currentValue)}
+          </Text>
+        </View>
+      </View>
 
       {/* Keypad Grid */}
       {keys.map((row, rowIndex) => (
@@ -221,14 +215,19 @@ export default function CustomKeypad({
               value={key}
               onPress={() => handleKeyWrapper(key)}
               isBackspace={key === "backspace"}
-              isClear={key === "clear"}
               isEmpty={key === ""}
             />
           ))}
         </View>
       ))}
 
-      {/* end container */}
+      {/* Progress Indicator */}
+      <View
+        style={{
+          marginTop: 20,
+          alignItems: "center",
+        }}
+      ></View>
     </View>
   );
 }

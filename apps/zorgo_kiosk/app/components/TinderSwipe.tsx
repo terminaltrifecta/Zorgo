@@ -10,9 +10,19 @@ import {
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
-// ML API removed - using local menu data
-import type { MenuItem } from '../interfaces';
-import { useAppStore } from '../store/useAppStore';
+import { 
+  getRecommendations, 
+  recordSwipe, 
+  getItemDetails,
+  processTinderSwipe,
+  getRecommendedItems,
+  type MLRecommendation,
+  type User,
+  type TinderSwipeData 
+} from '../services/mlApiService';
+import type { MenuItemData } from '../interfaces';
+import { config } from '../config/environment';
+import { supabase } from '../supabase/supabase';
 
 const { width: screenWidth, height: screenHeight } = Dimensions.get('window');
 const SWIPE_THRESHOLD = screenWidth * 0.3;
@@ -36,16 +46,9 @@ interface SwipeableItem {
   similar_to_items?: number[];
 }
 
-interface TinderSwipeData {
-  item_id: number;
-  item_name: string;
-  ingredients?: string[];
-  liked: boolean;
-  context?: Record<string, any>;
-}
+const ML_API_BASE_URL = config.ML_API_URL;
 
 const TinderSwipe: React.FC<TinderSwipeProps> = ({ phoneNumber, franchiseId, onSwipeComplete, onSkip }) => {
-  const { menuItems, menuStatus } = useAppStore();
   const [items, setItems] = useState<SwipeableItem[]>([]);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -105,21 +108,8 @@ const TinderSwipe: React.FC<TinderSwipeProps> = ({ phoneNumber, franchiseId, onS
   const MAX_SWIPES = 10; // Maximum swipes before auto-complete
 
   useEffect(() => {
-    if (franchiseId) {
-      // Fetch menu items using the app store
-      const { fetchMenuItems } = useAppStore.getState();
-      fetchMenuItems(franchiseId);
-    }
-  }, [franchiseId]);
-
-  useEffect(() => {
-    if (menuStatus === 'succeeded' && menuItems.length > 0) {
-      loadSmartRecommendations();
-    } else if (menuStatus === 'failed') {
-      console.warn('Failed to load menu items, using fallback data');
-      loadSmartRecommendations();
-    }
-  }, [menuStatus, menuItems]);
+    loadSmartRecommendations();
+  }, []);
 
   const loadSmartRecommendations = async () => {
     try {
@@ -127,46 +117,92 @@ const TinderSwipe: React.FC<TinderSwipeProps> = ({ phoneNumber, franchiseId, onS
       
       console.log('🔄 Loading recommendations for phone:', phoneNumber, 'franchise:', franchiseId);
       
-      // Use menu items from app store
-      if (menuItems && menuItems.length > 0) {
-        console.log('📊 Using menu items:', menuItems.length, 'items found');
-        
-        // Convert menu items to SwipeableItem format
-        const swipeItems: SwipeableItem[] = [];
-        
-        menuItems.forEach((baseItem: any) => {
-          baseItem.items.forEach((variant: any) => {
-            swipeItems.push({
-              item_id: variant.item_id,
-              name: variant.name,
-              ingredients: ['fresh ingredients'], // Could be enhanced with actual ingredient data
-              similarity_score: 0.7 + (Math.random() * 0.3), // Randomize for variety
-              confidence: Math.round((0.7 + (Math.random() * 0.3)) * 100),
-              price: variant.price, // Already in dollars from Redux
-              image: variant.image || [],
-              recommendation_reason: `Popular menu item`
-            });
+      // Try to get ML API recommendations first
+      try {
+        const mlRecommendations = await getRecommendedItems(phoneNumber, franchiseId, {
+          mood_score: 0.5,
+          health_conscious: 0.5,
+          social_dining: 0.0,
+          time_constraint: 0.5
+        }, [], 10);
+
+        if (mlRecommendations && mlRecommendations.recommended_items && mlRecommendations.recommended_items.length > 0) {
+          // Convert ML API items to SwipeableItem format
+          const swipeItems: SwipeableItem[] = mlRecommendations.recommended_items.map((item, index) => ({
+            item_id: item.item_id,
+            name: item.name,
+            ingredients: item.description ? item.description.split(',').map(s => s.trim()) : ['fresh ingredients'],
+            similarity_score: item.recommendation_score || 0.8,
+            confidence: Math.round((item.recommendation_score || 0.8) * 100),
+            price: item.price,
+            image: item.image_url ? [item.image_url] : [],
+            recommendation_reason: `ML recommendation based on your preferences`
+          }));
+
+          setItems(swipeItems);
+          setSessionStats({
+            total_swiped: 0,
+            total_liked: 0,
+            total_disliked: 0,
+            learning_phase: "personalized",
+            recommendation_strategy: "ml_api"
           });
-        });
-
-        // Shuffle for variety and take first 10
-        const shuffledItems = swipeItems.sort(() => Math.random() - 0.5).slice(0, 10);
-
-        setItems(shuffledItems);
-        setSessionStats({
-          total_swiped: 0,
-          total_liked: 0,
-          total_disliked: 0,
-          learning_phase: "exploration",
-          recommendation_strategy: "redux_store"
-        });
-        
-        console.log('✅ Loaded', shuffledItems.length, 'menu items from Redux store for tinder swipe');
-        setLoading(false);
-        return;
+          
+          console.log('✅ Loaded', swipeItems.length, 'ML recommendations for tinder swipe');
+          setLoading(false);
+          return;
+        }
+      } catch (mlError) {
+        console.warn('⚠️ ML API recommendations failed, falling back to database items:', mlError);
       }
 
-      console.log('🎯 No Redux menu items, falling back to mock data...');
+      // Fallback: Get menu items using the working menu service
+      try {
+        const { fetchCompleteMenuItems } = await import('../services/stagingMenuService');
+        const menuData = await fetchCompleteMenuItems(franchiseId);
+
+        console.log('📊 Menu service result:', menuData?.length || 0, 'menu items found');
+        
+        if (menuData && menuData.length > 0) {
+          // Convert menu service items to SwipeableItem format
+          const swipeItems: SwipeableItem[] = [];
+          
+          menuData.forEach((baseItem) => {
+            baseItem.variants.forEach((variant) => {
+              swipeItems.push({
+                item_id: variant.item_id,
+                name: variant.name,
+                ingredients: ['fresh ingredients'], // Could be enhanced with actual ingredient data
+                similarity_score: 0.7 + (Math.random() * 0.3), // Randomize for variety
+                confidence: Math.round((0.7 + (Math.random() * 0.3)) * 100),
+                price: variant.price / 100, // Convert from cents to dollars
+                image: [],
+                recommendation_reason: `Popular ${baseItem.category_name || 'menu'} item`
+              });
+            });
+          });
+
+          // Shuffle for variety and take first 8
+          const shuffledItems = swipeItems.sort(() => Math.random() - 0.5).slice(0, 8);
+
+          setItems(shuffledItems);
+          setSessionStats({
+            total_swiped: 0,
+            total_liked: 0,
+            total_disliked: 0,
+            learning_phase: "exploration",
+            recommendation_strategy: "menu_service"
+          });
+          
+          console.log('✅ Loaded', shuffledItems.length, 'menu items from menu service for tinder swipe');
+          setLoading(false);
+          return;
+        }
+      } catch (serviceError) {
+        console.warn('⚠️ Menu service failed, using fallback mock data:', serviceError);
+      }
+
+      console.log('🎯 No ML API data and no database items, falling back to mock data...');
 
       // Final fallback: Use realistic mock data based on your 64D ML system
       const mockItems: SwipeableItem[] = [
@@ -338,8 +374,10 @@ const TinderSwipe: React.FC<TinderSwipeProps> = ({ phoneNumber, franchiseId, onS
     try {
       console.log('🔄 Processing final swipe data...', finalSwipeData);
       
-      // ML API removed - just log the swipe data for now
-      console.log('✅ Swipe data collected (ML processing disabled):', finalSwipeData);
+      // Send all swipe data to ML API
+      const result = await processTinderSwipe(phoneNumber, franchiseId, finalSwipeData);
+      console.log('✅ Swipe processing complete:', result);
+      
       onSwipeComplete();
     } catch (error) {
       console.error('❌ Error processing swipes:', error);

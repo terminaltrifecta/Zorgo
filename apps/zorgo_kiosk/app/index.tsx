@@ -1,37 +1,14 @@
-import React, { useEffect } from "react";
+import React from "react";
 import { View, ActivityIndicator, Text } from "react-native";
-import { useAppStore } from "./store/useAppStore";
-import LoginPage from "./pages/loginPage";
+import { useAppSelector } from "./redux/store";
+import LoginPage from "./authPages/LoginPage";
+import { Redirect } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { useSegments, useRouter } from "expo-router";
 
 const RootIndexPage = () => {
-  const router = useRouter();
-  const segments = useSegments();
-  const { loginStatus, currentSession, franchiseId, initializeAuth } = useAppStore();
-  
-  const hasValidSession = !!currentSession?.user?.id;
-  const hasLocation = !!franchiseId;
-  
-  const protectedPages = ['kiosk', 'payment', 'phoneLookup', 'checkout', 'orderComplete'];
-  const locationRequiredPages = [...protectedPages];
-  const loginRequiredPages = [...protectedPages, 'locationSelect'];
-  
-  const currentPage = (segments as string[])[1] || null;
-
-  useEffect(() => {
-    initializeAuth();
-  }, [initializeAuth]);
-
-  useEffect(() => {
-    if (loginStatus === 'pending' || !currentPage) return;
-    
-    if (loginRequiredPages.includes(currentPage) && !hasValidSession) {
-      router.replace('/pages/loginPage');
-    } else if (locationRequiredPages.includes(currentPage) && hasValidSession && !hasLocation) {
-      router.replace('/pages/locationSelect');
-    }
-  }, [currentPage, hasValidSession, hasLocation, loginStatus, router]);
+  const { loginStatus, displayMainContent, franchiseId } = useAppSelector(
+    (state) => state.session
+  );
 
   if (loginStatus === "pending") {
     return (
@@ -42,6 +19,16 @@ const RootIndexPage = () => {
         </Text>
       </SafeAreaView>
     );
+  }
+
+  if (loginStatus === "logged_in" && displayMainContent) {
+    if (franchiseId) {
+      // Kiosk is set up with a location - go to phone lookup for customers
+      return <Redirect href="/main/phone-lookup" />;
+    } else {
+      // Logged in but no location selected - go to location setup
+      return <Redirect href="/authPages/locationSelect" />;
+    }
   }
 
   return <LoginPage />;
