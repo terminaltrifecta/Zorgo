@@ -51,6 +51,8 @@
     <string>This app uses Bluetooth to connect to payment card readers</string>
     <key>NSFaceIDUsageDescription</key>
     <string>Allow $(PRODUCT_NAME) to access your Face ID biometric data.</string>
+    <key>NSLocationWhenInUseUsageDescription</key>
+    <string>This app needs location access to scan for Bluetooth payment card readers</string>
     <key>NSMicrophoneUsageDescription</key>
     <string>This app needs access to your microphone for voice features.</string>
     <key>NSSpeechRecognitionUsageDescription</key>

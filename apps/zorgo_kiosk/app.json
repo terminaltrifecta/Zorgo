@@ -20,6 +20,7 @@
       "infoPlist": {
         "NSBluetoothAlwaysUsageDescription": "This app uses Bluetooth to connect to payment card readers",
         "NSBluetoothPeripheralUsageDescription": "This app uses Bluetooth to connect to payment card readers",
+        "NSLocationWhenInUseUsageDescription": "This app needs location access to discover nearby Bluetooth payment card readers",
         "NSMicrophoneUsageDescription": "This app needs access to your microphone for voice features.",
         "NSSpeechRecognitionUsageDescription": "This app needs speech recognition to convert your voice to text.",
         "UIBackgroundModes": ["bluetooth-central"]
@@ -30,7 +31,15 @@
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#6200EA"
-      }
+      },
+      "permissions": [
+        "android.permission.ACCESS_FINE_LOCATION",
+        "android.permission.ACCESS_COARSE_LOCATION",
+        "android.permission.BLUETOOTH",
+        "android.permission.BLUETOOTH_ADMIN",
+        "android.permission.BLUETOOTH_CONNECT",
+        "android.permission.BLUETOOTH_SCAN"
+      ]
     },
     "web": {
       "favicon": "./assets/favicon.png",
@@ -44,6 +53,7 @@
         "react-native-permissions",
         {
           "iosPermissions": [
+            "LocationWhenInUse",
             "Microphone",
             "SpeechRecognition"
           ]
