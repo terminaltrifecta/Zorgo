@@ -1,25 +1,26 @@
 import { useEffect } from "react";
 import { useRouter, useLocalSearchParams } from "expo-router";
 import { supabase } from "./app/supabase/supabase";
-import { useAppStore } from "./app/store";
+import { useAppDispatch } from "./app/redux/store";
+import { fetchCurrentSession } from "./app/redux/slices/sessionSlice";
 import { ActivityIndicator, View, Text } from "react-native";
 import React from "react";
 
 export default function AuthCallback() {
   const router = useRouter();
-  const { getCurrentSession } = useAppStore();
+  const dispatch = useAppDispatch();
   const params = useLocalSearchParams();
 
   useEffect(() => {
     // Try to fetch session and redirect
     const handleAuth = async () => {
       // Optionally, you can parse tokens from params if present
-      await getCurrentSession();
-      // Auth middleware will handle redirects automatically
-      router.replace("/");
+      await dispatch(fetchCurrentSession({ source: "init" }));
+      // Redirect to main page after session is set
+      router.replace("/main/kiosk");
     };
     handleAuth();
-  }, [getCurrentSession, router]);
+  }, [dispatch, router]);
 
   return (
     <View
