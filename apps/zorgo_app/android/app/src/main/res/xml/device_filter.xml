@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Star Micronics Cash Drawer USB device filters -->
+    <!-- VID: 0x0519 (Star Micronics) -->
+    <!-- PIDs: 0x1011-0x1018 (configurable via DIP switches) -->
+    
+    <!-- Default USB ID (1011) -->
+    <usb-device vendor-id="1305" product-id="4113" />
+    
+    <!-- Additional USB IDs (1012-1018) -->
+    <usb-device vendor-id="1305" product-id="4114" />
+    <usb-device vendor-id="1305" product-id="4115" />
+    <usb-device vendor-id="1305" product-id="4116" />
+    <usb-device vendor-id="1305" product-id="4117" />
+    <usb-device vendor-id="1305" product-id="4118" />
+    <usb-device vendor-id="1305" product-id="4119" />
+    <usb-device vendor-id="1305" product-id="4120" />
+</resources>

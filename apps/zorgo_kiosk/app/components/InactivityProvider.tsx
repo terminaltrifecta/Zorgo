@@ -7,8 +7,7 @@ import React, {
 } from "react";
 import { View, Modal, Text, TouchableOpacity } from "react-native";
 import { useRouter, usePathname } from "expo-router";
-import { useAppDispatch } from "../redux/store";
-import { clearWorkingOrder } from "../redux/slices/salesSlice";
+import { useOrderStore } from "../store/useOrderStore";
 import { Ionicons } from "@expo/vector-icons";
 
 interface InactivityContextValue {
@@ -26,7 +25,7 @@ export const InactivityProvider = ({
 }: {
   children: React.ReactNode;
 }) => {
-  const dispatch = useAppDispatch();
+  const { clearCart } = useOrderStore();
   const router = useRouter();
   const pathname = usePathname();
 
@@ -35,17 +34,17 @@ export const InactivityProvider = ({
   const inactivityTimer = useRef<NodeJS.Timeout | null>(null);
   const modalTimer = useRef<NodeJS.Timeout | null>(null);
 
-  const isPhoneLookup = pathname?.includes("phone-lookup");
+  const disableTimer = pathname?.includes("phoneLookup") || pathname?.includes("locationSelect")
 
   const resetInactivityTimer = () => {
-    if (isPhoneLookup) return; // Disable timer on phone-lookup screen
-    if (inactivityTimer.current) clearTimeout(inactivityTimer.current);
-    inactivityTimer.current = setTimeout(() => setModalVisible(true), 45000); // 45s
+    if (disableTimer) return; // Disable timer on phoneLookup screen
+      if (inactivityTimer.current) clearTimeout(inactivityTimer.current);
+    inactivityTimer.current = setTimeout(() => setModalVisible(true), 900000);
   };
 
   // Register any user interaction
   const registerActivity = () => {
-    if (isPhoneLookup) return; // Ignore activity on phone-lookup
+    if (disableTimer) return; // Ignore activity on phoneLookup
     if (modalVisible) {
       setModalVisible(false);
     }
@@ -59,7 +58,7 @@ export const InactivityProvider = ({
       if (inactivityTimer.current) clearTimeout(inactivityTimer.current);
       if (modalTimer.current) clearTimeout(modalTimer.current);
     };
-  }, [isPhoneLookup]);
+  }, [disableTimer]);
 
   /* Handle modal auto-dismiss after 15s */
   useEffect(() => {
@@ -74,8 +73,8 @@ export const InactivityProvider = ({
 
   const handleDone = () => {
     setModalVisible(false);
-    dispatch(clearWorkingOrder());
-    router.replace("/main/phone-lookup");
+    clearCart();
+    router.replace("/pages/phoneLookup");
   };
 
   const handleYes = () => {

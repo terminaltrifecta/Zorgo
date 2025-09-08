@@ -1,9 +1,31 @@
-# Railway configuration for Zorgo Kiosk ML System
-# Multi-service deployment configuration
+# Railway configuration for Zorgo System
+# Optimized multi-service deployment with clean architecture
 
 [[services]]
-name = "python_ml_api"
-rootDirectory = "apps/zorgo_backend/python_ml_api"
+name = "main_api_service"
+rootDirectory = "apps/zorgo_backend/api/main_service"
+
+[services.build]
+builder = "NIXPACKS"
+
+[services.deploy]
+startCommand = "npm start"
+healthcheckPath = "/health"
+healthcheckTimeout = 300
+restartPolicyType = "ON_FAILURE"
+restartPolicyMaxRetries = 3
+
+[services.deploy.resources]
+memoryLimit = 1024
+cpuLimit = 1.0
+
+[services.variables]
+PORT = "3000"
+NODE_ENV = "production"
+
+[[services]]
+name = "ml_api_service"
+rootDirectory = "apps/zorgo_backend/api/ml_api"
 
 [services.build]
 builder = "NIXPACKS"
@@ -24,8 +46,8 @@ PORT = "8000"
 PYTHON_VERSION = "3.13.5"
 
 [[services]]
-name = "vector_worker"
-rootDirectory = "apps/zorgo_backend/vector_worker"
+name = "vector_worker_service"
+rootDirectory = "apps/zorgo_backend/api/vector_worker"
 
 [services.build]
 builder = "NIXPACKS"
@@ -42,4 +64,26 @@ cpuLimit = 1.0
 [services.variables]
 BATCH_SIZE = "50"
 RECOMMENDATION_COUNT = "6"
-PYTHON_VERSION = "3.13.5" 
+PYTHON_VERSION = "3.13.5"
+
+[[services]]
+name = "voice_ordering_service"
+rootDirectory = "apps/voice_ordering_service"
+
+[services.build]
+builder = "NIXPACKS"
+
+[services.deploy]
+startCommand = "node index.js"
+healthcheckPath = "/"
+healthcheckTimeout = 300
+restartPolicyType = "ON_FAILURE"
+restartPolicyMaxRetries = 3
+
+[services.deploy.resources]
+memoryLimit = 256
+cpuLimit = 0.25
+
+[services.variables]
+PORT = "3005"
+NODE_ENV = "production" 
