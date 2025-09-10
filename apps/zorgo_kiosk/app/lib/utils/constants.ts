@@ -5,15 +5,15 @@
 // API Configuration
 export const API_CONFIG = {
   BASE_URL: 'https://api.zorgotech.com',
-  TIMEOUT: 30000, // 30 seconds
+  TIMEOUT: 30000,
   RETRY_ATTEMPTS: 3,
-  RETRY_DELAY: 1000, // 1 second base delay
+  RETRY_DELAY: 1000, 
 } as const;
 
 // Stripe Terminal Configuration
 export const STRIPE_CONFIG = {
-  DISCOVERY_TIMEOUT: 10000, // 10 seconds
-  CONNECTION_TIMEOUT: 15000, // 15 seconds
+  DISCOVERY_TIMEOUT: 10000, 
+  CONNECTION_TIMEOUT: 15000,
   MAX_RETRY_ATTEMPTS: 3,
   READER_DISCOVERY_METHOD: 'bluetoothScan',
   SIMULATED_MODE: true,
@@ -23,7 +23,7 @@ export const STRIPE_CONFIG = {
 export const UI_CONFIG = {
   ANIMATION_DURATION: 300,
   SEARCH_DEBOUNCE: 500,
-  AUTO_LOGOUT_TIME: 300000, // 5 minutes
+  AUTO_LOGOUT_TIME: 300000,
   NOTIFICATION_DURATION: 3000,
   MAX_CART_ITEMS: 50,
   MAX_ITEM_QUANTITY: 99,
@@ -37,7 +37,7 @@ export const VALIDATION_RULES = {
   MAX_COMMENT_LENGTH: 500,
   MIN_CART_VALUE: 0.01,
   MAX_CART_VALUE: 1000.00,
-  TAX_RATE: 0.06, // 6%
+  TAX_RATE: 0.06, 
 } as const;
 
 // Error Retry Configuration

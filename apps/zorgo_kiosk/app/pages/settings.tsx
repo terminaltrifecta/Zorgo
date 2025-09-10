@@ -45,7 +45,7 @@ export default function KioskSettingsScreen() {
     logout,
   } = useAppStore();
 
-  // Default printer settings (since we removed complex printer state)
+
   const printerWidth = "80mm";
   const pixelWidth = 384;
   const textSize = "text-sm";
@@ -96,7 +96,7 @@ export default function KioskSettingsScreen() {
     try {
       await discoverPrinters();
     } catch (e: any) {
-      console.error("Kiosk Settings: Printer discovery failed", e);
+
       Alert.alert(
         "Discovery Failed",
         e.message || "Could not find printers. Check Bluetooth/network."
@@ -115,7 +115,7 @@ export default function KioskSettingsScreen() {
         `Successfully connected to ${printer.name || printer.id}.`
       );
     } catch (e: any) {
-      console.error("Kiosk Settings: Select printer failed", e);
+
       Alert.alert(
         "Selection Failed",
         e.message || "Could not select this printer."
@@ -136,26 +136,22 @@ export default function KioskSettingsScreen() {
 
   const handlePrinterWidthChange = (value: string) => {
     setLocalPrinterWidth(value);
-    // Note: Printer width setting removed for simplicity
-    // Could be added back to useAppStore if needed
+
   };
 
   const handlePixelWidthChange = (value: string) => {
     setLocalPixelWidth(value);
-    // Note: Pixel width setting removed for simplicity
-    // Could be added back to useAppStore if needed
+
   };
 
   const handleTextSizeChange = (index: number) => {
     setTextSizeIndex(index);
-    // Note: Text size setting removed for simplicity
-    // Could be added back to useAppStore if needed
+
   };
 
   const handleLineSpacingChange = (index: number) => {
     setLineSpacingIndex(index);
-    // Note: Line spacing setting removed for simplicity
-    // Could be added back to useAppStore if needed
+
   };
 
   const AppHeader = () => (
@@ -374,7 +370,7 @@ export default function KioskSettingsScreen() {
                 Print Output Settings
               </Text>
 
-              {/* Printer Width (Dots) */}
+
               <View className="gap-1 mt-2">
                 <Text className="text-base font-medium text-gray-700 ml-1">
                   Printer Width (Dots)
@@ -391,7 +387,7 @@ export default function KioskSettingsScreen() {
                 </View>
               </View>
 
-              {/* Printer Pixel Width */}
+
               <View className="gap-1 mt-2">
                 <Text className="text-base font-medium text-gray-700 ml-1">
                   Image Pixel Width (for printing images)
@@ -408,7 +404,7 @@ export default function KioskSettingsScreen() {
                 </View>
               </View>
 
-              {/* Text Size */}
+
               <View className="gap-1 mt-3">
                 <Text className="text-base font-medium text-gray-700 ml-1">
                   Text Size:{" "}
@@ -429,7 +425,7 @@ export default function KioskSettingsScreen() {
                 />
               </View>
 
-              {/* Line Spacing */}
+
               <View className="gap-1 mt-3">
                 <Text className="text-base font-medium text-gray-700 ml-1">
                   Line Spacing:{" "}

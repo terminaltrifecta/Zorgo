@@ -18,7 +18,7 @@ export const MenuItemSchema = z.object({
   category_id: z.number(),
   status_id: z.number(),
   variants: z.array(MenuVariantSchema).min(1, "At least one variant is required"),
-  rules: z.array(z.any()).default([]), // Flexible for rules structure
+  rules: z.array(z.any()).default([]),
 });
 
 // Category schema

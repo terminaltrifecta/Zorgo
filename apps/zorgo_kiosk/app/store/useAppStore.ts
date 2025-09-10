@@ -3,7 +3,6 @@ import { persist, devtools, createJSONStorage } from "zustand/middleware";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Session } from "@supabase/supabase-js";
 import {
-  MenuItem,
   BaseMenuItem,
   Category,
   Component,
@@ -18,7 +17,6 @@ import * as QueryParams from "expo-auth-session/build/QueryParams";
 import {
   AppPermissionType,
   AppPermissionStatus,
-  PermissionResult,
   checkPermission,
   requestPermission,
   checkPaymentPermissions,
@@ -89,8 +87,6 @@ export interface AppState {
   checkPaymentPermissionsStatus: () => Promise<boolean>;
   requestPaymentPermissionsIfNeeded: () => Promise<boolean>;
 }
-
-// Auth guard rules moved to route-based protection in index.tsx
 
 export const useAppStore = create<AppState>()(
   devtools(
@@ -198,7 +194,6 @@ export const useAppStore = create<AppState>()(
 
             setIsOAuthInProgress(true);
 
-            // Complete auth session for web
             WebBrowser.maybeCompleteAuthSession();
 
             const redirectTo = "zorgokiosk://authcallback";
@@ -246,25 +241,15 @@ export const useAppStore = create<AppState>()(
                 router.replace("/pages/phoneLookup");
               }
             } else if (res.type === "cancel") {
-              console.log("User cancelled Google login");
               setLoginStatus("logged_out");
               setIsOAuthInProgress(false);
             } else {
-              console.log("Google login dismissed or failed:", res.type);
               setLoginStatus("failed");
               setIsOAuthInProgress(false);
             }
           } catch (error: any) {
-            console.error("Google login failed:", error);
             setLoginStatus("failed");
             setIsOAuthInProgress(false);
-
-            // Additional error logging for debugging
-            if (error.message?.includes("UserCancel")) {
-              console.log("User cancelled the authentication flow");
-            } else if (error.message?.includes("timeout")) {
-              console.log("Authentication flow timed out");
-            }
           }
         },
 
@@ -291,7 +276,6 @@ export const useAppStore = create<AppState>()(
               setSession(data.session);
             }
           } catch (error: any) {
-            console.error("Failed to get session:", error);
             setLoginStatus("failed");
             setSession(null);
           } finally {
@@ -312,11 +296,6 @@ export const useAppStore = create<AppState>()(
           await getFranchiseId();
 
           supabase.auth.onAuthStateChange((event, session) => {
-            console.log(
-              "Auth event:",
-              event,
-              session ? "Session exists" : "No session"
-            );
             const { setIsOAuthInProgress } = get();
 
             switch (event) {
@@ -324,17 +303,13 @@ export const useAppStore = create<AppState>()(
               case "TOKEN_REFRESHED":
               case "INITIAL_SESSION":
                 setSession(session);
-                // Reset OAuth state when user successfully signs in
                 if (event === "SIGNED_IN") {
                   setIsOAuthInProgress(false);
-                  console.log(
-                    "[AUTH] OAuth flow completed successfully - middleware re-enabled"
-                  );
                 }
                 break;
               case "SIGNED_OUT":
                 setSession(null);
-                setIsOAuthInProgress(false); // Also reset on sign out
+                setIsOAuthInProgress(false);
                 break;
             }
           });
@@ -436,14 +411,9 @@ export const useAppStore = create<AppState>()(
                 items: baseItem.items || [],
               })) || [];
 
-            console.log(
-              "[MENU] Base items fetched successfully:",
-              formattedMenuData
-            );
             setMenuItems(formattedMenuData);
             setMenuStatus("succeeded");
           } catch (error: any) {
-            console.error("Failed to fetch menu items:", error);
             setMenuError(error.message);
             setMenuStatus("failed");
           }
@@ -463,7 +433,6 @@ export const useAppStore = create<AppState>()(
             }));
             set({ categories: formattedCategories || [] });
           } catch (error: any) {
-            console.error("Failed to fetch categories:", error);
             set({ menuError: error.message });
           }
         },
@@ -544,11 +513,9 @@ export const useAppStore = create<AppState>()(
                   })) || [],
               })) || [];
 
-            console.log("[RULES] Rules fetched successfully:", formattedRules);
             setRules(formattedRules);
             setMenuStatus("succeeded");
           } catch (error: any) {
-            console.error("Failed to fetch rules:", error);
             setMenuError(error.message);
             setMenuStatus("failed");
           }
@@ -556,25 +523,14 @@ export const useAppStore = create<AppState>()(
 
         fetchAvailableLocations: async () => {
           try {
-            console.log("[LOCATIONS] Starting to fetch available locations...");
-
             const { data, error } = await supabase
               .from("locations")
               .select("*");
 
-            console.log("[LOCATIONS] Supabase response:", { data, error });
-
             if (error) throw error;
-
-            console.log(
-              "[LOCATIONS] Successfully fetched locations:",
-              data?.length || 0,
-              "locations"
-            );
 
             set({ availableLocations: data || [] });
           } catch (error: any) {
-            console.error("[LOCATIONS] Failed to fetch locations:", error);
             set({ menuError: error.message });
           }
         },
@@ -591,7 +547,6 @@ export const useAppStore = create<AppState>()(
 
           try {
             if (type) {
-              // Check specific permission
               const result = await checkPermission(type);
               set((state) => ({
                 permissions: {
@@ -602,7 +557,6 @@ export const useAppStore = create<AppState>()(
               }));
               return result.status === "granted";
             } else {
-              // Check all permissions
               const locationResult = await checkPermission("location");
               const microphoneResult = await checkPermission("microphone");
               const speechResult = await checkPermission("speechRecognition");
@@ -623,7 +577,6 @@ export const useAppStore = create<AppState>()(
               );
             }
           } catch (error: any) {
-            console.error("[APP STORE] Permission check failed:", error);
             set({
               permissionChecking: false,
               permissionError: error.message || "Failed to check permissions",
@@ -656,10 +609,6 @@ export const useAppStore = create<AppState>()(
 
             return result.status === "granted";
           } catch (error: any) {
-            console.error(
-              `[APP STORE] Permission request failed for ${type}:`,
-              error
-            );
             set({
               permissionChecking: false,
               permissionError:
@@ -691,10 +640,6 @@ export const useAppStore = create<AppState>()(
 
             return result.canProceed;
           } catch (error: any) {
-            console.error(
-              "[APP STORE] Payment permission check failed:",
-              error
-            );
             set({
               permissionError:
                 error.message || "Failed to check payment permissions",
@@ -728,10 +673,6 @@ export const useAppStore = create<AppState>()(
 
             return result.canProceed;
           } catch (error: any) {
-            console.error(
-              "[APP STORE] Payment permission request failed:",
-              error
-            );
             set({
               permissionChecking: false,
               permissionError:

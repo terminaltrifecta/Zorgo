@@ -3,21 +3,17 @@ import { View, Text, TouchableOpacity } from "react-native";
 import { useRouter } from "expo-router";
 import { useOrderStore } from "../store/useOrderStore";
 
-/**
- * A simple confirmation screen displayed after a successful payment.
- * Automatically returns to the phoneLookup screen after a short delay,
- * while also giving staff a manual button to start the next order immediately.
- */
+
 export default function OrderComplete() {
   const router = useRouter();
   const { clearCart } = useOrderStore();
 
-  // Clear cart for next customer and auto-redirect after 5 seconds
+  // Clear cart for next customer and auto-redirect after 3 seconds
   useEffect(() => {
     clearCart();
     const timeout = setTimeout(() => {
       router.replace("/pages/phoneLookup");
-    }, 5000);
+    }, 3000);
     return () => clearTimeout(timeout);
   }, [router, clearCart]);
 
@@ -32,7 +28,6 @@ export default function OrderComplete() {
 
       <TouchableOpacity
         onPress={() => {
-          clearCart();
           router.replace("/pages/phoneLookup");
         }}
         className="bg-green-600 px-6 py-3 rounded-lg"

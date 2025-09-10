@@ -2,7 +2,6 @@ import React, { useState, useEffect } from "react";
 import {
   View,
   Text,
-  TextInput,
   TouchableOpacity,
   Modal,
   ActivityIndicator,
@@ -10,8 +9,9 @@ import {
   StyleSheet,
   Keyboard,
   TouchableWithoutFeedback,
-  Dimensions,
+  useWindowDimensions,
 } from "react-native";
+import CustomKeypad from "./CustomKeypad";
 import { LinearGradient } from "expo-linear-gradient";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import Animated, {
@@ -39,6 +39,10 @@ const PhoneNumberModal: React.FC<PhoneNumberModalProps> = ({
   const [phoneNumber, setPhoneNumber] = useState("");
   const [formattedPhoneNumber, setFormattedPhoneNumber] = useState("");
   
+  // Get dynamic dimensions for orientation changes
+  const { width: screenWidth, height: screenHeight } = useWindowDimensions();
+  const isLandscape = screenWidth > screenHeight;
+  
   // Animation values
   const modalScale = useSharedValue(0.8);
   const modalOpacity = useSharedValue(0);
@@ -64,24 +68,33 @@ const PhoneNumberModal: React.FC<PhoneNumberModalProps> = ({
     }
   }, [visible]);
   
-  // Format phone number as user types
+  // Format phone number with a debounced effect
+  useEffect(() => {
+    const formatPhoneNumber = (digits: string) => {
+      if (digits.length === 0) {
+        return "";
+      } else if (digits.length <= 3) {
+        return `(${digits}`;
+      } else if (digits.length <= 6) {
+        return `(${digits.substring(0, 3)}) ${digits.substring(3)}`;
+      } else {
+        return `(${digits.substring(0, 3)}) ${digits.substring(3, 6)}-${digits.substring(6)}`;
+      }
+    };
+
+    // Use a short timeout to batch formatting updates
+    const timeoutId = setTimeout(() => {
+      setFormattedPhoneNumber(formatPhoneNumber(phoneNumber));
+    }, 10);
+
+    return () => clearTimeout(timeoutId);
+  }, [phoneNumber]);
+
+  // Handle phone number input immediately
   const handlePhoneNumberChange = (text: string) => {
-    // Keep only digits
+    // Keep only digits and update state immediately
     const digits = text.replace(/\D/g, "").substring(0, 10);
     setPhoneNumber(digits);
-    
-    // Format for display
-    if (digits.length === 0) {
-      setFormattedPhoneNumber("");
-    } else if (digits.length <= 3) {
-      setFormattedPhoneNumber(`(${digits}`);
-    } else if (digits.length <= 6) {
-      setFormattedPhoneNumber(`(${digits.substring(0, 3)}) ${digits.substring(3)}`);
-    } else {
-      setFormattedPhoneNumber(
-        `(${digits.substring(0, 3)}) ${digits.substring(3, 6)}-${digits.substring(6)}`
-      );
-    }
   };
 
   const handleSubmit = () => {
@@ -121,6 +134,10 @@ const PhoneNumberModal: React.FC<PhoneNumberModalProps> = ({
     opacity: withTiming(buttonTranslateY.value === 0 ? 1 : 0, { duration: 200 }),
   }));
 
+  // Calculate responsive modal dimensions
+  const modalWidth = Math.min(screenWidth * 0.9, isLandscape ? 600 : 400);
+  const modalMaxHeight = screenHeight * 0.9;
+
   return (
     <Modal
       animationType="fade"
@@ -129,13 +146,20 @@ const PhoneNumberModal: React.FC<PhoneNumberModalProps> = ({
       onRequestClose={onClose}
     >
       <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
-        <View style={styles.modalOverlay}>
+        <View style={[styles.modalOverlay, { width: screenWidth, height: screenHeight }]}>
           <LinearGradient
             colors={["rgba(147, 51, 234, 0.9)", "rgba(126, 34, 206, 0.95)"]}
-            style={StyleSheet.absoluteFill}
+            style={[StyleSheet.absoluteFill, { width: screenWidth, height: screenHeight }]}
           />
           
-          <Animated.View style={[styles.modalContainer, modalContainerStyle]}>
+          <Animated.View style={[
+            styles.modalContainer, 
+            modalContainerStyle,
+            { 
+              width: modalWidth,
+              maxHeight: modalMaxHeight,
+            }
+          ]}>
             <View style={styles.modalHeader}>
               <Animated.View style={headerStyle}>
                 <MaterialCommunityIcons name="account-circle" size={64} color="#9333ea" style={styles.icon} />
@@ -148,30 +172,28 @@ const PhoneNumberModal: React.FC<PhoneNumberModalProps> = ({
             
             <Animated.View style={[styles.inputContainer, inputStyle]}>
               <Text style={styles.inputLabel}>Phone Number</Text>
-              <View style={styles.phoneInputWrapper}>
+              <View style={styles.phoneDisplayWrapper}>
                 <Text style={styles.countryCode}>+1</Text>
-                <TextInput
-                  style={styles.input}
-                  value={formattedPhoneNumber}
-                  onChangeText={handlePhoneNumberChange}
-                  placeholder="(555) 123-4567"
-                  placeholderTextColor="#9ca3af"
-                  keyboardType="number-pad"
-                  maxLength={14} // (XXX) XXX-XXXX
-                  autoFocus
-                />
-                {phoneNumber.length > 0 && (
-                  <TouchableOpacity 
-                    style={styles.clearButton}
-                    onPress={() => {
-                      setPhoneNumber("");
-                      setFormattedPhoneNumber("");
-                    }}
-                  >
-                    <MaterialCommunityIcons name="close-circle" size={20} color="#9ca3af" />
-                  </TouchableOpacity>
-                )}
+                <Text style={styles.phoneDisplay}>
+                  {formattedPhoneNumber || "(555) 123-4567"}
+                </Text>
               </View>
+              <CustomKeypad
+                onKeyPress={(key) => {
+                  if (phoneNumber.length < 10) {
+                    handlePhoneNumberChange(phoneNumber + key);
+                  }
+                }}
+                onBackspace={() => {
+                  handlePhoneNumberChange(phoneNumber.slice(0, -1));
+                }}
+                onClear={() => {
+                  setPhoneNumber("");
+                  setFormattedPhoneNumber("");
+                }}
+                maxLength={10}
+                currentValue={phoneNumber}
+              />
             </Animated.View>
             
             <Animated.View style={[styles.buttonContainer, buttonStyle]}>
@@ -208,17 +230,15 @@ const PhoneNumberModal: React.FC<PhoneNumberModalProps> = ({
   );
 };
 
-const { width } = Dimensions.get("window");
-const modalWidth = Math.min(width * 0.85, 400);
-
 const styles = StyleSheet.create({
   modalOverlay: {
-    flex: 1,
+    position: 'absolute',
+    top: 0,
+    left: 0,
     justifyContent: "center",
     alignItems: "center",
   },
   modalContainer: {
-    width: modalWidth,
     backgroundColor: "white",
     borderRadius: 24,
     overflow: "hidden",
@@ -261,7 +281,7 @@ const styles = StyleSheet.create({
     color: "#4b5563",
     marginBottom: 8,
   },
-  phoneInputWrapper: {
+  phoneDisplayWrapper: {
     flexDirection: "row",
     alignItems: "center",
     borderWidth: 1,
@@ -269,6 +289,7 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     backgroundColor: "#f9fafb",
     overflow: "hidden",
+    marginBottom: 16,
   },
   countryCode: {
     paddingHorizontal: 12,
@@ -279,15 +300,13 @@ const styles = StyleSheet.create({
     borderRightWidth: 1,
     borderRightColor: "#e5e7eb",
   },
-  input: {
+  phoneDisplay: {
     flex: 1,
     paddingHorizontal: 12,
     paddingVertical: 16,
     fontSize: 18,
     color: "#1f2937",
-  },
-  clearButton: {
-    padding: 12,
+    textAlign: "left",
   },
   buttonContainer: {
     paddingHorizontal: 24,

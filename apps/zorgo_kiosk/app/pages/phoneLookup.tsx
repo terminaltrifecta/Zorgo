@@ -13,6 +13,7 @@ import {
   LayoutChangeEvent,
   StyleSheet,
   Pressable,
+  Alert,
 } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import Animated, {
@@ -56,7 +57,7 @@ export default function PhoneLookupScreen() {
 
   const { height: screenHeight } = Dimensions.get("window");
 
-  // removed interactive card styles
+
 
   useEffect(() => {
     progress.value = withTiming(phoneNumber.length / 10, { duration: 300 });
@@ -152,7 +153,7 @@ export default function PhoneLookupScreen() {
         setShowNewCustomerModal(true);
       }
     } catch (error) {
-      console.error("Error looking up customer:", error);
+
       setPhoneError("An error occurred. Please try again.");
     } finally {
       setIsLoading(false);
@@ -166,6 +167,29 @@ export default function PhoneLookupScreen() {
   }) => {
     setIsCreatingCustomer(true);
     try {
+      // Check for duplicate email if one is provided
+      if (data.email && data.email.trim()) {
+        const { data: existingEmails, error: emailError } = await supabase
+          .from('customers')
+          .select('customer_id, email')
+          .eq('email', data.email.trim());
+
+        if (emailError) {
+
+          throw new Error('Failed to check for duplicate email');
+        }
+
+        if (existingEmails && existingEmails.length > 0) {
+          Alert.alert(
+            'Email Already Exists',
+            'This email address is already associated with another account. Please use a different email.',
+            [{ text: 'OK' }]
+          );
+          setIsCreatingCustomer(false);
+          return;
+        }
+      }
+
       // Create new customer
       const { data: newCustomer, error: createError } = await supabase
         .from("customers")
@@ -182,16 +206,34 @@ export default function PhoneLookupScreen() {
 
       if (createError) throw createError;
 
+      // Map database fields to Customer interface
+      const mappedCustomer = {
+        customer_id: newCustomer.customer_id,
+        first_name: newCustomer.first_name || '',
+        last_name: newCustomer.last_name || '',
+        phone: newCustomer.phone_number?.toString() || '',
+        email: newCustomer.email || '',
+      };
+
       // Set the newly created customer in the store
-      setCustomer(newCustomer);
+      setCustomer(mappedCustomer);
 
       // Navigate to menu
       router.push("/pages/kiosk");
     } catch (error) {
-      console.error("Error creating customer:", error);
-      setPhoneError(
-        "An error occurred while creating your account. Please try again."
-      );
+
+      
+      // Show more specific error message
+      let errorMessage = "An error occurred while creating your account. Please try again.";
+      
+      // Handle specific error cases
+      if (error instanceof Error) {
+        if (error.message === 'Failed to check for duplicate email') {
+          errorMessage = "Unable to verify email uniqueness. Please try again.";
+        }
+      }
+      
+      setPhoneError(errorMessage);
     } finally {
       setIsCreatingCustomer(false);
     }
@@ -329,9 +371,7 @@ export default function PhoneLookupScreen() {
           {/* Phone Display Card */}
           <View className="items-center mb-8">
 
-            {/* Individual Digit Containers */}
             <View className="flex-row items-center justify-center mb-6">
-              {/* First 3 digits with parentheses */}
               <Text className="text-2xl text-gray-400 mr-2">(</Text>
               {[0, 1, 2].map((index) => (
                 <View
@@ -349,7 +389,7 @@ export default function PhoneLookupScreen() {
               ))}
               <Text className="text-2xl text-gray-400 mx-2">)</Text>
 
-              {/* Next 3 digits */}
+
               {[3, 4, 5].map((index) => (
                 <View
                   key={`phone-digit-${index}`}
@@ -367,7 +407,7 @@ export default function PhoneLookupScreen() {
 
               <Text className="text-2xl text-gray-400 mx-2">-</Text>
 
-              {/* Last 4 digits */}
+
               {[6, 7, 8, 9].map((index) => (
                 <View
                   key={`phone-digit-${index}`}

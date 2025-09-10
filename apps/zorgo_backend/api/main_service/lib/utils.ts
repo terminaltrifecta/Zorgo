@@ -110,10 +110,7 @@ export async function storeOrderInRedis(order: Order): Promise<string> {
 
 export async function getOrderFromRedis(key: string): Promise<Order | null> {
   try {
-    // Handle both short keys and full Redis keys
-    const redisKey = key.startsWith("payment_order:")
-      ? key
-      : `payment_order:${key}`;
+    const redisKey = `payment_order:${key}`;
     const orderData = await redis.get(redisKey);
 
     if (!orderData) {
@@ -164,97 +161,68 @@ export async function processOrderToDatabase(
   supabase: any
 ): Promise<number> {
   try {
-    // Handle missing customer by creating a default one
-    let customerId: number;
+    // 1. Create or find customer
+    let customerId = order.customer.customer_id;
 
-    if (order.customer) {
-      // Handle both customer as object and customer as array
-      let customerData: Customer;
+    if (!customerId) {
+      // Try to find existing customer by phone
+      const { data: existingCustomer } = await supabase
+        .from("customers")
+        .select("customer_id")
+        .eq("phone_number", order.customer.phone)
+        .single();
 
-      if (Array.isArray(order.customer)) {
-        // Customer is an array, take the first one
-        customerData = order.customer[0];
-        console.log("Customer was array, using first element:", customerData);
+      if (existingCustomer) {
+        customerId = existingCustomer.customer_id;
       } else {
-        // Customer is an object
-        customerData = order.customer;
-        console.log("Customer was object:", customerData);
-      }
+        // Create new customer
+        const { data: newCustomer, error: customerError } = await supabase
+          .from("customers")
+          .insert([
+            {
+              first_name: order.customer.first_name,
+              last_name: order.customer.last_name,
+              phone_number: order.customer.phone,
+              email: order.customer.email,
+            },
+          ])
+          .select("customer_id")
+          .single();
 
-      customerId = customerData.customer_id
-        ? customerData.customer_id
-        : await createCustomer(customerData);
-    } else {
-      // Create default customer for testing
-      const defaultCustomer: Customer = {
-        first_name: "Test",
-        last_name: "Customer",
-        phone: "5551234567",
-        email: "test@example.com",
-      };
-      customerId = await createCustomer(defaultCustomer);
+        if (customerError) throw customerError;
+        customerId = newCustomer.customer_id;
+      }
     }
 
-    console.log("Order data:", order);
-
-    // Map order fields to database schema (don't spread the entire order object)
-    const orderData = {
-      customer_id: customerId,
-      // Coerce to number in case caller passed strings
-      location_id: Number(order.location_id),
-      order_type_id: order.type_id || 1, // Default to pickup (1) if missing
-      order_method: order.method_id,
-      time_placed: new Date().toISOString(),
-      // time_requested is timestamptz; derive from unix seconds if provided
-      time_requested: addMinutes(new Date(), order.requested_time!),
-      order_status: 1,
-    } as const;
-
-    console.log("constructed order data:", orderData);
-
-    const { data: orderResult, error: orderError } = await supabase
+    // 2. Create main order
+    const { data: orderData, error: orderError } = await supabase
       .from("orders")
-      .insert(orderData)
+      .insert([
+        {
+          customer_id: customerId,
+          location_id: order.location_id,
+          order_type_id: order.type_id,
+          order_method: order.method_id,
+          time_placed: new Date().toISOString(),
+          order_status: 1, // pending/confirmed
+        },
+      ])
       .select("order_id")
       .single();
 
     if (orderError) throw orderError;
-    const orderId = orderResult.order_id;
-
-    // Build a set of all item_ids we will create order_items for (including selections/attached)
-    const allItemIds = new Set<number>();
-    const collectItemIds = (items: OrderItem[]) => {
-      for (const it of items) {
-        allItemIds.add(it.item_id);
-        // From rule selections, collect selected items
-        for (const ruleSel of it.selections || []) {
-          for (const sel of ruleSel.selections || []) {
-            if (sel.type === "item") {
-              allItemIds.add(sel.id);
-            }
-          }
-        }
-        // Recurse into attached items
-        if (it.attached_items && it.attached_items.length > 0) {
-          collectItemIds(it.attached_items);
-        }
-      }
-    };
-    collectItemIds(order.items);
-
-    // Fetch base prices for all referenced items
-    const itemPriceMap = await getItemPrices(Array.from(allItemIds));
+    const orderId = orderData.order_id;
 
     // 3. Process each order item
     for (const orderItem of order.items) {
-      await processOrderItem(supabase, orderId, orderItem, null, itemPriceMap);
+      await processOrderItem(supabase, orderId, orderItem, null);
     }
 
     console.log(`[ORDER] Successfully processed order ${orderId} to database`);
     return orderId;
   } catch (error) {
     console.error("[ORDER] Failed to process order to database:", error);
-    throw new Error(`Database processing failed: ${(error as any).message}`);
+    throw new Error(`Database processing failed: ${error}`);
   }
 }
 
@@ -262,14 +230,9 @@ async function processOrderItem(
   supabase: any,
   orderId: number,
   orderItem: OrderItem,
-  parentOrderItemId: number | null,
-  itemPriceMap: Map<number, number>
+  parentOrderItemId: number | null
 ): Promise<number> {
-  // Resolve price_at_order from DB base price times quantity. Upcharges are tracked separately.
-  const baseItemPrice = itemPriceMap.get(orderItem.item_id);
-  const priceAtOrder = (baseItemPrice || 0) * (orderItem.quantity || 0);
-
-  // Insert order item (only valid columns; include order_id)
+  // Insert order item
   const { data: orderItemData, error: orderItemError } = await supabase
     .from("order_items")
     .insert([
@@ -277,8 +240,8 @@ async function processOrderItem(
         order_id: orderId,
         item_id: orderItem.item_id,
         quantity: orderItem.quantity,
-        price_at_order: priceAtOrder,
-        comments: orderItem.notes,
+        price_at_order: orderItem.price,
+        parent_order_item_id: parentOrderItemId,
       },
     ])
     .select("order_item_id")
@@ -288,8 +251,8 @@ async function processOrderItem(
   const orderItemId = orderItemData.order_item_id;
 
   // Process rule selections
-  for (const ruleSelection of orderItem.selections ?? []) {
-    for (const selection of ruleSelection.selections ?? []) {
+  for (const ruleSelection of orderItem.selections) {
+    for (const selection of ruleSelection.selections) {
       if (selection.type === "component") {
         // Insert component selection
         await supabase.from("order_item_selected_components").insert([
@@ -319,24 +282,18 @@ async function processOrderItem(
         const childOrderItem: OrderItem = {
           item_id: selection.id,
           quantity: selection.quantity,
-          price: 0, // Price handled via price_at_order and selection tables
+          price: 0, // Price handled in parent's selection table
           components: [],
           selections: [],
           attached_items: [],
         };
-        await processOrderItem(
-          supabase,
-          orderId,
-          childOrderItem,
-          orderItemId,
-          itemPriceMap
-        );
+        await processOrderItem(supabase, orderId, childOrderItem, orderItemId);
       }
     }
   }
 
   // Process order item components for inventory tracking
-  for (const component of orderItem.components ?? []) {
+  for (const component of orderItem.components) {
     await supabase.from("order_item_components").insert([
       {
         order_item_id: orderItemId,
@@ -350,13 +307,7 @@ async function processOrderItem(
   // Process attached items (combos)
   if (orderItem.attached_items) {
     for (const attachedItem of orderItem.attached_items) {
-      await processOrderItem(
-        supabase,
-        orderId,
-        attachedItem,
-        orderItemId,
-        itemPriceMap
-      );
+      await processOrderItem(supabase, orderId, attachedItem, orderItemId);
     }
   }
 
@@ -458,7 +409,10 @@ export async function sendOrderConfirmation(order: Order): Promise<void> {
   }
 }
 
+// === ORDER TOTAL CALCULATION ===
+
 export async function calculateOrderTotal(order: Order): Promise<number> {
+  
   // create a map of item_id to price
   const itemPriceMap = await getItemPrices(
     order.items.map((item) => item.item_id)
@@ -481,7 +435,7 @@ export async function calculateOrderTotal(order: Order): Promise<number> {
       // Only charge for non-base components that have a price
       if (!component.is_base && component.price_per_serving) {
         return (
-          compSum + component.price_per_serving * component.servings_per_item
+          compSum + (component.price_per_serving * component.servings_per_item)
         );
       }
       return compSum;

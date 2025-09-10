@@ -5,6 +5,7 @@ import {
   FlatList,
   ScrollView,
   Text,
+  Alert,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
@@ -20,30 +21,21 @@ const LocationSelectScreen = () => {
 
   // Fetch available locations on component mount
   useEffect(() => {
-    console.log("LocationSelect: Fetching available locations...");
-    fetchAvailableLocations().catch((error) => {
-      console.error("LocationSelect: Error fetching locations:", error);
+    fetchAvailableLocations().catch(() => {
+      Alert.alert('Error', 'Failed to fetch available locations. Please try again.');
     });
   }, [fetchAvailableLocations]);
 
-  // Debug logging
 
-  console.log(
-    "LocationSelect: DEBUG - Number of locations:",
-    availableLocations.length
-  );
 
   const handleLocationSelect = async (location: Location) => {
     if (!location.location_id) {
-      console.error("LocationSelect: No location ID available");
+      Alert.alert('Error', 'Invalid location selected. Please try again.');
       return;
     }
 
-    console.log("LocationSelect: Starting menu data fetch for location:", location);
-
     try {
       await setSelectedLocation(location);
-      console.log("LocationSelect: All menu data fetched successfully");
       
       if (params.from === "settings") {
         router.back();
@@ -51,7 +43,7 @@ const LocationSelectScreen = () => {
         router.replace("/pages/phoneLookup");
       }
     } catch (error) {
-      console.error("LocationSelect: Error fetching menu data:", error);
+      Alert.alert('Error', 'Failed to set location. Please try again.');
     }
   };
 
