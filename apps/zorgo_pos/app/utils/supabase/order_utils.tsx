@@ -1,25 +1,64 @@
 import { supabase } from "@/app/lib/supabase";
 import { Order, Customer, OrderItem, OrderComponent, RuleSelection, Selection } from "@/app/config/interfaces";
+import { useAddOrders } from "@/app/store/slices/orders";
 
-// get new orders and returns order id
-const orderListener = supabase
-    .channel('schema-db-changes')
-    .on(
-        'postgres_changes',
-        {
-            event: '*',
-            schema: 'public',
-            table: 'orders',
-        },
-        async (payload) => {
-            const order: Order = payload.new as Order;
-            console.log(order.order_id);
+
+/*
+hai gaiz this is casey
+this file retrieves and builds orders
+i made use of a class to manage the realtime and startup stuff
+the pipeline is as follows:
+1. the order manager class is instantiated with the location id
+2. the order manager class starts the realtime connection to supabase
+3. the order manager class builds the orders with the function buildOrderObjects
+4. the orders are added to the store with the hook useAddOrders
+5. the orders are displayed in the app with the component OrderSummary
+6. the orders are updated in the store with the hook useUpdateOrder
+
+
+remember to keep functions and zustand stores seperate. it makes debugging a lot easier
+*/
+
+
+export class OrderManager {
+    private locationId: number;
+    private channel: any | null;
+
+    constructor(locationId: number) {
+        this.locationId = locationId;
+        this.channel = supabase
+            .channel('schema-db-changes')
+            .on(
+                'postgres_changes',
+                {
+                    event: '*',
+                    schema: 'public',
+                    table: 'orders',
+                },
+                async (payload) => {
+                    const order: Order = payload.new as Order;
+                    await buildOrderObjects([order.order_id]);
+                }
+            );
+    }
+
+    public async start(): Promise<void> {
+        await fetchedUnloadedOrders(this.locationId);
+        if (this.channel) {
+            await this.channel.subscribe();
         }
-    )
-    .subscribe()
+    }
+
+    public async stop(): Promise<void> {
+        if (this.channel) {
+            await this.channel.unsubscribe();
+            this.channel = null;
+        }
+    }
+}
 
 
-const getOrders = async (order_ids: number[]): Promise<Order[]> => {
+const buildOrderObjects = async (order_ids: number[]): Promise<void> => {
     try {
         const { data, error } = await supabase
             .from('orders')
@@ -65,7 +104,6 @@ const getOrders = async (order_ids: number[]): Promise<Order[]> => {
 
         if (error) {
             console.log("order query error", error)
-            return [];
         }
         else if (data) {
             const orders = data.map((raw) => {
@@ -102,11 +140,11 @@ const getOrders = async (order_ids: number[]): Promise<Order[]> => {
                     })
                 }
             })
-            return orders;
+            useAddOrders(orders);
+            console.log("orders added", orders);
         }
         else {
             console.log("order query data is empty", error)
-            return [];
         }
 
     }
@@ -118,6 +156,25 @@ const getOrders = async (order_ids: number[]): Promise<Order[]> => {
 }
 
 
+const fetchedUnloadedOrders = async (location_id: number): Promise<void> => {
+    const { data, error } = await supabase
+        .from('orders')
+        .select('order_id')
+        .eq('location_id', location_id)
+
+    if (error) {
+        console.log("order query error", error)
+    }
+    else if (data) {
+        const order_ids = data.map((raw) => {
+            return raw.order_id
+        })
+        buildOrderObjects(order_ids as number[]);
+    }
+    else {
+        console.log("order query data is empty", error)
+    }
+}
 
 
-export { orderListener, getOrders };
+
