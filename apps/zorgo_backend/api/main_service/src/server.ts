@@ -18,6 +18,9 @@ const PORT = parseInt(process.env.PORT || "3000", 10);
 
 // Middleware
 app.use(cors());
+app.use("/webhook", express.raw({ type: "application/json" }), webhookRoute);
+
+// Parse JSON for all routes except webhook (which needs raw body)
 app.use(express.json());
 
 // Health check endpoint
@@ -55,7 +58,6 @@ app.use("/create-payment-intent", createPaymentIntentRoute);
 app.use("/print-receipt", printReceiptRoute);
 app.use("/send-receipt", sendReceiptRoute);
 app.use("/test-service", testServiceRoute);
-app.use("/webhook", webhookRoute);
 
 // Handle 404 - use proper Express syntax without problematic wildcard
 app.use((req, res) => {

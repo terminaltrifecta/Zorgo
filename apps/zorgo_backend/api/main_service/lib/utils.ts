@@ -8,7 +8,7 @@ import { v4 as uuidv4 } from "uuid";
 import { addMinutes } from "date-fns";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { redis, supabase } from "./clients";
-import { Customer, Order, OrderItem } from "./types";
+import { Component, Customer, Order, OrderItem } from "./types";
 import { resend } from "./clients";
 import { render } from "@react-email/render";
 import OrderConfirmationEmail from "./OrderConfirmationEmail";
@@ -215,7 +215,7 @@ export async function processOrderToDatabase(
 
     // 3. Process each order item
     for (const orderItem of order.items) {
-      await processOrderItem(supabase, orderId, orderItem, null);
+      await processOrderItem(supabase, orderId, orderItem);
     }
 
     console.log(`[ORDER] Successfully processed order ${orderId} to database`);
@@ -229,8 +229,7 @@ export async function processOrderToDatabase(
 async function processOrderItem(
   supabase: any,
   orderId: number,
-  orderItem: OrderItem,
-  parentOrderItemId: number | null
+  orderItem: OrderItem
 ): Promise<number> {
   // Insert order item
   const { data: orderItemData, error: orderItemError } = await supabase
@@ -241,7 +240,6 @@ async function processOrderItem(
         item_id: orderItem.item_id,
         quantity: orderItem.quantity,
         price_at_order: orderItem.price,
-        parent_order_item_id: parentOrderItemId,
       },
     ])
     .select("order_item_id")
@@ -250,66 +248,65 @@ async function processOrderItem(
   if (orderItemError) throw orderItemError;
   const orderItemId = orderItemData.order_item_id;
 
-  // Process rule selections
-  for (const ruleSelection of orderItem.selections) {
-    for (const selection of ruleSelection.selections) {
-      if (selection.type === "component") {
-        // Insert component selection
-        await supabase.from("order_item_selected_components").insert([
-          {
+  const orderItemComponents = orderItem.components.map((component) => ({
+    order_item_id: orderItemId,
+    component_id: component.component_id,
+    quantisy_servings: component.servings_per_item * orderItem.quantity,
+    is_base: component.is_base,
+  }));
+
+  const orderItemRuleComponents =
+    orderItem.selections &&
+    orderItem.selections.flatMap(async (selectionGroup) => {
+      selectionGroup.selections.flatMap(async (selection) => {
+        // each individual selection
+        if (selection.type === "component") {
+          // should already be accounted for in the compoennts array of the order item
+        } else {
+          // its an item, get all components for that items selection.id
+          const { data, error } = await supabase
+            .from("item_components")
+            .select(
+              `
+                servings_per_item,
+                component_id,
+                components (
+                  id,
+                  name,
+                  component_type_id,
+                  serving_weight,
+                  in_container
+                )
+              `
+            )
+            .eq("item_id", selection.id);
+
+          const filteredComponents = data.map((component: Component) => ({
             order_item_id: orderItemId,
-            rule_id: ruleSelection.rule_id,
-            component_id: selection.id,
-            quantity: selection.quantity,
-            upcharge_price: selection.upcharge,
-            serving_price: selection.upcharge, // Simplified - could be different
-          },
-        ]);
-      } else if (selection.type === "item") {
-        // Insert item selection and create child order item
-        await supabase.from("order_item_selected_items").insert([
-          {
-            order_item_id: orderItemId,
-            rule_id: ruleSelection.rule_id,
-            item_id: selection.id,
-            quantity: selection.quantity,
-            upcharge_price: selection.upcharge,
-            serving_price: selection.upcharge, // Simplified
-          },
-        ]);
+            component_id: component.component_id,
+            quantity_servings: component.servings_per_item * orderItem.quantity,
+            is_base: true,
+          }));
 
-        // Create child order item for selected item
-        const childOrderItem: OrderItem = {
-          item_id: selection.id,
-          quantity: selection.quantity,
-          price: 0, // Price handled in parent's selection table
-          components: [],
-          selections: [],
-          attached_items: [],
-        };
-        await processOrderItem(supabase, orderId, childOrderItem, orderItemId);
-      }
-    }
-  }
+          return filteredComponents;
+        }
+      });
+    });
 
-  // Process order item components for inventory tracking
-  for (const component of orderItem.components) {
-    await supabase.from("order_item_components").insert([
-      {
-        order_item_id: orderItemId,
-        component_id: component.component_id,
-        quantity_servings: component.servings_per_item * orderItem.quantity,
-        is_base: component.is_base,
-      },
-    ]);
-  }
+  const allComponents = orderItemRuleComponents
+    ? [...orderItemComponents, ...orderItemRuleComponents]
+    : orderItemComponents;
 
-  // Process attached items (combos)
-  if (orderItem.attached_items) {
-    for (const attachedItem of orderItem.attached_items) {
-      await processOrderItem(supabase, orderId, attachedItem, orderItemId);
-    }
-  }
+  await supabase.from("order_item_components").insert(allComponents);
+
+  // For now, the database listening system should isten to combos / rules without having to solely rely on the order items table.
+
+  // // Process attached items (combos)
+  // if (orderItem.attached_items) {
+  //   for (const attachedItem of orderItem.attached_items) {
+  //     await processOrderItem(supabase, orderId, attachedItem);
+  //   }
+  // }
 
   return orderItemId;
 }

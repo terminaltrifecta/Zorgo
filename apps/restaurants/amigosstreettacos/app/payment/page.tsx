@@ -82,6 +82,22 @@ export default function PaymentPage() {
 
         setStripePromise(stripe);
 
+        const order = {
+          customer: {
+            first_name: customer.first_name,
+            last_name: customer.last_name,
+            phone: customer.phone,
+            email: customer.email,
+          },
+          location_id: locationId,
+          method_id: 2, // Website
+          type_id: 2, // Takeout
+          items: cart,
+          requested_time: timeState,
+        };
+
+        console.log("Order:", order);
+
         // 3. Create the payment intent on the backend
         const response = await fetch(
           `${API_SERVICES_BASE_URL}/create-payment-intent`,
@@ -89,19 +105,7 @@ export default function PaymentPage() {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
-              order: {
-                customer: {
-                  first_name: customer.first_name,
-                  last_name: customer.last_name,
-                  phone: customer.phone,
-                  email: customer.email,
-                },
-                location_id: locationId,
-                method_id: 2, // Website
-                type_id: 2, // Takeout
-                items: cart,
-                requested_time: timeState,
-              },
+              order: order,
             }),
           }
         );

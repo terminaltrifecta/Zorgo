@@ -82,7 +82,7 @@ async function handleChargeSucceeded(event: Stripe.Event) {
     const paymentIntent = charge.payment_intent as string;
 
     // Extract redis key from payment intent metadata
-    const pi = await stripe.paymentIntents.retrieve(paymentIntent);
+    const pi = await stripe.paymentIntents.retrieve(paymentIntent, {stripeAccount: event.account });
     const redisKey = pi.metadata.redis_key;
 
     if (!redisKey) {

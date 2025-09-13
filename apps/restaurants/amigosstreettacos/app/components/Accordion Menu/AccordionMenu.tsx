@@ -132,7 +132,7 @@ export default function AccordionMenuOrder() {
       if (ruleIndex === -1) return prevSelections;
 
       const rule = prevSelections[ruleIndex];
-      const existingComponent = rule.selectedComponents.find(
+      const existingComponent = rule!.selectedComponents.find(
         (comp) => comp.component_id === component.component_id
       );
 
@@ -141,24 +141,28 @@ export default function AccordionMenuOrder() {
 
       if (existingComponent) {
         // Remove component
-        newSelectedComponents = rule.selectedComponents.filter(
+        newSelectedComponents = rule!.selectedComponents.filter(
           (comp) => comp.component_id !== component.component_id
         );
         priceChange = -(component.upcharge_price);
       } else {
         // Check if adding would exceed max selection
-        if (rule.selectedComponents.length >= rule.maxSelection) {
+        if (rule!.selectedComponents.length >= rule!.maxSelection) {
           // If max is 1, replace the current selection
-          if (rule.maxSelection === 1) {
-            const removedComponent = rule.selectedComponents[0];
-            newSelectedComponents = [{
-              component_id: component.component_id,
-              component_name: component.component_name,
-              quantity: 1,
-              price: 0,
-              upcharge_price: component.upcharge_price,
-            }];
-            priceChange = component.upcharge_price - (removedComponent?.upcharge_price || 0);
+          if (rule!.maxSelection === 1) {
+            const removedComponent = rule!.selectedComponents[0];
+            newSelectedComponents = [
+              {
+                component_id: component.component_id,
+                component_name: component.component_name,
+                quantity: 1,
+                price: 0,
+                upcharge_price: component.upcharge_price,
+              },
+            ];
+            priceChange =
+              component.upcharge_price -
+              (removedComponent?.upcharge_price || 0);
           } else {
             // Don't add if max reached and max > 1
             return prevSelections;
@@ -166,7 +170,7 @@ export default function AccordionMenuOrder() {
         } else {
           // Add component normally
           newSelectedComponents = [
-            ...rule.selectedComponents,
+            ...rule!.selectedComponents,
             {
               component_id: component.component_id,
               component_name: component.component_name,
@@ -185,8 +189,8 @@ export default function AccordionMenuOrder() {
       // Update the rule selection
       const newSelections = [...prevSelections];
       newSelections[ruleIndex] = {
-        ...rule,
-        selectedComponents: newSelectedComponents
+        ...rule!,
+        selectedComponents: newSelectedComponents,
       };
 
       return newSelections;
@@ -195,8 +199,8 @@ export default function AccordionMenuOrder() {
 
   // Check if all rules are valid (meet min selection requirements)
   const areAllRulesValid = () => {
-    return ruleSelections.every(rule => 
-      rule.selectedComponents.length >= rule.minSelection
+    return ruleSelections.every(
+      (rule) => rule.selectedComponents.length >= rule.minSelection
     );
   };
 
@@ -226,7 +230,9 @@ export default function AccordionMenuOrder() {
                 </div>
                 <div className="flex gap-4">
                   <div className="text-xl font-bold">{item.name}</div>
-                  <div className="text-xl">${(item.price / 100).toFixed(2)}</div>
+                  <div className="text-xl">
+                    ${(item.price / 100).toFixed(2)}
+                  </div>
                 </div>
               </div>
 
@@ -246,9 +252,11 @@ export default function AccordionMenuOrder() {
 
       <Accordion>
         {menu.categories.map((category: CategoryData, index) => (
-          <Accordion.Item eventKey={`${index + 1}`} key={category.name}>
+          <Accordion.Item eventKey={`${index + 1}`} key={category.category_id}>
             <Accordion.Header>
-              <div className="text-xl font-bold">{category.name}</div>
+              <div className="text-xl font-bold">
+                {category.name}
+              </div>
             </Accordion.Header>
             <Accordion.Body>
               <ListGroup variant="flush">
@@ -262,7 +270,9 @@ export default function AccordionMenuOrder() {
                       key={item.item_id}
                       className="d-flex justify-content-between align-items-center"
                     >
-                      <span>{item.name + " - $" + (item.price / 100).toFixed(2)}</span>
+                      <span>
+                        {item.name + " - $" + (item.price / 100).toFixed(2)}
+                      </span>
                       <div
                         className="icon"
                         onClick={() => openModifications(item)}
@@ -296,10 +306,9 @@ export default function AccordionMenuOrder() {
                   <div className="text-sm font-semibold text-gray-700 border-b border-gray-200 pb-1">
                     {ruleSelection.groupName}
                     <span className="text-xs text-gray-500 ml-2">
-                      {ruleSelection.maxSelection === 1 
-                        ? `(Choose 1)` 
-                        : `(${ruleSelection.selectedComponents.length}/${ruleSelection.maxSelection})`
-                      }
+                      {ruleSelection.maxSelection === 1
+                        ? `(Choose 1)`
+                        : `(${ruleSelection.selectedComponents.length}/${ruleSelection.maxSelection})`}
                     </span>
                   </div>
                   
@@ -313,13 +322,27 @@ export default function AccordionMenuOrder() {
                   {/* Components for this rule */}
                   <div className="space-y-1">
                     {(() => {
-                      const rule = selectedItem?.rules?.find(r => r.rule_id === ruleSelection.ruleId);
-                      console.log("Rendering components for rule:", ruleSelection.ruleId, "Found rule:", rule);
+                      const rule = selectedItem?.rules?.find(
+                        (r) => r.rule_id === ruleSelection.ruleId
+                      );
+                      console.log(
+                        "Rendering components for rule:",
+                        ruleSelection.ruleId,
+                        "Found rule:",
+                        rule
+                      );
                       console.log("Rule components:", rule?.components);
                       
                       if (!rule) {
-                        console.log("No rule found for ruleId:", ruleSelection.ruleId);
-                        return <div className="text-xs text-gray-500">No components available for this rule</div>;
+                        console.log(
+                          "No rule found for ruleId:",
+                          ruleSelection.ruleId
+                        );
+                        return (
+                          <div className="text-xs text-gray-500">
+                            No components available for this rule
+                          </div>
+                        );
                       }
                       
                       if (!rule.components || rule.components.length === 0) {
