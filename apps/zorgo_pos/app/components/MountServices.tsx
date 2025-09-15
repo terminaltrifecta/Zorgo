@@ -1,7 +1,7 @@
 // file for mounting listeners
 import { useEffect } from "react";
-import { OrderManager } from "@/app/utils/supabase/order_utils";
-import { MenuManager } from "../utils/supabase/menu";
+import { OrderManager } from "@/app/utils/supabase/order_manager";
+import { MenuManager } from "../utils/supabase/menu_manager";
 
 //invisible component that mounts listeners
 export default function MountServices() {

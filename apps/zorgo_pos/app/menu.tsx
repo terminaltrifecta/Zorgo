@@ -18,10 +18,6 @@ export default function Index() {
   const allItems = useGetMenu();
 
   return (
-
-
-
-
     <SafeAreaView style={styles.body}>
 
       {/* Using a custom navbar instead of the navbar component because of the search bar */}
