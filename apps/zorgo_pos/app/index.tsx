@@ -21,16 +21,10 @@ export default function Index() {
     <SafeAreaView style={styles.body}>
       <Navbar onOrders={true} />
       <View style={styles.main}>
-        <View style={{ padding: 30 }}>
-
-          <View style={styles.header}>
-            <View style={styles.bar}></View>
-            <Text style={styles.headerText}>Active Orders</Text>
+        <View style={{ padding: 30, flex:1}}>
 
 
-          </View>
-
-          <FlatList data={orders} renderItem={({ item, index }) => {
+          <FlatList style={{flex:1}} numColumns={2} data={orders} renderItem={({ item, index }) => {
             return (
               <OrderSummary {...item} />
             );
@@ -46,7 +40,7 @@ export default function Index() {
 const styles = StyleSheet.create({
   body: {
     flex: 1,
-    backgroundColor: "rgb(237,237,237)"
+    backgroundColor: "rgb(245,245,245)"
   },
   main: {
     flex: 1,
