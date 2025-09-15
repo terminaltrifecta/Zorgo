@@ -20,45 +20,70 @@ const OrderSummary = (props: Order) => {
     const tax = subTotal * 0.06;
     const total = subTotal + tax;
 
-    const [hidden, setHidden] = useState(false);
+    /* this is just some dummy data
+    but it should be unique to each item in the order. 
+    for the sake of just getting the ui done im giving every item the same specifications and comments*/
+
+    const itemSpecs = [
+        {title:"Tortilla", content:"Corn"},
+        {title:"Toppings", content:"Pico De Gallo, Lettuce, Corn"},
+        {title:"Comments", content: "Please give me sauce on the side"}
+    ]
+
+
+
 
     return (
         <View style={styles.container}>
-            <TouchableOpacity style={styles.toggleView} onPress={() => { setHidden(!hidden) }}>
-                <Text style={styles.name}>{props.customer.first_name + " " + props.customer.last_name}</Text>
-                <Text style={styles.time}>{dateString}</Text>
-            </TouchableOpacity>
+            
+            <View style={styles.orderHeader}>
+                
+                {/* left side of header */}
+                <View>
+                    <Text style={styles.name}>{props.customer.first_name + " " + props.customer.last_name}</Text>
+                    <Text style={styles.dueWarning}>Due in 5 minutes</Text>
+                </View>
 
-            {hidden == false ?
-                <View style={styles.content}>
-                    <View style={[styles.horBar, { marginTop: 0 }]}></View>
-                    <FlatList
+                {/* right side of header */}
+                <View style={{alignItems:"center"}}>
+                    <Image style={styles.orderTypeImage} source={require("../../assets/images/doordash-full.png")}></Image>
+                    <Text style={styles.orderTypeLabel}>Delivery</Text>
+                </View>
+                
+            </View>
 
-                        data={props.items}
-                        renderItem={({ item, index }) => {
-                            return (
-                                <View key={index} style={{ marginBottom: 20 }}>
-                                    <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
-                                        <Text style={styles.itemName}>{item.name}</Text>
-                                        <Text style={styles.itemName}>{"$" + ((Number(item.price)) / 100).toFixed(2)}</Text>
-                                    </View>
-                                    {/* {item.specs.map(spec => (
-                            <Text style={{opacity:.6}}>{spec}</Text>
-                            ))} */}
-                                </View>
+            
+            <View style={styles.content}>
+                {props.items.map(item => (
 
-                            )
-                        }}
-                    />
+    
+                    <View style={{ marginBottom: 20, flexDirection:"row"}}>
+                        
+                        <Text style={styles.itemCount}>2</Text>
 
+                        <View style={{flex:1}}>
+                            <Text style={styles.itemName}>{item.name}</Text>
+                            {/* The specifications under each order */}
+                            <View style={{marginLeft:10, flex:1}}>
+                                {itemSpecs.map(spec => (
+                                    <Text style={styles.itemSpec}><Text style={{fontWeight:400}}>{spec.title + "  "}</Text>{spec.content}</Text>
+                                ))}
+                                
+                            </View>
 
-                    <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
-                        <Text style={styles.itemName}>Total (+tax)</Text>
-                        <Text style={styles.itemName}>{"$" + ((Number(total)) / 100).toFixed(2)}</Text>
+                        </View>
+                            
+                        
                     </View>
 
-                </View>
-                : <></>}
+                        
+        
+                ))}
+
+
+            </View>
+            <Text style={styles.orderTotal}>{"$" + ((Number(total)) / 100).toFixed(2)}</Text>
+            
 
         </View>
     )
@@ -67,36 +92,48 @@ const OrderSummary = (props: Order) => {
 const styles = StyleSheet.create({
     container: {
         backgroundColor: "rgb(255,255,255)",
-        width: "100%",
         borderColor: "rgba(0,0,0,0.2)",
         borderWidth: 0,
         padding: 0,
-        borderRadius: 15,
-        marginBottom: 20,
-        marginTop: 20,
-        overflow: "hidden"
+        borderRadius: 30,
+        margin: 20,
+
+        overflow: "hidden",
+        flex:1,
+        elevation:10,
     },
 
     content: {
-
         padding: 20,
-        paddingTop: 0,
-        borderRadius: 8,
+        flex:1,
     },
 
-    toggleView: {
+    orderHeader: {
         flexDirection: "row",
         justifyContent: "space-between",
         alignItems: "center",
-        backgroundColor: "rgba(153,67,233,0.0)",
+        backgroundColor: ZORGO_PURPLE,
         padding: 20,
         borderRadius: 0,
+    },
+
+    orderTypeImage:{
+        width:35,
+        height:35,
+    },
+
+    orderTypeLabel:{
+        color:"white",
+        fontSize:16
     },
 
     name: {
         fontSize: 22,
         fontWeight: 600,
-        color: "rgb(50,50,50)",
+        color: "white",
+    },
+    dueWarning:{
+        color:"white"
     },
     time: {
         fontWeight: 600,
@@ -104,18 +141,32 @@ const styles = StyleSheet.create({
         color: "rgb(50,50,50)"
     },
 
+    itemCount:{
+        fontSize:20,
+        fontWeight:700,
+        marginRight:10,
+        color: "rgb(50,50,50)"
+    },
+
     itemName: {
         fontSize: 20,
         fontWeight: 600,
-        color: "rgb(75,75,75)"
+        color: "rgb(50,50,50)",
+        marginBottom:10
     },
 
-    horBar: {
-        width: "100%",
-        marginBottom: 20,
-        marginTop: 0,
-        height: 2,
-        backgroundColor: "rgba(0,0,0,0.1)"
+    itemSpec:{
+        fontSize:15,
+        fontWeight:300,
+        color:"rgb(50,50,50)"
+    },
+
+    orderTotal:{
+        fontSize:30,
+        textAlign:"right",
+        margin:20,
+        fontWeight:700,
+        color:"rgb(50,50,50)",
     }
 
 
