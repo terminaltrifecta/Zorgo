@@ -1,6 +1,6 @@
 import { supabase } from "@/app/lib/supabase";
-import { MenuItem } from "@/app/config/interfaces";
-import MenuStore, { setLastUpdatedAt, setMenu } from "@/app/store/slices/menu";
+import { MenuItem, Category } from "@/app/config/interfaces";
+import MenuStore, { setLastUpdatedAt, setMenu, setCategoryData } from "@/app/store/slices/menu";
 import { RealtimeChannel } from "@supabase/supabase-js";
 
 
@@ -65,15 +65,24 @@ export class MenuManager {
 
     // 
     private async refreshLocalMenu(): Promise<void> {
-        const { data, error } = await supabase
+        const { data: menuItemData, error: menuItemError } = await supabase
             .from('items')
             .select('*, base_items(category_id, franchise_id)')
             .eq('base_items.franchise_id', this.franchise_id)
-        if (error) {
-            console.log(error, "error refreshing menu data");
+        const { data: categoryData, error: categoryError } = await supabase
+            .from('categories')
+            .select('*')
+            .eq('franchise_id', this.franchise_id)
+        if (menuItemError) {
+            console.log(menuItemError, "error refreshing menu data");
             throw new Error("error refreshing menu data");
         }
-        setMenu(data as MenuItem[]);
+        if (categoryError) {
+            console.log(categoryError, "error refreshing category data");
+            throw new Error("error refreshing category data");
+        }
+        setMenu(menuItemData as MenuItem[]);
+        setCategoryData(categoryData as Category[]);
         setLastUpdatedAt(new Date());
     }
 
