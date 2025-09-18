@@ -74,37 +74,6 @@ const styles = StyleSheet.create({
     color: "rgb(50,50,50)",
   },
 
-<<<<<<< HEAD
-    itemContainer:{
-      borderColor:"rgba(0,0,0,0.1)",
-      borderWidth:0,
-      padding:0,
-      borderRadius:20,
-      marginRight:20,
-      backgroundColor:"rgb(255,255,255)",
-      overflow:"hidden",
-      marginBottom:10,
-      elevation:10,
-  
-    },
-    itemImage:{
-      width:160,
-      height:160,
-    },
-    itemName:{
-      padding:10,
-      fontWeight:600,
-      paddingBottom:0,
-      color:"rgb(50,50,50)",
-      width:160,
-    },
-    itemPrice:{
-      padding:10,
-      paddingTop:0,
-      fontWeight:700,
-      color:"rgb(153,67,233)"
-    }
-=======
   itemContainer: {
     borderColor: "rgba(0,0,0,0.1)",
     borderWidth: 0,
@@ -134,7 +103,6 @@ const styles = StyleSheet.create({
     fontWeight: 700,
     color: "rgb(153,67,233)"
   }
->>>>>>> 7659afecebeee7dd8ab1c1dc449b46773f6b33b5
 });
 
 export default CategoryRow
