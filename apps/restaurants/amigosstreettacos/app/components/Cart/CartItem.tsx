@@ -1,14 +1,14 @@
 import { useAppDispatch } from "@/lib/hooks";
 import {
   removeFromCart,
-  removeModification,
+  removeComponent,
   setInstructions,
   setQuantity,
 } from "@/slices/cartSlice";
 import React from "react";
 import NumberInput from "../numberInput/numberInput";
 import { Xmark } from "iconoir-react";
-import { ModificationData } from "@/app/interfaces";
+import { ComponentSelection } from "@/app/interfaces";
 
 // The CartItem functional component takes CartItemProps as props
 export default function CartItem({
@@ -16,7 +16,7 @@ export default function CartItem({
   item_index,
   price,
   quantity,
-  modifications,
+  components,
   comments,
 }: any) {
   const dispatch = useAppDispatch();
@@ -29,7 +29,7 @@ export default function CartItem({
           {/* Display the name of the item as the card title */}
           <div className="cardTitle fw-light">
             {" "}
-            ${(price * quantity).toFixed(2)}
+            ${((price * quantity) / 100).toFixed(2)}
           </div>
         </div>
         <div className="d-flex">
@@ -70,14 +70,14 @@ export default function CartItem({
       </div>
 
       <div className="">
-        {modifications.map((modification: ModificationData, i: number) => (
+        {components.map((component: ComponentSelection, i: number) => (
           <div key={i} className="flex space-x-2">
             <div className="text-gray-500">
-              {modification.modification}
+              {component.component_name}
             </div>
             <div className="flex h-full align-middle cursor-pointer" 
               onClick={() => {
-                dispatch(removeModification({itemIndex: item_index, modificationIndex: i}))
+                dispatch(removeComponent({itemIndex: item_index, componentIndex: i}))
               }}  
             >
               <Xmark
@@ -91,21 +91,11 @@ export default function CartItem({
         ))}
       </div>
 
-      <input
-        placeholder={"Custom Instructions"}
-        value={comments}
-        className="px-2 py-1 rounded-lg border-2 border-[#e2d3c0] focus:border-amigosred focus:outline-none transition-all"
-        type="text"
-        onChange={(event: any) => {
-          dispatch(
-            setInstructions({
-              item_name: item_name,
-              oldComments: comments,
-              comments: event.target.value,
-            })
-          );
-        }}
-      />
+      {comments && (
+        <div className="text-sm text-gray-500">
+          <strong>Instructions:</strong> {comments}
+        </div>
+      )}
     </div>
   );
 }

@@ -14,9 +14,9 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { GestureHandlerRootView, FlatList } from "react-native-gesture-handler";
 import { useAppSelector, useAppDispatch } from "../redux/store";
 import { RootState } from "../redux/store";
-import { MenuItemData, CartItemData, ComponentSelection } from "../interfaces";
+import { BaseItem, MenuItem, OrderItem, OrderComponent } from "../interfaces";
 import {
-  startItemCustomization,
+  startBaseItemCustomization,
   clearItemCustomization,
   removeItemFromCart,
   setOrderName,
@@ -25,6 +25,7 @@ import {
   selectCartTotalItems,
 } from "../redux/slices/salesSlice";
 import {
+  fetchBaseItems,
   fetchMenuItems,
   fetchCategories,
   fetchComponents,
@@ -40,8 +41,8 @@ const CategorySection = ({
   onItemPress,
 }: {
   category: string;
-  items: MenuItemData[];
-  onItemPress: (item: MenuItemData) => void;
+  items: BaseItem[];
+  onItemPress: (item: BaseItem) => void;
 }) => {
   const MAX_SINGLE_ROW = 6;
 
@@ -53,7 +54,7 @@ const CategorySection = ({
       {items.length > MAX_SINGLE_ROW ? (
         <FlatList
           data={(() => {
-            const pairs: { top: MenuItemData; bottom?: MenuItemData }[] = [];
+            const pairs: { top: BaseItem; bottom?: BaseItem }[] = [];
             for (let i = 0; i < items.length; i += 2) {
               pairs.push({ top: items[i], bottom: items[i + 1] });
             }
@@ -100,7 +101,7 @@ const MenuScreen = () => {
   const dispatch = useAppDispatch();
   const router = useRouter();
   const state = useAppSelector((state: RootState) => state);
-  const { Categories, MenuItems, status: restaurantStatus } = state.restaurant;
+  const { Categories, BaseItems, status: restaurantStatus } = state.restaurant;
   const { workingOrder, itemCustomization } = state.sales;
   const selectedLocation = state.restaurant.SelectedLocation;
   const cartItems = workingOrder.items;
@@ -115,7 +116,7 @@ const MenuScreen = () => {
   // Fetch initial data if not already loaded
   useEffect(() => {
     if (franchiseId && restaurantStatus !== "succeeded") {
-      dispatch(fetchMenuItems(franchiseId));
+      dispatch(fetchBaseItems(franchiseId));
       dispatch(fetchCategories(franchiseId));
       dispatch(fetchComponents(franchiseId));
     }
@@ -123,8 +124,8 @@ const MenuScreen = () => {
 
   // Item customization handlers
   const openItemModal = useCallback(
-    (menuItem: MenuItemData) => {
-      dispatch(startItemCustomization({ menuItem, mode: "add" }));
+    (baseItem: BaseItem) => {
+      dispatch(startBaseItemCustomization({ baseItem, mode: "add" }));
     },
     [dispatch]
   );
@@ -145,7 +146,7 @@ const MenuScreen = () => {
       return;
     }
 
-    if (!workingOrder.customer?.phone_number?.trim()) {
+    if (!workingOrder.customer?.phone?.trim()) {
       Alert.alert("Error", "Please enter a phone number before checkout");
       return;
     }
@@ -173,7 +174,7 @@ const MenuScreen = () => {
         <TouchableOpacity
           onPress={() => {
             if (franchiseId) {
-              dispatch(fetchMenuItems(franchiseId));
+              dispatch(fetchBaseItems(franchiseId));
               dispatch(fetchCategories(franchiseId));
               dispatch(fetchComponents(franchiseId));
             }
@@ -182,6 +183,33 @@ const MenuScreen = () => {
         >
           <Text className="text-white font-semibold">Try Again</Text>
         </TouchableOpacity>
+      </SafeAreaView>
+    );
+  }
+
+  // Safety check - ensure data exists before rendering
+  console.log("🔍 SALES DEBUG: BaseItems:", BaseItems?.length || 0, "Categories:", Categories?.length || 0);
+  console.log("🔍 SALES DEBUG: RestaurantStatus:", restaurantStatus);
+  console.log("🔍 SALES DEBUG: BaseItems type:", typeof BaseItems, "Categories type:", typeof Categories);
+  console.log("🔍 SALES DEBUG: Full restaurant state:", JSON.stringify(state.restaurant, null, 2));
+  
+  if (!BaseItems || !Categories) {
+    console.log("🔍 SALES DEBUG: BaseItems or Categories is null/undefined");
+    console.log("🔍 SALES DEBUG: BaseItems:", BaseItems);
+    console.log("🔍 SALES DEBUG: Categories:", Categories);
+    return (
+      <SafeAreaView className="flex-1 items-center justify-center">
+        <Text className="text-xl text-purple-600">Loading menu data...</Text>
+      </SafeAreaView>
+    );
+  }
+
+  // More lenient check - allow empty arrays to pass through
+  if (!Array.isArray(BaseItems) || !Array.isArray(Categories)) {
+    console.log("🔍 SALES DEBUG: BaseItems or Categories is not an array");
+    return (
+      <SafeAreaView className="flex-1 items-center justify-center">
+        <Text className="text-xl text-purple-600">Loading menu data...</Text>
       </SafeAreaView>
     );
   }
@@ -201,10 +229,8 @@ const MenuScreen = () => {
           <View className="flex-1">
             <ScrollView className="flex-1" showsVerticalScrollIndicator={false}>
               {Categories.map((category) => {
-                const items = MenuItems.filter(
-                  (item) =>
-                    item.category_id === category.category_id &&
-                    item.base_item_id !== undefined
+                const items = BaseItems.filter(
+                  (item) => item.category_id === category.category_id
                 );
                 return (
                   <CategorySection
@@ -235,7 +261,7 @@ const MenuScreen = () => {
             <View className="bg-white border-2 border-purple-500 rounded-xl shadow-sm mx-4 mb-4">
               <TextInput
                 onChangeText={(text) => dispatch(setOrderPhone(text))}
-                value={workingOrder.customer?.phone_number || ""}
+                value={workingOrder.customer?.phone || ""}
                 placeholder="Phone Number"
                 placeholderTextColor="#a78bfa"
                 className="w-full p-3 text-base text-purple-700"
@@ -269,13 +295,11 @@ const MenuScreen = () => {
                 cartItems.map((item) => {
                   const componentsPrice = item.components.reduce(
                     (sum: number, component: any) =>
-                      sum + component.total_price,
+                      sum + (component.upcharge || 0) * (component.servings_per_item || 1),
                     0
                   );
-                  const unitPriceInCents = item.base_price + componentsPrice;
-                  const totalPriceInCents = unitPriceInCents * item.quantity;
-                  const unitPrice = unitPriceInCents / 100; // Convert to dollars
-                  const totalPrice = totalPriceInCents / 100; // Convert to dollars
+                  const unitPrice = item.base_price + componentsPrice; // Already in dollars
+                  const totalPrice = unitPrice * item.quantity;
 
                   return (
                     <TouchableOpacity
@@ -294,10 +318,10 @@ const MenuScreen = () => {
                             >
                               {item.components
                                 .map(
-                                  (component: ComponentSelection) =>
-                                    `${component.quantity}x ${component.component_name}${
-                                      component.total_price > 0
-                                        ? ` (+$${(component.total_price / 100).toFixed(2)})`
+                                  (component: any) =>
+                                    `${component.servings_per_item}x ${component.component_name || 'Add-on'}${
+                                      component.upcharge > 0
+                                        ? ` (+$${component.upcharge.toFixed(2)})`
                                         : ""
                                     }`
                                 )

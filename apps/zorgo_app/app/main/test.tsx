@@ -1,5 +1,5 @@
 import { Text, View, StyleSheet } from "react-native";
-import { Order } from "../interfaces";
+import { Order } from "@zorgo/shared";
 import { useSelector } from "react-redux";
 import { RootState } from "../redux/store";
 import { OrderReceipt } from "../utils/ReceiptGen";

@@ -15,14 +15,10 @@ export default function Home() {
   const dispatch = useAppDispatch();
 
   useEffect(() => {
-    if (
-      menu.categories.length === 0 ||
-      menu.menuItems.length === 0 ||
-      menu.modifications.length === 0
-    ) {
+
       initializeMenu(dispatch);
-    }
-  }, [dispatch, menu.categories.length, menu.menuItems.length, menu.modifications.length]);
+    
+  }, []);
 
   return (
     <>

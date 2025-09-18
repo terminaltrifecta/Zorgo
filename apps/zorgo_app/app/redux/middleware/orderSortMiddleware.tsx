@@ -3,7 +3,7 @@ import {
   setNewOrders,
   addNewOrder,
 } from "@/app/redux/slices/orderSlice";
-import { Order } from "@/app/interfaces";
+import { Order } from "@zorgo/shared";
 import { printImageThunk } from "@/app/redux/slices/printSlice";
 import { playOrderNotification } from "@/app/utils/AudioPlayer";
 

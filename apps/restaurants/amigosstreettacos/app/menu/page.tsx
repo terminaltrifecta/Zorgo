@@ -19,21 +19,10 @@ export default function MenuPage() {
     // Show the location popup on page load
     if (location === null) {
       setShowLocationPopup(true);
+      initializeMenu(dispatch);
     }
   }, [location]);
 
-  useEffect(() => {
-    if (
-      menu.menuItems.length === 0 &&
-      menu.categories.length === 0 &&
-      menu.modifications.length === 0
-    ) {
-      initializeMenu(dispatch);
-    }
-  }, [
-    dispatch,
-    menu
-  ]);
 
   return (
     <div className="d-grid">

@@ -12,7 +12,7 @@ import ViewShot from "react-native-view-shot";
 import { useAppSelector } from "../redux/store";
 import { DynamicReceiptGenerator } from "./receipt/DynamicReceiptGenerator";
 import { captureReceiptAsUri } from "../utils/ReceiptGen";
-import type { Order } from "../interfaces";
+import type { Order } from "@zorgo/shared";
 
 interface ReceiptPreviewProps {
   disabled?: boolean;
@@ -23,51 +23,52 @@ const getSampleOrder = (): Order => ({
   order_id: 123,
   customer: {
     customer_id: 1,
-    name: "John Doe",
-    phone_number: 5551234567,
+    first_name: "John",
+    last_name: "Doe",
+    phone: "5551234567",
     email: "john@example.com",
   },
   items: [
     {
-      ordered_item_id: 1,
-      name: "Carne Asada Tacos",
-      price: 12.99,
+      order_item_id: 1,
+      item_name: "Carne Asada Tacos",
+      base_price: 1299, // in cents
       quantity: 2,
       comments: "Extra spicy please",
-      item_id: 101,
-      category_id: 1,
-      modifications: [
-        { modification_id: 1, modification: "Extra Cheese", price: 150 }, // $1.50 in cents
-        { modification_id: 2, modification: "No Onions", price: 0 },
+      base_item_id: 101,
+      stagingOrderItemId: "sample1",
+      components: [
+        { component_id: 1, component_name: "Extra Cheese", quantity: 1, total_price: 150 },
+        { component_id: 2, component_name: "No Onions", quantity: 0, total_price: 0 },
       ],
     },
     {
-      ordered_item_id: 2,
-      name: "Guacamole & Chips",
-      price: 8.99,
+      order_item_id: 2,
+      item_name: "Guacamole & Chips",
+      base_price: 899, // in cents
       quantity: 1,
       comments: "",
-      item_id: 102,
-      category_id: 2,
-      modifications: [],
+      base_item_id: 102,
+      stagingOrderItemId: "sample2",
+      components: [],
     },
     {
-      ordered_item_id: 3,
-      name: "Horchata",
-      price: 3.5,
+      order_item_id: 3,
+      item_name: "Horchata",
+      base_price: 350, // in cents
       quantity: 2,
       comments: "",
-      item_id: 103,
-      category_id: 3,
-      modifications: [
-        { modification_id: 3, modification: "Extra Cinnamon", price: 50 }, // $0.50 in cents
+      base_item_id: 103,
+      stagingOrderItemId: "sample3",
+      components: [
+        { component_id: 3, component_name: "Extra Cinnamon", quantity: 1, total_price: 50 },
       ],
     },
   ],
-  time_placed: new Date().toISOString(),
-  time_requested: Date.now(),
-  order_status: 1,
+  requested_time: new Date().toISOString(),
   location_id: 1,
+  method_id: 1,
+  type_id: 1,
 });
 
 export const ReceiptPreview: React.FC<ReceiptPreviewProps> = ({

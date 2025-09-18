@@ -8,7 +8,14 @@ import { v4 as uuidv4 } from "uuid";
 import { addMinutes } from "date-fns";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { redis, supabase } from "./clients";
+<<<<<<< HEAD
 import { Customer, Order, OrderItem } from "./types";
+=======
+import { Component, Customer, Order, OrderItem } from "./types";
+import { resend } from "./clients";
+import { render } from "@react-email/render";
+import OrderConfirmationEmail from "./OrderConfirmationEmail";
+>>>>>>> amigos-to-transition
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);
 
@@ -79,13 +86,23 @@ export async function storeOrderInRedis(order: Order): Promise<string> {
       orderKeys: Object.keys(order),
       orderDataKeys: Object.keys(orderData),
       orderType: typeof order,
+<<<<<<< HEAD
       orderDataType: typeof orderData
+=======
+      orderDataType: typeof orderData,
+>>>>>>> amigos-to-transition
     });
 
     // Test JSON serialization before storing
     try {
       const testJson = JSON.stringify(orderData);
+<<<<<<< HEAD
       console.log(`[ORDER] JSON serialization test successful, length: ${testJson.length}`);
+=======
+      console.log(
+        `[ORDER] JSON serialization test successful, length: ${testJson.length}`
+      );
+>>>>>>> amigos-to-transition
     } catch (jsonError) {
       console.error(`[ORDER] JSON serialization failed:`, jsonError);
       throw new Error(`Order cannot be serialized to JSON: ${jsonError}`);
@@ -105,8 +122,12 @@ export async function storeOrderInRedis(order: Order): Promise<string> {
 
 export async function getOrderFromRedis(key: string): Promise<Order | null> {
   try {
+<<<<<<< HEAD
     // Handle both short keys and full Redis keys
     const redisKey = key.startsWith('payment_order:') ? key : `payment_order:${key}`;
+=======
+    const redisKey = `payment_order:${key}`;
+>>>>>>> amigos-to-transition
     const orderData = await redis.get(redisKey);
 
     if (!orderData) {
@@ -119,7 +140,11 @@ export async function getOrderFromRedis(key: string): Promise<Order | null> {
       key: redisKey,
       dataType: typeof orderData,
       dataLength: orderData ? String(orderData).length : 0,
+<<<<<<< HEAD
       dataPreview: orderData ? String(orderData).substring(0, 100) : 'null'
+=======
+      dataPreview: orderData ? String(orderData).substring(0, 100) : "null",
+>>>>>>> amigos-to-transition
     });
 
     // Upstash Redis returns the object directly, no need to JSON.parse
@@ -139,7 +164,11 @@ export const createCustomer = async (customer: Customer): Promise<number> => {
     first_name: customer.first_name,
     last_name: customer.last_name,
     email: customer.email,
+<<<<<<< HEAD
     phone_number: parseInt(customer.phone, 10)
+=======
+    phone_number: parseInt(customer.phone, 10),
+>>>>>>> amigos-to-transition
   };
 
   const { data: customerResult, error: customerError } = await supabase
@@ -150,13 +179,18 @@ export const createCustomer = async (customer: Customer): Promise<number> => {
 
   if (customerError) throw customerError;
   return customerResult.customer_id;
+<<<<<<< HEAD
 }
+=======
+};
+>>>>>>> amigos-to-transition
 
 export async function processOrderToDatabase(
   order: Order,
   supabase: any
 ): Promise<number> {
   try {
+<<<<<<< HEAD
     // Handle missing customer by creating a default one
     let customerId: number;
 
@@ -206,10 +240,59 @@ export async function processOrderToDatabase(
     const { data: orderResult, error: orderError } = await supabase
       .from("orders")
       .insert(orderData)
+=======
+    // 1. Create or find customer
+    let customerId = order.customer.customer_id;
+
+    if (!customerId) {
+      // Try to find existing customer by phone
+      const { data: existingCustomer } = await supabase
+        .from("customers")
+        .select("customer_id")
+        .eq("phone_number", order.customer.phone)
+        .single();
+
+      if (existingCustomer) {
+        customerId = existingCustomer.customer_id;
+      } else {
+        // Create new customer
+        const { data: newCustomer, error: customerError } = await supabase
+          .from("customers")
+          .insert([
+            {
+              first_name: order.customer.first_name,
+              last_name: order.customer.last_name,
+              phone_number: order.customer.phone,
+              email: order.customer.email,
+            },
+          ])
+          .select("customer_id")
+          .single();
+
+        if (customerError) throw customerError;
+        customerId = newCustomer.customer_id;
+      }
+    }
+
+    // 2. Create main order
+    const { data: orderData, error: orderError } = await supabase
+      .from("orders")
+      .insert([
+        {
+          customer_id: customerId,
+          location_id: order.location_id,
+          order_type_id: order.type_id,
+          order_method: order.method_id,
+          time_placed: new Date().toISOString(),
+          order_status: 1, // pending/confirmed
+        },
+      ])
+>>>>>>> amigos-to-transition
       .select("order_id")
       .single();
 
     if (orderError) throw orderError;
+<<<<<<< HEAD
     const orderId = orderResult.order_id;
 
     // Build a set of all item_ids we will create order_items for (including selections/attached)
@@ -239,19 +322,31 @@ export async function processOrderToDatabase(
     // 3. Process each order item
     for (const orderItem of order.items) {
       await processOrderItem(supabase, orderId, orderItem, null, itemPriceMap);
+=======
+    const orderId = orderData.order_id;
+
+    // 3. Process each order item
+    for (const orderItem of order.items) {
+      await processOrderItem(supabase, orderId, orderItem);
+>>>>>>> amigos-to-transition
     }
 
     console.log(`[ORDER] Successfully processed order ${orderId} to database`);
     return orderId;
   } catch (error) {
     console.error("[ORDER] Failed to process order to database:", error);
+<<<<<<< HEAD
     throw new Error(`Database processing failed: ${(error as any).message}`);
+=======
+    throw new Error(`Database processing failed: ${error}`);
+>>>>>>> amigos-to-transition
   }
 }
 
 async function processOrderItem(
   supabase: any,
   orderId: number,
+<<<<<<< HEAD
   orderItem: OrderItem,
   parentOrderItemId: number | null,
   itemPriceMap: Map<number, number>
@@ -261,6 +356,11 @@ async function processOrderItem(
   const priceAtOrder = (baseItemPrice || 0) * (orderItem.quantity || 0);
 
   // Insert order item (only valid columns; include order_id)
+=======
+  orderItem: OrderItem
+): Promise<number> {
+  // Insert order item
+>>>>>>> amigos-to-transition
   const { data: orderItemData, error: orderItemError } = await supabase
     .from("order_items")
     .insert([
@@ -268,8 +368,12 @@ async function processOrderItem(
         order_id: orderId,
         item_id: orderItem.item_id,
         quantity: orderItem.quantity,
+<<<<<<< HEAD
         price_at_order: priceAtOrder,
         comments: orderItem.notes,
+=======
+        price_at_order: orderItem.price,
+>>>>>>> amigos-to-transition
       },
     ])
     .select("order_item_id")
@@ -278,6 +382,7 @@ async function processOrderItem(
   if (orderItemError) throw orderItemError;
   const orderItemId = orderItemData.order_item_id;
 
+<<<<<<< HEAD
   // Process rule selections
   for (const ruleSelection of (orderItem.selections ?? [])) {
     for (const selection of (ruleSelection.selections ?? [])) {
@@ -338,10 +443,72 @@ async function processOrderItem(
       await processOrderItem(supabase, orderId, attachedItem, orderItemId, itemPriceMap);
     }
   }
+=======
+  const orderItemComponents = orderItem.components.map((component) => ({
+    order_item_id: orderItemId,
+    component_id: component.component_id,
+    quantisy_servings: component.servings_per_item * orderItem.quantity,
+    is_base: component.is_base,
+  }));
+
+  const orderItemRuleComponents =
+    orderItem.selections &&
+    orderItem.selections.flatMap(async (selectionGroup) => {
+      selectionGroup.selections.flatMap(async (selection) => {
+        // each individual selection
+        if (selection.type === "component") {
+          // should already be accounted for in the compoennts array of the order item
+        } else {
+          // its an item, get all components for that items selection.id
+          const { data, error } = await supabase
+            .from("item_components")
+            .select(
+              `
+                servings_per_item,
+                component_id,
+                components (
+                  id,
+                  name,
+                  component_type_id,
+                  serving_weight,
+                  in_container
+                )
+              `
+            )
+            .eq("item_id", selection.id);
+
+          const filteredComponents = data.map((component: Component) => ({
+            order_item_id: orderItemId,
+            component_id: component.component_id,
+            quantity_servings: component.servings_per_item * orderItem.quantity,
+            is_base: true,
+          }));
+
+          return filteredComponents;
+        }
+      });
+    });
+
+  const allComponents = orderItemRuleComponents
+    ? [...orderItemComponents, ...orderItemRuleComponents]
+    : orderItemComponents;
+
+  await supabase.from("order_item_components").insert(allComponents);
+
+  // For now, the database listening system should isten to combos / rules without having to solely rely on the order items table.
+
+  // // Process attached items (combos)
+  // if (orderItem.attached_items) {
+  //   for (const attachedItem of orderItem.attached_items) {
+  //     await processOrderItem(supabase, orderId, attachedItem);
+  //   }
+  // }
+>>>>>>> amigos-to-transition
 
   return orderItemId;
 }
 
+<<<<<<< HEAD
 // === DATABASE FETCHING FOR EMAIL ===
 
 export async function getRestaurantInfo(
@@ -610,6 +777,83 @@ export async function sendOrderConfirmation(
 
     const { data, error } = await resend.emails.send({
       from: process.env.FROM_EMAIL || "orders@zorgo.app",
+=======
+// === EMAIL OPERATIONS ===
+
+export async function sendOrderConfirmation(order: Order): Promise<void> {
+  try {
+    // 1. Get order details
+    if (!order.customer || !order.customer.email) {
+      console.log("[EMAIL] No customer or email provided, skipping email");
+      return;
+    }
+
+    // Get location info (single DB query)
+    const { data: locationData } = await supabase
+      .from("locations")
+      .select("name, address, franchises(name)")
+      .eq("location_id", order.location_id)
+      .single();
+
+    const restaurant = {
+      name: (locationData?.franchises as any)?.name || "Restaurant",
+      locationName: locationData?.name || `Location ${order.location_id}`,
+      address: locationData?.address,
+    };
+
+    // Calculate totals directly from order data
+    const subtotal = order.items.reduce((sum, item) => {
+      const itemTotal = item.price * item.quantity;
+      const selectionsTotal =
+        item.selections?.reduce((ruleSum, ruleSelection) => {
+          return (
+            ruleSum +
+            ruleSelection.selections.reduce((selSum, selection) => {
+              return selSum + selection.upcharge * selection.quantity;
+            }, 0)
+          );
+        }, 0) || 0;
+      return sum + itemTotal + selectionsTotal;
+    }, 0);
+
+    const tax = Math.floor(subtotal * 0.06); // michigan state tax
+    const total = subtotal + tax;
+
+    // 2. Prepare data for React template
+    const templateProps = {
+      order,
+      restaurant,
+      subtotal,
+      tax,
+      total,
+      orderNumber: Date.now().toString(), // Generate order number from timestamp
+    };
+
+    // Fetch item display names using base item context (single round trip group)
+    const uniqueItemIds = Array.from(
+      new Set(order.items.map((it) => it.item_id))
+    );
+    let itemNamesObj: Record<number, string> = {};
+    try {
+      itemNamesObj = await getItemDisplayNames(uniqueItemIds);
+    } catch (e) {
+      console.warn(
+        "[EMAIL] Failed to compute item display names, falling back to IDs",
+        e
+      );
+    }
+
+    // 3. Send email content
+    const emailHtml = await render(
+      OrderConfirmationEmail({
+        ...templateProps,
+        itemNames: itemNamesObj,
+      })
+    );
+
+    const { data, error } = await resend.emails.send({
+      from: "confirmation@zorgotech.com",
+>>>>>>> amigos-to-transition
       to: order.customer.email,
       subject: `Order Confirmation - ${restaurant.name}`,
       html: emailHtml,
@@ -633,7 +877,11 @@ export async function sendOrderConfirmation(
 // === ORDER TOTAL CALCULATION ===
 
 export async function calculateOrderTotal(order: Order): Promise<number> {
+<<<<<<< HEAD
 
+=======
+  
+>>>>>>> amigos-to-transition
   // create a map of item_id to price
   const itemPriceMap = await getItemPrices(
     order.items.map((item) => item.item_id)
@@ -687,6 +935,96 @@ export async function getItemPrices(
   return itemPriceMap;
 }
 
+<<<<<<< HEAD
+=======
+export async function getItemNames(
+  itemIds: number[]
+): Promise<Map<number, string>> {
+  const { data, error } = await supabase
+    .from("items")
+    .select("item_id, name")
+    .in("item_id", itemIds);
+
+  if (error) throw error;
+
+  const itemNameMap = new Map<number, string>();
+  data.forEach((item: any) => {
+    itemNameMap.set(item.item_id, item.name);
+  });
+  return itemNameMap;
+}
+
+/**
+ * Build display names for items with base item context.
+ * If a base item has multiple items, display as "<item.name> <base_items.name>".
+ * If a base item has a single item, display just base_items.name.
+ */
+export async function getItemDisplayNames(
+  itemIds: number[]
+): Promise<Record<number, string>> {
+  if (itemIds.length === 0) return {};
+
+  // 1) Fetch items with their base_item_id and item name
+  const { data: itemsData, error: itemsError } = await supabase
+    .from("items")
+    .select("item_id, base_item_id, name")
+    .in("item_id", itemIds);
+
+  if (itemsError) throw itemsError;
+
+  // 2) Collect all referenced base_item_id's
+  const baseIds = Array.from(
+    new Set((itemsData || []).map((row: any) => row.base_item_id))
+  );
+
+  // 3) Fetch counts per base_item_id to know if there are multiple items per base
+  const { data: baseItemsCounts, error: baseItemsError } = await supabase
+    .from("items")
+    .select("base_item_id, item_id")
+    .in("base_item_id", baseIds);
+
+  if (baseItemsError) throw baseItemsError;
+
+  const baseIdToCount = new Map<number, number>();
+  for (const row of baseItemsCounts || []) {
+    const baseId = row.base_item_id as number;
+    baseIdToCount.set(baseId, (baseIdToCount.get(baseId) || 0) + 1);
+  }
+
+  // 4) Fetch base item names
+  const { data: baseData, error: baseError } = await supabase
+    .from("base_items")
+    .select("base_item_id, name")
+    .in("base_item_id", baseIds);
+
+  if (baseError) throw baseError;
+
+  const baseIdToName = new Map<number, string>();
+  for (const row of baseData || []) {
+    baseIdToName.set(row.base_item_id as number, row.name as string);
+  }
+
+  // 5) Build display name per item
+  const result: Record<number, string> = {};
+  for (const row of itemsData || []) {
+    const itemId = row.item_id as number;
+    const baseId = row.base_item_id as number;
+    const itemName = row.name as string;
+    const baseName = baseIdToName.get(baseId) || "";
+    const countForBase = baseIdToCount.get(baseId) || 0;
+
+    // If more than one item under the same base, show "itemName baseName"
+    // Else show just baseName
+    const displayName =
+      countForBase > 1 ? `${itemName} ${baseName}` : baseName || itemName;
+
+    result[itemId] = displayName.trim();
+  }
+
+  return result;
+}
+
+>>>>>>> amigos-to-transition
 // === STRIPE/PAYMENT OPERATIONS ===
 
 export function calculateApplicationFee(
@@ -729,12 +1067,21 @@ export async function createPaymentIntent(
 
     switch (methodId) {
       case 1: // Kiosk
+<<<<<<< HEAD
       case 2: // POS
         paymentMethodTypes = ["card_present"];
         captureMethod = "automatic";
         break;
       case 3: // Online
         paymentMethodTypes = ["card"];
+=======
+      case 2: // Website
+        paymentMethodTypes = ["card"];
+        captureMethod = "automatic";
+        break;
+      case 3: // Pos
+        paymentMethodTypes = ["card_present"];
+>>>>>>> amigos-to-transition
         captureMethod = "automatic";
         break;
       default:

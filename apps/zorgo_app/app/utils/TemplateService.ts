@@ -86,7 +86,7 @@ class TemplateServiceClass {
     try {
       // Try staging schema first, fallback to public
       let { data, error } = await supabase
-        .schema("staging")
+        .schema("public")
         .from("receipt_templates")
         .select("*")
         .order("template_name");
@@ -127,7 +127,7 @@ class TemplateServiceClass {
     try {
       // Try staging schema first, fallback to public
       let { data, error } = await supabase
-        .schema("staging")
+        .schema("public")
         .from("receipt_components")
         .select("*")
         .order("component_type");
@@ -171,7 +171,7 @@ class TemplateServiceClass {
     try {
       // Try staging schema first, fallback to public
       let { data, error } = await supabase
-        .schema("staging")
+        .schema("public")
         .from("receipt_layout")
         .select("*")
         .order("display_order");

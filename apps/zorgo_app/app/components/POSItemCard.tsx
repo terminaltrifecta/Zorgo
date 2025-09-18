@@ -1,4 +1,4 @@
-import { MenuItemData } from "../interfaces";
+import { BaseItem } from "../interfaces";
 import { TouchableOpacity, View, Text } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 
@@ -6,14 +6,13 @@ const POSItemCard = ({
   item,
   onPress,
 }: {
-  item: MenuItemData;
+  item: BaseItem;
   onPress: () => void;
 }) => {
   const placeholderIconName = "fast-food-outline";
   
-  // Get the primary variant (first one) for display price
-  const primaryVariant = item.variants[0];
-  const displayPrice = primaryVariant?.price || 0;
+  // For BaseItem, we'll show "From $X.XX" or just the name without price since price varies by variant
+  // The parent component should handle price display logic based on variants
 
   return (
     <TouchableOpacity
@@ -34,9 +33,8 @@ const POSItemCard = ({
         >
           {item.name}
         </Text>
-        <Text className="text-purple-600 font-extrabold text-base mt-1 self-end">
-          ${displayPrice.toFixed(2)}
-        </Text>
+        {/* BaseItem doesn't have a single price - price varies by variant */}
+        {/* Parent component should handle price display based on variants */}
       </View>
     </TouchableOpacity>
   );

@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { View, TouchableOpacity, FlatList, Text, Alert } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { Order, OrderedItem } from "@/app/interfaces";
+import { Order, OrderItem } from "@zorgo/shared"; // Use new interfaces
 import { capitalizeWords, formatPhoneNumber } from "@/app/utils/utils";
 import { DateTime } from "luxon";
 import { setOrderStatus } from "@/app/redux/slices/orderSlice";
@@ -110,15 +110,16 @@ export function OrderCard({ order }: OrderCardProps) {
     DateTime.DATETIME_SHORT
   );
 
-  // Compute prices
+  // Compute prices using new OrderItem structure
   const subtotal = order.items.reduce((sum, item) => {
+    const basePrice = item.price / 100; // Convert cents to dollars
     const componentsPrice =
       item.components?.reduce(
         (compSum: number, comp: any) =>
-          compSum + (comp.total_price ?? comp.unit_price * comp.quantity) / 100,
+          compSum + (comp.upcharge || 0) / 100, // Convert cents to dollars
         0
       ) || 0;
-    return sum + (item.price + componentsPrice) * item.quantity;
+    return sum + (basePrice + componentsPrice) * item.quantity;
   }, 0);
   const tax = subtotal * 0.06; // 6% MI sales tax
   const total = subtotal + tax;
@@ -167,11 +168,14 @@ export function OrderCard({ order }: OrderCardProps) {
             />
             <Text className="text-white text-sm">{formattedDate}</Text>
           </View>
-          {order.customer.phone_number && (
+          {order.customer.phone && (
             <Text className="text-white text-sm">
-              {formatPhoneNumber(parseInt(order.customer.phone_number))}
+              {formatPhoneNumber(parseInt(order.customer.phone))}
             </Text>
           )}
+          <Text className="text-white text-sm">
+            Method: {order.method_id === 1 ? 'POS' : order.method_id === 2 ? 'Kiosk' : order.method_id === 3 ? 'Online' : 'Unknown'}
+          </Text>
         </View>
         <Ionicons
           name="chevron-down"
@@ -228,34 +232,32 @@ export function OrderCard({ order }: OrderCardProps) {
 
       {/* Items */}
       <View className="p-4 space-y-2">
-        {order.items.map((item: OrderedItem, idx: number) => (
-          <View key={item.ordered_item_id ?? idx} className="py-1">
+        {order.items.map((item: OrderItem, idx: number) => (
+          <View key={item.item_id ?? idx} className="py-1">
             <View className="flex-row items-center gap-2">
               <View className="bg-violet-100 px-2 py-0.5 rounded-full">
                 <Text className="text-xs font-medium">{item.quantity}x</Text>
               </View>
-              <Text className="font-medium flex-1">{item.name}</Text>
+              <Text className="font-medium flex-1">Item #{item.item_id}</Text>
               <Text className="text-sm text-gray-600">
                 $
                 {(
                   item.quantity *
-                  (item.price +
+                  (item.price / 100 +
                     (item.components?.reduce(
                       (compSum: number, comp: any) =>
-                        compSum +
-                        (comp.total_price ?? comp.unit_price * comp.quantity) /
-                          100,
+                        compSum + (comp.upcharge || 0) / 100,
                       0
                     ) || 0))
                 ).toFixed(2)}
               </Text>
             </View>
 
-            {/* Comments */}
-            {item.comments?.trim() && (
+            {/* Notes */}
+            {item.notes?.trim() && (
               <View className="ml-6 mt-1 pl-2 border-l border-gray-200">
                 <Text className="text-sm text-gray-500 italic">
-                  "{item.comments}"
+                  "{item.notes}"
                 </Text>
               </View>
             )}
@@ -267,9 +269,9 @@ export function OrderCard({ order }: OrderCardProps) {
                 className="ml-6 mt-1 pl-2 border-l border-gray-200"
               >
                 <Text className="text-sm text-purple-700">
-                  {comp.component_name}
-                  {comp.total_price > 0 &&
-                    `  $${(comp.total_price / 100).toFixed(2)}`}
+                  Component #{comp.component_id} x{comp.servings_per_item}
+                  {comp.upcharge && comp.upcharge > 0 &&
+                    `  +$${(comp.upcharge / 100).toFixed(2)}`}
                 </Text>
               </View>
             ))}

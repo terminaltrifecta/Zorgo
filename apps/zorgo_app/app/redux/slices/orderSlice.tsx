@@ -1,5 +1,5 @@
 import { createSlice, PayloadAction, createAsyncThunk } from "@reduxjs/toolkit";
-import { Order } from "../../interfaces";
+import { Order } from "@zorgo/shared"; // Reference new interfaces globally
 import { fetchOrderObjects, fetchSingleOrder } from "@/app/utils/asyncUtils";
 import { RealtimeChannel } from "@supabase/supabase-js";
 import { RootState } from "../store";
@@ -81,7 +81,7 @@ export const setOrderStatus = createAsyncThunk(
   ) => {
     try {
       const { data, error } = await supabase
-        .schema("staging")
+        .schema("public")
         .from("orders")
         .update({ order_status: status })
         .eq("order_id", orderId);
@@ -214,7 +214,7 @@ export const startSupabaseSubscriptionThunk = createAsyncThunk(
           "postgres_changes",
           {
             event: "INSERT",
-            schema: "staging",
+            schema: "public",
             table: "orders",
             filter: `location_id=eq.${selected_location}`,
           },
@@ -253,10 +253,10 @@ export const startSupabaseSubscriptionThunk = createAsyncThunk(
             
             // Let middleware handle reconnection - don't trigger it here
           } else if (status === "CLOSED") {
-            console.warn("Subscription closed - this may indicate Realtime is not enabled or RLS policy failure");
-            dispatch(setSubscriptionStatus("error"));
-            dispatch(setSubscriptionError("Subscription closed - check Realtime configuration and user permissions"));
-            // Don't auto-reconnect for CLOSED status as it indicates a configuration issue
+            console.log("Subscription closed normally");
+            dispatch(setSubscriptionStatus("idle"));
+            dispatch(clearSubscriptionError());
+            // CLOSED is normal when intentionally disconnecting, not an error
           }
         });
 

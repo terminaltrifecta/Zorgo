@@ -9,8 +9,9 @@ import { useAppSelector, useAppDispatch } from "@/lib/hooks";
 import { RootState } from "@/lib/store";
 import {
   MenuItemData,
-  ModificationData,
+  ComponentSelection,
   OrderedItemData,
+  RuleComponent,
 } from "@/app/interfaces";
 import { addToCart } from "@/slices/cartSlice";
 import { CheckCircle } from "react-bootstrap-icons";
@@ -37,13 +38,12 @@ export default function LastMinuteAddOnsModal({
   const dessertAndDrinksItems = (menu.menuItems as MenuItemData[]).filter(
     (item) => item.category_id === 9
   );
-  const modifications = menu.modifications as ModificationData[];
 
-  // State for modifications view (for a single selected item)
+  // State for components view (for a single selected item)
   const [selectedItem, setSelectedItem] = useState<MenuItemData | null>(null);
   const [price, setPrice] = useState(0);
-  const [selectedModifications, setSelectedModifications] = useState<
-    ModificationData[]
+  const [selectedComponents, setSelectedComponents] = useState<
+    ComponentSelection[]
   >([]);
   const [quantity, setQuantity] = useState(1);
   const [instructions, setInstructions] = useState("");
@@ -63,16 +63,16 @@ export default function LastMinuteAddOnsModal({
     };
   }, [open]);
 
-  // Opens the modifications view for a tapped item
-  const openModifications = (item: MenuItemData) => {
+  // Opens the components view for a tapped item
+  const openComponents = (item: MenuItemData) => {
     setSelectedItem(item);
     setPrice(item.price);
     setQuantity(1);
     setInstructions("");
-    setSelectedModifications([]);
+    setSelectedComponents([]);
   };
 
-  // Add the item (with any modifications) to the cart
+  // Add the item (with any components) to the cart
   const handleAddToCart = (item: MenuItemData) => {
     const orderedItem: OrderedItemData = {
       item_name: item.name,
@@ -80,11 +80,11 @@ export default function LastMinuteAddOnsModal({
       price: price,
       quantity: quantity,
       comments: instructions,
-      modifications: selectedModifications,
+      components: selectedComponents,
     };
 
     dispatch(addToCart(orderedItem));
-    // Reset modifications view
+    // Reset components view
     setSelectedItem(null);
 
     // Show confirmation popup
@@ -105,21 +105,30 @@ export default function LastMinuteAddOnsModal({
     }, 3000);
   };
 
-  // Toggle a modification selection and update the price accordingly
-  const handleModificationChange = (modification: ModificationData) => {
-    const alreadySelected = selectedModifications.some(
-      (mod) => mod.modification_id === modification.modification_id
+  // Toggle a component selection and update the price accordingly
+  const handleComponentChange = (component: RuleComponent) => {
+    const alreadySelected = selectedComponents.some(
+      (comp) => comp.component_id === component.component_id
     );
     if (alreadySelected) {
-      setPrice((prev) => prev - modification.price / 100);
-      setSelectedModifications(
-        selectedModifications.filter(
-          (mod) => mod.modification_id !== modification.modification_id
+      setPrice((prev) => prev - component.upcharge_price / 100);
+      setSelectedComponents(
+        selectedComponents.filter(
+          (comp) => comp.component_id !== component.component_id
         )
       );
     } else {
-      setPrice((prev) => prev + modification.price / 100);
-      setSelectedModifications([...selectedModifications, modification]);
+      setPrice((prev) => prev + component.upcharge_price / 100);
+      setSelectedComponents([
+        ...selectedComponents,
+        {
+          component_id: component.component_id,
+          component_name: component.component_name,
+          quantity: 1,
+          price: 0,
+          upcharge_price: component.upcharge_price,
+        },
+      ]);
     }
   };
 
@@ -148,14 +157,14 @@ export default function LastMinuteAddOnsModal({
                   <div
                     key={item.item_id}
                     className="p-4 rounded-xl bg-white cursor-pointer transition-all border-2 border-amigoslightgray hover:border-amigosred/30 mb-2 last:mb-0"
-                    onClick={() => openModifications(item)}
+                    onClick={() => openComponents(item)}
                   >
                     <div className="flex justify-between items-center">
                       <span className="font-medium text-amigosblack truncate">
                         {item.name}
                       </span>
                       <span className="text-amigosblack font-semibold">
-                        ${item.price.toFixed(2)}
+                        ${(item.price / 100).toFixed(2)}
                       </span>
                     </div>
                   </div>
@@ -175,7 +184,7 @@ export default function LastMinuteAddOnsModal({
             </div>
           </div>
       ) : (
-        // Modifications view for the selected item
+        // Components view for the selected item
         <div className="text-center flex flex-col items-center w-56 lg:w-96">
           <div className="my-4 space-y-2">
             <div>
@@ -183,37 +192,31 @@ export default function LastMinuteAddOnsModal({
                 {selectedItem.name}
               </div>
               <div className="text-sm text-gray-500">
-                {"$" + (price * quantity).toFixed(2)}
+                {"$" + ((price * quantity)).toFixed(2)}
               </div>
             </div>
-            {/* Modifications list */}
+            {/* Components list */}
             <div className="space-y-1">
-              {modifications
-                .filter(
-                  (modification) =>
-                    modification.category_id === selectedItem.category_id ||
-                    modification.item_id === selectedItem.item_id
-                )
-                .map((modification) => (
-                  <div
-                    key={modification.modification_id}
-                    className="flex space-x-2 cursor-pointer"
-                    onClick={() => handleModificationChange(modification)}
-                  >
-                    <input
-                      type="checkbox"
-                      checked={selectedModifications.some(
-                        (mod) =>
-                          mod.modification_id === modification.modification_id
-                      )}
-                      readOnly
-                    />
-                    <div className="text-gray-500">
-                      {modification.modification}
-                    </div>
-                    <div>${(modification.price / 100).toFixed(2)}</div>
+              {selectedItem.rules?.flatMap(rule => rule.components)?.map((component: RuleComponent) => (
+                <div
+                  key={component.component_id}
+                  className="flex space-x-2 cursor-pointer"
+                  onClick={() => handleComponentChange(component)}
+                >
+                  <input
+                    type="checkbox"
+                    checked={selectedComponents.some(
+                      (comp) =>
+                        comp.component_id === component.component_id
+                    )}
+                    readOnly
+                  />
+                  <div className="text-gray-500">
+                    {component.component_name}
                   </div>
-                ))}
+                  <div>${(component.upcharge_price / 100).toFixed(2)}</div>
+                </div>
+              ))}
             </div>
             {/* Quantity input */}
             <NumberInput

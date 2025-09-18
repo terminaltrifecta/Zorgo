@@ -17,7 +17,13 @@
       "Bash(git add:*)",
       "mcp__ide__getDiagnostics",
       "Bash(grep:*)",
-      "Bash(ls:*)"
+      "Bash(ls:*)",
+      "WebFetch(domain:github.com)",
+      "Bash(pnpm add:*)",
+      "WebFetch(domain:api.github.com)",
+      "Bash(wget:*)",
+      "Bash(pnpm typecheck:*)",
+      "Bash(cat:*)"
     ],
     "deny": []
   }

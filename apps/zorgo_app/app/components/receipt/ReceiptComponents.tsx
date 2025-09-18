@@ -1,7 +1,7 @@
 import React from "react";
 import { View, Text, Image } from "react-native";
 import { twMerge } from "tailwind-merge";
-import type { Order } from "../../interfaces";
+import type { Order } from "../../interfaces"; // Use local interfaces
 
 interface BaseComponentProps {
   props: Record<string, any>;
@@ -283,7 +283,7 @@ export const ItemListComponent: React.FC<BaseComponentProps> = ({
                         >
                           • {comp.component_name}{" "}
                           {comp.total_price &&
-                            `($${(comp.total_price / 100).toFixed(2)})`}
+                            `($${comp.total_price.toFixed(2)})`}
                         </Text>
                       ))}
                     </View>
@@ -333,7 +333,7 @@ export const TotalsTableComponent: React.FC<BaseComponentProps> = ({
       const basePrice = item.price * item.quantity;
       const componentTotal =
         (item.components || []).reduce(
-          (compSum: number, comp: any) => compSum + comp.total_price / 100,
+          (compSum: number, comp: any) => compSum + comp.total_price,
           0
         ) * item.quantity;
       return sum + basePrice + componentTotal;

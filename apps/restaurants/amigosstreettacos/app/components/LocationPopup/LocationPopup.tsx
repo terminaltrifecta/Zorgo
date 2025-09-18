@@ -1,7 +1,7 @@
 import React from "react";
 import { Modal } from "react-bootstrap";
 import { setLocation } from "@/slices/locationSlice";
-import { initializeHours } from "@/app/utils/menuUtils";
+ //import { initializeHours } from "@/app/utils/menuUtils";
 import { RootState } from "@/lib/store";
 import { LocationData } from "@/app/interfaces";
 import { useDispatch } from "react-redux";
@@ -20,7 +20,7 @@ const LocationPopup: React.FC<LocationPopupProps> = ({ show, onClose }) => {
 
   const handleLocationSelect = (location: number) => {
     dispatch(setLocation(location));
-    initializeHours(dispatch, locationState.locations, location);
+    //initializeHours(dispatch, locationState.locations, location);
     onClose();
   };
 
@@ -48,7 +48,7 @@ const LocationPopup: React.FC<LocationPopupProps> = ({ show, onClose }) => {
                     onClick={() => handleLocationSelect(location.location_id)}
                   >
                     <div className="align-items-center justify-content-center p-2 text-sm lg:text-lg">
-                      {location.location_name}
+                      {location.name}
                     </div>
                   </Button>
                 );
