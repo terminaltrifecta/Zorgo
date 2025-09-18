@@ -31,6 +31,7 @@ const CategoryRow = (props:CategoryRowProps) => {
       </View>
 
       <FlatList
+        style={{overflow:"visible",paddingLeft:20}}
         data={props.category.items}
         renderItem={({item, index}) => {return (
 
@@ -77,22 +78,22 @@ const styles = StyleSheet.create({
     itemContainer:{
       borderColor:"rgba(0,0,0,0.1)",
       borderWidth:0,
-      padding:5,
-      borderRadius:10,
+      padding:0,
+      borderRadius:20,
       marginRight:20,
       backgroundColor:"rgb(255,255,255)",
       overflow:"hidden",
       marginBottom:10,
+      elevation:10,
   
     },
     itemImage:{
       width:160,
       height:160,
-      borderRadius:8,
     },
     itemName:{
       padding:10,
-      fontWeight:700,
+      fontWeight:600,
       paddingBottom:0,
       color:"rgb(50,50,50)",
       width:160,

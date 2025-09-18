@@ -66,7 +66,7 @@ const OrderSummary = (props: Order) => {
                             {/* The specifications under each order */}
                             <View style={{marginLeft:10, flex:1}}>
                                 {itemSpecs.map(spec => (
-                                    <Text style={styles.itemSpec}><Text style={{fontWeight:400}}>{spec.title + "  "}</Text>{spec.content}</Text>
+                                    <Text style={styles.itemSpec}><Text style={{fontWeight:700}}>{spec.title + "  "}</Text>{spec.content}</Text>
                                 ))}
                                 
                             </View>

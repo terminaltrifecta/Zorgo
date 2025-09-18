@@ -87,7 +87,7 @@ export default function Index() {
 
         <View style={styles.main}>
           
-          <View style={{padding:30,paddingTop:0, paddingBottom:10, flex:1}}>
+          <View style={{padding:30,paddingTop:0, paddingBottom:0, flex:1}}>
 
             <FlatList 
 
