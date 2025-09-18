@@ -48,12 +48,12 @@ const CheckoutSummary = (props: CheckoutSummaryProps) => {
 const styles = StyleSheet.create({
     container:{
         padding:30,
-        backgroundColor:"rgba(0,0,0,.05)",
-        borderWidth:0,
-        borderColor:"rgba(0,0,0,0.1)",
-        borderRadius:10,
         marginLeft:30,
         marginRight:30,
+        borderWidth:0,
+        borderColor:"rgba(0,0,0,0.1)",
+        borderTopWidth:2,
+        borderRadius:10,
         alignItems:"center",
         marginBottom:10,
         flexDirection:"row",
@@ -79,7 +79,7 @@ const styles = StyleSheet.create({
     },
 
     leftText:{
-        fontSize:18,
+        fontSize:15,
         fontWeight:600,
         color:"rgb(50,50,50)"
     },
@@ -94,16 +94,17 @@ const styles = StyleSheet.create({
     },
 
     cartButton:{
-        backgroundColor:ZORGO_PURPLE,
+        backgroundColor:"rgb(50,50,50)",
         padding:10,
         paddingLeft:15,
         paddingRight:15,
         borderRadius:10,
+        elevation:10,
         
     },
     cartText:{
         fontSize:18,
-        color:"rgb(255,255,255)",
+        color:"white",
         fontWeight:700,
     }
 

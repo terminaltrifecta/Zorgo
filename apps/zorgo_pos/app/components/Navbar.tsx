@@ -57,7 +57,7 @@ const Navbar = (props:NavbarProps) => {
 
 const styles = StyleSheet.create({
     container:{
-        backgroundColor:"rgb(237,237,237)",
+        backgroundColor:"rgb(245,245,245)",
         padding:10,
         paddingLeft:30,
         paddingRight:30,
