@@ -38,10 +38,16 @@ const Navbar = (props:NavbarProps) => {
                         <View style={[styles.navButton,{backgroundColor:ZORGO_PURPLE}]}>
                             <Image style={styles.navImage} source={require("../../assets/images/plus-icon.png")}/>
                         </View>
-                    </Link>:<></>
-                
+                    </Link>
 
-                
+                    <Link href={"/payment" as Href} style={{marginRight:10}}>
+                        <View style={[styles.navButton,{backgroundColor:"#10b981"}]}>
+                            <Text style={{color:"white", fontSize:16, fontWeight:"600"}}>💳</Text>
+                        </View>
+                    </Link>:<></>
+
+
+
                     <Link href={"/settings"}>
                         <View style={styles.navButton}>
                             <Image style={styles.navImage} source={require("../../assets/images/settings-icon.png")}/>

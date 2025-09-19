@@ -23,7 +23,8 @@
       "WebFetch(domain:api.github.com)",
       "Bash(wget:*)",
       "Bash(pnpm typecheck:*)",
-      "Bash(cat:*)"
+      "Bash(cat:*)",
+      "Bash(npx tsc:*)"
     ],
     "deny": []
   }

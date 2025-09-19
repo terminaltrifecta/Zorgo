@@ -12,6 +12,8 @@ import printReceiptRoute from "./routes/print-receipt";
 import sendReceiptRoute from "./routes/send-receipt";
 import testServiceRoute from "./routes/test-service";
 import webhookRoute from "./routes/webhook";
+import refundRoute from "./routes/refund";
+import processCashPaymentRoute from "./routes/process-cash-payment";
 
 const app = express();
 const PORT = parseInt(process.env.PORT || "3000", 10);
@@ -41,10 +43,10 @@ app.get("/", (req, res) => {
       "/create-payment-intent",
       "/print-receipt",
       "/send-receipt",
-      "/simulate-payment-success",
+      "/process-cash-payment",
+      "/refund",
       "/test-service",
       "/webhook",
-      "/webhook-staging",
     ],
   });
 });
@@ -56,6 +58,8 @@ app.use("/print-receipt", printReceiptRoute);
 app.use("/send-receipt", sendReceiptRoute);
 app.use("/test-service", testServiceRoute);
 app.use("/webhook", webhookRoute);
+app.use("/process-cash-payment", processCashPaymentRoute);
+app.use("/refund", refundRoute);
 
 // Handle 404 - use proper Express syntax without problematic wildcard
 app.use((req, res) => {
@@ -70,6 +74,8 @@ app.use((req, res) => {
       "/create-payment-intent",
       "/print-receipt",
       "/send-receipt",
+      "/process-cash-payment",
+      "/refund",
       "/test-service",
       "/webhook",
     ],
