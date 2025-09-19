@@ -1,87 +1,50 @@
-# Zorgo Mobile Application
+# Welcome to your Expo app 👋
 
-This directory contains the source code for the Zorgo mobile application, built with React Native and Expo.
+This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
 
-## Overview
+## Get started
 
-The Zorgo app allows users to browse restaurants, view menus, place orders, and track deliveries. It interacts with the Zorgo backend services for data and functionality.
+1. Install dependencies
 
-## Development Setup
+   ```bash
+   npm install
+   ```
 
-To set up the development environment for the Zorgo mobile app, follow these steps:
+2. Start the app
 
-1.  **Prerequisites:**
-    *   Node.js (LTS version recommended)
-    *   npm or Yarn
-    *   Expo CLI: `npm install -g expo-cli`
-    *   Git
+   ```bash
+   npx expo start
+   ```
 
-2.  **Clone the repository (if not already done):**
-    ```bash
-    git clone <repository_url>
-    cd <repository_url>/apps/zorgo_app
-    ```
+In the output, you'll find options to open the app in a
 
-3.  **Install dependencies:**
-    ```bash
-    npm install
-    # or
-    yarn install
-    ```
+- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
+- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
+- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
+- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
 
-4.  **Environment Variables:**
-    *   Ensure you have a `.env` file in this directory (`apps/zorgo_app/.env`) if required by the application for API keys or other configurations. This file is likely gitignored, so you might need to create it based on a template or instructions from the team.
+You can start developing by editing the files inside the **app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
 
-## Running the App
+## Get a fresh project
 
-1.  **Start the Metro Bundler:**
-    ```bash
-    npm start
-    # or
-    yarn start
-    # or
-    expo start
-    ```
-2.  **Run on an emulator/simulator or physical device:**
-    *   **iOS Simulator:** Press `i` in the terminal where Metro Bundler is running. (Requires Xcode)
-    *   **Android Emulator:** Press `a` in the terminal. (Requires Android Studio and a configured emulator)
-    *   **Physical Device:** Install the Expo Go app on your iOS or Android device. Scan the QR code displayed in the terminal or browser window that opens when you start the bundler.
+When you're ready, run:
 
-## Project Structure
+```bash
+npm run reset-project
+```
 
-A brief overview of the key directories and files:
+This command will move the starter code to the **app-example** directory and create a blank **app** directory where you can start developing.
 
--   `app/`: Contains the main application code, including screens, navigation, components, and business logic.
-    -   `_layout.tsx`: Defines the root layout and navigation structure.
-    -   `authPages/`: Screens related to user authentication.
-    -   `components/`: Reusable UI components.
-    -   `constants.ts`: Application-wide constants.
-    -   `index.tsx`: The main entry point screen of the app.
-    -   `interfaces.ts`: TypeScript interfaces for data structures.
-    -   `main/`: Core application screens and features after login.
-    -   `redux/`: Redux store setup, reducers, and actions.
-    -   `src/`: Potentially utility functions or services.
-    -   `supabase/`: Supabase client setup and related functions.
-    -   `utils/`: General utility functions.
--   `assets/`: Static assets like images, fonts, and icons.
--   `components/`: May contain globally shared UI components (distinct from those in `app/components/`).
--   `global.css`: Global styles (if using NativeWind or similar).
--   `tailwind.config.js`: Configuration for Tailwind CSS (if used with NativeWind).
--   `app.json`: Expo app configuration file (name, icon, splash screen, plugins, etc.).
--   `babel.config.js`: Babel configuration for JavaScript transpilation.
--   `metro.config.js`: Metro bundler configuration.
--   `package.json`: Project dependencies and scripts.
--   `tsconfig.json`: TypeScript configuration.
+## Learn more
 
-## Key Components & Libraries
+To learn more about developing your project with Expo, look at the following resources:
 
--   **React Native:** Base framework for building native mobile apps.
--   **Expo:** Platform and tools for building and deploying React Native apps.
--   **React Navigation:** For handling navigation between screens.
--   **Redux:** For state management.
--   **Supabase:** Used for backend integration (authentication, database, etc.).
--   **NativeWind/Tailwind CSS:** For styling (if `tailwind.config.js` and `global.css` are actively used).
+- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
+- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
 
-## Contributing
+## Join the community
 
-[Details on contributing guidelines, code style, and pull request process can be added here.]
+Join our community of developers creating universal apps.
+
+- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
+- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
