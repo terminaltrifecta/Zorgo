@@ -3,7 +3,9 @@ import "../global.css";
 import MountServices from "./components/MountServices";
 import usePrintStore from "./store/slices/printer";
 
-usePrintStore.getState().initialize();
+// Default initializations go here
+usePrintStore.getState().initializePrinters();
+usePrintStore.getState().initializeReceipts();
 
 export const unstable_settings = {
   initialRouteName: "index",

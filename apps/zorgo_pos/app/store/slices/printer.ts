@@ -1,5 +1,10 @@
 import { create } from "zustand";
-import { Order, Printer, ReceiptComponent, ReceiptTemplate } from "@/app/config/interfaces";
+import {
+  Order,
+  Printer,
+  ReceiptComponent,
+  ReceiptTemplate,
+} from "@/app/config/interfaces";
 
 import {
   InterfaceType,
@@ -7,6 +12,7 @@ import {
   StarDeviceDiscoveryManagerFactory,
   StarPrinter,
 } from "react-native-star-io10";
+import { supabase } from "@/app/lib/supabase";
 
 /*
 all the print settings and configuration will be stored here. namely, the
@@ -26,11 +32,14 @@ interface PrintState {
     | "error"; // check error message
   error: string | null;
   retries: number;
-  
+
   receiptComponents: ReceiptComponent[];
   receiptTemplates: ReceiptTemplate[];
 
-  initialize: () => Promise<void>;
+  getReceiptComponents: () => Promise<void>;
+  getReceiptTemplates: () => Promise<void>;
+  initializePrinters: () => Promise<void>;
+  initializeReceipts: () => Promise<void>;
   discoverPrinters: () => Promise<void>;
 }
 
@@ -41,7 +50,13 @@ const initialState: PrintState = {
   status: "uninitialized",
   error: null,
   retries: 0,
-  initialize: async () => {},
+  receiptComponents: [],
+  receiptTemplates: [],
+
+  getReceiptComponents: async () => {},
+  getReceiptTemplates: async () => {},
+  initializePrinters: async () => {},
+  initializeReceipts: async () => {},
   discoverPrinters: async () => {},
 };
 
@@ -59,7 +74,8 @@ const usePrintStore = create<PrintState>()((set, get) => ({
   ...initialState,
 
   // this function initializes the printer
-  initialize: async () => {
+  initializePrinters: async () => {
+    // initialize printers
     try {
       // 1. create manager
       const manager =
@@ -76,11 +92,38 @@ const usePrintStore = create<PrintState>()((set, get) => ({
         set({ retries: get().retries + 1 });
         setTimeout(
           () => {
-            get().initialize();
+            get().initializePrinters();
           },
           2000 * Math.pow(2, get().retries)
         ); // 2, 4, then 8 second exponential backoff
       }
+      throw new Error(error as string);
+    }
+  },
+
+  // gets components + templates associated with franchise
+  initializeReceipts: async () => {
+    const franchise_id = 1; // TODO: get franchise_id from user;
+
+    try {
+      const { data, error } = await supabase
+        .from("receipt_components")
+        .select("*")
+        .eq("franchise_id", franchise_id);
+      if (error) throw error;
+      set({ receiptComponents: data });
+    } catch (error) {
+      throw new Error(error as string);
+    }
+
+    try {
+      const { data, error } = await supabase
+        .from("receipt_templates")
+        .select("*")
+        .eq("franchise_id", franchise_id);
+      if (error) throw error;
+      set({ receiptTemplates: data });
+    } catch (error) {
       throw new Error(error as string);
     }
   },
@@ -123,24 +166,6 @@ const usePrintStore = create<PrintState>()((set, get) => ({
     } finally {
       set({ status: "discovered" });
     }
-  },
-
-  // gets all available components
-  getReceiptComponents: async () => {
-
-    const franchise_id = useMenuStore
-    try {
-      const { data, error } = await supabase.from("receipt_components").select("*");
-      if (error) throw error;
-      set({ receiptComponents: data });
-    } catch (error) {
-      throw new Error(error as string);
-    }
-  }
-
-  // gets the receipt templates associated with the user + printer
-  getReceipts: async () => {
-    
   },
 }));
 
