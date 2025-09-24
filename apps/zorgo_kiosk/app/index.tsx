@@ -1,6 +1,7 @@
 import { Text, View } from "react-native";
 
 export default function Index() {
+  console.log("Index");
   return (
     <View
       style={{
