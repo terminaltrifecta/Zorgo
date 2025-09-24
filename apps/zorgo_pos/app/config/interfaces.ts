@@ -1,3 +1,5 @@
+import { InterfaceType } from "react-native-star-io10";
+
 // Menu Interfaces
 export interface Location {
     location_id: number;
@@ -127,4 +129,36 @@ export interface Order {
     time_requested?: number;
     items: OrderItem[];
     order_status: number;
+}
+
+// Printer Interfaces
+
+export interface Printer {
+  printer_id: string; // printer's unique identifier
+  interfaceType: InterfaceType; // Connection type (Bluetooth, LAN, USB)
+  model?: string; // Printer model name
+  mode: string; // kitchen, pos, kitchen + pos
+}
+
+export interface ReceiptTemplate {
+  template_id: number;
+  franchise_id: number;
+  purpose: string;
+  template_name: string;
+  components: ReceiptLayout[];
+}
+
+export interface ReceiptLayout {
+  layout_id: number;
+  template_id: number;
+  component_id: number;
+  display_order: number;
+  properties: JSON;
+}
+
+export interface ReceiptComponent {
+  component_id: number;
+  component_type: string;
+  name: string;
+  default_properties: JSON;
 }

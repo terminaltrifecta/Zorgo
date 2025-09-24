@@ -1,0 +1,147 @@
+import { create } from "zustand";
+import { Order, Printer, ReceiptComponent, ReceiptTemplate } from "@/app/config/interfaces";
+
+import {
+  InterfaceType,
+  StarDeviceDiscoveryManager,
+  StarDeviceDiscoveryManagerFactory,
+  StarPrinter,
+} from "react-native-star-io10";
+
+/*
+all the print settings and configuration will be stored here. namely, the
+printer discovery and lifecycle management will be stored in this file.
+*/
+
+interface PrintState {
+  discoveredPrinters: Printer[];
+  selectedPrinters: Printer[];
+  manager: StarDeviceDiscoveryManager | null;
+  status:
+    | "uninitialized" // manager is not initialized
+    | "initialized"
+    | "discovering"
+    | "discovered" // printers found but not selected
+    | "connected" // ready to print
+    | "error"; // check error message
+  error: string | null;
+  retries: number;
+  
+  receiptComponents: ReceiptComponent[];
+  receiptTemplates: ReceiptTemplate[];
+
+  initialize: () => Promise<void>;
+  discoverPrinters: () => Promise<void>;
+}
+
+const initialState: PrintState = {
+  discoveredPrinters: [],
+  selectedPrinters: [],
+  manager: null,
+  status: "uninitialized",
+  error: null,
+  retries: 0,
+  initialize: async () => {},
+  discoverPrinters: async () => {},
+};
+
+// keep all interfaces selected by default
+const selectedInterfaces: InterfaceType[] = [
+  InterfaceType.Lan,
+  InterfaceType.Usb,
+  InterfaceType.Bluetooth,
+];
+
+const maxRetries = 3;
+const discoveryTimeout = 10000;
+
+const usePrintStore = create<PrintState>()((set, get) => ({
+  ...initialState,
+
+  // this function initializes the printer
+  initialize: async () => {
+    try {
+      // 1. create manager
+      const manager =
+        await StarDeviceDiscoveryManagerFactory.create(selectedInterfaces);
+      set({ manager, status: "initialized" });
+
+      // 2. start discovery
+      await get().discoverPrinters();
+    } catch (error) {
+      set({ error: error as string, status: "error" });
+
+      // will retry up to maxRetries times, backing off exponentially
+      if (get().retries < maxRetries) {
+        set({ retries: get().retries + 1 });
+        setTimeout(
+          () => {
+            get().initialize();
+          },
+          2000 * Math.pow(2, get().retries)
+        ); // 2, 4, then 8 second exponential backoff
+      }
+      throw new Error(error as string);
+    }
+  },
+
+  // this function finds and stores printers
+  discoverPrinters: async () => {
+    try {
+      const manager = get().manager;
+      if (!manager) {
+        throw new Error("Manager not initialized");
+      }
+
+      // 1. tell the manager what to do when it finds a printer
+      manager.onPrinterFound = (printer: StarPrinter) => {
+        const newPrinter: Printer = {
+          printer_id: printer.connectionSettings.identifier, // unique identifier for the printer
+          interfaceType: printer.connectionSettings.interfaceType,
+          model: printer.information?.model,
+          mode: "POS", // default to POS printer (option to change must be shown in settings)
+        };
+        set({ discoveredPrinters: [...get().discoveredPrinters, newPrinter] }); // adds to discovered printers
+      };
+
+      // 2. start discovery
+      set({ status: "discovering", discoveredPrinters: [], error: null });
+      await get().manager?.startDiscovery();
+      set({ status: "discovering" });
+
+      // 3. wait for discovery to end, forcefully stop it after discoveryTimeout
+      setTimeout(async () => {
+        await manager.stopDiscovery();
+        if (get().discoveredPrinters.length > 0) {
+          set({ status: "discovered" });
+        } else {
+          set({ status: "initialized" });
+        }
+      }, discoveryTimeout);
+    } catch (error) {
+      throw new Error(error as string);
+    } finally {
+      set({ status: "discovered" });
+    }
+  },
+
+  // gets all available components
+  getReceiptComponents: async () => {
+
+    const franchise_id = useMenuStore
+    try {
+      const { data, error } = await supabase.from("receipt_components").select("*");
+      if (error) throw error;
+      set({ receiptComponents: data });
+    } catch (error) {
+      throw new Error(error as string);
+    }
+  }
+
+  // gets the receipt templates associated with the user + printer
+  getReceipts: async () => {
+    
+  },
+}));
+
+export default usePrintStore;
