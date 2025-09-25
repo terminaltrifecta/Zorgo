@@ -7,7 +7,12 @@ module.exports = {
     ],
     presets: [require("nativewind/preset")],
     theme: {
-        extend: {},
+        extend: {
+            colors: {
+                zorgoPurple: "rgb(153,67,233)",
+                fontColor: "rgb(75,75,100)"
+            }
+        },
     },
     plugins: [],
 };

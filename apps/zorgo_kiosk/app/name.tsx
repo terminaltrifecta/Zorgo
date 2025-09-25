@@ -1,0 +1,41 @@
+import { Link, useRouter} from "expo-router";
+import { SafeAreaView, Text, View, TextInput, Image, Pressable, TouchableOpacity, TouchableHighlight, StyleSheet} from "react-native";
+import NumpadKey from "./components/NumpadKey";
+import NumberInputBox from "./components/NumberInputBox";
+import { useState } from "react";
+
+
+
+
+export default function Name() {
+
+    const [name, setName] = useState("");
+
+    return (
+        <SafeAreaView className="flex-1 bg-white">
+            <View className="flex-1 justify-evenly items-center">
+                <View>
+                    <Text className="font-[600] text-fontColor text-[30px] mb-[40px]">We'll text you once your order is ready.</Text>
+
+                    <View className="flex-row">
+                        <TextInput placeholder="Enter your name..." placeholderTextColor={"rgba(0,0,0,0.4)"} value={name} onChangeText={setName} className="flex-1 bg-[rgb(240,240,240)] rounded-[20px] mr-[10px] p-[20px] text-[25px] text-fontColor"/>
+                        <TouchableOpacity className="bg-zorgoPurple rounded-[20px] p-[10px]" style={{elevation:5}}>
+                            <Image className="w-[50px] h-[50px]" source={require("./assets/images/check.png")}/>
+                        </TouchableOpacity>
+                    </View>
+                </View>
+            </View>
+        </SafeAreaView>
+    
+    );
+}
+
+const styles = StyleSheet.create({
+    numpad:{
+        borderRadius:30,
+        elevation:5,
+        overflow:"hidden",
+        backgroundColor:"white",
+        margin:5,
+    }
+})
