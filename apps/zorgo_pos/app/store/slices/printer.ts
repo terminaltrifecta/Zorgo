@@ -8,11 +8,16 @@ import {
 
 import {
   InterfaceType,
+  StarConnectionSettings,
   StarDeviceDiscoveryManager,
   StarDeviceDiscoveryManagerFactory,
   StarPrinter,
+  StarXpandCommand,
 } from "react-native-star-io10";
 import { supabase } from "@/app/lib/supabase";
+import { Platform } from "react-native";
+import ViewShot, { captureRef } from "react-native-view-shot";
+import { RefObject } from "react";
 
 /*
 all the print settings and configuration will be stored here. namely, the
@@ -32,7 +37,9 @@ interface PrintState {
     | "error"; // check error message
   error: string | null;
   retries: number;
+  printerWidth: number;
 
+  receiptRef: RefObject<ViewShot> | null;
   receiptComponents: ReceiptComponent[];
   receiptTemplates: ReceiptTemplate[];
 
@@ -41,6 +48,8 @@ interface PrintState {
   initializePrinters: () => Promise<void>;
   initializeReceipts: () => Promise<void>;
   discoverPrinters: () => Promise<void>;
+  captureReceipt: () => Promise<string>;
+  printReceipt: () => Promise<void>;
 }
 
 const initialState: PrintState = {
@@ -50,6 +59,10 @@ const initialState: PrintState = {
   status: "uninitialized",
   error: null,
   retries: 0,
+
+  printerWidth: 384, // default to 384px - can be changed in settings
+
+  receiptRef: null,
   receiptComponents: [],
   receiptTemplates: [],
 
@@ -58,6 +71,8 @@ const initialState: PrintState = {
   initializePrinters: async () => {},
   initializeReceipts: async () => {},
   discoverPrinters: async () => {},
+  captureReceipt: async () => "",
+  printReceipt: async () => {},
 };
 
 // keep all interfaces selected by default
@@ -165,6 +180,67 @@ const usePrintStore = create<PrintState>()((set, get) => ({
       throw new Error(error as string);
     } finally {
       set({ status: "discovered" });
+    }
+  },
+
+  // captures receipt, returns the uri
+  captureReceipt: async () => { 
+    const receiptRef = get().receiptRef;
+    if (!receiptRef) {
+      throw new Error("Receipt ref not initialized");
+    }
+
+    const uri = await captureRef(receiptRef.current, {
+      format: "png",
+      quality: 1.0,
+    });
+    return uri;
+  },
+
+  // print receipt
+  printReceipt: async () => {
+    // Skip print operations on web platform
+    if (Platform.OS === "web") {
+      console.log("Web platform detected, skipping print operation");
+      return;
+    }
+
+    const uri = await get().captureReceipt();
+
+    const settings = new StarConnectionSettings();
+
+    // use the first printer for now, but this should be dynamic
+    settings.interfaceType = get().selectedPrinters[0]
+      .interfaceType as InterfaceType;
+    settings.identifier = get().selectedPrinters[0].printer_id;
+
+    const imageParameter = new StarXpandCommand.Printer.ImageParameter(
+      uri,
+      get().printerWidth
+    );
+
+    const printer = new StarPrinter(settings);
+
+    try {
+      await printer.open();
+      const builder = new StarXpandCommand.StarXpandCommandBuilder();
+      builder.addDocument(
+        new StarXpandCommand.DocumentBuilder().addPrinter(
+          new StarXpandCommand.PrinterBuilder()
+            .actionPrintImage(imageParameter)
+            .actionFeedLine(1)
+            .actionCut(StarXpandCommand.Printer.CutType.Partial)
+        )
+      );
+      const commands = await builder.getCommands();
+      await printer.print(commands);
+    } finally {
+      await printer.close().catch((closeError) => {
+        console.warn("Failed to close printer connection:", closeError);
+      });
+      await printer.dispose().catch((disposeError) => {
+        console.warn("Failed to dispose printer object:", disposeError);
+      });
     }
   },
 }));

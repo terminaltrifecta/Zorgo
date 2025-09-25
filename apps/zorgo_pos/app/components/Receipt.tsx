@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useRef, useEffect } from "react";
 
 import * as receiptComponents from "./receiptComponents/registry";
 import {
@@ -9,6 +9,7 @@ import {
 } from "../config/interfaces";
 import { View, Text } from "react-native";
 import usePrinterStore from "../store/slices/printer";
+import ViewShot from "react-native-view-shot";
 
 export default function Receipt({
   order,
@@ -17,30 +18,46 @@ export default function Receipt({
   order: Order;
   receiptTemplate: ReceiptTemplate;
 }) {
+  const receiptRef = useRef<ViewShot>(null!);
 
+  // on mount, set the receipt ref in the store to this one
+  useEffect(() => {
+    usePrinterStore.setState({ receiptRef });
+  }, []);
   const components = receiptTemplate.components.sort(
     (a, b) => a.display_order - b.display_order
   );
 
   return (
-    <View>
-      {/* we map through the components in the order of ReceiptLayout.display_order */}
-      {components.map((receiptLayout: ReceiptLayout) => {
-        const storedReceiptComponents = usePrinterStore.getState().receiptComponents;
-        const receiptComponent = storedReceiptComponents.find(
-          (component: ReceiptComponent) =>
-            component.component_id === receiptLayout.component_id
-        );
+    <ViewShot ref={receiptRef}> 
+      <View>
+        
+        {/* we map through the components in the order of ReceiptLayout.display_order */}
+        {components.map((receiptLayout: ReceiptLayout) => {
+          const storedReceiptComponents =
+            usePrinterStore.getState().receiptComponents;
+          const receiptComponent = storedReceiptComponents.find(
+            (component: ReceiptComponent) =>
+              component.component_id === receiptLayout.component_id
+          );
 
-        // get component from imported registry
-        const Component = receiptComponent && receiptComponents[
-            receiptComponent.component_type as keyof typeof receiptComponents
-          ];
+          // next, we fetch the component from the registry using the component_type as the key
+          const Component =
+            receiptComponent &&
+            receiptComponents[
+              receiptComponent.component_type as keyof typeof receiptComponents
+            ];
 
-        return Component ? (
-          <Component key={receiptLayout.layout_id} order={order} />
-        ) : null;
-      })}
-    </View>
+          // finally, we either return the component or an indication that it could not render
+          return Component ? (
+            <Component key={receiptLayout.layout_id} />
+          ) : (
+            <Text>
+              Component {receiptComponent?.name} is not a valid entry.
+            </Text>
+          );
+        })}
+      </View>
+    </ViewShot>
   );
 }
