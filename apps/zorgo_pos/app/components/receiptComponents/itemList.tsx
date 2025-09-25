@@ -3,21 +3,25 @@ import { View, Text } from "react-native";
 import { ReceiptComponentProps } from "../../config/props";
 import "../../global.css";
 
-export const ItemList: React.FC<ReceiptComponentProps> = ({
+export default function ItemList({
   order,
   layout,
-}) => {
-  // Extract properties - merge defaults with layout overrides
-  const props = layout.properties;
+  component,
+}: ReceiptComponentProps) {
+  // Merge default properties with layout overrides
+  const mergedProps = {
+    ...(component.default_properties as any),
+    ...(layout.properties as any)
+  };
 
-  // Destructure what we need with defaults
+  // Destructure what we need
   const {
-    fontSize = "14px",
-    alignment = "left",
-    showPrices = true,
-    showModifiers = true,
-    showQuantities = true,
-  } = props as any; // override since we know the type
+    fontSize,
+    alignment,
+    showPrices,
+    showModifiers,
+    showQuantities,
+  } = mergedProps;
 
   // Convert alignment to NativeWind classes
   const alignClass =
@@ -64,8 +68,8 @@ export const ItemList: React.FC<ReceiptComponentProps> = ({
                   !comp.is_base && (
                     <Text key={i} className={`${textSize} text-gray-600`}>
                       - {comp.name}
-                      {comp.upcharge! > 0 &&
-                        ` (+$${comp.upcharge!.toFixed(2)})`}
+                      {(comp.upcharge ?? 0) > 0 &&
+                        ` (+$${(comp.upcharge ?? 0).toFixed(2)})`}
                     </Text>
                   )
               )}

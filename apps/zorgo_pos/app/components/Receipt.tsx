@@ -29,9 +29,8 @@ export default function Receipt({
   );
 
   return (
-    <ViewShot ref={receiptRef}> 
+    <ViewShot ref={receiptRef}>
       <View>
-        
         {/* we map through the components in the order of ReceiptLayout.display_order */}
         {components.map((receiptLayout: ReceiptLayout) => {
           const storedReceiptComponents =
@@ -50,7 +49,12 @@ export default function Receipt({
 
           // finally, we either return the component or an indication that it could not render
           return Component ? (
-            <Component key={receiptLayout.layout_id} />
+            <Component
+              key={receiptLayout.layout_id}
+              order={order}
+              layout={receiptLayout}
+              component={receiptComponent}
+            />
           ) : (
             <Text>
               Component {receiptComponent?.name} is not a valid entry.
