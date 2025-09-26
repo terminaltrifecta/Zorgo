@@ -39,6 +39,10 @@ export default function Index() {
 
         <View style={[styles.navElement, styles.middleBar]}>
           <TouchableOpacity style={styles.dropdown}>
+            <Text style={styles.dropdownText}>Render Receipt</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity style={styles.dropdown}>
             <Text style={styles.dropdownText}>Online</Text>
             <Image
               style={{ width: 20, height: 20 }}

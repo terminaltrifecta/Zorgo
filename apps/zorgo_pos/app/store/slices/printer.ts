@@ -128,7 +128,7 @@ const usePrintStore = create<PrintState>()((set, get) => ({
       if (error) throw error;
       set({ receiptComponents: data });
     } catch (error) {
-      throw new Error(error as string);
+      console.error("Exception fetching receipt components:", error);
     }
 
     try {

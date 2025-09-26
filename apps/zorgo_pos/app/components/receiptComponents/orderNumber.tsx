@@ -1,7 +1,6 @@
 import React from "react";
 import { View, Text } from "react-native";
 import { ReceiptComponentProps } from "../../config/props";
-import "../../global.css";
 
 export default function OrderNumber({
   order,
