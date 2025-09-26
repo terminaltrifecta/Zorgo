@@ -2,6 +2,7 @@ import { View, Text, StyleSheet, TouchableOpacity, FlatList, Image } from "react
 import { LinearGradient } from "expo-linear-gradient";
 import { useState } from "react";
 import { Order } from "../config/interfaces";
+import usePrintStore from "../store/slices/printer";
 
 
 
@@ -10,6 +11,7 @@ import { Order } from "../config/interfaces";
 const ZORGO_PURPLE = "rgb(153,67,233)";
 
 const OrderSummary = (props: Order) => {
+    const printReceipt = usePrintStore((state) => state.printReceipt);
 
     const dateObject = new Date(props.time_placed as unknown as number);
     const dateString = dateObject.toLocaleTimeString('en-US', { timeStyle: 'short' });
@@ -37,18 +39,27 @@ const OrderSummary = (props: Order) => {
         <View style={styles.container}>
             
             <View style={styles.orderHeader}>
-                
+
+
                 {/* left side of header */}
-                <View>
+                <View style={styles.headerLeft}>
                     <Text style={styles.name}>{props.customer.first_name + " " + props.customer.last_name}</Text>
                     <Text style={styles.dueWarning}>Due in 5 minutes</Text>
                 </View>
 
                 {/* right side of header */}
-                <View style={{alignItems:"center"}}>
-                    <Image style={styles.orderTypeImage} source={require("../../assets/images/doordash-full.png")}></Image>
-                    <Text style={styles.orderTypeLabel}>Delivery</Text>
+                <View style={{alignItems:"center", display:"flex", flexDirection:"row", gap:10}}>
+                    
+                    {/* doordash delivery. this should only be shown on doordash orders when implemented */}
+                    {/* <Image style={styles.orderTypeImage} source={require("../../assets/images/doordash-full.png")} />
+                    <Text style={styles.orderTypeLabel}>Delivery</Text> */}
+
+                    {/* print button */}
+                    <TouchableOpacity style={styles.printButton} onPress={printReceipt}>
+                        <svg width="24" height="24" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path fill="currentColor" fill-rule="evenodd" d="m4.2 8.364l2.05-.228V3.913c0-.643.49-1.18 1.13-1.24a50.3 50.3 0 0 1 9.24 0c.64.06 1.13.597 1.13 1.24v4.223l2.05.228a1.59 1.59 0 0 1 1.369 1.198a14.15 14.15 0 0 1 0 6.82l-.153.615a.66.66 0 0 1-.643.503H17.75v2.583a1.21 1.21 0 0 1-1.09 1.205c-3.099.31-6.221.31-9.32 0a1.21 1.21 0 0 1-1.09-1.205V17.5H3.627a.66.66 0 0 1-.643-.503l-.153-.615a14.15 14.15 0 0 1 0-6.82a1.59 1.59 0 0 1 1.37-1.198m3.55-.374a52 52 0 0 1 8.5 0V4.146a49 49 0 0 0-8.5 0zm0 8.19v3.64a45 45 0 0 0 8.5 0v-3.64a45.3 45.3 0 0 0-8.5 0m10-5.18a1.25 1.25 0 1 0 0 2.5a1.25 1.25 0 0 0 0-2.5" clip-rule="evenodd"/></svg>
+                    </TouchableOpacity>
                 </View>
+            
                 
             </View>
 
@@ -115,6 +126,19 @@ const styles = StyleSheet.create({
         backgroundColor: ZORGO_PURPLE,
         padding: 20,
         borderRadius: 0,
+    },
+
+    printButton: {
+        backgroundColor: "rgba(255,255,255,0.2)",
+        paddingHorizontal: 12,
+        paddingVertical: 8,
+        borderRadius: 10,
+        marginRight: 15,
+        color: "white",
+    },
+
+    headerLeft: {
+        flex: 1,
     },
 
     orderTypeImage:{

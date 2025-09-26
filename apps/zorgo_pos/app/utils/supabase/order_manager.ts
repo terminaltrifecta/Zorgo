@@ -1,6 +1,7 @@
 import { supabase } from "@/app/lib/supabase";
 import { Order, Customer, OrderItem, OrderComponent, RuleSelection, Selection } from "@/app/config/interfaces";
 import { useAddOrders } from "@/app/store/slices/orders";
+import usePrintStore from "@/app/store/slices/printer";
 
 
 /*
@@ -38,6 +39,15 @@ export class OrderManager {
                 async (payload) => {
                     const order: Order = payload.new as Order;
                     await this.buildOrderObjects([order.order_id]);
+
+                    // Automatically print receipt for new orders
+                    try {
+                        const printReceipt = usePrintStore.getState().printReceipt;
+                        await printReceipt();
+                        console.log("Automatically printed receipt for new order:", order.order_id);
+                    } catch (error) {
+                        console.error("Error auto-printing receipt for new order:", error);
+                    }
                 }
             );
     }
