@@ -7,6 +7,7 @@ import {
   View,
   TextInput,
   Image,
+  Modal,
 } from "react-native";
 import { useState, useEffect } from "react";
 import SidePanel from "./components/SidePanel";
@@ -20,10 +21,29 @@ ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.LANDSCAPE);
 const ZORGO_PURPLE = "rgb(153,67,233)";
 
 import { useGetOrders } from "./store/slices/orders";
+import Receipt from "./components/Receipt";
+import usePrinterStore from "./store/slices/printer";
 // dummy data
 
 export default function Index() {
   const orders = useGetOrders();
+  const receiptTemplate = usePrinterStore((state) => state.receiptTemplates[0]);
+  const [modalVisible, setModalVisible] = useState(false);
+
+  const handleRenderReceipt = () => {
+    console.log("=== DEBUG: Receipt Modal ===");
+    console.log("orders.length:", orders.length);
+
+    if (orders.length > 0) {
+      console.log("orders[0]:", orders[0]);
+      console.log("orders[0].items:", orders[0].items);
+    } else {
+      console.log("No orders available");
+    }
+    console.log("receiptTemplate:", receiptTemplate);
+
+    setModalVisible(true);
+  };
   return (
     <SafeAreaView style={styles.body}>
       {/* Navbar */}
@@ -38,7 +58,10 @@ export default function Index() {
         </Link>
 
         <View style={[styles.navElement, styles.middleBar]}>
-          <TouchableOpacity style={styles.dropdown}>
+          <TouchableOpacity
+            style={styles.dropdown}
+            onPress={handleRenderReceipt}
+          >
             <Text style={styles.dropdownText}>Render Receipt</Text>
           </TouchableOpacity>
 
@@ -99,12 +122,41 @@ export default function Index() {
             style={{ flex: 1 }}
             numColumns={2}
             data={orders}
-            renderItem={({ item, index }) => {
+            renderItem={({ item }) => {
               return <OrderSummary {...item} />;
             }}
           />
         </View>
       </View>
+
+      {/* Modal to display captured receipt */}
+      <Modal
+        visible={modalVisible}
+        transparent={true}
+        animationType="slide"
+        onRequestClose={() => setModalVisible(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
+            <Text style={styles.modalTitle}>Receipt Preview</Text>
+            {orders.length > 0 ? (
+              <Receipt order={orders[0]} receiptTemplate={receiptTemplate} />
+            ) : (
+              <View>
+                <Text>Debug Info:</Text>
+                <Text>Orders length: {orders.length}</Text>
+                <Text>No orders available for receipt preview</Text>
+              </View>
+            )}
+            <TouchableOpacity
+              style={styles.closeButton}
+              onPress={() => setModalVisible(false)}
+            >
+              <Text style={styles.closeButtonText}>Close</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -177,5 +229,39 @@ const styles = StyleSheet.create({
     fontSize: 24,
     fontWeight: 700,
     color: "rgb(50,50,50)",
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: "rgba(0,0,0,0.5)",
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  modalContent: {
+    backgroundColor: "white",
+    borderRadius: 10,
+    padding: 20,
+    maxWidth: "80%",
+    maxHeight: "80%",
+    alignItems: "center",
+  },
+  modalTitle: {
+    fontSize: 18,
+    fontWeight: "bold",
+    marginBottom: 15,
+  },
+  receiptImage: {
+    width: 300,
+    height: 400,
+    marginBottom: 15,
+  },
+  closeButton: {
+    backgroundColor: ZORGO_PURPLE,
+    paddingHorizontal: 20,
+    paddingVertical: 10,
+    borderRadius: 5,
+  },
+  closeButtonText: {
+    color: "white",
+    fontWeight: "bold",
   },
 });

@@ -24,7 +24,13 @@ export default function Receipt({
   useEffect(() => {
     usePrinterStore.setState({ receiptRef });
   }, []);
-  const components = receiptTemplate.components.sort(
+
+  console.log("=== DEBUG: Receipt ===");
+  console.log("receiptTemplate:", receiptTemplate);
+
+  console.log("receiptTemplate.receipt_layout:", receiptTemplate.receipt_layout);
+
+  const components = receiptTemplate.receipt_layout.sort(
     (a, b) => a.display_order - b.display_order
   );
 

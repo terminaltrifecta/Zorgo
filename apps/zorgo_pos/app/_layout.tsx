@@ -6,9 +6,10 @@ import { Platform } from "react-native";
 
 // Default initializations go here
 
+usePrintStore.getState().initializeReceipts();
+
 if (Platform.OS != "web") {
   usePrintStore.getState().initializePrinters();
-  usePrintStore.getState().initializeReceipts();
 }
 
 export const unstable_settings = {

@@ -123,9 +123,14 @@ const usePrintStore = create<PrintState>()((set, get) => ({
     try {
       const { data, error } = await supabase
         .from("receipt_components")
-        .select("*")
-        .eq("franchise_id", franchise_id);
+        .select("*");
       if (error) throw error;
+
+      console.log(
+        "Successfully fetched receipt components",
+        data.length,
+        "receipt components"
+      );
       set({ receiptComponents: data });
     } catch (error) {
       console.error("Exception fetching receipt components:", error);
@@ -134,9 +139,10 @@ const usePrintStore = create<PrintState>()((set, get) => ({
     try {
       const { data, error } = await supabase
         .from("receipt_templates")
-        .select("*")
+        .select("*, receipt_layout(layout_id, template_id, component_id, display_order, properties)")
         .eq("franchise_id", franchise_id);
       if (error) throw error;
+      console.log("Successfully fetched receipt templates", data.length, "receipt templates");
       set({ receiptTemplates: data });
     } catch (error) {
       throw new Error(error as string);
@@ -184,7 +190,7 @@ const usePrintStore = create<PrintState>()((set, get) => ({
   },
 
   // captures receipt, returns the uri
-  captureReceipt: async () => { 
+  captureReceipt: async () => {
     const receiptRef = get().receiptRef;
     if (!receiptRef) {
       throw new Error("Receipt ref not initialized");

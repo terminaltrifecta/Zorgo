@@ -2,133 +2,133 @@ import { InterfaceType } from "react-native-star-io10";
 
 // Menu Interfaces
 export interface Location {
-    location_id: number;
-    franchise_id: number;
-    name: string;
-    force_close?: boolean;
+  location_id: number;
+  franchise_id: number;
+  name: string;
+  force_close?: boolean;
 }
 
 export interface Category {
-    categoryId: number;
-    name: string;
+  categoryId: number;
+  name: string;
 }
 
 export interface BaseItem {
-    base_item_id: number;
-    category_id: number;
-    name: string;
-    status_id?: number;
+  base_item_id: number;
+  category_id: number;
+  name: string;
+  status_id?: number;
 }
 
 // Individual item variant within a base item
 export interface ItemVariant {
-    item_id: number;
-    name: string;
-    price: number; // Price in cents
+  item_id: number;
+  name: string;
+  price: number; // Price in cents
 }
 
 // Base menu item that can have multiple variants
 export interface BaseMenuItem {
-    base_item_id: number;
-    category_id: number;
-    franchise_id: number;
-    name: string;
-    items: ItemVariant[]; // Array of variants for this base item
+  base_item_id: number;
+  category_id: number;
+  franchise_id: number;
+  name: string;
+  items: ItemVariant[]; // Array of variants for this base item
 }
 
 // Legacy MenuItem interface - keeping for compatibility
 export interface MenuItem extends BaseItem {
-    item_id: number;
-    item_name?: string;
-    price: number;
-    default_components: Component[];
-    rules: Rule[];
+  item_id: number;
+  item_name?: string;
+  price: number;
+  default_components: Component[];
+  rules: Rule[];
 }
 
 // Component System
 export interface Component {
-    component_id: number;
-    servings_per_item: number; // How many servings this provides to the item
-    is_base: boolean; // Is this a default component?
-    price_per_serving: number;
-    component_type: number;
-    serving_weight: number;
+  component_id: number;
+  servings_per_item: number; // How many servings this provides to the item
+  is_base: boolean; // Is this a default component?
+  price_per_serving: number;
+  component_type: number;
+  serving_weight: number;
 }
 
 // Rule System - The heart of customization
 export interface Rule {
-    rule_id: number;
-    category_id?: number;
-    item_id?: number; // Rules are linked to specific items, not base_items
-    group_name: string; // "Choose your flavor", "Select Two Sides"
-    min_selection: number;
-    max_selection: number;
-    included_quantity: number; // How many are free with base price
-    items?: RuleItem[]; // For item-based rules (sides, add-ons)
-    components?: RuleComponent[]; // For component-based rules (flavors, toppings)
+  rule_id: number;
+  category_id?: number;
+  item_id?: number; // Rules are linked to specific items, not base_items
+  group_name: string; // "Choose your flavor", "Select Two Sides"
+  min_selection: number;
+  max_selection: number;
+  included_quantity: number; // How many are free with base price
+  items?: RuleItem[]; // For item-based rules (sides, add-ons)
+  components?: RuleComponent[]; // For component-based rules (flavors, toppings)
 }
 
 export interface RuleItem {
-    item_id: number;
-    name: string;
-    upcharge_price: number; // Additional cost beyond included quantity
+  item_id: number;
+  name: string;
+  upcharge_price: number; // Additional cost beyond included quantity
 }
 
 export interface RuleComponent {
-    component_id: number;
-    name: string;
-    upcharge_price: number;
+  component_id: number;
+  name: string;
+  upcharge_price: number;
 }
 
 // Order Interfaces
 export interface OrderItem {
-    item_id: number;
-    name?: string; // Add name field that was missing
-    quantity: number;
-    price?: number; // Final calculated price
-    calculatedSubtotal?: number; // Optimized subtotal from rule-based pricing calculations
-    components?: OrderComponent[]; // All components (base + selected)
-    selections?: RuleSelection[]; // Track all rule-based selections
-    attached_items?: OrderItem[]; // For combos or linked items
-    notes?: string;
+  item_id: number;
+  name?: string; // Add name field that was missing
+  quantity: number;
+  price?: number; // Final calculated price
+  calculatedSubtotal?: number; // Optimized subtotal from rule-based pricing calculations
+  components?: OrderComponent[]; // All components (base + selected)
+  selections?: RuleSelection[]; // Track all rule-based selections
+  attached_items?: OrderItem[]; // For combos or linked items
+  notes?: string;
 }
 
 export interface OrderComponent extends Component {
-    name?: string; // Component name for display
-    ruleId?: number; // Which rule added this component
-    upcharge?: number; // Any additional charge for this specific component
+  name?: string; // Component name for display
+  ruleId?: number; // Which rule added this component
+  upcharge?: number; // Any additional charge for this specific component
 }
 
 export interface RuleSelection {
-    rule_id: number;
-    selections: Selection[];
+  rule_id: number;
+  selections: Selection[];
 }
 
 export interface Selection {
-    type: "item" | "component";
-    id: number; // item_id or component_id based on type
-    quantity: number; // Handles multiple of same selection
-    upcharge: number; // Track individual upcharges
+  type: "item" | "component";
+  id: number; // item_id or component_id based on type
+  quantity: number; // Handles multiple of same selection
+  upcharge: number; // Track individual upcharges
 }
 
 export interface Customer {
-    customer_id?: number;
-    first_name: string;
-    last_name: string;
-    phone: string;
-    email?: string;
+  customer_id?: number;
+  first_name: string;
+  last_name: string;
+  phone: string;
+  email?: string;
 }
 
 export interface Order {
-    order_id: number;
-    customer: Customer;
-    location_id: number;
-    method_id: number; // kiosk, pos, etc
-    type_id: number; // delivery, pickup, dine-in
-    time_placed?: number; // Unix timestamp
-    time_requested?: number;
-    items: OrderItem[];
-    order_status: number;
+  order_id: number;
+  customer: Customer;
+  location_id: number;
+  method_id: number; // kiosk, pos, etc
+  type_id: number; // delivery, pickup, dine-in
+  time_placed?: number; // Unix timestamp
+  time_requested?: number;
+  items: OrderItem[];
+  order_status: number;
 }
 
 // Printer Interfaces
@@ -145,7 +145,7 @@ export interface ReceiptTemplate {
   franchise_id: number;
   purpose: string;
   template_name: string;
-  components: ReceiptLayout[];
+  receipt_layout: ReceiptLayout[];
 }
 
 export interface ReceiptLayout {
