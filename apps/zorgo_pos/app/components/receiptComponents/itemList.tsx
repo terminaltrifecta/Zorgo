@@ -1,6 +1,7 @@
 import React from "react";
-import { View, Text } from "react-native";
+import { View, Text, StyleSheet } from "react-native";
 import { ReceiptComponentProps } from "../../config/props";
+import { parseReceiptStyles } from "../../utils/receiptStyles";
 
 export default function ItemList({
   order,
@@ -15,45 +16,40 @@ export default function ItemList({
 
   // Destructure what we need
   const {
-    fontSize,
-    alignment,
     showPrices,
     showModifiers,
     showQuantities,
+    itemColor,
+    modifierColor,
   } = mergedProps;
 
-  // Convert alignment to NativeWind classes
-  const alignClass =
-    alignment === "center"
-      ? "items-center"
-      : alignment === "right"
-        ? "items-end"
-        : "items-start";
+  // Parse styles for different text elements
+  const itemStyle = parseReceiptStyles({ ...mergedProps, textColor: itemColor || "black" });
+  const modifierStyle = parseReceiptStyles({ ...mergedProps, textColor: modifierColor || "secondary" });
 
-  // Convert fontSize to NativeWind (assuming standard sizes)
-  const textSize =
-    fontSize === "12px"
-      ? "text-xs"
-      : fontSize === "14px"
-        ? "text-sm"
-        : fontSize === "16px"
-          ? "text-base"
-          : "text-sm";
+  // Handle case where order.items might be undefined or empty
+  if (!order.items || order.items.length === 0) {
+    return (
+      <View style={styles.container}>
+        <Text style={itemStyle}>No items in this order</Text>
+      </View>
+    );
+  }
 
   return (
-    <View className="w-full px-4">
+    <View style={styles.container}>
       {order.items.map((item, index) => (
-        <View key={index} className="mb-3">
+        <View key={index} style={styles.itemContainer}>
           {/* Main item row */}
-          <View className="flex-row justify-between">
-            <View className="flex-1">
-              <Text className={`${textSize} text-black`}>
+          <View style={styles.itemRow}>
+            <View style={styles.itemNameContainer}>
+              <Text style={itemStyle}>
                 {showQuantities && item.quantity > 1 && `${item.quantity}x `}
                 {item.name}
               </Text>
             </View>
             {showPrices && (
-              <Text className={`${textSize} text-black ml-4`}>
+              <Text style={[itemStyle, styles.priceText]}>
                 ${((item.price || 0) * (item.quantity || 1)).toFixed(2)}
               </Text>
             )}
@@ -61,11 +57,11 @@ export default function ItemList({
 
           {/* Modifiers */}
           {showModifiers && item.components && item.components.length > 0 && (
-            <View className="ml-4">
+            <View style={styles.modifiersContainer}>
               {item.components.map(
                 (comp, i) =>
                   !comp.is_base && (
-                    <Text key={i} className={`${textSize} text-gray-600`}>
+                    <Text key={i} style={modifierStyle}>
                       - {comp.name}
                       {(comp.upcharge ?? 0) > 0 &&
                         ` (+$${(comp.upcharge ?? 0).toFixed(2)})`}
@@ -78,4 +74,29 @@ export default function ItemList({
       ))}
     </View>
   );
-};
+}
+
+const styles = StyleSheet.create({
+  container: {
+    width: '100%',
+    paddingHorizontal: 16,
+  },
+  itemContainer: {
+    marginBottom: 12,
+  },
+  itemRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+  },
+  itemNameContainer: {
+    flex: 1,
+  },
+  priceText: {
+    marginLeft: 16,
+  },
+  modifiersContainer: {
+    marginLeft: 16,
+    marginTop: 4,
+  },
+});

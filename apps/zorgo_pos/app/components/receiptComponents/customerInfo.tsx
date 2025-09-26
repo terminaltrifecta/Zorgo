@@ -1,6 +1,7 @@
 import React from "react";
-import { View, Text } from "react-native";
+import { View, Text, StyleSheet } from "react-native";
 import { ReceiptComponentProps } from "../../config/props";
+import { parseReceiptStyles } from "../../utils/receiptStyles";
 
 export default function CustomerInfo({
   order,
@@ -14,25 +15,11 @@ export default function CustomerInfo({
   };
 
   // Destructure what we need
-  const { fontSize, alignment, showName, showPhone, showEmail } = mergedProps;
+  const { showName, showPhone, showEmail, labelColor, textColor } = mergedProps;
 
-  // Convert alignment to NativeWind classes
-  const alignClass =
-    alignment === "center"
-      ? "text-center"
-      : alignment === "right"
-        ? "text-right"
-        : "text-left";
-
-  // Convert fontSize to NativeWind (assuming standard sizes)
-  const textSize =
-    fontSize === "12px"
-      ? "text-xs"
-      : fontSize === "14px"
-        ? "text-sm"
-        : fontSize === "16px"
-          ? "text-base"
-          : "text-sm";
+  // Parse styles for text elements
+  const labelStyle = parseReceiptStyles({ ...mergedProps, textColor: labelColor || "black" });
+  const textStyle = parseReceiptStyles({ ...mergedProps, textColor: textColor || "secondary" });
 
   const customerName =
     order.customer?.first_name + " " + order.customer?.last_name;
@@ -45,24 +32,40 @@ export default function CustomerInfo({
   }
 
   return (
-    <View className="w-full px-4 mb-3">
+    <View style={styles.container}>
       {showName && customerName && (
-        <View className={alignClass}>
-          <Text className={`${textSize} text-black`}>
-            <Text className="font-medium">Customer:</Text> {customerName}
+        <View style={styles.row}>
+          <Text style={[labelStyle, styles.boldText]}>
+            Customer:{" "}
           </Text>
+          <Text style={textStyle}>{customerName}</Text>
         </View>
       )}
       {showPhone && customerPhone && (
-        <View className={alignClass}>
-          <Text className={`${textSize} text-gray-600`}>{customerPhone}</Text>
+        <View style={styles.row}>
+          <Text style={textStyle}>{customerPhone}</Text>
         </View>
       )}
       {showEmail && customerEmail && (
-        <View className={alignClass}>
-          <Text className={`${textSize} text-gray-600`}>{customerEmail}</Text>
+        <View style={styles.row}>
+          <Text style={textStyle}>{customerEmail}</Text>
         </View>
       )}
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  container: {
+    width: '100%',
+    paddingHorizontal: 16,
+    marginBottom: 12,
+  },
+  row: {
+    marginBottom: 4,
+    flexDirection: 'row',
+  },
+  boldText: {
+    fontWeight: '600',
+  },
+});

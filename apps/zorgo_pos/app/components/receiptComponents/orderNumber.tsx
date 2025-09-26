@@ -1,6 +1,7 @@
 import React from "react";
-import { View, Text } from "react-native";
+import { View, Text, StyleSheet } from "react-native";
 import { ReceiptComponentProps } from "../../config/props";
+import { parseReceiptStyles } from "../../utils/receiptStyles";
 
 export default function OrderNumber({
   order,
@@ -14,37 +15,24 @@ export default function OrderNumber({
   };
 
   // Destructure what we need
-  const { fontSize, alignment, prefix, fontWeight } = mergedProps;
+  const { prefix, textColor } = mergedProps;
 
-  const alignClass =
-    alignment === "center"
-      ? "text-center"
-      : alignment === "right"
-        ? "text-right"
-        : "text-left";
-
-  const textSize =
-    fontSize === "12px"
-      ? "text-xs"
-      : fontSize === "14px"
-        ? "text-sm"
-        : fontSize === "16px"
-          ? "text-base"
-          : fontSize === "18px"
-            ? "text-lg"
-            : "text-sm";
-
-  // Convert fontWeight to NativeWind class
-  const fontClass = fontWeight === "bold" ? "font-bold" : "font-normal";
+  // Parse styles for text
+  const textStyle = parseReceiptStyles({ ...mergedProps, textColor: textColor || "black" });
 
   return (
-    <View className="w-full px-4 mb-3">
-      <View className={alignClass}>
-        <Text className={`${textSize} ${fontClass} text-black`}>
-          {prefix}
-          {order.order_id}
-        </Text>
-      </View>
+    <View style={styles.container}>
+      <Text style={textStyle}>
+        {prefix || "Order #"}{order.order_id}
+      </Text>
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  container: {
+    width: '100%',
+    paddingHorizontal: 16,
+    marginBottom: 12,
+  },
+});

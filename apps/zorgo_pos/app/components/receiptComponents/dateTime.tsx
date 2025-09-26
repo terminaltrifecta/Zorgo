@@ -1,7 +1,8 @@
 import React from "react";
-import { View, Text } from "react-native";
+import { View, Text, StyleSheet } from "react-native";
 import { format as formatDate, parseISO } from "date-fns";
 import { ReceiptComponentProps } from "../../config/props";
+import { parseReceiptStyles } from "../../utils/receiptStyles";
 
 export default function DateTime({
   order,
@@ -16,29 +17,13 @@ export default function DateTime({
 
   // Destructure what we need
   const {
-    fontSize,
-    alignment,
     showSeconds,
     format, // DB default: "MM/DD/YYYY hh:mm A"
+    textColor,
   } = mergedProps;
 
-  // Convert alignment to NativeWind classes
-  const alignClass =
-    alignment === "center"
-      ? "text-center"
-      : alignment === "right"
-        ? "text-right"
-        : "text-left";
-
-  // Convert fontSize to NativeWind (assuming standard sizes)
-  const textSize =
-    fontSize === "10px"
-      ? "text-xs"
-      : fontSize === "12px"
-        ? "text-sm"
-        : fontSize === "14px"
-          ? "text-base"
-          : "text-sm";
+  // Parse styles for text
+  const textStyle = parseReceiptStyles({ ...mergedProps, textColor: textColor || "secondary" });
 
   // Extract timestamp from order - format: "2025-07-27 10:55:00+00"
   const timestamp = order.time_placed;
@@ -50,15 +35,15 @@ export default function DateTime({
       // Parse the ISO string and format it
       const date = parseISO(timestamp.toString());
       const formatString = showSeconds
-        ? `${format}:ss`
-        : format;
+        ? `${format || "MM/dd/yyyy hh:mm a"}:ss`
+        : format || "MM/dd/yyyy hh:mm a";
       formattedDateTime = formatDate(date, formatString);
     } else {
       // Fallback to current time if no timestamp
       const now = new Date();
       const formatString = showSeconds
-        ? `${format}:ss`
-        : format;
+        ? `${format || "MM/dd/yyyy hh:mm a"}:ss`
+        : format || "MM/dd/yyyy hh:mm a";
       formattedDateTime = formatDate(now, formatString);
     }
   } catch (error) {
@@ -67,12 +52,18 @@ export default function DateTime({
   }
 
   return (
-    <View className="w-full px-4 mb-2">
-      <View className={alignClass}>
-        <Text className={`${textSize} text-gray-600`}>
-          {formattedDateTime}
-        </Text>
-      </View>
+    <View style={styles.container}>
+      <Text style={textStyle}>
+        {formattedDateTime}
+      </Text>
     </View>
   );
-};
+}
+
+const styles = StyleSheet.create({
+  container: {
+    width: '100%',
+    paddingHorizontal: 16,
+    marginBottom: 8,
+  },
+});
