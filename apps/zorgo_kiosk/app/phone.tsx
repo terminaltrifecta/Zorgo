@@ -86,7 +86,7 @@ export default function Index() {
                     <View className="flex-row">
                         <TouchableOpacity style={styles.numpad} onPress={() => keyPress(-1)}><NumpadKey number={-1}/></TouchableOpacity>
                         <TouchableOpacity style={styles.numpad} onPress={() => keyPress(0)}><NumpadKey number={0}/></TouchableOpacity>
-                        <TouchableOpacity onPress={numberInput[9] != -1 ? () => router.push("/name"): ()=>{return}} style={[styles.numpad,{elevation:0}]}><NumpadKey number={numberInput[9] != -1 ? 11:10}/></TouchableOpacity>
+                        <TouchableOpacity onPress={numberInput[9] != -1 ? () => router.push("/name"): ()=>{return}} style={[styles.numpad]}><NumpadKey number={numberInput[9] != -1 ? 11:10}/></TouchableOpacity>
                     </View>
                 </View>
 

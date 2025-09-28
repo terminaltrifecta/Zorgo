@@ -10,6 +10,7 @@ import { useState } from "react";
 export default function Name() {
 
     const [name, setName] = useState("");
+    const router = useRouter();
 
     return (
         <SafeAreaView className="flex-1 bg-white">
@@ -19,7 +20,10 @@ export default function Name() {
 
                     <View className="flex-row">
                         <TextInput placeholder="Enter your name..." placeholderTextColor={"rgba(0,0,0,0.4)"} value={name} onChangeText={setName} className="flex-1 bg-[rgb(240,240,240)] rounded-[20px] mr-[10px] p-[20px] text-[25px] text-fontColor"/>
-                        <TouchableOpacity className="bg-zorgoPurple rounded-[20px] p-[10px]" style={{elevation:5}}>
+                        
+                        <TouchableOpacity className="bg-zorgoPurple rounded-[20px] p-[10px]" 
+                        style={name.length == 0 ? {elevation:0,backgroundColor:"rgb(220,220,220)"} : {elevation:5}}
+                        onPress={name.length == 0 ? () => {return}: ()=>{router.push("/menu")}}>
                             <Image className="w-[50px] h-[50px]" source={require("./assets/images/check.png")}/>
                         </TouchableOpacity>
                     </View>
