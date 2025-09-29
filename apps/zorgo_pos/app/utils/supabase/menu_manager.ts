@@ -1,7 +1,6 @@
-import { supabase } from "@/app/lib/supabase";
 import { MenuItem, Category } from "@/app/config/interfaces";
 import MenuStore, { setLastUpdatedAt, setMenu, setCategoryData } from "@/app/store/slices/menu";
-import { RealtimeChannel } from "@supabase/supabase-js";
+import { RealtimeChannel, SupabaseClient } from "@supabase/supabase-js";
 
 
 export class MenuManager {
@@ -9,9 +8,14 @@ export class MenuManager {
     // replace this with saved location id :P
     private franchise_id: number;
     private menuChannel: RealtimeChannel | null = null;
+    private readonly supabase: SupabaseClient<any>;
 
-    constructor(franchise_id: number) {
-        this.franchise_id = franchise_id;
+    constructor(opts: {
+        supabase: SupabaseClient<any>;
+        franchise_id: number;
+    }) {
+        this.franchise_id = opts.franchise_id;
+        this.supabase = opts.supabase;
     }
 
     public async start(): Promise<void> {
@@ -36,17 +40,16 @@ export class MenuManager {
 
     // find the last time the menu table was updated using largest timestamp
     private async remoteMenuLastUpdated(): Promise<Date> {
-        const { data, error } = await supabase
+        const { data, error } = await this.supabase
             .from('items')
             .select('updated_at')
             .order('updated_at', { ascending: false })
             .limit(1)
-            .single()
+            .maybeSingle()
         if (error) {
-            console.log(error, "error getting menu last updated")
-            throw new Error("error getting menu last updated");
+            console.log(error, "error getting menu last updated", console.log(error))
         }
-        return data.updated_at as Date;
+        return data?.updated_at as Date;
 
     }
 
@@ -65,11 +68,11 @@ export class MenuManager {
 
     // 
     private async refreshLocalMenu(): Promise<void> {
-        const { data: menuItemData, error: menuItemError } = await supabase
+        const { data: menuItemData, error: menuItemError } = await this.supabase
             .from('items')
             .select('*, base_items(category_id, franchise_id)')
             .eq('base_items.franchise_id', this.franchise_id)
-        const { data: categoryData, error: categoryError } = await supabase
+        const { data: categoryData, error: categoryError } = await this.supabase
             .from('categories')
             .select('*')
             .eq('franchise_id', this.franchise_id)
@@ -93,7 +96,7 @@ export class MenuManager {
 
     private createMenuChannel(): RealtimeChannel {
         const channelName = `items-changes-${this.franchise_id}`;
-        return supabase
+        return this.supabase
             .channel(channelName)
             .on(
                 'postgres_changes',
