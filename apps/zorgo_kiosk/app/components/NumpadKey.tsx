@@ -1,4 +1,5 @@
-import { View, Text, StyleSheet, TouchableOpacity, FlatList, Image } from "react-native"
+import { View, Text, StyleSheet, TouchableOpacity, FlatList} from "react-native"
+import { Image } from "./Image";
 import React from "react"
 
 

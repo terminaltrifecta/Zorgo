@@ -1,5 +1,6 @@
 import { Link, useRouter} from "expo-router";
-import { SafeAreaView, Text, View, Image, Pressable, TouchableOpacity, TouchableHighlight, StyleSheet} from "react-native";
+import { Image } from "./components/Image";
+import { SafeAreaView, Text, View,Pressable, TouchableOpacity, TouchableHighlight, StyleSheet} from "react-native";
 import NumpadKey from "./components/NumpadKey";
 import NumberInputBox from "./components/NumberInputBox";
 import { useState } from "react";

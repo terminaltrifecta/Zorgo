@@ -1,5 +1,6 @@
 import { Link , useRouter} from "expo-router";
-import { SafeAreaView, Text, View, Image, Pressable} from "react-native";
+import { SafeAreaView, Text, View, Pressable} from "react-native";
+import { Image } from "./components/Image";
 
 
 
