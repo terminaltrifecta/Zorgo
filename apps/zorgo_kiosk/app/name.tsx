@@ -23,7 +23,7 @@ export default function Name() {
                         <TextInput placeholder="Enter your name..." placeholderTextColor={"rgba(0,0,0,0.4)"} value={name} onChangeText={setName} className="flex-1 bg-[rgb(240,240,240)] rounded-[20px] mr-[10px] p-[20px] text-[25px] text-fontColor"/>
                         
                         <TouchableOpacity className="bg-zorgoPurple rounded-[20px] p-[10px]" 
-                        style={name.length == 0 ? {elevation:0,backgroundColor:"rgb(220,220,220)"} : {elevation:5}}
+                        style={name.length == 0 ? {backgroundColor:"rgb(220,220,220)"} : styles.shadow}
                         onPress={name.length == 0 ? () => {return}: ()=>{router.push("/menu")}}>
                             <Image className="w-[50px] h-[50px]" source={require("./assets/images/check.png")}/>
                         </TouchableOpacity>
@@ -36,11 +36,11 @@ export default function Name() {
 }
 
 const styles = StyleSheet.create({
-    numpad:{
-        borderRadius:30,
-        elevation:5,
-        overflow:"hidden",
-        backgroundColor:"white",
-        margin:5,
+    shadow:{
+        shadowColor: "#000",
+        shadowOffset: { width: 0, height: 4 },
+        shadowOpacity: 0.25,
+        shadowRadius: 10,
+        elevation:10
     }
 })
