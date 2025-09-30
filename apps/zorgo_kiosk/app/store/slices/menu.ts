@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { Category, MenuItem } from "@/app/config/interfaces";
-import { devtools, persist } from "zustand/middleware";
+import { createJSONStorage, devtools, persist } from "zustand/middleware";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 
 interface MenuState {
     menu: MenuItem[];
@@ -17,6 +18,7 @@ interface MenuState {
 }
 
 const MenuStore = create<MenuState>()(
+
     (set, get) => ({
         menu: [],
         setMenuData: (menu: MenuItem[]) => set({ menu }),

@@ -1,17 +1,40 @@
-import { supabase } from "@/app/lib/supabase";
-import { MenuItem, Category } from "@/app/config/interfaces";
-import MenuStore, { setLastUpdatedAt, setMenu, setCategoryData } from "@/app/store/slices/menu";
-import { RealtimeChannel } from "@supabase/supabase-js";
+import { SupabaseClient, RealtimeChannel } from "@supabase/supabase-js";
 
+// define ports for menu state
+export interface MenuStatePort<TMenuItem, TCategory> {
+    getLastUpdatedAt(): Date;
+    setMenu(menu: TMenuItem[]): void;
+    setCategoryData(categories: TCategory[]): void;
+    setLastUpdatedAt(date: Date): void;
+}
 
-export class MenuManager {
+// type to generate listener by importing supabase client
+export type ChannelFactory = (
+    client: SupabaseClient<any>,
+    franchiseId: number,
+    onChange: () => void,
+) => RealtimeChannel;
 
-    // replace this with saved location id :P
+export class MenuManager<TMenuItem, TCategory> {
+
     private franchise_id: number;
     private menuChannel: RealtimeChannel | null = null;
 
-    constructor(franchise_id: number) {
-        this.franchise_id = franchise_id;
+    // imported client, store that can be used from any project
+    private readonly supabase: SupabaseClient<any>;
+    private readonly store: MenuStatePort<TMenuItem, TCategory>;
+    private readonly channelFactory: ChannelFactory;
+
+    constructor(opts: {
+        supabase: SupabaseClient<any>;
+        store: MenuStatePort<TMenuItem, TCategory>;
+        franchise_id: number;
+        channelFactory?: ChannelFactory;
+    }) {
+        this.supabase = opts.supabase;
+        this.store = opts.store;
+        this.franchise_id = opts.franchise_id;
+        this.channelFactory = opts.channelFactory ?? this.defaultChannelFactory;
     }
 
     public async start(): Promise<void> {
@@ -36,40 +59,40 @@ export class MenuManager {
 
     // find the last time the menu table was updated using largest timestamp
     private async remoteMenuLastUpdated(): Promise<Date> {
-        const { data, error } = await supabase
+        const { data, error } = await this.supabase
             .from('items')
             .select('updated_at')
             .order('updated_at', { ascending: false })
             .limit(1)
-            .single()
+            .single();
         if (error) {
             console.log(error, "error getting menu last updated")
             throw new Error("error getting menu last updated");
         }
-        return data.updated_at as Date;
+        if (!data || !data.updated_at) {
+            return new Date(0);
+        }
+        return new Date(data.updated_at as unknown as string);
 
     }
 
     // check if local menu is up to date, compare last fetched time to last updated time
     private async isLocalMenuFresh(): Promise<boolean> {
         const remoteMenuLastTouched = await this.remoteMenuLastUpdated();
-        const localMenuLastTouched = MenuStore.getState().lastUpdatedAt;
-        return remoteMenuLastTouched >= localMenuLastTouched;
+        const localMenuLastTouched = this.store.getLastUpdatedAt();
+        return remoteMenuLastTouched < localMenuLastTouched;
     }
 
     //===============================================
     // menu fetching
     //===============================================
 
-    // fetch menu table, push to zustand
-
-    // 
     private async refreshLocalMenu(): Promise<void> {
-        const { data: menuItemData, error: menuItemError } = await supabase
+        const { data: menuItemData, error: menuItemError } = await this.supabase
             .from('items')
             .select('*, base_items(category_id, franchise_id)')
             .eq('base_items.franchise_id', this.franchise_id)
-        const { data: categoryData, error: categoryError } = await supabase
+        const { data: categoryData, error: categoryError } = await this.supabase
             .from('categories')
             .select('*')
             .eq('franchise_id', this.franchise_id)
@@ -81,26 +104,23 @@ export class MenuManager {
             console.log(categoryError, "error refreshing category data");
             throw new Error("error refreshing category data");
         }
-        setMenu(menuItemData as MenuItem[]);
-        setCategoryData(categoryData as Category[]);
-        setLastUpdatedAt(new Date());
+        this.store.setMenu(menuItemData as unknown as TMenuItem[]);
+        this.store.setCategoryData(categoryData as unknown as TCategory[]);
+        this.store.setLastUpdatedAt(new Date());
     }
 
     //===============================================
     // active menu listening
     //===============================================
 
-
-    private createMenuChannel(): RealtimeChannel {
-        const channelName = `items-changes-${this.franchise_id}`;
-        return supabase
+    private defaultChannelFactory(client: SupabaseClient<any>, franchise_id: number, onChange: () => void): RealtimeChannel {
+        const channelName = `items-changes-${franchise_id}`;
+        return client
             .channel(channelName)
             .on(
                 'postgres_changes',
-                { event: '*', schema: 'public', table: 'items', filter: `franchise_id=eq.${this.franchise_id}` },
-                () => {
-                    this.refreshLocalMenu();
-                }
+                { event: '*', schema: 'public', table: 'items', filter: `franchise_id=eq.${franchise_id}` },
+                onChange
             );
     }
 
@@ -109,7 +129,9 @@ export class MenuManager {
         if (this.menuChannel) {
             return;
         }
-        this.menuChannel = this.createMenuChannel();
+        this.menuChannel = this.channelFactory(this.supabase, this.franchise_id, () => {
+            this.refreshLocalMenu();
+        });
         this.menuChannel.subscribe();
     }
     // unsubscribe
