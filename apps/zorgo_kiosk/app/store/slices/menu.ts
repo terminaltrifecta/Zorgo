@@ -18,27 +18,23 @@ interface MenuState {
 }
 
 const MenuStore = create<MenuState>()(
-    persist(
-        devtools(
-            (set, get) => ({
-                menu: [],
-                setMenuData: (menu: MenuItem[]) => set({ menu }),
-                getMenu: () => get().menu,
 
-                categoryData: [],
-                setCategoryData: (categoryData: Category[]) => set({ categoryData: categoryData }),
-                getCategoryData: () => get().categoryData,
+    (set, get) => ({
+        menu: [],
+        setMenuData: (menu: MenuItem[]) => set({ menu }),
+        getMenu: () => get().menu,
 
-                lastUpdatedAt: new Date(0),
-                getLastUpdatedAt: () => get().lastUpdatedAt,
+        categoryData: [],
+        setCategoryData: (categoryData: Category[]) => set({ categoryData: categoryData }),
+        getCategoryData: () => get().categoryData,
 
-                setLastUpdatedAt: (lastUpdatedAt: Date) => set({ lastUpdatedAt }),
+        lastUpdatedAt: new Date(0),
+        getLastUpdatedAt: () => get().lastUpdatedAt,
 
-            }),
-            { name: "menu-store" }
-        ),
-        { name: "menu-store" },
-    )
+        setLastUpdatedAt: (lastUpdatedAt: Date) => set({ lastUpdatedAt }),
+
+    }),
+
 );
 
 export const useGetMenu = () => MenuStore((state) => state.menu);
