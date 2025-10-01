@@ -71,7 +71,7 @@ export default function Name() {
 
                 {/* Category selector */}
                 <FlatList
-                    className="mt-[30px] overflow-visible"
+                    className="mt-[30px] w-[100%]"
                     horizontal={true}
                     data={categories}
                     renderItem={({ item, index }) => {
@@ -79,7 +79,6 @@ export default function Name() {
 
                             <TouchableOpacity
                                 key={index}
-                                style={index == category ? styles.shadow : {}}
                                 className={"rounded-[15px] p-[10px] pl-[20px] pr-[20px] mr-[20px] h-[60px] justify-center" + (index == category ? " bg-[rgb(100,42,153)]" : " bg-[rgb(255,255,255)]")}
                                 onPress={() => handleScrollToIndex(index)}>
 
@@ -102,6 +101,18 @@ export default function Name() {
                 onViewableItemsChanged={onViewableItemsChanged}
                 data={combinedMenu}
                 renderItem={({ item: MenuItem, index }) => {
+                    
+                    {/* check if the category is empty so we don't have to display it*/}
+                    let empty = true;
+                    for(let i of MenuItem.items){
+                        if (i.name.toLowerCase().includes(search.toLowerCase())){
+                            empty = false;
+                            break;
+                        }
+                    }
+                    if (empty){
+                        return (<></>)
+                    }
 
                     {/* we unfortunately have to split the items into rows of 3 so we can have custom even spacing */ }
                     const rows = [];
