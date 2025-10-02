@@ -14,6 +14,7 @@ import useCart from "./store/slices/cart";
 
 
 export default function Name() {
+    const router = useRouter();
     //pulls real menu data from zustand and combines it with the categories
     const menu: MenuItem[] = useGetMenu();
     const categories: MenuCategory[] = useGetCategoryData();
@@ -167,7 +168,7 @@ export default function Name() {
 
             {/* footer */}
             <View className="p-[20px]  border-t-2 border-[rgb(0,0,0,0.0)]">
-                <TouchableOpacity className="flex-row justify-between p-[20px] pl-[40px] pr-[40px] bg-zorgoPurple w-[80%] m-auto rounded-[20px]" style={styles.shadow}>
+                <TouchableOpacity onPress={() => router.push("/cart")} className="flex-row justify-between p-[20px] pl-[40px] pr-[40px] bg-zorgoPurple w-[80%] m-auto rounded-[20px]" style={styles.shadow}>
 
                     <View className="flex-row itmes-center">
                         <Image className="w-[40px] h-[40px] mr-[10px]" source={require("./assets/images/cart.png")} />
