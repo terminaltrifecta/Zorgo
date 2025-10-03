@@ -3,38 +3,49 @@
 @tailwind utilities;
 
 @layer utilities {
-  .shadow-3d {
+  /* === depth & elevation shadows === */
+  /* standard 3d depth effect for cards and containers */
+  .depth-sm {
     box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05), 0 4px 8px rgba(0, 0, 0, 0.08), 0 12px 24px rgba(0, 0, 0, 0.12), 0 0 0 1px
       rgba(0, 0, 0, 0.05) inset;
   }
 
-  .shadow-3d-lg {
+  /* medium 3d depth effect for prominent elements */
+  .depth-md {
     box-shadow: 0 2px 4px rgba(0, 0, 0, 0.06), 0 8px 16px rgba(0, 0, 0, 0.1), 0 20px 40px rgba(0, 0, 0, 0.15), 0 0 0 1px
       rgba(0, 0, 0, 0.05) inset;
   }
 
-  .shadow-3d-xl {
+  /* large 3d depth effect for floating or hero elements */
+  .depth-lg {
     box-shadow: 0 4px 8px rgba(0, 0, 0, 0.08), 0 12px 24px rgba(0, 0, 0, 0.12), 0 24px 48px rgba(0, 0, 0, 0.16), 0 0 0
       1px rgba(0, 0, 0, 0.06) inset;
   }
 
-  .shadow-inset {
+  /* === interactive shadows === */
+  /* inset shadow for recessed elements */
+  .shadow-recessed {
     box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.08), inset 0 0 0 1px rgba(0, 0, 0, 0.05);
   }
 
-  .shadow-pressed {
+  /* pressed/active state shadow for buttons and interactive elements */
+  .shadow-active {
     box-shadow: inset 0 3px 6px rgba(0, 0, 0, 0.15), inset 0 0 0 1px rgba(0, 0, 0, 0.1);
   }
 
-  .text-shadow {
+  /* === text effects === */
+  /* subtle text shadow for improved readability */
+  .text-depth {
     text-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
   }
 
-  .gradient-shine {
+  /* === surface effects === */
+  /* glass-like shine overlay for premium feel */
+  .surface-shine {
     position: relative;
   }
 
-  .gradient-shine::before {
+  .surface-shine::before {
     content: "";
     position: absolute;
     top: 0;
@@ -46,35 +57,37 @@
     pointer-events: none;
   }
 
-  /* Added custom scrollbar styles for liquid glass effect */
-  .scrollbar-custom {
+  /* === SCROLLBAR STYLING === */
+  /* Custom scrollbar with brand colors and glass effect */
+  .scrollbar-styled {
     scrollbar-width: thin;
     scrollbar-color: rgba(139, 92, 246, 0.3) rgba(0, 0, 0, 0.05);
   }
 
-  .scrollbar-custom::-webkit-scrollbar {
+  .scrollbar-styled::-webkit-scrollbar {
     width: 8px;
   }
 
-  .scrollbar-custom::-webkit-scrollbar-track {
+  .scrollbar-styled::-webkit-scrollbar-track {
     background: rgba(0, 0, 0, 0.05);
     border-radius: 10px;
     margin: 4px;
   }
 
-  .scrollbar-custom::-webkit-scrollbar-thumb {
+  .scrollbar-styled::-webkit-scrollbar-thumb {
     background: linear-gradient(to bottom, rgba(139, 92, 246, 0.4), rgba(139, 92, 246, 0.6));
     border-radius: 10px;
     border: 2px solid transparent;
     background-clip: padding-box;
   }
 
-  .scrollbar-custom::-webkit-scrollbar-thumb:active {
+  .scrollbar-styled::-webkit-scrollbar-thumb:active {
     background: linear-gradient(to bottom, rgba(139, 92, 246, 0.6), rgba(139, 92, 246, 0.8));
   }
 
-  /* Added bounce-in animation for selected items */
-  @keyframes bounce-in {
+  /* === ANIMATIONS === */
+  /* Elastic bounce animation for selection feedback */
+  @keyframes elastic-bounce {
     0% {
       transform: scale(0.95);
     }
@@ -86,20 +99,23 @@
     }
   }
 
-  .animate-bounce-in {
-    animation: bounce-in 0.4s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+  .animate-elastic-bounce {
+    animation: elastic-bounce 0.4s cubic-bezier(0.68, -0.55, 0.265, 1.55);
   }
 
-  /* Gradient backgrounds for React Native */
-  .bg-gradient-to-br {
+  /* === GRADIENT UTILITIES === */
+  /* Diagonal gradient from top-left to bottom-right */
+  .gradient-diagonal {
     background: linear-gradient(to bottom right, var(--tw-gradient-stops));
   }
 
-  .bg-gradient-to-b {
+  /* Vertical gradient from top to bottom */
+  .gradient-vertical {
     background: linear-gradient(to bottom, var(--tw-gradient-stops));
   }
 
-  .bg-gradient-radial {
+  /* Radial gradient from center outward */
+  .gradient-radial {
     background: radial-gradient(var(--tw-gradient-stops));
   }
-} 
+}
