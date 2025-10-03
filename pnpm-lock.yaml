@@ -577,6 +577,9 @@ importers:
       '@redux-devtools/extension':
         specifier: ^3.3.0
         version: 3.3.0(redux@5.0.1)
+      '@stripe/stripe-terminal-react-native':
+        specifier: ^0.0.1-beta.25
+        version: 0.0.1-beta.25(react-native@0.79.5(@babel/core@7.27.1)(@react-native-community/cli@20.0.2(typescript@5.8.3))(@types/react@19.0.14)(react@19.0.0))(react-test-renderer@19.0.0(react@19.0.0))(react@19.0.0)
       '@supabase/supabase-js':
         specifier: ^2.55.0
         version: 2.57.4
@@ -14955,6 +14958,17 @@ snapshots:
       - jest
       - react-test-renderer
 
+  '@stripe/stripe-terminal-react-native@0.0.1-beta.25(react-native@0.79.5(@babel/core@7.27.1)(@react-native-community/cli@20.0.2(typescript@5.8.3))(@types/react@19.0.14)(react@19.0.0))(react-test-renderer@19.0.0(react@19.0.0))(react@19.0.0)':
+    dependencies:
+      '@testing-library/react-native': 12.9.0(react-native@0.79.5(@babel/core@7.27.1)(@react-native-community/cli@20.0.2(typescript@5.8.3))(@types/react@19.0.14)(react@19.0.0))(react-test-renderer@19.0.0(react@19.0.0))(react@19.0.0)
+      base-64: 1.0.0
+      react: 19.0.0
+      react-native: 0.79.5(@babel/core@7.27.1)(@react-native-community/cli@20.0.2(typescript@5.8.3))(@types/react@19.0.14)(react@19.0.0)
+      react-native-gradle-plugin: 0.71.19
+    transitivePeerDependencies:
+      - jest
+      - react-test-renderer
+
   '@supabase/auth-js@2.71.1':
     dependencies:
       '@supabase/node-fetch': 2.6.15
@@ -15091,6 +15105,15 @@ snapshots:
       pretty-format: 29.7.0
       react: 19.0.0
       react-native: 0.76.9(@babel/core@7.27.1)(@babel/preset-env@7.28.3(@babel/core@7.27.1))(@react-native-community/cli@20.0.2(typescript@5.8.3))(@types/react@19.0.14)(react@19.0.0)
+      react-test-renderer: 19.0.0(react@19.0.0)
+      redent: 3.0.0
+
+  '@testing-library/react-native@12.9.0(react-native@0.79.5(@babel/core@7.27.1)(@react-native-community/cli@20.0.2(typescript@5.8.3))(@types/react@19.0.14)(react@19.0.0))(react-test-renderer@19.0.0(react@19.0.0))(react@19.0.0)':
+    dependencies:
+      jest-matcher-utils: 29.7.0
+      pretty-format: 29.7.0
+      react: 19.0.0
+      react-native: 0.79.5(@babel/core@7.27.1)(@react-native-community/cli@20.0.2(typescript@5.8.3))(@types/react@19.0.14)(react@19.0.0)
       react-test-renderer: 19.0.0(react@19.0.0)
       redent: 3.0.0
 
