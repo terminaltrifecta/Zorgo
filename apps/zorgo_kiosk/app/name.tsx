@@ -26,6 +26,13 @@ export default function Name() {
 
     return (
         <SafeAreaView className="flex-1 bg-white">
+
+            <TouchableOpacity onPress={() => {router.dismissTo("/")}}>
+                <View className="w-[60px] h-[60px] bg-fontColor rounded-[20px] justify-center items-center m-[10px]" style={styles.shadow}>
+                    <Image className="w-[30px] h-[30px]" source={require("./assets/images/back.png")}/>
+                </View>
+            </TouchableOpacity>
+
             <View className="flex-1 justify-evenly items-center">
                 <View>
                     <Text className="font-[600] text-fontColor text-[30px] mb-[40px]">We'll text you once your order is ready.</Text>

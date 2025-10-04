@@ -146,10 +146,10 @@ export default function Name() {
                                                     <TouchableOpacity className="bg-white rounded-[15px] mb-[50px]" style={styles.shadow}>
 
                                                         <Image className="w-[210px] h-[210px] rounded-[15px]" source={require("./assets/images/placeholder-item.png")} />
-                                                        <View className="p-[15px] w-[210]">
-                                                            <Text className=" text-fontColor text-[20px] font-semibold">{cur.name}</Text>
+                                                        <View className="p-[15px] w-[210] flex-1">
+                                                            <Text className=" text-fontColor text-[20px] font-semibold flex-1 mb-[10px]">{cur.name}</Text>
                                                             {/* <Text className=" text-[rgba(75,75,100,0.5)] mt-[10px] mb-[5px]">{cur.description}</Text>*/}
-                                                            <Text className=" text-fontColor text-[18px] font-semibold text-right">${(cur.price).toFixed(2)}</Text>
+                                                            <Text className=" text-[rgb(75,75,100,0.8)] text-[20px] font-semibold">${(cur.price).toFixed(2)}</Text>
                                                         </View>
                                                     </TouchableOpacity>
                                                 )

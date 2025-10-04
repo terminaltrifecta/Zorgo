@@ -18,7 +18,7 @@ const cartExample = [
 
 
 export default function Cart() {
- 
+    const router = useRouter();
     const [currentCart, setCurrentCart] = useState(cartExample);
 
     const adjustCount = (ind:number, adjust:number) => {
@@ -36,9 +36,17 @@ export default function Cart() {
         <SafeAreaView className="flex-1 bg-white">
 
             {/* top navbar */}
-            <View className="p-[20px] bg-zorgoPurple  border-b-[1px] border-b-white">
+            <View className="p-[20px] bg-zorgoPurple  border-b-[1px] border-b-white flex-row">
 
-                <Text className="ml-[5px] text-[35px] text-white font-bold text-center">Shopping Cart</Text>
+                <TouchableOpacity onPress={() => {router.dismissTo("/menu")}}>
+                    <View className="w-[60px] h-[60px] bg-fontColor rounded-[20px] justify-center items-center" style={styles.shadow}>
+                        <Image className="w-[30px] h-[30px]" source={require("./assets/images/back.png")}/>
+                    </View>
+                </TouchableOpacity>
+
+                <Text className="ml-[5px] text-[35px] text-white font-bold text-center flex-1">Shopping Cart</Text>
+
+                <View className="w-[60px]"></View>
             </View>
 
             {/* the items in cart */}
@@ -81,7 +89,7 @@ export default function Cart() {
 
             {/* footer */}
             <View className="p-[20px]  border-t-2 border-[rgb(0,0,0,0.0)]">
-                <TouchableOpacity className="flex-row justify-between p-[20px] pl-[40px] pr-[40px] bg-zorgoPurple w-[80%] m-auto rounded-[20px]" style={styles.shadow}>
+                <TouchableOpacity onPress={() => router.push("/payment")} className="flex-row justify-between p-[20px] pl-[40px] pr-[40px] bg-zorgoPurple w-[80%] m-auto rounded-[20px]" style={styles.shadow}>
 
                     <View className="flex-row itmes-center">
                         <Image className="w-[40px] h-[40px] mr-[10px]" source={require("./assets/images/dollar.png")} />

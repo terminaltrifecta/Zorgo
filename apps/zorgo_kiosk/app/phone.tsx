@@ -61,6 +61,15 @@ export default function Index() {
 
     return (
         <SafeAreaView className="flex-1 bg-white">
+
+
+
+            <TouchableOpacity onPress={() => {router.dismissTo("/")}}>
+                <View className="w-[60px] h-[60px] bg-fontColor rounded-[20px] justify-center items-center m-[10px]" style={styles.shadow}>
+                    <Image className="w-[30px] h-[30px]" source={require("./assets/images/back.png")}/>
+                </View>
+            </TouchableOpacity>
+
             <View className="flex-1 justify-evenly items-center">
 
                 {/* Display number*/}
@@ -85,27 +94,27 @@ export default function Index() {
                 {/* numpad */}
                 <View>
                     <View className="flex-row">
-                        <TouchableOpacity className="rounded-[30px] overflow-hidden bg-white m-[5px]" style={styles.shadow} onPress={() => keyPress(1)}><NumpadKey number={1} /></TouchableOpacity>
-                        <TouchableOpacity className="rounded-[30px] overflow-hidden bg-white m-[5px]" style={styles.shadow} onPress={() => keyPress(2)}><NumpadKey number={2} /></TouchableOpacity>
-                        <TouchableOpacity className="rounded-[30px] overflow-hidden bg-white m-[5px]" style={styles.shadow} onPress={() => keyPress(3)}><NumpadKey number={3} /></TouchableOpacity>
+                        <TouchableOpacity className="rounded-[30px] overflow-hidden bg-white m-[10px]" style={styles.shadow} onPress={() => keyPress(1)}><NumpadKey number={1} /></TouchableOpacity>
+                        <TouchableOpacity className="rounded-[30px] overflow-hidden bg-white m-[10px]" style={styles.shadow} onPress={() => keyPress(2)}><NumpadKey number={2} /></TouchableOpacity>
+                        <TouchableOpacity className="rounded-[30px] overflow-hidden bg-white m-[10px]" style={styles.shadow} onPress={() => keyPress(3)}><NumpadKey number={3} /></TouchableOpacity>
                     </View>
 
                     <View className="flex-row">
-                        <TouchableOpacity className="rounded-[30px] overflow-hidden bg-white m-[5px]" style={styles.shadow} onPress={() => keyPress(4)}><NumpadKey number={4} /></TouchableOpacity>
-                        <TouchableOpacity className="rounded-[30px] overflow-hidden bg-white m-[5px]" style={styles.shadow} onPress={() => keyPress(5)}><NumpadKey number={5} /></TouchableOpacity>
-                        <TouchableOpacity className="rounded-[30px] overflow-hidden bg-white m-[5px]" style={styles.shadow} onPress={() => keyPress(6)}><NumpadKey number={6} /></TouchableOpacity>
+                        <TouchableOpacity className="rounded-[30px] overflow-hidden bg-white m-[10px]" style={styles.shadow} onPress={() => keyPress(4)}><NumpadKey number={4} /></TouchableOpacity>
+                        <TouchableOpacity className="rounded-[30px] overflow-hidden bg-white m-[10px]" style={styles.shadow} onPress={() => keyPress(5)}><NumpadKey number={5} /></TouchableOpacity>
+                        <TouchableOpacity className="rounded-[30px] overflow-hidden bg-white m-[10px]" style={styles.shadow} onPress={() => keyPress(6)}><NumpadKey number={6} /></TouchableOpacity>
                     </View>
 
                     <View className="flex-row">
-                        <TouchableOpacity className="rounded-[30px] overflow-hidden bg-white m-[5px]" style={styles.shadow} onPress={() => keyPress(7)}><NumpadKey number={7} /></TouchableOpacity>
-                        <TouchableOpacity className="rounded-[30px] overflow-hidden bg-white m-[5px]" style={styles.shadow} onPress={() => keyPress(8)}><NumpadKey number={8} /></TouchableOpacity>
-                        <TouchableOpacity className="rounded-[30px] overflow-hidden bg-white m-[5px]" style={styles.shadow} onPress={() => keyPress(9)}><NumpadKey number={9} /></TouchableOpacity>
+                        <TouchableOpacity className="rounded-[30px] overflow-hidden bg-white m-[10px]" style={styles.shadow} onPress={() => keyPress(7)}><NumpadKey number={7} /></TouchableOpacity>
+                        <TouchableOpacity className="rounded-[30px] overflow-hidden bg-white m-[10px]" style={styles.shadow} onPress={() => keyPress(8)}><NumpadKey number={8} /></TouchableOpacity>
+                        <TouchableOpacity className="rounded-[30px] overflow-hidden bg-white m-[10px]" style={styles.shadow} onPress={() => keyPress(9)}><NumpadKey number={9} /></TouchableOpacity>
                     </View>
 
                     <View className="flex-row">
-                        <TouchableOpacity className="rounded-[30px] overflow-hidden bg-white m-[5px]" style={styles.shadow} onPress={() => keyPress(-1)}><NumpadKey number={-1} /></TouchableOpacity>
-                        <TouchableOpacity className="rounded-[30px] overflow-hidden bg-white m-[5px]" style={styles.shadow} onPress={() => keyPress(0)}><NumpadKey number={0} /></TouchableOpacity>
-                        <TouchableOpacity onPress={numberInput[9] != -1 ? () => saveNumber() : () => { return }} className="rounded-[30px] overflow-hidden bg-white m-[5px]" style={styles.shadow}><NumpadKey number={numberInput[9] != -1 ? 11 : 10} /></TouchableOpacity>
+                        <TouchableOpacity className="rounded-[30px] overflow-hidden bg-white m-[10px]" style={styles.shadow} onPress={() => keyPress(-1)}><NumpadKey number={-1} /></TouchableOpacity>
+                        <TouchableOpacity className="rounded-[30px] overflow-hidden bg-white m-[10px]" style={styles.shadow} onPress={() => keyPress(0)}><NumpadKey number={0} /></TouchableOpacity>
+                        <TouchableOpacity onPress={numberInput[9] != -1 ? () => saveNumber() : () => { return }} className="rounded-[30px] overflow-hidden bg-white m-[10px]" style={styles.shadow}><NumpadKey number={numberInput[9] != -1 ? 11 : 10} /></TouchableOpacity>
                     </View>
                 </View>
 
