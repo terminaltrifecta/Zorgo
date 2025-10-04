@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, TouchableOpacity, StatusBar } from 'react-native';
+import { View, Text, TouchableOpacity, StatusBar, ScrollView } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import * as Haptics from 'expo-haptics';
@@ -17,7 +17,7 @@ export default function Home() {
   return (
     <View style={{ flex: 1, backgroundColor: '#ffffff' }}>
       <StatusBar barStyle="dark-content" />
-      <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24 }}>
+      <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', alignItems: 'center', padding: 24 }}>
         <Text style={{ fontSize: 32, fontWeight: 'bold', color: '#1e293b', marginBottom: 48, textAlign: 'center' }}>
           Test Pages
         </Text>
@@ -194,8 +194,94 @@ export default function Home() {
               </View>
             </LinearGradient>
           </TouchableOpacity>
+
+          <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel="Error Modals Showcase"
+            activeOpacity={0.8}
+            onPress={() => handleNavigation('/ErrorModalsShowcase')}
+          >
+            <LinearGradient
+              colors={['#ec4899', '#db2777', '#be185d']}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={{
+                borderRadius: 16,
+                borderWidth: 2,
+                borderColor: 'rgba(244, 114, 182, 0.5)',
+                shadowColor: '#000',
+                shadowOffset: { width: 0, height: 8 },
+                shadowOpacity: 0.25,
+                shadowRadius: 16,
+                elevation: 16
+              }}
+            >
+              <LinearGradient
+                colors={['rgba(255,255,255,0.3)', 'rgba(255,255,255,0.1)', 'transparent']}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 0, y: 1 }}
+                style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, borderRadius: 16 }}
+              />
+              <View style={{ paddingHorizontal: 24, paddingVertical: 20 }}>
+                <Text style={{
+                  fontSize: 18,
+                  fontWeight: 'bold',
+                  color: '#ffffff',
+                  textAlign: 'center',
+                  textShadowColor: 'rgba(0,0,0,0.1)',
+                  textShadowOffset: { width: 0, height: 1 },
+                  textShadowRadius: 2
+                }}>
+                  Error Modals (Troubleshooting)
+                </Text>
+              </View>
+            </LinearGradient>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel="First Time Setup"
+            activeOpacity={0.8}
+            onPress={() => handleNavigation('/FirstTimeSetup')}
+          >
+            <LinearGradient
+              colors={['#06b6d4', '#0891b2', '#0e7490']}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={{
+                borderRadius: 16,
+                borderWidth: 2,
+                borderColor: 'rgba(34, 211, 238, 0.5)',
+                shadowColor: '#000',
+                shadowOffset: { width: 0, height: 8 },
+                shadowOpacity: 0.25,
+                shadowRadius: 16,
+                elevation: 16
+              }}
+            >
+              <LinearGradient
+                colors={['rgba(255,255,255,0.3)', 'rgba(255,255,255,0.1)', 'transparent']}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 0, y: 1 }}
+                style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, borderRadius: 16 }}
+              />
+              <View style={{ paddingHorizontal: 24, paddingVertical: 20 }}>
+                <Text style={{
+                  fontSize: 18,
+                  fontWeight: 'bold',
+                  color: '#ffffff',
+                  textAlign: 'center',
+                  textShadowColor: 'rgba(0,0,0,0.1)',
+                  textShadowOffset: { width: 0, height: 1 },
+                  textShadowRadius: 2
+                }}>
+                  First Time Setup (QR Code)
+                </Text>
+              </View>
+            </LinearGradient>
+          </TouchableOpacity>
         </View>
-      </View>
+      </ScrollView>
     </View>
   );
 }
