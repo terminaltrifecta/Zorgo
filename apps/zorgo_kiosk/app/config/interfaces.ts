@@ -7,7 +7,7 @@ export interface Location {
 }
 
 export interface Category {
-    categoryId: number;
+    category_id: number;
     name: string;
 }
 

@@ -1,16 +1,37 @@
-import { Text, View } from "react-native";
+import { Link , useRouter} from "expo-router";
+import { SafeAreaView, Text, View, Pressable, TouchableOpacity, StyleSheet} from "react-native";
+import { Image } from "./components/Image";
+
+
+
 
 export default function Index() {
-  console.log("Index");
+  const router = useRouter();
   return (
-    <View
-      style={{
-        flex: 1,
-        justifyContent: "center",
-        alignItems: "center",
-      }}
-    >
-      <Text>Edit app/index.tsx to edit this screen.</Text>
-    </View>
+    <SafeAreaView className="flex-1 bg-white">
+
+      <TouchableOpacity onPress={() => {router.push("/settings-passcode")}}>
+          <View className="w-[60px] h-[60px] bg-white rounded-[20px] justify-center items-center m-[20px] ml-auto" style={styles.shadow}>
+              <Image className="w-[40px] h-[40px]" source={require("./assets/images/settings.png")}/>
+          </View>
+      </TouchableOpacity>
+      
+      <Pressable className="flex-1 justify-center items-center" onPress={() => router.push("/phone")}>
+        <Image className="w-[100px] h-[100px] mb-[50px]" source={require("./assets/images/tap.png")}/>
+        <Text className="text-fontColor font-[600] text-[40px] text-center">Tap <Text className="text-zorgoPurple">anywhere</Text> to {"\n"} begin your order.</Text>
+      </Pressable>
+    </SafeAreaView>
+    
   );
 }
+
+
+const styles = StyleSheet.create({
+    shadow: {
+        shadowColor: "#000",
+        shadowOffset: { width: 0, height: 4 },
+        shadowOpacity: 0.25,
+        shadowRadius: 10,
+        elevation: 10
+    }
+})

@@ -9,6 +9,10 @@ interface CartState {
     setCustomer: (customer: Customer) => void;
     removeCustomerFromCart: (customer: Customer) => void;
     resetCart: () => void;
+    setCustomerFirstName: (firstName: string) => void;
+    setCustomerPhoneNumber: (phoneNumber: number) => void;
+    getCustomerFirstName: () => string;
+    getCustomerPhoneNumber: () => number;
 
 }
 const initialCart: Order = {
@@ -36,9 +40,14 @@ const useCartStore = create<CartState>()(
         setCustomer: (customer: Customer) => set((state) => ({ workingOrder: { ...state.workingOrder, customer: customer } })),
         removeCustomerFromCart: (customer: Customer) => set((state) => ({ workingOrder: { ...state.workingOrder, customer: { first_name: "", last_name: "", phone: "", email: "" } } })),
         resetCart: () => set((state) => ({ workingOrder: initialCart })),
+        setCustomerFirstName: (firstName: string) => set((state) => ({ workingOrder: { ...state.workingOrder, customer: { ...state.workingOrder.customer, first_name: firstName } } })),
+        setCustomerPhoneNumber: (phoneNumber: number) => set((state) => ({ workingOrder: { ...state.workingOrder, customer: { ...state.workingOrder.customer, phone: phoneNumber.toString() } } })),
+        getCustomerFirstName: () => get().workingOrder.customer.first_name,
+        getCustomerPhoneNumber: () => parseInt(get().workingOrder.customer.phone),
     }),
-
 );
+
+export const { setCustomer, setCustomerFirstName, setCustomerPhoneNumber } = useCartStore.getState();
 
 
 export default useCartStore;

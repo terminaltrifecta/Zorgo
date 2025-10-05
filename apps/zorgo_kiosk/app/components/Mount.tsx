@@ -17,27 +17,29 @@ const menuStatePort = {
     setLastUpdatedAt: (d: Date) => MenuStore.getState().setLastUpdatedAt(d),
 };
 
-const cartStatePort = {
-    addItemToCart: (item: OrderItem) => CartStore.getState().addItemToCart(item),
-    removeItemFromCart: (item: OrderItem) => CartStore.getState().removeItemFromCart(item),
-    updateItemInCart: (item: OrderItem, index: number) => CartStore.getState().updateItemInCart(item, index),
-};
+
+// Create instances at module level so they can be exported
+let menuManager: MenuManager<MenuItem, Category> | null = null;
+let cartManager: CartManager<any> | null = null;
 
 export async function Mount({ franchiseId = 1 }: { franchiseId?: number }) {
 
-    const menuManager = new MenuManager({
+    menuManager = new MenuManager({
         supabase,
         store: menuStatePort,
         franchise_id: franchiseId,
     });
     menuManager.start();
 
-    const cartManager = new CartManager({
-        store: cartStatePort,
+    cartManager = new CartManager({
+        supabase,
+        store: CartStore.getState()
+
     });
     cartManager.start();
 
     return null;
+}
 
-
-} 
+// Export the instances
+export { menuManager, cartManager };
