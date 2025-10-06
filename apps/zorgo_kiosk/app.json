@@ -18,7 +18,8 @@
 				"backgroundColor": "#ffffff"
 			},
 			"edgeToEdgeEnabled": true,
-			"package": "com.kcjayd69.zorgo_pos"
+			"package": "com.kcjayd69.zorgo_pos",
+			"minSdkVersion": 26
 		},
 		"web": {
 			"bundler": "metro",
@@ -40,6 +41,14 @@
 				"expo-screen-orientation",
 				{
 					"initialOrientation": "LANDSCAPE"
+				}
+			],
+			[
+				"expo-build-properties",
+				{
+					"android": {
+						"minSdkVersion": 26
+					}
 				}
 			],
 			"expo-font",

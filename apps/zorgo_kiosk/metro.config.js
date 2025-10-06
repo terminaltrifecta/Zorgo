@@ -46,6 +46,7 @@ config.resolver.extraNodeModules = {
     "react-dom": path.resolve(workspaceRoot, "node_modules/react-dom"),
     "expo-router": path.resolve(workspaceRoot, "node_modules/expo-router"),
     "@babel/core": path.resolve(workspaceRoot, "node_modules/@babel/core"),
+    "react-native-safe-area-context": path.resolve(workspaceRoot, "node_modules/react-native-safe-area-context"),
 };
 
 module.exports = withNativeWind(config, { input: "./global.css" }); 
