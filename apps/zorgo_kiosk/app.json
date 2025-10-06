@@ -18,8 +18,7 @@
 				"backgroundColor": "#ffffff"
 			},
 			"edgeToEdgeEnabled": true,
-			"package": "com.kcjayd69.zorgo_pos",
-			"minSdkVersion": 26
+			"package": "com.kcjayd69.zorgo_pos"
 		},
 		"web": {
 			"bundler": "metro",

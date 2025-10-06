@@ -1,6 +1,7 @@
 packages:
   - '.'
   - 'apps/*'
+  - '!apps/zorgo_app'
   - 'apps/restaurants/*'
   - 'packages/*'
   - 'packages/config/*'

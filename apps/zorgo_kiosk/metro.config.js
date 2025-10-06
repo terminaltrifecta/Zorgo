@@ -7,18 +7,8 @@ const workspaceRoot = path.resolve(projectRoot, "../..");
 
 const config = getDefaultConfig(projectRoot);
 
-config.watchFolders = [projectRoot, workspaceRoot];
-
-config.resolver.nodeModulesPaths = [
-    path.resolve(projectRoot, "node_modules"),
-    path.resolve(workspaceRoot, "node_modules"),
-];
-
-// Keep resolveSymlinks false for pnpm
-config.resolver.resolveSymlinks = false;
-
 // Block other apps in the monorepo to prevent conflicts
-const otherApps = ["zorgo_app", "web", "docs", "zorgo_site", "zorgo_backend"];
+const otherApps = ["zorgo_pos", "zorgo_app", "web", "docs", "zorgo_site", "zorgo_backend"];
 const blockListEntries = otherApps.map(
     (appDir) =>
         new RegExp(
