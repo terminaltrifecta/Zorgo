@@ -8,14 +8,10 @@ import { v4 as uuidv4 } from "uuid";
 import { addMinutes } from "date-fns";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { redis, supabase } from "./clients";
-<<<<<<< HEAD
-import { Customer, Order, OrderItem } from "./types";
-=======
 import { Component, Customer, Order, OrderItem } from "./types";
 import { resend } from "./clients";
 import { render } from "@react-email/render";
 import OrderConfirmationEmail from "./OrderConfirmationEmail";
->>>>>>> amigos-to-transition
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);
 
@@ -86,23 +82,15 @@ export async function storeOrderInRedis(order: Order): Promise<string> {
       orderKeys: Object.keys(order),
       orderDataKeys: Object.keys(orderData),
       orderType: typeof order,
-<<<<<<< HEAD
-      orderDataType: typeof orderData
-=======
       orderDataType: typeof orderData,
->>>>>>> amigos-to-transition
     });
 
     // Test JSON serialization before storing
     try {
       const testJson = JSON.stringify(orderData);
-<<<<<<< HEAD
-      console.log(`[ORDER] JSON serialization test successful, length: ${testJson.length}`);
-=======
       console.log(
         `[ORDER] JSON serialization test successful, length: ${testJson.length}`
       );
->>>>>>> amigos-to-transition
     } catch (jsonError) {
       console.error(`[ORDER] JSON serialization failed:`, jsonError);
       throw new Error(`Order cannot be serialized to JSON: ${jsonError}`);
@@ -122,12 +110,7 @@ export async function storeOrderInRedis(order: Order): Promise<string> {
 
 export async function getOrderFromRedis(key: string): Promise<Order | null> {
   try {
-<<<<<<< HEAD
-    // Handle both short keys and full Redis keys
-    const redisKey = key.startsWith('payment_order:') ? key : `payment_order:${key}`;
-=======
     const redisKey = `payment_order:${key}`;
->>>>>>> amigos-to-transition
     const orderData = await redis.get(redisKey);
 
     if (!orderData) {
@@ -140,11 +123,7 @@ export async function getOrderFromRedis(key: string): Promise<Order | null> {
       key: redisKey,
       dataType: typeof orderData,
       dataLength: orderData ? String(orderData).length : 0,
-<<<<<<< HEAD
-      dataPreview: orderData ? String(orderData).substring(0, 100) : 'null'
-=======
       dataPreview: orderData ? String(orderData).substring(0, 100) : "null",
->>>>>>> amigos-to-transition
     });
 
     // Upstash Redis returns the object directly, no need to JSON.parse
@@ -164,11 +143,7 @@ export const createCustomer = async (customer: Customer): Promise<number> => {
     first_name: customer.first_name,
     last_name: customer.last_name,
     email: customer.email,
-<<<<<<< HEAD
-    phone_number: parseInt(customer.phone, 10)
-=======
     phone_number: parseInt(customer.phone, 10),
->>>>>>> amigos-to-transition
   };
 
   const { data: customerResult, error: customerError } = await supabase
@@ -179,68 +154,13 @@ export const createCustomer = async (customer: Customer): Promise<number> => {
 
   if (customerError) throw customerError;
   return customerResult.customer_id;
-<<<<<<< HEAD
-}
-=======
 };
->>>>>>> amigos-to-transition
 
 export async function processOrderToDatabase(
   order: Order,
   supabase: any
 ): Promise<number> {
   try {
-<<<<<<< HEAD
-    // Handle missing customer by creating a default one
-    let customerId: number;
-
-    if (order.customer) {
-      // Handle both customer as object and customer as array
-      let customerData: Customer;
-
-      if (Array.isArray(order.customer)) {
-        // Customer is an array, take the first one
-        customerData = order.customer[0];
-        console.log("Customer was array, using first element:", customerData);
-      } else {
-        // Customer is an object
-        customerData = order.customer;
-        console.log("Customer was object:", customerData);
-      }
-
-      customerId = customerData.customer_id ? customerData.customer_id : await createCustomer(customerData);
-    } else {
-      // Create default customer for testing
-      const defaultCustomer: Customer = {
-        first_name: "Test",
-        last_name: "Customer",
-        phone: "5551234567",
-        email: "test@example.com"
-      };
-      customerId = await createCustomer(defaultCustomer);
-    }
-
-    console.log("Order data:", order);
-
-    // Map order fields to database schema (don't spread the entire order object)
-    const orderData = {
-      customer_id: customerId,
-      // Coerce to number in case caller passed strings
-      location_id: Number(order.location_id),
-      order_type_id: order.type_id || 1, // Default to pickup (1) if missing
-      order_method: order.method_id,
-      time_placed: new Date().toISOString(),
-      // time_requested is timestamptz; derive from unix seconds if provided
-      time_requested: order.requested_time ? new Date(order.requested_time * 1000).toISOString() : null,
-      order_status: 1,
-    } as const;
-
-    console.log("constructed order data:", orderData);
-
-    const { data: orderResult, error: orderError } = await supabase
-      .from("orders")
-      .insert(orderData)
-=======
     // 1. Create or find customer
     let customerId = order.customer.customer_id;
 
@@ -287,80 +207,31 @@ export async function processOrderToDatabase(
           order_status: 1, // pending/confirmed
         },
       ])
->>>>>>> amigos-to-transition
       .select("order_id")
       .single();
 
     if (orderError) throw orderError;
-<<<<<<< HEAD
-    const orderId = orderResult.order_id;
-
-    // Build a set of all item_ids we will create order_items for (including selections/attached)
-    const allItemIds = new Set<number>();
-    const collectItemIds = (items: OrderItem[]) => {
-      for (const it of items) {
-        allItemIds.add(it.item_id);
-        // From rule selections, collect selected items
-        for (const ruleSel of it.selections || []) {
-          for (const sel of ruleSel.selections || []) {
-            if (sel.type === "item") {
-              allItemIds.add(sel.id);
-            }
-          }
-        }
-        // Recurse into attached items
-        if (it.attached_items && it.attached_items.length > 0) {
-          collectItemIds(it.attached_items);
-        }
-      }
-    };
-    collectItemIds(order.items);
-
-    // Fetch base prices for all referenced items
-    const itemPriceMap = await getItemPrices(Array.from(allItemIds));
-
-    // 3. Process each order item
-    for (const orderItem of order.items) {
-      await processOrderItem(supabase, orderId, orderItem, null, itemPriceMap);
-=======
     const orderId = orderData.order_id;
 
     // 3. Process each order item
     for (const orderItem of order.items) {
       await processOrderItem(supabase, orderId, orderItem);
->>>>>>> amigos-to-transition
     }
 
     console.log(`[ORDER] Successfully processed order ${orderId} to database`);
     return orderId;
   } catch (error) {
     console.error("[ORDER] Failed to process order to database:", error);
-<<<<<<< HEAD
-    throw new Error(`Database processing failed: ${(error as any).message}`);
-=======
     throw new Error(`Database processing failed: ${error}`);
->>>>>>> amigos-to-transition
   }
 }
 
 async function processOrderItem(
   supabase: any,
   orderId: number,
-<<<<<<< HEAD
-  orderItem: OrderItem,
-  parentOrderItemId: number | null,
-  itemPriceMap: Map<number, number>
-): Promise<number> {
-  // Resolve price_at_order from DB base price times quantity. Upcharges are tracked separately.
-  const baseItemPrice = itemPriceMap.get(orderItem.item_id);
-  const priceAtOrder = (baseItemPrice || 0) * (orderItem.quantity || 0);
-
-  // Insert order item (only valid columns; include order_id)
-=======
   orderItem: OrderItem
 ): Promise<number> {
   // Insert order item
->>>>>>> amigos-to-transition
   const { data: orderItemData, error: orderItemError } = await supabase
     .from("order_items")
     .insert([
@@ -368,12 +239,7 @@ async function processOrderItem(
         order_id: orderId,
         item_id: orderItem.item_id,
         quantity: orderItem.quantity,
-<<<<<<< HEAD
-        price_at_order: priceAtOrder,
-        comments: orderItem.notes,
-=======
         price_at_order: orderItem.price,
->>>>>>> amigos-to-transition
       },
     ])
     .select("order_item_id")
@@ -382,68 +248,6 @@ async function processOrderItem(
   if (orderItemError) throw orderItemError;
   const orderItemId = orderItemData.order_item_id;
 
-<<<<<<< HEAD
-  // Process rule selections
-  for (const ruleSelection of (orderItem.selections ?? [])) {
-    for (const selection of (ruleSelection.selections ?? [])) {
-      if (selection.type === "component") {
-        // Insert component selection
-        await supabase.from("order_item_selected_components").insert([
-          {
-            order_item_id: orderItemId,
-            rule_id: ruleSelection.rule_id,
-            component_id: selection.id,
-            quantity: selection.quantity,
-            upcharge_price: selection.upcharge,
-            serving_price: selection.upcharge, // Simplified - could be different
-          },
-        ]);
-      } else if (selection.type === "item") {
-        // Insert item selection and create child order item
-        await supabase.from("order_item_selected_items").insert([
-          {
-            order_item_id: orderItemId,
-            rule_id: ruleSelection.rule_id,
-            item_id: selection.id,
-            quantity: selection.quantity,
-            upcharge_price: selection.upcharge,
-            serving_price: selection.upcharge, // Simplified
-          },
-        ]);
-
-        // Create child order item for selected item
-        const childOrderItem: OrderItem = {
-          item_id: selection.id,
-          quantity: selection.quantity,
-          price: 0, // Price handled via price_at_order and selection tables
-          components: [],
-          selections: [],
-          attached_items: [],
-        };
-        await processOrderItem(supabase, orderId, childOrderItem, orderItemId, itemPriceMap);
-      }
-    }
-  }
-
-  // Process order item components for inventory tracking
-  for (const component of (orderItem.components ?? [])) {
-    await supabase.from("order_item_components").insert([
-      {
-        order_item_id: orderItemId,
-        component_id: component.component_id,
-        quantity_servings: component.servings_per_item * orderItem.quantity,
-        is_base: component.is_base,
-      },
-    ]);
-  }
-
-  // Process attached items (combos)
-  if (orderItem.attached_items) {
-    for (const attachedItem of orderItem.attached_items) {
-      await processOrderItem(supabase, orderId, attachedItem, orderItemId, itemPriceMap);
-    }
-  }
-=======
   const orderItemComponents = orderItem.components.map((component) => ({
     order_item_id: orderItemId,
     component_id: component.component_id,
@@ -503,281 +307,10 @@ async function processOrderItem(
   //     await processOrderItem(supabase, orderId, attachedItem);
   //   }
   // }
->>>>>>> amigos-to-transition
 
   return orderItemId;
 }
 
-<<<<<<< HEAD
-// === DATABASE FETCHING FOR EMAIL ===
-
-export async function getRestaurantInfo(
-  supabase: any,
-  locationId: number
-): Promise<any> {
-  try {
-    const { data, error } = await supabase
-      .from("locations")
-      .select(
-        `
-        location_name,
-        address,
-        phone,
-        franchises (
-          franchise_name,
-          logo_url,
-          primary_color
-        )
-      `
-      )
-      .eq("location_id", locationId)
-      .single();
-
-    if (error) throw error;
-
-    return {
-      name: data.franchises?.franchise_name || "Restaurant",
-      locationName: data.location_name || `Location ${locationId}`,
-      logoUrl: data.franchises?.logo_url,
-      primaryColor: data.franchises?.primary_color,
-      address: data.address,
-      phone: data.phone,
-    };
-  } catch (error) {
-    console.warn("[EMAIL] Failed to fetch restaurant info:", error);
-    return {
-      name: "Restaurant",
-      locationName: `Location ${locationId}`,
-    };
-  }
-}
-
-export async function getItemDetails(
-  supabase: any,
-  itemIds: number[]
-): Promise<Map<number, any>> {
-  try {
-    const { data, error } = await supabase
-      .from("items")
-      .select("item_id, name")
-      .in("item_id", itemIds);
-
-    if (error) throw error;
-
-    const itemMap = new Map();
-    data.forEach((item: any) => {
-      itemMap.set(item.item_id, item.name);
-    });
-
-    return itemMap;
-  } catch (error) {
-    console.warn("[EMAIL] Failed to fetch item details:", error);
-    return new Map();
-  }
-}
-
-export async function getComponentDetails(
-  supabase: any,
-  componentIds: number[]
-): Promise<Map<number, any>> {
-  try {
-    const { data, error } = await supabase
-      .from("components")
-      .select("id, name")
-      .in("id", componentIds);
-
-    if (error) throw error;
-
-    const componentMap = new Map();
-    data.forEach((component: any) => {
-      componentMap.set(component.id, component.name);
-    });
-
-    return componentMap;
-  } catch (error) {
-    console.warn("[EMAIL] Failed to fetch component details:", error);
-    return new Map();
-  }
-}
-
-export async function getRuleDetails(
-  supabase: any,
-  ruleIds: number[]
-): Promise<Map<number, any>> {
-  try {
-    const { data, error } = await supabase
-      .from("item_rules")
-      .select("rule_id, group_name")
-      .in("rule_id", ruleIds);
-
-    if (error) throw error;
-
-    const ruleMap = new Map();
-    data.forEach((rule: any) => {
-      ruleMap.set(rule.rule_id, rule.group_name);
-    });
-
-    return ruleMap;
-  } catch (error) {
-    console.warn("[EMAIL] Failed to fetch rule details:", error);
-    return new Map();
-  }
-}
-
-// === EMAIL OPERATIONS ===
-
-export async function sendOrderConfirmation(
-  order: Order,
-  orderId: number,
-  supabase: any
-): Promise<void> {
-  try {
-    // Check if customer exists and has required fields
-    if (!order.customer || !order.customer.email) {
-      console.log("[EMAIL] No customer or email address provided, skipping email");
-      return;
-    }
-
-    const { Resend } = await import("resend");
-    const { render } = await import("@react-email/render");
-    const resend = new Resend(process.env.RESEND_API_KEY);
-
-    // Fetch restaurant information
-    const restaurant = await getRestaurantInfo(supabase, order.location_id);
-
-    // Collect all item and component IDs
-    const allItemIds = new Set<number>();
-    const allComponentIds = new Set<number>();
-    const allRuleIds = new Set<number>();
-
-    function collectIds(items: any[]) {
-      for (const item of items) {
-        allItemIds.add(item.item_id);
-
-        for (const component of item.components) {
-          allComponentIds.add(component.component_id);
-        }
-
-        for (const ruleSelection of item.selections) {
-          allRuleIds.add(ruleSelection.rule_id);
-          for (const selection of ruleSelection.selections) {
-            if (selection.type === "item") {
-              allItemIds.add(selection.id);
-            } else if (selection.type === "component") {
-              allComponentIds.add(selection.id);
-            }
-          }
-        }
-
-        if (item.attached_items) {
-          collectIds(item.attached_items);
-        }
-      }
-    }
-
-    collectIds(order.items);
-
-    // Fetch all necessary data
-    const [itemMap, componentMap, ruleMap] = await Promise.all([
-      getItemDetails(supabase, Array.from(allItemIds)),
-      getComponentDetails(supabase, Array.from(allComponentIds)),
-      getRuleDetails(supabase, Array.from(allRuleIds)),
-    ]);
-
-    // Convert order items to email format
-    function convertOrderItems(items: any[]): any[] {
-      return items.map((item) => {
-        const itemTotal = item.price * item.quantity;
-        const selectionsTotal = item.selections.reduce(
-          (sum: number, ruleSelection: any) => {
-            return (
-              sum +
-              ruleSelection.selections.reduce(
-                (ruleSum: number, selection: any) => {
-                  return ruleSum + selection.upcharge * selection.quantity;
-                },
-                0
-              )
-            );
-          },
-          0
-        );
-
-        return {
-          name: itemMap.get(item.item_id) || `Item ${item.item_id}`,
-          quantity: item.quantity,
-          basePrice: item.price,
-          totalPrice: itemTotal + selectionsTotal,
-          notes: item.notes,
-          selections: item.selections.map((ruleSelection: any) => ({
-            ruleName:
-              ruleMap.get(ruleSelection.rule_id) ||
-              `Rule ${ruleSelection.rule_id}`,
-            items: ruleSelection.selections.map((selection: any) => ({
-              name:
-                selection.type === "item"
-                  ? itemMap.get(selection.id) || `Item ${selection.id}`
-                  : componentMap.get(selection.id) ||
-                  `Component ${selection.id}`,
-              quantity: selection.quantity,
-              upcharge: selection.upcharge,
-            })),
-          })),
-          attachedItems: item.attached_items
-            ? convertOrderItems(item.attached_items)
-            : undefined,
-        };
-      });
-    }
-
-    const emailOrderItems = convertOrderItems(order.items);
-
-    // Calculate totals
-    const subtotal = order.items.reduce((sum, item) => {
-      const itemTotal = item.price * item.quantity;
-      const selectionsTotal = item.selections.reduce(
-        (ruleSum: number, ruleSelection: any) => {
-          return (
-            ruleSum +
-            ruleSelection.selections.reduce(
-              (selectionSum: number, selection: any) => {
-                return selectionSum + selection.upcharge * selection.quantity;
-              },
-              0
-            )
-          );
-        },
-        0
-      );
-      return sum + itemTotal + selectionsTotal;
-    }, 0);
-
-    const tax = Math.floor(subtotal * 0.0825); // 8.25% tax rate
-    const total = subtotal + tax;
-
-    // Prepare email template props
-    const templateProps = {
-      customerName: `${order.customer.first_name} ${order.customer.last_name}`,
-      restaurant,
-      orderItems: emailOrderItems,
-      subtotal,
-      tax,
-      total,
-      readyTime: order.requested_time
-        ? new Date(order.requested_time * 1000).toLocaleTimeString()
-        : "Soon",
-      orderNumber: orderId.toString(),
-    };
-
-    // Import and render email template
-    const { default: OrderConfirmationTemplate } = await import(
-      "./OrderConfirmationTemplate"
-    );
-    const emailHtml = await render(OrderConfirmationTemplate(templateProps));
-
-    const { data, error } = await resend.emails.send({
-      from: process.env.FROM_EMAIL || "orders@zorgo.app",
-=======
 // === EMAIL OPERATIONS ===
 
 export async function sendOrderConfirmation(order: Order): Promise<void> {
@@ -853,7 +386,6 @@ export async function sendOrderConfirmation(order: Order): Promise<void> {
 
     const { data, error } = await resend.emails.send({
       from: "confirmation@zorgotech.com",
->>>>>>> amigos-to-transition
       to: order.customer.email,
       subject: `Order Confirmation - ${restaurant.name}`,
       html: emailHtml,
@@ -877,11 +409,7 @@ export async function sendOrderConfirmation(order: Order): Promise<void> {
 // === ORDER TOTAL CALCULATION ===
 
 export async function calculateOrderTotal(order: Order): Promise<number> {
-<<<<<<< HEAD
 
-=======
-  
->>>>>>> amigos-to-transition
   // create a map of item_id to price
   const itemPriceMap = await getItemPrices(
     order.items.map((item) => item.item_id)
@@ -935,8 +463,6 @@ export async function getItemPrices(
   return itemPriceMap;
 }
 
-<<<<<<< HEAD
-=======
 export async function getItemNames(
   itemIds: number[]
 ): Promise<Map<number, string>> {
@@ -1024,7 +550,6 @@ export async function getItemDisplayNames(
   return result;
 }
 
->>>>>>> amigos-to-transition
 // === STRIPE/PAYMENT OPERATIONS ===
 
 export function calculateApplicationFee(
@@ -1067,21 +592,12 @@ export async function createPaymentIntent(
 
     switch (methodId) {
       case 1: // Kiosk
-<<<<<<< HEAD
-      case 2: // POS
-        paymentMethodTypes = ["card_present"];
-        captureMethod = "automatic";
-        break;
-      case 3: // Online
-        paymentMethodTypes = ["card"];
-=======
       case 2: // Website
         paymentMethodTypes = ["card"];
         captureMethod = "automatic";
         break;
       case 3: // Pos
         paymentMethodTypes = ["card_present"];
->>>>>>> amigos-to-transition
         captureMethod = "automatic";
         break;
       default:

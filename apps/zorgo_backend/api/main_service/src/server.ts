@@ -18,24 +18,10 @@ const PORT = parseInt(process.env.PORT || "3000", 10);
 
 // Middleware
 app.use(cors());
-<<<<<<< HEAD
-
-// Configure raw body for webhook routes, JSON parsing for others
-app.use((req, res, next) => {
-  if (req.path.startsWith('/webhook')) {
-    // For webhook routes, preserve raw body
-    express.raw({ type: 'application/json' })(req, res, next);
-  } else {
-    // For all other routes, parse JSON
-    express.json()(req, res, next);
-  }
-});
-=======
 app.use("/webhook", express.raw({ type: "application/json" }), webhookRoute);
 
 // Parse JSON for all routes except webhook (which needs raw body)
 app.use(express.json());
->>>>>>> amigos-to-transition
 
 // Health check endpoint
 app.get("/health", (req, res) => {
@@ -72,10 +58,6 @@ app.use("/create-payment-intent", createPaymentIntentRoute);
 app.use("/print-receipt", printReceiptRoute);
 app.use("/send-receipt", sendReceiptRoute);
 app.use("/test-service", testServiceRoute);
-<<<<<<< HEAD
-app.use("/webhook", webhookRoute);
-=======
->>>>>>> amigos-to-transition
 
 // Handle 404 - use proper Express syntax without problematic wildcard
 app.use((req, res) => {
