@@ -9,7 +9,8 @@
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "com.kcjayd69.zorgo-pos"
     },
     "android": {
       "adaptiveIcon": {
@@ -34,10 +35,17 @@
           "resizeMode": "contain",
           "backgroundColor": "#ffffff"
         }
-
       ],
       [
-      "expo-screen-orientation",
+        "expo-build-properties",
+        {
+          "android": {
+            "minSdkVersion": 26
+          }
+        }
+      ],
+      [
+        "expo-screen-orientation",
         {
           "initialOrientation": "LANDSCAPE"
         }

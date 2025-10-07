@@ -6,46 +6,46 @@ const projectRoot = __dirname;
 const workspaceRoot = path.resolve(projectRoot, "../..");
 
 const config = getDefaultConfig(projectRoot);
-
-config.watchFolders = [projectRoot, workspaceRoot];
-
-config.resolver.nodeModulesPaths = [
-    path.resolve(projectRoot, "node_modules"),
-    path.resolve(workspaceRoot, "node_modules"),
-];
-
-// Keep resolveSymlinks false for pnpm
-config.resolver.resolveSymlinks = false;
-
 // Block other apps in the monorepo to prevent conflicts
-const otherApps = ["zorgo_app", "web", "docs", "zorgo_site", "zorgo_backend"];
+const otherApps = [
+	"zorgo_kiosk",
+	"zorgo_app",
+	"web",
+	"docs",
+	"zorgo_site",
+	"zorgo_backend",
+];
 const blockListEntries = otherApps.map(
-    (appDir) =>
-        new RegExp(
-            `^${path.resolve(workspaceRoot, `apps/${appDir}`).replace(/[/\\]/g, "[/\\\\]")}[/\\\\].*`
-        )
+	(appDir) =>
+		new RegExp(
+			`^${path.resolve(workspaceRoot, `apps/${appDir}`).replace(/[/\\]/g, "[/\\\\]")}[/\\\\].*`
+		)
 );
 
 // Merge with any existing blockList
 const existingBlockList = Array.isArray(config.resolver.blockList)
-    ? config.resolver.blockList
-    : config.resolver.blockList
-        ? [config.resolver.blockList]
-        : [];
+	? config.resolver.blockList
+	: config.resolver.blockList
+		? [config.resolver.blockList]
+		: [];
 
 config.resolver.blockList = [
-    ...existingBlockList,
-    ...blockListEntries,
-    /react-test-renderer/,
+	...existingBlockList,
+	...blockListEntries,
+	/react-test-renderer/,
 ];
 
 // Prefer workspace root modules to avoid duplicates
 config.resolver.extraNodeModules = {
-    ...config.resolver.extraNodeModules,
-    react: path.resolve(workspaceRoot, "node_modules/react"),
-    "react-dom": path.resolve(workspaceRoot, "node_modules/react-dom"),
-    "expo-router": path.resolve(workspaceRoot, "node_modules/expo-router"),
-    "@babel/core": path.resolve(workspaceRoot, "node_modules/@babel/core"),
+	...config.resolver.extraNodeModules,
+	react: path.resolve(workspaceRoot, "node_modules/react"),
+	"react-dom": path.resolve(workspaceRoot, "node_modules/react-dom"),
+	"expo-router": path.resolve(workspaceRoot, "node_modules/expo-router"),
+	"@babel/core": path.resolve(workspaceRoot, "node_modules/@babel/core"),
+	"react-native-safe-area-context": path.resolve(
+		workspaceRoot,
+		"node_modules/react-native-safe-area-context"
+	),
 };
 
-module.exports = withNativeWind(config, { input: "./global.css" }); 
+module.exports = withNativeWind(config, { input: "./global.css" });
