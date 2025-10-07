@@ -1,11 +1,6 @@
-import { Image as ExpoImage } from "expo-image";
+import { Image as RNImage } from "react-native";
 import { cssInterop } from "nativewind";
-import React from "react";
 
-function ImageImpl({ ...props }: React.ComponentProps<typeof ExpoImage>) {
-  return <ExpoImage {...props} />;
-}
-
-export const Image = cssInterop(ImageImpl, {
+export const Image = cssInterop(RNImage, {
   className: "style",
 });
