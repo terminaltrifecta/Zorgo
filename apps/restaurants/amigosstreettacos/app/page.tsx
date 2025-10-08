@@ -23,7 +23,12 @@ export default function Home() {
   return (
     <>
       <div className="d-grid gap-3">
-      <HeroCarousel />
+      {/* <HeroCarousel /> */}
+      <div className="h-screen flex items-center justify-center py-20 px-4 bg-gray-100">
+        <p className="text-2xl md:text-3xl text-center font-semibold text-gray-800">
+          This website will be under maintainence on 10/8/2025. Sorry for any inconvinience 🙁
+        </p>
+      </div>
         <Tab
           text="Carne Asada Fries. They're absolutely delicious."
           textRight="true"
