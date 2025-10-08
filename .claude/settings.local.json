@@ -25,7 +25,8 @@
       "Bash(pnpm typecheck:*)",
       "Bash(cat:*)",
       "Bash(pnpm start:*)",
-      "Bash(pnpm expo start:*)"
+      "Bash(pnpm expo start:*)",
+      "Bash(NODE_ENV=development pnpm --filter zorgo_kiosk dlx expo-doctor)"
     ],
     "deny": []
   }
