@@ -421,7 +421,24 @@ export async function sendOrderConfirmation(order: Order): Promise<void> {
     //     itemNames: itemNamesObj,
     //   })
     // );
+    // Temporarily disabled due to React version conflicts
+    console.log("[EMAIL] Email sending temporarily disabled");
+    const data = null;
+    const error = null;
 
+    // const emailHtml = await render(
+    //   OrderConfirmationEmail({
+    //     ...templateProps,
+    //     itemNames: itemNamesObj,
+    //   })
+    // );
+
+    // const { data, error } = await resend.emails.send({
+    //   from: "confirmation@zorgotech.com",
+    //   to: order.customer.email,
+    //   subject: `Order Confirmation - ${restaurant.name}`,
+    //   html: emailHtml,
+    // });
     // const { data, error } = await resend.emails.send({
     //   from: "confirmation@zorgotech.com",
     //   to: order.customer.email,
@@ -432,9 +449,11 @@ export async function sendOrderConfirmation(order: Order): Promise<void> {
     if (error) {
       console.error("[EMAIL] Failed to send confirmation:", error);
       // Don't throw - email is not critical
+      // Don't throw - email is not critical
     }
 
     console.log(
+      `[EMAIL] Order confirmation email step completed`
       `[EMAIL] Order confirmation email step completed`
     );
   } catch (error) {
@@ -446,6 +465,7 @@ export async function sendOrderConfirmation(order: Order): Promise<void> {
 // === ORDER TOTAL CALCULATION ===
 
 export async function calculateOrderTotal(order: Order): Promise<number> {
+  
   
   // create a map of item_id to price
   const itemPriceMap = await getItemPrices(
