@@ -34,9 +34,10 @@ export default function LastMinuteAddOnsModal({
   const router = useRouter();
   const menu = useAppSelector((state: RootState) => state.menu);
 
-  // Cast the arrays so TypeScript knows their element types.
-  const dessertAndDrinksItems = (menu.menuItems as MenuItemData[]).filter(
-    (item) => item.category_id === 9
+  // Filter for specific last-minute add-on items (IDs: 61, 65, 68)
+  const lastMinuteAddOnIds = [61, 65, 68];
+  const lastMinuteAddOns = (menu.menuItems as MenuItemData[]).filter(
+    (item) => lastMinuteAddOnIds.includes(item.item_id)
   );
 
   // State for components view (for a single selected item)
@@ -153,7 +154,7 @@ export default function LastMinuteAddOnsModal({
             {/* Items List */}
             <div className="flex-1 overflow-y-auto p-4 space-y-2">
               <div>
-                {dessertAndDrinksItems.slice(0, 3).map((item: any) => (
+                {lastMinuteAddOns.map((item: any) => (
                   <div
                     key={item.item_id}
                     className="p-4 rounded-xl bg-white cursor-pointer transition-all border-2 border-amigoslightgray hover:border-amigosred/30 mb-2 last:mb-0"

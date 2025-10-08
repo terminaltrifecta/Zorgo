@@ -95,15 +95,29 @@ export default function AccordionMenuOrder() {
   function handleAddToCart(item: MenuItemData) {
     // Flatten all selected components from all rules
     const allSelectedComponents = ruleSelections.flatMap(rule => rule.selectedComponents);
-    
+
+    // Transform rule selections to backend format
+    const selections = ruleSelections
+      .filter(rule => rule.selectedComponents.length > 0) // Only include rules with selections
+      .map(rule => ({
+        rule_id: rule.ruleId,
+        selections: rule.selectedComponents.map(comp => ({
+          type: "component" as const,
+          id: comp.component_id,
+          quantity: comp.quantity,
+          upcharge: comp.upcharge_price || 0
+        }))
+      }));
+
     // Converts from MenuItemData to OrderedItemData
     const orderedItem: OrderedItemData = {
       item_name: item.name,
       item_id: item.item_id,
-      price: price, // Price is already in cents
+      price: price, // Base price in cents
       quantity: quantity,
       comments: instructions,
       components: allSelectedComponents,
+      selections: selections.length > 0 ? selections : undefined, // Only include if there are selections
     };
 
     dispatch(addToCart(orderedItem));
@@ -137,20 +151,17 @@ export default function AccordionMenuOrder() {
       );
 
       let newSelectedComponents: ComponentSelection[];
-      let priceChange = 0;
 
       if (existingComponent) {
         // Remove component
         newSelectedComponents = rule!.selectedComponents.filter(
           (comp) => comp.component_id !== component.component_id
         );
-        priceChange = -(component.upcharge_price);
       } else {
         // Check if adding would exceed max selection
         if (rule!.selectedComponents.length >= rule!.maxSelection) {
           // If max is 1, replace the current selection
           if (rule!.maxSelection === 1) {
-            const removedComponent = rule!.selectedComponents[0];
             newSelectedComponents = [
               {
                 component_id: component.component_id,
@@ -160,9 +171,6 @@ export default function AccordionMenuOrder() {
                 upcharge_price: component.upcharge_price,
               },
             ];
-            priceChange =
-              component.upcharge_price -
-              (removedComponent?.upcharge_price || 0);
           } else {
             // Don't add if max reached and max > 1
             return prevSelections;
@@ -179,12 +187,8 @@ export default function AccordionMenuOrder() {
               upcharge_price: component.upcharge_price,
             },
           ];
-          priceChange = component.upcharge_price;
         }
       }
-
-      // Update price
-      setPrice(prev => prev + priceChange);
 
       // Update the rule selection
       const newSelections = [...prevSelections];
@@ -295,7 +299,7 @@ export default function AccordionMenuOrder() {
                 {selectedItem?.name}
               </div>
               <div className="text-sm text-gray-500">
-                {"$" + ((price * quantity) / 100).toFixed(2)}
+                {"$" + (((price + ruleSelections.flatMap(r => r.selectedComponents).reduce((sum, c) => sum + (c.upcharge_price || 0), 0)) * quantity) / 100).toFixed(2)}
               </div>
             </div>
 

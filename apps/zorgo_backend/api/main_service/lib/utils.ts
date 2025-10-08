@@ -248,65 +248,71 @@ async function processOrderItem(
   if (orderItemError) throw orderItemError;
   const orderItemId = orderItemData.order_item_id;
 
-  const orderItemComponents = orderItem.components.map((component) => ({
-    order_item_id: orderItemId,
-    component_id: component.component_id,
-    quantisy_servings: component.servings_per_item * orderItem.quantity,
-    is_base: component.is_base,
-  }));
+  // Insert base components (if any)
+  if (orderItem.components && orderItem.components.length > 0) {
+    const orderItemComponents = orderItem.components.map((component) => ({
+      order_item_id: orderItemId,
+      component_id: component.component_id,
+      quantisy_servings: component.servings_per_item * orderItem.quantity,
+      is_base: component.is_base,
+    }));
 
-  const orderItemRuleComponents =
-    orderItem.selections &&
-    orderItem.selections.flatMap(async (selectionGroup) => {
-      selectionGroup.selections.flatMap(async (selection) => {
-        // each individual selection
-        if (selection.type === "component") {
-          // should already be accounted for in the compoennts array of the order item
-        } else {
-          // its an item, get all components for that items selection.id
-          const { data, error } = await supabase
-            .from("item_components")
-            .select(
-              `
-                servings_per_item,
-                component_id,
-                components (
-                  id,
-                  name,
-                  component_type_id,
-                  serving_weight,
-                  in_container
-                )
-              `
-            )
-            .eq("item_id", selection.id);
+    await supabase.from("order_item_components").insert(orderItemComponents);
+  }
 
-          const filteredComponents = data.map((component: Component) => ({
-            order_item_id: orderItemId,
-            component_id: component.component_id,
-            quantity_servings: component.servings_per_item * orderItem.quantity,
-            is_base: true,
-          }));
+  // Process rule-based selections
+  if (orderItem.selections && orderItem.selections.length > 0) {
+    // Separate components and items
+    const selectedComponents = orderItem.selections.flatMap(ruleSelection =>
+      ruleSelection.selections
+        .filter(s => s.type === "component")
+        .map(s => ({
+          order_item_id: orderItemId,
+          rule_id: ruleSelection.rule_id,
+          component_id: s.id,
+          quantity: s.quantity,
+          upcharge_price: s.upcharge
+        }))
+    );
 
-          return filteredComponents;
-        }
-      });
-    });
+    const selectedItems = orderItem.selections.flatMap(ruleSelection =>
+      ruleSelection.selections
+        .filter(s => s.type === "item")
+        .map(s => ({
+          order_item_id: orderItemId,
+          rule_id: ruleSelection.rule_id,
+          item_id: s.id,
+          quantity: s.quantity,
+          upcharge_price: s.upcharge
+        }))
+    );
 
-  const allComponents = orderItemRuleComponents
-    ? [...orderItemComponents, ...orderItemRuleComponents]
-    : orderItemComponents;
+    // Insert selected components
+    if (selectedComponents.length > 0) {
+      const { error: compError } = await supabase
+        .from("order_item_selected_components")
+        .insert(selectedComponents);
 
-  await supabase.from("order_item_components").insert(allComponents);
+      if (compError) {
+        console.error("[ORDER] Failed to insert selected components:", compError);
+        throw compError;
+      }
+      console.log(`[ORDER] Inserted ${selectedComponents.length} selected components for order_item ${orderItemId}`);
+    }
 
-  // For now, the database listening system should isten to combos / rules without having to solely rely on the order items table.
+    // Insert selected items
+    if (selectedItems.length > 0) {
+      const { error: itemError } = await supabase
+        .from("order_item_selected_items")
+        .insert(selectedItems);
 
-  // // Process attached items (combos)
-  // if (orderItem.attached_items) {
-  //   for (const attachedItem of orderItem.attached_items) {
-  //     await processOrderItem(supabase, orderId, attachedItem);
-  //   }
-  // }
+      if (itemError) {
+        console.error("[ORDER] Failed to insert selected items:", itemError);
+        throw itemError;
+      }
+      console.log(`[ORDER] Inserted ${selectedItems.length} selected items for order_item ${orderItemId}`);
+    }
+  }
 
   return orderItemId;
 }

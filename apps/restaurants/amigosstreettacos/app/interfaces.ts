@@ -36,6 +36,19 @@ export interface PromotionTypes {
   promotion_type_id: "percentage" | "fixed"; // Type of discount
 }
 
+// Selection types for rule-based ordering (matching backend structure)
+export interface Selection {
+  type: "item" | "component";
+  id: number; // item_id or component_id based on type
+  quantity: number;
+  upcharge: number;
+}
+
+export interface RuleSelection {
+  rule_id: number;
+  selections: Selection[];
+}
+
 export interface OrderedItemData {
   item_name: string;
   item_id: number;
@@ -43,6 +56,7 @@ export interface OrderedItemData {
   quantity: number;
   components: ComponentSelection[];
   comments: string;
+  selections?: RuleSelection[]; // Track rule-based selections for database insertion
 }
 
 // New component-based system interfaces
