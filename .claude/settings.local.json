@@ -23,7 +23,9 @@
       "WebFetch(domain:api.github.com)",
       "Bash(wget:*)",
       "Bash(pnpm typecheck:*)",
-      "Bash(cat:*)"
+      "Bash(cat:*)",
+      "Bash(pnpm start:*)",
+      "Bash(pnpm expo start:*)"
     ],
     "deny": []
   }
