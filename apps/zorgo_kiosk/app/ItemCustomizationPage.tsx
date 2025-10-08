@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, Image, TouchableOpacity, ScrollView, StatusBar, AccessibilityInfo } from 'react-native';
+import { View, Text, TouchableOpacity, ScrollView, StatusBar, AccessibilityInfo } from 'react-native';
+import { Image } from './components/Image';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring, withSequence, FadeInDown, ZoomIn, ZoomOut, useAnimatedProps, useDerivedValue, withTiming } from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
