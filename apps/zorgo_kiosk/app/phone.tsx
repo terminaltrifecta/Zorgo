@@ -4,9 +4,8 @@ import { SafeAreaView, Text, View, Pressable, TouchableOpacity, TouchableHighlig
 import NumpadKey from "./components/NumpadKey";
 import NumberInputBox from "./components/NumberInputBox";
 import { useState } from "react";
-import { setCustomerPhoneNumber, setCustomer } from "./store/slices/cart";
-import { cartManager } from "./components/Mount"
 import { Customer } from "./config/interfaces";
+import useCartStore from "../app/store/cart";
 
 
 
@@ -19,17 +18,16 @@ export default function Index() {
 
     const saveNumber = async () => {
 
-        const customer = await cartManager!.doesCustomerExist(parseInt(numberInput.join("")));
+        const customer = await useCartStore.getState().doesCustomerExist();
+
 
         if (customer) {
-            setCustomer(customer);
             router.push("/menu")
         }
         else {
-            setCustomerPhoneNumber(parseInt(numberInput.join("")));
+            useCartStore.getState().setCustomerPhoneNumber(parseInt(numberInput.join("")));
             router.push("/name");
         }
-
 
     }
 
@@ -64,9 +62,9 @@ export default function Index() {
 
 
 
-            <TouchableOpacity onPress={() => {router.dismissTo("/")}}>
+            <TouchableOpacity onPress={() => { router.dismissTo("/") }}>
                 <View className="w-[60px] h-[60px] bg-fontColor rounded-[20px] justify-center items-center m-[10px]" style={styles.shadow}>
-                    <Image className="w-[30px] h-[30px]" source={require("./assets/images/back.png")}/>
+                    <Image className="w-[30px] h-[30px]" source={require("./assets/images/back.png")} />
                 </View>
             </TouchableOpacity>
 

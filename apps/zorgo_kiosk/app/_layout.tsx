@@ -1,6 +1,5 @@
 import "../global.css";
 import { Stack } from "expo-router";
-import { Mount } from "./components/Mount";
 import React from "react";
 import { StripeContext } from "./lib/stripeContext";
 
