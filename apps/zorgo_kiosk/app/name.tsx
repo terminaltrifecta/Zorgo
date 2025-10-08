@@ -6,7 +6,7 @@ import NumpadKey from "./components/NumpadKey";
 import NumberInputBox from "./components/NumberInputBox";
 import { useState } from "react";
 import { setCustomerFirstName } from "./store/slices/cart";
-import { cartManager } from "./components/Mount"
+import useCartStore from "../app/store/cart";
 import { Customer } from "./config/interfaces";
 
 
@@ -19,8 +19,8 @@ export default function Name() {
     const router = useRouter();
 
     const saveName = () => {
-        setCustomerFirstName(name);
-        cartManager!.createCustomer();
+        useCartStore.getState().setCustomerFirstName(name);
+        useCartStore.getState().createCustomer();
         router.push("/menu");
     }
 
@@ -28,9 +28,9 @@ export default function Name() {
     return (
         <SafeAreaView className="flex-1 bg-white">
 
-            <TouchableOpacity onPress={() => {router.dismissTo("/")}}>
+            <TouchableOpacity onPress={() => { router.dismissTo("/") }}>
                 <View className="w-[60px] h-[60px] bg-fontColor rounded-[20px] justify-center items-center m-[10px]" style={styles.shadow}>
-                    <Image className="w-[30px] h-[30px]" source={require("./assets/images/back.png")}/>
+                    <Image className="w-[30px] h-[30px]" source={require("./assets/images/back.png")} />
                 </View>
             </TouchableOpacity>
 

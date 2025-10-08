@@ -1,6 +1,5 @@
 import "../global.css";
 import { Stack } from "expo-router";
-import { Mount } from "./components/Mount";
 import React from "react";
 import { StripeContext } from "./lib/stripeContext";
 import { SafeAreaProvider } from "react-native-safe-area-context";

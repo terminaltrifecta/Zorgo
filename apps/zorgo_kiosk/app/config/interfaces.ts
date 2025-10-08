@@ -123,8 +123,8 @@ export interface Order {
     location_id: number;
     method_id: number; // kiosk, pos, etc
     type_id: number; // delivery, pickup, dine-in
-    time_placed?: number; // Unix timestamp
-    time_requested?: number;
+    time_placed?: Date; // Unix timestamp
+    time_requested?: Date;
     items: OrderItem[];
     order_status: number;
 }

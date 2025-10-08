@@ -7,9 +7,9 @@ import NumberInputBox from "./components/NumberInputBox";
 import { useState, useCallback, useRef } from "react";
 import type { ViewToken } from "react-native";
 import React from "react";
-import { useGetMenu, useGetCategoryData } from "./store/slices/menu"
+import { useGetMenu, useGetCategoryData } from "./store/menu"
 import { MenuItem, Category as MenuCategory } from "./config/interfaces"
-import useCart from "./store/slices/cart";
+import useCart from "./store/cart";
 
 
 
@@ -102,16 +102,16 @@ export default function Name() {
                 onViewableItemsChanged={onViewableItemsChanged}
                 data={combinedMenu}
                 renderItem={({ item: MenuItem, index }) => {
-                    
-                    {/* check if the category is empty so we don't have to display it*/}
+
+                    {/* check if the category is empty so we don't have to display it*/ }
                     let empty = true;
-                    for(let i of MenuItem.items){
-                        if (i.name.toLowerCase().includes(search.toLowerCase())){
+                    for (let i of MenuItem.items) {
+                        if (i.name.toLowerCase().includes(search.toLowerCase())) {
                             empty = false;
                             break;
                         }
                     }
-                    if (empty){
+                    if (empty) {
                         return (<></>)
                     }
 
