@@ -33,7 +33,7 @@ interface SessionState {
 
 export const useSessionStore = create<SessionState>()(
     (set, get) => ({
-        REDIRECT_URL: Platform.OS === "web" ? "http://localhost:8081/" : "zorgopos://auth/callback",
+        REDIRECT_URL: Platform.OS === "web" ? "http://localhost:8081/" : "zorgopos://",
         user: null,
         locations: [],
         selectedLocation: {

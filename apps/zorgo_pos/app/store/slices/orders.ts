@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import { Order } from "@/app/config/interfaces";
 import { supabase } from "@/app/lib/supabase";
-import usePrintStore, { PrintState } from "./printer";
+import usePrintStore from "./printer";
 import SessionStore from "./session";
 import { RealtimeChannel } from "@supabase/supabase-js";
 
@@ -15,7 +15,7 @@ has not been implemeneted either because it also breaks shit
 */
 
 interface OrderState {
-    printStore: PrintState;
+    printStore: any;
 
     orders: Order[];
     location_id: number;
@@ -38,7 +38,7 @@ interface OrderState {
 
 const useOrderStore = create<OrderState>()(
     (set, get) => ({
-        printStore: usePrintStore(),
+        printStore: usePrintStore.getState(),
 
         location_id: SessionStore.getState().selectedLocation.location_id !== null ? SessionStore.getState().selectedLocation.location_id : 0,
         channel: null,

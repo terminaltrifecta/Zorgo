@@ -1,4 +1,4 @@
-import { SafeAreaView, StyleSheet, Text, TouchableOpacity, FlatList, View, TextInput, Image } from "react-native";
+import { SafeAreaView, StyleSheet, Text, TouchableOpacity, FlatList, View, TextInput, Image, ScrollView } from "react-native";
 import { Link } from "expo-router";
 import { useFonts, Poppins_400Regular, Poppins_600SemiBold, Poppins_800ExtraBold } from "@expo-google-fonts/poppins";
 import { useState, useEffect } from "react";
@@ -39,7 +39,7 @@ export default function Index() {
 
 
   return (
-    <SafeAreaView style={styles.body}>
+    <ScrollView style={styles.body}>
       <Navbar onOrders={false} />
 
       <View style={styles.main}>
@@ -96,7 +96,7 @@ export default function Index() {
         </View>
 
       </View>
-    </SafeAreaView>
+    </ScrollView>
   );
 }
 

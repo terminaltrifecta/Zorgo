@@ -10,6 +10,7 @@ interface CartState {
     addCustomerToCart: (customer: Customer) => void;
     removeCustomerFromCart: (customer: Customer) => void;
     doesCustomerExist: () => Promise<Customer | null>;
+    createCustomer: () => Promise<Customer>;
     getCustomerFirstName: () => string;
     setCustomerFirstName: (firstName: string) => void;
     setCustomerPhoneNumber: (phone: number) => void;

@@ -48,6 +48,7 @@ export interface PrintState {
   initializePrinters: () => Promise<void>;
   initializeReceipts: () => Promise<void>;
   discoverPrinters: () => Promise<void>;
+  initializeManager: () => Promise<void>;
   captureReceipt: () => Promise<string>;
   printReceipt: () => Promise<void>;
 
@@ -56,6 +57,12 @@ export interface PrintState {
   getRetries: () => number;
   getPrinterWidth: () => number;
 
+  orderInQuestion: Order | null;
+
+
+  setReceiptRef: (ref: RefObject<ViewShot>) => void;
+  setOrderInQuestion: (order: Order) => void;
+  getOrderInQuestion: () => Order | null;
 }
 
 const initialState: PrintState = {
@@ -72,11 +79,14 @@ const initialState: PrintState = {
   receiptComponents: [],
   receiptTemplates: [],
 
+  orderInQuestion: null,
+
   getReceiptComponents: async () => { },
   getReceiptTemplates: async () => { },
   initializePrinters: async () => { },
   initializeReceipts: async () => { },
   discoverPrinters: async () => { },
+  initializeManager: async () => { },
   captureReceipt: async () => "",
   printReceipt: async () => { },
 
@@ -84,54 +94,59 @@ const initialState: PrintState = {
   getSelectedPrinters: () => [],
   getRetries: () => 0,
   getPrinterWidth: () => 384,
+
+  setReceiptRef: (ref: RefObject<ViewShot>) => { },
+  setOrderInQuestion: (order: Order) => { },
+  getOrderInQuestion: () => null,
 };
 
 // keep all interfaces selected by default
-const selectedInterfaces: InterfaceType[] = [
-  InterfaceType.Lan,
-  InterfaceType.Usb,
-  InterfaceType.Bluetooth,
-];
 
-const maxRetries = 3;
 const discoveryTimeout = 10000;
 
 const usePrintStore = create<PrintState>()((set, get) => ({
   ...initialState,
 
-  // this function initializes the printer
-  initializePrinters: async () => {
-    // initialize printers
+  initializeManager: async () => {
+    const selectedInterfaces: InterfaceType[] = [
+      InterfaceType.Lan,
+      InterfaceType.Usb,
+    ];
     try {
-      // 1. create manager
-      const manager =
-        await StarDeviceDiscoveryManagerFactory.create(selectedInterfaces);
-      set({ manager, status: "initialized" });
+      const newManager =
+        (await StarDeviceDiscoveryManagerFactory.create(selectedInterfaces));
 
-      // 2. start discovery
-      await get().discoverPrinters();
+      // 1. tell the manager what to do when it finds a printer
+      newManager.onPrinterFound = (printer: StarPrinter) => {
+        const newPrinter: Printer = {
+          printer_id: printer.connectionSettings.identifier, // unique identifier for the printer
+          interfaceType: printer.connectionSettings.interfaceType,
+          model: printer.information?.model,
+          mode: "POS", // default to POS printer (option to change must be shown in settings)
+        };
+
+        set({ discoveredPrinters: [...get().discoveredPrinters, newPrinter] }); // adds to discovered printers
+      };
+      set({ manager: newManager });
+      get().discoverPrinters();
+
+      // set({ status: "discovering", discoveredPrinters: [], error: null });
     } catch (error) {
-      set({ error: error as string, status: "error" });
-
-      // will retry up to maxRetries times, backing off exponentially
-      if (get().retries < maxRetries) {
-        set({ retries: get().retries + 1 });
-        setTimeout(
-          () => {
-            get().initializePrinters();
-          },
-          2000 * Math.pow(2, get().retries)
-        ); // 2, 4, then 8 second exponential backoff
-      }
+      console.error("Error initializing manager:", error);
       throw new Error(error as string);
+
     }
+
   },
+
+
 
   // gets components + templates associated with franchise
   initializeReceipts: async () => {
     const franchise_id = 1; // TODO: get franchise_id from user;
 
     try {
+      console.log("fetching receipt components");
       const { data, error } = await supabase
         .from("receipt_components")
         .select("*");
@@ -139,7 +154,7 @@ const usePrintStore = create<PrintState>()((set, get) => ({
 
       console.log(
         "Successfully fetched receipt components",
-        data.length,
+        data,
         "receipt components"
       );
       set({ receiptComponents: data });
@@ -181,7 +196,7 @@ const usePrintStore = create<PrintState>()((set, get) => ({
 
       // 2. start discovery
       set({ status: "discovering", discoveredPrinters: [], error: null });
-      await get().manager?.startDiscovery();
+      await manager.startDiscovery();
       set({ status: "discovering" });
 
       // 3. wait for discovery to end, forcefully stop it after discoveryTimeout
@@ -207,9 +222,9 @@ const usePrintStore = create<PrintState>()((set, get) => ({
       throw new Error("Receipt ref not initialized");
     }
 
-    const uri = await captureRef(receiptRef.current, {
+    const uri = await captureRef(receiptRef, {
       format: "png",
-      quality: 1.0,
+      quality: 0.8,
     });
     return uri;
   },
@@ -221,8 +236,9 @@ const usePrintStore = create<PrintState>()((set, get) => ({
       console.log("Web platform detected, skipping print operation");
       return;
     }
-
+    console.log("receipt ref", get().receiptRef);
     const uri = await get().captureReceipt();
+
 
     const settings = new StarConnectionSettings();
 
@@ -260,6 +276,22 @@ const usePrintStore = create<PrintState>()((set, get) => ({
       });
     }
   },
+  // local state setters/getters
+  setReceiptRef: (ref: RefObject<ViewShot>) => {
+    set({ receiptRef: ref });
+  },
+  setOrderInQuestion: (order: Order) => {
+    set({ orderInQuestion: order });
+  },
+  getOrderInQuestion: () => {
+    return get().orderInQuestion;
+  },
 }));
 
 export default usePrintStore;
+export const setOrderInQuestion = (order: Order) => {
+  usePrintStore.getState().setOrderInQuestion(order);
+};
+export const getOrderInQuestion = () => {
+  return usePrintStore.getState().getOrderInQuestion();
+};

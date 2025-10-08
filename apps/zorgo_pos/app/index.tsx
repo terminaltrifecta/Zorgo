@@ -32,7 +32,6 @@ import usePrinterStore from "./store/slices/printer";
 
 export default function Index() {
   const orders = useGetOrders();
-  console.log("orders:", orders);
   const receiptTemplate = usePrinterStore((state) => state.receiptTemplates[0]);
   const [modalVisible, setModalVisible] = useState(false);
 
@@ -50,6 +49,8 @@ export default function Index() {
 
     setModalVisible(true);
   };
+
+
   return (
     <SafeAreaView style={styles.body}>
       {/* Navbar */}
@@ -98,6 +99,7 @@ export default function Index() {
               source={require("../assets/images/calendar-icon.png")}
             ></Image>
           </TouchableOpacity>
+          {}
            
         </View>
 
@@ -137,6 +139,7 @@ export default function Index() {
             style={{ flex: 1 }}
             numColumns={2}
             data={orders}
+            keyExtractor={(item) => item.order_id.toString()}
             renderItem={({ item }) => {
               return <OrderSummary {...item} />;
             }}
@@ -145,6 +148,7 @@ export default function Index() {
       </View>
 
       {/* Modal to display captured receipt */}
+      {/* 
       <Modal
         visible={modalVisible}
         transparent={true}
@@ -172,6 +176,7 @@ export default function Index() {
           </View>
         </View>
       </Modal>
+      */}
     </SafeAreaView>
   );
 }

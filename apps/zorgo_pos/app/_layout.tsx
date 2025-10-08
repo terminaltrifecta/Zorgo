@@ -1,9 +1,8 @@
 import { Stack } from "expo-router";
 import "../global.css";
 import { Mount } from "./components/Mount";
-import usePrintStore from "./store/slices/printer";
 import { Platform } from "react-native";
-
+import Receipt from "./components/Receipt";
 
 export const unstable_settings = {
   initialRouteName: "index",
