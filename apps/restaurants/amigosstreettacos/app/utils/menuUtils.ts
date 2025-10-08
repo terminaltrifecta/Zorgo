@@ -27,17 +27,28 @@ import { setLocations, LocationState } from "@/slices/locationSlice";
 
 export async function initializeMenu(dispatch: Dispatch) {
   try {
-    const { data, error } = await supabase.from("categories").select("*");
+    console.log("Attempting to fetch categories with franchise_id=1");
+    console.log("Supabase URL:", process.env.NEXT_PUBLIC_SUPABASE_URL);
+
+    const { data, error } = await supabase
+      .from("categories")
+      .select("*")
+      .eq("franchise_id", 1);
+
+    console.log("Categories fetch result:", { data, error });
+
     if (error) {
-      console.log(error)
-      throw new Error("Failed to fetch menu categories");
-    } else {
-      console.log(data)
+      console.error("Categories fetch error details:", error);
+      throw new Error(`Failed to fetch menu categories: ${error.message}`);
+    } else if (data) {
+      console.log("Categories fetched successfully:", data)
       dispatch(setCategories(data));
+    } else {
+      console.warn("No data returned from categories query");
     }
   } catch (err) {
-    console.error(err);
-    throw new Error("Failed to fetch menu categories");
+    console.error("Categories fetch exception:", err);
+    throw err;
   }
 
   // Fetches menu items with rules
@@ -45,7 +56,7 @@ export async function initializeMenu(dispatch: Dispatch) {
     const { data, error } = await supabase
       .from("base_items")
       .select("base_item_id, name, category_id, items!inner(item_id, price, status_id)")
-      .eq("franchise_id", process.env.NEXT_PUBLIC_FRANCHISE_ID!);
+      .eq("franchise_id", 1);
 
     if (error || !data) {
       console.log(error)
@@ -71,6 +82,7 @@ export async function initializeMenu(dispatch: Dispatch) {
 
   // Fetches rules for all items
   try {
+    console.log("Starting rules fetch...");
     const { data: rulesData, error: rulesError } = await supabase
       .from("item_rules")
       .select(`
@@ -88,18 +100,15 @@ export async function initializeMenu(dispatch: Dispatch) {
             id,
             name
           )
-        ),
-        categories!inner (
-          category_id,
-          franchise_id
         )
-      `)
-      .eq("categories.franchise_id", process.env.NEXT_PUBLIC_FRANCHISE_ID!);
+      `);
+
+    console.log("Rules fetch completed. Error:", rulesError, "Data length:", rulesData?.length);
 
     if (rulesError) {
-      console.error("Failed to fetch rules:", rulesError);
+      console.error("Failed to fetch rules - ERROR DETAILS:", JSON.stringify(rulesError, null, 2));
     } else {
-      console.log("Rules data fetched:", rulesData);
+      console.log("Rules data fetched successfully:", rulesData);
       
       // Transform rules data
       const rules: Rule[] = rulesData?.map((rule: any) => ({
@@ -124,7 +133,7 @@ export async function initializeMenu(dispatch: Dispatch) {
       const { data: menuItemsData } = await supabase
         .from("base_items")
         .select("base_item_id, name, category_id, items!inner(item_id, price, status_id)")
-        .eq("franchise_id", process.env.NEXT_PUBLIC_FRANCHISE_ID!);
+        .eq("franchise_id", 1);
 
       if (menuItemsData) {
         const updatedMenuItems = menuItemsData.flatMap(baseItem => 
@@ -162,7 +171,7 @@ export async function initializeMenu(dispatch: Dispatch) {
     const { data: componentsData, error: componentsError } = await supabase
       .from("components")
       .select("*")
-      .eq("franchise_id", process.env.NEXT_PUBLIC_FRANCHISE_ID!);
+      .eq("franchise_id", 1);
 
     if (componentsError) {
       console.error("Failed to fetch components:", componentsError);
@@ -189,7 +198,7 @@ export async function initializeMenu(dispatch: Dispatch) {
     const { data, error } = await supabase
       .from("locations")
       .select("*")
-      .eq("franchise_id", process.env.NEXT_PUBLIC_FRANCHISE_ID!);
+      .eq("franchise_id", 1);
     if (error || !data) {
       throw new Error("Failed to fetch locations");
     } else {

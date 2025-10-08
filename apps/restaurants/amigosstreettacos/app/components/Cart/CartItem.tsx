@@ -73,12 +73,15 @@ export default function CartItem({
         {components.map((component: ComponentSelection, i: number) => (
           <div key={i} className="flex space-x-2">
             <div className="text-gray-500">
+              {component.group_name && `${component.group_name}: `}
               {component.component_name}
+              {component.upcharge_price && component.upcharge_price > 0 &&
+                ` - $${(component.upcharge_price / 100).toFixed(2)}`}
             </div>
-            <div className="flex h-full align-middle cursor-pointer" 
+            <div className="flex h-full align-middle cursor-pointer"
               onClick={() => {
                 dispatch(removeComponent({itemIndex: item_index, componentIndex: i}))
-              }}  
+              }}
             >
               <Xmark
                 className="icon"

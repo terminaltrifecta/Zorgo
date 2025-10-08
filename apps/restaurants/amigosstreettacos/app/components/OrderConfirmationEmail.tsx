@@ -1,4 +1,4 @@
-import { ModificationData, OrderedItemData } from "@/app/interfaces";
+import { OrderedItemData } from "@/app/interfaces";
 import {
   Body,
   Button,
@@ -79,12 +79,13 @@ export const VercelInviteUserEmail = ({
                     </Text>
                   )}
                   <Section>
-                    {item.modifications.map((modification, index) => (
+                    {item.components.map((component, index) => (
                       <Row key={index}>
                         <Text className="m-0">
-                          {modification.modification}
-                          {modification.price > 0 &&
-                            " - $" + (modification.price / 100).toFixed(2)}
+                          {component.group_name && `${component.group_name}: `}
+                          {component.quantity}x {component.component_name}
+                          {component.upcharge_price && component.upcharge_price > 0 &&
+                            " - $" + (component.upcharge_price / 100).toFixed(2)}
                         </Text>
                       </Row>
                     ))}
