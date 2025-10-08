@@ -12,13 +12,13 @@ import printReceiptRoute from "./routes/print-receipt";
 import sendReceiptRoute from "./routes/send-receipt";
 import testServiceRoute from "./routes/test-service";
 import webhookRoute from "./routes/webhook";
+import testRedisRoute from "./routes/test-redis";
 
 const app = express();
 const PORT = parseInt(process.env.PORT || "3000", 10);
 
 // Middleware
 app.use(cors());
-<<<<<<< HEAD
 
 // Configure raw body for webhook routes, JSON parsing for others
 app.use((req, res, next) => {
@@ -30,12 +30,6 @@ app.use((req, res, next) => {
     express.json()(req, res, next);
   }
 });
-=======
-app.use("/webhook", express.raw({ type: "application/json" }), webhookRoute);
-
-// Parse JSON for all routes except webhook (which needs raw body)
-app.use(express.json());
->>>>>>> amigos-to-transition
 
 // Health check endpoint
 app.get("/health", (req, res) => {
@@ -62,6 +56,7 @@ app.get("/", (req, res) => {
       "/test-service",
       "/webhook",
       "/webhook-staging",
+      "/api/staging/*",
     ],
   });
 });
@@ -72,10 +67,8 @@ app.use("/create-payment-intent", createPaymentIntentRoute);
 app.use("/print-receipt", printReceiptRoute);
 app.use("/send-receipt", sendReceiptRoute);
 app.use("/test-service", testServiceRoute);
-<<<<<<< HEAD
 app.use("/webhook", webhookRoute);
-=======
->>>>>>> amigos-to-transition
+app.use("/test-redis", testRedisRoute);
 
 // Handle 404 - use proper Express syntax without problematic wildcard
 app.use((req, res) => {
@@ -92,6 +85,7 @@ app.use((req, res) => {
       "/send-receipt",
       "/test-service",
       "/webhook",
+      "/api/staging/*",
     ],
   });
 });

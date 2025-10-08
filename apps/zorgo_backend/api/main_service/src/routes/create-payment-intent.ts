@@ -18,10 +18,6 @@ router.get("/health", (req, res) => {
     timestamp: new Date().toISOString(),
   });
 });
-<<<<<<< HEAD
-
-=======
->>>>>>> amigos-to-transition
 // Create payment intent endpoint
 router.post("/", async (req: any, res: any) => {
   // Development CORS
@@ -78,13 +74,8 @@ router.post("/", async (req: any, res: any) => {
       const paymentIntent = await createPaymentIntent(
         amount,
         redisKey,
-<<<<<<< HEAD
-        Number(order.location_id),
-        Number(order.method_id),
-=======
         order.location_id,
         order.method_id,
->>>>>>> amigos-to-transition
         stripeAccountId
       );
 
@@ -115,7 +106,3 @@ router.options("/", (req, res) => {
 });
 
 export default router;
-<<<<<<< HEAD
-
-=======
->>>>>>> amigos-to-transition

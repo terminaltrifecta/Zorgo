@@ -11,7 +11,7 @@ export async function getStripeAccountIdForLocationStaging(
 ): Promise<string> {
   try {
     const { data: locationData, error: locationError } = await supabase
-      .schema("staging")
+      .schema("public")
       .from("locations")
       .select("stripe_account_id")
       .eq("location_id", locationId)

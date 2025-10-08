@@ -44,8 +44,17 @@ export async function createTemporaryOrderStaging(
   }
 ): Promise<number> {
   try {
+    console.log("[DEBUG] Attempting to insert into public.temporary_orders");
+    console.log("[DEBUG] Data to insert:", {
+      cart: JSON.stringify(cart).substring(0, 100),
+      location_id: locationId,
+      time_requested: timeRequested,
+      promotion_id: promotionId,
+      customer: customerInfo
+    });
+
     const { data, error } = await supabase
-      .schema("staging")
+      .schema("public")
       .from("temporary_orders")
       .insert([
         {
@@ -62,13 +71,23 @@ export async function createTemporaryOrderStaging(
       .select("temporary_order_id")
       .single();
 
-    if (error) throw new Error(error.message);
+    console.log("[DEBUG] Supabase response - data:", data, "error:", error);
+
+    if (error) {
+      console.error("Supabase error details:", JSON.stringify(error, null, 2));
+      console.error("Error keys:", Object.keys(error));
+      console.error("Error code:", error.code);
+      console.error("Error message:", error.message);
+      console.error("Error details:", error.details);
+      console.error("Error hint:", error.hint);
+      throw new Error(error.message || error.code || JSON.stringify(error));
+    }
 
     console.log("Temporary order created with ID:", data.temporary_order_id);
     return data.temporary_order_id;
   } catch (err: any) {
-    console.error("Supabase insert error:", err.message);
-    throw new Error(`Failed to store temporary order - ${err.message}`);
+    console.error("Supabase insert error:", err);
+    throw new Error(`Failed to store temporary order - ${err.message || err}`);
   }
 }
 
@@ -89,7 +108,7 @@ export async function fetchAndFormatCartStaging(
     console.log("Fetching staging temporary order id:", id);
 
     let { data, error } = await supabase
-      .schema("staging")
+      .schema("public")
       .from("temporary_orders")
       .select("*")
       .eq("temporary_order_id", id)
@@ -141,7 +160,7 @@ export async function fetchAndFormatCartStaging(
 
 export async function getOrderDetailsStaging(orderId: number): Promise<any> {
   const { data, error } = await supabase
-    .schema("staging")
+    .schema("public")
     .from("orders")
     .select(
       `
