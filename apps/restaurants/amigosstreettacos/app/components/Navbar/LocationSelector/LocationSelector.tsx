@@ -33,7 +33,7 @@ export default function LocationSelector() {
                 dispatch(setLocation(location.location_id));
               }}
             >
-              {location.location_name}
+              {location.name}
             </div>
           );
         })}

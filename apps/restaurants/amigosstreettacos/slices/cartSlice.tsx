@@ -1,10 +1,20 @@
-import { OrderedItemData, ModificationData, CartState } from "@/app/interfaces";
+import {
+  OrderedItemData,
+  ComponentSelection,
+  CartState,
+} from "@/app/interfaces";
 import { createSlice, PayloadAction } from "@reduxjs/toolkit";
 
 export const cartSlice = createSlice({
   name: "cart",
   initialState: {
     value: [] as OrderedItemData[],
+    customer: {
+      first_name: "Michael",
+      last_name: "McGuffie",
+      phone: "",
+      email: "",
+    },
   } as CartState,
   reducers: {
     addToCart: (state: CartState, { payload }) => {
@@ -13,7 +23,7 @@ export const cartSlice = createSlice({
           return (
             cartItem.item_name === payload.item_name &&
             cartItem.comments === payload.comments &&
-            areModificationsEqual(cartItem.modifications, payload.modifications)
+            areComponentsEqual(cartItem.components, payload.components)
           );
         }
       );
@@ -35,7 +45,7 @@ export const cartSlice = createSlice({
           !(
             cartItem.item_name === payload.item_name &&
             cartItem.comments === payload.comments &&
-            areModificationsEqual(cartItem.modifications, payload.modifications)
+            areComponentsEqual(cartItem.components, payload.components)
           )
       );
     },
@@ -45,7 +55,7 @@ export const cartSlice = createSlice({
       state.value = state.value.map((cartItem: OrderedItemData) =>
         cartItem.item_name === payload.item_name &&
         cartItem.comments === payload.comments &&
-        areModificationsEqual(cartItem.modifications, payload.modifications)
+        areComponentsEqual(cartItem.components, payload.components)
           ? { ...cartItem, quantity: updatedQuantity }
           : cartItem
       );
@@ -54,68 +64,65 @@ export const cartSlice = createSlice({
       state.value = state.value.map((cartItem: OrderedItemData) =>
         cartItem.item_name === payload.item_name &&
         cartItem.comments === payload.oldComments &&
-        areModificationsEqual(cartItem.modifications, payload.modifications)
+        areComponentsEqual(cartItem.components, payload.components)
           ? { ...cartItem, comments: payload.comments }
           : cartItem
       );
     },
-    removeModification: (
+    removeComponent: (
       state: CartState,
-      {
-        payload,
-      }: PayloadAction<{ itemIndex: number; modificationIndex: number }>
+      { payload }: PayloadAction<{ itemIndex: number; componentIndex: number }>
     ) => {
-      const { itemIndex, modificationIndex } = payload;
+      const { itemIndex, componentIndex } = payload;
       const targetItem = state.value[itemIndex];
 
       if (
         targetItem &&
-        Array.isArray(targetItem.modifications) &&
-        targetItem.modifications.length > modificationIndex
+        Array.isArray(targetItem.components) &&
+        targetItem.components.length > componentIndex
       ) {
-        const removedModification = targetItem.modifications[modificationIndex];
+        const removedComponent = targetItem.components[componentIndex];
 
-        if (removedModification) {
-          targetItem.modifications = targetItem.modifications.filter(
-            (_, index) => index !== modificationIndex
+        if (removedComponent) {
+          targetItem.components = targetItem.components.filter(
+            (_, index) => index !== componentIndex
           );
-          targetItem.price = Math.max(
-            0,
-            targetItem.price - removedModification.price / 100
-          );
+          const centsToSubtract =
+            removedComponent.upcharge_price ?? removedComponent.price ?? 0;
+          targetItem.price = Math.max(0, targetItem.price - centsToSubtract);
         }
       }
+    },
+    setCustomer: (state: CartState, { payload }) => {
+      state.customer = { ...state.customer, ...payload };
     },
   },
 });
 
-// Helper function to properly compare modifications
-const areModificationsEqual = (
-  modsA?: ModificationData[],
-  modsB?: ModificationData[]
+// Helper function to properly compare components
+const areComponentsEqual = (
+  compsA?: ComponentSelection[],
+  compsB?: ComponentSelection[]
 ): boolean => {
-  // Treat "no modifications" and empty arrays as equivalent
-  if (!modsA?.length && !modsB?.length) return true;
-  if (!modsA?.length || !modsB?.length) return false;
+  // Treat "no components" and empty arrays as equivalent
+  if (!compsA?.length && !compsB?.length) return true;
+  if (!compsA?.length || !compsB?.length) return false;
 
-  if (modsA.length !== modsB.length) return false;
+  if (compsA.length !== compsB.length) return false;
 
   // Sort by a stable key before comparison
-  const sortedA = [...modsA].sort(
-    (a, b) => a.modification_id - b.modification_id
-  );
-  const sortedB = [...modsB].sort(
-    (a, b) => a.modification_id - b.modification_id
-  );
+  const sortedA = [...compsA].sort((a, b) => a.component_id - b.component_id);
+  const sortedB = [...compsB].sort((a, b) => a.component_id - b.component_id);
 
   return sortedA.every((a, index) => {
     const b = sortedB[index];
     return (
       b &&
-      a.modification_id === b.modification_id &&
-      a.modification === b.modification &&
-      a.category_id === b.category_id &&
-      a.item_id === b.item_id
+      a.component_id === b.component_id &&
+      a.component_name === b.component_name &&
+      a.quantity === b.quantity &&
+      a.price === b.price &&
+      a.upcharge_price === b.upcharge_price
     );
   });
 };
@@ -125,7 +132,8 @@ export const {
   removeFromCart,
   setQuantity,
   setInstructions,
-  removeModification,
+  removeComponent,
+  setCustomer,
 } = cartSlice.actions;
 
 export default cartSlice.reducer;

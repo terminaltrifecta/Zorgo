@@ -21,7 +21,7 @@ export default function MenuPage() {
       setShowLocationPopup(true);
       initializeMenu(dispatch);
     }
-  }, [location, dispatch]);
+  }, [location]);
 
 
   return (

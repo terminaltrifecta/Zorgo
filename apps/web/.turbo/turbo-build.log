@@ -1,9 +1,17 @@
 
-
-> web@0.1.0 build /home/aidenalazo/Documents/GitHub/Zorgo/apps/web
+> web@0.1.0 build /home/casey/Documents/GitHub/Zorgo/apps/web
 > next build
 
-   [1m[38;2;173;127;168m▲ Next.js 15.3.2[39m[22m
+   ▲ Next.js 15.3.2
 
- [37m[1m [22m[39m Creating an optimized production build ...
-[41m[30m ELIFECYCLE [39m[49m [31mCommand failed with exit code 130.[39m
+   Creating an optimized production build ...
+ ✓ Compiled successfully in 9.0s
+   Linting and checking validity of types ...
+Failed to compile.
+
+Type error: File '/home/casey/Documents/GitHub/Zorgo/apps/web/.next/types/app/layout.ts' not found.
+  The file is in the program because:
+    Root file specified for compilation
+
+Next.js build worker exited with code: 1 and signal: null
+ ELIFECYCLE  Command failed with exit code 1.

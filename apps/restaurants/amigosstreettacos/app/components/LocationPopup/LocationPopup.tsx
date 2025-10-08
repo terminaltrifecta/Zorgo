@@ -48,7 +48,7 @@ const LocationPopup: React.FC<LocationPopupProps> = ({ show, onClose }) => {
                     onClick={() => handleLocationSelect(location.location_id)}
                   >
                     <div className="align-items-center justify-content-center p-2 text-sm lg:text-lg">
-                      {location.location_name}
+                      {location.name}
                     </div>
                   </Button>
                 );

@@ -5,7 +5,7 @@ meta {
 }
 
 post {
-  url: http://api.zorgotech.com/create-payment-intent
+  url: https://localhost:4000/create-payment-intent
   body: json
   auth: none
 }
@@ -16,29 +16,46 @@ headers {
 
 body:json {
   {
-    "cart": [
-      {
-        "item_name": "Test Burger",
-        "item_id": 1,
-        "price": 12.99,
-        "quantity": 1,
-        "modifications": [
-          {
-            "modification_id": 1,
-            "modification": "Extra Cheese",
-            "location_id": 2,
-            "price": 150,
-            "category_id": 1,
-            "item_id": 1
-          }
-        ],
-        "comments": "No onions, extra pickles"
-      }
-    ],
-    "time": 30,
-    "promoCode": "WELCOME10",
-    "locationId": "2",
-    "paymentType": "Online",
-    "franchiseId": 1
+    "order": {
+      "customer": {
+        "first_name": "John",
+        "last_name": "Doe",
+        "phone": "555-123-4567",
+        "email": "john.doe@example.com"
+      },
+      "location_id": 2,
+      "method_id": 1,
+      "type_id": 1,
+      "items": [
+        {
+          "item_id": 1,
+          "quantity": 1,
+          "price": 1299,
+          "components": [
+            {
+              "component_id": 1,
+              "servings_per_item": 1,
+              "is_base": false,
+              "price_per_serving": 150
+            }
+          ],
+          "selections": [
+            {
+              "rule_id": 1,
+              "selections": [
+                {
+                  "type": "component",
+                  "id": 1,
+                  "quantity": 1,
+                  "upcharge": 150
+                }
+              ]
+            }
+          ],
+          "notes": "No onions, extra pickles"
+        }
+      ],
+      "requested_time": 1640995200
+    }
   }
 }
