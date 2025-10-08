@@ -248,56 +248,89 @@ async function processOrderItem(
   if (orderItemError) throw orderItemError;
   const orderItemId = orderItemData.order_item_id;
 
-  const orderItemComponents = orderItem.components.map((component) => ({
+  // Fetch base components from the database for this item
+  const { data: itemComponents, error: fetchError } = await supabase
+    .from("item_components")
+    .select("component_id, servings_per_item")
+    .eq("item_id", orderItem.item_id);
+
+  if (fetchError) {
+    console.error("[ORDER] Failed to fetch item components:", fetchError);
+    throw fetchError;
+  }
+
+  // Insert base components that come with the item
+  const baseComponents = (itemComponents || []).map((component: any) => ({
     order_item_id: orderItemId,
     component_id: component.component_id,
-    quantisy_servings: component.servings_per_item * orderItem.quantity,
-    is_base: component.is_base,
+    quantity_servings: Math.round(component.servings_per_item * orderItem.quantity),
   }));
 
-  const orderItemRuleComponents =
-    orderItem.selections &&
-    orderItem.selections.flatMap(async (selectionGroup) => {
-      selectionGroup.selections.flatMap(async (selection) => {
-        // each individual selection
-        if (selection.type === "component") {
-          // should already be accounted for in the compoennts array of the order item
-        } else {
-          // its an item, get all components for that items selection.id
+  if (baseComponents.length > 0) {
+    const { error: baseError } = await supabase
+      .from("order_item_components")
+      .insert(baseComponents);
+    if (baseError) {
+      console.error("[ORDER] Failed to insert base components:", baseError);
+      throw baseError;
+    }
+    console.log(`[ORDER] Inserted ${baseComponents.length} base components for item ${orderItem.item_id}`);
+  }
+
+  // Insert selected components (user customizations)
+  const selectedComponents = orderItem.components
+    .filter((component) => !component.is_base)
+    .map((component) => ({
+      order_item_id: orderItemId,
+      component_id: component.component_id,
+      quantity: Math.round(component.servings_per_item * orderItem.quantity),
+    }));
+
+  // Insert selected components
+  if (selectedComponents.length > 0) {
+    const { error: selectedError } = await supabase
+      .from("order_item_selected_components")
+      .insert(selectedComponents);
+    if (selectedError) {
+      console.error("[ORDER] Failed to insert selected components:", selectedError);
+      throw selectedError;
+    }
+  }
+
+  // Process rule-based item selections (e.g., combo sides)
+  if (orderItem.selections && orderItem.selections.length > 0) {
+    for (const selectionGroup of orderItem.selections) {
+      for (const selection of selectionGroup.selections) {
+        if (selection.type === "item") {
+          // Get all components for the selected item
           const { data, error } = await supabase
             .from("item_components")
-            .select(
-              `
-                servings_per_item,
-                component_id,
-                components (
-                  id,
-                  name,
-                  component_type_id,
-                  serving_weight,
-                  in_container
-                )
-              `
-            )
+            .select("servings_per_item, component_id")
             .eq("item_id", selection.id);
 
-          const filteredComponents = data.map((component: Component) => ({
+          if (error) {
+            console.error("[ORDER] Failed to fetch item components:", error);
+            continue;
+          }
+
+          const itemComponents = data.map((component: any) => ({
             order_item_id: orderItemId,
             component_id: component.component_id,
-            quantity_servings: component.servings_per_item * orderItem.quantity,
-            is_base: true,
+            quantity_servings: component.servings_per_item * selection.quantity,
           }));
 
-          return filteredComponents;
+          if (itemComponents.length > 0) {
+            const { error: insertError } = await supabase
+              .from("order_item_components")
+              .insert(itemComponents);
+            if (insertError) {
+              console.error("[ORDER] Failed to insert rule components:", insertError);
+            }
+          }
         }
-      });
-    });
-
-  const allComponents = orderItemRuleComponents
-    ? [...orderItemComponents, ...orderItemRuleComponents]
-    : orderItemComponents;
-
-  await supabase.from("order_item_components").insert(allComponents);
+      }
+    }
+  }
 
   // For now, the database listening system should isten to combos / rules without having to solely rely on the order items table.
 

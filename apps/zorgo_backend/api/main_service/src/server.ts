@@ -15,7 +15,7 @@ import webhookRoute from "./routes/webhook";
 import testRedisRoute from "./routes/test-redis";
 
 const app = express();
-const PORT = parseInt(process.env.PORT || "3000", 10);
+const PORT = parseInt(process.env.PORT || "4000", 10);
 
 // Middleware
 app.use(cors());

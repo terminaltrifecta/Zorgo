@@ -82,17 +82,33 @@ export default function PaymentPage() {
 
         setStripePromise(stripe);
 
+        // Transform cart items to match backend OrderItem interface
+        const transformedItems = cart.map((cartItem) => ({
+          item_id: cartItem.item_id,
+          quantity: cartItem.quantity,
+          price: cartItem.price, // Already in cents
+          components: cartItem.components.map((comp) => ({
+            component_id: comp.component_id,
+            servings_per_item: comp.quantity, // Map quantity to servings_per_item
+            is_base: false, // User selections are not base components
+            price_per_serving: comp.price, // Individual component price
+            upcharge: comp.upcharge_price,
+          })),
+          selections: [], // TODO: Add rule-based selections if implemented
+          notes: cartItem.comments || undefined,
+        }));
+
         const order = {
           customer: {
             first_name: customer.first_name,
             last_name: customer.last_name,
-            phone: customer.phone,
+            phone: customer.phone.replace(/\D/g, ""), // Strip non-digits
             email: customer.email,
           },
           location_id: locationId,
           method_id: 2, // Website
           type_id: 2, // Takeout
-          items: cart,
+          items: transformedItems,
           requested_time: timeState,
         };
 
