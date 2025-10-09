@@ -7,9 +7,9 @@ import NumberInputBox from "./components/NumberInputBox";
 import { useState, useCallback, useRef } from "react";
 import type { ViewToken } from "react-native";
 import React from "react";
-import { useGetMenu, useGetCategoryData } from "./store/slices/menu"
+import { useGetMenu, useGetCategoryData } from "./store/menu"
 import { MenuItem, Category as MenuCategory } from "./config/interfaces"
-import useCart from "./store/slices/cart";
+import useCart from "./store/cart";
 
 
 
@@ -101,29 +101,29 @@ export default function Name() {
                 viewabilityConfig={{ itemVisiblePercentThreshold: 50 }}
                 onViewableItemsChanged={onViewableItemsChanged}
                 data={combinedMenu}
-                renderItem={({ item: MenuItem, index }) => {
-                    
-                    {/* check if the category is empty so we don't have to display it*/}
+                renderItem={({ item: category, index }) => {
+
+                    {/* check if the category is empty so we don't have to display it*/ }
                     let empty = true;
-                    for(let i of MenuItem.items){
-                        if (i.name.toLowerCase().includes(search.toLowerCase())){
+                    for (let i of category.items) {
+                        if (i.name.toLowerCase().includes(search.toLowerCase())) {
                             empty = false;
                             break;
                         }
                     }
-                    if (empty){
+                    if (empty) {
                         return (<></>)
                     }
 
                     {/* we unfortunately have to split the items into rows of 3 so we can have custom even spacing */ }
                     const rows = [];
                     let curRow = []
-                    for (let i = 0; i < MenuItem.items.length; i++) {
+                    for (let i = 0; i < category.items.length; i++) {
                         if (curRow.length == 3) {
                             rows.push(curRow);
                             curRow = [];
                         }
-                        if (MenuItem.items[i].name.toLowerCase().includes(search.toLowerCase())) curRow.push(MenuItem.items[i]);
+                        if (category.items[i].name.toLowerCase().includes(search.toLowerCase())) curRow.push(category.items[i]);
 
                     }
                     while (curRow.length < 3) curRow.push("none");
@@ -131,7 +131,7 @@ export default function Name() {
 
                     return (
                         <>
-                            <Text className="text-[35px] font-bold mb-[30px] text-fontColor">{MenuItem.name}</Text>
+                            <Text className="text-[35px] font-bold mb-[30px] text-fontColor">{category.name}</Text>
                             {/* iterates through each row */}
                             <FlatList
                                 data={rows}

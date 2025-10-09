@@ -8,7 +8,7 @@ export const supabase = createClient(config.SUPABASE_URL, config.SUPABASE_ANON_K
         ...(Platform.OS !== 'web' ? { storage: AsyncStorage } : {}),
         autoRefreshToken: true,
         persistSession: true,
-        detectSessionInUrl: false,
+        detectSessionInUrl: Platform.OS === 'web',
         lock: processLock,
     },
 });

@@ -5,7 +5,7 @@ const router = express.Router();
 
 // Health check for this specific route
 router.get('/health', (req, res) => {
-  res.json({ 
+  res.json({
     status: 'healthy',
     service: 'send-receipt',
     timestamp: new Date().toISOString()
@@ -44,7 +44,7 @@ router.post('/', async (req, res) => {
 
     // TODO: Implement email sending logic here
     console.log("Email receipt functionality - implementation needed");
-    
+
     res.json({
       success: true,
       message: "Receipt sent successfully",

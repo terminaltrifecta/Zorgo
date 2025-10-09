@@ -1,16 +1,25 @@
 import { create } from "zustand";
 import { Category, MenuItem } from "@/app/config/interfaces";
 import { devtools, persist } from "zustand/middleware";
+import { supabase } from "@/app/lib/supabase";
 
 interface MenuState {
     menu: MenuItem[];
     getMenu: () => MenuItem[];
     setMenuData: (menu: MenuItem[]) => void;
 
+    location_id: number;
+    franchise_id: number;
 
     categoryData: Category[];
     getCategoryData: () => Category[];
     setCategoryData: (categoryData: Category[]) => void;
+
+    start: () => Promise<void>;
+    remoteMenuLastUpdated: () => Promise<Date>;
+    isLocalMenuFresh: () => Promise<boolean>;
+    refreshLocalMenu: () => Promise<void>;
+    menuChangeListener: () => void;
 
     lastUpdatedAt: Date;
     setLastUpdatedAt: (lastUpdatedAt: Date) => void;
@@ -19,7 +28,9 @@ interface MenuState {
 const MenuStore = create<MenuState>()(
     (set, get) => ({
         menu: [],
-        setMenuData: (menu: MenuItem[]) => set({ menu }),
+        location_id: 2,
+        franchise_id: 1,
+        setMenuData: (menu: MenuItem[]) => { set({ menu }), console.log(menu) },
         getMenu: () => get().menu,
 
         categoryData: [],
@@ -30,6 +41,76 @@ const MenuStore = create<MenuState>()(
         getLastUpdatedAt: () => get().lastUpdatedAt,
 
         setLastUpdatedAt: (lastUpdatedAt: Date) => set({ lastUpdatedAt }),
+
+        start: async () => {
+            console.log("starting menu manager");
+            get().remoteMenuLastUpdated();
+            if (!(await get().isLocalMenuFresh())) {
+                console.log("menu is fresh, no need to refresh");
+            }
+            else {
+                get().refreshLocalMenu();
+            }
+
+            get().menuChangeListener();
+        },
+
+        remoteMenuLastUpdated: async () => {
+            const { data, error } = await supabase
+                .from('items')
+                .select('updated_at')
+                .order('updated_at', { ascending: false })
+                .limit(1)
+                .single();
+            if (error) {
+                console.log(error, "error getting menu last updated")
+                throw new Error("error getting menu last updated");
+            }
+            if (!data || !data.updated_at) {
+                return new Date(0);
+            }
+            return new Date(data.updated_at as unknown as string);
+        },
+
+        isLocalMenuFresh: async () => {
+            const remoteMenuLastTouched = await get().remoteMenuLastUpdated();
+            const localMenuLastTouched = get().lastUpdatedAt;
+            return remoteMenuLastTouched >= localMenuLastTouched;
+        },
+
+        refreshLocalMenu: async () => {
+            const { data: menuItemData, error: menuItemError } = await supabase
+                .from('items')
+                .select('*, base_items(category_id, franchise_id)')
+                .eq('base_items.franchise_id', get().franchise_id)
+            const { data: categoryData, error: categoryError } = await supabase
+                .from('categories')
+                .select('*')
+                .eq('franchise_id', get().franchise_id)
+            if (menuItemError) {
+                console.log(menuItemError, "error refreshing menu data");
+                throw new Error("error refreshing menu data");
+            }
+            if (categoryError) {
+                console.log(categoryError, "error refreshing category data");
+                throw new Error("error refreshing category data");
+            }
+
+            set({ menu: menuItemData as unknown as MenuItem[], categoryData: categoryData as unknown as Category[] });
+            set({ lastUpdatedAt: new Date() });
+        },
+
+        menuChangeListener: async () => {
+            const channel = supabase.channel('schema-db-changes')
+                .on(
+                    'postgres_changes',
+                    { event: '*', schema: 'public', table: 'items', filter: `franchise_id=eq.${get().franchise_id}` },
+                    () => {
+                        get().refreshLocalMenu();
+                    }
+                );
+            channel.subscribe();
+        },
 
     }),
 

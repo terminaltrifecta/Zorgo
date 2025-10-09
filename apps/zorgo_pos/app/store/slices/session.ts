@@ -2,184 +2,214 @@ import { expoGoGoogleClientId } from "@/app/config/constants";
 import { create } from "zustand";
 import { Session, User, AuthChangeEvent } from "@supabase/supabase-js";
 import * as authFunctions from "@/app/utils/supabase/auth";
+import { supabase } from "../../lib/supabase";
+import { Platform } from "react-native";
+import * as WebBrowser from "expo-web-browser";
+import { Location } from "../../config/interfaces";
 
 // Types
 interface SessionState {
-    session: Session | null;
     user: User | null;
+    // TEMP LOCATIONS
+    locations: Location[];
+    selectedLocation: Location;
+    REDIRECT_URL: string;
 
-    isLoading: boolean;
-    isSigningIn: boolean;
-    isSigningOut: boolean;
-    isInitialized: boolean;
-
-    error: string | null;
-
-    signInWithGoogle: () => Promise<void>;
+    start: () => Promise<void>;
+    signIn: () => Promise<void>;
     signOut: () => Promise<void>;
-    refreshSession: () => Promise<Session | null>;
-    initializeAuth: () => Promise<void>;
-    clearError: () => void;
+    extractTokensFromUrl: (url: string) => { accessToken: string | null; refreshToken: string | null; };
+    authStateChangeHandler: () => Promise<void>;
 
-    setSession: (session: Session | null) => void;
-    setLoading: (loading: boolean) => void;
-    setError: (error: string | null) => void;
-    setInitialized: (initialized: boolean) => void;
+    fetchLocations: () => Promise<void>;
+
+    getUser: () => User | null;
+    getLocations: () => Location[];
+    setSelectedLocation: (location: Location) => void;
+
 }
 
 
 
 export const useSessionStore = create<SessionState>()(
     (set, get) => ({
-        session: null,
+        REDIRECT_URL: Platform.OS === "web" ? "http://localhost:8081/" : "zorgopos://auth/callback",
         user: null,
-        isLoading: false,
-        isSigningIn: false,
-        isSigningOut: false,
-        isInitialized: false,
-        error: null,
+        locations: [],
+        selectedLocation: {
+            location_id: 0,
+            franchise_id: 0,
+            name: "",
+        },
+        getUser: () => get().user,
 
-        signInWithGoogle: async () => {
-            const { setError } = get();
+        start: async () => {
+            get().authStateChangeHandler();
 
-            try {
-                set({ isSigningIn: true, error: null });
-                setError(null);
+            console.log("locations", get().locations);
+        },
 
-                await authFunctions.signInWithGoogle();
-            } catch (error) {
-                const errorMessage = error instanceof Error ? error.message : "Unknown error occurred";
-                console.error("Google sign-in failed:", errorMessage);
-                setError(errorMessage);
-            } finally {
-                set({ isSigningIn: false });
+        signIn: async () => {
+            const redirectUrl = get().REDIRECT_URL;
+
+            if (Platform.OS === "web") {
+                const { error } = await supabase.auth.signInWithOAuth({
+                    provider: "google",
+                    options: {
+                        redirectTo: redirectUrl,
+                        queryParams: {
+                            prompt: "select_account",
+                        },
+                    },
+                });
+
+                if (error) {
+                    throw new Error(error.message);
+                }
+
+                // For web, the redirect will handle the rest
+                return;
+            } else {
+                const { data, error } = await supabase.auth.signInWithOAuth({
+                    provider: "google",
+                    options: {
+                        redirectTo: redirectUrl,
+                        skipBrowserRedirect: true,
+                        queryParams: {
+                            prompt: "select_account",
+                        },
+                    },
+                });
+
+                if (error || !data.url) {
+                    throw new Error(error?.message || "OAuth provider did not return a URL");
+                }
+
+                const result = await WebBrowser.openAuthSessionAsync(
+                    data.url,
+                    redirectUrl
+                );
+
+                WebBrowser.dismissBrowser();
+
+                if (result.type === "success") {
+                    const { accessToken, refreshToken } = get().extractTokensFromUrl(result.url);
+
+                    if (!accessToken || !refreshToken) {
+                        throw new Error("Tokens not found in redirect URL");
+                    }
+
+                    // Set session with extracted tokens
+                    const { error: sessionError } = await supabase.auth.setSession({
+                        access_token: accessToken,
+                        refresh_token: refreshToken,
+                    });
+
+                    if (sessionError) {
+                        throw new Error(sessionError.message);
+                    }
+                } else if (result.type === "cancel") {
+                    throw new Error("Authentication was cancelled");
+                } else {
+                    throw new Error("Authentication failed");
+                }
             }
         },
 
         signOut: async () => {
-            const { setError } = get();
+            const { error } = await supabase.auth.signOut();
 
-            try {
-                set({ isSigningOut: true, error: null });
-
-                await authFunctions.signOut();
-
-                set({
-                    session: null,
-                    user: null,
-                    error: null,
-                });
-            } catch (error) {
-                const errorMessage = error instanceof Error ? error.message : "Sign out failed";
-                console.error("Sign out failed:", errorMessage);
-                setError(errorMessage);
-            } finally {
-                set({ isSigningOut: false });
+            if (error) {
+                throw new Error(error.message);
             }
+
         },
 
-        refreshSession: async () => {
-            const { setError } = get();
+        extractTokensFromUrl: (url: string) => {
+            const parsedUrl = new URL(url);
+            let params = new URLSearchParams(parsedUrl.hash.slice(1));
 
-            try {
-                set({ isLoading: true, error: null });
-
-                const session = await authFunctions.refreshSession();
-
-                return session;
-            } catch (error) {
-                const errorMessage = error instanceof Error ? error.message : "Session refresh failed";
-                console.error("Session refresh failed:", errorMessage);
-                setError(errorMessage);
-                return null;
-            } finally {
-                set({ isLoading: false });
+            if (!params.get("access_token")) {
+                params = new URLSearchParams(parsedUrl.search);
             }
+
+            return {
+                accessToken: params.get("access_token"),
+                refreshToken: params.get("refresh_token"),
+            };
         },
 
-        initializeAuth: async () => {
-            const { setError, setSession, setInitialized, isInitialized } = get();
-
-            try {
-                if (isInitialized) {
-                    return;
-                }
-                set({ isLoading: true, error: null });
-
-                const authStateChangeHandler = (event: AuthChangeEvent, session: Session | null) => {
-                    switch (event) {
-                        case "SIGNED_IN":
-                        case "TOKEN_REFRESHED":
-                            setSession(session);
-                            break;
-                        case "SIGNED_OUT":
-                            setSession(null);
-                            break;
-                        case "PASSWORD_RECOVERY":
-                        case "USER_UPDATED":
-                            setSession(session);
-                            break;
-                        default:
-                            break;
+        authStateChangeHandler: async () => {
+            const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, nextSession) => {
+                switch (event) {
+                    case "INITIAL_SESSION": {
+                        set({ user: nextSession?.user ?? null });
+                        console.log("INITIAL_SESSION", get().user?.id);
+                        get().fetchLocations();
+                        break;
                     }
-                };
-
-                const { session, listener } = await authFunctions.initializeAuth(authStateChangeHandler);
-
-                setSession(session);
-
-                setInitialized(true);
-            } catch (error) {
-                const errorMessage = error instanceof Error ? error.message : "Auth initialization failed";
-                console.error("Auth initialization failed:", errorMessage);
-                setError(errorMessage);
-            } finally {
-                set({ isLoading: false });
-            }
-        },
-
-        clearError: () => {
-            set({ error: null });
-        },
-
-        setSession: (session) => {
-            set({
-                session,
-                user: session?.user ?? null,
-                error: null,
+                    case "SIGNED_IN": {
+                        set({ user: nextSession?.user ?? null });
+                        console.log("SIGNED_IN", nextSession?.user?.email);
+                        get().fetchLocations();
+                        break;
+                    }
+                    case "TOKEN_REFRESHED": {
+                        console.log("TOKEN_REFRESHED", nextSession?.user?.email);
+                        get().fetchLocations();
+                        break;
+                    }
+                    case "USER_UPDATED": {
+                        set({ user: nextSession?.user ?? null });
+                        console.log("USER_UPDATED", nextSession?.user?.email);
+                        get().fetchLocations();
+                        break;
+                    }
+                    case "SIGNED_OUT": {
+                        set({ user: null });
+                        console.log("SIGNED_OUT", nextSession?.user?.email);
+                        set({ locations: [] });
+                        break;
+                    }
+                    default: {
+                        console.log("other unhandled event", event);
+                        set({ locations: [] });
+                        break;
+                    }
+                }
             });
         },
 
-        setLoading: (loading) => {
-            set({ isLoading: loading });
+        // TEMP
+
+        fetchLocations: async () => {
+            const { data, error } = await supabase
+                .from("locations")
+                .select("*")
+                .eq("user_id", get().user?.id);
+
+            if (error) throw error;
+            console.log("data", data);
+            console.log("error", error);
+
+            set({ locations: data });
         },
 
-        setError: (error) => {
-            set({ error, isLoading: false });
-        },
+        getLocations: () => get().locations,
 
-        setInitialized: (initialized) => {
-            set({ isInitialized: initialized });
-        },
+        setSelectedLocation: (location: Location) => { set({ selectedLocation: location }); console.log("selectedLocation", get().selectedLocation) },
+
+        getSelectedLocation: () => get().selectedLocation,
+
+
     })
 );
 
-export const useSession = () => useSessionStore((state) => state.session);
-export const useUser = () => useSessionStore((state) => state.user);
-export const useAuthLoading = () => useSessionStore((state) => ({
-    isLoading: state.isLoading,
-    isSigningIn: state.isSigningIn,
-    isSigningOut: state.isSigningOut,
-}));
-export const useAuthError = () => useSessionStore((state) => state.error);
-export const useIsAuthenticated = () => useSessionStore((state) => !!state.session);
-
-export const useAuthActions = () => useSessionStore((state) => ({
-    signInWithGoogle: state.signInWithGoogle,
-    signOut: state.signOut,
-    refreshSession: state.refreshSession,
-    initializeAuth: state.initializeAuth,
-    clearError: state.clearError,
-}));
-
+export const useGetUser = () => useSessionStore((state) => state.user);
+export const useSignIn = () => useSessionStore((state) => state.signIn);
+export const useSignOut = () => useSessionStore((state) => state.signOut);
+export const useGetLocations = () => useSessionStore((state) => state.locations);
+export const useFetchLocations = () => useSessionStore((state) => state.fetchLocations);
+export const useSelectedLocation = () => useSessionStore((state) => state.selectedLocation);
+export const useSetSelectedLocation = () => useSessionStore((state) => state.setSelectedLocation);
 export default useSessionStore;

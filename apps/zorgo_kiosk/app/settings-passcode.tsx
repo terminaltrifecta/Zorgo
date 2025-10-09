@@ -1,15 +1,13 @@
 import { Link, useRouter } from "expo-router";
 import { Image } from "./components/Image";
-import { SafeAreaView, Text, View, Pressable, TouchableOpacity, TouchableHighlight, StyleSheet } from "react-native";
+import { Text, View, Pressable, TouchableOpacity, TouchableHighlight, StyleSheet } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 import NumpadKey from "./components/NumpadKey";
 import NumberInputBox from "./components/NumberInputBox";
 import { useState } from "react";
-import { setCustomerPhoneNumber, setCustomer } from "./store/slices/cart";
-import { cartManager } from "./components/Mount"
-import { Customer } from "./config/interfaces";
 
 // dummy data
-const passcode = [1,2,3,4]
+const passcode = [1, 2, 3, 4]
 
 export default function Index() {
 
@@ -20,15 +18,15 @@ export default function Index() {
 
 
     const checkPasscode = () => {
-        for(let i = 0; i < 4; i++){
-            if(passcode[i] != numberInput[i]){
-                setNumberInput([-1,-1,-1,-1]);
+        for (let i = 0; i < 4; i++) {
+            if (passcode[i] != numberInput[i]) {
+                setNumberInput([-1, -1, -1, -1]);
                 return;
             }
         }
 
         router.push("/settings");
-        
+
     }
 
     const keyPress = (key: number) => {
@@ -58,11 +56,11 @@ export default function Index() {
     return (
         <SafeAreaView className="flex-1 bg-white">
 
-            
 
-            <TouchableOpacity onPress={() => {router.dismissTo("/")}}>
+
+            <TouchableOpacity onPress={() => { router.dismissTo("/") }}>
                 <View className="w-[60px] h-[60px] bg-fontColor rounded-[20px] justify-center items-center m-[20px]" style={styles.shadow}>
-                    <Image className="w-[30px] h-[30px]" source={require("./assets/images/back.png")}/>
+                    <Image className="w-[30px] h-[30px]" source={require("./assets/images/back.png")} />
                 </View>
             </TouchableOpacity>
 

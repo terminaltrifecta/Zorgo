@@ -5,14 +5,14 @@ import { Text, View, TextInput, Pressable, TouchableOpacity, TouchableHighlight,
 import { useState, useCallback, useRef } from "react";
 import type { ViewToken } from "react-native";
 import React from "react";
-import { useGetMenu, useGetCategoryData } from "./store/slices/menu"
+import { useGetMenu, useGetCategoryData } from "./store/menu"
 import { MenuItem, Category as MenuCategory } from "./config/interfaces"
-import useCart from "./store/slices/cart";
+import useCart from "./store/cart";
 
 
 const cartExample = [
-    { name:"Burger", rules: "This is a summary of the rules selected or wtv", price:5.00, count:1},
-    { name:"Burger", rules: "Same name, different rules.", price:15.3, count:2},
+    { name: "Burger", rules: "This is a summary of the rules selected or wtv", price: 5.00, count: 1 },
+    { name: "Burger", rules: "Same name, different rules.", price: 15.3, count: 2 },
 ]
 
 
@@ -21,7 +21,7 @@ export default function Cart() {
     const router = useRouter();
     const [currentCart, setCurrentCart] = useState(cartExample);
 
-    const adjustCount = (ind:number, adjust:number) => {
+    const adjustCount = (ind: number, adjust: number) => {
         const temp = [...currentCart];
         temp[ind].count += adjust;
 
@@ -38,9 +38,9 @@ export default function Cart() {
             {/* top navbar */}
             <View className="p-[20px] bg-zorgoPurple  border-b-[1px] border-b-white flex-row">
 
-                <TouchableOpacity onPress={() => {router.dismissTo("/menu")}}>
+                <TouchableOpacity onPress={() => { router.dismissTo("/menu") }}>
                     <View className="w-[60px] h-[60px] bg-fontColor rounded-[20px] justify-center items-center" style={styles.shadow}>
-                        <Image className="w-[30px] h-[30px]" source={require("./assets/images/back.png")}/>
+                        <Image className="w-[30px] h-[30px]" source={require("./assets/images/back.png")} />
                     </View>
                 </TouchableOpacity>
 
@@ -54,12 +54,12 @@ export default function Cart() {
             <FlatList
                 className="flex-1 m-auto w-[100%] p-[50px]"
                 data={currentCart}
-                renderItem={ ({item,index}) => {
+                renderItem={({ item, index }) => {
                     return (
-                        <View className={"flex-row items-center overflow-visible p-[20px] pb-[30px] pt-[30px] border-b-[4px] " + ( index != currentCart.length-1 ? "border-b-[rgba(0,0,0,0.1)]": "border-b-[rgba(0,0,0,0.0)]")}>
+                        <View className={"flex-row items-center overflow-visible p-[20px] pb-[30px] pt-[30px] border-b-[4px] " + (index != currentCart.length - 1 ? "border-b-[rgba(0,0,0,0.1)]" : "border-b-[rgba(0,0,0,0.0)]")}>
 
                             <View className="rounded-[20px] overflow-hidden" style={styles.shadow}>
-                                <Image className="w-[180px] h-[180px] " source={require("./assets/images/placeholder-item.png")}/>
+                                <Image className="w-[180px] h-[180px] " source={require("./assets/images/placeholder-item.png")} />
                             </View>
 
                             <View className="flex-1 ml-[40px] mr-[10px]">
@@ -69,14 +69,14 @@ export default function Cart() {
                             </View>
 
                             <View className="flex-row bg-[rgb(240,240,240)] p-[10px] items-center rounded-[20px]">
-                                <TouchableOpacity onPress={() => {adjustCount(index,-1)}}>
-                                    <Image source={item.count == 1 ? require("./assets/images/trash.png") : require("./assets/images/minus.png")} className="w-[25px] h-[25px]"/>
+                                <TouchableOpacity onPress={() => { adjustCount(index, -1) }}>
+                                    <Image source={item.count == 1 ? require("./assets/images/trash.png") : require("./assets/images/minus.png")} className="w-[25px] h-[25px]" />
                                 </TouchableOpacity>
 
                                 <Text className="text-[25px] ml-[20px] mr-[20px] font-semibold text-fontColor">{item.count}</Text>
 
-                                <TouchableOpacity onPress={() => {adjustCount(index,1)}}>
-                                    <Image source={require("./assets/images/plus.png")} className="w-[25px] h-[25px]"/>
+                                <TouchableOpacity onPress={() => { adjustCount(index, 1) }}>
+                                    <Image source={require("./assets/images/plus.png")} className="w-[25px] h-[25px]" />
                                 </TouchableOpacity>
 
                             </View>
