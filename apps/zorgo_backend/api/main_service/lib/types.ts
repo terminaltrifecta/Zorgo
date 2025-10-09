@@ -77,12 +77,13 @@ export interface OrderComponent extends Component {
 }
 
 export interface RuleSelection {
-  rule_id: number;
+  rule: Rule;
   selections: Selection[];
 }
 
 export interface Selection {
   type: "item" | "component";
+  name: string;
   id: number; // item_id or component_id based on type
   quantity: number; // Handles multiple of same selection
   upcharge: number; // Track individual upcharges

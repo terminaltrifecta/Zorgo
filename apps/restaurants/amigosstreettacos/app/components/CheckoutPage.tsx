@@ -41,13 +41,6 @@ export default function CheckoutPage({ amount, clientSecret }: any) {
     event.preventDefault();
     setLoading(true);
 
-    // Validate customer data from Redux
-    if (!customer.first_name || !customer.last_name || !customer.email || !customer.phone) {
-      setErrorMessage("Please fill out all customer information on the cart page.");
-      setLoading(false);
-      return;
-    }
-
     if (!stripe || !elements) {
       setLoading(false);
       return;

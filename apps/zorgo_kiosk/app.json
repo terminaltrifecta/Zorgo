@@ -18,7 +18,11 @@
 				"backgroundColor": "#ffffff"
 			},
 			"edgeToEdgeEnabled": true,
-			"package": "com.kcjayd69.zorgo_pos"
+			"package": "com.kcjayd69.zorgo_pos",
+			"statusBar": {
+				"hidden": true,
+				"translucent": true
+			}
 		},
 		"web": {
 			"bundler": "metro",
@@ -34,12 +38,6 @@
 					"imageWidth": 200,
 					"resizeMode": "contain",
 					"backgroundColor": "#ffffff"
-				}
-			],
-			[
-				"expo-screen-orientation",
-				{
-					"initialOrientation": "LANDSCAPE"
 				}
 			],
 			[

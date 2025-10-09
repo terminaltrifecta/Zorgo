@@ -14,7 +14,7 @@ import {
 } from "@react-email/components";
 import * as React from "react";
 import { addMinutes } from "date-fns";
-import { Order } from "./types";
+import { Order, RuleSelection } from "./types";
 
 interface OrderConfirmationEmailProps {
   order: Order;
@@ -111,17 +111,16 @@ export const OrderConfirmationEmail = ({
                       </Text>
                     )}
                     <Section>
-                      {item.selections?.map((ruleSelection, ruleIndex) => (
-                        <Section key={ruleIndex}>
+                      {item.selections?.map((ruleSelection: RuleSelection) => (
+                        <Section key={ruleSelection.rule.rule_id}>
                           <Text className="m-0 font-semibold">
-                            Rule {ruleSelection.rule_id}:
+                            {ruleSelection.rule.group_name}
                           </Text>
                           {ruleSelection.selections.map(
                             (selection, selIndex) => (
                               <Row key={selIndex}>
                                 <Text className="m-0 ml-2">
-                                  {selection.quantity}x {selection.type}{" "}
-                                  {selection.id}{" "}
+                                  {selection.quantity}x {selection.name}
                                   {selection.upcharge > 0 &&
                                     " - $" +
                                       (selection.upcharge / 100).toFixed(2)}
