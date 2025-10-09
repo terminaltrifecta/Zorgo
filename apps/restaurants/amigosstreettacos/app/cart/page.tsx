@@ -69,10 +69,14 @@ export default function Cart() {
 	const subtotal = useMemo(() => {
 		return cart.reduce((a, v) => {
 			// Calculate base price
-			const basePrice = v.price / 100;
-			// Add component upcharges
-			const componentUpcharges = v.components.reduce((sum, c) => sum + ((c.upcharge_price || 0) / 100), 0);
-			return a + v.quantity * (basePrice + componentUpcharges);
+			const basePrice = (v.price / 100) * v.quantity;
+			// Add selection upcharges
+			const selectionsUpcharges = v.selections?.reduce((ruleSum, ruleSelection) => {
+				return ruleSum + ruleSelection.selections.reduce((selSum, selection) => {
+					return selSum + ((selection.upcharge / 100) * selection.quantity);
+				}, 0);
+			}, 0) || 0;
+			return a + basePrice + selectionsUpcharges;
 		}, 0);
 	}, [cart]);
 

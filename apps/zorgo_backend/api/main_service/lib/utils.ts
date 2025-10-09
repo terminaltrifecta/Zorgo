@@ -422,34 +422,22 @@ export async function sendOrderConfirmation(order: Order): Promise<void> {
 // === ORDER TOTAL CALCULATION ===
 
 export async function calculateOrderTotal(order: Order): Promise<number> {
-	// create a map of item_id to price
-	const itemPriceMap = await getItemPrices(
-		order.items.map((item) => item.item_id)
-	);
-
-	console.log("Item price map:", itemPriceMap);
-
 	return order.items.reduce((total, item) => {
-		// Add component costs
-		const componentTotal = item.components.reduce(
-			(compSum, component, index) => {
-				// Only charge for non-base components that have a price
-				if (!component.is_base) {
-					if (component.upcharge) {
-						compSum += component.upcharge;
-					}
-				}
-				return compSum;
-			},
-			0
-		);
+		// Calculate base item price
+		const basePrice = item.price * item.quantity;
 
-		console.log("Item total:", item.price * item.quantity);
-		console.log("Component total:", componentTotal);
-		console.log("Total:", total + item.price * item.quantity + componentTotal);
+		// Add selection upcharges
+		const selectionsTotal = item.selections?.reduce((ruleSum, ruleSelection) => {
+			return ruleSum + ruleSelection.selections.reduce((selSum, selection) => {
+				return selSum + (selection.upcharge * selection.quantity);
+			}, 0);
+		}, 0) || 0;
 
-		const price = item.price + componentTotal;
-		return total + price * item.quantity;
+		const itemTotal = basePrice + selectionsTotal;
+
+		console.log(`Item ${item.item_id}: base=${basePrice}, selections=${selectionsTotal}, total=${itemTotal}`);
+
+		return total + itemTotal;
 	}, 0);
 }
 
