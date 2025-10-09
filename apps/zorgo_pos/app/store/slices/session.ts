@@ -45,8 +45,6 @@ export const useSessionStore = create<SessionState>()(
 
         start: async () => {
             get().authStateChangeHandler();
-
-            console.log("locations", get().locations);
         },
 
         signIn: async () => {
@@ -144,35 +142,29 @@ export const useSessionStore = create<SessionState>()(
                 switch (event) {
                     case "INITIAL_SESSION": {
                         set({ user: nextSession?.user ?? null });
-                        console.log("INITIAL_SESSION", get().user?.id);
                         get().fetchLocations();
                         break;
                     }
                     case "SIGNED_IN": {
                         set({ user: nextSession?.user ?? null });
-                        console.log("SIGNED_IN", nextSession?.user?.email);
                         get().fetchLocations();
                         break;
                     }
                     case "TOKEN_REFRESHED": {
-                        console.log("TOKEN_REFRESHED", nextSession?.user?.email);
                         get().fetchLocations();
                         break;
                     }
                     case "USER_UPDATED": {
                         set({ user: nextSession?.user ?? null });
-                        console.log("USER_UPDATED", nextSession?.user?.email);
                         get().fetchLocations();
                         break;
                     }
                     case "SIGNED_OUT": {
                         set({ user: null });
-                        console.log("SIGNED_OUT", nextSession?.user?.email);
                         set({ locations: [] });
                         break;
                     }
                     default: {
-                        console.log("other unhandled event", event);
                         set({ locations: [] });
                         break;
                     }
@@ -189,8 +181,6 @@ export const useSessionStore = create<SessionState>()(
                 .eq("user_id", get().user?.id);
 
             if (error) throw error;
-            console.log("data", data);
-            console.log("error", error);
 
             set({ locations: data });
         },

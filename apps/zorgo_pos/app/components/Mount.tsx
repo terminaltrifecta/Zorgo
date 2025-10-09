@@ -14,16 +14,13 @@ export function Mount() {
     useEffect(() => {
 
 
-        if (Platform.OS != "web") {
-            PrintStore.getState().initializeManager();
-            PrintStore.getState().initializeReceipts();
-        }
 
-
+        PrintStore.getState().initializeManager();
         SessionStore.getState().start();
 
         OrderStore.getState().start();
         MenuStore.getState().start();
+        PrintStore.getState().initializeReceipts();
         console.log("Mount");
 
 
@@ -38,7 +35,9 @@ export function Mount() {
     if (receiptTemplates.length > 0 && orderInQuestion) {
         return <Receipt order={orderInQuestion} receiptTemplate={receiptTemplates[0]} />;
     }
+    else {
+        return null;
+    }
 
-    return null;
 }
 export default Mount;

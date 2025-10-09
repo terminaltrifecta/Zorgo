@@ -5,8 +5,8 @@ import { Order } from "../config/interfaces";
 import useMenuStore from "../store/slices/menu";
 import usePrintStore from "../store/slices/printer";
 import ViewShot from "react-native-view-shot";
-import { setOrderInQuestion } from "../store/slices/printer";
-
+import { setOrderInQuestion, printReceipt } from "../store/slices/printer";
+import { Ionicons } from "@expo/vector-icons";
 
 
 
@@ -20,7 +20,9 @@ const OrderSummary = (props: Order) => {
     const tax = subTotal * 0.06;
     const total = subTotal + tax;
 
+
     return (
+
 
         <View style={styles.container}>
 
@@ -45,14 +47,13 @@ const OrderSummary = (props: Order) => {
                 {/* right side of header */}
                 <View style={{ alignItems: "center", display: "flex", flexDirection: "row", gap: 10 }}>
 
-                    {/* doordash delivery. this should only be shown on doordash orders when implemented */}
-                    {/* <Image style={styles.orderTypeImage} source={require("../../assets/images/doordash-full.png")} />
-                    <Text style={styles.orderTypeLabel}>Delivery</Text> */}
-
-
-                    <TouchableOpacity style={styles.printButton} onPress={() => (
-                        setOrderInQuestion(props), usePrintStore.getState().printReceipt()
-                    )}>
+                    <TouchableOpacity style={styles.printButton} onPress={() => {
+                        setOrderInQuestion(props);
+                        setTimeout(() => {
+                            printReceipt();
+                        }, 2000);
+                    }}>
+                        <Ionicons name="print-outline" size={24} color="white" />
                     </TouchableOpacity>
 
                 </View>

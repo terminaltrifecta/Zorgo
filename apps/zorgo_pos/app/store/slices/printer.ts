@@ -25,8 +25,8 @@ printer discovery and lifecycle management will be stored in this file.
 */
 
 export interface PrintState {
-  discoveredPrinters: Printer[];
-  selectedPrinters: Printer[];
+  discoveredPrinters: StarPrinter[];
+  selectedPrinters: StarPrinter[];
   manager: StarDeviceDiscoveryManager | null;
   status:
   | "uninitialized" // manager is not initialized
@@ -34,7 +34,8 @@ export interface PrintState {
   | "discovering"
   | "discovered" // printers found but not selected
   | "connected" // ready to print
-  | "error"; // check error message
+  | "error" // check error message
+  | "printing";
   error: string | null;
   retries: number;
   printerWidth: number;
@@ -108,6 +109,7 @@ const usePrintStore = create<PrintState>()((set, get) => ({
   ...initialState,
 
   initializeManager: async () => {
+    set({ status: "uninitialized" });
     const selectedInterfaces: InterfaceType[] = [
       InterfaceType.Lan,
       InterfaceType.Usb,
@@ -115,24 +117,21 @@ const usePrintStore = create<PrintState>()((set, get) => ({
     try {
       const newManager =
         (await StarDeviceDiscoveryManagerFactory.create(selectedInterfaces));
-
-      // 1. tell the manager what to do when it finds a printer
-      newManager.onPrinterFound = (printer: StarPrinter) => {
-        const newPrinter: Printer = {
-          printer_id: printer.connectionSettings.identifier, // unique identifier for the printer
-          interfaceType: printer.connectionSettings.interfaceType,
-          model: printer.information?.model,
-          mode: "POS", // default to POS printer (option to change must be shown in settings)
-        };
-
-        set({ discoveredPrinters: [...get().discoveredPrinters, newPrinter] }); // adds to discovered printers
-      };
       set({ manager: newManager });
+      set({ status: "initialized" });
+
+      newManager.discoveryTime = discoveryTimeout;
+      newManager.onPrinterFound = (printer: StarPrinter) => {
+        set({ discoveredPrinters: [...get().discoveredPrinters, printer] });
+        set({ status: "discovered" });
+      };
+
       get().discoverPrinters();
 
-      // set({ status: "discovering", discoveredPrinters: [], error: null });
+
     } catch (error) {
       console.error("Error initializing manager:", error);
+      set({ status: "error", error: error as string });
       throw new Error(error as string);
 
     }
@@ -152,11 +151,6 @@ const usePrintStore = create<PrintState>()((set, get) => ({
         .select("*");
       if (error) throw error;
 
-      console.log(
-        "Successfully fetched receipt components",
-        data,
-        "receipt components"
-      );
       set({ receiptComponents: data });
     } catch (error) {
       console.error("Exception fetching receipt components:", error);
@@ -182,36 +176,23 @@ const usePrintStore = create<PrintState>()((set, get) => ({
       if (!manager) {
         throw new Error("Manager not initialized");
       }
-
-      // 1. tell the manager what to do when it finds a printer
-      manager.onPrinterFound = (printer: StarPrinter) => {
-        const newPrinter: Printer = {
-          printer_id: printer.connectionSettings.identifier, // unique identifier for the printer
-          interfaceType: printer.connectionSettings.interfaceType,
-          model: printer.information?.model,
-          mode: "POS", // default to POS printer (option to change must be shown in settings)
-        };
-        set({ discoveredPrinters: [...get().discoveredPrinters, newPrinter] }); // adds to discovered printers
-      };
-
-      // 2. start discovery
-      set({ status: "discovering", discoveredPrinters: [], error: null });
-      await manager.startDiscovery();
       set({ status: "discovering" });
+      await manager.startDiscovery();
 
-      // 3. wait for discovery to end, forcefully stop it after discoveryTimeout
+
       setTimeout(async () => {
         await manager.stopDiscovery();
         if (get().discoveredPrinters.length > 0) {
           set({ status: "discovered" });
+          set({ selectedPrinters: get().discoveredPrinters });
         } else {
-          set({ status: "initialized" });
+          set({ status: "error", error: "No printers found" });
         }
       }, discoveryTimeout);
     } catch (error) {
+      set({ status: "error", error: error as string });
       throw new Error(error as string);
     } finally {
-      set({ status: "discovered" });
     }
   },
 
@@ -219,13 +200,30 @@ const usePrintStore = create<PrintState>()((set, get) => ({
   captureReceipt: async () => {
     const receiptRef = get().receiptRef;
     if (!receiptRef) {
+      set({ error: "ERROR CRASH RECEIPT NOT INITIALIZED" });
       throw new Error("Receipt ref not initialized");
     }
+    else {
 
-    const uri = await captureRef(receiptRef, {
-      format: "png",
-      quality: 0.8,
+    }
+
+    set({ error: "capturing ref" });
+    const uri = await captureRef(receiptRef.current, {
+      format: "jpg",
+      quality: 0.9,
+      result: "tmpfile",
+      width: get().printerWidth, // optional but useful to force sizing
     });
+
+    console.log("CAPTUREBHFSDHDFSJUDFSIIJDFSKHDFSKH", uri);
+    if (!receiptRef) {
+      set({ error: "receipt ref not initialized" });
+    }
+    else if (!receiptRef.current) {
+      set({ error: "current is unavailable" });
+    }
+
+    set({ error: "captured uri" });
     return uri;
   },
 
@@ -236,44 +234,71 @@ const usePrintStore = create<PrintState>()((set, get) => ({
       console.log("Web platform detected, skipping print operation");
       return;
     }
-    console.log("receipt ref", get().receiptRef);
-    const uri = await get().captureReceipt();
 
+    set({ status: "printing", error: null });
+    console.log("receipt ref", get().receiptRef);
+
+    set({ error: "getting ref" });
+    const uri = await get().captureReceipt();
+    set({ error: "captured ref" });
+
+    const selectedPrinter = get().selectedPrinters[0];
+    set({ error: "got selected printer " + selectedPrinter.connectionSettings.identifier });
+
+    set({ error: "creating settings object" });
 
     const settings = new StarConnectionSettings();
 
-    // use the first printer for now, but this should be dynamic
-    settings.interfaceType = get().selectedPrinters[0]
-      .interfaceType as InterfaceType;
-    settings.identifier = get().selectedPrinters[0].printer_id;
+    settings.interfaceType = selectedPrinter.connectionSettings.interfaceType;
+    settings.identifier = selectedPrinter.connectionSettings.identifier;
 
-    const imageParameter = new StarXpandCommand.Printer.ImageParameter(
+
+    set({ error: "created settings object" + settings.interfaceType + " " + settings.identifier });
+
+
+    set({ error: "creating settings object" });
+    const imageParam = new StarXpandCommand.Printer.ImageParameter(
       uri,
       get().printerWidth
     );
+    set({ error: "created image param: uri and source" + imageParam.width + " " + imageParam.source });
 
+    set({ error: "creating printer object" });
     const printer = new StarPrinter(settings);
-
     try {
       await printer.open();
+      set({ error: "opened printer" });
       const builder = new StarXpandCommand.StarXpandCommandBuilder();
       builder.addDocument(
         new StarXpandCommand.DocumentBuilder().addPrinter(
           new StarXpandCommand.PrinterBuilder()
-            .actionPrintImage(imageParameter)
+            .actionPrintImage(imageParam)
             .actionFeedLine(1)
             .actionCut(StarXpandCommand.Printer.CutType.Partial)
         )
       );
+      set({ error: "created builder" });
       const commands = await builder.getCommands();
+      set({ error: "got commands" });
       await printer.print(commands);
-    } finally {
+      set({ error: "printed" });
+    }
+    catch (error) {
+      set({ status: "error", error: "problem printing" + error as string });
+      throw new Error(error as string);
+    }
+    finally {
+      set({ error: "closing printer" });
       await printer.close().catch((closeError) => {
         console.warn("Failed to close printer connection:", closeError);
+        set({ status: "error", error: "problem closing printer" + closeError as string });
       });
+      set({ error: "disposed printer" });
       await printer.dispose().catch((disposeError) => {
         console.warn("Failed to dispose printer object:", disposeError);
+        set({ status: "error", error: "problem disposing printer" + disposeError as string });
       });
+      set({ error: "disposed printer" });
     }
   },
   // local state setters/getters
@@ -292,6 +317,34 @@ export default usePrintStore;
 export const setOrderInQuestion = (order: Order) => {
   usePrintStore.getState().setOrderInQuestion(order);
 };
-export const getOrderInQuestion = () => {
-  return usePrintStore.getState().getOrderInQuestion();
+export const useGetOrderInQuestion = () => {
+  return usePrintStore((state) => state.orderInQuestion);
+};
+
+export const useGetStatus = () => {
+  return usePrintStore((state) => state.status);
+};
+export const useGetPrinters = () => {
+  return usePrintStore((state) => state.discoveredPrinters);
+};
+export const useGetSelectedPrinters = () => {
+  return usePrintStore((state) => state.selectedPrinters);
+};
+export const useGetManager = () => {
+  return usePrintStore((state) => state.manager);
+};
+export const useGetError = () => {
+  return usePrintStore((state) => state.error);
+};
+export const initializeManager = () => {
+  usePrintStore.getState().initializeManager();
+};
+export const discoverPrinters = () => {
+  usePrintStore.getState().discoverPrinters();
+};
+export const printReceipt = () => {
+  usePrintStore.getState().printReceipt();
+};
+export const initializeReceipts = () => {
+  usePrintStore.getState().initializeReceipts();
 };

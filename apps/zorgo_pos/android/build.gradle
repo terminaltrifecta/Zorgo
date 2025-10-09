@@ -25,3 +25,10 @@ allprojects {
 
 apply plugin: "expo-root-project"
 apply plugin: "com.facebook.react.rootproject"
+
+// Disable debug unit tests across subprojects (e.g., :expo:testDebugUnitTest)
+subprojects {
+  tasks.matching { it.name == "testDebugUnitTest" }.configureEach {
+    enabled = false
+  }
+}

@@ -6,8 +6,9 @@ import Navbar from "./components/Navbar";
 import UserBlock from "./components/UserBlock";
 import PrinterSummary from "./components/PrinterSummary";
 import { useSignIn, useSignOut, useGetUser, useGetLocations, useFetchLocations, useSelectedLocation, useSetSelectedLocation } from "./store/slices/session";
-import PrintStore from "./store/slices/printer";
+import PrintStore, { useGetError, useGetPrinters, useGetSelectedPrinters, useGetStatus, initializeManager, discoverPrinters, printReceipt, setOrderInQuestion, useGetOrderInQuestion } from "./store/slices/printer";
 import LocationSelect from "./components/LocationSelect";
+import { useGetOrders } from "./store/slices/orders";
 
 const ZORGO_PURPLE = "rgb(153,67,233)";
 
@@ -27,9 +28,14 @@ export default function Index() {
   const fetchLocations = useFetchLocations();
   const selectedLocation = useSelectedLocation();
   const setSelectedLocation = useSetSelectedLocation();
-  const discoveredPrinters = PrintStore.getState().getDiscoveredPrinters();
-  const selectedPrinters = PrintStore.getState().getSelectedPrinters();
+  const discoveredPrinters = useGetPrinters();
+  const selectedPrinters = useGetSelectedPrinters();
   const [current, setCurrent] = useState(0);
+  const status = useGetStatus();
+  const error = useGetError();
+  const orders = useGetOrders();
+  const randomOrder = orders[0] ?? { order_id: 0 };
+  const orderInQuestion = useGetOrderInQuestion() ?? { order_id: 0 };
 
   const notSignedIn = [];
   for (let i = 0; i < users.length; i++) {
@@ -89,9 +95,25 @@ export default function Index() {
             data={discoveredPrinters}
             renderItem={({ item, index }) => {
               return (
-                <PrinterSummary key={index} name={item.printer_id} connected={selectedPrinters.some((printer) => printer.printer_id === item.printer_id)} />
+                <PrinterSummary key={index} name={item.information?.model ?? "nuffing"} connected={selectedPrinters.some((printer) => printer.connectionSettings.identifier === item.connectionSettings.identifier)} />
               );
             }} />
+          <LocationSelect name="print test receipt" selected={false} onPress={() => {
+            setOrderInQuestion(randomOrder)
+            setTimeout(() => {
+              printReceipt()
+            }, 2000)
+          }} />
+          <LocationSelect name={"Status: " + status} selected={false} onPress={() => { }} />
+          <LocationSelect name={"order in question zustand:" + orderInQuestion?.order_id} selected={false} onPress={() => { }} />
+          <LocationSelect name={"order in question local" + randomOrder.order_id} selected={false} onPress={() => { }} />
+          <LocationSelect name="Discover Printers" selected={false} onPress={() => { discoverPrinters() }} />
+          <LocationSelect name="Initialize Manager" selected={false} onPress={() => { initializeManager() }} />
+          <LocationSelect name={"Printers: " + discoveredPrinters.length} selected={false} onPress={() => { }} />
+          <LocationSelect name={"Selected Printers: " + selectedPrinters} selected={false} onPress={() => { }} />
+          <LocationSelect name={"Error: " + error} selected={false} onPress={() => { }} />
+
+
 
         </View>
 

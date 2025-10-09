@@ -38,9 +38,9 @@ export default function Receipt({
   return (
     <ViewShot
       ref={receiptRef}
-      style={{ position: "absolute", left: -9999, top: -9999, width: printerWidth, backgroundColor: "white" }}
+      style={{ backgroundColor: "white", position: "absolute", zIndex: -1 }}
     >
-      <View>
+      <View collapsable={false}>
         {/* we map through the components in the order of ReceiptLayout.display_order */}
         {components.map((receiptLayout: ReceiptLayout) => {
           const storedReceiptComponents =

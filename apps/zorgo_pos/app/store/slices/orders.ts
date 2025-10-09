@@ -160,7 +160,6 @@ const useOrderStore = create<OrderState>()(
                     if (ordersToAdd.length > 0) {
                         useAddOrders(ordersToAdd);
                     }
-                    console.log("orders added", ordersToAdd);
                 }
                 else {
                     console.log("order query data is empty", error)
