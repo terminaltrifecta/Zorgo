@@ -143,7 +143,10 @@ export default function Name() {
                                                 typeof cur === "string" ? (
                                                     <View className="bg-transparent w-[210px] rounded-[15px]" />
                                                 ) : (
-                                                    <TouchableOpacity className="bg-white rounded-[15px] mb-[50px]" style={styles.shadow}>
+                                                    <TouchableOpacity
+                                                        className="bg-white rounded-[15px] mb-[50px]"
+                                                        style={styles.shadow}
+                                                        onPress={() => router.push(`/itemCustomization?item_id=${cur.item_id}`)}>
 
                                                         <Image className="w-[210px] h-[210px] rounded-[15px]" source={require("./assets/images/placeholder-item.png")} />
                                                         <View className="p-[15px] w-[210] flex-1">
