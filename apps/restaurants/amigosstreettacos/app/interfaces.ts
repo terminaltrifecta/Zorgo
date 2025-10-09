@@ -67,6 +67,7 @@ export interface ComponentSelection {
   quantity: number;
   price: number; // Price in cents
   upcharge_price?: number; // Additional price in cents
+  group_name?: string; // The rule group this component belongs to (e.g., "Add Toppings")
 }
 
 export interface Rule {

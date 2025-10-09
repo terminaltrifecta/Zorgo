@@ -17,7 +17,7 @@ export default function Index() {
           </View>
       </TouchableOpacity>
       
-      <Pressable className="flex-1 justify-center items-center" onPress={() => router.push("/phone")}>
+      <Pressable className="flex-1 justify-center items-center" onPress={() => router.push("/menu")}>
         <Image className="w-[100px] h-[100px] mb-[50px]" source={require("./assets/images/tap.png")}/>
         <Text className="text-fontColor font-[600] text-[40px] text-center">Tap <Text className="text-zorgoPurple">anywhere</Text> to {"\n"} begin your order.</Text>
       </Pressable>
