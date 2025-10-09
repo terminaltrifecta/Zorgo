@@ -48,6 +48,16 @@ export default function Receipt({
   console.log("receiptTemplate:", receiptTemplate);
   console.log("order:", order);
 
+  if (!receiptTemplate) {
+    console.error("Receipt template is null or undefined");
+    return (
+      <View style={{ padding: 20, backgroundColor: "white" }}>
+        <Text>Error: No receipt template available</Text>
+        <Text>receiptTemplates from store: {JSON.stringify(receiptTemplates)}</Text>
+      </View>
+    );
+  }
+
   if (!receiptTemplate.receipt_layout) {
     console.error("Receipt template missing receipt_layout");
     console.log("Available keys in receiptTemplate:", Object.keys(receiptTemplate));
