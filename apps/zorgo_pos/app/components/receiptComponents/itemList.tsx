@@ -2,6 +2,7 @@ import React from "react";
 import { View, Text, StyleSheet } from "react-native";
 import { ReceiptComponentProps } from "../../config/props";
 import { parseReceiptStyles } from "../../utils/receiptStyles";
+import { useGetScaleFactor } from "../../store/slices/printer";
 
 export default function ItemList({
   order,
@@ -25,17 +26,16 @@ export default function ItemList({
   // Destructure what we need
   const {
     showPrices,
-    showModifiers,
     showQuantities,
     itemColor,
     modifierColor,
   } = mergedProps;
 
-  console.log("showPrices:", showPrices, "showModifiers:", showModifiers, "showQuantities:", showQuantities);
+  const scaleFactor = useGetScaleFactor();
 
   // Parse styles for different text elements
-  const itemStyle = parseReceiptStyles({ ...mergedProps, textColor: itemColor || "black" });
-  const modifierStyle = parseReceiptStyles({ ...mergedProps, textColor: modifierColor || "secondary" });
+  const itemStyle = parseReceiptStyles({ ...mergedProps, textColor: itemColor || "black", fontSize: 15 * scaleFactor });
+  const modifierStyle = parseReceiptStyles({ ...mergedProps, textColor: modifierColor || "secondary", fontSize: 15 * scaleFactor });
 
   console.log("itemStyle:", itemStyle);
   console.log("modifierStyle:", modifierStyle);
@@ -49,6 +49,10 @@ export default function ItemList({
     );
   }
 
+  order.items.forEach((item, idx) => {
+    console.log(`Item ${idx}:`, item.name, "components:", item.components?.length || 0);
+  });
+
   return (
     <View style={styles.container}>
       {order.items.map((item, index) => (
@@ -56,31 +60,42 @@ export default function ItemList({
           {/* Main item row */}
           <View style={styles.itemRow}>
             <View style={styles.itemNameContainer}>
-              <Text style={itemStyle}>
+              <Text style={[itemStyle, { fontWeight: "600" }]}>
                 {showQuantities && item.quantity > 1 && `${item.quantity}x `}
                 {item.name}
               </Text>
             </View>
             {showPrices && (
-              <Text style={[itemStyle, styles.priceText]}>
-                ${((item.price || 0) * (item.quantity || 1)).toFixed(2)}
+              <Text style={[itemStyle, styles.priceText, { fontWeight: "600" }]}>
+                ${(((item.price ?? 0) / 100) * (item.quantity || 1)).toFixed(2)}
               </Text>
             )}
           </View>
 
-          {/* Modifiers */}
-          {showModifiers && item.components && item.components.length > 0 && (
+          {/* Modifiers/Components */}
+          {item.components && item.components.length > 0 && (
             <View style={styles.modifiersContainer}>
-              {item.components.map(
-                (comp, i) =>
-                  !comp.is_base && (
-                    <Text key={i} style={modifierStyle}>
-                      - {comp.name}
-                      {(comp.upcharge ?? 0) > 0 &&
-                        ` (+$${(comp.upcharge ?? 0).toFixed(2)})`}
-                    </Text>
-                  )
-              )}
+              {item.components
+                .filter(comp => !comp.is_base) // Only show selected components, not base components
+                .map((comp, i) => (
+                  <Text key={`${comp.component_id}-${i}`} style={[modifierStyle, { fontWeight: "600" }]}>
+                    - {comp.name}
+
+                    {(comp.upcharge && comp.upcharge > 0) ? (
+                      <View style={styles.itemRow}>
+                        <Text style={[modifierStyle, { fontWeight: '600' }]}>
+                          {` (+$${((comp.upcharge ?? 0) / 100).toFixed(2)})`}
+                        </Text>
+                      </View>
+                    ) : (
+                      <View style={styles.itemRow}>
+                        <Text style={[modifierStyle, { fontWeight: '600' }]}>
+                          {` (+$${((comp.upcharge ?? 0) / 100).toFixed(2)})`}
+                        </Text>
+                      </View>
+                    )}
+                  </Text>
+                ))}
             </View>
           )}
         </View>

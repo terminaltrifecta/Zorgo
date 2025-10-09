@@ -10,6 +10,8 @@ import {
 import { View, Text } from "react-native";
 import usePrinterStore from "../store/slices/printer";
 import ViewShot from "react-native-view-shot";
+import { useGetScaleFactor } from "../store/slices/printer";
+
 
 export default function Receipt({
   order,
@@ -22,7 +24,7 @@ export default function Receipt({
   const printerWidth = usePrinterStore((s) => s.printerWidth);
   const [isReady, setIsReady] = useState(false);
 
-  // on mount, set the receipt ref in the store to this one
+  const scaleFactor = useGetScaleFactor();
   useEffect(() => {
     usePrinterStore.setState({ receiptRef });
   }, []);
@@ -32,7 +34,6 @@ export default function Receipt({
     const timer = setTimeout(() => {
       setIsReady(true);
       usePrinterStore.getState().setReceiptReady(true);
-      console.log("Receipt component is ready for capture");
     }, 300);
 
     return () => clearTimeout(timer);
@@ -44,23 +45,9 @@ export default function Receipt({
     usePrinterStore.getState().setReceiptReady(false);
   }, [order, receiptTemplate]);
 
-  console.log("=== DEBUG: Receipt ===");
-  console.log("receiptTemplate:", receiptTemplate);
-  console.log("order:", order);
-
-  if (!receiptTemplate) {
-    console.error("Receipt template is null or undefined");
-    return (
-      <View style={{ padding: 20, backgroundColor: "white" }}>
-        <Text>Error: No receipt template available</Text>
-        <Text>receiptTemplates from store: {JSON.stringify(receiptTemplates)}</Text>
-      </View>
-    );
-  }
 
   if (!receiptTemplate.receipt_layout) {
     console.error("Receipt template missing receipt_layout");
-    console.log("Available keys in receiptTemplate:", Object.keys(receiptTemplate));
     return (
       <View style={{ padding: 20, backgroundColor: "white" }}>
         <Text>Error: Receipt template missing layout data</Text>
@@ -69,70 +56,49 @@ export default function Receipt({
     );
   }
 
-  console.log("receiptTemplate.receipt_layout:", receiptTemplate.receipt_layout);
 
   const components = receiptTemplate.receipt_layout.sort(
     (a, b) => a.display_order - b.display_order
   );
 
-  console.log("Sorted components:", components);
-  console.log("Number of components to render:", components.length);
+
+  // Filter components - only render specific components as requested
+  const allowedComponentIds = [3, 4, 5, 6];
+  const filteredComponents = components.filter(component =>
+    allowedComponentIds.includes(component.component_id)
+  );
+
+  // Calculate the actual width based on printer settings (same as in printer.ts)
+
+
+  // Option 1: Scale factor to make receipt smaller (0.8 = 80% of original size)
+  // Option 2: Alternative - set a maximum width constraint
+  // const maxReceiptWidth = Math.min(printerWidth, 500); // Cap at 500px max
 
   return (
     <ViewShot
       ref={receiptRef}
       style={{
         backgroundColor: "white",
-        width: printerWidth,
-        // Remove absolute positioning and full-screen constraints
-        alignSelf: 'flex-start'
+        alignSelf: 'flex-start',
+        position: "absolute",
+        left: -150,
+        transform: [{ scale: scaleFactor }],
       }}
       options={{
         format: 'jpg',
         quality: 0.9,
-        width: printerWidth,
         handleGLSurfaceViewOnAndroid: true,
         useRenderInContext: true,
       }}
     >
       <View collapsable={false} style={{
         backgroundColor: "white",
-        width: printerWidth,
-        minHeight: 100, // Ensure minimum height for proper layout
+        width: (printerWidth), // Keep original width for content layout
       }}>
-        {/* Debug header to test basic text rendering */}
-        <View style={{ padding: 8, borderBottomWidth: 1, borderBottomColor: '#ccc' }}>
-          <Text style={{ fontSize: 12, color: '#666', textAlign: 'center' }}>
-            RECEIPT DEBUG - Order ID: {order?.order_id || 'N/A'}
-          </Text>
-        </View>
 
-        {/* Debug: Show what we have */}
-        <View style={{ padding: 8, backgroundColor: '#e0e0e0' }}>
-          <Text style={{ fontSize: 10, color: '#666' }}>
-            Components to render: {components.length}
-          </Text>
-          <Text style={{ fontSize: 10, color: '#666' }}>
-            Available component types: {Object.keys(receiptComponents).join(', ')}
-          </Text>
-          <Text style={{ fontSize: 10, color: '#666' }}>
-            Receipt components loaded: {receiptComponents ? 'Components loaded' : 'No components'}
-          </Text>
-        </View>
-
-        {/* Test: Try to render a simple hardcoded component first */}
-        <View style={{ padding: 8, backgroundColor: '#ffffcc', marginBottom: 8 }}>
-          <Text style={{ fontSize: 14, fontWeight: 'bold' }}>
-            HARDCODED TEST COMPONENT - If you see this, basic rendering works
-          </Text>
-          <Text>Order ID: {order?.order_id}</Text>
-          <Text>Items count: {order?.items?.length || 0}</Text>
-        </View>
-
-        {/* we map through the components in the order of ReceiptLayout.display_order */}
-        {components.map((receiptLayout: ReceiptLayout) => {
-          console.log("=== RENDERING COMPONENT ===");
-          console.log("receiptLayout:", receiptLayout);
+        {/* we map through the filtered components in the order of ReceiptLayout.display_order */}
+        {filteredComponents.map((receiptLayout: ReceiptLayout) => {
 
           const storedReceiptComponents =
             usePrinterStore.getState().receiptComponents;
@@ -141,9 +107,6 @@ export default function Receipt({
               component.component_id === receiptLayout.component_id
           );
 
-          console.log("storedReceiptComponents length:", storedReceiptComponents.length);
-          console.log("Looking for component_id:", receiptLayout.component_id);
-          console.log("Found receiptComponent:", receiptComponent);
 
           // next, we fetch the component from the registry using the component_type as the key
           const Component =
@@ -152,11 +115,6 @@ export default function Receipt({
             receiptComponent.component_type as keyof typeof receiptComponents
             ];
 
-          console.log("=== COMPONENT DEBUG ===");
-          console.log("receiptComponent:", receiptComponent);
-          console.log("component_type:", receiptComponent?.component_type);
-          console.log("available components:", Object.keys(receiptComponents));
-          console.log("Component found:", !!Component);
 
           // finally, we either return the component or an indication that it could not render
           return Component ? (
@@ -168,7 +126,7 @@ export default function Receipt({
               />
             </View>
           ) : (
-            <View style={{ width: '100%', padding: 16, backgroundColor: '#ffcccc' }}>
+            <View style={{ padding: 16, backgroundColor: '#ffcccc', width: '100%', maxWidth: printerWidth }}>
               <Text style={{ color: 'red' }}>
                 Component not found: {receiptComponent?.name || 'Unknown'} (ID: {receiptLayout.component_id})
               </Text>
@@ -195,6 +153,6 @@ export default function Receipt({
           </View>
         )}
       </View>
-    </ViewShot>
+    </ViewShot >
   );
 }

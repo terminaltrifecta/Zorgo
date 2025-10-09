@@ -139,7 +139,10 @@ export default function Index() {
           <FlatList
             style={{ flex: 1 }}
             numColumns={2}
-            data={orders}
+            data={orders
+              .slice()
+              .sort((a, b) => b.order_id - a.order_id) // Sort by order_id descending (newest first)
+            }
             keyExtractor={(item) => item.order_id.toString()}
             renderItem={({ item }) => {
               return <OrderSummary {...item} />;

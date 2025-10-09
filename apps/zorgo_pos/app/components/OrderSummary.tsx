@@ -15,7 +15,14 @@ const ZORGO_PURPLE = "rgb(153,67,233)";
 const OrderSummary = (props: Order) => {
 
     let subTotal = 0;
-    for (let i = 0; i < props.items.length; i++) subTotal += Number(props.items[i].price);
+    for (let i = 0; i < props.items.length; i++) {
+        const item = props.items[i];
+        const basePrice = Number(item.price) || 0;
+        const componentsTotal = (item.components || []).reduce((sum, component) =>
+            sum + (component.upcharge || 0), 0
+        );
+        subTotal += (basePrice + componentsTotal) * (item.quantity || 1);
+    }
 
     const tax = subTotal * 0.06;
     const total = subTotal + tax;
@@ -72,9 +79,29 @@ const OrderSummary = (props: Order) => {
 
                         <View style={{ flex: 1 }}>
                             <Text style={styles.itemName}>{item.name}</Text>
-                            <View style={{ marginLeft: 10, flex: 1 }}>
-                                <Text style={styles.itemSpec}>{item.notes}</Text>
-                            </View>
+
+                            {/* Display selected components if any */}
+                            {item.components && item.components.length > 0 && (
+                                <View style={{ marginLeft: 10, flex: 1 }}>
+                                    {item.components.map((component, compIndex) => (
+                                        <Text key={compIndex} style={styles.itemComponent}>
+                                            • {component.name + " "}
+                                            {component.upcharge ? (
+                                                <Text style={styles.componentPrice}> +${(component.upcharge / 100).toFixed(2)}</Text>
+                                            ) : (
+                                                <Text style={styles.componentPrice}> +${(0).toFixed(2)}</Text>
+                                            )}
+                                        </Text>
+                                    ))}
+                                </View>
+                            )}
+
+                            {/* Display notes if any */}
+                            {item.notes && (
+                                <View style={{ marginLeft: 10, flex: 1 }}>
+                                    <Text style={styles.itemSpec}>{item.notes}</Text>
+                                </View>
+                            )}
 
                         </View>
 
@@ -177,6 +204,19 @@ const styles = StyleSheet.create({
         fontSize: 15,
         fontWeight: 300,
         color: "rgb(50,50,50)"
+    },
+
+    itemComponent: {
+        fontSize: 14,
+        fontWeight: 400,
+        color: "rgb(100,100,100)",
+        marginTop: 2,
+    },
+
+    componentPrice: {
+        fontSize: 12,
+        fontWeight: 500,
+        color: ZORGO_PURPLE,
     },
 
     orderTotal: {

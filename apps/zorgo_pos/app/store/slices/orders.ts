@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { Order } from "@/app/config/interfaces";
+import { Order, OrderComponent } from "@/app/config/interfaces";
 import { supabase } from "@/app/lib/supabase";
 import usePrintStore from "./printer";
 import SessionStore from "./session";
@@ -111,6 +111,16 @@ const useOrderStore = create<OrderState>()(
                         item_id,
                         name,
                         price
+                    ),
+                    order_item_selected_components (
+                        order_item_id,
+                        component_id,
+                        quantity,
+                        upcharge_price,
+                        components (
+                            id,
+                            name
+                        )
                     )
                 )
                 `)
@@ -144,13 +154,31 @@ const useOrderStore = create<OrderState>()(
                                 // Handle items relationship - should be single object, not array
                                 const itemData = Array.isArray(item.items) ? item.items[0] : item.items;
 
+                                // Map selected components for this order item
+                                const selectedComponents = (item.order_item_selected_components || []).map((selected: any) => {
+                                    // Handle components relationship - should be single object, not array
+                                    const componentData = Array.isArray(selected.components) ? selected.components[0] : selected.components;
+
+                                    return {
+                                        component_id: selected.component_id,
+                                        servings_per_item: 1, // Default value - adjust based on your business logic
+                                        is_base: false, // These are selected components, not base components
+                                        price_per_serving: selected.upcharge_price || 0,
+                                        component_type: 1, // Default value - you might need to map this properly
+                                        serving_weight: 1, // Default value - adjust based on your business logic
+                                        name: componentData?.name || 'Unknown Component',
+                                        ruleId: undefined, // You might need to track which rule this came from
+                                        upcharge: selected.upcharge_price || 0
+                                    } as OrderComponent;
+                                });
+
                                 return {
                                     item_id: item.item_id,
                                     name: itemData?.name || '',
                                     price: item.price_at_order || itemData?.price,
                                     quantity: item.quantity,
-                                    notes: item.comments
-
+                                    notes: item.comments,
+                                    components: selectedComponents // Add the selected components
                                 }
                             })
                         }

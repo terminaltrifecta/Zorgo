@@ -6,9 +6,10 @@ import Navbar from "./components/Navbar";
 import UserBlock from "./components/UserBlock";
 import PrinterSummary from "./components/PrinterSummary";
 import { useSignIn, useSignOut, useGetUser, useGetLocations, useFetchLocations, useSelectedLocation, useSetSelectedLocation } from "./store/slices/session";
-import PrintStore, { useGetError, useGetPrinters, useGetSelectedPrinters, useGetStatus, initializeManager, discoverPrinters, printReceipt, setOrderInQuestion, useGetOrderInQuestion } from "./store/slices/printer";
+import PrintStore, { useGetError, useGetPrinters, useGetSelectedPrinters, useGetStatus, initializeManager, discoverPrinters, printReceipt, setOrderInQuestion, useGetOrderInQuestion, useGetPrinterWidth, useSetPrinterWidth, useGetPrinterDPI, useGetPaperWidthMM, useSetPrinterDPI, useSetPaperWidthMM, useSetScaleFactor, useGetScaleFactor } from "./store/slices/printer";
 import LocationSelect from "./components/LocationSelect";
 import { useGetOrders } from "./store/slices/orders";
+import SettingsTextInput from "./components/SettingsTextInput";
 
 const ZORGO_PURPLE = "rgb(153,67,233)";
 
@@ -36,6 +37,11 @@ export default function Index() {
   const orders = useGetOrders();
   const randomOrder = orders[0] ?? { order_id: 0 };
   const orderInQuestion = useGetOrderInQuestion() ?? { order_id: 0 };
+  const printerWidth = useGetPrinterWidth();
+  const printerDPI = useGetPrinterDPI();
+  const paperWidthMM = useGetPaperWidthMM();
+  const scaleFactor = useGetScaleFactor();
+
 
   const notSignedIn = [];
   for (let i = 0; i < users.length; i++) {
@@ -94,24 +100,68 @@ export default function Index() {
           <FlatList
             data={discoveredPrinters}
             renderItem={({ item, index }) => {
+              const isSelected = selectedPrinters.some((printer) => printer.connectionSettings.identifier === item.connectionSettings.identifier);
               return (
-                <PrinterSummary key={index} name={item.information?.model ?? "nuffing"} connected={selectedPrinters.some((printer) => printer.connectionSettings.identifier === item.connectionSettings.identifier)} />
+                <TouchableOpacity
+                  key={index}
+                  onPress={() => {
+                    // Select this printer as the preferred printer
+                    PrintStore.setState({ selectedPrinters: [item] });
+                    console.log("Selected printer:", item.information?.model);
+                  }}
+                  style={{
+                    backgroundColor: isSelected ? 'rgba(153, 67, 233, 0.1)' : 'transparent',
+                    borderRadius: 8,
+                    marginVertical: 2,
+                  }}
+                >
+                  <PrinterSummary
+                    name={item.information?.model ?? "Unknown Printer"}
+                    connected={isSelected}
+                  />
+                  {isSelected && (
+                    <View style={{ position: 'absolute', right: 16, top: '50%', marginTop: -8 }}>
+                      <Text style={{ color: ZORGO_PURPLE, fontSize: 12 }}>Selected</Text>
+                    </View>
+                  )}
+                </TouchableOpacity>
               );
             }} />
-          <LocationSelect name="print test receipt" selected={false} onPress={() => {
-            setOrderInQuestion(randomOrder)
-            setTimeout(() => {
-              printReceipt()
-            }, 3000)
-          }} />
+
+
+          <View style={{ height: 40 }}></View>
+
+          <View style={styles.header}>
+            <View style={styles.bar}></View>
+            <Text style={styles.headerText}>Printer Debug</Text>
+          </View>
           <LocationSelect name={"Status: " + status} selected={false} onPress={() => { }} />
-          <LocationSelect name={"order in question zustand:" + orderInQuestion?.order_id} selected={false} onPress={() => { }} />
-          <LocationSelect name={"order in question local" + randomOrder.order_id} selected={false} onPress={() => { }} />
-          <LocationSelect name="Discover Printers" selected={false} onPress={() => { discoverPrinters() }} />
-          <LocationSelect name="Initialize Manager" selected={false} onPress={() => { initializeManager() }} />
-          <LocationSelect name={"Printers: " + discoveredPrinters.length} selected={false} onPress={() => { }} />
-          <LocationSelect name={"Selected Printers: " + selectedPrinters} selected={false} onPress={() => { }} />
           <LocationSelect name={"Error: " + error} selected={false} onPress={() => { }} />
+          <SettingsTextInput name={"Printer Width input"} keyboardType="numeric" detail={printerWidth.toString()} onValueChange={(newValue) => {
+            useSetPrinterWidth(Number(newValue));
+          }} />
+          <SettingsTextInput name={"Printer DPI input"} keyboardType="numeric" detail={printerDPI.toString()} onValueChange={(newValue) => {
+            useSetPrinterDPI(Number(newValue));
+          }} />
+          <SettingsTextInput name={"Paper Width MM input"} keyboardType="numeric" detail={paperWidthMM.toString()} onValueChange={(newValue) => {
+            useSetPaperWidthMM(Number(newValue));
+          }} />
+          <SettingsTextInput name={"Scale Factor input"} keyboardType="numeric" detail={scaleFactor.toString()} onValueChange={(newValue) => {
+            useSetScaleFactor(Number(newValue));
+          }} />
+
+          {
+            selectedPrinters.length > 0 && (
+              <LocationSelect
+                name={`Clear Selection (${selectedPrinters[0]?.information?.model})`}
+                selected={false}
+                onPress={() => {
+                  PrintStore.setState({ selectedPrinters: [] });
+                  console.log("Cleared printer selection");
+                }}
+              />
+            )
+          }
 
 
 

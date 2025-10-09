@@ -18,6 +18,8 @@ import { supabase } from "@/app/lib/supabase";
 import { Platform } from "react-native";
 import ViewShot, { captureRef } from "react-native-view-shot";
 import { RefObject } from "react";
+import { persist, createJSONStorage } from "zustand/middleware";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 
 /*
 all the print settings and configuration will be stored here. namely, the
@@ -39,6 +41,8 @@ export interface PrintState {
   error: string | null;
   retries: number;
   printerWidth: number;
+  printerDPI: number; // Printer DPI for better scaling
+  paperWidthMM: number; // Paper width in millimeters
 
   receiptRef: RefObject<ViewShot> | null;
   receiptComponents: ReceiptComponent[];
@@ -59,6 +63,7 @@ export interface PrintState {
   getSelectedPrinters: () => Printer[];
   getRetries: () => number;
   getPrinterWidth: () => number;
+  scaleFactor: number;
 
   orderInQuestion: Order | null;
 
@@ -66,6 +71,14 @@ export interface PrintState {
   setReceiptRef: (ref: RefObject<ViewShot>) => void;
   setOrderInQuestion: (order: Order) => void;
   getOrderInQuestion: () => Order | null;
+  setPrinterWidth: (width: number) => void;
+  getPrinterDPI: () => number;
+  getPaperWidthMM: () => number;
+  setPrinterDPI: (dpi: number) => void;
+  setPaperWidthMM: (widthMM: number) => void;
+
+  setScaleFactor: (scaleFactor: number) => void;
+  getScaleFactor: () => number;
 }
 
 const initialState: PrintState = {
@@ -76,7 +89,10 @@ const initialState: PrintState = {
   error: null,
   retries: 0,
 
-  printerWidth: 384, // default to 384px - can be changed in settings
+  printerWidth: 160, // Default to 640px for better thermal printer quality (200 DPI for 80mm paper)
+  printerDPI: 300, // Default thermal printer DPI
+  paperWidthMM: 20, // Default 80mm thermal paper width
+  scaleFactor: 0.8,
 
   receiptRef: null,
   receiptComponents: [],
@@ -97,26 +113,37 @@ const initialState: PrintState = {
   getDiscoveredPrinters: () => [],
   getSelectedPrinters: () => [],
   getRetries: () => 0,
-  getPrinterWidth: () => 384,
+  getPrinterWidth: () => initialState.printerWidth,
+  getPrinterDPI: () => initialState.printerDPI,
+  getPaperWidthMM: () => initialState.paperWidthMM,
 
   setReceiptRef: (ref: RefObject<ViewShot>) => { },
   setOrderInQuestion: (order: Order) => { },
   setReceiptReady: (ready: boolean) => { },
   getOrderInQuestion: () => null,
+  setPrinterWidth: (width: number) => { },
+  setPrinterDPI: (dpi: number) => { },
+  setPaperWidthMM: (widthMM: number) => { },
+  setScaleFactor: (scaleFactor: number) => { },
+  getScaleFactor: () => initialState.scaleFactor,
 };
 
 // keep all interfaces selected by default
 
 const discoveryTimeout = 10000;
 
-const usePrintStore = create<PrintState>()((set, get) => ({
+const usePrintStore = create<PrintState>()(persist((set, get) => ({
+
   ...initialState,
+
+  scaleFactor: initialState.scaleFactor,
 
   initializeManager: async () => {
     set({ status: "uninitialized" });
     const selectedInterfaces: InterfaceType[] = [
       InterfaceType.Lan,
       InterfaceType.Usb,
+      InterfaceType.Bluetooth,
     ];
     try {
       const newManager =
@@ -156,7 +183,6 @@ const usePrintStore = create<PrintState>()((set, get) => ({
       if (error) throw error;
 
       console.log("Successfully fetched receipt components:", data?.length || 0);
-      console.log("Receipt components data:", data);
       set({ receiptComponents: data || [] });
     } catch (error) {
       console.error("Exception fetching receipt components:", error);
@@ -344,11 +370,21 @@ const usePrintStore = create<PrintState>()((set, get) => ({
 
 
     set({ error: "creating settings object" });
+
+    // Calculate the actual pixel width based on DPI and paper width
+    const dpi = get().printerDPI;
+    const paperWidthMM = get().paperWidthMM;
+    const calculatedWidth = Math.round((paperWidthMM / 25.4) * dpi);
+
+    console.log(`Printer settings: DPI=${dpi}, Paper=${paperWidthMM}mm, Calculated width=${calculatedWidth}px`);
+
     const imageParam = new StarXpandCommand.Printer.ImageParameter(
       uri || "",
-      get().printerWidth
+      calculatedWidth // Use calculated width based on actual printer specs
     );
-    set({ error: "created image param: uri and source" + imageParam.width + " " + imageParam.source });
+
+    // Configure image parameter for better thermal printing
+    imageParam.setEffectDiffusion(true); // Enable dithering for better thermal print quality
 
     set({ error: "creating printer object" });
     const printer = new StarPrinter(settings);
@@ -359,8 +395,9 @@ const usePrintStore = create<PrintState>()((set, get) => ({
       builder.addDocument(
         new StarXpandCommand.DocumentBuilder().addPrinter(
           new StarXpandCommand.PrinterBuilder()
+            .styleAlignment(StarXpandCommand.Printer.Alignment.Center) // Center align the receipt
             .actionPrintImage(imageParam)
-            .actionFeedLine(1)
+            .actionFeedLine(2) // Minimal feed lines before cutting
             .actionCut(StarXpandCommand.Printer.CutType.Partial)
         )
       );
@@ -401,6 +438,39 @@ const usePrintStore = create<PrintState>()((set, get) => ({
   getOrderInQuestion: () => {
     return get().orderInQuestion;
   },
+  setPrinterWidth: (width: number) => {
+    set({ printerWidth: width });
+  },
+  getPrinterDPI: () => {
+    return get().printerDPI;
+  },
+  getPaperWidthMM: () => {
+    return get().paperWidthMM;
+  },
+  setPrinterDPI: (dpi: number) => {
+    set({ printerDPI: dpi });
+  },
+  setPaperWidthMM: (widthMM: number) => {
+    set({ paperWidthMM: widthMM });
+  },
+  setScaleFactor: (scaleFactor: number) => {
+    set({ scaleFactor: scaleFactor });
+  },
+  getScaleFactor: () => {
+    return get().scaleFactor;
+  },
+}), {
+  name: "printer",
+  storage: createJSONStorage(() => AsyncStorage
+  ),
+  partialize: (state) => {
+    return {
+      printerWidth: state.printerWidth,
+      printerDPI: state.printerDPI,
+      paperWidthMM: state.paperWidthMM,
+      scaleFactor: state.scaleFactor,
+    };
+  }
 }));
 
 export default usePrintStore;
@@ -446,4 +516,28 @@ export const useGetReceiptComponents = () => {
 };
 export const useGetReceiptRef = () => {
   return usePrintStore((state) => state.receiptRef);
+};
+export const useGetPrinterWidth = () => {
+  return usePrintStore((state) => state.printerWidth);
+};
+export const useSetPrinterWidth = (width: number) => {
+  usePrintStore.getState().setPrinterWidth(width);
+};
+export const useGetPrinterDPI = () => {
+  return usePrintStore((state) => state.printerDPI);
+};
+export const useGetPaperWidthMM = () => {
+  return usePrintStore((state) => state.paperWidthMM);
+};
+export const useSetPrinterDPI = (dpi: number) => {
+  usePrintStore.getState().setPrinterDPI(dpi);
+};
+export const useSetPaperWidthMM = (widthMM: number) => {
+  usePrintStore.getState().setPaperWidthMM(widthMM);
+};
+export const useSetScaleFactor = (scaleFactor: number) => {
+  usePrintStore.getState().setScaleFactor(scaleFactor);
+};
+export const useGetScaleFactor = () => {
+  return usePrintStore((state) => state.scaleFactor);
 };
