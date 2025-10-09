@@ -6,16 +6,18 @@ import { useState, useEffect } from "react";
 import React from "react";
 import { MenuItem, Rule, Selection, RuleSelection, OrderItem } from "./config/interfaces";
 import useCart from "./store/slices/cart";
-import { useGetMenu } from "./store/slices/menu";
+import { useGetMenu } from "./store/menu";
 
 export default function ItemCustomization() {
     const router = useRouter();
-    const { item_id } = useLocalSearchParams<{ item_id: string }>();
+    const { item_id } = useLocalSearchParams<{ item_id: string }>(); 
     const menu = useGetMenu();
     const addItemToCart = useCart(state => state.addItemToCart);
 
     // Find the menu item from the store
     const menuItem = menu.find(item => item.item_id === parseInt(item_id || "0"));
+
+    console.log("menuItem",menuItem);
 
     // If item not found, redirect back
     useEffect(() => {
@@ -68,6 +70,7 @@ export default function ItemCustomization() {
             const count = (selections.get(rule.rule_id) || []).length;
             return count >= rule.min_selection && count <= rule.max_selection;
         }
+        if (!menuItem.rules) return true;
         return menuItem.rules.every(r => isValid(r));
     };
 
@@ -145,7 +148,7 @@ export default function ItemCustomization() {
             </View>
 
             <ScrollView className="flex-1 p-[50px]">
-                {menuItem.rules.map(rule => {
+                {menuItem.rules?.map(rule => {
                     const valid = isValid(rule);
                     return (
                         <View key={rule.rule_id} className="mb-[40px]">

@@ -96,7 +96,75 @@ const MenuStore = create<MenuState>()(
                 throw new Error("error refreshing category data");
             }
 
-            set({ menu: menuItemData as unknown as MenuItem[], categoryData: categoryData as unknown as Category[] });
+            // Fetch rules with components and items
+            const { data: rulesData, error: rulesError } = await supabase
+                .from('item_rules')
+                .select(`
+                    rule_id,
+                    category_id,
+                    item_id,
+                    group_name,
+                    min_selection,
+                    max_selection,
+                    included_quantity,
+                    rule_components (
+                        component_id,
+                        upcharge_price,
+                        components (
+                            name
+                        )
+                    ),
+                    rule_items (
+                        item_id,
+                        upcharge_price,
+                        items (
+                            name
+                        )
+                    )
+                `);
+
+            if (rulesError) {
+                console.error("Failed to fetch rules:", rulesError);
+            }
+
+            // Transform rules data to match Rule interface
+            const rules = rulesData?.map((rule: any) => ({
+                rule_id: rule.rule_id,
+                group_name: rule.group_name,
+                min_selection: rule.min_selection,
+                max_selection: rule.max_selection,
+                included_quantity: rule.included_quantity,
+                item_id: rule.item_id,
+                category_id: rule.category_id,
+                components: rule.rule_components?.map((rc: any) => ({
+                    component_id: rc.component_id,
+                    name: rc.components?.name || "",
+                    upcharge_price: rc.upcharge_price || 0,
+                })) || [],
+                items: rule.rule_items?.map((ri: any) => ({
+                    item_id: ri.item_id,
+                    name: ri.items?.name || "",
+                    upcharge_price: ri.upcharge_price || 0,
+                })) || [],
+            })) || [];
+
+            // Associate rules with menu items
+            const menuWithRules = menuItemData?.map((item: any) => {
+                const itemRules = rules.filter(
+                    (rule: any) =>
+                        (rule.item_id && rule.item_id === item.item_id) ||
+                        (rule.category_id && rule.category_id === item.base_items?.category_id)
+                );
+                return {
+                    ...item,
+                    category_id: item.base_items?.category_id,
+                    rules: itemRules,
+                    default_components: [],
+                };
+            }) || [];
+
+            console.log("menuItemData", menuWithRules);
+            set({ menu: menuWithRules as unknown as MenuItem[], categoryData: categoryData as unknown as Category[] });
             set({ lastUpdatedAt: new Date() });
         },
 

@@ -9,7 +9,7 @@ import type { ViewToken } from "react-native";
 import React from "react";
 import { useGetMenu, useGetCategoryData } from "./store/menu"
 import { MenuItem, Category as MenuCategory } from "./config/interfaces"
-import useCart from "./store/cart";
+import useCart from "./store/slices/cart";
 
 
 
@@ -19,11 +19,16 @@ export default function Name() {
     const menu: MenuItem[] = useGetMenu();
     const categories: MenuCategory[] = useGetCategoryData();
     const customer = useCart(state => state.workingOrder.customer);
+    const cartItems = useCart(state => state.workingOrder.items);
+
+    const getTotalItemCount = () => {
+        return cartItems.reduce((total, item) => total + item.quantity, 0);
+    };
 
 
     const combinedMenu = categories.map(category => ({
         name: category.name,
-        items: menu.filter(item => item.base_item_id === category.category_id)
+        items: menu.filter(item => item.category_id === category.category_id)
     }));
     const [search, setSearch] = useState("");
     const [category, setCategory] = useState(0)
@@ -135,24 +140,25 @@ export default function Name() {
                             {/* iterates through each row */}
                             <FlatList
                                 data={rows}
-                                renderItem={({ item, index }) => {
+                                renderItem={({ item: row }) => {
                                     return (
 
                                         <View className="flex-row justify-between w-[100%]">
-                                            {item.map(cur => (
-                                                typeof cur === "string" ? (
-                                                    <View className="bg-transparent w-[210px] rounded-[15px]" />
+                                            {row.map((item, item_index) => (
+                                                typeof item === "string" ? (
+                                                    <View key={item_index} className="bg-transparent w-[210px] rounded-[15px]" />
                                                 ) : (
                                                     <TouchableOpacity
+                                                        key={item.item_id}
                                                         className="bg-white rounded-[15px] mb-[50px]"
                                                         style={styles.shadow}
-                                                        onPress={() => router.push(`/itemCustomization?item_id=${cur.item_id}`)}>
+                                                        onPress={() => router.push(`/itemCustomization?item_id=${item.item_id}`)}>
 
                                                         <Image className="w-[210px] h-[210px] rounded-[15px]" source={require("./assets/images/placeholder-item.png")} />
                                                         <View className="p-[15px] w-[210] flex-1">
-                                                            <Text className=" text-fontColor text-[20px] font-semibold flex-1 mb-[10px]">{cur.name}</Text>
-                                                            {/* <Text className=" text-[rgba(75,75,100,0.5)] mt-[10px] mb-[5px]">{cur.description}</Text>*/}
-                                                            <Text className=" text-[rgb(75,75,100,0.8)] text-[20px] font-semibold">${(cur.price).toFixed(2)}</Text>
+                                                            <Text className=" text-fontColor text-[20px] font-semibold flex-1 mb-[10px]">{item.name}</Text>
+                                                            {/* <Text className=" text-[rgba(75,75,100,0.5)] mt-[10px] mb-[5px]">{item.description}</Text>*/}
+                                                            <Text className=" text-[rgb(75,75,100,0.8)] text-[20px] font-semibold">${(item.price/100).toFixed(2)}</Text>
                                                         </View>
                                                     </TouchableOpacity>
                                                 )
@@ -178,7 +184,7 @@ export default function Name() {
                         <Text className="text-white text-[25px] font-semibold">View Cart</Text>
                     </View>
 
-                    <Text className="text-white text-[25px] font-semibold">3 items</Text>
+                    <Text className="text-white text-[25px] font-semibold">{getTotalItemCount()} items</Text>
                 </TouchableOpacity>
             </View>
         </SafeAreaView>
