@@ -43,6 +43,7 @@ export interface PrintState {
   receiptRef: RefObject<ViewShot> | null;
   receiptComponents: ReceiptComponent[];
   receiptTemplates: ReceiptTemplate[];
+  receiptReady: boolean;
 
   getReceiptComponents: () => Promise<void>;
   getReceiptTemplates: () => Promise<void>;
@@ -50,8 +51,9 @@ export interface PrintState {
   initializeReceipts: () => Promise<void>;
   discoverPrinters: () => Promise<void>;
   initializeManager: () => Promise<void>;
-  captureReceipt: () => Promise<string>;
+  captureReceipt: () => Promise<string | undefined>;
   printReceipt: () => Promise<void>;
+  setReceiptReady: (ready: boolean) => void;
 
   getDiscoveredPrinters: () => Printer[];
   getSelectedPrinters: () => Printer[];
@@ -79,6 +81,7 @@ const initialState: PrintState = {
   receiptRef: null,
   receiptComponents: [],
   receiptTemplates: [],
+  receiptReady: false,
 
   orderInQuestion: null,
 
@@ -98,6 +101,7 @@ const initialState: PrintState = {
 
   setReceiptRef: (ref: RefObject<ViewShot>) => { },
   setOrderInQuestion: (order: Order) => { },
+  setReceiptReady: (ready: boolean) => { },
   getOrderInQuestion: () => null,
 };
 
@@ -151,21 +155,44 @@ const usePrintStore = create<PrintState>()((set, get) => ({
         .select("*");
       if (error) throw error;
 
-      set({ receiptComponents: data });
+      console.log("Successfully fetched receipt components:", data?.length || 0);
+      console.log("Receipt components data:", data);
+      set({ receiptComponents: data || [] });
     } catch (error) {
       console.error("Exception fetching receipt components:", error);
+      set({ receiptComponents: [], error: `Failed to fetch receipt components: ${error}` });
     }
 
     try {
+      console.log("Fetching receipt templates for franchise_id:", franchise_id);
       const { data, error } = await supabase
+        .schema('staging')
         .from("receipt_templates")
         .select("*, receipt_layout(layout_id, template_id, component_id, display_order, properties)")
         .eq("franchise_id", franchise_id);
+
       if (error) throw error;
-      console.log("Successfully fetched receipt templates", data.length, "receipt templates");
+
+      console.log("Successfully fetched receipt templates:", data?.length || 0, "templates");
+      console.log("Template data:", data);
+
+      if (!data || data.length === 0) {
+        console.warn("No receipt templates found for franchise_id:", franchise_id);
+        set({ receiptTemplates: [], error: `No receipt templates found for franchise_id: ${franchise_id}` });
+        return;
+      }
+
+      // Check if templates have receipt_layout data
+      data.forEach((template, index) => {
+        console.log(`Template ${index}:`, template);
+        console.log(`Template ${index} has receipt_layout:`, !!template.receipt_layout);
+        console.log(`Template ${index} receipt_layout length:`, template.receipt_layout?.length || 0);
+      });
+
       set({ receiptTemplates: data });
     } catch (error) {
-      throw new Error(error as string);
+      console.error("Exception fetching receipt templates:", error);
+      set({ receiptTemplates: [], error: `Failed to fetch receipt templates: ${error}` });
     }
   },
 
@@ -203,28 +230,86 @@ const usePrintStore = create<PrintState>()((set, get) => ({
       set({ error: "ERROR CRASH RECEIPT NOT INITIALIZED" });
       throw new Error("Receipt ref not initialized");
     }
-    else {
 
+    if (!receiptRef.current) {
+      set({ error: "Receipt ref current is null" });
+      throw new Error("Receipt ref current is null");
     }
 
-    set({ error: "capturing ref" });
-    const uri = await captureRef(receiptRef.current, {
-      format: "jpg",
-      quality: 0.9,
-      result: "tmpfile",
-      width: get().printerWidth, // optional but useful to force sizing
-    });
+    console.log("=== CAPTURE RECEIPT DEBUG ===");
+    console.log("Receipt ref exists:", !!receiptRef.current);
+    console.log("Platform:", Platform.OS, Platform.Version);
 
-    console.log("CAPTUREBHFSDHDFSJUDFSIIJDFSKHDFSKH", uri);
-    if (!receiptRef) {
-      set({ error: "receipt ref not initialized" });
-    }
-    else if (!receiptRef.current) {
-      set({ error: "current is unavailable" });
+    // Wait for the receipt component to signal it's ready
+    const maxWaitTime = 10000; // 10 seconds max wait
+    const checkInterval = 200; // Check every 200ms
+    let waitedTime = 0;
+
+    while (!get().receiptReady && waitedTime < maxWaitTime) {
+      console.log("Waiting for receipt to be ready...");
+      await new Promise(resolve => setTimeout(resolve, checkInterval));
+      waitedTime += checkInterval;
     }
 
-    set({ error: "captured uri" });
-    return uri;
+    if (!get().receiptReady) {
+      console.warn("Receipt not ready after waiting, proceeding anyway...");
+    } else {
+      console.log("Receipt is ready for capture");
+    }
+
+    // Additional wait for rendering to complete
+    await new Promise(resolve => setTimeout(resolve, 500));
+
+    const maxAttempts = 5;
+    const baseDelay = 1000; // Start with 1 second delay
+
+    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+      try {
+        console.log(`Capture attempt ${attempt}/${maxAttempts}`);
+
+        set({ error: `capturing ref - attempt ${attempt}` });
+
+        // Add hardware-specific options for better compatibility
+        const captureOptions: any = {
+          format: "jpg",
+          quality: 0.9,
+          result: "tmpfile",
+          // Note: width and hardware options are now set in ViewShot component
+        };
+
+        // Platform-specific options
+        if (Platform.OS === 'android') {
+          captureOptions.android = {
+            delay: baseDelay * attempt, // Increase delay with each attempt
+          };
+        }
+
+        console.log("Capture options:", captureOptions);
+
+        const uri = await captureRef(receiptRef.current, captureOptions);
+
+        if (!uri || uri.length === 0) {
+          throw new Error("Captured URI is empty");
+        }
+
+        console.log("CAPTURE SUCCESS:", uri, "on attempt", attempt);
+        set({ error: null });
+        return uri;
+
+      } catch (error) {
+        console.error(`ViewShot capture failed on attempt ${attempt}:`, error);
+
+        if (attempt === maxAttempts) {
+          set({ error: `ViewShot capture failed after ${maxAttempts} attempts: ${error}` });
+          throw error;
+        }
+
+        // Wait longer between attempts, especially on hardware
+        const delayTime = baseDelay * Math.pow(2, attempt - 1); // Exponential backoff
+        console.log(`Waiting ${delayTime}ms before retry...`);
+        await new Promise(resolve => setTimeout(resolve, delayTime));
+      }
+    }
   },
 
   // print receipt
@@ -239,6 +324,8 @@ const usePrintStore = create<PrintState>()((set, get) => ({
     console.log("receipt ref", get().receiptRef);
 
     set({ error: "getting ref" });
+
+    // Capture receipt with built-in retry logic
     const uri = await get().captureReceipt();
     set({ error: "captured ref" });
 
@@ -258,7 +345,7 @@ const usePrintStore = create<PrintState>()((set, get) => ({
 
     set({ error: "creating settings object" });
     const imageParam = new StarXpandCommand.Printer.ImageParameter(
-      uri,
+      uri || "",
       get().printerWidth
     );
     set({ error: "created image param: uri and source" + imageParam.width + " " + imageParam.source });
@@ -308,6 +395,9 @@ const usePrintStore = create<PrintState>()((set, get) => ({
   setOrderInQuestion: (order: Order) => {
     set({ orderInQuestion: order });
   },
+  setReceiptReady: (ready: boolean) => {
+    set({ receiptReady: ready });
+  },
   getOrderInQuestion: () => {
     return get().orderInQuestion;
   },
@@ -347,4 +437,13 @@ export const printReceipt = () => {
 };
 export const initializeReceipts = () => {
   usePrintStore.getState().initializeReceipts();
+};
+export const useGetReceiptTemplates = () => {
+  return usePrintStore((state) => state.receiptTemplates);
+};
+export const useGetReceiptComponents = () => {
+  return usePrintStore((state) => state.receiptComponents);
+};
+export const useGetReceiptRef = () => {
+  return usePrintStore((state) => state.receiptRef);
 };

@@ -51,6 +51,7 @@ export default function Index() {
   };
 
 
+
   return (
     <SafeAreaView style={styles.body}>
       {/* Navbar */}

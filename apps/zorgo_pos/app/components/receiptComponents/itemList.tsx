@@ -8,11 +8,19 @@ export default function ItemList({
   layout,
   component,
 }: ReceiptComponentProps) {
+  console.log("=== ItemList DEBUG ===");
+  console.log("order:", order);
+  console.log("layout:", layout);
+  console.log("component:", component);
+  console.log("order.items:", order.items);
+
   // Merge default properties with layout overrides
   const mergedProps = {
     ...(component.default_properties as any),
     ...(layout.properties as any)
   };
+
+  console.log("mergedProps:", mergedProps);
 
   // Destructure what we need
   const {
@@ -23,9 +31,14 @@ export default function ItemList({
     modifierColor,
   } = mergedProps;
 
+  console.log("showPrices:", showPrices, "showModifiers:", showModifiers, "showQuantities:", showQuantities);
+
   // Parse styles for different text elements
   const itemStyle = parseReceiptStyles({ ...mergedProps, textColor: itemColor || "black" });
   const modifierStyle = parseReceiptStyles({ ...mergedProps, textColor: modifierColor || "secondary" });
+
+  console.log("itemStyle:", itemStyle);
+  console.log("modifierStyle:", modifierStyle);
 
   // Handle case where order.items might be undefined or empty
   if (!order.items || order.items.length === 0) {

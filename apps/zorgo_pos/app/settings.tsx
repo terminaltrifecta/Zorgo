@@ -102,7 +102,7 @@ export default function Index() {
             setOrderInQuestion(randomOrder)
             setTimeout(() => {
               printReceipt()
-            }, 2000)
+            }, 3000)
           }} />
           <LocationSelect name={"Status: " + status} selected={false} onPress={() => { }} />
           <LocationSelect name={"order in question zustand:" + orderInQuestion?.order_id} selected={false} onPress={() => { }} />
