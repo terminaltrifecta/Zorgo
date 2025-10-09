@@ -60,8 +60,10 @@ export default function Cart() {
 		const location = locationState.locations.find(
 			(loc) => loc.location_id === locationState.selectedLocation
 		);
-		setClosed(true)
-		// setClosed(isClosed(new Date(), location!, location?.force_close));
+
+		console.log(location)
+		console.log(isClosed(new Date(), location!, location?.force_close))
+		setClosed(isClosed(new Date(), location!, location?.force_close));
 	}, [hours, locationState]);
 
 	const subtotal = useMemo(() => {
@@ -169,7 +171,7 @@ export default function Cart() {
 			) : (
 				cart.map((item: OrderedItemData, i: number) => (
 					<CartItem
-						key={item.item_name}
+						key={i}
 						item_name={item.item_name}
 						item_index={i}
 						price={item.price}

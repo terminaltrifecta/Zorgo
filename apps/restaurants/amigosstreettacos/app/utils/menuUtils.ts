@@ -422,6 +422,9 @@ export function isClosed(
 		isAfter(dateInEst, openTime) || isEqual(dateInEst, openTime);
 	const isBeforeClose = isBefore(dateInEst, closeTime);
 
+	console.log(isAfterOpen, isBeforeClose)
+	console.log(dateInEst, openTime, closeTime)
+
 	return !(isAfterOpen && isBeforeClose);
 }
 

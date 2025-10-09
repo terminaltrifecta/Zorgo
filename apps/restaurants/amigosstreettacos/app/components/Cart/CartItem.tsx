@@ -21,6 +21,9 @@ export default function CartItem({
 }: any) {
   const dispatch = useAppDispatch();
 
+  const componentTotal = components.reduce((sum: number, component: ComponentSelection) => sum + (component.upcharge_price || 0), 0);
+  const total = price + componentTotal;
+
   return (
     <div className="whiteBackground whiteBorder space-y-2 px-4 py-2 my-4">
       <div className="flex justify-between items-center">
@@ -29,7 +32,7 @@ export default function CartItem({
           {/* Display the name of the item as the card title */}
           <div className="cardTitle fw-light">
             {" "}
-            ${((price * quantity) / 100).toFixed(2)}
+            ${((total / 100).toFixed(2))}
           </div>
         </div>
         <div className="d-flex">
@@ -39,8 +42,7 @@ export default function CartItem({
               dispatch(
                 setQuantity({
                   quantity: quantity + 1,
-                  item_name: item_name,
-                  comments: comments
+                  index: item_index
                 })
               );
               console.log("increased!!");
@@ -49,8 +51,7 @@ export default function CartItem({
               dispatch(
                 setQuantity({
                   quantity: quantity - 1,
-                  item_name: item_name,
-                  comments: comments
+                  index: item_index
                 })
               );
             }}
@@ -60,7 +61,7 @@ export default function CartItem({
             className="clickable ps-2"
             onClick={() => {
               dispatch(
-                removeFromCart({ item_name: item_name, comments: comments })
+                removeFromCart({ index: item_index })
               );
             }}
           >
@@ -72,6 +73,9 @@ export default function CartItem({
       <div className="">
         {components.map((component: ComponentSelection, i: number) => (
           <div key={i} className="flex space-x-2">
+            {component.upcharge_price && component.upcharge_price > 0 && <div className="text-gray-600">
+              ${(component.upcharge_price / 100).toFixed(2)}
+            </div>}
             <div className="text-gray-500">
               {component.component_name}
             </div>

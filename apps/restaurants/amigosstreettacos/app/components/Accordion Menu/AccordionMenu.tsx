@@ -43,12 +43,6 @@ export default function AccordionMenuOrder() {
   const menu = useAppSelector((state: RootState) => state.menu);
   const popularItems = useAppSelector((state) => state.menu.popularItems);
 
-  // Debug logging
-  console.log("Menu state:", menu);
-  console.log("Menu items:", menu.menuItems);
-  console.log("Rules:", menu.rules);
-  console.log("Components:", menu.components);
-
   //current item state for modal
   const [selectedItem, setSelectedItem] = useState<MenuItemData | null>(null);
   const [price, setPrice] = useState(0);
@@ -99,15 +93,19 @@ export default function AccordionMenuOrder() {
     // Transform rule selections to backend format
     const selections = ruleSelections
       .filter(rule => rule.selectedComponents.length > 0) // Only include rules with selections
-      .map(rule => ({
-        rule_id: rule.ruleId,
-        selections: rule.selectedComponents.map(comp => ({
-          type: "component" as const,
-          id: comp.component_id,
-          quantity: comp.quantity,
-          upcharge: comp.upcharge_price || 0
-        }))
-      }));
+      .map(rule => {
+        const ruleObj = item.rules?.find(r => r.rule_id === rule.ruleId);
+        return {
+          rule: ruleObj!,
+          selections: rule.selectedComponents.map(comp => ({
+            type: "component" as const,
+            name: comp.component_name,
+            id: comp.component_id,
+            quantity: comp.quantity,
+            upcharge: comp.upcharge_price || 0
+          }))
+        };
+      });
 
     // Converts from MenuItemData to OrderedItemData
     const orderedItem: OrderedItemData = {

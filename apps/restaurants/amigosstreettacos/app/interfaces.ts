@@ -39,13 +39,14 @@ export interface PromotionTypes {
 // Selection types for rule-based ordering (matching backend structure)
 export interface Selection {
   type: "item" | "component";
+  name: string;
   id: number; // item_id or component_id based on type
   quantity: number;
   upcharge: number;
 }
 
 export interface RuleSelection {
-  rule_id: number;
+  rule: Rule;
   selections: Selection[];
 }
 
