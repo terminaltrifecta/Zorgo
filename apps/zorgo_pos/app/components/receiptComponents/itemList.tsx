@@ -51,7 +51,7 @@ export default function ItemList({
 
   return (
     <View style={styles.container}>
-      {order.items.map((item, index) => (
+      {order.items.map((item: any, index: number) => (
         <View key={index} style={styles.itemContainer}>
           {/* Main item row */}
           <View style={styles.itemRow}>
@@ -72,7 +72,7 @@ export default function ItemList({
           {showModifiers && item.components && item.components.length > 0 && (
             <View style={styles.modifiersContainer}>
               {item.components.map(
-                (comp, i) =>
+                (comp: any, i: number) =>
                   !comp.is_base && (
                     <Text key={i} style={modifierStyle}>
                       - {comp.name}
