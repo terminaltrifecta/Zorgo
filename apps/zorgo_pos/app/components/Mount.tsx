@@ -7,12 +7,13 @@ import PrintStore from "../store/slices/printer"
 import { Platform, View, Text, PermissionsAndroid } from "react-native"
 import Receipt from "./Receipt"
 import { Order } from "../config/interfaces"
-import { useGetReceiptTemplates, useGetReceiptComponents, useGetOrderInQuestion } from "../store/slices/printer"
+import { useGetReceiptTemplates, useGetReceiptComponents, useGetOrderInQuestion, setOrderInQuestion, printReceipt } from "../store/slices/printer"
+import { useGetOrders } from "../store/slices/orders"
 
 
 export function Mount() {
 
-
+    const orders = useGetOrders();
     useEffect(() => {
 
         // request bluetooth before initializing manager
@@ -32,28 +33,25 @@ export function Mount() {
 
     }, []);
 
+    // Listen for changes in orders array and print new orders
 
-    const workingOrder: Order = {
-        time_placed: new Date(),
-        customer: {
-            first_name: "",
-            last_name: "",
-            phone: "",
-            email: "",
-        },
-        location_id: 0,
-        order_status: 0,
-        method_id: 0,
-        order_id: 0,
-        type_id: 0,
-        items: [],
-    }
+    useEffect(() => {
+        if (orders && orders.length > 0) {
+            // Get the most recent order (last in the array)
+            const latestOrder = orders[orders.length - 1];
+            if (latestOrder && latestOrder.order_id) {
+                setOrderInQuestion(latestOrder);
+                setTimeout(() => {
+                    printReceipt();
+                }, 2000);
+            }
+        }
+    }, [orders]);
+
 
     // Subscribe to store slices so component re-renders when data loads/changes
     const receiptTemplates = useGetReceiptTemplates();
-    const receiptComponents = useGetReceiptComponents();
     const orderInQuestion = useGetOrderInQuestion();
-
 
     // Check if we have actual data loaded (not just initialized)
     const hasReceiptTemplates = receiptTemplates && receiptTemplates.length > 0;

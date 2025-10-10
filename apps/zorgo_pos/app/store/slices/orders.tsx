@@ -1,9 +1,10 @@
 import { create } from "zustand";
 import { Order, OrderComponent } from "@/app/config/interfaces";
 import { supabase } from "@/app/lib/supabase";
-import usePrintStore from "./printer";
 import SessionStore from "./session";
 import { RealtimeChannel } from "@supabase/supabase-js";
+import { printReceipt, setOrderInQuestion } from "./printer"
+import { persist, createJSONStorage } from "zustand/middleware";
 
 
 /*
@@ -15,8 +16,6 @@ has not been implemeneted either because it also breaks shit
 */
 
 interface OrderState {
-    printStore: any;
-
     orders: Order[];
     location_id: number;
     channel: RealtimeChannel | null;
@@ -37,8 +36,8 @@ interface OrderState {
 }
 
 const useOrderStore = create<OrderState>()(
+
     (set, get) => ({
-        printStore: usePrintStore.getState(),
 
         location_id: SessionStore.getState().selectedLocation.location_id !== null ? SessionStore.getState().selectedLocation.location_id : 0,
         channel: null,
@@ -226,6 +225,7 @@ const useOrderStore = create<OrderState>()(
             if (prevChannel) {
                 try { prevChannel.unsubscribe(); } catch { }
             }
+            console.log("orderListener", location_id)
 
             const channel = supabase
                 .channel(`orders-changes-${location_id}`)
@@ -241,13 +241,6 @@ const useOrderStore = create<OrderState>()(
                         const order = (payload as any).new as Order | undefined;
                         if (order?.order_id) {
                             await get().buildOrderObjects([order.order_id]);
-
-                            try {
-                                const printReceipt = get().printStore.printReceipt;
-                                await printReceipt();
-                            } catch (error) {
-                                console.error("Error auto-printing receipt for new order:", error);
-                            }
                         }
                     }
                 );

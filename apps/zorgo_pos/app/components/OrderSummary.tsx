@@ -91,8 +91,13 @@ const OrderSummary = (props: Order) => {
                                             ) : (
                                                 <Text style={styles.componentPrice}> +${(0).toFixed(2)}</Text>
                                             )}
+
                                         </Text>
                                     ))}
+
+                                    {item.notes && (
+                                        <Text style={styles.itemSpec}>{item.notes}</Text>
+                                    )}
                                 </View>
                             )}
 
