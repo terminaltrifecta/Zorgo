@@ -19,45 +19,26 @@ export default function Index() {
 
   return (
     <SafeAreaView style={styles.body}>
-
-      {/* Using a custom navbar instead of the navbar component because of the search bar */}
       <View style={styles.navbarContainer}>
-
-
-        {/* Right side of nav bar*/}
         <View style={{ flexDirection: "row", alignItems: "center" }}>
-
           <Link href={"/" as Href} dismissTo>
             <View style={styles.navButton}>
               <Image style={styles.navImage} source={require("../assets/images/back-icon.png")} />
             </View>
           </Link>
-
         </View>
-
-        {/* Search bar in navbar */}
         <TextInput style={styles.searchInput} placeholder="Search menu items..." placeholderTextColor={"rgba(0,0,0,0.4)"} value={search} onChangeText={setSearch}></TextInput>
-
-        {/* Left side of nav bar*/}
         <View style={{ flexDirection: "row", alignItems: "center" }}>
-
           <Link href={"/settings"}>
             <View style={styles.navButton}>
               <Image style={styles.navImage} source={require("../assets/images/settings-icon.png")} />
             </View>
           </Link>
-
         </View>
       </View>
-
-
       <View style={styles.main}>
-          
-          <View style={{padding:30,paddingTop:0, paddingBottom:0, flex:1}}>
-
-
+        <View style={{ padding: 30, paddingTop: 0, paddingBottom: 0, flex: 1 }}>
           <FlatList
-
             data={categories}
             renderItem={({ item: category, index }) => {
               const catId = (category as any).categoryId ?? (category as any).category_id;
@@ -68,15 +49,10 @@ export default function Index() {
                 <CategoryRow key={index} category={category as any} items={categoryItems as any} search={search} />
               )
             }}
-
             showsVerticalScrollIndicator={false}
           />
         </View>
-
         <CheckoutSummary count={3} taxRate={0.06} subTotal={24.5} />
-
-
-
       </View>
     </SafeAreaView>
   );

@@ -18,7 +18,6 @@ import { Link, Href } from "expo-router";
 import { Platform } from "react-native";
 import "../global.css";
 
-// Only lock orientation on native platforms, not web
 if (Platform.OS !== "web") {
   ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.LANDSCAPE);
 }
@@ -26,7 +25,6 @@ if (Platform.OS !== "web") {
 const ZORGO_PURPLE = "rgb(153,67,233)";
 
 import { useGetOrders } from "./store/slices/orders";
-import Receipt from "./components/Receipt";
 import usePrinterStore from "./store/slices/printer";
 // dummy data
 
@@ -151,36 +149,6 @@ export default function Index() {
         </View>
       </View>
 
-      {/* Modal to display captured receipt */}
-      {/* 
-      <Modal
-        visible={modalVisible}
-        transparent={true}
-        animationType="slide"
-        onRequestClose={() => setModalVisible(false)}
-      >
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalContent}>
-            <Text style={styles.modalTitle}>Receipt Preview</Text>
-            {orders.length > 0 ? (
-              <Receipt order={orders[0]} receiptTemplate={receiptTemplate} />
-            ) : (
-              <View>
-                <Text>Debug Info:</Text>
-                <Text>Orders length: {orders.length}</Text>
-                <Text>No orders available for receipt preview</Text>
-              </View>
-            )}
-            <TouchableOpacity
-              style={styles.closeButton}
-              onPress={() => setModalVisible(false)}
-            >
-              <Text style={styles.closeButtonText}>Close</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-      </Modal>
-      */}
     </SafeAreaView>
   );
 }

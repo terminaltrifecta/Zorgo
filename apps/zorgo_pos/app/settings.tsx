@@ -26,7 +26,6 @@ export default function Index() {
   const signIn = useSignIn();
   const signOut = useSignOut();
   const locations = useGetLocations();
-  const fetchLocations = useFetchLocations();
   const selectedLocation = useSelectedLocation();
   const setSelectedLocation = useSetSelectedLocation();
   const discoveredPrinters = useGetPrinters();
@@ -34,14 +33,10 @@ export default function Index() {
   const [current, setCurrent] = useState(0);
   const status = useGetStatus();
   const error = useGetError();
-  const orders = useGetOrders();
-  const randomOrder = orders[0] ?? { order_id: 0 };
-  const orderInQuestion = useGetOrderInQuestion() ?? { order_id: 0 };
   const printerWidth = useGetPrinterWidth();
   const printerDPI = useGetPrinterDPI();
   const paperWidthMM = useGetPaperWidthMM();
   const scaleFactor = useGetScaleFactor();
-
 
   const notSignedIn = [];
   for (let i = 0; i < users.length; i++) {
@@ -49,32 +44,25 @@ export default function Index() {
     notSignedIn.push(users[i]);
   }
 
-
   return (
     <ScrollView style={styles.body}>
       <Navbar onOrders={false} />
-
       <View style={styles.main}>
         <View style={{ padding: 30 }}>
-
           <View style={styles.header}>
             <View style={styles.bar}></View>
             <Text style={styles.headerText}>Accounts</Text>
           </View>
-
           {user ? (
             <UserBlock name={user.email ?? ""} signedIn onPress={signOut} />
           ) : (
             <UserBlock name="Sign In" signedIn={false} onPress={signIn} />
           )}
-
           <View style={{ height: 40 }}></View>
-
           <View style={styles.header}>
             <View style={styles.bar}></View>
             <Text style={styles.headerText}>Location Select</Text>
           </View>
-
           {user ? (
             <FlatList
               data={locations}
@@ -87,16 +75,11 @@ export default function Index() {
           ) : (
             <Text>Sign In to see locations</Text>
           )}
-
-
-
           <View style={{ height: 40 }}></View>
-
           <View style={styles.header}>
             <View style={styles.bar}></View>
             <Text style={styles.headerText}>Devices</Text>
           </View>
-
           <FlatList
             data={discoveredPrinters}
             renderItem={({ item, index }) => {
@@ -105,7 +88,6 @@ export default function Index() {
                 <TouchableOpacity
                   key={index}
                   onPress={() => {
-                    // Select this printer as the preferred printer
                     PrintStore.setState({ selectedPrinters: [item] });
                     console.log("Selected printer:", item.information?.model);
                   }}
@@ -128,13 +110,12 @@ export default function Index() {
               );
             }} />
 
-
           <View style={{ height: 40 }}></View>
-
           <View style={styles.header}>
             <View style={styles.bar}></View>
             <Text style={styles.headerText}>Printer Debug</Text>
           </View>
+          {/* debug functions we should get rid of once we perfect printing algorithm */}
           <LocationSelect name={"Status: " + status} selected={false} onPress={() => { }} />
           <LocationSelect name={"Error: " + error} selected={false} onPress={() => { }} />
           <SettingsTextInput name={"Printer Width input"} keyboardType="numeric" detail={printerWidth.toString()} onValueChange={(newValue) => {
@@ -149,7 +130,6 @@ export default function Index() {
           <SettingsTextInput name={"Scale Factor input"} keyboardType="numeric" detail={scaleFactor.toString()} onValueChange={(newValue) => {
             useSetScaleFactor(Number(newValue));
           }} />
-
           {
             selectedPrinters.length > 0 && (
               <LocationSelect
@@ -162,11 +142,7 @@ export default function Index() {
               />
             )
           }
-
-
-
         </View>
-
       </View>
     </ScrollView>
   );

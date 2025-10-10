@@ -1,21 +1,22 @@
 import { useEffect } from "react"
-import { supabase } from "../lib/supabase"
 import MenuStore from "../store/slices/menu"
 import SessionStore from "../store/slices/session"
 import OrderStore from "../store/slices/orders"
 import PrintStore from "../store/slices/printer"
 import { Platform, View, Text, PermissionsAndroid } from "react-native"
 import Receipt from "./Receipt"
-import { Order } from "../config/interfaces"
 import { useGetReceiptTemplates, useGetReceiptComponents, useGetOrderInQuestion, setOrderInQuestion, printReceipt } from "../store/slices/printer"
 import { useGetOrders } from "../store/slices/orders"
 
 
 export function Mount() {
-
     const orders = useGetOrders();
-    useEffect(() => {
+    const receiptTemplates = useGetReceiptTemplates();
+    const orderInQuestion = useGetOrderInQuestion();
+    const hasReceiptTemplates = receiptTemplates && receiptTemplates.length > 0;
+    const hasOrderInQuestion = orderInQuestion && Object.keys(orderInQuestion).length > 0;
 
+    useEffect(() => {
         // request bluetooth before initializing manager
         PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION);
         PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.BLUETOOTH_SCAN);
@@ -30,14 +31,11 @@ export function Mount() {
         PrintStore.getState().initializeReceipts();
         console.log("Mount");
 
-
     }, []);
 
-    // Listen for changes in orders array and print new orders
-
+    // print new orders as they come in
     useEffect(() => {
         if (orders && orders.length > 0) {
-            // Get the most recent order (last in the array)
             const latestOrder = orders[orders.length - 1];
             if (latestOrder && latestOrder.order_id) {
                 setOrderInQuestion(latestOrder);
@@ -47,16 +45,6 @@ export function Mount() {
             }
         }
     }, [orders]);
-
-
-    // Subscribe to store slices so component re-renders when data loads/changes
-    const receiptTemplates = useGetReceiptTemplates();
-    const orderInQuestion = useGetOrderInQuestion();
-
-    // Check if we have actual data loaded (not just initialized)
-    const hasReceiptTemplates = receiptTemplates && receiptTemplates.length > 0;
-    const hasOrderInQuestion = orderInQuestion && Object.keys(orderInQuestion).length > 0;
-
 
     return (
         <>
@@ -75,8 +63,6 @@ export function Mount() {
         </>
 
     )
-
-
 }
 
 
