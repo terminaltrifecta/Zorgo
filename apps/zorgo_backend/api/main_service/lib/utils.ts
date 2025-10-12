@@ -164,8 +164,8 @@ export async function processOrderToDatabase(
 		// 1. Create or find customer
 		let customerId = order.customer.customer_id;
 
-		if (!customerId) {
-			// Try to find existing customer by phone
+		if (!customerId) { // if they didn't provide an id
+			// see if there is one associated with the phone number
 			const { data: existingCustomer } = await supabase
 				.from("customers")
 				.select("customer_id")
@@ -192,6 +192,8 @@ export async function processOrderToDatabase(
 				if (customerError) throw customerError;
 				customerId = newCustomer.customer_id;
 			}
+		} else {
+			// they provided an id, so we can use it. nothing needs to be done
 		}
 
 		// 2. Create main order
@@ -204,7 +206,7 @@ export async function processOrderToDatabase(
 					order_type_id: order.type_id,
 					order_method: order.method_id,
 					time_placed: new Date().toISOString(),
-					order_status: 1, // pending/confirmed
+					order_status: 1, // preparing
 				},
 			])
 			.select("order_id")
@@ -231,6 +233,10 @@ async function processOrderItem(
 	orderId: number,
 	orderItem: OrderItem
 ): Promise<number> {
+
+	// First, it inserts the order item, then it inserts the components into ordered
+	// components (for order tracking). Then, it will insert any rule selections.
+
 	// Insert order item
 	const { data: orderItemData, error: orderItemError } = await supabase
 		.from("order_items")
