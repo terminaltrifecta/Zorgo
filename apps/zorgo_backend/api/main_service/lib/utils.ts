@@ -96,9 +96,9 @@ export async function storeOrderInRedis(order: Order): Promise<string> {
 			throw new Error(`Order cannot be serialized to JSON: ${jsonError}`);
 		}
 
-		// Store with 1 hour expiry (3600 seconds)
+		// Store with 24 hour expiry (86400 seconds)
 		// Upstash Redis handles serialization automatically, so don't JSON.stringify
-		await redis.setex(redisKey, 3600, orderData);
+		await redis.setex(redisKey, 86400, orderData);
 
 		console.log(`[ORDER] Stored order in Redis with key: ${redisKey}`);
 		return key;
