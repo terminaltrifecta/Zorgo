@@ -332,7 +332,7 @@ async function processOrderItem(
 
 // === EMAIL OPERATIONS ===
 
-export async function sendOrderConfirmation(order: Order): Promise<void> {
+export async function sendOrderConfirmation(order: Order, orderId: number): Promise<void> {
 	try {
 		// 1. Get order details
 		if (!order.customer || !order.customer.email) {
@@ -378,7 +378,7 @@ export async function sendOrderConfirmation(order: Order): Promise<void> {
 			subtotal,
 			tax,
 			total,
-			orderNumber: Date.now().toString(), // Generate order number from timestamp
+			orderNumber: orderId.toString()
 		};
 
 		// Fetch item display names using base item context (single round trip group)
