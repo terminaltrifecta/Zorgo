@@ -78,7 +78,14 @@ export interface Rule {
   included_quantity: number; // How many are free with base price
   item_id?: number; // Optional: specific item this rule applies to
   category_id?: number; // Optional: specific category this rule applies to
+  items?: RuleItem[]; // Optional: specific items this rule applies to
   components: RuleComponent[];
+}
+
+export interface RuleItem {
+  item_id: number;
+  name: string;
+  upcharge_price: number; // Additional cost beyond included quantity
 }
 
 export interface RuleComponent {

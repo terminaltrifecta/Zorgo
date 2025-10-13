@@ -30,7 +30,6 @@ export async function initializeMenu(dispatch: Dispatch) {
 			console.log(error);
 			throw new Error("Failed to fetch menu categories");
 		} else {
-			console.log(data);
 			dispatch(setCategories(data));
 		}
 	} catch (err) {
@@ -71,62 +70,79 @@ export async function initializeMenu(dispatch: Dispatch) {
 
 	// Fetches rules for all items
 	try {
-		const { data: rulesData, error: rulesError } = await supabase.from(
-			"item_rules"
-		).select(`
-        rule_id,
-        category_id,
-        item_id,
-        group_name,
-        min_selection,
-        max_selection,
-        included_quantity,
-        rule_components (
-          component_id,
-          upcharge_price,
-          components (
-            name
-          )
-        ),
-      
-        rule_items (
-          item_id,
-          upcharge_price,
-          items (
-            name
-          )
-        ),
-        categories (
-          category_id,
-          franchise_id
-        ))`
-		);
-		// to do: limit by franchise_id
+		// Fetch all items first to have names available
+		const { data: allItemsData, error: itemsError } = await supabase
+			.from("items")
+			.select("item_id, name");
 
-		if (rulesError) {
+		// Fetch base rules
+		const { data: rulesData, error: rulesError } = await supabase
+			.from("item_rules")
+			.select(`
+				rule_id,
+				category_id,
+				item_id,
+				group_name,
+				min_selection,
+				max_selection,
+				included_quantity,
+				rule_components (
+					component_id,
+					upcharge_price,
+					components (
+						name
+					)
+				)
+			`);
+
+		// Fetch rule_items separately (no nested join)
+		const { data: ruleItemsData, error: ruleItemsError } = await supabase
+			.from("rule_items")
+			.select("rule_id, item_id, upcharge_price");
+
+		if (itemsError) {
+			console.error("Failed to fetch items:", itemsError);
+		} else if (rulesError) {
 			console.error("Failed to fetch rules:", rulesError);
+		} else if (ruleItemsError) {
+			console.error("Failed to fetch rule items:", ruleItemsError);
 		} else {
-			console.log("Rules data fetched:", rulesData);
+			// Create a map of item_id to item name
+			const itemMap = new Map(
+				allItemsData?.map((item: any) => [item.item_id, item.name]) || []
+			);
 
-			// Transform rules data
+			// Transform rules data by combining with rule_items
 			const rules: Rule[] =
-				rulesData?.map((rule: any) => ({
-					rule_id: rule.rule_id,
-					group_name: rule.group_name,
-					min_selection: rule.min_selection,
-					max_selection: rule.max_selection,
-					included_quantity: rule.included_quantity,
-					item_id: rule.item_id,
-					category_id: rule.category_id,
-					components:
-						rule.rule_components?.map((rc: any) => ({
-							component_id: rc.component_id,
-							component_name: rc.components?.name || "",
-							upcharge_price: rc.upcharge_price || 0,
-						})) || [],
-				})) || [];
+				rulesData?.map((rule: any) => {
+					// Find all rule_items for this rule
+					const itemsForRule = ruleItemsData?.filter(
+						(ri: any) => ri.rule_id === rule.rule_id
+					) || [];
 
-			console.log("Transformed rules:", rules);
+					return {
+						rule_id: rule.rule_id,
+						group_name: rule.group_name,
+						min_selection: rule.min_selection,
+						max_selection: rule.max_selection,
+						included_quantity: rule.included_quantity,
+						item_id: rule.item_id,
+						category_id: rule.category_id,
+						components:
+							rule.rule_components?.map((rc: any) => ({
+								component_id: rc.component_id,
+								component_name: rc.components?.name || "",
+								upcharge_price: rc.upcharge_price || 0,
+							})) || [],
+						items:
+							itemsForRule.map((ri: any) => ({
+								item_id: ri.item_id,
+								name: itemMap.get(ri.item_id) || `Item ${ri.item_id}`,
+								upcharge_price: ri.upcharge_price || 0,
+							})),
+					};
+				}) || [];
+
 			dispatch(setRules(rules));
 
 			// Update menu items with rules - fetch menu items again and update them
@@ -148,10 +164,6 @@ export async function initializeMenu(dispatch: Dispatch) {
 								(rule.category_id && rule.category_id === baseItem.category_id)
 						);
 
-						console.log(
-							`Item ${item.item_id} (${baseItem.name}) in category ${baseItem.category_id} has ${itemRules.length} rules`
-						);
-
 						return {
 							category_id: baseItem.category_id,
 							base_item_id: baseItem.base_item_id,
@@ -163,7 +175,6 @@ export async function initializeMenu(dispatch: Dispatch) {
 						};
 					})
 				);
-				console.log("Updated menu items with rules:", updatedMenuItems);
 				dispatch(setMenuItems(updatedMenuItems));
 			}
 		}
@@ -181,8 +192,6 @@ export async function initializeMenu(dispatch: Dispatch) {
 		if (componentsError) {
 			console.error("Failed to fetch components:", componentsError);
 		} else {
-			console.log("Components data fetched:", componentsData);
-
 			const components: Component[] =
 				componentsData?.map((comp: any) => ({
 					component_id: comp.id,
@@ -192,7 +201,6 @@ export async function initializeMenu(dispatch: Dispatch) {
 					component_type_id: comp.component_type_id,
 				})) || [];
 
-			console.log("Transformed components:", components);
 			dispatch(setComponents(components));
 		}
 	} catch (err) {
@@ -208,7 +216,6 @@ export async function initializeMenu(dispatch: Dispatch) {
 		if (error || !data) {
 			throw new Error("Failed to fetch locations");
 		} else {
-			console.log("dispatched locations!");
 			dispatch(setLocations(data));
 		}
 	} catch (err) {
@@ -421,9 +428,6 @@ export function isClosed(
 	const isAfterOpen =
 		isAfter(dateInEst, openTime) || isEqual(dateInEst, openTime);
 	const isBeforeClose = isBefore(dateInEst, closeTime);
-
-	console.log(isAfterOpen, isBeforeClose)
-	console.log(dateInEst, openTime, closeTime)
 
 	return !(isAfterOpen && isBeforeClose);
 }
