@@ -1,57 +1,57 @@
+import "../global.css";
 import {
-  SafeAreaView,
   StyleSheet,
   Text,
   TouchableOpacity,
   FlatList,
   View,
-  TextInput,
   Image,
-  Modal,
 } from "react-native";
 import { useState, useEffect } from "react";
-import SidePanel from "./components/SidePanel";
 import OrderSummary from "./components/OrderSummary";
-import Navbar from "./components/Navbar";
 import * as ScreenOrientation from "expo-screen-orientation";
-import { Link, Href } from "expo-router";
+import { Link } from "expo-router";
 import { Platform } from "react-native";
-import "../global.css";
+import { useGetForceClose, useGetSelectedLocation, useSetForceClose } from "./store/slices/session";
+
+
+import TwoOptionDropdown from "./components/TwoOptionDropdown";
+import { useGetOrders } from "./store/slices/orders";
+import { SafeAreaProvider } from "react-native-safe-area-context";
 
 if (Platform.OS !== "web") {
   ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.LANDSCAPE);
 }
 
+// move this into global constants at monorepo level eventually pls
 const ZORGO_PURPLE = "rgb(153,67,233)";
-
-import { useGetOrders } from "./store/slices/orders";
-import usePrinterStore from "./store/slices/printer";
-// dummy data
 
 export default function Index() {
   const orders = useGetOrders();
-  const receiptTemplate = usePrinterStore((state) => state.receiptTemplates[0]);
-  const [modalVisible, setModalVisible] = useState(false);
+  const forceClose = useGetForceClose();
+  const setForceClose = useSetForceClose();
 
-  const handleRenderReceipt = () => {
-    console.log("=== DEBUG: Receipt Modal ===");
-    console.log("orders.length:", orders.length);
+  // states and values for the two dropdowns
+  const [onlineDropdownOpen, setOnlineDropdownOpen] = useState(false);
+  const [isRestaurantOpen, setIsRestaurantOpen] = useState(!forceClose);
+  const onlineValues = ["Accepting Orders", "Force Close"]
 
-    if (orders.length > 0) {
-      console.log("orders[0]:", orders[0]);
-      console.log("orders[0].items:", orders[0].items);
-    } else {
-      console.log("No orders available");
-    }
-    console.log("receiptTemplate:", receiptTemplate);
+  const [viewActiveOrders, setViewActiveOrders] = useState(true);
+  const [viewActiveOrdersDropdown, setViewActiveOrdersDropdown] = useState(false);
+  const activeOrderOptions = ["Active Orders", "Past Orders"]
 
-    setModalVisible(true);
-  };
+  // Sync Zustand store → local state (inverted: forceClose=true means restaurant closed)
+  useEffect(() => {
+    setIsRestaurantOpen(!forceClose);
+  }, [forceClose]);
 
-
+  // Sync local state → Zustand store (inverted: isRestaurantOpen=true means forceClose=false)
+  useEffect(() => {
+    setForceClose(!isRestaurantOpen);
+  }, [isRestaurantOpen, setForceClose]);
 
   return (
-    <SafeAreaView style={styles.body}>
+    <SafeAreaProvider style={styles.body}>
       {/* Navbar */}
       <View style={styles.navbar}>
         <Link href={"/settings"}>
@@ -63,46 +63,58 @@ export default function Index() {
           </View>
         </Link>
 
-        {/* 
-
-        // commented out non functional buttons for now
 
         <View style={[styles.navElement, styles.middleBar]}>
-          
-          <TouchableOpacity
-            style={styles.dropdown}
-            onPress={handleRenderReceipt}
-          >
-            <Text style={styles.dropdownText}>Render Receipt</Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity style={styles.dropdown}>
-            <Text style={styles.dropdownText}>Online</Text>
+          <TouchableOpacity style={styles.dropdown} onPress={() => setOnlineDropdownOpen(!onlineDropdownOpen)}>
+            <Text style={styles.dropdownText}>
+              {isRestaurantOpen ? onlineValues[0] : onlineValues[1]}
+            </Text>
             <Image
               style={{ width: 20, height: 20 }}
               source={require("../assets/images/down-icon.png")}
             ></Image>
           </TouchableOpacity>
+          <TwoOptionDropdown
+            dropdownOpen={onlineDropdownOpen}
+            setDropdownOpen={setOnlineDropdownOpen}
+            selectedItem={isRestaurantOpen ?? false}
+            setSelectedItem={setIsRestaurantOpen}
+            option1={onlineValues[0]}
+            option2={onlineValues[1]}
+          />
 
-          <TouchableOpacity style={styles.dropdown}>
-            <Text style={styles.dropdownText}>Ongoing</Text>
+          <TouchableOpacity style={styles.dropdown} onPress={() => setViewActiveOrdersDropdown(!viewActiveOrdersDropdown)}>
+            <Text style={styles.dropdownText}>
+              {viewActiveOrders ? activeOrderOptions[0] : activeOrderOptions[1]}
+            </Text>
             <Image
               style={{ width: 20, height: 20 }}
               source={require("../assets/images/down-icon.png")}
             ></Image>
           </TouchableOpacity>
+          <TwoOptionDropdown
+            dropdownOpen={viewActiveOrdersDropdown}
+            setDropdownOpen={setViewActiveOrdersDropdown}
+            selectedItem={viewActiveOrders}
+            setSelectedItem={setViewActiveOrders}
+            option1={activeOrderOptions[0]}
+            option2={activeOrderOptions[1]}
+          />
 
+          {/* commented out calendar icon
+          TODO: add date picker
           <TouchableOpacity style={styles.dropdown}>
             <Image
               style={{ width: 30, height: 30 }}
               source={require("../assets/images/calendar-icon.png")}
             ></Image>
           </TouchableOpacity>
-          {}
-           
+          */}
+
+
         </View>
 
-        {/* 
+        {/* commented out orders page button
         <Link href={"/menu"}>
           <View
             style={[
@@ -124,6 +136,7 @@ export default function Index() {
 
       </View>
 
+
       <View style={styles.main}>
         <View
           style={{
@@ -137,19 +150,25 @@ export default function Index() {
           <FlatList
             style={{ flex: 1 }}
             numColumns={2}
-            data={orders
-              .slice()
-              .sort((a, b) => b.order_id - a.order_id) // Sort by order_id descending (newest first)
+            data={viewActiveOrders ? (
+              orders
+                .slice()
+                .filter(orders => orders.order_status === 1)
+                .sort((a, b) => b.order_id - a.order_id))
+              : orders
+                .filter(orders => orders.order_status !== 1)
+                .slice()
+                .sort((a, b) => b.order_id - a.order_id)
             }
             keyExtractor={(item) => item.order_id.toString()}
             renderItem={({ item }) => {
-              return <OrderSummary {...item} />;
+              return <OrderSummary order={item} activeOrder={viewActiveOrders} />;
             }}
           />
         </View>
       </View>
 
-    </SafeAreaView>
+    </SafeAreaProvider>
   );
 }
 

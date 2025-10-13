@@ -1,20 +1,23 @@
 import { useEffect } from "react"
 import MenuStore from "../store/slices/menu"
-import SessionStore from "../store/slices/session"
+import SessionStore, { useGetSelectedLocation } from "../store/slices/session"
 import OrderStore from "../store/slices/orders"
 import PrintStore from "../store/slices/printer"
 import { Platform, View, Text, PermissionsAndroid } from "react-native"
 import Receipt from "./Receipt"
 import { useGetReceiptTemplates, useGetReceiptComponents, useGetOrderInQuestion, setOrderInQuestion, printReceipt } from "../store/slices/printer"
 import { useGetOrders } from "../store/slices/orders"
+import { useTimeInitialized } from "../store/slices/session"
 
 
 export function Mount() {
     const orders = useGetOrders();
+    const location = useGetSelectedLocation();
     const receiptTemplates = useGetReceiptTemplates();
     const orderInQuestion = useGetOrderInQuestion();
     const hasReceiptTemplates = receiptTemplates && receiptTemplates.length > 0;
     const hasOrderInQuestion = orderInQuestion && Object.keys(orderInQuestion).length > 0;
+    const timeInitialized = useTimeInitialized();
 
     useEffect(() => {
         // request bluetooth before initializing manager
@@ -32,6 +35,11 @@ export function Mount() {
         console.log("Mount");
 
     }, []);
+
+    useEffect(() => {
+        SessionStore.getState().fetchForceClose();
+        console.log("fetching force close");
+    }, [location]);
 
     // print new orders as they come in
     useEffect(() => {

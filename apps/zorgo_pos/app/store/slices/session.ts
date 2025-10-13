@@ -8,10 +8,9 @@ import * as WebBrowser from "expo-web-browser";
 import { Location } from "../../config/interfaces";
 import { persist, createJSONStorage } from "zustand/middleware";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-// Types
+
 interface SessionState {
     user: User | null;
-    // TEMP LOCATIONS
     locations: Location[];
     selectedLocation: Location;
     REDIRECT_URL: string;
@@ -28,6 +27,12 @@ interface SessionState {
     getLocations: () => Location[];
     setSelectedLocation: (location: Location) => void;
 
+    timeInitialized: Date;
+
+    forceClose: boolean | null;
+    fetchForceClose: () => Promise<void>;
+    setForceClose: (value: boolean) => Promise<void>;
+
 }
 
 
@@ -42,6 +47,32 @@ export const useSessionStore = create<SessionState>()(
                 location_id: 0,
                 franchise_id: 0,
                 name: "",
+            },
+
+            timeInitialized: new Date(),
+
+            forceClose: null,
+
+            fetchForceClose: async () => {
+                const { data, error } = await supabase
+                    .from("locations")
+                    .select("force_close")
+                    .eq("location_id", get().selectedLocation.location_id);
+
+                if (error) throw error;
+
+                set({ forceClose: data[0].force_close });
+            },
+
+            setForceClose: async (value: boolean) => {
+                const { data, error } = await supabase
+                    .from("locations")
+                    .update({ force_close: value })
+                    .eq("location_id", get().selectedLocation.location_id);
+
+                if (error) throw error;
+
+                set({ forceClose: value });
             },
             getUser: () => get().user,
 
@@ -191,8 +222,6 @@ export const useSessionStore = create<SessionState>()(
 
             setSelectedLocation: (location: Location) => { set({ selectedLocation: location }); console.log("selectedLocation", get().selectedLocation) },
 
-            getSelectedLocation: () => get().selectedLocation,
-
         }), {
         name: "session",
         storage: createJSONStorage(() => AsyncStorage
@@ -207,4 +236,9 @@ export const useGetLocations = () => useSessionStore((state) => state.locations)
 export const useFetchLocations = () => useSessionStore((state) => state.fetchLocations);
 export const useSelectedLocation = () => useSessionStore((state) => state.selectedLocation);
 export const useSetSelectedLocation = () => useSessionStore((state) => state.setSelectedLocation);
+export const useGetSelectedLocation = () => useSessionStore((state) => state.selectedLocation);
+export const useFetchForceClose = () => useSessionStore((state) => state.fetchForceClose);
+export const useGetForceClose = () => useSessionStore((state) => state.forceClose);
+export const useTimeInitialized = () => useSessionStore((state) => state.timeInitialized);
+export const useSetForceClose = () => useSessionStore((state) => state.setForceClose);
 export default useSessionStore;
