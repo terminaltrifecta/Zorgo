@@ -5,14 +5,14 @@ import { Text, View, TextInput, TouchableOpacity, StyleSheet, ScrollView } from 
 import { useState, useEffect } from "react";
 import React from "react";
 import { MenuItem, Rule, Selection, RuleSelection, OrderItem } from "./config/interfaces";
-import useCart from "./store/slices/cart";
+import useCartStore from "./store/cart";
 import { useGetMenu } from "./store/menu";
 
 export default function ItemCustomization() {
     const router = useRouter();
     const { item_id } = useLocalSearchParams<{ item_id: string }>(); 
     const menu = useGetMenu();
-    const addItemToCart = useCart(state => state.addItemToCart);
+    const addItem = useCartStore((state) => state.addItem);
 
     // Find the menu item from the store
     const menuItem = menu.find(item => item.item_id === parseInt(item_id || "0"));
@@ -82,7 +82,7 @@ export default function ItemCustomization() {
 
     const handleAddToCart = () => {
         if (!isValid()) return;
-        addItemToCart({
+        addItem({
             item_id: menuItem.item_id,
             name: menuItem.name,
             quantity,

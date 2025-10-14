@@ -4,6 +4,7 @@ import { Platform } from "react-native";
 import * as WebBrowser from "expo-web-browser";
 import { supabase } from "../lib/supabase";
 import { Location } from "../config/interfaces";
+import useCartStore from "./cart";
 
 // Types
 interface SessionState {
@@ -204,6 +205,7 @@ export const useSessionStore = create<SessionState>()((set, get) => ({
 
 	setSelectedLocation: (location: Location) => {
 		set({ selectedLocation: location });
+		useCartStore.getState().setLocationId(location.location_id);
 		console.log("selectedLocation", get().selectedLocation);
 	},
 

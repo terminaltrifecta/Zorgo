@@ -147,7 +147,7 @@ const useStripeStore = create<StripeStore>()(
 					try {
 						const { error } = await terminal.discoverReaders({
 							discoveryMethod: "bluetoothScan",
-							simulated: false,
+							simulated: true,
 							locationId: "tml_GFgQ1wpxXomuKE", // TODO: Implement get locationId from the userSlice
 							timeout: 10000,
 						});
@@ -217,6 +217,8 @@ const useStripeStore = create<StripeStore>()(
 
 				getOrderPaymentIntent: async (order: Order) => {
 					try {
+						console.log("Getting order payment intent");
+						console.log(`${API_BASE_URL}/create-payment-intent`);
 						const response = await fetch(
 							`${API_BASE_URL}/create-payment-intent`,
 							{
@@ -225,8 +227,10 @@ const useStripeStore = create<StripeStore>()(
 								body: JSON.stringify({ order }),
 							}
 						);
-						const { clientSecret } = await response.json();
-						return clientSecret;
+						const data = await response.json();
+						console.log("data", data);
+						console.log("order", order);
+						return data.clientSecret;
 					} catch (error) {
 						console.error("Error getting order payment intent:", error);
 						throw error;

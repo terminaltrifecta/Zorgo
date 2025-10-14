@@ -4,43 +4,34 @@ import { Image } from "./components/Image";
 import {
 	Text,
 	View,
-	TextInput,
-	Pressable,
 	TouchableOpacity,
-	TouchableHighlight,
 	StyleSheet,
-	ScrollView,
 	FlatList,
 } from "react-native";
-import { useState, useCallback, useRef } from "react";
-import type { ViewToken } from "react-native";
 import React from "react";
-import { useGetMenu, useGetCategoryData } from "./store/menu";
-import {
-	MenuItem,
-	Category as MenuCategory,
-	OrderItem,
-} from "./config/interfaces";
-import useCart from "./store/slices/cart";
+import { OrderItem } from "./config/interfaces";
+import useCartStore from "./store/cart";
 
 export default function Cart() {
 	const router = useRouter();
-	const cartItems = useCart((state) => state.workingOrder.items);
-	const updateItemInCart = useCart((state) => state.updateItemInCart);
-	const removeItemFromCart = useCart((state) => state.removeItemFromCart);
+	
+	const cartItems = useCartStore((state) => state.workingOrder.items);
+	const total = useCartStore((state) => state.total);
+	const removeItem = useCartStore((state) => state.removeItem);
+	const updateItem = useCartStore((state) => state.updateItem);
 
-	const adjustCount = (index: number, adjust: number) => {
+	function adjustCount(index: number, adjust: number) {
 		const item = cartItems[index];
 		const newQuantity = item.quantity + adjust;
 
 		if (newQuantity <= 0) {
-			removeItemFromCart(item);
+			removeItem(index);
 		} else {
-			updateItemInCart({ ...item, quantity: newQuantity }, index);
+			updateItem({ ...item, quantity: newQuantity }, index);
 		}
 	};
 
-	const formatSelections = (item: OrderItem): string => {
+	function formatSelections(item: OrderItem): string {
 		if (!item.selections || item.selections.length === 0)
 			return "No customizations";
 
@@ -52,23 +43,6 @@ export default function Cart() {
 				return selections;
 			})
 			.join(" • ");
-	};
-
-	const calculateItemTotal = (item: OrderItem): number => {
-		let total = item.price || 0;
-		item.selections?.forEach((ruleSelection) => {
-			ruleSelection.selections.forEach((s) => {
-				total += s.upcharge * s.quantity;
-			});
-		});
-		return total * item.quantity;
-	};
-
-	const calculateCartTotal = (): number => {
-		return cartItems.reduce(
-			(sum: number, item: OrderItem) => sum + calculateItemTotal(item),
-			0
-		);
 	};
 
 	return (
@@ -131,7 +105,7 @@ export default function Cart() {
 									{formatSelections(item)}
 								</Text>
 								<Text className=" text-[rgba(75,75,100,0.75)] text-[22px] font-semibold">
-									${(calculateItemTotal(item) / 100).toFixed(2)}
+									${(total / 100).toFixed(2)}
 								</Text>
 							</View>
 
@@ -188,7 +162,9 @@ export default function Cart() {
 						</Text>
 					</View>
 
-					<Text className="text-white text-[25px] font-semibold">${(calculateCartTotal() / 100).toFixed(2)}</Text>
+					<Text className="text-white text-[25px] font-semibold">
+						${(total / 100).toFixed(2)}
+					</Text>
 				</TouchableOpacity>
 			</View>
 		</SafeAreaView>
