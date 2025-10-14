@@ -52,7 +52,7 @@ const initialState = {
 	connectedReader: null,
 	readers: [],
 	isDiscovering: false,
-	connectionStatus: null,
+	connectionStatus: "notConnected" as Reader.ConnectionStatus,
 	state: null,
 	error: null,
 	update: null,

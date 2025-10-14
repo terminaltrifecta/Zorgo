@@ -11,9 +11,10 @@ export default function Payment() {
   const router = useRouter();
   const [paymentIntent, setPaymentIntent] = useState<string>("No payment intent yet!");
 
+  const getOrderPaymentIntent = useStripeStore((state) => state.getOrderPaymentIntent);
   const stripeStatus = useStripeStore((state) => state.state);
   const connectedReader = useStripeStore((state) => state.connectedReader);
-  const getOrderPaymentIntent = useStripeStore((state) => state.getOrderPaymentIntent);
+  const error = useStripeStore((state) => state.error);
   const order = useCartStore((state) => state.workingOrder);
   const total = useCartStore((state) => state.total);
   
@@ -23,6 +24,7 @@ export default function Payment() {
       console.log("paymentIntent", paymentIntent);
       console.log("stripeStatus", stripeStatus);
       console.log("connectedReader", connectedReader);
+      console.log("error", error);
 
       setPaymentIntent(paymentIntent);
     });
