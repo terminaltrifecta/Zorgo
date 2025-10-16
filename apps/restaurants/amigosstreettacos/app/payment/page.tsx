@@ -61,19 +61,6 @@ export default function PaymentPage() {
 				// 1. Retrieve connected account for this location
 				const stripeAccountId = await getStripeAccountIdForLocation(locationId);
 
-				/* --- DEBUG LOGS -------------------------------------------------- */
-				console.log(
-					"[DEBUG] NEXT_PUBLIC_STRIPE_PUBLIC_KEY:",
-					process.env.NEXT_PUBLIC_STRIPE_PUBLIC_KEY
-				);
-				console.log(
-					"[DEBUG] Connected account for location",
-					locationId,
-					":",
-					stripeAccountId
-				);
-				/* ----------------------------------------------------------------- */
-
 				if (!isMounted) return;
 
 				// 2. Load Stripe for that connected account
@@ -102,8 +89,6 @@ export default function PaymentPage() {
 					requested_time: timeState,
 				};
 
-				console.log("Order:", order);
-
 				// 3. Create the payment intent on the backend
 				const response = await fetch(
 					`${API_SERVICES_BASE_URL}/create-payment-intent`,
@@ -122,13 +107,6 @@ export default function PaymentPage() {
 				}
 
 				const data = await response.json();
-
-				/* --- DEBUG LOGS -------------------------------------------------- */
-				console.log(
-					"[DEBUG] PaymentIntent client_secret (first 20):",
-					(data?.clientSecret || "").slice(0, 20)
-				);
-				/* ----------------------------------------------------------------- */
 
 				if (isMounted) {
 					setClientSecret(data.clientSecret);

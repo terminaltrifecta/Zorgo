@@ -61,8 +61,6 @@ export default function AccordionMenuOrder() {
   };
 
   function openModifications(item: MenuItemData) {
-    console.log("Opening modifications for item:", item);
-    console.log("Item rules:", item.rules);
     
     setSelectedItem(item);
     setPrice(item.price); // Keep in cents for consistency
@@ -71,7 +69,6 @@ export default function AccordionMenuOrder() {
     
     // Initialize rule selections for this item
     const initialRuleSelections: RuleSelection[] = (item.rules || []).map(rule => {
-      console.log("Processing rule:", rule);
       return {
         ruleId: rule.rule_id,
         groupName: rule.group_name,
@@ -81,7 +78,6 @@ export default function AccordionMenuOrder() {
       };
     });
     
-    console.log("Initial rule selections:", initialRuleSelections);
     setRuleSelections(initialRuleSelections);
     setOpen(true);
   }
@@ -327,19 +323,8 @@ export default function AccordionMenuOrder() {
                       const rule = selectedItem?.rules?.find(
                         (r) => r.rule_id === ruleSelection.ruleId
                       );
-                      console.log(
-                        "Rendering components for rule:",
-                        ruleSelection.ruleId,
-                        "Found rule:",
-                        rule
-                      );
-                      console.log("Rule components:", rule?.components);
                       
                       if (!rule) {
-                        console.log(
-                          "No rule found for ruleId:",
-                          ruleSelection.ruleId
-                        );
                         return (
                           <div className="text-xs text-gray-500">
                             No components available for this rule
@@ -348,7 +333,6 @@ export default function AccordionMenuOrder() {
                       }
                       
                       if (!rule.components || rule.components.length === 0) {
-                        console.log("Rule has no components:", rule);
                         return <div className="text-xs text-gray-500">No components available for this rule</div>;
                       }
                       

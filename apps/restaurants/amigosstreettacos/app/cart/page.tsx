@@ -61,8 +61,6 @@ export default function Cart() {
 			(loc) => loc.location_id === locationState.selectedLocation
 		);
 
-		console.log(location)
-		console.log(isClosed(new Date(), location!, location?.force_close))
 		setClosed(isClosed(new Date(), location!, location?.force_close));
 		// setClosed(false);
 	}, [hours, locationState]);
