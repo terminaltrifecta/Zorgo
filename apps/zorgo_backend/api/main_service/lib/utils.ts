@@ -607,7 +607,7 @@ export async function createPaymentIntent(
 		}
 
 		const paymentIntentParams: Stripe.PaymentIntentCreateParams = {
-			amount: amount * 1.06, // add 6% tax
+			amount: Math.floor(amount * 1.06), // add 6% tax
 			currency: "usd",
 			payment_method_types: paymentMethodTypes,
 			capture_method: captureMethod,
