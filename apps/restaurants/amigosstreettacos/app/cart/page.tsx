@@ -63,8 +63,8 @@ export default function Cart() {
 
 		console.log(location)
 		console.log(isClosed(new Date(), location!, location?.force_close))
-		// setClosed(isClosed(new Date(), location!, location?.force_close));
-		setClosed(false);
+		setClosed(isClosed(new Date(), location!, location?.force_close));
+		// setClosed(false);
 	}, [hours, locationState]);
 
 	const subtotal = useMemo(() => {

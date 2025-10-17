@@ -4,20 +4,18 @@ import { Image } from "./components/Image";
 import { Text, View, TextInput, TouchableOpacity, StyleSheet, ScrollView } from "react-native";
 import { useState, useEffect } from "react";
 import React from "react";
-import { MenuItem, Rule, Selection, RuleSelection, OrderItem } from "./config/interfaces";
-import useCart from "./store/slices/cart";
-import { useGetMenu } from "./store/menu";
+import { Rule, Selection, CartStore, useGetMenu } from "@zorgo/shared";
 
 export default function ItemCustomization() {
     const router = useRouter();
-    const { item_id } = useLocalSearchParams<{ item_id: string }>(); 
+    const { item_id } = useLocalSearchParams<{ item_id: string }>();
     const menu = useGetMenu();
-    const addItemToCart = useCart(state => state.addItemToCart);
+    const addItem = CartStore((state) => state.addItem);
 
     // Find the menu item from the store
     const menuItem = menu.find(item => item.item_id === parseInt(item_id || "0"));
 
-    console.log("menuItem",menuItem);
+    console.log("menuItem", menuItem);
 
     // If item not found, redirect back
     useEffect(() => {
@@ -82,7 +80,7 @@ export default function ItemCustomization() {
 
     const handleAddToCart = () => {
         if (!isValid()) return;
-        addItemToCart({
+        addItem({
             item_id: menuItem.item_id,
             name: menuItem.name,
             quantity,
@@ -186,11 +184,11 @@ export default function ItemCustomization() {
                     <Text className="text-[25px] font-semibold text-fontColor mr-[20px]">Quantity:</Text>
                     <View className="flex-row bg-[rgb(240,240,240)] p-[10px] items-center rounded-[20px]">
                         <TouchableOpacity onPress={() => setQuantity(Math.max(1, quantity - 1))}>
-                            <Image source={require("./assets/images/minus.png")} className="w-[25px] h-[25px]"/>
+                            <Image source={require("./assets/images/minus.png")} className="w-[25px] h-[25px]" />
                         </TouchableOpacity>
                         <Text className="text-[25px] ml-[20px] mr-[20px] font-semibold text-fontColor">{quantity}</Text>
                         <TouchableOpacity onPress={() => setQuantity(quantity + 1)}>
-                            <Image source={require("./assets/images/plus.png")} className="w-[25px] h-[25px]"/>
+                            <Image source={require("./assets/images/plus.png")} className="w-[25px] h-[25px]" />
                         </TouchableOpacity>
                     </View>
                 </View>

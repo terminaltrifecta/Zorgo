@@ -96,9 +96,9 @@ export async function storeOrderInRedis(order: Order): Promise<string> {
 			throw new Error(`Order cannot be serialized to JSON: ${jsonError}`);
 		}
 
-		// Store with 1 hour expiry (3600 seconds)
+		// Store with 24 hour expiry (86400 seconds)
 		// Upstash Redis handles serialization automatically, so don't JSON.stringify
-		await redis.setex(redisKey, 3600, orderData);
+		await redis.setex(redisKey, 86400, orderData);
 
 		console.log(`[ORDER] Stored order in Redis with key: ${redisKey}`);
 		return key;
@@ -332,7 +332,7 @@ async function processOrderItem(
 
 // === EMAIL OPERATIONS ===
 
-export async function sendOrderConfirmation(order: Order): Promise<void> {
+export async function sendOrderConfirmation(order: Order, orderId: number): Promise<void> {
 	try {
 		// 1. Get order details
 		if (!order.customer || !order.customer.email) {
@@ -378,7 +378,7 @@ export async function sendOrderConfirmation(order: Order): Promise<void> {
 			subtotal,
 			tax,
 			total,
-			orderNumber: Date.now().toString(), // Generate order number from timestamp
+			orderNumber: orderId.toString()
 		};
 
 		// Fetch item display names using base item context (single round trip group)

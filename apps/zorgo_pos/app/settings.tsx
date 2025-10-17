@@ -5,21 +5,34 @@ import { useState, useEffect } from "react";
 import Navbar from "./components/Navbar";
 import UserBlock from "./components/UserBlock";
 import PrinterSummary from "./components/PrinterSummary";
-import { useSignIn, useSignOut, useGetUser, useGetLocations, useFetchLocations, useSelectedLocation, useSetSelectedLocation } from "./store/slices/session";
-import PrintStore, { useGetError, useGetPrinters, useGetSelectedPrinters, useGetStatus, initializeManager, discoverPrinters, printReceipt, setOrderInQuestion, useGetOrderInQuestion, useGetPrinterWidth, useSetPrinterWidth, useGetPrinterDPI, useGetPaperWidthMM, useSetPrinterDPI, useSetPaperWidthMM, useSetScaleFactor, useGetScaleFactor } from "./store/slices/printer";
+import {
+  useSignIn,
+  useSignOut,
+  useGetUser,
+  useGetLocations,
+  useFetchLocations,
+  useSelectedLocation,
+  useSetSelectedLocation,
+  PrinterStore,
+  useGetError,
+  useGetPrinters,
+  useGetSelectedPrinters,
+  useGetStatus,
+  useGetPrinterWidth,
+  useSetPrinterWidth,
+  useGetPrinterDPI,
+  useGetPaperWidthMM,
+  useSetPrinterDPI,
+  useSetPaperWidthMM,
+  useSetScaleFactor,
+  useGetScaleFactor
+} from "@zorgo/shared";
 import LocationSelect from "./components/LocationSelect";
-import { useGetOrders } from "./store/slices/orders";
 import SettingsTextInput from "./components/SettingsTextInput";
 
 const ZORGO_PURPLE = "rgb(153,67,233)";
 
-// dummy data
-const users = ["Michael Jordan", "Barry Allen", "John Smith"];
-const printers = [
-  { name: "Printer 1", connected: true },
-  { name: "Printer 2", connected: true },
-  { name: "Printer 3", connected: false }
-]
+
 
 export default function Index() {
   const user = useGetUser();
@@ -38,11 +51,6 @@ export default function Index() {
   const paperWidthMM = useGetPaperWidthMM();
   const scaleFactor = useGetScaleFactor();
 
-  const notSignedIn = [];
-  for (let i = 0; i < users.length; i++) {
-    if (i == current) continue;
-    notSignedIn.push(users[i]);
-  }
 
   return (
     <ScrollView style={styles.body}>
@@ -88,7 +96,7 @@ export default function Index() {
                 <TouchableOpacity
                   key={index}
                   onPress={() => {
-                    PrintStore.setState({ selectedPrinters: [item] });
+                    PrinterStore.setState({ selectedPrinters: [item] });
                     console.log("Selected printer:", item.information?.model);
                   }}
                   style={{
@@ -113,21 +121,21 @@ export default function Index() {
           <View style={{ height: 40 }}></View>
           <View style={styles.header}>
             <View style={styles.bar}></View>
-            <Text style={styles.headerText}>Printer Debug</Text>
+            <Text style={styles.headerText}>Printer Debug - Touching may break receipts</Text>
           </View>
           {/* debug functions we should get rid of once we perfect printing algorithm */}
           <LocationSelect name={"Status: " + status} selected={false} onPress={() => { }} />
           <LocationSelect name={"Error: " + error} selected={false} onPress={() => { }} />
-          <SettingsTextInput name={"Printer Width input"} keyboardType="numeric" detail={printerWidth.toString()} onValueChange={(newValue) => {
+          <SettingsTextInput name={"Printer Width input (Default 160)"} keyboardType="numeric" detail={printerWidth.toString()} onValueChange={(newValue) => {
             useSetPrinterWidth(Number(newValue));
           }} />
-          <SettingsTextInput name={"Printer DPI input"} keyboardType="numeric" detail={printerDPI.toString()} onValueChange={(newValue) => {
+          <SettingsTextInput name={"Printer DPI input (Default 300)"} keyboardType="numeric" detail={printerDPI.toString()} onValueChange={(newValue) => {
             useSetPrinterDPI(Number(newValue));
           }} />
-          <SettingsTextInput name={"Paper Width MM input"} keyboardType="numeric" detail={paperWidthMM.toString()} onValueChange={(newValue) => {
+          <SettingsTextInput name={"Paper Width MM input (Default 20)"} keyboardType="numeric" detail={paperWidthMM.toString()} onValueChange={(newValue) => {
             useSetPaperWidthMM(Number(newValue));
           }} />
-          <SettingsTextInput name={"Scale Factor input"} keyboardType="numeric" detail={scaleFactor.toString()} onValueChange={(newValue) => {
+          <SettingsTextInput name={"Scale Factor input (Default 0.8)"} keyboardType="numeric" detail={scaleFactor.toString()} onValueChange={(newValue) => {
             useSetScaleFactor(Number(newValue));
           }} />
           {
@@ -136,7 +144,7 @@ export default function Index() {
                 name={`Clear Selection (${selectedPrinters[0]?.information?.model})`}
                 selected={false}
                 onPress={() => {
-                  PrintStore.setState({ selectedPrinters: [] });
+                  PrinterStore.setState({ selectedPrinters: [] });
                   console.log("Cleared printer selection");
                 }}
               />

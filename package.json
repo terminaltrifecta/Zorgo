@@ -16,7 +16,10 @@
 		"db:stop": "cd supabase && supabase stop",
 		"db:reset": "cd supabase && supabase db reset",
 		"android": "expo run:android",
-		"ios": "expo run:ios"
+		"ios": "expo run:ios",
+		"shared:build": "pnpm --filter @zorgo/shared build",
+		"shared:dev": "pnpm --filter @zorgo/shared dev",
+		"shared:clean": "pnpm --filter @zorgo/shared clean"
 	},
 	"devDependencies": {
 		"@babel/core": "7.27.1",
@@ -70,7 +73,6 @@
 			"react-native-reanimated": "4.1.2",
 			"react-native-screens": "4.16.0",
 			"@expo/vector-icons": "15.0.2",
-			"expo-font": "14.0.8",
 			"ansi-regex": "^5.0.1",
 			"strip-ansi": "^6.0.1"
 		},

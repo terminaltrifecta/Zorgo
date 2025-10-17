@@ -6,9 +6,8 @@ import SidePanel from "./components/SidePanel";
 import CategoryRow from "./components/CategoryRow";
 import CheckoutSummary from "./components/CheckoutSummary";
 import Navbar from "./components/Navbar";
-import { useGetCategoryData, useGetMenu } from "@/app/store/slices/menu";
-
-const ZORGO_PURPLE = "rgb(153,67,233)";
+import { useGetCategoryData, useGetMenu } from "@zorgo/shared";
+import { ZORGO_PURPLE } from "@zorgo/shared";
 
 export default function Index() {
 

@@ -1,16 +1,16 @@
 {
 	"expo": {
-		"name": "zorgo_pos",
-		"slug": "zorgo_pos",
+		"name": "zorgo_kiosk",
+		"slug": "zorgo_kiosk",
 		"version": "1.0.0",
 		"orientation": "portrait",
 		"icon": "./app/assets/images/icon.png",
-		"scheme": "zorgopos",
+		"scheme": "zorgokiosk",
 		"userInterfaceStyle": "automatic",
 		"newArchEnabled": true,
 		"ios": {
 			"supportsTablet": true,
-			"bundleIdentifier": "com.kcjayd69.zorgo-pos"
+			"bundleIdentifier": "com.kcjayd69.zorgo-kiosk"
 		},
 		"android": {
 			"adaptiveIcon": {
@@ -18,11 +18,7 @@
 				"backgroundColor": "#ffffff"
 			},
 			"edgeToEdgeEnabled": true,
-			"package": "com.kcjayd69.zorgo_pos",
-			"statusBar": {
-				"hidden": true,
-				"translucent": true
-			}
+			"package": "com.kcjayd69.zorgo_kiosk"
 		},
 		"web": {
 			"bundler": "metro",
