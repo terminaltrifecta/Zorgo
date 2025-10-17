@@ -1,12 +1,11 @@
 import { Link, useRouter } from "expo-router";
 import { Image } from "./components/Image";
-import { Text, View, Pressable, TouchableOpacity, TouchableHighlight, StyleSheet } from "react-native";
+import { Text, View, TouchableOpacity, StyleSheet } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import NumpadKey from "./components/NumpadKey";
 import NumberInputBox from "./components/NumberInputBox";
 import { useState } from "react";
-import { Customer } from "./config/interfaces";
-import useCartStore from "../app/store/cart";
+import { CartStore } from "@zorgo/shared";
 
 
 
@@ -16,20 +15,17 @@ export default function Index() {
     const [numberInput, setNumberInput] = useState([-1, -1, -1, -1, -1, -1, -1, -1, -1, -1]);
 
     // upadte inputs on user pressing the numpad
-
-    const saveNumber = async () => {
-
-        const customer = await useCartStore.getState().doesCustomerExist();
-
-
+    async function handleSubmit() {
+        const phone = numberInput.join("");
+        const customer = await CartStore.getState().getCustomer(phone);
         if (customer) {
-            router.push("/menu")
+            CartStore.getState().setCustomer(customer);
+            router.push("/menu");
         }
         else {
-            useCartStore.getState().setCustomerPhoneNumber(parseInt(numberInput.join("")));
+            CartStore.getState().setCustomer({ first_name: "", last_name: "", phone: phone });
             router.push("/name");
         }
-
     }
 
     const keyPress = (key: number) => {
@@ -113,7 +109,7 @@ export default function Index() {
                     <View className="flex-row">
                         <TouchableOpacity className="rounded-[30px] overflow-hidden bg-white m-[10px]" style={styles.shadow} onPress={() => keyPress(-1)}><NumpadKey number={-1} /></TouchableOpacity>
                         <TouchableOpacity className="rounded-[30px] overflow-hidden bg-white m-[10px]" style={styles.shadow} onPress={() => keyPress(0)}><NumpadKey number={0} /></TouchableOpacity>
-                        <TouchableOpacity onPress={numberInput[9] != -1 ? () => saveNumber() : () => { return }} className="rounded-[30px] overflow-hidden bg-white m-[10px]" style={styles.shadow}><NumpadKey number={numberInput[9] != -1 ? 11 : 10} /></TouchableOpacity>
+                        <TouchableOpacity onPress={handleSubmit} className="rounded-[30px] overflow-hidden bg-white m-[10px]" style={styles.shadow}><NumpadKey number={numberInput[9] != -1 ? 11 : 10} /></TouchableOpacity>
                     </View>
                 </View>
 

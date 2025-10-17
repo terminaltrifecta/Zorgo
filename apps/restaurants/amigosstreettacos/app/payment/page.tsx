@@ -21,7 +21,7 @@ type StripePromise = ReturnType<typeof loadStripe> | null;
 const API_SERVICES_BASE_URL =
 	process.env.NODE_ENV === "development"
 		? // "https://railway.zorgotech.com"
-		"http://localhost:4000"
+		"http://localhost:4000" // im gonna shit in my hand and feed it to you if you dont change your backend to start on localhost:3000
 		: "https://api.zorgotech.com";
 
 export default function PaymentPage() {

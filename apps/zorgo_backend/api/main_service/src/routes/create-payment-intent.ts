@@ -82,7 +82,8 @@ router.post("/", async (req: any, res: any) => {
       res.json({
         clientSecret: paymentIntent.client_secret,
         amount: paymentIntent.amount,
-        status: paymentIntent.status,
+        status: paymentIntent.status,   
+        paymentIntent: paymentIntent
       });
     } catch (err: any) {
       console.error("Payment intent creation error:", err.message);

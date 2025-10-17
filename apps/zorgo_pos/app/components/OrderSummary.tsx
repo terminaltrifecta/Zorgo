@@ -1,22 +1,25 @@
 import { View, Text, StyleSheet, TouchableOpacity, FlatList, Image } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { useState } from "react";
-import { Order } from "../config/interfaces";
-import useMenuStore from "../store/slices/menu";
-import usePrintStore from "../store/slices/printer";
-import ViewShot from "react-native-view-shot";
-import { setOrderInQuestion, printReceipt } from "../store/slices/printer";
+import { Order } from "@zorgo/shared";
+import { setOrderInQuestion, printReceipt } from "@zorgo/shared";
 import { Ionicons } from "@expo/vector-icons";
+import { useCompleteOrder } from "@zorgo/shared";
 
 
 
 const ZORGO_PURPLE = "rgb(153,67,233)";
+const FADED_ZORGO_PURPLE = "rgb(175, 126, 221)";
+interface OrderSummaryProps {
+    order: Order;
+    activeOrder: boolean;
+}
 
-const OrderSummary = (props: Order) => {
+const OrderSummary = (props: OrderSummaryProps) => {
 
     let subTotal = 0;
-    for (let i = 0; i < props.items.length; i++) {
-        const item = props.items[i];
+    for (let i = 0; i < props.order.items.length; i++) {
+        const item = props.order.items[i];
         const basePrice = Number(item.price) || 0;
         const componentsTotal = (item.components || []).reduce((sum, component) =>
             sum + (component.upcharge || 0), 0
@@ -34,28 +37,28 @@ const OrderSummary = (props: Order) => {
         <View style={styles.container}>
 
 
-            <View style={styles.orderHeader}>
+            <View style={props.activeOrder ? styles.activeOrderHeader : styles.inactiveOrderHeader}>
 
 
                 {/* left side of header */}
                 <View style={styles.headerLeft}>
-                    <Text style={styles.name}>{props.customer.first_name + " " + props.customer.last_name}</Text>
+                    <Text style={styles.name}>{props.order.customer.first_name + " " + props.order.customer.last_name}</Text>
                     <Text style={styles.dueWarning}>Due at {
-                        new Date(props.time_placed!).toLocaleDateString('en-US', {
+                        new Date(props.order.time_placed!).toLocaleDateString('en-US', {
                             timeZone: 'America/New_York',
                             hour: "2-digit",
                             minute: "2-digit",
                         })
                     }</Text>
-                    <Text style={styles.dueWarning}>{props.customer.phone.replace(/(\d{3})(\d{3})(\d{4})/, "($1) $2-$3")}</Text>
-                    <Text style={styles.dueWarning}>Order Number #{props.order_id}</Text>
+                    <Text style={styles.dueWarning}>{props.order.customer.phone.replace(/(\d{3})(\d{3})(\d{4})/, "($1) $2-$3")}</Text>
+                    <Text style={styles.dueWarning}>Order Number #{props.order.order_id}</Text>
                 </View>
 
                 {/* right side of header */}
                 <View style={{ alignItems: "center", display: "flex", flexDirection: "row", gap: 10 }}>
 
                     <TouchableOpacity style={styles.printButton} onPress={() => {
-                        setOrderInQuestion(props);
+                        setOrderInQuestion(props.order);
                         setTimeout(() => {
                             printReceipt();
                         }, 2000);
@@ -70,7 +73,7 @@ const OrderSummary = (props: Order) => {
 
 
             <View style={styles.content}>
-                {props.items.map((item, index) => (
+                {props.order.items.map((item, index) => (
 
 
                     <View style={{ marginBottom: 20, flexDirection: "row" }} key={index}>
@@ -101,19 +104,9 @@ const OrderSummary = (props: Order) => {
                                 </View>
                             )}
 
-                            {/* Display notes if any */}
-                            {item.notes && (
-                                <View style={{ marginLeft: 10, flex: 1 }}>
-                                    <Text style={styles.itemSpec}>{item.notes}</Text>
-                                </View>
-                            )}
-
                         </View>
 
-
                     </View>
-
-
 
                 ))}
 
@@ -121,7 +114,13 @@ const OrderSummary = (props: Order) => {
             </View>
             <Text style={styles.orderTotal}>{"$" + ((Number(total)) / 100).toFixed(2)}</Text>
 
-
+            {props.order.order_status === 1 && (
+                <TouchableOpacity style={styles.orderCompleteButton} onPress={() => {
+                    useCompleteOrder(props.order.order_id);
+                }}>
+                    <Text style={styles.orderCompleteButtonText}>Complete Order</Text>
+                </TouchableOpacity>
+            )}
         </View>
     )
 }
@@ -145,7 +144,7 @@ const styles = StyleSheet.create({
         flex: 1,
     },
 
-    orderHeader: {
+    activeOrderHeader: {
         flexDirection: "row",
         justifyContent: "space-between",
         alignItems: "center",
@@ -153,7 +152,14 @@ const styles = StyleSheet.create({
         padding: 20,
         borderRadius: 0,
     },
-
+    inactiveOrderHeader: {
+        flexDirection: "row",
+        justifyContent: "space-between",
+        alignItems: "center",
+        backgroundColor: FADED_ZORGO_PURPLE,
+        padding: 20,
+        borderRadius: 0,
+    },
     printButton: {
         backgroundColor: "rgba(255,255,255,0.2)",
         paddingHorizontal: 12,
@@ -161,6 +167,8 @@ const styles = StyleSheet.create({
         borderRadius: 10,
         marginRight: 15,
         color: "white",
+        elevation: 20,
+
     },
 
     headerLeft: {
@@ -230,6 +238,22 @@ const styles = StyleSheet.create({
         margin: 20,
         fontWeight: 700,
         color: "rgb(50,50,50)",
+    },
+    orderCompleteButton: {
+        backgroundColor: ZORGO_PURPLE,
+        padding: 10,
+        borderRadius: 10,
+        margin: 20,
+        color: "white",
+        fontSize: 16,
+        fontWeight: 600,
+        elevation: 20,
+    },
+    orderCompleteButtonText: {
+        color: "white",
+        fontSize: 16,
+        fontWeight: 600,
+        textAlign: "center",
     }
 
 
