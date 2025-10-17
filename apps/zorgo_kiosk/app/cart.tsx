@@ -9,16 +9,15 @@ import {
 	FlatList,
 } from "react-native";
 import React from "react";
-import { OrderItem } from "./config/interfaces";
-import useCartStore from "./store/cart";
+import { CartStore, OrderItem } from "@zorgo/shared";
 
 export default function Cart() {
 	const router = useRouter();
-	
-	const cartItems = useCartStore((state) => state.workingOrder.items);
-	const total = useCartStore((state) => state.total);
-	const removeItem = useCartStore((state) => state.removeItem);
-	const updateItem = useCartStore((state) => state.updateItem);
+
+	const cartItems = CartStore((state) => state.workingOrder.items);
+	const total = CartStore((state) => state.total);
+	const removeItem = CartStore((state) => state.removeItem);
+	const updateItem = CartStore((state) => state.updateItem);
 
 	function adjustCount(index: number, adjust: number) {
 		const item = cartItems[index];

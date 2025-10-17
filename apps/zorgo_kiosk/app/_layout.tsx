@@ -1,13 +1,14 @@
 import "../global.css";
 import { Stack } from "expo-router";
-import React from "react";
-import { StripeContext } from "./lib/stripeContext";
+import React, { useEffect } from "react";
+import { StripeContext, MenuStore } from "@zorgo/shared";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
-import MenuStore from "./store/menu";
 
 export default function RootLayout() {
-	MenuStore.getState().start();
+	useEffect(() => {
+		MenuStore.getState().start();
+	}, []);
 
 	return (
 		<SafeAreaProvider>

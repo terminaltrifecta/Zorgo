@@ -1,19 +1,15 @@
-import { Link, router, useRouter } from "expo-router";
+import { useRouter } from "expo-router";
 import { Image } from "./components/Image";
 import {
 	Text,
 	View,
 	TextInput,
 	TouchableOpacity,
-	TouchableHighlight,
 	StyleSheet,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import NumpadKey from "./components/NumpadKey";
-import NumberInputBox from "./components/NumberInputBox";
 import { useState } from "react";
-import useCartStore from "../app/store/cart";
-import { Customer } from "./config/interfaces";
+import { CartStore } from "@zorgo/shared";
 
 export default function Name() {
 	const [firstName, setFirstName] = useState("");
@@ -21,14 +17,14 @@ export default function Name() {
 	const router = useRouter();
 
 	async function saveName() {
-		useCartStore
+		CartStore
 			.getState()
 			.setCustomer({
-				...useCartStore.getState().workingOrder.customer,
+				...CartStore.getState().workingOrder.customer,
 				first_name: firstName,
 				last_name: lastName,
 			});
-		useCartStore.getState().createCustomer();
+		CartStore.getState().createCustomer();
 		router.push("/menu");
 	}
 

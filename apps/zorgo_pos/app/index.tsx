@@ -12,11 +12,11 @@ import OrderSummary from "./components/OrderSummary";
 import * as ScreenOrientation from "expo-screen-orientation";
 import { Link } from "expo-router";
 import { Platform } from "react-native";
-import { useGetForceClose, useGetSelectedLocation, useSetForceClose } from "./store/slices/session";
+import { useGetForceClose, useGetSelectedLocation, useSetForceClose } from "@zorgo/shared";
 
 
 import TwoOptionDropdown from "./components/TwoOptionDropdown";
-import { useGetOrders } from "./store/slices/orders";
+import { useGetOrders } from "@zorgo/shared";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 if (Platform.OS !== "web") {
@@ -40,12 +40,10 @@ export default function Index() {
   const [viewActiveOrdersDropdown, setViewActiveOrdersDropdown] = useState(false);
   const activeOrderOptions = ["Active Orders", "Past Orders"]
 
-  // Sync Zustand store → local state (inverted: forceClose=true means restaurant closed)
   useEffect(() => {
     setIsRestaurantOpen(!forceClose);
   }, [forceClose]);
 
-  // Sync local state → Zustand store (inverted: isRestaurantOpen=true means forceClose=false)
   useEffect(() => {
     setForceClose(!isRestaurantOpen);
   }, [isRestaurantOpen, setForceClose]);

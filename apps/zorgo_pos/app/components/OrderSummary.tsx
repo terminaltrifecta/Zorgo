@@ -1,13 +1,10 @@
 import { View, Text, StyleSheet, TouchableOpacity, FlatList, Image } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { useState } from "react";
-import { Order } from "../config/interfaces";
-import useMenuStore from "../store/slices/menu";
-import usePrintStore from "../store/slices/printer";
-import ViewShot from "react-native-view-shot";
-import { setOrderInQuestion, printReceipt } from "../store/slices/printer";
+import { Order } from "@zorgo/shared";
+import { setOrderInQuestion, printReceipt } from "@zorgo/shared";
 import { Ionicons } from "@expo/vector-icons";
-import { useCompleteOrder } from "../store/slices/orders";
+import { useCompleteOrder } from "@zorgo/shared";
 
 
 
@@ -107,12 +104,6 @@ const OrderSummary = (props: OrderSummaryProps) => {
                                 </View>
                             )}
 
-                            {/* Display notes if any */}
-                            {item.notes && (
-                                <View style={{ marginLeft: 10, flex: 1 }}>
-                                    <Text style={styles.itemSpec}>{item.notes}</Text>
-                                </View>
-                            )}
                         </View>
 
                     </View>
