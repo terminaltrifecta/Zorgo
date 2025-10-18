@@ -12,16 +12,15 @@ import { Order } from "@zorgo/shared";
 import { setOrderInQuestion, printReceipt } from "@zorgo/shared";
 import { Ionicons } from "@expo/vector-icons";
 import { useCompleteOrder } from "@zorgo/shared";
+import useOrderStore from "@zorgo/shared/store/OrderStore";
 
 const ZORGO_PURPLE = "rgb(153,67,233)";
 const FADED_ZORGO_PURPLE = "rgb(175, 126, 221)";
-interface OrderSummaryProps {
-	order: Order;
-	activeOrder: boolean;
-}
 
-const OrderSummary = (props: OrderSummaryProps) => {
-	let subTotal = props.order.items.reduce((sum, item) => {
+const selectedDate = useOrderStore.getState().selectedDate;
+
+const OrderSummary = ({ order }: { order: Order }) => {
+	let subTotal = order.items.reduce((sum, item) => {
 		const basePrice = Number(item.price) || 0;
 		const componentsTotal =
 			item.components?.reduce(
@@ -38,34 +37,34 @@ const OrderSummary = (props: OrderSummaryProps) => {
 		<View style={styles.container}>
 			<View
 				style={
-					props.activeOrder
-						? styles.activeOrderHeader
-						: styles.inactiveOrderHeader
+					selectedDate
+						? styles.inactiveOrderHeader
+						: styles.activeOrderHeader
 				}
 			>
 				{/* left side of header */}
 				<View style={styles.headerLeft}>
 					<Text style={styles.name}>
-						{props.order.customer.first_name +
+						{order.customer.first_name +
 							" " +
-							props.order.customer.last_name}
+							order.customer.last_name}
 					</Text>
 					<Text style={styles.dueWarning}>
 						Due at{" "}
-						{new Date(props.order.time_placed!).toLocaleDateString("en-US", {
+						{new Date(order.time_placed!).toLocaleDateString("en-US", {
 							timeZone: "America/New_York",
 							hour: "2-digit",
 							minute: "2-digit",
 						})}
 					</Text>
 					<Text style={styles.dueWarning}>
-						{props.order.customer.phone.replace(
+						{order.customer.phone.replace(
 							/(\d{3})(\d{3})(\d{4})/,
 							"($1) $2-$3"
 						)}
 					</Text>
 					<Text style={styles.dueWarning}>
-						Order Number #{props.order.order_id}
+						Order Number #{order.order_id}
 					</Text>
 				</View>
 
@@ -81,7 +80,7 @@ const OrderSummary = (props: OrderSummaryProps) => {
 					<TouchableOpacity
 						style={styles.printButton}
 						onPress={() => {
-							setOrderInQuestion(props.order);
+							setOrderInQuestion(order);
 							setTimeout(() => {
 								printReceipt();
 							}, 2000);
@@ -93,13 +92,13 @@ const OrderSummary = (props: OrderSummaryProps) => {
 			</View>
 
 			<View style={styles.content}>
-				{props.order.items.map((item, index) => (
+				{order.items.map((item, index) => (
 					<View style={{ marginBottom: 20, flexDirection: "row" }} key={index}>
 						<Text style={styles.itemCount}>{item.quantity}</Text>
 
 						<View style={{ flex: 1 }}>
 							<Text style={styles.itemName}>{item.name}</Text>
-							<Text style={styles.itemName}>${(item.price! / 100).toFixed(2)}</Text>
+							{/* <Text style={styles.itemName}>${(item.price! / 100).toFixed(2)}</Text> */}
 
 							{/* Display selected components if any */}
 							{item.components && item.components.length > 0 && (
@@ -134,11 +133,11 @@ const OrderSummary = (props: OrderSummaryProps) => {
 				{"$" + (Number(total) / 100).toFixed(2)}
 			</Text>
 
-			{props.order.order_status === 1 && (
+			{order.order_status === 1 && (
 				<TouchableOpacity
 					style={styles.orderCompleteButton}
 					onPress={() => {
-						useCompleteOrder(props.order.order_id);
+						useCompleteOrder(order.order_id);
 					}}
 				>
 					<Text style={styles.orderCompleteButtonText}>Complete Order</Text>

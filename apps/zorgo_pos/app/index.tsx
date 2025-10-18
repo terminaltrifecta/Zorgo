@@ -44,9 +44,9 @@ export default function Index() {
   const [isRestaurantOpen, setIsRestaurantOpen] = useState(!forceClose);
   const onlineValues = ["Accepting Orders", "Force Close"]
 
-  const [viewActiveOrders, setViewActiveOrders] = useState(true);
-  const [viewActiveOrdersDropdown, setViewActiveOrdersDropdown] = useState(false);
-  const activeOrderOptions = ["Active Orders", "Past Orders"]
+  // const [viewActiveOrders, setViewActiveOrders] = useState(true);
+  // const [viewActiveOrdersDropdown, setViewActiveOrdersDropdown] = useState(false);
+  // const activeOrderOptions = ["Active Orders", "Past Orders"]
 
   useEffect(() => {
     setIsRestaurantOpen(!forceClose);
@@ -89,7 +89,7 @@ export default function Index() {
             option2={onlineValues[1]}
           />
 
-          <TouchableOpacity style={styles.dropdown} onPress={() => setViewActiveOrdersDropdown(!viewActiveOrdersDropdown)}>
+          {/* <TouchableOpacity style={styles.dropdown} onPress={() => setViewActiveOrdersDropdown(!viewActiveOrdersDropdown)}>
             <Text style={styles.dropdownText}>
               {viewActiveOrders ? activeOrderOptions[0] : activeOrderOptions[1]}
             </Text>
@@ -105,7 +105,7 @@ export default function Index() {
             setSelectedItem={setViewActiveOrders}
             option1={activeOrderOptions[0]}
             option2={activeOrderOptions[1]}
-          />
+          /> */}
 
           
           <TouchableOpacity style={styles.dropdown} onPress={() => setCalendarOpen(!calendarOpen)}>
@@ -172,19 +172,19 @@ export default function Index() {
           <FlatList
             style={{ flex: 1 }}
             numColumns={2}
-            data={viewActiveOrders ? (
+            data={
               orders
-                .slice()
-                .filter(orders => orders.order_status === 1)
-                .sort((a, b) => b.order_id - a.order_id))
-              : orders
-                .filter(orders => orders.order_status !== 1)
-                .slice()
-                .sort((a, b) => b.order_id - a.order_id)
+              //   .slice()
+              //   .filter(orders => orders.order_status === 1)
+              //   .sort((a, b) => b.order_id - a.order_id))
+              // : orders
+              //   .filter(orders => orders.order_status !== 1)
+              //   .slice()
+              //   .sort((a, b) => b.order_id - a.order_id)
             }
             keyExtractor={(item) => item.order_id.toString()}
             renderItem={({ item }) => {
-              return <OrderSummary order={item} activeOrder={viewActiveOrders} />;
+              return <OrderSummary order={item}/>;
             }}
           />
         </View>
