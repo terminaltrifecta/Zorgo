@@ -1,58 +1,54 @@
 import React from "react";
-import {
-	Modal,
-	TouchableOpacity,
-	View,
-	Image,
-	Pressable,
-	FlatList,
-} from "react-native";
+import { Modal, TouchableOpacity, View, Image, Pressable } from "react-native";
 import { StyleSheet } from "react-native";
 import { Text } from "react-native";
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import useOrderStore from "@zorgo/shared/store/OrderStore";
-import { isSameDay } from "date-fns";
+import {
+	format,
+	isSameDay,
+	isToday,
+	startOfMonth,
+	getDaysInMonth,
+	getDay,
+	setDate,
+	addYears,
+	subYears,
+	getYear,
+} from "date-fns";
 
 interface CalendarModalProps {
 	calendarOpen: boolean;
 	setCalendarOpen: (value: boolean) => void;
-	setDateMonth: (value: number) => void;
-	setDateDay: (value: number) => void;
-	setDateYear: (value: number) => void;
-	startMonth: number;
-	startDay: number;
-	startYear: number;
 }
 
 export default function CalendarModal(props: CalendarModalProps) {
 	const ZORGO_PURPLE = "rgb(153,67,233)";
 	const [pageState, setPageState] = useState(0);
-	const [curMonth, setCurMonth] = useState(props.startMonth);
-	const [curYear, setCurYear] = useState(props.startYear);
-
 	const setSelectedDate = useOrderStore((state) => state.setSelectedDate);
+
+	const today = new Date();
 	const selectedDate = useOrderStore((state) => state.selectedDate);
 
+	// Track which month/year we're viewing in the calendar
+	const [viewingDate, setViewingDate] = useState(
+		selectedDate ? selectedDate : today
+	);
+
 	const setNewDay = (day: number | null) => {
-		
 		if (day === null) {
 			setSelectedDate(null);
-			props.setDateMonth(curMonth);
-			props.setDateDay(props.startDay);
-			props.setDateYear(curYear);
+			setViewingDate(today);
 			props.setCalendarOpen(false);
 			return;
 		}
 
-		props.setDateMonth(curMonth);
-		props.setDateDay(day);
-		props.setDateYear(curYear);
 		props.setCalendarOpen(false);
 
-		const date = new Date(curYear, curMonth - 1, day);
+		const date = setDate(viewingDate, day);
 
 		// if they click today, remove the date check
-		if (isSameDay(date, new Date())) {
+		if (isSameDay(date, today)) {
 			setSelectedDate(null);
 		} else {
 			setSelectedDate(date);
@@ -60,7 +56,7 @@ export default function CalendarModal(props: CalendarModalProps) {
 	};
 
 	function getBackgroundColor(date: Date) {
-		if (isSameDay(date, new Date())) {
+		if (isToday(date)) {
 			return " bg-[rgb(153,67,233)]";
 		} else if (selectedDate && isSameDay(date, selectedDate)) {
 			return " bg-white border-[1px] border-[rgb(153,67,233)]";
@@ -69,42 +65,12 @@ export default function CalendarModal(props: CalendarModalProps) {
 		}
 	}
 
-	const dayOfWeek = [
-		"Sunday",
-		"Monday",
-		"Tuesday",
-		"Wednesday",
-		"Thursday",
-		"Friday",
-		"Saturday",
-	][
-		new Date(
-			`${props.startYear}-${props.startMonth}-${props.startDay} 12:00:00`
-		).getDay()
-	];
-
 	let page = <></>;
-
-	const monthNames = [
-		"",
-		"January",
-		"February",
-		"March",
-		"April",
-		"May",
-		"June",
-		"July",
-		"August",
-		"September",
-		"October",
-		"November",
-		"December",
-	];
 	// choose day
 	if (pageState == 0) {
-		const daysInMonth = new Date(curYear, curMonth, 0).getDate();
-		const daysBeforeMonth =
-			new Date(`${curYear}-${curMonth}-1 12:00:00`).getDay() % 7;
+		const monthStart = startOfMonth(viewingDate);
+		const daysInMonth = getDaysInMonth(viewingDate);
+		const daysBeforeMonth = getDay(monthStart); // 0 = Sunday, 1 = Monday, etc.
 
 		const rows = [];
 
@@ -137,23 +103,21 @@ export default function CalendarModal(props: CalendarModalProps) {
 							className="w-[25px] h-[25px] "
 							source={require("../../assets/images/back-chevron-icon.png")}
 						/>
-						<Text className="text-[15px] text-[rgb(75,75,100)]">
-							{monthNames[curMonth]} {curYear}
-						</Text>
 					</View>
 
-					{curMonth == props.startMonth ? (
-						<Text className="text-[30px] font-bold text-[rgb(75,75,100)] ml-[30px]">
-							{dayOfWeek}
-						</Text>
-					) : (
-						<></>
-					)}
+					<Text className="text-[30px] font-bold text-[rgb(75,75,100)] ml-[30px]">
+						{format(viewingDate, "MMMM yyyy")}
+					</Text>
 				</Pressable>
 
 				{selectedDate && (
-					<Pressable onPress={() => setNewDay(null)} className="absolute right-[30px] top-8  w-[75px] h-[50px] rounded-[15px] bg-[rgb(153,67,233)] ">
-						<Text className="font-bold  text-white text-center align-middle h-full">Reset</Text>
+					<Pressable
+						onPress={() => setNewDay(null)}
+						className="absolute right-[30px] top-8  w-[75px] h-[50px] rounded-[15px] bg-[rgb(153,67,233)] "
+					>
+						<Text className="font-bold  text-white text-center align-middle h-full">
+							Reset
+						</Text>
 					</Pressable>
 				)}
 
@@ -189,46 +153,43 @@ export default function CalendarModal(props: CalendarModalProps) {
 
 				{rows.map((row, rowIndex) => (
 					<View key={rowIndex} className="flex-row ml-auto mr-auto">
-						{row.map((day, dayIndex) => (
-							<TouchableOpacity
-								key={dayIndex}
-								className={
-									"w-[50px] h-[50px] justify-center items-center rounded-[15px]" +
-									getBackgroundColor(new Date(curYear, curMonth - 1, day))
-								}
-								style={
-									day == props.startDay &&
-									curMonth == props.startMonth &&
-									curYear == props.startYear
-										? styles.shadow
-										: {}
-								}
-								onPress={
-									day != -1
-										? () => {
-												setNewDay(day);
+						{row.map((day, dayIndex) => {
+							const cellDate = day !== -1 ? setDate(viewingDate, day) : null;
+							const isTodayCell = cellDate ? isToday(cellDate) : false;
+
+							return (
+								<TouchableOpacity
+									key={dayIndex}
+									className={
+										"w-[50px] h-[50px] justify-center items-center rounded-[15px]" +
+										(cellDate ? getBackgroundColor(cellDate) : "")
+									}
+									style={isTodayCell ? styles.shadow : {}}
+									onPress={
+										day != -1
+											? () => {
+													setNewDay(day);
+												}
+											: () => {}
+									}
+								>
+									{day != -1 ? (
+										<Text
+											className={
+												"text-[20px]" +
+												(isTodayCell
+													? " text-white font-bold"
+													: " text-[rgb(75,75,100)]")
 											}
-										: () => {}
-								}
-							>
-								{day != -1 ? (
-									<Text
-										className={
-											"text-[20px]" +
-											(day == props.startDay &&
-											curMonth == props.startMonth &&
-											curYear == props.startYear
-												? " text-white font-bold"
-												: " text-[rgb(75,75,100)]")
-										}
-									>
-										{day}
-									</Text>
-								) : (
-									<></>
-								)}
-							</TouchableOpacity>
-						))}
+										>
+											{day}
+										</Text>
+									) : (
+										<></>
+									)}
+								</TouchableOpacity>
+							);
+						})}
 					</View>
 				))}
 			</>
@@ -237,15 +198,19 @@ export default function CalendarModal(props: CalendarModalProps) {
 
 	// choose month
 	else if (pageState == 1) {
+		// Create all 12 months (0-11)
+		const allMonths = Array.from({ length: 12 }, (_, i) => i);
 		const monthRows = [];
 		let curRow = [];
-		for (let i = 1; i < monthNames.length; i++) {
-			curRow.push(monthNames[i]);
+		for (let i = 0; i < allMonths.length; i++) {
+			curRow.push(allMonths[i]);
 			if (curRow.length == 3) {
 				monthRows.push(curRow);
 				curRow = [];
 			}
 		}
+
+		const viewingYear = getYear(viewingDate);
 
 		page = (
 			<>
@@ -253,7 +218,7 @@ export default function CalendarModal(props: CalendarModalProps) {
 					<Pressable
 						className="flex-row items-center"
 						onPress={() => {
-							setCurYear(curYear - 1);
+							setViewingDate(subYears(viewingDate, 1));
 						}}
 					>
 						<Image
@@ -261,22 +226,22 @@ export default function CalendarModal(props: CalendarModalProps) {
 							source={require("../../assets/images/back-chevron-icon.png")}
 						/>
 						<Text className="text-[18px] text-[rgb(75,75,100)]">
-							{curYear - 1}
+							{viewingYear - 1}
 						</Text>
 					</Pressable>
 
 					<Text className="text-[30px] font-bold text-[rgb(75,75,100)]">
-						{curYear}
+						{viewingYear}
 					</Text>
 
 					<Pressable
 						className="flex-row items-center"
 						onPress={() => {
-							setCurYear(curYear + 1);
+							setViewingDate(addYears(viewingDate, 1));
 						}}
 					>
 						<Text className="text-[18px] text-[rgb(75,75,100)]">
-							{curYear + 1}
+							{viewingYear + 1}
 						</Text>
 						<Image
 							className="w-[25px] h-[25px] "
@@ -287,40 +252,40 @@ export default function CalendarModal(props: CalendarModalProps) {
 
 				{monthRows.map((row, rowIndex) => (
 					<View key={rowIndex} className="flex-row ml-auto mr-auto">
-						{row.map((month, monthIndex) => (
-							<TouchableOpacity
-								key={monthIndex}
-								className={
-									"w-[110px] pl-[15px] justify-center items-start rounded-[15px] pb-[10px] pt-[10px] mr-[10px] mb-[10px]" +
-									(rowIndex * 3 + monthIndex + 1 == props.startMonth &&
-									curYear == props.startYear
-										? " bg-[rgb(153,67,233)]"
-										: "")
-								}
-								style={
-									rowIndex * 3 + monthIndex + 1 == props.startMonth &&
-									curYear == props.startYear
-										? styles.shadow
-										: {}
-								}
-								onPress={() => {
-									setCurMonth(rowIndex * 3 + monthIndex + 1);
-									setPageState(0);
-								}}
-							>
-								<Text
+						{row.map((monthIndex, colIndex) => {
+							// Create a date for this month in the viewing year
+							const monthDate = new Date(viewingYear, monthIndex, 1);
+							const isCurrentMonth = isSameDay(
+								startOfMonth(monthDate),
+								startOfMonth(today)
+							);
+
+							return (
+								<TouchableOpacity
+									key={colIndex}
 									className={
-										"text-[18px]" +
-										(rowIndex * 3 + monthIndex + 1 == props.startMonth &&
-										curYear == props.startYear
-											? " text-white font-semibold"
-											: " text-[rgb(75,75,100)]")
+										"w-[110px] pl-[15px] justify-center items-start rounded-[15px] pb-[10px] pt-[10px] mr-[10px] mb-[10px]" +
+										(isCurrentMonth ? " bg-[rgb(153,67,233)]" : "")
 									}
+									style={isCurrentMonth ? styles.shadow : {}}
+									onPress={() => {
+										setViewingDate(new Date(viewingYear, monthIndex, 1));
+										setPageState(0);
+									}}
 								>
-									{monthNames[rowIndex * 3 + monthIndex + 1]}
-								</Text>
-							</TouchableOpacity>
-						))}
+									<Text
+										className={
+											"text-[18px]" +
+											(isCurrentMonth
+												? " text-white font-semibold"
+												: " text-[rgb(75,75,100)]")
+										}
+									>
+										{format(monthDate, "MMMM")}
+									</Text>
+								</TouchableOpacity>
+							);
+						})}
 					</View>
 				))}
 
@@ -342,6 +307,7 @@ export default function CalendarModal(props: CalendarModalProps) {
 				onPress={() => {
 					setPageState(0);
 					props.setCalendarOpen(false);
+					setViewingDate(today);
 				}}
 			>
 				<TouchableOpacity style={styles.container}>{page}</TouchableOpacity>
