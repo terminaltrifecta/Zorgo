@@ -33,7 +33,17 @@ export default function CalendarModal(props: CalendarModalProps) {
 	const setSelectedDate = useOrderStore((state) => state.setSelectedDate);
 	const selectedDate = useOrderStore((state) => state.selectedDate);
 
-	const setNewDay = (day: number) => {
+	const setNewDay = (day: number | null) => {
+		
+		if (day === null) {
+			setSelectedDate(null);
+			props.setDateMonth(curMonth);
+			props.setDateDay(props.startDay);
+			props.setDateYear(curYear);
+			props.setCalendarOpen(false);
+			return;
+		}
+
 		props.setDateMonth(curMonth);
 		props.setDateDay(day);
 		props.setDateYear(curYear);
@@ -142,7 +152,7 @@ export default function CalendarModal(props: CalendarModalProps) {
 				</Pressable>
 
 				{selectedDate && (
-					<Pressable onPress={() => setSelectedDate(null)} className="absolute right-[30px] top-8  w-[75px] h-[50px] rounded-[15px] bg-[rgb(153,67,233)] ">
+					<Pressable onPress={() => setNewDay(null)} className="absolute right-[30px] top-8  w-[75px] h-[50px] rounded-[15px] bg-[rgb(153,67,233)] ">
 						<Text className="font-bold  text-white text-center align-middle h-full">Reset</Text>
 					</Pressable>
 				)}

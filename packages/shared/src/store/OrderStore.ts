@@ -228,7 +228,6 @@ const useOrderStore = create<OrderState>()(
 					
 					const startOfToday = startOfDay(selectedDate);
 					const endOfToday = endOfDay(selectedDate);
-					console.log("startOfToday", startOfToday, "endOfToday", endOfToday);
 
 					const { data: dataTemp, error: errorTemp } = await supabase
 						.from("orders")
@@ -236,6 +235,7 @@ const useOrderStore = create<OrderState>()(
 						.eq("location_id", location_id)
 						.gte("time_placed", formatISO(startOfToday))
 						.lte("time_placed", formatISO(endOfToday));
+						
 					data = dataTemp;
 					error = errorTemp?.message;
 				} else {
