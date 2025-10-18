@@ -16,6 +16,7 @@ import { useGetForceClose, useGetSelectedLocation, useSetForceClose } from "./st
 
 
 import TwoOptionDropdown from "./components/TwoOptionDropdown";
+import CalendarModal from "./components/CalendarModal";
 import { useGetOrders } from "./store/slices/orders";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
@@ -30,6 +31,13 @@ export default function Index() {
   const orders = useGetOrders();
   const forceClose = useGetForceClose();
   const setForceClose = useSetForceClose();
+
+  // states for calendar
+  const today = new Date();
+  const [calendarOpen, setCalendarOpen] = useState(false);
+  const [dateMonth, setDateMonth] = useState(today.getMonth() + 1);
+  const [dateDay, setDateDay] = useState(today.getDate());
+  const [dateYear, setDateYear] = useState(today.getFullYear());
 
   // states and values for the two dropdowns
   const [onlineDropdownOpen, setOnlineDropdownOpen] = useState(false);
@@ -101,15 +109,31 @@ export default function Index() {
             option2={activeOrderOptions[1]}
           />
 
-          {/* commented out calendar icon
-          TODO: add date picker
-          <TouchableOpacity style={styles.dropdown}>
+          
+          <TouchableOpacity style={styles.dropdown} onPress={() => setCalendarOpen(!calendarOpen)}>
             <Image
-              style={{ width: 30, height: 30 }}
+              style={{ width: 30, height: 30, marginRight:10}}
               source={require("../assets/images/calendar-icon.png")}
             ></Image>
+
+            <Text style={styles.dropdownText}>
+              {dateMonth}/{dateDay}/{dateYear}
+            </Text>
           </TouchableOpacity>
-          */}
+
+          <CalendarModal
+            calendarOpen={calendarOpen}
+            setCalendarOpen={setCalendarOpen}
+            setDateMonth={setDateMonth}
+            setDateYear={setDateYear}
+            setDateDay={setDateDay}
+            startMonth={today.getMonth()+1}
+            startDay={today.getDate()}
+            startYear={today.getFullYear()}
+          />
+
+
+          
 
 
         </View>
