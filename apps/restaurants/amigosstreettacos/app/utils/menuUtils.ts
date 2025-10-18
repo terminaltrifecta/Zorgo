@@ -27,10 +27,8 @@ export async function initializeMenu(dispatch: Dispatch) {
 	try {
 		const { data, error } = await supabase.from("categories").select("*");
 		if (error) {
-			console.log(error);
 			throw new Error("Failed to fetch menu categories");
 		} else {
-			console.log(data);
 			dispatch(setCategories(data));
 		}
 	} catch (err) {
@@ -48,7 +46,6 @@ export async function initializeMenu(dispatch: Dispatch) {
 			.eq("franchise_id", 1);
 
 		if (error || !data) {
-			console.log(error);
 			throw new Error("Failed to fetch menu items", error);
 		} else {
 			const menuItems = data.flatMap((baseItem) =>
@@ -104,9 +101,7 @@ export async function initializeMenu(dispatch: Dispatch) {
 		// to do: limit by franchise_id
 
 		if (rulesError) {
-			console.error("Failed to fetch rules:", rulesError);
 		} else {
-			console.log("Rules data fetched:", rulesData);
 
 			// Transform rules data
 			const rules: Rule[] =
@@ -126,7 +121,6 @@ export async function initializeMenu(dispatch: Dispatch) {
 						})) || [],
 				})) || [];
 
-			console.log("Transformed rules:", rules);
 			dispatch(setRules(rules));
 
 			// Update menu items with rules - fetch menu items again and update them
@@ -148,10 +142,6 @@ export async function initializeMenu(dispatch: Dispatch) {
 								(rule.category_id && rule.category_id === baseItem.category_id)
 						);
 
-						console.log(
-							`Item ${item.item_id} (${baseItem.name}) in category ${baseItem.category_id} has ${itemRules.length} rules`
-						);
-
 						return {
 							category_id: baseItem.category_id,
 							base_item_id: baseItem.base_item_id,
@@ -163,7 +153,6 @@ export async function initializeMenu(dispatch: Dispatch) {
 						};
 					})
 				);
-				console.log("Updated menu items with rules:", updatedMenuItems);
 				dispatch(setMenuItems(updatedMenuItems));
 			}
 		}
@@ -181,7 +170,6 @@ export async function initializeMenu(dispatch: Dispatch) {
 		if (componentsError) {
 			console.error("Failed to fetch components:", componentsError);
 		} else {
-			console.log("Components data fetched:", componentsData);
 
 			const components: Component[] =
 				componentsData?.map((comp: any) => ({
@@ -192,7 +180,6 @@ export async function initializeMenu(dispatch: Dispatch) {
 					component_type_id: comp.component_type_id,
 				})) || [];
 
-			console.log("Transformed components:", components);
 			dispatch(setComponents(components));
 		}
 	} catch (err) {
@@ -208,7 +195,6 @@ export async function initializeMenu(dispatch: Dispatch) {
 		if (error || !data) {
 			throw new Error("Failed to fetch locations");
 		} else {
-			console.log("dispatched locations!");
 			dispatch(setLocations(data));
 		}
 	} catch (err) {
@@ -238,7 +224,6 @@ export async function initializeMenu(dispatch: Dispatch) {
     if (error) {
       throw new Error("Failed to fetch popular items");
     } else {
-      console.log("Dispatched popular items!");
       const popularItems = data.map((item: any) => ({
         ...item.items,
       }));
@@ -421,9 +406,6 @@ export function isClosed(
 	const isAfterOpen =
 		isAfter(dateInEst, openTime) || isEqual(dateInEst, openTime);
 	const isBeforeClose = isBefore(dateInEst, closeTime);
-
-	console.log(isAfterOpen, isBeforeClose)
-	console.log(dateInEst, openTime, closeTime)
 
 	return !(isAfterOpen && isBeforeClose);
 }

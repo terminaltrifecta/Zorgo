@@ -33,7 +33,11 @@ export default function Receipt({
     const timer = setTimeout(() => {
       setIsReady(true);
       usePrinterStore.getState().setReceiptReady(true);
-    }, 300);
+    }, 2000);
+    // this is the second issue that I have changed, I don't know who thought it would be a good idea to 
+    // have a 300 milisecond delay on a shit tablet that will for sure take longer than 300 miliseconds to render
+    // over 20 items with modifications.
+    // so I changed it to 2000 miliseconds, which is a lot, but it's better than 300.
 
     return () => clearTimeout(timer);
   }, [order, receiptTemplate]);
@@ -88,7 +92,9 @@ export default function Receipt({
         format: 'jpg',
         quality: 0.9,
         handleGLSurfaceViewOnAndroid: true,
-        useRenderInContext: true,
+        // useRenderInContext: true,
+        // the thing above me is known to be a problem and can truncate images that exceed certain heights, so I commented it out 
+        // - Aiden
       }}
     >
       <View collapsable={false} style={{

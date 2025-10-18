@@ -164,7 +164,8 @@ export async function processOrderToDatabase(
 		// 1. Create or find customer
 		let customerId = order.customer.customer_id;
 
-		if (!customerId) { // if they didn't provide an id
+		if (!customerId) {
+			// if they didn't provide an id
 			// see if there is one associated with the phone number
 			const { data: existingCustomer } = await supabase
 				.from("customers")
@@ -233,7 +234,6 @@ async function processOrderItem(
 	orderId: number,
 	orderItem: OrderItem
 ): Promise<number> {
-
 	// First, it inserts the order item, then it inserts the components into ordered
 	// components (for order tracking). Then, it will insert any rule selections.
 
@@ -332,7 +332,10 @@ async function processOrderItem(
 
 // === EMAIL OPERATIONS ===
 
-export async function sendOrderConfirmation(order: Order, orderId: number): Promise<void> {
+export async function sendOrderConfirmation(
+	order: Order,
+	orderId: number
+): Promise<void> {
 	try {
 		// 1. Get order details
 		if (!order.customer || !order.customer.email) {
@@ -354,21 +357,9 @@ export async function sendOrderConfirmation(order: Order, orderId: number): Prom
 		};
 
 		// Calculate totals directly from order data
-		const subtotal = order.items.reduce((sum, item) => {
-			const itemTotal = item.price * item.quantity;
-			const selectionsTotal =
-				item.selections?.reduce((ruleSum, ruleSelection) => {
-					return (
-						ruleSum +
-						ruleSelection.selections.reduce((selSum, selection) => {
-							return selSum + selection.upcharge * selection.quantity;
-						}, 0)
-					);
-				}, 0) || 0;
-			return sum + itemTotal + selectionsTotal;
-		}, 0);
-
-		const tax = Math.floor(subtotal * 0.06); // michigan state tax
+		
+		const subtotal = await calculateOrderTotal(order);
+		const tax = Math.floor(subtotal * 0.06);
 		const total = subtotal + tax;
 
 		// 2. Prepare data for React template
@@ -378,7 +369,7 @@ export async function sendOrderConfirmation(order: Order, orderId: number): Prom
 			subtotal,
 			tax,
 			total,
-			orderNumber: orderId.toString()
+			orderNumber: orderId.toString(),
 		};
 
 		// Fetch item display names using base item context (single round trip group)
@@ -428,23 +419,31 @@ export async function sendOrderConfirmation(order: Order, orderId: number): Prom
 // === ORDER TOTAL CALCULATION ===
 
 export async function calculateOrderTotal(order: Order): Promise<number> {
-	return order.items.reduce((total, item) => {
+	const subtotal = order.items.reduce((total, item) => {
 		// Calculate base item price
-		const basePrice = item.price * item.quantity;
+		const basePrice = item.price;
 
 		// Add selection upcharges
-		const selectionsTotal = item.selections?.reduce((ruleSum, ruleSelection) => {
-			return ruleSum + ruleSelection.selections.reduce((selSum, selection) => {
-				return selSum + (selection.upcharge * selection.quantity);
-			}, 0);
-		}, 0) || 0;
+		const selectionsTotal =
+			item.selections?.reduce((ruleSum, ruleSelection) => {
+				return (
+					ruleSum +
+					ruleSelection.selections.reduce((selSum, selection) => {
+						return selSum + selection.upcharge;
+					}, 0)
+				);
+			}, 0) || 0;
 
-		const itemTotal = basePrice + selectionsTotal;
+		const itemTotal = (basePrice + selectionsTotal) * item.quantity;
 
-		console.log(`Item ${item.item_id}: base=${basePrice}, selections=${selectionsTotal}, total=${itemTotal}`);
+		console.log(
+			`Item ${item.item_id}: base=${basePrice}, selections=${selectionsTotal}, total=${itemTotal}`
+		);
 
 		return total + itemTotal;
 	}, 0);
+
+	return Math.floor(subtotal);
 }
 
 export async function getItemPrices(
@@ -607,7 +606,7 @@ export async function createPaymentIntent(
 		}
 
 		const paymentIntentParams: Stripe.PaymentIntentCreateParams = {
-			amount,
+			amount: Math.floor(amount * 1.06), // add 6% tax
 			currency: "usd",
 			payment_method_types: paymentMethodTypes,
 			capture_method: captureMethod,

@@ -45,7 +45,6 @@ export default function CartItem({
                   index: item_index
                 })
               );
-              console.log("increased!!");
             }}
             decrease={() => {
               dispatch(
