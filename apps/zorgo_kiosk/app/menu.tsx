@@ -17,17 +17,16 @@ import NumberInputBox from "./components/NumberInputBox";
 import { useState, useCallback, useRef } from "react";
 import type { ViewToken } from "react-native";
 import React from "react";
-import { useGetMenu, useGetCategoryData } from "./store/menu";
-import { MenuItem, Category as MenuCategory } from "./config/interfaces";
-import useCart from "./store/cart";
+import { MenuItem, Category as MenuCategory, CartStore, useGetMenu, useGetCategoryData, } from "@zorgo/shared";
 
 export default function Name() {
 	const router = useRouter();
 	//pulls real menu data from zustand and combines it with the categories
 	const menu: MenuItem[] = useGetMenu();
+	console.log("menu", menu);
 	const categories: MenuCategory[] = useGetCategoryData();
-	const customer = useCart((state) => state.workingOrder.customer);
-	const cartItems = useCart((state) => state.workingOrder.items);
+	const customer = CartStore((state) => state.workingOrder.customer);
+	const cartItems = CartStore((state) => state.workingOrder.items);
 
 	const getTotalItemCount = () => {
 		return cartItems.reduce((total, item) => total + item.quantity, 0);
@@ -41,9 +40,9 @@ export default function Name() {
 	const [category, setCategory] = useState(0);
 
 	const flatListRef = useRef<FlatList<any>>(null);
-	
-    const handleSelectCategory = (index: number) => {
-        // setCategory(index);
+
+	const handleSelectCategory = (index: number) => {
+		// setCategory(index);
 		// flatListRef.current?.scrollToIndex({ animated: true, index: index, viewPosition: 0 })
 	};
 
@@ -104,7 +103,7 @@ export default function Name() {
 								}
 								onPress={() => {
 									console.log("category pressed", index);
-                                    handleSelectCategory(index);
+									handleSelectCategory(index);
 								}}
 							>
 								<Text

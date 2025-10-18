@@ -1,20 +1,15 @@
 import {
   View,
-  Text,
   StyleSheet,
-  TouchableOpacity,
-  FlatList,
   Image,
 } from "react-native";
-import { LinearGradient } from "expo-linear-gradient";
-import { useState } from "react";
 import { Link, Href } from "expo-router";
 
 interface NavbarProps {
   onOrders: boolean;
 }
 
-const ZORGO_PURPLE = "rgb(153,67,233)";
+import { ZORGO_PURPLE } from "@zorgo/shared"
 
 const Navbar = (props: NavbarProps) => {
   return (

@@ -1,12 +1,11 @@
 import { Link, useRouter } from "expo-router";
 import { Image } from "./components/Image";
-import { Text, View, Pressable, TouchableOpacity, TouchableHighlight, StyleSheet } from "react-native";
+import { Text, View, TouchableOpacity, StyleSheet } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import NumpadKey from "./components/NumpadKey";
 import NumberInputBox from "./components/NumberInputBox";
 import { useState } from "react";
-import { Customer } from "./config/interfaces";
-import useCartStore from "../app/store/cart";
+import { CartStore } from "@zorgo/shared";
 
 
 
@@ -16,15 +15,15 @@ export default function Index() {
     const [numberInput, setNumberInput] = useState([-1, -1, -1, -1, -1, -1, -1, -1, -1, -1]);
 
     // upadte inputs on user pressing the numpad
-    async function handleSubmit () {
+    async function handleSubmit() {
         const phone = numberInput.join("");
-        const customer = await useCartStore.getState().getCustomer(phone);
+        const customer = await CartStore.getState().getCustomer(phone);
         if (customer) {
-            useCartStore.getState().setCustomer(customer);
+            CartStore.getState().setCustomer(customer);
             router.push("/menu");
         }
         else {
-            useCartStore.getState().setCustomer({ first_name: "", last_name: "", phone: phone });
+            CartStore.getState().setCustomer({ first_name: "", last_name: "", phone: phone });
             router.push("/name");
         }
     }

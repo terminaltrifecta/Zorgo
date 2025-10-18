@@ -1,14 +1,10 @@
 import { View, Text, StyleSheet, TouchableOpacity, Image } from "react-native";
 
-
-
 interface LocationSelectProps {
     name: string,
     selected: boolean
     onPress: () => void
 }
-
-const ZORGO_PURPLE = "rgb(153,67,233)";
 
 const LocationSelect = (props: LocationSelectProps) => {
     return (
@@ -58,10 +54,6 @@ const styles = StyleSheet.create({
         fontWeight: 600,
         color: "rgb(50,50,50)"
     },
-
-
-
-
 
 });
 
