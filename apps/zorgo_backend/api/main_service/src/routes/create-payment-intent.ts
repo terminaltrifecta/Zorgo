@@ -72,7 +72,7 @@ router.post("/", async (req: any, res: any) => {
 
       // 4. Create payment intent with Redis key in metadata
       const paymentIntent = await createPaymentIntent(
-        amount,
+        Math.floor(amount * 1.06),
         redisKey,
         order.location_id,
         order.method_id,

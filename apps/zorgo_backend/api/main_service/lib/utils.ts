@@ -357,21 +357,9 @@ export async function sendOrderConfirmation(
 		};
 
 		// Calculate totals directly from order data
-		const subtotal = order.items.reduce((sum, item) => {
-			const itemTotal = item.price * item.quantity;
-			const selectionsTotal =
-				item.selections?.reduce((ruleSum, ruleSelection) => {
-					return (
-						ruleSum +
-						ruleSelection.selections.reduce((selSum, selection) => {
-							return selSum + selection.upcharge * selection.quantity;
-						}, 0)
-					);
-				}, 0) || 0;
-			return sum + itemTotal + selectionsTotal;
-		}, 0);
-
-		const tax = Math.floor(subtotal * 0.06); // michigan state tax
+		
+		const subtotal = await calculateOrderTotal(order);
+		const tax = Math.floor(subtotal * 0.06);
 		const total = subtotal + tax;
 
 		// 2. Prepare data for React template
@@ -455,7 +443,7 @@ export async function calculateOrderTotal(order: Order): Promise<number> {
 		return total + itemTotal;
 	}, 0);
 
-	return Math.floor(subtotal * 1.06);
+	return Math.floor(subtotal);
 }
 
 export async function getItemPrices(
