@@ -10,17 +10,17 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Image } from "./components/Image";
 import { useEffect, useState } from "react";
-import useStripeStore from "./store/stripeStore";
-import useCartStore from "./store/cart";
+import { StripeStore } from "@zorgo/shared";
+import { CartStore } from "@zorgo/shared";
 import { useStripeTerminal } from "@stripe/stripe-terminal-react-native";
 
 export default function Payment() {
 	const router = useRouter();
-	const total = useCartStore((state) => state.total);
+	const total = CartStore.getState().total;
 	const terminal = useStripeTerminal();
-  const paymentStatus = useStripeStore((state) => state.paymentStatus);
+  const paymentStatus = StripeStore.getState().paymentStatus;
 
-	const collectPayment = useStripeStore((state) => state.collectPayment);
+	const collectPayment = StripeStore.getState().collectPayment;
 
 	useEffect(() => {
 		// creates payment intent and displays it
