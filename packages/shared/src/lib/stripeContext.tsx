@@ -16,7 +16,6 @@ export const StripeContext = ({ children }: { children: React.ReactNode }) => {
 	return (
 		<StripeTerminalProvider
 			tokenProvider={useStripeStore.getState().getConnectionToken}
-			logLevel="verbose"
 		>
 			<StripeInitializer>{children}</StripeInitializer>
 		</StripeTerminalProvider>

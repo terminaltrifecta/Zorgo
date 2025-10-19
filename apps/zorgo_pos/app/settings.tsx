@@ -79,7 +79,7 @@ export default function Index() {
                 const isSelected = item.location_id === selectedLocation.location_id;
                 return <LocationSelect name={item.name} selected={isSelected} onPress={() => { setSelectedLocation(item) }} />
               }}
-            />
+            /> 
           ) : (
             <Text>Sign In to see locations</Text>
           )}
