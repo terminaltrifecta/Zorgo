@@ -202,7 +202,8 @@ const useOrderStore = create<OrderState>()(
 
           // sort the orders by order_id descending first
           orders = orders?.sort((a, b) => b.order_id - a.order_id) || [];
-          orders = [ // sort the orders by status_id so that 1 is first then the rest
+          orders = [
+            // sort the orders by status_id so that 1 is first then the rest
             ...orders.filter((order) => order.order_status === 1),
             ...orders.filter((order) => order.order_status !== 1),
           ];
@@ -282,9 +283,10 @@ const useOrderStore = create<OrderState>()(
             filter: `location_id=eq.${location_id}`,
           },
           async (payload) => {
-            const order = (payload as any).new as Order | undefined;
-            if (order?.order_id) {
-              await get().buildOrderObjects([order.order_id]);
+            const order_row = (payload as any).new as Order | undefined;
+            if (order_row?.order_id) {
+              const order = await get().buildOrderObjects([order_row.order_id]);
+              set({ orders: [...get().orders, ...order] }); // adds the new order to the existing orders
             }
           }
         );
