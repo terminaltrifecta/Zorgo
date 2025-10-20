@@ -1,11 +1,11 @@
 import { Link, useRouter } from "expo-router";
 import {
-	Text,
-	View,
-	Pressable,
-	TouchableOpacity,
-	StyleSheet,
-	ActivityIndicator,
+  Text,
+  View,
+  Pressable,
+  TouchableOpacity,
+  StyleSheet,
+  ActivityIndicator,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Image } from "./components/Image";
@@ -15,17 +15,14 @@ import { CartStore } from "@zorgo/shared";
 import { useStripeTerminal } from "@stripe/stripe-terminal-react-native";
 
 export default function Payment() {
-	const router = useRouter();
-	const total = CartStore.getState().total;
-	const terminal = useStripeTerminal();
+  const router = useRouter();
+  const total = CartStore.getState().total;
+  const terminal = useStripeTerminal();
   const paymentStatus = StripeStore.getState().paymentStatus;
+  const simulated = StripeStore.getState().simulated;
 
-	const collectPayment = StripeStore.getState().collectPayment;
-
-	useEffect(() => {
-		// creates payment intent and displays it
-		collectPayment(terminal);
-	}, []);
+  const collectPayment = StripeStore.getState().collectPayment;
+  const simulatePayment = StripeStore.getState().simulatePayment;
 
   useEffect(() => {
     if (paymentStatus === "succeeded") {
@@ -35,52 +32,80 @@ export default function Payment() {
     }
   }, [paymentStatus]);
 
-	return (
-		<SafeAreaView className="flex-1 bg-white">
-			<TouchableOpacity
-				onPress={() => {
-					router.dismissTo("/cart");
-				}}
-			>
-				<View
-					className="w-[60px] h-[60px] bg-fontColor rounded-[20px] justify-center items-center m-[10px]"
-					style={styles.shadow}
-				>
-					<Image
-						className="w-[30px] h-[30px]"
-						source={require("./assets/images/back.png")}
-					/>
-				</View>
-			</TouchableOpacity>
+  return (
+    <SafeAreaView className="flex-1 bg-white">
+      <TouchableOpacity
+        onPress={() => {
+          router.dismissTo("/cart");
+        }}
+      >
+        <View
+          className="w-[60px] h-[60px] bg-fontColor rounded-[20px] justify-center items-center m-[10px]"
+          style={styles.shadow}
+        >
+          <Image
+            className="w-[30px] h-[30px]"
+            source={require("./assets/images/back.png")}
+          />
+        </View>
+      </TouchableOpacity>
 
-			{paymentStatus === "pending" ? (
-				<View className="flex-1 justify-center items-center">
-					<ActivityIndicator size="large" color="purple" />
-				</View>
-			) : (
-				<View className="flex-1 justify-center items-center">
-					<Image
-						className="w-[100px] h-[100px] mb-[50px]"
-						source={require("./assets/images/tap-card.png")}
-					/>
-					<Text className="text-fontColor font-[600] text-[60px] text-center">
-						${(total / 100).toFixed(2)}
-					</Text>
-					<Text className="text-fontColor font-[600] text-[40px] text-center">
-						Tap, insert, or swipe
-					</Text>
-				</View>
-			)}
-		</SafeAreaView>
-	);
+      {/* {paymentStatus === "pending" ? (
+        <View className="flex-1 justify-center items-center">
+          <ActivityIndicator size="large" color="purple" />
+        </View>
+      ) : ( */}
+      <View className="flex-1 justify-center items-center">
+        <Image
+          className="w-[100px] h-[100px] mb-[50px]"
+          source={require("./assets/images/tap-card.png")}
+        />
+        <Text className="text-fontColor font-[600] text-[60px] text-center">
+          ${(total / 100).toFixed(2)}
+        </Text>
+        <Text className="text-fontColor font-[600] text-[40px] text-center">
+          Tap, insert, or swipe
+        </Text>
+      </View>
+
+      {simulated && (
+        <Pressable
+          onPress={async () => {
+            await simulatePayment("success", terminal);
+            collectPayment(terminal);
+          }}
+          className="absolute right-12 bottom-8  w-24 h-16 rounded-[15px] bg-green-400"
+        >
+          <Text className="font-bold  text-white text-center align-middle h-full">
+            Success
+          </Text>
+        </Pressable>
+      )}
+
+      {simulated && (
+        <Pressable
+          onPress={async () => {
+            await simulatePayment("fail", terminal);
+            collectPayment(terminal);
+          }}
+          className="absolute left-12 bottom-8  w-24 h-16 rounded-[15px] bg-red-400"
+        >
+          <Text className="font-bold  text-white text-center align-middle h-full">
+            Fail
+          </Text>
+        </Pressable>
+      )}
+      {/* )} */}
+    </SafeAreaView>
+  );
 }
 
 const styles = StyleSheet.create({
-	shadow: {
-		shadowColor: "#000",
-		shadowOffset: { width: 0, height: 4 },
-		shadowOpacity: 0.25,
-		shadowRadius: 10,
-		elevation: 10,
-	},
+  shadow: {
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.25,
+    shadowRadius: 10,
+    elevation: 10,
+  },
 });

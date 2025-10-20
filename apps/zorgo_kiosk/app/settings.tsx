@@ -16,7 +16,7 @@ import { useEffect, useState } from "react";
 import React from "react";
 import useStripeStore from "@zorgo/shared/store/StripeStore";
 import { useStripeTerminal } from "@stripe/stripe-terminal-react-native";
-
+import { Reader } from "@stripe/stripe-terminal-react-native";
 // dummy data
 
 export default function Settings() {
@@ -64,8 +64,6 @@ export default function Settings() {
             </View>
           </TouchableOpacity>
 
-
-
           <TouchableOpacity
             onPress={() => {
               console.log("log info ============");
@@ -82,11 +80,6 @@ export default function Settings() {
               </Text>
             </View>
           </TouchableOpacity>
-
-
-
-
-
         </View>
 
         <View className="flex-row items-center w-[500px] ml-auto mr-auto mb-[60px]">
@@ -122,42 +115,53 @@ export default function Settings() {
           </Text>
           <View className="w-[500px] ml-auto mr-auto bg-[rgb(240,240,240)] pt-0 pb-0 rounded-[20px]">
             {readers.length > 0 ? (
-              readers.map((item, index) => (
-                <TouchableOpacity
-                  key={index}
-                  className={
-                    "px-12 pt-[20px] pb-[20px] border-b-[rgba(0,0,0,0.1)] " +
-                    (index != readers.length - 1
-                      ? "border-b-[1px] "
-                      : "border-b-[0px] ") +
-                    (connectedReader?.deviceType === item.deviceType
-                      ? "text-white bg-zorgoPurple"
-                      : "")
-                  }
-                  onPress={() => connectToReader(item, terminal)}
-                >
-                  <Text className="text-[25px] text-fontColor font-semibold">
-                    {item.deviceType}
-                  </Text>
-                </TouchableOpacity>
-              ))
+              readers.map((item, index) =>
+                connectedReader?.deviceType === item.deviceType ? (
+                  <SelectedReader key={index} reader={item} />
+                ) : (
+                  <Reader key={index} reader={item} />
+                )
+              )
             ) : (
-              <TouchableOpacity
-                className={
-                  " pt-[20px] pb-[20px] border-b-[rgb(153,67,233)] border-b-[1px]"
-                }
-                onPress={() => disconnectReader(terminal)}
-              >
-                <Text className="text-[25px] text-fontColor font-semibold">
-                  {connectedReader?.deviceType}
-                </Text>
-              </TouchableOpacity>
+              <Text>No readers found</Text>
             )}
           </View>
         </>
       </ScrollView>
     </SafeAreaView>
   );
+
+  function Reader({ reader }: { reader: Reader.Type }) {
+    return (
+      <TouchableOpacity
+        className={
+          "px-12 pt-[20px] pb-[20px] border-b-[rgba(0,0,0,0.1)] border-b-[1px]"
+        }
+        onPress={() => {
+          connectToReader(reader, terminal);
+        }}
+      >
+        <Text className={"text-[25px] text-fontColor font-semibold"}>
+          {reader.deviceType}
+        </Text>
+      </TouchableOpacity>
+    );
+  }
+
+  function SelectedReader({ reader }: { reader: Reader.Type }) {
+    return (
+      <TouchableOpacity
+        className="rounded-[2rem] px-12 pt-[20px] pb-[20px] border-b-[rgba(0,0,0,0.1)] border-b-[1px] bg-zorgoPurple"
+        onPress={() => {
+          disconnectReader(terminal);
+        }}
+      >
+        <Text className="text-[25px] text-white font-semibold">
+          {reader.deviceType}
+        </Text>
+      </TouchableOpacity>
+    );
+  }
 }
 
 const styles = StyleSheet.create({

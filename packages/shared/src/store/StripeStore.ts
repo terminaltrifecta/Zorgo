@@ -15,6 +15,7 @@ import { Platform, PermissionsAndroid, Alert, Linking } from "react-native";
 
 // all the functions in this file will take the terminal reference as a parameter so that they can hide all the logic while obeying the rules of hooks + sdk
 interface StripeStore {
+  simulated: boolean;
   connectedReader: Reader.Type | null;
   readers: Reader.Type[];
 
@@ -49,9 +50,13 @@ interface StripeStore {
   rebootReader: (terminal: TerminalInstance) => Promise<void>;
   setError: (message: string | null, terminal?: TerminalInstance) => void;
   collectPayment: (terminal: TerminalInstance) => Promise<void>;
+  simulatePayment: (
+    result: "fail" | "success",
+    terminal: TerminalInstance
+  ) => Promise<void>;
 
   // providers from our backend
-  getOrderPaymentIntent: (order: Order) => Promise<PaymentIntent.Type>;
+  getOrderPaymentIntent: (order: Order) => Promise<string>;
   getConnectionToken: () => Promise<string>;
 
   // callbacks from the sdk
@@ -144,6 +149,7 @@ const initialState = {
   update: null,
   updateProgress: null,
   paymentStatus: null,
+  simulated: true,
 };
 
 const useStripeStore = create<StripeStore>()(
@@ -177,11 +183,12 @@ const useStripeStore = create<StripeStore>()(
           set({ lastEvent: "initialize" });
 
           // check for error state FIRST - if error exists, stay in error state
-        //   if (get().error) {
-        //     set({ state: "error" });
-        //     return;
-        //   }
-          // check for cached reader connection
+          if (get().error) {
+            set({ state: "error" });
+            return;
+          }
+
+          // check if client has latest reader cached
           if (
             get().connectionStatus == "notConnected" &&
             get().connectedReader
@@ -190,6 +197,13 @@ const useStripeStore = create<StripeStore>()(
               get().connectedReader as Reader.Type,
               terminal
             );
+          } else if (
+            // check if client's stored reader is stale
+            !get().connectedReader &&
+            get().connectionStatus == "connected"
+          ) {
+            const connectedReader = await terminal.getConnectedReader();
+            set({ connectedReader });
           } else if (
             // check for mustDiscoverReaders
             get().connectionStatus == "notConnected" &&
@@ -205,10 +219,10 @@ const useStripeStore = create<StripeStore>()(
             set({ state: "mustSelectReader" });
             return;
           } else if (
-			  // check for mustUpdate
-			  get().update &&
-			  get().update?.requiredAt! < new Date().toISOString()
-			) {
+            // check for mustUpdate
+            get().update &&
+            get().update?.requiredAt! < new Date().toISOString()
+          ) {
             set({ state: "mustUpdate" });
             return;
           } else if (
@@ -219,6 +233,8 @@ const useStripeStore = create<StripeStore>()(
             return;
           } else {
             // only if it gets through EVERY health check is it healthy
+            console.log("NO UPDATE", get().update);
+            console.log("CONNECTED READER", get().connectedReader?.deviceType);
             set({ state: "healthy" });
           }
         },
@@ -246,8 +262,8 @@ const useStripeStore = create<StripeStore>()(
 
           try {
             const { error } = await terminal.discoverReaders({
-              discoveryMethod: "bluetoothScan",	
-              simulated: true,
+              discoveryMethod: "bluetoothScan",
+              simulated: get().simulated,
               locationId: "tml_GFgQ1wpxXomuKE", // TODO: Implement get locationId from the userSlice
             });
 
@@ -309,10 +325,16 @@ const useStripeStore = create<StripeStore>()(
         ) => {
           set({ lastEvent: "connectToReader" });
 
-		  console.log("connecting to reader", reader);
-		  console.log("terminal", terminal);
+          console.log("connecting to reader", reader);
+          console.log("terminal", terminal);
           try {
-            const { error } = await terminal.connectReader(
+
+			// check for connected reader + disconnect
+			if (get().connectedReader) {
+				await get().disconnectReader(terminal);
+			}
+
+			const { error } = await terminal.connectReader(
               { reader },
               "bluetoothScan"
             );
@@ -323,7 +345,7 @@ const useStripeStore = create<StripeStore>()(
               return;
             }
 
-			console.log("connected reader", reader);
+            console.log("connected reader", reader);
             set({ connectedReader: reader });
 
             // rerun initialize to check if the reader is healthy
@@ -349,7 +371,7 @@ const useStripeStore = create<StripeStore>()(
             const data = await response.json();
             console.log("data", data);
             console.log("order", order);
-            return data.paymentIntent;
+            return data.clientSecret;
           } catch (error) {
             console.error("Error getting order payment intent:", error);
             throw error;
@@ -358,12 +380,22 @@ const useStripeStore = create<StripeStore>()(
 
         collectPayment: async (terminal: TerminalInstance) => {
           try {
-            // Step 1: Get payment intent for the working order
+            // Step 1: Get payment intent for the working order from backend
             const currentOrder = useCartStore.getState().workingOrder;
-            const paymentIntent =
+            const backendPaymentIntent =
               await get().getOrderPaymentIntent(currentOrder);
 
-            // Step 2: Collect payment method on the connected reader. Stays here until user pays or for 30 seconds, wherein itll reset the payment.
+            // Step 2: Retrieve the PaymentIntent through the Terminal SDK
+            // This adds the sdkUuid field that Stripe Terminal requires
+            const { paymentIntent, error: retrieveError } =
+              await terminal.retrievePaymentIntent(backendPaymentIntent);
+
+            if (retrieveError || !paymentIntent) {
+              console.error("Error retrieving payment intent:", retrieveError);
+              return;
+            }
+
+            // Step 3: Collect payment method on the connected reader. Stays here until user pays or for 30 seconds, wherein itll reset the payment.
             const timeout = setTimeout(() => {
               terminal.cancelCollectPaymentMethod();
               router.push("/cart"); // redirect to cart screen
@@ -371,7 +403,7 @@ const useStripeStore = create<StripeStore>()(
 
             set({ paymentStatus: "pending" });
             const collectResult = await terminal.collectPaymentMethod({
-              paymentIntent: paymentIntent,
+              paymentIntent: paymentIntent, // Now using Terminal SDK PaymentIntent with sdkUuid
             });
 
             clearTimeout(timeout);
@@ -384,9 +416,9 @@ const useStripeStore = create<StripeStore>()(
               return;
             }
 
-            // Step 2: Check the status of the payment
+            // Step 4: Confirm the payment
             const confirmResult = await terminal.confirmPaymentIntent({
-              paymentIntent: paymentIntent,
+              paymentIntent: collectResult.paymentIntent, // Use the PaymentIntent from collectResult
             });
             if (confirmResult.error) {
               console.error(
@@ -399,6 +431,15 @@ const useStripeStore = create<StripeStore>()(
             set({ paymentStatus: confirmResult.paymentIntent?.status });
           } catch (error) {
             console.error("Payment processing error:", error);
+          }
+        },
+
+        simulatePayment: async (
+          result: "fail" | "success",
+          terminal: TerminalInstance
+        ) => {
+          if (result == "success") {
+            terminal.setSimulatedCard("4242424242424242");
           }
         },
 
@@ -420,7 +461,9 @@ const useStripeStore = create<StripeStore>()(
           } catch (error) {
             get().setError(`Failed to connect to Stripe: ${error as string}`);
             throw error;
-          }
+          } finally {
+			
+		  }
         },
 
         /**
@@ -439,7 +482,7 @@ const useStripeStore = create<StripeStore>()(
 
         onAvailableUpdate: (update: Reader.SoftwareUpdate) => {
           set({ lastEvent: "onAvailableUpdate" });
-        //   set({ update });
+          //   set({ update });
         },
 
         onUpdateProgress: (progress: string) => {
