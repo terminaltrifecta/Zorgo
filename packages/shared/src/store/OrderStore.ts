@@ -5,7 +5,7 @@ import SessionStore from "./SessionStore";
 import { RealtimeChannel } from "@supabase/supabase-js";
 import { persist, createJSONStorage } from "zustand/middleware";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { endOfDay, formatISO, startOfDay } from "date-fns";
+import { endOfDay, formatISO, startOfDay, subHours } from "date-fns";
 
 /*
 order store that does work BUT i will say that devtools breaks the app so theres no good way
@@ -237,10 +237,15 @@ const useOrderStore = create<OrderState>()(
           data = dataTemp;
           error = errorTemp?.message;
         } else {
+          const now = new Date();
+          const startTime = subHours(now, 24);
+
           const { data: dataTemp, error: errorTemp } = await supabase
             .from("orders")
             .select("order_id")
-            .eq("location_id", location_id);
+            .eq("location_id", location_id)
+            .gte("time_placed", formatISO(startTime))
+            .lte("time_placed", formatISO(now));
           data = dataTemp;
           error = errorTemp?.message;
         }
@@ -283,6 +288,9 @@ const useOrderStore = create<OrderState>()(
             filter: `location_id=eq.${location_id}`,
           },
           async (payload) => {
+            console.log("LISTENER TRIGGERED =================================");
+            console.log("orderListener", payload);
+            console.log("====================================================");
             const order_row = (payload as any).new as Order | undefined;
             if (order_row?.order_id) {
               const order = await get().buildOrderObjects([order_row.order_id]);

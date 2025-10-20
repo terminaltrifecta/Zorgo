@@ -53,7 +53,12 @@ const OrderSummary = ({ order }: { order: Order }) => {
               {"Due at " + format(new Date(order.time_placed!), "h:mm a")}
             </Text>
           ) : (
-            <Text className="font-bold text-white">Past Order</Text>
+            <View>
+              <Text className="font-bold text-white">Past Order</Text>
+              <Text style={styles.dueWarning}>
+                Completed at {format(new Date(order.time_placed!), "MM/d/yy h:mm a ")}
+              </Text>
+            </View>
           )}
 
           <Text style={styles.dueWarning}>
@@ -74,17 +79,19 @@ const OrderSummary = ({ order }: { order: Order }) => {
             gap: 10,
           }}
         >
-          {isActiveOrder && <TouchableOpacity
-            style={styles.printButton}
-            onPress={() => {
-              setOrderInQuestion(order);
-              setTimeout(() => {
-                printReceipt();
-              }, 2000);
-            }}
-          >
-            <Ionicons name="print-outline" size={24} color="white" />
-          </TouchableOpacity>}
+          {isActiveOrder && (
+            <TouchableOpacity
+              style={styles.printButton}
+              onPress={() => {
+                setOrderInQuestion(order);
+                setTimeout(() => {
+                  printReceipt();
+                }, 2000);
+              }}
+            >
+              <Ionicons name="print-outline" size={24} color="white" />
+            </TouchableOpacity>
+          )}
         </View>
       </View>
 
