@@ -238,7 +238,5 @@ export const useSelectedLocation = () => useSessionStore((state) => state.select
 export const useSetSelectedLocation = () => useSessionStore((state) => state.setSelectedLocation);
 export const useGetSelectedLocation = () => useSessionStore((state) => state.selectedLocation);
 export const useFetchForceClose = () => useSessionStore((state) => state.fetchForceClose);
-export const useGetForceClose = () => useSessionStore((state) => state.forceClose);
 export const useGetTimeInitialized = () => useSessionStore((state) => state.getTimeInitialized);
-export const useSetForceClose = () => useSessionStore((state) => state.setForceClose);
 export default useSessionStore;
