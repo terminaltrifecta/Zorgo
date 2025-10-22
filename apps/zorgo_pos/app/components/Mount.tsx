@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react"
-import { MenuStore, SessionStore, OrderStore, PrinterStore, Receipt, useGetReceiptTemplates, useGetOrderInQuestion, setOrderInQuestion, printReceipt, useGetSelectedLocation, useGetTimeInitialized, useGetOrders } from "@zorgo/shared"
+import { MenuStore, SessionStore, OrderStore, PrinterStore, Receipt, useGetReceiptTemplates, useGetOrderInQuestion, setOrderInQuestion, printReceipt, useGetSelectedLocation, useGetTimeInitialized, useGetOrders, addToPrintQueue } from "@zorgo/shared"
 import { View, Text, PermissionsAndroid } from "react-native"
 
 
@@ -73,15 +73,7 @@ export function Mount() {
         console.log("Order time placed:", orderToPrint.time_placed);
 
 
-        // Set the order to render in Receipt component
-        setOrderInQuestion(orderToPrint);
-
-        // Wait for Receipt component to fully render before printing
-        // Increased timeout to ensure receipt is ready
-        setTimeout(() => {
-            console.log("Executing auto-print for order:", orderToPrint.order_id);
-            printReceipt();
-        }, 3000);
+        addToPrintQueue(orderToPrint);
 
     }, [orders, hasReceiptTemplates]);
 
