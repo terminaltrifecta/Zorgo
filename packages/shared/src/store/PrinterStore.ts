@@ -74,10 +74,12 @@ export interface PrintState {
   receiptTemplates: ReceiptTemplate[]; // all the templates available to render on the receipt
   receiptReady: boolean;
   orderInQuestion: Order | null; // order that renders on receipt component
+  printJobQueue: Order[] // queue of orders to print
 
   initializeReceipts: () => Promise<void>; // initialize the receipt components and templates
   initializePrinters: () => Promise<void>;
   initializeManager: () => Promise<void>;
+  processPrintQueue: () => Promise<void>;
 
   discoverPrinters: () => Promise<void>;
   captureReceipt: () => Promise<string | undefined>;
@@ -106,6 +108,7 @@ export interface PrintState {
   getScaleFactor: () => number;
   selectedInterfaces: InterfaceType[];
   discoveryTimeout: number;
+  setAddToPrintQueue: (order: Order) => void;
 }
 
 const initialState: PrintState = {
@@ -133,10 +136,12 @@ const initialState: PrintState = {
   receiptTemplates: [],
   receiptReady: false,
   orderInQuestion: null,
+  printJobQueue: [],
 
   initializeReceipts: async () => { },
   initializePrinters: async () => { },
   initializeManager: async () => { },
+  processPrintQueue: async () => { },
 
   discoverPrinters: async () => { },
   captureReceipt: async () => "",
@@ -160,6 +165,7 @@ const initialState: PrintState = {
   setPrinterDPI: (dpi: number) => { },
   setPaperWidthMM: (widthMM: number) => { },
   setScaleFactor: (scaleFactor: number) => { },
+  setAddToPrintQueue: (order: Order) => { },
 };
 
 
@@ -294,7 +300,7 @@ const usePrintStore = create<PrintState>()(persist((set, get) => ({
     await new Promise(resolve => setTimeout(resolve, 500));
 
     const maxAttempts = 5;
-    const baseDelay = 1000;
+    const baseDelay = 200;
 
     for (let attempt = 1; attempt <= maxAttempts; attempt++) {
       try {
@@ -329,6 +335,42 @@ const usePrintStore = create<PrintState>()(persist((set, get) => ({
         await new Promise(resolve => setTimeout(resolve, delayTime));
       }
     }
+  },
+
+  // process the print job queue FIFO; waits for successful print before moving on
+  processPrintQueue: async () => {
+    // prevent concurrent processors
+    if (get().status === "printing") {
+      return;
+    }
+
+    if (get().printJobQueue.length === 0) {
+      return;
+    }
+
+    set({ status: "printing" });
+
+    while (get().printJobQueue.length > 0) {
+      const currentOrder = get().printJobQueue[0];
+
+      // set the receipt to render the current order and wait for UI to mark ready
+      set({ orderInQuestion: currentOrder, receiptReady: false });
+
+      try {
+        await get().printReceipt();
+
+        const remainingQueue = get().printJobQueue.slice(1);
+        set({ printJobQueue: remainingQueue });
+
+      } catch (error) {
+        // keep the failing job at the head; exit processing so it can be retried later
+        set({ status: "error", error: `Print failed: ${error}` as string });
+        return;
+      }
+    }
+
+    // finished printing all queued jobs
+    set({ status: get().discoveredPrinters.length > 0 ? "discovered" : "initialized" });
   },
 
   printReceipt: async () => {
@@ -392,6 +434,20 @@ const usePrintStore = create<PrintState>()(persist((set, get) => ({
       });
     }
   },
+
+  // enqueue an order and start processing if not already printing
+  setAddToPrintQueue: (order: Order) => {
+    const updatedQueue = [...get().printJobQueue, order];
+    set({ printJobQueue: updatedQueue });
+
+    // trigger processing if idle
+    if (get().status !== "printing") {
+      // fire and forget; internal guard prevents reentry
+      void get().processPrintQueue();
+    }
+  },
+
+
 
   setReceiptRef: (ref: RefObject<ViewShot>) => {
     set({ receiptRef: ref });
@@ -508,6 +564,9 @@ const useSetScaleFactor = (scaleFactor: number) => {
 const useGetScaleFactor = () => {
   return usePrintStore((state) => state.scaleFactor);
 };
+const addToPrintQueue = (order: Order) => {
+  usePrintStore.getState().setAddToPrintQueue(order);
+};
 
 export {
   setOrderInQuestion,
@@ -532,6 +591,16 @@ export {
   useSetPaperWidthMM,
   useSetScaleFactor,
   useGetScaleFactor,
+  addToPrintQueue,
 };
 
 export default usePrintStore;
+
+// Auto-start queue processing when the queue becomes non-empty and not already printing
+usePrintStore.subscribe((state, prevState) => {
+  const prevLen = prevState?.printJobQueue?.length ?? 0;
+  const currLen = state.printJobQueue.length;
+  if (prevLen === 0 && currLen > 0 && state.status !== "printing") {
+    void usePrintStore.getState().processPrintQueue();
+  }
+});

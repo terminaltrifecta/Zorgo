@@ -9,7 +9,7 @@ import {
 import { LinearGradient } from "expo-linear-gradient";
 import { useState } from "react";
 import { Order } from "@zorgo/shared";
-import { setOrderInQuestion, printReceipt } from "@zorgo/shared";
+import { setOrderInQuestion, addToPrintQueue } from "@zorgo/shared";
 import { Ionicons } from "@expo/vector-icons";
 import { useCompleteOrder } from "@zorgo/shared";
 import useOrderStore from "@zorgo/shared/store/OrderStore";
@@ -79,19 +79,15 @@ const OrderSummary = ({ order }: { order: Order }) => {
             gap: 10,
           }}
         >
-          {isActiveOrder && (
-            <TouchableOpacity
-              style={styles.printButton}
-              onPress={() => {
-                setOrderInQuestion(order);
-                setTimeout(() => {
-                  printReceipt();
-                }, 2000);
-              }}
-            >
-              <Ionicons name="print-outline" size={24} color="white" />
-            </TouchableOpacity>
-          )}
+
+          <TouchableOpacity
+            style={styles.printButton}
+            onPress={() => {
+              addToPrintQueue(order);
+            }}
+          >
+            <Ionicons name="print-outline" size={24} color="white" />
+          </TouchableOpacity>
         </View>
       </View>
 
