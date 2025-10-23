@@ -80,7 +80,8 @@ export function Mount() {
     return (
         <>
             {hasReceiptTemplates && hasOrderInQuestion ? (
-                <Receipt order={orderInQuestion} receiptTemplate={receiptTemplates[0]} />
+                <View style={{ position: "absolute", left: -5000, bottom: -5000 }}><Receipt receiptTemplate={receiptTemplates[0]} /></View>
+
             ) : (
                 <View style={{ padding: 20, position: "absolute", top: 0, left: 0, right: 0, bottom: 0, backgroundColor: "white", zIndex: -1 }}>
                     {receiptTemplates && receiptTemplates.length === 0 && (

@@ -2,7 +2,6 @@ import React from "react";
 import { View, Text, StyleSheet } from "react-native";
 import { ReceiptComponentProps } from "../../interfaces";
 import { parseReceiptStyles } from "../../utils/receiptStyles";
-import { useGetScaleFactor } from "../../store/PrinterStore";
 
 export default function CustomerInfo({
   order,
@@ -17,11 +16,10 @@ export default function CustomerInfo({
 
   // Destructure what we need
   const { showName, showPhone, showEmail, labelColor, textColor } = mergedProps;
-  const scaleFactor = useGetScaleFactor();
 
   // Parse styles for text elements
-  const labelStyle = parseReceiptStyles({ ...mergedProps, textColor: labelColor || "black", fontSize: 20 * scaleFactor });
-  const textStyle = parseReceiptStyles({ ...mergedProps, textColor: textColor || "secondary", fontSize: 20 * scaleFactor });
+  const labelStyle = parseReceiptStyles({ ...mergedProps, textColor: labelColor || "black", fontSize: 30 });
+  const textStyle = parseReceiptStyles({ ...mergedProps, textColor: textColor || "secondary", fontSize: 30 });
   const customerName =
     order.customer?.first_name + " " + order.customer?.last_name;
   const customerPhone = order.customer?.phone;
@@ -35,14 +33,14 @@ export default function CustomerInfo({
   return (
     <View style={styles.container}>
       {showName && customerName && (
-        <View style={styles.row}>
+        <View>
           <Text style={[labelStyle, styles.boldText]}>
             Customer:
           </Text>
 
         </View>
       )}
-      <View style={styles.row}>
+      <View>
         <Text style={[textStyle, { fontWeight: "600" }]}>{customerName}</Text>
       </View>
       {showPhone && customerPhone && (

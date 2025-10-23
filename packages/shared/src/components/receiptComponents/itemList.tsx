@@ -2,7 +2,6 @@ import React from "react";
 import { View, Text, StyleSheet } from "react-native";
 import { ReceiptComponentProps } from "../../interfaces";
 import { parseReceiptStyles } from "../../utils/receiptStyles";
-import { useGetScaleFactor } from "../../store/PrinterStore"; // will be removed
 
 export default function ItemList({
   order,
@@ -31,11 +30,10 @@ export default function ItemList({
     modifierColor,
   } = mergedProps;
 
-  const scaleFactor = useGetScaleFactor();
 
   // Parse styles for different text elements
-  const itemStyle = parseReceiptStyles({ ...mergedProps, textColor: itemColor || "black", fontSize: 15 * scaleFactor });
-  const modifierStyle = parseReceiptStyles({ ...mergedProps, textColor: modifierColor || "secondary", fontSize: 15 * scaleFactor });
+  const itemStyle = parseReceiptStyles({ ...mergedProps, textColor: itemColor || "black", fontSize: 30 });
+  const modifierStyle = parseReceiptStyles({ ...mergedProps, textColor: modifierColor || "secondary", fontSize: 30 });
 
   console.log("itemStyle:", itemStyle);
   console.log("modifierStyle:", modifierStyle);

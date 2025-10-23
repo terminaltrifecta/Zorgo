@@ -23,18 +23,17 @@ import {
   useGetPrinters,
   useGetSelectedPrinters,
   useGetStatus,
-  useGetPrinterWidth,
-  useSetPrinterWidth,
   useGetPrinterDPI,
-  useGetPaperWidthMM,
   useSetPrinterDPI,
-  useSetPaperWidthMM,
-  useSetScaleFactor,
-  useGetScaleFactor,
   useSessionStore,
+  useGetOrderInQuestion,
+  useGetReceiptTemplates,
+  useGetOrders,
+  initializeReceipts,
 } from "@zorgo/shared";
 import LocationSelect from "./components/LocationSelect";
 import SettingsTextInput from "./components/SettingsTextInput";
+import { Receipt } from "@zorgo/shared";
 
 const ZORGO_PURPLE = "rgb(153,67,233)";
 
@@ -56,13 +55,20 @@ export default function Index() {
 
   const status = useGetStatus();
   const error = useGetError();
-  const printerWidth = useGetPrinterWidth();
   const printerDPI = useGetPrinterDPI();
-  const paperWidthMM = useGetPaperWidthMM();
-  const scaleFactor = useGetScaleFactor();
+  const orderToDisplay = useGetOrderInQuestion();
+  const receiptTemplates = useGetReceiptTemplates();
+
+  const orders = useGetOrders();
+
+  React.useEffect(() => {
+    if (user) {
+      initializeReceipts();
+    }
+  }, [user]);
 
   return (
-    <ScrollView style={styles.body} nestedScrollEnabled={true}>
+    <ScrollView style={styles.body} nestedScrollEnabled={true} contentContainerStyle={{ paddingBottom: 140, flexGrow: 1 }}>
       <Navbar onOrders={false} />
       <View style={styles.main}>
         <View style={{ padding: 30 }}>
@@ -189,48 +195,41 @@ export default function Index() {
             </Text>
           </View>
           {/* debug functions we should get rid of once we perfect printing algorithm */}
+          {(!!user && (orders?.length ?? 0) > 0 && (receiptTemplates?.length ?? 0) > 0) ? (
+            <View style={{ paddingBottom: 10 }}>
+
+
+              <SettingsTextInput
+                name={"Printer DPI input (Default 101 or 203)"}
+                keyboardType="numeric"
+                detail={printerDPI.toString()}
+                onValueChange={(newValue) => {
+                  useSetPrinterDPI(Number(newValue));
+                }}
+              />
+              <View style={{ padding: 50 }}>
+                <Receipt receiptTemplate={receiptTemplates[0]} />
+              </View>
+            </View>
+
+          ) : (
+            <View style={{ height: 100 }}>
+              <Text>No orders or receipt templates</Text>
+            </View>
+          )}
+
           <LocationSelect
             name={"Status: " + status}
             selected={false}
-            onPress={() => {}}
+            onPress={() => { }}
           />
           <LocationSelect
             name={"Error: " + error}
             selected={false}
-            onPress={() => {}}
+            onPress={() => { }}
           />
-          <SettingsTextInput
-            name={"Printer Width input (Default 160)"}
-            keyboardType="numeric"
-            detail={printerWidth.toString()}
-            onValueChange={(newValue) => {
-              useSetPrinterWidth(Number(newValue));
-            }}
-          />
-          <SettingsTextInput
-            name={"Printer DPI input (Default 300)"}
-            keyboardType="numeric"
-            detail={printerDPI.toString()}
-            onValueChange={(newValue) => {
-              useSetPrinterDPI(Number(newValue));
-            }}
-          />
-          <SettingsTextInput
-            name={"Paper Width MM input (Default 20)"}
-            keyboardType="numeric"
-            detail={paperWidthMM.toString()}
-            onValueChange={(newValue) => {
-              useSetPaperWidthMM(Number(newValue));
-            }}
-          />
-          <SettingsTextInput
-            name={"Scale Factor input (Default 0.8)"}
-            keyboardType="numeric"
-            detail={scaleFactor.toString()}
-            onValueChange={(newValue) => {
-              useSetScaleFactor(Number(newValue));
-            }}
-          />
+
+
           {selectedPrinters.length > 0 && (
             <LocationSelect
               name={`Clear Selection (${selectedPrinters[0]?.information?.model})`}
@@ -243,7 +242,7 @@ export default function Index() {
           )}
         </View>
       </View>
-    </ScrollView>
+    </ScrollView >
   );
 }
 
@@ -274,4 +273,8 @@ const styles = StyleSheet.create({
     fontWeight: 700,
     color: "rgb(50,50,50)",
   },
+  twoCol: {
+    width: "100%",
+    alignItems: "flex-start"
+  }
 });
