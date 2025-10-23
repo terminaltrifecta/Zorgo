@@ -357,7 +357,7 @@ export async function sendOrderConfirmation(
 		};
 
 		// Calculate totals directly from order data
-		
+
 		const subtotal = await calculateOrderTotal(order);
 		const tax = Math.floor(subtotal * 0.06);
 		const total = subtotal + tax;
@@ -592,6 +592,9 @@ export async function createPaymentIntent(
 
 		switch (methodId) {
 			case 1: // Kiosk
+				paymentMethodTypes = ["card_present"];
+				captureMethod = "automatic";
+				break;
 			case 2: // Website
 				paymentMethodTypes = ["card"];
 				captureMethod = "automatic";
