@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react"
-import { MenuStore, SessionStore, OrderStore, PrinterStore, Receipt, useGetReceiptTemplates, useGetOrderInQuestion, setOrderInQuestion, printReceipt, useGetSelectedLocation, useGetTimeInitialized, useGetOrders } from "@zorgo/shared"
+import { MenuStore, SessionStore, OrderStore, PrinterStore, Receipt, useGetReceiptTemplates, useGetOrderInQuestion, setOrderInQuestion, printReceipt, useGetSelectedLocation, useGetTimeInitialized, useGetOrders, addToPrintQueue } from "@zorgo/shared"
 import { View, Text, PermissionsAndroid } from "react-native"
 
 
@@ -73,22 +73,15 @@ export function Mount() {
         console.log("Order time placed:", orderToPrint.time_placed);
 
 
-        // Set the order to render in Receipt component
-        setOrderInQuestion(orderToPrint);
-
-        // Wait for Receipt component to fully render before printing
-        // Increased timeout to ensure receipt is ready
-        setTimeout(() => {
-            console.log("Executing auto-print for order:", orderToPrint.order_id);
-            printReceipt();
-        }, 3000);
+        addToPrintQueue(orderToPrint);
 
     }, [orders, hasReceiptTemplates]);
 
     return (
         <>
             {hasReceiptTemplates && hasOrderInQuestion ? (
-                <Receipt order={orderInQuestion} receiptTemplate={receiptTemplates[0]} />
+                <View style={{ position: "absolute", left: -5000, bottom: -5000 }}><Receipt receiptTemplate={receiptTemplates[0]} /></View>
+
             ) : (
                 <View style={{ padding: 20, position: "absolute", top: 0, left: 0, right: 0, bottom: 0, backgroundColor: "white", zIndex: -1 }}>
                     {receiptTemplates && receiptTemplates.length === 0 && (

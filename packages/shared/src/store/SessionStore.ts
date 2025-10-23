@@ -16,6 +16,7 @@ interface SessionState {
     start: () => Promise<void>;
     signIn: () => Promise<void>;
     signOut: () => Promise<void>;
+    clearLocalAuthState: () => Promise<void>;
     extractTokensFromUrl: (url: string) => { accessToken: string | null; refreshToken: string | null; };
     authStateChangeHandler: () => Promise<void>;
 
@@ -148,12 +149,45 @@ export const useSessionStore = create<SessionState>()(
             },
 
             signOut: async () => {
-                const { error } = await supabase.auth.signOut();
+                try {
+                    const { data: { session } } = await supabase.auth.getSession();
 
-                if (error) {
-                    throw new Error(error.message);
+                    if (session) {
+                        const { error } = await supabase.auth.signOut();
+                        if (error) {
+                            console.warn("Error during signOut:", error.message);
+                        }
+                    } else {
+                        // No active session; clear local tokens/state only
+                        await supabase.auth.signOut({ scope: "local" });
+                    }
+                } catch (e) {
+                    console.warn("Sign out error (ignored):", (e as Error).message);
+                } finally {
+                    await get().clearLocalAuthState();
                 }
+            },
 
+            clearLocalAuthState: async () => {
+                // Ensure any locally cached auth is wiped and app state reset
+                try {
+                    await supabase.auth.signOut({ scope: "local" });
+                } catch { }
+
+                try {
+                    await AsyncStorage.removeItem("session");
+                } catch { }
+
+                set({
+                    user: null,
+                    locations: [],
+                    selectedLocation: {
+                        location_id: 0,
+                        franchise_id: 0,
+                        name: "",
+                    },
+                    forceClose: null,
+                });
             },
 
             extractTokensFromUrl: (url: string) => {
@@ -206,10 +240,16 @@ export const useSessionStore = create<SessionState>()(
             },
 
             fetchLocations: async () => {
+                const userId = get().user?.id;
+                if (!userId) {
+                    set({ locations: [] });
+                    return;
+                }
+
                 const { data, error } = await supabase
                     .from("locations")
                     .select("*")
-                    .eq("user_id", get().user?.id);
+                    .eq("user_id", userId);
 
                 if (error) throw error;
 
@@ -238,7 +278,5 @@ export const useSelectedLocation = () => useSessionStore((state) => state.select
 export const useSetSelectedLocation = () => useSessionStore((state) => state.setSelectedLocation);
 export const useGetSelectedLocation = () => useSessionStore((state) => state.selectedLocation);
 export const useFetchForceClose = () => useSessionStore((state) => state.fetchForceClose);
-export const useGetForceClose = () => useSessionStore((state) => state.forceClose);
 export const useGetTimeInitialized = () => useSessionStore((state) => state.getTimeInitialized);
-export const useSetForceClose = () => useSessionStore((state) => state.setForceClose);
 export default useSessionStore;

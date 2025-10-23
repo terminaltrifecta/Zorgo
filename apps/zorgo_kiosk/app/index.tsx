@@ -11,7 +11,7 @@ export default function Index() {
   return (
     <SafeAreaView className="flex-1 bg-white">
 
-      <TouchableOpacity onPress={() => {router.push("/settingsPasscode")}}>
+      <TouchableOpacity onPress={() => {router.push("/settings")}}>
           <View className="w-[60px] h-[60px] bg-white rounded-[20px] justify-center items-center m-[20px] ml-auto" style={styles.shadow}>
               <Image className="w-[40px] h-[40px]" source={require("./assets/images/settings.png")}/>
           </View>

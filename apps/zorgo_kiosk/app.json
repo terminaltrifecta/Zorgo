@@ -10,9 +10,17 @@
 		"newArchEnabled": true,
 		"ios": {
 			"supportsTablet": true,
-			"bundleIdentifier": "com.kcjayd69.zorgo-kiosk"
+			"bundleIdentifier": "com.kcjayd69.zorgo-kiosk",
+			"infoPlist": {
+				"NSBluetoothAlwaysUsageDescription": "This app needs Bluetooth access to connect to card readers for payment processing."
+			}
 		},
 		"android": {
+			"permissions": [
+				"android.permission.BLUETOOTH_SCAN",
+				"android.permission.BLUETOOTH_CONNECT",
+				"android.permission.ACCESS_FINE_LOCATION"
+			],
 			"adaptiveIcon": {
 				"foregroundImage": "./app/assets/images/android-icon-foreground.png",
 				"backgroundColor": "#ffffff"

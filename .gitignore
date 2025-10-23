@@ -1,3 +1,5 @@
+**/*.keystore
+
 .idea/
 .next/
 .store/

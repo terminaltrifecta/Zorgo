@@ -64,20 +64,19 @@ export interface PrintState {
   error: string | null;
   retries: number;
 
-  printerWidth: number; // width of printer in unknown unit, can be used for first-time setup of pos for alignment
   printerDPI: number;// printer dots per inch
-  paperWidthMM: number; // allegedly printer width in millimeters
-  scaleFactor: number; // factor to scale the receipt component to fit. can also beu sed for alignment
 
   receiptRef: RefObject<ViewShot> | null; // viewshot of receipt component
   receiptComponents: ReceiptComponent[]; // all the parts available to render on the receipt
   receiptTemplates: ReceiptTemplate[]; // all the templates available to render on the receipt
   receiptReady: boolean;
   orderInQuestion: Order | null; // order that renders on receipt component
+  printJobQueue: Order[] // queue of orders to print
 
   initializeReceipts: () => Promise<void>; // initialize the receipt components and templates
   initializePrinters: () => Promise<void>;
   initializeManager: () => Promise<void>;
+  processPrintQueue: () => Promise<void>;
 
   discoverPrinters: () => Promise<void>;
   captureReceipt: () => Promise<string | undefined>;
@@ -89,23 +88,18 @@ export interface PrintState {
   getDiscoveredPrinters: () => Printer[];
   getSelectedPrinters: () => Printer[];
   getRetries: () => number;
-  getPrinterWidth: () => number;
 
   // setters
   setReceiptReady: (ready: boolean) => void;
   setReceiptRef: (ref: RefObject<ViewShot>) => void;
   setOrderInQuestion: (order: Order) => void;
   getOrderInQuestion: () => Order | null;
-  setPrinterWidth: (width: number) => void;
   getPrinterDPI: () => number;
-  getPaperWidthMM: () => number;
   setPrinterDPI: (dpi: number) => void;
-  setPaperWidthMM: (widthMM: number) => void;
 
-  setScaleFactor: (scaleFactor: number) => void;
-  getScaleFactor: () => number;
   selectedInterfaces: InterfaceType[];
   discoveryTimeout: number;
+  setAddToPrintQueue: (order: Order) => void;
 }
 
 const initialState: PrintState = {
@@ -123,20 +117,19 @@ const initialState: PrintState = {
   discoveryTimeout: 10000,
 
   // these settings worked best on amigos 17 mile printer
-  printerWidth: 160,
   printerDPI: 300,
-  paperWidthMM: 20,
-  scaleFactor: 0.8,
 
   receiptRef: null,
   receiptComponents: [],
   receiptTemplates: [],
   receiptReady: false,
   orderInQuestion: null,
+  printJobQueue: [],
 
   initializeReceipts: async () => { },
   initializePrinters: async () => { },
   initializeManager: async () => { },
+  processPrintQueue: async () => { },
 
   discoverPrinters: async () => { },
   captureReceipt: async () => "",
@@ -147,19 +140,14 @@ const initialState: PrintState = {
   getDiscoveredPrinters: () => [],
   getSelectedPrinters: () => [],
   getRetries: () => 0,
-  getPrinterWidth: () => initialState.printerWidth,
   getPrinterDPI: () => initialState.printerDPI,
-  getPaperWidthMM: () => initialState.paperWidthMM,
   getOrderInQuestion: () => null,
-  getScaleFactor: () => initialState.scaleFactor,
 
   setReceiptRef: (ref: RefObject<ViewShot>) => { },
   setOrderInQuestion: (order: Order) => { },
   setReceiptReady: (ready: boolean) => { },
-  setPrinterWidth: (width: number) => { },
   setPrinterDPI: (dpi: number) => { },
-  setPaperWidthMM: (widthMM: number) => { },
-  setScaleFactor: (scaleFactor: number) => { },
+  setAddToPrintQueue: (order: Order) => { },
 };
 
 
@@ -264,39 +252,46 @@ const usePrintStore = create<PrintState>()(persist((set, get) => ({
   },
 
   captureReceipt: async () => {
-    const receiptRef = get().receiptRef;
-    const maxWaitTime = 10000; // 10 seconds max wait
-    const checkInterval = 200; // check every 200ms
+    const checkInterval = 200; // ms
+    const refMaxWaitTime = 15000; // 15s to allow mount and ref assignment
+    const readyMaxWaitTime = 20000; // 20s to allow complex receipts to render
+
+    // 1) Wait for receiptRef to be initialized and current to be available
     let waitedTime = 0;
-
-    if (!receiptRef) {
-      set({ error: "no receipt ref" });
-      throw new Error("Receipt ref not initialized");
-    }
-    else if (!receiptRef.current) {
-      set({ error: "Receipt ref current is null" });
-      throw new Error("Receipt ref current is null");
+    while ((!get().receiptRef || !get().receiptRef?.current) && waitedTime < refMaxWaitTime) {
+      await new Promise(resolve => setTimeout(resolve, checkInterval));
+      waitedTime += checkInterval;
     }
 
-    // all the code under this is because
-    // the receipt takes different amounts of
-    // time to render on different devices
+    const receiptRef = get().receiptRef;
+    if (!receiptRef || !receiptRef.current) {
+      set({ error: "Receipt ref not initialized or current is null" });
+      throw new Error("Receipt ref not initialized or current is null");
+    }
 
-    while (!get().receiptReady && waitedTime < maxWaitTime) {
+    // 2) Wait for UI to signal readiness
+    waitedTime = 0;
+    while (!get().receiptReady && waitedTime < readyMaxWaitTime) {
       await new Promise(resolve => setTimeout(resolve, checkInterval));
       waitedTime += checkInterval;
     }
 
     if (!get().receiptReady) {
-      set({ error: "receipt not ready" });
+      // proceed but record that UI didn't mark ready in time
+      set({ error: "receipt not marked ready; proceeding with best-effort capture" });
     }
 
+    // Small settle delay for layout stabilizing
     await new Promise(resolve => setTimeout(resolve, 500));
 
-    const maxAttempts = 5;
-    const baseDelay = 1000;
+    // 3) Repeatedly attempt capture until success or overall timeout
+    const overallTimeoutMs = 30000; // 30s budget for capture attempts
+    const startTime = Date.now();
+    let attempt = 0;
+    let lastError: unknown = null;
 
-    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    while (Date.now() - startTime < overallTimeoutMs) {
+      attempt += 1;
       try {
         set({ error: `capturing ref - attempt ${attempt}` });
 
@@ -308,27 +303,65 @@ const usePrintStore = create<PrintState>()(persist((set, get) => ({
 
         if (Platform.OS === 'android') {
           captureOptions.android = {
-            delay: baseDelay * attempt,
+            // escalate delay slightly per attempt to give ViewShot time to stabilize
+            delay: 150 * attempt,
           };
         }
 
         const uri = await captureRef(receiptRef.current, captureOptions);
-
-        if (!uri || uri.length === 0) {
-          set({ error: "captured uri is empty" });
+        if (uri && uri.length > 0) {
+          set({ error: null });
+          return uri;
         }
 
-        set({ error: null });
-        return uri;
+        lastError = "captured uri is empty";
+      } catch (error) {
+        lastError = error;
+      }
+
+      // backoff before next attempt (cap the wait so we try frequently enough)
+      const delayTime = Math.min(1000 * Math.pow(1.4, attempt - 1), 5000);
+      await new Promise(resolve => setTimeout(resolve, delayTime));
+    }
+
+    set({ error: `ViewShot capture failed after ${attempt} attempts: ${String(lastError)}` });
+    throw new Error(`ViewShot capture failed after ${attempt} attempts: ${String(lastError)}`);
+  },
+
+  // process the print job queue FIFO; waits for successful print before moving on
+  processPrintQueue: async () => {
+    // prevent concurrent processors
+    if (get().status === "printing") {
+      return;
+    }
+
+    if (get().printJobQueue.length === 0) {
+      return;
+    }
+
+    set({ status: "printing" });
+
+    while (get().printJobQueue.length > 0) {
+      const currentOrder = get().printJobQueue[0];
+
+      // set the receipt to render the current order and wait for UI to mark ready
+      set({ orderInQuestion: currentOrder, receiptReady: false });
+
+      try {
+        await get().printReceipt();
+
+        const remainingQueue = get().printJobQueue.slice(1);
+        set({ printJobQueue: remainingQueue });
 
       } catch (error) {
-        if (attempt === maxAttempts) {
-          set({ error: `ViewShot capture failed after ${maxAttempts} attempts: ${error}` });
-        }
-        const delayTime = baseDelay * Math.pow(2, attempt - 1);
-        await new Promise(resolve => setTimeout(resolve, delayTime));
+        // keep the failing job at the head; exit processing so it can be retried later
+        set({ status: "error", error: `Print failed: ${error}` as string });
+        return;
       }
     }
+
+    // finished printing all queued jobs
+    set({ status: get().discoveredPrinters.length > 0 ? "discovered" : "initialized" });
   },
 
   printReceipt: async () => {
@@ -350,13 +383,21 @@ const usePrintStore = create<PrintState>()(persist((set, get) => ({
     settings.identifier = selectedPrinter.connectionSettings.identifier;
 
     const dpi = get().printerDPI;
-    const paperWidthMM = get().paperWidthMM;
+    const imageWidthDots = Math.round(2.83464566929 * dpi);
 
-    const calculatedWidth = Math.round((paperWidthMM / 25.4) * dpi);
+    /*
+    i found that the optimal formula is the ratio
+    maximumPrinterWidth / 25.4
+    25.4 are the millimeters in an inch
+
+    this will be dynamically calculated once we put together a
+    library of the star printers and their max print widths
+    */
+
 
     const imageParam = new StarXpandCommandClass.Printer.ImageParameter(
       uri || "",
-      calculatedWidth // Use calculated width based on actual printer specs
+      imageWidthDots
     );
 
     imageParam.setEffectDiffusion(true);
@@ -393,6 +434,20 @@ const usePrintStore = create<PrintState>()(persist((set, get) => ({
     }
   },
 
+  // enqueue an order and start processing if not already printing
+  setAddToPrintQueue: (order: Order) => {
+    const updatedQueue = [...get().printJobQueue, order];
+    set({ printJobQueue: updatedQueue });
+
+    // trigger processing if idle
+    if (get().status !== "printing") {
+      // fire and forget; internal guard prevents reentry
+      void get().processPrintQueue();
+    }
+  },
+
+
+
   setReceiptRef: (ref: RefObject<ViewShot>) => {
     set({ receiptRef: ref });
   },
@@ -405,26 +460,11 @@ const usePrintStore = create<PrintState>()(persist((set, get) => ({
   getOrderInQuestion: () => {
     return get().orderInQuestion;
   },
-  setPrinterWidth: (width: number) => {
-    set({ printerWidth: width });
-  },
   getPrinterDPI: () => {
     return get().printerDPI;
   },
-  getPaperWidthMM: () => {
-    return get().paperWidthMM;
-  },
   setPrinterDPI: (dpi: number) => {
     set({ printerDPI: dpi });
-  },
-  setPaperWidthMM: (widthMM: number) => {
-    set({ paperWidthMM: widthMM });
-  },
-  setScaleFactor: (scaleFactor: number) => {
-    set({ scaleFactor: scaleFactor });
-  },
-  getScaleFactor: () => {
-    return get().scaleFactor;
   },
 }), {
   name: "printer",
@@ -432,10 +472,7 @@ const usePrintStore = create<PrintState>()(persist((set, get) => ({
   ),
   partialize: (state) => {
     return {
-      printerWidth: state.printerWidth,
       printerDPI: state.printerDPI,
-      paperWidthMM: state.paperWidthMM,
-      scaleFactor: state.scaleFactor,
     };
   }
 }));
@@ -484,29 +521,14 @@ const useGetReceiptComponents = () => {
 const useGetReceiptRef = () => {
   return usePrintStore((state) => state.receiptRef);
 };
-const useGetPrinterWidth = () => {
-  return usePrintStore((state) => state.printerWidth);
-};
-const useSetPrinterWidth = (width: number) => {
-  usePrintStore.getState().setPrinterWidth(width);
-};
 const useGetPrinterDPI = () => {
   return usePrintStore((state) => state.printerDPI);
-};
-const useGetPaperWidthMM = () => {
-  return usePrintStore((state) => state.paperWidthMM);
 };
 const useSetPrinterDPI = (dpi: number) => {
   usePrintStore.getState().setPrinterDPI(dpi);
 };
-const useSetPaperWidthMM = (widthMM: number) => {
-  usePrintStore.getState().setPaperWidthMM(widthMM);
-};
-const useSetScaleFactor = (scaleFactor: number) => {
-  usePrintStore.getState().setScaleFactor(scaleFactor);
-};
-const useGetScaleFactor = () => {
-  return usePrintStore((state) => state.scaleFactor);
+const addToPrintQueue = (order: Order) => {
+  usePrintStore.getState().setAddToPrintQueue(order);
 };
 
 export {
@@ -524,14 +546,18 @@ export {
   useGetReceiptTemplates,
   useGetReceiptComponents,
   useGetReceiptRef,
-  useGetPrinterWidth,
-  useSetPrinterWidth,
   useGetPrinterDPI,
-  useGetPaperWidthMM,
   useSetPrinterDPI,
-  useSetPaperWidthMM,
-  useSetScaleFactor,
-  useGetScaleFactor,
+  addToPrintQueue,
 };
 
 export default usePrintStore;
+
+// Auto-start queue processing when the queue becomes non-empty and not already printing
+usePrintStore.subscribe((state, prevState) => {
+  const prevLen = prevState?.printJobQueue?.length ?? 0;
+  const currLen = state.printJobQueue.length;
+  if (prevLen === 0 && currLen > 0 && state.status !== "printing") {
+    void usePrintStore.getState().processPrintQueue();
+  }
+});

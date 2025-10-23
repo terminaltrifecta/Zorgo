@@ -12,12 +12,13 @@ import OrderSummary from "./components/OrderSummary";
 import * as ScreenOrientation from "expo-screen-orientation";
 import { Link } from "expo-router";
 import { Platform } from "react-native";
-import { useGetForceClose, useGetSelectedLocation, useSetForceClose } from "@zorgo/shared";
-
 
 import TwoOptionDropdown from "./components/TwoOptionDropdown";
-import { useGetOrders } from "@zorgo/shared";
+import CalendarModal from "./components/CalendarModal";
+import { useGetOrders, useSessionStore } from "@zorgo/shared";
 import { SafeAreaProvider } from "react-native-safe-area-context";
+import { format } from "date-fns";
+import useOrderStore from "@zorgo/shared/store/OrderStore";
 
 if (Platform.OS !== "web") {
   ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.LANDSCAPE);
@@ -28,25 +29,15 @@ const ZORGO_PURPLE = "rgb(153,67,233)";
 
 export default function Index() {
   const orders = useGetOrders();
-  const forceClose = useGetForceClose();
-  const setForceClose = useSetForceClose();
+  const selectedDate = useOrderStore((state) => state.selectedDate);
+
+  // states for calendar
+  const today = new Date();
+  const [calendarOpen, setCalendarOpen] = useState(false);
 
   // states and values for the two dropdowns
   const [onlineDropdownOpen, setOnlineDropdownOpen] = useState(false);
-  const [isRestaurantOpen, setIsRestaurantOpen] = useState(!forceClose);
-  const onlineValues = ["Accepting Orders", "Force Close"]
-
-  const [viewActiveOrders, setViewActiveOrders] = useState(true);
-  const [viewActiveOrdersDropdown, setViewActiveOrdersDropdown] = useState(false);
-  const activeOrderOptions = ["Active Orders", "Past Orders"]
-
-  useEffect(() => {
-    setIsRestaurantOpen(!forceClose);
-  }, [forceClose]);
-
-  useEffect(() => {
-    setForceClose(!isRestaurantOpen);
-  }, [isRestaurantOpen, setForceClose]);
+  const onlineValues = ["Accepting Orders", "Force Close"];
 
   return (
     <SafeAreaProvider style={styles.body}>
@@ -61,79 +52,29 @@ export default function Index() {
           </View>
         </Link>
 
-
         <View style={[styles.navElement, styles.middleBar]}>
-          <TouchableOpacity style={styles.dropdown} onPress={() => setOnlineDropdownOpen(!onlineDropdownOpen)}>
-            <Text style={styles.dropdownText}>
-              {isRestaurantOpen ? onlineValues[0] : onlineValues[1]}
-            </Text>
-            <Image
-              style={{ width: 20, height: 20 }}
-              source={require("../assets/images/down-icon.png")}
-            ></Image>
-          </TouchableOpacity>
-          <TwoOptionDropdown
-            dropdownOpen={onlineDropdownOpen}
-            setDropdownOpen={setOnlineDropdownOpen}
-            selectedItem={isRestaurantOpen ?? false}
-            setSelectedItem={setIsRestaurantOpen}
-            option1={onlineValues[0]}
-            option2={onlineValues[1]}
-          />
-
-          <TouchableOpacity style={styles.dropdown} onPress={() => setViewActiveOrdersDropdown(!viewActiveOrdersDropdown)}>
-            <Text style={styles.dropdownText}>
-              {viewActiveOrders ? activeOrderOptions[0] : activeOrderOptions[1]}
-            </Text>
-            <Image
-              style={{ width: 20, height: 20 }}
-              source={require("../assets/images/down-icon.png")}
-            ></Image>
-          </TouchableOpacity>
-          <TwoOptionDropdown
-            dropdownOpen={viewActiveOrdersDropdown}
-            setDropdownOpen={setViewActiveOrdersDropdown}
-            selectedItem={viewActiveOrders}
-            setSelectedItem={setViewActiveOrders}
-            option1={activeOrderOptions[0]}
-            option2={activeOrderOptions[1]}
-          />
-
-          {/* commented out calendar icon
-          TODO: add date picker
-          <TouchableOpacity style={styles.dropdown}>
-            <Image
-              style={{ width: 30, height: 30 }}
-              source={require("../assets/images/calendar-icon.png")}
-            ></Image>
-          </TouchableOpacity>
-          */}
-
-
-        </View>
-
-        {/* commented out orders page button
-        <Link href={"/menu"}>
-          <View
-            style={[
-              styles.navElement,
-              {
-                backgroundColor: ZORGO_PURPLE,
-                paddingLeft: 50,
-                paddingRight: 50,
-              },
-            ]}
+          <TouchableOpacity
+            style={styles.dropdown}
+            onPress={() => setCalendarOpen(!calendarOpen)}
           >
             <Image
-              style={{ width: 35, height: 35 }}
-              source={require("../assets/images/plus-icon.png")}
+              style={{ width: 30, height: 30, marginRight: 10 }}
+              source={require("../assets/images/calendar-icon.png")}
             />
-          </View>
-        </Link>
-        */}
 
+            <Text style={styles.dropdownText}>
+              {selectedDate
+                ? format(selectedDate, "MM/dd/yyyy")
+                : format(new Date(), "MM/dd/yyyy")}
+            </Text>
+          </TouchableOpacity>
+
+          <CalendarModal
+            calendarOpen={calendarOpen}
+            setCalendarOpen={setCalendarOpen}
+          />
+        </View>
       </View>
-
 
       <View style={styles.main}>
         <View
@@ -148,24 +89,14 @@ export default function Index() {
           <FlatList
             style={{ flex: 1 }}
             numColumns={2}
-            data={viewActiveOrders ? (
-              orders
-                .slice()
-                .filter(orders => orders.order_status === 1)
-                .sort((a, b) => b.order_id - a.order_id))
-              : orders
-                .filter(orders => orders.order_status !== 1)
-                .slice()
-                .sort((a, b) => b.order_id - a.order_id)
-            }
+            data={orders}
             keyExtractor={(item) => item.order_id.toString()}
             renderItem={({ item }) => {
-              return <OrderSummary order={item} activeOrder={viewActiveOrders} />;
+              return <OrderSummary order={item} />;
             }}
           />
         </View>
       </View>
-
     </SafeAreaProvider>
   );
 }

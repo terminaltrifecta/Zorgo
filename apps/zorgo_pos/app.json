@@ -1,10 +1,10 @@
 {
   "expo": {
-    "name": "zorgo_pos",
+    "name": "Zorgo POS",
     "slug": "zorgo_pos",
     "version": "1.0.0",
     "orientation": "portrait",
-    "icon": "./assets/images/icon.png",
+    "icon": "./assets/images/zorgoWhite.png",
     "scheme": "zorgopos",
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
@@ -34,10 +34,11 @@
     },
     "plugins": [
       "expo-router",
+
       [
         "expo-splash-screen",
         {
-          "image": "./assets/images/splash-icon.png",
+          "image": "./assets/images/zorgoPurple.png",
           "imageWidth": 200,
           "resizeMode": "contain",
           "backgroundColor": "#ffffff"

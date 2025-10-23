@@ -1,7 +1,13 @@
-import { SafeAreaView, StyleSheet, Text, TouchableOpacity, FlatList, View, TextInput, Image, ScrollView } from "react-native";
-import { Link } from "expo-router";
-import { useFonts, Poppins_400Regular, Poppins_600SemiBold, Poppins_800ExtraBold } from "@expo-google-fonts/poppins";
-import { useState, useEffect } from "react";
+import {
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  FlatList,
+  View,
+  ScrollView,
+  Switch,
+} from "react-native";
+import React from "react";
 import Navbar from "./components/Navbar";
 import UserBlock from "./components/UserBlock";
 import PrinterSummary from "./components/PrinterSummary";
@@ -10,7 +16,6 @@ import {
   useSignOut,
   useGetUser,
   useGetLocations,
-  useFetchLocations,
   useSelectedLocation,
   useSetSelectedLocation,
   PrinterStore,
@@ -18,42 +23,52 @@ import {
   useGetPrinters,
   useGetSelectedPrinters,
   useGetStatus,
-  useGetPrinterWidth,
-  useSetPrinterWidth,
   useGetPrinterDPI,
-  useGetPaperWidthMM,
   useSetPrinterDPI,
-  useSetPaperWidthMM,
-  useSetScaleFactor,
-  useGetScaleFactor
+  useSessionStore,
+  useGetOrderInQuestion,
+  useGetReceiptTemplates,
+  useGetOrders,
+  initializeReceipts,
 } from "@zorgo/shared";
 import LocationSelect from "./components/LocationSelect";
 import SettingsTextInput from "./components/SettingsTextInput";
+import { Receipt } from "@zorgo/shared";
 
 const ZORGO_PURPLE = "rgb(153,67,233)";
 
-
-
 export default function Index() {
   const user = useGetUser();
+
   const signIn = useSignIn();
   const signOut = useSignOut();
+
   const locations = useGetLocations();
   const selectedLocation = useSelectedLocation();
   const setSelectedLocation = useSetSelectedLocation();
+
   const discoveredPrinters = useGetPrinters();
   const selectedPrinters = useGetSelectedPrinters();
-  const [current, setCurrent] = useState(0);
+
+  const forceClose = useSessionStore((state) => state.forceClose);
+  const setForceClose = useSessionStore((state) => state.setForceClose);
+
   const status = useGetStatus();
   const error = useGetError();
-  const printerWidth = useGetPrinterWidth();
   const printerDPI = useGetPrinterDPI();
-  const paperWidthMM = useGetPaperWidthMM();
-  const scaleFactor = useGetScaleFactor();
+  const orderToDisplay = useGetOrderInQuestion();
+  const receiptTemplates = useGetReceiptTemplates();
 
+  const orders = useGetOrders();
+
+  React.useEffect(() => {
+    if (user) {
+      initializeReceipts();
+    }
+  }, [user]);
 
   return (
-    <ScrollView style={styles.body}>
+    <ScrollView style={styles.body} nestedScrollEnabled={true} contentContainerStyle={{ paddingBottom: 140, flexGrow: 1 }}>
       <Navbar onOrders={false} />
       <View style={styles.main}>
         <View style={{ padding: 30 }}>
@@ -66,6 +81,33 @@ export default function Index() {
           ) : (
             <UserBlock name="Sign In" signedIn={false} onPress={signIn} />
           )}
+          <View style={styles.header}>
+            <View style={styles.bar}></View>
+            <Text style={styles.headerText}>Force Close</Text>
+          </View>
+
+          <View
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              gap: 12,
+              paddingVertical: 8,
+            }}
+          >
+            <Switch
+              trackColor={{
+                false: "rgb(200,200,200)",
+                true: "rgb(153,67,233)",
+              }}
+              thumbColor={forceClose ? "rgb(153,67,233)" : "rgb(255,255,255)"}
+              onValueChange={setForceClose}
+              value={forceClose ?? false}
+            />
+            <Text style={{ fontSize: 16, color: "rgb(50,50,50)" }}>
+              Force Close
+            </Text>
+          </View>
+
           <View style={{ height: 40 }}></View>
           <View style={styles.header}>
             <View style={styles.bar}></View>
@@ -74,10 +116,20 @@ export default function Index() {
           {user ? (
             <FlatList
               data={locations}
+              scrollEnabled={false}
               keyExtractor={(item) => item.location_id?.toString() || ""}
               renderItem={({ item }) => {
-                const isSelected = item.location_id === selectedLocation.location_id;
-                return <LocationSelect name={item.name} selected={isSelected} onPress={() => { setSelectedLocation(item) }} />
+                const isSelected =
+                  item.location_id === selectedLocation.location_id;
+                return (
+                  <LocationSelect
+                    name={item.name}
+                    selected={isSelected}
+                    onPress={() => {
+                      setSelectedLocation(item);
+                    }}
+                  />
+                );
               }}
             />
           ) : (
@@ -90,8 +142,13 @@ export default function Index() {
           </View>
           <FlatList
             data={discoveredPrinters}
+            scrollEnabled={false}
             renderItem={({ item, index }) => {
-              const isSelected = selectedPrinters.some((printer) => printer.connectionSettings.identifier === item.connectionSettings.identifier);
+              const isSelected = selectedPrinters.some(
+                (printer) =>
+                  printer.connectionSettings.identifier ===
+                  item.connectionSettings.identifier
+              );
               return (
                 <TouchableOpacity
                   key={index}
@@ -100,7 +157,6 @@ export default function Index() {
                     console.log("Selected printer:", item.information?.model);
                   }}
                   style={{
-                    backgroundColor: isSelected ? 'rgba(153, 67, 233, 0.1)' : 'transparent',
                     borderRadius: 8,
                     marginVertical: 2,
                   }}
@@ -110,56 +166,80 @@ export default function Index() {
                     connected={isSelected}
                   />
                   {isSelected && (
-                    <View style={{ position: 'absolute', right: 16, top: '50%', marginTop: -8 }}>
-                      <Text style={{ color: ZORGO_PURPLE, fontSize: 12 }}>Selected</Text>
+                    <View
+                      style={{
+                        position: "absolute",
+                        right: 16,
+                        top: "50%",
+                        marginTop: -8,
+                      }}
+                    >
+                      <Text >
+                        Selected
+                      </Text>
                     </View>
-                  )}
+                  )
+                  }
                 </TouchableOpacity>
               );
-            }} />
+            }}
+          />
 
           <View style={{ height: 40 }}></View>
           <View style={styles.header}>
             <View style={styles.bar}></View>
-            <Text style={styles.headerText}>Printer Debug - Touching may break receipts</Text>
+            <Text style={styles.headerText}>
+              Printer Debug - Touching may break receipts
+            </Text>
           </View>
-          {/* debug functions we should get rid of once we perfect printing algorithm */}
-          <LocationSelect name={"Status: " + status} selected={false} onPress={() => { }} />
-          <LocationSelect name={"Error: " + error} selected={false} onPress={() => { }} />
-          <SettingsTextInput name={"Printer Width input (Default 160)"} keyboardType="numeric" detail={printerWidth.toString()} onValueChange={(newValue) => {
-            useSetPrinterWidth(Number(newValue));
-          }} />
-          <SettingsTextInput name={"Printer DPI input (Default 300)"} keyboardType="numeric" detail={printerDPI.toString()} onValueChange={(newValue) => {
-            useSetPrinterDPI(Number(newValue));
-          }} />
-          <SettingsTextInput name={"Paper Width MM input (Default 20)"} keyboardType="numeric" detail={paperWidthMM.toString()} onValueChange={(newValue) => {
-            useSetPaperWidthMM(Number(newValue));
-          }} />
-          <SettingsTextInput name={"Scale Factor input (Default 0.8)"} keyboardType="numeric" detail={scaleFactor.toString()} onValueChange={(newValue) => {
-            useSetScaleFactor(Number(newValue));
-          }} />
-          {
-            selectedPrinters.length > 0 && (
+          {(!!user && (orders?.length ?? 0) > 0 && (receiptTemplates?.length ?? 0) > 0) ? (
+            <View style={{ paddingBottom: 10 }}>
+
               <LocationSelect
-                name={`Clear Selection (${selectedPrinters[0]?.information?.model})`}
+                name={"Status: " + status}
                 selected={false}
-                onPress={() => {
-                  PrinterStore.setState({ selectedPrinters: [] });
-                  console.log("Cleared printer selection");
+                onPress={() => { }}
+              />
+              <LocationSelect
+                name={"Error: " + error}
+                selected={false}
+                onPress={() => { }}
+              />
+              <SettingsTextInput
+                name={"Receipt Dots per Inch (default 203 or 101"}
+                keyboardType="numeric"
+                detail={printerDPI.toString()}
+                onValueChange={(newValue) => {
+                  useSetPrinterDPI(Number(newValue));
                 }}
               />
-            )
-          }
+
+              <View style={styles.header}>
+                <View style={styles.bar}></View>
+                <Text style={styles.headerText}>Receipt Preview</Text>
+              </View>
+
+              <View style={{ padding: 50 }}>
+                <Receipt receiptTemplate={receiptTemplates[0]} />
+              </View>
+            </View>
+
+          ) : (
+            <View style={{ height: 100 }}>
+              <Text>No orders or receipt templates</Text>
+            </View>
+          )}
+
         </View>
       </View>
-    </ScrollView>
+    </ScrollView >
   );
 }
 
 const styles = StyleSheet.create({
   body: {
     flex: 1,
-    backgroundColor: "rgb(237,237,237)"
+    backgroundColor: "rgb(237,237,237)",
   },
   main: {
     flex: 1,
@@ -176,11 +256,15 @@ const styles = StyleSheet.create({
     width: 4,
     borderRadius: 20,
     marginTop: 4,
-    marginRight: 10
+    marginRight: 10,
   },
   headerText: {
     fontSize: 24,
     fontWeight: 700,
     color: "rgb(50,50,50)",
   },
-})
+  twoCol: {
+    width: "100%",
+    alignItems: "flex-start"
+  }
+});
