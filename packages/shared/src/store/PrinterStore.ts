@@ -383,11 +383,21 @@ const usePrintStore = create<PrintState>()(persist((set, get) => ({
     settings.identifier = selectedPrinter.connectionSettings.identifier;
 
     const dpi = get().printerDPI;
+    const imageWidthDots = Math.round(2.83464566929 * dpi);
+
+    /*
+    i found that the optimal formula is the ratio
+    maximumPrinterWidth / 25.4
+    25.4 are the millimeters in an inch
+
+    this will be dynamically calculated once we put together a
+    library of the star printers and their max print widths
+    */
 
 
     const imageParam = new StarXpandCommandClass.Printer.ImageParameter(
       uri || "",
-      dpi
+      imageWidthDots
     );
 
     imageParam.setEffectDiffusion(true);

@@ -157,9 +157,6 @@ export default function Index() {
                     console.log("Selected printer:", item.information?.model);
                   }}
                   style={{
-                    backgroundColor: isSelected
-                      ? "rgba(153, 67, 233, 0.1)"
-                      : "transparent",
                     borderRadius: 8,
                     marginVertical: 2,
                   }}
@@ -177,11 +174,12 @@ export default function Index() {
                         marginTop: -8,
                       }}
                     >
-                      <Text style={{ color: ZORGO_PURPLE, fontSize: 12 }}>
+                      <Text >
                         Selected
                       </Text>
                     </View>
-                  )}
+                  )
+                  }
                 </TouchableOpacity>
               );
             }}
@@ -194,19 +192,33 @@ export default function Index() {
               Printer Debug - Touching may break receipts
             </Text>
           </View>
-          {/* debug functions we should get rid of once we perfect printing algorithm */}
           {(!!user && (orders?.length ?? 0) > 0 && (receiptTemplates?.length ?? 0) > 0) ? (
             <View style={{ paddingBottom: 10 }}>
 
-
+              <LocationSelect
+                name={"Status: " + status}
+                selected={false}
+                onPress={() => { }}
+              />
+              <LocationSelect
+                name={"Error: " + error}
+                selected={false}
+                onPress={() => { }}
+              />
               <SettingsTextInput
-                name={"Printer DPI input (Default 101 or 203)"}
+                name={"Receipt Dots per Inch (default 203 or 101"}
                 keyboardType="numeric"
                 detail={printerDPI.toString()}
                 onValueChange={(newValue) => {
                   useSetPrinterDPI(Number(newValue));
                 }}
               />
+
+              <View style={styles.header}>
+                <View style={styles.bar}></View>
+                <Text style={styles.headerText}>Receipt Preview</Text>
+              </View>
+
               <View style={{ padding: 50 }}>
                 <Receipt receiptTemplate={receiptTemplates[0]} />
               </View>
@@ -218,28 +230,6 @@ export default function Index() {
             </View>
           )}
 
-          <LocationSelect
-            name={"Status: " + status}
-            selected={false}
-            onPress={() => { }}
-          />
-          <LocationSelect
-            name={"Error: " + error}
-            selected={false}
-            onPress={() => { }}
-          />
-
-
-          {selectedPrinters.length > 0 && (
-            <LocationSelect
-              name={`Clear Selection (${selectedPrinters[0]?.information?.model})`}
-              selected={false}
-              onPress={() => {
-                PrinterStore.setState({ selectedPrinters: [] });
-                console.log("Cleared printer selection");
-              }}
-            />
-          )}
         </View>
       </View>
     </ScrollView >
