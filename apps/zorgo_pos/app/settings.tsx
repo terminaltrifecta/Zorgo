@@ -1,238 +1,58 @@
-import {
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  FlatList,
-  View,
-  ScrollView,
-  Switch,
-} from "react-native";
+import { StyleSheet, View, ScrollView } from "react-native";
 import React from "react";
 import Navbar from "./components/Navbar";
-import UserBlock from "./components/UserBlock";
-import PrinterSummary from "./components/PrinterSummary";
-import {
-  useSignIn,
-  useSignOut,
-  useGetUser,
-  useGetLocations,
-  useSelectedLocation,
-  useSetSelectedLocation,
-  PrinterStore,
-  useGetError,
-  useGetPrinters,
-  useGetSelectedPrinters,
-  useGetStatus,
-  useGetPrinterDPI,
-  useSetPrinterDPI,
-  useSessionStore,
-  useGetOrderInQuestion,
-  useGetReceiptTemplates,
-  useGetOrders,
-  initializeReceipts,
-} from "@zorgo/shared";
-import LocationSelect from "./components/LocationSelect";
-import SettingsTextInput from "./components/SettingsTextInput";
-import { Receipt } from "@zorgo/shared";
+import SettingsLayout from "./components/settings/SettingsLayout";
+import SettingsList from "./components/settings/SettingsList";
+import { Ionicons } from "@expo/vector-icons";
+import AccountSettingsPage from "./settingsPages/AccountSettingsPage";
+import LocationSettingsPage from "./settingsPages/LocationSettingsPage";
+import DevicesSettingsPage from "./settingsPages/DevicesSettingsPage";
+import ReceiptsSettingsPage from "./settingsPages/ReceiptsSettingsPage";
 
-const ZORGO_PURPLE = "rgb(153,67,233)";
+export type SettingsPageId = "account" | "location" | "devices" | "receipts";
+
+const SETTINGS_PAGES: Array<{
+  id: SettingsPageId;
+  label: string;
+  icon: keyof typeof Ionicons.glyphMap;
+  component: React.FC;
+}> = [
+    { id: "account", label: "Account", icon: "person-circle", component: AccountSettingsPage },
+    { id: "location", label: "Location", icon: "business", component: LocationSettingsPage },
+    { id: "devices", label: "Devices", icon: "print", component: DevicesSettingsPage },
+    { id: "receipts", label: "Receipts", icon: "receipt", component: ReceiptsSettingsPage },
+  ];
 
 export default function Index() {
-  const user = useGetUser();
-
-  const signIn = useSignIn();
-  const signOut = useSignOut();
-
-  const locations = useGetLocations();
-  const selectedLocation = useSelectedLocation();
-  const setSelectedLocation = useSetSelectedLocation();
-
-  const discoveredPrinters = useGetPrinters();
-  const selectedPrinters = useGetSelectedPrinters();
-
-  const forceClose = useSessionStore((state) => state.forceClose);
-  const setForceClose = useSessionStore((state) => state.setForceClose);
-
-  const status = useGetStatus();
-  const error = useGetError();
-  const printerDPI = useGetPrinterDPI();
-  const orderToDisplay = useGetOrderInQuestion();
-  const receiptTemplates = useGetReceiptTemplates();
-
-  const orders = useGetOrders();
-
-  React.useEffect(() => {
-    if (user) {
-      initializeReceipts();
-    }
-  }, [user]);
+  const [selectedId, setSelectedId] = React.useState<SettingsPageId>("account");
+  const Active =
+    SETTINGS_PAGES.find((p) => p.id === selectedId)?.component || AccountSettingsPage;
 
   return (
-    <ScrollView style={styles.body} nestedScrollEnabled={true} contentContainerStyle={{ paddingBottom: 140, flexGrow: 1 }}>
+    <View style={styles.body}>
       <Navbar onOrders={false} />
       <View style={styles.main}>
-        <View style={{ padding: 30 }}>
-          <View style={styles.header}>
-            <View style={styles.bar}></View>
-            <Text style={styles.headerText}>Accounts</Text>
-          </View>
-          {user ? (
-            <UserBlock name={user.email ?? ""} signedIn onPress={signOut} />
-          ) : (
-            <UserBlock name="Sign In" signedIn={false} onPress={signIn} />
-          )}
-          <View style={styles.header}>
-            <View style={styles.bar}></View>
-            <Text style={styles.headerText}>Force Close</Text>
-          </View>
-
-          <View
-            style={{
-              flexDirection: "row",
-              alignItems: "center",
-              gap: 12,
-              paddingVertical: 8,
-            }}
-          >
-            <Switch
-              trackColor={{
-                false: "rgb(200,200,200)",
-                true: "rgb(153,67,233)",
-              }}
-              thumbColor={forceClose ? "rgb(153,67,233)" : "rgb(255,255,255)"}
-              onValueChange={setForceClose}
-              value={forceClose ?? false}
-            />
-            <Text style={{ fontSize: 16, color: "rgb(50,50,50)" }}>
-              Force Close
-            </Text>
-          </View>
-
-          <View style={{ height: 40 }}></View>
-          <View style={styles.header}>
-            <View style={styles.bar}></View>
-            <Text style={styles.headerText}>Location Select</Text>
-          </View>
-          {user ? (
-            <FlatList
-              data={locations}
-              scrollEnabled={false}
-              keyExtractor={(item) => item.location_id?.toString() || ""}
-              renderItem={({ item }) => {
-                const isSelected =
-                  item.location_id === selectedLocation.location_id;
-                return (
-                  <LocationSelect
-                    name={item.name}
-                    selected={isSelected}
-                    onPress={() => {
-                      setSelectedLocation(item);
-                    }}
-                  />
-                );
-              }}
-            />
-          ) : (
-            <Text>Sign In to see locations</Text>
-          )}
-          <View style={{ height: 40 }}></View>
-          <View style={styles.header}>
-            <View style={styles.bar}></View>
-            <Text style={styles.headerText}>Devices</Text>
-          </View>
-          <FlatList
-            data={discoveredPrinters}
-            scrollEnabled={false}
-            renderItem={({ item, index }) => {
-              const isSelected = selectedPrinters.some(
-                (printer) =>
-                  printer.connectionSettings.identifier ===
-                  item.connectionSettings.identifier
-              );
-              return (
-                <TouchableOpacity
-                  key={index}
-                  onPress={() => {
-                    PrinterStore.setState({ selectedPrinters: [item] });
-                    console.log("Selected printer:", item.information?.model);
-                  }}
-                  style={{
-                    borderRadius: 8,
-                    marginVertical: 2,
-                  }}
-                >
-                  <PrinterSummary
-                    name={item.information?.model ?? "Unknown Printer"}
-                    connected={isSelected}
-                  />
-                  {isSelected && (
-                    <View
-                      style={{
-                        position: "absolute",
-                        right: 16,
-                        top: "50%",
-                        marginTop: -8,
-                      }}
-                    >
-                      <Text >
-                        Selected
-                      </Text>
-                    </View>
-                  )
-                  }
-                </TouchableOpacity>
-              );
-            }}
+        <View style={{ flex: 1, padding: 30 }}>
+          <SettingsLayout
+            left={
+              <SettingsList
+                items={SETTINGS_PAGES}
+                selectedId={selectedId}
+                onSelect={(id) => setSelectedId(id as SettingsPageId)}
+              />
+            }
+            right={
+              <ScrollView
+                nestedScrollEnabled
+                contentContainerStyle={{ paddingBottom: 140, flexGrow: 1 }}
+              >
+                <Active />
+              </ScrollView>
+            }
           />
-
-          <View style={{ height: 40 }}></View>
-          <View style={styles.header}>
-            <View style={styles.bar}></View>
-            <Text style={styles.headerText}>
-              Printer Debug - Touching may break receipts
-            </Text>
-          </View>
-          {(!!user && (orders?.length ?? 0) > 0 && (receiptTemplates?.length ?? 0) > 0) ? (
-            <View style={{ paddingBottom: 10 }}>
-
-              <LocationSelect
-                name={"Status: " + status}
-                selected={false}
-                onPress={() => { }}
-              />
-              <LocationSelect
-                name={"Error: " + error}
-                selected={false}
-                onPress={() => { }}
-              />
-              <SettingsTextInput
-                name={"Receipt Dots per Inch (default 203 or 101"}
-                keyboardType="numeric"
-                detail={printerDPI.toString()}
-                onValueChange={(newValue) => {
-                  useSetPrinterDPI(Number(newValue));
-                }}
-              />
-
-              <View style={styles.header}>
-                <View style={styles.bar}></View>
-                <Text style={styles.headerText}>Receipt Preview</Text>
-              </View>
-
-              <View style={{ padding: 50 }}>
-                <Receipt receiptTemplate={receiptTemplates[0]} />
-              </View>
-            </View>
-
-          ) : (
-            <View style={{ height: 100 }}>
-              <Text>No orders or receipt templates</Text>
-            </View>
-          )}
-
         </View>
       </View>
-    </ScrollView >
+    </View>
   );
 }
 
@@ -245,26 +65,8 @@ const styles = StyleSheet.create({
     flex: 1,
   },
 
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    marginBottom: 20,
-  },
-  bar: {
-    backgroundColor: ZORGO_PURPLE,
-    height: 30,
-    width: 4,
-    borderRadius: 20,
-    marginTop: 4,
-    marginRight: 10,
-  },
-  headerText: {
-    fontSize: 24,
-    fontWeight: 700,
-    color: "rgb(50,50,50)",
-  },
   twoCol: {
     width: "100%",
-    alignItems: "flex-start"
-  }
+    alignItems: "flex-start",
+  },
 });

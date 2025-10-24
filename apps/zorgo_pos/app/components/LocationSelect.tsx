@@ -1,5 +1,5 @@
 import { View, Text, StyleSheet, TouchableOpacity, Image } from "react-native";
-
+import { ZORGO_PURPLE } from "@zorgo/shared";
 interface LocationSelectProps {
     name: string,
     selected: boolean
@@ -8,11 +8,11 @@ interface LocationSelectProps {
 
 const LocationSelect = (props: LocationSelectProps) => {
     return (
-        <TouchableOpacity style={props.selected ? [styles.container, styles.transp] : styles.container} onPress={props.onPress}>
+        <TouchableOpacity style={props.selected ? [styles.container, styles.cardSelected] : styles.container} onPress={props.onPress}>
 
             <View>
-                <Text style={styles.name}>{props.name}</Text>
-                {props.selected ? <Text>Currently Selected</Text> : <></>}
+                <Text style={props.selected ? [styles.name, styles.nameSelected] : styles.name}>{props.name}</Text>
+                {props.selected ? <Text style={styles.nameSelected}>Currently Selected</Text> : <></>}
             </View>
 
         </TouchableOpacity>
@@ -30,8 +30,8 @@ const styles = StyleSheet.create({
         marginBottom: 10,
     },
 
-    transp: {
-        opacity: .6
+    cardSelected: {
+        backgroundColor: "rgba(133, 24, 242, 0.45)"
     },
 
     content: {
@@ -53,6 +53,9 @@ const styles = StyleSheet.create({
         fontSize: 20,
         fontWeight: 600,
         color: "rgb(50,50,50)"
+    },
+    nameSelected: {
+        color: "rgb(255,255,255)"
     },
 
 });
