@@ -74,31 +74,16 @@ const useOrderStore = create<OrderState>()(
         start: async () => {
           const currentLocationId =
             SessionStore.getState().selectedLocation.location_id ?? 0;
+
           if (currentLocationId !== get().location_id) {
             set({ location_id: currentLocationId });
           }
+
           get().clearOrders();
+
           await get().fetchOrders(currentLocationId);
+
           get().orderListener(currentLocationId);
-
-          const existingUnsub = get().unsubscribeSession;
-          if (existingUnsub) existingUnsub();
-
-          const unsubscribe = SessionStore.subscribe((state, prevState) => {
-            const nextId = state.selectedLocation.location_id ?? 0;
-            const prevId = prevState.selectedLocation.location_id ?? 0;
-
-            const nextUser = state.user;
-            const prevUser = prevState.user;
-
-            if (nextId !== prevId || nextUser !== prevUser) {
-              set({ location_id: nextId });
-              get().clearOrders();
-              get().orderListener(nextId);
-              get().fetchOrders(nextId);
-            }
-          });
-          set({ unsubscribeSession: unsubscribe });
         },
 
         buildOrderObjects: async (order_ids: number[]): Promise<Order[]> => {
@@ -283,69 +268,28 @@ const useOrderStore = create<OrderState>()(
         },
 
         orderListener: (location_id: number) => {
-          const prevChannel = get().channel;
-          if (prevChannel) {
-            try {
-              prevChannel.unsubscribe();
-            } catch {}
-          }
-          console.log("orderListener", location_id);
+          const channel = supabase.channel(`location-${location_id}`);
 
-          const channel = supabase.channel(`orders-changes-${location_id}`).on(
-            "postgres_changes",
+          channel.on(
+            "broadcast",
             {
-              event: "*",
-              schema: "public",
-              table: "orders",
-              filter: `location_id=eq.${location_id}`,
+              event: "new-order",
             },
-            async (payload) => {
-              console.log(
-                "LISTENER TRIGGERED ================================="
-              );
-              console.log("orderListener", payload);
-              console.log(
-                "===================================================="
-              );
-              const order_row = (payload as any).new as Order | undefined;
-              if (order_row?.order_id) {
-                const newOrders = await get().buildOrderObjects([
-                  order_row.order_id,
-                ]);
-                console.log("ORDERRRR", newOrders);
 
-                if (newOrders.length > 0) {
-                  const newOrder = newOrders[0];
-                  const currentOrders = get().orders;
+            async ({ payload }) => {
 
-                  // Check if order already exists
-                  const existingOrderIndex = currentOrders.findIndex(
-                    (o) => o.order_id === newOrder.order_id
-                  );
+              const orderId = payload as number;
 
-                  if (existingOrderIndex !== -1) {
-                    // Update existing order
-                    console.log("Updating existing order:", newOrder.order_id);
-                    set((state) => ({
-                      orders: state.orders.map((o) =>
-                        o.order_id === newOrder.order_id ? newOrder : o
-                      ),
-                    }));
-                  } else {
-                    // Add new order and re-sort
-                    console.log("Adding new order:", newOrder.order_id);
-                    const updatedOrders = [...currentOrders, newOrder];
-                    console.log("DIFFERENCE BETWEEN ORDERS", updatedOrders.length - currentOrders.length);
-                    const sortedOrders = get().sortOrders(updatedOrders);
-                    set({ orders: sortedOrders });
-                  }
-                }
-              }
+              const newOrder = (await get().buildOrderObjects([orderId]))[0];
+
+              const currentOrders = get().orders;
+              const updatedOrders = [...currentOrders, newOrder];
+              const sortedOrders = get().sortOrders(updatedOrders);
+
+              set({ orders: sortedOrders });
             }
           );
-
           channel.subscribe();
-          set({ channel });
         },
 
         completeOrder: async (order_id: number) => {
