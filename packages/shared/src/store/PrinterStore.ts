@@ -33,7 +33,7 @@ try {
 }
 
 import { supabase } from "../lib/supabase";
-import { Platform } from "react-native";
+import { Platform, InteractionManager } from "react-native";
 import ViewShot, { captureRef } from "react-native-view-shot";
 import { RefObject } from "react";
 import { persist, createJSONStorage } from "zustand/middleware";
@@ -277,8 +277,8 @@ const usePrintStore = create<PrintState>()(persist((set, get) => ({
     }
 
     if (!get().receiptReady) {
-      // proceed but record that UI didn't mark ready in time
-      set({ error: "receipt not marked ready; proceeding with best-effort capture" });
+      // proceed but record that UI didn't mark ready in time (avoid mutating store error here)
+      console.warn("Receipt not marked ready; proceeding with best-effort capture");
     }
 
     // Small settle delay for layout stabilizing
@@ -293,7 +293,14 @@ const usePrintStore = create<PrintState>()(persist((set, get) => ({
     while (Date.now() - startTime < overallTimeoutMs) {
       attempt += 1;
       try {
-        set({ error: `capturing ref - attempt ${attempt}` });
+        // Ensure we still have a live ref each attempt; if missing, wait and retry
+        const liveRef = get().receiptRef?.current;
+        if (!liveRef) {
+          lastError = "receipt ref became null during capture loop";
+          const delayTimeIfMissing = Math.min(1000 * Math.pow(1.4, attempt - 1), 5000);
+          await new Promise(resolve => setTimeout(resolve, delayTimeIfMissing));
+          continue;
+        }
 
         const captureOptions: any = {
           format: "jpg",
@@ -308,7 +315,13 @@ const usePrintStore = create<PrintState>()(persist((set, get) => ({
           };
         }
 
-        const uri = await captureRef(receiptRef.current, captureOptions);
+        // Allow one frame and any pending interactions to complete before capture
+        await new Promise(resolve => requestAnimationFrame(resolve));
+        if (Platform.OS !== 'web') {
+          await new Promise<void>(resolve => InteractionManager.runAfterInteractions(() => resolve()));
+        }
+
+        const uri = await captureRef(liveRef, captureOptions);
         if (uri && uri.length > 0) {
           set({ error: null });
           return uri;
@@ -527,6 +540,9 @@ const useGetPrinterDPI = () => {
 const useSetPrinterDPI = (dpi: number) => {
   usePrintStore.getState().setPrinterDPI(dpi);
 };
+const setReceiptReady = (ready: boolean) => {
+  usePrintStore.getState().setReceiptReady(ready);
+};
 const addToPrintQueue = (order: Order) => {
   usePrintStore.getState().setAddToPrintQueue(order);
 };
@@ -548,6 +564,7 @@ export {
   useGetReceiptRef,
   useGetPrinterDPI,
   useSetPrinterDPI,
+  setReceiptReady,
   addToPrintQueue,
 };
 

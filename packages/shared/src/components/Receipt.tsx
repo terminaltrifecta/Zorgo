@@ -7,10 +7,10 @@ import {
   ReceiptLayout,
   ReceiptTemplate,
 } from "../interfaces";
-import { View, Text } from "react-native";
+import { View, Text, InteractionManager } from "react-native";
 import usePrinterStore from "../store/PrinterStore";
 import ViewShot from "react-native-view-shot";
-import { useGetOrderInQuestion, useGetReceiptTemplates } from "../store/PrinterStore";
+import { useGetOrderInQuestion, useGetReceiptTemplates, setReceiptReady } from "../store/PrinterStore";
 
 
 export default function Receipt({
@@ -25,6 +25,22 @@ export default function Receipt({
   useEffect(() => {
     usePrinterStore.setState({ receiptRef });
   }, []);
+
+  // Mark ready after layout settles and for each order change
+  useEffect(() => {
+    setReceiptReady(false);
+    // reassert ref into store on order changes to avoid stale/null refs between prints
+    usePrinterStore.setState({ receiptRef });
+  }, [order?.order_id]);
+
+  const handleLayout = () => {
+    // wait a frame and interactions to ensure layout is stable
+    requestAnimationFrame(() => {
+      InteractionManager.runAfterInteractions(() => {
+        setReceiptReady(true);
+      });
+    });
+  };
 
 
   if (!receiptTemplate.receipt_layout) {
@@ -49,6 +65,7 @@ export default function Receipt({
   return (
     <ViewShot
       ref={receiptRef}
+      key={order?.order_id || 'none'}
       style={{
         backgroundColor: "white",
         alignSelf: 'flex-start',
@@ -60,7 +77,7 @@ export default function Receipt({
       }}
     >
       {order && receiptTemplates.length > 0 && (
-        <View collapsable={false} style={{
+        <View collapsable={false} onLayout={handleLayout} style={{
           backgroundColor: "white",
           width: (300),
         }}>

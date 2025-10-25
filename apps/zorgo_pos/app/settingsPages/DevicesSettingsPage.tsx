@@ -3,10 +3,14 @@ import { View, Text, StyleSheet, Pressable, FlatList } from "react-native";
 import PageTwoCol from "../components/settings/PageTwoCol";
 import PrinterSummary from "../components/PrinterSummary";
 import { PrinterStore, useGetPrinters, useGetSelectedPrinters } from "@zorgo/shared";
+import LocationSelect from "../components/LocationSelect";
+import { useGetStatus, useGetError } from "@zorgo/shared";
 
 const DevicesSettingsPage = () => {
     const discoveredPrinters = useGetPrinters();
     const selectedPrinters = useGetSelectedPrinters();
+    const status = useGetStatus();
+    const error = useGetError();
 
     const onRescan = () => {
         try {
@@ -19,9 +23,6 @@ const DevicesSettingsPage = () => {
     const left = (
         <View>
             <Text style={styles.title}>Devices</Text>
-            <Pressable style={styles.rescanBtn} onPress={onRescan}>
-                <Text style={styles.rescanText}>Search Again</Text>
-            </Pressable>
             <FlatList
                 data={discoveredPrinters}
                 keyExtractor={(p, idx) => p?.connectionSettings?.identifier || p?.information?.model || String(idx)}
@@ -42,9 +43,11 @@ const DevicesSettingsPage = () => {
     );
 
     const right = (
-        <View>
-            <Text style={styles.subtitle}>Select a printer to view details.</Text>
-        </View>
+        <>
+
+            <LocationSelect name={`Print Status: ${status}`} selected={false} onPress={() => { }} />
+            <LocationSelect name={`Error: ${error}`} selected={false} onPress={() => { }} />
+        </>
     );
 
     return <PageTwoCol left={left} right={right} />;
