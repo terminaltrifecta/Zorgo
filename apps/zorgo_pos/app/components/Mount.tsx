@@ -12,6 +12,9 @@ export function Mount() {
     const hasOrderInQuestion = orderInQuestion && Object.keys(orderInQuestion).length > 0;
     const timeInitialized = useGetTimeInitialized();
 
+    // Track which orders have been auto-queued for printing
+    const autoPrintedOrderIds = useRef<Set<number>>(new Set());
+
 
     useEffect(() => {
         // request bluetooth before initializing manager
@@ -61,21 +64,28 @@ export function Mount() {
         const newOrders = orders.filter(o =>
             o.order_status === 1 && new Date(o.time_placed as any).getTime() > appStartMs
         );
-        console.log("time init check", timeInitialized())
 
         if (newOrders.length === 0) return;
 
-        // Process only the first new order
-        const orderToPrint = newOrders[0];
+        // Only auto-print orders that haven't been auto-printed yet
+        const ordersToAutoPrint = newOrders.filter(
+            order => !autoPrintedOrderIds.current.has(order.order_id)
+        );
 
-        console.log("Auto-printing new order:", orderToPrint.order_id);
-        console.log("Time initialized:", timeInitialized());
-        console.log("Order time placed:", orderToPrint.time_placed);
+        if (ordersToAutoPrint.length === 0) return;
 
+        // Add all new orders to the print queue
+        ordersToAutoPrint.forEach(order => {
+            console.log("🖨️ Auto-queueing new order for printing:", order.order_id);
+            console.log("   Order time placed:", order.time_placed);
+            console.log("   App initialized:", timeInitialized());
 
-        addToPrintQueue(orderToPrint);
+            addToPrintQueue(order);
+            // Mark this order as auto-printed so we don't queue it again
+            autoPrintedOrderIds.current.add(order.order_id);
+        });
 
-    }, [orders, hasReceiptTemplates]);
+    }, [orders, hasReceiptTemplates, timeInitialized]);
 
     return (
         <>

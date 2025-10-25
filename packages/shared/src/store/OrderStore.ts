@@ -287,7 +287,7 @@ const useOrderStore = create<OrderState>()(
           if (prevChannel) {
             try {
               prevChannel.unsubscribe();
-            } catch {}
+            } catch { }
           }
           console.log("orderListener", location_id);
 

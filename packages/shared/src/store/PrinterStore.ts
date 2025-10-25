@@ -345,17 +345,24 @@ const usePrintStore = create<PrintState>()(persist((set, get) => ({
   processPrintQueue: async () => {
     // prevent concurrent processors
     if (get().status === "printing") {
+      console.log("⏸️ Print queue already processing, skipping");
       return;
     }
 
-    if (get().printJobQueue.length === 0) {
+    const currentQueue = get().printJobQueue;
+    if (currentQueue.length === 0) {
+      console.log("📭 Print queue is empty");
       return;
     }
 
+    console.log(`🖨️ Starting print queue processing with ${currentQueue.length} orders`);
     set({ status: "printing" });
 
     while (get().printJobQueue.length > 0) {
-      const currentOrder = get().printJobQueue[0];
+      const queue = get().printJobQueue;
+      const currentOrder = queue[0];
+
+      console.log(`🖨️ Processing order ${currentOrder.order_id} (${queue.length} remaining)`);
 
       // set the receipt to render the current order and wait for UI to mark ready
       set({ orderInQuestion: currentOrder, receiptReady: false });
@@ -363,16 +370,22 @@ const usePrintStore = create<PrintState>()(persist((set, get) => ({
       try {
         await get().printReceipt();
 
-        const remainingQueue = get().printJobQueue.slice(1);
-        set({ printJobQueue: remainingQueue });
+        console.log(`✅ Successfully printed order ${currentOrder.order_id}`);
+
+        // Remove the successfully printed order from queue
+        set((state) => ({
+          printJobQueue: state.printJobQueue.slice(1)
+        }));
 
       } catch (error) {
+        console.error(`❌ Print failed for order ${currentOrder.order_id}:`, error);
         // keep the failing job at the head; exit processing so it can be retried later
-        set({ status: "error", error: `Print failed: ${error}` as string });
+        set({ status: "error", error: `Print failed for order ${currentOrder.order_id}: ${error}` });
         return;
       }
     }
 
+    console.log("✅ Finished printing all queued jobs");
     // finished printing all queued jobs
     set({ status: get().discoveredPrinters.length > 0 ? "discovered" : "initialized" });
   },
@@ -416,6 +429,8 @@ const usePrintStore = create<PrintState>()(persist((set, get) => ({
     imageParam.setEffectDiffusion(true);
 
     const printer = new StarPrinterClass(settings);
+    let printError: any = null;
+
     try {
       await printer.open();
       const builder = new StarXpandCommandClass.StarXpandCommandBuilder();
@@ -432,28 +447,57 @@ const usePrintStore = create<PrintState>()(persist((set, get) => ({
       await printer.print(commands);
     }
     catch (error) {
-      set({ status: "error", error: "problem printing" + error as string });
-      throw new Error(error as string);
+      printError = error;
+      set({ status: "error", error: "problem printing: " + error });
     }
     finally {
-      await printer.close().catch((closeError: any) => {
+      // Clean up printer resources
+      try {
+        await printer.close();
+      } catch (closeError: any) {
         console.warn("Failed to close printer connection:", closeError);
-        set({ status: "error", error: "problem closing printer" + closeError as string });
-      });
-      await printer.dispose().catch((disposeError: any) => {
+        // Don't overwrite print error if one exists
+        if (!printError) {
+          printError = new Error("Failed to close printer: " + closeError);
+        }
+      }
+
+      try {
+        await printer.dispose();
+      } catch (disposeError: any) {
         console.warn("Failed to dispose printer object:", disposeError);
-        set({ status: "error", error: "problem disposing printer" + disposeError as string });
-      });
+        // Don't overwrite existing errors
+        if (!printError) {
+          printError = new Error("Failed to dispose printer: " + disposeError);
+        }
+      }
+
+      // If any error occurred, throw it to trigger retry logic
+      if (printError) {
+        throw printError;
+      }
     }
   },
 
   // enqueue an order and start processing if not already printing
   setAddToPrintQueue: (order: Order) => {
-    const updatedQueue = [...get().printJobQueue, order];
+    const currentQueue = get().printJobQueue;
+
+    // Check if order is already in the queue (prevent duplicates)
+    const isDuplicate = currentQueue.some(o => o.order_id === order.order_id);
+
+    if (isDuplicate) {
+      console.log(`⚠️ Order ${order.order_id} already in print queue, skipping`);
+      return;
+    }
+
+    console.log(`➕ Adding order ${order.order_id} to print queue`);
+    const updatedQueue = [...currentQueue, order];
     set({ printJobQueue: updatedQueue });
 
     // trigger processing if idle
     if (get().status !== "printing") {
+      console.log(`🚀 Triggering print queue processing`);
       // fire and forget; internal guard prevents reentry
       void get().processPrintQueue();
     }
