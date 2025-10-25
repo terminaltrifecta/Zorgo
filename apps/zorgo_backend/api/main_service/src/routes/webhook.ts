@@ -82,9 +82,7 @@ async function handleChargeSucceeded(event: Stripe.Event) {
     const paymentIntent = charge.payment_intent as string;
 
     // Extract redis key from payment intent metadata
-    const pi = await stripe.paymentIntents.retrieve(paymentIntent, {
-      stripeAccount: event.account,
-    });
+    const pi = await stripe.paymentIntents.retrieve(paymentIntent, {stripeAccount: event.account });
     const redisKey = pi.metadata.redis_key;
 
     if (!redisKey) {
@@ -105,16 +103,7 @@ async function handleChargeSucceeded(event: Stripe.Event) {
     const orderId = await processOrderToDatabase(order, supabase);
     console.log(`[WEBHOOK] Order processed to database with ID: ${orderId}`);
 
-    // 3. Send order to kiosk
-    const channel = supabase.channel(`location-${order.location_id}`);
-    channel.subscribe();
-    await channel.send({
-      type: "broadcast",
-      event: "new-order",
-      payload: orderId,
-    });
-
-    // 4. Send confirmation email
+    // 3. Send confirmation email
     await sendOrderConfirmation(order, orderId);
     console.log(`[WEBHOOK] Confirmation email sent`);
 
