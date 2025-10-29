@@ -556,14 +556,14 @@ export function calculateApplicationFee(
 	amount: number,
 	methodId: number
 ): number {
-	// Method IDs: 1=kiosk, 2=pos, 3=online, etc.
+	// Method IDs: kiosk, website, pos, app
 	switch (methodId) {
 		case 1:
 			return 10;
-		case 2:
-			return Math.floor(0.01 * amount);
+		case 2: // website
+			return Math.floor(0.02 * amount);
 		case 3:
-			return Math.floor(0.02 * amount); // 2%
+			return Math.floor(0.02 * amount); // pos
 		default:
 			return Math.floor(0.01 * amount);
 	}
