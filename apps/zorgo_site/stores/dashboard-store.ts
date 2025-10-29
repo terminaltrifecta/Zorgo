@@ -57,7 +57,7 @@ interface DashboardState {
   ) => Promise<void>;
   addWidgetToLayout: (widgetId: number) => void;
   removeWidgetFromLayout: (instanceId: string) => void;
-  updateWidgetPosition: (instanceId: string, x: number, y: number) => void;
+  updateWidgetPosition: (instanceId: string, x: number, y: number, w?: number, h?: number) => void;
   updateWidgetConfig: (instanceId: string, config: Record<string, any>) => void;
   getWidgetDimensions: (
     widgetId: number
@@ -76,7 +76,7 @@ interface DashboardState {
 }
 
 const DEFAULT_SETTINGS: UserSettings = {
-  gridColumns: 8,
+  gridColumns: 6,
   theme: "light",
   compactMode: false,
   showGridLines: false,
@@ -305,10 +305,12 @@ const useDashboardStore = create<DashboardState>()(
       },
 
       // Update widget position
-      updateWidgetPosition: (instanceId: string, x: number, y: number) => {
+      updateWidgetPosition: (instanceId: string, x: number, y: number, w?: number, h?: number) => {
         set((state) => ({
-          layoutWidgets: state.layoutWidgets.map((w) =>
-            w.i === instanceId ? { ...w, x, y } : w
+          layoutWidgets: state.layoutWidgets.map((widget) =>
+            widget.i === instanceId
+              ? { ...widget, x, y, ...(w !== undefined && { w }), ...(h !== undefined && { h }) }
+              : widget
           ),
         }));
       },

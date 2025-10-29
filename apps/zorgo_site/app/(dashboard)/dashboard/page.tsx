@@ -231,7 +231,10 @@ export default function Dashboard() {
               <p className="text-xl font-semibold text-gray-700">Your dashboard is empty</p>
               <p className="text-sm text-gray-500 max-w-xs">Add your first widget to start customizing your workspace.</p>
               <Button
-                onClick={() => setEditMode(true)}
+                onClick={() => {
+                  setEditMode(true);
+                  setShowCatalog(true);
+                }}
                 className="gap-2 bg-purple-600 hover:bg-purple-700 text-white"
               >
                 <Plus className="w-4 h-4" />
