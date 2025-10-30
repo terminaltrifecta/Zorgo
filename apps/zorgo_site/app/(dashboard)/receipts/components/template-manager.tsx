@@ -86,7 +86,7 @@ export function TemplateManager() {
         <DropdownMenuTrigger asChild>
           <Button
             variant="outline"
-            className="min-w-[200px] justify-between border-[#6636bf] text-[#6636bf] hover:bg-purple-50"
+            className="min-w-[200px] justify-between shadow-md border-[rgba(0,0,0,0.1)] text-[#6636bf] hover:bg-[#6636bf]"
           >
             <span className="truncate">
               {activeTemplate
@@ -143,7 +143,7 @@ export function TemplateManager() {
       <Button
         onClick={handleSaveTemplate}
         disabled={isSavingTemplate}
-        className="bg-[#6636bf] hover:bg-[#5528a0] text-white"
+        className="bg-[#6636bf] hover:bg-[#5528a0] text-white shadow-md"
       >
         <Save className="w-4 h-4 mr-2" aria-hidden="true" />
         {isSavingTemplate ? "Saving..." : "Save"}
