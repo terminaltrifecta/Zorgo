@@ -17,11 +17,7 @@ import {
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 
-interface CategoriesTabProps {
-  userId?: string;
-}
-
-export function CategoriesTab({ userId }: CategoriesTabProps) {
+export function CategoriesTab() {
   const [categories, setCategories] = useState<Category[]>([]);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingCategory, setEditingCategory] = useState<Category | null>(null);

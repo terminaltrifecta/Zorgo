@@ -12,14 +12,14 @@ import { CustomizationModal } from "./customization-modal";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
 interface CustomizationTabProps {
-  userId?: string;
+  franchiseId: number; // Franchise ID to filter customization rules by franchise ownership
 }
 
 interface RuleWithItem extends Rule {
-  itemName?: string;
+  itemName?: string; // Display name of the item this rule applies to
 }
 
-export function CustomizationTab({ userId }: CustomizationTabProps) {
+export function CustomizationTab({ franchiseId }: CustomizationTabProps) {
   const [rules, setRules] = useState<RuleWithItem[]>([]);
   const [menuItems, setMenuItems] = useState<BaseMenuItem[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
@@ -44,6 +44,7 @@ export function CustomizationTab({ userId }: CustomizationTabProps) {
       .schema("staging")
       .from("base_items")
       .select("base_item_id, category_id, name")
+      .eq("franchise_id", franchiseId)
       .order("name");
 
     if (!baseItems) return;
@@ -57,8 +58,10 @@ export function CustomizationTab({ userId }: CustomizationTabProps) {
           .eq("base_item_id", base.base_item_id);
 
         return {
-          ...base,
-          franchise_id: 1,
+          base_item_id: base.base_item_id,
+          category_id: base.category_id,
+          franchise_id: franchiseId,
+          name: base.name,
           items: variants || [],
         };
       })
@@ -259,6 +262,7 @@ export function CustomizationTab({ userId }: CustomizationTabProps) {
         onOpenChange={setDialogOpen}
         rule={editingRule}
         menuItems={menuItems}
+        franchiseId={franchiseId}
         onSuccess={loadRules}
       />
 

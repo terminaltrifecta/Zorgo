@@ -6,16 +6,16 @@ import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Plus, Search, Pencil, Trash2, DollarSign } from "lucide-react";
 import { supabase } from "@/lib/supabase";
-import type { BaseMenuItem, ItemVariant, Category } from "@zorgo/shared";
+import type { BaseMenuItem, Category } from "@zorgo/shared";
 import { ItemModal } from "./item-modal";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
 interface MenuItemsTabProps {
-  userId?: string;
+  franchiseId: number; // Franchise ID to filter menu items by franchise ownership
 }
 
-export function MenuItemsTab({ userId }: MenuItemsTabProps) {
+export function MenuItemsTab({ franchiseId }: MenuItemsTabProps) {
   const [items, setItems] = useState<BaseMenuItem[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
@@ -27,7 +27,7 @@ export function MenuItemsTab({ userId }: MenuItemsTabProps) {
 
   useEffect(() => {
     loadData();
-  }, []);
+  }, [franchiseId]);
 
   async function loadData() {
     setIsLoading(true);
@@ -42,7 +42,7 @@ export function MenuItemsTab({ userId }: MenuItemsTabProps) {
       .select("category_id, name")
       .order("name");
 
-    if (data) setCategories(data.map(c => ({ category_id: c.category_id, name: c.name })));
+    if (data) setCategories(data);
   }
 
   async function loadItems() {
@@ -50,6 +50,7 @@ export function MenuItemsTab({ userId }: MenuItemsTabProps) {
       .schema("staging")
       .from("base_items")
       .select("base_item_id, category_id, name")
+      .eq("franchise_id", franchiseId)
       .order("name");
 
     if (!baseItems) return;
@@ -63,8 +64,10 @@ export function MenuItemsTab({ userId }: MenuItemsTabProps) {
           .eq("base_item_id", base.base_item_id);
 
         return {
-          ...base,
-          franchise_id: 1,
+          base_item_id: base.base_item_id,
+          category_id: base.category_id,
+          franchise_id: franchiseId,
+          name: base.name,
           items: variants || [],
         };
       })
@@ -196,6 +199,7 @@ export function MenuItemsTab({ userId }: MenuItemsTabProps) {
         onOpenChange={setDialogOpen}
         item={editingItem}
         categories={categories}
+        franchiseId={franchiseId}
         onSuccess={loadItems}
       />
 

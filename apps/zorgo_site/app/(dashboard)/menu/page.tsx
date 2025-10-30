@@ -14,6 +14,9 @@ export default function MenuPage() {
   const { user, isAuthenticated, isLoading } = useAuth(true);
   const [activeTab, setActiveTab] = useState("items");
 
+  // TODO: Fetch franchise_id from user metadata/profile instead of hardcoding
+  const franchiseId = 1; // Hardcoded for now - should come from user's franchise association
+
   if (isLoading) {
     return (
       <div className="min-h-screen flex items-center justify-center">
@@ -62,15 +65,15 @@ export default function MenuPage() {
             </TabsList>
 
             <TabsContent value="items" className="mt-6">
-              <MenuItemsTab userId={user?.id} />
+              <MenuItemsTab franchiseId={franchiseId} />
             </TabsContent>
 
             <TabsContent value="categories" className="mt-6">
-              <CategoriesTab userId={user?.id} />
+              <CategoriesTab />
             </TabsContent>
 
             <TabsContent value="customization" className="mt-6">
-              <CustomizationTab userId={user?.id} />
+              <CustomizationTab franchiseId={franchiseId} />
             </TabsContent>
           </Tabs>
         </Card>

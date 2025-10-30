@@ -12,14 +12,15 @@ import { supabase } from "@/lib/supabase";
 import type { Rule, BaseMenuItem } from "@zorgo/shared";
 
 interface CustomizationModalProps {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  rule: Rule | null;
-  menuItems: BaseMenuItem[];
-  onSuccess: () => void;
+  open: boolean; // Controls modal visibility
+  onOpenChange: (open: boolean) => void; // Callback to close modal
+  rule: Rule | null; // Rule to edit, null for creating new customization option
+  menuItems: BaseMenuItem[]; // Available menu items for item selection dropdown
+  franchiseId: number; // Franchise ID for filtering and associating rules (future use)
+  onSuccess: () => void; // Callback to refresh parent data after save
 }
 
-export function CustomizationModal({ open, onOpenChange, rule, menuItems, onSuccess }: CustomizationModalProps) {
+export function CustomizationModal({ open, onOpenChange, rule, menuItems, franchiseId, onSuccess }: CustomizationModalProps) {
   const [title, setTitle] = useState("");
   const [selectedItemId, setSelectedItemId] = useState<number | null>(null);
   const [minSelection, setMinSelection] = useState(0);

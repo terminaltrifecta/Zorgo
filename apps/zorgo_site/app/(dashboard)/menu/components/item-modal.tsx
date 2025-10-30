@@ -12,20 +12,21 @@ import { supabase } from "@/lib/supabase";
 import type { BaseMenuItem, Category } from "@zorgo/shared";
 
 interface ItemModalProps {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  item: BaseMenuItem | null;
-  categories: Category[];
-  onSuccess: () => void;
+  open: boolean; // Controls modal visibility
+  onOpenChange: (open: boolean) => void; // Callback to close modal
+  item: BaseMenuItem | null; // Item to edit, null for creating new item
+  categories: Category[]; // Available categories for dropdown selection
+  franchiseId: number; // Franchise ID to associate with created items
+  onSuccess: () => void; // Callback to refresh parent data after save
 }
 
 interface VariantInput {
-  id?: number;
-  name: string;
-  price: string;
+  id?: number; // item_id for existing variants, undefined for new
+  name: string; // Variant name (e.g., "Small", "Medium", "Large")
+  price: string; // Price in dollars as string for input compatibility
 }
 
-export function ItemModal({ open, onOpenChange, item, categories, onSuccess }: ItemModalProps) {
+export function ItemModal({ open, onOpenChange, item, categories, franchiseId, onSuccess }: ItemModalProps) {
   const [name, setName] = useState("");
   const [categoryId, setCategoryId] = useState<number | null>(null);
   const [variants, setVariants] = useState<VariantInput[]>([{ name: "Regular", price: "" }]);
@@ -38,7 +39,7 @@ export function ItemModal({ open, onOpenChange, item, categories, onSuccess }: I
       setVariants(item.items.length > 0 ? item.items.map(v => ({
         id: v.item_id,
         name: v.name,
-        price: (v.price / 100).toFixed(2)
+        price: (v.price / 100).toFixed(2) // Convert cents to dollars
       })) : [{ name: "Regular", price: "" }]);
     } else {
       setName("");
@@ -65,7 +66,7 @@ export function ItemModal({ open, onOpenChange, item, categories, onSuccess }: I
         }
 
         for (const variant of variants) {
-          const price = Math.round(parseFloat(variant.price || "0") * 100);
+          const price = Math.round(parseFloat(variant.price || "0") * 100); // Convert dollars to cents
           if (variant.id) {
             await supabase.schema("staging").from("items")
               .update({ name: variant.name, price }).eq("item_id", variant.id);
@@ -76,13 +77,13 @@ export function ItemModal({ open, onOpenChange, item, categories, onSuccess }: I
         }
       } else {
         const { data: baseItem } = await supabase.schema("staging").from("base_items")
-          .insert({ name, category_id: categoryId }).select("base_item_id").single();
+          .insert({ name, category_id: categoryId, franchise_id: franchiseId }).select("base_item_id").single();
 
         if (baseItem) {
           const variantsToInsert = variants.filter(v => v.name && v.price).map(v => ({
             base_item_id: baseItem.base_item_id,
             name: v.name,
-            price: Math.round(parseFloat(v.price) * 100),
+            price: Math.round(parseFloat(v.price) * 100), // Convert dollars to cents
           }));
 
           if (variantsToInsert.length > 0) {
