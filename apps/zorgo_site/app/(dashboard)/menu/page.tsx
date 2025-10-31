@@ -150,49 +150,54 @@ export default function MenuPage() {
           <p className="text-sm text-muted-foreground mt-1">
             Manage your menu items and customization rules
           </p>
+
+          {/* Filters & Actions */}
+          <div className="pt-4">
+            <div className="flex items-center gap-4 flex-wrap">
+              <div className="relative flex-1 min-w-[200px]">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground h-4 w-4" />
+                <Input placeholder="Search items..." value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)} className="pl-10" />
+              </div>
+
+              <Select value={selectedCategory.toString()}
+                onValueChange={(v) => setSelectedCategory(v === "all" ? "all" : Number(v))}>
+                <SelectTrigger className="w-[200px]">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All Categories</SelectItem>
+                  {categories.map(cat => (
+                    <SelectItem key={cat.category_id} value={cat.category_id.toString()}>
+                      {cat.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+
+              <Button variant="outline" onClick={() => {
+                setEditingCategory(null);
+                setCategoryName("");
+                setCategoryDialogOpen(true);
+              }} className="gap-2">
+                <FolderTree className="h-4 w-4" />
+                Manage Categories
+              </Button>
+
+              <Button onClick={handleAddItem} className="gap-2 bg-purple-600 hover:bg-purple-700">
+                <Plus className="h-4 w-4" />
+                Add Item
+              </Button>
+            </div>
+          </div>
+
         </div>
+        
+
       </header>
 
       <div className="flex-1 p-6 space-y-6">
-        {/* Filters & Actions */}
-        <Card className="p-4">
-          <div className="flex items-center gap-4 flex-wrap">
-            <div className="relative flex-1 min-w-[200px]">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground h-4 w-4" />
-              <Input placeholder="Search items..." value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)} className="pl-10" />
-            </div>
-
-            <Select value={selectedCategory.toString()}
-              onValueChange={(v) => setSelectedCategory(v === "all" ? "all" : Number(v))}>
-              <SelectTrigger className="w-[200px]">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All Categories</SelectItem>
-                {categories.map(cat => (
-                  <SelectItem key={cat.category_id} value={cat.category_id.toString()}>
-                    {cat.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-
-            <Button variant="outline" onClick={() => {
-              setEditingCategory(null);
-              setCategoryName("");
-              setCategoryDialogOpen(true);
-            }} className="gap-2">
-              <FolderTree className="h-4 w-4" />
-              Manage Categories
-            </Button>
-
-            <Button onClick={handleAddItem} className="gap-2 bg-purple-600 hover:bg-purple-700">
-              <Plus className="h-4 w-4" />
-              Add Item
-            </Button>
-          </div>
-        </Card>
+        
 
         {/* Items Grouped by Category */}
         {isLoading ? (

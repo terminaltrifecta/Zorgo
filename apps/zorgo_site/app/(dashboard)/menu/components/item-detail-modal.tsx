@@ -113,7 +113,7 @@ export function ItemDetailModal({
   return (
     <>
       <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
+        <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto pt-10">
           <DialogHeader>
             <div className="flex items-start justify-between">
               <div>
@@ -133,7 +133,7 @@ export function ItemDetailModal({
               <h3 className="font-semibold mb-3">Size & Price Options</h3>
               <div className="space-y-2">
                 {item.items.map((variant) => (
-                  <div key={variant.item_id} className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
+                  <div key={variant.item_id} className="flex items-center justify-between p-3 bg-gray-100 rounded-lg">
                     <span className="font-medium">{variant.name}</span>
                     <span className="flex items-center gap-1 text-lg font-semibold">
                       <DollarSign className="h-4 w-4" />
