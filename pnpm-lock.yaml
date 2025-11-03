@@ -380,6 +380,9 @@ importers:
       date-fns:
         specifier: ^2.30.0
         version: 2.30.0
+      date-fns-tz:
+        specifier: ^3.2.0
+        version: 3.2.0(date-fns@2.30.0)
       dotenv:
         specifier: ^16.5.0
         version: 16.6.1
@@ -13579,6 +13582,10 @@ snapshots:
       is-data-view: 1.0.2
 
   date-fns-jalali@4.1.0-0: {}
+
+  date-fns-tz@3.2.0(date-fns@2.30.0):
+    dependencies:
+      date-fns: 2.30.0
 
   date-fns-tz@3.2.0(date-fns@4.1.0):
     dependencies:
