@@ -16,7 +16,7 @@
     "@stripe/stripe-terminal-react-native": "^0.0.1-beta.25",
     "react-native-view-shot": "^4.0.3",
     "expo-web-browser": "~15.0.8",
-    "date-fns": "^2.30.0"
+    "date-fns": "^4.1.0"
   },
   "peerDependencies": {
     "react": "*",
