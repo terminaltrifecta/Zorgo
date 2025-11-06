@@ -15,6 +15,7 @@ import {
 import * as React from "react";
 import { addMinutes } from "date-fns";
 import { Order, RuleSelection } from "./types";
+import { formatInTimeZone } from "date-fns-tz";
 
 interface OrderConfirmationEmailProps {
   order: Order;
@@ -40,17 +41,11 @@ export const OrderConfirmationEmail = ({
   itemNames,
 }: OrderConfirmationEmailProps) => {
   const customerName = `${order.customer.first_name} ${order.customer.last_name}`;
-  const readyTime = (() => {
-    const rt = order.requested_time;
-    if (!rt && rt !== 0) return "Soon";
-    const date =
-      rt < 100000
-        ? addMinutes(new Date(), rt)
-        : rt < 1e12
-          ? new Date(rt * 1000)
-          : new Date(rt);
-    return date.toLocaleTimeString();
-  })();
+  const readyTime = formatInTimeZone(
+    addMinutes(new Date(), order.requested_time || 20),
+    "America/New_York",
+    "hh:mm a"
+  );
   const previewText = `Order at ${restaurant.name} was successful!`;
 
   return (

@@ -10,14 +10,13 @@
     "clean": "rm -rf dist"
   },
   "dependencies": {
+    "@supabase/supabase-js": "^2.x.x",
+    "zustand": "^4.x.x",
     "@react-native-async-storage/async-storage": "^1.x.x",
     "@stripe/stripe-terminal-react-native": "^0.0.1-beta.25",
-    "@supabase/supabase-js": "^2.x.x",
-    "date-fns": "^2.30.0",
-    "expo-web-browser": "~15.0.8",
-    "react-native-device-info": "^14.1.1",
     "react-native-view-shot": "^4.0.3",
-    "zustand": "^4.x.x"
+    "expo-web-browser": "~15.0.8",
+    "date-fns": "^4.1.0"
   },
   "peerDependencies": {
     "react": "*",
@@ -29,8 +28,8 @@
     }
   },
   "devDependencies": {
+    "typescript": "^5.3.3",
     "@types/react": "^18.x.x",
-    "@types/react-native": "^0.x.x",
-    "typescript": "^5.3.3"
+    "@types/react-native": "^0.x.x"
   }
 }
