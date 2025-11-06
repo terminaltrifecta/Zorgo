@@ -47,7 +47,7 @@ export default function Name() {
 			<View className="flex-1 justify-evenly items-center">
 				<View>
 					<Text className="font-[600] text-fontColor text-[30px] mb-[40px]">
-						We'll text you once your order is ready.
+						We'll let you know once your order is ready.
 					</Text>
 
 					<View className="flex-row">
