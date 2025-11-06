@@ -14,7 +14,3 @@ NEXT_PUBLIC_BASE_URL = "https://ztech.clawsorgo.workers.dev"
 
 [observability]
 enabled = true
-
-[build]
-command = "pnpm build"
-cwd = "apps/zorgo_site"
