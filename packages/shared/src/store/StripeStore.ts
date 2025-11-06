@@ -14,6 +14,7 @@ import useCartStore from "./CartStore";
 import { Platform, PermissionsAndroid, Alert, Linking } from "react-native";
 import { CartStore } from ".";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { supabase } from "@shared/lib";
 
 // all the functions in this file will take the terminal reference as a parameter so that they can hide all the logic while obeying the rules of hooks + sdk
 interface StripeStore {
@@ -82,7 +83,7 @@ const initialState = {
   updateRequired: false,
   updateProgress: null,
   paymentStatus: null,
-  simulated: true,
+  simulated: false,
 };
 
 const useStripeStore = create<StripeStore>()(
@@ -180,10 +181,15 @@ const useStripeStore = create<StripeStore>()(
           }, 5000);
 
           try {
+            const { data } = await supabase.from("locations").select("stripe_location_id").eq("location_id", 1).single();
+            if (!data || data.stripe_location_id === null) {
+              get().setError("No stripe location id found");
+              return;
+            }
             const { error } = await terminal.discoverReaders({
               discoveryMethod: "bluetoothScan",
               simulated: get().simulated,
-              locationId: "tml_GP5YcA17mrR2K4", // TODO: Implement get locationId from the userSlice
+              locationId: data.stripe_location_id, // TODO: Implement get locationId from the userSlice
             });
 
             // Check SDK error response
@@ -267,9 +273,13 @@ const useStripeStore = create<StripeStore>()(
 
             // optimistic update
             set({ connectedReader: reader });
-
+            const { data } = await supabase.from("locations").select("stripe_location_id").eq("location_id", 1).single();
+            if (!data || !data.stripe_location_id) {
+              get().setError("No stripe location id found");
+              return;
+            }
             const { error } = await terminal.connectReader(
-              { reader, locationId: "tml_GP5YcA17mrR2K4" },
+              { reader, locationId: data.stripe_location_id },
               "bluetoothScan"
             );
 
