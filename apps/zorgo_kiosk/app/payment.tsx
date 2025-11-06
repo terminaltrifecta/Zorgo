@@ -9,14 +9,14 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Image } from "@zorgo/shared/src/components/Image";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { StripeStore, useCollectPayments, useSetPaymentStatus, useGetPaymentStatus } from "@zorgo/shared";
 import { CartStore } from "@zorgo/shared";
 import { useStripeTerminal } from "@stripe/stripe-terminal-react-native";
+import calculateItemPrice from "@zorgo/shared/utils/priceUtils";
 
 export default function Payment() {
   const router = useRouter();
-  const total = CartStore.getState().getOrderTotal();
   const terminal = useStripeTerminal();
   const paymentStatus = useGetPaymentStatus();
   const setPaymentStatus = useSetPaymentStatus();
@@ -25,6 +25,12 @@ export default function Payment() {
   const collectPaymentSimulated = StripeStore.getState().collectPayment;
   const collectPayment = useCollectPayments();
   const simulatePayment = StripeStore.getState().simulatePayment;
+
+  const cartItems = CartStore((state) => state.workingOrder.items);
+  const total = useMemo(() => {
+    return cartItems.reduce((total, item) => total + calculateItemPrice(item), 0);
+  }, [cartItems]);
+
 
   useEffect(() => {
     if (paymentStatus === "succeeded") {
@@ -72,7 +78,7 @@ export default function Payment() {
           source={require("./assets/images/tap-card.png")}
         />
         <Text className="text-fontColor font-[600] text-[60px] text-center">
-          ${(total * .06 / 100).toFixed(2)}
+          ${((total / 100) * 1.06).toFixed(2)}
         </Text>
         <Text className="text-fontColor font-[600] text-[40px] text-center">
           Tap, insert, or swipe

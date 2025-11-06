@@ -18,11 +18,7 @@ if (process.env.NEXT_PUBLIC_STRIPE_PUBLIC_KEY === undefined) {
 // This will hold the Stripe instance promise once the connected account ID is known
 type StripePromise = ReturnType<typeof loadStripe> | null;
 
-const API_SERVICES_BASE_URL =
-	process.env.NODE_ENV === "development"
-		? // "https://railway.zorgotech.com"
-		"http://railway.zorgotech.com" // im gonna shit in my hand and feed it to you if you dont change your backend to start on localhost:3000
-		: "https://api.zorgotech.com";
+const API_SERVICES_BASE_URL = "https://api.zorgotech.com/"
 
 export default function PaymentPage() {
 	//apply redux promotion code
@@ -59,6 +55,8 @@ export default function PaymentPage() {
 			try {
 				// 1. Retrieve connected account for this location
 				const stripeAccountId = await getStripeAccountIdForLocation(locationId);
+				console.log('[FRONTEND] Using Stripe account:', stripeAccountId);
+				console.log('[FRONTEND] Platform key:', process.env.NEXT_PUBLIC_STRIPE_PUBLIC_KEY?.substring(0, 15) + '...');
 
 				if (!isMounted) return;
 

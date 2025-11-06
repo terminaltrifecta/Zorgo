@@ -275,13 +275,7 @@ const useOrderStore = create<OrderState>()(
             }) || [];
 
           const orders = await get().buildOrderObjects(order_ids as number[]);
-          console.log(
-            "Orders were changed to fit",
-            selectedDate,
-            "to",
-            orders.length,
-            "orders"
-          );
+
           set({ orders: orders });
         },
 
@@ -291,7 +285,6 @@ const useOrderStore = create<OrderState>()(
             get().channel?.unsubscribe();
           }
 
-          console.log("Subscribing to channel for location:", location_id);
 
           // Create channel with same config as webhook for compatibility
           const channel = supabase.channel(`location-${location_id}`, {
@@ -302,7 +295,6 @@ const useOrderStore = create<OrderState>()(
             }
           });
 
-          console.log("Channel created for location:", location_id);
 
           // Store channel reference to prevent duplicates
           set({ channel });
@@ -326,13 +318,10 @@ const useOrderStore = create<OrderState>()(
                 },
               });
 
-              console.log("Acknowledgement sent for order:", newOrderId);
 
               // order storing and data fetching
               const orderId = newOrderId as number;
-              console.log(`[OrderStore] Fetching order details for order #${orderId}`);
 
-              console.log("Fetching order details for order:", orderId);
 
               // make sure order isnt already in the store
               if (get().orders.some((order) => order.order_id === newOrderId)) {
@@ -342,7 +331,6 @@ const useOrderStore = create<OrderState>()(
                 try {
                   const newOrder = (await get().buildOrderObjects([orderId]))[0];
 
-                  console.log("New order object built:", newOrder);
 
                   if (!newOrder) {
                     console.error(`[OrderStore] Failed to build order object for order #${orderId}`);
@@ -388,6 +376,7 @@ const useOrderStore = create<OrderState>()(
           set({ orders: sortedOrders });
         },
 
+        // TODO: get rid of this
         setSelectedDate: (date: Date | null) => {
           set({ selectedDate: date });
           get().fetchOrders(get().location_id);
