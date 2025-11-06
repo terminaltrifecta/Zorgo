@@ -82,6 +82,7 @@ export default function LastMinuteAddOnsModal({
       quantity: quantity,
       comments: instructions,
       components: selectedComponents,
+      selections: [], // Last-minute add-ons don't have rule selections, but include empty array for consistency
     };
 
     dispatch(addToCart(orderedItem));
@@ -143,47 +144,47 @@ export default function LastMinuteAddOnsModal({
     <Modal open={open} onClose={onClose}>
       {selectedItem === null ? (
         // List view of dessert & drinks items
-          <div className="flex flex-col max-h-[70vh] w-[30vw] min-w-72 max-w-lg bg-amigoswhite rounded-2xl overflow-hidden">
-            {/* Header */}
-            <div className="space-y-2 p-6 border-b">
-              <h2 className="text-3xl text-center font-bold tracking-wide text-amigosblack">
-                Last Minute Add-ons
-              </h2>
-              <p className="text-center text-amigogray">Desserts and Drinks</p>
-            </div>
-            {/* Items List */}
-            <div className="flex-1 overflow-y-auto p-4 space-y-2">
-              <div>
-                {lastMinuteAddOns.map((item: any) => (
-                  <div
-                    key={item.item_id}
-                    className="p-4 rounded-xl bg-white cursor-pointer transition-all border-2 border-amigoslightgray hover:border-amigosred/30 mb-2 last:mb-0"
-                    onClick={() => openComponents(item)}
-                  >
-                    <div className="flex justify-between items-center">
-                      <span className="font-medium text-amigosblack truncate">
-                        {item.name}
-                      </span>
-                      <span className="text-amigosblack font-semibold">
-                        ${(item.price / 100).toFixed(2)}
-                      </span>
-                    </div>
+        <div className="flex flex-col max-h-[70vh] w-[30vw] min-w-72 max-w-lg bg-amigoswhite rounded-2xl overflow-hidden">
+          {/* Header */}
+          <div className="space-y-2 p-6 border-b">
+            <h2 className="text-3xl text-center font-bold tracking-wide text-amigosblack">
+              Last Minute Add-ons
+            </h2>
+            <p className="text-center text-amigogray">Desserts and Drinks</p>
+          </div>
+          {/* Items List */}
+          <div className="flex-1 overflow-y-auto p-4 space-y-2">
+            <div>
+              {lastMinuteAddOns.map((item: any) => (
+                <div
+                  key={item.item_id}
+                  className="p-4 rounded-xl bg-white cursor-pointer transition-all border-2 border-amigoslightgray hover:border-amigosred/30 mb-2 last:mb-0"
+                  onClick={() => openComponents(item)}
+                >
+                  <div className="flex justify-between items-center">
+                    <span className="font-medium text-amigosblack truncate">
+                      {item.name}
+                    </span>
+                    <span className="text-amigosblack font-semibold">
+                      ${(item.price / 100).toFixed(2)}
+                    </span>
                   </div>
-                ))}
-              </div>
-            </div>
-            {/* Footer with Checkout and Close buttons */}
-            <div className="p-6 border-t border-amigoslightgray flex w-full space-x-2">
-              <button
-                onClick={handleCheckout}
-                className="w-full text-amigoswhite text-[1.3rem] font-semibold text-center flex items-center justify-center rounded-2xl max-h-32 transition duration-200 bg-amigosred hover:text-amigosblack hover:bg-amigoswhite hover:shadow-md"
-              >
-                <div className="flex items-center justify-center p-4">
-                  Checkout
                 </div>
-              </button>
+              ))}
             </div>
           </div>
+          {/* Footer with Checkout and Close buttons */}
+          <div className="p-6 border-t border-amigoslightgray flex w-full space-x-2">
+            <button
+              onClick={handleCheckout}
+              className="w-full text-amigoswhite text-[1.3rem] font-semibold text-center flex items-center justify-center rounded-2xl max-h-32 transition duration-200 bg-amigosred hover:text-amigosblack hover:bg-amigoswhite hover:shadow-md"
+            >
+              <div className="flex items-center justify-center p-4">
+                Checkout
+              </div>
+            </button>
+          </div>
+        </div>
       ) : (
         // Components view for the selected item
         <div className="text-center flex flex-col items-center w-56 lg:w-96">

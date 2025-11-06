@@ -1,4 +1,4 @@
-import { RECEIPT_COLORS, ReceiptColor } from '../components/receiptComponents/colors';
+import { RECEIPT_COLORS, ReceiptColor } from '../components/ReceiptComponents/colors';
 
 // Utility function to handle fontSize values that might come as strings from database
 const parseFontSize = (fontSize: any): number => {

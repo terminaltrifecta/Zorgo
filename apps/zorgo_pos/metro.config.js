@@ -46,6 +46,13 @@ config.resolver.extraNodeModules = {
 		workspaceRoot,
 		"node_modules/react-native-safe-area-context"
 	),
+	"@shared": path.resolve(workspaceRoot, "packages/shared/src"),
 };
+
+config.resolver.alias = {
+	...(config.resolver.alias ?? {}),
+	"@shared": path.resolve(workspaceRoot, "packages/shared/src"),
+};
+
 
 module.exports = withNativeWind(config, { input: "./global.css" });

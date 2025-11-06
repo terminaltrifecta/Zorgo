@@ -56,7 +56,7 @@ export const menuSlice = createSlice({
 			state: MenuState,
 			{ payload }: PayloadAction<MenuItemData[]>
 		) => {
-			state.menuItems = payload;
+			state.menuItems = payload as MenuItemData[];
 		},
 		setCategories: (
 			state: MenuState,
@@ -76,6 +76,7 @@ export const menuSlice = createSlice({
 		setHours: (state: MenuState, { payload }: PayloadAction<LocationData>) => {
 			state.hours = payload;
 		},
+
 	},
 });
 

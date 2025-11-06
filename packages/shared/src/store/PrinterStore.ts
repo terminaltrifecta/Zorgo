@@ -201,7 +201,6 @@ const usePrintStore = create<PrintState>()(persist((set, get) => ({
 
     try {
       const { data, error } = await supabase
-        .schema('staging')
         .from("receipt_templates")
         .select("*, receipt_layout(layout_id, template_id, component_id, display_order, properties)")
         .eq("franchise_id", franchise_id);
@@ -289,6 +288,7 @@ const usePrintStore = create<PrintState>()(persist((set, get) => ({
     const startTime = Date.now();
     let attempt = 0;
     let lastError: unknown = null;
+    let refNullCount = 0;
 
     while (Date.now() - startTime < overallTimeoutMs) {
       attempt += 1;
@@ -296,9 +296,10 @@ const usePrintStore = create<PrintState>()(persist((set, get) => ({
         // Ensure we still have a live ref each attempt; if missing, wait and retry
         const liveRef = get().receiptRef?.current;
         if (!liveRef) {
-          lastError = "receipt ref became null during capture loop";
-          const delayTimeIfMissing = Math.min(1000 * Math.pow(1.4, attempt - 1), 5000);
-          await new Promise(resolve => setTimeout(resolve, delayTimeIfMissing));
+          refNullCount += 1;
+          lastError = `receipt ref became null during capture loop (occurrence ${refNullCount})`;
+          // Use shorter delay for temporary null refs during React updates
+          await new Promise(resolve => setTimeout(resolve, 200));
           continue;
         }
 
@@ -366,6 +367,9 @@ const usePrintStore = create<PrintState>()(persist((set, get) => ({
 
       // set the receipt to render the current order and wait for UI to mark ready
       set({ orderInQuestion: currentOrder, receiptReady: false });
+
+      // wait time to prevent capture being null
+      await new Promise(resolve => setTimeout(resolve, 300));
 
       try {
         await get().printReceipt();

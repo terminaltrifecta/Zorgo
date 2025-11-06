@@ -1,13 +1,8 @@
 import { StyleSheet, View, ScrollView } from "react-native";
 import React from "react";
 import Navbar from "./components/Navbar";
-import SettingsLayout from "./components/settings/SettingsLayout";
-import SettingsList from "./components/settings/SettingsList";
 import { Ionicons } from "@expo/vector-icons";
-import AccountSettingsPage from "./settingsPages/AccountSettingsPage";
-import LocationSettingsPage from "./settingsPages/LocationSettingsPage";
-import DevicesSettingsPage from "./settingsPages/DevicesSettingsPage";
-import ReceiptsSettingsPage from "./settingsPages/ReceiptsSettingsPage";
+import { SettingsLayout, SettingsList, AccountSettingsPage, LocationSettingsPage, DevicesSettingsPage, ReceiptsSettingsPage } from "@zorgo/shared";
 
 export type SettingsPageId = "account" | "location" | "devices" | "receipts";
 

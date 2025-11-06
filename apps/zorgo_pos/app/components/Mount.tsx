@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react"
 import { MenuStore, SessionStore, OrderStore, PrinterStore, Receipt, useGetReceiptTemplates, useGetOrderInQuestion, setOrderInQuestion, printReceipt, useGetSelectedLocation, useGetTimeInitialized, useGetOrders, addToPrintQueue } from "@zorgo/shared"
 import { View, Text, PermissionsAndroid } from "react-native"
-
+import { supabase } from "@zorgo/shared/lib/supabase";
 
 export function Mount() {
     const orders = useGetOrders();
@@ -64,8 +64,6 @@ export function Mount() {
         const newOrders = orders.filter(o =>
             o.order_status === 1 && new Date(o.time_placed as any).getTime() > appStartMs
         );
-
-        if (newOrders.length === 0) return;
 
         // Only auto-print orders that haven't been auto-printed yet
         const ordersToAutoPrint = newOrders.filter(

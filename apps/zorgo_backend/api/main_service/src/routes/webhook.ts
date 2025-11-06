@@ -6,6 +6,7 @@ import {
   processOrderToDatabase,
   sendOrderConfirmation,
 } from "../../lib/utils";
+import { Order } from "@zorgo/shared";
 
 const router = express.Router();
 
@@ -82,16 +83,10 @@ async function handleChargeSucceeded(event: Stripe.Event) {
     const paymentIntent = charge.payment_intent as string;
 
     // Extract redis key from payment intent metadata
-    const pi = await stripe.paymentIntents.retrieve(paymentIntent, {stripeAccount: event.account });
+    const pi = await stripe.paymentIntents.retrieve(paymentIntent, {
+      stripeAccount: event.account,
+    });
     const redisKey = pi.metadata.redis_key;
-
-    if (!redisKey) {
-      throw new Error("No redis_key found in payment intent metadata");
-    }
-
-    console.log(
-      `[WEBHOOK] Processing charge success for redis key: ${redisKey}`
-    );
 
     // 1. Retrieve order from Redis
     const order = await getOrderFromRedis(redisKey);
@@ -101,15 +96,14 @@ async function handleChargeSucceeded(event: Stripe.Event) {
 
     // 2. Process order to database
     const orderId = await processOrderToDatabase(order, supabase);
-    console.log(`[WEBHOOK] Order processed to database with ID: ${orderId}`);
 
-    // 3. Send confirmation email
-    await sendOrderConfirmation(order, orderId);
-    console.log(`[WEBHOOK] Confirmation email sent`);
+    console.log("Sending order to clients for order:", orderId, "location:", order.location_id);
+    await sendOrderToClients(orderId, order.location_id);
 
-    console.log(
-      `[WEBHOOK] Successfully processed payment intent ${paymentIntent} for order ${orderId}`
-    );
+    // 4. Send confirmation email
+    // await sendOrderConfirmation(order, orderId);
+
+
   } catch (error: any) {
     console.error(
       `[WEBHOOK] Error processing payment intent ${event.id}:`,
@@ -117,6 +111,113 @@ async function handleChargeSucceeded(event: Stripe.Event) {
     );
     throw error; // Re-throw to trigger webhook retry
   }
+}
+
+async function sendOrderToClients(orderId: number, locationId: number) {
+  let devices: { device_id: number; needs_order: boolean }[] = []; //devices to handle
+  let attempts = 0; // send attempts
+  const maxAttempts = 10;
+  try {
+    // get all active devices for order location
+    const { data, error } = await supabase
+      .from("devices")
+      .select("device_id")
+      .eq("location_id", locationId)
+      .eq("active", true);
+
+    if (error) {
+      console.error("Error fetching devices:", error);
+      return;
+    }
+
+    // make record of devices who need to recieve the order; pair device_id with boolean
+    devices = data.map((device: any) => ({
+      device_id: device.device_id,
+      needs_order: true,
+    }));
+
+    if (data.length === 0) {
+      throw new Error(`No active devices found for location: ${locationId}`);
+    }
+
+  }
+  catch (error: any) {
+    console.error("Error sending order to clients:", error);
+    return;
+  }
+  // set up channel
+  const channel = supabase.channel(`location-${locationId}`, {
+    config: {
+      broadcast: { self: false },
+    }
+  });
+
+  console.log("channel health,", channel.state)
+
+  // wait for channel to be subscribed
+  await new Promise<void>((resolve, reject) => {
+    const timeout = setTimeout(() => {
+    }, 10000);
+
+    channel.subscribe((status: any) => {
+      console.log("Channel status:", status);
+      if (status === "SUBSCRIBED") {
+        clearTimeout(timeout);
+        resolve();
+      } else if (status === "CLOSED" || status === "CHANNEL_ERROR") {
+        clearTimeout(timeout);
+        reject(new Error(`Channel subscription failed with status: ${status}`));
+      }
+    });
+  });
+
+
+  // set up acknowledgement listener
+  channel.on("broadcast", { event: "acknowledgement" }, ({ payload }: any) => {
+    console.log("Acknowledgement received from device:", payload.deviceId);
+    devices.forEach((device: { device_id: number; needs_order: boolean }) => {
+      // check off client if they are part of the payload
+      if (payload.deviceId === device.device_id) {
+        device.needs_order = false;
+        console.log("Device", payload.deviceId, "has acknowledged order", payload.orderId);
+      }
+    });
+  });
+
+  // give listener time to register
+  await new Promise(resolve => setTimeout(resolve, 100));
+
+  // loop to resend message until all clients have acknowledged
+
+  while (devices.some((device: { device_id: number; needs_order: boolean }) => device.needs_order) && attempts < maxAttempts) {
+    console.log(`Sending order (attempt ${attempts + 1}/${maxAttempts})...`);
+    const sendStatus = await channel.send({
+      type: "broadcast",
+      event: "new-order",
+      payload: orderId,
+    });
+    console.log("Send status:", sendStatus);
+
+    await new Promise(resolve => setTimeout(resolve, 100 * Math.pow(2, attempts + 1)));
+    attempts++;
+
+    const pendingDevices = devices.filter(d => d.needs_order).map(d => d.device_id);
+    if (pendingDevices.length > 0) {
+      console.log(`Still waiting for acknowledgement from devices: ${pendingDevices.join(", ")}`);
+    }
+  }
+
+  if (attempts >= maxAttempts) {
+    console.error(`Failed to get acknowledgement from all devices after ${maxAttempts} attempts`);
+    const unacknowledgedDevices = devices.filter(d => d.needs_order).map(d => d.device_id);
+    console.error(`Unacknowledged devices: ${unacknowledgedDevices.join(", ")}`);
+  } else {
+    console.log(`Successfully sent order ${orderId} to all devices at location ${locationId}`);
+  }
+
+
+
+  await channel.unsubscribe();
 }
 
 // OPTIONS handler for CORS

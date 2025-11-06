@@ -8,18 +8,10 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { endOfDay, formatISO, startOfDay, subHours } from "date-fns";
 import { immer } from "zustand/middleware/immer";
 
-/*
-order store that does work BUT i will say that devtools breaks the app so theres no good way
-to look whats inside the store when ur running it
-
-because devtools is in the same library as zustand persist, persist 
-has not been implemeneted either because it also breaks shit
-*/
-
 interface OrderState {
   orders: Order[];
   location_id: number;
-  channel: RealtimeChannel | null;
+  channel: RealtimeChannel | null; // Current realtime channel for receiving orders
   selectedDate: Date | null;
   unsubscribeSession?: () => void;
 
@@ -74,87 +66,79 @@ const useOrderStore = create<OrderState>()(
         start: async () => {
           const currentLocationId =
             SessionStore.getState().selectedLocation.location_id ?? 0;
+
           if (currentLocationId !== get().location_id) {
             set({ location_id: currentLocationId });
           }
+
           get().clearOrders();
+
           await get().fetchOrders(currentLocationId);
+
           get().orderListener(currentLocationId);
-
-          const existingUnsub = get().unsubscribeSession;
-          if (existingUnsub) existingUnsub();
-
-          const unsubscribe = SessionStore.subscribe((state, prevState) => {
-            const nextId = state.selectedLocation.location_id ?? 0;
-            const prevId = prevState.selectedLocation.location_id ?? 0;
-
-            const nextUser = state.user;
-            const prevUser = prevState.user;
-
-            if (nextId !== prevId || nextUser !== prevUser) {
-              set({ location_id: nextId });
-              get().clearOrders();
-              get().orderListener(nextId);
-              get().fetchOrders(nextId);
-            }
-          });
-          set({ unsubscribeSession: unsubscribe });
         },
 
         buildOrderObjects: async (order_ids: number[]): Promise<Order[]> => {
           try {
             const { data, error } = await supabase
               .from("orders")
-              .select(
-                `order_id,
-                            customer_id, 
-                            location_id,
-                            order_method,
-                            order_type_id,
-                            time_placed,
-                            time_requested,
-                            order_status,
+              .select(`
+                order_id,
+                customer_id, 
+                location_id,
+                order_method,
+                order_type_id,
+                time_placed,
+                time_requested,
+                order_status,
                     
-                            customers (
-                                customer_id,
-                                first_name,
-                                last_name,
-                                phone_number,
-                                email
-                            ),
+                customers (
+                    customer_id,
+                    first_name,
+                    last_name,
+                    phone_number,
+                    email
+                ),
                     
-                            order_items (
-                                order_item_id,
-                                item_id,
-                                quantity,
-                                price_at_order,
-                                order_id,
-                                comments,
-                                items (
-                                    item_id,
-                                    name,
-                                    price
-                                ),
-                                order_item_selected_components (
-                                    order_item_id,
-                                    component_id,
-                                    quantity,
-                                    upcharge_price,
-                                    components (
-                                        id,
-                                        name
-                                    )
-                                )
-                            )
-                           `
+                order_items (
+                    order_item_id,
+                    item_id,
+                    quantity,
+                    price_at_order,
+                    order_id,
+                    comments,
+                    items (
+                        item_id,
+                        name,
+                        price
+                    ),
+
+                    order_item_components (
+                        order_item_id,
+                        component_id,
+                        quantity_servings,
+                        is_base,
+                        components (
+                            id,
+                            name
+                        )
+                      )
+                )
+                `
               )
               .in("order_id", order_ids);
 
-            if (error || !data || data.length === 0) {
-              console.log("order query error", error);
+            if (error) {
+              console.error("Supabase query error:", error);
+              throw error;
             }
 
-            let orders = data?.map((raw) => {
+            if (!data || data.length === 0) {
+              console.log("No orders found for the given order_ids");
+              return [];
+            }
+
+            let orders = data.map((raw) => {
               const customer = Array.isArray(raw.customers)
                 ? raw.customers[0]
                 : raw.customers;
@@ -174,30 +158,48 @@ const useOrderStore = create<OrderState>()(
                 time_placed: raw.time_placed,
                 time_requested: raw.time_requested,
                 order_status: raw.order_status,
-                items: raw.order_items.map((item) => {
+                items: (raw.order_items || []).map((item) => {
                   const itemData = Array.isArray(item.items)
                     ? item.items[0]
                     : item.items;
 
-                  const selectedComponents = (
-                    item.order_item_selected_components || []
-                  ).map((selected: any) => {
-                    const componentData = Array.isArray(selected.components)
-                      ? selected.components[0]
-                      : selected.components;
+                  const components = (
+                    item.order_item_components || []
+                  ).map((c: any) => {
+                    // Safely get component name
+                    const componentName = c.components?.[0]?.name || c.components?.name || "Unknown Component";
 
-                    return {
-                      component_id: selected.component_id,
-                      servings_per_item: 1, // Default value - adjust based on your business logic
-                      is_base: false, // These are selected components, not base components
-                      price_per_serving: selected.upcharge_price || 0,
-                      component_type: 1, // Default value - you might need to map this properly
-                      serving_weight: 1, // Default value - adjust based on your business logic
-                      name: componentData?.name || "Unknown Component",
-                      ruleId: undefined, // You might need to track which rule this came from
-                      upcharge: selected.upcharge_price || 0,
-                    } as OrderComponent;
-                    // TODO: fix default values? or interfaces? it seems like all this info is unecessary
+                    // display "no" or "extra" based on quantity_servings
+                    switch (c.quantity_servings) {
+                      case 0:
+                        return {
+                          component_id: c.component_id,
+                          quantity_servings: c.quantity_servings,
+                          is_base: c.is_base,
+                          name: "No " + componentName,
+                        } as OrderComponent;
+                      case 1:
+                        return {
+                          component_id: c.component_id,
+                          quantity_servings: c.quantity_servings,
+                          is_base: c.is_base,
+                          name: componentName,
+                        } as OrderComponent;
+                      case 2:
+                        return {
+                          component_id: c.component_id,
+                          quantity_servings: c.quantity_servings,
+                          is_base: c.is_base,
+                          name: "Extra " + componentName,
+                        } as OrderComponent;
+                      default:
+                        return {
+                          component_id: c.component_id,
+                          quantity_servings: c.quantity_servings,
+                          is_base: c.is_base,
+                          name: componentName,
+                        } as OrderComponent;
+                    }
                   });
 
                   return {
@@ -206,7 +208,7 @@ const useOrderStore = create<OrderState>()(
                     price: item.price_at_order || itemData?.price,
                     quantity: item.quantity,
                     notes: item.comments,
-                    components: selectedComponents, // Add the selected components
+                    components: components,
                   };
                 }),
               };
@@ -221,9 +223,10 @@ const useOrderStore = create<OrderState>()(
             ];
 
             return orders;
-          } catch {
-            console.log("Error getting orders");
-            throw new Error("Error getting orders");
+          } catch (error) {
+            console.error("Error getting orders:", error);
+            console.error("Full error details:", JSON.stringify(error, null, 2));
+            throw error;
           }
         },
 
@@ -283,69 +286,86 @@ const useOrderStore = create<OrderState>()(
         },
 
         orderListener: (location_id: number) => {
-          const prevChannel = get().channel;
-          if (prevChannel) {
-            try {
-              prevChannel.unsubscribe();
-            } catch { }
+          // Prevent duplicate listeners - unsubscribe from existing channel first
+          if (get().channel) {
+            get().channel?.unsubscribe();
           }
-          console.log("orderListener", location_id);
 
-          const channel = supabase.channel(`orders-changes-${location_id}`).on(
-            "postgres_changes",
+          console.log("Subscribing to channel for location:", location_id);
+
+          // Create channel with same config as webhook for compatibility
+          const channel = supabase.channel(`location-${location_id}`, {
+            config: {
+              broadcast: {
+                self: false,
+              },
+            }
+          });
+
+          console.log("Channel created for location:", location_id);
+
+          // Store channel reference to prevent duplicates
+          set({ channel });
+
+          channel.on(
+            "broadcast",
             {
-              event: "*",
-              schema: "public",
-              table: "orders",
-              filter: `location_id=eq.${location_id}`,
+              event: "new-order",
             },
-            async (payload) => {
-              console.log(
-                "LISTENER TRIGGERED ================================="
-              );
-              console.log("orderListener", payload);
-              console.log(
-                "===================================================="
-              );
-              const order_row = (payload as any).new as Order | undefined;
-              if (order_row?.order_id) {
-                const newOrders = await get().buildOrderObjects([
-                  order_row.order_id,
-                ]);
-                console.log("ORDERRRR", newOrders);
 
-                if (newOrders.length > 0) {
-                  const newOrder = newOrders[0];
-                  const currentOrders = get().orders;
+            // verify this device of this location recieved the order
+            async ({ payload: newOrderId }) => {
+              console.log("Order received for location:", location_id);
+              // Send acknowledgement
+              channel.send({
+                type: "broadcast",
+                event: "acknowledgement",
+                payload: {
+                  orderId: newOrderId,
+                  deviceId: SessionStore.getState().deviceId
+                },
+              });
 
-                  // Check if order already exists
-                  const existingOrderIndex = currentOrders.findIndex(
-                    (o) => o.order_id === newOrder.order_id
-                  );
+              console.log("Acknowledgement sent for order:", newOrderId);
 
-                  if (existingOrderIndex !== -1) {
-                    // Update existing order
-                    console.log("Updating existing order:", newOrder.order_id);
-                    set((state) => ({
-                      orders: state.orders.map((o) =>
-                        o.order_id === newOrder.order_id ? newOrder : o
-                      ),
-                    }));
-                  } else {
-                    // Add new order and re-sort
-                    console.log("Adding new order:", newOrder.order_id);
-                    const updatedOrders = [...currentOrders, newOrder];
-                    console.log("DIFFERENCE BETWEEN ORDERS", updatedOrders.length - currentOrders.length);
-                    const sortedOrders = get().sortOrders(updatedOrders);
-                    set({ orders: sortedOrders });
+              // order storing and data fetching
+              const orderId = newOrderId as number;
+              console.log(`[OrderStore] Fetching order details for order #${orderId}`);
+
+              console.log("Fetching order details for order:", orderId);
+
+              // make sure order isnt already in the store
+              if (get().orders.some((order) => order.order_id === newOrderId)) {
+                console.log("Order already in store, skipping");
+                return;
+              } else {
+                try {
+                  const newOrder = (await get().buildOrderObjects([orderId]))[0];
+
+                  console.log("New order object built:", newOrder);
+
+                  if (!newOrder) {
+                    console.error(`[OrderStore] Failed to build order object for order #${orderId}`);
+                    return;
                   }
+
+                  console.log(`[OrderStore] Successfully fetched order #${orderId}, adding to store`);
+                  const currentOrders = get().orders;
+                  const updatedOrders = [...currentOrders, newOrder];
+                  const sortedOrders = get().sortOrders(updatedOrders);
+                  set({ orders: sortedOrders });
+                  console.log(`[OrderStore] Order #${orderId} added to store. Total orders: ${sortedOrders.length}`);
+                } catch (error) {
+                  console.error(`[OrderStore] Error processing new order #${orderId}:`, error);
                 }
+
               }
+
+
             }
           );
 
           channel.subscribe();
-          set({ channel });
         },
 
         completeOrder: async (order_id: number) => {

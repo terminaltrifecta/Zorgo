@@ -1,4 +1,4 @@
-// TerminalContext.js
+// stripeContext.tsx
 import React, { createContext, useContext, useEffect } from "react";
 import {
   useStripeTerminal,
@@ -49,9 +49,8 @@ function StripeInitializer({ children }: { children: React.ReactNode }) {
   // Watch store state changes and re-run initialize to update health state
   const connectionStatus = useStripeStore((state) => state.connectionStatus);
   const readersLength = useStripeStore((state) => state.readers.length);
-  const update = useStripeStore((state) => state.update);
+  const updateRequired = useStripeStore((state) => state.updateRequired);
   const updateProgress = useStripeStore((state) => state.updateProgress);
-  const error = useStripeStore((state) => state.error);
 
   const state = useStripeStore((state) => state.state);
   const lastEvent = useStripeStore((state) => state.lastEvent);
@@ -65,14 +64,13 @@ function StripeInitializer({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     initializeTerminal();
-  }, [error]);
+  }, []);
 
   // error logging useEffect
   useEffect(() => {
     console.log("-------------------------------");
     console.log("EVENT CALLED: ", lastEvent);
     console.log("STATE: ", state);
-    console.log("ERROR: ", error);
     console.log("--------------------------------");
   }, [state, lastEvent]);
 

@@ -9,27 +9,20 @@ import { CartPlusFill, CheckCircle, Icon2Square } from "react-bootstrap-icons"; 
 import { CartAlt, PlusCircle } from "iconoir-react";
 import "../Accordion Menu/AccordionMenu.css";
 import { supabase } from "@/app/supabase";
-import {
-  CategoryData,
-  MenuItemData,
-  ComponentSelection,
-  OrderedItemData,
-  Rule,
-  RuleComponent,
-} from "@/app/interfaces";
 import Modal from "../Modal";
 import NumberInput from "../numberInput/numberInput";
 import { RootState } from "@/lib/store";
 import Button from "../Button";
 import { CartPlus } from "iconoir-react/regular";
+import { Rule, CategoryData, MenuItemData, ComponentSelection, OrderedItemData, RuleComponent, RuleSelection as RuleSelectionDB, Selection } from "@/app/interfaces";
 
 interface Popup {
   id: number;
   message: string;
 }
 
-// Interface for tracking selections per rule
-interface RuleSelection {
+// Interface for tracking selections per rule (local state)
+interface RuleSelectionState {
   ruleId: number;
   groupName: string;
   minSelection: number;
@@ -46,7 +39,7 @@ export default function AccordionMenuOrder() {
   //current item state for modal
   const [selectedItem, setSelectedItem] = useState<MenuItemData | null>(null);
   const [price, setPrice] = useState(0);
-  const [ruleSelections, setRuleSelections] = useState<RuleSelection[]>([]);
+  const [ruleSelections, setRuleSelections] = useState<RuleSelectionState[]>([]);
   const [quantity, setQuantity] = useState(1);
   const [instructions, setInstructions] = useState("");
 
@@ -61,14 +54,14 @@ export default function AccordionMenuOrder() {
   };
 
   function openModifications(item: MenuItemData) {
-    
+
     setSelectedItem(item);
     setPrice(item.price); // Keep in cents for consistency
     setQuantity(1);
     setInstructions("");
-    
+
     // Initialize rule selections for this item
-    const initialRuleSelections: RuleSelection[] = (item.rules || []).map(rule => {
+    const initialRuleSelections: RuleSelectionState[] = (item.rules || []).map(rule => {
       return {
         ruleId: rule.rule_id,
         groupName: rule.group_name,
@@ -77,41 +70,70 @@ export default function AccordionMenuOrder() {
         selectedComponents: []
       };
     });
-    
+
     setRuleSelections(initialRuleSelections);
     setOpen(true);
   }
 
   function handleAddToCart(item: MenuItemData) {
-    // Flatten all selected components from all rules
-    const allSelectedComponents = ruleSelections.flatMap(rule => rule.selectedComponents);
+    // Start with default components from the item
+    const defaultComponents: ComponentSelection[] = (item.components || []).map(comp => ({
+      component_id: comp.component_id,
+      component_name: comp.name,
+      quantity: 1,
+      price: 0,
+      type: "default" as const
+    }));
 
-    // Transform rule selections to backend format
-    const selections = ruleSelections
-      .filter(rule => rule.selectedComponents.length > 0) // Only include rules with selections
-      .map(rule => {
-        const ruleObj = item.rules?.find(r => r.rule_id === rule.ruleId);
-        return {
-          rule: ruleObj!,
-          selections: rule.selectedComponents.map(comp => ({
-            type: "component" as const,
-            name: comp.component_name,
-            id: comp.component_id,
-            quantity: comp.quantity,
-            upcharge: comp.upcharge_price || 0
-          }))
-        };
+    // Combine default and rule-selected components, handling add/remove rules
+    const componentMap = new Map<number, ComponentSelection>();
+
+    // Add defaults first
+    defaultComponents.forEach(comp => {
+      componentMap.set(comp.component_id, comp);
+    });
+
+    // Process rule selections - add or remove based on rule type
+    ruleSelections.forEach(ruleSelection => {
+      const isRemoveRule = ruleSelection.groupName.toLowerCase().includes("remove");
+
+      ruleSelection.selectedComponents.forEach(comp => {
+        if (isRemoveRule) {
+          // Remove component from map
+          componentMap.delete(comp.component_id);
+        } else {
+          // Add/override component in map
+          componentMap.set(comp.component_id, { ...comp, type: "addon" as const });
+        }
       });
+    });
+
+    const finalComponents = Array.from(componentMap.values());
+
+    // Transform local RuleSelectionState[] to backend RuleSelectionDB[] format
+    const selectionsForBackend: RuleSelectionDB[] = ruleSelections
+      .filter(rule => rule.selectedComponents.length > 0) // Only include rules with selections
+      .map(rule => ({
+        rule_id: rule.ruleId,
+        selections: rule.selectedComponents.map(comp => ({
+          type: "component" as const,
+          name: comp.component_name,
+          id: comp.component_id,
+          quantity: comp.quantity,
+          upcharge: comp.upcharge_price || 0,
+        }))
+      }));
 
     // Converts from MenuItemData to OrderedItemData
+    // Backend will calculate diff between default components and finalComponents
     const orderedItem: OrderedItemData = {
       item_name: item.name,
       item_id: item.item_id,
       price: price, // Base price in cents
       quantity: quantity,
       comments: instructions,
-      components: allSelectedComponents,
-      selections: selections.length > 0 ? selections : undefined, // Only include if there are selections
+      components: finalComponents, // Send all final components (defaults + additions - removals)
+      selections: selectionsForBackend, // Include rule selections for backend processing
     };
 
     dispatch(addToCart(orderedItem));
@@ -203,7 +225,7 @@ export default function AccordionMenuOrder() {
   };
 
   // Get validation message for a rule
-  const getRuleValidationMessage = (rule: RuleSelection) => {
+  const getRuleValidationMessage = (rule: RuleSelectionState) => {
     if (rule.selectedComponents.length < rule.minSelection) {
       return `Please select at least ${rule.minSelection} option${rule.minSelection > 1 ? 's' : ''}`;
     }
@@ -213,7 +235,10 @@ export default function AccordionMenuOrder() {
     return null;
   };
 
+  const rules = useAppSelector((state: RootState) => state.menu.rules);
+
   return (
+
     <div className="gap-y-4 grid">
       <div className="w-full grid md:grid-cols-3 gap-2">
         {popularItems.map((item: MenuItemData, index: number) => {
@@ -309,7 +334,7 @@ export default function AccordionMenuOrder() {
                         : `(${ruleSelection.selectedComponents.length}/${ruleSelection.maxSelection})`}
                     </span>
                   </div>
-                  
+
                   {/* Validation Message */}
                   {getRuleValidationMessage(ruleSelection) && (
                     <div className="text-xs text-red-500">
@@ -323,7 +348,7 @@ export default function AccordionMenuOrder() {
                       const rule = selectedItem?.rules?.find(
                         (r) => r.rule_id === ruleSelection.ruleId
                       );
-                      
+
                       if (!rule) {
                         return (
                           <div className="text-xs text-gray-500">
@@ -331,16 +356,20 @@ export default function AccordionMenuOrder() {
                           </div>
                         );
                       }
-                      
+
                       if (!rule.components || rule.components.length === 0) {
                         return <div className="text-xs text-gray-500">No components available for this rule</div>;
                       }
-                      
+
                       return rule.components.map((component: RuleComponent) => (
                         <div
                           key={component.component_id}
                           className="flex space-x-2 cursor-pointer"
-                          onClick={() => handleComponentChange(ruleSelection.ruleId, component)}
+                          onClick={() => {
+                            handleComponentChange(ruleSelection.ruleId, component)
+                          }
+                          }
+
                         >
                           <input
                             type="checkbox"

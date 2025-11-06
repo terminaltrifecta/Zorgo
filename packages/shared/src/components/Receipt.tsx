@@ -1,6 +1,6 @@
 import React, { useRef, useEffect, useState } from "react";
 
-import * as receiptComponents from "./receiptComponents/registry";
+import * as receiptComponents from "./ReceiptComponents/registry";
 import {
   Order,
   ReceiptComponent,
@@ -57,15 +57,16 @@ export default function Receipt({
     (a, b) => a.display_order - b.display_order
   );
 
-  const allowedComponentIds = [3, 4, 5, 6];
-  const filteredComponents = components.filter(component =>
-    allowedComponentIds.includes(component.component_id)
-  );
+  // Debug: Log all components in the receipt layout
+  console.log('📋 All components in receipt layout:', components.map(c => ({
+    layout_id: c.layout_id,
+    component_id: c.component_id,
+    display_order: c.display_order
+  })));
 
   return (
     <ViewShot
       ref={receiptRef}
-      key={order?.order_id || 'none'}
       style={{
         backgroundColor: "white",
         alignSelf: 'flex-start',
@@ -82,8 +83,8 @@ export default function Receipt({
           width: (300),
         }}>
 
-          {/* we map through the filtered components in the order of ReceiptLayout.display_order */}
-          {filteredComponents.map((receiptLayout: ReceiptLayout) => {
+          {/* we map through the components in the order of ReceiptLayout.display_order */}
+          {components.map((receiptLayout: ReceiptLayout) => {
 
             const storedReceiptComponents =
               usePrinterStore.getState().receiptComponents;
@@ -92,6 +93,12 @@ export default function Receipt({
                 component.component_id === receiptLayout.component_id
             );
 
+            // Debug logging
+            console.log('🔍 Component Lookup:', {
+              component_id: receiptLayout.component_id,
+              component_type: receiptComponent?.component_type,
+              name: receiptComponent?.name,
+            });
 
             // next, we fetch the component from the registry using the component_type as the key
             const Component =
