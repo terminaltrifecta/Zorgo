@@ -1,11 +1,11 @@
 "use client";
 
 import "bootstrap/dist/css/bootstrap.css";
-import React, { useEffect, useMemo, useState } from "react";
+import React, { Component, useEffect, useMemo, useState } from "react";
 import { RootState } from "@/lib/store";
 import { useAppDispatch, useAppSelector } from "@/lib/hooks";
 import CartItem from "../components/Cart/CartItem";
-import { OrderedItemData } from "../interfaces";
+import { ComponentSelection, OrderedItemData } from "../interfaces";
 import Dropdown from "../components/Dropdown";
 import Link from "next/link";
 import { isClosed, validatePromoCode } from "../utils/menuUtils";
@@ -16,6 +16,7 @@ import { setSelectedPromotion } from "@/slices/promotionSlice";
 import { setCustomer } from "@/slices/cartSlice";
 import Button from "../components/Button";
 import { supabase } from "../supabase";
+import { calculateOrderTotal } from "../utils/menuUtils";
 
 export default function Cart() {
 	const dispatch = useAppDispatch();
@@ -66,17 +67,7 @@ export default function Cart() {
 	}, [hours, locationState]);
 
 	const subtotal = useMemo(() => {
-		return cart.reduce((a, v) => {
-			// Calculate base price
-			const basePrice = (v.price / 100);
-			// Add selection upcharges
-			const selectionsUpcharges = v.selections?.reduce((ruleSum, ruleSelection) => {
-				return ruleSum + ruleSelection.selections.reduce((selSum, selection) => {
-					return selSum + ((selection.upcharge / 100) * selection.quantity);
-				}, 0);
-			}, 0) || 0;
-			return a + (basePrice + selectionsUpcharges) * v.quantity;
-		}, 0);
+		return (calculateOrderTotal(cart) / 100);
 	}, [cart]);
 
 	const savings = useMemo(() => {
@@ -95,7 +86,7 @@ export default function Cart() {
 	}, [subtotal]);
 
 	const total = useMemo(() => {
-		return subtotal - savings + tax;
+		return (subtotal + tax);
 	}, [subtotal, savings, tax]);
 
 	const isFormValid = useMemo(() => {
@@ -180,7 +171,11 @@ export default function Cart() {
 						price={item.price}
 						quantity={item.quantity}
 						comments={item.comments}
-						components={item.components}
+						// render component name without ui bug if quantity is 0
+						components={(item.components?.filter((component: ComponentSelection) => component.quantity > 0).map((component: ComponentSelection) => ({
+							...component,
+							component_name: component.quantity > 0 ? component.component_name : "",
+						})))}
 					/>
 				))
 			)}
@@ -216,11 +211,10 @@ export default function Cart() {
 									setErrors((prev) => ({ ...prev, firstName: true }));
 								}
 							}}
-							className={`flex-1 p-3 rounded-xl border ${
-								errors.firstName
-									? "border-red-500 bg-red-100"
-									: "border-slate-300"
-							}`}
+							className={`flex-1 p-3 rounded-xl border ${errors.firstName
+								? "border-red-500 bg-red-100"
+								: "border-slate-300"
+								}`}
 							placeholder="First Name"
 						/>
 						<input
@@ -235,11 +229,10 @@ export default function Cart() {
 									setErrors((prev) => ({ ...prev, lastName: true }));
 								}
 							}}
-							className={`flex-1 p-3 rounded-xl border ${
-								errors.lastName
-									? "border-red-500 bg-red-100"
-									: "border-slate-300"
-							}`}
+							className={`flex-1 p-3 rounded-xl border ${errors.lastName
+								? "border-red-500 bg-red-100"
+								: "border-slate-300"
+								}`}
 							placeholder="Last Name"
 						/>
 					</div>
@@ -255,9 +248,8 @@ export default function Cart() {
 								setErrors((prev) => ({ ...prev, email: true }));
 							}
 						}}
-						className={`w-full p-3 rounded-xl border ${
-							errors.email ? "border-red-500 bg-red-100" : "border-slate-300"
-						}`}
+						className={`w-full p-3 rounded-xl border ${errors.email ? "border-red-500 bg-red-100" : "border-slate-300"
+							}`}
 						placeholder="Email Address"
 						type="email"
 					/>
@@ -276,9 +268,8 @@ export default function Cart() {
 								setErrors((prev) => ({ ...prev, phone: true }));
 							}
 						}}
-						className={`w-full p-3 rounded-xl border ${
-							errors.phone ? "border-red-500 bg-red-100" : "border-slate-300"
-						}`}
+						className={`w-full p-3 rounded-xl border ${errors.phone ? "border-red-500 bg-red-100" : "border-slate-300"
+							}`}
 						placeholder="(555) 123-4567"
 						maxLength={17}
 					/>

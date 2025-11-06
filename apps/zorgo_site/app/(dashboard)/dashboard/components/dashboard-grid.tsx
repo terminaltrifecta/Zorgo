@@ -36,7 +36,7 @@ import "react-grid-layout/css/styles.css";
 import "react-resizable/css/styles.css";
 
 // Height for each grid row in pixels
-const ROW_HEIGHT = 140;
+const ROW_HEIGHT = 200;
 
 // Utility to get window width (fallback 1200)
 
@@ -91,11 +91,11 @@ export function DashboardGrid() {
   const handleLayoutChange = (newLayout: Layout[]) => {
     if (!isEditMode) return;
 
-    // Update positions for all widgets
+    // Update positions and sizes for all widgets
     newLayout.forEach((item) => {
       const widget = layoutWidgets.find((w) => w.i === item.i);
-      if (widget && (widget.x !== item.x || widget.y !== item.y)) {
-        updateWidgetPosition(item.i, item.x, item.y);
+      if (widget && (widget.x !== item.x || widget.y !== item.y || widget.w !== item.w || widget.h !== item.h)) {
+        updateWidgetPosition(item.i, item.x, item.y, item.w, item.h);
       }
     });
   };
@@ -141,7 +141,7 @@ export function DashboardGrid() {
           preventCollision={!userSettings.compactMode}
           isDroppable={isEditMode}
           isDraggable={isEditMode}
-          isResizable={false}
+          isResizable={isEditMode}
           margin={[16, 16]}
           containerPadding={[0, 0]}
           onLayoutChange={handleLayoutChange}
@@ -237,8 +237,18 @@ const styles = `
     border-radius: 8px;
   }
 
-  .react-grid-item > .react-resizable-handle {
+  .dashboard-grid:not(.edit-mode) .react-grid-item > .react-resizable-handle {
     display: none;
+  }
+
+  .dashboard-grid.edit-mode .react-grid-item > .react-resizable-handle {
+    background-image: none;
+    background-color: rgba(124, 58, 237, 0.3);
+    border-radius: 2px;
+  }
+
+  .dashboard-grid.edit-mode .react-grid-item > .react-resizable-handle::after {
+    border-color: rgba(124, 58, 237, 0.8);
   }
 `;
 

@@ -46,24 +46,25 @@ export default function Sidebar({ children }: SidebarProps) {
       icon: ChefHat,
       route: "/menu",
     },
-    {
-      id: "suppliers",
-      title: "Suppliers",
-      icon: Building2,
-      route: "/suppliers",
-    },
-    {
-      id: "inventory",
-      title: "Inventory",
-      icon: Package,
-      route: "/inventory",
-    },
-    {
-      id: "shift-management",
-      title: "Shifts",
-      icon: Calendar,
-      route: "/shifts",
-    },
+    // Hidden pages - kept in code but not accessible
+    // {
+    //   id: "suppliers",
+    //   title: "Suppliers",
+    //   icon: Building2,
+    //   route: "/suppliers",
+    // },
+    // {
+    //   id: "inventory",
+    //   title: "Inventory",
+    //   icon: Package,
+    //   route: "/inventory",
+    // },
+    // {
+    //   id: "shift-management",
+    //   title: "Shifts",
+    //   icon: Calendar,
+    //   route: "/shifts",
+    // },
   ];
 
   // Sync selected tab with current route on mount / route change

@@ -8,7 +8,7 @@ import { v4 as uuidv4 } from "uuid";
 import { addMinutes } from "date-fns";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { redis, supabase } from "./clients";
-import { Component, Customer, Order, OrderItem } from "./types";
+import { Component, Customer, Order, OrderItem, OrderComponent } from "./types";
 import { resend } from "./clients";
 import { render } from "@react-email/render";
 import OrderConfirmationEmail from "./OrderConfirmationEmail";
@@ -161,6 +161,7 @@ export async function processOrderToDatabase(
 	supabase: any
 ): Promise<number> {
 	try {
+		console.log("processing order to database", order);
 		// 1. Create or find customer
 		let customerId = order.customer.customer_id;
 
@@ -207,6 +208,7 @@ export async function processOrderToDatabase(
 					order_type_id: order.type_id,
 					order_method: order.method_id,
 					time_placed: new Date().toISOString(),
+					time_requested: order.requested_time ? new Date(order.requested_time * 1000).toISOString() : null,
 					order_status: 1, // preparing
 				},
 			])
@@ -234,10 +236,6 @@ async function processOrderItem(
 	orderId: number,
 	orderItem: OrderItem
 ): Promise<number> {
-	// First, it inserts the order item, then it inserts the components into ordered
-	// components (for order tracking). Then, it will insert any rule selections.
-
-	// Insert order item
 	const { data: orderItemData, error: orderItemError } = await supabase
 		.from("order_items")
 		.insert([
@@ -246,6 +244,7 @@ async function processOrderItem(
 				item_id: orderItem.item_id,
 				quantity: orderItem.quantity,
 				price_at_order: orderItem.price,
+				comments: orderItem.notes || null,
 			},
 		])
 		.select("order_item_id")
@@ -254,80 +253,119 @@ async function processOrderItem(
 	if (orderItemError) throw orderItemError;
 	const orderItemId = orderItemData.order_item_id;
 
-	// Insert base components (if any)
-	if (orderItem.components && orderItem.components.length > 0) {
-		const orderItemComponents = orderItem.components.map((component) => ({
-			order_item_id: orderItemId,
-			component_id: component.component_id,
-			quantisy_servings: component.servings_per_item * orderItem.quantity,
-			is_base: component.is_base,
-		}));
+	// default components for said item
+	const { data: defaultComponents, error: defaultError } = await supabase
+		.from("item_components")
+		.select("component_id")
+		.eq("item_id", orderItem.item_id);
 
-		await supabase.from("order_item_components").insert(orderItemComponents);
+	if (defaultError) {
+		console.error("[ORDER] Failed to fetch default components:", defaultError);
+		throw defaultError;
 	}
 
-	// Process rule-based selections
+	// default ids
+	const defaultComponentIds = (defaultComponents || []).map((c: any) => c.component_id);
+
+	// extract ids from rules if for all rule selections that are components
+	// TODO: add item functionality later in case users wanna choose items for bundles idk
+	const ruleSelectionComponentIds: number[] = [];
 	if (orderItem.selections && orderItem.selections.length > 0) {
-		// Separate components and items
-		const selectedComponents = orderItem.selections.flatMap((ruleSelection) =>
-			ruleSelection.selections
-				.filter((s) => s.type === "component")
-				.map((s) => ({
-					order_item_id: orderItemId,
-					rule_id: ruleSelection.rule.rule_id,
-					component_id: s.id,
-					quantity: s.quantity,
-					upcharge_price: s.upcharge,
-				}))
-		);
-
-		const selectedItems = orderItem.selections.flatMap((ruleSelection) =>
-			ruleSelection.selections
-				.filter((s) => s.type === "item")
-				.map((s) => ({
-					order_item_id: orderItemId,
-					rule_id: ruleSelection.rule.rule_id,
-					item_id: s.id,
-					quantity: s.quantity,
-					upcharge_price: s.upcharge,
-				}))
-		);
-
-		// Insert selected components
-		if (selectedComponents.length > 0) {
-			const { error: compError } = await supabase
-				.from("order_item_selected_components")
-				.insert(selectedComponents);
-
-			if (compError) {
-				console.error(
-					"[ORDER] Failed to insert selected components:",
-					compError
-				);
-				throw compError;
-			}
-			console.log(
-				`[ORDER] Inserted ${selectedComponents.length} selected components for order_item ${orderItemId}`
-			);
-		}
-
-		// Insert selected items
-		if (selectedItems.length > 0) {
-			const { error: itemError } = await supabase
-				.from("order_item_selected_items")
-				.insert(selectedItems);
-
-			if (itemError) {
-				console.error("[ORDER] Failed to insert selected items:", itemError);
-				throw itemError;
-			}
-			console.log(
-				`[ORDER] Inserted ${selectedItems.length} selected items for order_item ${orderItemId}`
-			);
-		}
+		orderItem.selections.forEach((ruleSelection) => {
+			ruleSelection.selections.forEach((selection) => {
+				if (selection.type === "component") {
+					ruleSelectionComponentIds.push(selection.id);
+				}
+			});
+		});
 	}
 
-	return orderItemId;
+	// Combine all component IDs
+	const allComponentIds = [...new Set([...defaultComponentIds, ...ruleSelectionComponentIds])];
+
+	// Find removed components: in default but NOT in attached (with quantity 0)
+	const removedComponents = orderItem.components?.filter(
+		c => defaultComponentIds.includes(c.component_id) && c.quantity_servings === 0
+	);
+
+	// Find added components: in allComponentIds but NOT in default
+	const addedComponentIds = allComponentIds.filter((id) => !defaultComponentIds.includes(id));
+
+	// Find unchanged components: in both default and attached with quantity > 0
+	const unchangedComponents = orderItem.components?.filter(
+		c => defaultComponentIds.includes(c.component_id) && c.quantity_servings > 0
+	);
+
+	console.log("[ORDER] Component analysis:", {
+		default: defaultComponentIds,
+		ruleSelections: ruleSelectionComponentIds,
+		removed: removedComponents?.map(c => c.component_id),
+		added: addedComponentIds,
+		unchanged: unchangedComponents?.map(c => c.component_id)
+	});
+
+	const componentsToInsert: Array<{
+		order_item_id: number;
+		component_id: number;
+		quantity_servings: number;
+		is_base: boolean;
+	}> = [];
+
+	// Insert removed components (quantity_servings = 0)
+	if (removedComponents && removedComponents.length > 0) {
+		removedComponents.forEach((component) => {
+			componentsToInsert.push({
+				order_item_id: orderItemId,
+				component_id: component.component_id,
+				quantity_servings: 0,
+				is_base: true,
+			});
+		});
+		console.log(`[ORDER] Prepared ${removedComponents?.length} removed components`);
+	}
+
+	// Insert added components (from rules or customizations, not in defaults)
+	if (addedComponentIds.length > 0) {
+		addedComponentIds.forEach((componentId: number) => {
+			// Get the actual quantity_servings from attachedComponents if it exists
+			const attachedComp = orderItem.components?.find(c => c.component_id === componentId);
+			const quantity = attachedComp?.quantity_servings || 1;
+
+			componentsToInsert.push({
+				order_item_id: orderItemId,
+				component_id: componentId,
+				quantity_servings: quantity,
+				is_base: false,
+			});
+		});
+		console.log(`[ORDER] Prepared ${addedComponentIds.length} added components`);
+	}
+
+	// Insert unchanged components (using actual quantity_servings values)
+	if (unchangedComponents && unchangedComponents.length > 0) {
+		unchangedComponents.forEach((component) => {
+			componentsToInsert.push({
+				order_item_id: orderItemId,
+				component_id: component.component_id,
+				quantity_servings: component.quantity_servings,
+				is_base: true,
+			});
+		});
+		console.log(`[ORDER] Prepared ${unchangedComponents.length} unchanged default components`);
+	}
+
+	if (componentsToInsert.length > 0) {
+		const { error: insertError } = await supabase
+			.from("order_item_components")
+			.insert(componentsToInsert);
+
+		if (insertError) {
+			console.error("[ORDER] Failed to insert components:", insertError);
+			throw insertError;
+		}
+		console.log(`[ORDER] Successfully inserted ${componentsToInsert.length} total components`);
+	}
+	return orderItemId as number;
 }
 
 // === EMAIL OPERATIONS ===
@@ -556,14 +594,14 @@ export function calculateApplicationFee(
 	amount: number,
 	methodId: number
 ): number {
-	// Method IDs: kiosk, website, pos, app
+	// Method IDs: 1=kiosk, 2=pos, 3=online, etc.
 	switch (methodId) {
 		case 1:
-			return 10;
-		case 2: // website
-			return Math.floor(0.02 * amount);
+			return 20;
+		case 2:
+			return Math.floor(0.01 * amount);
 		case 3:
-			return Math.floor(0.02 * amount); // pos
+			return Math.floor(0.02 * amount); // 2%
 		default:
 			return Math.floor(0.01 * amount);
 	}

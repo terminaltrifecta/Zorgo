@@ -44,11 +44,17 @@ router.post("/", async (req, res) => {
     const stripe = new Stripe(stripeSecretKey);
 
     // Get Stripe account ID for the location to match payment intent context
-    console.log("🔍 Getting Stripe account ID for location:", locationId);
 
+    console.log("🔍 Getting Stripe account ID for location:", locationId);
     const stripeAccountId = await getStripeAccountIdForLocation(
       parseInt(locationId)
     );
+    /*
+    uncomment this block to use the edward ribbit account, comment out the above
+      const stripeAccountId = "acct_1QsWjfFNnWO2txyN";
+    
+    */
+
 
     console.log("✅ Found Stripe account ID:", stripeAccountId);
 

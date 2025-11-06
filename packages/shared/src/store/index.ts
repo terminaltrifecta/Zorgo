@@ -21,4 +21,3 @@ export * from './PrinterStore';
 // Payment & Stripe
 export { default as StripeStore } from './StripeStore';
 export * from './StripeStore';
-export * from './usePaymentStore';

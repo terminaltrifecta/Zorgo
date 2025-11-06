@@ -42,7 +42,7 @@ export interface MenuItem extends BaseItem {
     item_id: number;
     item_name?: string;
     price: number;
-    default_components: Component[];
+    components: Component[];
     rules: Rule[];
 }
 
@@ -54,6 +54,8 @@ export interface Component {
     price_per_serving: number;
     component_type: number;
     serving_weight: number;
+    name: string; // Component name for display
+    item_id: number;
 }
 
 // Rule System - The heart of customization
@@ -72,12 +74,14 @@ export interface Rule {
 export interface RuleItem {
     item_id: number;
     name: string;
+    quantity: number;
     upcharge_price: number; // Additional cost beyond included quantity
 }
 
 export interface RuleComponent {
     component_id: number;
     name: string;
+    quantity: number;
     upcharge_price: number;
 }
 
@@ -87,17 +91,15 @@ export interface OrderItem {
     name?: string; // Add name field that was missing
     quantity: number;
     price?: number; // Final calculated price
-    calculatedSubtotal?: number; // Optimized subtotal from rule-based pricing calculations
     components?: OrderComponent[]; // All components (base + selected)
     selections?: RuleSelection[]; // Track all rule-based selections
-    attached_items?: OrderItem[]; // For combos or linked items
     notes?: string;
 }
 
 export interface OrderComponent extends Component {
-    name?: string; // Component name for display
-    ruleId?: number; // Which rule added this component
-    upcharge?: number; // Any additional charge for this specific component
+    quantity_servings: number;
+    upcharge?: number;
+    rule_id?: number;
 }
 
 export interface RuleSelection {
@@ -110,6 +112,7 @@ export interface Selection {
     id: number; // item_id or component_id based on type
     quantity: number; // Handles multiple of same selection
     upcharge: number; // Track individual upcharges
+    name: string;
 }
 
 export interface Customer {
@@ -127,7 +130,7 @@ export interface Order {
     method_id: number; // kiosk, pos, etc
     type_id: number; // delivery, pickup, dine-in
     time_placed: Date; // Unix timestamp
-    time_requested?: Date;
+    time_requested?: number;
     items: OrderItem[];
     order_status: number;
 }
@@ -168,4 +171,21 @@ export interface ReceiptComponentProps {
     order: Order;
     layout: ReceiptLayout; // contains the properties & metadata
     component: ReceiptComponent; // contains the default_properties
+}
+
+export interface Error {
+    message: string;
+    code: string;
+    level: "info" | "warning" | "error"
+}
+
+export interface StarPrinterSpecs {
+    SeriesName: string;
+    dpi: number;
+    maxWidth: number;
+}
+
+export interface SavedPrinterPreference {
+    printer: Printer;
+    layout: ReceiptTemplate;
 }

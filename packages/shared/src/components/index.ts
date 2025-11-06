@@ -12,20 +12,25 @@
 export { default as Receipt } from './Receipt';
 
 // Receipt Sub-components
-export { default as CustomerInfo } from './receiptComponents/customerInfo';
-export { default as DateTime } from './receiptComponents/dateTime';
-export { default as ItemList } from './receiptComponents/itemList';
-export { default as OrderNumber } from './receiptComponents/orderNumber';
+export { default as CustomerInfo } from './ReceiptComponents/customerInfo';
+export { default as DateTime } from './ReceiptComponents/dateTime';
+export { default as ItemList } from './ReceiptComponents/itemList';
+export { default as OrderNumber } from './ReceiptComponents/orderNumber';
 
 // Receipt component registry (for dynamic rendering)
-export * from './receiptComponents/registry';
+export * from './ReceiptComponents/registry';
 
 // Receipt colors/theming
-export * from './receiptComponents/colors';
+export * from './ReceiptComponents/colors';
 
-// =================================================================
-// Terminal Components
-// =================================================================
-
-export { default as TerminalInitializer } from './TerminalInitializer';
-
+// Settings Components
+export { default as SettingsLayout } from './mobile/SettingsPageComponents/SettingsLayout';
+export { default as SettingsList } from './mobile/SettingsPageComponents/SettingsList';
+export { default as SettingsItem } from './mobile/SettingsPageComponents/SettingsItem';
+export { default as ScreenDivider } from './mobile/SettingsPageComponents/ScreenDivider';
+export { default as PageTwoColumn } from './mobile/SettingsPageComponents/PageTwoCol';
+export { default as PrinterSummary } from './mobile/SettingsPageComponents/PrinterSummary';
+export { default as LocationSelect } from './mobile/SettingsPageComponents/LocationSelect';
+export { default as SettingsTextInput } from './mobile/SettingsPageComponents/SettingsTextInput';
+export { default as UserBlock } from './mobile/SettingsPageComponents/UserBlock';
+export { Image } from './Image';

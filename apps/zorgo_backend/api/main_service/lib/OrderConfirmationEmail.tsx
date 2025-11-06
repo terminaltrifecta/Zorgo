@@ -107,9 +107,9 @@ export const OrderConfirmationEmail = ({
                     )}
                     <Section>
                       {item.selections?.map((ruleSelection: RuleSelection) => (
-                        <Section key={ruleSelection.rule.rule_id}>
+                        <Section key={ruleSelection.rule?.group_name ?? ruleSelection.rule_id}>
                           <Text className="m-0 font-semibold">
-                            {ruleSelection.rule.group_name}
+                            {ruleSelection.rule?.group_name ?? ruleSelection.rule_id}
                           </Text>
                           {ruleSelection.selections.map(
                             (selection, selIndex) => (
@@ -118,7 +118,7 @@ export const OrderConfirmationEmail = ({
                                   {selection.quantity}x {selection.name}
                                   {selection.upcharge > 0 &&
                                     " - $" +
-                                      (selection.upcharge / 100).toFixed(2)}
+                                    (selection.upcharge / 100).toFixed(2)}
                                 </Text>
                               </Row>
                             )

@@ -1,16 +1,16 @@
 import React, { useRef, useEffect, useState } from "react";
 
-import * as receiptComponents from "./receiptComponents/registry";
+import * as receiptComponents from "./ReceiptComponents/registry";
 import {
   Order,
   ReceiptComponent,
   ReceiptLayout,
   ReceiptTemplate,
 } from "../interfaces";
-import { View, Text } from "react-native";
+import { View, Text, InteractionManager } from "react-native";
 import usePrinterStore from "../store/PrinterStore";
 import ViewShot from "react-native-view-shot";
-import { useGetOrderInQuestion, useGetReceiptTemplates } from "../store/PrinterStore";
+import { useGetOrderInQuestion, useGetReceiptTemplates, setReceiptReady } from "../store/PrinterStore";
 
 
 export default function Receipt({
@@ -25,6 +25,22 @@ export default function Receipt({
   useEffect(() => {
     usePrinterStore.setState({ receiptRef });
   }, []);
+
+  // Mark ready after layout settles and for each order change
+  useEffect(() => {
+    setReceiptReady(false);
+    // reassert ref into store on order changes to avoid stale/null refs between prints
+    usePrinterStore.setState({ receiptRef });
+  }, [order?.order_id]);
+
+  const handleLayout = () => {
+    // wait a frame and interactions to ensure layout is stable
+    requestAnimationFrame(() => {
+      InteractionManager.runAfterInteractions(() => {
+        setReceiptReady(true);
+      });
+    });
+  };
 
 
   if (!receiptTemplate.receipt_layout) {
@@ -41,10 +57,12 @@ export default function Receipt({
     (a, b) => a.display_order - b.display_order
   );
 
-  const allowedComponentIds = [3, 4, 5, 6];
-  const filteredComponents = components.filter(component =>
-    allowedComponentIds.includes(component.component_id)
-  );
+  // Debug: Log all components in the receipt layout
+  console.log('📋 All components in receipt layout:', components.map(c => ({
+    layout_id: c.layout_id,
+    component_id: c.component_id,
+    display_order: c.display_order
+  })));
 
   return (
     <ViewShot
@@ -60,13 +78,13 @@ export default function Receipt({
       }}
     >
       {order && receiptTemplates.length > 0 && (
-        <View collapsable={false} style={{
+        <View collapsable={false} onLayout={handleLayout} style={{
           backgroundColor: "white",
           width: (300),
         }}>
 
-          {/* we map through the filtered components in the order of ReceiptLayout.display_order */}
-          {filteredComponents.map((receiptLayout: ReceiptLayout) => {
+          {/* we map through the components in the order of ReceiptLayout.display_order */}
+          {components.map((receiptLayout: ReceiptLayout) => {
 
             const storedReceiptComponents =
               usePrinterStore.getState().receiptComponents;
@@ -75,6 +93,12 @@ export default function Receipt({
                 component.component_id === receiptLayout.component_id
             );
 
+            // Debug logging
+            console.log('🔍 Component Lookup:', {
+              component_id: receiptLayout.component_id,
+              component_type: receiptComponent?.component_type,
+              name: receiptComponent?.name,
+            });
 
             // next, we fetch the component from the registry using the component_type as the key
             const Component =

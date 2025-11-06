@@ -1,7 +1,6 @@
 "use client";
 
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Clock } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -97,15 +96,6 @@ export function ActivityFeed({ config }: ActivityFeedProps) {
               key={activity.id}
               className="flex items-start gap-3 p-2 rounded-lg hover:bg-gray-50 transition-colors"
             >
-              <Avatar className="h-8 w-8 flex-shrink-0">
-                <AvatarImage src={activity.user.avatar} />
-                <AvatarFallback className="text-xs bg-purple-100 text-purple-600">
-                  {activity.user.name
-                    .split(" ")
-                    .map((n) => n[0])
-                    .join("")}
-                </AvatarFallback>
-              </Avatar>
               <div className="flex-1 min-w-0">
                 <p className="text-xs font-medium truncate">
                   {activity.user.name}

@@ -1,5 +1,14 @@
+/** @type {import('next').NextConfig} */
+import { initOpenNextCloudflareForDev } from "@opennextjs/cloudflare";
+
 const nextConfig = {
-  optimizeFonts: false
+  images: {
+    domains: ["picsum.photos"],
+  },
+  transpilePackages: ["recharts", "react-smooth", "fast-equals"],
+  optimizeFonts: false,
 };
 
 export default nextConfig;
+
+initOpenNextCloudflareForDev();

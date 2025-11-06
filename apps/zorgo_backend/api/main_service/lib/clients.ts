@@ -1,4 +1,4 @@
-import { createClient as createSupabaseClient } from "@supabase/supabase-js";
+import { createClient as createSupabaseClient, SupabaseClient } from "@supabase/supabase-js";
 import { Redis } from "@upstash/redis";
 import { Resend } from "resend";
 
@@ -10,7 +10,12 @@ if (!process.env.SUPABASE_URL || !process.env.SUPABASE_SECRET_KEY) {
 export const supabase = createSupabaseClient(
   process.env.SUPABASE_URL!,
   process.env.SUPABASE_SECRET_KEY!
-);
+) as any;
+/**
+ * for some reason, not typing supabase
+ * as any causes runtime errors for backend on pnpm dev
+ */
+
 
 // Redis client setup
 export const redis = Redis.fromEnv();

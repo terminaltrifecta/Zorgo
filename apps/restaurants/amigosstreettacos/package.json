@@ -6,11 +6,17 @@
     "prepare": "exit 0",
     "dev": "next dev -p 3002",
     "build": "next build",
+    "build:worker": "next build",
     "start": "next start",
     "lint": "next lint",
-    "check-types": "tsc --noEmit"
+    "check-types": "tsc --noEmit",
+    "preview": "opennextjs-cloudflare build && wrangler dev",
+    "deploy": "opennextjs-cloudflare build && wrangler deploy",
+    "upload": "opennextjs-cloudflare build && wrangler publish",
+    "dev:worker": "wrangler dev"
   },
   "dependencies": {
+    "@cloudflare/kv-asset-handler": "^0.4.0",
     "@radix-ui/react-select": "^2.2.5",
     "@react-email/components": "0.0.33",
     "@reduxjs/toolkit": "^2.2.7",
@@ -44,6 +50,7 @@
     "tailwindcss-animate": "^1.0.7"
   },
   "devDependencies": {
+    "@cloudflare/next-on-pages": "^1.13.16",
     "@types/node": "^20",
     "@types/react": "^19.1.0",
     "@types/react-dom": "^19.1.1",
@@ -57,6 +64,7 @@
     "react-email": "3.0.7",
     "supabase": "^2.12.1",
     "tailwindcss": "^3.4.15",
-    "typescript": "^5"
+    "typescript": "^5",
+    "wrangler": "^4.34.0"
   }
 }

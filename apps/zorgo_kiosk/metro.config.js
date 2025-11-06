@@ -37,6 +37,14 @@ config.resolver.extraNodeModules = {
     "expo-router": path.resolve(workspaceRoot, "node_modules/expo-router"),
     "@babel/core": path.resolve(workspaceRoot, "node_modules/@babel/core"),
     "react-native-safe-area-context": path.resolve(workspaceRoot, "node_modules/react-native-safe-area-context"),
+    "@shared": path.resolve(workspaceRoot, "packages/shared/src"),
 };
+
+config.resolver.alias = {
+    ...(config.resolver.alias ?? {}),
+    "@shared": path.resolve(workspaceRoot, "packages/shared/src"),
+};
+
+
 
 module.exports = withNativeWind(config, { input: "./global.css" }); 

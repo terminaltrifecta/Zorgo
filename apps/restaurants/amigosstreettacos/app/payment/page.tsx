@@ -7,7 +7,7 @@ import CheckoutPage from "../components/CheckoutPage";
 import Image from "next/image";
 import { useAppSelector } from "@/lib/hooks";
 import { RootState } from "@/lib/store";
-import { calculateCartPrice } from "../utils/menuUtils";
+import { calculateOrderTotal } from "../utils/menuUtils";
 import { getStripeAccountIdForLocation } from "../utils/menuUtils";
 
 //ensures environmental variables are defined
@@ -21,7 +21,7 @@ type StripePromise = ReturnType<typeof loadStripe> | null;
 const API_SERVICES_BASE_URL =
 	process.env.NODE_ENV === "development"
 		? // "https://railway.zorgotech.com"
-		"http://localhost:4000" // im gonna shit in my hand and feed it to you if you dont change your backend to start on localhost:3000
+		"http://railway.zorgotech.com" // im gonna shit in my hand and feed it to you if you dont change your backend to start on localhost:3000
 		: "https://api.zorgotech.com";
 
 export default function PaymentPage() {
@@ -43,10 +43,9 @@ export default function PaymentPage() {
 
 	// Calculate the cart total whenever the cart or promo changes
 	useEffect(() => {
-		calculateCartPrice(cart, promoCode).then((price) => {
-			const adjustedPrice = parseFloat(((price / 100) * 1.06).toFixed(2));
-			setAmount(adjustedPrice);
-		});
+		const price = calculateOrderTotal(cart);
+		const adjustedPrice = parseFloat(((price / 100) * 1.06).toFixed(2));
+		setAmount(adjustedPrice);
 	}, [cart, promoCode]);
 
 	// Fetch connected account, create payment intent and initialise Stripe

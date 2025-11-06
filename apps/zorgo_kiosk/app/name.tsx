@@ -1,5 +1,5 @@
 import { useRouter } from "expo-router";
-import { Image } from "./components/Image";
+import { Image } from "@zorgo/shared/src/components/Image";
 import {
 	Text,
 	View,
@@ -13,7 +13,6 @@ import { CartStore } from "@zorgo/shared";
 
 export default function Name() {
 	const [firstName, setFirstName] = useState("");
-	const [lastName, setLastName] = useState("");
 	const router = useRouter();
 
 	async function saveName() {
@@ -22,9 +21,8 @@ export default function Name() {
 			.setCustomer({
 				...CartStore.getState().workingOrder.customer,
 				first_name: firstName,
-				last_name: lastName,
 			});
-		CartStore.getState().createCustomer();
+		await CartStore.getState().createCustomer();
 		router.push("/menu");
 	}
 
@@ -49,7 +47,7 @@ export default function Name() {
 			<View className="flex-1 justify-evenly items-center">
 				<View>
 					<Text className="font-[600] text-fontColor text-[30px] mb-[40px]">
-						We'll text you once your order is ready.
+						We'll let you know once your order is ready.
 					</Text>
 
 					<View className="flex-row">
@@ -60,18 +58,12 @@ export default function Name() {
 							onChangeText={setFirstName}
 							className="flex-1 bg-[rgb(240,240,240)] rounded-[20px] mr-[10px] p-[20px] text-[25px] text-fontColor"
 						/>
-						<TextInput
-							placeholder="Last Name"
-							placeholderTextColor={"rgba(0,0,0,0.4)"}
-							value={lastName}
-							onChangeText={setLastName}
-							className="flex-1 bg-[rgb(240,240,240)] rounded-[20px] mr-[10px] p-[20px] text-[25px] text-fontColor"
-						/>
+
 
 						<TouchableOpacity
 							className="bg-zorgoPurple rounded-[20px] p-[10px]"
 							style={
-								firstName.length == 0 || lastName.length == 0
+								firstName.length == 0
 									? { backgroundColor: "rgb(220,220,220)" }
 									: styles.shadow
 							}

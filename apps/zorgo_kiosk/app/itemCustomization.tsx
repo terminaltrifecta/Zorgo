@@ -1,218 +1,403 @@
 import { useRouter, useLocalSearchParams } from "expo-router";
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { Image } from "./components/Image";
-import { Text, View, TextInput, TouchableOpacity, StyleSheet, ScrollView } from "react-native";
-import { useState, useEffect } from "react";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { Image } from "@zorgo/shared/src/components/Image";
+import { Text, View, StyleSheet, ScrollView, Pressable } from "react-native";
+import { useState, useEffect, useMemo } from "react";
+import twMerge, { twJoin } from "tailwind-merge";
 import React from "react";
-import { Rule, Selection, CartStore, useGetMenu } from "@zorgo/shared";
+import {
+  OrderItem,
+  useGetMenu,
+  OrderComponent,
+  CartStore,
+  RuleSelection,
+} from "@zorgo/shared";
+import option from "./components/itemCustomization/option";
+import useCartStore from "@zorgo/shared/store/CartStore";
+import selectedOption from "./components/itemCustomization/selectedOption";
+import defaultOption from "./components/itemCustomization/defaultOption";
+import calculateItemPrice from "@zorgo/shared/utils/priceUtils";
 
 export default function ItemCustomization() {
-    const router = useRouter();
-    const { item_id } = useLocalSearchParams<{ item_id: string }>();
-    const menu = useGetMenu();
-    const addItem = CartStore((state) => state.addItem);
+  const router = useRouter();
+  const { item_id, edit, item_index } = useLocalSearchParams<{
+    item_id: string;
+    edit: string;
+    item_index: string;
+  }>();
+  const menu = useGetMenu();
 
-    // Find the menu item from the store
-    const menuItem = menu.find(item => item.item_id === parseInt(item_id || "0"));
+  const isEditing = edit === "true";
 
-    console.log("menuItem", menuItem);
+  let editingItem: OrderItem | null = null; // it is only set if we are editing an item
 
-    // If item not found, redirect back
-    useEffect(() => {
-        if (!menuItem) {
-            router.back();
-        }
-    }, [menuItem]);
-
-    // Don't render if no item found
-    if (!menuItem) {
-        return null;
-    }
-    const [quantity, setQuantity] = useState(1);
-    const [comments, setComments] = useState("");
-    const [selections, setSelections] = useState<Map<number, Selection[]>>(new Map());
-
-    const handleSelection = (ruleId: number, rule: Rule, itemId: number, type: "item" | "component", upcharge: number) => {
-        const current = selections.get(ruleId) || [];
-        if (current.find(s => s.id === itemId && s.type === type)) return;
-
-        let updated = [...current];
-        if (current.length >= rule.max_selection) {
-            if (rule.max_selection === 1) updated = [{ type, id: itemId, quantity: 1, upcharge }];
-            else return;
-        } else {
-            updated.push({ type, id: itemId, quantity: 1, upcharge });
-        }
-
-        const newSelections = new Map(selections);
-        newSelections.set(ruleId, updated);
-        setSelections(newSelections);
-    };
-
-    const adjustQuantity = (ruleId: number, itemId: number, type: "item" | "component", delta: number) => {
-        const newSelections = new Map(selections);
-        const ruleSelections = newSelections.get(ruleId) || [];
-        const index = ruleSelections.findIndex(s => s.id === itemId && s.type === type);
-        if (index >= 0) {
-            if (ruleSelections[index].quantity + delta <= 0) ruleSelections.splice(index, 1);
-            else ruleSelections[index].quantity += delta;
-        }
-        setSelections(newSelections);
-    };
-
-    const getSelection = (ruleId: number, itemId: number, type: "item" | "component") =>
-        (selections.get(ruleId) || []).find(s => s.id === itemId && s.type === type);
-
-    const isValid = (rule?: Rule): boolean => {
-        if (rule) {
-            const count = (selections.get(rule.rule_id) || []).length;
-            return count >= rule.min_selection && count <= rule.max_selection;
-        }
-        if (!menuItem.rules) return true;
-        return menuItem.rules.every(r => isValid(r));
-    };
-
-    const calculateTotal = () => {
-        let total = menuItem.price;
-        selections.forEach(ruleSelections => ruleSelections.forEach(s => total += s.upcharge * s.quantity));
-        return total * quantity;
-    };
-
-    const handleAddToCart = () => {
-        if (!isValid()) return;
-        addItem({
-            item_id: menuItem.item_id,
-            name: menuItem.name,
-            quantity,
-            price: menuItem.price,
-            selections: menuItem.rules.map(rule => ({ rule_id: rule.rule_id, selections: selections.get(rule.rule_id) || [] })),
-            notes: comments.trim() || undefined
-        });
-        router.back();
-    };
-
-    const renderSelectionBox = (rule: Rule, id: number, type: "item" | "component", name: string, upcharge: number) => {
-        const sel = getSelection(rule.rule_id, id, type);
-
-        const handleMinusPress = () => adjustQuantity(rule.rule_id, id, type, -1);
-        const handlePlusPress = () => adjustQuantity(rule.rule_id, id, type, 1);
-        const handleBoxPress = () => handleSelection(rule.rule_id, rule, id, type, upcharge);
-
-        return (
-            <TouchableOpacity
-                key={id}
-                onPress={handleBoxPress}
-                activeOpacity={sel ? 1 : 0.7}
-                className={"p-[20px] rounded-[15px] mb-[15px] mr-[15px] flex-row items-center justify-between overflow-visible " + (sel ? "bg-zorgoPurple" : "bg-white")}
-                style={[styles.shadow, { position: 'relative', minWidth: 200 }]}>
-                {sel && <>
-                    <TouchableOpacity
-                        onPress={handleMinusPress}
-                        activeOpacity={0.7}
-                        className="absolute top-[5px] left-[5px] w-[20px] h-[20px] bg-white rounded-full justify-center items-center"
-                        style={{ zIndex: 10 }}>
-                        <Text className="text-zorgoPurple text-[16px] font-bold">−</Text>
-                    </TouchableOpacity>
-                    <View className="absolute top-[5px] right-[5px] items-center" style={{ zIndex: 10 }}>
-                        <TouchableOpacity
-                            onPress={handlePlusPress}
-                            activeOpacity={0.7}
-                            className="w-[20px] h-[20px] bg-white rounded-full justify-center items-center">
-                            <Text className="text-zorgoPurple text-[16px] font-bold">+</Text>
-                        </TouchableOpacity>
-                        {sel.quantity > 1 && <Text className="text-white text-[16px] font-bold mt-[2px]">{sel.quantity - 1}</Text>}
-                    </View>
-                </>}
-                <View className="flex-1">
-                    <Text className={"text-[22px] font-semibold " + (sel ? "text-white" : "text-fontColor")}>{name}</Text>
-                    {upcharge > 0 && <Text className={"text-[18px] " + (sel ? "text-white" : "text-fontColor")}>+${(upcharge / 100).toFixed(2)}</Text>}
-                </View>
-            </TouchableOpacity>
-        );
-    };
-
-    return (
-        <SafeAreaView className="flex-1 bg-white">
-            <View className="p-[20px] bg-zorgoPurple border-b-[1px] border-b-white flex-row items-center">
-                <TouchableOpacity onPress={() => router.back()}>
-                    <View className="w-[60px] h-[60px] bg-fontColor rounded-[20px] justify-center items-center" style={styles.shadow}>
-                        <Image className="w-[30px] h-[30px]" source={require("./assets/images/back.png")} />
-                    </View>
-                </TouchableOpacity>
-                <View className="flex-1 ml-[20px]">
-                    <Text className="text-[35px] text-white font-bold">{menuItem.name}</Text>
-                    <Text className="text-[20px] text-white">${(menuItem.price / 100).toFixed(2)}</Text>
-                </View>
-            </View>
-
-            <ScrollView className="flex-1 p-[50px]">
-                {menuItem.rules?.map(rule => {
-                    const valid = isValid(rule);
-                    return (
-                        <View key={rule.rule_id} className="mb-[40px]">
-                            <View className="flex-row items-center justify-between mb-[20px]">
-                                <Text className="text-[30px] font-bold text-fontColor">{rule.group_name}</Text>
-                                <Text className="text-[18px] text-fontColor">
-                                    {rule.min_selection === rule.max_selection ? `Select ${rule.min_selection}` : `Select ${rule.min_selection}-${rule.max_selection}`}
-                                </Text>
-                            </View>
-                            {!valid && (
-                                <View className="bg-red-50 p-[15px] rounded-[15px] mb-[20px]">
-                                    <Text className="text-red-600 text-[18px]">
-                                        Please select {rule.min_selection === rule.max_selection ? rule.min_selection : `${rule.min_selection}-${rule.max_selection}`} option{rule.max_selection > 1 ? 's' : ''}
-                                    </Text>
-                                </View>
-                            )}
-                            <View className="flex-row flex-wrap">
-                                {rule.components?.map(c => renderSelectionBox(rule, c.component_id, "component", c.name, c.upcharge_price))}
-                                {rule.items?.map(i => renderSelectionBox(rule, i.item_id, "item", i.name, i.upcharge_price))}
-                            </View>
-                        </View>
-                    );
-                })}
-
-                <View className="mb-[20px]">
-                    <Text className="text-[30px] font-bold text-fontColor mb-[20px]">Comments</Text>
-                    <TextInput value={comments} onChangeText={setComments} placeholder="Any special requests..."
-                        placeholderTextColor="rgba(75,75,100,0.4)" multiline numberOfLines={4}
-                        className="bg-white p-[20px] rounded-[15px] text-[20px] text-fontColor" style={styles.shadow} textAlignVertical="top" />
-                </View>
-            </ScrollView>
-
-            <View className="p-[20px] border-t-2 border-[rgb(0,0,0,0.0)]">
-                <View className="flex-row items-center justify-center mb-[20px]">
-                    <Text className="text-[25px] font-semibold text-fontColor mr-[20px]">Quantity:</Text>
-                    <View className="flex-row bg-[rgb(240,240,240)] p-[10px] items-center rounded-[20px]">
-                        <TouchableOpacity onPress={() => setQuantity(Math.max(1, quantity - 1))}>
-                            <Image source={require("./assets/images/minus.png")} className="w-[25px] h-[25px]" />
-                        </TouchableOpacity>
-                        <Text className="text-[25px] ml-[20px] mr-[20px] font-semibold text-fontColor">{quantity}</Text>
-                        <TouchableOpacity onPress={() => setQuantity(quantity + 1)}>
-                            <Image source={require("./assets/images/plus.png")} className="w-[25px] h-[25px]" />
-                        </TouchableOpacity>
-                    </View>
-                </View>
-
-                <TouchableOpacity onPress={handleAddToCart} disabled={!isValid()}
-                    className={"flex-row justify-between p-[20px] pl-[40px] pr-[40px] w-[80%] m-auto rounded-[20px] " + (isValid() ? "bg-zorgoPurple" : "bg-[rgb(200,200,200)]")}
-                    style={styles.shadow}>
-                    <View className="flex-row items-center">
-                        <Image className="w-[40px] h-[40px] mr-[10px]" source={require("./assets/images/cart.png")} />
-                        <Text className="text-white text-[25px] font-semibold">Add to Cart</Text>
-                    </View>
-                    <Text className="text-white text-[25px] font-semibold">${(calculateTotal() / 100).toFixed(2)}</Text>
-                </TouchableOpacity>
-            </View>
-        </SafeAreaView>
+  if (isEditing && item_index) {
+    // the original item to compare it to
+    editingItem = CartStore(
+      (state) => state.workingOrder.items[parseInt(item_index)]
     );
+
+    if (!editingItem) {
+      router.back();
+      return null;
+    }
+  }
+
+  // Find the menu item from the store. this is going to be our working copy of the item
+  const menuItem = menu.find(
+    (item) => item.item_id === parseInt(item_id || "0")
+  );
+
+  // Don't render if no item found
+  if (!menuItem) {
+    router.back();
+    return null;
+  }
+
+  // when adding a selection, we're gonna add that selection the selections array of the item
+  // when changing the quantity, we're just gonna update that.
+
+  const [workingItem, setWorkingItem] = useState<OrderItem>(
+    editingItem || {
+      // initialize to this item if they are editing
+      item_id: menuItem.item_id,
+      name: menuItem.name,
+      quantity: 1,
+      price: menuItem.price, // must change whenever selections are made
+      components: menuItem.components.map((component) => ({
+        ...component,
+        quantity_servings: component.servings_per_item, // default value
+      })) as OrderComponent[],
+      selections: [],
+      // notes: undefined
+    }
+  );
+
+  const price = useMemo(() => {
+    return calculateItemPrice(workingItem);
+  }, [workingItem]);
+
+  // list of components solely for display where the boolean is true if the component is not an original component
+  const workingComponents = useMemo(
+    () =>
+      workingItem.components
+        ?.filter((component) => component.quantity_servings > 0)
+        .map((component) => ({
+          id: component.component_id,
+          name: component.name,
+          isOriginal: true,
+        }))
+        .sort((a, b) => a.name.localeCompare(b.name)),
+    [workingItem.components]
+  );
+
+  const [components, setComponents] = useState<
+    { id: number; name: string; isOriginal: boolean }[]
+  >(workingComponents || []);
+
+  const buttonClasses = useMemo(() => {
+    // true when all rules with required selections have at least the minimum number of selections
+    const isValid = menuItem.rules.every((rule) => {
+      return (
+        // either there are no required selection or the sum of all selections is greater than or equal to the minimum selection
+        rule.min_selection === 0 ||
+        rule.min_selection <=
+          (workingItem.selections
+            ?.find((s) => s.rule_id === rule.rule_id)
+            ?.selections.reduce(
+              (acc, selection) => acc + selection.quantity,
+              0
+            ) || 0)
+      );
+    });
+
+    console.log("isValid", isValid);
+    return isValid ? "bg-zorgoPurple text-white" : "bg-gray-300";
+  }, [workingItem.selections, menuItem.rules]);
+
+  useEffect(() => {
+    // instead of original components
+    const newComponents = workingItem.selections
+      ?.map((rule) => {
+        return rule.selections.map((selection) => {
+          return {
+            id: selection.id,
+            name: selection.name,
+            isOriginal: false,
+          };
+        });
+      })
+      .flat();
+
+    setComponents(
+      [...(workingComponents || []), ...(newComponents || [])].sort((a, b) =>
+        a.name.localeCompare(b.name)
+      )
+    );
+  }, [workingItem.selections, workingItem.components]);
+
+  const addItem = useCartStore((state) => state.addItem);
+  const updateItem = useCartStore((state) => state.updateItem);
+
+  function handleUpdateItem() {
+    updateItem(workingItem, parseInt(item_index));
+    router.dismissTo("/cart");
+  }
+
+  function handleAddToCart() {
+    addItem(workingItem);
+    router.dismissTo("/menu");
+  }
+
+  return (
+    <SafeAreaView className="h-full bg-white">
+      {/* back button in the corner */}
+      <Pressable
+        className="relative left-12 top-12 w-[60px] h-[60px] bg-fontColor rounded-[20px] justify-center items-center"
+        style={styles.shadow}
+        onPress={() => router.back()}
+      >
+        <Image
+          className="w-[30px] h-[30px]"
+          source={require("./assets/images/back.png")}
+        />
+      </Pressable>
+
+      <View className="mt-24 flex-1 overflow-auto px-24 h-full">
+        {/* item information */}
+        <View className="flex-row items-center justify-between">
+          <Text className="w-3/4 text-[5rem] font-bold text-fontColor">
+            {menuItem.name}
+          </Text>
+          {workingItem.price && (
+            <Text className="w-1/4 text-[2.5rem] text-fontColor">
+              ${(price / 100).toFixed(2)}
+            </Text>
+          )}
+        </View>
+        <Text className="text-[2rem] text-fontColor">
+          {components.map((component, index) => {
+            let ending;
+
+            if (index === components.length - 1) {
+              ending = ".";
+            } else if (index === components.length - 2) {
+              ending = ", and ";
+            } else {
+              ending = ", ";
+            }
+
+            if (component.isOriginal) {
+              return (
+                <Text key={index} className="text-fontColor">
+                  {component.name + ending}
+                </Text>
+              );
+            } else {
+              return (
+                <Text key={index} className="text-zorgoPurple">
+                  {component.name}
+                  <Text className="text-fontColor">{ending}</Text>
+                </Text>
+              );
+            }
+          })}
+        </Text>
+
+        {/* customization options */}
+        <ScrollView className="h-full mt-16">
+          {menuItem.rules?.map((rule) => {
+            const required = rule.min_selection > 0;
+
+            const numSelected =
+              workingItem.selections &&
+              workingItem.selections.reduce(
+                (acc, selection) =>
+                  acc +
+                  selection.selections.reduce(
+                    (acc, selection) => acc + selection.quantity,
+                    0
+                  ),
+                0
+              );
+
+            const maxSelected =
+              numSelected && numSelected >= rule.max_selection;
+
+            return (
+              <View key={rule.rule_id} className="mb-12">
+                <View className="flex-row items-center gap-3 mb-2">
+                  <Text className="text-[2.5rem] font-bold text-fontColor">
+                    {rule.group_name}
+                  </Text>
+                  {required && (
+                    <View className="bg-green-400 rounded-full px-4 py-1">
+                      <Text className="text-white text-[1rem] font-medium">
+                        {rule.min_selection} Required
+                      </Text>
+                    </View>
+                  )}
+                </View>
+                {rule.max_selection > 1 &&
+                  rule.min_selection !== rule.max_selection && (
+                    <Text className="text-[1.2rem] text-gray-500 mb-4">
+                      {maxSelected
+                        ? `Max Selected`
+                        : `Up to ${rule.max_selection}`}
+                    </Text>
+                  )}
+
+                <View className="gap-4 flex-row flex-wrap">
+                  {rule.components?.map((component) => {
+                    // if the component is present in your selections
+                    const selection = workingItem.selections?.find(
+                      (s) =>
+                        s.rule_id === rule.rule_id &&
+                        s.selections.some(
+                          (s) => s.id === component.component_id
+                        )
+                    );
+
+                    if (selection) {
+                      // render the selected option
+                      return selectedOption(
+                        workingItem,
+                        setWorkingItem,
+                        component,
+                        rule,
+                        "component"
+                      );
+                    }
+                    // render the option
+                    return option(
+                      workingItem,
+                      setWorkingItem,
+                      component,
+                      rule,
+                      "component"
+                    );
+                  })}
+                  {rule.items?.map((item) => {
+                    // render the selection option
+                    const selection = workingItem.selections?.find(
+                      (s) =>
+                        s.rule_id === rule.rule_id &&
+                        s.selections.some((s) => s.id === item.item_id)
+                    );
+                    if (selection) {
+                      // render the selected option
+                      return selectedOption(
+                        workingItem,
+                        setWorkingItem,
+                        item,
+                        rule,
+                        "item"
+                      );
+                    }
+                    // render the option
+                    return option(
+                      workingItem,
+                      setWorkingItem,
+                      item,
+                      rule,
+                      "item"
+                    );
+                  })}
+                </View>
+              </View>
+            );
+          })}
+
+          {/* remove components */}
+          <View className="w-full">
+            <Text className="text-[2.5rem] font-bold text-fontColor mb-3">
+              Default Ingredients
+            </Text>
+            <View className="gap-4 flex flex-row flex-wrap">
+              {menuItem.components.map((component) => {
+                const selected =
+                  workingComponents?.some(
+                    (c) => c.id === component.component_id
+                  ) || false;
+
+                return defaultOption(
+                  workingItem,
+                  setWorkingItem,
+                  component,
+                  selected
+                );
+              })}
+            </View>
+          </View>
+        </ScrollView>
+      </View>
+
+      {/* bottom view */}
+      <View className="p-8 gap-4 w-full flex flex-row">
+        <Pressable
+          onPress={isEditing ? handleUpdateItem : handleAddToCart}
+          className={twJoin(
+            "w-3/4 h-24 p-6 px-12 rounded-xl flex justify-center items-center flex-row gap-6",
+            buttonClasses
+          )}
+        >
+          <Image
+            source={require("./assets/images/cart.png")}
+            className="h-8 w-8"
+          />
+          <Text className="text-white text-2xl font-bold">
+            {isEditing ? "Update Item" : "Add to cart"}
+          </Text>
+        </Pressable>
+
+        <View className="w-1/4 rounded-xl border border-gray-300 p-2 flex flex-row justify-between items-center">
+          <Pressable
+            onPress={() => {
+              if (workingItem.quantity <= 1) {
+                return;
+              }
+              setWorkingItem({
+                ...workingItem,
+                quantity: workingItem.quantity - 1,
+              });
+            }}
+            className="aspect-square w-1/3 bg-gray-300 rounded-xl flex items-center justify-center"
+          >
+            <Image
+              source={require("./assets/images/minus.png")}
+              className="w-6 h-6"
+            />
+          </Pressable>
+          <Text className="text-fontColor text-2xl font-bold w-1/3 text-center">
+            {workingItem.quantity}
+          </Text>
+          <Pressable
+            onPress={() => {
+              console.log("adding quantity", workingItem.quantity);
+              setWorkingItem({
+                ...workingItem,
+                quantity: workingItem.quantity + 1,
+              });
+            }}
+            className="aspect-square w-1/3 bg-gray-300 rounded-xl flex items-center justify-center"
+          >
+            <Image
+              source={require("./assets/images/plus.png")}
+              className="w-6 h-6"
+            />
+          </Pressable>
+        </View>
+      </View>
+    </SafeAreaView>
+  );
 }
 
 const styles = StyleSheet.create({
-    shadow: {
-        shadowColor: "#000",
-        shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0.25,
-        shadowRadius: 10,
-        elevation: 10
-    }
-})
+  shadow: {
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.25,
+    shadowRadius: 10,
+    elevation: 10,
+  },
+});

@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react"
 import { MenuStore, SessionStore, OrderStore, PrinterStore, Receipt, useGetReceiptTemplates, useGetOrderInQuestion, setOrderInQuestion, printReceipt, useGetSelectedLocation, useGetTimeInitialized, useGetOrders, addToPrintQueue } from "@zorgo/shared"
 import { View, Text, PermissionsAndroid } from "react-native"
-
+import { supabase } from "@zorgo/shared/lib/supabase";
 
 export function Mount() {
     const orders = useGetOrders();
@@ -11,6 +11,9 @@ export function Mount() {
     const hasReceiptTemplates = receiptTemplates && receiptTemplates.length > 0;
     const hasOrderInQuestion = orderInQuestion && Object.keys(orderInQuestion).length > 0;
     const timeInitialized = useGetTimeInitialized();
+
+    // Track which orders have been auto-queued for printing
+    const autoPrintedOrderIds = useRef<Set<number>>(new Set());
 
 
     useEffect(() => {
@@ -61,26 +64,31 @@ export function Mount() {
         const newOrders = orders.filter(o =>
             o.order_status === 1 && new Date(o.time_placed as any).getTime() > appStartMs
         );
-        console.log("time init check", timeInitialized())
 
-        if (newOrders.length === 0) return;
+        // Only auto-print orders that haven't been auto-printed yet
+        const ordersToAutoPrint = newOrders.filter(
+            order => !autoPrintedOrderIds.current.has(order.order_id)
+        );
 
-        // Process only the first new order
-        const orderToPrint = newOrders[0];
+        if (ordersToAutoPrint.length === 0) return;
 
-        console.log("Auto-printing new order:", orderToPrint.order_id);
-        console.log("Time initialized:", timeInitialized());
-        console.log("Order time placed:", orderToPrint.time_placed);
+        // Add all new orders to the print queue
+        ordersToAutoPrint.forEach(order => {
+            console.log("🖨️ Auto-queueing new order for printing:", order.order_id);
+            console.log("   Order time placed:", order.time_placed);
+            console.log("   App initialized:", timeInitialized());
 
+            addToPrintQueue(order);
+            // Mark this order as auto-printed so we don't queue it again
+            autoPrintedOrderIds.current.add(order.order_id);
+        });
 
-        addToPrintQueue(orderToPrint);
-
-    }, [orders, hasReceiptTemplates]);
+    }, [orders, hasReceiptTemplates, timeInitialized]);
 
     return (
         <>
             {hasReceiptTemplates && hasOrderInQuestion ? (
-                <View style={{ position: "absolute", left: -5000, bottom: -5000 }}><Receipt receiptTemplate={receiptTemplates[0]} /></View>
+                <View style={{ position: "absolute", left: -3000 }}><Receipt receiptTemplate={receiptTemplates[0]} /></View>
 
             ) : (
                 <View style={{ padding: 20, position: "absolute", top: 0, left: 0, right: 0, bottom: 0, backgroundColor: "white", zIndex: -1 }}>

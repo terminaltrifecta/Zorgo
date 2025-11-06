@@ -6,12 +6,21 @@ import * as WebBrowser from "expo-web-browser";
 import { Location } from "../interfaces";
 import { persist, createJSONStorage } from "zustand/middleware";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import * as Linking from 'expo-linking';
+import DeviceInfo from 'react-native-device-info';
 
+
+/* TODO list:
+ * make sure this store is also suitable for web?
+ * 
+ * 
+ */
 interface SessionState {
     user: User | null;
     locations: Location[];
     selectedLocation: Location;
     REDIRECT_URL: string;
+    deviceId: number;
 
     start: () => Promise<void>;
     signIn: () => Promise<void>;
@@ -26,6 +35,10 @@ interface SessionState {
     getLocations: () => Location[];
     setSelectedLocation: (location: Location) => void;
 
+    fetchDeviceId: () => Promise<void>;
+    getDeviceId: () => number;
+    setDeviceId: (deviceId: number) => void;
+
     timeInitialized: Date;
 
     forceClose: boolean | null;
@@ -37,23 +50,27 @@ interface SessionState {
 }
 
 
-
 export const useSessionStore = create<SessionState>()(
     persist(
         (set, get) => ({
-            REDIRECT_URL: Platform.OS === "web" ? "http://localhost:8081/" : "zorgopos://",
+            REDIRECT_URL: Linking.createURL('/'),
             user: null,
+            deviceId: 0,
             locations: [],
             selectedLocation: {
                 location_id: 0,
                 franchise_id: 0,
                 name: "",
             },
-
             timeInitialized: new Date(),
-
             forceClose: null,
 
+            // init
+            start: async () => {
+                get().authStateChangeHandler();
+            },
+
+            // requires locationId
             fetchForceClose: async () => {
                 const { data, error } = await supabase
                     .from("locations")
@@ -62,9 +79,10 @@ export const useSessionStore = create<SessionState>()(
 
                 if (error) throw error;
 
-                set({ forceClose: data[0].force_close });
+                set({ forceClose: data as unknown as boolean });
             },
 
+            // requires locationId
             setForceClose: async (value: boolean) => {
                 const { data, error } = await supabase
                     .from("locations")
@@ -75,12 +93,78 @@ export const useSessionStore = create<SessionState>()(
 
                 set({ forceClose: value });
             },
-            getUser: () => get().user,
 
-            start: async () => {
-                get().authStateChangeHandler();
+            // requires locationId
+            fetchDeviceId: async () => {
+                const rawDeviceId = await DeviceInfo.getAndroidId();
+
+                const paddedId = rawDeviceId.padEnd(32, '0');
+                const internalDeviceId = `${paddedId.slice(0, 8)}-${paddedId.slice(8, 12)}-${paddedId.slice(12, 16)}-${paddedId.slice(16, 20)}-${paddedId.slice(20, 32)}`;
+
+                const deviceType = (() => {
+                    switch (Linking.createURL('/')) {
+                        case "zorgokds://":
+                            return 1;
+                        case "zorgopos://":
+                            return 2
+                        case "zorgokiosk://":
+                            return 3;
+                        default:
+                            return 2;
+                    }
+                })();
+
+                try {
+                    // first compare if info is already in database based on location and internal device id
+                    const { data: dbDeviceId, error: dbDeviceError } = await supabase
+                        .from("devices")
+                        .select("*")
+                        .eq("location_id", get().selectedLocation.location_id)
+                        .eq("internal_id", internalDeviceId)
+                        .single();
+
+                    if (dbDeviceError && dbDeviceError.code !== 'PGRST116') {
+                        // PGRST116 is "no rows returned" - not an error for our use case
+                        console.error("Error fetching device:", dbDeviceError);
+                        throw dbDeviceError;
+                    }
+
+                    if (dbDeviceId) {
+                        set({ deviceId: dbDeviceId.device_id });
+                        return;
+                    } else {
+                        // device id isnt in the database
+                        const { data: newDbDeviceId, error: newDeviceError } = await supabase
+                            .from("devices")
+                            .insert({
+                                device_type: deviceType, // add dynamic linking; right now schema mismatch zorgopos:// vs zorgo_pos://
+                                location_id: get().selectedLocation.location_id,
+                                internal_id: internalDeviceId,
+                                active: true,
+                            })
+                            .select("device_id")
+                            .single();
+
+                        console.log("inserted data to devices table", newDbDeviceId);
+                        console.log("deviceType", deviceType);
+                        console.log("internalDeviceId", internalDeviceId);
+                        console.log("selectedLocation", get().selectedLocation);
+
+                        if (newDeviceError) throw newDeviceError;
+                        set({ deviceId: newDbDeviceId.device_id });
+                        return;
+                    }
+                } catch (error) {
+                    console.error("fetchDeviceId error:", error);
+                    // Set a default device_id of 0 to allow the app to continue
+                    set({ deviceId: 0 });
+                }
             },
 
+            // no dependencies
+            getUser: () => get().user,
+
+            // no dependencies
             signIn: async () => {
                 const redirectUrl = get().REDIRECT_URL;
 
@@ -148,6 +232,7 @@ export const useSessionStore = create<SessionState>()(
                 }
             },
 
+            // no dependencies
             signOut: async () => {
                 try {
                     const { data: { session } } = await supabase.auth.getSession();
@@ -168,6 +253,7 @@ export const useSessionStore = create<SessionState>()(
                 }
             },
 
+            // no dependencies
             clearLocalAuthState: async () => {
                 // Ensure any locally cached auth is wiped and app state reset
                 try {
@@ -190,6 +276,7 @@ export const useSessionStore = create<SessionState>()(
                 });
             },
 
+            // no dependencies
             extractTokensFromUrl: (url: string) => {
                 const parsedUrl = new URL(url);
                 let params = new URLSearchParams(parsedUrl.hash.slice(1));
@@ -204,6 +291,7 @@ export const useSessionStore = create<SessionState>()(
                 };
             },
 
+            // no dependencies
             authStateChangeHandler: async () => {
                 const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, nextSession) => {
                     switch (event) {
@@ -239,6 +327,7 @@ export const useSessionStore = create<SessionState>()(
                 });
             },
 
+            // requires user
             fetchLocations: async () => {
                 const userId = get().user?.id;
                 if (!userId) {
@@ -252,20 +341,40 @@ export const useSessionStore = create<SessionState>()(
                     .eq("user_id", userId);
 
                 if (error) throw error;
+                else {
+                    get().fetchForceClose();
+                    get().fetchDeviceId();
+                }
 
                 set({ locations: data });
             },
 
+            // getter
             getLocations: () => get().locations,
 
+            // setter
             setSelectedLocation: (location: Location) => { set({ selectedLocation: location }); console.log("selectedLocation", get().selectedLocation) },
 
+            // getter
             getTimeInitialized: () => get().timeInitialized,
+
+
+            // getter
+            getDeviceId: () => get().deviceId,
+
+            // setter
+            setDeviceId: (deviceId: number) => set({ deviceId: deviceId }),
 
         }), {
         name: "session",
         storage: createJSONStorage(() => AsyncStorage
         ),
+        partialize: (state) => {
+            return {
+                selectedLocation: state.selectedLocation,
+                deviceId: state.deviceId,
+            };
+        },
     }),
 );
 
