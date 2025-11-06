@@ -107,26 +107,28 @@ export default function ReceiptBuilder() {
       <div className="bg-white pt-16 pb-6 px-6 shadow-sm">
         <div className="flex items-center justify-between mb-2">
           <div className="flex items-center gap-4">
-            <div className="flex items-center gap-3">
-              <div className="w-8 h-8 bg-gradient-to-br from-[#6636bf] to-violet-600 rounded-lg flex items-center justify-center">
-                <span className="text-white font-bold text-sm">Z</span>
-              </div>
-              <h1 className="text-2xl font-bold text-[#1e1e1e]">
+            <div className="gap-3">
+              
+              <h1 className="text-3xl font-bold text-[#1e1e1e]">
                 Receipt Builder
               </h1>
+              <p className="text-[#737272] text-base">
+                Design and customize your receipt templates with drag-and-drop
+                simplicity
+              </p>
             </div>
           </div>
 
           {/* Template Manager and Mode Switcher */}
           <div className="flex items-center gap-4">
-            <TemplateManager />
+            
 
             {/* Mode Toggle Button */}
             <Button
               onClick={() => setMode(mode === "simple" ? "advanced" : "simple")}
               variant="outline"
               size="sm"
-              className="border-[#6636bf] text-[#6636bf]"
+              className="shadow-md border-[rgba(0,0,0,0.1)] text-[#6636bf] text-[14px] pt-[17px] pb-[17px]"
             >
               {mode === "simple" ? (
                 <>
@@ -140,16 +142,15 @@ export default function ReceiptBuilder() {
                 </>
               )}
             </Button>
+
+            <TemplateManager />
           </div>
         </div>
 
         <div className="flex items-center justify-between">
-          <p className="text-[#737272] text-base">
-            Design and customize your receipt templates with drag-and-drop
-            simplicity
-          </p>
+          
 
-          {activeTemplate && (
+          {/*activeTemplate && (
             <div className="text-sm text-[#737272]">
               Editing:{" "}
               <span className="font-medium text-[#1e1e1e]">
@@ -157,7 +158,7 @@ export default function ReceiptBuilder() {
               </span>{" "}
               ({activeTemplate.purpose})
             </div>
-          )}
+          )*/}
         </div>
       </div>
 
