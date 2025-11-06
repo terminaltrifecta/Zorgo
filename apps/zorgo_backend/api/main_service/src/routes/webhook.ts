@@ -6,8 +6,6 @@ import {
   processOrderToDatabase,
   sendOrderConfirmation,
 } from "../../lib/utils";
-import { Order } from "@zorgo/shared";
-
 const router = express.Router();
 
 // Stripe setup
