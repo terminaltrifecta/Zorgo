@@ -16,5 +16,5 @@ NEXT_PUBLIC_BASE_URL = "https://ztech.clawsorgo.workers.dev"
 enabled = true
 
 [build]
-command = "npx opennextjs-cloudflare@latest"
+command = "pnpm build"
 cwd = "apps/zorgo_site"
