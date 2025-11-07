@@ -6,7 +6,6 @@ const nextConfig = {
     domains: ["picsum.photos"],
   },
   transpilePackages: ["recharts", "react-smooth", "fast-equals"],
-  optimizeFonts: false,
 };
 
 export default nextConfig;
