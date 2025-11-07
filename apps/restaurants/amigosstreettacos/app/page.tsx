@@ -15,10 +15,8 @@ export default function Home() {
   const dispatch = useAppDispatch();
 
   useEffect(() => {
-
       initializeMenu(dispatch);
-    
-  }, []);
+  }, [dispatch]);
 
   return (
     <>

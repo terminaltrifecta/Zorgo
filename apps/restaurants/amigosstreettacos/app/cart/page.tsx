@@ -87,7 +87,7 @@ export default function Cart() {
 
 	const total = useMemo(() => {
 		return (subtotal + tax);
-	}, [subtotal, savings, tax]);
+	}, [subtotal, tax]);
 
 	const isFormValid = useMemo(() => {
 		return (
@@ -105,7 +105,7 @@ export default function Cart() {
 		if (!validateEmail(email) && email.trim() !== "") errors.push("Your email is invalid");
 		if (!validatePhone(phone) && phone.trim() !== "") errors.push("Your phone number is invalid");
 		return errors;
-	}, [firstName, lastName, email, phone]);
+	}, [email, phone]);
 
 	const formatPhoneNumber = (value: string) => {
 		const cleaned = value.replace(/\D/g, "");

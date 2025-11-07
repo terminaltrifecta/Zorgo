@@ -18,7 +18,10 @@ if (process.env.NEXT_PUBLIC_STRIPE_PUBLIC_KEY === undefined) {
 // This will hold the Stripe instance promise once the connected account ID is known
 type StripePromise = ReturnType<typeof loadStripe> | null;
 
-const API_SERVICES_BASE_URL = "http://localhost:3000";
+const API_SERVICES_BASE_URL =
+  process.env.NODE_ENV === "development"
+    ? "http://localhost:4000"
+    : "https://api.zorgotech.com";
 
 export default function PaymentPage() {
   //apply redux promotion code
@@ -119,7 +122,7 @@ export default function PaymentPage() {
     return () => {
       isMounted = false;
     };
-  }, [cart, locationId, timeState, promoCode]);
+  }, [customer, cart, locationId, timeState, promoCode]);
 
   const elementOptions: StripeElementsOptions = {
     clientSecret,
