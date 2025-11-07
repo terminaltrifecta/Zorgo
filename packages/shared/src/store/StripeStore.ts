@@ -184,7 +184,7 @@ const useStripeStore = create<StripeStore>()(
           const { error } = await terminal.discoverReaders({
             discoveryMethod: "bluetoothScan",
             simulated: get().simulated,
-            locationId: "tml_GQnIhgg3i7awAm", // TODO: Implement get locationId from the userSlice
+            locationId: "tml_GFgQ1wpxXomuKE", // TODO: Implement get locationId from the userSlice
           });
 
           // Check SDK error response
@@ -268,7 +268,7 @@ const useStripeStore = create<StripeStore>()(
           set({ connectedReader: reader });
 
           const { error } = await terminal.connectReader(
-            { reader, locationId: "tml_GQnIhgg3i7awAm" },
+            { reader, locationId: "tml_GFgQ1wpxXomuKE" },
             "bluetoothScan"
           );
 
@@ -442,6 +442,7 @@ const useStripeStore = create<StripeStore>()(
       },
 
       onChangeConnectionStatus: (status: Reader.ConnectionStatus) => {
+
         set({ lastEvent: "onChangeConnectionStatus" });
         console.log("onChangeConnectionStatus", status);
         set({ connectionStatus: status });

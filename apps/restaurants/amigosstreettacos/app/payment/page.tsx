@@ -18,7 +18,7 @@ if (process.env.NEXT_PUBLIC_STRIPE_PUBLIC_KEY === undefined) {
 // This will hold the Stripe instance promise once the connected account ID is known
 type StripePromise = ReturnType<typeof loadStripe> | null;
 
-const API_SERVICES_BASE_URL = "https://api.zorgotech.com/"
+const API_SERVICES_BASE_URL = "http://localhost:3000"
 
 export default function PaymentPage() {
 	//apply redux promotion code
