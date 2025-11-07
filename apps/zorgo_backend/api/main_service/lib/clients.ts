@@ -7,9 +7,34 @@ if (!process.env.SUPABASE_URL || !process.env.SUPABASE_SECRET_KEY) {
   throw new Error("Missing Supabase URL or key");
 }
 
+// Log Supabase configuration (without exposing full keys)
+console.log('[SUPABASE] Initializing client with:', {
+  url: process.env.SUPABASE_URL,
+  keyPrefix: process.env.SUPABASE_SECRET_KEY?.substring(0, 20) + '...',
+  keyLength: process.env.SUPABASE_SECRET_KEY?.length
+});
+
 export const supabase = createSupabaseClient(
   process.env.SUPABASE_URL!,
-  process.env.SUPABASE_SECRET_KEY!
+  process.env.SUPABASE_SECRET_KEY!,
+  {
+    auth: {
+      persistSession: false, // Server-side doesn't need session persistence
+      autoRefreshToken: false,
+      detectSessionInUrl: false
+    },
+    realtime: {
+      params: {
+        eventsPerSecond: 10 // Prevent throttling
+      },
+      timeout: 30000, // 30 second timeout for connections
+    },
+    global: {
+      headers: {
+        'x-client-info': 'zorgo-backend'
+      }
+    }
+  }
 ) as any;
 /**
  * for some reason, not typing supabase

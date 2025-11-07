@@ -11,7 +11,5 @@ export const ZORGO_PURPLE = "rgb(153,67,233)"
 export const expoGoGoogleClientId =
     "959654249401-dm6nbi27rj605ul1nkt8o2imb8f7daff.apps.googleusercontent.com";
 
-export const API_BASE_URL = __DEV__
-    ? "http://localhost:3000"
-    : "https://api.zorgotech.com";
+export const API_BASE_URL = "https://api.zorgotech.com";
 
