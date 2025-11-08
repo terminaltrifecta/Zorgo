@@ -107,7 +107,7 @@ export function TeamMembers({ config }: TeamMembersProps) {
                 <TooltipTrigger asChild>
                   <div className="relative group">
                     <Avatar className="h-10 w-10 border-2 border-white hover:scale-110 transition-transform cursor-pointer">
-                      <AvatarImage src={member.avatar} alt={member.name} />
+                      <AvatarImage src={member.avatar || ""} alt={member.name} />
                       <AvatarFallback className="bg-purple-100 text-purple-600 text-sm">
                         {member.name
                           .split(" ")

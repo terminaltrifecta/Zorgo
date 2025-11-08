@@ -46,6 +46,16 @@ interface DashboardState {
   selectedLocationId: number | "all";
   userLocations: { location_id: number; location_name: string }[];
 
+  // Performance data
+  timeRange: string;
+  loading: boolean;
+  performanceData: any[];
+  locations: { location_id: number; location_name: string }[];
+
+  // Location comparison data
+  comparisonLocationIds: number[];
+  locationData: Record<number, any[]>;
+
   // Actions
   init: (userId: string) => Promise<void>;
   fetchUserLayout: (userId: string) => Promise<void>;
@@ -73,6 +83,10 @@ interface DashboardState {
   setSidebarTab: (tab: string) => void; // Added for sidebar compatibility
   setSelectedLocationId: (id: number | "all") => void;
   setUserLocations: (locs: { location_id: number; location_name: string }[]) => void;
+  setTimeRange: (range: string) => void;
+  setLocation: (id: number | null) => void;
+  addComparison: (id: number) => void;
+  removeComparison: (id: number) => void;
 }
 
 const DEFAULT_SETTINGS: UserSettings = {
@@ -97,6 +111,16 @@ const useDashboardStore = create<DashboardState>()(
       sidebarTab: "dashboard", // Added for sidebar compatibility
       selectedLocationId: "all",
       userLocations: [],
+
+      // Performance data initial state
+      timeRange: "year",
+      loading: false,
+      performanceData: [],
+      locations: [],
+
+      // Location comparison initial state
+      comparisonLocationIds: [],
+      locationData: {},
 
       // Initialize dashboard
       init: async (userId: string) => {
@@ -407,6 +431,23 @@ const useDashboardStore = create<DashboardState>()(
       setSidebarTab: (tab: string) => set({ sidebarTab: tab }),
       setSelectedLocationId: (id) => set({ selectedLocationId: id }),
       setUserLocations: (locs) => set({ userLocations: locs }),
+
+      // Performance data actions
+      setTimeRange: (range: string) => set({ timeRange: range }),
+      setLocation: (id: number | null) =>
+        set({ selectedLocationId: id === null ? "all" : id }),
+
+      // Location comparison actions
+      addComparison: (id: number) =>
+        set((state) => ({
+          comparisonLocationIds: [...state.comparisonLocationIds, id],
+        })),
+      removeComparison: (id: number) =>
+        set((state) => ({
+          comparisonLocationIds: state.comparisonLocationIds.filter(
+            (locId) => locId !== id
+          ),
+        })),
     }),
     {
       name: "dashboard-store",
