@@ -164,9 +164,9 @@ async function sendOrderToClients(orderId: number, locationId: number) {
     // wait for channel to be subscribed with timeout
     await new Promise<void>((resolve, reject) => {
       const timeout = setTimeout(() => {
-        console.error(`[WEBHOOK] Channel subscription timeout after 10s for location-${locationId}`);
-        reject(new Error(`Channel subscription timeout after 10 seconds`));
-      }, 10000);
+        console.error(`[WEBHOOK] Channel subscription timeout after 30s for location-${locationId}`);
+        reject(new Error(`Channel subscription timeout after 30 seconds`));
+      }, 30000);
 
       channel.subscribe((status: any) => {
         console.log(`[WEBHOOK] Channel status for location-${locationId}:`, status);
@@ -198,7 +198,7 @@ async function sendOrderToClients(orderId: number, locationId: number) {
 
     // give listener time to register
     console.log(`[WEBHOOK] Waiting 100ms for listener to register...`);
-    await new Promise(resolve => setTimeout(resolve, 100));
+    await new Promise(resolve => setTimeout(resolve, 2000));
 
     // loop to resend message until all clients have acknowledged
     console.log(`[WEBHOOK] Starting broadcast loop for order ${orderId}`);
