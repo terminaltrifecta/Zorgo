@@ -183,7 +183,7 @@ export async function initializeMenu(dispatch: Dispatch) {
 		const { data, error } = await supabase
 			.from("locations")
 			.select("*")
-			.eq("franchise_id", 10);
+			.eq("franchise_id", 1);
 		if (error || !data) {
 			throw new Error("Failed to fetch locations");
 		} else {

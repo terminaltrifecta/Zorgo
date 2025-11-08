@@ -36,8 +36,8 @@ export default function LastMinuteAddOnsModal({
 
   // Filter for specific last-minute add-on items (IDs: 61, 65, 68)
   const lastMinuteAddOnIds = [61, 65, 68];
-  const lastMinuteAddOns = (menu.menuItems as MenuItemData[]).filter(
-    (item) => lastMinuteAddOnIds.includes(item.item_id)
+  const lastMinuteAddOns = (menu.menuItems as MenuItemData[]).filter((item) =>
+    lastMinuteAddOnIds.includes(item.item_id)
   );
 
   // State for components view (for a single selected item)
@@ -194,31 +194,33 @@ export default function LastMinuteAddOnsModal({
                 {selectedItem.name}
               </div>
               <div className="text-sm text-gray-500">
-                {"$" + ((price * quantity)).toFixed(2)}
+                {"$" + (price * quantity).toFixed(2)}
               </div>
             </div>
             {/* Components list */}
             <div className="space-y-1">
-              {selectedItem.rules?.flatMap(rule => rule.components)?.map((component: RuleComponent) => (
-                <div
-                  key={component.component_id}
-                  className="flex space-x-2 cursor-pointer"
-                  onClick={() => handleComponentChange(component)}
-                >
-                  <input
-                    type="checkbox"
-                    checked={selectedComponents.some(
-                      (comp) =>
-                        comp.component_id === component.component_id
-                    )}
-                    readOnly
-                  />
-                  <div className="text-gray-500">
-                    {component.component_name}
+              {selectedItem.rules
+                ?.flatMap((rule) => rule.components)
+                .filter((component) => component !== undefined)
+                .map((component: RuleComponent) => (
+                  <div
+                    key={component.component_id}
+                    className="flex space-x-2 cursor-pointer"
+                    onClick={() => handleComponentChange(component)}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={selectedComponents.some(
+                        (comp) => comp.component_id === component.component_id
+                      )}
+                      readOnly
+                    />
+                    <div className="text-gray-500">
+                      {component.component_name}
+                    </div>
+                    <div>${(component.upcharge_price / 100).toFixed(2)}</div>
                   </div>
-                  <div>${(component.upcharge_price / 100).toFixed(2)}</div>
-                </div>
-              ))}
+                ))}
             </div>
             {/* Quantity input */}
             <NumberInput

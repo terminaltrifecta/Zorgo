@@ -6,9 +6,11 @@ const nextConfig = {
     domains: ["picsum.photos"],
   },
   transpilePackages: ["recharts", "react-smooth", "fast-equals"],
-  optimizeFonts: false,
 };
 
 export default nextConfig;
 
-initOpenNextCloudflareForDev();
+// Only initialize Cloudflare dev mode when NOT building for Vercel
+if (!process.env.VERCEL) {
+  initOpenNextCloudflareForDev();
+}

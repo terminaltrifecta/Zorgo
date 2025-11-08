@@ -17,6 +17,7 @@
   },
   "dependencies": {
     "@cloudflare/kv-asset-handler": "^0.4.0",
+    "@opennextjs/cloudflare": "^1.11.0",
     "@radix-ui/react-select": "^2.2.5",
     "@react-email/components": "0.0.33",
     "@reduxjs/toolkit": "^2.2.7",

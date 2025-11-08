@@ -28,6 +28,7 @@ interface OrderState {
   fetchOrders: (location_id: number) => Promise<void>;
 
   orderListener: (location_id: number) => void;
+  cleanup: () => void;
 
   completeOrder: (order_id: number) => Promise<void>;
 }
@@ -73,6 +74,8 @@ const useOrderStore = create<OrderState>()(
 
           get().clearOrders();
 
+          console.log("currentLocationId", currentLocationId);
+          console.log("fetching orders for location", currentLocationId);
           await get().fetchOrders(currentLocationId);
 
           get().orderListener(currentLocationId);
@@ -233,34 +236,53 @@ const useOrderStore = create<OrderState>()(
         //fetches all orders for the selected location on the selected date
         fetchOrders: async (location_id: number) => {
           const selectedDate = get().selectedDate;
+          console.log("selectedDate", selectedDate);
 
           let data;
           let error;
           // TODO: make it only select for that date
 
           if (selectedDate) {
-            const startOfToday = startOfDay(selectedDate);
-            const endOfToday = endOfDay(selectedDate);
+            // Build UTC day boundaries for the selected calendar date (avoid local offset drift)
+            const d = new Date(selectedDate);
+            const startUTC = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), 0, 0, 0, 0));
+            const endUTC = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), 23, 59, 59, 999));
+            const startIso = startUTC.toISOString();
+            const endIso = endUTC.toISOString();
+            console.log("[OrderStore] Querying selected date range", {
+              location_id,
+              startIso,
+              endIso,
+            });
 
             const { data: dataTemp, error: errorTemp } = await supabase
               .from("orders")
               .select("order_id")
               .eq("location_id", location_id)
-              .gte("time_placed", formatISO(startOfToday))
-              .lte("time_placed", formatISO(endOfToday));
+              .gte("time_placed", startIso)
+              .lte("time_placed", endIso);
 
             data = dataTemp;
+            console.log("[OrderStore] order ids (selected date)", data);
             error = errorTemp?.message;
           } else {
             const now = new Date();
             const startTime = subHours(now, 24);
+            const startIso = startTime.toISOString();
+            const endIso = now.toISOString();
+
+            console.log("[OrderStore] Querying last 24h", {
+              location_id,
+              startIso,
+              endIso,
+            });
 
             const { data: dataTemp, error: errorTemp } = await supabase
               .from("orders")
               .select("order_id")
               .eq("location_id", location_id)
-              .gte("time_placed", formatISO(startTime))
-              .lte("time_placed", formatISO(now));
+              .gte("time_placed", startIso)
+              .lte("time_placed", endIso);
             data = dataTemp;
             error = errorTemp?.message;
           }
@@ -275,25 +297,19 @@ const useOrderStore = create<OrderState>()(
             }) || [];
 
           const orders = await get().buildOrderObjects(order_ids as number[]);
-          console.log(
-            "Orders were changed to fit",
-            selectedDate,
-            "to",
-            orders.length,
-            "orders"
-          );
+
           set({ orders: orders });
         },
 
         orderListener: (location_id: number) => {
           // Prevent duplicate listeners - unsubscribe from existing channel first
-          if (get().channel) {
-            get().channel?.unsubscribe();
+          const existingChannel = get().channel;
+          if (existingChannel) {
+            console.log(`[OrderStore] Cleaning up existing channel for location-${location_id}`);
+            existingChannel.unsubscribe();
           }
 
-          console.log("Subscribing to channel for location:", location_id);
-
-          // Create channel with same config as webhook for compatibility
+          // Create channel with same config as webhook for compatibility 
           const channel = supabase.channel(`location-${location_id}`, {
             config: {
               broadcast: {
@@ -301,8 +317,6 @@ const useOrderStore = create<OrderState>()(
               },
             }
           });
-
-          console.log("Channel created for location:", location_id);
 
           // Store channel reference to prevent duplicates
           set({ channel });
@@ -326,13 +340,10 @@ const useOrderStore = create<OrderState>()(
                 },
               });
 
-              console.log("Acknowledgement sent for order:", newOrderId);
 
               // order storing and data fetching
               const orderId = newOrderId as number;
-              console.log(`[OrderStore] Fetching order details for order #${orderId}`);
 
-              console.log("Fetching order details for order:", orderId);
 
               // make sure order isnt already in the store
               if (get().orders.some((order) => order.order_id === newOrderId)) {
@@ -340,9 +351,9 @@ const useOrderStore = create<OrderState>()(
                 return;
               } else {
                 try {
+                  console.log("building order objects for order", orderId);
                   const newOrder = (await get().buildOrderObjects([orderId]))[0];
 
-                  console.log("New order object built:", newOrder);
 
                   if (!newOrder) {
                     console.error(`[OrderStore] Failed to build order object for order #${orderId}`);
@@ -353,7 +364,11 @@ const useOrderStore = create<OrderState>()(
                   const currentOrders = get().orders;
                   const updatedOrders = [...currentOrders, newOrder];
                   const sortedOrders = get().sortOrders(updatedOrders);
-                  set({ orders: sortedOrders });
+
+                  // Use immer-style draft mutation for proper reactivity
+                  set((state) => {
+                    state.orders = sortedOrders;
+                  });
                   console.log(`[OrderStore] Order #${orderId} added to store. Total orders: ${sortedOrders.length}`);
                 } catch (error) {
                   console.error(`[OrderStore] Error processing new order #${orderId}:`, error);
@@ -365,7 +380,48 @@ const useOrderStore = create<OrderState>()(
             }
           );
 
-          channel.subscribe();
+          channel.subscribe((status, err) => {
+            console.log(`[OrderStore] Channel status: ${status}`, err || '');
+
+            if (status === 'SUBSCRIBED') {
+              console.log(`[OrderStore] Successfully subscribed to location-${location_id} orders`);
+            }
+
+            if (status === 'CHANNEL_ERROR') {
+              console.error(`[OrderStore] Channel error, attempting reconnection...`, err);
+              // Only reconnect if this is still the active channel
+              setTimeout(() => {
+                if (get().channel === channel) {
+                  console.log(`[OrderStore] Reconnecting channel for location-${location_id}`);
+                  get().orderListener(location_id);
+                }
+              }, 2000);
+            }
+
+            if (status === 'TIMED_OUT') {
+              console.error(`[OrderStore] Channel timed out, recreating...`);
+              // Only reconnect if this is still the active channel
+              if (get().channel === channel) {
+                console.log(`[OrderStore] Channel timed out, reconnecting`);
+                get().orderListener(location_id);
+              }
+            }
+
+            if (status === 'CLOSED') {
+              console.log(`[OrderStore] Channel closed`);
+              // Don't auto-reconnect on CLOSED - this is usually intentional
+            }
+          });
+
+        },
+
+        cleanup: () => {
+          const channel = get().channel;
+          if (channel) {
+            console.log('[OrderStore] Cleaning up channel');
+            channel.unsubscribe();
+            set({ channel: null });
+          }
         },
 
         completeOrder: async (order_id: number) => {
@@ -388,6 +444,7 @@ const useOrderStore = create<OrderState>()(
           set({ orders: sortedOrders });
         },
 
+        // TODO: get rid of this
         setSelectedDate: (date: Date | null) => {
           set({ selectedDate: date });
           get().fetchOrders(get().location_id);
@@ -407,7 +464,26 @@ const useOrderStore = create<OrderState>()(
   )
 );
 
-export const useGetOrders = () => useOrderStore((state) => state.orders);
+export const useGetOrders = () => useOrderStore((state) => {
+  // Only return orders that match the selected date (if any)
+  const { orders, selectedDate } = state;
+
+  if (!selectedDate) {
+    return orders;
+  }
+
+  // Filter orders to only show those from the selected date
+  return orders.filter((order) => {
+    if (!order.time_placed) return false;
+    const orderDate = new Date(order.time_placed);
+    const selected = new Date(selectedDate);
+    return (
+      orderDate.getUTCFullYear() === selected.getUTCFullYear() &&
+      orderDate.getUTCMonth() === selected.getUTCMonth() &&
+      orderDate.getUTCDate() === selected.getUTCDate()
+    );
+  });
+});
 export const useAddOrders = (orders: Order[]) =>
   useOrderStore.getState().addOrders(orders);
 export const useUpdateOrder = (order: Order) =>
