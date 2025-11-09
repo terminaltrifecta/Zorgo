@@ -131,7 +131,9 @@ export function ComponentCreation({ selectedIngredients, onNext, onBack }: Compo
 
   const handleUpdateIngredientAmount = (index: number, amount: number) => {
     const updatedIngredients = [...formData.ingredients]
-    updatedIngredients[index].grams_per_serving = amount
+    if (updatedIngredients[index] !== undefined) {
+      updatedIngredients[index].grams_per_serving = amount
+    }
     setFormData({
       ...formData,
       ingredients: updatedIngredients,

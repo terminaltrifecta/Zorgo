@@ -160,7 +160,14 @@ export function ModificationCreation({ components, menuItems, onComplete, onBack
       description: modification.description || "",
       price_adjustment: modification.price_adjustment.toString(),
       applicable_menu_items: modification.applicable_menu_items,
-      operation: modification.operation || {
+      operation: modification.operation ? modification.operation as {
+        type: "add" | "remove" | "replace" | "reduce"
+        component_id: string
+        component_name: string
+        quantity: number
+        replace_with_component_id: string
+        replace_with_component_name: string
+      } : {
         type: "add",
         component_id: "",
         component_name: "",
