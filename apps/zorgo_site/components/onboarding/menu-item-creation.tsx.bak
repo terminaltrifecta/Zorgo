@@ -127,7 +127,9 @@ export function MenuItemCreation({ components, onComplete, onBack }: MenuItemCre
 
   const handleUpdateComponentServings = (index: number, servings: number) => {
     const updatedComponents = [...formData.components]
-    updatedComponents[index].servings_per_item = servings
+    if (updatedComponents[index] !== undefined) {
+      updatedComponents[index].servings_per_item = servings
+    }
     setFormData({
       ...formData,
       components: updatedComponents,

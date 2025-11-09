@@ -680,7 +680,7 @@ export default function InventoryDashboard() {
             <DialogTitle>Manage Suppliers</DialogTitle>
             <DialogDescription>Create, edit, and delete supplier information</DialogDescription>
           </DialogHeader>
-          <SuppliersManagementComponent onClose={() => setSuppliersModal(false)} />
+          <SuppliersManagementComponent onClose={() => setSuppliersModal(false)} onDeleteConfirm={() => { }} />
         </DialogContent>
       </Dialog>
 
