@@ -155,7 +155,9 @@ export function ItemModal({ open, onOpenChange, item, categories, franchiseId, o
                         <Input placeholder="e.g., Small, Medium, Large" value={variant.name}
                           onChange={(e) => {
                             const updated = [...variants];
-                            updated[index].name = e.target.value;
+                            if (updated[index]) {
+                              updated[index].name = e.target.value;
+                            }
                             setVariants(updated);
                           }} />
                       </div>
@@ -164,7 +166,9 @@ export function ItemModal({ open, onOpenChange, item, categories, franchiseId, o
                         <Input type="number" step="0.01" placeholder="0.00" value={variant.price}
                           onChange={(e) => {
                             const updated = [...variants];
-                            updated[index].price = e.target.value;
+                            if (updated[index]) {
+                              updated[index].price = e.target.value;
+                            }
                             setVariants(updated);
                           }} />
                       </div>
