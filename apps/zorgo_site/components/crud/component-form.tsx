@@ -84,7 +84,7 @@ export function ComponentForm({ mode, initialData, availableIngredients, availab
   // update defaults when component types loaded
   useEffect(() => {
     if (componentTypes.length > 0 && formData.component_type_id === 0) {
-      setFormData((d) => ({ ...d, component_type_id: componentTypes[0].id, component_type_name: componentTypes[0].name }))
+      setFormData((d) => ({ ...d, component_type_id: componentTypes[0]?.id ?? 0, component_type_name: componentTypes[0]?.name ?? "" }))
     }
   }, [componentTypes])
 
@@ -114,7 +114,9 @@ export function ComponentForm({ mode, initialData, availableIngredients, availab
   const handleUpdateIngredientAmount = (idx: number, amt: number) => {
     setFormData((d) => {
       const copy = [...d.ingredients]
-      copy[idx].grams_per_serving = amt
+      if (copy[idx] !== undefined) {
+        copy[idx].grams_per_serving = amt
+      }
       return { ...d, ingredients: copy }
     })
   }

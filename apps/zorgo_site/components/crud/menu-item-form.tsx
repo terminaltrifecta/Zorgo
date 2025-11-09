@@ -74,7 +74,7 @@ interface MenuItemFormProps {
   initialData?: MenuItemFormData
   availableComponents: AvailableComponent[]
   categories?: CategoryOption[]
-  availableBaseItems?: {id:number; name:string}[]
+  availableBaseItems?: { id: number; name: string }[]
   franchiseId?: number
   locationId?: number
   onSubmit: (data: MenuItemFormData) => void
@@ -135,7 +135,7 @@ export function MenuItemForm({ mode, initialData, availableComponents, categorie
 
   const updateVariantField = (index: number, field: keyof MenuItemVariant, value: any) => {
     const list = [...formData.variants]
-    ;(list[index] as any)[field] = value
+      ; (list[index] as any)[field] = value
     setFormData({ ...formData, variants: list })
   }
 
@@ -146,7 +146,7 @@ export function MenuItemForm({ mode, initialData, availableComponents, categorie
     setFormData((d) => {
       const variants = [...d.variants]
       const target = variants[variantIdx]
-      if (!target.components.some((c) => c.component_id === component.id)) {
+      if (target !== undefined && !target.components.some((c) => c.component_id === component.id)) {
         target.components.push({
           component_id: component.id,
           component_name: component.name,
@@ -161,7 +161,9 @@ export function MenuItemForm({ mode, initialData, availableComponents, categorie
   const handleUpdateComponentServings = (variantIdx: number, compIdx: number, servings: number) => {
     setFormData((d) => {
       const variants = [...d.variants]
-      variants[variantIdx].components[compIdx].servings_per_item = servings
+      if (variants[variantIdx] !== undefined && variants[variantIdx].components[compIdx] !== undefined) {
+        variants[variantIdx].components[compIdx].servings_per_item = servings
+      }
       return { ...d, variants }
     })
   }
@@ -169,28 +171,32 @@ export function MenuItemForm({ mode, initialData, availableComponents, categorie
   const handleRemoveComponent = (variantIdx: number, compIdx: number) => {
     setFormData((d) => {
       const variants = [...d.variants]
-      variants[variantIdx].components = variants[variantIdx].components.filter((_, i) => i !== compIdx)
+      if (variants[variantIdx] !== undefined) {
+        variants[variantIdx].components = variants[variantIdx].components.filter((_, i) => i !== compIdx)
+      }
       return { ...d, variants }
     })
   }
 
   const handleAddBundledItem = (itemId: string) => {
-    const base = availableBaseItems.find((b)=>b.id===Number(itemId))
-    if(!base) return
-    if(formData.bundled_items.some(b=>b.included_item_id===base.id)) return
-    setFormData(d=>({...d,bundled_items:[...d.bundled_items,{included_item_id:base.id,included_item_name:base.name,quantity:1}]}))
+    const base = availableBaseItems.find((b) => b.id === Number(itemId))
+    if (!base) return
+    if (formData.bundled_items.some(b => b.included_item_id === base.id)) return
+    setFormData(d => ({ ...d, bundled_items: [...d.bundled_items, { included_item_id: base.id, included_item_name: base.name, quantity: 1 }] }))
   }
 
-  const handleUpdateBundleQty = (idx:number, qty:number)=>{
-    setFormData(d=>{
-      const list=[...d.bundled_items];
-      list[idx].quantity=qty;
-      return {...d,bundled_items:list};
+  const handleUpdateBundleQty = (idx: number, qty: number) => {
+    setFormData(d => {
+      const list = [...d.bundled_items];
+      if (list[idx] !== undefined) {
+        list[idx].quantity = qty;
+      }
+      return { ...d, bundled_items: list };
     })
   }
 
-  const handleRemoveBundledItem = (idx:number)=>{
-    setFormData(d=>({...d,bundled_items:d.bundled_items.filter((_,i)=>i!==idx)}))
+  const handleRemoveBundledItem = (idx: number) => {
+    setFormData(d => ({ ...d, bundled_items: d.bundled_items.filter((_, i) => i !== idx) }))
   }
 
   const addRule = () => {
@@ -203,36 +209,44 @@ export function MenuItemForm({ mode, initialData, availableComponents, categorie
     }))
   }
 
-  const removeRule = (idx:number)=>{
-    setFormData(d=>({...d,rules:d.rules.filter((_,i)=>i!==idx)}))
+  const removeRule = (idx: number) => {
+    setFormData(d => ({ ...d, rules: d.rules.filter((_, i) => i !== idx) }))
   }
 
-  const updateRuleField=(idx:number,field:keyof MenuItemRule,value:any)=>{
-    setFormData(d=>{
-      const rules=[...d.rules];
-      (rules[idx] as any)[field]=value; return {...d,rules};
+  const updateRuleField = (idx: number, field: keyof MenuItemRule, value: any) => {
+    setFormData(d => {
+      const rules = [...d.rules];
+      (rules[idx] as any)[field] = value; return { ...d, rules };
     })
   }
 
-  const addRuleOption=(ruleIdx:number,componentId:string)=>{
-    const comp=availableComponents.find(c=>c.id===Number(componentId)); if(!comp) return;
-    setFormData(d=>{
-      const rules=[...d.rules];
-      const r=rules[ruleIdx];
-      if(!r.options.some(o=>o.component_id===comp.id)) r.options.push({component_id:comp.id,component_name:comp.name,upcharge_price:0});
-      return {...d,rules};
+  const addRuleOption = (ruleIdx: number, componentId: string) => {
+    const comp = availableComponents.find(c => c.id === Number(componentId)); if (!comp) return;
+    setFormData(d => {
+      const rules = [...d.rules];
+      const r = rules[ruleIdx];
+      if (r !== undefined && !r.options.some(o => o.component_id === comp.id)) r.options.push({ component_id: comp.id, component_name: comp.name, upcharge_price: 0 });
+      return { ...d, rules };
     })
   }
 
-  const updateOptionPrice=(ruleIdx:number,optIdx:number,price:number)=>{
-    setFormData(d=>{
-      const rules=[...d.rules]; rules[ruleIdx].options[optIdx].upcharge_price=price; return {...d,rules};
+  const updateOptionPrice = (ruleIdx: number, optIdx: number, price: number) => {
+    setFormData(d => {
+      const rules = [...d.rules]; if (rules[ruleIdx] !== undefined && rules[ruleIdx].options[optIdx] !== undefined) {
+        rules[ruleIdx].options[optIdx].upcharge_price = price;
+      }
+      return { ...d, rules };
     })
   }
 
-  const removeOption=(ruleIdx:number,optIdx:number)=>{
-    setFormData(d=>{
-      const rules=[...d.rules];rules[ruleIdx].options=rules[ruleIdx].options.filter((_,i)=>i!==optIdx);return {...d,rules};
+  const removeOption = (ruleIdx: number, optIdx: number) => {
+    setFormData(d => {
+      const rules = [...d.rules]; if (rules[ruleIdx] !== undefined) {
+        if (rules[ruleIdx].options[optIdx] !== undefined) {
+          rules[ruleIdx].options = rules[ruleIdx].options.filter((_, i) => i !== optIdx);
+        }
+      }
+      return { ...d, rules };
     })
   }
 
@@ -293,7 +307,7 @@ export function MenuItemForm({ mode, initialData, availableComponents, categorie
                     id={`variant-name-${vIdx}`}
                     placeholder="e.g., Regular, Large"
                     value={variant.name}
-                    onChange={(e)=>updateVariantField(vIdx,'name',e.target.value)}
+                    onChange={(e) => updateVariantField(vIdx, 'name', e.target.value)}
                   />
                 </div>
                 <div className="flex flex-col w-32">
@@ -304,22 +318,22 @@ export function MenuItemForm({ mode, initialData, availableComponents, categorie
                     step="0.01"
                     placeholder="e.g., 9.99"
                     value={variant.price}
-                    onChange={(e)=>updateVariantField(vIdx,'price',Number.parseFloat(e.target.value)||0)}
+                    onChange={(e) => updateVariantField(vIdx, 'price', Number.parseFloat(e.target.value) || 0)}
                   />
                 </div>
                 <div className="flex items-center space-x-2 pt-6">
-                  <Checkbox id={`variant-active-${vIdx}`} checked={variant.is_active} onCheckedChange={(val)=>updateVariantField(vIdx,'is_active',!!val)} />
-                  <Label htmlFor={`variant-active-${vIdx}`}>{variant.is_active? 'Available':'Unavailable'}</Label>
+                  <Checkbox id={`variant-active-${vIdx}`} checked={variant.is_active} onCheckedChange={(val) => updateVariantField(vIdx, 'is_active', !!val)} />
+                  <Label htmlFor={`variant-active-${vIdx}`}>{variant.is_active ? 'Available' : 'Unavailable'}</Label>
                 </div>
-                {formData.variants.length>1 && (
-                  <Button type="button" variant="ghost" size="sm" className="mt-6" onClick={()=>handleRemoveVariant(vIdx)}>
+                {formData.variants.length > 1 && (
+                  <Button type="button" variant="ghost" size="sm" className="mt-6" onClick={() => handleRemoveVariant(vIdx)}>
                     <Trash2 className="h-4 w-4" />
                   </Button>
                 )}
               </div>
 
               <div className="space-y-3">
-                {variant.components.map((comp, cIdx)=>(
+                {variant.components.map((comp, cIdx) => (
                   <Card key={cIdx}>
                     <CardContent className="p-3 flex items-center space-x-3">
                       <div className="flex-1">
@@ -334,25 +348,25 @@ export function MenuItemForm({ mode, initialData, availableComponents, categorie
                           step="0.1"
                           placeholder="e.g., 1"
                           value={comp.servings_per_item}
-                          onChange={(e)=>handleUpdateComponentServings(vIdx,cIdx,Number.parseFloat(e.target.value)||0)}
+                          onChange={(e) => handleUpdateComponentServings(vIdx, cIdx, Number.parseFloat(e.target.value) || 0)}
                         />
                       </div>
                       <span className="text-sm text-gray-600">servings</span>
-                      <Button type="button" variant="ghost" size="sm" onClick={()=>handleRemoveComponent(vIdx,cIdx)}>
+                      <Button type="button" variant="ghost" size="sm" onClick={() => handleRemoveComponent(vIdx, cIdx)}>
                         <Trash2 className="h-4 w-4" />
                       </Button>
                     </CardContent>
                   </Card>
                 ))}
 
-                <Select onValueChange={(val)=>handleAddComponent(vIdx,val)}>
+                <Select onValueChange={(val) => handleAddComponent(vIdx, val)}>
                   <SelectTrigger>
                     <SelectValue placeholder="Add component" />
                   </SelectTrigger>
                   <SelectContent>
                     {availableComponents
-                      .filter((comp)=>!variant.components.some((v)=>v.component_id===comp.id))
-                      .map((comp)=>(
+                      .filter((comp) => !variant.components.some((v) => v.component_id === comp.id))
+                      .map((comp) => (
                         <SelectItem key={comp.id} value={comp.id.toString()}>{comp.name} ({comp.component_type})</SelectItem>
                       ))}
                   </SelectContent>
@@ -368,7 +382,7 @@ export function MenuItemForm({ mode, initialData, availableComponents, categorie
           <h3 className="font-medium">Bundled Items (optional)</h3>
         </div>
 
-        {formData.bundled_items.map((bi,idx)=>(
+        {formData.bundled_items.map((bi, idx) => (
           <Card key={idx}>
             <CardContent className="p-3 flex items-center space-x-3">
               <div className="flex-1 text-sm font-medium">{bi.included_item_name}</div>
@@ -380,11 +394,11 @@ export function MenuItemForm({ mode, initialData, availableComponents, categorie
                   min="1"
                   placeholder="e.g., 2"
                   value={bi.quantity}
-                  onChange={(e)=>handleUpdateBundleQty(idx,Number(e.target.value)||1)}
+                  onChange={(e) => handleUpdateBundleQty(idx, Number(e.target.value) || 1)}
                 />
               </div>
               <span className="text-sm">qty</span>
-              <Button type="button" variant="ghost" size="sm" onClick={()=>handleRemoveBundledItem(idx)}>
+              <Button type="button" variant="ghost" size="sm" onClick={() => handleRemoveBundledItem(idx)}>
                 <Trash2 className="h-4 w-4" />
               </Button>
             </CardContent>
@@ -397,8 +411,8 @@ export function MenuItemForm({ mode, initialData, availableComponents, categorie
           </SelectTrigger>
           <SelectContent>
             {availableBaseItems
-              .filter(b=>!formData.bundled_items.some(bi=>bi.included_item_id===b.id))
-              .map(b=>(<SelectItem key={b.id} value={b.id.toString()}>{b.name}</SelectItem>))}
+              .filter(b => !formData.bundled_items.some(bi => bi.included_item_id === b.id))
+              .map(b => (<SelectItem key={b.id} value={b.id.toString()}>{b.name}</SelectItem>))}
           </SelectContent>
         </Select>
       </div>
@@ -409,25 +423,25 @@ export function MenuItemForm({ mode, initialData, availableComponents, categorie
           <Button type="button" size="sm" onClick={addRule}>+ Add Rule</Button>
         </div>
 
-        {formData.rules.map((rule,rIdx)=>(
+        {formData.rules.map((rule, rIdx) => (
           <Card key={rIdx}>
             <CardContent className="space-y-3 p-4">
               <div className="flex items-center space-x-2">
                 <div className="flex flex-col flex-1">
                   <Label htmlFor={`rule-name-${rIdx}`}>Group Name</Label>
-                  <Input id={`rule-name-${rIdx}`} placeholder="e.g., Choose Your Protein" value={rule.group_name} onChange={(e)=>updateRuleField(rIdx,'group_name',e.target.value)} />
+                  <Input id={`rule-name-${rIdx}`} placeholder="e.g., Choose Your Protein" value={rule.group_name} onChange={(e) => updateRuleField(rIdx, 'group_name', e.target.value)} />
                 </div>
                 <div className="flex flex-col w-20">
                   <Label htmlFor={`rule-min-${rIdx}`}>Min</Label>
-                  <Input id={`rule-min-${rIdx}`} type="number" placeholder="0" className="w-20" value={rule.min_selection} onChange={(e)=>updateRuleField(rIdx,'min_selection',Number(e.target.value))} />
+                  <Input id={`rule-min-${rIdx}`} type="number" placeholder="0" className="w-20" value={rule.min_selection} onChange={(e) => updateRuleField(rIdx, 'min_selection', Number(e.target.value))} />
                 </div>
                 <div className="flex flex-col w-20">
                   <Label htmlFor={`rule-max-${rIdx}`}>Max</Label>
-                  <Input id={`rule-max-${rIdx}`} type="number" placeholder="1" className="w-20" value={rule.max_selection} onChange={(e)=>updateRuleField(rIdx,'max_selection',Number(e.target.value))} />
+                  <Input id={`rule-max-${rIdx}`} type="number" placeholder="1" className="w-20" value={rule.max_selection} onChange={(e) => updateRuleField(rIdx, 'max_selection', Number(e.target.value))} />
                 </div>
                 <div className="flex flex-col w-24">
                   <Label htmlFor={`rule-inc-${rIdx}`}>Included Qty</Label>
-                  <Input id={`rule-inc-${rIdx}`} type="number" placeholder="0" className="w-24" value={rule.included_quantity} onChange={(e)=>updateRuleField(rIdx,'included_quantity',Number(e.target.value))} />
+                  <Input id={`rule-inc-${rIdx}`} type="number" placeholder="0" className="w-24" value={rule.included_quantity} onChange={(e) => updateRuleField(rIdx, 'included_quantity', Number(e.target.value))} />
                 </div>
                 <Button
                   type="button"
@@ -440,7 +454,7 @@ export function MenuItemForm({ mode, initialData, availableComponents, categorie
                 </Button>
               </div>
 
-              {rule.options.map((opt,oIdx)=>(
+              {rule.options.map((opt, oIdx) => (
                 <div key={oIdx} className="flex items-center space-x-2 pl-4">
                   <span className="flex-1 text-sm">{opt.component_name}</span>
                   <div className="flex items-center space-x-2 w-40">
@@ -455,11 +469,11 @@ export function MenuItemForm({ mode, initialData, availableComponents, categorie
                       onChange={(e) => updateOptionPrice(rIdx, oIdx, Number(e.target.value) || 0)}
                     />
                   </div>
-                  <Button type="button" variant="ghost" size="sm" onClick={()=>removeOption(rIdx,oIdx)}><Trash2 className="h-4 w-4"/></Button>
+                  <Button type="button" variant="ghost" size="sm" onClick={() => removeOption(rIdx, oIdx)}><Trash2 className="h-4 w-4" /></Button>
                 </div>
               ))}
 
-              <Select onValueChange={(val)=>addRuleOption(rIdx,val)}>
+              <Select onValueChange={(val) => addRuleOption(rIdx, val)}>
                 <SelectTrigger>
                   <SelectValue placeholder="Add option component" />
                 </SelectTrigger>
@@ -479,7 +493,7 @@ export function MenuItemForm({ mode, initialData, availableComponents, categorie
       </div>
 
       <div className="flex items-center space-x-2">
-        <Checkbox id="item-active" checked={formData.is_active} onCheckedChange={(val)=>setFormData({...formData,is_active: !!val})} />
+        <Checkbox id="item-active" checked={formData.is_active} onCheckedChange={(val) => setFormData({ ...formData, is_active: !!val })} />
         <Label htmlFor="item-active">{formData.is_active ? "Available" : "Unavailable"}</Label>
       </div>
 
@@ -501,7 +515,7 @@ export function MenuItemForm({ mode, initialData, availableComponents, categorie
         <Button
           type="submit"
           className="bg-purple-600 hover:bg-purple-700 text-white"
-          disabled={!formData.name || formData.variants.length===0 || formData.variants.some(v=>!v.name || v.price<=0 || v.components.length===0)}
+          disabled={!formData.name || formData.variants.length === 0 || formData.variants.some(v => !v.name || v.price <= 0 || v.components.length === 0)}
         >
           {mode === "create" ? "Create Menu Item" : "Update Menu Item"}
         </Button>
