@@ -81,7 +81,10 @@ export function CreateBaseItemForm({ onSubmit, onCancel }: CreateBaseItemFormPro
 
   const updateRule = (index: number, field: keyof Rule, value: any) => {
     const newRules = [...rules]
-    newRules[index] = { ...newRules[index], [field]: value }
+    const existingRule = newRules[index]
+    if (existingRule) {
+      newRules[index] = { ...existingRule, [field]: value }
+    }
     setRules(newRules)
   }
 

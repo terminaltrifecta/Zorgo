@@ -146,7 +146,7 @@ export function MenuItemForm({ mode, initialData, availableComponents, categorie
     setFormData((d) => {
       const variants = [...d.variants]
       const target = variants[variantIdx]
-      if (!target.components.some((c) => c.component_id === component.id)) {
+      if (target && !target.components.some((c) => c.component_id === component.id)) {
         target.components.push({
           component_id: component.id,
           component_name: component.name,
@@ -161,7 +161,11 @@ export function MenuItemForm({ mode, initialData, availableComponents, categorie
   const handleUpdateComponentServings = (variantIdx: number, compIdx: number, servings: number) => {
     setFormData((d) => {
       const variants = [...d.variants]
-      variants[variantIdx].components[compIdx].servings_per_item = servings
+      const variant = variants[variantIdx]
+      const component = variant?.components[compIdx]
+      if (component) {
+        component.servings_per_item = servings
+      }
       return { ...d, variants }
     })
   }
@@ -169,7 +173,10 @@ export function MenuItemForm({ mode, initialData, availableComponents, categorie
   const handleRemoveComponent = (variantIdx: number, compIdx: number) => {
     setFormData((d) => {
       const variants = [...d.variants]
-      variants[variantIdx].components = variants[variantIdx].components.filter((_, i) => i !== compIdx)
+      const variant = variants[variantIdx]
+      if (variant) {
+        variant.components = variant.components.filter((_, i) => i !== compIdx)
+      }
       return { ...d, variants }
     })
   }
@@ -184,7 +191,10 @@ export function MenuItemForm({ mode, initialData, availableComponents, categorie
   const handleUpdateBundleQty = (idx:number, qty:number)=>{
     setFormData(d=>{
       const list=[...d.bundled_items];
-      list[idx].quantity=qty;
+      const item = list[idx];
+      if (item) {
+        item.quantity=qty;
+      }
       return {...d,bundled_items:list};
     })
   }
@@ -219,20 +229,31 @@ export function MenuItemForm({ mode, initialData, availableComponents, categorie
     setFormData(d=>{
       const rules=[...d.rules];
       const r=rules[ruleIdx];
-      if(!r.options.some(o=>o.component_id===comp.id)) r.options.push({component_id:comp.id,component_name:comp.name,upcharge_price:0});
+      if(r && !r.options.some(o=>o.component_id===comp.id)) r.options.push({component_id:comp.id,component_name:comp.name,upcharge_price:0});
       return {...d,rules};
     })
   }
 
   const updateOptionPrice=(ruleIdx:number,optIdx:number,price:number)=>{
     setFormData(d=>{
-      const rules=[...d.rules]; rules[ruleIdx].options[optIdx].upcharge_price=price; return {...d,rules};
+      const rules=[...d.rules];
+      const rule = rules[ruleIdx];
+      const option = rule?.options[optIdx];
+      if (option) {
+        option.upcharge_price=price;
+      }
+      return {...d,rules};
     })
   }
 
   const removeOption=(ruleIdx:number,optIdx:number)=>{
     setFormData(d=>{
-      const rules=[...d.rules];rules[ruleIdx].options=rules[ruleIdx].options.filter((_,i)=>i!==optIdx);return {...d,rules};
+      const rules=[...d.rules];
+      const rule = rules[ruleIdx];
+      if (rule) {
+        rule.options=rule.options.filter((_,i)=>i!==optIdx);
+      }
+      return {...d,rules};
     })
   }
 
