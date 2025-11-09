@@ -5,7 +5,7 @@ const nextConfig = {
   images: {
     domains: ["picsum.photos"],
   },
-  transpilePackages: ["recharts", "react-smooth", "fast-equals"],
+  transpilePackages: ["@zorgo/shared", "recharts", "react-smooth", "fast-equals"],
   async redirects() {
     return [
       {
