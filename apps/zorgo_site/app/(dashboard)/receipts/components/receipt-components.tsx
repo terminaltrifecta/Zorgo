@@ -790,7 +790,7 @@ function HoursInfoComponent({
         Object.entries(businessHours).map(([day, time]) => (
           <div key={day} className="flex justify-between">
             <span className="capitalize">{day}:</span>
-            <span>{time}</span>
+            <span>{time as string}</span>
           </div>
         ))
       ) : (
