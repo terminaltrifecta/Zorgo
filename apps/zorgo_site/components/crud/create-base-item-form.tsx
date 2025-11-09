@@ -32,8 +32,8 @@ export function CreateBaseItemForm({ onSubmit, onCancel }: CreateBaseItemFormPro
   const [name, setName] = useState("")
   const [categoryId, setCategoryId] = useState<number | null>(null)
   const [rules, setRules] = useState<Rule[]>([])
-  const [categories, setCategories] = useState<Array<{id: number, name: string}>>([])
-  const [components, setComponents] = useState<Array<{id: number, name: string}>>([])
+  const [categories, setCategories] = useState<Array<{ id: number, name: string }>>([])
+  const [components, setComponents] = useState<Array<{ id: number, name: string }>>([])
   const [isLoading, setIsLoading] = useState(true)
 
   useEffect(() => {
@@ -47,7 +47,7 @@ export function CreateBaseItemForm({ onSubmit, onCancel }: CreateBaseItemFormPro
           .eq('franchise_id', 3)
 
         if (categoryData) {
-          setCategories(categoryData.map(c => ({id: c.category_id, name: c.name})))
+          setCategories(categoryData.map(c => ({ id: c.category_id, name: c.name })))
         }
 
         // Fetch components
@@ -81,7 +81,9 @@ export function CreateBaseItemForm({ onSubmit, onCancel }: CreateBaseItemFormPro
 
   const updateRule = (index: number, field: keyof Rule, value: any) => {
     const newRules = [...rules]
-    newRules[index] = { ...newRules[index], [field]: value }
+    if (newRules[index] !== undefined) {
+      newRules[index] = { ...newRules[index], [field]: value as string }
+    }
     setRules(newRules)
   }
 
@@ -162,8 +164,8 @@ export function CreateBaseItemForm({ onSubmit, onCancel }: CreateBaseItemFormPro
                 </div>
                 <div>
                   <Label>Component Category</Label>
-                  <Select 
-                    value={rule.category_id?.toString() || "placeholder"} 
+                  <Select
+                    value={rule.category_id?.toString() || "placeholder"}
                     onValueChange={(val) => updateRule(index, 'category_id', val === "placeholder" ? null : Number(val))}
                   >
                     <SelectTrigger>
