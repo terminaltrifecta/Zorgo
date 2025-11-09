@@ -51,7 +51,9 @@ export function TutorialOverlay({ steps, isActive, onComplete, onSkip }: Tutoria
           const padding = 20
 
           let newPosition = { top: "50%", left: "50%", transform: "translate(-50%, -50%)" }
-          let actualPosition = steps[currentStep].position
+          const currentStepData = steps[currentStep]
+          if (!currentStepData) return
+          let actualPosition = currentStepData.position
 
           // Auto-adjust position if there's not enough space
           switch (actualPosition) {
