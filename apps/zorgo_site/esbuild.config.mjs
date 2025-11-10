@@ -1,9 +1,15 @@
-/**
- * esbuild configuration for Cloudflare Workers
- * This prevents opennextjs-cloudflare from passing unsupported "alias" options to esbuild
- */
+import { build } from 'esbuild';
+import { aliasPath } from 'esbuild-plugin-alias-path';
 
-export default {
-  // Don't use esbuild's unsupported alias option
-  // TypeScript/Next.js path resolution will handle the @ -> ./ mapping
-};
+build({
+  entryPoints: ['./src/main.ts'],
+  bundle: true,
+  outfile: './dist/main.js',
+  plugins: [
+    aliasPath({
+      alias: {
+        '@foo': './src/alias/foo.ts'
+      }
+    }),
+  ]
+});
