@@ -11,6 +11,7 @@
     "preview": "pnpm --filter @zorgo/shared build && opennextjs-cloudflare build && wrangler dev",
     "deploy": "pnpm --filter @zorgo/shared build && opennextjs-cloudflare build && wrangler deploy",
     "upload": "pnpm --filter @zorgo/shared build && opennextjs-cloudflare build && wrangler publish",
+    "type-check": "tsc --noEmit",
     "dev:worker": "wrangler dev"
   },
   "dependencies": {

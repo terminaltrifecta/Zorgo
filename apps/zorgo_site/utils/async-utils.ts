@@ -213,16 +213,16 @@ export async function getRevenueSeries(
   const now = dayjs();
 
   if (timeRange === "weekly") {
-    const labels = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+    const labels: string[] = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
     for (let i = 0; i < 7; i++) {
       const start = now.startOf("week").add(i, "day");
       const end = start.endOf("day");
       let value = 0;
       value = await getRevenueSum(locationIds, start.toISOString(), end.toISOString());
-      series.push({ name: labels[i], value, value2: Math.round(value * 0.3) });
+      series.push({ name: labels[i]!, value, value2: Math.round(value * 0.3) });
     }
   } else if (timeRange === "monthly") {
-    const labels = [
+    const labels: string[] = [
       "Jan",
       "Feb",
       "Mar",
@@ -240,7 +240,7 @@ export async function getRevenueSeries(
       const start = now.startOf("year").add(m, "month");
       const end = start.endOf("month");
       const value = await getRevenueSum(locationIds, start.toISOString(), end.toISOString());
-      series.push({ name: labels[m], value, value2: Math.round(value * 0.3) });
+      series.push({ name: labels[m]!, value, value2: Math.round(value * 0.3) });
     }
   } else {
     // yearly - last 5 years
