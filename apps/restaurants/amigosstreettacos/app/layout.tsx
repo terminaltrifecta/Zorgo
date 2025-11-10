@@ -4,7 +4,7 @@ import "./globals.css";
 import Navbar from "./components/Navbar/Navbar";
 import Footer from "./components/Footer/Footer";
 import StoreProvider from "./storeProvider";
-import React from "react";
+import React, { useEffect } from "react";
 import { Analytics } from "@vercel/analytics/next";
 
 const oswald = Oswald({ 

@@ -3,26 +3,19 @@
 import React, { useEffect, useState } from "react";
 import AccordionMenu from "../components/Accordion Menu/AccordionMenu";
 import ImageOverlay from "../components/ImageOverlay/ImageOverlay";
-import { useAppSelector } from "@/lib/hooks";
-import { RootState } from "@/lib/store";
 import LocationPopup from "../components/LocationPopup/LocationPopup";
-import { useAppDispatch } from "@/lib/hooks";
-import { initializeMenu } from "../utils/menuUtils";
+import { LocationStore } from "@zorgo/shared";
 
 export default function MenuPage() {
-  const location = useAppSelector((state: RootState) => state.location.selectedLocation);
+  const location = LocationStore((state) => state.selectedLocation);
   const [showLocationPopup, setShowLocationPopup] = useState(false);
-  const dispatch = useAppDispatch();
-  const menu = useAppSelector((state: RootState) => state.menu);
 
   useEffect(() => {
     // Show the location popup on page load
     if (location === null) {
       setShowLocationPopup(true);
-      initializeMenu(dispatch);
     }
-  }, [location, dispatch]);
-
+  }, [location]);
 
   return (
     <div className="d-grid">

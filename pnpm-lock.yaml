@@ -157,6 +157,9 @@ importers:
       '@vercel/analytics':
         specifier: ^1.5.0
         version: 1.5.0(next@15.2.4(@babel/core@7.24.5)(babel-plugin-react-compiler@19.1.0-rc.3)(react-dom@19.1.0(react@19.1.0))(react@19.1.0))(react@19.1.0)
+      '@zorgo/shared':
+        specifier: workspace:*
+        version: link:../../../packages/shared
       '@zorgo/ui':
         specifier: workspace:*
         version: link:../../../packages/ui

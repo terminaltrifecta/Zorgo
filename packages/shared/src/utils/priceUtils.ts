@@ -1,4 +1,5 @@
-import { Order, OrderItem } from "@shared/interfaces";
+import { SupabaseClient } from "@supabase/supabase-js";
+import { Order, OrderItem } from "../interfaces";
 
 export default function calculateItemPrice(item: OrderItem): number {
   // Calculate base item price

@@ -7,6 +7,24 @@ export interface Location {
     franchise_id: number;
     name: string;
     force_close?: boolean;
+    
+    // these are temporary and for the website to function properly
+    stripe_account_id?: string;
+    
+    monday_open?: string;
+    monday_close?: string;
+    tuesday_open?: string;
+    tuesday_close?: string;
+    wednesday_open?: string;
+    wednesday_close?: string;
+    thursday_open?: string;
+    thursday_close?: string;
+    friday_open?: string;
+    friday_close?: string;
+    saturday_open?: string;
+    saturday_close?: string;
+    sunday_open?: string;
+    sunday_close?: string;
 }
 
 export interface Category {
@@ -93,7 +111,7 @@ export interface OrderItem {
     price?: number; // Final calculated price
     components?: OrderComponent[]; // All components (base + selected)
     selections?: RuleSelection[]; // Track all rule-based selections
-    notes?: string;
+    comments?: string;
 }
 
 export interface OrderComponent extends Component {

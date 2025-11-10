@@ -8,8 +8,7 @@ import {
 } from "@stripe/react-stripe-js";
 import React, { useState } from "react";
 import { StripePaymentElementOptions } from "@stripe/stripe-js";
-import { useAppSelector } from "@/lib/hooks";
-import { RootState } from "@/lib/store";
+import { CartStore, LocationStore } from "@zorgo/shared";
 
 export default function CheckoutPage({ amount, clientSecret }: any) {
   const stripe = useStripe();
@@ -20,11 +19,8 @@ export default function CheckoutPage({ amount, clientSecret }: any) {
 
 
   //retrieves location info
-  const locationState = useAppSelector((state: RootState) => state.location);
-  const customer = useAppSelector((state: RootState) => state.cart.customer);
-  const location = locationState.locations.find(
-    (loc) => loc.location_id === locationState.selectedLocation
-  );
+  const location = LocationStore((state) => state.selectedLocation);
+  const customer = CartStore((state) => state.workingOrder.customer);
 
   const paymentElementOptions: StripePaymentElementOptions = {
     layout: "accordion",

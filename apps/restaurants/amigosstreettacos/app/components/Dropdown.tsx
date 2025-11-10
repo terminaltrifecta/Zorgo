@@ -1,15 +1,17 @@
 import { useAppDispatch, useAppSelector } from "@/lib/hooks";
-import { setTime } from "@/slices/timeSlice";
+import { CartStore } from "@zorgo/shared";
 import { ChevronDown } from "lucide-react";
 import React, { useState } from "react";
 
 export default function Dropdown() {
 
-  const dispatch = useAppDispatch();
-  const time = useAppSelector((state) => state.time);
-
+  const time = CartStore((state) => state.workingOrder.time_requested);
+  
   const [open, setOpen] = useState(false);
   const options = [20, 30, 45];
+
+  const setOrder = CartStore((state) => state.setOrder);
+  const order = CartStore((state) => state.workingOrder);
 
   return (
     <div className="relative">
@@ -29,7 +31,7 @@ export default function Dropdown() {
             <div
               key={option}
               onClick={() => {
-                dispatch(setTime(option));
+                setOrder({ ...order, time_requested: option });
                 setOpen(false);
               }}
               className="cursor-pointer p-3 hover:bg-slate-100"

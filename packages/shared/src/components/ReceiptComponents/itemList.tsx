@@ -100,8 +100,8 @@ export default function ItemList({
             </View>
           )}
 
-          {item.notes && (
-            <Text style={[itemStyle, { fontWeight: '600' }]}>{"Comments from customer: " + item.notes}</Text>
+          {item.comments && (
+            <Text style={[itemStyle, { fontWeight: '600' }]}>{"Comments from customer: " + item.comments}</Text>
           )}
         </View>
       ))}
