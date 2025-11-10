@@ -2,7 +2,6 @@
 import { initOpenNextCloudflareForDev } from "@opennextjs/cloudflare";
 import path from "path";
 import { fileURLToPath } from "url";
-import fs from "fs";
 
 // ES module equivalent of __dirname
 const __filename = fileURLToPath(import.meta.url);
@@ -27,12 +26,6 @@ const nextConfig = {
 			".web.js",
 			...config.resolve.extensions,
 		];
-
-		// Add path aliases for shared package - point to web version
-		config.resolve.alias = {
-			...config.resolve.alias,
-			"@zorgo/shared": path.resolve(__dirname, "../../packages/shared/dist/index.web.js"),
-		};
 
 		// Ignore React Native and Expo packages that are not compatible with web
 		// This prevents webpack from trying to parse React Native code
@@ -80,6 +73,29 @@ const nextConfig = {
 			})
 		);
 
+		// Replace components/index with components/index.web for web builds
+		// This ensures webpack uses the web-specific export that excludes mobile components
+		const fs = require("fs");
+		const sharedComponentsWebPath = path.resolve(
+			__dirname,
+			"../../packages/shared/dist/components/index.web.js"
+		);
+
+		config.plugins.push(
+			new webpack.NormalModuleReplacementPlugin(
+				/packages\/shared\/dist\/components\/index\.js$/,
+				(resource) => {
+					// If the web version exists, use it instead
+					if (fs.existsSync(sharedComponentsWebPath)) {
+						resource.request = resource.request.replace(
+							/index\.js$/,
+							"index.web.js"
+						);
+					}
+				}
+			)
+		);
+
 		// Provide fallbacks for React Native modules
 		config.resolve.fallback = {
 			...config.resolve.fallback,
@@ -93,23 +109,6 @@ const nextConfig = {
 			"expo-router": false,
 			"react-native-safe-area-context": false,
 			"@stripe/stripe-terminal-react-native": false,
-		};
-
-		// Mark React Native/Expo modules as external to prevent webpack from trying to parse them
-		const reactNativePackagePatterns = [
-			/react-native/,
-			/@react-native/,
-			/expo/,
-			/@expo/,
-		];
-
-		config.externals = (context, request, callback) => {
-			for (const pattern of reactNativePackagePatterns) {
-				if (pattern.test(request)) {
-					return callback(null, `commonjs ${request}`);
-				}
-			}
-			callback();
 		};
 
 		return config;
