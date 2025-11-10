@@ -600,11 +600,11 @@ export function calculateApplicationFee(
 		case 1:
 			return 20;
 		case 2:
-			return Math.floor(0.01 * amount);
+			return Math.floor(0.02 * amount);
 		case 3:
 			return Math.floor(0.02 * amount); // 2%
 		default:
-			return Math.floor(0.01 * amount);
+			return Math.floor(0.02 * amount);
 	}
 }
 
