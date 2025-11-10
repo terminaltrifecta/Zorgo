@@ -52,14 +52,14 @@ export function ItemDetailModal({
       // Get item-specific rules (rules where item_id matches any variant)
       const variantIds = item.items.map(v => v.item_id);
       const { data: itemRules } = await supabase
-        .schema("staging")
+        
         .from("rules")
         .select("*")
         .in("item_id", variantIds);
 
       // Get category-wide rules (rules where category_id matches and item_id is null)
       const { data: categoryRules } = await supabase
-        .schema("staging")
+        
         .from("rules")
         .select("*")
         .eq("category_id", item.category_id)
@@ -81,7 +81,7 @@ export function ItemDetailModal({
   async function handleDeleteRule(ruleId: number) {
     if (!confirm("Delete this rule?")) return;
 
-    await supabase.schema("staging").from("rules").delete().eq("rule_id", ruleId);
+    await supabase.from("rules").delete().eq("rule_id", ruleId);
     await loadRules();
   }
 

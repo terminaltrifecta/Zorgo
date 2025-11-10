@@ -74,10 +74,10 @@ export function RuleEditorModal({
       };
 
       if (rule) {
-        await supabase.schema("staging").from("rules")
+        await supabase.from("rules")
           .update(ruleData).eq("rule_id", rule.rule_id);
       } else {
-        await supabase.schema("staging").from("rules").insert(ruleData);
+        await supabase.from("rules").insert(ruleData);
       }
 
       onSuccess();

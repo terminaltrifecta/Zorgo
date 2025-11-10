@@ -54,7 +54,7 @@ export function ItemModal({ open, onOpenChange, item, categories, franchiseId, o
 
     try {
       if (item) {
-        await supabase.schema("staging").from("base_items")
+        await supabase.from("base_items")
           .update({ name, category_id: categoryId })
           .eq("base_item_id", item.base_item_id);
 
@@ -62,21 +62,21 @@ export function ItemModal({ open, onOpenChange, item, categories, franchiseId, o
         const idsToDelete = item.items.map(v => v.item_id).filter(id => !existingIds.includes(id));
 
         if (idsToDelete.length > 0) {
-          await supabase.schema("staging").from("items").delete().in("item_id", idsToDelete);
+          await supabase.from("items").delete().in("item_id", idsToDelete);
         }
 
         for (const variant of variants) {
           const price = Math.round(parseFloat(variant.price || "0") * 100); // Convert dollars to cents
           if (variant.id) {
-            await supabase.schema("staging").from("items")
+            await supabase.from("items")
               .update({ name: variant.name, price }).eq("item_id", variant.id);
           } else {
-            await supabase.schema("staging").from("items")
+            await supabase.from("items")
               .insert({ base_item_id: item.base_item_id, name: variant.name, price });
           }
         }
       } else {
-        const { data: baseItem } = await supabase.schema("staging").from("base_items")
+        const { data: baseItem } = await supabase.from("base_items")
           .insert({ name, category_id: categoryId, franchise_id: franchiseId }).select("base_item_id").single();
 
         if (baseItem) {
@@ -87,7 +87,7 @@ export function ItemModal({ open, onOpenChange, item, categories, franchiseId, o
           }));
 
           if (variantsToInsert.length > 0) {
-            await supabase.schema("staging").from("items").insert(variantsToInsert);
+            await supabase.from("items").insert(variantsToInsert);
           }
         }
       }

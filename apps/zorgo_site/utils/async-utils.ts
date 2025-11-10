@@ -16,7 +16,7 @@ export async function getLocations(
   userId: string
 ): Promise<Location[] | null> {
   const { data, error } = await supabase
-    .schema("staging")
+    
     .from("locations")
     .select("location_id, name")
     .eq("user_id", userId);
@@ -73,7 +73,7 @@ export async function getUserFranchiseInfo(userId: string): Promise<UserFranchis
   };
 
   const { data, error } = await supabase
-    .schema("staging")
+    
     .from("locations")
     .select(`
       location_id,
@@ -122,7 +122,7 @@ export async function validateUserLocationAccess(userId: string, locationId: num
   const effectiveUserId = process.env.NEXT_PUBLIC_OVERRIDE_USER_ID || userId;
 
   const { data, error } = await supabase
-    .schema("staging")
+    
     .from("locations")
     .select("location_id")
     .eq("user_id", effectiveUserId)
@@ -144,7 +144,7 @@ export async function getOrdersCount(
   end: string
 ): Promise<number> {
   const { count, error } = await supabase
-    .schema("staging")
+    
     .from("orders")
     .select("order_id", { count: "exact", head: true })
     .in("location_id", locationIds)
@@ -168,7 +168,7 @@ export async function getRevenueSum(
 ): Promise<number> {
   // Step 1: fetch order_ids that match location/time filters
   const { data: orderRows, error: orderError } = await supabase
-    .schema("staging")
+    
     .from("orders")
     .select("order_id")
     .in("location_id", locationIds)
@@ -185,7 +185,7 @@ export async function getRevenueSum(
 
   // Step 2: fetch order_items for these orders and sum price_at_order
   const { data: itemRows, error: itemsError } = await supabase
-    .schema("staging")
+    
     .from("order_items")
     .select("price_at_order")
     .in("order_id", orderIds);

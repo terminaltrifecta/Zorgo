@@ -143,7 +143,7 @@ const useDashboardStore = create<DashboardState>()(
         try {
           // Fetch layout
           const { data: layoutData, error: layoutError } = await supabase
-            .schema("staging")
+            
             .from("dashboard_layouts")
             .select("*")
             .eq("user_id", userId)
@@ -155,7 +155,7 @@ const useDashboardStore = create<DashboardState>()(
 
           // Fetch user settings
           const { data: settingsData, error: settingsError } = await supabase
-            .schema("staging")
+            
             .from("user_settings")
             .select("*")
             .eq("user_id", userId)
@@ -179,7 +179,7 @@ const useDashboardStore = create<DashboardState>()(
       fetchAvailableWidgets: async () => {
         try {
           const { data, error } = await supabase
-            .schema("staging")
+            
             .from("dashboard_widgets")
             .select("*")
             .order("name");
@@ -202,7 +202,7 @@ const useDashboardStore = create<DashboardState>()(
 
         try {
           const { error } = await supabase
-            .schema("staging")
+            
             .from("dashboard_layouts")
             .upsert(
               {
@@ -231,7 +231,7 @@ const useDashboardStore = create<DashboardState>()(
 
         try {
           const { error } = await supabase
-            .schema("staging")
+            
             .from("user_settings")
             .upsert(
               {

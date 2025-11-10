@@ -45,13 +45,13 @@ export default function MenuPage() {
   }
 
   async function loadCategories() {
-    const { data } = await supabase.schema("staging").from("categories")
+    const { data } = await supabase.from("categories")
       .select("category_id, name").order("name");
     if (data) setCategories(data);
   }
 
   async function loadItems() {
-    const { data: baseItems } = await supabase.schema("staging").from("base_items")
+    const { data: baseItems } = await supabase.from("base_items")
       .select("base_item_id, category_id, name")
       .eq("franchise_id", franchiseId)
       .order("name");
@@ -60,7 +60,7 @@ export default function MenuPage() {
 
     const itemsWithVariants = await Promise.all(
       baseItems.map(async (base) => {
-        const { data: variants } = await supabase.schema("staging").from("items")
+        const { data: variants } = await supabase.from("items")
           .select("item_id, name, price").eq("base_item_id", base.base_item_id);
 
         return {
@@ -80,10 +80,10 @@ export default function MenuPage() {
     if (!categoryName.trim()) return;
 
     if (editingCategory) {
-      await supabase.schema("staging").from("categories")
+      await supabase.from("categories")
         .update({ name: categoryName }).eq("category_id", editingCategory.category_id);
     } else {
-      await supabase.schema("staging").from("categories").insert({ name: categoryName });
+      await supabase.from("categories").insert({ name: categoryName });
     }
 
     await loadCategories();
@@ -94,7 +94,7 @@ export default function MenuPage() {
 
   async function handleDeleteCategory(categoryId: number) {
     if (!confirm("Delete this category?")) return;
-    await supabase.schema("staging").from("categories").delete().eq("category_id", categoryId);
+    await supabase.from("categories").delete().eq("category_id", categoryId);
     await loadCategories();
   }
 
