@@ -87,6 +87,7 @@
     "@zorgo/eslint-config": "workspace:*",
     "@zorgo/typescript-config": "workspace:*",
     "autoprefixer": "^10.0.1",
+    "esbuild-plugin-alias-path": "^2.0.2",
     "eslint": "^8",
     "eslint-config-next": "15.5.6",
     "postcss": "^8",
