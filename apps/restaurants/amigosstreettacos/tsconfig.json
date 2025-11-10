@@ -5,7 +5,8 @@
     // Next.js specific overrides or additions might go here
     "baseUrl": ".", // Often useful
     "paths": {
-      "@/*": ["./*"] // Maps @/anything to ./anything relative to baseUrl
+      "@/*": ["./*"], // Maps @/anything to ./anything relative to baseUrl
+      "@zorgo/shared": ["../../../packages/shared/dist/index.web.js"]
     },
     // Next.js needs these:
     "plugins": [{ "name": "next" }],

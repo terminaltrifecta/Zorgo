@@ -26,6 +26,7 @@
     "@supabase/ssr": "^0.5.2",
     "@supabase/supabase-js": "^2.47.5",
     "@vercel/analytics": "^1.5.0",
+    "@zorgo/shared": "workspace:*",
     "@zorgo/ui": "workspace:*",
     "bootstrap": "^5.3.3",
     "class-variance-authority": "^0.7.1",
@@ -48,8 +49,7 @@
     "resend": "^4.1.2",
     "stripe": "17.4.0",
     "tailwind-merge": "^3.0.1",
-    "tailwindcss-animate": "^1.0.7",
-    "@zorgo/shared": "workspace:*"
+    "tailwindcss-animate": "^1.0.7"
   },
   "devDependencies": {
     "@cloudflare/next-on-pages": "^1.13.16",
@@ -58,9 +58,10 @@
     "@types/react-dom": "^19.1.1",
     "@types/uuid": "^10.0.0",
     "@zorgo/eslint-config": "workspace:*",
-    "@zorgo/typescript-config": "workspace:*",
     "@zorgo/shared": "workspace:*",
+    "@zorgo/typescript-config": "workspace:*",
     "autoprefixer": "^10.4.20",
+    "critters": "^0.0.25",
     "eslint": "^8",
     "eslint-config-next": "14.2.5",
     "postcss": "^8.4.49",
