@@ -245,7 +245,7 @@ async function processOrderItem(
 				item_id: orderItem.item_id,
 				quantity: orderItem.quantity,
 				price_at_order: orderItem.price,
-				comments: orderItem.notes || null,
+				comments: orderItem.comments || null,
 			},
 		])
 		.select("order_item_id")
