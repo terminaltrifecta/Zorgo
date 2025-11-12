@@ -4,7 +4,7 @@ import React, { useEffect, useState } from "react";
 import AccordionMenu from "../components/Accordion Menu/AccordionMenu";
 import ImageOverlay from "../components/ImageOverlay/ImageOverlay";
 import LocationPopup from "../components/LocationPopup/LocationPopup";
-import { LocationStore } from "@zorgo/shared";
+import { LocationStore } from "@zorgo";
 
 export default function MenuPage() {
   const location = LocationStore((state) => state.selectedLocation);

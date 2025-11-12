@@ -9,7 +9,7 @@ import {
 	calculateOrderTotal,
 	CartStore,
 	LocationStore,
-} from "@zorgo/shared";
+} from "@zorgo";
 
 //ensures environmental variables are defined
 if (process.env.NEXT_PUBLIC_STRIPE_PUBLIC_KEY === undefined) {

@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react"
-import { MenuStore, SessionStore, OrderStore, PrinterStore, Receipt, useGetReceiptTemplates, useGetOrderInQuestion, setOrderInQuestion, printReceipt, useGetSelectedLocation, useGetTimeInitialized, useGetOrders, addToPrintQueue } from "@zorgo/shared"
+import { MenuStore, SessionStore, OrderStore, PrinterStore, Receipt, useGetReceiptTemplates, useGetOrderInQuestion, setOrderInQuestion, printReceipt, useGetSelectedLocation, useGetTimeInitialized, useGetOrders, addToPrintQueue } from "@zorgo"
 import { View, Text, PermissionsAndroid } from "react-native"
-import { supabase } from "@zorgo/shared/lib/supabase";
+import { supabase } from "@zorgo/lib/supabase";
 
 export function Mount() {
     const orders = useGetOrders();

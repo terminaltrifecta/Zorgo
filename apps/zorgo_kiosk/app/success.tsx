@@ -1,9 +1,9 @@
 import { Link, useRouter } from "expo-router";
 import { Text, View, Pressable, TouchableOpacity, StyleSheet } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Image } from "@zorgo/shared/src/components/Image";
+import { Image } from "@zorgo/src/components/Image";
 import { useEffect } from "react";
-import { CartStore } from "@zorgo/shared";
+import { CartStore } from "@zorgo";
 
 export default function Success() {
   const router = useRouter();

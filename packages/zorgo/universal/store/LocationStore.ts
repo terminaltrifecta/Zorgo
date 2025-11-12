@@ -59,7 +59,7 @@ export const useLocationStore = create<LocationState>()(
 			getLocations: async () => {
 				const userId = get().user?.id;
 				const franchiseId = get().franchiseId;
-				let result = [];
+				let result: Location[] = [];
 
 				if (franchiseId) {
 					// if on a website (no login)

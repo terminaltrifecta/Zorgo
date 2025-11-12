@@ -9,7 +9,7 @@ import {
 	MenuStore,
 	OrderComponent,
 	OrderItem,
-} from "@zorgo/shared";
+} from "@zorgo";
 
 // The CartItem functional component takes CartItemProps as props
 export default function CartItem({

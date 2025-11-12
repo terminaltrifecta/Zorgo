@@ -5,14 +5,12 @@ import { useRouter } from "next/navigation";
 import Modal from "./Modal";
 import { ListGroup } from "react-bootstrap";
 import NumberInput from "./numberInput/numberInput";
-import { RootState } from "@/lib/store";
+
 import {
   MenuItemData,
-  ComponentSelection,
-  OrderedItemData,
   RuleComponent,
 } from "@/app/interfaces";
-import { CartStore, MenuItem, MenuStore, OrderItem } from "@zorgo/shared";
+import { CartStore, MenuItem, MenuStore, OrderItem } from "@zorgo";
 
 interface Popup {
   id: number;

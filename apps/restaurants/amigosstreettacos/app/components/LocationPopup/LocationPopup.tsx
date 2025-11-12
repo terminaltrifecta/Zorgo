@@ -2,7 +2,7 @@ import React from "react";
 import { Modal } from "react-bootstrap";
 import { MapPin } from "iconoir-react";
 import Button from "../Button";
-import { LocationStore, Location } from "@zorgo/shared";
+import { LocationStore, Location } from "@zorgo";
 
 interface LocationPopupProps {
   show: boolean;

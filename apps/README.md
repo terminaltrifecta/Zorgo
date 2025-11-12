@@ -10,15 +10,15 @@ _REMOVE_ package-lock.json
 ...
 
 "devDependencies": {
-"@zorgo/typescript-config": "workspace:_",
-"@zorgo/eslint-config": "workspace:_",
+"@config/typescript-config": "workspace:_",
+"@config/eslint-config": "workspace:_",
 ...
 
 # tsconfig.json
 
 {
 // Extend the base config from your shared package
-"extends": "@zorgo/typescript-config/nextjs.json",
+"extends": "@config/typescript-config/nextjs.json",
 ...
 
 **Here are the config files for an app**

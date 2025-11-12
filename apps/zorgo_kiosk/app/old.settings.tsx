@@ -1,6 +1,6 @@
 import { Link, useRouter } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Image } from "@zorgo/shared/src/components/Image";
+import { Image } from "@zorgo/src/components/Image";
 import {
   Text,
   View,
@@ -14,7 +14,7 @@ import {
 } from "react-native";
 import { useEffect, useState } from "react";
 import React from "react";
-import useStripeStore from "@zorgo/shared/store/StripeStore";
+import useStripeStore from "@zorgo/store/StripeStore";
 import { useStripeTerminal } from "@stripe/stripe-terminal-react-native";
 import { Reader } from "@stripe/stripe-terminal-react-native";
 // dummy data

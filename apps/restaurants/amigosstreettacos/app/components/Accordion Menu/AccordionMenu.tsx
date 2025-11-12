@@ -19,8 +19,8 @@ import {
 	RuleComponent,
 	Rule,
 	CartStore,
-  calculateItemPrice,
-} from "@zorgo/shared";
+	calculateItemPrice,
+} from "@zorgo";
 
 interface Popup {
 	id: number;

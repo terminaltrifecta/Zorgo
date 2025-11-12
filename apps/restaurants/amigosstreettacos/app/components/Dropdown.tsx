@@ -1,5 +1,4 @@
-import { useAppDispatch, useAppSelector } from "@/lib/hooks";
-import { CartStore } from "@zorgo/shared";
+import { CartStore } from "@zorgo";
 import { ChevronDown } from "lucide-react";
 import React, { useState } from "react";
 

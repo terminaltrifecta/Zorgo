@@ -8,11 +8,11 @@ import {
 } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { useState } from "react";
-import { calculateOrderTotal, Order } from "@zorgo/shared";
-import { setOrderInQuestion, addToPrintQueue } from "@zorgo/shared";
+import { calculateOrderTotal, Order } from "@zorgo";
+import { setOrderInQuestion, addToPrintQueue } from "@zorgo";
 import { Ionicons } from "@expo/vector-icons";
-import { useCompleteOrder } from "@zorgo/shared";
-import useOrderStore from "@zorgo/shared/store/OrderStore";
+import { useCompleteOrder } from "@zorgo";
+import useOrderStore from "@zorgo/store/OrderStore";
 import { format } from "date-fns";
 import { addMinutes } from "date-fns";
 

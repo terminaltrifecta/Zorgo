@@ -7,7 +7,7 @@ import Dropdown from "../components/Dropdown";
 import { isClosed } from "../utils/menuUtils";
 import LastMinuteAddOnsModal from "../components/LastMinuteAddOnsModal";
 import Button from "../components/Button";
-import { CartStore, calculateOrderTotal, OrderItem, LocationStore } from "@zorgo/shared";
+import { CartStore, calculateOrderTotal, OrderItem, LocationStore } from "@zorgo";
 import router from "next/router";
 
 export default function Cart() {

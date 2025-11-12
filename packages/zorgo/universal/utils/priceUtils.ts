@@ -1,7 +1,7 @@
 import { SupabaseClient } from "@supabase/supabase-js";
 import { Order, OrderItem } from "../interfaces";
 
-export default function calculateItemPrice(item: OrderItem): number {
+export function calculateItemPrice(item: OrderItem): number {
   // Calculate base item price
   const basePrice = item.price || 0; // if there are no items i guess
 

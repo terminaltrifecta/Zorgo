@@ -1,5 +1,5 @@
 /**
- * @zorgo/shared - Shared utilities, types, stores, and components
+ * @zorgo - Shared utilities, types, stores, and components
  *
  * This package contains only zorgo code for native platform
  **/

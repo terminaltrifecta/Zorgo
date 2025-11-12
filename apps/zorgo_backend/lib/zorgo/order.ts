@@ -4,7 +4,7 @@
  */
 
 import { addMinutes } from "date-fns";
-import type { OrderedItemData, PostData } from "@zorgo/shared";
+import type { OrderedItemData, PostData } from "@zorgo";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { supabase } from "./supabaseClient";
 import type { Order } from "./types";

@@ -1,6 +1,6 @@
 import { useRouter } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Image } from "@zorgo/shared/src/components/Image";
+import { Image } from "@zorgo/src/components/Image";
 import {
   Text,
   View,
@@ -20,7 +20,7 @@ import {
   CartStore,
   useGetMenu,
   useGetCategoryData,
-} from "@zorgo/shared";
+} from "@zorgo";
 import Item from "./components/menu/item";
 import CategorySection from "./components/menu/category";
 

@@ -1,6 +1,6 @@
 'use client';
 
-import { Order } from '@zorgo/shared';
+import { Order } from '@zorgo';
 import { useState, useEffect, useRef } from 'react';
 import { motion } from 'framer-motion';
 import { ruleNames, itemComponentNames } from '@/lib/mockRules';

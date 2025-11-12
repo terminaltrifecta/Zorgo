@@ -1,5 +1,5 @@
 import { useRouter } from "expo-router";
-import { Image } from "@zorgo/shared/src/components/Image";
+import { Image } from "@zorgo/src/components/Image";
 import {
 	Text,
 	View,
@@ -9,7 +9,7 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useState } from "react";
-import { CartStore } from "@zorgo/shared";
+import { CartStore } from "@zorgo";
 
 export default function Name() {
 	const [firstName, setFirstName] = useState("");

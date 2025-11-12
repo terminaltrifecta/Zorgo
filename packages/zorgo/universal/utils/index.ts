@@ -1,2 +1,2 @@
-// Receipt utilities
-export * from "./priceUtils";
+export { calculateItemPrice, calculateOrderTotal } from "./priceUtils";
+export * from "./supabase";

@@ -9,7 +9,7 @@ import Buttons from "../ButtonGroup/Buttons";
 import LocationSelector from "./LocationSelector/LocationSelector";
 import Image from "next/image";
 import Button from "../Button";
-import { CartStore, OrderItem } from "@zorgo/shared";
+import { CartStore, OrderItem } from "@zorgo";
 
 export default function Navbar() {
   const [clicked, setClicked] = useState(false);

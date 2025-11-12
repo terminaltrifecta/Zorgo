@@ -8,7 +8,7 @@ import {
 } from "@stripe/react-stripe-js";
 import React, { useState } from "react";
 import { StripePaymentElementOptions } from "@stripe/stripe-js";
-import { CartStore, LocationStore } from "@zorgo/shared";
+import { CartStore, LocationStore } from "@zorgo";
 
 export default function CheckoutPage({ amount, clientSecret }: any) {
   const stripe = useStripe();

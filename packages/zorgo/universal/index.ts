@@ -1,5 +1,5 @@
 /**
- * @zorgo/shared - Shared utilities, types, stores, and components
+ * @zorgo - Shared utilities, types, stores, and components
  *
  * This package contains all shared code used across Zorgo apps:
  * - POS (Point of Sale)
@@ -24,6 +24,6 @@ export * from "./interfaces";
 export * from "./store";
 
 // =================================================================
-// Utilities
+// Utils
 // =================================================================
 export * from "./utils";

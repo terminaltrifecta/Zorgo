@@ -3,8 +3,8 @@ import {
   Rule,
   RuleComponent,
   RuleItem,
-} from "@zorgo/shared/interfaces";
-import useCartStore from "@zorgo/shared/store/CartStore";
+} from "@zorgo/interfaces";
+import useCartStore from "@zorgo/store/CartStore";
 import { TouchableOpacity, View, Text, Pressable, StyleSheet } from "react-native";
 import { useMemo } from "react";
 

@@ -64,9 +64,6 @@ const useCartStore = create<CartState>()(
 			updateItem: (item: OrderItem, index: number) =>
 				set((state) => {
 					// set the item at the index to the provided item
-					const initialPrice = state.workingOrder.items[index].price || 0;
-					const priceDifference = item.price ? item.price - initialPrice : 0;
-
 					state.workingOrder.items[index] = item;
 				}),
 
