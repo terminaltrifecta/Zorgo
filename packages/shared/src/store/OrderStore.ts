@@ -302,118 +302,78 @@ const useOrderStore = create<OrderState>()(
         },
 
         orderListener: (location_id: number) => {
-          // Prevent duplicate listeners - unsubscribe from existing channel first
-          const existingChannel = get().channel;
-          if (existingChannel) {
-            console.log(`[OrderStore] Cleaning up existing channel for location-${location_id}`);
-            existingChannel.unsubscribe();
+          const prevChannel = get().channel;
+          if (prevChannel) {
+            try {
+              prevChannel.unsubscribe();
+            } catch { }
           }
+          console.log("orderListener", location_id);
 
-          // Create channel with same config as webhook for compatibility 
-          const channel = supabase.channel(`location-${location_id}`, {
-            config: {
-              broadcast: {
-                self: false,
-              },
-            }
-          });
-
-          // Store channel reference to prevent duplicates
-          set({ channel });
-
-          channel.on(
-            "broadcast",
+          const channel = supabase.channel(`orders-changes-${location_id}`).on(
+            "postgres_changes",
             {
-              event: "new-order",
+              event: "*",
+              schema: "public",
+              table: "orders",
+              filter: `location_id=eq.${location_id}`,
             },
+            async (payload) => {
+              console.log(
+                "LISTENER TRIGGERED ================================="
+              );
+              console.log("orderListener", payload);
+              console.log(
+                "===================================================="
+              );
 
-            // verify this device of this location recieved the order
-            async ({ payload: newOrderId }) => {
-              console.log("Order received for location:", location_id);
-              // Send acknowledgement
-              channel.send({
-                type: "broadcast",
-                event: "acknowledgement",
-                payload: {
-                  orderId: newOrderId,
-                  deviceId: SessionStore.getState().deviceId
-                },
-              });
+              // set timeout so all ordered items can populate from backend
 
-
-              // order storing and data fetching
-              const orderId = newOrderId as number;
+              await new Promise((resolve) => setTimeout(resolve, 10000));
 
 
-              // make sure order isnt already in the store
-              if (get().orders.some((order) => order.order_id === newOrderId)) {
-                console.log("Order already in store, skipping");
-                return;
-              } else {
-                try {
-                  console.log("building order objects for order", orderId);
-                  const newOrder = (await get().buildOrderObjects([orderId]))[0];
+              const order_row = (payload as any).new as Order | undefined;
+              if (order_row?.order_id) {
 
 
-                  if (!newOrder) {
-                    console.error(`[OrderStore] Failed to build order object for order #${orderId}`);
-                    return;
+                if (get().orders.some((order) => order.order_id === order_row.order_id)) {
+                  console.log("Order already in store, skipping");
+                  return;
+                } else {
+                  try {
+                    console.log("building order objects for order", order_row.order_id);
+                    const newOrder = (await get().buildOrderObjects([order_row.order_id]))[0];
+
+
+                    if (!newOrder) {
+                      console.error(`[OrderStore] Failed to build order object for order #${order_row.order_id}`);
+                      return;
+                    }
+
+                    console.log(`[OrderStore] Successfully fetched order #${order_row.order_id}, adding to store`);
+                    const currentOrders = get().orders;
+                    const updatedOrders = [...currentOrders, newOrder];
+                    const sortedOrders = get().sortOrders(updatedOrders);
+
+                    // Use immer-style draft mutation for proper reactivity
+                    set((state) => {
+                      state.orders = sortedOrders;
+                    });
+                    console.log(`[OrderStore] Order #${order_row.order_id} added to store. Total orders: ${sortedOrders.length}`);
+                  } catch (error) {
+                    console.error(`[OrderStore] Error processing new order #${order_row.order_id}:`, error);
                   }
 
-                  console.log(`[OrderStore] Successfully fetched order #${orderId}, adding to store`);
-                  const currentOrders = get().orders;
-                  const updatedOrders = [...currentOrders, newOrder];
-                  const sortedOrders = get().sortOrders(updatedOrders);
-
-                  // Use immer-style draft mutation for proper reactivity
-                  set((state) => {
-                    state.orders = sortedOrders;
-                  });
-                  console.log(`[OrderStore] Order #${orderId} added to store. Total orders: ${sortedOrders.length}`);
-                } catch (error) {
-                  console.error(`[OrderStore] Error processing new order #${orderId}:`, error);
                 }
 
               }
-
-
             }
           );
 
-          channel.subscribe((status, err) => {
-            console.log(`[OrderStore] Channel status: ${status}`, err || '');
-
-            if (status === 'SUBSCRIBED') {
-              console.log(`[OrderStore] Successfully subscribed to location-${location_id} orders`);
-            }
-
-            if (status === 'CHANNEL_ERROR') {
-              console.error(`[OrderStore] Channel error, attempting reconnection...`, err);
-              // Only reconnect if this is still the active channel
-              setTimeout(() => {
-                if (get().channel === channel) {
-                  console.log(`[OrderStore] Reconnecting channel for location-${location_id}`);
-                  get().orderListener(location_id);
-                }
-              }, 2000);
-            }
-
-            if (status === 'TIMED_OUT') {
-              console.error(`[OrderStore] Channel timed out, recreating...`);
-              // Only reconnect if this is still the active channel
-              if (get().channel === channel) {
-                console.log(`[OrderStore] Channel timed out, reconnecting`);
-                get().orderListener(location_id);
-              }
-            }
-
-            if (status === 'CLOSED') {
-              console.log(`[OrderStore] Channel closed`);
-              // Don't auto-reconnect on CLOSED - this is usually intentional
-            }
-          });
-
+          channel.subscribe();
+          set({ channel });
         },
+
 
         cleanup: () => {
           const channel = get().channel;

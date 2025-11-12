@@ -29,34 +29,34 @@ export default function DateTime({
 
   // Calculate due time by adding time_requested (minutes) to time_placed
   // time_requested is an integer representing minutes, not a timestamp
-  let formattedDateTime = "";
+  let urgencyText = "";
 
   try {
-    if (order.time_requested != null && order.time_placed) {
-      // Calculate due time by adding minutes to time_placed
+    if (order.method_id === 2) {
       const timePlaced = new Date(order.time_placed);
       const dueTime = addMinutes(timePlaced, 20);
       const formatString = showSeconds
         ? `${format || "MM/dd/yyyy hh:mm a"}:ss`
         : format || "MM/dd/yyyy hh:mm a";
-      formattedDateTime = formatDate(dueTime, formatString);
+      urgencyText = formatDate(dueTime, formatString);
+      urgencyText = "Due at: \n" + urgencyText;
     } else {
-      // Fallback to current time if no timestamp
-      const now = new Date();
-      const formatString = showSeconds
-        ? `${format || "MM/dd/yyyy hh:mm a"}:ss`
-        : format || "MM/dd/yyyy hh:mm a";
-      formattedDateTime = formatDate(now, formatString);
+      urgencyText = "Kiosk Order";
+      if (order.type_id === 1) {
+        urgencyText = urgencyText + " - Dine In";
+      } else {
+        urgencyText = urgencyText + " - To Go";
+      }
+
     }
   } catch (error) {
-    // Fallback if parsing fails
-    formattedDateTime = new Date().toLocaleString();
+    urgencyText = new Date().toLocaleString();
   }
 
   return (
     <View style={styles.container}>
       <Text style={[textStyle, { fontWeight: "600" }]}>
-        {"Due at: \n" + formattedDateTime}
+        {urgencyText}
       </Text>
     </View>
   );
