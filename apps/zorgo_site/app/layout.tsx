@@ -4,6 +4,9 @@ import "./globals.css";
 import Navbar from "./navbar";
 import Footer from "./footer";
 import AuthProvider from "@/components/auth-provider";
+import { MenuStore } from "@zorgo";
+import { useEffect } from "react";
+import { StoreMounter } from "@/components/StoreMounter";
 
 const inter = Inter({ subsets: ["latin"] });
 
@@ -21,6 +24,7 @@ export default function RootLayout({
     <html data-theme="mytheme" lang="en">
       <body className={inter.className}>
         <AuthProvider />
+        <StoreMounter />
         <Navbar />
         {children}
         <Footer />
