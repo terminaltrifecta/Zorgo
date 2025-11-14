@@ -1,10 +1,8 @@
-import { Link, useRouter } from "expo-router";
-import { Image } from "./components/Image";
-import { Text, View, Pressable, TouchableOpacity, TouchableHighlight, StyleSheet } from "react-native";
+import { useRouter } from "expo-router";
+import { Image } from "@zorgo/src/components/Image";
+import { Text, View, TouchableOpacity, StyleSheet } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import NumpadKey from "./components/NumpadKey";
-import NumberInputBox from "./components/NumberInputBox";
-import { useState } from "react";
+import NumericInputPad from "./components/NumericInputPad";
 
 // dummy data
 const passcode = [1, 2, 3, 4]
@@ -13,44 +11,8 @@ export default function Index() {
 
 
     const router = useRouter();
-    const [numberInput, setNumberInput] = useState([-1, -1, -1, -1]);
-
-
-
-    const checkPasscode = () => {
-        for (let i = 0; i < 4; i++) {
-            if (passcode[i] != numberInput[i]) {
-                setNumberInput([-1, -1, -1, -1]);
-                return;
-            }
-        }
-
+    const handleSuccess = () => {
         router.push("/settings");
-
-    }
-
-    const keyPress = (key: number) => {
-        let index = -1;
-        for (let i = 0; i < numberInput.length; i++) {
-            if (numberInput[i] == -1) {
-                index = i;
-                break;
-            }
-        }
-
-        if ((key != -1 && index == -1) || (key == -1 && index == 0)) return;
-        if (key != -1) {
-            let newInput = [...numberInput];
-            newInput[index] = key;
-
-            setNumberInput(newInput);
-        }
-        else {
-            if (index == -1) index = numberInput.length;
-            let newInput = [...numberInput];
-            newInput[index - 1] = -1;
-            setNumberInput(newInput);
-        }
     }
 
     return (
@@ -69,39 +31,7 @@ export default function Index() {
                 {/* Display number*/}
                 <View className="items-center">
                     <Text className="font-[600] text-fontColor text-[30px] mb-[40px]">Enter passcode to view settings.</Text>
-                    <View className="flex-row">
-                        <NumberInputBox number={numberInput[0]} />
-                        <NumberInputBox number={numberInput[1]} />
-                        <NumberInputBox number={numberInput[2]} />
-                        <NumberInputBox number={numberInput[3]} />
-                    </View>
-                </View>
-
-                {/* numpad */}
-                <View>
-                    <View className="flex-row">
-                        <TouchableOpacity className="rounded-[30px] overflow-hidden bg-white m-[10px]" style={styles.shadow} onPress={() => keyPress(1)}><NumpadKey number={1} /></TouchableOpacity>
-                        <TouchableOpacity className="rounded-[30px] overflow-hidden bg-white m-[10px]" style={styles.shadow} onPress={() => keyPress(2)}><NumpadKey number={2} /></TouchableOpacity>
-                        <TouchableOpacity className="rounded-[30px] overflow-hidden bg-white m-[10px]" style={styles.shadow} onPress={() => keyPress(3)}><NumpadKey number={3} /></TouchableOpacity>
-                    </View>
-
-                    <View className="flex-row">
-                        <TouchableOpacity className="rounded-[30px] overflow-hidden bg-white m-[10px]" style={styles.shadow} onPress={() => keyPress(4)}><NumpadKey number={4} /></TouchableOpacity>
-                        <TouchableOpacity className="rounded-[30px] overflow-hidden bg-white m-[10px]" style={styles.shadow} onPress={() => keyPress(5)}><NumpadKey number={5} /></TouchableOpacity>
-                        <TouchableOpacity className="rounded-[30px] overflow-hidden bg-white m-[10px]" style={styles.shadow} onPress={() => keyPress(6)}><NumpadKey number={6} /></TouchableOpacity>
-                    </View>
-
-                    <View className="flex-row">
-                        <TouchableOpacity className="rounded-[30px] overflow-hidden bg-white m-[10px]" style={styles.shadow} onPress={() => keyPress(7)}><NumpadKey number={7} /></TouchableOpacity>
-                        <TouchableOpacity className="rounded-[30px] overflow-hidden bg-white m-[10px]" style={styles.shadow} onPress={() => keyPress(8)}><NumpadKey number={8} /></TouchableOpacity>
-                        <TouchableOpacity className="rounded-[30px] overflow-hidden bg-white m-[10px]" style={styles.shadow} onPress={() => keyPress(9)}><NumpadKey number={9} /></TouchableOpacity>
-                    </View>
-
-                    <View className="flex-row">
-                        <TouchableOpacity className="rounded-[30px] overflow-hidden bg-white m-[10px]" style={styles.shadow} onPress={() => keyPress(-1)}><NumpadKey number={-1} /></TouchableOpacity>
-                        <TouchableOpacity className="rounded-[30px] overflow-hidden bg-white m-[10px]" style={styles.shadow} onPress={() => keyPress(0)}><NumpadKey number={0} /></TouchableOpacity>
-                        <TouchableOpacity onPress={numberInput[3] != -1 ? () => checkPasscode() : () => { return }} className="rounded-[30px] overflow-hidden bg-white m-[10px]" style={styles.shadow}><NumpadKey number={numberInput[3] != -1 ? 11 : 10} /></TouchableOpacity>
-                    </View>
+                    <NumericInputPad numberOfInputs={4} correctSequence={passcode} onSuccess={handleSuccess} />
                 </View>
 
             </View>

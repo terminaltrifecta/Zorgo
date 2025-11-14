@@ -23,7 +23,7 @@ router.post("/", async (req, res) => {
 
   try {
     const { locationId } = req.body;
-
+    console.log("fetching connection token for location", locationId)
     if (!locationId) {
       console.log("❌ Missing locationId in connection token request");
       res.status(400).json({
@@ -44,11 +44,15 @@ router.post("/", async (req, res) => {
     const stripe = new Stripe(stripeSecretKey);
 
     // Get Stripe account ID for the location to match payment intent context
-    console.log("🔍 Getting Stripe account ID for location:", locationId);
 
     const stripeAccountId = await getStripeAccountIdForLocation(
       parseInt(locationId)
     );
+
+    // edward ribbit account
+    //const stripeAccountId = "acct_1QsWjfFNnWO2txyN";
+
+
 
     console.log("✅ Found Stripe account ID:", stripeAccountId);
 

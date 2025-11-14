@@ -1,13 +1,8 @@
 import React from "react";
 import { Modal } from "react-bootstrap";
-import { setLocation } from "@/slices/locationSlice";
- //import { initializeHours } from "@/app/utils/menuUtils";
-import { RootState } from "@/lib/store";
-import { LocationData } from "@/app/interfaces";
-import { useDispatch } from "react-redux";
-import { useAppSelector } from "@/lib/hooks";
 import { MapPin } from "iconoir-react";
 import Button from "../Button";
+import { LocationStore, Location } from "@zorgo";
 
 interface LocationPopupProps {
   show: boolean;
@@ -15,14 +10,9 @@ interface LocationPopupProps {
 }
 
 const LocationPopup: React.FC<LocationPopupProps> = ({ show, onClose }) => {
-  const dispatch = useDispatch();
-  const locationState = useAppSelector((state: RootState) => state.location);
 
-  const handleLocationSelect = (location: number) => {
-    dispatch(setLocation(location));
-    //initializeHours(dispatch, locationState.locations, location);
-    onClose();
-  };
+  const locations = LocationStore((state) => state.locations);
+  const setSelectedLocation = LocationStore((state) => state.setSelectedLocation);
 
   return (
     <Modal
@@ -39,13 +29,13 @@ const LocationPopup: React.FC<LocationPopupProps> = ({ show, onClose }) => {
       </Modal.Header>
       <Modal.Body>
           <div className="flex flex-col space-y-2">
-            {locationState.locations.map(
-              (location: LocationData, index: number) => {
+            {locations.map(
+              (location: Location, index: number) => {
                 return (
                   <Button
                     key={index}
                     variant="red"
-                    onClick={() => handleLocationSelect(location.location_id)}
+                    onClick={() => setSelectedLocation(location)}
                   >
                     <div className="align-items-center justify-content-center p-2 text-sm lg:text-lg">
                       {location.name}

@@ -1,43 +1,44 @@
 import { MapPin } from "iconoir-react";
-import Link from "next/link";
 import React, { useState } from "react";
 import "./locationSelector.css";
-import { useAppDispatch, useAppSelector } from "@/lib/hooks";
-import { setLocation } from "@/slices/locationSlice";
-import { RootState } from "@/lib/store";
-import { LocationData } from "@/app/interfaces";
+import { Location, LocationStore } from "@zorgo";
 
 export default function LocationSelector() {
-  const [open, setOpen] = useState(false);
+	const [open, setOpen] = useState(false);
 
-  const dispatch = useAppDispatch();
-  const locationState = useAppSelector(
-    (state: RootState) => state.location
-  );
+	const locations = LocationStore((state) => state.locations);
+	const selectedLocation = LocationStore((state) => state.selectedLocation);
+	const setSelectedLocation = LocationStore(
+		(state) => state.setSelectedLocation
+	);
 
-  return (
-    <div>
-      <div className={open ? "backdrop" : ""} onClick={() => setOpen(false)} />
+	return (
+		<div>
+			<div className={open ? "backdrop" : ""} onClick={() => setOpen(false)} />
 
-      <div className={"locationButton"} onClick={() => setOpen(!open)}>
-        <MapPin className="cart" width={32} height={32} strokeWidth={2} />
-      </div>
+			<div className={"locationButton"} onClick={() => setOpen(!open)}>
+				<MapPin className="cart" width={32} height={32} strokeWidth={2} />
+			</div>
 
-      <div className={open ? "menuOptions open" : "menuOptions"}>
-        {locationState.locations.map((location: LocationData, index: number) => {
-          return (
-            <div
-              key={index}
-              className={locationState.selectedLocation == location.location_id ? "selectedLocation" : "option"}
-              onClick={() => {
-                dispatch(setLocation(location.location_id));
-              }}
-            >
-              {location.name}
-            </div>
-          );
-        })}
-      </div>
-    </div>
-  );
+			<div className={open ? "menuOptions open" : "menuOptions"}>
+				{locations.map((location: Location, index: number) => {
+					return (
+						<div
+							key={index}
+							className={
+								selectedLocation.location_id == location.location_id
+									? "selectedLocation"
+									: "option"
+							}
+							onClick={() => {
+								setSelectedLocation(location);
+							}}
+						>
+							{location.name}
+						</div>
+					);
+				})}
+			</div>
+		</div>
+	);
 }

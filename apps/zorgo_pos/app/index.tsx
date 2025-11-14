@@ -15,10 +15,11 @@ import { Platform } from "react-native";
 
 import TwoOptionDropdown from "./components/TwoOptionDropdown";
 import CalendarModal from "./components/CalendarModal";
-import { useGetOrders, useSessionStore } from "@zorgo/shared";
+import { useGetOrders, useSessionStore } from "@zorgo";
 import { SafeAreaProvider } from "react-native-safe-area-context";
-import { format } from "date-fns";
-import useOrderStore from "@zorgo/shared/store/OrderStore";
+import { format, isSameDay, startOfDay } from "date-fns";
+import useOrderStore from "@zorgo/store/OrderStore";
+import { Order } from "@zorgo/interfaces";
 
 if (Platform.OS !== "web") {
   ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.LANDSCAPE);
@@ -28,11 +29,12 @@ if (Platform.OS !== "web") {
 const ZORGO_PURPLE = "rgb(153,67,233)";
 
 export default function Index() {
+
+  // re render orders list when orders array change
+
   const orders = useGetOrders();
   const selectedDate = useOrderStore((state) => state.selectedDate);
 
-  // states for calendar
-  const today = new Date();
   const [calendarOpen, setCalendarOpen] = useState(false);
 
   // states and values for the two dropdowns

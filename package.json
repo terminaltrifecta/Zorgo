@@ -17,10 +17,7 @@
 		"db:stop": "cd supabase && supabase stop",
 		"db:reset": "cd supabase && supabase db reset",
 		"android": "expo run:android",
-		"ios": "expo run:ios",
-		"shared:build": "pnpm --filter @zorgo/shared build",
-		"shared:dev": "pnpm --filter @zorgo/shared dev",
-		"shared:clean": "pnpm --filter @zorgo/shared clean"
+		"ios": "expo run:ios"
 	},
 	"devDependencies": {
 		"@babel/core": "7.27.1",

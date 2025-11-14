@@ -9,7 +9,7 @@ interface NavbarProps {
   onOrders: boolean;
 }
 
-import { ZORGO_PURPLE } from "@zorgo/shared"
+import { ZORGO_PURPLE } from "@zorgo"
 
 const Navbar = (props: NavbarProps) => {
   return (

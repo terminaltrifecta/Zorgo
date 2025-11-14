@@ -18,7 +18,8 @@
         "!.next/cache/**",
         "dist/**",
         ".expo/**",
-        "build/**"
+        "build/**",
+        "src-tauri/target/**"
       ]
     },
     "lint": {

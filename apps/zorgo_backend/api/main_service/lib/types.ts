@@ -63,21 +63,26 @@ export interface RuleComponent {
 // Order Interfaces
 export interface OrderItem {
   item_id: number;
+  name?: string; // Item name (optional, for display)
   quantity: number;
   price: number; // Final calculated price
-  components: OrderComponent[]; // All components (base + selected)
-  selections: RuleSelection[]; // Track all rule-based selections
+  components?: OrderComponent[]; // All components (base + selected)
+  selections?: RuleSelection[]; // Track all rule-based selections
   attached_items?: OrderItem[]; // For combos or linked items
   notes?: string;
 }
 
 export interface OrderComponent extends Component {
+  name?: string; // Component name (optional, for display)
+  quantity_servings: number; // Actual quantity of this component in the order
   rule_id?: number; // Which rule added this component
   upcharge?: number; // Any additional charge for this specific component
+  item_id?: number; // Which item this component belongs to
 }
 
 export interface RuleSelection {
-  rule: Rule;
+  rule_id?: number; // Rule ID for tracking
+  rule?: Rule; // Optional rule object
   selections: Selection[];
 }
 

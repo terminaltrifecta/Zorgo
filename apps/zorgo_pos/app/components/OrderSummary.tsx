@@ -8,12 +8,13 @@ import {
 } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { useState } from "react";
-import { Order } from "@zorgo/shared";
-import { setOrderInQuestion, addToPrintQueue } from "@zorgo/shared";
+import { calculateOrderTotal, Order } from "@zorgo";
+import { setOrderInQuestion, addToPrintQueue } from "@zorgo";
 import { Ionicons } from "@expo/vector-icons";
-import { useCompleteOrder } from "@zorgo/shared";
-import useOrderStore from "@zorgo/shared/store/OrderStore";
+import { useCompleteOrder } from "@zorgo";
+import useOrderStore from "@zorgo/store/OrderStore";
 import { format } from "date-fns";
+import { addMinutes } from "date-fns";
 
 const ZORGO_PURPLE = "rgb(153,67,233)";
 const FADED_ZORGO_PURPLE = "rgb(175, 126, 221)";
@@ -22,16 +23,7 @@ const OrderSummary = ({ order }: { order: Order }) => {
   const selectedDate = useOrderStore((state) => state.selectedDate);
   const isActiveOrder = order.order_status === 1 && !selectedDate;
 
-  let subTotal = order.items.reduce((sum, item) => {
-    const basePrice = Number(item.price) || 0;
-    const componentsTotal =
-      item.components?.reduce(
-        (sum, component) =>
-          sum + (component.is_base ? 0 : component.upcharge || 0),
-        0
-      ) || 0;
-    return sum + (basePrice + componentsTotal) * item.quantity;
-  }, 0);
+  let subTotal = calculateOrderTotal(order);
 
   const total = subTotal * 1.06;
 
@@ -50,16 +42,26 @@ const OrderSummary = ({ order }: { order: Order }) => {
 
           {isActiveOrder ? (
             <Text style={styles.dueWarning}>
-              {"Due at " + format(new Date(order.time_placed!), "h:mm a")}
+              {/* Calculate due time by adding time_requested (minutes) to time_placed */}
+              {order.time_requested
+                ? "Due at " + format(addMinutes(order.time_placed, 20), "h:mm a")
+                : "Due time not specified"}
             </Text>
           ) : (
             <View>
               <Text className="font-bold text-white">Past Order</Text>
               <Text style={styles.dueWarning}>
-                Completed at {format(new Date(order.time_placed!), "MM/d/yy h:mm a ")}
+                Ordered at {format(order.time_placed as Date, "MM/d/yy h:mm a")}
               </Text>
             </View>
           )}
+
+          <View>
+            <Text className="font-bold text-white">Order Type</Text>
+            <Text style={styles.dueWarning}>
+              {order.type_id === 1 ? "Dine In" : "To Go"}
+            </Text>
+          </View>
 
           <Text style={styles.dueWarning}>
             {order.customer.phone.replace(
@@ -79,7 +81,6 @@ const OrderSummary = ({ order }: { order: Order }) => {
             gap: 10,
           }}
         >
-
           <TouchableOpacity
             style={styles.printButton}
             onPress={() => {
@@ -100,28 +101,40 @@ const OrderSummary = ({ order }: { order: Order }) => {
               <Text style={styles.itemName}>{item.name}</Text>
               {/* <Text style={styles.itemName}>${(item.price! / 100).toFixed(2)}</Text> */}
 
-              {/* Display selected components if any */}
+              {/* Display modified components only (added or removed) */}
               {item.components && item.components.length > 0 && (
                 <View style={{ marginLeft: 10, flex: 1 }}>
-                  {item.components.map((component, compIndex) => (
-                    <Text key={compIndex} style={styles.itemComponent}>
-                      • {component.name + " "}
-                      {component.upcharge ? (
-                        <Text style={styles.componentPrice}>
-                          {" "}
-                          +${(component.upcharge / 100).toFixed(2)}
-                        </Text>
-                      ) : (
-                        <Text style={styles.componentPrice}>
-                          {" "}
-                          +${(0).toFixed(2)}
-                        </Text>
-                      )}
-                    </Text>
-                  ))}
+                  {item.components
+                    .filter((component) => {
+                      return (
+                        component.quantity_servings === 0
+                      );
+                    })
+                    .map((component, compIndex) => (
+                      <Text key={compIndex} style={styles.itemComponent}>
+                        • {component.name + " "}
+                      </Text>
+                    ))}
+
+
+                </View>
+              )}
+              {item.components && (
+                <View style={{ marginLeft: 10, flex: 1 }}>
+                  {item.components
+                    .filter((component) => {
+                      return (
+                        component.is_base === false
+                      );
+                    })
+                    .map((component, compIndex) => (
+                      <Text key={compIndex} style={styles.itemComponent}>
+                        • {"Extra " + component.name + " "}
+                      </Text>
+                    ))}
 
                   {item.notes && (
-                    <Text style={styles.itemSpec}>{item.notes}</Text>
+                    <Text style={styles.itemComponent}>{"Comments from customer: " + item.notes}</Text>
                   )}
                 </View>
               )}

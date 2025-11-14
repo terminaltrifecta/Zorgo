@@ -1,6 +1,6 @@
 import { View, Text, StyleSheet, TouchableOpacity, FlatList, Image } from "react-native"
 import React from "react"
-import { MenuItem, Category } from "@zorgo/shared";
+import { MenuItem, Category } from "@zorgo";
 
 interface CategoryRowProps {
   category: Category;

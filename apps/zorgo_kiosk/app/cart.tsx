@@ -1,181 +1,198 @@
 import { Link, useRouter } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Image } from "./components/Image";
+import { Image } from "@zorgo/src/components/Image";
 import {
-	Text,
-	View,
-	TouchableOpacity,
-	StyleSheet,
-	FlatList,
+  Text,
+  View,
+  TouchableOpacity,
+  StyleSheet,
+  FlatList,
+  Pressable,
 } from "react-native";
-import React from "react";
-import { CartStore, OrderItem } from "@zorgo/shared";
+import React, { useMemo } from "react";
+import { CartStore, OrderItem } from "@zorgo";
+import calculateItemPrice from "@zorgo/utils/priceUtils";
 
 export default function Cart() {
-	const router = useRouter();
+  const router = useRouter();
 
-	const cartItems = CartStore((state) => state.workingOrder.items);
-	const total = CartStore((state) => state.total);
-	const removeItem = CartStore((state) => state.removeItem);
-	const updateItem = CartStore((state) => state.updateItem);
+  const cartItems = CartStore((state) => state.workingOrder.items);
+  const removeItem = CartStore((state) => state.removeItem);
+  const updateItem = CartStore((state) => state.updateItem);
 
-	function adjustCount(index: number, adjust: number) {
-		const item = cartItems[index];
-		const newQuantity = item.quantity + adjust;
+  const total = useMemo(() => {
+    return cartItems.reduce((total, item) => total + calculateItemPrice(item), 0);
+  }, [cartItems]);
 
-		if (newQuantity <= 0) {
-			removeItem(index);
-		} else {
-			updateItem({ ...item, quantity: newQuantity }, index);
-		}
-	};
+  function adjustCount(index: number, adjust: number) {
+    const item = cartItems[index];
+    const newQuantity = item.quantity + adjust;
 
-	function formatSelections(item: OrderItem): string {
-		if (!item.selections || item.selections.length === 0)
-			return "No customizations";
+    if (newQuantity <= 0) {
+      removeItem(index);
+    } else {
+      updateItem({ ...item, quantity: newQuantity }, index);
+    }
+  }
 
-		return item.selections
-			.map((ruleSelection) => {
-				const selections = ruleSelection.selections
-					.map((s) => `${s.quantity > 1 ? `${s.quantity}x ` : ""}${s.type}`)
-					.join(", ");
-				return selections;
-			})
-			.join(" • ");
-	};
+  function formatSelections(item: OrderItem): string {
+    const originalComponents = item.components
+      ?.filter((component) => component.quantity_servings > 0)
+      .map((component) => component.name);
 
-	return (
-		<SafeAreaView className="flex-1 bg-white">
-			{/* top navbar */}
-			<View className="p-[20px] bg-zorgoPurple  border-b-[1px] border-b-white flex-row">
-				<TouchableOpacity
-					onPress={() => {
-						router.dismissTo("/menu");
-					}}
-				>
-					<View
-						className="w-[60px] h-[60px] bg-fontColor rounded-[20px] justify-center items-center"
-						style={styles.shadow}
-					>
-						<Image
-							className="w-[30px] h-[30px]"
-							source={require("./assets/images/back.png")}
-						/>
-					</View>
-				</TouchableOpacity>
+    const selectionComponents = item.selections
+      ?.map((selection) => selection.selections.map((s) => s.name))
+      .flat();
 
-				<Text className="ml-[5px] text-[35px] text-white font-bold text-center flex-1">
-					Shopping Cart
-				</Text>
+    const totalComponents =
+      originalComponents?.concat(selectionComponents || []) || [];
 
-				<View className="w-[60px]"></View>
-			</View>
+    return totalComponents.sort((a, b) => a.localeCompare(b)).join(", ");
+  }
 
-			{/* the items in cart */}
+  return (
+    <SafeAreaView className="flex-1 bg-white">
+      {/* back button in the corner */}
+      <Pressable
+        className="relative left-12 top-12 w-[60px] h-[60px] bg-fontColor rounded-[20px] justify-center items-center"
+        style={styles.shadow}
+        onPress={() => router.back()}
+      >
+        <Image
+          className="w-[30px] h-[30px]"
+          source={require("./assets/images/back.png")}
+        />
+      </Pressable>
 
-			<FlatList
-				className="flex-1 m-auto w-[100%] p-[50px]"
-				data={cartItems}
-				renderItem={({ item, index }) => {
-					return (
-						<View
-							className={
-								"flex-row items-center overflow-visible p-[20px] pb-[30px] pt-[30px] border-b-[4px] " +
-								(index != cartItems.length - 1
-									? "border-b-[rgba(0,0,0,0.1)]"
-									: "border-b-[rgba(0,0,0,0.0)]")
-							}
-						>
-							<View
-								className="rounded-[20px] overflow-hidden"
-								style={styles.shadow}
-							>
-								<Image
-									className="w-[180px] h-[180px] "
-									source={require("./assets/images/placeholder-item.png")}
-								/>
-							</View>
+      <View className="mt-24 flex-1 overflow-auto px-24 h-full">
+        {/* item information */}
+        <View className="flex-row items-center justify-between">
+          <Text className="w-3/4 text-[5rem] font-bold text-fontColor">
+            Cart
+          </Text>
+        </View>
 
-							<View className="flex-1 ml-[40px] mr-[10px]">
-								<Text className=" text-fontColor text-[30px] font-semibold">
-									{item.name}
-								</Text>
-								<Text className=" text-[rgba(75,75,100,0.75)] text-[20px] mt-[5px] mb-[10px]">
-									{formatSelections(item)}
-								</Text>
-								<Text className=" text-[rgba(75,75,100,0.75)] text-[22px] font-semibold">
-									${(total / 100).toFixed(2)}
-								</Text>
-							</View>
+        {/* the items in cart */}
 
-							<View className="flex-row bg-[rgb(240,240,240)] p-[10px] items-center rounded-[20px]">
-								<TouchableOpacity
-									onPress={() => {
-										adjustCount(index, -1);
-									}}
-								>
-									<Image
-										source={
-											item.quantity == 1
-												? require("./assets/images/trash.png")
-												: require("./assets/images/minus.png")
-										}
-										className="w-[25px] h-[25px]"
-									/>
-								</TouchableOpacity>
+        {cartItems.length === 0 && (
+          <View className="flex flex-col bg-white pt-4">
+            <Text className="text-fontColor text-4xl">No items in cart</Text>
+          </View>
+        )}
 
-								<Text className="text-[25px] ml-[20px] mr-[20px] font-semibold text-fontColor">
-									{item.quantity}
-								</Text>
+        <FlatList
+          data={cartItems}
+          className="mt-12"
+          ItemSeparatorComponent={() => <View className="h-4" />}
+          renderItem={({ item, index }) => {
+            return (
+              <View className={"flex-row items-center py-4 gap-12"}>
+                <View className="flex-1">
+                  <Text className=" text-fontColor text-4xl font-semibold">
+                    {item.name}
+                  </Text>
+                  <Text className=" text-fontColor text-2xl">
+                    {formatSelections(item)}
+                  </Text>
+                  <Text className=" text-fontColor text-2xl">
+                    ${(calculateItemPrice(item) / 100).toFixed(2)}
+                  </Text>
+                </View>
 
-								<TouchableOpacity
-									onPress={() => {
-										adjustCount(index, 1);
-									}}
-								>
-									<Image
-										source={require("./assets/images/plus.png")}
-										className="w-[25px] h-[25px]"
-									/>
-								</TouchableOpacity>
-							</View>
-						</View>
-					);
-				}}
-			/>
+                {/* right side */}
+                <View className="flex flex-col justify-between items-center gap-4">
+                  {/* edit item */}
+                  <Pressable
+                    onPress={() =>
+                      router.push(
+                        `/itemCustomization?item_id=${item.item_id}&edit=true&item_index=${index}`
+                      )
+                    }
+                    className="self-end w-12 aspect-square rounded-xl justify-center items-center"
+                  >
+                    <Image
+                      source={require("./assets/icons/pencil.png")}
+                      className="w-8 h-8"
+                    />
+                  </Pressable>
 
-			{/* footer */}
-			<View className="p-[20px]  border-t-2 border-[rgb(0,0,0,0.0)]">
-				<TouchableOpacity
-					onPress={() => router.push("/payment")}
-					className="flex-row justify-between p-[20px] pl-[40px] pr-[40px] bg-zorgoPurple w-[80%] m-auto rounded-[20px]"
-					style={styles.shadow}
-				>
-					<View className="flex-row itmes-center">
-						<Image
-							className="w-[40px] h-[40px] mr-[10px]"
-							source={require("./assets/images/dollar.png")}
-						/>
-						<Text className="text-white text-[25px] font-semibold">
-							Proceed to Payment
-						</Text>
-					</View>
+                  {/* quantity selector */}
+                  <View className="flex-row bg-gray-100 p-2 items-center rounded-xl">
+                    <TouchableOpacity
+                      onPress={() => {
+                        adjustCount(index, -1);
+                      }}
+                    >
+                      <Image
+                        source={
+                          item.quantity == 1
+                            ? require("./assets/images/trash.png")
+                            : require("./assets/images/minus.png")
+                        }
+                        className="w-[25px] h-[25px]"
+                      />
+                    </TouchableOpacity>
 
-					<Text className="text-white text-[25px] font-semibold">
-						${(total / 100).toFixed(2)}
-					</Text>
-				</TouchableOpacity>
-			</View>
-		</SafeAreaView>
-	);
+                    <Text className="text-[25px] ml-[20px] mr-[20px] font-semibold text-fontColor">
+                      {item.quantity}
+                    </Text>
+
+                    <TouchableOpacity
+                      onPress={() => {
+                        adjustCount(index, 1);
+                      }}
+                    >
+                      <Image
+                        source={require("./assets/images/plus.png")}
+                        className="w-[25px] h-[25px]"
+                      />
+                    </TouchableOpacity>
+                  </View>
+                </View>
+              </View>
+            );
+          }}
+        />
+
+        {/* pricing info */}
+        <View className="flex flex-col bg-white pt-4">
+          <Text className="text-fontColor text-xl">
+            Subtotal: ${(total / 100).toFixed(2)}
+          </Text>
+          <Text className="text-fontColor text-xl">
+            Tax: ${((total * 0.06) / 100).toFixed(2)}
+          </Text>
+          <Text className="text-fontColor text-3xl mt-4 font-bold">
+            Total: ${((total * 1.06) / 100).toFixed(2)}
+          </Text>
+        </View>
+      </View>
+
+      {/* bottom view */}
+      <View className="p-8 gap-4 w-full flex flex-row">
+        <Pressable
+          onPress={() => router.push("/orderType")}
+          className="h-24 w-full bg-zorgoPurple p-6 px-12 rounded-xl flex justify-center items-center flex-row gap-6"
+        >
+          <Image
+            source={require("./assets/images/dollar.png")}
+            className="h-8 w-8"
+          />
+          <Text className="text-white text-2xl font-bold">
+            Proceed to Payment
+          </Text>
+        </Pressable>
+      </View>
+    </SafeAreaView>
+  );
 }
 
 const styles = StyleSheet.create({
-	shadow: {
-		shadowColor: "#000",
-		shadowOffset: { width: 0, height: 4 },
-		shadowOpacity: 0.25,
-		shadowRadius: 10,
-		elevation: 10,
-	},
+  shadow: {
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.25,
+    shadowRadius: 10,
+    elevation: 10,
+  },
 });

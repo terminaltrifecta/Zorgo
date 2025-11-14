@@ -5,16 +5,12 @@ import { useRouter } from "next/navigation";
 import Modal from "./Modal";
 import { ListGroup } from "react-bootstrap";
 import NumberInput from "./numberInput/numberInput";
-import { useAppSelector, useAppDispatch } from "@/lib/hooks";
-import { RootState } from "@/lib/store";
+
 import {
   MenuItemData,
-  ComponentSelection,
-  OrderedItemData,
   RuleComponent,
 } from "@/app/interfaces";
-import { addToCart } from "@/slices/cartSlice";
-import { CheckCircle } from "react-bootstrap-icons";
+import { CartStore, MenuItem, MenuStore, OrderItem } from "@zorgo";
 
 interface Popup {
   id: number;
@@ -30,22 +26,17 @@ export default function LastMinuteAddOnsModal({
   open,
   onClose,
 }: LastMinuteAddOnsModalProps) {
-  const dispatch = useAppDispatch();
   const router = useRouter();
-  const menu = useAppSelector((state: RootState) => state.menu);
-
+  const addItem = CartStore((state) => state.addItem);
   // Filter for specific last-minute add-on items (IDs: 61, 65, 68)
   const lastMinuteAddOnIds = [61, 65, 68];
-  const lastMinuteAddOns = (menu.menuItems as MenuItemData[]).filter(
-    (item) => lastMinuteAddOnIds.includes(item.item_id)
+  const lastMinuteAddOns = (MenuStore((state) => state.menu) as MenuItem[]).filter((item) =>
+    lastMinuteAddOnIds.includes(item.item_id)
   );
 
   // State for components view (for a single selected item)
   const [selectedItem, setSelectedItem] = useState<MenuItemData | null>(null);
   const [price, setPrice] = useState(0);
-  const [selectedComponents, setSelectedComponents] = useState<
-    ComponentSelection[]
-  >([]);
   const [quantity, setQuantity] = useState(1);
   const [instructions, setInstructions] = useState("");
 
@@ -70,21 +61,21 @@ export default function LastMinuteAddOnsModal({
     setPrice(item.price);
     setQuantity(1);
     setInstructions("");
-    setSelectedComponents([]);
   };
 
   // Add the item (with any components) to the cart
   const handleAddToCart = (item: MenuItemData) => {
-    const orderedItem: OrderedItemData = {
-      item_name: item.name,
+    const orderedItem: OrderItem = {
       item_id: item.item_id,
-      price: price,
+      name: item.name,
       quantity: quantity,
+      price: price,
+      components: [],
+      selections: [], // Last-minute add-ons don't have rule selections, but include empty array for consistency
       comments: instructions,
-      components: selectedComponents,
     };
 
-    dispatch(addToCart(orderedItem));
+    addItem(orderedItem);
     // Reset components view
     setSelectedItem(null);
 
@@ -108,82 +99,54 @@ export default function LastMinuteAddOnsModal({
 
   // Toggle a component selection and update the price accordingly
   const handleComponentChange = (component: RuleComponent) => {
-    const alreadySelected = selectedComponents.some(
-      (comp) => comp.component_id === component.component_id
-    );
-    if (alreadySelected) {
-      setPrice((prev) => prev - component.upcharge_price / 100);
-      setSelectedComponents(
-        selectedComponents.filter(
-          (comp) => comp.component_id !== component.component_id
-        )
-      );
-    } else {
-      setPrice((prev) => prev + component.upcharge_price / 100);
-      setSelectedComponents([
-        ...selectedComponents,
-        {
-          component_id: component.component_id,
-          component_name: component.component_name,
-          quantity: 1,
-          price: 0,
-          upcharge_price: component.upcharge_price,
-        },
-      ]);
-    }
-  };
-
-  // Navigate to checkout
-  const handleCheckout = () => {
-    onClose();
-    router.push("/payment");
+    setPrice((prev) => prev + component.upcharge_price / 100);
   };
 
   return (
     <Modal open={open} onClose={onClose}>
       {selectedItem === null ? (
         // List view of dessert & drinks items
-          <div className="flex flex-col max-h-[70vh] w-[30vw] min-w-72 max-w-lg bg-amigoswhite rounded-2xl overflow-hidden">
-            {/* Header */}
-            <div className="space-y-2 p-6 border-b">
-              <h2 className="text-3xl text-center font-bold tracking-wide text-amigosblack">
-                Last Minute Add-ons
-              </h2>
-              <p className="text-center text-amigogray">Desserts and Drinks</p>
-            </div>
-            {/* Items List */}
-            <div className="flex-1 overflow-y-auto p-4 space-y-2">
-              <div>
-                {lastMinuteAddOns.map((item: any) => (
-                  <div
-                    key={item.item_id}
-                    className="p-4 rounded-xl bg-white cursor-pointer transition-all border-2 border-amigoslightgray hover:border-amigosred/30 mb-2 last:mb-0"
-                    onClick={() => openComponents(item)}
-                  >
-                    <div className="flex justify-between items-center">
-                      <span className="font-medium text-amigosblack truncate">
-                        {item.name}
-                      </span>
-                      <span className="text-amigosblack font-semibold">
-                        ${(item.price / 100).toFixed(2)}
-                      </span>
-                    </div>
+        <div className="flex flex-col max-h-[70vh] w-[30vw] min-w-72 max-w-lg bg-amigoswhite rounded-2xl overflow-hidden">
+          {/* Header */}
+          <div className="space-y-2 p-6 border-b">
+            <h2 className="text-3xl text-center font-bold tracking-wide text-amigosblack">
+              Last Minute Add-ons
+            </h2>
+            <p className="text-center text-amigogray">Desserts and Drinks</p>
+          </div>
+          {/* Items List */}
+          <div className="flex-1 overflow-y-auto p-4 space-y-2">
+            <div>
+              {lastMinuteAddOns.map((item: any) => (
+                <div
+                  key={item.item_id}
+                  className="p-4 rounded-xl bg-white cursor-pointer transition-all border-2 border-amigoslightgray hover:border-amigosred/30 mb-2 last:mb-0"
+                  onClick={() => openComponents(item)}
+                >
+                  <div className="flex justify-between items-center">
+                    <span className="font-medium text-amigosblack truncate">
+                      {item.name}
+                    </span>
+                    <span className="text-amigosblack font-semibold">
+                      ${(item.price / 100).toFixed(2)}
+                    </span>
                   </div>
-                ))}
-              </div>
-            </div>
-            {/* Footer with Checkout and Close buttons */}
-            <div className="p-6 border-t border-amigoslightgray flex w-full space-x-2">
-              <button
-                onClick={handleCheckout}
-                className="w-full text-amigoswhite text-[1.3rem] font-semibold text-center flex items-center justify-center rounded-2xl max-h-32 transition duration-200 bg-amigosred hover:text-amigosblack hover:bg-amigoswhite hover:shadow-md"
-              >
-                <div className="flex items-center justify-center p-4">
-                  Checkout
                 </div>
-              </button>
+              ))}
             </div>
           </div>
+          {/* Footer with Checkout and Close buttons */}
+          <div className="p-6 border-t border-amigoslightgray flex w-full space-x-2">
+            <button
+              // onClick={handleCheckout}
+              className="w-full text-amigoswhite text-[1.3rem] font-semibold text-center flex items-center justify-center rounded-2xl max-h-32 transition duration-200 bg-amigosred hover:text-amigosblack hover:bg-amigoswhite hover:shadow-md"
+            >
+              <div className="flex items-center justify-center p-4">
+                Checkout
+              </div>
+            </button>
+          </div>
+        </div>
       ) : (
         // Components view for the selected item
         <div className="text-center flex flex-col items-center w-56 lg:w-96">
@@ -193,31 +156,33 @@ export default function LastMinuteAddOnsModal({
                 {selectedItem.name}
               </div>
               <div className="text-sm text-gray-500">
-                {"$" + ((price * quantity)).toFixed(2)}
+                {"$" + (price * quantity).toFixed(2)}
               </div>
             </div>
             {/* Components list */}
             <div className="space-y-1">
-              {selectedItem.rules?.flatMap(rule => rule.components)?.map((component: RuleComponent) => (
-                <div
-                  key={component.component_id}
-                  className="flex space-x-2 cursor-pointer"
-                  onClick={() => handleComponentChange(component)}
-                >
-                  <input
-                    type="checkbox"
-                    checked={selectedComponents.some(
-                      (comp) =>
-                        comp.component_id === component.component_id
-                    )}
-                    readOnly
-                  />
-                  <div className="text-gray-500">
-                    {component.component_name}
+              {selectedItem.rules
+                ?.flatMap((rule) => rule.components)
+                .filter((component) => component !== undefined)
+                .map((component: RuleComponent) => (
+                  <div
+                    key={component.component_id}
+                    className="flex space-x-2 cursor-pointer"
+                    onClick={() => handleComponentChange(component)}
+                  >
+                    <input
+                      type="checkbox"
+                      // checked={selectedComponents.some(
+                      //   (comp) => comp.component_id === component.component_id
+                      // )}
+                      readOnly
+                    />
+                    <div className="text-gray-500">
+                      {component.component_name}
+                    </div>
+                    <div>${(component.upcharge_price / 100).toFixed(2)}</div>
                   </div>
-                  <div>${(component.upcharge_price / 100).toFixed(2)}</div>
-                </div>
-              ))}
+                ))}
             </div>
             {/* Quantity input */}
             <NumberInput

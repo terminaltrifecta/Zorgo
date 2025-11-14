@@ -8,29 +8,46 @@ import {
   ActivityIndicator,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Image } from "./components/Image";
-import { useEffect, useState } from "react";
-import { StripeStore } from "@zorgo/shared";
-import { CartStore } from "@zorgo/shared";
+import { Image } from "@zorgo/src/components/Image";
+import { useEffect, useMemo, useState } from "react";
+import { StripeStore, useCollectPayments, useSetPaymentStatus, useGetPaymentStatus } from "@zorgo";
+import { CartStore } from "@zorgo";
 import { useStripeTerminal } from "@stripe/stripe-terminal-react-native";
+import calculateItemPrice from "@zorgo/utils/priceUtils";
 
 export default function Payment() {
   const router = useRouter();
-  const total = CartStore.getState().total;
   const terminal = useStripeTerminal();
-  const paymentStatus = StripeStore.getState().paymentStatus;
+  const paymentStatus = useGetPaymentStatus();
+  const setPaymentStatus = useSetPaymentStatus();
   const simulated = StripeStore.getState().simulated;
 
-  const collectPayment = StripeStore.getState().collectPayment;
+  const collectPaymentSimulated = StripeStore.getState().collectPayment;
+  const collectPayment = useCollectPayments();
   const simulatePayment = StripeStore.getState().simulatePayment;
+
+  const cartItems = CartStore((state) => state.workingOrder.items);
+  const total = useMemo(() => {
+    return cartItems.reduce((total, item) => total + calculateItemPrice(item), 0);
+  }, [cartItems]);
+
 
   useEffect(() => {
     if (paymentStatus === "succeeded") {
+      CartStore.getState().resetOrder();
+      setPaymentStatus(null);
       router.push("/success");
-    } else if (paymentStatus === "requiresAction") {
-      router.push("/payment");
+
+    } else if (paymentStatus === "failed" || paymentStatus === "requiresAction") {
+      setPaymentStatus(null);
+      router.push("/failure");
     }
   }, [paymentStatus]);
+
+  // calls the collect payment function when payment screen opens
+  useEffect(() => {
+    collectPayment(terminal);
+  }, []);
 
   return (
     <SafeAreaView className="flex-1 bg-white">
@@ -61,7 +78,7 @@ export default function Payment() {
           source={require("./assets/images/tap-card.png")}
         />
         <Text className="text-fontColor font-[600] text-[60px] text-center">
-          ${(total / 100).toFixed(2)}
+          ${((total / 100) * 1.06).toFixed(2)}
         </Text>
         <Text className="text-fontColor font-[600] text-[40px] text-center">
           Tap, insert, or swipe
@@ -72,7 +89,7 @@ export default function Payment() {
         <Pressable
           onPress={async () => {
             await simulatePayment("success", terminal);
-            collectPayment(terminal);
+            collectPaymentSimulated(terminal);
           }}
           className="absolute right-12 bottom-8  w-24 h-16 rounded-[15px] bg-green-400"
         >
@@ -86,7 +103,7 @@ export default function Payment() {
         <Pressable
           onPress={async () => {
             await simulatePayment("fail", terminal);
-            collectPayment(terminal);
+            collectPaymentSimulated(terminal);
           }}
           className="absolute left-12 bottom-8  w-24 h-16 rounded-[15px] bg-red-400"
         >

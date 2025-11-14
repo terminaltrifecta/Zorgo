@@ -3,8 +3,8 @@
   "compilerOptions": {
     "strict": true,
     "paths": {
-      "@zorgo/shared": ["../../packages/shared/src"],
-      "@zorgo/shared/*": ["../../packages/shared/src/*"]
+      "@zorgo": ["../../packages/shared/src"],
+      "@zorgo/*": ["../../packages/shared/src/*"]
     }
   },
   "include": [
@@ -13,5 +13,5 @@
     ".expo/types/**/*.ts",
     "expo-env.d.ts",
     "nativewind-env.d.ts"
-  ]
+, "../../packages/shared/src/components/Image.tsx", "app/settings.tsx", "app/settings.tsx.old"  ]
 }

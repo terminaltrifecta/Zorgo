@@ -6,12 +6,10 @@ import "bootstrap/dist/css/bootstrap.css";
 import Link from "next/link";
 import { Menu, Xmark, CartAlt, MapPin } from "iconoir-react";
 import Buttons from "../ButtonGroup/Buttons";
-import { useAppSelector } from "@/lib/hooks";
-import { RootState } from "@/lib/store";
 import LocationSelector from "./LocationSelector/LocationSelector";
 import Image from "next/image";
-import { CartState } from "@/app/interfaces";
 import Button from "../Button";
+import { CartStore, OrderItem } from "@zorgo";
 
 export default function Navbar() {
   const [clicked, setClicked] = useState(false);
@@ -22,9 +20,9 @@ export default function Navbar() {
     setClicked(!clicked);
   }
 
-  const cart = useAppSelector((state: RootState) => state.cart);
-  const itemCount = cart.value.reduce(
-    (a: any, v: any) => (a = a + v.quantity),
+  const cart = CartStore((state) => state.workingOrder.items);
+  const itemCount = cart.reduce(
+    (sum: number, item: OrderItem) => (sum += item.quantity),
     0,
   );
 
