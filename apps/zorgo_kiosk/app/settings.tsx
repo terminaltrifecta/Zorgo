@@ -1,7 +1,7 @@
 import React from "react";
 import { useRouter } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Image } from "@zorgo/shared/src/components/Image";
+import { Image } from "@zorgo/src/components/Image";
 import { View, StyleSheet, TouchableOpacity, ScrollView } from "react-native";
 import {
   SettingsLayout,
@@ -9,7 +9,7 @@ import {
   AccountSettingsPage,
   LocationSettingsPage,
   ReaderSettingsPage,
-} from "@zorgo/shared";
+} from "@zorgo";
 
 type SettingsPageId =
   | "terminal"

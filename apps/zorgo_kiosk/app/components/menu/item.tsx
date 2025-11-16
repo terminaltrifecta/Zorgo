@@ -1,4 +1,4 @@
-import { MenuItem } from "@zorgo/shared";
+import { MenuItem } from "@zorgo";
 import { router } from "expo-router";
 import React from "react";
 import { Pressable, View, Text } from "react-native";

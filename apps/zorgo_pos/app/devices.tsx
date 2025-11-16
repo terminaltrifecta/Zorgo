@@ -17,7 +17,7 @@ import {
 } from "@expo-google-fonts/poppins";
 import { useState, useEffect } from "react";
 import SidePanel from "./components/SidePanel";
-import { PrinterSummary } from "@zorgo/shared";
+import { PrinterSummary } from "@zorgo";
 
 const ZORGO_PURPLE = "rgb(153,67,233)";
 

@@ -2,8 +2,8 @@ import { router } from "expo-router";
 import React from "react";
 import { Pressable, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Image } from "@zorgo/shared/src/components/Image";
-import { CartStore } from "@zorgo/shared";
+import { Image } from "@zorgo/src/components/Image";
+import { CartStore } from "@zorgo";
 
 export default function OrderType() {
   return (

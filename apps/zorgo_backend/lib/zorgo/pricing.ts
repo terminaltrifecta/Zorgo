@@ -8,7 +8,7 @@ import type {
   OrderedItemData,
   PromoValidationResult,
   PromotionData,
-} from "@zorgo/shared";
+} from "@zorgo";
 
 export async function validatePromoCode(
   supabase: SupabaseClient,

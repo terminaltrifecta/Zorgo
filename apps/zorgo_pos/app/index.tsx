@@ -15,11 +15,11 @@ import { Platform } from "react-native";
 
 import TwoOptionDropdown from "./components/TwoOptionDropdown";
 import CalendarModal from "./components/CalendarModal";
-import { useGetOrders, useSessionStore } from "@zorgo/shared";
+import { useGetOrders, useSessionStore } from "@zorgo";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { format, isSameDay, startOfDay } from "date-fns";
-import useOrderStore from "@zorgo/shared/store/OrderStore";
-import { Order } from "@zorgo/shared/interfaces";
+import useOrderStore from "@zorgo/store/OrderStore";
+import { Order } from "@zorgo/interfaces";
 
 if (Platform.OS !== "web") {
   ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.LANDSCAPE);

@@ -3,7 +3,7 @@
  * These functions contain business logic specific to Zorgo's customer management
  */
 
-import type { CustomerData } from "@zorgo/shared";
+import type { CustomerData } from "@zorgo";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 export async function getCustomer(

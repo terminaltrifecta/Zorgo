@@ -1,6 +1,6 @@
 import { useRouter, useLocalSearchParams } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Image } from "@zorgo/shared/src/components/Image";
+import { Image } from "@zorgo/src/components/Image";
 import { Text, View, StyleSheet, ScrollView, Pressable } from "react-native";
 import { useState, useEffect, useMemo } from "react";
 import twMerge, { twJoin } from "tailwind-merge";
@@ -11,12 +11,12 @@ import {
   OrderComponent,
   CartStore,
   RuleSelection,
-} from "@zorgo/shared";
+} from "@zorgo";
 import option from "./components/itemCustomization/option";
-import useCartStore from "@zorgo/shared/store/CartStore";
+import useCartStore from "@zorgo/store/CartStore";
 import selectedOption from "./components/itemCustomization/selectedOption";
 import defaultOption from "./components/itemCustomization/defaultOption";
-import calculateItemPrice from "@zorgo/shared/utils/priceUtils";
+import calculateItemPrice from "@zorgo/utils/priceUtils";
 
 export default function ItemCustomization() {
   const router = useRouter();

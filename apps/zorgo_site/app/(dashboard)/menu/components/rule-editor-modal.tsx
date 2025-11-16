@@ -10,7 +10,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Loader2, AlertTriangle } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { supabase } from "@/lib/supabase";
-import type { Rule, BaseMenuItem } from "@zorgo/shared";
+import type { Rule, BaseMenuItem } from "@zorgo";
 
 interface RuleEditorModalProps {
   open: boolean; // Controls modal visibility

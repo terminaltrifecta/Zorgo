@@ -2,7 +2,7 @@ import { StyleSheet, View, ScrollView } from "react-native";
 import React from "react";
 import Navbar from "./components/Navbar";
 import { Ionicons } from "@expo/vector-icons";
-import { SettingsLayout, SettingsList, AccountSettingsPage, LocationSettingsPage, DevicesSettingsPage, ReceiptsSettingsPage } from "@zorgo/shared";
+import { SettingsLayout, SettingsList, AccountSettingsPage, LocationSettingsPage, DevicesSettingsPage, ReceiptsSettingsPage } from "@zorgo";
 
 export type SettingsPageId = "account" | "location" | "devices" | "receipts";
 

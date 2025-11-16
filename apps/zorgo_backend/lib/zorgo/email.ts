@@ -4,7 +4,7 @@ import { calculateCartPrice } from "./pricing";
 import { formatInTimeZone } from "date-fns-tz";
 import VercelInviteUserEmail from "../../email-templates/OrderConfirmationEmail";
 import type { Order } from "./types";
-import type { OrderedItemData } from "@zorgo/shared";
+import type { OrderedItemData } from "@zorgo";
 import { getOrderDetailsStaging } from "./order";
 
 // Initialize Resend only if API key exists

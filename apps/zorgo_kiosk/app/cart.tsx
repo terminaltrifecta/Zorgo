@@ -1,6 +1,6 @@
 import { Link, useRouter } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Image } from "@zorgo/shared/src/components/Image";
+import { Image } from "@zorgo/src/components/Image";
 import {
   Text,
   View,
@@ -10,8 +10,8 @@ import {
   Pressable,
 } from "react-native";
 import React, { useMemo } from "react";
-import { CartStore, OrderItem } from "@zorgo/shared";
-import calculateItemPrice from "@zorgo/shared/utils/priceUtils";
+import { CartStore, OrderItem } from "@zorgo";
+import calculateItemPrice from "@zorgo/utils/priceUtils";
 
 export default function Cart() {
   const router = useRouter();
