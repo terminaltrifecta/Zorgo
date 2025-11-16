@@ -23,17 +23,11 @@ import { formatInTimeZone } from "date-fns-tz";
 import { isAfter, isBefore, isEqual } from "date-fns";
 import { setLocations } from "@/slices/locationSlice";
 
-// to whoever reads this i am sorry. we need to move to zustand
-// and our modern stores/interfaces
-
 export async function initializeMenu(dispatch: Dispatch) {
-	let rules: Rule[] = [];
-	//temp local rule variable
-
-	// fetch categories
 	try {
 		const { data, error } = await supabase.from("categories").select("*");
 		if (error) {
+			console.log(error);
 			throw new Error("Failed to fetch menu categories");
 		} else {
 			dispatch(setCategories(data));
@@ -42,61 +36,112 @@ export async function initializeMenu(dispatch: Dispatch) {
 		console.error(err);
 		throw new Error("Failed to fetch menu categories");
 	}
-	// fetch rules from supabase
-	// for now rules are broken
+
+	// Fetches menu items with rules
 	try {
-		const { data: rulesData, error: rulesError } = await supabase.from(
-			"item_rules"
-		).select(`
-			rule_id,
-			category_id,
-			item_id,
-			group_name,
-			min_selection,
-			max_selection,
-			included_quantity,
-			rule_components (
-			  component_id,
-			  upcharge_price,
-			  components (
-				name
-			  )
-			),
-		  
-			rule_items (
-			  item_id,
-			  upcharge_price,
-			  items (
-				name
-			  )
-			),
-			categories (
-			  category_id,
-			  franchise_id
-			))`
-		);
+		const { data, error } = await supabase
+			.from("base_items")
+			.select(
+				"base_item_id, name, category_id, items!inner(item_id, price, status_id)"
+			)
+			.eq("franchise_id", 1);
 
-		//
-		// to do: limit by franchise_id
-
-		if (rulesError) {
-			console.error("Failed to fetch rules:", rulesError);
+		if (error || !data) {
+			console.log(error);
+			throw new Error("Failed to fetch menu items", error);
 		} else {
+			const menuItems = data.flatMap((baseItem) =>
+				baseItem.items.map((item) => ({
+					category_id: baseItem.category_id,
+					base_item_id: baseItem.base_item_id,
+					item_id: item.item_id,
+					name: baseItem.name,
+					price: item.price,
+					status_id: item.status_id,
+					rules: [], // Will be populated below
+				}))
+			);
+			dispatch(setMenuItems(menuItems));
+		}
+	} catch (err) {
+		console.error(err);
+		throw new Error("Failed to fetch menu items");
+	}
 
-			rules = rulesData.map((rule: any) => ({
-				rule_id: rule.rule_id,
-				group_name: rule.group_name,
-				min_selection: rule.min_selection,
-				max_selection: rule.max_selection,
-				included_quantity: rule.included_quantity,
-				item_id: rule.item_id,
-				category_id: rule.category_id,
-				components: rule.rule_components?.map((rc: any) => ({
-					component_id: rc.component_id,
-					component_name: rc.components?.name || "",
-					upcharge_price: rc.upcharge_price || 0,
-				})) || [],
-			}));
+	// Fetches rules for all items
+	try {
+		// Fetch all items first to have names available
+		const { data: allItemsData, error: itemsError } = await supabase
+			.from("items")
+			.select("item_id, name");
+
+		// Fetch base rules
+		const { data: rulesData, error: rulesError } = await supabase
+			.from("item_rules")
+			.select(`
+				rule_id,
+				category_id,
+				item_id,
+				group_name,
+				min_selection,
+				max_selection,
+				included_quantity,
+				rule_components (
+					component_id,
+					upcharge_price,
+					components (
+						name
+					)
+				)
+			`);
+
+		// Fetch rule_items separately (no nested join)
+		const { data: ruleItemsData, error: ruleItemsError } = await supabase
+			.from("rule_items")
+			.select("rule_id, item_id, upcharge_price");
+
+		if (itemsError) {
+			console.error("Failed to fetch items:", itemsError);
+		} else if (rulesError) {
+			console.error("Failed to fetch rules:", rulesError);
+		} else if (ruleItemsError) {
+			console.error("Failed to fetch rule items:", ruleItemsError);
+		} else {
+			// Create a map of item_id to item name
+			const itemMap = new Map(
+				allItemsData?.map((item: any) => [item.item_id, item.name]) || []
+			);
+
+			// Transform rules data by combining with rule_items
+			const rules: Rule[] =
+				rulesData?.map((rule: any) => {
+					// Find all rule_items for this rule
+					const itemsForRule = ruleItemsData?.filter(
+						(ri: any) => ri.rule_id === rule.rule_id
+					) || [];
+
+					return {
+						rule_id: rule.rule_id,
+						group_name: rule.group_name,
+						min_selection: rule.min_selection,
+						max_selection: rule.max_selection,
+						included_quantity: rule.included_quantity,
+						item_id: rule.item_id,
+						category_id: rule.category_id,
+						components:
+							rule.rule_components?.map((rc: any) => ({
+								component_id: rc.component_id,
+								component_name: rc.components?.name || "",
+								upcharge_price: rc.upcharge_price || 0,
+							})) || [],
+						items:
+							itemsForRule.map((ri: any) => ({
+								item_id: ri.item_id,
+								name: itemMap.get(ri.item_id) || `Item ${ri.item_id}`,
+								upcharge_price: ri.upcharge_price || 0,
+							})),
+					};
+				}) || [];
 
 			dispatch(setRules(rules));
 
@@ -109,73 +154,57 @@ export async function initializeMenu(dispatch: Dispatch) {
 				.eq("franchise_id", process.env.NEXT_PUBLIC_FRANCHISE_ID!);
 
 			if (menuItemsData) {
+				const updatedMenuItems = menuItemsData.flatMap((baseItem) =>
+					baseItem.items.map((item) => {
+						// Find rules that apply to this item based on category_id
+						// Rules can be associated with either a specific item_id or a category_id
+						const itemRules = rules.filter(
+							(rule) =>
+								(rule.item_id && rule.item_id === item.item_id) ||
+								(rule.category_id && rule.category_id === baseItem.category_id)
+						);
+
+						return {
+							category_id: baseItem.category_id,
+							base_item_id: baseItem.base_item_id,
+							item_id: item.item_id,
+							name: baseItem.name,
+							price: item.price,
+							status_id: item.status_id,
+							rules: itemRules,
+						};
+					})
+				);
+				dispatch(setMenuItems(updatedMenuItems));
 			}
 		}
 	} catch (err) {
 		console.error("Failed to fetch rules:", err);
 	}
 
-
-	// fetch items with components; flatten rules
+	// Fetches components
 	try {
-		const { data, error } = await supabase
-			.from("base_items")
-			.select(`
-				base_item_id,
-				name,
-				category_id, 
+		const { data: componentsData, error: componentsError } = await supabase
+			.from("components")
+			.select("*")
+			.eq("franchise_id", process.env.NEXT_PUBLIC_FRANCHISE_ID!);
 
-				items!inner(
-				item_id, 
-				price, 
-				status_id,
-
-				item_components (
-				item_id,
-				component_id,
-				components (
-				id,
-				name
-				)
-
-				)
-				)
-				`
-
-			)
-			.eq("franchise_id", 1);
-
-		if (error || !data) {
-			throw new Error("Failed to fetch menu items", error);
+		if (componentsError) {
+			console.error("Failed to fetch components:", componentsError);
 		} else {
+			const components: Component[] =
+				componentsData?.map((comp: any) => ({
+					component_id: comp.id,
+					name: comp.name,
+					price_per_serving: comp.price_per_serving || 0,
+					serving_weight: comp.serving_weight,
+					component_type_id: comp.component_type_id,
+				})) || [];
 
-			const menuItems: MenuItemData[] = data.flatMap((baseItem: any) =>
-				baseItem.items.map((item: any) => ({
-					category_id: baseItem.category_id,
-					base_item_id: baseItem.base_item_id,
-					item_id: item.item_id,
-					name: baseItem.name,
-					price: item.price,
-					status_id: item.status_id,
-					rules: rules.filter(
-						(rule) =>
-							(rule.item_id && rule.item_id === item.item_id) ||
-							(rule.category_id && rule.category_id === baseItem.category_id)
-					),
-					components: item.item_components.map((component: any) => ({
-						component_id: component.component_id,
-						name: component.components?.name || "",
-					})),
-				})) as MenuItemData[]
-			);
-
-			dispatch(setMenuItems(menuItems as MenuItemData[]));
-
-
+			dispatch(setComponents(components));
 		}
 	} catch (err) {
-		console.error(err);
-		throw new Error("Failed to fetch menu items");
+		console.error("Failed to fetch components:", err);
 	}
 
 	// Fetches locations
@@ -183,7 +212,7 @@ export async function initializeMenu(dispatch: Dispatch) {
 		const { data, error } = await supabase
 			.from("locations")
 			.select("*")
-			.eq("franchise_id", 1);
+			.eq("franchise_id", process.env.NEXT_PUBLIC_FRANCHISE_ID!);
 		if (error || !data) {
 			throw new Error("Failed to fetch locations");
 		} else {
@@ -198,33 +227,34 @@ export async function initializeMenu(dispatch: Dispatch) {
 
 	/*
    try {
-	const { data, error } = await supabase
-	  .from("metrics_popularity")
-	  .select(
-		`
-			item_id,
-			total_quantity,
-			items (
-			*
-			)
-		  `
-	  )
-	  .eq("menu_items.franchise_id", process.env.NEXT_PUBLIC_FRANCHISE_ID!)
-	  .order("total_quantity", { ascending: false }) // Order by total_quantity DESC
-	  .limit(3); // Limit to 3 rows
+    const { data, error } = await supabase
+      .from("metrics_popularity")
+      .select(
+        `
+            item_id,
+            total_quantity,
+            items (
+            *
+            )
+          `
+      )
+      .eq("menu_items.franchise_id", process.env.NEXT_PUBLIC_FRANCHISE_ID!)
+      .order("total_quantity", { ascending: false }) // Order by total_quantity DESC
+      .limit(3); // Limit to 3 rows
 
-	if (error) {
-	  throw new Error("Failed to fetch popular items");
-	} else {
-	  const popularItems = data.map((item: any) => ({
-		...item.items,
-	  }));
+    if (error) {
+      throw new Error("Failed to fetch popular items");
+    } else {
+      console.log("Dispatched popular items!");
+      const popularItems = data.map((item: any) => ({
+        ...item.items,
+      }));
 
-	  dispatch(setPopularItems(popularItems));
-	}
+      dispatch(setPopularItems(popularItems));
+    }
   } catch (err) {
-	console.error(err);
-	throw new Error("Failed to fetch popular items");
+    console.error(err);
+    throw new Error("Failed to fetch popular items");
   }
   */
 }
@@ -259,36 +289,80 @@ export async function initializeHours(
 	}
 }
 
+export async function calculateCartPrice(
+	cart: OrderedItemData[],
+	promoCode?: string
+): Promise<number> {
+	let amount = 0; // Base amount in cents
+	try {
+		// 1. Fetch item prices
+		const itemIds = cart.map((item) => item.item_id);
+		const { data: itemsData, error: itemsError } = await supabase
+			.from("items")
+			.select("item_id, price")
+			.in("item_id", itemIds);
 
-export function calculateItemPrice(item: any): number {
-	// Calculate base item price
-	const basePrice = item.price || 0; // if there are no items i guess
-
-	// Add selection upcharges
-	const selectionsTotal =
-		item.selections?.reduce((ruleSum: any, ruleSelection: any) => {
-			return (
-				ruleSum +
-				ruleSelection.selections.reduce((selSum: any, selection: any) => {
-					return selSum + selection.upcharge;
-				}, 0)
+		if (itemsError) {
+			throw new Error(
+				`Supabase error fetching item prices: ${itemsError.message}`
 			);
-		}, 0) || 0;
+		}
+		if (!itemsData || itemsData.length === 0) {
+			throw new Error("No items found for the given item IDs");
+		}
 
-	const itemTotal = (basePrice + selectionsTotal) * item.quantity;
+		// Create a lookup for item prices (assumed to be in dollars)
+		const itemPriceMap = new Map(
+			itemsData.map((item: any) => [item.item_id, item.price])
+		);
 
-	return itemTotal;
+		// 2. Calculate the base amount (subtotal) in cents
+		for (const item of cart) {
+			const basePrice = itemPriceMap.get(item.item_id);
+			if (basePrice === undefined) {
+				throw new Error(`Price not found for item ID: ${item.item_id}`);
+			}
+			// Base price from DB is in cents, multiply by quantity
+			amount += item.quantity * basePrice;
+
+			// Add the component upcharges (upcharge_price is in cents)
+			for (const component of item.components) {
+				const componentPrice = component.upcharge_price || 0;
+				amount += item.quantity * componentPrice;
+			}
+		}
+
+		// 3. Apply promotion if promoCode is provided
+		let discount = 0;
+		if (promoCode) {
+			// Fetch the promotion record from the promotions table
+			const { valid, promotion, message } = await validatePromoCode(
+				promoCode,
+				1
+			);
+
+			if (!valid) {
+				console.error("Error fetching promotion:", message);
+			} else if (promotion) {
+				// Validate the promotion's eligibility (date check, etc.)
+				if (promotion.promotion_type_id === 1) {
+					//percentage
+					discount = amount * (promotion.discount_value / 100);
+				} else if (promotion.promotion_type_id === 2) {
+					//fixed
+					discount = promotion.discount_value;
+				}
+			}
+		}
+
+		// 4. Compute the final amount (ensure it never drops below zero)
+		const finalAmount = Math.max(amount - discount, 0);
+		return finalAmount;
+	} catch (err: any) {
+		console.error("Error calculating cart price:", err.message);
+		throw new Error(`Error in calculateCartPrice: ${err.message}`);
+	}
 }
-
-export function calculateOrderTotal(order: OrderedItemData[]): number {
-	const subtotal = order.reduce(
-		(total: number, item: OrderedItemData) => {
-			return total + calculateItemPrice(item);
-		}, 0);
-
-	return Math.floor(subtotal);
-}
-
 
 export function isClosed(
 	time: Date,
