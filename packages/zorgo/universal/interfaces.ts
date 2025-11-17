@@ -32,36 +32,20 @@ export interface Category {
     name: string;
 }
 
-export interface BaseItem {
-    base_item_id: number;
-    category_id: number;
-    name: string;
-    status_id?: number;
-}
-
-// Individual item variant within a base item
 export interface ItemVariant {
     item_id: number;
     name: string;
     price: number; // Price in cents
+    components: Component[];
+    rules: Rule[];  
 }
 
-// Base menu item that can have multiple variants
-export interface BaseMenuItem {
+export interface BaseItem {
     base_item_id: number;
     category_id: number;
     franchise_id: number;
     name: string;
     items: ItemVariant[]; // Array of variants for this base item
-}
-
-// Legacy MenuItem interface - keeping for compatibility
-export interface MenuItem extends BaseItem {
-    item_id: number;
-    item_name?: string;
-    price: number;
-    components: Component[];
-    rules: Rule[];
 }
 
 // Component System

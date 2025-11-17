@@ -10,8 +10,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { useAuth } from "@/hooks/use-auth";
-import { supabase } from "@/lib/supabase";
-import type { BaseMenuItem, Category } from "@zorgo";
+import { BaseItem, Category, supabase, MenuStore } from "@zorgo";
 import { ItemModal } from "./components/item-modal";
 import { ItemDetailModal } from "./components/item-detail-modal";
 
@@ -19,7 +18,7 @@ export default function MenuPage() {
   const { user, isAuthenticated, isLoading: authLoading } = useAuth(true);
   const franchiseId = 1; // TODO: Fetch from user metadata
 
-  const [items, setItems] = useState<BaseMenuItem[]>([]);
+  const [items, setItems] = useState<BaseItem[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [selectedCategory, setSelectedCategory] = useState<number | "all">("all");
   const [searchQuery, setSearchQuery] = useState("");
@@ -27,8 +26,8 @@ export default function MenuPage() {
 
   // Modals
   const [itemModalOpen, setItemModalOpen] = useState(false);
-  const [editingItem, setEditingItem] = useState<BaseMenuItem | null>(null);
-  const [detailItem, setDetailItem] = useState<BaseMenuItem | null>(null);
+  const [editingItem, setEditingItem] = useState<BaseItem | null>(null);
+  const [detailItem, setDetailItem] = useState<BaseItem | null>(null);
   const [detailModalOpen, setDetailModalOpen] = useState(false);
   const [categoryDialogOpen, setCategoryDialogOpen] = useState(false);
   const [editingCategory, setEditingCategory] = useState<Category | null>(null);
@@ -98,7 +97,7 @@ export default function MenuPage() {
     await loadCategories();
   }
 
-  function openItemDetail(item: BaseMenuItem) {
+  function openItemDetail(item: BaseItem) {
     setDetailItem(item);
     setDetailModalOpen(true);
   }

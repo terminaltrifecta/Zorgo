@@ -7,13 +7,13 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { Plus, Pencil, Trash2, DollarSign, AlertCircle } from "lucide-react";
 import { supabase } from "@/lib/supabase";
-import type { BaseMenuItem, Rule, Category } from "@zorgo";
+import type { BaseItem, Rule, Category } from "@zorgo";
 import { RuleEditorModal } from "./rule-editor-modal";
 import { ItemModal } from "./item-modal";
 
 interface ItemDetailModalProps {
   open: boolean; // Controls modal visibility
-  item: BaseMenuItem | null; // Item to display details for
+  item: BaseItem | null; // Item to display details for
   categories: Category[]; // All categories for dropdown in edit
   franchiseId: number; // Franchise ID for data operations
   onOpenChange: (open: boolean) => void; // Callback to close modal
