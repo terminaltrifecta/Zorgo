@@ -1,71 +1,175 @@
 import { create } from "zustand";
-import { Category, Component, MenuItem, Rule } from "../interfaces";
+import { Category, Component, ItemVariant, MenuItem, Rule } from "../interfaces";
 import { supabase } from "../utils/supabase";
 
-interface MenuState {
-	menu: MenuItem[];
-	setMenuData: (menu: MenuItem[]) => void;
+export interface MenuState {
 
-  location_id: number;
-  franchise_id: number;
+	// metadata
+	// lets seperate location/franchise id from the menu store eventually
+	location_id: number;
+	franchise_id: number;
+	lastUpdatedAt: Date;
+	remoteMenuLastUpdated: () => Promise<Date>;
+
+	// functions
+	start: () => Promise<void>;
+
+	// keep in mind all of the "add" functions are only adding to the local state
+	items: MenuItem[];
+	setItems: (menu: MenuItem[]) => void;
+	addItem: (item: MenuItem) => void;
+	updateItem: (item: MenuItem) => void;
+	deleteItem: (itemId: number) => void;
+
+	// we shouldnt keep a list of variants since they're children to menuitems
+	addVariant: (variant: ItemVariant, baseId: number) => void;
+	updateVariant: (variant: ItemVariant, baseId: number) => void;
+	deleteVariant: (variantId: number, baseId: number) => void;
 
 	categories: Category[];
-	setCategoryData: (categoryData: Category[]) => void;
+	setCategories: (categoryData: Category[]) => void;
+	addCategory: (category: Category) => void;
+	updateCategory: (category: Category) => void;
+	deleteCategory: (categoryId: number) => void;
 
-  start: () => Promise<void>;
-  remoteMenuLastUpdated: () => Promise<Date>;
-  isLocalMenuFresh: () => Promise<boolean>;
-  refreshLocalMenu: () => Promise<void>;
-  menuChangeListener: () => void;
+	rules: Rule[];
+	setRules: (rules: Rule[]) => void;
+	addRule: (rule: Rule) => void;
+	updateRule: (rule: Rule) => void;
+	deleteRule: (ruleId: number) => void;
 
-  lastUpdatedAt: Date;
-  setLastUpdatedAt: (lastUpdatedAt: Date) => void;
+	components: Component[];
+	setComponents: (components: Component[]) => void;
+	addComponent: (component: Component) => void;
+	updateComponent: (component: Component) => void;
+	deleteComponent: (componentId: number) => void;
+
+	// helpers
+	isLocalMenuFresh: () => Promise<boolean>;
+	refreshLocalMenu: () => Promise<void>;
+	menuChangeListener: () => void;
+
+	setLastUpdatedAt: (lastUpdatedAt: Date) => void;
 }
 
 const MenuStore = create<MenuState>()((set, get) => ({
-	menu: [],
-	location_id: 2,
+	location_id: 2, // hardcoded right now
 	franchise_id: 1,
-	setMenuData: (menu: MenuItem[]) => {
-		set({ menu });
+	lastUpdatedAt: new Date(0),
+	remoteMenuLastUpdated: async () => {
+		const { data, error } = await supabase
+			.from("items")
+			.select("updated_at")
+			.order("updated_at", { ascending: false })
+			.limit(1)
+			.single();
+		if (error) {
+			console.log(error, "error getting menu last updated");
+			throw new Error("error getting menu last updated");
+		}
+		if (!data || !data.updated_at) {
+			return new Date(0);
+		}
+		return new Date(data.updated_at as unknown as string);
+	},
+
+	start: async () => {
+		console.log("starting menu manager");
+		get().remoteMenuLastUpdated();
+		if (!(await get().isLocalMenuFresh())) {
+			console.log("menu is fresh, no need to refresh");
+		} else {
+			get().refreshLocalMenu();
+		}
+
+		get().menuChangeListener();
+	},
+
+	items: [],
+
+	setItems: (menu: MenuItem[]) => {
+		set({ items: menu });
+	},
+
+	addItem: (item: MenuItem) => {
+		set({ items: [...get().items, item] });
+	},
+
+	updateItem: (item: MenuItem) => {
+		set({ items: get().items.map((i) => i.base_item_id === item.base_item_id ? item : i) });
+	},
+
+	deleteItem: (itemId: number) => {
+		set({ items: get().items.filter((i) => i.base_item_id !== itemId) });
+	},
+
+	// adds variant as child to stored base item
+	addVariant: (variant: ItemVariant, baseId: number) => {
+		set({ items: get().items.map((i) => i.base_item_id === baseId ? { ...i, variants: [...i.variants, variant] } : i) });
+	},
+
+	updateVariant: (variant: ItemVariant, baseId: number) => {
+		set({ items: get().items.map((i) => i.base_item_id === baseId ? { ...i, variants: i.variants.map((v) => v.item_id === variant.item_id ? variant : v) } : i) });
+	},
+
+	// delete variant from based item where it lives
+	deleteVariant: (variantId: number, baseId: number) => {
+		set({ items: get().items.map((i) => i.base_item_id === baseId ? { ...i, variants: i.variants.filter((v) => v.item_id !== variantId) } : i) });
 	},
 
 	categories: [],
-	setCategoryData: (categoryData: Category[]) =>
+
+	setCategories: (categoryData: Category[]) =>
 		set({ categories: categoryData }),
 
-	lastUpdatedAt: new Date(0),
+	addCategory: (category: Category) => {
+		set({ categories: [...get().categories, category] });
+	},
 
-  setLastUpdatedAt: (lastUpdatedAt: Date) => set({ lastUpdatedAt }),
+	updateCategory: (category: Category) => {
+		set({ categories: get().categories.map((c) => c.category_id === category.category_id ? category : c) });
+	},
 
-  start: async () => {
-    console.log("starting menu manager");
-    get().remoteMenuLastUpdated();
-    if (!(await get().isLocalMenuFresh())) {
-      console.log("menu is fresh, no need to refresh");
-    } else {
-      get().refreshLocalMenu();
-    }
+	deleteCategory: (categoryId: number) => {
+		set({ categories: get().categories.filter((c) => c.category_id !== categoryId) });
+	},
 
-    get().menuChangeListener();
-  },
+	rules: [],
 
-  remoteMenuLastUpdated: async () => {
-    const { data, error } = await supabase
-      .from("items")
-      .select("updated_at")
-      .order("updated_at", { ascending: false })
-      .limit(1)
-      .single();
-    if (error) {
-      console.log(error, "error getting menu last updated");
-      throw new Error("error getting menu last updated");
-    }
-    if (!data || !data.updated_at) {
-      return new Date(0);
-    }
-    return new Date(data.updated_at as unknown as string);
-  },
+	setRules: (rules: Rule[]) => {
+		set({ rules });
+	},
+
+
+	addRule: (rule: Rule) => {
+		set({ rules: [...get().rules, rule] });
+	},
+
+	updateRule: (rule: Rule) => {
+		set({ rules: get().rules.map((r) => r.rule_id === rule.rule_id ? rule : r) });
+	},
+
+	deleteRule: (ruleId: number) => {
+		set({ rules: get().rules.filter((r) => r.rule_id !== ruleId) });
+	},
+
+	components: [],
+
+	setComponents: (components: Component[]) => {
+		set({ components });
+	},
+
+	addComponent: (component: Component) => {
+		set({ components: [...get().components, component] });
+	},
+
+	updateComponent: (component: Component) => {
+		set({ components: get().components.map((c) => c.component_id === component.component_id ? component : c) });
+	},
+
+	deleteComponent: (componentId: number) => {
+		set({ components: get().components.filter((c) => c.component_id !== componentId) });
+	},
 
   isLocalMenuFresh: async () => {
     const remoteMenuLastTouched = await get().remoteMenuLastUpdated();
@@ -224,7 +328,7 @@ const MenuStore = create<MenuState>()((set, get) => ({
 
 		// set the menu data
 		set({
-			menu: menu as MenuItem[],
+			items: menu as MenuItem[],
 			categories: categoryData as Category[],
 		});
 
@@ -247,19 +351,7 @@ const MenuStore = create<MenuState>()((set, get) => ({
     channel.subscribe();
   },
 
-  newMenuChangeListener: async () => {
-    const newOrdersChannel = supabase.channel("orders-changes", {
-      config: {
-        broadcast: {
-          ack: true,
-        },
-      },
-    });
-
-    newOrdersChannel
-      .on("broadcast", { event: "*" }, (payload) => console.log(payload))
-      .subscribe();
-  },
+	setLastUpdatedAt: (lastUpdatedAt: Date) => set({ lastUpdatedAt }),
 }));
 
 export default MenuStore;
