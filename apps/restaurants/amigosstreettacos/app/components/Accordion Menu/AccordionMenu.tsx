@@ -20,6 +20,8 @@ import {
   CartStore,
   calculateItemPrice,
   RuleItem,
+  Component,
+  RuleSelection,
 } from "@zorgo";
 
 interface Popup {
@@ -94,7 +96,11 @@ export default function AccordionMenuOrder() {
     }, 3000);
   }
 
-  const handleRuleSelection = (ruleId: number, component: any) => {
+  const handleRuleSelection = (
+    ruleId: number,
+    component?: RuleComponent,
+    item?: RuleItem
+  ) => {
     if (!workingItem || !menuItem) return;
 
     const rule = menuItem.rules.find(
@@ -107,18 +113,34 @@ export default function AccordionMenuOrder() {
       (selection) => selection.rule_id === ruleId
     );
 
-    const selectionEntry: Selection = {
-      id: component.component_id,
-      quantity: 1,
-      type: "component",
-      upcharge: component.upcharge_price,
-      name: component.name,
-    };
+    let selectionEntry: Selection;
+
+    if (component) {
+      selectionEntry = {
+        id: component.component_id,
+        quantity: 1,
+        type: "component",
+        upcharge: component.upcharge_price || 0,
+        name: component.name,
+      };
+    } else if (item) {
+      selectionEntry = {
+        id: item.item_id,
+        quantity: 1,
+        type: "item",
+        upcharge: item.upcharge_price,
+        name: item.name,
+      };
+    } else {
+      return;
+    }
 
     const isAlreadySelected = existingRuleSelection?.selections.some(
       (selection) =>
-        selection.id === component.component_id &&
-        selection.type === "component"
+        component
+          ? selection.id === component.component_id &&
+            selection.type === "component"
+          : selection.id === item?.item_id && selection.type === "item"
     );
 
     if (isAlreadySelected) {
@@ -127,12 +149,13 @@ export default function AccordionMenuOrder() {
           ruleSelection.rule_id === ruleId
             ? {
                 ...ruleSelection,
-                selections: ruleSelection.selections.filter(
-                  (entry) =>
-                    !(
-                      entry.id === component.component_id &&
-                      entry.type === "component"
-                    )
+                selections: ruleSelection.selections.filter((entry) =>
+                  component
+                    ? !(
+                        entry.id === component.component_id &&
+                        entry.type === "component"
+                      )
+                    : !(entry.id === item?.item_id && entry.type === "item")
                 ),
               }
             : ruleSelection
@@ -167,7 +190,7 @@ export default function AccordionMenuOrder() {
 
         setWorkingItem({
           ...workingItem,
-          selections: replacementSelections,
+          selections: replacementSelections as RuleSelection[],
         });
       }
       return;
@@ -189,7 +212,7 @@ export default function AccordionMenuOrder() {
 
     setWorkingItem({
       ...workingItem,
-      selections: appendedSelections,
+      selections: appendedSelections as RuleSelection[],
     });
   };
 
@@ -395,7 +418,11 @@ export default function AccordionMenuOrder() {
                               key={component.component_id}
                               className="flex space-x-2 cursor-pointer"
                               onClick={() => {
-                                handleRuleSelection(rule.rule_id, component);
+                                handleRuleSelection(
+                                  rule.rule_id,
+                                  component,
+                                  undefined
+                                );
                               }}
                             >
                               <input
@@ -428,7 +455,11 @@ export default function AccordionMenuOrder() {
                               key={item.item_id}
                               className="flex space-x-2 cursor-pointer"
                               onClick={() => {
-                                handleRuleSelection(rule.rule_id, item);
+                                handleRuleSelection(
+                                  rule.rule_id,
+                                  undefined,
+                                  item
+                                );
                               }}
                             >
                               <input
