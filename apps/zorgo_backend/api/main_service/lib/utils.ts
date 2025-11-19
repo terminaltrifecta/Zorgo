@@ -12,6 +12,7 @@ import { Component, Customer, Order, OrderItem, OrderComponent } from "./types";
 import { resend } from "./clients";
 import { render } from "@react-email/render";
 import OrderConfirmationEmail from "./OrderConfirmationEmail";
+import { ItemVariant, SelectedComponent, SelectedItem } from "@zorgo/universal";
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);
 
@@ -24,7 +25,6 @@ export async function getStripeAccountIdForLocation(
 		console.log(
 			`[STRIPE] Fetching Stripe account for location ID: ${locationId}`
 		);
-
 
 		const { data: locationData, error: locationError } = await supabase
 			.from("locations")
@@ -209,7 +209,9 @@ export async function processOrderToDatabase(
 					order_type_id: order.type_id,
 					order_method: order.method_id,
 					time_placed: new Date().toISOString(),
-					time_requested: order.requested_time ? new Date(order.requested_time * 1000).toISOString() : null,
+					time_requested: order.requested_time
+						? new Date(order.requested_time * 1000).toISOString()
+						: null,
 					order_status: 1, // preparing
 				},
 			])
@@ -232,7 +234,7 @@ export async function processOrderToDatabase(
 	}
 }
 
-async function processOrderItem(
+async function _processOrderItem(
 	supabase: any,
 	orderId: number,
 	orderItem: OrderItem
@@ -266,7 +268,9 @@ async function processOrderItem(
 	}
 
 	// default ids
-	const defaultComponentIds = (defaultComponents || []).map((c: any) => c.component_id);
+	const defaultComponentIds = (defaultComponents || []).map(
+		(c: any) => c.component_id
+	);
 
 	// extract ids from rules if for all rule selections that are components
 	// TODO: add item functionality later in case users wanna choose items for bundles idk
@@ -282,27 +286,33 @@ async function processOrderItem(
 	}
 
 	// Combine all component IDs
-	const allComponentIds = [...new Set([...defaultComponentIds, ...ruleSelectionComponentIds])];
+	const allComponentIds = [
+		...new Set([...defaultComponentIds, ...ruleSelectionComponentIds]),
+	];
 
 	// Find removed components: in default but NOT in attached (with quantity 0)
 	const removedComponents = orderItem.components?.filter(
-		c => defaultComponentIds.includes(c.component_id) && c.quantity_servings === 0
+		(c) =>
+			defaultComponentIds.includes(c.component_id) && c.quantity_servings === 0
 	);
 
 	// Find added components: in allComponentIds but NOT in default
-	const addedComponentIds = allComponentIds.filter((id) => !defaultComponentIds.includes(id));
+	const addedComponentIds = allComponentIds.filter(
+		(id) => !defaultComponentIds.includes(id)
+	);
 
 	// Find unchanged components: in both default and attached with quantity > 0
 	const unchangedComponents = orderItem.components?.filter(
-		c => defaultComponentIds.includes(c.component_id) && c.quantity_servings > 0
+		(c) =>
+			defaultComponentIds.includes(c.component_id) && c.quantity_servings > 0
 	);
 
 	console.log("[ORDER] Component analysis:", {
 		default: defaultComponentIds,
 		ruleSelections: ruleSelectionComponentIds,
-		removed: removedComponents?.map(c => c.component_id),
+		removed: removedComponents?.map((c) => c.component_id),
 		added: addedComponentIds,
-		unchanged: unchangedComponents?.map(c => c.component_id)
+		unchanged: unchangedComponents?.map((c) => c.component_id),
 	});
 
 	const componentsToInsert: Array<{
@@ -322,14 +332,18 @@ async function processOrderItem(
 				is_base: true,
 			});
 		});
-		console.log(`[ORDER] Prepared ${removedComponents?.length} removed components`);
+		console.log(
+			`[ORDER] Prepared ${removedComponents?.length} removed components`
+		);
 	}
 
 	// Insert added components (from rules or customizations, not in defaults)
 	if (addedComponentIds.length > 0) {
 		addedComponentIds.forEach((componentId: number) => {
 			// Get the actual quantity_servings from attachedComponents if it exists
-			const attachedComp = orderItem.components?.find(c => c.component_id === componentId);
+			const attachedComp = orderItem.components?.find(
+				(c) => c.component_id === componentId
+			);
 			const quantity = attachedComp?.quantity_servings || 1;
 
 			componentsToInsert.push({
@@ -339,7 +353,9 @@ async function processOrderItem(
 				is_base: false,
 			});
 		});
-		console.log(`[ORDER] Prepared ${addedComponentIds.length} added components`);
+		console.log(
+			`[ORDER] Prepared ${addedComponentIds.length} added components`
+		);
 	}
 
 	// Insert unchanged components (using actual quantity_servings values)
@@ -352,7 +368,9 @@ async function processOrderItem(
 				is_base: true,
 			});
 		});
-		console.log(`[ORDER] Prepared ${unchangedComponents.length} unchanged default components`);
+		console.log(
+			`[ORDER] Prepared ${unchangedComponents.length} unchanged default components`
+		);
 	}
 
 	if (componentsToInsert.length > 0) {
@@ -364,9 +382,106 @@ async function processOrderItem(
 			console.error("[ORDER] Failed to insert components:", insertError);
 			throw insertError;
 		}
-		console.log(`[ORDER] Successfully inserted ${componentsToInsert.length} total components`);
+		console.log(
+			`[ORDER] Successfully inserted ${componentsToInsert.length} total components`
+		);
 	}
 	return orderItemId as number;
+}
+
+async function processOrderItem(
+	supabase: any,
+	orderId: number,
+	orderItem: OrderItem
+): Promise<void> {
+	// insert order item
+	const { data: orderItemData, error: orderItemError } = await supabase
+		.from("order_items")
+		.insert([
+			{
+				order_id: orderId,
+				item_id: orderItem.item_id,
+				quantity: orderItem.quantity,
+				price_at_order: orderItem.price,
+				comments: orderItem.comments || null,
+			},
+		])
+		.select("order_item_id")
+		.single();
+
+	if (orderItemError) throw orderItemError;
+	const orderItemId = orderItemData.order_item_id;
+
+	// insert order item components
+	const components = orderItem.components
+		? orderItem.components.map((component) => ({
+				order_item_id: orderItemId,
+				component_id: component.component_id,
+				quantity_servings: component.quantity_servings,
+				is_base: component.is_base,
+			}))
+		: [];
+
+	const { data: orderItemComponentsData, error: orderItemComponentsError } =
+		await supabase
+			.from("order_item_components")
+			.insert(components)
+			.select("id");
+
+	if (orderItemComponentsError) throw orderItemComponentsError;
+
+	// insert selected components
+	const selectedItems: Array<SelectedItem> = [];
+	const selectedComponents: Array<SelectedComponent> = [];
+
+	orderItem.selections
+		? orderItem.selections.map((rule) =>
+				rule.selections.map((selection) => {
+					if (selection.type === "item") {
+						selectedItems.push({
+							order_item_id: orderItemId,
+							rule_id: rule.rule_id || 0,
+							quantity: selection.quantity,
+							upcharge_price: selection.upcharge,
+							item_id: selection.id
+						});
+					} else if (selection.type === "component") {
+						selectedComponents.push({
+							order_item_id: orderItemId,
+							rule_id: rule.rule_id || 0,
+							quantity: selection.quantity,
+							upcharge_price: selection.upcharge,
+							component_id: selection.id
+						});
+					}
+				})
+			)
+		: [];
+
+	// push selected items and components to the database
+	const { error: selectedItemsError } = await supabase
+		.from("order_item_selected_items")
+		.insert(selectedItems);
+	const { error: selectedComponentsError } = await supabase
+		.from("order_item_selected_components")
+		.insert(selectedComponents);
+
+	if (selectedItemsError) {
+		console.error(
+			"[ORDER] Failed to insert selected items:",
+			selectedItemsError
+		);
+		throw selectedItemsError;
+	}
+	if (selectedComponentsError) {
+		console.error(
+			"[ORDER] Failed to insert selected components:",
+			selectedComponentsError
+		);
+		throw selectedComponentsError;
+	}
+
+	// now we rejoice!
 }
 
 // === EMAIL OPERATIONS ===
@@ -595,7 +710,7 @@ export function calculateApplicationFee(
 	amount: number,
 	methodId: number
 ): number {
-	// Method IDs: 1=kiosk, 2=pos, 3=online, etc.
+	// Method IDs: 1=kiosk, 2=website, 3=pos, etc.
 	switch (methodId) {
 		case 1:
 			return 20;

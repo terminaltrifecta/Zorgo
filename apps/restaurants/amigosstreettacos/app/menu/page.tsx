@@ -11,10 +11,12 @@ export default function MenuPage() {
   const [showLocationPopup, setShowLocationPopup] = useState(false);
 
   useEffect(() => {
-    // Show the location popup on page load
     if (location === null) {
+      console.log("location is null, showing location popup");
       setShowLocationPopup(true);
     }
+    console.log("location is not null, not showing location popup");
+    console.log("location", location);
   }, [location]);
 
   return (

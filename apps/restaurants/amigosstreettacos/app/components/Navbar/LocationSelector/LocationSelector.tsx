@@ -7,7 +7,7 @@ export default function LocationSelector() {
 	const [open, setOpen] = useState(false);
 
 	const locations = LocationStore((state) => state.locations);
-	const selectedLocation = LocationStore((state) => state.selectedLocation);
+	const selectedLocation = LocationStore((state) => state.selectedLocation) || null;
 	const setSelectedLocation = LocationStore(
 		(state) => state.setSelectedLocation
 	);
@@ -26,7 +26,7 @@ export default function LocationSelector() {
 						<div
 							key={index}
 							className={
-								selectedLocation.location_id == location.location_id
+								selectedLocation?.location_id == location.location_id
 									? "selectedLocation"
 									: "option"
 							}

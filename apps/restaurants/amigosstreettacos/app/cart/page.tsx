@@ -7,14 +7,21 @@ import Dropdown from "../components/Dropdown";
 import { isClosed } from "../utils/menuUtils";
 import LastMinuteAddOnsModal from "../components/LastMinuteAddOnsModal";
 import Button from "../components/Button";
-import { CartStore, calculateOrderTotal, OrderItem, LocationStore } from "@zorgo";
-import router from "next/router";
+import {
+	CartStore,
+	calculateOrderTotal,
+	OrderItem,
+	LocationStore,
+} from "@zorgo";
+import { useRouter } from "next/navigation";
 
 export default function Cart() {
-
+	const router = useRouter();
 	const location = LocationStore((state) => state.selectedLocation);
-	const closed = isClosed(new Date(), location, location.force_close);
-	
+	const closed = location
+		? isClosed(new Date(), location, location.force_close)
+		: true;
+
 	const [firstName, setFirstName] = useState("");
 	const [lastName, setLastName] = useState("");
 	const [email, setEmail] = useState("");
@@ -30,7 +37,7 @@ export default function Cart() {
 	const cart = CartStore((state) => state.workingOrder);
 	const itemCount = cart.items.length;
 
-	const subtotal = calculateOrderTotal(cart);
+	const subtotal = calculateOrderTotal(cart) / 100;
 	const tax = subtotal * 0.06;
 	const total = subtotal + tax;
 
@@ -121,7 +128,7 @@ export default function Cart() {
 				{/* Customer Information Form */}
 				<div className="space-y-4">
 					<div className="text-lg font-semibold">Customer Information</div>
-					<div className="flex space-x-4">
+					<div className="grid grid-cols-2 gap-2">
 						<input
 							value={firstName}
 							onChange={(e) => {

@@ -5,6 +5,7 @@ import Navbar from "./components/Navbar/Navbar";
 import Footer from "./components/Footer/Footer";
 import React, { useEffect } from "react";
 import { Analytics } from "@vercel/analytics/next";
+import StoreSetup from "./components/StoreSetup";
 
 const oswald = Oswald({ 
   subsets: ["latin"], 
@@ -26,7 +27,9 @@ export default function RootLayout({
       <head></head>
       <body>
           <Navbar />
+          <StoreSetup/>
           <div className="spacer" />
+
           {children}
           <Analytics />
           <Footer />

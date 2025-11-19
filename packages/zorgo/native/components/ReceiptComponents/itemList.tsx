@@ -2,12 +2,14 @@ import React from "react";
 import { View, Text, StyleSheet } from "react-native";
 import { ReceiptComponentProps } from "../../interfaces";
 import { parseReceiptStyles } from "../../utils/receiptStyles";
+import { useGetMenu } from "../../../universal/store/MenuStore";
 
 export default function ItemList({
   order,
   layout,
   component,
 }: ReceiptComponentProps) {
+  const menu = useGetMenu();
 
   // Merge default properties with layout overrides
   const mergedProps = {
@@ -22,7 +24,6 @@ export default function ItemList({
     itemColor,
     modifierColor,
   } = mergedProps;
-
 
   // Parse styles for different text elements
   const itemStyle = parseReceiptStyles({ ...mergedProps, textColor: itemColor || "black", fontSize: 30 });
@@ -58,45 +59,41 @@ export default function ItemList({
             )}
           </View>
 
-          {/* Modifiers/Components */}
+          {/* Render rules selections */}
+          {item.selections && item.selections.length > 0 && (
+            <View style={styles.modifiersContainer}>
+              {item.selections.map((ruleSelection) => {
+                const menuItem = menu.find((m) => m.item_id === item.item_id);
+                const rule = menuItem?.rules?.find((r) => r.rule_id === ruleSelection.rule_id);
+                return (
+                  <View key={ruleSelection.rule_id}>
+                    <Text style={[modifierStyle, { fontWeight: "600", marginBottom: 2 }]}>
+                      {rule?.group_name || `Rule ${ruleSelection.rule_id}`}
+                    </Text>
+                    {ruleSelection.selections.map((selection) => (
+                      <Text key={selection.id} style={[modifierStyle, { fontWeight: "600" }]}>
+                        - {selection.name} {selection.upcharge > 0 ? `+$${(selection.upcharge / 100).toFixed(2)}` : ""}
+                      </Text>
+                    ))}
+                  </View>
+                );
+              })}
+            </View>
+          )}
+
+          {/* Render components - show "NO" for base components with quantity 0 */}
           {item.components && item.components.length > 0 && (
             <View style={styles.modifiersContainer}>
-              {item.components
-                .filter(comp => !comp.is_base) // Only show selected components, not base components
-                .map((comp, i) => (
-                  <Text key={`${comp.component_id}-${i}`} style={[modifierStyle, { fontWeight: "600" }]}>
-                    - {"Extra " + comp.name}
-
-                    {/** 
- * 
- * {(comp.upcharge && comp.upcharge > 0) ? (
-                      <View style={styles.itemRow}>
-                        <Text style={[modifierStyle, { fontWeight: '600' }]}>
-                          {` (+$${((comp.upcharge ?? 0) / 100).toFixed(2)})`}
-                        </Text>
-                      </View>
-                    ) : (
-                      <View style={styles.itemRow}>
-                        <Text style={[modifierStyle, { fontWeight: '600' }]}>
-                          {` (+$${((comp.upcharge ?? 0) / 100).toFixed(2)})`}
-                        </Text>
-                      </View>
-                    )}
- * 
-                    amigos doesnt like price tags on components. makes ticket too long
- * 
-*/}
-
-                  </Text>
-                ))}
-              {item.components.filter(comp => comp.quantity_servings === 0).map((comp, i) => (
-                <Text key={`${comp.component_id}-${i}`} style={[modifierStyle, { fontWeight: "600" }]}>
-                  - {comp.name}
-                </Text>
-
-              ))}
-
-
+              {item.components.map((component, compIndex) => {
+                if (component.is_base && component.quantity_servings === 0) {
+                  return (
+                    <Text key={compIndex} style={[modifierStyle, { fontWeight: "600" }]}>
+                      - NO {component.name}
+                    </Text>
+                  );
+                }
+                return null;
+              })}
             </View>
           )}
 

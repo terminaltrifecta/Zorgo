@@ -2,11 +2,11 @@ import { create } from "zustand";
 import { User } from "@supabase/supabase-js";
 import { supabase } from "../utils/supabase";
 import { Location } from "../interfaces";
-import { persist, createJSONStorage } from "zustand/middleware";
+import { devtools, persist, createJSONStorage } from "zustand/middleware";
 
 interface LocationState {
 	user: User | null;
-	selectedLocation: Location;
+	selectedLocation: Location | null;
 	locations: Location[];
 	franchiseId?: number;
 	forceClose: boolean | null;
@@ -18,91 +18,79 @@ interface LocationState {
 	setFranchiseId: (franchiseId: number) => void;
 }
 
-export const useLocationStore = create<LocationState>()(
-	persist(
-		(set, get) => ({
-			selectedLocation: {
-				location_id: 0,
-				franchise_id: 0,
-				name: "",
-			},
-			franchiseId: undefined,
-			forceClose: null,
-			locations: [],
-			user: null,
+export const useLocationStore = create<LocationState>()(devtools((set, get) => ({
+	selectedLocation: null,
+	franchiseId: undefined,
+	forceClose: null,
+	locations: [],
+	user: null,
 
-			// requires locationId
-			fetchForceClose: async () => {
-				const { data, error } = await supabase
-					.from("locations")
-					.select("force_close")
-					.eq("location_id", get().selectedLocation.location_id);
+	// requires locationId
+	fetchForceClose: async () => {
+		const { data, error } = await supabase
+			.from("locations")
+			.select("force_close")
+			.eq("location_id", get().selectedLocation?.location_id);
 
-				if (error) throw error;
+		if (error) throw error;
 
-				set({ forceClose: data as unknown as boolean });
-			},
+		set({ forceClose: data as unknown as boolean });
+	},
 
-			// requires locationId
-			setForceClose: async (value: boolean) => {
-				const { data, error } = await supabase
-					.from("locations")
-					.update({ force_close: value })
-					.eq("location_id", get().selectedLocation.location_id);
+	// requires locationId
+	setForceClose: async (value: boolean) => {
+		const { data, error } = await supabase
+			.from("locations")
+			.update({ force_close: value })
+			.eq("location_id", get().selectedLocation?.location_id);
 
-				if (error) throw error;
+		if (error) throw error;
 
-				set({ forceClose: value });
-			},
+		set({ forceClose: value });
+	},
 
-			// requires user
-			getLocations: async () => {
-				const userId = get().user?.id;
-				const franchiseId = get().franchiseId;
-				let result: Location[] = [];
+	// requires user
+	getLocations: async () => {
+		const userId = get().user?.id;
+		const franchiseId = get().franchiseId;
+		let result: Location[] = [];
 
-				if (franchiseId) {
-					// if on a website (no login)
-					const { data, error } = await supabase
-						.from("locations")
-						.select("*")
-						.eq("franchise_id", franchiseId);
+		if (franchiseId) {
+			// if on a website (no login)
+			const { data, error } = await supabase
+				.from("locations")
+				.select("*")
+				.eq("franchise_id", franchiseId);
 
-					if (error) throw error;
-					result = data;
-				} else if (userId) {
-					// they're logged in on an app
-					const { data, error } = await supabase
-						.from("locations")
-						.select("*")
-						.eq("user_id", userId);
+			if (error) throw error;
+			result = data;
+		} else if (userId) {
+			// they're logged in on an app
+			const { data, error } = await supabase
+				.from("locations")
+				.select("*")
+				.eq("user_id", userId);
 
-					if (error) throw error;
-					get().fetchForceClose();
-					result = data;
-				} else {
-					// not on an app and not logged in
-					// do nothing
-				}
-
-				set({ locations: result });
-				return result;
-			},
-
-			setFranchiseId: (franchiseId: number) =>
-				set({ franchiseId: franchiseId }),
-
-			// setter
-			setSelectedLocation: (location: Location) => {
-				set({ selectedLocation: location });
-				get().setFranchiseId(location.franchise_id);
-				console.log("selectedLocation", get().selectedLocation);
-			},
-		}),
-		{
-			name: "location",
+			if (error) throw error;
+			get().fetchForceClose();
+			result = data;
+		} else {
+			// not on an app and not logged in
+			// do nothing
 		}
-	)
-);
+
+		set({ locations: result });
+		return result;
+	},
+
+	setFranchiseId: (franchiseId: number) => set({ franchiseId: franchiseId }),
+
+	// setter
+	setSelectedLocation: (location: Location) => {
+		set({ selectedLocation: location });
+		get().setFranchiseId(location.franchise_id);
+		console.log("selectedLocation", get().selectedLocation);
+	},
+})));
 
 export default useLocationStore;

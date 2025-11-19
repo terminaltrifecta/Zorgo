@@ -121,6 +121,7 @@ export interface OrderComponent extends Component {
 }
 
 export interface RuleSelection {
+    group_name: string;
     rule_id: number;
     selections: Selection[];
 }
@@ -130,8 +131,27 @@ export interface Selection {
     id: number; // item_id or component_id based on type
     quantity: number; // Handles multiple of same selection
     upcharge: number; // Track individual upcharges
+    serving_price?: number;
     name: string;
 }
+
+export interface SelectedItem {
+    order_item_id: number;
+    rule_id: number;
+    quantity: number;
+    upcharge_price: number;
+    serving_price?: number;
+    item_id: number;
+  }
+  
+  export interface SelectedComponent {
+    order_item_id: number;
+    rule_id: number;
+    quantity: number;
+    upcharge_price: number;
+    serving_price?: number;
+    component_id: number;
+  }  
 
 export interface Customer {
     customer_id?: number;

@@ -9,11 +9,7 @@ import { useEffect } from "react";
 import { MenuStore, LocationStore } from "@zorgo";
 
 export default function Home() {
-	useEffect(() => {
-		MenuStore.getState().start();
-    	LocationStore.getState().setFranchiseId(1);
-    	LocationStore.getState().getLocations(); // gets the locations on startup
-	}, []);
+	
 
 	return (
 		<>

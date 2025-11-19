@@ -10,132 +10,153 @@ import Image from "next/image";
  * Hook to detect if we're on a mobile-sized screen.
  */
 function useIsMobile() {
-  const [isMobile, setIsMobile] = useState(false);
+	const [isMobile, setIsMobile] = useState(false);
 
-  useEffect(() => {
-    const mediaQuery = window.matchMedia("(max-width: 768px)");
-    setIsMobile(mediaQuery.matches);
-    const handler = (e: MediaQueryListEvent) => setIsMobile(e.matches);
-    mediaQuery.addEventListener("change", handler);
-    return () => mediaQuery.removeEventListener("change", handler);
-  }, []);
+	useEffect(() => {
+		const mediaQuery = window.matchMedia("(max-width: 768px)");
+		setIsMobile(mediaQuery.matches);
+		const handler = (e: MediaQueryListEvent) => setIsMobile(e.matches);
+		mediaQuery.addEventListener("change", handler);
+		return () => mediaQuery.removeEventListener("change", handler);
+	}, []);
 
-  return isMobile;
+	return isMobile;
 }
 
 interface CarouselImage {
-  desktopSrc: string;
-  mobileSrc: string;
-  alt: string;
-  caption: string;
+	desktopSrc: string;
+	mobileSrc: string;
+	alt: string;
+	caption: string;
 }
 
 const carouselImages: CarouselImage[] = [
-  {
-    desktopSrc: "/static/assets/slideshow/tacoplatter.jpg",
-    mobileSrc: "/static/assets/slideshow/tacoplatter.jpg",
-    alt: "Delicious Tacos",
-    caption: "Delicious Tacos",
-  },
-  {
-    desktopSrc: "/static/assets/slideshow/ingredients.jpg",
-    mobileSrc: "/static/assets/slideshow/ingredients.jpg",
-    alt: "Fresh Ingredients",
-    caption: "Fresh Ingredients",
-  },
-  {
-    desktopSrc: "/static/assets/slideshow/interior.jpg",
-    mobileSrc: "/static/assets/slideshow/interior.jpg",
-    alt: "Clean Locations",
-    caption: "Clean Locations",
-  },
-  {
-    desktopSrc: "/static/assets/slideshow/beanplatter.jpg",
-    mobileSrc: "/static/assets/slideshow/beanplatter.jpg",
-    alt: "Authentic Cuisine",
-    caption: "Authentic Cuisine",
-  },
+	{
+		desktopSrc: "/static/assets/slideshow/tacoplatter.jpg",
+		mobileSrc: "/static/assets/slideshow/tacoplatter.jpg",
+		alt: "Delicious Tacos",
+		caption: "Delicious Tacos",
+	},
+	{
+		desktopSrc: "/static/assets/slideshow/ingredients.jpg",
+		mobileSrc: "/static/assets/slideshow/ingredients.jpg",
+		alt: "Fresh Ingredients",
+		caption: "Fresh Ingredients",
+	},
+	{
+		desktopSrc: "/static/assets/slideshow/interior.jpg",
+		mobileSrc: "/static/assets/slideshow/interior.jpg",
+		alt: "Clean Locations",
+		caption: "Clean Locations",
+	},
+	{
+		desktopSrc: "/static/assets/slideshow/beanplatter.jpg",
+		mobileSrc: "/static/assets/slideshow/beanplatter.jpg",
+		alt: "Authentic Cuisine",
+		caption: "Authentic Cuisine",
+	},
 ];
 
 function HeroCarousel() {
-  const isMobile = useIsMobile();
+	const isMobile = useIsMobile();
+	const [mounted, setMounted] = useState(false);
 
-  const heroRef = useRef<HTMLDivElement>(null);
-  const carouselRef = useRef<HTMLDivElement>(null);
-  const leftCurtainRef = useRef<HTMLDivElement>(null);
-  const centerCurtainRef = useRef<HTMLDivElement>(null);
-  const rightCurtainRef = useRef<HTMLDivElement>(null);
+	const heroRef = useRef<HTMLDivElement>(null);
+	const carouselRef = useRef<HTMLDivElement>(null);
+	const leftCurtainRef = useRef<HTMLDivElement>(null);
+	const centerCurtainRef = useRef<HTMLDivElement>(null);
+	const rightCurtainRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    const timeline = gsap.timeline();
+	useEffect(() => {
+		setMounted(true);
+	}, []);
 
-    gsap.set(
-      [leftCurtainRef.current, centerCurtainRef.current, rightCurtainRef.current],
-      { x: 0, opacity: 1 }
-    );
+	useEffect(() => {
+		const timeline = gsap.timeline();
 
-    timeline
-      .to(leftCurtainRef.current, {
-        x: "-100%",
-        duration: 0.3,
-        ease: "power2.out",
-      }, 0)
-      .to(centerCurtainRef.current, {
-        opacity: 0,
-        duration: 0.3,
-        ease: "power2.out",
-      }, 0.2)
-      .to(rightCurtainRef.current, {
-        x: "100%",
-        duration: 0.3,
-        ease: "power2.out",
-      }, 0.4)
-      .fromTo(
-        carouselRef.current,
-        { opacity: 0, scale: 0.98 },
-        { opacity: 1, scale: 1, duration: 0.3, ease: "power2.out" },
-        0.5
-      );
+		gsap.set(
+			[
+				leftCurtainRef.current,
+				centerCurtainRef.current,
+				rightCurtainRef.current,
+			],
+			{ x: 0, opacity: 1 }
+		);
 
-    return () => {
-      timeline.kill();
-    };
-  }, []);
+		timeline
+			.to(
+				leftCurtainRef.current,
+				{
+					x: "-100%",
+					duration: 0.3,
+					ease: "power2.out",
+				},
+				0
+			)
+			.to(
+				centerCurtainRef.current,
+				{
+					opacity: 0,
+					duration: 0.3,
+					ease: "power2.out",
+				},
+				0.2
+			)
+			.to(
+				rightCurtainRef.current,
+				{
+					x: "100%",
+					duration: 0.3,
+					ease: "power2.out",
+				},
+				0.4
+			)
+			.fromTo(
+				carouselRef.current,
+				{ opacity: 0, scale: 0.98 },
+				{ opacity: 1, scale: 1, duration: 0.3, ease: "power2.out" },
+				0.5
+			);
 
-  return (
-    <div ref={heroRef} className={styles.heroContainer}>
-      <div ref={leftCurtainRef} className={styles.curtainLeft}></div>
-      <div ref={centerCurtainRef} className={styles.curtainCenter}></div>
-      <div ref={rightCurtainRef} className={styles.curtainRight}></div>
+		return () => {
+			timeline.kill();
+		};
+	}, []);
 
-      <div ref={carouselRef} className={styles.carouselContainer}>
-        <Carousel
-          controls={true}
-          indicators={true}
-          touch={true}
-          interval={3000}
-          className={styles.carousel}
-        >
-          {carouselImages.map((image, index) => (
-            <Carousel.Item key={index} className={styles.carouselItem}>
-              <div className={styles.imageWrapper}>
-                <Image
-                  className={styles.carouselImage}
-                  src={isMobile ? image.mobileSrc : image.desktopSrc}
-                  alt={image.alt}
-                  fill
-                  priority
-                />
-              </div>
-              <Carousel.Caption className={styles.carouselCaption}>
-                <h3>{image.caption}</h3>
-              </Carousel.Caption>
-            </Carousel.Item>
-          ))}
-        </Carousel>
-      </div>
-    </div>
-  );
+	return (
+		<div ref={heroRef} className={styles.heroContainer}>
+			<div ref={leftCurtainRef} className={styles.curtainLeft}></div>
+			<div ref={centerCurtainRef} className={styles.curtainCenter}></div>
+			<div ref={rightCurtainRef} className={styles.curtainRight}></div>
+
+			<div ref={carouselRef} className={styles.carouselContainer}>
+				<Carousel
+					controls={true}
+					indicators={true}
+					touch={true}
+					interval={3000}
+					className={styles.carousel}
+				>
+					{carouselImages.map((image, index) => (
+						<Carousel.Item key={index} className={styles.carouselItem}>
+							<div className={styles.imageWrapper}>
+								<Image
+									className={styles.carouselImage}
+									src={mounted && isMobile ? image.mobileSrc : image.desktopSrc}
+									alt={image.alt}
+									fill
+									priority
+								/>
+							</div>
+							<Carousel.Caption className={styles.carouselCaption}>
+								<h3>{image.caption}</h3>
+							</Carousel.Caption>
+						</Carousel.Item>
+					))}
+				</Carousel>
+			</div>
+		</div>
+	);
 }
 
 export default HeroCarousel;

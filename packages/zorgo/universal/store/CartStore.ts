@@ -32,7 +32,7 @@ const useCartStore = create<CartState>()(
 		immer((set, get) => ({
 			workingOrder: {
 				time_placed: new Date(),
-				time_requested: 0,
+				time_requested: 20,
 				customer: {
 					first_name: "",
 					last_name: "",

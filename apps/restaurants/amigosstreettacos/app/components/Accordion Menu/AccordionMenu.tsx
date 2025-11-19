@@ -14,7 +14,6 @@ import {
 	useGetCategoryData,
 	OrderItem,
 	OrderComponent,
-	RuleSelection,
 	Selection,
 	RuleComponent,
 	Rule,
@@ -94,129 +93,127 @@ export default function AccordionMenuOrder() {
 		}, 3000);
 	}
 
-	const handleComponentChange = (ruleId: number, component: RuleComponent) => {
+	const handleRuleSelection = (ruleId: number, component: RuleComponent) => {
 		if (!workingItem || !menuItem) return;
 
-		// Find the rule to check max_selection
-		const rule = menuItem.rules.find((r) => r.rule_id === ruleId);
+		const rule = menuItem.rules.find(
+			(candidate) => candidate.rule_id === ruleId
+		);
 		if (!rule) return;
 
-		// Check if a RuleSelection already exists for this rule_id
-		const existingRuleSelection = workingItem.selections?.find(
-			(s) => s.rule_id === ruleId
+		const currentSelections = workingItem.selections ?? [];
+		const existingRuleSelection = currentSelections.find(
+			(selection) => selection.rule_id === ruleId
 		);
 
-		// Check if component is already selected
-		const existingSelection = existingRuleSelection?.selections.find(
-			(s) => s.id === component.component_id && s.type === "component"
+		const selectionEntry: Selection = {
+			id: component.component_id,
+			quantity: 1,
+			type: "component",
+			upcharge: component.upcharge_price,
+			name: component.name,
+		};
+
+		const isAlreadySelected = existingRuleSelection?.selections.some(
+			(selection) =>
+				selection.id === component.component_id &&
+				selection.type === "component"
 		);
 
-		if (existingSelection) {
-			// Remove component - filter it out
-			setWorkingItem({
-				...workingItem,
-				selections: workingItem.selections?.map((s) =>
-					s.rule_id === ruleId
+		if (isAlreadySelected) {
+			const updatedSelections = currentSelections
+				.map((ruleSelection) =>
+					ruleSelection.rule_id === ruleId
 						? {
-								...s,
-								selections: s.selections.filter(
-									(sel) => sel.id !== component.component_id
+								...ruleSelection,
+								selections: ruleSelection.selections.filter(
+									(entry) =>
+										!(
+											entry.id === component.component_id &&
+											entry.type === "component"
+										)
 								),
 							}
-						: s
-				),
-			});
-		} else {
-			// Check if adding would exceed max selection
-			const currentSelectionsCount =
-				existingRuleSelection?.selections.reduce(
-					(acc, sel) => acc + sel.quantity,
-					0
-				) || 0;
+						: ruleSelection
+				)
+				.filter((ruleSelection) => ruleSelection.selections.length > 0);
 
-			if (currentSelectionsCount >= rule.max_selection) {
-				// If max is 1, replace the current selection
-				if (rule.max_selection === 1) {
-					setWorkingItem({
-						...workingItem,
-						selections: existingRuleSelection
-							? workingItem.selections?.map((s) =>
-									s.rule_id === ruleId
-										? {
-												...s,
-												selections: [
-													{
-														id: component.component_id,
-														quantity: 1,
-														type: "component" as const,
-														upcharge: component.upcharge_price,
-														name: component.name,
-													},
-												],
-											}
-										: s
-								)
-							: [
-									...(workingItem.selections || []),
-									{
-										rule_id: ruleId,
-										selections: [
-											{
-												id: component.component_id,
-												quantity: 1,
-												type: "component" as const,
-												upcharge: component.upcharge_price,
-												name: component.name,
-											},
-										],
-									},
-								],
-					});
-				}
-				// If max > 1 and reached, don't add
-				return;
-			} else {
-				// Add component normally
+			setWorkingItem({
+				...workingItem,
+				selections: updatedSelections,
+			});
+			return;
+		}
+
+		const currentCount =
+			existingRuleSelection?.selections.reduce(
+				(total, entry) => total + entry.quantity,
+				0
+			) ?? 0;
+
+		if (currentCount >= rule.max_selection) {
+			if (rule.max_selection === 1) {
+				const replacementSelections = existingRuleSelection
+					? currentSelections.map((ruleSelection) =>
+							ruleSelection.rule_id === ruleId
+								? { ...ruleSelection, selections: [selectionEntry] }
+								: ruleSelection
+						)
+					: [
+							...currentSelections,
+							{ rule_id: ruleId, selections: [selectionEntry] },
+						];
+
 				setWorkingItem({
 					...workingItem,
-					selections: existingRuleSelection
-						? // Add to existing RuleSelection's selections array
-							workingItem.selections?.map((s) =>
-								s.rule_id === ruleId
-									? {
-											...s,
-											selections: [
-												...s.selections,
-												{
-													id: component.component_id,
-													quantity: 1,
-													type: "component" as const,
-													upcharge: component.upcharge_price,
-													name: component.name,
-												},
-											],
-										}
-									: s
-							)
-						: // Create new RuleSelection
-							[
-								...(workingItem.selections || []),
-								{
-									rule_id: ruleId,
-									selections: [
-										{
-											id: component.component_id,
-											quantity: 1,
-											type: "component" as const,
-											upcharge: component.upcharge_price,
-											name: component.name,
-										},
-									],
-								},
-							],
+					selections: replacementSelections,
 				});
 			}
+			return;
 		}
+
+		const appendedSelections = existingRuleSelection
+			? currentSelections.map((ruleSelection) =>
+					ruleSelection.rule_id === ruleId
+						? {
+								...ruleSelection,
+								selections: [...ruleSelection.selections, selectionEntry],
+							}
+						: ruleSelection
+				)
+			: [
+					...currentSelections,
+					{ rule_id: ruleId, selections: [selectionEntry] },
+				];
+
+		setWorkingItem({
+			...workingItem,
+			selections: appendedSelections,
+		});
+	};
+
+	const handleComponentSelection = (
+		componentIndex: number,
+		quantity: number
+	) => {
+		if (
+			!workingItem?.components ||
+			componentIndex < 0 ||
+			componentIndex >= workingItem.components.length
+		) {
+			return;
+		}
+
+		const updatedComponents = workingItem.components.map((component, index) =>
+			index === componentIndex
+				? { ...component, quantity_servings: Math.max(0, quantity) }
+				: component
+		);
+
+		setWorkingItem({
+			...workingItem,
+			components: updatedComponents,
+		});
 	};
 
 	// Check if all rules are valid (meet min selection requirements)
@@ -399,7 +396,7 @@ export default function AccordionMenuOrder() {
 															key={component.component_id}
 															className="flex space-x-2 cursor-pointer"
 															onClick={() => {
-																handleComponentChange(rule.rule_id, component);
+																handleRuleSelection(rule.rule_id, component);
 															}}
 														>
 															<input
@@ -421,6 +418,47 @@ export default function AccordionMenuOrder() {
 									</div>
 								);
 							})}
+
+							{/* Default components (tap to toggle) */}
+							<div className="space-y-2">
+								<div className="text-sm font-semibold text-gray-700 border-b border-gray-200 pb-1">
+									Default Components
+								</div>
+
+								<div className="space-y-1">
+									{(workingItem?.components || []).map(
+										(component, index: number) => {
+											const defaultQuantity = component.servings_per_item ?? 1;
+											const currentQuantity =
+												component.quantity_servings ?? defaultQuantity;
+											const isSelected = currentQuantity > 0;
+											const displayPrice =
+												component.upcharge ?? component.price_per_serving ?? 0;
+
+											return (
+												<div
+													key={component.component_id}
+													className="flex space-x-2 cursor-pointer"
+													onClick={() =>
+														handleComponentSelection(
+															index,
+															isSelected ? 0 : defaultQuantity
+														)
+													}
+												>
+													<input
+														type="checkbox"
+														checked={isSelected}
+														readOnly
+													/>
+													<div className="text-gray-500">{component.name}</div>
+													<div>${(displayPrice / 100).toFixed(2)}</div>
+												</div>
+											);
+										}
+									)}
+								</div>
+							</div>
 						</div>
 
 						<NumberInput

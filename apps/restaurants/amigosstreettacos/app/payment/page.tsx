@@ -51,7 +51,8 @@ export default function PaymentPage() {
 		(async () => {
 			try {
 				// 1. Retrieve connected account for this location
-				const stripeAccountId = selectedLocation.stripe_account_id;
+				// const stripeAccountId = selectedLocation.stripe_account_id;
+				const stripeAccountId = "acct_1QsWjfFNnWO2txyN";
 
 				console.log("[FRONTEND] Using Stripe account:", stripeAccountId);
 				console.log(
@@ -76,6 +77,7 @@ export default function PaymentPage() {
 				const orderData = {
           ...order,
           location_id: selectedLocation.location_id,
+		  method_id: 2,
         };
 
 				// 3. Create the payment intent on the backend

@@ -9,6 +9,9 @@ import {
 	MenuStore,
 	OrderComponent,
 	OrderItem,
+	Rule,
+	RuleSelection,
+	Selection,
 } from "@zorgo";
 
 // The CartItem functional component takes CartItemProps as props
@@ -19,13 +22,12 @@ export default function CartItem({
 	item: OrderItem;
 	index: number;
 }) {
-	const subtotal = calculateItemPrice(item);
-	const tax = subtotal * 0.06;
-	const total = subtotal + tax;
+	const total = calculateItemPrice(item);
 
 	const updateItem = CartStore((state) => state.updateItem);
 	const removeItem = CartStore((state) => state.removeItem);
 	const menu = MenuStore((state) => state.menu);
+	const menuItem = menu.find((m: MenuItem) => m.item_id === item.item_id);
 
 	return (
 		<div className="whiteBackground whiteBorder space-y-2 px-4 py-2 my-4">
@@ -58,7 +60,46 @@ export default function CartItem({
 			</div>
 
 			{/* show removed components + rule selections */}
-			<div className="">
+			<div className="flex flex-col gap-2">
+				{/* render rule sleections */}
+				{/* should group by rule_id and render group_name of corresponding rule */}
+				{item.selections?.map((selection: RuleSelection) => (
+					<div className="" key={selection.rule_id}>
+						<div className="text-gray-500 font-semibold">
+							{
+								menuItem?.rules.find(
+									(rule: Rule) => rule.rule_id === selection.rule_id
+								)?.group_name
+							}
+						</div>
+						<div className="text-gray-500">
+							{selection.selections.map((selection: Selection) => (
+								<div key={selection.id} className="flex gap-2">
+									<div className="text-gray-500">{selection.name}</div>
+									<div className="text-gray-500 font-light">
+										{selection.upcharge &&
+											selection.upcharge > 0 &&
+											"+$" + (selection.upcharge! / 100).toFixed(2)}
+									</div>
+								</div>
+							))}
+						</div>
+					</div>
+				))}
+			</div>
+
+			<div className="flex flex-col">
+				{/* render removals */}
+
+				{item.components &&
+					item.components.filter(
+						(component: OrderComponent) => component.quantity_servings == 0
+					).length > 0 && (
+						<div className="text-gray-500 font-semibold">
+							Removed Components
+						</div>
+					)}
+
 				{item.components
 					?.filter(
 						(component: OrderComponent) => component.quantity_servings == 0
@@ -74,12 +115,22 @@ export default function CartItem({
 							<div
 								className="flex h-full align-middle cursor-pointer"
 								onClick={() => {
+									// Find the actual index of this component in the original components array
+									const componentIndex = item.components?.findIndex(
+										(c: OrderComponent) =>
+											c.component_id === component.component_id
+									);
+
+									if (componentIndex === undefined || componentIndex === -1)
+										return;
+
 									updateItem(
 										{
 											...item,
-											components: item.components?.map( // set the quantity back to its original
+											components: item.components?.map(
+												// set the quantity back to its original
 												(c: OrderComponent, i) =>
-													i === index // for the component we're updating
+													i === componentIndex // for the component we're updating
 														? {
 																...c,
 																quantity_servings:
@@ -113,7 +164,7 @@ export default function CartItem({
 			</div>
 
 			{item.comments && (
-				<div className="text-sm text-gray-500">
+				<div className=" text-gray-500">
 					<strong>Instructions:</strong> {item.comments}
 				</div>
 			)}

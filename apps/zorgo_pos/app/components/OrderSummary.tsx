@@ -3,18 +3,15 @@ import {
   Text,
   StyleSheet,
   TouchableOpacity,
-  FlatList,
-  Image,
 } from "react-native";
-import { LinearGradient } from "expo-linear-gradient";
-import { useState } from "react";
 import { calculateOrderTotal, Order } from "@zorgo";
-import { setOrderInQuestion, addToPrintQueue } from "@zorgo";
+import { addToPrintQueue } from "@zorgo";
 import { Ionicons } from "@expo/vector-icons";
 import { useCompleteOrder } from "@zorgo";
 import useOrderStore from "@zorgo/store/OrderStore";
 import { format } from "date-fns";
 import { addMinutes } from "date-fns";
+import { useGetMenu } from "@zorgo";
 
 const ZORGO_PURPLE = "rgb(153,67,233)";
 const FADED_ZORGO_PURPLE = "rgb(175, 126, 221)";
@@ -22,9 +19,9 @@ const FADED_ZORGO_PURPLE = "rgb(175, 126, 221)";
 const OrderSummary = ({ order }: { order: Order }) => {
   const selectedDate = useOrderStore((state) => state.selectedDate);
   const isActiveOrder = order.order_status === 1 && !selectedDate;
+  const menu = useGetMenu();
 
   let subTotal = calculateOrderTotal(order);
-
   const total = subTotal * 1.06;
 
   return (
@@ -99,45 +96,42 @@ const OrderSummary = ({ order }: { order: Order }) => {
 
             <View style={{ flex: 1 }}>
               <Text style={styles.itemName}>{item.name}</Text>
-              {/* <Text style={styles.itemName}>${(item.price! / 100).toFixed(2)}</Text> */}
 
-              {/* Display modified components only (added or removed) */}
-              {item.components && item.components.length > 0 && (
-                <View style={{ marginLeft: 10, flex: 1 }}>
-                  {item.components
-                    .filter((component) => {
-                      return (
-                        component.quantity_servings === 0
-                      );
-                    })
-                    .map((component, compIndex) => (
-                      <Text key={compIndex} style={styles.itemComponent}>
-                        • {component.name + " "}
+              <View style={{ marginLeft: 10, flex: 1 }}>
+                {/* Render rules selections */}
+                {item.selections?.map((ruleSelection) => {
+                  const menuItem = menu.find((m) => m.item_id === item.item_id);
+                  const rule = menuItem?.rules?.find((r) => r.rule_id === ruleSelection.rule_id);
+                  return (
+                    <View key={ruleSelection.rule_id}>
+                      <Text style={styles.ruleName}>
+                        {rule?.group_name || `Rule ${ruleSelection.rule_id}`}
                       </Text>
-                    ))}
+                      {ruleSelection.selections.map((selection) => (
+                        <Text key={selection.id} style={styles.itemComponent}>
+                          • {selection.name} {selection.upcharge > 0 ? `+$${(selection.upcharge / 100).toFixed(2)}` : ""}
+                        </Text>
+                      ))}
+                    </View>
+                  );
+                })}
 
-
-                </View>
-              )}
-              {item.components && (
-                <View style={{ marginLeft: 10, flex: 1 }}>
-                  {item.components
-                    .filter((component) => {
-                      return (
-                        component.is_base === false
-                      );
-                    })
-                    .map((component, compIndex) => (
+                {/* Render components - show "NO" for base components with quantity 0 */}
+                {item.components?.map((component, compIndex) => {
+                  if (component.is_base && component.quantity_servings === 0) {
+                    return (
                       <Text key={compIndex} style={styles.itemComponent}>
-                        • {"Extra " + component.name + " "}
+                        • NO {component.name}
                       </Text>
-                    ))}
+                    );
+                  }
+                  return null;
+                })}
 
-                  {item.notes && (
-                    <Text style={styles.itemComponent}>{"Comments from customer: " + item.notes}</Text>
-                  )}
-                </View>
-              )}
+                {item.notes && (
+                  <Text style={styles.itemComponent}>{"Comments from customer: " + item.notes}</Text>
+                )}
+              </View>
             </View>
           </View>
         ))}
@@ -258,6 +252,14 @@ const styles = StyleSheet.create({
     fontWeight: 400,
     color: "rgb(100,100,100)",
     marginTop: 2,
+  },
+
+  ruleName: {
+    fontSize: 15,
+    fontWeight: 600,
+    color: "rgb(50,50,50)",
+    marginTop: 8,
+    marginBottom: 4,
   },
 
   componentPrice: {
