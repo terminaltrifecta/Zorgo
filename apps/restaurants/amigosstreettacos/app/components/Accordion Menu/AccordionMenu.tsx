@@ -137,8 +137,10 @@ export default function AccordionMenuOrder() {
 
     const isAlreadySelected = existingRuleSelection?.selections.some(
       (selection) =>
-        selection.id === component.component_id &&
-        selection.type === "component"
+        component
+          ? selection.id === component.component_id &&
+            selection.type === "component"
+          : selection.id === item?.item_id && selection.type === "item"
     );
 
     if (isAlreadySelected) {
