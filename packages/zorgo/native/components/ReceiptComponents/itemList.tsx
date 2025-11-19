@@ -81,14 +81,16 @@ export default function ItemList({
             </View>
           )}
 
-          {/* Render components - show "NO" for base components with quantity 0 */}
-          {item.components && item.components.length > 0 && (
+          {item.components && item.components.filter(c => c.quantity_servings === 0).length > 0 && (
             <View style={styles.modifiersContainer}>
+              <Text style={[modifierStyle, { fontWeight: "600", marginBottom: 2 }]}>
+                Removed Ingredients
+              </Text>
               {item.components.map((component, compIndex) => {
-                if (component.is_base && component.quantity_servings === 0) {
+                if (component.quantity_servings === 0) {
                   return (
                     <Text key={compIndex} style={[modifierStyle, { fontWeight: "600" }]}>
-                      - NO {component.name}
+                      - {component.name}
                     </Text>
                   );
                 }
@@ -96,9 +98,8 @@ export default function ItemList({
               })}
             </View>
           )}
-
-          {item.comments && (
-            <Text style={[itemStyle, { fontWeight: '600' }]}>{"Comments from customer: " + item.comments}</Text>
+          {item.notes && (
+            <Text style={[itemStyle, { fontWeight: '600' }]}>{"Comments from customer: " + item.notes}</Text>
           )}
         </View>
       ))}

@@ -114,7 +114,6 @@ const OrderSummary = ({ order }: { order: Order }) => {
 									);
 								})}
 
-								{/* Render removed components grouped together */}
 								{item.components && item.components.length > 0 && (
 									<View>
 										<Text style={styles.ruleName}>Removed Ingredients</Text>
