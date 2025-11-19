@@ -1,6 +1,10 @@
 import React from "react";
 import { View, Text, StyleSheet, FlatList } from "react-native";
-import { useGetLocations, useSelectedLocation, useSetSelectedLocation, PageTwoColumn, LocationSelect } from "@shared";
+import { useGetLocations } from "../../native/store/SessionStore";
+import { useSelectedLocation } from "../../native/store/SessionStore";
+import { useSetSelectedLocation } from "../../native/store/SessionStore";
+import { LocationSelect } from "../../native/components";
+import PageTwoColumn from "../../native/components/mobile/SettingsPageComponents/PageTwoCol";
 
 const LocationSettingsPage = () => {
     const locations = useGetLocations();

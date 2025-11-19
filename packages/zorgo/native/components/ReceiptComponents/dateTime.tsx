@@ -1,7 +1,7 @@
 import React from "react";
 import { View, Text, StyleSheet } from "react-native";
 import { format as formatDate, addMinutes } from "date-fns";
-import { ReceiptComponentProps } from "../../interfaces";
+import { ReceiptComponentProps } from "../../../universal/interfaces";
 import { parseReceiptStyles } from "../../utils/receiptStyles";
 
 export default function DateTime({

@@ -1,6 +1,9 @@
 import React from "react";
 import { View, Text, StyleSheet } from "react-native";
-import { Receipt, useGetPrinterDPI, useSetPrinterDPI, useGetReceiptTemplates, SettingsTextInput, PageTwoColumn } from "@shared";
+import { useGetPrinterDPI, useSetPrinterDPI, useGetReceiptTemplates } from "../../native/store/PrinterStore";
+import { Receipt } from "../../native/components";
+import SettingsTextInput from "../../native/components/mobile/SettingsPageComponents/SettingsTextInput";
+import PageTwoColumn from "../../native/components/mobile/SettingsPageComponents/PageTwoCol";
 
 const ReceiptsSettingsPage = () => {
     const printerDPI = useGetPrinterDPI();

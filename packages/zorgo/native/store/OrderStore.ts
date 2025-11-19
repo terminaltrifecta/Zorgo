@@ -210,45 +210,59 @@ const useOrderStore = create<OrderState>()(
 											component_id: c.component_id,
 											quantity_servings: c.quantity_servings,
 											is_base: c.is_base,
-											name: "No " + c.name,
+											name: "No " + c.components?.name,
 										} as OrderComponent;
 									});
 
 
 									// build components selected via rules
 									// we want to group components of the same rule on the receipt
-									const ruleComponents: RuleSelection[] = item.order_item_selected_components.map((c: any) => {
-										return {
-											group_name: c.item_rules.group_name,
-											rule_id: c.rule_id,
-											selections: c.components?.map((s: Selection) => {
-												return {
-													type: "component",
-													id: s.id,
-													quantity: s.quantity,
-													name: s.name,
-													upcharge: s.upcharge
-												} as Selection;
-											}) || [],
-										} as RuleSelection;
-									});
+									// Group by rule_id first, then create selections for each group
+									const componentsByRule = (item.order_item_selected_components || []).reduce((acc: any, c: any) => {
+										if (!acc[c.rule_id]) {
+											acc[c.rule_id] = {
+												group_name: c.item_rules?.group_name || '',
+												rule_id: c.rule_id,
+												selections: []
+											};
+										}
+										// components is a single object, not an array
+										if (c.components) {
+											acc[c.rule_id].selections.push({
+												type: "component",
+												id: c.components.id,
+												quantity: c.quantity,
+												name: c.components.name,
+												upcharge: c.components.upcharge || 0
+											} as Selection);
+										}
+										return acc;
+									}, {});
+									const ruleComponents: RuleSelection[] = Object.values(componentsByRule);
 
 									// build selected items i.e. part of combo dinners
-									const ruleItems: RuleSelection[] = item.order_item_selected_items.map((c: any) => {
-										return {
-											group_name: c.item_rules.group_name,
-											rule_id: c.rule_id,
-											selections: c.items?.map((s: Selection) => {
-												return {
-													type: "item",
-													id: s.id,
-													quantity: s.quantity,
-													name: s.name,
-													upcharge: s.upcharge
-												} as Selection;
-											}) || [],
-										} as RuleSelection;
-									});
+									// Group by rule_id first, then create selections for each group
+									const itemsByRule = (item.order_item_selected_items || []).reduce((acc: any, c: any) => {
+										if (!acc[c.rule_id]) {
+											acc[c.rule_id] = {
+												group_name: c.item_rules?.group_name || '',
+												rule_id: c.rule_id,
+												selections: []
+											};
+										}
+										// items is a single object, not an array
+										if (c.items) {
+											acc[c.rule_id].selections.push({
+												type: "item",
+												id: c.items.id,
+												quantity: c.quantity,
+												name: c.items.name,
+												upcharge: c.items.upcharge || 0
+											} as Selection);
+										}
+										return acc;
+									}, {});
+									const ruleItems: RuleSelection[] = Object.values(itemsByRule);
 
 									const selections: RuleSelection[] = [...ruleComponents, ...ruleItems];
 

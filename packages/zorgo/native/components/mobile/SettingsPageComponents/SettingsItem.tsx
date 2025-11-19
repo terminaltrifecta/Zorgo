@@ -1,7 +1,7 @@
 import React from "react";
 import { View, Text, Pressable, StyleSheet } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { ZORGO_PURPLE } from "@shared";
+import { ZORGO_PURPLE } from "../../../../universal/constants";
 
 type SettingsItemProps = {
     id: string;

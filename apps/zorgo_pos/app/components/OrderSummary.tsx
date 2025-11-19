@@ -35,10 +35,7 @@ const OrderSummary = ({ order }: { order: Order }) => {
 					{isActiveOrder ? (
 						<Text style={styles.dueWarning}>
 							{/* Calculate due time by adding time_requested (minutes) to time_placed */}
-							{order.time_requested
-								? "Due at " +
-									format(addMinutes(order.time_placed, 20), "h:mm a")
-								: "Due time not specified"}
+							Due at {format(addMinutes(order.time_placed, 20), "h:mm a")}
 						</Text>
 					) : (
 						<View>
@@ -117,21 +114,26 @@ const OrderSummary = ({ order }: { order: Order }) => {
 									);
 								})}
 
-								{/* Render components - show "NO" for base components with quantity 0 */}
-								{item.components?.map((component, compIndex) => {
-									if (component.is_base && component.quantity_servings === 0) {
-										return (
-											<Text key={compIndex} style={styles.itemComponent}>
-												• NO {component.name}
-											</Text>
-										);
-									}
-									return null;
-								})}
+								{/* Render removed components grouped together */}
+								{item.components && item.components.length > 0 && (
+									<View>
+										<Text style={styles.ruleName}>Removed Ingredients</Text>
+										{item.components.map((component, compIndex) => {
+											if (component.quantity_servings === 0) {
+												return (
+													<Text key={compIndex} style={styles.itemComponent}>
+														• {component.name}
+													</Text>
+												);
+											}
+											return null;
+										})}
+									</View>
+								)}
 
-								{item.comments && (
+								{item.notes && (
 									<Text style={styles.itemComponent}>
-										{"Comments from customer: " + item.comments}
+										{"Comments from customer: " + item.notes}
 									</Text>
 								)}
 							</View>

@@ -1,6 +1,10 @@
 import React from "react";
 import { View, Text, StyleSheet, Pressable, FlatList } from "react-native";
-import { useGetStatus, useGetError, LocationSelect, PrinterSummary, PrinterStore, useGetPrinters, useGetSelectedPrinters, PageTwoColumn } from "@shared";
+import { useGetStatus, useGetError, useGetPrinters, useGetSelectedPrinters } from "../../native/store/PrinterStore";
+import { LocationSelect } from "../../native/components";
+import PrinterSummary from "../../native/components/mobile/SettingsPageComponents/PrinterSummary";
+import PageTwoColumn from "../../native/components/mobile/SettingsPageComponents/PageTwoCol";
+import { PrinterStore } from "../../native/store";
 
 const DevicesSettingsPage = () => {
     const discoveredPrinters = useGetPrinters();

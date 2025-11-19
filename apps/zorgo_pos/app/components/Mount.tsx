@@ -1,7 +1,12 @@
 import { useEffect, useRef } from "react"
-import { MenuStore, SessionStore, OrderStore, PrinterStore, Receipt, useGetReceiptTemplates, useGetOrderInQuestion, setOrderInQuestion, printReceipt, useGetSelectedLocation, useGetTimeInitialized, useGetOrders, addToPrintQueue } from "@zorgo"
+import { SessionStore, OrderStore, PrinterStore } from "@zorgo/native/store"
 import { View, Text, PermissionsAndroid } from "react-native"
-import { supabase } from "@zorgo/lib/supabase";
+import { supabase } from "@zorgo/native/utils/supabase";
+import MenuStore from "@zorgo/universal/store/MenuStore";
+import Receipt from "@zorgo/native/components/Receipt"
+import { useGetReceiptTemplates, useGetOrderInQuestion, setOrderInQuestion, printReceipt, addToPrintQueue } from "@zorgo/native/store/PrinterStore"
+import { useGetSelectedLocation, useGetTimeInitialized } from "@zorgo/native/store/SessionStore";
+import { useGetOrders } from "@zorgo/native/store/OrderStore";
 
 export function Mount() {
     const orders = useGetOrders();

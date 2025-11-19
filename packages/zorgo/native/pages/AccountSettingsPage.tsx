@@ -1,6 +1,10 @@
 import React from "react";
 import { View, Text, StyleSheet, Pressable } from "react-native";
-import { useGetUser, useSignIn, useSignOut, PageTwoColumn, UserBlock } from "@shared";
+import { useSignIn, useSignOut, useGetUser } from "../../native/store/SessionStore";
+import UserBlock from "../components/mobile/SettingsPageComponents/UserBlock";
+import PageTwoColumn from "../components/mobile/SettingsPageComponents/PageTwoCol";
+
+
 
 const AccountSettingsPage = () => {
     const user = useGetUser();
