@@ -3,7 +3,7 @@ import { Modal, TouchableOpacity, View, Image, Pressable } from "react-native";
 import { StyleSheet } from "react-native";
 import { Text } from "react-native";
 import { useState } from "react";
-import useOrderStore from "@zorgo/store/OrderStore";
+import useOrderStore from "@zorgo/native/store/OrderStore";
 import {
 	format,
 	isSameDay,
