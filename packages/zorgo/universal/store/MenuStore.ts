@@ -3,16 +3,14 @@ import { Category, Component, MenuItem, Rule } from "../interfaces";
 import { supabase } from "../utils/supabase";
 
 interface MenuState {
-  menu: MenuItem[];
-  getMenu: () => MenuItem[];
-  setMenuData: (menu: MenuItem[]) => void;
+	menu: MenuItem[];
+	setMenuData: (menu: MenuItem[]) => void;
 
   location_id: number;
   franchise_id: number;
 
-  categoryData: Category[];
-  getCategoryData: () => Category[];
-  setCategoryData: (categoryData: Category[]) => void;
+	categories: Category[];
+	setCategoryData: (categoryData: Category[]) => void;
 
   start: () => Promise<void>;
   remoteMenuLastUpdated: () => Promise<Date>;
@@ -25,21 +23,18 @@ interface MenuState {
 }
 
 const MenuStore = create<MenuState>()((set, get) => ({
-  menu: [],
-  location_id: 2,
-  franchise_id: 1,
-  setMenuData: (menu: MenuItem[]) => {
-    set({ menu });
-  },
-  getMenu: () => get().menu,
+	menu: [],
+	location_id: 2,
+	franchise_id: 1,
+	setMenuData: (menu: MenuItem[]) => {
+		set({ menu });
+	},
 
-  categoryData: [],
-  setCategoryData: (categoryData: Category[]) =>
-    set({ categoryData: categoryData }),
-  getCategoryData: () => get().categoryData,
+	categories: [],
+	setCategoryData: (categoryData: Category[]) =>
+		set({ categories: categoryData }),
 
-  lastUpdatedAt: new Date(0),
-  getLastUpdatedAt: () => get().lastUpdatedAt,
+	lastUpdatedAt: new Date(0),
 
   setLastUpdatedAt: (lastUpdatedAt: Date) => set({ lastUpdatedAt }),
 
@@ -78,20 +73,36 @@ const MenuStore = create<MenuState>()((set, get) => ({
     return remoteMenuLastTouched >= localMenuLastTouched;
   },
 
-  refreshLocalMenu: async () => {
-    // get menu item data
-    let { data: menuItemData, error: menuItemError } = await supabase
-      .from("items")
-      .select("*, base_items(category_id, franchise_id)")
-      .eq("base_items.franchise_id", get().franchise_id);
+	refreshLocalMenu: async () => {
+		// fetch the base items
+		const { data: baseItemData, error: baseItemError } = await supabase
+			.from("base_items")
+			.select("*")
+			.eq("franchise_id", get().franchise_id);
 
-    if (menuItemError) {
-      console.log(menuItemError, "error refreshing menu data");
-      throw new Error("error refreshing menu data");
-    } else if (!menuItemData) {
-      console.log("no menu item data found");
-      return;
-    }
+		if (baseItemError) {
+			console.log(baseItemError, "error getting base item data");
+			throw new Error("error getting base item data");
+		}
+
+		// get the menu items associated with the base items
+
+		// list of base_item_ids that any item with a base_item_id is associated with
+		const baseItemIds: number[] = baseItemData.map(
+			(baseItem: any) => baseItem.base_item_id
+		);
+
+		console.log("base item ids: ", baseItemIds);
+
+		let { data: menuItemData, error: menuItemError } = await supabase
+			.from("items")
+			.select("*")
+			.in("base_item_id", baseItemIds);
+
+		if (menuItemError || !menuItemData) {
+			console.log(menuItemError, "error getting menu item data");
+			throw new Error("error getting menu item data");
+		}
 
     // get cateogry data
     const { data: categoryData, error: categoryError } = await supabase
@@ -190,20 +201,32 @@ const MenuStore = create<MenuState>()((set, get) => ({
           })) || [],
       })) || [];
 
-    // link rules and components to menu items and flatten category_id and franchise_id
-    menuItemData = menuItemData.map((item) => ({
-      ...item,
-      rules: rules.filter((rule: Rule) => rule.item_id === item.item_id),
-      components: components.filter(
-        (component: Component) => component.item_id === item.item_id
-      ),
-      category_id: item.base_items?.category_id, // flatten category_id and franchise_id
-      franchise_id: item.base_items?.franchise_id,
-    }));
-    set({
-      menu: menuItemData as MenuItem[],
-      categoryData: categoryData as Category[],
-    });
+		// link rules and components to menu items and flatten category_id and franchise_id
+		menuItemData = menuItemData.map((item) => ({
+			...item,
+			rules: rules.filter((rule: Rule) => rule.item_id === item.item_id),
+			components: components.filter(
+				(component: Component) => component.item_id === item.item_id
+			),
+			category_id: item.base_items?.category_id, // flatten category_id and franchise_id
+			franchise_id: item.base_items?.franchise_id,
+		}));
+
+		// sift the menu items into their respective base items as per the BaseItem interface
+		const menu: MenuItem[] = baseItemData.map((baseItem: any) => ({
+			...baseItem,
+			variants: menuItemData.filter(
+				(item: any) => item.base_item_id === baseItem.base_item_id
+			),
+		}));
+
+		console.log("menu: ", menu);
+
+		// set the menu data
+		set({
+			menu: menu as MenuItem[],
+			categories: categoryData as Category[],
+		});
 
     set({ lastUpdatedAt: new Date() });
   },
@@ -238,19 +261,5 @@ const MenuStore = create<MenuState>()((set, get) => ({
       .subscribe();
   },
 }));
-
-export const useGetMenu = () => MenuStore((state) => state.menu);
-export const setMenu = (menu: MenuItem[]) =>
-  MenuStore.getState().setMenuData(menu);
-
-export const useGetLastUpdatedAt = () =>
-  MenuStore((state) => state.lastUpdatedAt);
-export const setLastUpdatedAt = (lastUpdatedAt: Date) =>
-  MenuStore.getState().setLastUpdatedAt(lastUpdatedAt);
-
-export const useGetCategoryData = () =>
-  MenuStore((state) => state.categoryData);
-export const setCategoryData = (categoryData: Category[]) =>
-  MenuStore.getState().setCategoryData(categoryData);
 
 export default MenuStore;

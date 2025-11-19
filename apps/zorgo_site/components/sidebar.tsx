@@ -11,7 +11,6 @@ import {
   ChefHat,
   HomeIcon,
 } from "lucide-react";
-import useDashboardStore from "@/stores/dashboard-store";
 
 interface SidebarProps {
   children: React.ReactNode;
@@ -24,8 +23,12 @@ export default function Sidebar({ children }: SidebarProps) {
   const [isHovered, setIsHovered] = useState(false);
   const router = useRouter();
   const pathname = usePathname();
-  const setSidebarTab = useDashboardStore((state) => state.setSidebarTab);
-  const selectedTab = useDashboardStore((state) => state.sidebarTab);
+  
+  //gets selected tab from the url "/dashboard", "/receipts", "/menu"
+  const selectedTab = pathname.split("/")[1];
+  const setSelectedTab = (tab: string) => {
+    router.push(tab);
+  };
 
   const menuItems = [
     {
@@ -71,14 +74,9 @@ export default function Sidebar({ children }: SidebarProps) {
   useEffect(() => {
     const activeItem = menuItems.find((item) => pathname === item.route);
     if (activeItem) {
-      setSidebarTab(activeItem.id);
+      setSelectedTab(activeItem.route);
     }
   }, [pathname]);
-
-  const handleMenuPress = (route: string, id: string) => {
-    setSidebarTab(id);
-    router.push(route);
-  };
 
   return (
     <div className="flex">
@@ -103,7 +101,7 @@ export default function Sidebar({ children }: SidebarProps) {
             return (
               <button
                 key={item.id}
-                onClick={() => handleMenuPress(item.route, item.id)}
+                onClick={() => setSelectedTab(item.route)}
                 className={`w-full flex items-center px-3 py-4 transition-colors group relative ${
                   isActive
                     ? "bg-[#6636bf] text-white"

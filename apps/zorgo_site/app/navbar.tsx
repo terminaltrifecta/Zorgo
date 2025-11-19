@@ -21,12 +21,18 @@ import {
 	SheetTrigger,
 } from "@/components/ui/sheet";
 import { Menu, LogOut, UserCircle, LogIn } from "lucide-react";
-import { useAuthStore } from "@zorgo";
+import { AuthStore } from "@zorgo";
 
 export default function Navbar() {
 	const router = useRouter();
 	const path = usePathname();
 	const [isMounted, setIsMounted] = React.useState(false);
+
+	const isInitialized = AuthStore((state) => state.isInitialized);
+	const loading = AuthStore((state) => state.loading);
+	const user = AuthStore((state) => state.user);
+	const signOut = AuthStore((state) => state.signOut);
+	const signInWithGoogle = AuthStore((state) => state.signInWithGoogle);
 
 	React.useEffect(() => {
 		setIsMounted(true);
@@ -46,7 +52,7 @@ export default function Navbar() {
 	}
 
 	function AuthButtons() {
-		if (!isInitialized || authLoading) {
+		if (!isInitialized || loading) {
 			return (
 				<Button variant="secondary" disabled>
 					Loading...

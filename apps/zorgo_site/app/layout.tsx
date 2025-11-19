@@ -3,7 +3,6 @@ import { Inter } from "next/font/google";
 import "./globals.css";
 import Navbar from "./navbar";
 import Footer from "./footer";
-import AuthProvider from "@/components/auth-provider";
 import { StoreMounter } from "@/components/StoreMounter";
 
 const inter = Inter({ subsets: ["latin"] });
@@ -22,7 +21,6 @@ export default function RootLayout({
 	return (
 		<html data-theme="mytheme" lang="en">
 			<body className={inter.className}>
-				<AuthProvider />
 				<StoreMounter />
 				<Navbar />
 				{children}

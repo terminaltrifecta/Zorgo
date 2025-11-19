@@ -28,63 +28,63 @@ export interface Location {
 }
 
 export interface Category {
-    category_id: number;
-    name: string;
+	category_id: number;
+	name: string;
 }
 
 export interface ItemVariant {
-    item_id: number;
-    name: string;
-    price: number; // Price in cents
-    components: Component[];
-    rules: Rule[];  
+	item_id: number;
+	name: string;
+	price: number; // Price in cents
+	components: Component[];
+	rules: Rule[];
 }
 
-export interface BaseItem {
-    base_item_id: number;
-    category_id: number;
-    franchise_id: number;
-    name: string;
-    items: ItemVariant[]; // Array of variants for this base item
+export interface MenuItem {
+	base_item_id: number;
+	category_id: number;
+	franchise_id: number;
+	name: string;
+	variants: ItemVariant[]; // Array of variants for this base item
 }
 
 // Component System
 export interface Component {
-    component_id: number;
-    servings_per_item: number; // How many servings this provides to the item
-    is_base: boolean; // Is this a default component?
-    price_per_serving: number;
-    component_type: number;
-    serving_weight: number;
-    name: string; // Component name for display
-    item_id: number;
+	component_id: number;
+	servings_per_item: number; // How many servings this provides to the item
+	is_base: boolean; // Is this a default component?
+	price_per_serving: number;
+	component_type: number;
+	serving_weight: number;
+	name: string; // Component name for display
+	item_id: number;
 }
 
 // Rule System - The heart of customization
 export interface Rule {
-    rule_id: number;
-    category_id?: number;
-    item_id?: number; // Rules are linked to specific items, not base_items
-    group_name: string; // "Choose your flavor", "Select Two Sides"
-    min_selection: number;
-    max_selection: number;
-    included_quantity: number; // How many are free with base price
-    items?: RuleItem[]; // For item-based rules (sides, add-ons)
-    components?: RuleComponent[]; // For component-based rules (flavors, toppings)
+	rule_id: number;
+	category_id?: number;
+	item_id?: number; // Rules are linked to specific items, not base_items
+	group_name: string; // "Choose your flavor", "Select Two Sides"
+	min_selection: number;
+	max_selection: number;
+	included_quantity: number; // How many are free with base price
+	items?: RuleItem[]; // For item-based rules (sides, add-ons)
+	components?: RuleComponent[]; // For component-based rules (flavors, toppings)
 }
 
 export interface RuleItem {
-    item_id: number;
-    name: string;
-    quantity: number;
-    upcharge_price: number; // Additional cost beyond included quantity
+	item_id: number;
+	name: string;
+	quantity: number;
+	upcharge_price: number; // Additional cost beyond included quantity
 }
 
 export interface RuleComponent {
-    component_id: number;
-    name: string;
-    quantity: number;
-    upcharge_price: number;
+	component_id: number;
+	name: string;
+	quantity: number;
+	upcharge_price: number;
 }
 
 // Order Interfaces
@@ -99,9 +99,9 @@ export interface OrderItem {
 }
 
 export interface OrderComponent extends Component {
-    quantity_servings: number;
-    upcharge?: number;
-    rule_id?: number;
+	quantity_servings: number;
+	upcharge?: number;
+	rule_id?: number;
 }
 
 export interface RuleSelection {
@@ -110,12 +110,12 @@ export interface RuleSelection {
 }
 
 export interface Selection {
-    type: "item" | "component";
-    id: number; // item_id or component_id based on type
-    quantity: number; // Handles multiple of same selection
-    upcharge: number; // Track individual upcharges
-    serving_price?: number;
-    name: string;
+	type: "item" | "component";
+	id: number; // item_id or component_id based on type
+	quantity: number; // Handles multiple of same selection
+	upcharge: number; // Track individual upcharges
+	serving_price?: number;
+	name: string;
 }
 
 export interface SelectedItem {
@@ -139,11 +139,11 @@ export interface SelectedComponent {
 }
 
 export interface Customer {
-    customer_id?: number;
-    first_name: string;
-    last_name: string;
-    phone: string;
-    email?: string;
+	customer_id?: number;
+	first_name: string;
+	last_name: string;
+	phone: string;
+	email?: string;
 }
 
 export interface Order {
@@ -186,54 +186,54 @@ export interface Promotion {
 // Printer Interfaces
 
 export interface Printer {
-    printer_id: string; // printer's unique identifier
-    interfaceType: InterfaceType; // Connection type (Bluetooth, LAN, USB)
-    model?: string; // Printer model name
-    mode: string; // kitchen, pos, kitchen + pos
+	printer_id: string; // printer's unique identifier
+	interfaceType: InterfaceType; // Connection type (Bluetooth, LAN, USB)
+	model?: string; // Printer model name
+	mode: string; // kitchen, pos, kitchen + pos
 }
 
 export interface ReceiptTemplate {
-    template_id: number;
-    franchise_id: number;
-    purpose: string;
-    template_name: string;
-    receipt_layout: ReceiptLayout[];
+	template_id: number;
+	franchise_id: number;
+	purpose: string;
+	template_name: string;
+	receipt_layout: ReceiptLayout[];
 }
 
 export interface ReceiptLayout {
-    layout_id: number;
-    template_id: number;
-    component_id: number;
-    display_order: number;
-    properties: JSON;
+	layout_id: number;
+	template_id: number;
+	component_id: number;
+	display_order: number;
+	properties: JSON;
 }
 
 export interface ReceiptComponent {
-    component_id: number;
-    component_type: string;
-    name: string;
-    default_properties: JSON;
+	component_id: number;
+	component_type: string;
+	name: string;
+	default_properties: JSON;
 }
 
 export interface ReceiptComponentProps {
-    order: Order;
-    layout: ReceiptLayout; // contains the properties & metadata
-    component: ReceiptComponent; // contains the default_properties
+	order: Order;
+	layout: ReceiptLayout; // contains the properties & metadata
+	component: ReceiptComponent; // contains the default_properties
 }
 
 export interface Error {
-    message: string;
-    code: string;
-    level: "info" | "warning" | "error"
+	message: string;
+	code: string;
+	level: "info" | "warning" | "error";
 }
 
 export interface StarPrinterSpecs {
-    SeriesName: string;
-    dpi: number;
-    maxWidth: number;
+	SeriesName: string;
+	dpi: number;
+	maxWidth: number;
 }
 
 export interface SavedPrinterPreference {
-    printer: Printer;
-    layout: ReceiptTemplate;
+	printer: Printer;
+	layout: ReceiptTemplate;
 }

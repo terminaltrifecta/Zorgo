@@ -20,7 +20,7 @@ interface AuthState {
 	initializeAuthListener: () => () => void;
 }
 
-const useAuthStore = create<AuthState>()(
+const AuthStore = create<AuthState>()(
 	devtools(
 		(set, get) => ({
 			session: null,
@@ -52,7 +52,7 @@ const useAuthStore = create<AuthState>()(
 			 * Initiates the Google OAuth sign-in process.
 			 */
 			signInWithGoogle: async () => {
-				const { setLoading, setError } = useAuthStore.getState();
+				const { setLoading, setError } = AuthStore.getState();
 				setLoading(true);
 				setError(null);
 
@@ -92,7 +92,7 @@ const useAuthStore = create<AuthState>()(
 			 * Signs the user out.
 			 */
 			signOut: async () => {
-				const { setLoading, setError, clearAuth } = useAuthStore.getState();
+				const { setLoading, setError, clearAuth } = AuthStore.getState();
 				setLoading(true);
 				setError(null);
 				const { error } = await supabase.auth.signOut();
@@ -112,14 +112,14 @@ const useAuthStore = create<AuthState>()(
 					setError,
 					setInitialized,
 					isInitialized,
-				} = useAuthStore.getState();
+				} = AuthStore.getState();
 
 				if (isInitialized) {
 					return () => {}; // Listener already initialized
 				}
 
 				setLoading(true);
-				setInitialized(true); // Mark as initialized early to prevent multiple subscriptions
+				setInitialized(true); // Optimistically set as initialized to prevent multiple subscriptions
 
 				// Get current session once on initialization
 				supabase.auth
@@ -146,9 +146,11 @@ const useAuthStore = create<AuthState>()(
 							setSession: updateSession,
 							clearAuth: clearAuthStore,
 							setError: setAuthError,
-						} = useAuthStore.getState();
+						} = AuthStore.getState();
 						switch (event) {
-							case "SIGNED_IN":
+							case "INITIAL_SESSION":
+								// Meaning they just signed in
+								updateSession(session);
 							case "TOKEN_REFRESHED":
 							case "USER_UPDATED":
 								updateSession(session);
@@ -173,8 +175,8 @@ const useAuthStore = create<AuthState>()(
 					) {
 						authListener.subscription.unsubscribe();
 					}
-					// Reset initialization state if listener is torn down, though typically it runs for app lifetime
-					// useAuthStore.getState().setInitialized(false);
+					// Reset initialization state if listener is torn down
+					// setInitialized(false);
 				};
 			},
 		}),
@@ -182,4 +184,4 @@ const useAuthStore = create<AuthState>()(
 	)
 );
 
-export default useAuthStore;
+export { AuthStore };
