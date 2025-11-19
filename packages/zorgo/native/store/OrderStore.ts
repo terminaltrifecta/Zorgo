@@ -122,6 +122,7 @@ const useOrderStore = create<OrderState>()(
                     rule_id,
                     item_id,
                     quantity,
+                    upcharge_price,
                     items (
                       item_id,
                       name,
@@ -138,6 +139,7 @@ const useOrderStore = create<OrderState>()(
                       rule_id,
                       component_id,
                       quantity,
+					  upcharge_price,
                     
                     components (
                       id,
@@ -233,7 +235,7 @@ const useOrderStore = create<OrderState>()(
 												id: c.components.id,
 												quantity: c.quantity,
 												name: c.components.name,
-												upcharge: c.components.upcharge || 0
+												upcharge: c.upcharge_price || 0
 											} as Selection);
 										}
 										return acc;
@@ -257,7 +259,7 @@ const useOrderStore = create<OrderState>()(
 												id: c.items.id,
 												quantity: c.quantity,
 												name: c.items.name,
-												upcharge: c.items.upcharge || 0
+												upcharge: c.upcharge_price || 0
 											} as Selection);
 										}
 										return acc;
@@ -278,6 +280,19 @@ const useOrderStore = create<OrderState>()(
 								}),
 							};
 						});
+
+						// log orders in plain text including component selections
+						console.log("orders", JSON.stringify(orders, null, 2));
+
+
+
+
+
+
+
+
+
+
 
 						// sort the orders by order_id descending first
 						orders = orders?.sort((a, b) => b.order_id - a.order_id) || [];

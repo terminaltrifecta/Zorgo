@@ -16,8 +16,8 @@ const OrderSummary = ({ order }: { order: Order }) => {
 	const isActiveOrder = order.order_status === 1 && !selectedDate;
 	const menu = useGetMenu();
 
-	let subTotal = calculateOrderTotal(order);
-	const total = subTotal * 1.06;
+	const subTotal = calculateOrderTotal(order);
+	const total = (subTotal * 1.06).toFixed(2);
 
 	return (
 		<View style={styles.container}>
