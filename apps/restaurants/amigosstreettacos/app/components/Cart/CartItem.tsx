@@ -132,19 +132,19 @@ export default function CartItem({
 												(c: OrderComponent, i) =>
 													i === componentIndex // for the component we're updating
 														? {
-																...c,
-																quantity_servings:
-																	menu
-																		.find(
-																			(m: MenuItem) =>
-																				m.item_id === item.item_id
-																		)
-																		?.components?.find(
-																			(c: Component) =>
-																				c.component_id ===
-																				component.component_id
-																		)?.servings_per_item || 0,
-															} // set the quantity to the original quantity
+															...c,
+															quantity_servings:
+																menu
+																	.find(
+																		(m: MenuItem) =>
+																			m.item_id === item.item_id
+																	)
+																	?.components?.find(
+																		(c: Component) =>
+																			c.component_id ===
+																			component.component_id
+																	)?.servings_per_item || 0,
+														} // set the quantity to the original quantity
 														: c
 											),
 										},

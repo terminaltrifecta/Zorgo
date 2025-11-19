@@ -18,10 +18,11 @@ import {
   RuleComponent,
   Rule,
   CartStore,
-  calculateItemPrice,
+  calculateOrderTotal,
   RuleItem,
   Component,
   RuleSelection,
+  calculateItemPrice,
 } from "@zorgo";
 
 interface Popup {
@@ -139,7 +140,7 @@ export default function AccordionMenuOrder() {
       (selection) =>
         component
           ? selection.id === component.component_id &&
-            selection.type === "component"
+          selection.type === "component"
           : selection.id === item?.item_id && selection.type === "item"
     );
 
@@ -148,16 +149,16 @@ export default function AccordionMenuOrder() {
         .map((ruleSelection) =>
           ruleSelection.rule_id === ruleId
             ? {
-                ...ruleSelection,
-                selections: ruleSelection.selections.filter((entry) =>
-                  component
-                    ? !(
-                        entry.id === component.component_id &&
-                        entry.type === "component"
-                      )
-                    : !(entry.id === item?.item_id && entry.type === "item")
-                ),
-              }
+              ...ruleSelection,
+              selections: ruleSelection.selections.filter((entry) =>
+                component
+                  ? !(
+                    entry.id === component.component_id &&
+                    entry.type === "component"
+                  )
+                  : !(entry.id === item?.item_id && entry.type === "item")
+              ),
+            }
             : ruleSelection
         )
         .filter((ruleSelection) => ruleSelection.selections.length > 0);
@@ -179,14 +180,14 @@ export default function AccordionMenuOrder() {
       if (rule.max_selection === 1) {
         const replacementSelections = existingRuleSelection
           ? currentSelections.map((ruleSelection) =>
-              ruleSelection.rule_id === ruleId
-                ? { ...ruleSelection, selections: [selectionEntry] }
-                : ruleSelection
-            )
+            ruleSelection.rule_id === ruleId
+              ? { ...ruleSelection, selections: [selectionEntry] }
+              : ruleSelection
+          )
           : [
-              ...currentSelections,
-              { rule_id: ruleId, selections: [selectionEntry] },
-            ];
+            ...currentSelections,
+            { rule_id: ruleId, selections: [selectionEntry] },
+          ];
 
         setWorkingItem({
           ...workingItem,
@@ -198,17 +199,17 @@ export default function AccordionMenuOrder() {
 
     const appendedSelections = existingRuleSelection
       ? currentSelections.map((ruleSelection) =>
-          ruleSelection.rule_id === ruleId
-            ? {
-                ...ruleSelection,
-                selections: [...ruleSelection.selections, selectionEntry],
-              }
-            : ruleSelection
-        )
+        ruleSelection.rule_id === ruleId
+          ? {
+            ...ruleSelection,
+            selections: [...ruleSelection.selections, selectionEntry],
+          }
+          : ruleSelection
+      )
       : [
-          ...currentSelections,
-          { rule_id: ruleId, selections: [selectionEntry] },
-        ];
+        ...currentSelections,
+        { rule_id: ruleId, selections: [selectionEntry] },
+      ];
 
     setWorkingItem({
       ...workingItem,
