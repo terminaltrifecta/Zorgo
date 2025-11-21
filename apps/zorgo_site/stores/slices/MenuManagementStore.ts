@@ -27,7 +27,9 @@ interface MenuManagementState {
 
   // base items
   // creates a base item with no children
-  createBaseItem: (baseItem: MenuItem) => Promise<void>;
+
+  // did you know that there is an Omit type that lets you type something without a certain property?
+  createBaseItem: (baseItem: Omit<MenuItem, "base_item_id">) => Promise<void>;
   updateBaseItem: (baseItem: MenuItem) => Promise<void>;
 
   // deletes base item and ALL children
@@ -126,7 +128,14 @@ const MenuManagementStore = create<MenuManagementState>()(
       );
     },
 
-    createBaseItem: async (baseItem: MenuItem) => {
+    createBaseItem: async (baseItem: Omit<MenuItem, "base_item_id">) => {
+      const insertData = {
+        franchise_id: MenuStore.getState().franchise_id,
+        name: baseItem.name,
+      };
+
+      console.log("[MENU MANAGEMENT] Inserting base item:", insertData);
+
       const { data: baseItemData, error: baseItemError } = await supabase
         .from("base_items")
         .insert({
@@ -134,17 +143,18 @@ const MenuManagementStore = create<MenuManagementState>()(
           name: baseItem.name,
           category_id: baseItem.category_id,
         })
-        .select();
+        .select()
+        .single();
 
       get().wasCallSuccessful(
         "createBaseItem",
         () => {
           if (baseItem.variants.length > 0) {
-            baseItem.variants.forEach((variant: ItemVariant) => {
-              get().createItemVariant(variant, baseItem.base_item_id);
+            baseItem.variants.forEach((variant: ItemVariant) => { // forcing non null since callback wont run if there's an issue
+              get().createItemVariant(variant, baseItemData!.base_item_id);
             });
           }
-          MenuStore.getState().addItem(baseItem);
+          MenuStore.getState().addItem(baseItemData);
         },
         baseItemError,
         baseItemData
@@ -154,7 +164,10 @@ const MenuManagementStore = create<MenuManagementState>()(
     updateBaseItem: async (baseItem: MenuItem) => {
       const { data, error } = await supabase
         .from("base_items")
-        .update(baseItem)
+        .update({
+          name: baseItem.name,
+          category_id: baseItem.category_id,
+        })
         .eq("base_item_id", baseItem.base_item_id)
         .select();
       get().wasCallSuccessful(
@@ -169,7 +182,7 @@ const MenuManagementStore = create<MenuManagementState>()(
 
     deleteBaseItem: async (baseItemId: number) => {
       const { data, error } = await supabase
-        .from("base_items")
+        .from("items")
         .delete()
         .eq("base_item_id", baseItemId);
       get().wasCallSuccessful(
@@ -184,9 +197,14 @@ const MenuManagementStore = create<MenuManagementState>()(
 
     createItemVariant: async (itemVariant: ItemVariant, baseItemId: number) => {
       const { data, error } = await supabase
-        .from("item_variants")
-        .insert(itemVariant)
-        .select();
+        .from("items")
+        .insert({
+          name: itemVariant.name,
+          price: itemVariant.price,
+          base_item_id: baseItemId,
+        }) // gotta add support for components soon
+        .select()
+        .single();
       get().wasCallSuccessful(
         "createItemVariant",
         () => {
@@ -199,10 +217,14 @@ const MenuManagementStore = create<MenuManagementState>()(
 
     updateItemVariant: async (itemVariant: ItemVariant, baseItemId: number) => {
       const { data, error } = await supabase
-        .from("item_variants")
-        .update(itemVariant)
+        .from("items")
+        .update({
+          name: itemVariant.name,
+          price: itemVariant.price,
+        })
         .eq("item_id", itemVariant.item_id)
-        .select();
+        .select()
+        .single();
       get().wasCallSuccessful(
         "updateItemVariant",
         () => {
@@ -215,9 +237,9 @@ const MenuManagementStore = create<MenuManagementState>()(
 
     deleteItemVariant: async (itemVariantId: number, baseItemId: number) => {
       const { data, error } = await supabase
-        .from("item_variants")
+        .from("items")
         .delete()
-        .eq("item_variant_id", itemVariantId);
+        .eq("item_id", itemVariantId);
       get().wasCallSuccessful(
         "deleteItemVariant",
         () => {
@@ -333,7 +355,7 @@ export const useUpdateCategory = (category: Category) =>
 export const useDeleteCategory = (categoryId: number) =>
   MenuManagementStore.getState().deleteCategory(categoryId);
 
-export const useCreateBaseItem = (baseItem: MenuItem) =>
+export const useCreateBaseItem = (baseItem: Omit<MenuItem, "base_item_id">) =>
   MenuManagementStore.getState().createBaseItem(baseItem);
 export const useUpdateBaseItem = (baseItem: MenuItem) =>
   MenuManagementStore.getState().updateBaseItem(baseItem);

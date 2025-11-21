@@ -53,25 +53,25 @@ export interface MenuState {
 }
 
 const MenuStore = create<MenuState>()((set, get) => ({
-	location_id: 2, // hardcoded right now
-	franchise_id: 1,
-	lastUpdatedAt: new Date(0),
-	remoteMenuLastUpdated: async () => {
-		const { data, error } = await supabase
-			.from("items")
-			.select("updated_at")
-			.order("updated_at", { ascending: false })
-			.limit(1)
-			.single();
-		if (error) {
-			console.log(error, "error getting menu last updated");
-			throw new Error("error getting menu last updated");
-		}
-		if (!data || !data.updated_at) {
-			return new Date(0);
-		}
-		return new Date(data.updated_at as unknown as string);
-	},
+  location_id: 15, // hardcoded right now
+  franchise_id: 11,
+  lastUpdatedAt: new Date(0),
+  remoteMenuLastUpdated: async () => {
+    const { data, error } = await supabase
+      .from("items")
+      .select("updated_at")
+      .order("updated_at", { ascending: false })
+      .limit(1)
+      .single();
+    if (error) {
+      console.log(error, "error getting menu last updated");
+      throw new Error("error getting menu last updated");
+    }
+    if (!data || !data.updated_at) {
+      return new Date(0);
+    }
+    return new Date(data.updated_at as unknown as string);
+  },
 
 	start: async () => {
 		console.log("starting menu manager");
@@ -108,14 +108,34 @@ const MenuStore = create<MenuState>()((set, get) => ({
 		set({ items: get().items.map((i) => i.base_item_id === baseId ? { ...i, variants: [...i.variants, variant] } : i) });
 	},
 
-	updateVariant: (variant: ItemVariant, baseId: number) => {
-		set({ items: get().items.map((i) => i.base_item_id === baseId ? { ...i, variants: i.variants.map((v) => v.item_id === variant.item_id ? variant : v) } : i) });
-	},
+  updateVariant: (variant: ItemVariant, baseId: number) => {
+    set({
+      items: get().items.map((i) =>
+        i.base_item_id === baseId
+          ? {
+            ...i,
+            variants: i.variants.map((v) =>
+              v.item_id === variant.item_id ? variant : v
+            ),
+          }
+          : i
+      ),
+    });
+  },
 
-	// delete variant from based item where it lives
-	deleteVariant: (variantId: number, baseId: number) => {
-		set({ items: get().items.map((i) => i.base_item_id === baseId ? { ...i, variants: i.variants.filter((v) => v.item_id !== variantId) } : i) });
-	},
+  // delete variant from based item where it lives
+  deleteVariant: (variantId: number, baseId: number) => {
+    set({
+      items: get().items.map((i) =>
+        i.base_item_id === baseId
+          ? {
+            ...i,
+            variants: i.variants.filter((v) => v.item_id !== variantId),
+          }
+          : i
+      ),
+    });
+  },
 
 	categories: [],
 
