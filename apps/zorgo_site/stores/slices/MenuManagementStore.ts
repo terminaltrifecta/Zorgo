@@ -129,18 +129,11 @@ const MenuManagementStore = create<MenuManagementState>()(
     },
 
     createBaseItem: async (baseItem: Omit<MenuItem, "base_item_id">) => {
-      const insertData = {
-        franchise_id: MenuStore.getState().franchise_id,
-        name: baseItem.name,
-      };
-
-      console.log("[MENU MANAGEMENT] Inserting base item:", insertData);
-
       const { data: baseItemData, error: baseItemError } = await supabase
         .from("base_items")
         .insert({
-          franchise_id: MenuStore.getState().franchise_id,
           name: baseItem.name,
+          franchise_id: MenuStore.getState().franchise_id,
           category_id: baseItem.category_id,
         })
         .select()
@@ -149,12 +142,18 @@ const MenuManagementStore = create<MenuManagementState>()(
       get().wasCallSuccessful(
         "createBaseItem",
         () => {
+          const newItem: MenuItem = {
+            ...baseItemData!,
+            variants: [],
+          };
+          MenuStore.getState().addItem(newItem);
+
           if (baseItem.variants.length > 0) {
-            baseItem.variants.forEach((variant: ItemVariant) => { // forcing non null since callback wont run if there's an issue
+            baseItem.variants.forEach((variant: ItemVariant) => {
+              // forcing non null since callback wont run if there's an issue
               get().createItemVariant(variant, baseItemData!.base_item_id);
             });
           }
-          MenuStore.getState().addItem(baseItemData);
         },
         baseItemError,
         baseItemData
@@ -208,7 +207,14 @@ const MenuManagementStore = create<MenuManagementState>()(
       get().wasCallSuccessful(
         "createItemVariant",
         () => {
-          MenuStore.getState().addVariant(itemVariant, baseItemId);
+          if (data) {
+            const newVariant: ItemVariant = {
+              ...data,
+              components: [],
+              rules: [],
+            };
+            MenuStore.getState().addVariant(newVariant, baseItemId);
+          }
         },
         error,
         data
@@ -228,7 +234,21 @@ const MenuManagementStore = create<MenuManagementState>()(
       get().wasCallSuccessful(
         "updateItemVariant",
         () => {
-          MenuStore.getState().updateVariant(itemVariant, baseItemId);
+          if (data) {
+            const existingVariant = MenuStore.getState()
+              .items.find((i) => i.base_item_id === baseItemId)
+              ?.variants.find((v) => v.item_id === data.item_id);
+
+            const updatedVariant: ItemVariant = {
+              ...data,
+              components: existingVariant?.components || [],
+              rules: existingVariant?.rules || [],
+            };
+            MenuStore.getState().updateVariant(
+              updatedVariant,
+              baseItemId
+            );
+          }
         },
         error,
         data
