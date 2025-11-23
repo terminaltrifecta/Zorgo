@@ -3,6 +3,7 @@ import type { Stripe, StripeElements } from "@stripe/stripe-js";
 import { formatPhoneForStripe } from "../utils/phoneUtils";
 
 export function createPaymentService(config?: { apiBaseUrl?: string }) {
+	// Determine API base URL: use config if provided, otherwise check NODE_ENV
 	const apiBaseUrl =
 		config?.apiBaseUrl ||
 		(process.env.NODE_ENV === "development"
@@ -25,6 +26,7 @@ export function createPaymentService(config?: { apiBaseUrl?: string }) {
 			const orderData = {
 				...order,
 				location_id: location.location_id,
+				method_id: 2,
 			};
 
 			const response = await fetch(
@@ -47,14 +49,16 @@ export function createPaymentService(config?: { apiBaseUrl?: string }) {
 			return data.clientSecret;
 		},
 
-		loadStripeInstance: async (
+		loadStripePromise: (
 			stripePublishableKey: string,
 			stripeAccountId: string
 		): Promise<Stripe | null> => {
-			const { loadStripe } = await import("@stripe/stripe-js");
-			return await loadStripe(stripePublishableKey, {
-				stripeAccount: stripeAccountId,
-			});
+			// Dynamic import but return Promise without awaiting
+			return import("@stripe/stripe-js").then(({ loadStripe }) => 
+				loadStripe(stripePublishableKey, {
+					stripeAccount: stripeAccountId,
+				})
+			);
 		},
 
 		confirmPayment: async (
@@ -64,15 +68,6 @@ export function createPaymentService(config?: { apiBaseUrl?: string }) {
 			returnUrl: string,
 			customer: Customer
 		): Promise<{ success: boolean; error?: string; paymentIntentId?: string }> => {
-			const { error: submitError } = await elements.submit();
-
-			if (submitError) {
-				return {
-					success: false,
-					error: submitError.message,
-				};
-			}
-
 			const { error } = await stripe.confirmPayment({
 				elements,
 				clientSecret,

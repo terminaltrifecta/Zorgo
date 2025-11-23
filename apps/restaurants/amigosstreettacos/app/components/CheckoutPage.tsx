@@ -56,16 +56,23 @@ export default function CheckoutPage({ amount, clientSecret }: any) {
       ? `https://${process.env.NEXT_PUBLIC_VERCEL_PROJECT_PRODUCTION_URL}`
       : "http://localhost:3002";
     
-    const result = await zorgo.payment.confirmPayment(
-      stripe,
+    const { error } = await stripe.confirmPayment({
       elements,
       clientSecret,
-      `${baseUrl}/payment-processed?amount=${amount}`,
-      customer
-    );
+      confirmParams: {
+        return_url: `${baseUrl}/payment-processed?amount=${amount}`,
+        payment_method_data: {
+          billing_details: {
+            name: customer.first_name + " " + customer.last_name,
+            email: customer.email,
+            phone: customer.phone.length === 11 ? `+${customer.phone}` : `+1${customer.phone}`,
+          },
+        },
+      },
+    });
 
-    if (!result.success && result.error) {
-      setErrorMessage(result.error);
+    if (error) {
+      setErrorMessage(error.message);
     }
 
     setLoading(false);

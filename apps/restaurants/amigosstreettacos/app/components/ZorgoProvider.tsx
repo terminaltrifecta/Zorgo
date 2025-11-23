@@ -23,7 +23,13 @@ export default function ZorgoProvider({ children }: { children: React.ReactNode 
     const init = async () => {
       try {
         const apiKey = process.env.NEXT_PUBLIC_ZORGO_API_KEY || "";
-        const instance = initializeZorgo(1, apiKey);
+        
+        if (!apiKey) {
+          throw new Error("NEXT_PUBLIC_ZORGO_API_KEY is required");
+        }
+
+        // Initialize Zorgo - this will validate API key and throw if invalid
+        const instance = await initializeZorgo(1, apiKey);
         
         // Initialize menu and locations in parallel
         await Promise.all([

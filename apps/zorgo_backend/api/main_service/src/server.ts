@@ -4,6 +4,10 @@ import dotenv from "dotenv";
 
 // Load environment variables FIRST
 dotenv.config();
+console.log(
+  "[BOOT] Loaded env vars. WEBHOOK_SECRET prefix:",
+  process.env.WEBHOOK_SECRET ? process.env.WEBHOOK_SECRET.slice(0, 20) + "…" : "(missing)"
+);
 
 // Import route handlers (after env vars are loaded)
 import connectionTokenRoute from "./routes/connection-token";

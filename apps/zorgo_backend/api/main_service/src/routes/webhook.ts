@@ -78,13 +78,19 @@ async function handleChargeSucceeded(event: Stripe.Event) {
 
   try {
     const charge = event.data.object as Stripe.Charge;
-    const paymentIntent = charge.payment_intent as string;
+    console.log("[WEBHOOK] event.account:", event.account || "(none)");
 
-    // Extract redis key from payment intent metadata
-    const pi = await stripe.paymentIntents.retrieve(paymentIntent, {
-      stripeAccount: event.account,
-    });
-    const redisKey = pi.metadata.redis_key;
+    const redisKey =
+      charge.metadata?.redis_key ||
+      (typeof charge.payment_intent === "object"
+        ? (charge.payment_intent as Stripe.PaymentIntent).metadata?.redis_key
+        : undefined);
+
+    if (!redisKey) {
+      throw new Error(
+        `No redis_key metadata present on charge ${charge.id}, cannot hydrate order`
+      );
+    }
 
     // 1. Retrieve order from Redis
     const order = await getOrderFromRedis(redisKey);
@@ -95,8 +101,15 @@ async function handleChargeSucceeded(event: Stripe.Event) {
     // 2. Process order to database
     const orderId = await processOrderToDatabase(order, supabase);
 
-    // 3. Send confirmation email
-    await sendOrderConfirmation(order, orderId);
+    // 3. Send confirmation email (non-blocking for DB success)
+    try {
+      await sendOrderConfirmation(order, orderId);
+    } catch (emailError: any) {
+      console.warn(
+        `[EMAIL] Confirmation skipped for order ${orderId}:`,
+        emailError?.message || emailError
+      );
+    }
 
   } catch (error: any) {
     console.error(

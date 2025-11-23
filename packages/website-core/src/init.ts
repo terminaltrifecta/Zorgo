@@ -1,4 +1,4 @@
-import { MenuStore, LocationStore, API_BASE_URL } from "@zorgo/universal";
+import { MenuStore, LocationStore } from "@zorgo/universal";
 import type { Location } from "@zorgo/universal/interfaces";
 import { createCartService } from "./services/cartService";
 import { createPaymentService } from "./services/payment";
@@ -10,8 +10,9 @@ export class Zorgo {
 	cart: ReturnType<typeof createCartService>;
 	payment: ReturnType<typeof createPaymentService>;
 	menu: typeof Menu;
+	private _initialized: boolean = false;
 
-	constructor(franchiseId: number, apiKey: string) {
+	constructor(franchiseId: number) {
 		this.franchiseId = franchiseId;
 		
 		LocationStore.getState().setFranchiseId(franchiseId);
@@ -19,15 +20,20 @@ export class Zorgo {
 		MenuStore.setState({ franchise_id: franchiseId });
 
 		this.cart = createCartService();
-		this.payment = createPaymentService({
-			apiBaseUrl: API_BASE_URL,
-		});
+		// Don't pass apiBaseUrl - let service determine based on NODE_ENV
+		this.payment = createPaymentService();
 		this.menu = Menu;
+	}
 
-		// Validate API key (fire-and-forget - errors logged but don't block initialization)
-		this.validateApiKey(apiKey, franchiseId).catch((err) => {
-			console.error("API key validation failed:", err);
-		});
+	async initialize(apiKey: string): Promise<void> {
+		if (this._initialized) {
+			return;
+		}
+
+		// Validate API key - MUST succeed or throw error
+		await this.validateApiKey(apiKey, this.franchiseId);
+		
+		this._initialized = true;
 	}
 
 	private async validateApiKey(apiKey: string, franchiseId: number): Promise<void> {
@@ -68,6 +74,8 @@ export class Zorgo {
 	}
 }
 
-export function initializeZorgo(franchiseId: number, apiKey: string): Zorgo {
-	return new Zorgo(franchiseId, apiKey);
+export async function initializeZorgo(franchiseId: number, apiKey: string): Promise<Zorgo> {
+	const instance = new Zorgo(franchiseId);
+	await instance.initialize(apiKey);
+	return instance;
 }

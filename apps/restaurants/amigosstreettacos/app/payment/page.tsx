@@ -16,7 +16,7 @@ if (process.env.NEXT_PUBLIC_STRIPE_PUBLIC_KEY === undefined) {
 
 export default function PaymentPage() {
 	const [clientSecret, setClientSecret] = useState("");
-	const [stripeInstance, setStripeInstance] = useState<any>(null);
+	const [stripePromise, setStripePromise] = useState<Promise<any> | null>(null);
 
 	const zorgo = useZorgo();
 	const { getOrder } = useCart();
@@ -39,18 +39,19 @@ export default function PaymentPage() {
 
 		(async () => {
 			try {
-				const stripeAccountId = selectedLocation.stripe_account_id || "acct_1QsWjfFNnWO2txyN";
+				// Use stripe_location_id from selected location, fallback to hardcoded for testing
+				const stripeAccountId = (selectedLocation as any)?.stripe_location_id || "acct_1QsWjfFNnWO2txyN";
 
 				if (!isMounted) return;
 
-				// Load Stripe for that connected account
-				const stripe = await zorgo.payment.loadStripeInstance(
+				// Load Stripe Promise (not awaited - Elements handles Promise)
+				const stripe = zorgo.payment.loadStripePromise(
 					process.env.NEXT_PUBLIC_STRIPE_PUBLIC_KEY!,
 					stripeAccountId
 				);
 
-				if (stripe && isMounted) {
-					setStripeInstance(stripe);
+				if (isMounted) {
+					setStripePromise(stripe);
 				}
 
 				// Create the payment intent on the backend
@@ -76,7 +77,7 @@ export default function PaymentPage() {
 		return () => {
 			isMounted = false;
 		};
-	}, [order, selectedLocation, zorgo]);
+	}, [order, selectedLocation]);
 
 	const elementOptions: StripeElementsOptions = {
 		clientSecret,
@@ -86,8 +87,8 @@ export default function PaymentPage() {
 	return (
 		<div className="flex justify-center bg-white min-h-[70dvh] p-4">
 			<div className="lg:w-[80dvw] space-x-4 space-y-4 lg:space-y-0 lg:grid lg:grid-cols-2">
-				{clientSecret && stripeInstance ? (
-					<Elements stripe={stripeInstance} options={elementOptions}>
+				{clientSecret && stripePromise ? (
+					<Elements stripe={stripePromise} options={elementOptions}>
 						<CheckoutPage amount={total} clientSecret={clientSecret} />
 					</Elements>
 				) : (

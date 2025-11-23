@@ -57,6 +57,18 @@
 			"import": "./native/index.ts",
 			"require": "./native/index.ts"
 		},
+		"./store/OrderStore": {
+			"import": "./native/store/OrderStore.ts",
+			"require": "./native/store/OrderStore.ts"
+		},
+		"./store/CartStore": {
+			"import": "./universal/store/CartStore.ts",
+			"require": "./universal/store/CartStore.ts"
+		},
+		"./store/StripeStore": {
+			"import": "./native/store/StripeStore.ts",
+			"require": "./native/store/StripeStore.ts"
+		},
 		"./package.json": "./package.json"
 	}
 }
