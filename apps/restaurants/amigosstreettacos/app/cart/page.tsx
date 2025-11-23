@@ -7,17 +7,15 @@ import Dropdown from "../components/Dropdown";
 import { isClosed } from "../utils/menuUtils";
 import LastMinuteAddOnsModal from "../components/LastMinuteAddOnsModal";
 import Button from "../components/Button";
-import {
-	CartStore,
-	calculateOrderTotal,
-	OrderItem,
-	LocationStore,
-} from "@zorgo";
+import { useCart, useLocation } from "@zorgo/website-core";
 import { useRouter } from "next/navigation";
 
 export default function Cart() {
 	const router = useRouter();
-	const location = LocationStore((state) => state.selectedLocation);
+	const { selectedLocation } = useLocation();
+	const { items, total: cartTotal, setCustomer, getOrder } = useCart();
+	
+	const location = selectedLocation;
 	const closed = location
 		? isClosed(new Date(), location, location.force_close)
 		: true;
@@ -33,16 +31,12 @@ export default function Cart() {
 		phone: false,
 	});
 
-	// this is the cart
-	const cart = CartStore((state) => state.workingOrder);
-	const itemCount = cart.items.length;
-
-	const subtotal = calculateOrderTotal(cart) / 100;
+	const cart = getOrder();
+	const itemCount = items.length;
+	const subtotal = cartTotal / 100;
 	const tax = subtotal * 0.06;
 	const total = subtotal + tax;
-
-	const setCustomer = CartStore((state) => state.setCustomer);
-	const customer = CartStore((state) => state.workingOrder.customer);
+	const customer = cart.customer;
 
 	// Validation functions
 	const validateEmail = (email: string): boolean => {
@@ -103,14 +97,25 @@ export default function Cart() {
 		return formatted;
 	};
 
+	// Initialize customer state from cart
+	useEffect(() => {
+		if (customer.first_name) setFirstName(customer.first_name);
+		if (customer.last_name) setLastName(customer.last_name);
+		if (customer.email) setEmail(customer.email);
+		if (customer.phone) {
+			const formatted = formatPhoneNumber(customer.phone);
+			setPhone(formatted);
+		}
+	}, []); // Only run once on mount
+
 	return (
 		<div className="p-4">
 			<div className="fs-1">Shopping Cart</div>
 			<div className="fs-3 fw-light">Total Items: {itemCount}</div>
-			{cart.items.length === 0 ? (
+			{items.length === 0 ? (
 				<p>The cart is empty.</p>
 			) : (
-				cart.items.map((item: OrderItem, i: number) => (
+				items.map((item, i: number) => (
 					<CartItem key={i} item={item} index={i} />
 				))
 			)}
@@ -223,10 +228,9 @@ export default function Cart() {
 					) : (
 						<>
 							<Button
-								disabled={!isFormValid || cart.items.length === 0}
+								disabled={!isFormValid || items.length === 0}
 								variant="bigRed"
-								className={`h-[4.5rem] p-3 ${!isFormValid || cart.items.length === 0 ? "bg-black cursor-not-allowed" : ""}`}
-								// onClick={() => setShowAddOnsModal(true)}
+								className={`h-[4.5rem] p-3 ${!isFormValid || items.length === 0 ? "bg-black cursor-not-allowed" : ""}`}
 								onClick={() => router.push("/payment")}
 							>
 								Checkout
@@ -241,10 +245,6 @@ export default function Cart() {
 						</>
 					)}
 				</div>
-				{/* <LastMinuteAddOnsModal
-					open={showAddOnsModal}
-					onClose={() => setShowAddOnsModal(false)}
-				/> */}
 			</div>
 			<br />
 		</div>

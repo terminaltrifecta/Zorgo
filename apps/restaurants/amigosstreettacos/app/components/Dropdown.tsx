@@ -1,16 +1,14 @@
-import { CartStore } from "@zorgo";
+import { useCart } from "@zorgo/website-core";
 import { ChevronDown } from "lucide-react";
 import React, { useState } from "react";
 
 export default function Dropdown() {
-
-  const time = CartStore((state) => state.workingOrder.time_requested);
+  const { getOrder, setTimeRequested } = useCart();
+  const order = getOrder();
+  const time = order.time_requested;
   
   const [open, setOpen] = useState(false);
   const options = [20, 30, 45];
-
-  const setOrder = CartStore((state) => state.setOrder);
-  const order = CartStore((state) => state.workingOrder);
 
   return (
     <div className="relative">
@@ -30,7 +28,7 @@ export default function Dropdown() {
             <div
               key={option}
               onClick={() => {
-                setOrder({ ...order, time_requested: option });
+                setTimeRequested(option);
                 setOpen(false);
               }}
               className="cursor-pointer p-3 hover:bg-slate-100"

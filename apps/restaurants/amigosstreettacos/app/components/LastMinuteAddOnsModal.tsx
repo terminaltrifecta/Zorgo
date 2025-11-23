@@ -10,7 +10,8 @@ import {
   MenuItemData,
   RuleComponent,
 } from "@/app/interfaces";
-import { CartStore, MenuItem, MenuStore, OrderItem } from "@zorgo";
+import { MenuItem, OrderItem, useGetMenu } from "@zorgo";
+import { useCart } from "@zorgo/website-core";
 
 interface Popup {
   id: number;
@@ -27,10 +28,11 @@ export default function LastMinuteAddOnsModal({
   onClose,
 }: LastMinuteAddOnsModalProps) {
   const router = useRouter();
-  const addItem = CartStore((state) => state.addItem);
+  const { addItem } = useCart();
+  const menu = useGetMenu();
   // Filter for specific last-minute add-on items (IDs: 61, 65, 68)
   const lastMinuteAddOnIds = [61, 65, 68];
-  const lastMinuteAddOns = (MenuStore((state) => state.menu) as MenuItem[]).filter((item) =>
+  const lastMinuteAddOns = (menu as MenuItem[]).filter((item) =>
     lastMinuteAddOnIds.includes(item.item_id)
   );
 

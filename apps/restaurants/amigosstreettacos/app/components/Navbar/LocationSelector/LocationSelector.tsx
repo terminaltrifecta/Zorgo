@@ -1,16 +1,12 @@
 import { MapPin } from "iconoir-react";
 import React, { useState } from "react";
 import "./locationSelector.css";
-import { Location, LocationStore } from "@zorgo";
+import { useLocation } from "@zorgo/website-core";
+import type { Location } from "@zorgo/universal/interfaces";
 
 export default function LocationSelector() {
 	const [open, setOpen] = useState(false);
-
-	const locations = LocationStore((state) => state.locations);
-	const selectedLocation = LocationStore((state) => state.selectedLocation) || null;
-	const setSelectedLocation = LocationStore(
-		(state) => state.setSelectedLocation
-	);
+	const { locations, selectedLocation, setSelectedLocation } = useLocation();
 
 	return (
 		<div>

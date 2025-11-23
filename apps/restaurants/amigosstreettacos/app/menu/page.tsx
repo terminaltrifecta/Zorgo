@@ -1,23 +1,32 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
-import AccordionMenu from "../components/Accordion Menu/AccordionMenu";
+import React, { useState } from "react";
 import ImageOverlay from "../components/ImageOverlay/ImageOverlay";
 import LocationPopup from "../components/LocationPopup/LocationPopup";
-import { LocationStore } from "@zorgo";
+import ItemCustomizationModal from "../components/ItemCustomizationModal";
+import { Menu } from "@zorgo/website-core";
+import { useCart } from "@zorgo/website-core";
+import { useLocationSelection } from "@zorgo/website-core";
+import type { MenuItem } from "@zorgo/universal/interfaces";
 
 export default function MenuPage() {
-  const location = LocationStore((state) => state.selectedLocation);
+  const { addItem } = useCart();
+  const locationSelection = useLocationSelection(true);
   const [showLocationPopup, setShowLocationPopup] = useState(false);
+  const [selectedItem, setSelectedItem] = useState<MenuItem | null>(null);
+  const [isCustomizationModalOpen, setIsCustomizationModalOpen] = useState(false);
 
-  useEffect(() => {
-    if (location === null) {
-      console.log("location is null, showing location popup");
+  // Show location popup when location is required but not selected
+  React.useEffect(() => {
+    if (locationSelection.shouldShowModal) {
       setShowLocationPopup(true);
     }
-    console.log("location is not null, not showing location popup");
-    console.log("location", location);
-  }, [location]);
+  }, [locationSelection.shouldShowModal]);
+
+  const handleItemCustomize = (item: MenuItem) => {
+    setSelectedItem(item);
+    setIsCustomizationModalOpen(true);
+  };
 
   return (
     <div className="d-grid">
@@ -27,7 +36,24 @@ export default function MenuPage() {
           show={showLocationPopup}
           onClose={() => setShowLocationPopup(false)}
         />
-        <AccordionMenu />
+        <ItemCustomizationModal
+          item={selectedItem}
+          isOpen={isCustomizationModalOpen}
+          onClose={() => {
+            setIsCustomizationModalOpen(false);
+            setSelectedItem(null);
+          }}
+          onAddToCart={addItem}
+        />
+        <Menu
+          displayType="accordion"
+          onAddToCart={addItem}
+          onItemCustomize={handleItemCustomize}
+          onLocationSelect={() => setShowLocationPopup(true)}
+          showPrices={true}
+          showDescription={true}
+          requireLocation={true}
+        />
       </div>
     </div>
   );

@@ -8,19 +8,21 @@ import {
 } from "@stripe/react-stripe-js";
 import React, { useState } from "react";
 import { StripePaymentElementOptions } from "@stripe/stripe-js";
-import { CartStore, LocationStore } from "@zorgo";
+import { useCart, useLocation } from "@zorgo/website-core";
+import { useZorgo } from "./ZorgoProvider";
 
 export default function CheckoutPage({ amount, clientSecret }: any) {
+  const zorgo = useZorgo();
   const stripe = useStripe();
   const elements = useElements();
+  const { selectedLocation } = useLocation();
+  const { getOrder } = useCart();
 
   const [errorMessage, setErrorMessage] = useState<string>();
   const [loading, setLoading] = useState(false);
 
-
-  //retrieves location info
-  const location = LocationStore((state) => state.selectedLocation);
-  const customer = CartStore((state) => state.workingOrder.customer);
+  const location = selectedLocation;
+  const customer = getOrder().customer;
 
   const paymentElementOptions: StripePaymentElementOptions = {
     layout: "accordion",
@@ -53,23 +55,17 @@ export default function CheckoutPage({ amount, clientSecret }: any) {
     const baseUrl = process.env.NEXT_PUBLIC_VERCEL_PROJECT_PRODUCTION_URL
       ? `https://${process.env.NEXT_PUBLIC_VERCEL_PROJECT_PRODUCTION_URL}`
       : "http://localhost:3002";
-    const { error } = await stripe.confirmPayment({
+    
+    const result = await zorgo.payment.confirmPayment(
+      stripe,
       elements,
       clientSecret,
-      confirmParams: {
-        return_url: `${baseUrl}/payment-processed?amount=${amount}`,
-        payment_method_data: {
-          billing_details: {
-            name: customer.first_name + " " + customer.last_name,
-            email: customer.email,
-            phone: customer.phone.length === 11 ? `+${customer.phone}` : `+1${customer.phone}`,
-          },
-        },
-      },
-    });
+      `${baseUrl}/payment-processed?amount=${amount}`,
+      customer
+    );
 
-    if (error) {
-      setErrorMessage(error.message);
+    if (!result.success && result.error) {
+      setErrorMessage(result.error);
     }
 
     setLoading(false);

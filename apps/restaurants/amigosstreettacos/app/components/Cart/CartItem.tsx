@@ -3,16 +3,15 @@ import NumberInput from "../numberInput/numberInput";
 import { Xmark } from "iconoir-react";
 import {
 	calculateItemPrice,
-	CartStore,
-	Component,
 	MenuItem,
-	MenuStore,
+	useGetMenu,
 	OrderComponent,
 	OrderItem,
 	Rule,
 	RuleSelection,
 	Selection,
 } from "@zorgo";
+import { useCart } from "@zorgo/website-core";
 
 // The CartItem functional component takes CartItemProps as props
 export default function CartItem({
@@ -23,10 +22,8 @@ export default function CartItem({
 	index: number;
 }) {
 	const total = calculateItemPrice(item);
-
-	const updateItem = CartStore((state) => state.updateItem);
-	const removeItem = CartStore((state) => state.removeItem);
-	const menu = MenuStore((state) => state.menu);
+	const { updateItem, removeItem } = useCart();
+	const menu = useGetMenu();
 	const menuItem = menu.find((m: MenuItem) => m.item_id === item.item_id);
 
 	return (
@@ -124,6 +121,10 @@ export default function CartItem({
 									if (componentIndex === undefined || componentIndex === -1)
 										return;
 
+									const originalComponent = menuItem?.components?.find(
+										(c) => c.component_id === component.component_id
+									);
+
 									updateItem(
 										{
 											...item,
@@ -134,16 +135,7 @@ export default function CartItem({
 														? {
 															...c,
 															quantity_servings:
-																menu
-																	.find(
-																		(m: MenuItem) =>
-																			m.item_id === item.item_id
-																	)
-																	?.components?.find(
-																		(c: Component) =>
-																			c.component_id ===
-																			component.component_id
-																	)?.servings_per_item || 0,
+																originalComponent?.servings_per_item || 0,
 														} // set the quantity to the original quantity
 														: c
 											),

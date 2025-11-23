@@ -1,38 +1,27 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { loadStripe, StripeElementsOptions } from "@stripe/stripe-js";
+import { StripeElementsOptions } from "@stripe/stripe-js";
 import { Elements } from "@stripe/react-stripe-js";
 import CheckoutPage from "../components/CheckoutPage";
 import Image from "next/image";
-import {
-	calculateOrderTotal,
-	CartStore,
-	LocationStore,
-} from "@zorgo";
+import { useCart, useLocation } from "@zorgo/website-core";
+import { useZorgo } from "../components/ZorgoProvider";
+import { calculateOrderTotal } from "@zorgo";
 
 //ensures environmental variables are defined
 if (process.env.NEXT_PUBLIC_STRIPE_PUBLIC_KEY === undefined) {
 	throw new Error("NEXT_PUBLIC_STRIPE_PUBLIC_KEY is not defined");
 }
 
-// This will hold the Stripe instance promise once the connected account ID is known
-type StripePromise = ReturnType<typeof loadStripe> | null;
-
-const API_SERVICES_BASE_URL =
-	process.env.NODE_ENV === "development"
-		? "http://localhost:4000"
-		: "https://api.zorgotech.com";
-
 export default function PaymentPage() {
-	//apply redux promotion code
-
 	const [clientSecret, setClientSecret] = useState("");
-	const [stripePromise, setStripePromise] = useState<StripePromise>(null);
+	const [stripeInstance, setStripeInstance] = useState<any>(null);
 
-	const order = CartStore((state) => state.workingOrder);
-	const selectedLocation = LocationStore((state) => state.selectedLocation);
-
+	const zorgo = useZorgo();
+	const { getOrder } = useCart();
+	const { selectedLocation } = useLocation();
+	const order = getOrder();
 	const subtotal = calculateOrderTotal(order);
 	const total = parseFloat(((subtotal / 100) * 1.06).toFixed(2));
 
@@ -50,57 +39,34 @@ export default function PaymentPage() {
 
 		(async () => {
 			try {
-				// 1. Retrieve connected account for this location
-				// const stripeAccountId = selectedLocation.stripe_account_id;
-				const stripeAccountId = "acct_1QsWjfFNnWO2txyN";
-
-				console.log("[FRONTEND] Using Stripe account:", stripeAccountId);
-				console.log(
-					"[FRONTEND] Platform key:",
-					process.env.NEXT_PUBLIC_STRIPE_PUBLIC_KEY?.substring(0, 15) + "..."
-				);
+				const stripeAccountId = selectedLocation.stripe_account_id || "acct_1QsWjfFNnWO2txyN";
 
 				if (!isMounted) return;
 
-				// 2. Load Stripe for that connected account
-				const stripe = loadStripe(process.env.NEXT_PUBLIC_STRIPE_PUBLIC_KEY!, {
-					stripeAccount: stripeAccountId,
-				});
-
-				setStripePromise(stripe);
-
-				// NOTE: The cart items use ComponentSelection type (with upcharge_price),
-				// but the backend expects OrderComponent type (with servings_per_item, is_base, price_per_serving).
-				// The backend's calculateOrderTotal() fetches prices from DB and calculates totals independently,
-				// so the price field sent here is not used. However, component data structure may need transformation
-				// for proper database insertion in processOrderToDatabase().
-				const orderData = {
-          ...order,
-          location_id: selectedLocation.location_id,
-		  method_id: 2,
-        };
-
-				// 3. Create the payment intent on the backend
-				const response = await fetch(
-					`${API_SERVICES_BASE_URL}/create-payment-intent`,
-					{
-						method: "POST",
-						headers: { "Content-Type": "application/json" },
-						body: JSON.stringify({
-							order: orderData,
-						}),
-					}
+				// Load Stripe for that connected account
+				const stripe = await zorgo.payment.loadStripeInstance(
+					process.env.NEXT_PUBLIC_STRIPE_PUBLIC_KEY!,
+					stripeAccountId
 				);
 
-				if (!response.ok) {
-					const err = await response.json();
-					throw new Error(err.error || `Server error: ${response.status}`);
+				if (stripe && isMounted) {
+					setStripeInstance(stripe);
 				}
 
-				const data = await response.json();
+				// Create the payment intent on the backend
+				const orderData = {
+					...order,
+					location_id: selectedLocation.location_id,
+					method_id: 2,
+				};
+
+				const clientSecret = await zorgo.payment.createPaymentIntent(
+					orderData,
+					selectedLocation
+				);
 
 				if (isMounted) {
-					setClientSecret(data.clientSecret);
+					setClientSecret(clientSecret);
 				}
 			} catch (error) {
 				console.error("Payment setup failed:", error);
@@ -110,7 +76,7 @@ export default function PaymentPage() {
 		return () => {
 			isMounted = false;
 		};
-	}, [order, selectedLocation]);
+	}, [order, selectedLocation, zorgo]);
 
 	const elementOptions: StripeElementsOptions = {
 		clientSecret,
@@ -120,8 +86,8 @@ export default function PaymentPage() {
 	return (
 		<div className="flex justify-center bg-white min-h-[70dvh] p-4">
 			<div className="lg:w-[80dvw] space-x-4 space-y-4 lg:space-y-0 lg:grid lg:grid-cols-2">
-				{clientSecret && stripePromise ? (
-					<Elements stripe={stripePromise} options={elementOptions}>
+				{clientSecret && stripeInstance ? (
+					<Elements stripe={stripeInstance} options={elementOptions}>
 						<CheckoutPage amount={total} clientSecret={clientSecret} />
 					</Elements>
 				) : (

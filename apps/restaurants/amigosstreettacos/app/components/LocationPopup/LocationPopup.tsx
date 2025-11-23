@@ -2,7 +2,8 @@ import React from "react";
 import { Modal } from "react-bootstrap";
 import { MapPin } from "iconoir-react";
 import Button from "../Button";
-import { LocationStore, Location } from "@zorgo";
+import { useLocationSelection } from "@zorgo/website-core";
+import type { Location } from "@zorgo/universal/interfaces";
 
 interface LocationPopupProps {
 	show: boolean;
@@ -10,10 +11,7 @@ interface LocationPopupProps {
 }
 
 const LocationPopup: React.FC<LocationPopupProps> = ({ show, onClose }) => {
-	const locations = LocationStore((state) => state.locations);
-	const setSelectedLocation = LocationStore(
-		(state) => state.setSelectedLocation
-	);
+	const { locations, setSelectedLocation } = useLocationSelection(false);
 
 	return (
 		<Modal
@@ -22,6 +20,8 @@ const LocationPopup: React.FC<LocationPopupProps> = ({ show, onClose }) => {
 			backdrop="static" // Prevent closing by clicking outside
 			keyboard={false} // Prevent closing by pressing the "Escape" key
 			centered
+			style={{ zIndex: 10000 }}
+			contentClassName=""
 		>
 			<Modal.Header>
 				<div className="font-bold text-2xl text-center w-full">
