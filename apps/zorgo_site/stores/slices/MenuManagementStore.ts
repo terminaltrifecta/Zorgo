@@ -9,7 +9,7 @@ import {
 import { create } from "zustand";
 import { immer } from "zustand/middleware/immer";
 import { PostgrestError } from "@supabase/supabase-js";
-import UniversalMenuStore from "@zorgo/universal/store/MenuStore";
+import MenuStore from "@zorgo/universal/store/MenuStore";
 
 interface MenuManagementState {
   wasCallSuccessful: (
@@ -80,7 +80,7 @@ const MenuManagementStore = create<MenuManagementState>()(
         .from("categories")
         .insert({
           name: categoryName,
-          franchise_id: UniversalMenuStore.getState().franchise_id,
+          franchise_id: MenuStore.getState().franchise_id,
         })
         .select()
         .single();
@@ -89,7 +89,7 @@ const MenuManagementStore = create<MenuManagementState>()(
         "createCategory",
         () => {
           console.log("adding data to categories: ", data);
-          UniversalMenuStore.getState().addCategory(data as Category);
+          MenuStore.getState().addCategory(data as Category);
         },
         error,
         data
@@ -104,7 +104,7 @@ const MenuManagementStore = create<MenuManagementState>()(
       get().wasCallSuccessful(
         "updateCategory",
         () => {
-          UniversalMenuStore.getState().updateCategory(category);
+          MenuStore.getState().updateCategory(category);
         },
         error,
         data
@@ -119,7 +119,7 @@ const MenuManagementStore = create<MenuManagementState>()(
       get().wasCallSuccessful(
         "deleteCategory",
         () => {
-          UniversalMenuStore.getState().deleteCategory(categoryId);
+          MenuStore.getState().deleteCategory(categoryId);
         },
         error,
         data
@@ -130,7 +130,7 @@ const MenuManagementStore = create<MenuManagementState>()(
       const { data: baseItemData, error: baseItemError } = await supabase
         .from("base_items")
         .insert({
-          franchise_id: UniversalMenuStore.getState().franchise_id,
+          franchise_id: MenuStore.getState().franchise_id,
           name: baseItem.name,
           category_id: baseItem.category_id,
         })
@@ -144,7 +144,7 @@ const MenuManagementStore = create<MenuManagementState>()(
               get().createItemVariant(variant, baseItem.base_item_id);
             });
           }
-          UniversalMenuStore.getState().addItem(baseItem);
+          MenuStore.getState().addItem(baseItem);
         },
         baseItemError,
         baseItemData
@@ -160,7 +160,7 @@ const MenuManagementStore = create<MenuManagementState>()(
       get().wasCallSuccessful(
         "updateBaseItem",
         () => {
-          UniversalMenuStore.getState().updateItem(baseItem);
+          MenuStore.getState().updateItem(baseItem);
         },
         error,
         data
@@ -175,7 +175,7 @@ const MenuManagementStore = create<MenuManagementState>()(
       get().wasCallSuccessful(
         "deleteBaseItem",
         () => {
-          UniversalMenuStore.getState().deleteItem(baseItemId);
+          MenuStore.getState().deleteItem(baseItemId);
         },
         error,
         data
@@ -190,7 +190,7 @@ const MenuManagementStore = create<MenuManagementState>()(
       get().wasCallSuccessful(
         "createItemVariant",
         () => {
-          UniversalMenuStore.getState().addVariant(itemVariant, baseItemId);
+          MenuStore.getState().addVariant(itemVariant, baseItemId);
         },
         error,
         data
@@ -206,7 +206,7 @@ const MenuManagementStore = create<MenuManagementState>()(
       get().wasCallSuccessful(
         "updateItemVariant",
         () => {
-          UniversalMenuStore.getState().updateVariant(itemVariant, baseItemId);
+          MenuStore.getState().updateVariant(itemVariant, baseItemId);
         },
         error,
         data
@@ -221,7 +221,7 @@ const MenuManagementStore = create<MenuManagementState>()(
       get().wasCallSuccessful(
         "deleteItemVariant",
         () => {
-          UniversalMenuStore.getState().deleteVariant(
+          MenuStore.getState().deleteVariant(
             itemVariantId,
             baseItemId
           );
@@ -239,7 +239,7 @@ const MenuManagementStore = create<MenuManagementState>()(
       get().wasCallSuccessful(
         "createRule",
         () => {
-          UniversalMenuStore.getState().addRule(rule);
+          MenuStore.getState().addRule(rule);
         },
         error,
         data
@@ -255,7 +255,7 @@ const MenuManagementStore = create<MenuManagementState>()(
       get().wasCallSuccessful(
         "updateRule",
         () => {
-          UniversalMenuStore.getState().updateRule(rule);
+          MenuStore.getState().updateRule(rule);
         },
         error,
         data
@@ -270,7 +270,7 @@ const MenuManagementStore = create<MenuManagementState>()(
       get().wasCallSuccessful(
         "deleteRule",
         () => {
-          UniversalMenuStore.getState().deleteRule(ruleId);
+          MenuStore.getState().deleteRule(ruleId);
         },
         error,
         data
@@ -285,7 +285,7 @@ const MenuManagementStore = create<MenuManagementState>()(
       get().wasCallSuccessful(
         "createComponent",
         () => {
-          UniversalMenuStore.getState().addComponent(component);
+          MenuStore.getState().addComponent(component);
         },
         error,
         data
@@ -301,7 +301,7 @@ const MenuManagementStore = create<MenuManagementState>()(
       get().wasCallSuccessful(
         "updateComponent",
         () => {
-          UniversalMenuStore.getState().updateComponent(component);
+          MenuStore.getState().updateComponent(component);
         },
         error,
         data
@@ -316,7 +316,7 @@ const MenuManagementStore = create<MenuManagementState>()(
       get().wasCallSuccessful(
         "deleteComponent",
         () => {
-          UniversalMenuStore.getState().deleteComponent(componentId);
+          MenuStore.getState().deleteComponent(componentId);
         },
         error,
         data
@@ -371,11 +371,11 @@ export const useDeleteComponent = (componentId: number) =>
 export const useMenuManagementStore = () => MenuManagementStore;
 
 // exports from universal store (data access)
-export const useGetMenu = () => UniversalMenuStore((state) => state.items);
+export const useGetMenu = () => MenuStore((state) => state.items);
 export const useGetCategories = () =>
-  UniversalMenuStore((state) => state.categories);
-export const useGetRules = () => UniversalMenuStore((state) => state.rules);
+  MenuStore((state) => state.categories);
+export const useGetRules = () => MenuStore((state) => state.rules);
 export const useGetComponents = () =>
-  UniversalMenuStore((state) => state.components);
+  MenuStore((state) => state.components);
 
 export default MenuManagementStore;
