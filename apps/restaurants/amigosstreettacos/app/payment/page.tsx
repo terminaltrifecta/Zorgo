@@ -6,11 +6,6 @@ import CheckoutPage from "../components/CheckoutPage";
 import Image from "next/image";
 import { usePayment } from "@zorgo/website-core";
 
-//ensures environmental variables are defined
-if (process.env.NEXT_PUBLIC_STRIPE_PUBLIC_KEY === undefined) {
-	throw new Error("NEXT_PUBLIC_STRIPE_PUBLIC_KEY is not defined");
-}
-
 export default function PaymentPage() {
 	const {
 		clientSecret,
@@ -21,10 +16,9 @@ export default function PaymentPage() {
 		error,
 		isReady,
 	} = usePayment({
-		stripePublishableKey: process.env.NEXT_PUBLIC_STRIPE_PUBLIC_KEY!,
 		methodId: 2,
 		taxRate: 0.06,
-		fallbackStripeAccountId: "acct_1QsWjfFNnWO2txyN",
+		fallbackStripeAccountId: "acct_1QsWjfFNnWO2txyN", // For testing only
 	});
 
 	const [elementsReady, setElementsReady] = useState(false);

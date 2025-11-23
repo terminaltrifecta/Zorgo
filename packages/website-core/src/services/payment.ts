@@ -1,6 +1,10 @@
 import type { Order, Location, Customer } from "@zorgo/universal/interfaces";
 import type { Stripe, StripeElements } from "@stripe/stripe-js";
 import { formatPhoneForStripe } from "../utils/phoneUtils";
+import { supabase } from "@zorgo/universal/utils/supabase";
+
+// Zorgo's Stripe publishable key - replace with actual key
+const ZORGO_STRIPE_PUBLISHABLE_KEY = ""; // TODO: Add Zorgo's Stripe publishable key here
 
 export function createPaymentService(config?: { apiBaseUrl?: string }) {
 	// Determine API base URL: use config if provided, otherwise check NODE_ENV
@@ -11,6 +15,31 @@ export function createPaymentService(config?: { apiBaseUrl?: string }) {
 			: "https://api.zorgotech.com");
 
 	return {
+		getStripeAccountIdForLocation: async (locationId: number): Promise<string> => {
+			const { data: locationData, error: locationError } = await supabase
+				.from("locations")
+				.select("stripe_account_id")
+				.eq("location_id", locationId)
+				.single();
+
+			if (locationError) {
+				throw new Error(`Failed to fetch Stripe account ID: ${locationError.message}`);
+			}
+
+			if (!locationData?.stripe_account_id) {
+				throw new Error(`Location ${locationId} has no Stripe account configured`);
+			}
+
+			return locationData.stripe_account_id;
+		},
+
+		getStripePublishableKey: (): string => {
+			if (!ZORGO_STRIPE_PUBLISHABLE_KEY) {
+				throw new Error("Zorgo Stripe publishable key is not configured. Please set ZORGO_STRIPE_PUBLISHABLE_KEY in the package.");
+			}
+			return ZORGO_STRIPE_PUBLISHABLE_KEY;
+		},
+
 		createPaymentIntent: async (
 			order: Order,
 			location: Location

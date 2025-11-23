@@ -16,6 +16,7 @@ import printReceiptRoute from "./routes/print-receipt";
 import sendReceiptRoute from "./routes/send-receipt";
 import testServiceRoute from "./routes/test-service";
 import webhookRoute from "./routes/webhook";
+import stripeConfigRoute from "./routes/stripe-config";
 
 const app = express();
 const PORT = parseInt(process.env.PORT || "3000", 10);
@@ -50,6 +51,7 @@ app.get("/", (req, res) => {
       "/send-receipt",
       "/simulate-payment-success",
       "/test-service",
+      "/stripe-config",
       "/webhook",
       "/webhook-staging",
     ],
@@ -62,6 +64,7 @@ app.use("/create-payment-intent", createPaymentIntentRoute);
 app.use("/print-receipt", printReceiptRoute);
 app.use("/send-receipt", sendReceiptRoute);
 app.use("/test-service", testServiceRoute);
+app.use("/stripe-config", stripeConfigRoute);
 
 // Handle 404 - use proper Express syntax without problematic wildcard
 app.use((req, res) => {
@@ -77,6 +80,7 @@ app.use((req, res) => {
       "/print-receipt",
       "/send-receipt",
       "/test-service",
+      "/stripe-config",
       "/webhook",
     ],
   });

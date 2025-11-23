@@ -16,10 +16,9 @@ export interface UsePaymentReturn {
 }
 
 export interface UsePaymentConfig {
-	stripePublishableKey: string;
 	methodId?: number; // Defaults to 2
 	taxRate?: number; // Defaults to 0.06 (6%)
-	fallbackStripeAccountId?: string; // For testing/fallback
+	fallbackStripeAccountId?: string; // For testing/fallback (only used if location has no Stripe account)
 }
 
 /**
@@ -60,14 +59,29 @@ export function usePayment(config: UsePaymentConfig): UsePaymentReturn {
 
 		(async () => {
 			try {
-				// Hardcoded for testing
-				const stripeAccountId = "acct_1QsWjfFNnWO2txyN";
+				// Get Stripe account ID from location
+				let stripeAccountId: string;
+				try {
+					stripeAccountId = await zorgo.payment.getStripeAccountIdForLocation(
+						selectedLocation.location_id
+					);
+				} catch (error: any) {
+					// Fallback to provided fallback account ID if location has no Stripe account
+					if (config.fallbackStripeAccountId) {
+						stripeAccountId = config.fallbackStripeAccountId;
+					} else {
+						throw new Error(`Location ${selectedLocation.location_id} has no Stripe account configured`);
+					}
+				}
+
+				// Get Stripe publishable key (hardcoded in package)
+				const stripePublishableKey = zorgo.payment.getStripePublishableKey();
 
 				if (!isMounted) return;
 
 				// Load Stripe Promise (not awaited - Elements handles Promise)
 				const stripe = zorgo.payment.loadStripePromise(
-					config.stripePublishableKey,
+					stripePublishableKey,
 					stripeAccountId
 				);
 
@@ -103,7 +117,7 @@ export function usePayment(config: UsePaymentConfig): UsePaymentReturn {
 		return () => {
 			isMounted = false;
 		};
-	}, [order, selectedLocation, zorgo, config.stripePublishableKey, methodId, config.fallbackStripeAccountId]);
+	}, [order, selectedLocation, zorgo, methodId, config.fallbackStripeAccountId]);
 
 	const elementOptions: StripeElementsOptions | null =
 		clientSecret

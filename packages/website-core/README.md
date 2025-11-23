@@ -41,24 +41,22 @@ npm install react react-dom @stripe/stripe-js @stripe/react-stripe-js
 
 ## Getting Started
 
-### Step 1: Get Your API Keys
+### Step 1: Get Your API Key
 
-Before you start, you'll need:
-
-1. **Zorgo API Key** - Get this from your Zorgo dashboard
-2. **Stripe Publishable Key** - From your Stripe dashboard
-3. **Supabase Credentials** - Your Supabase project URL and anon key
+The only thing you need is your **Zorgo API Key** - get this from your Zorgo dashboard.
 
 Create a `.env.local` file (or add to your existing environment variables):
 
 ```env
 NEXT_PUBLIC_ZORGO_API_KEY=your_api_key_here
-NEXT_PUBLIC_STRIPE_PUBLIC_KEY=pk_test_your_stripe_key
-NEXT_PUBLIC_SUPABASE_URL=https://your-project.supabase.co
-NEXT_PUBLIC_SUPABASE_ANON_KEY=your_supabase_anon_key
 ```
 
-> **Note:** Make sure these start with `NEXT_PUBLIC_` if you're using Next.js, so they're available in the browser.
+> **Note:** Make sure it starts with `NEXT_PUBLIC_` if you're using Next.js, so it's available in the browser.
+
+**That's it!** The package automatically:
+- Uses Zorgo's database (no Supabase setup needed)
+- Gets Stripe configuration from Zorgo's backend (no Stripe keys needed)
+- Handles all payment processing through Zorgo's infrastructure
 
 ### Step 2: Wrap Your App
 
@@ -191,7 +189,6 @@ export default function PaymentPage() {
     error,
     isReady,
   } = usePayment({
-    stripePublishableKey: process.env.NEXT_PUBLIC_STRIPE_PUBLIC_KEY!,
     methodId: 2, // Payment method ID (usually 2 for card payments)
     taxRate: 0.06, // 6% tax (adjust for your location)
   });
@@ -480,10 +477,11 @@ Hook for item customization logic. Use this when building your own customization
 Set up Stripe payment. Handles payment intent creation and Stripe initialization.
 
 **Config:**
-- `stripePublishableKey: string` - Your Stripe publishable key (required)
 - `methodId?: number` - Payment method ID (default: `2`)
 - `taxRate?: number` - Tax rate as decimal (default: `0.06` for 6%)
-- `fallbackStripeAccountId?: string` - Fallback Stripe account ID if location doesn't have one
+- `fallbackStripeAccountId?: string` - Fallback Stripe account ID if location doesn't have one (for testing only)
+
+**Note:** The Stripe publishable key and account ID are automatically retrieved from Zorgo's backend based on the selected location. You don't need to provide any Stripe credentials.
 
 **Returns:**
 - `clientSecret: string | null` - Payment intent client secret
@@ -540,14 +538,15 @@ The package automatically detects your environment and uses the correct API URL:
 
 You don't need to configure this - it's handled automatically.
 
-### Stripe Account ID
+### Stripe Configuration
 
-The package automatically uses the `stripe_location_id` from the selected location. If a location doesn't have a Stripe account ID:
+The package automatically handles all Stripe configuration:
 
-1. It uses the `fallbackStripeAccountId` from `usePayment` config (if provided)
-2. Otherwise, it falls back to a default test account
+- **Stripe Publishable Key**: Retrieved from Zorgo's backend API (`/stripe-config` endpoint)
+- **Stripe Account ID**: Retrieved from the location's `stripe_account_id` column in Zorgo's database
+- **Payment Intents**: Created through Zorgo's backend API
 
-This means each location can have its own Stripe account (for multi-location restaurants using Stripe Connect).
+Each location can have its own Stripe account (for multi-location restaurants using Stripe Connect). If a location doesn't have a Stripe account configured, you can provide a `fallbackStripeAccountId` in the `usePayment` config for testing purposes.
 
 ## TypeScript Support
 
