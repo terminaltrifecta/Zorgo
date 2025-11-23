@@ -1,0 +1,126 @@
+import { useEffect, useState } from "react";
+import { StripeElementsOptions } from "@stripe/stripe-js";
+import { useZorgo } from "../components/ZorgoProvider";
+import { useCart } from "./useCart";
+import { useLocation } from "./useLocation";
+import { calculateOrderTotal } from "../utils/priceUtils";
+
+export interface UsePaymentReturn {
+	clientSecret: string | null;
+	stripePromise: Promise<any> | null;
+	elementOptions: StripeElementsOptions | null;
+	total: number;
+	isLoading: boolean;
+	error: string | null;
+	isReady: boolean; // true when both clientSecret and stripePromise are set
+}
+
+export interface UsePaymentConfig {
+	stripePublishableKey: string;
+	methodId?: number; // Defaults to 2
+	taxRate?: number; // Defaults to 0.06 (6%)
+	fallbackStripeAccountId?: string; // For testing/fallback
+}
+
+/**
+ * Hook to handle payment setup: creates payment intent and loads Stripe instance
+ * Returns everything needed to render Stripe Elements
+ */
+export function usePayment(config: UsePaymentConfig): UsePaymentReturn {
+	const zorgo = useZorgo();
+	const { getOrder } = useCart();
+	const { selectedLocation } = useLocation();
+	const order = getOrder();
+
+	const [clientSecret, setClientSecret] = useState<string | null>(null);
+	const [stripePromise, setStripePromise] = useState<Promise<any> | null>(null);
+	const [error, setError] = useState<string | null>(null);
+	const [isLoading, setIsLoading] = useState(true);
+
+	const methodId = config.methodId ?? 2;
+	const taxRate = config.taxRate ?? 0.06;
+
+	const subtotal = calculateOrderTotal(order);
+	const total = parseFloat(((subtotal / 100) * (1 + taxRate)).toFixed(2));
+
+	useEffect(() => {
+		// Guard clause – ensure we have everything we need
+		if (
+			!order?.items?.length ||
+			!selectedLocation?.location_id ||
+			order?.time_requested === undefined
+		) {
+			setIsLoading(false);
+			return;
+		}
+
+		let isMounted = true;
+		setIsLoading(true);
+		setError(null);
+
+		(async () => {
+			try {
+				// Hardcoded for testing
+				const stripeAccountId = "acct_1QsWjfFNnWO2txyN";
+
+				if (!isMounted) return;
+
+				// Load Stripe Promise (not awaited - Elements handles Promise)
+				const stripe = zorgo.payment.loadStripePromise(
+					config.stripePublishableKey,
+					stripeAccountId
+				);
+
+				if (isMounted) {
+					setStripePromise(stripe);
+				}
+
+				// Create the payment intent on the backend
+				const orderData = {
+					...order,
+					location_id: selectedLocation.location_id,
+					method_id: methodId,
+				};
+
+				const clientSecret = await zorgo.payment.createPaymentIntent(
+					orderData,
+					selectedLocation
+				);
+
+				if (isMounted) {
+					setClientSecret(clientSecret);
+					setIsLoading(false);
+				}
+			} catch (err: any) {
+				console.error("Payment setup failed:", err);
+				if (isMounted) {
+					setError(err.message || "Failed to setup payment");
+					setIsLoading(false);
+				}
+			}
+		})();
+
+		return () => {
+			isMounted = false;
+		};
+	}, [order, selectedLocation, zorgo, config.stripePublishableKey, methodId, config.fallbackStripeAccountId]);
+
+	const elementOptions: StripeElementsOptions | null =
+		clientSecret
+			? {
+					clientSecret,
+					appearance: { theme: "flat" },
+				}
+			: null;
+
+	return {
+		clientSecret,
+		stripePromise,
+		elementOptions,
+		total,
+		isLoading,
+		error,
+		isReady: !!(clientSecret && stripePromise),
+	};
+}
+
