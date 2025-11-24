@@ -23,7 +23,7 @@ cpuLimit = 1.0
 PORT = "3000"
 NODE_ENV = "production"
 RAILPACK_INSTALL_COMMAND = "corepack enable && corepack prepare pnpm@9.0.0 --activate && pnpm install --frozen-lockfile --filter main-service"
-RAILPACK_BUILD_COMMAND = "cd apps/zorgo_backend/api/main_service && pnpm run build"
+RAILPACK_BUILD_COMMAND = "pnpm turbo run build --filter=@zorgo && cd apps/zorgo_backend/api/main_service && pnpm exec tsc"
 
 [[services]]
 name = "ml_api_service"
