@@ -12,7 +12,11 @@
     "resolveJsonModule": true,
     "declaration": false,
     "sourceMap": false,
-    "jsx": "react-jsx"
+    "jsx": "react-jsx",
+    "paths": {
+      "@zorgo": ["../../packages/zorgo/universal"],
+      "@zorgo/*": ["../../packages/zorgo/universal/*"]
+    }
   },
   "include": ["api/**/*"],
   "exclude": ["node_modules", "dist"]
