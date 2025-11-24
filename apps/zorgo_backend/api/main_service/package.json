@@ -24,7 +24,7 @@
     "resend": "^4.8.0",
     "stripe": "^14.10.0",
     "uuid": "^9.0.0",
-    "@zorgo": "workspace:*"
+    "zorgo": "workspace:*"
   },
   "devDependencies": {
     "@types/cors": "^2.8.13",
