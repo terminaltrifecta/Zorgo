@@ -14,8 +14,8 @@
     "sourceMap": false,
     "jsx": "react-jsx",
     "paths": {
-      "@zorgo": ["../../packages/zorgo/universal"],
-      "@zorgo/*": ["../../packages/zorgo/universal/*"]
+      "@shared": ["../../packages/zorgo/universal/index.ts"],
+      "@shared/*": ["../../packages/zorgo/universal/*"]
     }
   },
   "include": ["api/**/*"],
