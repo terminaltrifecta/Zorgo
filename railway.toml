@@ -3,13 +3,13 @@
 
 [[services]]
 name = "main_api_service"
-rootDirectory = "apps/zorgo_backend/api/main_service"
+rootDirectory = "."
 
 [services.build]
-builder = "NIXPACKS"
+builder = "RAILPACK"
 
 [services.deploy]
-startCommand = "npm start"
+startCommand = "cd apps/zorgo_backend/api/main_service && npm start"
 healthcheckPath = "/health"
 healthcheckTimeout = 300
 restartPolicyType = "ON_FAILURE"
@@ -22,6 +22,8 @@ cpuLimit = 1.0
 [services.variables]
 PORT = "3000"
 NODE_ENV = "production"
+RAILPACK_INSTALL_COMMAND = "corepack enable && corepack prepare pnpm@9.0.0 --activate && pnpm install --frozen-lockfile --filter main-service"
+RAILPACK_BUILD_COMMAND = "cd apps/zorgo_backend/api/main_service && pnpm run build"
 
 [[services]]
 name = "ml_api_service"
