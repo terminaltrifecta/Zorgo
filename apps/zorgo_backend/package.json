@@ -1,42 +1,42 @@
 {
-	"name": "zorgo_backend",
-	"version": "1.0.0",
-	"description": "Zorgo Backend - Railway optimized architecture",
-	"main": "lib/index.ts",
-	"scripts": {
-		"build": "tsc -p tsconfig.json",
-		"build:main": "cd api/main_service && npm run build",
-		"dev:main": "cd api/main_service && npm run dev",
-		"start:main": "cd api/main_service && npm start",
-		"test": "echo \"Error: no test specified\" && exit 1"
-	},
-	"keywords": [
-		"zorgo",
-		"backend",
-		"api",
-		"railway"
-	],
-	"author": "",
-	"license": "ISC",
-	"dependencies": {
-		"@react-email/components": "^0.5.6",
-		"@react-email/render": "^1.3.2",
-		"@supabase/supabase-js": "^2.0.0",
-		"@zorgo": "workspace:*",
-		"dotenv": "^16.5.0",
-		"express": "^5.1.0",
-		"react": "19.1.0",
-		"react-dom": "^19.1.0",
-		"stripe": "^14.0.0"
-	},
-	"devDependencies": {
-		"@types/dotenv": "^8.2.3",
-		"@types/express": "^5.0.2",
-		"@types/node": "^22.15.21",
-		"@types/react": "~19.1.17",
-		"@config/typescript-config": "workspace:*",
-		"nodemon": "^3.1.10",
-		"ts-node": "^10.9.2",
-		"typescript": "^5.8.3"
-	}
+  "name": "zorgo_backend",
+  "version": "1.0.0",
+  "description": "Zorgo Backend - Railway optimized architecture",
+  "main": "lib/index.ts",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "build:main": "cd api/main_service && npm run build",
+    "dev:main": "cd api/main_service && npm run dev",
+    "start:main": "cd api/main_service && npm start",
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [
+    "zorgo",
+    "backend",
+    "api",
+    "railway"
+  ],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "@react-email/components": "^0.5.6",
+    "@react-email/render": "^1.3.2",
+    "@supabase/supabase-js": "^2.0.0",
+    "@zorgo/universal": "workspace:*",
+    "dotenv": "^16.5.0",
+    "express": "^5.1.0",
+    "react": "19.1.0",
+    "react-dom": "^19.1.0",
+    "stripe": "^14.0.0"
+  },
+  "devDependencies": {
+    "@types/dotenv": "^8.2.3",
+    "@types/express": "^5.0.2",
+    "@types/node": "^22.15.21",
+    "@types/react": "~19.1.17",
+    "@config/typescript-config": "workspace:*",
+    "nodemon": "^3.1.10",
+    "ts-node": "^10.9.2",
+    "typescript": "^5.8.3"
+  }
 }
