@@ -69,7 +69,7 @@ export interface OrderItem {
   components?: OrderComponent[]; // All components (base + selected)
   selections?: RuleSelection[]; // Track all rule-based selections
   attached_items?: OrderItem[]; // For combos or linked items
-  notes?: string;
+  comments?: string;
 }
 
 export interface OrderComponent extends Component {

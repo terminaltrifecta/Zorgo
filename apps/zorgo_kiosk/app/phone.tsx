@@ -1,8 +1,8 @@
 import { useRouter } from "expo-router";
-import { Image } from "@zorgo/shared/src/components/Image";
+import { Image } from "@zorgo/src/components/Image";
 import { Text, View, TouchableOpacity, StyleSheet } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { CartStore } from "@zorgo/shared";
+import { CartStore } from "@zorgo";
 import NumericInputPad from "./components/NumericInputPad";
 
 

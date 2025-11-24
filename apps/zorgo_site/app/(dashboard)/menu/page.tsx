@@ -11,7 +11,7 @@ import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/lib/supabase";
-import type { BaseMenuItem, Category } from "@zorgo/shared";
+import type { BaseMenuItem, Category } from "@zorgo";
 import { ItemModal } from "./components/item-modal";
 import { ItemDetailModal } from "./components/item-detail-modal";
 

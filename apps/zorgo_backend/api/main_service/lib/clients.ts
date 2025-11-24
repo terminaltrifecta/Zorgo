@@ -35,7 +35,7 @@ export const supabase = createSupabaseClient(
       }
     }
   }
-) as any;
+);
 /**
  * for some reason, not typing supabase
  * as any causes runtime errors for backend on pnpm dev

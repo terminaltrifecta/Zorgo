@@ -100,9 +100,9 @@ export const OrderConfirmationEmail = ({
                       {item.quantity} x <strong>{displayName}</strong> - ${" "}
                       {((itemTotal + selectionsTotal) / 100).toFixed(2)}
                     </Text>
-                    {item.notes && (
+                    {item.comments && (
                       <Text className="m-0">
-                        <em>{item.notes}</em>
+                        <em>{item.comments}</em>
                       </Text>
                     )}
                     <Section>

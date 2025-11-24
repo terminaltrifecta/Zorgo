@@ -1,4 +1,4 @@
-import { OrderItem, Component, OrderComponent } from "@zorgo/shared/interfaces";
+import { OrderItem, Component, OrderComponent } from "@zorgo/interfaces";
 import React from "react";
 import {
   TouchableOpacity,

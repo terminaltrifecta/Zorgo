@@ -8,12 +8,12 @@ import {
   ActivityIndicator,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Image } from "@zorgo/shared/src/components/Image";
+import { Image } from "@zorgo/src/components/Image";
 import { useEffect, useMemo, useState } from "react";
-import { StripeStore, useCollectPayments, useSetPaymentStatus, useGetPaymentStatus } from "@zorgo/shared";
-import { CartStore } from "@zorgo/shared";
+import { StripeStore, useCollectPayments, useSetPaymentStatus, useGetPaymentStatus } from "@zorgo";
+import { CartStore } from "@zorgo";
 import { useStripeTerminal } from "@stripe/stripe-terminal-react-native";
-import calculateItemPrice from "@zorgo/shared/utils/priceUtils";
+import calculateItemPrice from "@zorgo/utils/priceUtils";
 
 export default function Payment() {
   const router = useRouter();

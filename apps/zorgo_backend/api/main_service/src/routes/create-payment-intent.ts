@@ -48,12 +48,13 @@ router.post("/", async (req: any, res: any) => {
 
 		try {
 			// 1. Store order in Redis and get key
+			order.location_id = 13; // temporary so test orders don't go to production restaurant 
 			const redisKey = await storeOrderInRedis(order);
 
 			// 2. Calculate cart total from order items
 			const amount = await calculateOrderTotal(order);
 			console.log(
-				`[PAYMENT] Calculated order total: $${amount / 100} (${amount} cents)`
+				`[PAYMENT] Calculated order total: $${amount / 100} (${amount} cents)` 
 			);
 
 			// Validate amount
@@ -71,7 +72,7 @@ router.post("/", async (req: any, res: any) => {
 
 			// 4. Create payment intent with Redis key in metadata
 			const paymentIntent = await createPaymentIntent(
-				Math.floor(amount * 1.06),
+				Math.floor(amount),
 				redisKey,
 				order.location_id,
 				order.method_id,

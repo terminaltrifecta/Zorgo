@@ -3,7 +3,7 @@ import {
   Rule,
   RuleComponent,
   RuleItem,
-} from "@zorgo/shared/interfaces";
+} from "@zorgo/interfaces";
 import React from "react";
 import { TouchableOpacity, View, Text, Pressable, StyleSheet } from "react-native";
 

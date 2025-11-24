@@ -5,16 +5,12 @@ import { useRouter } from "next/navigation";
 import Modal from "./Modal";
 import { ListGroup } from "react-bootstrap";
 import NumberInput from "./numberInput/numberInput";
-import { useAppSelector, useAppDispatch } from "@/lib/hooks";
-import { RootState } from "@/lib/store";
+
 import {
   MenuItemData,
-  ComponentSelection,
-  OrderedItemData,
   RuleComponent,
 } from "@/app/interfaces";
-import { addToCart } from "@/slices/cartSlice";
-import { CheckCircle } from "react-bootstrap-icons";
+import { CartStore, MenuItem, MenuStore, OrderItem } from "@zorgo";
 
 interface Popup {
   id: number;
@@ -30,22 +26,17 @@ export default function LastMinuteAddOnsModal({
   open,
   onClose,
 }: LastMinuteAddOnsModalProps) {
-  const dispatch = useAppDispatch();
   const router = useRouter();
-  const menu = useAppSelector((state: RootState) => state.menu);
-
+  const addItem = CartStore((state) => state.addItem);
   // Filter for specific last-minute add-on items (IDs: 61, 65, 68)
   const lastMinuteAddOnIds = [61, 65, 68];
-  const lastMinuteAddOns = (menu.menuItems as MenuItemData[]).filter((item) =>
+  const lastMinuteAddOns = (MenuStore((state) => state.menu) as MenuItem[]).filter((item) =>
     lastMinuteAddOnIds.includes(item.item_id)
   );
 
   // State for components view (for a single selected item)
   const [selectedItem, setSelectedItem] = useState<MenuItemData | null>(null);
   const [price, setPrice] = useState(0);
-  const [selectedComponents, setSelectedComponents] = useState<
-    ComponentSelection[]
-  >([]);
   const [quantity, setQuantity] = useState(1);
   const [instructions, setInstructions] = useState("");
 
@@ -70,22 +61,21 @@ export default function LastMinuteAddOnsModal({
     setPrice(item.price);
     setQuantity(1);
     setInstructions("");
-    setSelectedComponents([]);
   };
 
   // Add the item (with any components) to the cart
   const handleAddToCart = (item: MenuItemData) => {
-    const orderedItem: OrderedItemData = {
-      item_name: item.name,
+    const orderedItem: OrderItem = {
       item_id: item.item_id,
-      price: price,
+      name: item.name,
       quantity: quantity,
-      comments: instructions,
-      components: selectedComponents,
+      price: price,
+      components: [],
       selections: [], // Last-minute add-ons don't have rule selections, but include empty array for consistency
+      comments: instructions,
     };
 
-    dispatch(addToCart(orderedItem));
+    addItem(orderedItem);
     // Reset components view
     setSelectedItem(null);
 
@@ -109,35 +99,7 @@ export default function LastMinuteAddOnsModal({
 
   // Toggle a component selection and update the price accordingly
   const handleComponentChange = (component: RuleComponent) => {
-    const alreadySelected = selectedComponents.some(
-      (comp) => comp.component_id === component.component_id
-    );
-    if (alreadySelected) {
-      setPrice((prev) => prev - component.upcharge_price / 100);
-      setSelectedComponents(
-        selectedComponents.filter(
-          (comp) => comp.component_id !== component.component_id
-        )
-      );
-    } else {
-      setPrice((prev) => prev + component.upcharge_price / 100);
-      setSelectedComponents([
-        ...selectedComponents,
-        {
-          component_id: component.component_id,
-          component_name: component.component_name,
-          quantity: 1,
-          price: 0,
-          upcharge_price: component.upcharge_price,
-        },
-      ]);
-    }
-  };
-
-  // Navigate to checkout
-  const handleCheckout = () => {
-    onClose();
-    router.push("/payment");
+    setPrice((prev) => prev + component.upcharge_price / 100);
   };
 
   return (
@@ -176,7 +138,7 @@ export default function LastMinuteAddOnsModal({
           {/* Footer with Checkout and Close buttons */}
           <div className="p-6 border-t border-amigoslightgray flex w-full space-x-2">
             <button
-              onClick={handleCheckout}
+              // onClick={handleCheckout}
               className="w-full text-amigoswhite text-[1.3rem] font-semibold text-center flex items-center justify-center rounded-2xl max-h-32 transition duration-200 bg-amigosred hover:text-amigosblack hover:bg-amigoswhite hover:shadow-md"
             >
               <div className="flex items-center justify-center p-4">
@@ -210,9 +172,9 @@ export default function LastMinuteAddOnsModal({
                   >
                     <input
                       type="checkbox"
-                      checked={selectedComponents.some(
-                        (comp) => comp.component_id === component.component_id
-                      )}
+                      // checked={selectedComponents.some(
+                      //   (comp) => comp.component_id === component.component_id
+                      // )}
                       readOnly
                     />
                     <div className="text-gray-500">

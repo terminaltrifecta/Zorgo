@@ -1,6 +1,6 @@
 import React from "react";
 import { View, Text } from "react-native";
-import { Category, MenuItem  } from "@zorgo/shared";
+import { Category, MenuItem  } from "@zorgo";
 import Item from "./item";
 
 export default function CategorySection({ category, items }: { category: Category, items: MenuItem[] }) {

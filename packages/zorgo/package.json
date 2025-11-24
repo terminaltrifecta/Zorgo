@@ -1,0 +1,62 @@
+{
+	"name": "@zorgo",
+	"version": "1.0.0",
+	"private": true,
+	"main": "./universal/index.ts",
+	"sideEffects": false,
+	"scripts": {
+		"build": "echo \"No build step. Consumers transpile TS sources.\"",
+		"dev": "echo \"No build step. Consumers transpile TS sources.\"",
+		"clean": "rm -rf dist"
+	},
+	"dependencies": {
+		"@supabase/supabase-js": "^2.x.x",
+		"zustand": "^4.x.x",
+		"date-fns": "^4.1.0"
+	},
+	"peerDependencies": {
+		"react": "*",
+		"react-native": "*",
+		"@react-native-async-storage/async-storage": "*",
+		"@stripe/stripe-terminal-react-native": "*",
+		"react-native-view-shot": "*",
+		"expo-web-browser": "*"
+	},
+	"peerDependenciesMeta": {
+		"react-native-star-io10": {
+			"optional": true
+		},
+		"@react-native-async-storage/async-storage": {
+			"optional": true
+		},
+		"@stripe/stripe-terminal-react-native": {
+			"optional": true
+		},
+		"react-native-view-shot": {
+			"optional": true
+		},
+		"expo-web-browser": {
+			"optional": true
+		}
+	},
+	"devDependencies": {
+		"typescript": "^5.3.3",
+		"@types/react": "^18.x.x",
+		"@types/react-native": "^0.x.x"
+	},
+	"exports": {
+		".": {
+			"import": "./universal/index.ts",
+			"require": "./universal/index.ts"
+		},
+		"./universal": {
+			"import": "./universal/index.ts",
+			"require": "./universal/index.ts"
+		},
+		"./native": {
+			"import": "./native/index.ts",
+			"require": "./native/index.ts"
+		},
+		"./package.json": "./package.json"
+	}
+}

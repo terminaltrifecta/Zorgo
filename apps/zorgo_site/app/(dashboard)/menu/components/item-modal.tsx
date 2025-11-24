@@ -9,7 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Card, CardContent } from "@/components/ui/card";
 import { Plus, Trash2, Loader2 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
-import type { BaseMenuItem, Category } from "@zorgo/shared";
+import type { BaseMenuItem, Category } from "@zorgo";
 
 interface ItemModalProps {
   open: boolean; // Controls modal visibility

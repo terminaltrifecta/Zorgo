@@ -10,7 +10,7 @@
   "dependencies": {
     "@tauri-apps/api": "^2",
     "@tauri-apps/plugin-opener": "^2",
-    "@zorgo/shared": "workspace:*",
+    "@zorgo": "workspace:*",
     "framer-motion": "^12.18.1",
     "motion": "^12.23.24",
     "next": "^15.3.2",

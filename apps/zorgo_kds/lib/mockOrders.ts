@@ -1,4 +1,4 @@
-import { Order } from '@zorgo/shared';
+import { Order } from '@zorgo';
 
 export const mockOrders: Order[] = [
   {

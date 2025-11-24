@@ -1,6 +1,6 @@
 'use client';
 
-import { Order } from '@zorgo/shared';
+import { Order } from '@zorgo';
 
 interface ItemsSidebarProps {
   orders: Order[];
