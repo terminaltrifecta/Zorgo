@@ -34,8 +34,9 @@ export default function Navbar() {
   }, []);
 
   const pages = [
-    { display: "About", path: "/about" },
-    { display: "Works", path: "/works" },
+    { display: "POS", path: "/pos" },
+    { display: "Kiosk", path: "/kiosk" },
+    { display: "Kitchen Display", path: "kds"},
     { display: "Contact", path: "/contact" },
   ];
 
