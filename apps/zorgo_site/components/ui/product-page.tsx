@@ -1,4 +1,5 @@
 import * as React from "react";
+import {useState} from "react";
 import Image from 'next/image';
 
 
@@ -40,9 +41,9 @@ const pageData = {
             ["/lightning.svg", "Cool Feature", "These should be the 3 most important appeals of the product. Hook the reader. Yada yada, more detail."],
         ],
         "screenshots":[
-            "horizontal",
-            "/product-screenshots/pos1.png",
-            "/product-screenshots/pos2.png"
+            "vertical",
+            "/product-screenshots/kiosk1.png",
+            "/product-screenshots/kiosk2.png"
         ],
         "bullets":[
             "Bullet points about how to use the product. What exactly do you do on it? What does a successful use of this device look like? Maybe even device specs idk",
@@ -90,7 +91,8 @@ function FeatureCard({image, title, desc}: {image:string, title:string, desc:str
 }
 
 export default function OrderCard({ page }: ProductPageProps) {
-
+    let screenshotWidth = 550;
+    if (pageData[page]["screenshots"][0] == "vertical") screenshotWidth = 300;
     return (
         <div>
             <Image alt={`3d render of ${page} device`} src={pageData[page]["image"]} width={2000} height={2000} className="w-[300px] md:w-[600px] mx-auto mb-10 object-cover"/>
@@ -131,9 +133,27 @@ export default function OrderCard({ page }: ProductPageProps) {
                     )}
                     </div>
                 </div>
+                
                 <div>
-                    <Image className="w-[80%] mx-auto md:mx-0 md:w-[550px] border-8 border-[rgb(75,75,100)] rounded-[20px] shadow-xl mb-10 mt-20 md:mt-0" alt={`Screenshot of ${page} device`} src={pageData[page]["screenshots"][1]} width={1000} height={1000}/>
-                    <Image className="w-[80%] mx-auto md:mx-0 md:w-[550px] border-8 border-[rgb(75,75,100)] rounded-[20px] shadow-xl md:ml-10" alt={`Screenshot of ${page} device`} src={pageData[page]["screenshots"][2]} width={1000} height={1000}/>
+
+                    <Image className={(pageData[page]["screenshots"][0] == "horizontal"?
+                    "w-[80%] mx-auto md:mx-0 md:w-[550px] border-8":
+                    "w-[80%] mx-auto md:mx-0 md:w-[300px] border-[5px]")
+                    + " border-[rgb(75,75,100)] rounded-[20px] shadow-xl mb-10 mt-20 md:mt-0"} 
+                    alt={`Screenshot of ${page} device`} 
+                    src={pageData[page]["screenshots"][1]} 
+                    width={1000} height={1000}/>
+
+
+                    <Image className={(pageData[page]["screenshots"][0] == "horizontal"?
+                    "w-[80%] mx-auto md:mx-0 md:w-[550px] border-8":
+                    "w-[80%] mx-auto md:mx-0 md:w-[300px] border-[5px]")
+                    + " border-[rgb(75,75,100)] rounded-[20px] shadow-xl md:ml-10"}
+                    alt={`Screenshot of ${page} device`}
+                    src={pageData[page]["screenshots"][2]}
+                    width={1000} height={1000}/>
+
+
                 </div>
             </div>
 
