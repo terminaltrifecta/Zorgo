@@ -54,7 +54,7 @@ router.post("/", async (req: any, res: any) => {
 			// 2. Calculate cart total from order items
 			const amount = await calculateOrderTotal(order);
 			console.log(
-				`[PAYMENT] Calculated order total: $${amount / 100} (${amount} cents)`
+				`[PAYMENT] Calculated order total: $${amount / 100} (${amount} cents)` 
 			);
 
 			// Validate amount

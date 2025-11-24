@@ -426,7 +426,7 @@ async function processOrderItem(
 		await supabase
 			.from("order_item_components")
 			.insert(components)
-			.select("id");
+			.select("order_item_component_id");
 
 	if (orderItemComponentsError) throw orderItemComponentsError;
 
@@ -442,16 +442,16 @@ async function processOrderItem(
 							order_item_id: orderItemId,
 							rule_id: rule.rule_id || 0,
 							quantity: selection.quantity,
-							upcharge_price: selection.upcharge,
-							item_id: selection.id
+							upcharge: selection.upcharge,
+							item: undefined, // we will define later
 						});
 					} else if (selection.type === "component") {
 						selectedComponents.push({
 							order_item_id: orderItemId,
 							rule_id: rule.rule_id || 0,
 							quantity: selection.quantity,
-							upcharge_price: selection.upcharge,
-							component_id: selection.id
+							upcharge: selection.upcharge,
+							component: undefined, // we will define later
 						});
 					}
 				})
