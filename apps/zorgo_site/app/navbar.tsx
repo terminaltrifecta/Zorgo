@@ -76,7 +76,7 @@ export default function Navbar() {
 						<span className="md:hidden">Logout</span>
 					</Button>
 					<Button
-						onClick={() => handleClick("/dashboard")}
+						onClick={() => handleClick("/menu")}
 						variant="outline"
 						className="mr-2"
 					>

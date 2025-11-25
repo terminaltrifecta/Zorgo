@@ -4,6 +4,7 @@ import "./globals.css";
 import Navbar from "./navbar";
 import Footer from "./footer";
 import { StoreMounter } from "@/components/StoreMounter";
+import { ModalMounter } from "@/components/ModalMounter";
 
 const inter = Inter({ subsets: ["latin"] });
 
@@ -22,6 +23,7 @@ export default function RootLayout({
 		<html data-theme="mytheme" lang="en">
 			<body className={inter.className}>
 				<StoreMounter />
+				<ModalMounter />
 				<Navbar />
 				{children}
 				<Footer />

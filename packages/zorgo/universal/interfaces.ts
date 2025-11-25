@@ -30,6 +30,7 @@ export interface Location {
 export interface Category {
 	category_id: number;
 	name: string;
+	rules: Rule[];
 }
 
 export interface ItemVariant {
@@ -46,6 +47,7 @@ export interface MenuItem {
 	franchise_id: number;
 	name: string;
 	variants: ItemVariant[]; // Array of variants for this base item
+	rules: Rule[];
 }
 
 // Component System

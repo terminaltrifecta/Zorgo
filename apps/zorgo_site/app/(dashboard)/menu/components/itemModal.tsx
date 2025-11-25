@@ -1,154 +1,432 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useMemo, useState } from "react";
 import {
-	Dialog,
-	DialogContent,
-	DialogHeader,
+	Button,
+	Combobox,
+	ComboboxButton,
+	ComboboxInput,
+	ComboboxOption,
+	ComboboxOptions,
 	DialogTitle,
-} from "@/components/ui/dialog";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { Card, CardContent } from "@/components/ui/card";
-import { Plus, Pencil, Trash2, DollarSign, AlertCircle } from "lucide-react";
-import { supabase } from "@/lib/supabase";
-import type { MenuItem, Rule, Category } from "@zorgo";
-import { RuleEditorModal } from "./rule-editor-modal";
+	Input,
+} from "@headlessui/react";
+import { ChevronDown, PlusIcon, Edit, CornerDownLeft } from "lucide-react";
+import type { Category, ItemVariant, MenuItem, Rule } from "@zorgo";
+import { MenuStore, useModalStore } from "@zorgo";
+import { twMerge } from "tailwind-merge";
 
-interface ItemModalProps {
-	open: boolean; // Controls modal visibility
-	setOpen: (open: boolean) => void; // Item to display details for
-	item: MenuItem;
+/* -------------------------------------------------------------------------- */
+/*                             Helper Functions                               */
+/* -------------------------------------------------------------------------- */
+
+function ruleMessage(rule: Rule): string {
+	let message = "";
+
+	if (rule.min_selection === 0 && rule.max_selection > 0) {
+		message = "Select up to " + rule.max_selection;
+	} else if (
+		rule.min_selection > 0 &&
+		rule.max_selection === rule.min_selection
+	) {
+		message = "Select " + rule.min_selection;
+	} else if (
+		rule.min_selection > 0 &&
+		rule.max_selection > rule.min_selection &&
+		rule.max_selection > 10
+	) {
+		message = "Select at least " + rule.min_selection;
+	} else if (rule.max_selection <= 10) {
+		message =
+			"Select between " +
+			rule.min_selection +
+			" and " +
+			rule.max_selection +
+			".";
+	}
+
+	return message;
 }
 
-export function ItemModal({ open, setOpen, item }: ItemModalProps) {
-	if (!item) return null;
+/* -------------------------------------------------------------------------- */
+/*                             Helper Components                              */
+/* -------------------------------------------------------------------------- */
+
+interface RuleButtonProps {
+	rule: Rule;
+	categoryName?: string;
+	onClick: (rule: Rule) => void;
+	isItemRule?: boolean;
+}
+
+function RuleButton({
+	rule,
+	categoryName,
+	onClick,
+	isItemRule = false,
+}: RuleButtonProps) {
+	const message = ruleMessage(rule);
+	const subtext = isItemRule
+		? `Applies to this item only`
+		: `Applies to all ${categoryName}`;
 
 	return (
-		<>
-			<Dialog open={open}>
-				<DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto pt-10">
-					<DialogHeader>
-						<div className="flex items-start justify-between">
-							<div>
-								<DialogTitle className="text-2xl">{item.name}</DialogTitle>
-								<Badge variant="secondary" className="mt-2">
-									{categoryName}
-								</Badge>
-							</div>
-							<Button
-								variant="outline"
-								size="sm"
-								onClick={() => setItemEditOpen(true)}
-							>
-								<Pencil className="h-4 w-4 mr-2" />
-								Edit Item
-							</Button>
-						</div>
-					</DialogHeader>
+		<Button
+			className={twMerge(
+				"rounded-xl w-full bg-gray-200 p-4 flex justify-between items-center",
+				isItemRule && "border border-zirple-100"
+			)}
+			onClick={() => onClick(rule)}
+		>
+			<div className="grid text-left">
+				<h3 className="font-bold">{rule.group_name}</h3>
+				<h4 className="text-gray-600">{message}</h4>
+			</div>
 
-					<div className="space-y-6 py-4">
-						{/* Variants Section */}
-						<div>
-							<h3 className="font-semibold mb-3">Size & Price Options</h3>
-							<div className="space-y-2">
-								{item.variants.map((variant) => (
-									<div
-										key={variant.item_id}
-										className="flex items-center justify-between p-3 bg-gray-100 rounded-lg"
-									>
-										<span className="font-medium">{variant.name}</span>
-										<span className="flex items-center gap-1 text-lg font-semibold">
-											<DollarSign className="h-4 w-4" />
-											{(variant.price / 100).toFixed(2)}
-										</span>
-									</div>
-								))}
-							</div>
-						</div>
+			<h3 className="text-gray-600">{subtext}</h3>
+			<Edit />
+		</Button>
+	);
+}
 
-						{/* Rules Section */}
-						<div>
-							<div className="flex items-center justify-between mb-4">
-								<h3 className="font-semibold">Customization Rules</h3>
-								<Button
-									size="sm"
-									onClick={handleAddRule}
-									className="gap-2 bg-purple-600 hover:bg-purple-700"
-								>
-									<Plus className="h-4 w-4" />
-									Add Rule
-								</Button>
-							</div>
+interface VariantButtonProps {
+	variant: ItemVariant;
+	itemName: string;
+	onClick: (variant: ItemVariant) => void;
+}
 
-							{isLoadingRules ? (
-								<p className="text-sm text-muted-foreground">
-									Loading rules...
-								</p>
-							) : rules.length === 0 ? (
-								<p className="text-sm text-muted-foreground">
-									No customization rules for this item yet.
-								</p>
-							) : (
-								<div className="space-y-4">
-									{rules.length > 0 && (
-										<div>
-											<div className="space-y-2">
-												{rules.map((rule) => (
-													<Card
-														key={rule.rule_id}
-														className="border-blue-200 bg-blue-50/50"
-													>
-														<CardContent className="p-4">
-															<div className="flex items-start justify-between">
-																<div className="flex-1">
-																	<div className="flex items-center gap-2 mb-2">
-																		<Badge className="bg-blue-600">
-																			Item Rule
-																		</Badge>
-																		<span className="font-medium">
-																			{rule.group_name}
-																		</span>
-																	</div>
-																	<p className="text-sm text-muted-foreground">
-																		{rule.min_selection === rule.max_selection
-																			? `Choose ${rule.min_selection}`
-																			: `Choose ${rule.min_selection}-${rule.max_selection}`}
-																		{rule.included_quantity > 0 &&
-																			` (${rule.included_quantity} free)`}
-																	</p>
-																</div>
-																<div className="flex gap-1">
-																	<Button
-																		variant="ghost"
-																		size="icon"
-																		onClick={() => handleEditRule(rule)}
-																	>
-																		<Pencil className="h-4 w-4" />
-																	</Button>
-																	<Button
-																		variant="ghost"
-																		size="icon"
-																		onClick={() =>
-																			handleDeleteRule(rule.rule_id)
-																		}
-																	>
-																		<Trash2 className="h-4 w-4 text-red-600" />
-																	</Button>
-																</div>
-															</div>
-														</CardContent>
-													</Card>
-												))}
-											</div>
-										</div>
-									)}
+function VariantButton({ variant, itemName, onClick }: VariantButtonProps) {
+	return (
+		<Button
+			className="rounded-xl w-full bg-gray-200 p-4 flex justify-between items-center"
+			onClick={() => onClick(variant)}
+		>
+			<div className="grid text-left">
+				<h3 className="font-bold">{variant.name}</h3>
+				<h4 className="text-gray-600">
+					{"$" + (variant.price / 100).toFixed(2)}
+				</h4>
+			</div>
+
+			<h3 className="text-gray-600">
+				"{variant.name} {itemName}"
+			</h3>
+			<Edit />
+		</Button>
+	);
+}
+
+/* -------------------------------------------------------------------------- */
+/*                               Main Component                               */
+/* -------------------------------------------------------------------------- */
+
+interface ItemModalProps {
+	item?: MenuItem;
+	category?: Category;
+}
+
+export function ItemModal({ item, category }: ItemModalProps) {
+	// --------------------------
+	// State & Hooks
+	// --------------------------
+	const categories = MenuStore((state) => state.categories);
+	const stack = useModalStore((store) => store.stack);
+
+	const [query, setQuery] = useState("");
+
+	// Initialize working item with provided item or default values
+	const [workingItem, setWorkingItem] = useState<MenuItem>(() => {
+		if (item) return item;
+		return {
+			base_item_id: Math.floor(Math.random() * 1000000), // Temp ID
+			name: "",
+			franchise_id: 0, // Should be set properly in a real app context if needed
+			category_id: category?.category_id || 0,
+			variants: [
+				{
+					item_id: Math.floor(Math.random() * 1000000), // Temp ID
+					name: "Standard",
+					price: 0,
+					components: [],
+					rules: [],
+				},
+			],
+			rules: [],
+		};
+	});
+
+	// --------------------------
+	// Derived Values
+	// --------------------------
+	const filteredCategories = categories.filter((c) =>
+		c.name.toLowerCase().includes(query.toLowerCase())
+	);
+
+	const numVariants = workingItem.variants.length;
+
+	const isModified = useMemo(() => {
+		if (!item) return true; // Always considered modified if creating new
+		return JSON.stringify(workingItem) !== JSON.stringify(item);
+	}, [workingItem, item]);
+
+	const currentCategory = useMemo(() => {
+		return (
+			categories.find((c) => c.category_id === workingItem.category_id) ||
+			category ||
+			({ name: "Select a Category", rules: [] } as unknown as Category)
+		);
+	}, [categories, workingItem.category_id, category]);
+
+	// --------------------------
+	// Handlers
+	// --------------------------
+	const openRuleModal = (rule?: Rule) => {
+		// null rule = creating new one
+		useModalStore.getState().openModal({
+			type: "RULE_MODAL",
+			props: { item, rule },
+		});
+	};
+
+	const openItemVariantModal = (variant?: ItemVariant) => {
+		// null variant = creating new one
+		useModalStore.getState().openModal({
+			type: "ITEM_VARIANT_MODAL",
+			props: { item, variant, category },
+		});
+	};
+
+	const handlePriceChange = (val: string) => {
+		// Only allows price editing if there is exactly 1 variant
+		if (numVariants !== 1) return;
+
+		const num = parseFloat(val);
+		const newPrice = !isNaN(num) ? Math.round(num * 100) : 0;
+
+		setWorkingItem((prev) => {
+			if (!prev.variants[0]) return prev;
+
+			const updatedVariant: ItemVariant = {
+				...prev.variants[0],
+				price: newPrice,
+			};
+
+			return {
+				...prev,
+				variants: [updatedVariant],
+			};
+		});
+	};
+
+	return (
+		<div className="grid gap-8">
+			{/* Header */}
+			<div className="grid gap-4">
+				<DialogTitle className="text-4xl font-bold">
+					{item ? "Customize Your Item" : "Create New Item"}
+				</DialogTitle>
+				<div className="text-lg">
+					Customize your items, the rules that come in it, and its variants.
+				</div>
+			</div>
+
+			{/* Item Info Section */}
+			<div className="grid gap-4">
+				<div className="font-bold text-xl">Item Info</div>
+
+				{/* Category Selection */}
+				<div className="grid gap-2">
+					<div className="text-gray-600">Category</div>
+
+					<Combobox
+						as="div"
+						className="relative"
+						value={workingItem.category_id}
+						onChange={(input: number | null) => {
+							input && setWorkingItem({ ...workingItem, category_id: input });
+						}}
+						onClose={() => setQuery("")}
+					>
+						<ComboboxInput
+							className="w-full rounded-lg border-2 p-4 outline-none data-[focus]:border-gray-700"
+							aria-label="Category"
+							displayValue={(category_id: number) =>
+								categories.find((c) => c.category_id === category_id)?.name ||
+								"No category found"
+							}
+							onChange={(event) => setQuery(event.target.value)}
+						/>
+
+						<ComboboxButton className="group absolute inset-y-0 right-8">
+							<ChevronDown />
+						</ComboboxButton>
+
+						<ComboboxOptions className="absolute w-full border-2 border-gray-700 bg-white mt-4 shadow-lg rounded-lg max-h-60 z-10">
+							{filteredCategories.length === 0 && query !== "" ? (
+								<div className="relative cursor-default select-none p-4 text-gray-700">
+									Nothing found.
 								</div>
+							) : (
+								filteredCategories.map((category) => (
+									<ComboboxOption
+										key={category.category_id}
+										value={category.category_id}
+										className="cursor-default items-center rounded-md p-4 select-none data-[focus]:bg-gray-200"
+									>
+										{category.name}
+									</ComboboxOption>
+								))
 							)}
-						</div>
+						</ComboboxOptions>
+					</Combobox>
+				</div>
+
+				{/* Name Input */}
+				<div className="grid gap-2">
+					<div className="text-gray-600">Item Name</div>
+					<Input
+						placeholder="Enter Item Name"
+						onChange={(e) =>
+							setWorkingItem({ ...workingItem, name: e.target.value })
+						}
+						value={workingItem.name}
+						type="text"
+						className="w-full rounded-lg border-2 bg-white p-4 focus:outline-gray-700"
+					/>
+				</div>
+
+				{/* Price Input (Single Variant) */}
+				{numVariants === 1 && (
+					<div className="grid gap-2">
+						<div className="text-gray-600">Item Price</div>
+						<Input
+							placeholder={
+								workingItem.variants[0]
+									? `${(workingItem.variants[0].price / 100).toFixed(2)}`
+									: "0.00"
+							}
+							onChange={(e) => handlePriceChange(e.target.value)}
+							defaultValue={
+								workingItem.variants[0] &&
+								(workingItem.variants[0].price / 100).toFixed(2)
+							}
+							type="number"
+							step="0.01"
+							className="w-full rounded-lg border border-gray-500 bg-white p-4 shadow-lg focus:outline-gray-700"
+						/>
 					</div>
-				</DialogContent>
-			</Dialog>
-		</>
+				)}
+			</div>
+
+			{/* Variants Section */}
+			<div className="grid gap-4">
+				<div className="flex justify-between">
+					<h2 className="font-bold text-xl">Variants</h2>
+					<Button
+						onClick={() => openItemVariantModal()}
+						className="flex justify-between gap-4 p-2 px-4 bg-zirple-300 rounded-xl"
+					>
+						<div className="text-white">Add Variant</div>
+						<PlusIcon className="text-white" />
+					</Button>
+				</div>
+
+				{numVariants === 1 && (
+					<p className="text-gray-600">
+						You currently only have one variant. Add variants to express new
+						sizes or types of an item!
+					</p>
+				)}
+
+				{numVariants > 1 && (
+					<div className="grid gap-4">
+						{workingItem.variants.map((variant) => (
+							<VariantButton
+								key={variant.item_id}
+								variant={variant}
+								itemName={workingItem.name}
+								onClick={openItemVariantModal}
+							/>
+						))}
+					</div>
+				)}
+			</div>
+
+			{/* Rules (Modifications) Section */}
+			<div className="grid gap-4">
+				<div className="flex justify-between">
+					<h2 className="font-bold text-xl">Modifications</h2>
+					<Button
+						onClick={() => openRuleModal()}
+						className="flex justify-between gap-4 p-2 px-4 bg-zirple-300 rounded-xl"
+					>
+						<div className="text-white">Add Modification</div>
+						<PlusIcon className="text-white" />
+					</Button>
+				</div>
+
+				{/* Empty State */}
+				{(!workingItem.rules || !currentCategory.rules) && (
+					<div className="grid gap-2">
+						<p className="text-gray-600">
+							You currently don't have any modifications for this item or
+							category.
+						</p>
+					</div>
+				)}
+
+				{/* Item Rules */}
+				{workingItem.rules && (
+					<div className="grid gap-4">
+						{workingItem.rules.map((rule) => (
+							<RuleButton
+								key={rule.rule_id}
+								rule={rule}
+								categoryName={currentCategory.name}
+								onClick={openRuleModal}
+								isItemRule={true}
+							/>
+						))}
+					</div>
+				)}
+
+				{/* Category Rules */}
+				{currentCategory.rules && (
+					<div className="grid gap-4">
+						{currentCategory.rules.map((rule) => (
+							<RuleButton
+								key={rule.rule_id}
+								rule={rule}
+								categoryName={currentCategory.name}
+								onClick={openRuleModal}
+							/>
+						))}
+					</div>
+				)}
+			</div>
+
+			{/* Footer Actions */}
+			<div className="flex gap-4">
+				{stack.length > 1 && (
+					<Button
+						className={
+							"flex gap-4 justify-center w-1/3 max-w-24 p-6 text-white text-center rounded-xl bg-gray-200 border border-gray-300"
+						}
+						onClick={() => useModalStore.getState().goBack()}
+					>
+						Exit
+						<CornerDownLeft />
+					</Button>
+				)}
+				<Button
+					className={twMerge(
+						"p-6 text-white text-center rounded-xl flex-1",
+						isModified ? "bg-zirple-300" : "bg-zirple-200"
+					)}
+				>
+					{isModified ? "Save and Exit" : "Exit"}
+				</Button>
+			</div>
+		</div>
 	);
 }
