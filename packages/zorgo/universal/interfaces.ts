@@ -7,10 +7,10 @@ export interface Location {
     franchise_id: number;
     name: string;
     force_close?: boolean;
-    
+
     // these are temporary and for the website to function properly
     stripe_account_id?: string;
-    
+
     monday_open?: string;
     monday_close?: string;
     tuesday_open?: string;
@@ -140,19 +140,19 @@ export interface SelectedItem {
     quantity: number;
     upcharge: number;
     serving_price?: number;
-    
+
     item?: ItemVariant
-  }
-  
-  export interface SelectedComponent {
+}
+
+export interface SelectedComponent {
     order_item_id: number;
     rule_id: number;
     quantity: number;
     upcharge: number;
     serving_price?: number;
-    
-    component?: Component
-  }  
+
+    component?: { component_id: number, name: string }
+}
 
 export interface Customer {
     customer_id?: number;
