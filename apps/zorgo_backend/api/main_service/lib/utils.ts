@@ -443,7 +443,11 @@ async function processOrderItem(
 						rule_id: rule.rule_id || 0,
 						quantity: selection.quantity,
 						upcharge: selection.upcharge,
-						item: undefined, // we will define later
+						item: {
+							item_id: selection.id,
+							name: selection.name,
+							price: selection.upcharge
+						},
 					});
 				} else if (selection.type === "component") {
 					selectedComponents.push({
@@ -451,7 +455,10 @@ async function processOrderItem(
 						rule_id: rule.rule_id || 0,
 						quantity: selection.quantity,
 						upcharge: selection.upcharge,
-						component: undefined, // we will define later
+						component: { //maybe get rid of entire component object here
+							component_id: selection.id,
+							name: selection.name,
+						},
 					});
 				}
 			})
