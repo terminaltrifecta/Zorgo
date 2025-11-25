@@ -184,7 +184,12 @@ export function ItemModal({ item, category }: ItemModalProps) {
 		// null rule = creating new one
 		useModalStore.getState().openModal({
 			type: "RULE_MODAL",
-			props: { item, rule },
+			props: {
+				modificationType: "item",
+				parentName: workingItem.name,
+				parentId: workingItem.base_item_id,
+				rule,
+			},
 		});
 	};
 
@@ -219,9 +224,9 @@ export function ItemModal({ item, category }: ItemModalProps) {
 	};
 
 	return (
-		<div className="grid gap-8">
+		<div className="flex flex-col h-full">
 			{/* Header */}
-			<div className="grid gap-4">
+			<div className="grid gap-4 pb-4">
 				<DialogTitle className="text-4xl font-bold">
 					{item ? "Customize Your Item" : "Create New Item"}
 				</DialogTitle>
@@ -230,183 +235,188 @@ export function ItemModal({ item, category }: ItemModalProps) {
 				</div>
 			</div>
 
-			{/* Item Info Section */}
-			<div className="grid gap-4">
-				<div className="font-bold text-xl">Item Info</div>
+			{/* body */}
+			<div className="flex-1 overflow-y-scroll no-scrollbar grid gap-8 ">
+				{/* Item Info Section */}
+				<div className="grid gap-4">
+					<div className="font-bold text-xl">Item Info</div>
 
-				{/* Category Selection */}
-				<div className="grid gap-2">
-					<div className="text-gray-600">Category</div>
-
-					<Combobox
-						as="div"
-						className="relative"
-						value={workingItem.category_id}
-						onChange={(input: number | null) => {
-							input && setWorkingItem({ ...workingItem, category_id: input });
-						}}
-						onClose={() => setQuery("")}
-					>
-						<ComboboxInput
-							className="w-full rounded-lg border-2 p-4 outline-none data-[focus]:border-gray-700"
-							aria-label="Category"
-							displayValue={(category_id: number) =>
-								categories.find((c) => c.category_id === category_id)?.name ||
-								"No category found"
-							}
-							onChange={(event) => setQuery(event.target.value)}
-						/>
-
-						<ComboboxButton className="group absolute inset-y-0 right-8">
-							<ChevronDown />
-						</ComboboxButton>
-
-						<ComboboxOptions className="absolute w-full border-2 border-gray-700 bg-white mt-4 shadow-lg rounded-lg max-h-60 z-10">
-							{filteredCategories.length === 0 && query !== "" ? (
-								<div className="relative cursor-default select-none p-4 text-gray-700">
-									Nothing found.
-								</div>
-							) : (
-								filteredCategories.map((category) => (
-									<ComboboxOption
-										key={category.category_id}
-										value={category.category_id}
-										className="cursor-default items-center rounded-md p-4 select-none data-[focus]:bg-gray-200"
-									>
-										{category.name}
-									</ComboboxOption>
-								))
-							)}
-						</ComboboxOptions>
-					</Combobox>
-				</div>
-
-				{/* Name Input */}
-				<div className="grid gap-2">
-					<div className="text-gray-600">Item Name</div>
-					<Input
-						placeholder="Enter Item Name"
-						onChange={(e) =>
-							setWorkingItem({ ...workingItem, name: e.target.value })
-						}
-						value={workingItem.name}
-						type="text"
-						className="w-full rounded-lg border-2 bg-white p-4 focus:outline-gray-700"
-					/>
-				</div>
-
-				{/* Price Input (Single Variant) */}
-				{numVariants === 1 && (
+					{/* Category Selection */}
 					<div className="grid gap-2">
-						<div className="text-gray-600">Item Price</div>
+						<div className="text-gray-600">Category</div>
+
+						<Combobox
+							as="div"
+							className="relative"
+							value={workingItem.category_id}
+							onChange={(input: number | null) => {
+								input && setWorkingItem({ ...workingItem, category_id: input });
+							}}
+							onClose={() => setQuery("")}
+						>
+							<ComboboxInput
+								className="w-full rounded-lg border-2 p-4 outline-none data-[focus]:border-gray-700"
+								aria-label="Category"
+								displayValue={(category_id: number) =>
+									categories.find((c) => c.category_id === category_id)?.name ||
+									"No category found"
+								}
+								onChange={(event) => setQuery(event.target.value)}
+							/>
+
+							<ComboboxButton className="group absolute inset-y-0 right-8">
+								<ChevronDown />
+							</ComboboxButton>
+
+							<ComboboxOptions className="absolute w-full border-2 border-gray-700 bg-white mt-4 shadow-lg rounded-lg max-h-60 z-10">
+								{filteredCategories.length === 0 && query !== "" ? (
+									<div className="relative cursor-default select-none p-4 text-gray-700">
+										Nothing found.
+									</div>
+								) : (
+									filteredCategories.map((category) => (
+										<ComboboxOption
+											key={category.category_id}
+											value={category.category_id}
+											className="cursor-default items-center rounded-md p-4 select-none data-[focus]:bg-gray-200"
+										>
+											{category.name}
+										</ComboboxOption>
+									))
+								)}
+							</ComboboxOptions>
+						</Combobox>
+					</div>
+
+					{/* Name Input */}
+					<div className="grid gap-2">
+						<div className="text-gray-600">Item Name</div>
 						<Input
-							placeholder={
-								workingItem.variants[0]
-									? `${(workingItem.variants[0].price / 100).toFixed(2)}`
-									: "0.00"
+							placeholder="Enter Item Name"
+							onChange={(e) =>
+								setWorkingItem({ ...workingItem, name: e.target.value })
 							}
-							onChange={(e) => handlePriceChange(e.target.value)}
-							defaultValue={
-								workingItem.variants[0] &&
-								(workingItem.variants[0].price / 100).toFixed(2)
-							}
-							type="number"
-							step="0.01"
-							className="w-full rounded-lg border border-gray-500 bg-white p-4 shadow-lg focus:outline-gray-700"
+							value={workingItem.name}
+							type="text"
+							className="w-full rounded-lg border-2 bg-white p-4 focus:outline-gray-700"
 						/>
 					</div>
-				)}
-			</div>
 
-			{/* Variants Section */}
-			<div className="grid gap-4">
-				<div className="flex justify-between">
-					<h2 className="font-bold text-xl">Variants</h2>
-					<Button
-						onClick={() => openItemVariantModal()}
-						className="flex justify-between gap-4 p-2 px-4 bg-zirple-300 rounded-xl"
-					>
-						<div className="text-white">Add Variant</div>
-						<PlusIcon className="text-white" />
-					</Button>
-				</div>
-
-				{numVariants === 1 && (
-					<p className="text-gray-600">
-						You currently only have one variant. Add variants to express new
-						sizes or types of an item!
-					</p>
-				)}
-
-				{numVariants > 1 && (
-					<div className="grid gap-4">
-						{workingItem.variants.map((variant) => (
-							<VariantButton
-								key={variant.item_id}
-								variant={variant}
-								itemName={workingItem.name}
-								onClick={openItemVariantModal}
+					{/* Price Input (Single Variant) */}
+					{numVariants === 1 && (
+						<div className="grid gap-2">
+							<div className="text-gray-600">Item Price</div>
+							<Input
+								placeholder={
+									workingItem.variants[0]
+										? `${(workingItem.variants[0].price / 100).toFixed(2)}`
+										: "0.00"
+								}
+								onChange={(e) => handlePriceChange(e.target.value)}
+								defaultValue={
+									workingItem.variants[0] &&
+									(workingItem.variants[0].price / 100).toFixed(2)
+								}
+								type="number"
+								step="0.01"
+								className="w-full rounded-lg border border-gray-500 bg-white p-4 shadow-lg focus:outline-gray-700"
 							/>
-						))}
-					</div>
-				)}
-			</div>
-
-			{/* Rules (Modifications) Section */}
-			<div className="grid gap-4">
-				<div className="flex justify-between">
-					<h2 className="font-bold text-xl">Modifications</h2>
-					<Button
-						onClick={() => openRuleModal()}
-						className="flex justify-between gap-4 p-2 px-4 bg-zirple-300 rounded-xl"
-					>
-						<div className="text-white">Add Modification</div>
-						<PlusIcon className="text-white" />
-					</Button>
+						</div>
+					)}
 				</div>
 
-				{/* Empty State */}
-				{(!workingItem.rules || !currentCategory.rules) && (
-					<div className="grid gap-2">
+				{/* Variants Section */}
+				<div className="grid gap-4">
+					<div className="flex justify-between">
+						<h2 className="font-bold text-xl">Variants</h2>
+						<Button
+							onClick={() => openItemVariantModal()}
+							className="flex justify-between gap-4 p-2 px-4 bg-zirple-300 rounded-xl"
+						>
+							<div className="text-white">Add Variant</div>
+							<PlusIcon className="text-white" />
+						</Button>
+					</div>
+
+					{numVariants === 1 && (
 						<p className="text-gray-600">
-							You currently don't have any modifications for this item or
-							category.
+							You currently only have one variant. Add variants to express new
+							sizes or types of an item!
 						</p>
-					</div>
-				)}
+					)}
 
-				{/* Item Rules */}
-				{workingItem.rules && (
-					<div className="grid gap-4">
-						{workingItem.rules.map((rule) => (
-							<RuleButton
-								key={rule.rule_id}
-								rule={rule}
-								categoryName={currentCategory.name}
-								onClick={openRuleModal}
-								isItemRule={true}
-							/>
-						))}
-					</div>
-				)}
+					{numVariants > 1 && (
+						<div className="grid gap-4">
+							{workingItem.variants.map((variant) => (
+								<VariantButton
+									key={variant.item_id}
+									variant={variant}
+									itemName={workingItem.name}
+									onClick={openItemVariantModal}
+								/>
+							))}
+						</div>
+					)}
+				</div>
 
-				{/* Category Rules */}
-				{currentCategory.rules && (
-					<div className="grid gap-4">
-						{currentCategory.rules.map((rule) => (
-							<RuleButton
-								key={rule.rule_id}
-								rule={rule}
-								categoryName={currentCategory.name}
-								onClick={openRuleModal}
-							/>
-						))}
+				{/* Rules (Modifications) Section */}
+				<div className="grid gap-4">
+					<div className="flex justify-between">
+						<h2 className="font-bold text-xl">Modifications</h2>
+						<Button
+							onClick={() => openRuleModal()}
+							className="flex justify-between gap-4 p-2 px-4 bg-zirple-300 rounded-xl"
+						>
+							<div className="text-white">Add Modification</div>
+							<PlusIcon className="text-white" />
+						</Button>
 					</div>
-				)}
+
+					{/* Empty State */}
+					{(workingItem.rules?.length || 0) +
+						(currentCategory.rules?.length || 0) ===
+						0 && (
+						<div className="grid gap-2">
+							<p className="text-gray-600">
+								You currently don't have any modifications for this item or
+								category.
+							</p>
+						</div>
+					)}
+
+					{/* Item Rules */}
+					{workingItem.rules && (
+						<div className="grid gap-4">
+							{workingItem.rules.map((rule) => (
+								<RuleButton
+									key={rule.rule_id}
+									rule={rule}
+									categoryName={currentCategory.name}
+									onClick={openRuleModal}
+									isItemRule={true}
+								/>
+							))}
+						</div>
+					)}
+
+					{/* Category Rules */}
+					{currentCategory.rules && (
+						<div className="grid gap-4">
+							{currentCategory.rules.map((rule) => (
+								<RuleButton
+									key={rule.rule_id}
+									rule={rule}
+									categoryName={currentCategory.name}
+									onClick={openRuleModal}
+								/>
+							))}
+						</div>
+					)}
+				</div>
 			</div>
 
 			{/* Footer Actions */}
-			<div className="flex gap-4">
+			<div className="flex gap-4 w-full py-4 bg-white">
 				{stack.length > 1 && (
 					<Button
 						className={

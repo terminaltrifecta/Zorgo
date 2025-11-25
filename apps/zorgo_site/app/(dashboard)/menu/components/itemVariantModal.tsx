@@ -157,7 +157,12 @@ export function ItemVariantModal({
 	const openRuleModal = (rule?: Rule) => {
 		useModalStore.getState().openModal({
 			type: "RULE_MODAL",
-			props: { item, rule },
+			props: {
+				modificationType: "variant",
+				parentName: workingVariant.name,
+				parentId: workingVariant.item_id,
+				rule,
+			},
 		});
 	};
 
@@ -178,9 +183,9 @@ export function ItemVariantModal({
 	};
 
 	return (
-		<div className="grid gap-8">
+		<div className="flex flex-col h-full">
 			{/* Header */}
-			<div className="flex gap-4 justify-between">
+			<div className="flex gap-4 justify-between pb-4">
 				<div className="grid gap-4 justify-between items-start">
 					<DialogTitle className="text-4xl font-bold">
 						Customize Variant
@@ -193,108 +198,122 @@ export function ItemVariantModal({
 					className="rounded-xl h-min bg-red-500 p-3 flex justify-between items-center text-white hover:bg-red-600 transition-colors"
 					onClick={handleDelete}
 				>
-					
 					<Trash />
 				</Button>
 			</div>
 
-			{/* Basic Info Section */}
-			<div className="grid gap-4">
-				<div className="font-bold text-xl">Basic Info</div>
+			{/* Scrollable Body */}
+			<div className="flex-1 overflow-y-scroll no-scrollbar grid gap-8">
+				{/* Basic Info Section */}
+				<div className="grid gap-4">
+					<div className="font-bold text-xl">Basic Info</div>
 
-				{/* Parent Item (Read Only) */}
-				<div className="grid gap-2">
-					<div className="text-gray-600">Parent Item</div>
-					<div className="w-full rounded-lg bg-gray-200 p-4 text-gray-700 cursor-default">
-						{item.name}
-					</div>
-				</div>
-
-				{/* Variant Name Input */}
-				<div className="grid gap-2">
-					<div className="text-gray-600">Variant Name</div>
-					<div className="relative">
-						<Input
-							placeholder="e.g. Large"
-							onChange={(e) =>
-								setWorkingVariant({ ...workingVariant, name: e.target.value })
-							}
-							value={workingVariant.name}
-							type="text"
-							className="w-full rounded-lg border border-gray-500 bg-white p-4 shadow-lg focus:outline-gray-700 pr-40"
-						/>
-						<div className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 text-sm pointer-events-none">
-							Shows as "{workingVariant.name || "Large"} {item.name}"
+					{/* Parent Item (Read Only) */}
+					<div className="grid gap-2">
+						<div className="text-gray-600">Parent Item</div>
+						<div className="w-full rounded-lg bg-gray-200 p-4 text-gray-700 cursor-default">
+							{item.name}
 						</div>
 					</div>
+
+					{/* Variant Name Input */}
+					<div className="grid gap-2">
+						<div className="text-gray-600">Variant Name</div>
+						<div className="relative">
+							<Input
+								placeholder="e.g. Large"
+								onChange={(e) =>
+									setWorkingVariant({ ...workingVariant, name: e.target.value })
+								}
+								value={workingVariant.name}
+								type="text"
+								className="w-full rounded-lg border border-gray-500 bg-white p-4 shadow-lg focus:outline-gray-700 pr-40"
+							/>
+							<div className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 text-sm pointer-events-none">
+								Shows as "{workingVariant.name || "Large"} {item.name}"
+							</div>
+						</div>
+					</div>
+
+					{/* Variant Price Input */}
+					<div className="grid gap-2">
+						<div className="text-gray-600">Variant Price (In $)</div>
+						<Input
+							placeholder="$0.00"
+							onChange={(e) => handlePriceChange(e.target.value)}
+							value={priceInput}
+							type="number"
+							step="0.01"
+							className="w-full rounded-lg border border-gray-500 bg-white p-4 shadow-lg focus:outline-gray-700"
+						/>
+					</div>
 				</div>
 
-				{/* Variant Price Input */}
-				<div className="grid gap-2">
-					<div className="text-gray-600">Variant Price (In $)</div>
-					<Input
-						placeholder="$0.00"
-						onChange={(e) => handlePriceChange(e.target.value)}
-						value={priceInput}
-						type="number"
-						step="0.01"
-						className="w-full rounded-lg border border-gray-500 bg-white p-4 shadow-lg focus:outline-gray-700"
-					/>
+				{/* Rule Groups Section */}
+				<div className="grid gap-4">
+					<div className="flex justify-between items-center">
+						<h2 className="font-bold text-xl">Modification Groups</h2>
+						<Button
+							onClick={() => openRuleModal()}
+							className="flex justify-between gap-2 p-2 px-4 bg-zirple-300 rounded-xl hover:bg-zirple-400 transition-colors"
+						>
+							<div className="text-white font-semibold">Add Modification</div>
+							<PlusIcon className="text-white w-5 h-5" />
+						</Button>
+					</div>
+
+					{/* Empty State */}
+					{(workingVariant.rules?.length || 0) +
+						(category.rules?.length || 0) +
+						(item.rules?.length || 0) ===
+						0 && (
+						<div className="grid gap-2">
+							<p className="text-gray-600">
+								You currently don't have any modifications for this item, variant, or
+								category.
+							</p>
+						</div>
+					)}
+
+					{/* Variant Rules (Editable) */}
+					{workingVariant.rules &&
+						workingVariant.rules.map((rule) => (
+							<RuleButton
+								key={rule.rule_id}
+								rule={rule}
+								variantName={workingVariant.name}
+								isVariantRule={true}
+								onClick={openRuleModal}
+							/>
+						))}
+
+					{/* Item Rules (Read Only) */}
+					{item.rules &&
+						item.rules.map((rule) => (
+							<RuleButton
+								key={rule.rule_id}
+								rule={rule}
+								itemName={item.name}
+								isItemRule={true}
+								readOnly={true}
+							/>
+						))}
+
+					{/* Category Rules (Read Only) */}
+					{category.rules &&
+						category.rules.map((rule) => (
+							<RuleButton
+								key={rule.rule_id}
+								rule={rule}
+								categoryName={category.name}
+								readOnly={true}
+							/>
+						))}
 				</div>
-			</div>
-
-			{/* Rule Groups Section */}
-			<div className="grid gap-4">
-				<div className="flex justify-between items-center">
-					<h2 className="font-bold text-xl">Rule Groups</h2>
-					<Button
-						onClick={() => openRuleModal()}
-						className="flex justify-between gap-2 p-2 px-4 bg-zirple-300 rounded-xl hover:bg-zirple-400 transition-colors"
-					>
-						<div className="text-white font-semibold">Add Rule</div>
-						<PlusIcon className="text-white w-5 h-5" />
-					</Button>
-				</div>
-
-				{/* Variant Rules (Editable) */}
-				{workingVariant.rules &&
-					workingVariant.rules.map((rule) => (
-						<RuleButton
-							key={rule.rule_id}
-							rule={rule}
-							variantName={workingVariant.name}
-							isVariantRule={true}
-							onClick={openRuleModal}
-						/>
-					))}
-
-				{/* Item Rules (Read Only) */}
-				{item.rules &&
-					item.rules.map((rule) => (
-						<RuleButton
-							key={rule.rule_id}
-							rule={rule}
-							itemName={item.name}
-							isItemRule={true}
-							readOnly={true}
-						/>
-					))}
-
-				{/* Category Rules (Read Only) */}
-				{category.rules &&
-					category.rules.map((rule) => (
-						<RuleButton
-							key={rule.rule_id}
-							rule={rule}
-							categoryName={category.name}
-							readOnly={true}
-						/>
-					))}
 			</div>
 
 			{/* Footer Actions */}
-
-			<div className="flex gap-4">
+			<div className="flex gap-4 w-full py-4 shrink-0 bg-white">
 				{stack.length > 1 && (
 					<Button
 						onClick={() => useModalStore.getState().goBack()}
