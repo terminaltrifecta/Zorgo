@@ -24,11 +24,11 @@ interface SelectionModalProps {
 	onAdd: (
 		selection: RuleItem | RuleComponent,
 		type: "item" | "component"
-	) => void,
-    parentName: string
+	) => void;
+	parentName: string;
 }
 
-export function SelectionModal({onAdd, parentName}: SelectionModalProps) {
+export function SelectionModal({ onAdd, parentName }: SelectionModalProps) {
 	// --------------------------
 	// State & Hooks
 	// --------------------------
@@ -202,7 +202,7 @@ export function SelectionModal({onAdd, parentName}: SelectionModalProps) {
 								<ChevronDown className="h-5 w-5 text-gray-400" />
 							</ComboboxButton>
 						</div>
-						<ComboboxOptions className="mt-1 max-h-60 overflow-auto rounded-lg bg-white border border-gray-300 shadow-lg">
+						<ComboboxOptions className="max-h-60 overflow-auto rounded-lg bg-white border border-gray-300 shadow-lg z-50">
 							{filteredOptions.length === 0 && query !== "" ? (
 								<div className="p-4 text-gray-500">No results found</div>
 							) : (

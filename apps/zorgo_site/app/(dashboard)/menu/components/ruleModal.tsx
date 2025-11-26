@@ -100,21 +100,27 @@ export function RuleModal({
 					type: "item" | "component"
 				) => {
 					if (type === "item") {
-						setWorkingRule((prev) => ({
-							...prev,
-							items: [...(prev.items || []), selection as RuleItem],
-						}));
+						setWorkingRule((prev) => {
+							const updated = {
+								...prev,
+								items: [...(prev.items || []), selection as RuleItem],
+							};
+							return updated;
+						});
 					} else {
-						setWorkingRule((prev) => ({
-							...prev,
-							components: [
-								...(prev.components || []),
-								selection as RuleComponent,
-							],
-						}));
+						setWorkingRule((prev) => {
+							const updated = {
+								...prev,
+								components: [
+									...(prev.components || []),
+									selection as RuleComponent,
+								],
+							};
+							return updated;
+						});
 					}
 				},
-				parentName: workingRule.group_name
+				parentName: workingRule.group_name,
 			},
 		});
 	};
@@ -255,7 +261,7 @@ export function RuleModal({
 									</div>
 									<Button
 										onClick={() => handleDeleteOption(index, "item")}
-										className="p-1 rounded-md hover:bg-gray-300 text-red-500"
+										className="p-1 rounded-md hover:bg-gray-300 text-fontColor hover:text-red-500"
 									>
 										<X className="w-5 h-5" />
 									</Button>

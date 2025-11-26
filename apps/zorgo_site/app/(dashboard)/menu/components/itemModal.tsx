@@ -223,6 +223,10 @@ export function ItemModal({ item, category }: ItemModalProps) {
 		});
 	};
 
+	function handleSave() {
+		useModalStore.getState().goBack();
+	};
+
 	return (
 		<div className="flex flex-col h-full">
 			{/* Header */}
@@ -433,6 +437,7 @@ export function ItemModal({ item, category }: ItemModalProps) {
 						"p-6 text-white text-center rounded-xl flex-1",
 						isModified ? "bg-zirple-300" : "bg-zirple-200"
 					)}
+					onClick={handleSave}
 				>
 					{isModified ? "Save and Exit" : "Exit"}
 				</Button>
