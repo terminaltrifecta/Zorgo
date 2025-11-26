@@ -415,18 +415,18 @@ async function processOrderItem(
 	// insert order item components
 	const components = orderItem.components
 		? orderItem.components.map((component) => ({
-				order_item_id: orderItemId,
-				component_id: component.component_id,
-				quantity_servings: component.quantity_servings,
-				is_base: component.is_base,
-			}))
+			order_item_id: orderItemId,
+			component_id: component.component_id,
+			quantity_servings: component.quantity_servings,
+			is_base: component.is_base,
+		}))
 		: [];
 
 	const { data: orderItemComponentsData, error: orderItemComponentsError } =
 		await supabase
 			.from("order_item_components")
 			.insert(components)
-			.select("order_item_component_id");
+			.select("order_item_id");
 
 	if (orderItemComponentsError) throw orderItemComponentsError;
 
@@ -436,35 +436,62 @@ async function processOrderItem(
 
 	orderItem.selections
 		? orderItem.selections.map((rule) =>
-				rule.selections.map((selection) => {
-					if (selection.type === "item") {
-						selectedItems.push({
-							order_item_id: orderItemId,
-							rule_id: rule.rule_id || 0,
-							quantity: selection.quantity,
-							upcharge: selection.upcharge,
-							item: undefined, // we will define later
-						});
-					} else if (selection.type === "component") {
-						selectedComponents.push({
-							order_item_id: orderItemId,
-							rule_id: rule.rule_id || 0,
-							quantity: selection.quantity,
-							upcharge: selection.upcharge,
-							component: undefined, // we will define later
-						});
-					}
-				})
-			)
+			rule.selections.map((selection) => {
+				if (selection.type === "item") {
+					selectedItems.push({
+						order_item_id: orderItemId,
+						rule_id: rule.rule_id || 0,
+						quantity: selection.quantity,
+						upcharge: selection.upcharge,
+						item: {
+							item_id: selection.id,
+							name: selection.name,
+							price: selection.upcharge
+						},
+					});
+				} else if (selection.type === "component") {
+					selectedComponents.push({
+						order_item_id: orderItemId,
+						rule_id: rule.rule_id || 0,
+						quantity: selection.quantity,
+						upcharge: selection.upcharge,
+						component: { //maybe get rid of entire component object here
+							component_id: selection.id,
+							name: selection.name,
+						},
+					});
+				}
+			})
+		)
 		: [];
 
 	// push selected items and components to the database
 	const { error: selectedItemsError } = await supabase
 		.from("order_item_selected_items")
-		.insert(selectedItems);
+		.insert(
+			selectedItems.map((item) => {
+				return {
+					order_item_id: item.order_item_id,
+					rule_id: item.rule_id,
+					item_id: item.item?.item_id,
+					quantity: item.quantity,
+					upcharge_price: item.upcharge,
+				}
+			})
+		);
 	const { error: selectedComponentsError } = await supabase
 		.from("order_item_selected_components")
-		.insert(selectedComponents);
+		.insert(
+			selectedComponents.map((component) => {
+				return {
+					order_item_id: component.order_item_id,
+					rule_id: component.rule_id,
+					component_id: component.component?.component_id,
+					quantity: component.quantity,
+					upcharge_price: component.upcharge,
+				}
+			})
+		);
 
 	if (selectedItemsError) {
 		console.error(
