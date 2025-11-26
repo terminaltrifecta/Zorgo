@@ -189,7 +189,6 @@ const MenuStore = create<MenuState>()((set, get) => ({
             upcharge_price: ri.upcharge_price || 0,
           })) || [],
       })) || [];
-    console.log("rules", rules);
 
     // link rules and components to menu items and flatten category_id and franchise_id
     menuItemData = menuItemData.map((item) => ({

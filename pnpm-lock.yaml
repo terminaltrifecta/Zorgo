@@ -474,7 +474,7 @@ importers:
         specifier: ^3.3.0
         version: 3.3.0(redux@5.0.1)
       '@stripe/stripe-terminal-react-native':
-        specifier: ^0.0.1-beta.25
+        specifier: 0.0.1-beta.27
         version: 0.0.1-beta.27(react-native@0.81.4(@babel/core@7.27.1)(@react-native-community/cli@20.0.2(typescript@5.9.3))(@types/react@19.1.17)(react@19.1.0))(react-test-renderer@19.0.0(react@19.1.0))(react@19.1.0)
       '@supabase/supabase-js':
         specifier: ^2.57.4
@@ -560,6 +560,9 @@ importers:
       react-native-screens:
         specifier: 4.16.0
         version: 4.16.0(react-native@0.81.4(@babel/core@7.27.1)(@react-native-community/cli@20.0.2(typescript@5.9.3))(@types/react@19.1.17)(react@19.1.0))(react@19.1.0)
+      react-native-view-shot:
+        specifier: ^4.0.3
+        version: 4.0.3(react-native@0.81.4(@babel/core@7.27.1)(@react-native-community/cli@20.0.2(typescript@5.9.3))(@types/react@19.1.17)(react@19.1.0))(react@19.1.0)
       react-native-web:
         specifier: ~0.21.1
         version: 0.21.1(react-dom@19.1.0(react@19.1.0))(react@19.1.0)
@@ -1014,7 +1017,7 @@ importers:
         version: 2.2.0(react-native@0.81.4(@babel/core@7.27.1)(@react-native-community/cli@20.0.2(typescript@5.9.3))(@types/react@19.1.17)(react@19.1.0))
       '@stripe/stripe-terminal-react-native':
         specifier: '*'
-        version: 0.0.1-beta.28(react-native@0.81.4(@babel/core@7.27.1)(@react-native-community/cli@20.0.2(typescript@5.9.3))(@types/react@19.1.17)(react@19.1.0))(react@19.1.0)
+        version: 0.0.1-beta.27(react-native@0.81.4(@babel/core@7.27.1)(@react-native-community/cli@20.0.2(typescript@5.9.3))(@types/react@19.1.17)(react@19.1.0))(react-test-renderer@19.0.0(react@19.1.0))(react@19.1.0)
       '@supabase/supabase-js':
         specifier: ^2.x.x
         version: 2.81.0
@@ -4710,12 +4713,6 @@ packages:
 
   '@stripe/stripe-terminal-react-native@0.0.1-beta.27':
     resolution: {integrity: sha512-0tPrlPZEToODfmj/Y5b60RgAq1ok0ux9IOl+bi6B0dZp3ZJtxnkoqf+eXV7h8c7vee/KdnrHjSXeGBNklBLfCg==}
-    peerDependencies:
-      react: 19.1.0
-      react-native: 0.81.4
-
-  '@stripe/stripe-terminal-react-native@0.0.1-beta.28':
-    resolution: {integrity: sha512-9O+P+eCvtU1fAnucE3o2f+adhckgqx+JEQFKZ7s5L6hwWFrnXQ6xzNYCz3dKkvnwm/XiKU8u2DLTQS43xYK3ng==}
     peerDependencies:
       react: 19.1.0
       react-native: 0.81.4
@@ -15738,13 +15735,6 @@ snapshots:
     transitivePeerDependencies:
       - jest
       - react-test-renderer
-
-  '@stripe/stripe-terminal-react-native@0.0.1-beta.28(react-native@0.81.4(@babel/core@7.27.1)(@react-native-community/cli@20.0.2(typescript@5.9.3))(@types/react@19.1.17)(react@19.1.0))(react@19.1.0)':
-    dependencies:
-      base-64: 1.0.0
-      react: 19.1.0
-      react-native: 0.81.4(@babel/core@7.27.1)(@react-native-community/cli@20.0.2(typescript@5.9.3))(@types/react@19.1.17)(react@19.1.0)
-      react-native-gradle-plugin: 0.71.19
 
   '@supabase/auth-js@2.81.0':
     dependencies:

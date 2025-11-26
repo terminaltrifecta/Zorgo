@@ -1,7 +1,9 @@
 import "../global.css";
 import { Stack } from "expo-router";
 import React, { useEffect } from "react";
-import { StripeContext, MenuStore, SessionStore, CartStore } from "@zorgo";
+import MenuStore from "@zorgo/universal/store/MenuStore";
+import SessionStore from "@zorgo/native/store/SessionStore";
+import { StripeContext } from "@zorgo/native/utils/stripeContext";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
 

@@ -1,19 +1,19 @@
-import { Link, useRouter } from "expo-router";
+import { useRouter } from "expo-router";
 import {
   Text,
   View,
   Pressable,
   TouchableOpacity,
   StyleSheet,
-  ActivityIndicator,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Image } from "@zorgo/src/components/Image";
-import { useEffect, useMemo, useState } from "react";
-import { StripeStore, useCollectPayments, useSetPaymentStatus, useGetPaymentStatus } from "@zorgo";
-import { CartStore } from "@zorgo";
+import { Image } from "@zorgo/native/components/Image";
+import { useEffect, useMemo } from "react";
+import { useCollectPayments, useSetPaymentStatus, useGetPaymentStatus } from "@zorgo/native/store/StripeStore";
+import StripeStore from "@zorgo/native/store/StripeStore";
+import CartStore from "@zorgo/universal/store/CartStore";
 import { useStripeTerminal } from "@stripe/stripe-terminal-react-native";
-import calculateItemPrice from "@zorgo/utils/priceUtils";
+import { calculateItemPrice } from "@zorgo/universal/utils/priceUtils";
 
 export default function Payment() {
   const router = useRouter();

@@ -1,5 +1,4 @@
 import React from "react";
-import { useRouter } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import {
     View,
@@ -7,14 +6,12 @@ import {
     StyleSheet,
     TouchableOpacity,
     ScrollView,
-    Image,
 } from "react-native";
-import { StripeStore as useStripeStore } from "@shared";
+import useStripeStore from "../store/StripeStore";
 import { useStripeTerminal, Reader } from "@stripe/stripe-terminal-react-native";
 
 
 const ReaderSettingsPage = () => {
-    const router = useRouter();
     const terminal = useStripeTerminal();
 
     const readers = useStripeStore((state) => state.readers);
@@ -77,14 +74,14 @@ const ReaderSettingsPage = () => {
                             readers.map((item) =>
                                 connectedReader?.deviceType === item.deviceType ? (
                                     <SelectedReader
-                                        key={item.id}
+                                        key={item.serialNumber}
                                         reader={item}
                                         onDisconnect={() => disconnectReader(terminal)}
                                         onReboot={() => rebootReader(terminal)}
                                     />
                                 ) : (
                                     <ReaderListItem
-                                        key={item.id}
+                                        key={item.serialNumber}
                                         reader={item}
                                         onSelect={() => connectToReader(item, terminal)}
                                     />
