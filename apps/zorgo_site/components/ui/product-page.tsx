@@ -1,6 +1,11 @@
+"use client"
 import * as React from "react";
-import {useState} from "react";
+import { useEffect, useRef } from "react";
+import gsap from "gsap";
+import { ScrollTrigger } from "gsap/ScrollTrigger";
 import Image from 'next/image';
+
+gsap.registerPlugin(ScrollTrigger);
 
 
 
@@ -91,18 +96,46 @@ function FeatureCard({image, title, desc}: {image:string, title:string, desc:str
     )
 }
 
-export default function OrderCard({ page }: ProductPageProps) {
-    let screenshotWidth = 550;
-    if (pageData[page]["screenshots"][0] == "vertical") screenshotWidth = 300;
+export default function ProductPage({ page }: ProductPageProps) {
+    
+    const animationRefs = useRef<Array<HTMLDivElement | null>>([]);
+
+
+    useEffect(() => {
+
+        ScrollTrigger.getAll().forEach(trigger => trigger.kill());
+    
+        animationRefs.current.forEach((el) => {
+            if (el) {
+                gsap.fromTo(el, 
+                    { opacity: .0, y: 50},
+                    {
+                        opacity: 1,
+                        y: 0,
+                        duration: 1,
+                        scrollTrigger: {
+                            trigger: el,
+                            start: "top 85%",
+                            toggleActions: "play none none none"
+                        }
+                    }
+                );
+            }
+        });
+
+    }, [page]);
+
     return (
         <div>
-            <Image alt={`3d render of ${page} device`} src={pageData[page]["image"]} width={2000} height={2000} className="w-[300px] md:w-[600px] mx-auto mb-10 object-cover"/>
-            <p className="font-semibold text-[30px] md:text-[50px] text-[rgb(75,75,100)] text-center">{pageData[page]["title"]}</p>
-            <p className="text-[rgba(75,75,100,0.75)] text-center w-[75%] md:w-[600px] mx-auto">{pageData[page]["desc"]}</p>
-
+            <Image  alt={`3d render of ${page} device`} src={pageData[page]["image"]} width={2000} height={2000} className="w-[300px] md:w-[600px] mx-auto mb-10 object-cover"/>
+            
+            <div ref={el => {animationRefs.current[0] = el;}}>
+                <p className="font-semibold text-[30px] md:text-[50px] text-[rgb(75,75,100)] text-center">{pageData[page]["title"]}</p>
+                <p className="text-[rgba(75,75,100,0.75)] text-center w-[75%] md:w-[600px] mx-auto">{pageData[page]["desc"]}</p>
+            </div>
             <div className="h-20"></div>
 
-            <div className="md:flex sm:grid md:justify-center place-items-center">
+            <div ref={el => {animationRefs.current[1] = el;}} className="md:flex sm:grid md:justify-center place-items-center">
 
                 <FeatureCard
                     image={pageData[page]["features"][0][0]}
@@ -137,7 +170,9 @@ export default function OrderCard({ page }: ProductPageProps) {
                 
                 <div>
 
-                    <Image className={(pageData[page]["screenshots"][0] == "horizontal"?
+                    <Image
+                    ref={el => {animationRefs.current[2] = el;}}  
+                    className={(pageData[page]["screenshots"][0] == "horizontal"?
                     "w-[80%] mx-auto md:mx-0 md:w-[550px] border-8":
                     "w-[80%] mx-auto md:mx-0 md:w-[300px] border-[5px]")
                     + " border-[rgb(75,75,100)] rounded-[20px] shadow-xl mb-10 mt-20 md:mt-0"} 
@@ -146,7 +181,9 @@ export default function OrderCard({ page }: ProductPageProps) {
                     width={1000} height={1000}/>
 
 
-                    <Image className={(pageData[page]["screenshots"][0] == "horizontal"?
+                    <Image 
+                    ref={el => {animationRefs.current[3] = el;}} 
+                    className={(pageData[page]["screenshots"][0] == "horizontal"?
                     "w-[80%] mx-auto md:mx-0 md:w-[550px] border-8":
                     "w-[80%] mx-auto md:mx-0 md:w-[300px] border-[5px]")
                     + " border-[rgb(75,75,100)] rounded-[20px] shadow-xl md:ml-10"}
