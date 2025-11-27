@@ -126,7 +126,7 @@ export function RuleModal({
 	};
 
 	return (
-		<div className="flex flex-col h-full">
+		<div className="flex flex-col flex-1 min-h-0">
 			{/* Header */}
 			<div className="flex gap-4 justify-between pb-4">
 				<div className="grid gap-4 justify-between items-start">
@@ -144,7 +144,7 @@ export function RuleModal({
 			</div>
 
 			{/* Scrollable Body */}
-			<div className="flex-1 overflow-y-scroll no-scrollbar grid gap-8">
+			<div className="overflow-y-auto no-scrollbar flex flex-col gap-8">
 				{/* Basic Info Section */}
 				<div className="grid gap-4">
 					<div className="font-bold text-xl">Basic Info</div>

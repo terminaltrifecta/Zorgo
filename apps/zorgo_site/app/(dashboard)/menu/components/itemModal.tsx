@@ -98,7 +98,7 @@ interface VariantButtonProps {
 function VariantButton({ variant, itemName, onClick }: VariantButtonProps) {
 	return (
 		<Button
-			className="rounded-xl w-full bg-gray-200 p-4 flex justify-between items-center"
+			className="gap-2 transform rounded-xl w-full bg-gray-200 p-4 pr-10 md:pr-4 flex justify-between items-center"
 			onClick={() => onClick(variant)}
 		>
 			<div className="grid text-left">
@@ -111,7 +111,7 @@ function VariantButton({ variant, itemName, onClick }: VariantButtonProps) {
 			<h3 className="text-gray-600">
 				"{variant.name} {itemName}"
 			</h3>
-			<Edit />
+			<Edit className="fixed md:relative top-2 right-2 md:top-0 md:right-0"/>
 		</Button>
 	);
 }
@@ -225,12 +225,12 @@ export function ItemModal({ item, category }: ItemModalProps) {
 
 	function handleSave() {
 		useModalStore.getState().goBack();
-	};
+	}
 
 	return (
-		<div className="flex flex-col h-full">
+		<div className="flex flex-col flex-1 min-h-0">
 			{/* Header */}
-			<div className="grid gap-4 pb-4">
+			<div className="flex flex-col sticky top-0 gap-4 pb-4">
 				<DialogTitle className="text-4xl font-bold">
 					{item ? "Customize Your Item" : "Create New Item"}
 				</DialogTitle>
@@ -240,9 +240,9 @@ export function ItemModal({ item, category }: ItemModalProps) {
 			</div>
 
 			{/* body */}
-			<div className="flex-1 overflow-y-scroll no-scrollbar grid gap-8 ">
+			<div className="overflow-y-auto no-scrollbar flex flex-col gap-8">
 				{/* Item Info Section */}
-				<div className="grid gap-4">
+				<div className="flex flex-col gap-4">
 					<div className="font-bold text-xl">Item Info</div>
 
 					{/* Category Selection */}
@@ -331,13 +331,12 @@ export function ItemModal({ item, category }: ItemModalProps) {
 
 				{/* Variants Section */}
 				<div className="grid gap-4">
-					<div className="flex justify-between">
+					<div className="flex justify-between items-center">
 						<h2 className="font-bold text-xl">Variants</h2>
 						<Button
 							onClick={() => openItemVariantModal()}
 							className="flex justify-between gap-4 p-2 px-4 bg-zirple-300 rounded-xl"
 						>
-							<div className="text-white">Add Variant</div>
 							<PlusIcon className="text-white" />
 						</Button>
 					</div>
@@ -365,13 +364,12 @@ export function ItemModal({ item, category }: ItemModalProps) {
 
 				{/* Rules (Modifications) Section */}
 				<div className="grid gap-4">
-					<div className="flex justify-between">
+					<div className="flex justify-between items-center">
 						<h2 className="font-bold text-xl">Modifications</h2>
 						<Button
 							onClick={() => openRuleModal()}
 							className="flex justify-between gap-4 p-2 px-4 bg-zirple-300 rounded-xl"
 						>
-							<div className="text-white">Add Modification</div>
 							<PlusIcon className="text-white" />
 						</Button>
 					</div>

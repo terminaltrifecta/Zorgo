@@ -125,7 +125,7 @@ export function SelectionModal({ onAdd, parentName }: SelectionModalProps) {
 	};
 
 	return (
-		<div className="flex flex-col h-full">
+		<div className="flex flex-col flex-1 min-h-0">
 			{/* Header */}
 			<div className="grid gap-4 justify-between pb-4">
 				<DialogTitle className="text-4xl font-bold">Add Selection</DialogTitle>
@@ -135,7 +135,7 @@ export function SelectionModal({ onAdd, parentName }: SelectionModalProps) {
 			</div>
 
 			{/* Body */}
-			<div className="flex-1 overflow-y-scroll no-scrollbar grid gap-8 content-start">
+			<div className="overflow-y-auto no-scrollbar flex flex-col gap-8">
 				<div className="font-bold text-xl">Selection Info</div>
 
 				{/* Parent Info */}

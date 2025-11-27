@@ -4,6 +4,7 @@ import { useModalStore } from "@zorgo";
 import {
 	Dialog,
 	DialogPanel,
+	DialogTitle,
 	Transition,
 	TransitionChild,
 } from "@headlessui/react";
@@ -33,7 +34,7 @@ export function ModalMounter() {
 
 	return (
 		<Transition appear show={isOpen} as={Fragment}>
-			<Dialog as="div" className="relative z-50" onClose={close}>
+			<Dialog as="div" className="flex flex-col relative z-50" onClose={close}>
 				<TransitionChild
 					as={Fragment}
 					enter="ease-out duration-300"
@@ -56,7 +57,7 @@ export function ModalMounter() {
 						leaveFrom="opacity-100 scale-100"
 						leaveTo="opacity-0 scale-95"
 					>
-						<DialogPanel className="h-[90%] w-full max-w-3xl transform rounded-2xl bg-white pt-16 px-12 text-left shadow-lg transition-all">
+						<DialogPanel className="max-h-[90%] flex flex-col w-full max-w-3xl transform rounded-2xl bg-white pt-16 p-8 lg:px-12 text-left shadow-lg transition-all overflow-hidden">
 							<div className="absolute right-4 top-4">
 								<button
 									type="button"
@@ -79,7 +80,9 @@ export function ModalMounter() {
 								return (
 									<div
 										key={`${modal.type}-${index}`}
-										className={isTop ? "h-full" : "hidden"}
+										className={
+											isTop ? "flex-1 min-h-0 flex flex-col" : "hidden"
+										}
 									>
 										<Component {...modal.props} />
 									</div>
