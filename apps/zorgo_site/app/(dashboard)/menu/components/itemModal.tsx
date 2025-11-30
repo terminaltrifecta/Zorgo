@@ -171,7 +171,7 @@ export function ItemModal({ item, category }: ItemModalProps) {
 						onClose={() => setQuery("")}
 					>
 						<ComboboxInput
-							className="w-full rounded-lg border-2 p-4 outline-none data-[focus]:border-gray-700"
+							className="w-full rounded-lg border-2 p-4 outline-none data-[focus]:border-zirple-300"
 							aria-label="Category"
 							displayValue={(category_id: number) =>
 								categories.find((c) => c.category_id === category_id)?.name ||
@@ -184,7 +184,10 @@ export function ItemModal({ item, category }: ItemModalProps) {
 							<ChevronDown />
 						</ComboboxButton>
 
-						<ComboboxOptions className="absolute w-full border-2 border-gray-700 bg-white mt-4 shadow-lg rounded-lg max-h-60 z-10">
+						<ComboboxOptions
+							anchor="bottom start"
+							className="w-[var(--input-width)] border-2 border-gray-200 bg-white shadow-xl rounded-lg max-h-60 z-[9999] [--anchor-gap:8px]"
+						>
 							{filteredCategories.length === 0 && query !== "" ? (
 								<div className="relative cursor-default select-none p-4 text-gray-700">
 									Nothing found.
@@ -214,7 +217,7 @@ export function ItemModal({ item, category }: ItemModalProps) {
 						}
 						value={workingItem.name}
 						type="text"
-						className="w-full rounded-lg border-2 bg-white p-4 focus:outline-gray-700"
+						className="w-full rounded-lg border-2 bg-white p-4 focus:outline-zirple-300"
 					/>
 				</div>
 
@@ -235,7 +238,7 @@ export function ItemModal({ item, category }: ItemModalProps) {
 							}
 							type="number"
 							step="0.01"
-							className="w-full rounded-lg border border-gray-500 bg-white p-4 shadow-lg focus:outline-gray-700"
+							className="w-full rounded-lg border border-gray-500 bg-white p-4 shadow-lg focus:outline-zirple-300"
 						/>
 					</div>
 				)}

@@ -2,9 +2,10 @@
 
 import { useMemo, useState, useEffect, useCallback } from "react";
 import { Button, Input } from "@headlessui/react";
-import { PlusIcon, Trash, X } from "lucide-react";
+import { Trash, X } from "lucide-react";
 import type { Rule, RuleItem, RuleComponent } from "@zorgo";
 import { MenuStore, useModalStore } from "@zorgo";
+import SelectionSearch from "./selectionSearch";
 
 /* -------------------------------------------------------------------------- */
 /*                               Main Component                               */
@@ -54,17 +55,11 @@ export function RuleModal({
 
 	const isNew = !rule;
 
-	// --------------------------
-	// Derived Values
-	// --------------------------
 	const isModified = useMemo(() => {
 		if (isNew) return true;
 		return JSON.stringify(workingRule) !== JSON.stringify(rule);
 	}, [workingRule, rule, isNew]);
 
-	// --------------------------
-	// Handlers
-	// --------------------------
 	const handleSave = useCallback(() => {
 		if (isNew) {
 			addRule(workingRule);
@@ -93,37 +88,68 @@ export function RuleModal({
 		}
 	};
 
-	const handleOpenSelectionModal = () => {
-		useModalStore.getState().openModal({
-			type: "SELECTION_MODAL",
-			props: {
-				onAdd: (
-					selection: RuleItem | RuleComponent,
-					type: "item" | "component"
-				) => {
-					if (type === "item") {
-						setWorkingRule((prev) => ({
-							...prev,
-							items: [...(prev.items || []), selection as RuleItem],
-						}));
-					} else {
-						setWorkingRule((prev) => ({
-							...prev,
-							components: [
-								...(prev.components || []),
-								selection as RuleComponent,
-							],
-						}));
-					}
-				},
-				parentName: workingRule.group_name,
-			},
-		});
+	const handleAddSelection = (
+		selection: RuleItem | RuleComponent,
+		type: "item" | "component"
+	) => {
+		if (type === "item") {
+			const ruleItem = selection as RuleItem;
+			// Check if already exists
+			const exists = workingRule.items?.some(
+				(item) => item.item_id === ruleItem.item_id
+			);
+			if (exists) return;
+			setWorkingRule({
+				...workingRule,
+				items: [...(workingRule.items || []), ruleItem],
+			});
+		} else {
+			const ruleComponent = selection as RuleComponent;
+			// Check if already exists
+			const exists = workingRule.components?.some(
+				(comp) => comp.component_id === ruleComponent.component_id
+			);
+			if (exists) return;
+			setWorkingRule({
+				...workingRule,
+				components: [...(workingRule.components || []), ruleComponent],
+			});
+		}
 	};
 
-	// --------------------------
-	// Effects
-	// --------------------------
+	const handleUpdateItemUpcharge = (index: number, dollarValue: string) => {
+		const cents = Math.round(parseFloat(dollarValue || "0") * 100);
+		const newItems = [...(workingRule.items || [])] as RuleItem[];
+		const currentItem = newItems[index];
+		if (!currentItem) return;
+		newItems[index] = {
+			item_id: currentItem.item_id,
+			name: currentItem.name,
+			quantity: currentItem.quantity,
+			upcharge_price: cents,
+		};
+		setWorkingRule({ ...workingRule, items: newItems });
+	};
+
+	const handleUpdateComponentUpcharge = (
+		index: number,
+		dollarValue: string
+	) => {
+		const cents = Math.round(parseFloat(dollarValue || "0") * 100);
+		const newComponents = [
+			...(workingRule.components || []),
+		] as RuleComponent[];
+		const currentComponent = newComponents[index];
+		if (!currentComponent) return;
+		newComponents[index] = {
+			component_id: currentComponent.component_id,
+			name: currentComponent.name,
+			quantity: currentComponent.quantity,
+			upcharge_price: cents,
+		};
+		setWorkingRule({ ...workingRule, components: newComponents });
+	};
+
 	// Sync working data to store for persistence
 	useEffect(() => {
 		setWorkingData(workingRule);
@@ -230,24 +256,18 @@ export function RuleModal({
 
 			{/* Options Section */}
 			<div className="grid gap-4">
-				<div className="flex justify-between items-center">
-					<h2 className="font-bold text-xl">Options</h2>
-					<Button
-						onClick={handleOpenSelectionModal}
-						className="flex justify-between gap-2 p-2 px-4 bg-zirple-300 rounded-xl hover:bg-zirple-400 transition-colors"
-					>
-						<div className="text-white font-semibold">Add Selection</div>
-						<PlusIcon className="text-white w-5 h-5" />
-					</Button>
-				</div>
+				<h2 className="font-bold text-xl">Options</h2>
+
+				{/* Selection Search */}
+				<SelectionSearch onSelect={handleAddSelection} />
 
 				{(!workingRule.items ||
 					!workingRule.components ||
 					(workingRule.items.length == 0 &&
 						workingRule.components.length === 0)) && (
 					<p className="text-gray-600">
-						You do not have any modifications currently implemented. Use this to
-						allow a customer to customize this item in unique ways!
+						You do not have any selections added. Search above to add items or
+						components that customers can choose from!
 					</p>
 				)}
 
@@ -257,22 +277,40 @@ export function RuleModal({
 						{workingRule.items?.map((option, index) => (
 							<div
 								key={option.item_id || index}
-								className="rounded-xl w-full bg-gray-200 p-4 flex justify-between items-center"
+								className="rounded-xl w-full bg-gray-100 p-4 flex justify-between items-center gap-4"
 							>
-								<div className="grid text-left">
-									<h3 className="font-bold">{option.name}</h3>
-									{option.upcharge_price > 0 && (
-										<h4 className="text-gray-600">
-											${(option.upcharge_price / 100).toFixed(2)} Upcharge
-										</h4>
-									)}
+								<div className="flex-1 min-w-0">
+									<h3 className="font-semibold truncate">{option.name}</h3>
+									<span className="text-xs text-gray-500">Item</span>
 								</div>
-								<Button
-									onClick={() => handleDeleteOption(index, "item")}
-									className="p-1 rounded-md hover:bg-gray-300 text-fontColor hover:text-red-500"
-								>
-									<X className="w-5 h-5" />
-								</Button>
+								<div className="flex items-center gap-2">
+									<div className="relative">
+										<span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500 text-sm">
+											$
+										</span>
+										<Input
+											type="number"
+											min={0}
+											step={0.01}
+											placeholder="0.00"
+											value={
+												option.upcharge_price > 0
+													? (option.upcharge_price / 100).toFixed(2)
+													: ""
+											}
+											onChange={(e) =>
+												handleUpdateItemUpcharge(index, e.target.value)
+											}
+											className="w-24 rounded-lg border border-gray-300 bg-white py-2 pl-7 pr-2 text-sm focus:outline-none focus:ring-2 focus:ring-zirple-300 focus:border-transparent"
+										/>
+									</div>
+									<Button
+										onClick={() => handleDeleteOption(index, "item")}
+										className="p-2 rounded-lg hover:bg-gray-200 text-gray-500 hover:text-red-500 transition-colors"
+									>
+										<X className="w-4 h-4" />
+									</Button>
+								</div>
 							</div>
 						))}
 
@@ -280,22 +318,40 @@ export function RuleModal({
 						{workingRule.components?.map((option, index) => (
 							<div
 								key={option.component_id || index}
-								className="rounded-xl w-full bg-gray-200 p-4 flex justify-between items-center"
+								className="rounded-xl w-full bg-gray-100 p-4 flex justify-between items-center gap-4"
 							>
-								<div className="grid text-left">
-									<h3 className="font-bold">{option.name}</h3>
-									{option.upcharge_price > 0 && (
-										<h4 className="text-gray-600">
-											${(option.upcharge_price / 100).toFixed(2)} Upcharge
-										</h4>
-									)}
+								<div className="flex-1 min-w-0">
+									<h3 className="font-semibold truncate">{option.name}</h3>
+									<span className="text-xs text-gray-500">Component</span>
 								</div>
-								<Button
-									onClick={() => handleDeleteOption(index, "component")}
-									className="p-1 rounded-md hover:bg-gray-300 text-red-500"
-								>
-									<X className="w-5 h-5" />
-								</Button>
+								<div className="flex items-center gap-2">
+									<div className="relative">
+										<span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500 text-sm">
+											$
+										</span>
+										<Input
+											type="number"
+											min={0}
+											step={0.01}
+											placeholder="0.00"
+											value={
+												option.upcharge_price > 0
+													? (option.upcharge_price / 100).toFixed(2)
+													: ""
+											}
+											onChange={(e) =>
+												handleUpdateComponentUpcharge(index, e.target.value)
+											}
+											className="w-24 rounded-lg border border-gray-300 bg-white py-2 pl-7 pr-2 text-sm focus:outline-none focus:ring-2 focus:ring-zirple-300 focus:border-transparent"
+										/>
+									</div>
+									<Button
+										onClick={() => handleDeleteOption(index, "component")}
+										className="p-2 rounded-lg hover:bg-gray-200 text-gray-500 hover:text-red-500 transition-colors"
+									>
+										<X className="w-4 h-4" />
+									</Button>
+								</div>
 							</div>
 						))}
 					</div>

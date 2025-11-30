@@ -13,16 +13,15 @@ import { Fragment } from "react";
 import { ItemModal } from "@/app/(dashboard)/menu/components/itemModal";
 import { ItemVariantModal } from "@/app/(dashboard)/menu/components/itemVariantModal";
 import { RuleModal } from "@/app/(dashboard)/menu/components/ruleModal";
-import { SelectionModal } from "@/app/(dashboard)/menu/components/selectionModal";
 import { X, CornerDownLeft } from "lucide-react";
 import { twMerge } from "tailwind-merge";
+import { CategoryModal } from "@/app/(dashboard)/menu/components/categoryModal";
 
 const MODAL_COMPONENTS: Record<string, React.ComponentType<any>> = {
 	ITEM_MODAL: ItemModal,
 	ITEM_VARIANT_MODAL: ItemVariantModal,
 	RULE_MODAL: RuleModal,
-	SELECTION_MODAL: SelectionModal,
-	SELECTION_MODAL: SelectionModal,
+	CATEGORY_MODAL: CategoryModal,
 };
 
 export function ModalMounter() {
