@@ -43,7 +43,7 @@ export function createPaymentService(config?: { apiBaseUrl?: string }) {
 		createPaymentIntent: async (
 			order: Order,
 			location: Location
-		): Promise<string> => {
+		): Promise<{ clientSecret: string; amount: number }> => {
 			if (
 				!order?.items?.length ||
 				!location?.location_id ||
@@ -75,7 +75,10 @@ export function createPaymentService(config?: { apiBaseUrl?: string }) {
 			}
 
 			const data = await response.json();
-			return data.clientSecret;
+			return {
+                clientSecret: data.clientSecret,
+                amount: data.amount
+            };
 		},
 
 		loadStripePromise: (

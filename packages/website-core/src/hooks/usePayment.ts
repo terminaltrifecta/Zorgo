@@ -19,6 +19,7 @@ export interface UsePaymentConfig {
 	methodId?: number; // Defaults to 2
 	taxRate?: number; // Defaults to 0.06 (6%)
 	fallbackStripeAccountId?: string; // For testing/fallback (only used if location has no Stripe account)
+    promoCode?: string;
 }
 
 /**
@@ -35,12 +36,15 @@ export function usePayment(config: UsePaymentConfig): UsePaymentReturn {
 	const [stripePromise, setStripePromise] = useState<Promise<any> | null>(null);
 	const [error, setError] = useState<string | null>(null);
 	const [isLoading, setIsLoading] = useState(true);
+    const [finalAmount, setFinalAmount] = useState<number | null>(null);
 
 	const methodId = config.methodId ?? 2;
 	const taxRate = config.taxRate ?? 0.06;
+    const promoCode = config.promoCode;
 
 	const subtotal = calculateOrderTotal(order);
-	const total = parseFloat(((subtotal / 100) * (1 + taxRate)).toFixed(2));
+	const estimatedTotal = parseFloat(((subtotal / 100) * (1 + taxRate)).toFixed(2));
+    const total = finalAmount !== null ? finalAmount / 100 : estimatedTotal;
 
 	useEffect(() => {
 		// Guard clause – ensure we have everything we need
@@ -94,15 +98,17 @@ export function usePayment(config: UsePaymentConfig): UsePaymentReturn {
 					...order,
 					location_id: selectedLocation.location_id,
 					method_id: methodId,
+                    promo_code: promoCode,
 				};
 
-				const clientSecret = await zorgo.payment.createPaymentIntent(
+				const { clientSecret, amount } = await zorgo.payment.createPaymentIntent(
 					orderData,
 					selectedLocation
 				);
 
 				if (isMounted) {
 					setClientSecret(clientSecret);
+                    setFinalAmount(amount);
 					setIsLoading(false);
 				}
 			} catch (err: any) {
@@ -117,13 +123,24 @@ export function usePayment(config: UsePaymentConfig): UsePaymentReturn {
 		return () => {
 			isMounted = false;
 		};
-	}, [order, selectedLocation, zorgo, methodId, config.fallbackStripeAccountId]);
+	}, [order, selectedLocation, zorgo, methodId, config.fallbackStripeAccountId, promoCode]);
 
 	const elementOptions: StripeElementsOptions | null =
 		clientSecret
 			? {
 					clientSecret,
 					appearance: { theme: "flat" },
+                    // Pre-fill billing details if we have them from the cart
+                    // This helps Stripe link the payment to the customer
+                    defaultValues: {
+                        billingDetails: {
+                            name: order.customer.first_name && order.customer.last_name 
+                                ? `${order.customer.first_name} ${order.customer.last_name}` 
+                                : undefined,
+                            email: order.customer.email,
+                            phone: order.customer.phone
+                        }
+                    }
 				}
 			: null;
 

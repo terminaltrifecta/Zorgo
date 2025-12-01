@@ -12,10 +12,12 @@ export { useItemCustomization, type UseItemCustomizationReturn } from "./hooks/u
 export { useLocationSelection, type UseLocationSelectionReturn } from "./hooks/useLocationSelection";
 export { usePayment, type UsePaymentReturn, type UsePaymentConfig } from "./hooks/usePayment";
 export { useCheckout, type UseCheckoutReturn } from "./hooks/useCheckout";
+export { usePromotions } from "./hooks/usePromotions";
 
 export { createCartService } from "./services/cartService";
 
 export { createPaymentService } from "./services/payment";
+export { promotionService } from "./services/promotionService";
 
 export { calculateItemPrice, calculateOrderTotal } from "./utils/priceUtils";
 

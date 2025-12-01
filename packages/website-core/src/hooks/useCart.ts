@@ -28,5 +28,7 @@ export function useCart() {
 		setOrderType: cart.setOrderType,
 		setTimeRequested: cart.setTimeRequested,
 		getOrder: cart.getOrder,
+        setPromoCode: cart.setPromoCode,
+        promoCode: workingOrder.promo_code,
 	};
 }

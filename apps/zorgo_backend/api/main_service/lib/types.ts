@@ -109,6 +109,7 @@ export interface Order {
   type_id: number; // delivery, pickup, dine-in
   items: OrderItem[];
   requested_time?: number; // Unix timestamp
+  promo_code?: string;
 }
 
 // Email Template Interfaces

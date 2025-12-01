@@ -5,15 +5,24 @@ import React, { useEffect, useMemo, useState } from "react";
 import CartItem from "../components/Cart/CartItem";
 import Dropdown from "../components/Dropdown";
 import { isClosed } from "../utils/menuUtils";
-import LastMinuteAddOnsModal from "../components/LastMinuteAddOnsModal";
 import Button from "../components/Button";
-import { useCart, useLocation } from "@zorgo/website-core";
+import { useCart, useLocation, usePromotions } from "@zorgo/website-core";
 import { useRouter } from "next/navigation";
+import PromoCode from "../components/PromoCode";
 
 export default function Cart() {
 	const router = useRouter();
 	const { selectedLocation } = useLocation();
 	const { items, total: cartTotal, setCustomer, getOrder } = useCart();
+    const { 
+        promoCode, 
+        applyPromo, 
+        removePromo, 
+        appliedPromo, 
+        discountAmount, 
+        error: promoError, 
+        loading: promoLoading 
+    } = usePromotions();
 	
 	const location = selectedLocation;
 	const closed = location
@@ -33,9 +42,14 @@ export default function Cart() {
 
 	const cart = getOrder();
 	const itemCount = items.length;
+	
+    // Calculate totals with discount
 	const subtotal = cartTotal / 100;
-	const tax = subtotal * 0.06;
-	const total = subtotal + tax;
+    const discount = discountAmount / 100;
+    const discountedSubtotal = subtotal - discount;
+	const tax = discountedSubtotal * 0.06;
+	const total = discountedSubtotal + tax;
+    
 	const customer = cart.customer;
 
 	// Validation functions
@@ -49,6 +63,8 @@ export default function Cart() {
 		return digitsOnly.length === 10 || digitsOnly.length === 11;
 	};
 
+	const [isAgreed, setIsAgreed] = useState(false);
+
 	const isFormValid = useMemo(() => {
 		return (
 			firstName.trim() !== "" &&
@@ -56,9 +72,10 @@ export default function Cart() {
 			email.trim() !== "" &&
 			phone.trim() !== "" &&
 			validateEmail(email) &&
-			validatePhone(phone)
+			validatePhone(phone) &&
+            isAgreed
 		);
-	}, [firstName, lastName, email, phone]);
+	}, [firstName, lastName, email, phone, isAgreed]);
 
 	const getValidationErrors = useMemo(() => {
 		const errors: string[] = [];
@@ -126,6 +143,14 @@ export default function Cart() {
 					<div className="text-sm text-slate-500">
 						Subtotal: ${subtotal.toFixed(2)}
 					</div>
+                    
+                    {appliedPromo && (
+                        <div className="text-sm text-green-600 flex justify-between">
+                            <span>Discount ({appliedPromo.name}):</span>
+                            <span>-${discount.toFixed(2)}</span>
+                        </div>
+                    )}
+
 					<div className="text-sm text-slate-500">Tax: ${tax.toFixed(2)}</div>
 					<div className="text-lg">Total: ${total.toFixed(2)}</div>
 				</div>
@@ -220,7 +245,29 @@ export default function Cart() {
 
 				<div className="buttonContainer flex flex-col space-y-4">
 					<Dropdown />
-					{/* <PromoCode onApply={onApplyPromotion} /> */}
+                    <PromoCode 
+                        onApply={applyPromo}
+                        onRemove={removePromo}
+                        appliedPromo={appliedPromo}
+                        discountAmount={discountAmount}
+                        error={promoError}
+                        loading={promoLoading}
+                        currentCode={promoCode}
+                    />
+                    
+                    <div className="flex items-start space-x-2 px-1">
+                        <input
+                            type="checkbox"
+                            id="agreement"
+                            checked={isAgreed}
+                            onChange={(e) => setIsAgreed(e.target.checked)}
+                            className="mt-1 w-4 h-4 rounded border-slate-300 text-amigosred focus:ring-amigosred"
+                        />
+                        <label htmlFor="agreement" className="text-sm text-slate-600 leading-tight">
+                            By proceeding, you agree to share your order details with Zorgo Tech LLC for processing and support.
+                        </label>
+                    </div>
+
 					{closed ? (
 						<Button disabled variant="bigRed" className="h-[4.5rem] p-3">
 							Not accepting orders

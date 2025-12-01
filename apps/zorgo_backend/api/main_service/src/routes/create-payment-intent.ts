@@ -52,10 +52,46 @@ router.post("/", async (req: any, res: any) => {
 			const redisKey = await storeOrderInRedis(order);
 
 			// 2. Calculate cart total from order items
-			const amount = await calculateOrderTotal(order);
+			let amount = await calculateOrderTotal(order);
 			console.log(
 				`[PAYMENT] Calculated order total: $${amount / 100} (${amount} cents)`
 			);
+
+			// Handle Promotions
+			const promoCode = (req.body.promoCode as string) || order.promo_code;
+			if (promoCode) {
+				const { data: promo, error: promoError } = await supabase
+					.from("promotions")
+					.select("*")
+					.eq("promo_code", promoCode)
+					.eq("is_active", true)
+					.single();
+
+				if (!promoError && promo) {
+					const now = new Date();
+					const start = new Date(promo.start_date);
+					const end = new Date(promo.end_date);
+					
+					let isValid = true;
+					if (start > now || end < now) isValid = false;
+					if (promo.location_id && promo.location_id !== order.location_id) isValid = false;
+					if (promo.min_purchase_amount && amount < promo.min_purchase_amount * 100) isValid = false;
+
+					if (isValid) {
+						let discount = 0;
+						if (promo.promotion_type_id === 1) { // Percentage
+							discount = Math.floor(amount * (promo.discount_value / 100));
+						} else if (promo.promotion_type_id === 2) { // Fixed
+							discount = promo.discount_value * 100;
+						}
+						
+						amount = Math.max(0, amount - discount);
+						console.log(`[PAYMENT] Applied promo ${promoCode}: -$${discount/100}, New Total: $${amount/100}`);
+					} else {
+						console.log(`[PAYMENT] Invalid promo ${promoCode} for order`);
+					}
+				}
+			}
 
 			// Validate amount
 			if (amount <= 0) {

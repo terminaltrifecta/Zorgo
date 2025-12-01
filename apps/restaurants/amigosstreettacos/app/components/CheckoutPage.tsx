@@ -3,8 +3,17 @@
 import { PaymentElement, useStripe, useElements } from "@stripe/react-stripe-js";
 import React from "react";
 import { useCheckout, useLocation } from "@zorgo/website-core";
+import PromoCode from "./PromoCode";
 
-export default function CheckoutPage({ amount, clientSecret }: { amount: number; clientSecret: string }) {
+export default function CheckoutPage({ 
+  amount, 
+  clientSecret,
+  promoProps 
+}: { 
+  amount: number; 
+  clientSecret: string;
+  promoProps?: any;
+}) {
   const stripe = useStripe();
   const elements = useElements();
   const { handleSubmit, errorMessage, loading, paymentElementOptions } = useCheckout({ stripe, elements });
@@ -26,6 +35,13 @@ export default function CheckoutPage({ amount, clientSecret }: { amount: number;
       <div className="text-3xl text-center font-bold tracking-wide">
         Complete Your Payment
       </div>
+      
+      {promoProps && (
+        <div className="flex justify-center w-full">
+           <PromoCode {...promoProps} />
+        </div>
+      )}
+
       <PaymentElement options={paymentElementOptions} />
       {errorMessage && (
         <div className="text-red-500 text-sm">

@@ -4,9 +4,19 @@ import React, { useEffect, useState } from "react";
 import { Elements } from "@stripe/react-stripe-js";
 import CheckoutPage from "../components/CheckoutPage";
 import Image from "next/image";
-import { usePayment } from "@zorgo/website-core";
+import { usePayment, usePromotions } from "@zorgo/website-core";
 
 export default function PaymentPage() {
+    const { 
+        promoCode: hookPromoCode, 
+        applyPromo, 
+        removePromo, 
+        appliedPromo, 
+        discountAmount, 
+        error: promoError, 
+        loading: promoLoading 
+    } = usePromotions();
+
 	const {
 		clientSecret,
 		stripePromise,
@@ -19,6 +29,7 @@ export default function PaymentPage() {
 		methodId: 2,
 		taxRate: 0.06,
 		fallbackStripeAccountId: "acct_1QsWjfFNnWO2txyN", // For testing only
+        promoCode: hookPromoCode
 	});
 
 	const [elementsReady, setElementsReady] = useState(false);
@@ -72,7 +83,19 @@ export default function PaymentPage() {
 		<div className="flex justify-center bg-white min-h-[70dvh] p-4">
 			<div className="lg:w-[80dvw] space-x-4 space-y-4 lg:space-y-0 lg:grid lg:grid-cols-2">
 				<Elements stripe={stripePromise!} options={elementOptions}>
-					<CheckoutPage amount={total} clientSecret={clientSecret} />
+					<CheckoutPage 
+                        amount={total} 
+                        clientSecret={clientSecret}
+                        promoProps={{
+                            onApply: applyPromo,
+                            onRemove: removePromo,
+                            appliedPromo,
+                            discountAmount,
+                            error: promoError,
+                            loading: promoLoading,
+                            currentCode: hookPromoCode
+                        }}
+                    />
 				</Elements>
 
 				<div className="">

@@ -78,5 +78,9 @@ export function createCartService() {
 				0
 			);
 		},
+
+        setPromoCode: (code: string | undefined) => {
+            CartStore.getState().setPromoCode(code);
+        }
 	};
 }

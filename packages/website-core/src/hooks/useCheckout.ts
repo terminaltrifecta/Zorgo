@@ -44,8 +44,10 @@ export function useCheckout({ stripe, elements }: UseCheckoutParams): UseCheckou
 		layout: "accordion" as const,
 		fields: {
 			billingDetails: {
-				name: "auto" as const,
-				email: "auto" as const,
+				name: "never" as const,
+				email: "never" as const,
+                phone: "never" as const,
+                address: "auto" as const
 			},
 		},
 	};

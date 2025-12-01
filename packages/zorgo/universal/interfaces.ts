@@ -171,7 +171,32 @@ export interface Order {
     time_requested?: number;
     items: OrderItem[];
     order_status: number;
+    promo_code?: string;
 }
+
+export interface Promotion {
+    id: number;
+    created_at: string;
+    name: string;
+    description?: string;
+    discount_value: number;
+    promotion_type_id: number;
+    franchise_id?: number;
+    location_id?: number;
+    customer_group_id?: number;
+    is_automatic: boolean;
+    promo_code?: string;
+    start_date?: string;
+    end_date?: string;
+    schedule_details_json?: any;
+    min_purchase_amount?: number;
+    min_purchase_quantity?: number;
+    discount_target_type: string;
+    discount_target_ids?: number[];
+    is_active: boolean;
+    max_purchase_amount?: number;
+}
+
 
 // Printer Interfaces
 
