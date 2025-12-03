@@ -1,10 +1,11 @@
 "use client";
 
-import React, { useEffect } from "react";
+import React, { useEffect, useRef } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { gsap } from "gsap";
 import { SplitText, ScrollTrigger } from "gsap/all";
+gsap.registerPlugin(ScrollTrigger);
 
 const products = {
   "pos": {
@@ -25,13 +26,13 @@ const products = {
 
 function ProductCard({product}: {product:string}) {
     return (
-        <div className="border-[rgba(0,0,0,0.1)] border-[2px] flex items-center w-fit mx-auto p-7 rounded-[20px] mb-5 shadow-sm">
-                <Image alt="device render" src={`/product-renders/${product}-no-bg.png`} width={1000} height={1000} className="w-[400px] mr-20"/>
-                <div className="w-[400px]">
+        <div className="border-[rgba(0,0,0,0.1)] border-[2px] md:flex md:items-center  w-[80%] md:w-fit mx-auto p-7 rounded-[20px] mb-5 shadow-sm">
+                <Image alt="device render" src={`/product-renders/${product}-no-bg.png`} width={1000} height={1000} className="w-[400px] mb-10 md:mb-0 md:mr-20"/>
+                <div className="md:w-[400px]">
                   <p className="text-[30px] text-[rgb(75,75,100)] font-bold mb-4">{products[product]["title"]}</p>
                   <p className="text-[16px] text-[rgba(75,75,100,.75)] mb-6">{products[product]["desc"]}</p>
                   <Link href={"/" + product}>
-                    <div className="w-[170px] p-1 pl-3 rounded-[10px] ml-auto bg-[rgb(75,75,100)] shadow-[0_0_50px_rgba(153,67,233,0.5)] flex justify-between items-center">
+                    <div className="transition duration-250 hover:translate-y-[-2px] w-[170px] p-1 pl-3 rounded-[10px] ml-auto bg-[rgb(75,75,100)] shadow-[0_0_50px_rgba(153,67,233,0.5)] hover:bg-[rgb(153,67,233)] flex justify-between items-center">
                       <p className="text-white text-[16px] font-semibold">Learn More</p>
                       <Image alt="right icon" src="right-circle.svg" width={30} height={30} className="w-[30px]"/>
                     </div>
@@ -43,42 +44,92 @@ function ProductCard({product}: {product:string}) {
 }
 
 export default function Page() {
+
+  const animationRefs = useRef<Array<HTMLDivElement | null>>([]);
+
+
+    useEffect(() => {
+
+      ScrollTrigger.getAll().forEach(trigger => trigger.kill());
+    
+      animationRefs.current.forEach((el) => {
+        if (el) {
+          gsap.fromTo(el, 
+            { opacity: .0, y: 50},
+            {
+              opacity: 1,
+              y: 0,
+              duration: 1,
+              scrollTrigger: {
+                trigger: el,
+                start: "top 85%",
+                toggleActions: "play none none none"
+              }
+            }
+          );
+        }
+      });
+    }, []);
   
   return (
     <div>
 
-      <div className="h-[200px]"></div>
+      <div className="md:h-[200px]"></div>
 
-      <div className="flex justify-center">
+      <div ref={el => {animationRefs.current[0] = el;}} className="md:flex md:justify-center">
 
-        <div className="w-[550px]">
-          <p className="text-[60px] text-[rgb(75,75,100)] font-semibold ml-[-10px]">One Ecosystem</p>
-          <p className="text-[20px] text-[rgb(75,75,100)] w-[400px] mb-12">to run your entire restaurant. You make the food, we’ll worry about the technology.</p>
-          <Link className="text-[20px] text-white font-semibold bg-[rgb(153,67,233)] p-3 px-12 rounded-[15px] shadow-[0_0_50px_rgba(153,67,233,0.5)]" href={"/contact"}>Get in contact</Link>
+        <Image alt="kiosk device render" src={"/product-renders/kiosk-home.png"} width={1000} height={1000} className="md:hidden w-[400px] mx-auto my-20"/>
+        
+        <div className="w-[80%] mx-auto md:w-[550px] md:mx-0">
+          <p className="text-[40px] md:text-[60px] text-[rgb(75,75,100)] font-semibold md:ml-[-10px]">One Ecosystem</p>
+          <p className="text-[20px] text-[rgb(75,75,100)] md:w-[400px] mb-10">to run your entire restaurant. You make the food, we’ll worry about the technology.</p>
+          <Link className="ml-auto md:mx-0 block w-fit text-[20px] text-white font-semibold bg-[rgb(153,67,233)] transition duration-250 hover:bg-[rgb(75,75,100)] hover:translate-y-[-2px] p-3 px-12 rounded-[15px] shadow-[0_0_50px_rgba(153,67,233,0.5)]" href={"/contact"}>Get in contact</Link>
         </div>
 
-        <Image alt="kiosk device render" src={"/product-renders/kiosk-home.png"} width={1000} height={1000} className="w-[500px]"/>
+        <Image alt="kiosk device render" src={"/product-renders/kiosk-home.png"} width={1000} height={1000} className="hidden md:block w-[500px]"/>
 
       </div>
 
       <div className="h-[300px]"></div>
 
-      <p className="text-center text-[50px] text-[rgb(75,75,100)] font-semibold">Our Product Line</p>
-      <p className="text-center text-[rgba(75,75,100,.75)] text-[20px]">From the counter to the kitchen, Zorgo products <br/> help every step of the way.</p>
-      
+      <div ref={el => {animationRefs.current[1] = el;}}>
+        <p className="w-[80%] mx-auto text-center text-[30px] md:text-[50px] text-[rgb(75,75,100)] font-semibold">Our Product Line</p>
+        <p className="text-center text-[rgba(75,75,100,.75)] text-[20px] w-[80%] mx-auto">From the counter to the kitchen, Zorgo products <br className="hidden md:inline"></br> help every step of the way.</p>
+      </div>
+
       <div className="h-[100px]"></div>
       
-      <ProductCard product="pos"/>
-      <ProductCard product="kiosk"/>
-      <ProductCard product="kds"/>
+      <div ref={el => {animationRefs.current[2] = el;}}>
+        <ProductCard product="pos"/>
+      </div>
+
+      <div ref={el => {animationRefs.current[3] = el;}}>
+        <ProductCard product="kiosk"/>
+      </div>
+
+      <div ref={el => {animationRefs.current[4] = el;}}>
+        <ProductCard product="kds"/>
+      </div>
+
 
       <div className="h-[300px]"></div>
 
-      <p className="text-center text-[50px] text-[rgb(75,75,100)] font-semibold">One Dashboard</p>
-      <p className="text-center text-[rgba(75,75,100,.75)] text-[20px]">Sign in and manage your entire restaurant right here, all in one place.</p>
+      <div ref={el => {animationRefs.current[5] = el;}}>
+        <p className="w-[80%] mx-auto text-center text-[30px] md:text-[50px] text-[rgb(75,75,100)] font-semibold">One Dashboard</p>
+        <p className="text-center text-[rgba(75,75,100,.75)] text-[20px] w-[80%] mx-auto">Join us and manage your entire restaurant right here, all in one place.</p>
+      </div>
+
+      <div className="h-[50px] md:h-[100px]"></div>
       
-    
-      <div className="h-[300px]"></div>
+      <Image ref={el => {animationRefs.current[6] = el;}} alt="zorgo dashboard screenshot" src={"/product-screenshots/ztech.png"} width={1000} height={1000} className="w-[80%] md:w-[1000px] mx-auto shadow-md border-2 border-[rgba(0,0,0,0.1)] rounded-[15px]"/>
+
+      <div className="w-[80%] md:w-[800px] mx-auto">
+        <p className="text-[20px] text-[rgb(75,75,100)] my-12" >Edit your menu, create and schedule promotions, customize receipts, and more. Everything automatically syncs with Zorgo products. Get in contact with us and seamlessly integrate Zorgo into your restaurant as soon as possible.</p>
+        <Link className="w-fit mx-auto block text-[20px] text-white font-semibold bg-[rgb(153,67,233)] transition duration-250 hover:bg-[rgb(75,75,100)] hover:translate-y-[-2px] p-3 px-12 rounded-[15px] shadow-[0_0_50px_rgba(153,67,233,0.5)]" href={"/contact"}>Get in contact</Link>
+      </div>
+      
+
+      <div className="h-[100px]"></div>
     </div>
   );
 }
