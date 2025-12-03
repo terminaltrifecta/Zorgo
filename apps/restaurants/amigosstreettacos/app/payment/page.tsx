@@ -52,7 +52,7 @@ export default function PaymentPage() {
 			try {
 				// 1. Retrieve connected account for this location
 				// const stripeAccountId = selectedLocation.stripe_account_id;
-				const stripeAccountId = "acct_1QpgSq2Krm1KS5Gy";
+				const stripeAccountId = "acct_1QsWjfFNnWO2txyN";
 
 				console.log("[FRONTEND] Using Stripe account:", stripeAccountId);
 				console.log(
@@ -75,10 +75,10 @@ export default function PaymentPage() {
 				// so the price field sent here is not used. However, component data structure may need transformation
 				// for proper database insertion in processOrderToDatabase().
 				const orderData = {
-					...order,
-					location_id: selectedLocation.location_id,
-					method_id: 2,
-				};
+          ...order,
+          location_id: selectedLocation.location_id,
+		  method_id: 2,
+        };
 
 				// 3. Create the payment intent on the backend
 				const response = await fetch(
