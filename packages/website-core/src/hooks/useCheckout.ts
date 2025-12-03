@@ -10,8 +10,10 @@ export interface UseCheckoutReturn {
 		layout: "accordion";
 		fields: {
 			billingDetails: {
-				name: "auto";
-				email: "auto";
+				name: "never" | "auto";
+				email: "never" | "auto";
+                phone?: "never" | "auto";
+                address?: "never" | "auto";
 			};
 		};
 	};
