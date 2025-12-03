@@ -75,7 +75,7 @@
       "ansi-regex": "^5.0.1",
       "strip-ansi": "^6.0.1"
     },
-    "peerDependencyRules": {
+    "peerDependencyRules": { 
       "ignoreMissing": [
         "@types/react",
         "@types/react-dom"
