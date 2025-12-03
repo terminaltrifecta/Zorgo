@@ -2,7 +2,7 @@
 
 import React, { use, useEffect, useState, useMemo } from "react";
 import { Accordion, ListGroup } from "react-bootstrap";
-import { CheckCircle, ChevronDown } from "react-bootstrap-icons";
+import { CheckCircle } from "react-bootstrap-icons";
 import { PlusCircle } from "iconoir-react";
 import "../Accordion Menu/AccordionMenu.css";
 import Modal from "../Modal";
@@ -317,7 +317,7 @@ export default function AccordionMenuOrder() {
         </div>
       )}
 
-      <Accordion defaultActiveKey={null}>
+      <Accordion>
         {categories.map((category: Category, index) => {
           const categoryItems = menu.filter(
             (item: MenuItem) => item.category_id === category.category_id
@@ -331,9 +331,7 @@ export default function AccordionMenuOrder() {
               key={category.category_id}
             >
               <Accordion.Header>
-                <div className="text-xl font-bold flex items-center w-full justify-between">
-                    {category.name}
-                </div>
+                <div className="text-xl font-bold">{category.name}</div>
               </Accordion.Header>
               <Accordion.Body>
                 <ListGroup variant="flush">
