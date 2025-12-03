@@ -54,6 +54,11 @@ router.post("/", async (req, res) => {
 
 
 
+    // edward ribbit account
+    //const stripeAccountId = "acct_1QsWjfFNnWO2txyN";
+
+
+
     console.log("✅ Found Stripe account ID:", stripeAccountId);
 
     // Create connection token on the SAME connected account as payment intents

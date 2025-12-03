@@ -228,9 +228,12 @@ const useGlobalDataStore = create<GlobalDataState>()(
           const locationComponents: Record<number, any> = {};
           
           locationResults.forEach(([locationIngredientsRes, locationComponentsRes], index) => {
-            const locationId = franchiseInfo.user_locations[index].location_id;
-            locationIngredients[locationId] = locationIngredientsRes.data || [];
-            locationComponents[locationId] = locationComponentsRes.data || [];
+            const location = franchiseInfo.user_locations[index];
+            if (location) {
+              const locationId = location.location_id;
+              locationIngredients[locationId] = locationIngredientsRes.data || [];
+              locationComponents[locationId] = locationComponentsRes.data || [];
+            }
           });
           
           // Update state with all loaded data

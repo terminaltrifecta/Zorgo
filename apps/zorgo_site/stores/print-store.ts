@@ -108,7 +108,7 @@ export const useReceiptBuilderStore = create<ReceiptBuilderStore>(
 
         // Use schema parameter to access staging schema
         let { data, error } = await supabase
-          .schema("staging")
+          
           .from("receipt_components")
           .select("*")
           .order("component_type");
@@ -178,7 +178,7 @@ export const useReceiptBuilderStore = create<ReceiptBuilderStore>(
 
         // Use schema parameter to access staging schema
         let { data, error } = await supabase
-          .schema("staging")
+          
           .from("receipt_templates")
           .select("*")
           .order("template_name");
@@ -252,7 +252,7 @@ export const useReceiptBuilderStore = create<ReceiptBuilderStore>(
 
         // Use schema parameter to access staging schema
         let { data, error } = await supabase
-          .schema("staging")
+          
           .from("receipt_layout")
           .select("*")
           .order("display_order");
@@ -309,7 +309,7 @@ export const useReceiptBuilderStore = create<ReceiptBuilderStore>(
 
         // Use schema parameter to access staging schema
         let { error } = await supabase
-          .schema("staging")
+          
           .from("receipt_templates")
           .insert({
             franchise_id: 1, // Use integer to match SERIAL type
@@ -378,7 +378,7 @@ export const useReceiptBuilderStore = create<ReceiptBuilderStore>(
 
         // Use schema parameter to access staging schema for delete
         let deleteError = await supabase
-          .schema("staging")
+          
           .from("receipt_layout")
           .delete()
           .eq("template_id", parseInt(state.activeTemplateId))
@@ -404,7 +404,7 @@ export const useReceiptBuilderStore = create<ReceiptBuilderStore>(
 
         // Use schema parameter to access staging schema for insert
         let { error } = await supabase
-          .schema("staging")
+          
           .from("receipt_layout")
           .insert(layoutsToInsert);
 
@@ -439,7 +439,7 @@ export const useReceiptBuilderStore = create<ReceiptBuilderStore>(
         // Delete template layouts first (foreign key constraint)
         // Use schema parameter to access staging schema
         let deleteLayoutsError = await supabase
-          .schema("staging")
+          
           .from("receipt_layout")
           .delete()
           .eq("template_id", parseInt(templateId))
@@ -456,7 +456,7 @@ export const useReceiptBuilderStore = create<ReceiptBuilderStore>(
         // Delete template
         // Use schema parameter to access staging schema
         let { error } = await supabase
-          .schema("staging")
+          
           .from("receipt_templates")
           .delete()
           .eq("template_id", parseInt(templateId));

@@ -46,7 +46,8 @@ export interface Selection {
 }
 
 export interface RuleSelection {
-  rule: Rule;
+  rule_id: number;
+  rule?: Rule;
   selections: Selection[];
 }
 
@@ -68,6 +69,8 @@ export interface ComponentSelection {
   price: number; // Price in cents
   upcharge_price?: number; // Additional price in cents
   group_name?: string; // The rule group this component belongs to (e.g., "Add Toppings")
+  quantity_servings?: number; // Align with kiosk defaults
+  type?: "default" | "addon"; // Track origin of the component on the item
 }
 
 export interface Rule {
@@ -91,7 +94,16 @@ export interface RuleItem {
 export interface RuleComponent {
   component_id: number;
   component_name: string;
+  name?: string;
+  quantity?: number;
   upcharge_price: number; // Price in cents
+}
+
+export interface RuleItem {
+  item_id: number;
+  name: string;
+  quantity?: number;
+  upcharge_price: number;
 }
 
 export interface Component {
@@ -100,6 +112,9 @@ export interface Component {
   price_per_serving: number; // Price in cents
   serving_weight?: number;
   component_type_id?: number;
+  servings_per_item?: number;
+  is_base?: boolean;
+  item_id?: number;
 }
 
 // Legacy modification interface for backward compatibility (will be removed)
@@ -120,6 +135,7 @@ export interface MenuItemData {
   status_id: number;
   category_id: number; // get this from corresponding base item that references the category_id FK
   rules?: Rule[]; // New: rules for this item
+  components?: Component[];
 }
 
 export interface CategoryData {
@@ -156,21 +172,21 @@ export interface CustomerData {
 
 // from transition schema
 export interface LocationData {
-location_id: number;
-name: string;
-force_close: boolean;
-monday_open: string | null;
-monday_close: string | null;
-tuesday_open: string | null;
-tuesday_close: string | null;
-wednesday_open: string | null;
-wednesday_close: string | null;
-thursday_open: string | null;
-thursday_close: string | null;
-friday_open: string | null;
-friday_close: string | null;
-saturday_open: string | null;
-saturday_close: string | null;
-sunday_open: string | null;
-sunday_close: string | null;
+  location_id: number;
+  name: string;
+  force_close: boolean;
+  monday_open: string | null;
+  monday_close: string | null;
+  tuesday_open: string | null;
+  tuesday_close: string | null;
+  wednesday_open: string | null;
+  wednesday_close: string | null;
+  thursday_open: string | null;
+  thursday_close: string | null;
+  friday_open: string | null;
+  friday_close: string | null;
+  saturday_open: string | null;
+  saturday_close: string | null;
+  sunday_open: string | null;
+  sunday_close: string | null;
 }

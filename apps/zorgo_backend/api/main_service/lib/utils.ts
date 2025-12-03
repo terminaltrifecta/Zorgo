@@ -26,6 +26,7 @@ export async function getStripeAccountIdForLocation(
 			`[STRIPE] Fetching Stripe account for location ID: ${locationId}`
 		);
 
+
 		const { data: locationData, error: locationError } = await supabase
 			.from("locations")
 			.select("stripe_account_id")

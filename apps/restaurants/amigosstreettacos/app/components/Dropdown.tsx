@@ -10,6 +10,9 @@ export default function Dropdown() {
   const [open, setOpen] = useState(false);
   const options = [20, 30, 45];
 
+  const setOrder = CartStore((state) => state.setOrder);
+  const order = CartStore((state) => state.workingOrder);
+
   return (
     <div className="relative">
       <div className="text-sm text-slate-500">Select a time</div>

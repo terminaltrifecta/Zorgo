@@ -8,6 +8,7 @@
 		"check-types": "turbo run check-types",
 		"db:start": "cd supabase && supabase start",
 		"db:start:standalone": "pnpm turbo run db:start --filter=zorgo --force",
+		"build:worker-ztech": "cd apps/zorgo_site && npx wrangler deploy .open-next/worker.js --name ztech",
 		"app:start": "cd apps/zorgo_app && pnpm start",
 		"kiosk:start": "cd apps/zorgo_kiosk && pnpm start",
 		"app:build": "turbo run build --filter=zorgo_app",
