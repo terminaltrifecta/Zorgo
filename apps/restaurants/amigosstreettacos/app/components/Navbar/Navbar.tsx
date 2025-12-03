@@ -48,7 +48,7 @@ export default function Navbar() {
       {/* Overlay for shadow and click-to-close functionality */}
       {clicked && <div className="overlay" onClick={switchClick} />}
 
-      <div>
+      <div className="flex-grow flex justify-center">
         <ul id="navbar" className={clicked ? "active" : ""}>
           <li>
             <Link
@@ -86,11 +86,11 @@ export default function Navbar() {
         </ul>
       </div>
 
-      <div id="orderMobileContainer" className="py-3">
-        <Link href="/menu" className="h-full my-4 no-underline">
+      <div id="orderMobileContainer" className="py-3 flex items-center gap-4 flex-shrink-0">
+        <Link href="/menu" className="h-full my-4 no-underline hidden md:block">
           <Button
             variant="red"
-            className="px-3 lg:px-6"
+            className="px-6"
             onClick={() => {
               setSelected("menu");
             }}

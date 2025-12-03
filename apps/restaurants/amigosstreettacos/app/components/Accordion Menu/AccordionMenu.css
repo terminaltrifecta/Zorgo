@@ -13,6 +13,15 @@
     --bs-accordion-btn-focus-box-shadow: var(---black);
 }
 
+.accordion-button::after {
+    transition: transform 0.3s ease-in-out !important;
+    transform-origin: center !important;
+}
+
+.accordion-button:not(.collapsed)::after {
+    transform: rotate(-180deg) !important;
+}
+
 .Header{
     display: flex;
     justify-content: center;
