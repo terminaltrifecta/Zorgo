@@ -5,19 +5,26 @@ import React, { useEffect, useMemo, useState } from "react";
 import CartItem from "../components/Cart/CartItem";
 import Dropdown from "../components/Dropdown";
 import { isClosed } from "../utils/menuUtils";
-import LastMinuteAddOnsModal from "../components/LastMinuteAddOnsModal";
 import Button from "../components/Button";
-import {
-	CartStore,
-	calculateOrderTotal,
-	OrderItem,
-	LocationStore,
-} from "@zorgo";
+import { useCart, useLocation, usePromotions } from "@zorgo/website-core";
 import { useRouter } from "next/navigation";
+import PromoCode from "../components/PromoCode";
 
 export default function Cart() {
 	const router = useRouter();
-	const location = LocationStore((state) => state.selectedLocation);
+	const { selectedLocation } = useLocation();
+	const { items, total: cartTotal, setCustomer, getOrder } = useCart();
+    const { 
+        promoCode, 
+        applyPromo, 
+        removePromo, 
+        appliedPromo, 
+        discountAmount, 
+        error: promoError, 
+        loading: promoLoading 
+    } = usePromotions();
+	
+	const location = selectedLocation;
 	const closed = location
 		? isClosed(new Date(), location, location.force_close)
 		: true;
@@ -33,16 +40,17 @@ export default function Cart() {
 		phone: false,
 	});
 
-	// this is the cart
-	const cart = CartStore((state) => state.workingOrder);
-	const itemCount = cart.items.length;
-
-	const subtotal = calculateOrderTotal(cart) / 100;
-	const tax = subtotal * 0.06;
-	const total = subtotal + tax;
-
-	const setCustomer = CartStore((state) => state.setCustomer);
-	const customer = CartStore((state) => state.workingOrder.customer);
+	const cart = getOrder();
+	const itemCount = items.length;
+	
+    // Calculate totals with discount
+	const subtotal = cartTotal / 100;
+    const discount = discountAmount / 100;
+    const discountedSubtotal = subtotal - discount;
+	const tax = discountedSubtotal * 0.06;
+	const total = discountedSubtotal + tax;
+    
+	const customer = cart.customer;
 
 	// Validation functions
 	const validateEmail = (email: string): boolean => {
@@ -55,6 +63,8 @@ export default function Cart() {
 		return digitsOnly.length === 10 || digitsOnly.length === 11;
 	};
 
+	const [isAgreed, setIsAgreed] = useState(false);
+
 	const isFormValid = useMemo(() => {
 		return (
 			firstName.trim() !== "" &&
@@ -62,9 +72,10 @@ export default function Cart() {
 			email.trim() !== "" &&
 			phone.trim() !== "" &&
 			validateEmail(email) &&
-			validatePhone(phone)
+			validatePhone(phone) &&
+            isAgreed
 		);
-	}, [firstName, lastName, email, phone]);
+	}, [firstName, lastName, email, phone, isAgreed]);
 
 	const getValidationErrors = useMemo(() => {
 		const errors: string[] = [];
@@ -103,14 +114,25 @@ export default function Cart() {
 		return formatted;
 	};
 
+	// Initialize customer state from cart
+	useEffect(() => {
+		if (customer.first_name) setFirstName(customer.first_name);
+		if (customer.last_name) setLastName(customer.last_name);
+		if (customer.email) setEmail(customer.email);
+		if (customer.phone) {
+			const formatted = formatPhoneNumber(customer.phone);
+			setPhone(formatted);
+		}
+	}, []); // Only run once on mount
+
 	return (
 		<div className="p-4">
 			<div className="fs-1">Shopping Cart</div>
 			<div className="fs-3 fw-light">Total Items: {itemCount}</div>
-			{cart.items.length === 0 ? (
+			{items.length === 0 ? (
 				<p>The cart is empty.</p>
 			) : (
-				cart.items.map((item: OrderItem, i: number) => (
+				items.map((item, i: number) => (
 					<CartItem key={i} item={item} index={i} />
 				))
 			)}
@@ -121,6 +143,14 @@ export default function Cart() {
 					<div className="text-sm text-slate-500">
 						Subtotal: ${subtotal.toFixed(2)}
 					</div>
+                    
+                    {appliedPromo && (
+                        <div className="text-sm text-green-600 flex justify-between">
+                            <span>Discount ({appliedPromo.name}):</span>
+                            <span>-${discount.toFixed(2)}</span>
+                        </div>
+                    )}
+
 					<div className="text-sm text-slate-500">Tax: ${tax.toFixed(2)}</div>
 					<div className="text-lg">Total: ${total.toFixed(2)}</div>
 				</div>
@@ -215,7 +245,29 @@ export default function Cart() {
 
 				<div className="buttonContainer flex flex-col space-y-4">
 					<Dropdown />
-					{/* <PromoCode onApply={onApplyPromotion} /> */}
+                    <PromoCode 
+                        onApply={applyPromo}
+                        onRemove={removePromo}
+                        appliedPromo={appliedPromo}
+                        discountAmount={discountAmount}
+                        error={promoError}
+                        loading={promoLoading}
+                        currentCode={promoCode}
+                    />
+                    
+                    <div className="flex items-start space-x-2 px-1">
+                        <input
+                            type="checkbox"
+                            id="agreement"
+                            checked={isAgreed}
+                            onChange={(e) => setIsAgreed(e.target.checked)}
+                            className="mt-1 w-4 h-4 rounded border-slate-300 text-amigosred focus:ring-amigosred"
+                        />
+                        <label htmlFor="agreement" className="text-sm text-slate-600 leading-tight">
+                            By proceeding, you agree to share your order details with Zorgo Tech LLC for processing and support.
+                        </label>
+                    </div>
+
 					{closed ? (
 						<Button disabled variant="bigRed" className="h-[4.5rem] p-3">
 							Not accepting orders
@@ -223,10 +275,9 @@ export default function Cart() {
 					) : (
 						<>
 							<Button
-								disabled={!isFormValid || cart.items.length === 0}
+								disabled={!isFormValid || items.length === 0}
 								variant="bigRed"
-								className={`h-[4.5rem] p-3 ${!isFormValid || cart.items.length === 0 ? "bg-black cursor-not-allowed" : ""}`}
-								// onClick={() => setShowAddOnsModal(true)}
+								className={`h-[4.5rem] p-3 ${!isFormValid || items.length === 0 ? "bg-black cursor-not-allowed" : ""}`}
 								onClick={() => router.push("/payment")}
 							>
 								Checkout
@@ -241,10 +292,6 @@ export default function Cart() {
 						</>
 					)}
 				</div>
-				{/* <LastMinuteAddOnsModal
-					open={showAddOnsModal}
-					onClose={() => setShowAddOnsModal(false)}
-				/> */}
 			</div>
 			<br />
 		</div>

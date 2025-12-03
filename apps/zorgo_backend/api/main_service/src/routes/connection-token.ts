@@ -45,12 +45,12 @@ router.post("/", async (req, res) => {
 
     // Get Stripe account ID for the location to match payment intent context
 
-    const stripeAccountId = await getStripeAccountIdForLocation(
-      parseInt(locationId)
-    );
+    // const stripeAccountId = await getStripeAccountIdForLocation(
+    //   parseInt(locationId)
+    // );
 
     // edward ribbit account
-    //const stripeAccountId = "acct_1QsWjfFNnWO2txyN";
+    const stripeAccountId = "acct_1QsWjfFNnWO2txyN";
 
 
 

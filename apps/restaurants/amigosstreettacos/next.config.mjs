@@ -10,11 +10,13 @@ const nextConfig = {
 		"react-smooth",
 		"fast-equals",
 		"@zorgo",
+		"@zorgo/website-core",
 		"react-native-web",
 		"react-native",
 	],
 	webpack: (config) => {
 		config.resolve = config.resolve || {};
+		config.resolve.symlinks = true;
 		config.resolve.alias = {
 			...(config.resolve.alias || {}),
       // aliases go here

@@ -9,7 +9,7 @@ import Buttons from "../ButtonGroup/Buttons";
 import LocationSelector from "./LocationSelector/LocationSelector";
 import Image from "next/image";
 import Button from "../Button";
-import { CartStore, OrderItem } from "@zorgo";
+import { useCart } from "@zorgo/website-core";
 
 export default function Navbar() {
   const [clicked, setClicked] = useState(false);
@@ -20,11 +20,7 @@ export default function Navbar() {
     setClicked(!clicked);
   }
 
-  const cart = CartStore((state) => state.workingOrder.items);
-  const itemCount = cart.reduce(
-    (sum: number, item: OrderItem) => (sum += item.quantity),
-    0,
-  );
+  const { itemCount } = useCart();
 
   useEffect(() => {
     setJustAdded(true); // begin the animation
