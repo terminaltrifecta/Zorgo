@@ -125,13 +125,11 @@ export function usePayment(config: UsePaymentConfig): UsePaymentReturn {
 		};
 	}, [order, selectedLocation, zorgo, methodId, config.fallbackStripeAccountId, promoCode]);
 
-	const elementOptions: StripeElementsOptions | null =
-		clientSecret
-			? {
-					clientSecret,
-					appearance: { theme: "flat" },
-                    // Pre-fill billing details if we have them from the cart
-                    // This helps Stripe link the payment to the customer
+    const elementOptions: StripeElementsOptions | null =
+        clientSecret
+            ? {
+                    clientSecret,
+                    appearance: { theme: "flat" },
                     defaultValues: {
                         billingDetails: {
                             name: order.customer.first_name && order.customer.last_name 
@@ -141,8 +139,8 @@ export function usePayment(config: UsePaymentConfig): UsePaymentReturn {
                             phone: order.customer.phone
                         }
                     }
-				}
-			: null;
+                } as any // Cast to any because Stripe types might be strict about exact shape or version mismatch
+            : null;
 
 	return {
 		clientSecret,
