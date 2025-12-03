@@ -3,9 +3,9 @@ import { Oswald } from "next/font/google";
 import "./globals.css";
 import Navbar from "./components/Navbar/Navbar";
 import Footer from "./components/Footer/Footer";
-import React, { useEffect } from "react";
+import React from "react";
 import { Analytics } from "@vercel/analytics/next";
-import StoreSetup from "./components/StoreSetup";
+import ZorgoProvider from "./components/ZorgoProvider";
 
 const oswald = Oswald({ 
   subsets: ["latin"], 
@@ -26,13 +26,14 @@ export default function RootLayout({
     <html className={`${oswald.variable}`} lang="en">
       <head></head>
       <body>
+        <ZorgoProvider>
           <Navbar />
-          <StoreSetup/>
           <div className="spacer" />
 
           {children}
           <Analytics />
           <Footer />
+        </ZorgoProvider>
       </body>
     </html>
   );

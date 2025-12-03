@@ -19,12 +19,14 @@ export default function Modal({
       className={`fixed inset-0 flex justify-center items-center transition-colors ${
         open ? "visible bg-amigosblack/20" : "invisible"
       }`}
+      style={{ zIndex: 9999 }}
     >
       <div
         onClick={(e) => e.stopPropagation()}
         className={`bg-amigoswhite rounded-xl shadow p-6 transition-all ${
           open ? "scale-100 opacity-100" : "scale-125 opacity-0"
         }`}
+        style={{ zIndex: 10000 }}
       >
         <button 
         onClick={onClose}

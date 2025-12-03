@@ -1,6 +1,6 @@
 import { useRouter, useLocalSearchParams } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Image } from "@zorgo/src/components/Image";
+import { Image } from "@zorgo/native/components/Image";
 import { Text, View, StyleSheet, ScrollView, Pressable } from "react-native";
 import { useState, useEffect, useMemo } from "react";
 import twMerge, { twJoin } from "tailwind-merge";
@@ -9,14 +9,12 @@ import {
   OrderItem,
   useGetMenu,
   OrderComponent,
-  CartStore,
-  RuleSelection,
 } from "@zorgo";
 import option from "./components/itemCustomization/option";
-import useCartStore from "@zorgo/store/CartStore";
+import CartStore from "@zorgo/universal/store/CartStore";
 import selectedOption from "./components/itemCustomization/selectedOption";
 import defaultOption from "./components/itemCustomization/defaultOption";
-import calculateItemPrice from "@zorgo/utils/priceUtils";
+import { calculateItemPrice } from "@zorgo/universal/utils/priceUtils";
 
 export default function ItemCustomization() {
   const router = useRouter();
@@ -102,12 +100,12 @@ export default function ItemCustomization() {
         // either there are no required selection or the sum of all selections is greater than or equal to the minimum selection
         rule.min_selection === 0 ||
         rule.min_selection <=
-          (workingItem.selections
-            ?.find((s) => s.rule_id === rule.rule_id)
-            ?.selections.reduce(
-              (acc, selection) => acc + selection.quantity,
-              0
-            ) || 0)
+        (workingItem.selections
+          ?.find((s) => s.rule_id === rule.rule_id)
+          ?.selections.reduce(
+            (acc, selection) => acc + selection.quantity,
+            0
+          ) || 0)
       );
     });
 
@@ -136,8 +134,8 @@ export default function ItemCustomization() {
     );
   }, [workingItem.selections, workingItem.components]);
 
-  const addItem = useCartStore((state) => state.addItem);
-  const updateItem = useCartStore((state) => state.updateItem);
+  const addItem = CartStore((state) => state.addItem);
+  const updateItem = CartStore((state) => state.updateItem);
 
   function handleUpdateItem() {
     updateItem(workingItem, parseInt(item_index));
