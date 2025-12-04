@@ -5,3 +5,4 @@ packages:
   - 'apps/restaurants/*'
   - 'packages/*'
   - 'packages/config/*'
+  - 'apps/zorgo_backend/api/*'

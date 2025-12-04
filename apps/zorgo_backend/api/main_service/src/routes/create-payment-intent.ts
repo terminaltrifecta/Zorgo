@@ -6,7 +6,7 @@ import {
 	storeOrderInRedis,
 	calculateOrderTotal,
 } from "../../lib/utils";
-import { getPromoDiscount } from "@zorgo/universal/utils/priceUtils";
+import { getPromoDiscount } from "@zorgo/universal";
 import { Order } from "@zorgo/universal";
 
 const router = express.Router();

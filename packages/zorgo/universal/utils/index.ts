@@ -1,2 +1,6 @@
-export { calculateOrderTotal, calculateItemPrice } from "./priceUtils";
+export {
+	calculateOrderTotal,
+	calculateItemPrice,
+	getPromoDiscount,
+} from "./priceUtils";
 export * from "./supabase";
