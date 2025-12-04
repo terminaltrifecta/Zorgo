@@ -8,7 +8,7 @@ export function createPaymentService(config?: { apiBaseUrl?: string }) {
   const apiBaseUrl =
     config?.apiBaseUrl ||
     (process.env.NODE_ENV === "development"
-      ? "https://api.zorgotech.com"
+      ? "https://railway.zorgotech.com"
       : "https://api.zorgotech.com");
 
   return {
