@@ -17,7 +17,7 @@ const config: Config = {
       colors: {
         zirple: {
           "100": "#9B7BD5",
-          "200": "#946FD9",
+          "200": "#9943E9",
           "300": "#6636BF",
         },
         fontColor: "rgb(75,75,100)",
