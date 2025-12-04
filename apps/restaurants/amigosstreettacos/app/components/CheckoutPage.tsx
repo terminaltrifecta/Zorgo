@@ -1,22 +1,25 @@
 "use client";
 
-import { PaymentElement, useStripe, useElements } from "@stripe/react-stripe-js";
+import {
+  PaymentElement,
+  useStripe,
+  useElements,
+} from "@stripe/react-stripe-js";
 import React from "react";
-import { useCheckout, useLocation } from "@zorgo/website-core";
+import { useCheckout, useLocation } from "@zorgo-website-core";
 import PromoCode from "./PromoCode";
 
-export default function CheckoutPage({ 
-  amount, 
-  clientSecret,
-  promoProps 
-}: { 
-  amount: number; 
+export default function CheckoutPage({
+  amount,
+  clientSecret
+}: {
+  amount: number;
   clientSecret: string;
-  promoProps?: any;
 }) {
   const stripe = useStripe();
   const elements = useElements();
-  const { handleSubmit, errorMessage, loading, paymentElementOptions } = useCheckout({ stripe, elements });
+  const { handleSubmit, errorMessage, loading, paymentElementOptions } =
+    useCheckout({ stripe, elements });
   const { selectedLocation } = useLocation();
 
   const baseUrl = process.env.NEXT_PUBLIC_VERCEL_PROJECT_PRODUCTION_URL
@@ -24,7 +27,11 @@ export default function CheckoutPage({
     : "http://localhost:3002";
 
   const onSubmit = (event: React.FormEvent<HTMLFormElement>) => {
-    handleSubmit(event, `${baseUrl}/payment-processed?amount=${amount}`, clientSecret);
+    handleSubmit(
+      event,
+      `${baseUrl}/payment-processed?amount=${amount}`,
+      clientSecret
+    );
   };
 
   return (
@@ -35,12 +42,6 @@ export default function CheckoutPage({
       <div className="text-3xl text-center font-bold tracking-wide">
         Complete Your Payment
       </div>
-      
-      {promoProps && (
-        <div className="flex justify-center w-full">
-           <PromoCode {...promoProps} />
-        </div>
-      )}
 
       <PaymentElement options={paymentElementOptions} />
       {errorMessage && (

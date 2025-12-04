@@ -1,5 +1,5 @@
 import { useRouter } from "expo-router";
-import { Image } from "@zorgo/src/components/Image";
+import { Image } from "@zorgo/native/components/Image";
 import { Text, View, TouchableOpacity, StyleSheet } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { CartStore } from "@zorgo";

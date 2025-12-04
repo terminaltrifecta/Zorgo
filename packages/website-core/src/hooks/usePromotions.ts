@@ -3,9 +3,10 @@ import { promotionService } from "../services/promotionService";
 import { useCart } from "./useCart";
 import { useLocation } from "./useLocation";
 import type { Promotion } from "@zorgo/universal/interfaces";
+import { getPromoDiscount } from "@zorgo/universal/utils/priceUtils";
 
 export function usePromotions() {
-  const { total: cartTotal, promoCode: storedPromoCode, setPromoCode: setStoredPromoCode } = useCart();
+  const { total: cartTotal, promoCode: storedPromoCode, setPromoCode: setStoredPromoCode, getOrder } = useCart();
   const { selectedLocation } = useLocation();
   
   const [promoCode, setPromoCode] = useState<string>(storedPromoCode || "");
@@ -67,16 +68,16 @@ export function usePromotions() {
     setError(null);
     
     try {
-        const result = await promotionService.validatePromo(code, cartTotal, selectedLocation.location_id);
-        if (result.isValid && result.promotion) {
-            setAppliedPromo(result.promotion);
-            setDiscountAmount(result.discountAmount || 0);
+        const {promo, discount} = await getPromoDiscount(cartTotal, getOrder());
+        if (promo) {
+            setAppliedPromo(promo);
+            setDiscountAmount(discount || 0);
             setPromoCode(code);
             setStoredPromoCode(code); // Persist in cart store
         } else {
             setAppliedPromo(null);
             setDiscountAmount(0);
-            setError(result.error || "Invalid promotion");
+            setError("Invalid promotion");
             // Don't clear stored code immediately on error to allow retry, 
             // but if it's invalid, maybe we should? 
             // keeping it for now so user sees what they typed

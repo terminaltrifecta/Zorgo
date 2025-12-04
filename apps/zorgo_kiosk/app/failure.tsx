@@ -7,9 +7,9 @@ import {
   StyleSheet,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Image } from "@zorgo/src/components/Image";
+import { Image } from "@zorgo/native/components/Image";
 import { useEffect } from "react";
-import { CartStore, StripeStore } from "@zorgo";
+import { CartStore } from "@zorgo";
 
 export default function Failure() {
   const router = useRouter();

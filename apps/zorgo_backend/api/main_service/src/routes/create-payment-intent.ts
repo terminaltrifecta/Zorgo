@@ -6,7 +6,8 @@ import {
 	storeOrderInRedis,
 	calculateOrderTotal,
 } from "../../lib/utils";
-import { Order } from "../../lib/types";
+import { getPromoDiscount } from "@zorgo/universal";
+import { Order } from "@zorgo/universal";
 
 const router = express.Router();
 
@@ -48,7 +49,6 @@ router.post("/", async (req: any, res: any) => {
 
 		try {
 			// 1. Store order in Redis and get key
-			order.location_id = 13; // temporary so test orders don't go to production restaurant 
 			const redisKey = await storeOrderInRedis(order);
 
 			// 2. Calculate cart total from order items
@@ -57,41 +57,18 @@ router.post("/", async (req: any, res: any) => {
 				`[PAYMENT] Calculated order total: $${amount / 100} (${amount} cents)`
 			);
 
-			// Handle Promotions
-			const promoCode = (req.body.promoCode as string) || order.promo_code;
-			if (promoCode) {
-				const { data: promo, error: promoError } = await supabase
-					.from("promotions")
-					.select("*")
-					.eq("promo_code", promoCode)
-					.eq("is_active", true)
-					.single();
+			// 3. Apply promotion if promo code is provided
+			const { discount } = await getPromoDiscount(amount, order);
+			amount = amount - discount; // discount will return zero if it is invalid
+			console.log(
+				`[PAYMENT] Applied promotion: -$${discount / 100} code ${order.promo_code}, New Total: $${amount / 100}`
+			);
 
-				if (!promoError && promo) {
-					const now = new Date();
-					const start = new Date(promo.start_date);
-					const end = new Date(promo.end_date);
-					
-					let isValid = true;
-					if (start > now || end < now) isValid = false;
-					if (promo.location_id && promo.location_id !== order.location_id) isValid = false;
-					if (promo.min_purchase_amount && amount < promo.min_purchase_amount * 100) isValid = false;
-
-					if (isValid) {
-						let discount = 0;
-						if (promo.promotion_type_id === 1) { // Percentage
-							discount = Math.floor(amount * (promo.discount_value / 100));
-						} else if (promo.promotion_type_id === 2) { // Fixed
-							discount = promo.discount_value * 100;
-						}
-						
-						amount = Math.max(0, amount - discount);
-						console.log(`[PAYMENT] Applied promo ${promoCode}: -$${discount/100}, New Total: $${amount/100}`);
-					} else {
-						console.log(`[PAYMENT] Invalid promo ${promoCode} for order`);
-					}
-				}
-			}
+			// 4. Apply tax
+			amount = Math.floor(amount * 1.06);
+			console.log(
+				`[PAYMENT] Applied tax: +$${amount / 100}, New Total: $${amount / 100}`
+			);
 
 			// Validate amount
 			if (amount <= 0) {
@@ -108,7 +85,7 @@ router.post("/", async (req: any, res: any) => {
 
 			// 4. Create payment intent with Redis key in metadata
 			const paymentIntent = await createPaymentIntent(
-				Math.floor(amount),
+				amount,
 				redisKey,
 				order.location_id,
 				order.method_id,

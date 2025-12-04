@@ -7,10 +7,10 @@ export interface Location {
     franchise_id: number;
     name: string;
     force_close?: boolean;
-    
+
     // these are temporary and for the website to function properly
     stripe_account_id?: string;
-    
+
     monday_open?: string;
     monday_close?: string;
     tuesday_open?: string;
@@ -108,7 +108,7 @@ export interface OrderItem {
     item_id: number;
     name?: string; // Add name field that was missing
     quantity: number;
-    price?: number; // Final calculated price
+    price: number;
     components?: OrderComponent[]; // All components (base + selected)
     selections?: RuleSelection[]; // Track all rule-based selections
     comments?: string;
@@ -121,7 +121,6 @@ export interface OrderComponent extends Component {
 }
 
 export interface RuleSelection {
-    group_name: string;
     rule_id: number;
     selections: Selection[];
 }
@@ -139,19 +138,21 @@ export interface SelectedItem {
     order_item_id: number;
     rule_id: number;
     quantity: number;
-    upcharge_price: number;
+    upcharge: number;
     serving_price?: number;
-    item_id: number;
-  }
-  
-  export interface SelectedComponent {
+
+    item?: ItemVariant
+}
+
+export interface SelectedComponent {
     order_item_id: number;
     rule_id: number;
     quantity: number;
-    upcharge_price: number;
+    upcharge: number;
     serving_price?: number;
-    component_id: number;
-  }  
+
+    component?: { component_id: number, name: string }
+}
 
 export interface Customer {
     customer_id?: number;

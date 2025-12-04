@@ -1,6 +1,6 @@
 "use client";
 
-import React, { use, useEffect, useState, useMemo } from "react";
+import { use, useEffect, useState, useMemo } from "react";
 import { Accordion, ListGroup } from "react-bootstrap";
 import { CheckCircle } from "react-bootstrap-icons";
 import { PlusCircle } from "iconoir-react";

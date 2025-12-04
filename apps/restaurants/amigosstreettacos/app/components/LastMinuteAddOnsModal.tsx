@@ -6,12 +6,9 @@ import Modal from "./Modal";
 import { ListGroup } from "react-bootstrap";
 import NumberInput from "./numberInput/numberInput";
 
-import {
-  MenuItemData,
-  RuleComponent,
-} from "@/app/interfaces";
+import { MenuItemData, RuleComponent } from "@/app/interfaces";
 import { MenuItem, OrderItem, useGetMenu } from "@zorgo";
-import { useCart } from "@zorgo/website-core";
+import { useCart } from "@zorgo-website-core";
 
 interface Popup {
   id: number;

@@ -8,7 +8,7 @@ import { v4 as uuidv4 } from "uuid";
 import { addMinutes } from "date-fns";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { redis, supabase } from "./clients";
-import { Component, Customer, Order, OrderItem, OrderComponent } from "./types";
+import { Component, Customer, Order, OrderItem, OrderComponent } from "@zorgo/universal";
 import { resend } from "./clients";
 import { render } from "@react-email/render";
 import OrderConfirmationEmail from "./OrderConfirmationEmail";
@@ -210,8 +210,8 @@ export async function processOrderToDatabase(
 					order_type_id: order.type_id,
 					order_method: order.method_id,
 					time_placed: new Date().toISOString(),
-					time_requested: order.requested_time
-						? new Date(order.requested_time * 1000).toISOString()
+					time_requested: order.time_requested
+						? new Date(order.time_requested * 1000).toISOString()
 						: null,
 					order_status: 1, // preparing
 				},
@@ -427,7 +427,7 @@ async function processOrderItem(
 		await supabase
 			.from("order_item_components")
 			.insert(components)
-			.select("id");
+			.select("order_item_id");
 
 	if (orderItemComponentsError) throw orderItemComponentsError;
 
@@ -443,16 +443,24 @@ async function processOrderItem(
 							order_item_id: orderItemId,
 							rule_id: rule.rule_id || 0,
 							quantity: selection.quantity,
-							upcharge_price: selection.upcharge,
-							item_id: selection.id
+							upcharge: selection.upcharge,
+							item: {
+								item_id: selection.id,
+								name: selection.name,
+								price: selection.upcharge,
+							},
 						});
 					} else if (selection.type === "component") {
 						selectedComponents.push({
 							order_item_id: orderItemId,
 							rule_id: rule.rule_id || 0,
 							quantity: selection.quantity,
-							upcharge_price: selection.upcharge,
-							component_id: selection.id
+							upcharge: selection.upcharge,
+							component: {
+								//maybe get rid of entire component object here
+								component_id: selection.id,
+								name: selection.name,
+							},
 						});
 					}
 				})
@@ -462,10 +470,30 @@ async function processOrderItem(
 	// push selected items and components to the database
 	const { error: selectedItemsError } = await supabase
 		.from("order_item_selected_items")
-		.insert(selectedItems);
+		.insert(
+			selectedItems.map((item) => {
+				return {
+					order_item_id: item.order_item_id,
+					rule_id: item.rule_id,
+					item_id: item.item?.item_id,
+					quantity: item.quantity,
+					upcharge_price: item.upcharge,
+				};
+			})
+		);
 	const { error: selectedComponentsError } = await supabase
 		.from("order_item_selected_components")
-		.insert(selectedComponents);
+		.insert(
+			selectedComponents.map((component) => {
+				return {
+					order_item_id: component.order_item_id,
+					rule_id: component.rule_id,
+					component_id: component.component?.component_id,
+					quantity: component.quantity,
+					upcharge_price: component.upcharge,
+				};
+			})
+		);
 
 	if (selectedItemsError) {
 		console.error(
@@ -764,7 +792,7 @@ export async function createPaymentIntent(
 		}
 
 		const paymentIntentParams: Stripe.PaymentIntentCreateParams = {
-			amount: Math.floor(amount * 1.06), // add 6% tax
+			amount,
 			currency: "usd",
 			payment_method_types: paymentMethodTypes,
 			capture_method: captureMethod,

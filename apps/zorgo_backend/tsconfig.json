@@ -12,7 +12,11 @@
     "resolveJsonModule": true,
     "declaration": false,
     "sourceMap": false,
-    "jsx": "react-jsx"
+    "jsx": "react-jsx",
+    "paths": {
+      "@shared": ["../../packages/zorgo/universal/index.ts"],
+      "@shared/*": ["../../packages/zorgo/universal/*"]
+    }
   },
   "include": ["api/**/*"],
   "exclude": ["node_modules", "dist"]

@@ -18,7 +18,6 @@ export interface UsePaymentReturn {
 export interface UsePaymentConfig {
 	methodId?: number; // Defaults to 2
 	taxRate?: number; // Defaults to 0.06 (6%)
-	fallbackStripeAccountId?: string; // For testing/fallback (only used if location has no Stripe account)
     promoCode?: string;
 }
 
@@ -65,17 +64,14 @@ export function usePayment(config: UsePaymentConfig): UsePaymentReturn {
 			try {
 				// Get Stripe account ID from location
 				let stripeAccountId: string;
+				console.log("selectedLocation", selectedLocation);
 				try {
 					stripeAccountId = await zorgo.payment.getStripeAccountIdForLocation(
 						selectedLocation.location_id
 					);
+					console.log("stripeAccountId from db:", stripeAccountId);
 				} catch (error: any) {
-					// Fallback to provided fallback account ID if location has no Stripe account
-					if (config.fallbackStripeAccountId) {
-						stripeAccountId = config.fallbackStripeAccountId;
-					} else {
-						throw new Error(`Location ${selectedLocation.location_id} has no Stripe account configured`);
-					}
+					throw new Error(`Location ${selectedLocation.location_id} has no Stripe account configured`);
 				}
 
 				// Get Stripe publishable key (hardcoded in package)
@@ -123,7 +119,7 @@ export function usePayment(config: UsePaymentConfig): UsePaymentReturn {
 		return () => {
 			isMounted = false;
 		};
-	}, [order, selectedLocation, zorgo, methodId, config.fallbackStripeAccountId, promoCode]);
+	}, [order, selectedLocation, zorgo, methodId, promoCode]);
 
     const elementOptions: StripeElementsOptions | null =
         clientSecret

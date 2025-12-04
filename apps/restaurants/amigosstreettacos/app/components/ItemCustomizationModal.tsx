@@ -4,8 +4,14 @@ import React, { useState, useEffect } from "react";
 import { CheckCircle } from "react-bootstrap-icons";
 import Modal from "./Modal";
 import NumberInput from "./numberInput/numberInput";
-import { useItemCustomization } from "@zorgo/website-core";
-import type { MenuItem, OrderItem, Rule, RuleComponent, RuleItem } from "@zorgo/universal/interfaces";
+import { useItemCustomization } from "@zorgo-website-core";
+import type {
+  MenuItem,
+  OrderItem,
+  Rule,
+  RuleComponent,
+  RuleItem,
+} from "@zorgo/universal/interfaces";
 
 interface Popup {
   id: number;
@@ -187,7 +193,9 @@ export default function ItemCustomizationModal({
                                 checked={isSelected || false}
                                 readOnly
                               />
-                              <div className="text-gray-500">{ruleItem.name}</div>
+                              <div className="text-gray-500">
+                                {ruleItem.name}
+                              </div>
                               <div>
                                 ${(ruleItem.upcharge_price / 100).toFixed(2)}
                               </div>
@@ -290,10 +298,7 @@ export default function ItemCustomizationModal({
               </div>
             </div>
 
-            <div
-              className="btn btn-light w-full"
-              onClick={() => onClose()}
-            >
+            <div className="btn btn-light w-full" onClick={() => onClose()}>
               <div className="uppercase">Cancel</div>
             </div>
           </div>
@@ -360,4 +365,3 @@ export default function ItemCustomizationModal({
     </>
   );
 }
-

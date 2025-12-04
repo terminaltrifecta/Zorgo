@@ -1,4 +1,4 @@
-import { useCart } from "@zorgo/website-core";
+import { useCart } from "@zorgo-website-core";
 import { ChevronDown } from "lucide-react";
 import React, { useState } from "react";
 
@@ -6,7 +6,7 @@ export default function Dropdown() {
   const { getOrder, setTimeRequested } = useCart();
   const order = getOrder();
   const time = order.time_requested;
-  
+
   const [open, setOpen] = useState(false);
   const options = [20, 30, 45];
 
@@ -23,7 +23,12 @@ export default function Dropdown() {
         className="flex justify-between cursor-pointer bg-white w-full p-3 rounded-xl border border-slate-300 normal-case"
       >
         <div className="">{time + " minutes"}</div>
-        <ChevronDown className={open ? "transform rotate-180 transition-all" : "transition-all"} size={24} />
+        <ChevronDown
+          className={
+            open ? "transform rotate-180 transition-all" : "transition-all"
+          }
+          size={24}
+        />
       </div>
       {open && (
         <div className="mt-2 bg-white border border-slate-300 rounded-xl absolute z-10 w-full">
