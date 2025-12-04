@@ -3,16 +3,12 @@ import type { Stripe, StripeElements } from "@stripe/stripe-js";
 import { formatPhoneForStripe } from "../utils/phoneUtils";
 import { supabase } from "@zorgo/universal/utils/supabase";
 
-// Zorgo's Stripe publishable key - replace with actual key
-const ZORGO_STRIPE_PUBLISHABLE_KEY =
-  "pk_test_51PxVgTP8aMsvVBkluJb8BSYMOXbZiKaxqTkFzkVMcw4shvcyLg57dWkEEv8urWfIyvvlTA6JdW4AWgGKuESS5p6N00ir0HBOox"; // TODO: Add Zorgo's Stripe publishable key here
-
 export function createPaymentService(config?: { apiBaseUrl?: string }) {
   // Determine API base URL: use config if provided, otherwise check NODE_ENV
   const apiBaseUrl =
     config?.apiBaseUrl ||
     (process.env.NODE_ENV === "development"
-      ? "https://railway.zorgotech.com"
+      ? "https://api.zorgotech.com"
       : "https://api.zorgotech.com");
 
   return {
@@ -41,12 +37,12 @@ export function createPaymentService(config?: { apiBaseUrl?: string }) {
     },
 
     getStripePublishableKey: (): string => {
-      if (!ZORGO_STRIPE_PUBLISHABLE_KEY) {
+      if (!process.env.NEXT_PUBLIC_STRIPE_PUBLIC_KEY) {
         throw new Error(
-          "Zorgo Stripe publishable key is not configured. Please set ZORGO_STRIPE_PUBLISHABLE_KEY in the package."
+          "Zorgo Stripe publishable key is not configured. Please set NEXT_PUBLIC_STRIPE_PUBLIC_KEY ."
         );
       }
-      return ZORGO_STRIPE_PUBLISHABLE_KEY;
+      return process.env.NEXT_PUBLIC_STRIPE_PUBLIC_KEY;
     },
 
     createPaymentIntent: async (
