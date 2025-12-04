@@ -1,13 +1,9 @@
-import { SafeAreaView, StyleSheet, Text, TouchableOpacity, FlatList, View, TextInput, Image } from "react-native";
+import { SafeAreaView, StyleSheet, FlatList, View, TextInput, Image } from "react-native";
 import { Link, Href } from "expo-router";
-import { useFonts, Poppins_400Regular, Poppins_600SemiBold, Poppins_800ExtraBold } from "@expo-google-fonts/poppins";
-import { useState, useEffect } from "react";
-import SidePanel from "./components/SidePanel";
+import { useState } from "react";
 import CategoryRow from "./components/CategoryRow";
 import CheckoutSummary from "./components/CheckoutSummary";
-import Navbar from "./components/Navbar";
 import { useGetCategoryData, useGetMenu } from "@zorgo";
-import { ZORGO_PURPLE } from "@zorgo";
 
 export default function Index() {
 

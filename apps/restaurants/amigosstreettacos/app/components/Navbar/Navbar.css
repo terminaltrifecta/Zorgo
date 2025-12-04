@@ -1,8 +1,8 @@
 :root {
-  --red: #dc3c2e;
-  --yellow: #ffd900;
-  --white: #fff6eb;
-  --black: #140a02;
+  ---red: #dc3c2e;
+  ---yellow: #ffd900;
+  ---white: #fff6eb;
+  ---black: #140a02;
 }
 
 #nav {
@@ -10,11 +10,11 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  background: var(--white);
+  background: var(---white);
   padding: 0 5vw;
   transition: 0.25s ease-in-out;
-  width: 100%;
-  height: clamp(5rem, 10vh, 6rem);
+  width: 100vw;
+  height: 10vh;
   min-height: 5rem;
 }
 
@@ -28,22 +28,19 @@
 }
 
 #orderBody {
-  color: var(--white);
+  color: var(---white);
   font-size: 1.3rem;
   font-weight: 600;
   width: 100px;
   text-align: center;
-  background-color: var(--red);
-  border-radius: 0.5rem;
-  height: 60%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  background-color: var(---red);
+  border-radius: 1vw;
+  height: 6vh;
   transition: 0.25s ease-in-out;
 }
 
 #orderBody:hover {
-  background-color: var(--black);
+  background-color: var(---black);
 }
 
 #orderMobileContainer {
@@ -54,14 +51,14 @@
 }
 
 .cart {
-  color: var(--black);
+  color: var(---black);
   transition: 0.125s ease-in;
   margin-left: 5px;
   margin-right: 5px;
 }
 
 .cart:hover {
-  color: var(--red);
+  color: var(---red);
 }
 
 .orderMarker {
@@ -76,12 +73,12 @@
 }
 
 .orderQuantity {
-  background-color: var(--red);
+  background-color: var(---red);
   border-radius: 50%;
   height: 20px;
   width: 20px;
   font-size: small;
-  color: var(--white);
+  color: var(---white);
   align-items: center;
   justify-content: center;
   display: flex;
@@ -127,7 +124,7 @@
 #navbar li a {
   font-size: 1.3rem;
   font-weight: 600;
-  color: var(--black);
+  color: var(---black);
   text-decoration: none;
   transition: 0.25s ease-in-out;
   display: inline-block;
@@ -142,7 +139,7 @@
   height: 2px;
   bottom: 0;
   left: 0;
-  background-color: var(--red);
+  background-color: var(---red);
   transform-origin: bottom right;
   transition: transform 0.25s ease-out;
 }
@@ -153,11 +150,11 @@
 }
 
 #navbar li a:hover {
-  color: var(--red);
+  color: var(---red);
 }
 
 #navbar .active {
-  color: var(--red);
+  color: var(---red);
 }
 
 #navbar li a.active:after {
@@ -170,7 +167,7 @@
 }
 
 #icon {
-  color: var(--black);
+  color: var(---black);
   align-items: center;
 }
 
@@ -190,7 +187,7 @@
     width: 50%;
     max-width: 300px;
     height: 100vh;
-    background: var(--yellow);
+    background: var(---yellow);
     padding: 40px 0 0 0px;
     transition: 0.25s ease-in-out;
     z-index: 1000;

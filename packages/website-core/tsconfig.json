@@ -1,0 +1,28 @@
+{
+	"compilerOptions": {
+		"outDir": "./dist",
+		"declaration": true,
+		"declarationMap": true,
+		"sourceMap": true,
+		"jsx": "react",
+		"strict": true,
+		"noImplicitAny": false,
+		"esModuleInterop": true,
+		"skipLibCheck": true,
+		"resolveJsonModule": true,
+		"moduleResolution": "bundler",
+		"target": "ES2020",
+		"module": "ESNext",
+		"lib": ["ES2020", "DOM"],
+		"baseUrl": ".",
+		"paths": {
+			"@/*": ["./src/*"],
+			"@zorgo/universal/interfaces": ["../../packages/zorgo/universal/interfaces.ts"],
+			"@zorgo/universal/store": ["../../packages/zorgo/universal/store/index.ts"],
+			"@zorgo/universal/utils/*": ["../../packages/zorgo/universal/utils/*"]
+		}
+	},
+	"include": ["src/**/*"],
+	"exclude": ["node_modules", "dist", "**/*.test.ts", "**/*.test.tsx"]
+}
+

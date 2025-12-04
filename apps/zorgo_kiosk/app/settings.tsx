@@ -1,15 +1,14 @@
 import React from "react";
 import { useRouter } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Image } from "@zorgo/src/components/Image";
+import { Image } from "@zorgo/native/components/Image";
 import { View, StyleSheet, TouchableOpacity, ScrollView } from "react-native";
-import {
-  SettingsLayout,
-  SettingsList,
-  AccountSettingsPage,
-  LocationSettingsPage,
-  ReaderSettingsPage,
-} from "@zorgo";
+import ReaderSettingsPage from "@zorgo/native/pages/ReaderSettingsPage";
+import AccountSettingsPage from "@zorgo/native/pages/AccountSettingsPage";
+import LocationSettingsPage from "@zorgo/native/pages/LocationSettingsPage";
+import SettingsLayout from "@zorgo/native/components/mobile/SettingsPageComponents/SettingsLayout";
+import SettingsList from "@zorgo/native/components/mobile/SettingsPageComponents/SettingsList";
+
 
 type SettingsPageId =
   | "terminal"

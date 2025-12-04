@@ -2,7 +2,7 @@
 
 import React, { useMemo, useState, useEffect } from "react";
 import { Accordion, AccordionItem } from "@heroui/react";
-import { PlusCircle, NavArrowDown } from "iconoir-react";
+import { PlusCircle } from "iconoir-react";
 import { useGetMenu, useGetCategoryData, LocationStore } from "@zorgo";
 import { useItemCustomization } from "../hooks/useItemCustomization";
 import { useLocationSelection } from "../hooks/useLocationSelection";
@@ -122,7 +122,7 @@ export function Menu({
 		return (
 			<div className={className} style={{ backgroundColor: resolvedTheme.background }}>
 				{menuContent || (
-					<Accordion selectionMode="multiple">
+					<Accordion selectionMode="multiple" defaultExpandedKeys={["1"]}>
 					{categories.map((category: Category, index: number) => {
 						const categoryItems = menu.filter((item) => item.category_id === category.category_id);
 
@@ -132,9 +132,6 @@ export function Menu({
 							<AccordionItem
 								key={category.category_id.toString()}
 								aria-label={category.name}
-								indicator={({ isOpen }) => (
-									<NavArrowDown className={`transition-transform ${isOpen ? "rotate-180" : ""}`} />
-								)}
 								title={
 									<span className="text-lg font-semibold">
 										{category.name}

@@ -8,7 +8,7 @@ import { v4 as uuidv4 } from "uuid";
 import { addMinutes } from "date-fns";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { redis, supabase } from "./clients";
-import { Component, Customer, Order, OrderItem, OrderComponent } from "./types";
+import { Component, Customer, Order, OrderItem, OrderComponent } from "@zorgo/universal";
 import { resend } from "./clients";
 import { render } from "@react-email/render";
 import OrderConfirmationEmail from "./OrderConfirmationEmail";
@@ -209,8 +209,8 @@ export async function processOrderToDatabase(
 					order_type_id: order.type_id,
 					order_method: order.method_id,
 					time_placed: new Date().toISOString(),
-					time_requested: order.requested_time
-						? new Date(order.requested_time * 1000).toISOString()
+					time_requested: order.time_requested
+						? new Date(order.time_requested * 1000).toISOString()
 						: null,
 					order_status: 1, // preparing
 				},
@@ -415,11 +415,11 @@ async function processOrderItem(
 	// insert order item components
 	const components = orderItem.components
 		? orderItem.components.map((component) => ({
-			order_item_id: orderItemId,
-			component_id: component.component_id,
-			quantity_servings: component.quantity_servings,
-			is_base: component.is_base,
-		}))
+				order_item_id: orderItemId,
+				component_id: component.component_id,
+				quantity_servings: component.quantity_servings,
+				is_base: component.is_base,
+			}))
 		: [];
 
 	const { data: orderItemComponentsData, error: orderItemComponentsError } =
@@ -436,33 +436,34 @@ async function processOrderItem(
 
 	orderItem.selections
 		? orderItem.selections.map((rule) =>
-			rule.selections.map((selection) => {
-				if (selection.type === "item") {
-					selectedItems.push({
-						order_item_id: orderItemId,
-						rule_id: rule.rule_id || 0,
-						quantity: selection.quantity,
-						upcharge: selection.upcharge,
-						item: {
-							item_id: selection.id,
-							name: selection.name,
-							price: selection.upcharge
-						},
-					});
-				} else if (selection.type === "component") {
-					selectedComponents.push({
-						order_item_id: orderItemId,
-						rule_id: rule.rule_id || 0,
-						quantity: selection.quantity,
-						upcharge: selection.upcharge,
-						component: { //maybe get rid of entire component object here
-							component_id: selection.id,
-							name: selection.name,
-						},
-					});
-				}
-			})
-		)
+				rule.selections.map((selection) => {
+					if (selection.type === "item") {
+						selectedItems.push({
+							order_item_id: orderItemId,
+							rule_id: rule.rule_id || 0,
+							quantity: selection.quantity,
+							upcharge: selection.upcharge,
+							item: {
+								item_id: selection.id,
+								name: selection.name,
+								price: selection.upcharge,
+							},
+						});
+					} else if (selection.type === "component") {
+						selectedComponents.push({
+							order_item_id: orderItemId,
+							rule_id: rule.rule_id || 0,
+							quantity: selection.quantity,
+							upcharge: selection.upcharge,
+							component: {
+								//maybe get rid of entire component object here
+								component_id: selection.id,
+								name: selection.name,
+							},
+						});
+					}
+				})
+			)
 		: [];
 
 	// push selected items and components to the database
@@ -476,7 +477,7 @@ async function processOrderItem(
 					item_id: item.item?.item_id,
 					quantity: item.quantity,
 					upcharge_price: item.upcharge,
-				}
+				};
 			})
 		);
 	const { error: selectedComponentsError } = await supabase
@@ -489,7 +490,7 @@ async function processOrderItem(
 					component_id: component.component?.component_id,
 					quantity: component.quantity,
 					upcharge_price: component.upcharge,
-				}
+				};
 			})
 		);
 
@@ -790,7 +791,7 @@ export async function createPaymentIntent(
 		}
 
 		const paymentIntentParams: Stripe.PaymentIntentCreateParams = {
-			amount: Math.floor(amount * 1.06), // add 6% tax
+			amount,
 			currency: "usd",
 			payment_method_types: paymentMethodTypes,
 			capture_method: captureMethod,

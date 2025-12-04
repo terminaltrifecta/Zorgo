@@ -2,7 +2,7 @@ import React from 'react';
 import cn from 'classnames';
 
 // Define types for button props
-type ButtonVariant = 'default' | 'red' | 'black' | 'bigRed';
+type ButtonVariant = 'default' | 'red' | 'black' | 'bigRed' | 'white';
 
 interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   children: React.ReactNode;
@@ -27,7 +27,8 @@ const Button: React.FC<ButtonProps> = ({
     default: "bg-amigosred text-amigoswhite hover:bg-amigosblack text-xl",
     red: "bg-amigosred text-amigoswhite hover:bg-amigoswhite hover:text-amigosred text-xl",
     black: "bg-amigosblack text-amigoswhite hover:bg-amigoswhite hover:text-amigosblack text-xl",
-    bigRed: "bg-amigosred text-amigoswhite w-full text-2xl hover:bg-amigoswhite hover:text-amigosred disabled:bg-amigosblack disabled:hover:text-amigoswhite disabled:hover:bg-amigosblack"
+    bigRed: "bg-amigosred text-amigoswhite w-full text-2xl hover:bg-amigoswhite hover:text-amigosred disabled:bg-amigosblack disabled:hover:text-amigoswhite disabled:hover:bg-amigosblack",
+    white: "bg-white border border-slate-300 text-slate-700 hover:bg-slate-50"
   };
 
   // Optional text transform

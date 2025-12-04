@@ -6,7 +6,8 @@ import {
 	storeOrderInRedis,
 	calculateOrderTotal,
 } from "../../lib/utils";
-import { Order } from "../../lib/types";
+import { getPromoDiscount } from "@zorgo/universal/utils/priceUtils";
+import { Order } from "@zorgo/universal";
 
 const router = express.Router();
 
@@ -48,13 +49,26 @@ router.post("/", async (req: any, res: any) => {
 
 		try {
 			// 1. Store order in Redis and get key
-			order.location_id = 13; // temporary so test orders don't go to production restaurant 
+			order.location_id = 13; // temporary so test orders don't go to production restaurant
 			const redisKey = await storeOrderInRedis(order);
 
 			// 2. Calculate cart total from order items
-			const amount = await calculateOrderTotal(order);
+			let amount = await calculateOrderTotal(order);
 			console.log(
-				`[PAYMENT] Calculated order total: $${amount / 100} (${amount} cents)` 
+				`[PAYMENT] Calculated order total: $${amount / 100} (${amount} cents)`
+			);
+
+			// 3. Apply promotion if promo code is provided
+			const { discount } = await getPromoDiscount(amount, order);
+			amount = amount - discount; // discount will return zero if it is invalid
+			console.log(
+				`[PAYMENT] Applied promotion: -$${discount / 100} code ${order.promo_code}, New Total: $${amount / 100}`
+			);
+
+			// 4. Apply tax
+			amount = Math.floor(amount * 1.06);
+			console.log(
+				`[PAYMENT] Applied tax: +$${amount / 100}, New Total: $${amount / 100}`
 			);
 
 			// Validate amount
@@ -72,7 +86,7 @@ router.post("/", async (req: any, res: any) => {
 
 			// 4. Create payment intent with Redis key in metadata
 			const paymentIntent = await createPaymentIntent(
-				Math.floor(amount),
+				amount,
 				redisKey,
 				order.location_id,
 				order.method_id,
