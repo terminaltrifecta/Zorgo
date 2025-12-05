@@ -2,6 +2,7 @@
 
 import { HeroUIProvider } from "@heroui/react";
 import { ZorgoProvider as ZorgoProviderPackage } from "@zorgo-website-core";
+import LoadingSpinner from "./LoadingSpinner/LoadingSpinner";
 
 // Re-export useZorgo for convenience
 export { useZorgo } from "@zorgo-website-core";
@@ -14,7 +15,11 @@ export default function ZorgoProvider({
   const apiKey = process.env.NEXT_PUBLIC_ZORGO_API_KEY || "";
 
   return (
-    <ZorgoProviderPackage franchiseId={1} apiKey={apiKey}>
+    <ZorgoProviderPackage 
+      franchiseId={1} 
+      apiKey={apiKey}
+      loadingComponent={<LoadingSpinner />}
+    >
       <HeroUIProvider>{children}</HeroUIProvider>
     </ZorgoProviderPackage>
   );

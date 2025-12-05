@@ -6,7 +6,7 @@ const TermsPage: React.FC = () => {
         <div className="terms-page-container">
             <div className="terms-content-wrapper">
                 <h2 className="terms-main-heading">Amigos Street Tacos LLC – Online Ordering Terms of Use</h2>
-                <p className="terms-last-updated">Last Updated: February 16, 2025</p>
+                <p className="terms-last-updated">Last Updated: December 4, 2025</p>
 
                 <div className="terms-section">
                     <h3 className="terms-section-heading">1. Acceptance of Terms</h3>
@@ -179,12 +179,33 @@ const TermsPage: React.FC = () => {
                 </div>
 
                 <div className="terms-section">
-                    <h3 className="terms-section-heading">8. Governing Law and Dispute Resolution</h3>
+                    <h3 className="terms-section-heading">8. Dispute Resolution and Waiver of Legal Action</h3>
+                    <h4 className="terms-subsection-heading">Mandatory Informal Resolution Only</h4>
+                    <p className="terms-paragraph">
+                        <b>PLEASE READ THIS SECTION CAREFULLY. IT AFFECTS YOUR LEGAL RIGHTS.</b> By accessing or using this Website, 
+                        you agree that any dispute, claim, or controversy arising out of or relating to these Terms, the Website, 
+                        or your relationship with Amigos Street Tacos LLC or Zorgo LLC shall be resolved <b>exclusively through good-faith 
+                        informal negotiation directly with us.</b>
+                    </p>
+
+                    <h4 className="terms-subsection-heading">Waiver of Right to Sue</h4>
+                    <p className="terms-paragraph">
+                        <b>YOU HEREBY KNOWINGLY, VOLUNTARILY, AND INTENTIONALLY WAIVE YOUR RIGHT TO COMMENCE OR PARTICIPATE IN ANY LEGAL ACTION, 
+                        LAWSUIT, ARBITRATION, OR ADMINISTRATIVE PROCEEDING</b> against Amigos Street Tacos LLC, Zorgo LLC, or their respective 
+                        affiliates, officers, directors, or employees arising out of or relating to these Terms or your use of the Website. 
+                        You agree that your <b>sole and exclusive remedy</b> for any dissatisfaction or dispute is to contact us directly 
+                        to seek a resolution.
+                    </p>
+
+                    <h4 className="terms-subsection-heading">Class Action Waiver</h4>
+                    <p className="terms-paragraph">
+                        <b>YOU FURTHER AGREE TO WAIVE ANY RIGHT TO PARTICIPATE IN A CLASS ACTION, COLLECTIVE ACTION, OR REPRESENTATIVE 
+                        PROCEEDING</b> against us. All disputes must be addressed on an individual basis solely through direct communication with us.
+                    </p>
+                    
+                    <h4 className="terms-subsection-heading">Governing Law</h4>
                     <p className="terms-paragraph">
-                        These Terms of Use and any dispute arising out of or in connection with them shall be governed by and construed in
-                        accordance with the laws of the State of Michigan, without regard to its conflict of law principles. Disputes shall
-                        first be attempted to be resolved through good-faith negotiation. If negotiation fails, the parties agree to
-                        mediation in the state and federal courts located in Macomb County, Michigan.
+                        These Terms of Use shall be governed by the laws of the State of Michigan, without regard to its conflict of law principles.
                     </p>
                 </div>
 

@@ -132,8 +132,9 @@ export function Menu({
 							<AccordionItem
 								key={category.category_id.toString()}
 								aria-label={category.name}
+                                className="px-2 py-1"
 								indicator={({ isOpen }) => (
-									<NavArrowDown className={`transition-transform ${isOpen ? "rotate-180" : ""}`} />
+									<NavArrowDown width={20} height={20} className={`transition-transform ${isOpen ? "rotate-180" : ""}`} />
 								)}
 								title={
 									<span className="text-lg font-semibold">
@@ -146,8 +147,11 @@ export function Menu({
 										<div
 											key={item.item_id}
 											onClick={() => handleItemClick(item)}
-											className="flex items-center justify-between p-3 rounded-lg border"
-											style={cardStyle}
+											className="flex items-center justify-between py-1 px-2 border-b last:border-0"
+											style={{
+                                                backgroundColor: resolvedTheme.cardBackground,
+                                                borderColor: resolvedTheme.border
+                                            }}
 										>
 											<div className="flex-1">
 												<div className="font-medium" style={{ color: resolvedTheme.textPrimary }}>
@@ -161,21 +165,20 @@ export function Menu({
 											</div>
 											<div className="flex items-center gap-3">
 												{showPrices && (
-													<div className="font-semibold" style={{ color: resolvedTheme.textPrimary }}>
+													<div className="font-semibold text-lg" style={{ color: resolvedTheme.textPrimary }}>
 														{formatPrice(item.price)}
 													</div>
 												)}
 												<button
 													onClick={(e) => handlePlusClick(item, e)}
-													className="flex items-center justify-center w-8 h-8 rounded-full border"
+													className="flex items-center justify-center rounded-full transition-transform hover:scale-110 p-0"
 													style={{
-														borderColor: resolvedTheme.accent,
 														color: resolvedTheme.accent,
-														backgroundColor: resolvedTheme.background,
+														backgroundColor: "transparent",
 													}}
 													aria-label="Add to cart"
 												>
-													<PlusCircle width={16} height={16} strokeWidth={2} />
+													<PlusCircle width={24} height={24} strokeWidth={1.5} />
 												</button>
 											</div>
 										</div>
