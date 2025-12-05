@@ -6,6 +6,8 @@ import { PlusIcon, Trash } from "lucide-react";
 import type { Category, ItemVariant, MenuItem, Rule } from "@zorgo";
 import { MenuStore, useModalStore } from "@zorgo";
 import { RuleButton } from "@/app/(dashboard)/menu/components/RuleButton";
+import { openRuleModal } from "@/components/ModalMounter";
+import MenuManagementStore from "@/stores/slices/MenuManagementStore";
 
 /* -------------------------------------------------------------------------- */
 /*                               Main Component                               */
@@ -30,9 +32,9 @@ export function ItemVariantModal({
 	const getWorkingData = useModalStore((state) => state.getWorkingData);
 	const goBack = useModalStore((state) => state.goBack);
 
-	const addVariant = MenuStore((state) => state.addVariant);
-	const updateVariant = MenuStore((state) => state.updateVariant);
-	const deleteVariant = MenuStore((state) => state.deleteVariant);
+	const updateVariant = MenuManagementStore.getState().updateItemVariant;
+	const addVariant = MenuManagementStore.getState().createItemVariant;
+	const deleteVariant = MenuManagementStore.getState().deleteItemVariant;
 
 	// Initialize working variant from cached data or create new
 	const [workingVariant, setWorkingVariant] = useState<ItemVariant>(() => {
@@ -52,15 +54,13 @@ export function ItemVariantModal({
 		variant ? (variant.price / 100).toFixed(2) : ""
 	);
 
-	const isNew = !variant;
-
 	// --------------------------
 	// Derived Values
 	// --------------------------
 	const isModified = useMemo(() => {
-		if (isNew) return true;
+		if (!variant) return true;
 		return JSON.stringify(workingVariant) !== JSON.stringify(variant);
-	}, [workingVariant, variant, isNew]);
+	}, [workingVariant, variant]);
 
 	// --------------------------
 	// Handlers
@@ -73,33 +73,14 @@ export function ItemVariantModal({
 		}
 	};
 
-	const openRuleModal = (rule?: Rule) => {
-		useModalStore.getState().openModal({
-			type: "RULE_MODAL",
-			props: {
-				modificationType: "variant",
-				parentName: workingVariant.name,
-				parentId: workingVariant.item_id,
-				rule,
-			},
-		});
-	};
-
 	const handleSave = useCallback(() => {
-		if (isNew) {
-			addVariant(workingVariant, item.base_item_id);
+		if (variant) {
+			updateVariant(workingVariant, item.base_item_id!);
 		} else {
-			updateVariant(workingVariant, item.base_item_id);
+			addVariant(workingVariant, item.base_item_id);
 		}
 		goBack();
-	}, [
-		isNew,
-		addVariant,
-		updateVariant,
-		workingVariant,
-		item.base_item_id,
-		goBack,
-	]);
+	}, [workingVariant, item.base_item_id, goBack]);
 
 	const handleDelete = () => {
 		if (variant) {

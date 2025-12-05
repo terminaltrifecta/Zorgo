@@ -16,3 +16,7 @@ export { AuthStore } from "./AuthStore";
 // Modal Management
 export { default as ModalStore, useModalStore } from "./ModalStore";
 export * from "./ModalStore";
+
+// Promotion Management
+export * from "./PromotionStore";
+export { default as PromotionStore } from "./PromotionStore";

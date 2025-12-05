@@ -5,6 +5,7 @@ import { devtools } from "zustand/middleware";
 export interface ModalConfig {
 	title: string;
 	description: string;
+	onDelete?: () => void;
 	action: {
 		label: string;
 		onClick: () => void;

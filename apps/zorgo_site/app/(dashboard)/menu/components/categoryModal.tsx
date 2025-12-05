@@ -1,275 +1,176 @@
 "use client";
 
 import { useMemo, useState, useEffect, useCallback } from "react";
-import {
-	Button,
-	Combobox,
-	ComboboxButton,
-	ComboboxInput,
-	ComboboxOption,
-	ComboboxOptions,
-	Input,
-} from "@headlessui/react";
-import { Check, ChevronDown } from "lucide-react";
-import type { RuleItem, RuleComponent, MenuItem, Component } from "@zorgo";
+import { Button, Input } from "@headlessui/react";
+import type { Category } from "@zorgo";
 import { MenuStore, useModalStore } from "@zorgo";
-import { twMerge } from "tailwind-merge";
+import { Edit, PlusIcon } from "lucide-react";
+import { RuleButton } from "./RuleButton";
+import { openItemModal, openRuleModal } from "@/components/ModalMounter";
+import MenuManagementStore from "@/stores/slices/MenuManagementStore";
 
-interface SelectionModalProps {
-	onAdd: (
-		selection: RuleItem | RuleComponent,
-		type: "item" | "component"
-	) => void;
-	parentName: string;
-}
-
-interface SelectionWorkingData {
-	selectionType: "item" | "component";
-	selectedItem: { id: number; name: string } | null;
-	upchargePrice: string;
-}
-
-export function CategoryModal({ onAdd, parentName }: SelectionModalProps) {
-	// --------------------------
-	// State & Hooks
-	// --------------------------
+export function CategoryModal({ category }: { category: Category | null }) {
 	const setConfig = useModalStore((state) => state.setConfig);
-	const setWorkingData = useModalStore((state) => state.setWorkingData);
-	const getWorkingData = useModalStore((state) => state.getWorkingData);
-	const goBack = useModalStore((state) => state.goBack);
+	const close = useModalStore((state) => state.close);
 
-	const items = MenuStore((state) => state.items);
-	const components = MenuStore((state) => state.components);
+	const [workingCategory, setWorkingCategory] = useState<Category>(() => {
+		if (category) return { ...category };
+		return {
+			category_id: 0, // undefind for now
+			name: "",
+			rules: [],
+		};
+	});
 
-	// Initialize from cached data or defaults
-	const cachedData = getWorkingData() as SelectionWorkingData | undefined;
+	const isValid = useMemo(() => {
+		return workingCategory.name.length > 0; // add validation
+	}, [workingCategory.name]);
 
-	const [selectionType, setSelectionType] = useState<"item" | "component">(
-		cachedData?.selectionType ?? "item"
+	const rules = MenuStore((state) => state.rules).filter(
+		(rule) => rule.category_id === workingCategory.category_id
 	);
-	const [selectedItem, setSelectedItem] = useState<{
-		id: number;
-		name: string;
-	} | null>(cachedData?.selectedItem ?? null);
-	const [upchargePrice, setUpchargePrice] = useState<string>(
-		cachedData?.upchargePrice ?? ""
+
+	const items = MenuStore((state) => state.items).filter(
+		(item) => item.category_id === workingCategory.category_id
 	);
-	const [query, setQuery] = useState("");
 
-	// --------------------------
-	// Derived Values
-	// --------------------------
-
-	// Flatten menu items to get all variants for the combobox
-	const itemOptions = useMemo(() => {
-		const options: { id: number; name: string }[] = [];
-		items.forEach((menuItem: MenuItem) => {
-			menuItem.variants.forEach((variant) => {
-				options.push({
-					id: variant.item_id,
-					name: `${menuItem.name} - ${variant.name}`,
-				});
-			});
-		});
-		return options;
-	}, [items]);
-
-	// Component options for the combobox
-	const componentOptions = useMemo(() => {
-		return components.map((comp: Component) => ({
-			id: comp.component_id,
-			name: comp.name,
-		}));
-	}, [components]);
-
-	// Current options based on selection type
-	const currentOptions =
-		selectionType === "item" ? itemOptions : componentOptions;
-
-	// Filtered options based on search query
-	const filteredOptions =
-		query === ""
-			? currentOptions
-			: currentOptions.filter((option) =>
-					option.name.toLowerCase().includes(query.toLowerCase())
-				);
-
-	// Check if form is valid
-	const isValid = selectedItem !== null;
-
-	// --------------------------
-	// Handlers
-	// --------------------------
-	const handleAdd = useCallback(() => {
-		if (!selectedItem) return;
-
-		// Convert dollars to cents
-		const upchargeCents = Math.round(parseFloat(upchargePrice || "0") * 100);
-
-		if (selectionType === "item") {
-			const ruleItem: RuleItem = {
-				item_id: selectedItem.id,
-				name: selectedItem.name,
-				quantity: 1,
-				upcharge_price: upchargeCents,
-			};
-			onAdd(ruleItem, "item");
+	const handleSave = useCallback(() => {
+		if (category) {
+			// editing an existing one
+			MenuManagementStore.getState().updateCategory(workingCategory);
 		} else {
-			const ruleComponent: RuleComponent = {
-				component_id: selectedItem.id,
-				name: selectedItem.name,
-				quantity: 1,
-				upcharge_price: upchargeCents,
-			};
-			onAdd(ruleComponent, "component");
+			// creating a new one
+			MenuManagementStore.getState().createCategory(workingCategory.name);
 		}
 
-		goBack();
-	}, [selectedItem, upchargePrice, selectionType, onAdd, goBack]);
-
-	// Reset selection when type changes
-	const handleTypeChange = (type: "item" | "component") => {
-		setSelectionType(type);
-		setSelectedItem(null);
-		setQuery("");
-	};
-
-	// --------------------------
-	// Effects
-	// --------------------------
-	// Sync working data to store for persistence
-	useEffect(() => {
-		setWorkingData({
-			selectionType,
-			selectedItem,
-			upchargePrice,
-		} as SelectionWorkingData);
-	}, [selectionType, selectedItem, upchargePrice, setWorkingData]);
+		close();
+	}, [workingCategory, workingCategory.name]);
 
 	// Update modal config
 	useEffect(() => {
 		setConfig({
-			title: "Add Selection",
-			description: "Add an item or component to this modification.",
+			title: "Customize Category",
+			description: "Customize the details of this category.",
 			action: {
-				label: "Add",
-				onClick: handleAdd,
+				label: "Save and Exit",
+				onClick: handleSave,
 				disabled: !isValid,
-				variant: isValid ? "modified" : "primary",
 			},
+			onDelete: category
+				? () => {
+						MenuManagementStore.getState().deleteCategory(category.category_id);
+					}
+				: undefined, // if they are creating a new category, don't show the delete button
 		});
-	}, [isValid, handleAdd, setConfig]);
+	}, [isValid, handleSave]);
 
 	return (
 		<div className="overflow-y-auto no-scrollbar flex flex-col gap-8 flex-1">
-			<div className="font-bold text-xl">Selection Info</div>
+			<div className="font-bold text-xl">Category Info</div>
 
-			{/* Parent Info */}
-			<div className="flex gap-4">
-				<div className="grid gap-2 flex-1">
-					<div className="text-gray-600">Parent Name</div>
+			<div className="flex gap-4 w-full">
+				<div className="grid gap-2 w-full">
+					<div className="text-gray-600">Item Name</div>
 					<Input
-						readOnly
-						value={parentName}
-						className="w-full rounded-lg bg-gray-200 p-4 text-gray-700 cursor-default focus:outline-none"
+						placeholder="Enter Category Name"
+						onChange={(e) =>
+							setWorkingCategory({ ...workingCategory, name: e.target.value })
+						}
+						defaultValue={workingCategory.name}
+						type="text"
+						className="w-full rounded-lg border-2 bg-white p-4 focus:outline-zirple-300"
 					/>
 				</div>
 			</div>
 
-			{/* Selection Type Toggle */}
-			<div className="grid gap-4">
-				<div className="font-bold text-xl">Selection Type</div>
-				<div className="flex gap-4">
-					<Button
-						onClick={() => handleTypeChange("item")}
-						className={twMerge(
-							"flex-1 p-4 rounded-xl font-semibold transition-colors",
-							selectionType === "item"
-								? "bg-zirple-300 text-white"
-								: "bg-gray-200 text-gray-700 hover:bg-gray-300"
-						)}
-					>
-						Item
-					</Button>
-					<Button
-						onClick={() => handleTypeChange("component")}
-						className={twMerge(
-							"flex-1 p-4 rounded-xl font-semibold transition-colors",
-							selectionType === "component"
-								? "bg-zirple-300 text-white"
-								: "bg-gray-200 text-gray-700 hover:bg-gray-300"
-						)}
-					>
-						Component
-					</Button>
-				</div>
-			</div>
+			{/* do not render this section if they are creating a new category */}
 
-			{/* Selection Combobox */}
-			<div className="grid gap-4">
-				<div className="font-bold text-xl">
-					Select {selectionType === "item" ? "Item" : "Component"}
-				</div>
-				<Combobox
-					value={selectedItem}
-					onChange={setSelectedItem}
-					onClose={() => setQuery("")}
-				>
-					<div className="relative">
-						<ComboboxInput
-							className="w-full rounded-lg border border-gray-500 bg-white p-4 pr-10 shadow-lg focus:outline-gray-700"
-							displayValue={(option: { id: number; name: string } | null) =>
-								option?.name || ""
-							}
-							onChange={(e) => setQuery(e.target.value)}
-							placeholder={`Search ${selectionType === "item" ? "items" : "components"}...`}
-						/>
-						<ComboboxButton className="absolute inset-y-0 right-0 flex items-center pr-4">
-							<ChevronDown className="h-5 w-5 text-gray-400" />
-						</ComboboxButton>
+			{/* Items Relating To Category */}
+			{category && (
+				<div className="grid gap-4">
+					<div className="flex justify-between items-center">
+						<h2 className="font-bold text-xl">Items</h2>
+						<Button
+							onClick={() => openItemModal(undefined, workingCategory)}
+							className="flex justify-between gap-4 p-2 px-4 bg-zirple-200 hover:bg-zirple-300 transition rounded-xl"
+						>
+							<PlusIcon className="text-white" />
+						</Button>
 					</div>
-					<ComboboxOptions className="max-h-60 overflow-auto rounded-lg bg-white border border-gray-300 shadow-lg z-50">
-						{filteredOptions.length === 0 && query !== "" ? (
-							<div className="p-4 text-gray-500">No results found</div>
-						) : (
-							filteredOptions.map((option) => (
-								<ComboboxOption
-									key={option.id}
-									value={option}
-									className="group flex items-center gap-2 p-4 cursor-pointer data-[focus]:bg-gray-100"
+
+					{items.length === 0 && (
+						<p className="text-gray-600">
+							You currently don't have any items in this category. Create an
+							item to get started!
+						</p>
+					)}
+
+					{items.length > 0 && (
+						<div className="grid gap-4">
+							{items.map((item) => (
+								<Button
+									key={item.base_item_id}
+									className="gap-2 transform rounded-xl w-full bg-gray-100 hover:bg-gray-200 transition shadow-md p-4 pr-10 md:pr-4 flex justify-between items-center"
+									onClick={() => {
+										openItemModal(item, workingCategory); //takes you to edit this item
+									}}
 								>
-									<Check className="h-5 w-5 text-zirple-300 invisible group-data-[selected]:visible" />
-									<span>{option.name}</span>
-								</ComboboxOption>
-							))
-						)}
-					</ComboboxOptions>
-				</Combobox>
-			</div>
-
-			{/* Upcharge Price */}
-			<div className="grid gap-4">
-				<div className="font-bold text-xl">Upcharge Price</div>
-				<div className="grid gap-2">
-					<div className="text-gray-600">
-						Additional cost for this selection (in dollars)
-					</div>
-					<div className="relative">
-						<span className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-500">
-							$
-						</span>
-						<Input
-							type="number"
-							min={0}
-							step={0.01}
-							placeholder="0.00"
-							value={upchargePrice}
-							onChange={(e) => setUpchargePrice(e.target.value)}
-							className="w-full rounded-lg border border-gray-500 bg-white p-4 pl-8 shadow-lg focus:outline-gray-700"
-						/>
-					</div>
+									<div className="grid text-left">
+										<h3 className="font-bold">{item.name}</h3>
+										<h4 className="text-gray-600">
+											{item.variants.length} variant {item.variants.length > 1 && "s"}
+										</h4>
+									</div>
+									<h4 className="text-gray-600">
+										{item.variants[0] &&
+											`From $${item.variants[0]?.price / 100}`}
+									</h4>
+								</Button>
+							))}
+						</div>
+					)}
 				</div>
-			</div>
+			)}
+
+			{/* Rules (Modifications) Section */}
+			{category && (
+				<div className="grid gap-4">
+					<div className="flex justify-between items-center">
+						<h2 className="font-bold text-xl">Modifications</h2>
+						<Button
+							onClick={() => openRuleModal()}
+							className="flex justify-between gap-4 p-2 px-4 bg-zirple-200 hover:bg-zirple-300 transition rounded-xl"
+						>
+							<PlusIcon className="text-white" />
+						</Button>
+					</div>
+
+					{/* Empty State */}
+					{rules.length === 0 && (
+						<div className="grid gap-2">
+							<p className="text-gray-600">
+								You currently don't have any modifications for this item or
+								category.
+							</p>
+						</div>
+					)}
+
+					{/* Rules */}
+					{rules && (
+						<div className="grid gap-4">
+							{rules.map((rule) => (
+								<RuleButton
+									key={rule.rule_id}
+									rule={rule}
+									categoryName={workingCategory.name}
+									onClick={openRuleModal}
+									isItemRule={true}
+								/>
+							))}
+						</div>
+					)}
+				</div>
+			)}
 		</div>
 	);
 }

@@ -1,6 +1,6 @@
 "use client";
 import { useEffect } from "react";
-import { AuthStore, MenuStore } from "@zorgo";
+import { AuthStore, MenuStore, PromotionStore } from "@zorgo";
 
 export function StoreMounter() {
   useEffect(() => {

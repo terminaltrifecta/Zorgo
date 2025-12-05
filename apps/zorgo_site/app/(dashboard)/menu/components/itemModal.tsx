@@ -10,11 +10,12 @@ import {
 	ComboboxOptions,
 	Input,
 } from "@headlessui/react";
-import { ChevronDown, PlusIcon } from "lucide-react";
+import { ChevronDown, Edit, PlusIcon } from "lucide-react";
 import type { Category, ItemVariant, MenuItem, Rule } from "@zorgo";
 import { MenuStore, useModalStore } from "@zorgo";
 import { RuleButton } from "@/app/(dashboard)/menu/components/RuleButton";
-import { VariantButton } from "@/app/(dashboard)/menu/components/VariantButton";
+import MenuManagementStore from "@/stores/slices/MenuManagementStore";
+import { openItemVariantModal } from "@/components/ModalMounter";
 
 /* -------------------------------------------------------------------------- */
 /*                               Main Component                               */
@@ -43,13 +44,12 @@ export function ItemModal({ item, category }: ItemModalProps) {
 		if (cached) return cached;
 		if (item) return { ...item };
 		return {
-			base_item_id: Math.floor(Math.random() * 1000000), // Temp ID
+			base_item_id: 0, // overridden by store
 			name: "",
-			franchise_id: 0,
+			franchise_id: 0, // overridden by store
 			category_id: category?.category_id || 0,
 			variants: [
 				{
-					item_id: Math.floor(Math.random() * 1000000), // Temp ID
 					name: "Standard",
 					price: 0,
 					components: [],
@@ -86,8 +86,18 @@ export function ItemModal({ item, category }: ItemModalProps) {
 	// Handlers
 	// --------------------------
 	const handleSave = useCallback(() => {
+		console.log("saving working item: ", workingItem);
+
+		if (!isModified) {
+			// do nothing
+		} else if (item) {
+			MenuManagementStore.getState().updateBaseItem(workingItem);
+		} else {
+			MenuManagementStore.getState().createBaseItem(workingItem);
+		}
+
 		goBack();
-	}, [goBack]);
+	}, [goBack, workingItem]);
 
 	const openRuleModal = (rule?: Rule) => {
 		useModalStore.getState().openModal({
@@ -98,13 +108,6 @@ export function ItemModal({ item, category }: ItemModalProps) {
 				parentId: workingItem.base_item_id,
 				rule,
 			},
-		});
-	};
-
-	const openItemVariantModal = (variant?: ItemVariant) => {
-		useModalStore.getState().openModal({
-			type: "ITEM_VARIANT_MODAL",
-			props: { item: workingItem, variant, category: currentCategory },
 		});
 	};
 
@@ -148,6 +151,11 @@ export function ItemModal({ item, category }: ItemModalProps) {
 				onClick: handleSave,
 				variant: isModified ? "modified" : "primary",
 			},
+			onDelete: item
+				? () => {
+						MenuManagementStore.getState().deleteBaseItem(item.base_item_id);
+					}
+				: undefined, // if they are creating a new item, don't show the delete button
 		});
 	}, [item, isModified, handleSave, setConfig]);
 
@@ -224,18 +232,11 @@ export function ItemModal({ item, category }: ItemModalProps) {
 				{/* Price Input (Single Variant) */}
 				{numVariants === 1 && (
 					<div className="grid gap-2">
-						<div className="text-gray-600">Item Price</div>
+						<div className="text-gray-600">Item Price ($)</div>
 						<Input
-							placeholder={
-								workingItem.variants[0]
-									? `${(workingItem.variants[0].price / 100).toFixed(2)}`
-									: "0.00"
-							}
+							placeholder={`$${(workingItem.variants[0]!.price / 100).toFixed(2)}`}
 							onChange={(e) => handlePriceChange(e.target.value)}
-							defaultValue={
-								workingItem.variants[0] &&
-								(workingItem.variants[0].price / 100).toFixed(2)
-							}
+							defaultValue={(workingItem.variants[0]!.price / 100).toFixed(2)}
 							type="number"
 							step="0.01"
 							className="w-full rounded-lg border border-gray-500 bg-white p-4 shadow-lg focus:outline-zirple-300"
@@ -245,91 +246,107 @@ export function ItemModal({ item, category }: ItemModalProps) {
 			</div>
 
 			{/* Variants Section */}
-			<div className="grid gap-4">
-				<div className="flex justify-between items-center">
-					<h2 className="font-bold text-xl">Variants</h2>
-					<Button
-						onClick={() => openItemVariantModal()}
-						className="flex justify-between gap-4 p-2 px-4 bg-zirple-300 rounded-xl"
-					>
-						<PlusIcon className="text-white" />
-					</Button>
-				</div>
-
-				{numVariants === 1 && (
-					<p className="text-gray-600">
-						You currently only have one variant. Add variants to express new
-						sizes or types of an item!
-					</p>
-				)}
-
-				{numVariants > 1 && (
-					<div className="grid gap-4">
-						{workingItem.variants.map((variant) => (
-							<VariantButton
-								key={variant.item_id}
-								variant={variant}
-								itemName={workingItem.name}
-								onClick={openItemVariantModal}
-							/>
-						))}
+			{item && (
+				<div className="grid gap-4">
+					<div className="flex justify-between items-center">
+						<h2 className="font-bold text-xl">Variants</h2>
+						<Button
+							onClick={() => openItemVariantModal(workingItem, undefined, currentCategory)}
+							className="flex justify-between gap-4 p-2 px-4 bg-zirple-200 hover:bg-zirple-300 transition rounded-xl"
+						>
+							<PlusIcon className="text-white" />
+						</Button>
 					</div>
-				)}
-			</div>
+
+					{numVariants === 1 && (
+						<p className="text-gray-600">
+							You currently only have one variant. Add variants to express new
+							sizes or types of an item!
+						</p>
+					)}
+
+					{numVariants > 1 && (
+						<div className="grid gap-4">
+							{workingItem.variants.map((variant) => (
+								<Button
+									className="gap-2 transform rounded-xl w-full bg-gray-100 hover:bg-gray-200 transition shadow-md p-4 pr-10 md:pr-4 flex justify-between items-center"
+									key={variant.item_id}
+									onClick={() => {
+										openItemVariantModal(workingItem, variant, currentCategory);
+									}}
+								>
+									<div className="grid text-left">
+										<h3 className="font-bold">{variant.name}</h3>
+										<h4 className="text-gray-600">
+											{"$" + (variant.price / 100).toFixed(2)}
+										</h4>
+									</div>
+
+									<h3 className="text-gray-600">
+										"{variant.name} {workingItem.name}"
+									</h3>
+								</Button>
+							))}
+						</div>
+					)}
+				</div>
+			)}
 
 			{/* Rules (Modifications) Section */}
-			<div className="grid gap-4">
-				<div className="flex justify-between items-center">
-					<h2 className="font-bold text-xl">Modifications</h2>
-					<Button
-						onClick={() => openRuleModal()}
-						className="flex justify-between gap-4 p-2 px-4 bg-zirple-300 rounded-xl"
-					>
-						<PlusIcon className="text-white" />
-					</Button>
+			{item && (
+				<div className="grid gap-4">
+					<div className="flex justify-between items-center">
+						<h2 className="font-bold text-xl">Modifications</h2>
+						<Button
+							onClick={() => openRuleModal()}
+							className="flex justify-between gap-4 p-2 px-4 bg-zirple-200 hover:bg-zirple-300 transition rounded-xl"
+						>
+							<PlusIcon className="text-white" />
+						</Button>
+					</div>
+
+					{/* Empty State */}
+					{(workingItem.rules?.length || 0) +
+						(currentCategory.rules?.length || 0) ===
+						0 && (
+						<div className="grid gap-2">
+							<p className="text-gray-600">
+								You currently don't have any modifications for this item or
+								category.
+							</p>
+						</div>
+					)}
+
+					{/* Item Rules */}
+					{workingItem.rules && (
+						<div className="grid gap-4">
+							{workingItem.rules.map((rule) => (
+								<RuleButton
+									key={rule.rule_id}
+									rule={rule}
+									categoryName={currentCategory.name}
+									onClick={openRuleModal}
+									isItemRule={true}
+								/>
+							))}
+						</div>
+					)}
+
+					{/* Category Rules */}
+					{currentCategory.rules && (
+						<div className="grid gap-4">
+							{currentCategory.rules.map((rule) => (
+								<RuleButton
+									key={rule.rule_id}
+									rule={rule}
+									categoryName={currentCategory.name}
+									onClick={openRuleModal}
+								/>
+							))}
+						</div>
+					)}
 				</div>
-
-				{/* Empty State */}
-				{(workingItem.rules?.length || 0) +
-					(currentCategory.rules?.length || 0) ===
-					0 && (
-					<div className="grid gap-2">
-						<p className="text-gray-600">
-							You currently don't have any modifications for this item or
-							category.
-						</p>
-					</div>
-				)}
-
-				{/* Item Rules */}
-				{workingItem.rules && (
-					<div className="grid gap-4">
-						{workingItem.rules.map((rule) => (
-							<RuleButton
-								key={rule.rule_id}
-								rule={rule}
-								categoryName={currentCategory.name}
-								onClick={openRuleModal}
-								isItemRule={true}
-							/>
-						))}
-					</div>
-				)}
-
-				{/* Category Rules */}
-				{currentCategory.rules && (
-					<div className="grid gap-4">
-						{currentCategory.rules.map((rule) => (
-							<RuleButton
-								key={rule.rule_id}
-								rule={rule}
-								categoryName={currentCategory.name}
-								onClick={openRuleModal}
-							/>
-						))}
-					</div>
-				)}
-			</div>
+			)}
 		</div>
 	);
 }

@@ -5,6 +5,7 @@ import { supabase } from "../utils/supabase";
 
 interface AuthState {
 	session: Session | null;
+	franchiseId?: number;
 	user: User | null;
 	loading: boolean;
 	error: Error | null;
@@ -28,6 +29,7 @@ const AuthStore = create<AuthState>()(
 			loading: false,
 			error: null,
 			isInitialized: false,
+			franchiseId: undefined,
 			setSession: (session) => {
 				set({
 					session,
@@ -36,7 +38,19 @@ const AuthStore = create<AuthState>()(
 					error: null,
 				});
 			},
-			setUser: (user) => set({ user }),
+			setUser: async (user) => {
+				const { data, error } = await supabase
+					.from("locations")
+					.select("franchise_id")
+					.eq("user_id", user?.id);
+
+				if (error) throw error;
+				if (!data) throw new Error("No franchise found for user");
+
+				const franchiseId = data[0].franchise_id;
+
+				set({ franchiseId, user });
+			},
 			setLoading: (loading) => set({ loading }),
 			setError: (error) => set({ error, loading: false }),
 			clearAuth: () =>
@@ -45,6 +59,7 @@ const AuthStore = create<AuthState>()(
 					user: null,
 					loading: false,
 					error: null,
+					franchiseId: undefined,
 				}),
 			setInitialized: (initialized) => set({ isInitialized: initialized }),
 

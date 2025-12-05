@@ -107,6 +107,11 @@ const MenuManagementStore = create<MenuManagementState>()(
         "updateCategory",
         () => {
           MenuStore.getState().updateCategory(category);
+
+          // update all base items in this category
+          MenuStore.getState().items.filter((i) => i.category_id === category.category_id).forEach((item: MenuItem) => {
+            get().updateBaseItem(item);
+          });
         },
         error,
         data
@@ -122,6 +127,11 @@ const MenuManagementStore = create<MenuManagementState>()(
         "deleteCategory",
         () => {
           MenuStore.getState().deleteCategory(categoryId);
+
+          // delete all base items in this category
+          MenuStore.getState().items.filter((i) => i.category_id === categoryId).forEach((item: MenuItem) => {
+            get().deleteBaseItem(item.base_item_id);
+          });
         },
         error,
         data
@@ -173,6 +183,10 @@ const MenuManagementStore = create<MenuManagementState>()(
         "updateBaseItem",
         () => {
           MenuStore.getState().updateItem(baseItem);
+          // update all variants
+          baseItem.variants.forEach((variant: ItemVariant) => {
+            get().updateItemVariant(variant, baseItem.base_item_id);
+          });
         },
         error,
         data
@@ -188,6 +202,11 @@ const MenuManagementStore = create<MenuManagementState>()(
         "deleteBaseItem",
         () => {
           MenuStore.getState().deleteItem(baseItemId);
+
+          // delete all variants
+          MenuStore.getState().items.find((i) => i.base_item_id === baseItemId)?.variants.forEach((variant: ItemVariant) => {
+            get().deleteItemVariant(variant.item_id, baseItemId);
+          });
         },
         error,
         data

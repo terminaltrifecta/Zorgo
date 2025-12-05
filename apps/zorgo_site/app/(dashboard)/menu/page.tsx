@@ -11,6 +11,7 @@ import {
 } from "@zorgo";
 import { Button } from "@headlessui/react";
 import { Pencil, Plus } from "lucide-react";
+import { openCategoryModal, openItemModal } from "@/components/ModalMounter";
 
 export default function MenuPage() {
 	// ensures user is loggin in
@@ -27,51 +28,18 @@ export default function MenuPage() {
 	// filter & link items to categories
 	const [searchQuery, setSearchQuery] = useState("");
 
-	// ======== Modal Opener Helper Functions ======== //
-	const openModal = useModalStore((state) => state.openModal);
-
-	function editItemModal(item: MenuItem, category: Category) {
-		openModal({
-			type: "ITEM_MODAL",
-			props: { item, category },
-		});
-	}
-
-	function newItemModal(category: Category) {
-		openModal({
-			type: "ITEM_MODAL",
-			props: { category },
-		});
-	}
-
-	function editCategoryModal(category: Category) {
-		openModal({
-			type: "CATEGORY_MODAL",
-			props: { category },
-		});
-	}
-
-	function newCategoryModal() {
-		openModal({
-			type: "CATEGORY_MODAL",
-			props: { category: null },
-		});
-	}
-
 	const categorizedItems = useMemo(
 		() =>
-			categories
-				.map((c) => {
-					return {
-						category: c,
-						items: items.filter(
-							(i) =>
-								i.category_id === c.category_id &&
-								i.name.toLowerCase().includes(searchQuery.toLowerCase())
-						),
-					};
-				})
-				.filter((group) => group.items.length > 0),
+			categories.map((c) => {
+				return {
+					category: c,
+					items: items.filter(
+						(i) =>
+							i.category_id === c.category_id &&
+							i.name.toLowerCase().includes(searchQuery.toLowerCase())
+					),
+				};
+			}),
 		[categories, items, searchQuery]
 	);
 
@@ -96,7 +64,7 @@ export default function MenuPage() {
 			<div className="flex justify-between">
 				<div className="text-4xl font-black">Manage Menu</div>
 				<Button
-					onClick={newCategoryModal}
+					onClick={() => openCategoryModal()}
 					className="flex gap-2 bg-zirple-200 text-white p-3 rounded-lg shadow-md hover:bg-zirple-300 transition"
 				>
 					<Plus strokeWidth={4} />
@@ -115,14 +83,14 @@ export default function MenuPage() {
 
 						<div className="flex gap-2">
 							<Button
-								onClick={() => newItemModal(group.category)}
+								onClick={() => openItemModal(undefined, group.category)}
 								className="bg-zirple-200 text-white p-3 rounded-lg shadow-md hover:bg-zirple-300 transition"
 							>
 								<Plus strokeWidth={4} />
 							</Button>
 
 							<Button
-								onClick={() => editCategoryModal(group.category)}
+								onClick={() => openCategoryModal(group.category)}
 								className="bg-zirple-200 text-white p-3 rounded-lg shadow-md hover:bg-zirple-300 transition"
 							>
 								<Pencil strokeWidth={3} />
@@ -135,7 +103,7 @@ export default function MenuPage() {
 						{group.items.map((item) => (
 							// the button card for each item
 							<Button
-								onClick={() => editItemModal(item, group.category)}
+								onClick={() => openItemModal(item, group.category)}
 								className=" bg-gray-100 transition hover:bg-gray-200 flex flex-col gap-2 p-8 rounded-lg shadow-lg"
 								key={item.base_item_id}
 							>

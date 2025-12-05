@@ -1,6 +1,13 @@
 "use client";
 
-import { useModalStore } from "@zorgo";
+import {
+	Category,
+	ItemVariant,
+	MenuItem,
+	Promotion,
+	Rule,
+	useModalStore,
+} from "@zorgo";
 import {
 	Dialog,
 	DialogPanel,
@@ -13,16 +20,57 @@ import { Fragment } from "react";
 import { ItemModal } from "@/app/(dashboard)/menu/components/itemModal";
 import { ItemVariantModal } from "@/app/(dashboard)/menu/components/itemVariantModal";
 import { RuleModal } from "@/app/(dashboard)/menu/components/ruleModal";
-import { X, CornerDownLeft } from "lucide-react";
+import { X, CornerDownLeft, Trash } from "lucide-react";
 import { twMerge } from "tailwind-merge";
 import { CategoryModal } from "@/app/(dashboard)/menu/components/categoryModal";
+import { PromotionModal } from "@/app/(dashboard)/promotions/components/PromotionModal";
 
 const MODAL_COMPONENTS: Record<string, React.ComponentType<any>> = {
 	ITEM_MODAL: ItemModal,
 	ITEM_VARIANT_MODAL: ItemVariantModal,
 	RULE_MODAL: RuleModal,
 	CATEGORY_MODAL: CategoryModal,
+	PROMOTION_MODAL: PromotionModal,
 };
+
+export function openItemModal(item?: MenuItem, category?: Category) {
+	useModalStore.getState().openModal({
+		type: "ITEM_MODAL",
+		props: { item, category },
+	});
+}
+
+export function openCategoryModal(category?: Category) {
+	useModalStore.getState().openModal({
+		type: "CATEGORY_MODAL",
+		props: { category },
+	});
+}
+
+export function openRuleModal(rule?: Rule) {
+	useModalStore.getState().openModal({
+		type: "RULE_MODAL",
+		props: { rule },
+	});
+}
+
+export function openItemVariantModal(
+	item?: MenuItem,
+	variant?: ItemVariant,
+	category?: Category
+) {
+	useModalStore.getState().openModal({
+		type: "ITEM_VARIANT_MODAL",
+		props: { item, variant, category },
+	});
+}
+
+export function openPromotionModal(promotion?: Promotion) {
+	useModalStore.getState().openModal({
+		type: "PROMOTION_MODAL",
+		props: { promotion: promotion || null },
+	});
+}
 
 export function ModalMounter() {
 	const stack = useModalStore((state) => state.stack);
@@ -75,11 +123,25 @@ export function ModalMounter() {
 
 							{/* Header - rendered from config */}
 							{config && (
-								<div className="flex flex-col gap-4 pb-4 shrink-0">
-									<DialogTitle className="text-4xl font-bold">
-										{config.title}
-									</DialogTitle>
-									<div className="text-lg">{config.description}</div>
+								<div className="flex justify-between">
+									<div className="flex flex-col gap-4 pb-4 shrink-0">
+										<DialogTitle className="text-4xl font-bold">
+											{config.title}
+										</DialogTitle>
+										<div className="text-lg">{config.description}</div>
+									</div>
+
+									{config.onDelete && ( // if they provide a delete function, render the button
+										<Button
+											className="p-4 h-min w-min aspect-square bg-red-500 text-white rounded-xl"
+											onClick={() => {
+												config.onDelete!();
+												goBack();
+											}}
+										>
+											<Trash className="w-4 h-4" />
+										</Button>
+									)}
 								</div>
 							)}
 
@@ -104,10 +166,7 @@ export function ModalMounter() {
 									)}
 									<Button
 										className={twMerge(
-											"p-6 text-white text-center rounded-xl flex-1 transition-colors",
-											config.action.variant === "modified"
-												? "bg-zirple-300 hover:bg-zirple-400"
-												: "bg-zirple-200",
+											"p-6 text-white text-center rounded-xl flex-1 transition-colors bg-zirple-300",
 											config.action.disabled && "opacity-50 cursor-not-allowed"
 										)}
 										onClick={config.action.onClick}

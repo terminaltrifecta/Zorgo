@@ -22,6 +22,7 @@ import {
 } from "@/components/ui/sheet";
 import { Menu, LogOut, UserCircle, LogIn } from "lucide-react";
 import { AuthStore } from "@zorgo";
+import { menuItems } from "@/components/sidebar";
 
 export default function Navbar() {
 	const router = useRouter();
@@ -38,12 +39,21 @@ export default function Navbar() {
 		setIsMounted(true);
 	}, []);
 
-  const pages = [
-    { display: "POS", path: "/pos" },
-    { display: "Kiosk", path: "/kiosk" },
-    { display: "Kitchen Display", path: "kds"},
-    { display: "Contact", path: "/contact" },
-  ];
+	// Check if current path starts with any dashboard route
+	const isDashboardPage = menuItems.some((item) =>
+		path?.startsWith(item.route)
+	);
+
+	if (isDashboardPage) {
+		return null; // hides the navbar on dashboard pages
+	}
+
+	const pages = [
+		{ display: "POS", path: "/pos" },
+		{ display: "Kiosk", path: "/kiosk" },
+		{ display: "Kitchen Display", path: "kds" },
+		{ display: "Contact", path: "/contact" },
+	];
 
 	function handleClick(href: string) {
 		if (path !== href) {

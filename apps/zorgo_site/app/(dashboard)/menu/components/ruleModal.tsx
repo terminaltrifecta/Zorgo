@@ -6,6 +6,7 @@ import { Trash, X } from "lucide-react";
 import type { Rule, RuleItem, RuleComponent } from "@zorgo";
 import { MenuStore, useModalStore } from "@zorgo";
 import SelectionSearch from "./selectionSearch";
+import MenuManagementStore from "@/stores/slices/MenuManagementStore";
 
 /* -------------------------------------------------------------------------- */
 /*                               Main Component                               */
@@ -32,9 +33,9 @@ export function RuleModal({
 	const getWorkingData = useModalStore((state) => state.getWorkingData);
 	const goBack = useModalStore((state) => state.goBack);
 
-	const addRule = MenuStore((state) => state.addRule);
-	const updateRule = MenuStore((state) => state.updateRule);
-	const deleteRule = MenuStore((state) => state.deleteRule);
+	const addRule = MenuManagementStore((state) => state.createRule);
+	const updateRule = MenuManagementStore((state) => state.updateRule);
+	const deleteRule = MenuManagementStore((state) => state.deleteRule);
 
 	// Initialize working rule from cached data or create new
 	const [workingRule, setWorkingRule] = useState<Rule>(() => {
