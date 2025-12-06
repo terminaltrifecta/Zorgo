@@ -162,8 +162,8 @@ export interface Order {
 }
 
 export interface Promotion {
-    id: number;
-    created_at: string;
+    id?: number;
+    created_at?: string;
     name: string;
     description?: string;
     discount_value: number;
@@ -173,19 +173,25 @@ export interface Promotion {
     customer_group_id?: number;
     is_automatic: boolean;
     promo_code?: string;
-    start_date?: string;
-    end_date?: string;
-    schedule_details_json?: any;
+    start_date?: Date;
+    end_date?: Date;
+    schedule_details_json: PromotionScheduleDetails;
     min_purchase_amount?: number;
     min_purchase_quantity?: number;
-    discount_target_type: string;
+    discount_target_type: "category" | "item" | "item_variant" | null;
     discount_target_ids?: number[];
     is_active: boolean;
-    max_purchase_amount?: number;
+    max_purchase_amount?: number; 
 }
 
+export interface PromotionScheduleDetails {
+	days?: number[]; // 1-31 for monthly, 1-7 for weekly
+	interval: "weekly" | "monthly" | "daily";
+	start_time?: string; // daily start time
+	end_time?: string; // daily end time
+}
 
-// Printer Interfaces
+// Printer Interfaces	
 
 export interface Printer {
 	printer_id: string; // printer's unique identifier

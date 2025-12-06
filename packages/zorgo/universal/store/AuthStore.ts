@@ -10,8 +10,7 @@ interface AuthState {
 	loading: boolean;
 	error: Error | null;
 	isInitialized: boolean; // To track if the auth listener has been initialized
-	setSession: (session: Session | null) => void;
-	setUser: (user: User | null) => void;
+	setSession: (session: Session | null) => Promise<void>;
 	setLoading: (loading: boolean) => void;
 	setError: (error: Error | null) => void;
 	clearAuth: () => void;
@@ -30,26 +29,31 @@ const AuthStore = create<AuthState>()(
 			error: null,
 			isInitialized: false,
 			franchiseId: undefined,
-			setSession: (session) => {
+			setSession: async (session) => {
 				set({
 					session,
 					user: session?.user ?? null,
 					loading: false,
 					error: null,
 				});
-			},
-			setUser: async (user) => {
-				const { data, error } = await supabase
-					.from("locations")
-					.select("franchise_id")
-					.eq("user_id", user?.id);
 
-				if (error) throw error;
-				if (!data) throw new Error("No franchise found for user");
+				// Automatically fetch franchiseId when user is set
+				if (session?.user) {
+					try {
+						const { data, error } = await supabase
+							.from("locations")
+							.select("franchise_id")
+							.eq("user_id", session.user.id);
 
-				const franchiseId = data[0].franchise_id;
-
-				set({ franchiseId, user });
+						if (!error && data && data.length > 0) {
+							set({ franchiseId: data[0].franchise_id });
+						}
+					} catch (err) {
+						console.error("Error fetching franchiseId:", err);
+					}
+				} else {
+					set({ franchiseId: undefined });
+				}
 			},
 			setLoading: (loading) => set({ loading }),
 			setError: (error) => set({ error, loading: false }),

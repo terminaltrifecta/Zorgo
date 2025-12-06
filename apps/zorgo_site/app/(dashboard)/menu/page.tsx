@@ -4,7 +4,6 @@ import { useState, useEffect, useMemo } from "react";
 import {
 	AuthStore,
 	Category,
-	LocationStore,
 	MenuItem,
 	MenuStore,
 	useModalStore,
@@ -14,12 +13,10 @@ import { Pencil, Plus } from "lucide-react";
 import { openCategoryModal, openItemModal } from "@/components/ModalMounter";
 
 export default function MenuPage() {
-	// ensures user is loggin in
+	// ensures user is logged in
 	const user = AuthStore((state) => state.user);
 	const signInWithGoogle = AuthStore((state) => state.signInWithGoogle);
-
-	const setUser = LocationStore((state) => state.setUser);
-	const franchiseId = user ? setUser(user) : null;
+	const franchiseId = AuthStore((state) => state.franchiseId);
 
 	// get items & categories from menu store
 	const items = MenuStore((state) => state.items);

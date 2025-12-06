@@ -79,10 +79,9 @@ export default function Sidebar({ children }: SidebarProps) {
 		<div className="flex">
 			{/* Persistent Sidebar */}
 			<div
-				className={`fixed bg-white left-0 shadow-lg transition-all duration-75 z-50 flex flex-col`}
+				className={`fixed bg-white left-0 shadow-lg transition-all duration-75 z-50 flex flex-col h-screen`}
 				style={{
 					width: isHovered ? EXPANDED_WIDTH : COLLAPSED_WIDTH,
-					height: "calc(100vh - 4rem)",
 				}}
 				onMouseEnter={() => setIsHovered(true)}
 				onMouseLeave={() => setIsHovered(false)}
