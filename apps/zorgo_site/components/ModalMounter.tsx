@@ -89,7 +89,7 @@ export function ModalMounter() {
 			<Dialog as="div" className="flex flex-col relative z-50" onClose={close}>
 				<TransitionChild
 					as={Fragment}
-					enter="ease-out duration-300"
+					enter="ease-out duration-200"
 					enterFrom="opacity-0"
 					enterTo="opacity-100"
 					leave="ease-in duration-200"
@@ -102,7 +102,7 @@ export function ModalMounter() {
 				<div className="fixed flex inset-0 p-8 justify-center items-center">
 					<TransitionChild
 						as={Fragment}
-						enter="ease-out duration-300"
+						enter="ease-out duration-200"
 						enterFrom="opacity-0 scale-95"
 						enterTo="opacity-100 scale-100"
 						leave="ease-in duration-200"

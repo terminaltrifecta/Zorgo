@@ -10,9 +10,7 @@ export interface PromotionState {
 	// keep in mind all of the "add" functions are only adding to the local state
 	promotions: Promotion[];
 
-	getPromotions: (
-		status: string
-	) => Promise<Promotion[]>;
+	getPromotions: (status: string) => Promise<Promotion[]>;
 
 	addPromotion: (promotion: Promotion) => Promise<void>;
 	updatePromotion: (promotion: Promotion) => Promise<void>;
@@ -22,9 +20,7 @@ export interface PromotionState {
 const PromotionStore = create<PromotionState>()(
 	immer((set, get) => ({
 		promotions: [],
-		getPromotions: async (
-			status: string
-		): Promise<Promotion[]> => {
+		getPromotions: async (status: string): Promise<Promotion[]> => {
 			if (get().promotions.length > 0) {
 				if (status === "active") {
 					return get().promotions.filter((p) => p.is_active);
@@ -32,7 +28,7 @@ const PromotionStore = create<PromotionState>()(
 					return get().promotions.filter((p) => !p.is_active);
 				} else if (status === "past") {
 					return get().promotions.filter(
-						(p) => p.end_date && p.end_date < new Date().toISOString()
+						(p) => p.end_date && p.end_date < new Date()
 					);
 				}
 			}

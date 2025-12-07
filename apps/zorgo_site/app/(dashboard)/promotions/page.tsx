@@ -20,6 +20,7 @@ import {
 } from "@headlessui/react";
 import { ChevronDown, EllipsisVertical, Pencil, Plus } from "lucide-react";
 import { openPromotionModal } from "@/components/ModalMounter";
+import { formatDate } from "date-fns";
 
 export default function MenuPage() {
 	// ensures user is loggin in
@@ -99,7 +100,8 @@ export default function MenuPage() {
 								<div className="text-2xl font-bold">{promotion.name}</div>
 								<div className="text-fontColor">{promotion.description}</div>
 								<div className="text-fontColor">
-									{promotion.start_date} - {promotion.end_date}
+									{formatDate(promotion.start_date!, "yyyy-mm-d")} -{" "}
+									{formatDate(promotion.end_date!, "yyyy-mm-d")}
 								</div>
 							</div>
 
