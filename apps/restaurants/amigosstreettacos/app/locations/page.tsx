@@ -9,14 +9,14 @@ export default function Locations() {
     <div className="d-grid gap-3 bg">
       <ImageOverlay
         text="locations"
-        img="\static\assets/amigosstreettacos.jpg"
+        img="/static/assets/amigosstreettacos.jpg"
       />
       <IframeTab
-        iframeLink="https://storage.googleapis.com/maps-solutions-5882juutz9/locator-plus/kt70/locator-plus.html"
+        iframeLink="https://storage.googleapis.com/maps-solutions-11tkqrymig/locator-plus/xhug/locator-plus.html"
         iframeWidth="1000"
         iframeHeight="1000"
         loading="lazy"
-        text="Come and visit any of our three locations. We're waiting."
+        text="Come and visit any of our four locations. We're waiting."
       />
     </div>
   );

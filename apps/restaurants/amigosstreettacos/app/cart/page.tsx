@@ -267,8 +267,7 @@ export default function Cart() {
               htmlFor="agreement"
               className="text-sm text-slate-600 leading-tight"
             >
-              By proceeding, you agree to share your order details with Zorgo
-              Tech LLC for processing and support.
+              By proceeding, you agree to our Terms of Service and Privacy Policy.
             </label>
           </div>
 
