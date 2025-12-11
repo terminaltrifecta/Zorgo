@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useEffect, useCallback } from "react";
+import { useMemo, useState, useEffect } from "react";
 import {
 	Button,
 	Combobox,
@@ -23,132 +23,102 @@ import ModalBase from "@/components/modalBase";
 /* -------------------------------------------------------------------------- */
 
 interface ItemModalProps {
-	item?: MenuItem;
-	category?: Category;
+	itemId?: number;
+	categoryId?: number;
 }
 
-export function ItemModal({ item, category }: ItemModalProps) {
-	// --------------------------
-	// State & Hooks
-	// --------------------------
+export function ItemModal({ itemId, categoryId }: ItemModalProps) {
 	const categories = MenuStore((state) => state.categories);
-	const setWorkingData = useModalStore((state) => state.setWorkingData);
-	const getWorkingData = useModalStore((state) => state.getWorkingData);
+	const items = MenuStore((state) => state.items);
 	const goBack = useModalStore((state) => state.goBack);
+	const setWorkingData = useModalStore((state) => state.setWorkingData);
+
+	// Subscribe to workingData from store
+	const workingItem = useModalStore(
+		(state) => state.stack[state.stack.length - 1]?.workingData
+	) as MenuItem | undefined;
 
 	const [query, setQuery] = useState("");
 
-	// Initialize working item from cached data or create new
-	const [workingItem, setWorkingItem] = useState<MenuItem>(() => {
-		const cached = getWorkingData();
-		if (cached) return cached;
-		if (item) return { ...item };
-		return {
-			base_item_id: 0, // overridden by store
-			name: "",
-			franchise_id: 0, // overridden by store
-			category_id: category?.category_id || 0,
-			variants: [
-				{
-					name: "Standard",
-					price: 0,
-					components: [],
-					rules: [],
-				},
-			],
-			rules: [],
-		};
-	});
+	// Initialize workingData once if empty
+	useEffect(() => {
+		if (!workingItem) {
+			const fresh =
+				items.find((i) => i.base_item_id === itemId) ??
+				createDefaultItem(categoryId);
+			setWorkingData(fresh);
+		}
+	}, []);
 
-	// --------------------------
-	// Derived Values
-	// --------------------------
+	// Derived values
 	const filteredCategories = categories.filter((c) =>
 		c.name.toLowerCase().includes(query.toLowerCase())
 	);
 
-	const numVariants = workingItem.variants.length;
+	const numVariants = workingItem?.variants.length;
+	const originalItem = items.find((i) => i.base_item_id === itemId);
 
 	const isModified = useMemo(() => {
-		if (!item) return true; // Always considered modified if creating new
-		return JSON.stringify(workingItem) !== JSON.stringify(item);
-	}, [workingItem, item]);
+		if (!originalItem) return true;
+		return JSON.stringify(workingItem) !== JSON.stringify(originalItem);
+	}, [workingItem, originalItem]);
 
 	const currentCategory = useMemo(() => {
 		return (
-			categories.find((c) => c.category_id === workingItem.category_id) ||
-			category ||
+			categories.find((c) => c.category_id === workingItem?.category_id) ||
+			categories.find((c) => c.category_id === categoryId) ||
 			({ name: "Select a Category", rules: [] } as unknown as Category)
 		);
-	}, [categories, workingItem.category_id, category]);
+	}, [categories, workingItem?.category_id, categoryId]);
 
-	// --------------------------
 	// Handlers
-	// --------------------------
-	const handleSave = useCallback(() => {
-		console.log("saving working item: ", workingItem);
-
+	const handleSave = () => {
 		if (!isModified) {
 			// do nothing
-		} else if (item) {
-			MenuManagementStore.getState().updateBaseItem(workingItem);
+		} else if (originalItem) {
+			MenuManagementStore.getState().updateBaseItem(workingItem!);
 		} else {
-			MenuManagementStore.getState().createBaseItem(workingItem);
+			MenuManagementStore.getState().createBaseItem(workingItem!);
 		}
-
 		goBack();
-	}, [goBack, workingItem, isModified, item]);
+	};
 
-	const handleDelete = item
-		? () => {
-				MenuManagementStore.getState().deleteBaseItem(item.base_item_id);
-			}
+	const handleDelete = originalItem
+		? () =>
+				MenuManagementStore.getState().deleteBaseItem(originalItem.base_item_id)
 		: undefined;
 
-	const openRuleModal = (rule?: Rule) => {
+	const openRuleModalHandler = (rule?: Rule) => {
 		useModalStore.getState().openModal({
 			type: "RULE_MODAL",
 			props: {
 				modificationType: "item",
-				parentName: workingItem.name,
-				parentId: workingItem.base_item_id,
-				rule,
+				parentName: workingItem!.name,
+				parentId: workingItem!.base_item_id,
+				ruleId: rule?.rule_id,
 			},
 		});
 	};
 
 	const handlePriceChange = (val: string) => {
 		if (numVariants !== 1) return;
-
 		const num = parseFloat(val);
 		const newPrice = !isNaN(num) ? Math.round(num * 100) : 0;
+		if (!workingItem?.variants[0]) return;
 
-		setWorkingItem((prev) => {
-			if (!prev.variants[0]) return prev;
-
-			const updatedVariant: ItemVariant = {
-				...prev.variants[0],
-				price: newPrice,
-			};
-
-			return {
-				...prev,
-				variants: [updatedVariant],
-			};
-		});
+		const updatedVariant: ItemVariant = {
+			...workingItem!.variants[0],
+			price: newPrice,
+		};
+		setWorkingData({ ...workingItem!, variants: [updatedVariant] });
 	};
 
-	// --------------------------
-	// Effects
-	// --------------------------
-	// Sync working data to store for persistence
-	useEffect(() => {
-		setWorkingData(workingItem);
-	}, [workingItem, setWorkingData]);
+	// Guard while initializing
+	if (!workingItem) return null;
 
 	return (
 		<ModalBase
-			title={item ? "Customize Your Item" : "Create New Item"}
+			title={originalItem ? "Customize Your Item" : "Create New Item"}
 			description="Customize your items, the rules that come in it, and its variants."
 			saveLabel={isModified ? "Save and Exit" : "Exit"}
 			onSave={handleSave}
@@ -168,7 +138,7 @@ export function ItemModal({ item, category }: ItemModalProps) {
 							className="relative"
 							value={workingItem.category_id}
 							onChange={(input: number | null) => {
-								input && setWorkingItem({ ...workingItem, category_id: input });
+								input && setWorkingData({ ...workingItem, category_id: input });
 							}}
 							onClose={() => setQuery("")}
 						>
@@ -215,7 +185,7 @@ export function ItemModal({ item, category }: ItemModalProps) {
 						<Input
 							placeholder="Enter Item Name"
 							onChange={(e) =>
-								setWorkingItem({ ...workingItem, name: e.target.value })
+								setWorkingData({ ...workingItem, name: e.target.value })
 							}
 							value={workingItem.name}
 							type="text"
@@ -240,13 +210,17 @@ export function ItemModal({ item, category }: ItemModalProps) {
 				</div>
 
 				{/* Variants Section */}
-				{item && (
+				{originalItem && (
 					<div className="grid gap-4">
 						<div className="flex justify-between items-center">
 							<h2 className="font-bold text-xl">Variants</h2>
 							<Button
 								onClick={() =>
-									openItemVariantModal(workingItem, undefined, currentCategory)
+									openItemVariantModal(
+										workingItem.base_item_id,
+										undefined,
+										currentCategory.category_id
+									)
 								}
 								className="flex justify-between gap-4 p-2 px-4 bg-zirple-200 hover:bg-zirple-300 transition rounded-xl"
 							>
@@ -267,13 +241,13 @@ export function ItemModal({ item, category }: ItemModalProps) {
 									<Button
 										className="gap-2 transform rounded-xl w-full bg-gray-100 hover:bg-gray-200 transition shadow-md p-4 pr-10 md:pr-4 flex justify-between items-center"
 										key={variant.item_id}
-										onClick={() => {
+										onClick={() =>
 											openItemVariantModal(
-												workingItem,
-												variant,
-												currentCategory
-											);
-										}}
+												workingItem.base_item_id,
+												variant.item_id,
+												currentCategory.category_id
+											)
+										}
 									>
 										<div className="grid text-left">
 											<h3 className="font-bold">{variant.name}</h3>
@@ -293,12 +267,12 @@ export function ItemModal({ item, category }: ItemModalProps) {
 				)}
 
 				{/* Rules (Modifications) Section */}
-				{item && (
+				{originalItem && (
 					<div className="grid gap-4">
 						<div className="flex justify-between items-center">
 							<h2 className="font-bold text-xl">Modifications</h2>
 							<Button
-								onClick={() => openRuleModal()}
+								onClick={() => openRuleModalHandler()}
 								className="flex justify-between gap-4 p-2 px-4 bg-zirple-200 hover:bg-zirple-300 transition rounded-xl"
 							>
 								<PlusIcon className="text-white" />
@@ -325,7 +299,7 @@ export function ItemModal({ item, category }: ItemModalProps) {
 										key={rule.rule_id}
 										rule={rule}
 										categoryName={currentCategory.name}
-										onClick={openRuleModal}
+										onClick={openRuleModalHandler}
 										isItemRule={true}
 									/>
 								))}
@@ -340,7 +314,7 @@ export function ItemModal({ item, category }: ItemModalProps) {
 										key={rule.rule_id}
 										rule={rule}
 										categoryName={currentCategory.name}
-										onClick={openRuleModal}
+										onClick={openRuleModalHandler}
 									/>
 								))}
 							</div>
@@ -350,4 +324,22 @@ export function ItemModal({ item, category }: ItemModalProps) {
 			</div>
 		</ModalBase>
 	);
+}
+
+function createDefaultItem(categoryId?: number): MenuItem {
+	return {
+		base_item_id: 0,
+		name: "",
+		franchise_id: 0,
+		category_id: categoryId || 0,
+		variants: [
+			{
+				name: "Standard",
+				price: 0,
+				components: [],
+				rules: [],
+			},
+		],
+		rules: [],
+	};
 }

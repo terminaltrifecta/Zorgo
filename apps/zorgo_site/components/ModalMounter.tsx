@@ -1,13 +1,6 @@
 "use client";
 
-import {
-	Category,
-	ItemVariant,
-	MenuItem,
-	Promotion,
-	Rule,
-	useModalStore,
-} from "@zorgo";
+import { useModalStore } from "@zorgo";
 import {
 	Dialog,
 	DialogPanel,
@@ -30,42 +23,42 @@ const MODAL_COMPONENTS: Record<string, React.ComponentType<any>> = {
 	PROMOTION_MODAL: PromotionModal,
 };
 
-export function openItemModal(item?: MenuItem, category?: Category) {
+export function openItemModal(itemId?: number, categoryId?: number) {
 	useModalStore.getState().openModal({
 		type: "ITEM_MODAL",
-		props: { item, category },
+		props: { itemId, categoryId },
 	});
 }
 
-export function openCategoryModal(category?: Category) {
+export function openCategoryModal(categoryId?: number) {
 	useModalStore.getState().openModal({
 		type: "CATEGORY_MODAL",
-		props: { category },
+		props: { categoryId },
 	});
 }
 
-export function openRuleModal(rule?: Rule) {
+export function openRuleModal(ruleId?: number) {
 	useModalStore.getState().openModal({
 		type: "RULE_MODAL",
-		props: { rule },
+		props: { ruleId },
 	});
 }
 
 export function openItemVariantModal(
-	item?: MenuItem,
-	variant?: ItemVariant,
-	category?: Category
+	baseItemId: number,
+	variantId?: number,
+	categoryId?: number
 ) {
 	useModalStore.getState().openModal({
 		type: "ITEM_VARIANT_MODAL",
-		props: { item, variant, category },
+		props: { baseItemId, variantId, categoryId },
 	});
 }
 
-export function openPromotionModal(promotion?: Promotion) {
+export function openPromotionModal(promotionId?: number) {
 	useModalStore.getState().openModal({
 		type: "PROMOTION_MODAL",
-		props: { promotion: promotion || null },
+		props: { promotionId },
 	});
 }
 
@@ -119,7 +112,6 @@ export function ModalMounter() {
 							{Component && currentModal && (
 								<Component {...currentModal.props} />
 							)}
-							
 						</DialogPanel>
 					</TransitionChild>
 				</div>

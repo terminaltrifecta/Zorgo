@@ -80,14 +80,14 @@ export default function MenuPage() {
 
 						<div className="flex gap-2">
 							<Button
-								onClick={() => openItemModal(undefined, group.category)}
+								onClick={() => openItemModal(undefined, group.category.category_id)}
 								className="bg-zirple-200 text-white p-3 rounded-lg shadow-md hover:bg-zirple-300 transition"
 							>
 								<Plus strokeWidth={4} />
 							</Button>
 
 							<Button
-								onClick={() => openCategoryModal(group.category)}
+								onClick={() => openCategoryModal(group.category.category_id)}
 								className="bg-zirple-200 text-white p-3 rounded-lg shadow-md hover:bg-zirple-300 transition"
 							>
 								<Pencil strokeWidth={3} />
@@ -100,7 +100,7 @@ export default function MenuPage() {
 						{group.items.map((item) => (
 							// the button card for each item
 							<Button
-								onClick={() => openItemModal(item, group.category)}
+								onClick={() => openItemModal(item.base_item_id, group.category.category_id)}
 								className=" bg-gray-100 transition hover:bg-gray-200 flex flex-col gap-2 p-8 rounded-lg shadow-lg"
 								key={item.base_item_id}
 							>

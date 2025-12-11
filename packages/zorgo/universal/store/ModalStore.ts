@@ -19,6 +19,7 @@ interface ModalState {
 	// Working data (called by modal components)
 	setWorkingData: (data: any) => void;
 	getWorkingData: () => any;
+	clearParentChanges: () => void;
 }
 
 export const useModalStore = create<ModalState>()(
@@ -55,6 +56,18 @@ export const useModalStore = create<ModalState>()(
 			const stack = get().stack;
 			if (stack.length === 0) return undefined;
 			return stack[stack.length - 1].workingData;
+		},
+
+		clearParentChanges: () => {
+			const stack = get().stack;
+			if (stack.length < 2) return;
+
+			const newStack = [...stack];
+			newStack[newStack.length - 2] = {
+				...newStack[newStack.length - 2],
+				workingData: undefined,
+			};
+			set({ stack: newStack });
 		},
 	}))
 );

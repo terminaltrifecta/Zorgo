@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useCallback } from "react";
+import { useMemo, useEffect } from "react";
 import { Button, Input } from "@headlessui/react";
 import type { Category } from "@zorgo";
 import { MenuStore, useModalStore } from "@zorgo";
@@ -10,46 +10,62 @@ import { openItemModal, openRuleModal } from "@/components/ModalMounter";
 import MenuManagementStore from "@/stores/slices/MenuManagementStore";
 import ModalBase from "@/components/modalBase";
 
-export function CategoryModal({ category }: { category: Category | null }) {
+interface CategoryModalProps {
+	categoryId?: number;
+}
+
+export function CategoryModal({ categoryId }: CategoryModalProps) {
+	const categories = MenuStore((state) => state.categories);
+	const allItems = MenuStore((state) => state.items);
+	const allRules = MenuStore((state) => state.rules);
 	const close = useModalStore((state) => state.close);
+	const setWorkingData = useModalStore((state) => state.setWorkingData);
 
-	const [workingCategory, setWorkingCategory] = useState<Category>(() => {
-		if (category) return { ...category };
-		return {
-			category_id: 0, // undefind for now
-			name: "",
-			rules: [],
-		};
-	});
+	// Subscribe to workingData from store
+	const workingCategory = useModalStore(
+		(state) => state.stack[state.stack.length - 1]?.workingData
+	) as Category | undefined;
 
-	const isValid = useMemo(() => {
-		return workingCategory.name.length > 0; // add validation
-	}, [workingCategory.name]);
+	// Lookup original from store
+	const originalCategory = categories.find((c) => c.category_id === categoryId);
 
-	const rules = MenuStore((state) => state.rules).filter(
+	// Initialize workingData once if empty
+	useEffect(() => {
+		if (!workingCategory) {
+			const fresh = originalCategory ?? createDefaultCategory();
+			setWorkingData(fresh);
+		}
+	}, []);
+
+	// Guard while initializing
+	if (!workingCategory) return null;
+
+	// Derived values
+	const isValid = workingCategory.name.length > 0;
+
+	const rules = allRules.filter(
 		(rule) => rule.category_id === workingCategory.category_id
 	);
 
-	const items = MenuStore((state) => state.items).filter(
+	const items = allItems.filter(
 		(item) => item.category_id === workingCategory.category_id
 	);
 
-	const handleSave = useCallback(() => {
-		if (category) {
-			// editing an existing one
+	// Handlers
+	const handleSave = () => {
+		if (originalCategory) {
 			MenuManagementStore.getState().updateCategory(workingCategory);
 		} else {
-			// creating a new one
 			MenuManagementStore.getState().createCategory(workingCategory.name);
 		}
-
 		close();
-	}, [workingCategory, close, category]);
+	};
 
-	const handleDelete = category
-		? () => {
-				MenuManagementStore.getState().deleteCategory(category.category_id);
-			}
+	const handleDelete = originalCategory
+		? () =>
+				MenuManagementStore.getState().deleteCategory(
+					originalCategory.category_id
+				)
 		: undefined;
 
 	return (
@@ -66,28 +82,28 @@ export function CategoryModal({ category }: { category: Category | null }) {
 
 				<div className="flex gap-4 w-full">
 					<div className="grid gap-2 w-full">
-						<div className="text-gray-600">Item Name</div>
+						<div className="text-gray-600">Category Name</div>
 						<Input
 							placeholder="Enter Category Name"
 							onChange={(e) =>
-								setWorkingCategory({ ...workingCategory, name: e.target.value })
+								setWorkingData({ ...workingCategory, name: e.target.value })
 							}
-							defaultValue={workingCategory.name}
+							value={workingCategory.name}
 							type="text"
 							className="w-full rounded-lg border-2 bg-white p-4 focus:outline-zirple-300"
 						/>
 					</div>
 				</div>
 
-				{/* do not render this section if they are creating a new category */}
-
 				{/* Items Relating To Category */}
-				{category && (
+				{originalCategory && (
 					<div className="grid gap-4">
 						<div className="flex justify-between items-center">
 							<h2 className="font-bold text-xl">Items</h2>
 							<Button
-								onClick={() => openItemModal(undefined, workingCategory)}
+								onClick={() =>
+									openItemModal(undefined, workingCategory.category_id)
+								}
 								className="flex justify-between gap-4 p-2 px-4 bg-zirple-200 hover:bg-zirple-300 transition rounded-xl"
 							>
 								<PlusIcon className="text-white" />
@@ -107,14 +123,18 @@ export function CategoryModal({ category }: { category: Category | null }) {
 									<Button
 										key={item.base_item_id}
 										className="gap-2 transform rounded-xl w-full bg-gray-100 hover:bg-gray-200 transition shadow-md p-4 pr-10 md:pr-4 flex justify-between items-center"
-										onClick={() => {
-											openItemModal(item, workingCategory); //takes you to edit this item
-										}}
+										onClick={() =>
+											openItemModal(
+												item.base_item_id,
+												workingCategory.category_id
+											)
+										}
 									>
 										<div className="grid text-left">
 											<h3 className="font-bold">{item.name}</h3>
 											<h4 className="text-gray-600">
-												{item.variants.length} variant {item.variants.length > 1 && "s"}
+												{item.variants.length} variant
+												{item.variants.length > 1 && "s"}
 											</h4>
 										</div>
 										<h4 className="text-gray-600">
@@ -129,7 +149,7 @@ export function CategoryModal({ category }: { category: Category | null }) {
 				)}
 
 				{/* Rules (Modifications) Section */}
-				{category && (
+				{originalCategory && (
 					<div className="grid gap-4">
 						<div className="flex justify-between items-center">
 							<h2 className="font-bold text-xl">Modifications</h2>
@@ -145,21 +165,20 @@ export function CategoryModal({ category }: { category: Category | null }) {
 						{rules.length === 0 && (
 							<div className="grid gap-2">
 								<p className="text-gray-600">
-									You currently don't have any modifications for this item or
-									category.
+									You currently don't have any modifications for this category.
 								</p>
 							</div>
 						)}
 
 						{/* Rules */}
-						{rules && (
+						{rules.length > 0 && (
 							<div className="grid gap-4">
 								{rules.map((rule) => (
 									<RuleButton
 										key={rule.rule_id}
 										rule={rule}
 										categoryName={workingCategory.name}
-										onClick={openRuleModal}
+										onClick={(r) => openRuleModal(r?.rule_id)}
 										isItemRule={true}
 									/>
 								))}
@@ -170,4 +189,12 @@ export function CategoryModal({ category }: { category: Category | null }) {
 			</div>
 		</ModalBase>
 	);
+}
+
+function createDefaultCategory(): Category {
+	return {
+		category_id: 0,
+		name: "",
+		rules: [],
+	};
 }

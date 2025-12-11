@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useEffect, useCallback } from "react";
+import { useMemo, useState, useEffect } from "react";
 import {
 	Button,
 	Input,
@@ -46,81 +46,58 @@ const frequencyOptions = ["daily", "weekly", "monthly"];
 /*                               Main Component                               */
 /* -------------------------------------------------------------------------- */
 
-export function PromotionModal({ promotion }: { promotion: Promotion | null }) {
+interface PromotionModalProps {
+	promotionId?: number;
+}
+
+export function PromotionModal({ promotionId }: PromotionModalProps) {
+	const promotions = PromotionStore((state) => state.promotions);
 	const goBack = useModalStore((state) => state.goBack);
+	const setWorkingData = useModalStore((state) => state.setWorkingData);
 
 	const franchiseId = AuthStore((state) => state.franchiseId);
 	const locations = useLocationStore((state) => state.locations);
 
-	// makes sure the locations are available
-	useEffect(() => {
-		franchiseId && useLocationStore.getState().setFranchiseId(franchiseId);
-		useLocationStore.getState().getLocations();
+	// Subscribe to workingData from store
+	const workingPromotion = useModalStore(
+		(state) => state.stack[state.stack.length - 1]?.workingData
+	) as Promotion | undefined;
 
-		console.log("franchiseId", franchiseId);
-		console.log("locations", locations);
-		setWorkingPromotion({ ...workingPromotion, franchise_id: franchiseId });
-	}, [franchiseId]);
-
-	const [workingPromotion, setWorkingPromotion] = useState<Promotion>(() => {
-		if (promotion) return { ...promotion };
-		return {
-			name: "",
-			discount_target_type: null, // applies to everything by default
-			discount_value: 0,
-			promotion_type_id: 1, // percent off by default
-			schedule_details_json: {
-				// daily & all day by default
-				interval: "daily",
-			},
-			is_automatic: true,
-			is_active: true,
-
-			franchise_id: franchiseId,
-			location_id: undefined, // all locations by default
-			promo_code: undefined, // no promo code by default
-
-			start_date: undefined, // no start date by default
-			end_date: undefined, // no end date by default
-
-			min_purchase_amount: undefined, // no minimum purchase amount by default
-			max_purchase_amount: undefined, // no maximum purchase amount by default
-		};
-	});
+	// Lookup original from store
+	const originalPromotion = promotions.find((p) => p.id === promotionId);
 
 	const [restrictDates, setRestrictDates] = useState<boolean>(false);
 
-	const isValid = useMemo(() => {
-		return (
-			workingPromotion.name.length > 0 && workingPromotion.discount_value > 0
-		);
-	}, [workingPromotion.name, workingPromotion.discount_value]);
-
-	const handleSave = useCallback(() => {
-		if (promotion) {
-			PromotionStore.getState().updatePromotion(workingPromotion);
-		} else {
-			PromotionStore.getState().addPromotion(workingPromotion);
+	// Load locations
+	useEffect(() => {
+		if (franchiseId) {
+			useLocationStore.getState().setFranchiseId(franchiseId);
+			useLocationStore.getState().getLocations();
 		}
+	}, [franchiseId]);
 
-		goBack();
-	}, [workingPromotion, promotion, goBack]);
+	// Initialize workingData once if empty
+	useEffect(() => {
+		if (!workingPromotion) {
+			const fresh = originalPromotion ?? createDefaultPromotion(franchiseId);
+			setWorkingData(fresh);
+		}
+	}, []);
 
-	const handleDelete = promotion
-		? () => {
-				PromotionStore.getState().deletePromotion(promotion.id!);
-			}
-		: undefined;
+	// Guard while initializing
+	if (!workingPromotion) return null;
 
-	function handleLocationChange(locationId: number) {
-		setWorkingPromotion({
-			...workingPromotion,
-			location_id: locationId,
-		});
-	}
+	// Derived values
+	const isValid =
+		workingPromotion.name.length > 0 && workingPromotion.discount_value > 0;
 
-	function handleDayClick(index: number) {
-		setWorkingPromotion({
+	// Handlers
+	const handleLocationChange = (locationId: number) => {
+		setWorkingData({ ...workingPromotion, location_id: locationId });
+	};
+
+	const handleDayClick = (index: number) => {
+		setWorkingData({
 			...workingPromotion,
 			schedule_details_json: {
 				...workingPromotion.schedule_details_json,
@@ -131,7 +108,20 @@ export function PromotionModal({ promotion }: { promotion: Promotion | null }) {
 					: [...(workingPromotion.schedule_details_json.days || []), index],
 			},
 		});
-	}
+	};
+
+	const handleSave = () => {
+		if (originalPromotion) {
+			PromotionStore.getState().updatePromotion(workingPromotion);
+		} else {
+			PromotionStore.getState().addPromotion(workingPromotion);
+		}
+		goBack();
+	};
+
+	const handleDelete = originalPromotion
+		? () => PromotionStore.getState().deletePromotion(originalPromotion.id!)
+		: undefined;
 
 	return (
 		<ModalBase
@@ -154,12 +144,9 @@ export function PromotionModal({ promotion }: { promotion: Promotion | null }) {
 						<Input
 							placeholder="Lunch Special"
 							onChange={(e) =>
-								setWorkingPromotion({
-									...workingPromotion,
-									name: e.target.value,
-								})
+								setWorkingData({ ...workingPromotion, name: e.target.value })
 							}
-							defaultValue={workingPromotion.name}
+							value={workingPromotion.name}
 							type="text"
 							className="w-full rounded-lg border-2 bg-white p-4 focus:outline-zirple-300"
 						/>
@@ -176,7 +163,7 @@ export function PromotionModal({ promotion }: { promotion: Promotion | null }) {
 									<Button
 										key={type.id}
 										onClick={() =>
-											setWorkingPromotion({
+											setWorkingData({
 												...workingPromotion,
 												promotion_type_id: type.id,
 											})
@@ -209,12 +196,12 @@ export function PromotionModal({ promotion }: { promotion: Promotion | null }) {
 							<Input
 								placeholder="15"
 								onChange={(e) =>
-									setWorkingPromotion({
+									setWorkingData({
 										...workingPromotion,
 										discount_value: parseFloat(e.target.value) || 0,
 									})
 								}
-								defaultValue={workingPromotion.discount_value || ""}
+								value={workingPromotion.discount_value || ""}
 								type="number"
 								className="w-20 rounded-lg border-2 bg-white p-4 focus:outline-zirple-300"
 							/>
@@ -228,10 +215,7 @@ export function PromotionModal({ promotion }: { promotion: Promotion | null }) {
 						<Switch
 							checked={!workingPromotion.is_automatic}
 							onChange={(checked) =>
-								setWorkingPromotion({
-									...workingPromotion,
-									is_automatic: !checked,
-								})
+								setWorkingData({ ...workingPromotion, is_automatic: !checked })
 							}
 							className={twMerge(
 								"relative inline-flex h-6 w-11 items-center rounded-full transition",
@@ -241,19 +225,18 @@ export function PromotionModal({ promotion }: { promotion: Promotion | null }) {
 						<div className="text-gray-600">Code Required?</div>
 					</div>
 
-					{/* only render if code is required */}
 					{!workingPromotion.is_automatic && (
 						<div className="grid gap-2">
 							<div className="text-gray-600">Enter promo code</div>
 							<Input
 								placeholder="LUNCH15"
 								onChange={(e) =>
-									setWorkingPromotion({
+									setWorkingData({
 										...workingPromotion,
 										promo_code: e.target.value,
 									})
 								}
-								defaultValue={workingPromotion.promo_code || ""}
+								value={workingPromotion.promo_code || ""}
 								type="text"
 								className="w-full rounded-lg border-2 bg-white p-4 focus:outline-zirple-300"
 							/>
@@ -265,7 +248,7 @@ export function PromotionModal({ promotion }: { promotion: Promotion | null }) {
 						<Listbox
 							value={workingPromotion.discount_target_type}
 							onChange={(value) =>
-								setWorkingPromotion({
+								setWorkingData({
 									...workingPromotion,
 									discount_target_type: value,
 								})
@@ -306,13 +289,13 @@ export function PromotionModal({ promotion }: { promotion: Promotion | null }) {
 							<Input
 								placeholder="0.00"
 								onChange={(e) =>
-									setWorkingPromotion({
+									setWorkingData({
 										...workingPromotion,
 										min_purchase_amount:
 											parseFloat(e.target.value) * 100 || undefined,
 									})
 								}
-								defaultValue={
+								value={
 									workingPromotion.min_purchase_amount
 										? (workingPromotion.min_purchase_amount / 100).toFixed(2)
 										: ""
@@ -349,11 +332,12 @@ export function PromotionModal({ promotion }: { promotion: Promotion | null }) {
 								<Input
 									type="date"
 									value={
-										workingPromotion.start_date &&
-										formatDate(workingPromotion.start_date, "yyyy-MM-dd")
+										workingPromotion.start_date
+											? formatDate(workingPromotion.start_date, "yyyy-MM-dd")
+											: ""
 									}
 									onChange={(e) =>
-										setWorkingPromotion({
+										setWorkingData({
 											...workingPromotion,
 											start_date: new Date(e.target.value),
 										})
@@ -363,11 +347,12 @@ export function PromotionModal({ promotion }: { promotion: Promotion | null }) {
 								<Input
 									type="date"
 									value={
-										workingPromotion.end_date &&
-										formatDate(workingPromotion.end_date, "yyyy-MM-dd")
+										workingPromotion.end_date
+											? formatDate(workingPromotion.end_date, "yyyy-MM-dd")
+											: ""
 									}
 									onChange={(e) =>
-										setWorkingPromotion({
+										setWorkingData({
 											...workingPromotion,
 											end_date: new Date(e.target.value),
 										})
@@ -378,7 +363,6 @@ export function PromotionModal({ promotion }: { promotion: Promotion | null }) {
 						</div>
 					)}
 
-					{/* renders a dropdown to choose between daily, weekly, and monthly */}
 					<div className="grid gap-2">
 						<div className="text-gray-600">
 							What frequency should this apply?
@@ -387,7 +371,7 @@ export function PromotionModal({ promotion }: { promotion: Promotion | null }) {
 						<Listbox
 							value={workingPromotion.schedule_details_json.interval}
 							onChange={(value) =>
-								setWorkingPromotion({
+								setWorkingData({
 									...workingPromotion,
 									schedule_details_json: {
 										...workingPromotion.schedule_details_json,
@@ -401,14 +385,14 @@ export function PromotionModal({ promotion }: { promotion: Promotion | null }) {
 									{frequencyOptions.find(
 										(opt) =>
 											opt === workingPromotion.schedule_details_json.interval
-									) ?? "All Items"}
+									) ?? "Daily"}
 								</div>
 								<ChevronDown className="w-4 h-4 text-gray-400" />
 							</ListboxButton>
 							<ListboxOptions className="mt-1 w-full rounded-lg border-2 bg-white shadow-lg focus:outline-none z-[100]">
 								{frequencyOptions.map((option, i) => (
 									<ListboxOption
-										key={option ?? "all"}
+										key={option}
 										value={option}
 										className={twMerge(
 											"cursor-pointer p-4 hover:bg-zirple-100 hover:text-white data-[selected]:bg-zirple-200 data-[selected]:text-white transition",
@@ -426,7 +410,6 @@ export function PromotionModal({ promotion }: { promotion: Promotion | null }) {
 						</Listbox>
 					</div>
 
-					{/* if weekly is selected, render a dropdown to choose the days of the week */}
 					{workingPromotion.schedule_details_json.interval === "weekly" && (
 						<div className="grid gap-2">
 							<div className="text-gray-600">What days should this apply?</div>
@@ -451,7 +434,6 @@ export function PromotionModal({ promotion }: { promotion: Promotion | null }) {
 						</div>
 					)}
 
-					{/* start time and end time */}
 					<div className="grid gap-2">
 						<div className="text-gray-600">
 							When during these days should it be active?
@@ -459,9 +441,9 @@ export function PromotionModal({ promotion }: { promotion: Promotion | null }) {
 						<div className="flex gap-4">
 							<Input
 								type="time"
-								defaultValue={workingPromotion.schedule_details_json.start_time}
+								value={workingPromotion.schedule_details_json.start_time || ""}
 								onChange={(e) =>
-									setWorkingPromotion({
+									setWorkingData({
 										...workingPromotion,
 										schedule_details_json: {
 											...workingPromotion.schedule_details_json,
@@ -473,9 +455,9 @@ export function PromotionModal({ promotion }: { promotion: Promotion | null }) {
 							/>
 							<Input
 								type="time"
-								defaultValue={workingPromotion.schedule_details_json.end_time}
+								value={workingPromotion.schedule_details_json.end_time || ""}
 								onChange={(e) =>
-									setWorkingPromotion({
+									setWorkingData({
 										...workingPromotion,
 										schedule_details_json: {
 											...workingPromotion.schedule_details_json,
@@ -495,17 +477,15 @@ export function PromotionModal({ promotion }: { promotion: Promotion | null }) {
 
 					<div className="text-gray-600">Where is the promotion available?</div>
 
-					{/* if all locations is NOT selected, render a dropdown to choose the locations */}
 					<div className="flex items-center gap-4">
 						<Switch
 							checked={!workingPromotion.location_id}
-							onChange={(checked) => {
-								console.log("checked", locations);
-								setWorkingPromotion({
+							onChange={(checked) =>
+								setWorkingData({
 									...workingPromotion,
-									location_id: checked ? undefined : locations[0]?.location_id!,
-								});
-							}}
+									location_id: checked ? undefined : locations[0]?.location_id,
+								})
+							}
 							className={twMerge(
 								"relative inline-flex h-6 w-11 items-center rounded-full transition",
 								!workingPromotion.location_id ? "bg-zirple-200" : "bg-gray-200"
@@ -543,4 +523,25 @@ export function PromotionModal({ promotion }: { promotion: Promotion | null }) {
 			</div>
 		</ModalBase>
 	);
+}
+
+function createDefaultPromotion(franchiseId?: number): Promotion {
+	return {
+		name: "",
+		discount_target_type: null,
+		discount_value: 0,
+		promotion_type_id: 1,
+		schedule_details_json: {
+			interval: "daily",
+		},
+		is_automatic: true,
+		is_active: true,
+		franchise_id: franchiseId,
+		location_id: undefined,
+		promo_code: undefined,
+		start_date: undefined,
+		end_date: undefined,
+		min_purchase_amount: undefined,
+		max_purchase_amount: undefined,
+	};
 }

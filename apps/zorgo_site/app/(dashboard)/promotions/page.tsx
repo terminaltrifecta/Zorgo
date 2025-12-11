@@ -93,7 +93,7 @@ export default function MenuPage() {
 						<Button
 							className="bg-gray-100 hover:bg-gray-200 transition rounded-xl p-4 flex justify-between align-center"
 							key={promotion.id}
-							onClick={() => openPromotionModal(promotion)}
+							onClick={() => openPromotionModal(promotion.id)}
 						>
 							{/* left side */}
 							<div className="flex flex-col gap-2">

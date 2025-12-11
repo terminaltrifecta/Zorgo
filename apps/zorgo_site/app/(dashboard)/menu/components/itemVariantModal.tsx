@@ -1,10 +1,10 @@
 "use client";
 
-import { useMemo, useState, useEffect, useCallback } from "react";
+import { useMemo, useState, useEffect } from "react";
 import { Button, Input } from "@headlessui/react";
 import { PlusIcon, Trash } from "lucide-react";
 import type { Category, ItemVariant, MenuItem } from "@zorgo";
-import { useModalStore } from "@zorgo";
+import { MenuStore, useModalStore } from "@zorgo";
 import { RuleButton } from "@/app/(dashboard)/menu/components/RuleButton";
 import { openRuleModal } from "@/components/ModalMounter";
 import MenuManagementStore from "@/stores/slices/MenuManagementStore";
@@ -15,87 +15,78 @@ import ModalBase from "@/components/modalBase";
 /* -------------------------------------------------------------------------- */
 
 interface ItemVariantModalProps {
-	item: MenuItem;
-	variant?: ItemVariant; // Optional, if null/undefined, we are creating a new one
-	category: Category;
+	baseItemId: number;
+	variantId?: number;
+	categoryId?: number;
 }
 
 export function ItemVariantModal({
-	item,
-	variant,
-	category,
+	baseItemId,
+	variantId,
+	categoryId,
 }: ItemVariantModalProps) {
-	// --------------------------
-	// State & Hooks
-	// --------------------------
-	const setWorkingData = useModalStore((state) => state.setWorkingData);
-	const getWorkingData = useModalStore((state) => state.getWorkingData);
+	const items = MenuStore((state) => state.items);
+	const categories = MenuStore((state) => state.categories);
 	const goBack = useModalStore((state) => state.goBack);
+	const setWorkingData = useModalStore((state) => state.setWorkingData);
+	const clearParentChanges = useModalStore((state) => state.clearParentChanges);
 
-	const updateVariant = MenuManagementStore.getState().updateItemVariant;
-	const addVariant = MenuManagementStore.getState().createItemVariant;
-	const deleteVariant = MenuManagementStore.getState().deleteItemVariant;
+	// Subscribe to workingData from store
+	const workingVariant = useModalStore(
+		(state) => state.stack[state.stack.length - 1]?.workingData
+	) as ItemVariant | undefined;
 
-	// Initialize working variant from cached data or create new
-	const [workingVariant, setWorkingVariant] = useState<ItemVariant>(() => {
-		const cached = getWorkingData();
-		if (cached) return cached;
-		if (variant) return { ...variant };
-		return {
-			item_id: Math.floor(Math.random() * 1000000), // Temp ID
-			name: "",
-			price: 0,
-			components: [],
-			rules: [],
-		};
-	});
+	// Lookup parent item and category from store
+	const item = items.find((i) => i.base_item_id === baseItemId);
+	const category = categories.find((c) => c.category_id === categoryId);
+	const originalVariant = item?.variants.find((v) => v.item_id === variantId);
 
-	const [priceInput, setPriceInput] = useState(
-		variant ? (variant.price / 100).toFixed(2) : ""
-	);
+	const [priceInput, setPriceInput] = useState("");
 
-	// --------------------------
-	// Derived Values
-	// --------------------------
+	// Initialize workingData once if empty
+	useEffect(() => {
+		if (!workingVariant) {
+			const fresh = originalVariant ?? createDefaultVariant();
+			setWorkingData(fresh);
+			setPriceInput(originalVariant ? (originalVariant.price / 100).toFixed(2) : "");
+		}
+	}, []);
+
+	// Guard while initializing or if parent item not found
+	if (!workingVariant ||!item) return null;
+
+	// Derived values
 	const isModified = useMemo(() => {
-		if (!variant) return true;
-		return JSON.stringify(workingVariant) !== JSON.stringify(variant);
-	}, [workingVariant, variant]);
+		if (!originalVariant) return true;
+		return JSON.stringify(workingVariant) !== JSON.stringify(originalVariant);
+	}, [workingVariant, originalVariant]);
 
-	// --------------------------
 	// Handlers
-	// --------------------------
 	const handlePriceChange = (val: string) => {
 		setPriceInput(val);
 		const num = parseFloat(val);
 		if (!isNaN(num)) {
-			setWorkingVariant({ ...workingVariant, price: Math.round(num * 100) });
+			setWorkingData({ ...workingVariant, price: Math.round(num * 100) });
 		}
 	};
 
-	const handleSave = useCallback(() => {
-		if (variant) {
-			updateVariant(workingVariant, item.base_item_id!);
+	const handleSave = () => {
+		if (originalVariant) {
+			MenuManagementStore.getState().updateItemVariant(workingVariant, baseItemId);
 		} else {
-			addVariant(workingVariant, item.base_item_id);
+			MenuManagementStore.getState().createItemVariant(workingVariant, baseItemId);
 		}
+		clearParentChanges();
 		goBack();
-	}, [workingVariant, item.base_item_id, goBack, variant, updateVariant, addVariant]);
+	};
 
 	const handleDelete = () => {
-		if (variant) {
-			deleteVariant(variant.item_id, item.base_item_id);
+		if (originalVariant) {
+			MenuManagementStore.getState().deleteItemVariant(originalVariant.item_id, baseItemId);
 		}
+		clearParentChanges();
 		goBack();
 	};
-
-	// --------------------------
-	// Effects
-	// --------------------------
-	// Sync working data to store for persistence
-	useEffect(() => {
-		setWorkingData(workingVariant);
-	}, [workingVariant, setWorkingData]);
 
 	return (
 		<ModalBase
@@ -109,7 +100,6 @@ export function ItemVariantModal({
 				<div className="grid gap-4">
 					<div className="flex justify-between items-center">
 						<div className="font-bold text-xl">Basic Info</div>
-						{/* Delete button kept in body */}
 						<Button
 							className="rounded-xl h-min bg-red-500 p-3 flex justify-between items-center text-white hover:bg-red-600 transition-colors"
 							onClick={handleDelete}
@@ -133,7 +123,7 @@ export function ItemVariantModal({
 							<Input
 								placeholder="e.g. Large"
 								onChange={(e) =>
-									setWorkingVariant({ ...workingVariant, name: e.target.value })
+									setWorkingData({ ...workingVariant, name: e.target.value })
 								}
 								value={workingVariant.name}
 								type="text"
@@ -174,7 +164,7 @@ export function ItemVariantModal({
 
 					{/* Empty State */}
 					{(workingVariant.rules?.length || 0) +
-						(category.rules?.length || 0) +
+						(category?.rules?.length || 0) +
 						(item.rules?.length || 0) ===
 						0 && (
 						<div className="grid gap-2">
@@ -193,7 +183,7 @@ export function ItemVariantModal({
 								rule={rule}
 								variantName={workingVariant.name}
 								isVariantRule={true}
-								onClick={openRuleModal}
+								onClick={(r) => openRuleModal(r?.rule_id)}
 							/>
 						))}
 
@@ -210,7 +200,7 @@ export function ItemVariantModal({
 						))}
 
 					{/* Category Rules (Read Only) */}
-					{category.rules &&
+					{category?.rules &&
 						category.rules.map((rule) => (
 							<RuleButton
 								key={rule.rule_id}
@@ -223,4 +213,14 @@ export function ItemVariantModal({
 			</div>
 		</ModalBase>
 	);
+}
+
+function createDefaultVariant(): ItemVariant {
+	return {
+		item_id: Math.floor(Math.random() * 1000000),
+		name: "",
+		price: 0,
+		components: [],
+		rules: [],
+	};
 }
