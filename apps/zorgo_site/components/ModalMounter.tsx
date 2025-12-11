@@ -11,17 +11,14 @@ import {
 import {
 	Dialog,
 	DialogPanel,
-	DialogTitle,
 	Transition,
 	TransitionChild,
-	Button,
 } from "@headlessui/react";
 import { Fragment } from "react";
 import { ItemModal } from "@/app/(dashboard)/menu/components/itemModal";
 import { ItemVariantModal } from "@/app/(dashboard)/menu/components/itemVariantModal";
 import { RuleModal } from "@/app/(dashboard)/menu/components/ruleModal";
-import { X, CornerDownLeft, Trash } from "lucide-react";
-import { twMerge } from "tailwind-merge";
+import { X } from "lucide-react";
 import { CategoryModal } from "@/app/(dashboard)/menu/components/categoryModal";
 import { PromotionModal } from "@/app/(dashboard)/promotions/components/PromotionModal";
 
@@ -74,9 +71,7 @@ export function openPromotionModal(promotion?: Promotion) {
 
 export function ModalMounter() {
 	const stack = useModalStore((state) => state.stack);
-	const config = useModalStore((state) => state.config);
 	const close = useModalStore((state) => state.close);
-	const goBack = useModalStore((state) => state.goBack);
 
 	const isOpen = stack.length > 0;
 	const currentModal = stack[stack.length - 1];
@@ -121,61 +116,10 @@ export function ModalMounter() {
 								</button>
 							</div>
 
-							{/* Header - rendered from config */}
-							{config && (
-								<div className="flex justify-between">
-									<div className="flex flex-col gap-4 pb-4 shrink-0">
-										<DialogTitle className="text-4xl font-bold">
-											{config.title}
-										</DialogTitle>
-										<div className="text-lg">{config.description}</div>
-									</div>
-
-									{config.onDelete && ( // if they provide a delete function, render the button
-										<Button
-											className="p-4 h-min w-min aspect-square bg-red-500 text-white rounded-xl"
-											onClick={() => {
-												config.onDelete!();
-												goBack();
-											}}
-										>
-											<Trash className="w-4 h-4" />
-										</Button>
-									)}
-								</div>
+							{Component && currentModal && (
+								<Component {...currentModal.props} />
 							)}
-
-							{/* Body - rendered by modal component */}
-							<div className="flex-1 min-h-0 flex flex-col">
-								{Component && currentModal && (
-									<Component {...currentModal.props} />
-								)}
-							</div>
-
-							{/* Footer - rendered from config */}
-							{config && (
-								<div className="flex gap-4 w-full py-4 shrink-0 bg-white">
-									{stack.length > 1 && (
-										<Button
-											onClick={goBack}
-											className="flex gap-2 justify-center items-center w-1/3 max-w-32 p-4 text-gray-700 text-center rounded-xl bg-gray-200 hover:bg-gray-300 transition-colors"
-										>
-											Return
-											<CornerDownLeft className="w-5 h-5" />
-										</Button>
-									)}
-									<Button
-										className={twMerge(
-											"p-6 text-white text-center rounded-xl flex-1 transition-colors bg-zirple-300",
-											config.action.disabled && "opacity-50 cursor-not-allowed"
-										)}
-										onClick={config.action.onClick}
-										disabled={config.action.disabled}
-									>
-										{config.action.label}
-									</Button>
-								</div>
-							)}
+							
 						</DialogPanel>
 					</TransitionChild>
 				</div>
