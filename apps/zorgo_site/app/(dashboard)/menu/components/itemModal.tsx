@@ -235,7 +235,7 @@ export function ItemModal({ itemId, categoryId }: ItemModalProps) {
 							</p>
 						)}
 
-						{numVariants > 1 && (
+						{numVariants && numVariants > 1 && (
 							<div className="grid gap-4">
 								{workingItem.variants.map((variant) => (
 									<Button
@@ -334,6 +334,7 @@ function createDefaultItem(categoryId?: number): MenuItem {
 		category_id: categoryId || 0,
 		variants: [
 			{
+				item_id: 0,
 				name: "Standard",
 				price: 0,
 				components: [],

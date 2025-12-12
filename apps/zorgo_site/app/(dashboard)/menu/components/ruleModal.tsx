@@ -48,21 +48,19 @@ export function RuleModal({
 		}
 	}, []);
 
-	// Guard while initializing
-	if (!workingRule) return null;
-
-	// Derived values
+	// Derived values - must be before the guard to maintain hook order
 	const isModified = useMemo(() => {
+		if (!workingRule) return false;
 		if (isNew) return true;
 		return JSON.stringify(workingRule) !== JSON.stringify(originalRule);
 	}, [workingRule, originalRule, isNew]);
 
-	// Handlers
+	// Handlers - using workingRule! since these are only called after guard
 	const handleSave = () => {
 		if (isNew) {
-			MenuManagementStore.getState().createRule(workingRule);
+			MenuManagementStore.getState().createRule(workingRule!);
 		} else {
-			MenuManagementStore.getState().updateRule(workingRule);
+			MenuManagementStore.getState().updateRule(workingRule!);
 		}
 		clearParentChanges();
 		goBack();
@@ -78,13 +76,13 @@ export function RuleModal({
 
 	const handleDeleteOption = (index: number, type: "item" | "component") => {
 		if (type === "item") {
-			const newItems = [...(workingRule.items || [])];
+			const newItems = [...(workingRule!.items || [])];
 			newItems.splice(index, 1);
-			setWorkingData({ ...workingRule, items: newItems });
+			setWorkingData({ ...workingRule!, items: newItems });
 		} else {
-			const newComponents = [...(workingRule.components || [])];
+			const newComponents = [...(workingRule!.components || [])];
 			newComponents.splice(index, 1);
-			setWorkingData({ ...workingRule, components: newComponents });
+			setWorkingData({ ...workingRule!, components: newComponents });
 		}
 	};
 
@@ -94,30 +92,30 @@ export function RuleModal({
 	) => {
 		if (type === "item") {
 			const ruleItem = selection as RuleItem;
-			const exists = workingRule.items?.some(
+			const exists = workingRule!.items?.some(
 				(item) => item.item_id === ruleItem.item_id
 			);
 			if (exists) return;
 			setWorkingData({
-				...workingRule,
-				items: [...(workingRule.items || []), ruleItem],
+				...workingRule!,
+				items: [...(workingRule!.items || []), ruleItem],
 			});
 		} else {
 			const ruleComponent = selection as RuleComponent;
-			const exists = workingRule.components?.some(
+			const exists = workingRule!.components?.some(
 				(comp) => comp.component_id === ruleComponent.component_id
 			);
 			if (exists) return;
 			setWorkingData({
-				...workingRule,
-				components: [...(workingRule.components || []), ruleComponent],
+				...workingRule!,
+				components: [...(workingRule!.components || []), ruleComponent],
 			});
 		}
 	};
 
 	const handleUpdateItemUpcharge = (index: number, dollarValue: string) => {
 		const cents = Math.round(parseFloat(dollarValue || "0") * 100);
-		const newItems = [...(workingRule.items || [])] as RuleItem[];
+		const newItems = [...(workingRule!.items || [])] as RuleItem[];
 		const currentItem = newItems[index];
 		if (!currentItem) return;
 		newItems[index] = {
@@ -126,7 +124,7 @@ export function RuleModal({
 			quantity: currentItem.quantity,
 			upcharge_price: cents,
 		};
-		setWorkingData({ ...workingRule, items: newItems });
+		setWorkingData({ ...workingRule!, items: newItems });
 	};
 
 	const handleUpdateComponentUpcharge = (
@@ -135,7 +133,7 @@ export function RuleModal({
 	) => {
 		const cents = Math.round(parseFloat(dollarValue || "0") * 100);
 		const newComponents = [
-			...(workingRule.components || []),
+			...(workingRule!.components || []),
 		] as RuleComponent[];
 		const currentComponent = newComponents[index];
 		if (!currentComponent) return;
@@ -145,8 +143,11 @@ export function RuleModal({
 			quantity: currentComponent.quantity,
 			upcharge_price: cents,
 		};
-		setWorkingData({ ...workingRule, components: newComponents });
+		setWorkingData({ ...workingRule!, components: newComponents });
 	};
+
+	// Guard while initializing
+	if (!workingRule) return null;
 
 	return (
 		<ModalBase

@@ -3,7 +3,7 @@
 import { useMemo, useState, useEffect } from "react";
 import { Button, Input } from "@headlessui/react";
 import { PlusIcon, Trash } from "lucide-react";
-import type { Category, ItemVariant, MenuItem } from "@zorgo";
+import type { ItemVariant } from "@zorgo";
 import { MenuStore, useModalStore } from "@zorgo";
 import { RuleButton } from "@/app/(dashboard)/menu/components/RuleButton";
 import { openRuleModal } from "@/components/ModalMounter";
@@ -48,33 +48,39 @@ export function ItemVariantModal({
 		if (!workingVariant) {
 			const fresh = originalVariant ?? createDefaultVariant();
 			setWorkingData(fresh);
-			setPriceInput(originalVariant ? (originalVariant.price / 100).toFixed(2) : "");
+			setPriceInput(
+				originalVariant ? (originalVariant.price / 100).toFixed(2) : ""
+			);
 		}
 	}, []);
 
-	// Guard while initializing or if parent item not found
-	if (!workingVariant ||!item) return null;
-
-	// Derived values
+	// Derived values - must be before the guard to maintain hook order
 	const isModified = useMemo(() => {
+		if (!workingVariant) return false;
 		if (!originalVariant) return true;
 		return JSON.stringify(workingVariant) !== JSON.stringify(originalVariant);
 	}, [workingVariant, originalVariant]);
 
-	// Handlers
+	// Handlers - using workingVariant! since these are only called after guard
 	const handlePriceChange = (val: string) => {
 		setPriceInput(val);
 		const num = parseFloat(val);
 		if (!isNaN(num)) {
-			setWorkingData({ ...workingVariant, price: Math.round(num * 100) });
+			setWorkingData({ ...workingVariant!, price: Math.round(num * 100) });
 		}
 	};
 
 	const handleSave = () => {
 		if (originalVariant) {
-			MenuManagementStore.getState().updateItemVariant(workingVariant, baseItemId);
+			MenuManagementStore.getState().updateItemVariant(
+				workingVariant!,
+				baseItemId
+			);
 		} else {
-			MenuManagementStore.getState().createItemVariant(workingVariant, baseItemId);
+			MenuManagementStore.getState().createItemVariant(
+				workingVariant!,
+				baseItemId
+			);
 		}
 		clearParentChanges();
 		goBack();
@@ -82,11 +88,17 @@ export function ItemVariantModal({
 
 	const handleDelete = () => {
 		if (originalVariant) {
-			MenuManagementStore.getState().deleteItemVariant(originalVariant.item_id, baseItemId);
+			MenuManagementStore.getState().deleteItemVariant(
+				originalVariant.item_id,
+				baseItemId
+			);
 		}
 		clearParentChanges();
 		goBack();
 	};
+
+	// Guard while initializing or if parent item not found
+	if (!workingVariant || !item) return null;
 
 	return (
 		<ModalBase
@@ -169,8 +181,8 @@ export function ItemVariantModal({
 						0 && (
 						<div className="grid gap-2">
 							<p className="text-gray-600">
-								You currently don't have any modifications for this item, variant,
-								or category.
+								You currently don't have any modifications for this item,
+								variant, or category.
 							</p>
 						</div>
 					)}
