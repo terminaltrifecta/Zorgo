@@ -236,12 +236,103 @@ export interface Error {
 }
 
 export interface StarPrinterSpecs {
-	SeriesName: string;
-	dpi: number;
-	maxWidth: number;
+  SeriesName: string;
+  dpi: number;
+  maxWidth: number;
 }
 
 export interface SavedPrinterPreference {
-	printer: Printer;
-	layout: ReceiptTemplate;
+  printer: Printer;
+  layout: ReceiptTemplate;
 }
+
+export interface MetricRequest {
+  franchiseId: number;
+  metricId: number;
+  locationId?: number[]; // if no location is provided, franchise wide metric
+  startDate: string;
+  endDate: string;
+}
+
+// the types of data a single data point can hold
+export type MetricDataTypes =
+  | "number"
+  | "integer"
+  | "string"
+  | "currency"
+  | "date"
+  | "time";
+
+export interface DataPoint {
+  metricId: number; // use this to determine type of data
+  franchiseId: number;
+  locationId?: number[];
+  metricRequestIndex?: number;
+
+  properties: any[];
+}
+
+// defines the metric and the shape of datapoint it returns
+export interface Metric {
+  metricId: number; // metric id in db
+  metricName: string; // name of metric
+  metricTypeId: number;
+  primaryPropertyIndex: number; // index of the primary property in the properties array
+  propertyBeingSorted: number;
+  sortOrder: boolean;
+  properties: {
+    dataName: string;
+    dataType: MetricDataTypes;
+    sortable: boolean;
+  }[];
+}
+
+export interface MetricUIDataPoint extends DataPoint {
+  // unformatted values used for sorting / calculations
+  rawProperties?: any[];
+}
+
+export interface MetricUIData {
+  dataPoints: MetricUIDataPoint[] | null;
+  metricConfig: Metric | null;
+  stats: MetricStats[];
+}
+
+export interface MetricStats {
+  min: string | number;
+  max: string | number;
+  mean: string | number;
+  stdDev: number;
+  median: string | number;
+  sum: string | number;
+  count: number;
+}
+
+export type MetricStatsProperty = keyof MetricStats;
+
+export type CardConfig =
+  | {
+    id: number;
+    metricId: number;
+    type: "graph";
+    title: string;
+    propertyIndex: number;
+    stat: MetricStatsProperty;
+  }
+  | {
+    id: number;
+    metricId: number;
+    type: "list";
+    title: string;
+  };
+
+
+export interface RawStats {
+  min: number;
+  max: number;
+  mean: number;
+  stdDev: number;
+  median: number;
+  sum: number;
+  count: number;
+};

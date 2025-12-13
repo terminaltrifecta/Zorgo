@@ -1,0 +1,531 @@
+"use client";
+
+<<<<<<< HEAD
+import { useState, useEffect } from "react";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  Plus,
+  Search,
+  FolderTree,
+  Pencil,
+  Trash2,
+  DollarSign,
+  Loader2,
+} from "lucide-react";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
+import { Badge } from "@/components/ui/badge";
+import { MenuItem, Category, supabase, MenuStore, AuthStore } from "@zorgo";
+import {
+  useDeleteCategory,
+  useCreateCategory,
+  useUpdateCategory,
+} from "@/stores/slices/MenuManagementStore";
+import { ItemModal } from "./components/item-modal";
+import { ItemDetailModal } from "./components/item-detail-modal";
+import {
+  useGetMenu,
+  useGetCategories,
+} from "@/stores/slices/MenuManagementStore";
+import { fetchData } from "@/stores/MetricStore";
+export default function MenuPage() {
+  // get rid of all page-level checks for auth. should be higher level
+  const isAuthenticated = AuthStore((state) => state.user) !== null;
+  const authLoading = AuthStore((state) => state.loading);
+
+  const [selectedCategory, setSelectedCategory] = useState<number | "all">(
+    "all"
+  );
+  const [searchQuery, setSearchQuery] = useState("");
+  const [isLoading, setIsLoading] = useState(true);
+
+  // Modals
+  const [itemModalOpen, setItemModalOpen] = useState(false);
+  const [editingItem, setEditingItem] = useState<MenuItem | null>(null);
+  const [detailItem, setDetailItem] = useState<MenuItem | null>(null);
+  const [detailModalOpen, setDetailModalOpen] = useState(false);
+  const [categoryDialogOpen, setCategoryDialogOpen] = useState(false);
+  const [editingCategory, setEditingCategory] = useState<Category | null>(null);
+
+  const [categoryName, setCategoryName] = useState("");
+
+  const menu = useGetMenu();
+  const categories = useGetCategories();
+
+  console.log("categories: ", categories);
+
+  const franchiseId = 1;
+  const locationId = 2;
+  const metricId = 1;
+  const startDate = "2025-01-01";
+  const endDate = "2025-12-31";
+
+
+  useEffect(() => {
+    if (menu) {
+      loadData();
+    }
+  }, [isAuthenticated]);
+
+  async function loadData() {
+    setIsLoading(true);
+    await Promise.all([]);
+    setIsLoading(false);
+  }
+
+  // works
+  async function handleCreateCategory() {
+    if (!categoryName.trim()) return;
+    useCreateCategory(categoryName);
+    setCategoryDialogOpen(false);
+    setCategoryName("");
+    setEditingCategory(null);
+  }
+
+  // works
+  async function handleUpdateCategory() {
+    if (!editingCategory) return;
+    if (!categoryName.trim()) return;
+
+    // send updated category (with new name) to the store
+    useUpdateCategory({
+      ...editingCategory,
+      name: categoryName,
+    });
+
+    setCategoryDialogOpen(false);
+    setCategoryName("");
+    setEditingCategory(null);
+  }
+
+  // works for empty categories
+  // categories with children need to be tested
+  async function handleDeleteCategory(categoryId: number) {
+    if (!confirm("Delete this category?")) return;
+    useDeleteCategory(categoryId);
+    setCategoryDialogOpen(false);
+  }
+
+  function openItemDetail(item: MenuItem) {
+    setDetailItem(item);
+    setDetailModalOpen(true);
+  }
+
+  function handleAddItem() {
+    setEditingItem(null);
+    setItemModalOpen(true);
+  }
+
+  // run upon successful item save/delete/etc
+  function handleItemSuccess() {
+    if (detailModalOpen) {
+      setDetailModalOpen(false);
+    }
+  }
+
+  const filteredItems = menu.filter((item: MenuItem) => {
+    return item.name.toLowerCase().includes(searchQuery.toLowerCase());
+  });
+
+  const groupedItems = categories.map((category) => {
+    const items = filteredItems.filter((item) => {
+      const matchesCategory =
+        selectedCategory === "all" || item.category_id === category.category_id;
+      return matchesCategory && item.category_id === category.category_id;
+    });
+
+    return {
+      ...category,
+      items,
+    };
+  });
+
+  // should be higher level for all pages
+  if (authLoading || isLoading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <Loader2 className="h-8 w-8 animate-spin text-purple-600" />
+      </div>
+    );
+  }
+
+  if (!isAuthenticated) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <p className="text-muted-foreground">
+          Please log in to manage your menu.
+        </p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex flex-col min-h-screen bg-background">
+      <header className="border-b bg-card/50 backdrop-blur-sm">
+        <div className="p-6">
+          <h1 className="text-3xl font-bold text-gray-900">Menu Management</h1>
+          <p className="text-sm text-muted-foreground mt-1">
+            Manage your menu items and customization rules
+          </p>
+
+          {/* Filters & Actions */}
+          <div className="pt-4">
+            <div className="flex items-center gap-4 flex-wrap">
+              <div className="relative flex-1 min-w-[200px]">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground h-4 w-4" />
+                <Input
+                  placeholder="Search items..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="pl-10"
+                />
+              </div>
+
+              <Select
+                value={selectedCategory.toString()}
+                onValueChange={(v) =>
+                  setSelectedCategory(v === "all" ? "all" : Number(v))
+                }
+              >
+                <SelectTrigger className="w-[200px]">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All Categories</SelectItem>
+                  {categories.map((cat) => (
+                    <SelectItem
+                      key={cat.category_id}
+                      value={cat.category_id.toString()}
+                    >
+                      {cat.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+
+              <Button
+                variant="outline"
+                onClick={() => {
+                  setEditingCategory(null);
+                  setCategoryName("");
+                  setCategoryDialogOpen(true);
+                }}
+                className="gap-2"
+              >
+                <FolderTree className="h-4 w-4" />
+                Manage Categories
+              </Button>
+
+              <Button
+                onClick={handleAddItem}
+                className="gap-2 bg-purple-600 hover:bg-purple-700"
+              >
+                <Plus className="h-4 w-4" />
+                Add Item
+              </Button>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <div className="flex-1 p-6 space-y-6">
+        {/* Items Grouped by Category */}
+        {isLoading ? (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {[...Array(6)].map((_, i) => (
+              <Card key={i} className="animate-pulse">
+                <CardHeader className="h-24 bg-gray-200" />
+              </Card>
+            ))}
+          </div>
+        ) : menu.length === 0 ? (
+          <Card>
+            <CardContent className="flex flex-col items-center justify-center py-12">
+              <p className="text-muted-foreground">
+                {searchQuery
+                  ? "No items found"
+                  : "No menu items yet. Add your first item to get started!"}
+              </p>
+            </CardContent>
+          </Card>
+        ) : (
+          groupedItems.map((category, index) => (
+            <div key={index} className="space-y-4">
+              <div className="flex items-center justify-between">
+                <h2 className="text-2xl font-bold text-gray-900 flex items-center gap-2">
+                  <FolderTree className="h-6 w-6 text-purple-600" />
+                  {category?.name}
+                </h2>
+                <Badge variant="secondary">
+                  {category?.items.length} items
+                </Badge>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                {category?.items.map((item) => (
+                  <Card
+                    key={item.base_item_id}
+                    className="hover:shadow-lg transition-shadow cursor-pointer"
+                    onClick={() => openItemDetail(item)}
+                  >
+                    <CardHeader className="pb-3 flex flex-row justify-between">
+                      <CardTitle className="text-lg">{item.name}</CardTitle>
+                      {item.variants.length === 1 && (
+                        <div>
+                          ${(item.variants[0]!.price! / 100).toFixed(2)}
+                        </div>
+                      )}
+                    </CardHeader>
+                    <CardContent>
+                      <div className="space-y-2">
+                        {item.variants.length > 1 && (
+                          <div className="text-md">
+                            {item.variants.length} variants
+                          </div>
+                        )}
+                      </div>
+                    </CardContent>
+                  </Card>
+                ))}
+              </div>
+            </div>
+          ))
+        )}
+      </div>
+
+      {/* Category Management Dialog */}
+      <Dialog open={categoryDialogOpen} onOpenChange={setCategoryDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Manage Categories</DialogTitle>
+            <DialogDescription>
+              Add, edit, or delete menu categories
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-4 py-4">
+            <div className="space-y-2">
+              <Label htmlFor="category-name">
+                {editingCategory ? "Edit Category" : "Add New Category"}
+              </Label>
+              <Input
+                id="category-name"
+                placeholder="e.g., Appetizers, Main Course"
+                value={categoryName}
+                onChange={(e) => setCategoryName(e.target.value)}
+                onKeyDown={(e) =>
+                  e.key === "Enter" &&
+                  (editingCategory
+                    ? handleUpdateCategory()
+                    : handleCreateCategory())
+                }
+              />
+              <Button
+                onClick={
+                  editingCategory ? handleUpdateCategory : handleCreateCategory
+                }
+                disabled={!categoryName.trim()}
+                className="w-full"
+              >
+                {editingCategory ? "Save Changes" : "Add Category"}
+              </Button>
+            </div>
+
+            <div className="space-y-2">
+              <Label>Existing Categories</Label>
+              <div className="space-y-2 max-h-[300px] overflow-y-auto">
+                {categories.map((cat) => (
+                  <div
+                    key={cat.category_id}
+                    className="flex items-center justify-between p-2 bg-gray-50 rounded"
+                  >
+                    <span>{cat.name}</span>
+                    <div className="flex gap-1">
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => {
+                          setEditingCategory(cat);
+                          setCategoryName(cat.name);
+                        }}
+                      >
+                        <Pencil className="h-4 w-4" />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => handleDeleteCategory(cat.category_id)}
+                      >
+                        <Trash2 className="h-4 w-4 text-red-600" />
+                      </Button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => setCategoryDialogOpen(false)}
+            >
+              Close
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <ItemModal
+        open={itemModalOpen}
+        onOpenChange={setItemModalOpen}
+        item={editingItem}
+        categories={categories}
+        franchiseId={franchiseId}
+        onSuccess={handleItemSuccess}
+      />
+
+      <ItemDetailModal
+        open={detailModalOpen}
+        onOpenChange={setDetailModalOpen}
+        item={detailItem}
+        categories={categories}
+        franchiseId={franchiseId}
+        onSuccess={handleItemSuccess}
+      />
+    </div>
+  );
+=======
+import { useState, useEffect, useMemo } from "react";
+import {
+	AuthStore,
+	Category,
+	MenuItem,
+	MenuStore,
+	useModalStore,
+} from "@zorgo";
+import { Button } from "@headlessui/react";
+import { Pencil, Plus } from "lucide-react";
+import { openCategoryModal, openItemModal } from "@/components/ModalMounter";
+
+export default function MenuPage() {
+	// ensures user is logged in
+	const user = AuthStore((state) => state.user);
+	const signInWithGoogle = AuthStore((state) => state.signInWithGoogle);
+	const franchiseId = AuthStore((state) => state.franchiseId);
+
+	// get items & categories from menu store
+	const items = MenuStore((state) => state.items);
+	const categories = MenuStore((state) => state.categories);
+
+	// filter & link items to categories
+	const [searchQuery, setSearchQuery] = useState("");
+
+	const categorizedItems = useMemo(
+		() =>
+			categories.map((c) => {
+				return {
+					category: c,
+					items: items.filter(
+						(i) =>
+							i.category_id === c.category_id &&
+							i.name.toLowerCase().includes(searchQuery.toLowerCase())
+					),
+				};
+			}),
+		[categories, items, searchQuery]
+	);
+
+	if (!user) {
+		return (
+			<div className="min-h-screen flex items-center justify-center">
+				<p className="text-muted-foreground">
+					Please log in to manage your menu.
+				</p>
+				<Button
+					onClick={() => signInWithGoogle()}
+					className="p-4 bg-zirple-200 text-white rounded-lg hover:bg-zirple-300"
+				>
+					Log in
+				</Button>
+			</div>
+		);
+	}
+
+	return (
+		<div className="w-full h-full min-h-screen p-8 flex flex-col gap-8">
+			<div className="flex justify-between">
+				<div className="text-4xl font-black">Manage Menu</div>
+				<Button
+					onClick={() => openCategoryModal()}
+					className="flex gap-2 bg-zirple-200 text-white p-3 rounded-lg shadow-md hover:bg-zirple-300 transition"
+				>
+					<Plus strokeWidth={4} />
+					<div className="">Add Category</div>
+				</Button>
+			</div>
+
+			{/* a block for each category */}
+			{categorizedItems.map((group) => (
+				<div
+					className="flex flex-col gap-4 w-full"
+					key={group.category.category_id}
+				>
+					<div className="flex justify-between">
+						<div className="text-2xl font-bold">{group.category.name}</div>
+
+						<div className="flex gap-2">
+							<Button
+								onClick={() => openItemModal(undefined, group.category)}
+								className="bg-zirple-200 text-white p-3 rounded-lg shadow-md hover:bg-zirple-300 transition"
+							>
+								<Plus strokeWidth={4} />
+							</Button>
+
+							<Button
+								onClick={() => openCategoryModal(group.category)}
+								className="bg-zirple-200 text-white p-3 rounded-lg shadow-md hover:bg-zirple-300 transition"
+							>
+								<Pencil strokeWidth={3} />
+							</Button>
+						</div>
+					</div>
+
+					{/* wrapper that contains all items in a category */}
+					<div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+						{group.items.map((item) => (
+							// the button card for each item
+							<Button
+								onClick={() => openItemModal(item, group.category)}
+								className=" bg-gray-100 transition hover:bg-gray-200 flex flex-col gap-2 p-8 rounded-lg shadow-lg"
+								key={item.base_item_id}
+							>
+								<div className="text-xl font-bold capitalize text-ellipsis line-clamp-2 lg:line-clamp-1">
+									{item.name}
+								</div>
+								<div className="">{`${item.variants.length} variants`}</div>
+							</Button>
+						))}
+					</div>
+				</div>
+			))}
+		</div>
+	);
+>>>>>>> S4-All
+}

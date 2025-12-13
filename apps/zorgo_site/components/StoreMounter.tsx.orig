@@ -1,0 +1,15 @@
+"use client";
+import { useEffect } from "react";
+<<<<<<< HEAD
+import { AuthStore, MenuStore } from "@zorgo";
+=======
+import { AuthStore, MenuStore, PromotionStore } from "@zorgo";
+>>>>>>> S4-All
+
+export function StoreMounter() {
+  useEffect(() => {
+    MenuStore.getState().start();
+    AuthStore.getState().initializeAuthListener();
+  }, []);
+  return null;
+}
