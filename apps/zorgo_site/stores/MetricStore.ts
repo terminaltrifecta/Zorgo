@@ -207,6 +207,96 @@ const PerformanceDataStore = create<PerformanceDataState>()(
           },
         ],
       },
+      {
+        metricId: 6,
+        metricTypeId: 1, // ordered list
+        metricName: "Top Customers",
+        propertyBeingSorted: 2, // times ordered
+        sortOrder: false,
+        primaryPropertyIndex: 0,
+        properties: [
+          {
+            dataName: "Name",
+            dataType: "string",
+            sortable: false,
+          },
+          {
+            dataName: "Phone Number",
+            dataType: "string",
+            sortable: false,
+          },
+          {
+            dataName: "Times Ordered",
+            dataType: "integer",
+            sortable: true,
+          },
+          {
+            dataName: "Avg Order Value",
+            dataType: "currency",
+            sortable: true,
+          },
+          {
+            dataName: "Total Order Value",
+            dataType: "currency",
+            sortable: true,
+          },
+        ],
+      },
+      {
+        metricId: 6,
+        metricTypeId: 1, // ordered list
+        metricName: "Top Customers",
+        propertyBeingSorted: 2, // times ordered
+        sortOrder: false,
+        primaryPropertyIndex: 0,
+        properties: [
+          {
+            dataName: "Name",
+            dataType: "string",
+            sortable: false,
+          },
+          {
+            dataName: "Phone Number",
+            dataType: "string",
+            sortable: false,
+          },
+          {
+            dataName: "Times Ordered",
+            dataType: "integer",
+            sortable: true,
+          },
+          {
+            dataName: "Avg Order Value",
+            dataType: "currency",
+            sortable: true,
+          },
+          {
+            dataName: "Total Order Value",
+            dataType: "currency",
+            sortable: true,
+          },
+        ],
+      },
+      {
+        metricId: 7,
+        metricTypeId: 2, // timeseries
+        metricName: "Average Order Value Over Time",
+        propertyBeingSorted: 0,
+        sortOrder: false,
+        primaryPropertyIndex: 0,
+        properties: [
+          {
+            dataName: "Avg Order Value",
+            dataType: "currency",
+            sortable: false,
+          },
+          {
+            dataName: "Time",
+            dataType: "date",
+            sortable: false,
+          },
+        ],
+      },
     ],
 
     cardConfigs: [
@@ -218,9 +308,10 @@ const PerformanceDataStore = create<PerformanceDataState>()(
         propertyIndex: 0,
         stat: "sum",
       },
+
       {
-        id: 2,
-        metricId: 1,
+        id: 9,
+        metricId: 7,
         type: "graph",
         title: "Average Order Value",
         propertyIndex: 0,
@@ -238,6 +329,8 @@ const PerformanceDataStore = create<PerformanceDataState>()(
       { id: 5, metricId: 3, type: "list", title: "Most Added Ingredients" },
       { id: 6, metricId: 4, type: "list", title: "Most Removed Ingredients" },
       { id: 7, metricId: 5, type: "list", title: "Most Sold Ingredients" },
+      { id: 8, metricId: 6, type: "list", title: "Top Customers" },
+
     ],
 
     addDataPoints: (dataPoints: DataPoint[]) => {

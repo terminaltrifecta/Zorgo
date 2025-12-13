@@ -126,10 +126,12 @@ const Chart = ({
     ? [...chartData].sort((a, b) => (Number(a.x) || 0) - (Number(b.x) || 0))
     : chartData;
 
-  // Transform the series into a cumulative (running total) line so
-  // the value never drops within the selected time period.
-  const cumulativeChartData = useMemo(() => {
+  // temporary check til we revisit this
+  const shouldCumulative = metricConfig.metricId === 1; // revenue over time only
+
+  const plottedData = useMemo(() => {
     if (!sortedChartData.length) return [];
+    if (!shouldCumulative) return sortedChartData;
 
     let runningTotal = 0;
     return sortedChartData.map((point) => {
@@ -141,20 +143,19 @@ const Chart = ({
       return {
         ...point,
         y: cumulativeY,
-        // Keep tooltip display aligned with the cumulative value
         displayY:
           yType === "currency"
             ? `$${cumulativeY.toFixed(2)}`
             : String(cumulativeY),
       };
     });
-  }, [sortedChartData, yType]);
+  }, [sortedChartData, shouldCumulative, yType]);
 
   const niceYMax = useMemo(() => {
-    if (!cumulativeChartData.length) return 100;
-    const maxValue = Math.max(...cumulativeChartData.map((d) => d.y || 0));
+    if (!plottedData.length) return 100;
+    const maxValue = Math.max(...plottedData.map((d) => d.y || 0));
     return getYMax(maxValue);
-  }, [cumulativeChartData]);
+  }, [plottedData]);
 
   if (!dataPoints || dataPoints.length === 0) {
     return (
@@ -166,7 +167,7 @@ const Chart = ({
 
   return (
     <ResponsiveContainer width="100%" height={400}>
-      <LineChart data={cumulativeChartData}>
+      <LineChart data={plottedData}>
         <CartesianGrid strokeDasharray="3 3" />
         <XAxis
           dataKey="x"

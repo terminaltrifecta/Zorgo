@@ -26,6 +26,8 @@ import {
   mostAddedIngredientsSQL,
   mostRemovedIngredientsSQL,
   mostSoldIngredientsSQL,
+  topCustomersSQL,
+  averageOrderValueOverTimeSQL,
 } from "./sql_strings";
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);
@@ -223,9 +225,9 @@ export async function processOrderToDatabase(
           order_type_id: order.type_id,
           order_method: order.method_id,
           time_placed: new Date().toISOString(),
-					time_requested: order.time_requested
-						? new Date(order.time_requested * 1000).toISOString()
-						: null,
+          time_requested: order.time_requested
+            ? new Date(order.time_requested * 1000).toISOString()
+            : null,
           order_status: 1, // preparing
         },
       ])
@@ -438,11 +440,11 @@ async function processOrderItem(
 
   const { data: orderItemComponentsData, error: orderItemComponentsError } =
     await supabase
-			.from("order_item_components")
-			.insert(components)
-			.select("order_item_id");
+      .from("order_item_components")
+      .insert(components)
+      .select("order_item_id");
 
-	if (orderItemComponentsError) throw orderItemComponentsError;
+  if (orderItemComponentsError) throw orderItemComponentsError;
 
   // insert selected components
   const selectedItems: Array<SelectedItem> = [];
@@ -455,58 +457,58 @@ async function processOrderItem(
           selectedItems.push({
             order_item_id: orderItemId,
             rule_id: rule.rule_id || 0,
-							quantity: selection.quantity,
-							upcharge: selection.upcharge,
-							item: {
-								item_id: selection.id,
-								name: selection.name,
-								price: selection.upcharge,
-							},
-						});
-					} else if (selection.type === "component") {
-						selectedComponents.push({
+            quantity: selection.quantity,
+            upcharge: selection.upcharge,
+            item: {
+              item_id: selection.id,
+              name: selection.name,
+              price: selection.upcharge,
+            },
+          });
+        } else if (selection.type === "component") {
+          selectedComponents.push({
             order_item_id: orderItemId,
             rule_id: rule.rule_id || 0,
-							quantity: selection.quantity,
-							upcharge: selection.upcharge,
-							component: {
-								//maybe get rid of entire component object here
-								component_id: selection.id,
-								name: selection.name,
-							},
-						});
-					}
-				})
+            quantity: selection.quantity,
+            upcharge: selection.upcharge,
+            component: {
+              //maybe get rid of entire component object here
+              component_id: selection.id,
+              name: selection.name,
+            },
+          });
+        }
+      })
     )
     : [];
 
   // push selected items and components to the database
-	const { error: selectedItemsError } = await supabase
-		.from("order_item_selected_items")
-		.insert(
-			selectedItems.map((item) => {
-				return {
-					order_item_id: item.order_item_id,
-					rule_id: item.rule_id,
-					item_id: item.item?.item_id,
-					quantity: item.quantity,
-					upcharge_price: item.upcharge,
-				};
-			})
-		);
-	const { error: selectedComponentsError } = await supabase
-		.from("order_item_selected_components")
-		.insert(
-			selectedComponents.map((component) => {
-				return {
-					order_item_id: component.order_item_id,
-					rule_id: component.rule_id,
-					component_id: component.component?.component_id,
-					quantity: component.quantity,
-					upcharge_price: component.upcharge,
-				};
-			})
-		);
+  const { error: selectedItemsError } = await supabase
+    .from("order_item_selected_items")
+    .insert(
+      selectedItems.map((item) => {
+        return {
+          order_item_id: item.order_item_id,
+          rule_id: item.rule_id,
+          item_id: item.item?.item_id,
+          quantity: item.quantity,
+          upcharge_price: item.upcharge,
+        };
+      })
+    );
+  const { error: selectedComponentsError } = await supabase
+    .from("order_item_selected_components")
+    .insert(
+      selectedComponents.map((component) => {
+        return {
+          order_item_id: component.order_item_id,
+          rule_id: component.rule_id,
+          component_id: component.component?.component_id,
+          quantity: component.quantity,
+          upcharge_price: component.upcharge,
+        };
+      })
+    );
 
   if (selectedItemsError) {
     console.error(
@@ -952,6 +954,59 @@ async function mapData(
       return { dataPoints, stats: [] };
     }
 
+    case 6: {
+      // top customers
+      const dataPoints: DataPoint[] = result.rows.map((row: any) => ({
+        metricId: 6,
+        franchiseId: request.franchiseId,
+        locationId: request.locationId ?? [],
+        metricRequestIndex: -1, // filled on frontend
+        // [Name, Phone Number, Times Ordered, Avg Order Value, Total Order Value]
+        properties: [
+          row.customer_name,
+          row.phone_number ? String(row.phone_number) : "",
+          Number(row.times_ordered),
+          Number(row.average_order_value),
+          Number(row.total_order_value),
+        ],
+      }));
+
+      return { dataPoints, stats: [] };
+    }
+
+    case 7: {
+      // average order value over time
+      const rows = result.rows as any[];
+
+      const dataPoints: DataPoint[] = rows.map((row) => ({
+        metricId: 7,
+        franchiseId: request.franchiseId,
+        locationId: request.locationId ?? [],
+        properties: [
+          Number(row.average_order_value), // property 0: avg order value (cents)
+          new Date(row.time_placed).getTime(), // property 1: time (ms timestamp)
+        ],
+      }));
+
+      let stats: RawStats[] = [];
+      for (const row of rows) {
+        if (!row.raw_stats) continue;
+        const arr = row.raw_stats as any[];
+        stats = arr.map((s: any) => ({
+          min: Number(s.min) ?? 0,
+          max: Number(s.max) ?? 0,
+          mean: Number(s.mean) ?? 0,
+          stdDev: Number(s.stdDev) ?? 0,
+          median: Number(s.median) ?? 0,
+          sum: s.sum === null ? 0 : Number(s.sum),
+          count: Number(s.count) ?? 0,
+        }));
+        break;
+      }
+
+      return { dataPoints, stats };
+    }
+
     default:
       return { dataPoints: [], stats: [] };
   }
@@ -1005,6 +1060,23 @@ export async function fetchMetric(
           request.franchiseId,
           request.startDate,
           request.endDate,
+        ]);
+        break;
+      case 6: // top customers
+        result = await pool.query(topCustomersSQL, [
+          request.locationId ?? null,
+          request.franchiseId,
+          request.startDate,
+          request.endDate,
+        ]);
+        break;
+      case 7: // average order value over time
+        result = await pool.query(averageOrderValueOverTimeSQL, [
+          request.locationId ?? null,
+          request.franchiseId,
+          request.startDate,
+          request.endDate,
+          windowWidth,
         ]);
         break;
       default:
