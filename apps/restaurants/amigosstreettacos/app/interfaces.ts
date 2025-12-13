@@ -46,8 +46,7 @@ export interface Selection {
 }
 
 export interface RuleSelection {
-  rule_id: number;
-  rule?: Rule;
+  rule: Rule;
   selections: Selection[];
 }
 
@@ -69,8 +68,6 @@ export interface ComponentSelection {
   price: number; // Price in cents
   upcharge_price?: number; // Additional price in cents
   group_name?: string; // The rule group this component belongs to (e.g., "Add Toppings")
-  quantity_servings?: number; // Align with kiosk defaults
-  type?: "default" | "addon"; // Track origin of the component on the item
 }
 
 export interface Rule {
@@ -94,16 +91,7 @@ export interface RuleItem {
 export interface RuleComponent {
   component_id: number;
   component_name: string;
-  name?: string;
-  quantity?: number;
   upcharge_price: number; // Price in cents
-}
-
-export interface RuleItem {
-  item_id: number;
-  name: string;
-  quantity?: number;
-  upcharge_price: number;
 }
 
 export interface Component {
@@ -112,9 +100,6 @@ export interface Component {
   price_per_serving: number; // Price in cents
   serving_weight?: number;
   component_type_id?: number;
-  servings_per_item?: number;
-  is_base?: boolean;
-  item_id?: number;
 }
 
 // Legacy modification interface for backward compatibility (will be removed)
@@ -135,7 +120,6 @@ export interface MenuItemData {
   status_id: number;
   category_id: number; // get this from corresponding base item that references the category_id FK
   rules?: Rule[]; // New: rules for this item
-  components?: Component[];
 }
 
 export interface CategoryData {
@@ -168,8 +152,6 @@ export interface CustomerData {
   phone_number: string;
 }
 
-
-
 // from transition schema
 export interface LocationData {
   location_id: number;
@@ -189,4 +171,12 @@ export interface LocationData {
   saturday_close: string | null;
   sunday_open: string | null;
   sunday_close: string | null;
+}
+
+export interface MetricRequest {
+  franchiseId: number;
+  metricId: number;
+  locationId?: number[]; // if no location is provided, franchise wide metric
+  startDate: string;
+  endDate: string;
 }
