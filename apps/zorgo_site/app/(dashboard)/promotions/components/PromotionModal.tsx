@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useEffect } from "react";
+import { useMemo, useState, useEffect, useRef } from "react";
 import {
 	Button,
 	Input,
@@ -40,13 +40,13 @@ const discountTargetOptions = [
 	{ value: "item_variant", label: "Variant" },
 ];
 
-const frequencyOptions = ["daily", "weekly", "monthly"];
+const frequencyOptions = ["daily", "weekly"];
 
 /* -------------------------------------------------------------------------- */
 /*                               Main Component                               */
 /* -------------------------------------------------------------------------- */
 
-export function PromotionModal(promotionId?: number) {
+export function PromotionModal({ promotionId }: { promotionId?: number }) {
 	const promotions = PromotionStore((state) => state.promotions);
 
 	const goBack = useModalStore((state) => state.goBack);
@@ -62,8 +62,6 @@ export function PromotionModal(promotionId?: number) {
 
 	// Lookup original from store
 	const originalPromotion = promotions.find((p) => p.id === promotionId);
-	console.log("promotion opened with id", promotionId);
-	console.log("original promotion", originalPromotion);
 
 	const [restrictDates, setRestrictDates] = useState<boolean>(false);
 
@@ -77,17 +75,21 @@ export function PromotionModal(promotionId?: number) {
 
 	// Initialize workingData once if empty
 	useEffect(() => {
-		if (!workingPromotion) {
-			const fresh = originalPromotion ?? createDefaultPromotion(franchiseId);
-			setWorkingData(fresh);
-		}
-	}, []);
+		if (workingPromotion) return;
+		const promotion = originalPromotion ?? createDefaultPromotion(franchiseId);
+		setWorkingData(promotion);
+	}, [workingPromotion, originalPromotion, franchiseId, setWorkingData]);
+
+	// Initialize restrictDates based on loaded promotion dates
+	useEffect(() => {
+		if (!workingPromotion) return;
+		setRestrictDates(
+			Boolean(workingPromotion.start_date || workingPromotion.end_date)
+		);
+	}, [workingPromotion]);
 
 	// Guard while initializing
 	if (!workingPromotion) return null;
-
-	const isValidDate = (date: unknown): date is Date =>
-		date instanceof Date && !Number.isNaN(date.getTime());
 
 	// Derived values
 	const isValid =
@@ -245,7 +247,8 @@ export function PromotionModal(promotionId?: number) {
 						</div>
 					)}
 
-					<div className="grid gap-2">
+					{/* temporarily disabled */}
+					{/* <div className="grid gap-2">
 						<div className="text-gray-600">What does this apply to?</div>
 						<Listbox
 							value={workingPromotion.discount_target_type}
@@ -283,7 +286,7 @@ export function PromotionModal(promotionId?: number) {
 								))}
 							</ListboxOptions>
 						</Listbox>
-					</div>
+					</div> */}
 
 					<div className="grid gap-2">
 						<div className="text-gray-600">Minimum Purchase Amount ($)</div>
@@ -334,8 +337,11 @@ export function PromotionModal(promotionId?: number) {
 								<Input
 									type="date"
 									value={
-										isValidDate(workingPromotion.start_date)
-											? formatDate(workingPromotion.start_date, "yyyy-MM-dd")
+										workingPromotion.start_date
+											? formatDate(
+													new Date(workingPromotion.start_date),
+													"yyyy-MM-dd"
+												)
 											: ""
 									}
 									onChange={(e) =>
@@ -349,8 +355,11 @@ export function PromotionModal(promotionId?: number) {
 								<Input
 									type="date"
 									value={
-										isValidDate(workingPromotion.end_date)
-											? formatDate(workingPromotion.end_date, "yyyy-MM-dd")
+										workingPromotion.end_date
+											? formatDate(
+													new Date(workingPromotion.end_date),
+													"yyyy-MM-dd"
+												)
 											: ""
 									}
 									onChange={(e) =>
