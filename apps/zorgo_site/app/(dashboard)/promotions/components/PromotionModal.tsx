@@ -215,38 +215,6 @@ export function PromotionModal({ promotionId }: { promotionId?: number }) {
 						</div>
 					</div>
 
-					<div className="flex gap-4">
-						<Switch
-							checked={!workingPromotion.is_automatic}
-							onChange={(checked) =>
-								setWorkingData({ ...workingPromotion, is_automatic: !checked })
-							}
-							className={twMerge(
-								"relative inline-flex h-6 w-11 items-center rounded-full transition",
-								!workingPromotion.is_automatic ? "bg-zirple-200" : "bg-gray-200"
-							)}
-						/>
-						<div className="text-gray-600">Code Required?</div>
-					</div>
-
-					{!workingPromotion.is_automatic && (
-						<div className="grid gap-2">
-							<div className="text-gray-600">Enter promo code</div>
-							<Input
-								placeholder="LUNCH15"
-								onChange={(e) =>
-									setWorkingData({
-										...workingPromotion,
-										promo_code: e.target.value,
-									})
-								}
-								value={workingPromotion.promo_code || ""}
-								type="text"
-								className="w-full rounded-lg border-2 bg-white p-4 focus:outline-zirple-300"
-							/>
-						</div>
-					)}
-
 					{/* temporarily disabled */}
 					{/* <div className="grid gap-2">
 						<div className="text-gray-600">What does this apply to?</div>
@@ -302,16 +270,54 @@ export function PromotionModal({ promotionId }: { promotionId?: number }) {
 								}
 								value={
 									workingPromotion.min_purchase_amount
-										? (workingPromotion.min_purchase_amount / 100).toFixed(2)
+										? (workingPromotion.min_purchase_amount / 100)
 										: ""
 								}
 								type="number"
-								min={0}
-								step="0.50"
 								className="w-32 rounded-lg border-2 bg-white p-4 focus:outline-zirple-300"
 							/>
 						</div>
 					</div>
+				</div>
+
+				<div className="flex flex-col gap-4">
+					<div className="font-bold text-xl">Restrictions</div>
+
+					<div className="flex gap-4">
+						<Switch
+							checked={!workingPromotion.is_automatic}
+							onChange={(checked) =>
+								setWorkingData({
+									...workingPromotion,
+									is_automatic: !checked,
+									promo_code: checked ?  workingPromotion.promo_code : undefined,
+								})
+							}
+							className={twMerge(
+								"relative inline-flex h-6 w-11 items-center rounded-full transition",
+								!workingPromotion.is_automatic ? "bg-zirple-200" : "bg-gray-200"
+							)}
+						/>
+						<div className="text-gray-600">Code Required?</div>
+					</div>
+
+					{!workingPromotion.is_automatic && (
+						<div className="grid gap-2">
+							<div className="text-gray-600">Enter promo code</div>
+							<Input
+								placeholder="LUNCH15"
+								onChange={(e) =>
+									setWorkingData({
+										...workingPromotion,
+										promo_code: e.target.value,
+									})
+								}
+								value={workingPromotion.promo_code || ""}
+								type="text"
+								className="w-full rounded-lg border-2 bg-white p-4 focus:outline-zirple-300"
+							/>
+						</div>
+					)}
 				</div>
 
 				{/* Scheduling */}

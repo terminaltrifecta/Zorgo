@@ -25,6 +25,11 @@ export default function MenuPage() {
 	// filter & link items to categories
 	const [searchQuery, setSearchQuery] = useState("");
 
+	useEffect(() => {
+		if (!franchiseId) return;
+		MenuStore.getState().start();
+	}, [franchiseId]);
+
 	const categorizedItems = useMemo(
 		() =>
 			categories.map((c) => {
@@ -58,14 +63,14 @@ export default function MenuPage() {
 
 	return (
 		<div className="w-full h-full min-h-screen p-8 flex flex-col gap-8">
-			<div className="flex justify-between">
+			<div className="flex justify-between flex-col lg:flex-row gap-4">
 				<div className="text-4xl font-black">Manage Menu</div>
 				<Button
 					onClick={() => openCategoryModal()}
-					className="flex gap-2 bg-zirple-200 text-white p-3 rounded-lg shadow-md hover:bg-zirple-300 transition"
+					className="flex gap-2 bg-zirple-200 text-white p-3 rounded-md shadow-md hover:bg-zirple-300 transition"
 				>
-					<Plus strokeWidth={4} />
-					<div className="">Add Category</div>
+					<Plus strokeWidth={3} />
+					<div className="">New Category</div>
 				</Button>
 			</div>
 
@@ -81,14 +86,14 @@ export default function MenuPage() {
 						<div className="flex gap-2">
 							<Button
 								onClick={() => openItemModal(undefined, group.category.category_id)}
-								className="bg-zirple-200 text-white p-3 rounded-lg shadow-md hover:bg-zirple-300 transition"
+								className="text-zirple-200 p-3 rounded-md hover:shadow-md hover:text-white hover:bg-zirple-300 transition"
 							>
-								<Plus strokeWidth={4} />
+								<Plus strokeWidth={3} />
 							</Button>
 
 							<Button
 								onClick={() => openCategoryModal(group.category.category_id)}
-								className="bg-zirple-200 text-white p-3 rounded-lg shadow-md hover:bg-zirple-300 transition"
+								className="text-zirple-200 p-3 rounded-md hover:shadow-md hover:text-white hover:bg-zirple-300 transition"
 							>
 								<Pencil strokeWidth={3} />
 							</Button>
@@ -96,12 +101,12 @@ export default function MenuPage() {
 					</div>
 
 					{/* wrapper that contains all items in a category */}
-					<div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+					<div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
 						{group.items.map((item) => (
 							// the button card for each item
 							<Button
 								onClick={() => openItemModal(item.base_item_id, group.category.category_id)}
-								className=" bg-gray-100 transition hover:bg-gray-200 flex flex-col gap-2 p-8 rounded-lg shadow-lg"
+								className="flex items-center align-middle bg-gray-100 transition hover:bg-gray-200 flex-col gap-2 p-8 py-4 lg:py-8 rounded-lg shadow-lg"
 								key={item.base_item_id}
 							>
 								<div className="text-xl font-bold capitalize text-ellipsis line-clamp-2 lg:line-clamp-1">

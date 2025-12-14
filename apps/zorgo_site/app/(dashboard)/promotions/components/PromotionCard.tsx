@@ -11,14 +11,14 @@ export default function PromotionCard({ promotion }: { promotion: Promotion }) {
 
 	return (
 		<Button
-			className="bg-gray-100 hover:bg-gray-200 transition p-4 grid grid-cols-1 sm:grid-cols-2 align-center justify-center h-fit gap-2"
+			className="bg-gray-100 hover:bg-gray-200 transition p-4 grid grid-cols-1 sm:grid-cols-2 align-center justify-center h-full gap-2"
 			key={promotion.id}
 			onClick={() => openPromotionModal(promotion.id)}
 		>
 			{/* left side */}
 			<div className="flex flex-col gap-2 text-left align-middle w-full">
 				<div className="flex flex-row gap-8">
-					<div className="text-2xl font-bold text-fontColor">
+					<div className="text-2xl font-bold text-black text-wrap">
 						{promotion.name}
 					</div>
 

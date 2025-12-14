@@ -41,12 +41,13 @@ const AuthStore = create<AuthState>()(
 				if (session?.user) {
 					try {
 						const { data, error } = await supabase
-							.from("locations")
+							.from("franchises")
 							.select("franchise_id")
-							.eq("user_id", session.user.id);
+							.eq("manager_id", session.user.id)
+							.single(); // update to support multiple franchises for one owner
 
-						if (!error && data && data.length > 0) {
-							set({ franchiseId: data[0].franchise_id });
+						if (!error && data) {
+							set({ franchiseId: data.franchise_id });
 						}
 					} catch (err) {
 						console.error("Error fetching franchiseId:", err);

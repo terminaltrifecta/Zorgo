@@ -69,7 +69,7 @@ export const useModalStore = create<ModalState>()(
 			};
 			set({ stack: newStack });
 		},
-	}))
+	}), { name: "ModalStore" })
 );
 
 export default useModalStore;

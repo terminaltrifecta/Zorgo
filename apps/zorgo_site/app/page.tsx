@@ -80,10 +80,10 @@ export default function Page() {
 
         <Image alt="kiosk device render" src={"/product-renders/kiosk-home.png"} width={1000} height={1000} className="md:hidden w-[400px] mx-auto my-20"/>
         
-        <div className="w-[80%] mx-auto md:w-[550px] md:mx-0">
-          <p className="text-[40px] md:text-[60px] text-[rgb(75,75,100)] font-bold md:ml-[-10px]">One Ecosystem</p>
-          <p className="text-[20px] text-[rgb(75,75,100)] md:w-[400px] mb-10">to run your entire restaurant. You make the food, we’ll worry about the <strong>tech</strong>.</p>
-          <Link className="ml-auto md:mx-0 block w-fit text-[20px] text-white font-semibold bg-[rgb(153,67,233)] transition hover:bg-[rgb(75,75,100)] p-3 px-12 rounded-[15px] shadow-xl" href={"/contact"}>Get in contact</Link>
+        <div className="px-8 justify-center flex flex-col max-w-2xl gap-4">
+          <p className="text-5xl text-fontColor font-bold">Where magic meets restaurants.</p>
+          <p className="text-lg text-fontColor">One ecosystem for your restaurant that just <strong>works</strong>.</p>
+          <Link className="w-fit text-lg text-white font-semibold bg-zirple-200 transition hover:bg-zirple-300 p-3 px-12 rounded-lg shadow-lg" href={"/contact"}>Get in contact</Link>
         </div>
 
         <Image alt="kiosk device render" src={"/product-renders/kiosk-home.png"} width={1000} height={1000} className="hidden md:block w-[500px]"/>

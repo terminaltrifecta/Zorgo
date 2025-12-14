@@ -1,22 +1,18 @@
 "use client";
 import * as React from "react";
-import Link from "next/link";
 import { useRouter, usePathname } from "next/navigation";
-import { cn } from "@/lib/utils";
 import {
 	NavigationMenu,
 	NavigationMenuItem,
-	NavigationMenuLink,
 	NavigationMenuList,
 } from "@/components/ui/navigation-menu";
-import AnimatedLink from "./animatedLink";
 import { Button } from "@/components/ui/button";
 import { Button as ButtonIcon } from "@headlessui/react";
 import { animatePageOut } from "@/utils/animation";
 import {
 	Sheet,
+	SheetClose,
 	SheetContent,
-	SheetDescription,
 	SheetHeader,
 	SheetTitle,
 	SheetTrigger,
@@ -29,17 +25,12 @@ import Image from "next/image";
 export default function Navbar() {
 	const router = useRouter();
 	const path = usePathname();
-	const [isMounted, setIsMounted] = React.useState(false);
 
 	const isInitialized = AuthStore((state) => state.isInitialized);
 	const loading = AuthStore((state) => state.loading);
 	const user = AuthStore((state) => state.user);
 	const signOut = AuthStore((state) => state.signOut);
 	const signInWithGoogle = AuthStore((state) => state.signInWithGoogle);
-
-	React.useEffect(() => {
-		setIsMounted(true);
-	}, []);
 
 	// Check if current path starts with any dashboard route
 	const isDashboardPage = menuItems.some((item) =>
@@ -73,20 +64,18 @@ export default function Navbar() {
 		}
 		if (user) {
 			return (
-				<>
+				<div className="flex gap-2">
 					{user.email && (
-						<span className="hidden md:flex items-center text-sm mr-4">
+						<span className="hidden lg:flex items-center text-sm mr-4">
 							<UserCircle className="h-5 w-5 mr-2" /> {user.email}
 						</span>
 					)}
 					<Button
 						variant="outline"
 						onClick={signOut}
-						className="flex items-center"
+						className="items-center"
 					>
-						<LogOut className="h-4 w-4 mr-2 md:mr-0" />{" "}
-						<span className="md:hidden">Logout</span>
-					</Button>
+						<LogOut className="h-4 w-4"/>					</Button>
 					<Button
 						onClick={() => handleClick("/menu")}
 						variant="outline"
@@ -94,7 +83,7 @@ export default function Navbar() {
 					>
 						Dashboard
 					</Button>
-				</>
+				</div>
 			);
 		}
 		return (
@@ -128,7 +117,7 @@ export default function Navbar() {
 						/>
 					</ButtonIcon>
 				</NavigationMenuItem>
-				<div className="hidden md:flex ml-4">
+				<div className="hidden lg:flex ml-4">
 					{pages.map((page) => {
 						return (
 							<NavigationMenuItem key={page.display}>
@@ -140,8 +129,40 @@ export default function Navbar() {
 					})}
 				</div>
 			</NavigationMenuList>
-			<NavigationMenuList className="hidden md:flex items-center">
-				<AuthButtons />
+			<NavigationMenuList className="flex items-center">
+				<div className="lg:hidden">
+					<Sheet>
+						<SheetTrigger asChild>
+							<Button variant="ghost" size="icon" aria-label="Open menu">
+								<Menu className="h-5 w-5" />
+							</Button>
+						</SheetTrigger>
+
+						<SheetContent side="right" className="w-80 sm:w-96">
+							<SheetHeader>
+								<SheetTitle>Menu</SheetTitle>
+							</SheetHeader>
+
+							<div className="mt-6 flex flex-col gap-2">
+								{pages.map((page) => (
+									<SheetClose asChild key={page.display}>
+										<Button
+											variant="ghost"
+											className="w-full justify-start"
+											onClick={() => handleClick(page.path)}
+										>
+											{page.display}
+										</Button>
+									</SheetClose>
+								))}
+							</div>
+						</SheetContent>
+					</Sheet>
+				</div>
+
+				<div className="ml-2 flex items-center">
+					<AuthButtons />
+				</div>
 			</NavigationMenuList>
 		</NavigationMenu>
 	);

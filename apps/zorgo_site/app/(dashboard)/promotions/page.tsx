@@ -25,14 +25,16 @@ import PromotionCard from "./components/PromotionCard";
 export default function MenuPage() {
 	const franchiseId = AuthStore((state) => state.franchiseId);
 
-	const [selectedStatus, setSelectedStatus] = useState<string>("Active");
-	const promotions = PromotionStore((state) => state.promotions);
+	const [selectedStatus, setSelectedStatus] = useState<string>("All");
+	const allPromotions = PromotionStore((state) => state.promotions);
+	const [promotions, setPromotions] = useState<Promotion[]>(allPromotions); // promotions filtered by status
+
 	const getPromotions = PromotionStore((state) => state.getPromotions);
 
 	useEffect(() => {
 		if (!franchiseId) return; // wait until auth has loaded franchiseId
-		getPromotions(selectedStatus);
-	}, [selectedStatus, franchiseId]);
+		getPromotions(selectedStatus).then(setPromotions);
+	}, [selectedStatus, franchiseId, allPromotions	]);
 
 	return (
 		<div className="w-full h-full min-h-screen p-8 flex flex-col gap-8">
@@ -55,7 +57,7 @@ export default function MenuPage() {
 							transition
 							className="focus:outline-none transition bg-fontColor text-white rounded-lg shadow-lg mt-2 overflow-hidden"
 						>
-							{["Active", "Inactive", "Past"].map((option) => (
+							{["All", "Active", "Inactive", "Past"].map((option) => (
 								<MenuItem key={option}>
 									<button
 										onClick={() => setSelectedStatus(option)}

@@ -6,6 +6,7 @@ import { supabase } from "../utils/supabase";
 import { AuthStore } from "./AuthStore";
 import { immer } from "zustand/middleware/immer";
 import { devtools } from "zustand/middleware";
+import { isAfter, isBefore } from "date-fns";
 
 export interface PromotionState {
 	// keep in mind all of the "add" functions are only adding to the local state
@@ -22,19 +23,35 @@ const PromotionStore = create<PromotionState>()(
 	devtools(
 		immer((set, get) => ({
 			promotions: [],
+
+			// returns the promotions filtered by status. does not fetch or update the store promotions
 			getPromotions: async (status: string): Promise<Promotion[]> => {
+				console.log("getPromotions called with status:", status);
 				const normalizedStatus = status.toLowerCase();
 
 				function filterByStatus(promos: Promotion[]) {
-					if (normalizedStatus === "active") {
-						return promos.filter((p) => p.is_active);
+					if (normalizedStatus === "all") {
+						return promos;
+					} else if (normalizedStatus === "past") {
+						return promos.filter((p) =>
+							isBefore(new Date(p.end_date!), new Date())
+						);
+					} else if (normalizedStatus === "active") {
+						return promos.filter(
+							(p) =>
+								p.is_active && // not forced off
+								(!p.start_date ||
+									isBefore(new Date(p.start_date!), new Date())) && // has started
+								(!p.end_date || isAfter(new Date(p.end_date!), new Date())) // has not ended
+						);
+					} else if (normalizedStatus === "inactive") {
+						return promos.filter(
+							(p) =>
+								!p.is_active || // forced off
+								isAfter(new Date(p.start_date!), new Date()) // hasn't started yet
+						);
 					}
-					if (normalizedStatus === "inactive") {
-						return promos.filter((p) => !p.is_active);
-					}
-					if (normalizedStatus === "past") {
-						return promos.filter((p) => p.end_date && p.end_date < new Date());
-					}
+
 					return promos;
 				}
 
