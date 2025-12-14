@@ -46,12 +46,9 @@ const frequencyOptions = ["daily", "weekly", "monthly"];
 /*                               Main Component                               */
 /* -------------------------------------------------------------------------- */
 
-interface PromotionModalProps {
-	promotionId?: number;
-}
-
-export function PromotionModal({ promotionId }: PromotionModalProps) {
+export function PromotionModal(promotionId?: number) {
 	const promotions = PromotionStore((state) => state.promotions);
+
 	const goBack = useModalStore((state) => state.goBack);
 	const setWorkingData = useModalStore((state) => state.setWorkingData);
 
@@ -65,6 +62,8 @@ export function PromotionModal({ promotionId }: PromotionModalProps) {
 
 	// Lookup original from store
 	const originalPromotion = promotions.find((p) => p.id === promotionId);
+	console.log("promotion opened with id", promotionId);
+	console.log("original promotion", originalPromotion);
 
 	const [restrictDates, setRestrictDates] = useState<boolean>(false);
 
@@ -86,6 +85,9 @@ export function PromotionModal({ promotionId }: PromotionModalProps) {
 
 	// Guard while initializing
 	if (!workingPromotion) return null;
+
+	const isValidDate = (date: unknown): date is Date =>
+		date instanceof Date && !Number.isNaN(date.getTime());
 
 	// Derived values
 	const isValid =
@@ -332,14 +334,14 @@ export function PromotionModal({ promotionId }: PromotionModalProps) {
 								<Input
 									type="date"
 									value={
-										workingPromotion.start_date
+										isValidDate(workingPromotion.start_date)
 											? formatDate(workingPromotion.start_date, "yyyy-MM-dd")
 											: ""
 									}
 									onChange={(e) =>
 										setWorkingData({
 											...workingPromotion,
-											start_date: new Date(e.target.value),
+											start_date: e.target.valueAsDate ?? undefined,
 										})
 									}
 									className="rounded-lg border-2 bg-white p-4 focus:outline-zirple-300"
@@ -347,14 +349,14 @@ export function PromotionModal({ promotionId }: PromotionModalProps) {
 								<Input
 									type="date"
 									value={
-										workingPromotion.end_date
+										isValidDate(workingPromotion.end_date)
 											? formatDate(workingPromotion.end_date, "yyyy-MM-dd")
 											: ""
 									}
 									onChange={(e) =>
 										setWorkingData({
 											...workingPromotion,
-											end_date: new Date(e.target.value),
+											end_date: e.target.valueAsDate ?? undefined,
 										})
 									}
 									className="rounded-lg border-2 bg-white p-4 focus:outline-zirple-300"

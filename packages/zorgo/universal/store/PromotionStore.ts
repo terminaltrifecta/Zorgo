@@ -5,6 +5,7 @@ import { supabase } from "../utils/supabase";
 // dependencies
 import { AuthStore } from "./AuthStore";
 import { immer } from "zustand/middleware/immer";
+import { devtools } from "zustand/middleware";
 
 export interface PromotionState {
 	// keep in mind all of the "add" functions are only adding to the local state
@@ -18,85 +19,102 @@ export interface PromotionState {
 }
 
 const PromotionStore = create<PromotionState>()(
-	immer((set, get) => ({
-		promotions: [],
-		getPromotions: async (status: string): Promise<Promotion[]> => {
-			if (get().promotions.length > 0) {
-				if (status === "active") {
-					return get().promotions.filter((p) => p.is_active);
-				} else if (status === "inactive") {
-					return get().promotions.filter((p) => !p.is_active);
-				} else if (status === "past") {
-					return get().promotions.filter(
-						(p) => p.end_date && p.end_date < new Date()
-					);
+	devtools(
+		immer((set, get) => ({
+			promotions: [],
+			getPromotions: async (status: string): Promise<Promotion[]> => {
+				const normalizedStatus = status.toLowerCase();
+
+				function filterByStatus(promos: Promotion[]) {
+					if (normalizedStatus === "active") {
+						return promos.filter((p) => p.is_active);
+					}
+					if (normalizedStatus === "inactive") {
+						return promos.filter((p) => !p.is_active);
+					}
+					if (normalizedStatus === "past") {
+						return promos.filter((p) => p.end_date && p.end_date < new Date());
+					}
+					return promos;
 				}
-			}
 
-			const franchiseId = AuthStore.getState().franchiseId;
-			if (!franchiseId) {
-				console.log("No franchise ID found");
-				return [];
-			}
+				// If we already have promotions locally, just filter and return.
+				if (get().promotions.length > 0) {
+					return filterByStatus(get().promotions);
+				}
 
-			const { data, error } = await supabase
-				.from("promotions")
-				.select("*")
-				.eq("franchise_id", franchiseId);
+				const franchiseId = AuthStore.getState().franchiseId;
+				if (!franchiseId) {
+					console.log("No franchise ID found");
+					return [];
+				}
 
-			if (error) throw error;
-			if (!data) console.log("No promotions found for franchise");
+				const { data, error } = await supabase
+					.from("promotions")
+					.select("*")
+					.eq("franchise_id", franchiseId);
 
-			set({ promotions: data as Promotion[] });
+				if (error) throw error;
+				if (!data) console.log("No promotions found for franchise");
 
-			return get().getPromotions(status);
-		},
+				set({ promotions: data as Promotion[] }, false, "getPromotions");
 
-		addPromotion: async (promotion: Promotion) => {
-			const { data, error } = await supabase
-				.from("promotions")
-				.insert(promotion)
-				.select("*")
-				.single();
+				// Avoid recursion: filter the freshly fetched data directly.
+				console.log("filtering promotions by status", data);
+				return filterByStatus(data as Promotion[]);
+			},
 
-			if (error) throw error;
-			if (!data) console.log("No promotion added");
+			addPromotion: async (promotion: Promotion) => {
+				const { data, error } = await supabase
+					.from("promotions")
+					.insert(promotion)
+					.select("*")
+					.single();
 
-			set({ promotions: [...get().promotions, data as Promotion] });
-		},
+				if (error) throw error;
+				if (!data) console.log("No promotion added");
 
-		updatePromotion: async (promotion: Promotion) => {
-			const { data, error } = await supabase
-				.from("promotions")
-				.update(promotion)
-				.eq("id", promotion.id)
-				.select("*")
-				.single();
+				set((state) => {
+					state.promotions.push(data as Promotion);
+				});
+			},
 
-			if (error) throw error;
-			if (!data) console.log("No promotion updated");
+			updatePromotion: async (promotion: Promotion) => {
+				const { data, error } = await supabase
+					.from("promotions")
+					.update(promotion)
+					.eq("id", promotion.id)
+					.select("*")
+					.single();
 
-			set({
-				promotions: get().promotions.map((p) =>
-					p.id === promotion.id ? promotion : p
-				),
-			});
-		},
+				if (error) throw error;
+				if (!data) console.log("No promotion updated");
 
-		deletePromotion: async (promotionId: number) => {
-			const { data, error } = await supabase
-				.from("promotions")
-				.delete()
-				.eq("id", promotionId)
-				.select("*")
-				.single();
+				set({
+					promotions: get().promotions.map((p) =>
+						p.id === promotion.id ? promotion : p
+					),
+				});
+			},
 
-			if (error) throw error;
-			if (!data) console.log("No promotion deleted");
+			deletePromotion: async (promotionId: number) => {
+				const { data, error } = await supabase
+					.from("promotions")
+					.delete()
+					.eq("id", promotionId)
+					.select("*")
+					.single();
 
-			set({ promotions: get().promotions.filter((p) => p.id !== promotionId) });
-		},
-	}))
+				if (error) throw error;
+				if (!data) console.log("No promotion deleted");
+
+				set({
+					promotions: get().promotions.filter((p) => p.id !== promotionId),
+				});
+			},
+		})),
+		{ name: "PromotionStore" }
+	)
 );
 
 export default PromotionStore;

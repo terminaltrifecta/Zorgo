@@ -11,6 +11,7 @@ import {
 } from "@/components/ui/navigation-menu";
 import AnimatedLink from "./animatedLink";
 import { Button } from "@/components/ui/button";
+import { Button as ButtonIcon } from "@headlessui/react";
 import { animatePageOut } from "@/utils/animation";
 import {
 	Sheet,
@@ -23,6 +24,7 @@ import {
 import { Menu, LogOut, UserCircle, LogIn } from "lucide-react";
 import { AuthStore } from "@zorgo";
 import { menuItems } from "@/components/sidebar";
+import Image from "next/image";
 
 export default function Navbar() {
 	const router = useRouter();
@@ -113,14 +115,18 @@ export default function Navbar() {
 		<NavigationMenu className="bg-white sticky top-0 justify-between w-full flex p-2 md:px-4 md:py-2 z-50">
 			<NavigationMenuList>
 				<NavigationMenuItem>
-					<Button
+					<ButtonIcon
 						onClick={() => handleClick("/")}
-						variant="ghost"
-						size="xl"
-						className="text-2xl font-bold text-purple-600"
+						className="px-2 my-2 hover:shadow-lg rounded-lg "
 					>
-						Zorgo
-					</Button>
+						<Image
+							src="/branding/zorgoLogoWhite.png"
+							alt="Zorgo"
+							width={128}
+							height={128}
+							className="w-12 h-12"
+						/>
+					</ButtonIcon>
 				</NavigationMenuItem>
 				<div className="hidden md:flex ml-4">
 					{pages.map((page) => {
