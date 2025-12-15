@@ -9,8 +9,8 @@ import {
 	ComboboxOptions,
 } from "@headlessui/react";
 import { Check, Search } from "lucide-react";
-import type { MenuItem, ItemComponent, RuleItem, RuleComponent } from "@zorgo";
-import { MenuStore } from "@zorgo";
+import type { MenuItem, Component, RuleItem, RuleComponent } from "@zorgo";
+import { MenuStore, ComponentIngredientStore } from "@zorgo";
 import { twMerge } from "tailwind-merge";
 
 interface SelectionSearchProps {
@@ -22,7 +22,7 @@ interface SelectionSearchProps {
 
 export default function SelectionSearch({ onSelect }: SelectionSearchProps) {
 	const items = MenuStore((state) => state.items);
-	const components = MenuStore((state) => state.components);
+	const components = ComponentIngredientStore((state) => state.components);
 
 	const [selectionType, setSelectionType] = useState<"item" | "component">(
 		"item"
@@ -43,17 +43,8 @@ export default function SelectionSearch({ onSelect }: SelectionSearchProps) {
 		return options;
 	}, [items]);
 
-	// Component options for the combobox
-	const componentOptions = useMemo(() => {
-		return components.map((comp: ItemComponent) => ({
-			id: comp.id,
-			name: comp.name,
-		}));
-	}, [components]);
-
 	// Current options based on selection type
-	const currentOptions =
-		selectionType === "item" ? itemOptions : componentOptions;
+	const currentOptions = selectionType === "item" ? itemOptions : components;
 
 	// Filtered options based on search query
 	const filteredOptions =

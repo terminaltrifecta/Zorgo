@@ -3,10 +3,8 @@
 import { useState, useEffect, useMemo } from "react";
 import {
 	AuthStore,
-	Category,
-	MenuItem,
+	ComponentIngredientStore,
 	MenuStore,
-	useModalStore,
 } from "@zorgo";
 import { Button } from "@headlessui/react";
 import { Pencil, Plus } from "lucide-react";
@@ -28,6 +26,7 @@ export default function MenuPage() {
 	useEffect(() => {
 		if (!franchiseId) return;
 		MenuStore.getState().start();
+		ComponentIngredientStore.getState().start();
 	}, [franchiseId]);
 
 	const categorizedItems = useMemo(
