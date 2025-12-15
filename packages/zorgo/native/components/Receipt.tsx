@@ -1,47 +1,62 @@
-import React, { useRef, useEffect, useState } from "react";
+import React, { useRef, useEffect } from "react";
 
 import * as receiptComponents from "./ReceiptComponents/registry";
 import {
-  Order,
   ReceiptComponent,
   ReceiptLayout,
   ReceiptTemplate,
-} from "../interfaces";
+  Order,
+} from "../../universal/interfaces";
 import { View, Text, InteractionManager } from "react-native";
 import usePrinterStore from "../store/PrinterStore";
 import ViewShot from "react-native-view-shot";
-import { useGetOrderInQuestion, useGetReceiptTemplates, setReceiptReady } from "../store/PrinterStore";
+import { useGetReceiptTemplates, setReceiptReady } from "../store/PrinterStore";
+
+// props for the receipt component
+interface ReceiptProps {
+  receiptTemplate: ReceiptTemplate;
+  order?: Order | null;
+}
 
 
 export default function Receipt({
   receiptTemplate,
-}: {
-  receiptTemplate: ReceiptTemplate;
-}) {
-  const order = useGetOrderInQuestion();
+  order,
+}: ReceiptProps) {
   const receiptTemplates = useGetReceiptTemplates();
   const receiptRef = useRef<ViewShot>(null!);
 
+  // keep ref in store for printer capture and clear on unmount
   useEffect(() => {
+    // #region agent log
+    fetch('http://127.0.0.1:7242/ingest/b1e4efb9-6dfb-45b4-ba47-7002b16a06b5', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sessionId: 'debug-session', runId: 'pre-fix', hypothesisId: 'H1', location: 'Receipt.tsx:useEffect:mount', message: 'Receipt mounted; registering receiptRef to store', data: { orderId: order?.order_id ?? null, hasRefObject: true, hasRefCurrent: !!receiptRef.current }, timestamp: Date.now() }) }).catch(() => { });
+    // #endregion
     usePrinterStore.setState({ receiptRef });
+    return () => {
+      usePrinterStore.setState({ receiptRef: null });
+    };
   }, []);
 
-  // Mark ready after layout settles and for each order change
+  // reset readiness on order change
   useEffect(() => {
-    setReceiptReady(false);
-    // reassert ref into store on order changes to avoid stale/null refs between prints
+    // #region agent log
+    fetch('http://127.0.0.1:7242/ingest/b1e4efb9-6dfb-45b4-ba47-7002b16a06b5', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sessionId: 'debug-session', runId: 'pre-fix', hypothesisId: 'H2', location: 'Receipt.tsx:useEffect:orderChange', message: 'Order changed; setReceiptReady(false)', data: { orderId: order?.order_id ?? null }, timestamp: Date.now() }) }).catch(() => { });
+    // #endregion
+    // Ensure store keeps the ref for subsequent jobs (store may have been cleared elsewhere)
     usePrinterStore.setState({ receiptRef });
+    setReceiptReady(false);
   }, [order?.order_id]);
 
   const handleLayout = () => {
-    // wait a frame and interactions to ensure layout is stable
+    // #region agent log
+    fetch('http://127.0.0.1:7242/ingest/b1e4efb9-6dfb-45b4-ba47-7002b16a06b5', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sessionId: 'debug-session', runId: 'pre-fix', hypothesisId: 'H2', location: 'Receipt.tsx:handleLayout', message: 'onLayout fired; scheduling setReceiptReady(true)', data: { orderId: order?.order_id ?? null }, timestamp: Date.now() }) }).catch(() => { });
+    // #endregion
     requestAnimationFrame(() => {
       InteractionManager.runAfterInteractions(() => {
         setReceiptReady(true);
       });
     });
   };
-
 
   if (!receiptTemplate.receipt_layout) {
     console.error("Receipt template missing receipt_layout");
@@ -77,7 +92,7 @@ export default function Receipt({
         handleGLSurfaceViewOnAndroid: true,
       }}
     >
-      {order && receiptTemplates.length > 0 && (
+      {!!order && receiptTemplates.length > 0 && (
         <View collapsable={false} onLayout={handleLayout} style={{
           backgroundColor: "white",
           width: (300),

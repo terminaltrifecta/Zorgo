@@ -41,12 +41,12 @@ export function Mount() {
                 }
 
                 // Initialize after permissions are requested (whether granted or not)
-                PrinterStore.getState().initializeManager();
+                PrinterStore.getState().initializeStarManager();
                 SessionStore.getState().start();
 
                 OrderStore.getState().start();
                 MenuStore.getState().start();
-                PrinterStore.getState().initializeReceipts();
+                PrinterStore.getState().fetchReceiptComponents();
             } catch (error) {
                 console.error('Permission request error:', error);
             }
@@ -92,16 +92,15 @@ export function Mount() {
 
     return (
         <>
-            {hasReceiptTemplates && hasOrderInQuestion ? (
-                <View style={{ position: "absolute", left: -3000 }}><Receipt receiptTemplate={receiptTemplates[0]} /></View>
+            {hasReceiptTemplates ? (
+                <View style={{ position: "absolute", left: -3000 }}>
+                    <Receipt receiptTemplate={receiptTemplates[0]} order={(orderInQuestion as any) ?? null} />
+                </View>
 
             ) : (
                 <View style={{ padding: 20, position: "absolute", top: 0, left: 0, right: 0, bottom: 0, backgroundColor: "white", zIndex: -1 }}>
                     {receiptTemplates && receiptTemplates.length === 0 && (
                         <Text>No receipt templates found - check database</Text>
-                    )}
-                    {orderInQuestion && Object.keys(orderInQuestion).length === 0 && (
-                        <Text>Order is empty</Text>
                     )}
                 </View>
             )}
