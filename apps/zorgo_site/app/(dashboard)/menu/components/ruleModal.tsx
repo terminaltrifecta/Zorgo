@@ -3,11 +3,11 @@
 import { useMemo, useEffect } from "react";
 import { Button, Input } from "@headlessui/react";
 import { Trash, X } from "lucide-react";
-import type { Rule, RuleItem, RuleComponent } from "@zorgo";
+import type { Rule, RuleItem, RuleComponent, MenuItem } from "@zorgo";
 import { MenuStore, useModalStore } from "@zorgo";
 import SelectionSearch from "./selectionSearch";
 import MenuManagementStore from "@/stores/slices/MenuManagementStore";
-import ModalBase from "@/components/modalBase";
+import ModalBase from "@/components/ModalBase";
 
 /* -------------------------------------------------------------------------- */
 /*                               Main Component                               */
@@ -17,33 +17,41 @@ interface RuleModalProps {
 	modificationType?: "item" | "variant" | "category";
 	parentName?: string;
 	parentId?: number;
-	ruleId?: number;
+	rule?: Rule;
+}
+
+function getParentName(items: MenuItem[], itemId: number): string | null {
+	for (const item of items) {
+		for (const variant of item.variants) {
+			if (variant.item_id === itemId) {
+				return item.name;
+			}
+		}
+	}
+	return null;
 }
 
 export function RuleModal({
 	modificationType,
 	parentName,
 	parentId,
-	ruleId,
+	rule,
 }: RuleModalProps) {
-	const allRules = MenuStore((state) => state.rules);
 	const goBack = useModalStore((state) => state.goBack);
 	const setWorkingData = useModalStore((state) => state.setWorkingData);
-	const clearParentChanges = useModalStore((state) => state.clearParentChanges);
+	const menuItems = MenuStore((state) => state.items);
 
 	// Subscribe to workingData from store
 	const workingRule = useModalStore(
 		(state) => state.stack[state.stack.length - 1]?.workingData
 	) as Rule | undefined;
 
-	// Lookup original from store
-	const originalRule = allRules.find((r) => r.rule_id === ruleId);
-	const isNew = !originalRule;
+	const isNew = !rule;
 
 	// Initialize workingData once if empty
 	useEffect(() => {
 		if (!workingRule) {
-			const fresh = originalRule ?? createDefaultRule(parentId);
+			const fresh = rule ?? createDefaultRule(parentId, modificationType);
 			setWorkingData(fresh);
 		}
 	}, []);
@@ -52,8 +60,8 @@ export function RuleModal({
 	const isModified = useMemo(() => {
 		if (!workingRule) return false;
 		if (isNew) return true;
-		return JSON.stringify(workingRule) !== JSON.stringify(originalRule);
-	}, [workingRule, originalRule, isNew]);
+		return JSON.stringify(workingRule) !== JSON.stringify(rule);
+	}, [workingRule, rule, isNew]);
 
 	// Handlers - using workingRule! since these are only called after guard
 	const handleSave = () => {
@@ -62,15 +70,13 @@ export function RuleModal({
 		} else {
 			MenuManagementStore.getState().updateRule(workingRule!);
 		}
-		clearParentChanges();
 		goBack();
 	};
 
 	const handleDelete = () => {
-		if (originalRule) {
-			MenuManagementStore.getState().deleteRule(originalRule.rule_id);
+		if (rule && rule.rule_id) {
+			MenuManagementStore.getState().deleteRule(rule.rule_id);
 		}
-		clearParentChanges();
 		goBack();
 	};
 
@@ -197,7 +203,7 @@ export function RuleModal({
 							onChange={(e) =>
 								setWorkingData({ ...workingRule, group_name: e.target.value })
 							}
-							value={workingRule.group_name}
+							defaultValue={workingRule.group_name}
 							type="text"
 							className="w-full rounded-lg border border-gray-500 bg-white p-4 shadow-lg focus:outline-gray-700"
 						/>
@@ -227,7 +233,7 @@ export function RuleModal({
 								type="number"
 								min={1}
 								placeholder="1"
-								value={workingRule.max_selection}
+								defaultValue={workingRule.max_selection}
 								onChange={(e) =>
 									setWorkingData({
 										...workingRule,
@@ -266,7 +272,7 @@ export function RuleModal({
 									className="rounded-xl w-full bg-gray-100 p-4 flex justify-between items-center gap-4"
 								>
 									<div className="flex-1 min-w-0">
-										<h3 className="font-semibold truncate">{option.name}</h3>
+										<h3 className="font-semibold truncate">{option.name} {getParentName(menuItems, option.item_id)}</h3>
 										<span className="text-xs text-gray-500">Item</span>
 									</div>
 									<div className="flex items-center gap-2">
@@ -347,14 +353,19 @@ export function RuleModal({
 	);
 }
 
-function createDefaultRule(parentId?: number): Rule {
+function createDefaultRule(
+	parentId?: number,
+	modificationType?: "item" | "variant" | "category"
+): Rule {
 	return {
-		rule_id: Math.floor(Math.random() * 1000000),
-		item_id: parentId || 0,
+		rule_id: 0, // will be set by the database
+		base_item_id: modificationType === "item" ? parentId : undefined,
+		item_id: modificationType === "variant" ? parentId : undefined,
+		category_id: modificationType === "category" ? parentId : undefined,
 		group_name: "",
 		min_selection: 0,
-		max_selection: 1,
-		included_quantity: 0,
+		max_selection: undefined,
+		included_quantity: 3,
 		items: [],
 		components: [],
 	};

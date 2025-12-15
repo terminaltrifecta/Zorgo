@@ -15,8 +15,11 @@ import type { Category, ItemVariant, MenuItem, Rule } from "@zorgo";
 import { MenuStore, useModalStore } from "@zorgo";
 import { RuleButton } from "@/app/(dashboard)/menu/components/RuleButton";
 import MenuManagementStore from "@/stores/slices/MenuManagementStore";
-import { openItemVariantModal } from "@/components/ModalMounter";
-import ModalBase from "@/components/modalBase";
+import {
+	openItemVariantModal,
+	openRuleModal
+} from "@/components/ModalMounter";
+import ModalBase from "@/components/ModalBase";
 
 /* -------------------------------------------------------------------------- */
 /*                               Main Component                               */
@@ -87,18 +90,6 @@ export function ItemModal({ itemId, categoryId }: ItemModalProps) {
 		? () =>
 				MenuManagementStore.getState().deleteBaseItem(originalItem.base_item_id)
 		: undefined;
-
-	const openRuleModalHandler = (rule?: Rule) => {
-		useModalStore.getState().openModal({
-			type: "RULE_MODAL",
-			props: {
-				modificationType: "item",
-				parentName: workingItem!.name,
-				parentId: workingItem!.base_item_id,
-				ruleId: rule?.rule_id,
-			},
-		});
-	};
 
 	const handlePriceChange = (val: string) => {
 		if (numVariants !== 1) return;
@@ -271,8 +262,16 @@ export function ItemModal({ itemId, categoryId }: ItemModalProps) {
 					<div className="grid gap-4">
 						<div className="flex justify-between items-center">
 							<h2 className="font-bold text-xl">Modifications</h2>
+							
+							{/* new rule button */}
 							<Button
-								onClick={() => openRuleModalHandler()}
+								onClick={() =>
+									openRuleModal({
+										modificationType: "item",
+										parentName: workingItem.name,
+										parentId: workingItem.base_item_id,
+									})
+								}
 								className="flex justify-between gap-4 p-2 px-4 bg-zirple-200 hover:bg-zirple-300 transition rounded-xl"
 							>
 								<PlusIcon className="text-white" />
@@ -298,9 +297,17 @@ export function ItemModal({ itemId, categoryId }: ItemModalProps) {
 									<RuleButton
 										key={rule.rule_id}
 										rule={rule}
-										categoryName={currentCategory.name}
-										onClick={openRuleModalHandler}
-										isItemRule={true}
+										parentType="item"
+										parentName={workingItem.name}
+										parentId={workingItem.base_item_id}
+										onClick={(r) =>
+											openRuleModal({
+												modificationType: "item",
+												parentName: workingItem.name,
+												parentId: workingItem.base_item_id,
+												rule: r,
+											})
+										}
 									/>
 								))}
 							</div>
@@ -313,8 +320,17 @@ export function ItemModal({ itemId, categoryId }: ItemModalProps) {
 									<RuleButton
 										key={rule.rule_id}
 										rule={rule}
-										categoryName={currentCategory.name}
-										onClick={openRuleModalHandler}
+										parentType="category"
+										parentName={currentCategory.name}
+										parentId={currentCategory.category_id}
+										onClick={(r) =>
+											openRuleModal({
+												modificationType: "item",
+												parentName: workingItem.name,
+												parentId: workingItem.base_item_id,
+												rule: r,
+											})
+										}
 									/>
 								))}
 							</div>

@@ -20,7 +20,7 @@ import {
 import { twMerge } from "tailwind-merge";
 import { ChevronDown, Percent, Tag } from "lucide-react";
 import { formatDate } from "date-fns";
-import ModalBase from "@/components/modalBase";
+import ModalBase from "@/components/ModalBase";
 
 /* -------------------------------------------------------------------------- */
 /*                               Type Buttons                                 */
@@ -270,7 +270,7 @@ export function PromotionModal({ promotionId }: { promotionId?: number }) {
 								}
 								value={
 									workingPromotion.min_purchase_amount
-										? (workingPromotion.min_purchase_amount / 100)
+										? workingPromotion.min_purchase_amount / 100
 										: ""
 								}
 								type="number"
@@ -290,7 +290,7 @@ export function PromotionModal({ promotionId }: { promotionId?: number }) {
 								setWorkingData({
 									...workingPromotion,
 									is_automatic: !checked,
-									promo_code: checked ?  workingPromotion.promo_code : undefined,
+									promo_code: checked ? workingPromotion.promo_code : undefined,
 								})
 							}
 							className={twMerge(

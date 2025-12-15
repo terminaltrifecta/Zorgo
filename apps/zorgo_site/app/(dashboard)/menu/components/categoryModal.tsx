@@ -8,7 +8,7 @@ import { PlusIcon } from "lucide-react";
 import { RuleButton } from "./RuleButton";
 import { openItemModal, openRuleModal } from "@/components/ModalMounter";
 import MenuManagementStore from "@/stores/slices/MenuManagementStore";
-import ModalBase from "@/components/modalBase";
+import ModalBase from "@/components/ModalBase";
 
 interface CategoryModalProps {
 	categoryId?: number;
@@ -29,13 +29,13 @@ export function CategoryModal({ categoryId }: CategoryModalProps) {
 	// Lookup original from store
 	const originalCategory = categories.find((c) => c.category_id === categoryId);
 
-	// Initialize workingData once if empty
+	// Initialize/re-initialize workingData when empty/invalidated.
 	useEffect(() => {
 		if (!workingCategory) {
 			const fresh = originalCategory ?? createDefaultCategory();
 			setWorkingData(fresh);
 		}
-	}, []);
+	}, [workingCategory, originalCategory, setWorkingData]);
 
 	// Guard while initializing
 	if (!workingCategory) return null;
@@ -88,7 +88,7 @@ export function CategoryModal({ categoryId }: CategoryModalProps) {
 							onChange={(e) =>
 								setWorkingData({ ...workingCategory, name: e.target.value })
 							}
-							value={workingCategory.name}
+							defaultValue={workingCategory.name}
 							type="text"
 							className="w-full rounded-lg border-2 bg-white p-4 focus:outline-zirple-300"
 						/>
@@ -154,7 +154,13 @@ export function CategoryModal({ categoryId }: CategoryModalProps) {
 						<div className="flex justify-between items-center">
 							<h2 className="font-bold text-xl">Modifications</h2>
 							<Button
-								onClick={() => openRuleModal()}
+								onClick={() =>
+									openRuleModal({
+										modificationType: "category",
+										parentName: workingCategory.name,
+										parentId: workingCategory.category_id,
+									})
+								}
 								className="flex justify-between gap-4 p-2 px-4 bg-zirple-200 hover:bg-zirple-300 transition rounded-xl"
 							>
 								<PlusIcon className="text-white" />
@@ -177,9 +183,15 @@ export function CategoryModal({ categoryId }: CategoryModalProps) {
 									<RuleButton
 										key={rule.rule_id}
 										rule={rule}
-										categoryName={workingCategory.name}
-										onClick={(r) => openRuleModal(r?.rule_id)}
-										isItemRule={true}
+										parentType="category"
+										parentName={workingCategory.name}
+										parentId={workingCategory.category_id}
+										onClick={(r) => openRuleModal({
+											modificationType: "category",
+											parentName: workingCategory.name,
+											parentId: workingCategory.category_id,
+											rule: r,
+										})}
 									/>
 								))}
 							</div>

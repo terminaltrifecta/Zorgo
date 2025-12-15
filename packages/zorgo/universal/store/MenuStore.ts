@@ -219,16 +219,14 @@ const MenuStore = create<MenuState>()(
 			updateComponent: (component: Component) => {
 				set({
 					components: get().components.map((c) =>
-						c.component_id === component.component_id ? component : c
+						c.id === component.id ? component : c
 					),
 				});
 			},
 
 			deleteComponent: (componentId: number) => {
 				set({
-					components: get().components.filter(
-						(c) => c.component_id !== componentId
-					),
+					components: get().components.filter((c) => c.id !== componentId),
 				});
 			},
 
@@ -245,8 +243,10 @@ const MenuStore = create<MenuState>()(
 					.select("*")
 					.eq("franchise_id", AuthStore.getState().franchiseId);
 				console.log("[MENU STORE] base item data: ", baseItemData);
-				console.log("[MENU STORE] franchise_id: ", AuthStore.getState().franchiseId);
-
+				console.log(
+					"[MENU STORE] franchise_id: ",
+					AuthStore.getState().franchiseId
+				);
 
 				if (baseItemError) {
 					console.log(baseItemError, "error getting base item data");
@@ -307,39 +307,52 @@ const MenuStore = create<MenuState>()(
 					price_per_serving: component.components?.price_per_serving,
 					component_type: component.components?.component_type,
 					serving_weight: component.components?.serving_weight,
-					component_id: component.components?.id,
+					id: component.components?.id,
 					name: component.components?.name,
 					upcharge_price: component.components?.upcharge_price,
 					item_id: component.item_id,
 				})) as Component[];
 
-				// Fetch rules with components and items
-				const { data: rulesData, error: rulesError } = await supabase.from(
-					"item_rules"
-				).select(`
+				// fetch rules with components and items
+				const itemIds = menuItemData.map((i: any) => i.item_id);
+				const categoryIds = categoryData.map((c: any) => c.category_id);
+
+				const orFilter = [
+					`item_id.in.(${itemIds.length > 0 ? itemIds.join(",") : -1})`,
+					`base_item_id.in.(${baseItemIds.length > 0 ? baseItemIds.join(",") : -1})`,
+					`category_id.in.(${categoryIds.length > 0 ? categoryIds.join(",") : -1})`,
+				].join(",");
+
+				const { data: rulesData, error: rulesError } = await supabase
+					.from("item_rules")
+					.select(
+						`
                     rule_id,
                     category_id,
                     item_id,
+                    base_item_id,
                     group_name,
                     min_selection,
                     max_selection,
                     included_quantity,
                     rule_components (
-                        component_id,
-                        upcharge_price,
-                        components (
-                            name
-                        )
+                      component_id,
+                      upcharge_price,
+                      components (
+                          name
+                      )
                     ),
                     rule_items (
+                      item_id,
+                      upcharge_price,
+                      items (
                         item_id,
-                        upcharge_price,
-                        items (
-						item_id,
-						name
-                        )
+                        name
+                      )
                     )
-                `);
+                `
+					)
+					.or(orFilter);
 
 				if (rulesError) {
 					console.error("Failed to fetch rules:", rulesError);
@@ -354,6 +367,7 @@ const MenuStore = create<MenuState>()(
 						max_selection: rule.max_selection,
 						included_quantity: rule.included_quantity,
 						item_id: rule.item_id,
+						base_item_id: rule.base_item_id,
 						category_id: rule.category_id,
 						components:
 							rule.rule_components?.map((rc: any) => ({
@@ -369,6 +383,8 @@ const MenuStore = create<MenuState>()(
 							})) || [],
 					})) || [];
 
+				set({ rules: rules }, false, "setRules");
+
 				// link rules and components to menu items and flatten category_id and franchise_id
 				menuItemData = menuItemData.map((item) => ({
 					...item,
@@ -380,21 +396,31 @@ const MenuStore = create<MenuState>()(
 					franchise_id: item.base_items?.franchise_id,
 				}));
 
-				// sift the menu items into their respective base items as per the BaseItem interface
+				// sift the menu items + rules into their respective base items as per the BaseItem interface
 				const menu: MenuItem[] = baseItemData.map((baseItem: any) => ({
 					...baseItem,
 					variants: menuItemData.filter(
 						(item: any) => item.base_item_id === baseItem.base_item_id
 					),
+					rules: rules.filter(
+						(rule: Rule) => rule.base_item_id === baseItem.base_item_id
+					),
 				}));
 
-				console.log("menu: ", menu);
+				// put the rules into the respective categories
+				const categories = categoryData.map((category: any) => ({
+					...category,
+					rules: rules.filter(
+						(rule: Rule) => rule.category_id === category.category_id
+					),
+				}));
 
 				// set the menu data
 				set(
 					{
 						items: menu as MenuItem[],
-						categories: categoryData as Category[],
+						categories: categories as unknown as Category[],
+						components: components as unknown as Component[],
 					},
 					false,
 					"refreshLocalMenu"

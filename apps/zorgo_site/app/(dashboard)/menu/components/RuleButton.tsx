@@ -12,7 +12,11 @@ import { twMerge } from "tailwind-merge";
 export function ruleMessage(rule: Rule): string {
 	let message = "";
 
-	if (rule.min_selection === 0 && rule.max_selection > 0) {
+	if (
+		rule.min_selection === 0 &&
+		rule.max_selection &&
+		rule.max_selection > 0
+	) {
 		message = "Select up to " + rule.max_selection;
 	} else if (
 		rule.min_selection > 0 &&
@@ -21,11 +25,12 @@ export function ruleMessage(rule: Rule): string {
 		message = "Select " + rule.min_selection;
 	} else if (
 		rule.min_selection > 0 &&
+		rule.max_selection &&
 		rule.max_selection > rule.min_selection &&
 		rule.max_selection > 10
 	) {
 		message = "Select at least " + rule.min_selection;
-	} else if (rule.max_selection <= 10) {
+	} else if (rule.max_selection && rule.max_selection <= 10) {
 		message =
 			"Select between " +
 			rule.min_selection +
@@ -43,40 +48,39 @@ export function ruleMessage(rule: Rule): string {
 
 export interface RuleButtonProps {
 	rule: Rule;
-	categoryName?: string;
-	itemName?: string;
-	variantName?: string;
-	onClick?: (rule: Rule) => void;
-	isItemRule?: boolean;
-	isVariantRule?: boolean;
+	parentType: "item" | "variant" | "category";
+	parentName: string;
+	parentId: number;
+	onClick: (rule: Rule) => void;
 	readOnly?: boolean;
 }
 
 export function RuleButton({
 	rule,
-	categoryName,
-	itemName,
-	variantName,
+	parentType,
+	parentName,
+	parentId,
 	onClick,
-	isItemRule = false,
-	isVariantRule = false,
+	readOnly,
 }: RuleButtonProps) {
 	const message = ruleMessage(rule);
 
 	let subtext = "";
-	if (isVariantRule) {
-		subtext = `Only ${variantName || "this variant"}`;
-	} else if (isItemRule) {
-		subtext = itemName ? `Only ${itemName}` : "Applies to this item only";
-	} else if (categoryName) {
-		subtext = `Applies to all ${categoryName}`;
+	if (parentType === "variant") {
+		subtext = `Only ${parentName || "this variant"}`;
+	} else if (parentType === "item") {
+		subtext = parentName ? `Only ${parentName}` : "Applies to this item only";
+	} else if (parentType === "category") {
+		subtext = `Applies to all ${parentName}`;
 	}
 
 	return (
 		<Button
 			className={twMerge(
-				"rounded-xl w-full bg-gray-200 p-4 flex justify-between items-center",
-				(isItemRule || isVariantRule) && "border border-zirple-100"
+				"rounded-xl shadow- transition w-full bg-gray-100 hover:bg-gray-200 p-4 flex justify-between items-center",
+				// (parentType === "item" || parentType === "variant") &&
+				// 	"border border-zirple-100",
+				readOnly && "opacity-50 cursor-not-allowed"
 			)}
 			onClick={() => onClick?.(rule)}
 		>
@@ -90,4 +94,3 @@ export function RuleButton({
 		</Button>
 	);
 }
-

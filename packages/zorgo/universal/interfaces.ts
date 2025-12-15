@@ -52,24 +52,39 @@ export interface MenuItem {
 
 // Component System
 export interface Component {
-	component_id: number;
+	id: number;
 	servings_per_item: number; // How many servings this provides to the item
 	is_base: boolean; // Is this a default component?
 	price_per_serving: number;
 	component_type: number;
 	serving_weight: number;
+	component_type_id?: number;
 	name: string; // Component name for display
-	item_id: number;
+	item_id?: number;
+}
+
+export interface ComponentType {
+	id: number;
+	type_name: string;
+}
+
+export interface Ingredient {
+	ingredient_id: number;
+	name: string;
+	price: number;
 }
 
 // Rule System - The heart of customization
 export interface Rule {
-	rule_id: number;
+	rule_id?: number;
+
+	item_id?: number; // one of these three will be selected.
+	base_item_id?: number;
 	category_id?: number;
-	item_id?: number; // Rules are linked to specific items, not base_items
+
 	group_name: string; // "Choose your flavor", "Select Two Sides"
 	min_selection: number;
-	max_selection: number;
+	max_selection?: number;
 	included_quantity: number; // How many are free with base price
 	items?: RuleItem[]; // For item-based rules (sides, add-ons)
 	components?: RuleComponent[]; // For component-based rules (flavors, toppings)

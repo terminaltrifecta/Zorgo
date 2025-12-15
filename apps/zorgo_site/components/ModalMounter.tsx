@@ -1,6 +1,6 @@
 "use client";
 
-import { useModalStore } from "@zorgo";
+import { Rule, useModalStore, ComponentType } from "@zorgo";
 import {
 	Dialog,
 	DialogPanel,
@@ -14,6 +14,14 @@ import { RuleModal } from "@/app/(dashboard)/menu/components/ruleModal";
 import { X } from "lucide-react";
 import { CategoryModal } from "@/app/(dashboard)/menu/components/categoryModal";
 import { PromotionModal } from "@/app/(dashboard)/promotions/components/PromotionModal";
+import { ComponentModal } from "@/app/(dashboard)/components/components/ComponentModal";
+
+interface RuleModalProps {
+	modificationType?: "item" | "variant" | "category";
+	parentName?: string;
+	parentId?: number;
+	rule?: Rule;
+}
 
 const MODAL_COMPONENTS: Record<string, React.ComponentType<any>> = {
 	ITEM_MODAL: ItemModal,
@@ -21,6 +29,7 @@ const MODAL_COMPONENTS: Record<string, React.ComponentType<any>> = {
 	RULE_MODAL: RuleModal,
 	CATEGORY_MODAL: CategoryModal,
 	PROMOTION_MODAL: PromotionModal,
+	COMPONENT_MODAL: ComponentModal,
 };
 
 export function openItemModal(itemId?: number, categoryId?: number) {
@@ -37,10 +46,10 @@ export function openCategoryModal(categoryId?: number) {
 	});
 }
 
-export function openRuleModal(ruleId?: number) {
+export function openRuleModal(props: RuleModalProps) {
 	useModalStore.getState().openModal({
 		type: "RULE_MODAL",
-		props: { ruleId },
+		props,
 	});
 }
 
@@ -59,6 +68,13 @@ export function openPromotionModal(promotionId?: number) {
 	useModalStore.getState().openModal({
 		type: "PROMOTION_MODAL",
 		props: { promotionId },
+	});
+}
+
+export function openComponentModal(componentId?: number, componentType?: ComponentType) {
+	useModalStore.getState().openModal({
+		type: "COMPONENT_MODAL",
+		props: { componentId, componentType },
 	});
 }
 

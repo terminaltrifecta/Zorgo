@@ -20,3 +20,7 @@ export * from "./ModalStore";
 // Promotion Management
 export * from "./PromotionStore";
 export { default as PromotionStore } from "./PromotionStore";
+
+// Component Ingredient Management
+export { default as ComponentIngredientStore } from "./ComponentIngredientStore";
+export * from "./ComponentIngredientStore";

@@ -46,7 +46,7 @@ export default function SelectionSearch({ onSelect }: SelectionSearchProps) {
 	// Component options for the combobox
 	const componentOptions = useMemo(() => {
 		return components.map((comp: Component) => ({
-			id: comp.component_id,
+			id: comp.id,
 			name: comp.name,
 		}));
 	}, [components]);

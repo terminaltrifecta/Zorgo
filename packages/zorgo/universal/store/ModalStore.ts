@@ -19,57 +19,55 @@ interface ModalState {
 	// Working data (called by modal components)
 	setWorkingData: (data: any) => void;
 	getWorkingData: () => any;
-	clearParentChanges: () => void;
 }
 
 export const useModalStore = create<ModalState>()(
-	devtools((set, get) => ({
-		stack: [],
+	devtools(
+		(set, get) => ({
+			stack: [],
 
-		openModal: (modal: ModalInstance) =>
-			set({ stack: [...get().stack, modal] }),
+			openModal: (modal: ModalInstance) =>
+				set({ stack: [...get().stack, modal] }),
 
-		goBack: () => {
-			const stack = get().stack;
-			if (stack.length > 1) {
-				set({ stack: stack.slice(0, -1) });
-			} else {
-				set({ stack: [] });
-			}
-		},
+			goBack: () => {
+				const stack = get().stack;
+				if (stack.length > 1) {
+					const newStack = stack.slice(0, -1);
+					
+					// Always invalidate the modal we're going back to so it re-initializes
+					// from the latest source of truth (DB refresh) on mount.
+					newStack[newStack.length - 1] = {
+						...newStack[newStack.length - 1],
+						workingData: null,
+					};
+					set({ stack: newStack });
+				} else {
+					set({ stack: [] });
+				}
+			},
 
-		close: () => set({ stack: [] }),
+			close: () => set({ stack: [] }),
 
-		setWorkingData: (data: any) => {
-			const stack = get().stack;
-			if (stack.length === 0) return;
+			setWorkingData: (data: any) => {
+				const stack = get().stack;
+				if (stack.length === 0) return;
 
-			const newStack = [...stack];
-			newStack[newStack.length - 1] = {
-				...newStack[newStack.length - 1],
-				workingData: data,
-			};
-			set({ stack: newStack });
-		},
+				const newStack = [...stack];
+				newStack[newStack.length - 1] = {
+					...newStack[newStack.length - 1],
+					workingData: data,
+				};
+				set({ stack: newStack });
+			},
 
-		getWorkingData: () => {
-			const stack = get().stack;
-			if (stack.length === 0) return undefined;
-			return stack[stack.length - 1].workingData;
-		},
-
-		clearParentChanges: () => {
-			const stack = get().stack;
-			if (stack.length < 2) return;
-
-			const newStack = [...stack];
-			newStack[newStack.length - 2] = {
-				...newStack[newStack.length - 2],
-				workingData: undefined,
-			};
-			set({ stack: newStack });
-		},
-	}), { name: "ModalStore" })
+			getWorkingData: () => {
+				const stack = get().stack;
+				if (stack.length === 0) return undefined;
+				return stack[stack.length - 1].workingData;
+			},
+		}),
+		{ name: "ModalStore" }
+	)
 );
 
 export default useModalStore;

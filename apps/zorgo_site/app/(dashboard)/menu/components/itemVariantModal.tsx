@@ -8,7 +8,7 @@ import { MenuStore, useModalStore } from "@zorgo";
 import { RuleButton } from "@/app/(dashboard)/menu/components/RuleButton";
 import { openRuleModal } from "@/components/ModalMounter";
 import MenuManagementStore from "@/stores/slices/MenuManagementStore";
-import ModalBase from "@/components/modalBase";
+import ModalBase from "@/components/ModalBase";
 
 /* -------------------------------------------------------------------------- */
 /*                               Main Component                               */
@@ -29,8 +29,6 @@ export function ItemVariantModal({
 	const categories = MenuStore((state) => state.categories);
 	const goBack = useModalStore((state) => state.goBack);
 	const setWorkingData = useModalStore((state) => state.setWorkingData);
-	const clearParentChanges = useModalStore((state) => state.clearParentChanges);
-
 	// Subscribe to workingData from store
 	const workingVariant = useModalStore(
 		(state) => state.stack[state.stack.length - 1]?.workingData
@@ -82,7 +80,6 @@ export function ItemVariantModal({
 				baseItemId
 			);
 		}
-		clearParentChanges();
 		goBack();
 	};
 
@@ -93,7 +90,6 @@ export function ItemVariantModal({
 				baseItemId
 			);
 		}
-		clearParentChanges();
 		goBack();
 	};
 
@@ -166,7 +162,13 @@ export function ItemVariantModal({
 					<div className="flex justify-between items-center">
 						<h2 className="font-bold text-xl">Modification Groups</h2>
 						<Button
-							onClick={() => openRuleModal()}
+							onClick={() =>
+								openRuleModal({
+									modificationType: "variant",
+									parentName: `${workingVariant.name} ${item.name}`,
+									parentId: workingVariant.item_id,
+								})
+							}
 							className="flex justify-between gap-2 p-2 px-4 bg-zirple-300 rounded-xl hover:bg-zirple-400 transition-colors"
 						>
 							<div className="text-white font-semibold">Add Modification</div>
@@ -193,9 +195,17 @@ export function ItemVariantModal({
 							<RuleButton
 								key={rule.rule_id}
 								rule={rule}
-								variantName={workingVariant.name}
-								isVariantRule={true}
-								onClick={(r) => openRuleModal(r?.rule_id)}
+								parentType="variant"
+								parentName={workingVariant.name}
+								parentId={workingVariant.item_id}
+								onClick={(r) =>
+									openRuleModal({
+										modificationType: "variant",
+										parentName: `${workingVariant.name} ${item.name}`,
+										parentId: workingVariant.item_id,
+										rule: r,
+									})
+								}
 							/>
 						))}
 
@@ -205,9 +215,17 @@ export function ItemVariantModal({
 							<RuleButton
 								key={rule.rule_id}
 								rule={rule}
-								itemName={item.name}
-								isItemRule={true}
-								readOnly={true}
+								parentType="item"
+								parentName={item.name}
+								parentId={item.base_item_id}
+								onClick={(r) =>
+									openRuleModal({
+										modificationType: "item",
+										parentName: item.name,
+										parentId: item.base_item_id,
+										rule: r,
+									})
+								}
 							/>
 						))}
 
@@ -217,8 +235,17 @@ export function ItemVariantModal({
 							<RuleButton
 								key={rule.rule_id}
 								rule={rule}
-								categoryName={category.name}
-								readOnly={true}
+								parentType="category"
+								parentName={category.name}
+								parentId={category.category_id}
+								onClick={(r) =>
+									openRuleModal({
+										modificationType: "category",
+										parentName: category.name,
+										parentId: category.category_id,
+										rule: r,
+									})
+								}
 							/>
 						))}
 				</div>
