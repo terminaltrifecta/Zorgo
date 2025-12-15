@@ -22,6 +22,10 @@ interface SessionState {
 	REDIRECT_URL: string;
 	deviceId: number;
 	franchiseId?: number;
+	authUnsubscribe?: () => void;
+	// Persisted "preferred" location id to restore after logout/login without showing a stale
+	// selectedLocation while logged out.
+	preferredLocationId: number | null;
 	// this will be set on startup of a WEBSITE (no auth)
 
 	start: () => Promise<void>;
@@ -39,6 +43,7 @@ interface SessionState {
 	setFranchiseId: (franchiseId: number) => void;
 	getUser: () => User | null;
 	setSelectedLocation: (location: Location) => void;
+	rehydrateSelectedLocation: (locations: Location[]) => void;
 
 	fetchDeviceId: () => Promise<void>;
 	getDeviceId: () => number;
@@ -60,6 +65,7 @@ export const useSessionStore = create<SessionState>()(
 			user: null,
 			deviceId: 0,
 			locations: [],
+			preferredLocationId: null,
 			selectedLocation: {
 				location_id: 0,
 				franchise_id: 0,
@@ -68,10 +74,30 @@ export const useSessionStore = create<SessionState>()(
 			timeInitialized: new Date(),
 			franchiseId: undefined,
 			forceClose: null,
+			authUnsubscribe: undefined,
 
 			// init
 			start: async () => {
+				if (get().authUnsubscribe) {
+					try {
+						get().authUnsubscribe?.();
+					} catch { }
+				}
+
 				get().authStateChangeHandler();
+
+				// eagerly hydrate current session to avoid waiting for event
+				try {
+					const { data } = await supabase.auth.getSession();
+					const sessionUser = data.session?.user ?? null;
+					set({ user: sessionUser, timeInitialized: new Date() });
+					if (sessionUser) {
+						const locations = await get().getLocations();
+						get().rehydrateSelectedLocation(locations);
+					}
+				} catch (e) {
+					console.warn("Session start failed:", (e as Error)?.message);
+				}
 			},
 
 			// requires locationId
@@ -269,11 +295,11 @@ export const useSessionStore = create<SessionState>()(
 				// Ensure any locally cached auth is wiped and app state reset
 				try {
 					await supabase.auth.signOut({ scope: "local" });
-				} catch {}
+				} catch { }
 
 				try {
 					await AsyncStorage.removeItem("session");
-				} catch {}
+				} catch { }
 
 				set({
 					user: null,
@@ -283,6 +309,8 @@ export const useSessionStore = create<SessionState>()(
 						franchise_id: 0,
 						name: "",
 					},
+					franchiseId: undefined,
+					deviceId: 0,
 					forceClose: null,
 				});
 			},
@@ -308,23 +336,22 @@ export const useSessionStore = create<SessionState>()(
 					data: { subscription },
 				} = supabase.auth.onAuthStateChange(async (event, nextSession) => {
 					switch (event) {
-						case "INITIAL_SESSION": {
-							set({ user: nextSession?.user ?? null });
-							get().getLocations();
-							break;
-						}
-						case "SIGNED_IN": {
-							set({ user: nextSession?.user ?? null });
-							get().getLocations();
-							break;
-						}
-						case "TOKEN_REFRESHED": {
-							get().getLocations();
-							break;
-						}
+						case "INITIAL_SESSION":
+						case "SIGNED_IN":
+						case "TOKEN_REFRESHED":
 						case "USER_UPDATED": {
-							set({ user: nextSession?.user ?? null });
-							get().getLocations();
+							const user = nextSession?.user ?? null;
+							set({ user, timeInitialized: new Date() });
+							// IMPORTANT: don't await Supabase queries inside onAuthStateChange callback.
+							// It can be invoked from within auth operations (e.g. setSession), and awaiting
+							// Supabase queries here can deadlock the auth lock and cause "logged in but no locations".
+							Promise.resolve().then(async () => {
+								try {
+									const locs = await get().getLocations();
+									get().rehydrateSelectedLocation(locs);
+								} catch (e) {
+								}
+							});
 							break;
 						}
 						case "SIGNED_OUT": {
@@ -338,24 +365,24 @@ export const useSessionStore = create<SessionState>()(
 						}
 					}
 				});
+
+				set({
+					authUnsubscribe: () => {
+						try {
+							subscription.unsubscribe();
+						} catch { }
+					},
+				});
 			},
 
 			// requires user
 			getLocations: async () => {
 				const userId = get().user?.id;
 				const franchiseId = get().franchiseId;
-				let result = [];
+				let result: Location[] = [];
 
-				if (franchiseId) {
-					// if on a website (no login)
-					const { data, error } = await supabase
-						.from("locations")
-						.select("*")
-						.eq("franchise_id", franchiseId);
-
-					if (error) throw error;
-					result = data;
-				} else if (userId) {
+				// Logged-in apps should ALWAYS use the userId branch; franchiseId is for website mode.
+				if (userId) {
 					// they're logged in on an app
 					const { data, error } = await supabase
 						.from("locations")
@@ -365,6 +392,15 @@ export const useSessionStore = create<SessionState>()(
 					if (error) throw error;
 					get().fetchForceClose();
 					get().fetchDeviceId();
+					result = data;
+				} else if (franchiseId) {
+					// if on a website (no login)
+					const { data, error } = await supabase
+						.from("locations")
+						.select("*")
+						.eq("franchise_id", franchiseId);
+
+					if (error) throw error;
 					result = data;
 				} else {
 					// not on an app and not logged in
@@ -380,9 +416,40 @@ export const useSessionStore = create<SessionState>()(
 
 			// setter
 			setSelectedLocation: (location: Location) => {
-				set({ selectedLocation: location });
+				set({ selectedLocation: location, preferredLocationId: location?.location_id ?? null });
 				get().setFranchiseId(location.franchise_id);
 				console.log("selectedLocation", get().selectedLocation);
+			},
+
+			rehydrateSelectedLocation: (locations: Location[]) => {
+				const persisted = get().selectedLocation;
+				const preferredId = get().preferredLocationId;
+				const preferredMatch =
+					preferredId && locations.find((l) => l.location_id === preferredId);
+				const match =
+					persisted?.location_id &&
+					locations.find((l) => l.location_id === persisted.location_id);
+				if (preferredMatch) {
+					set({
+						selectedLocation: preferredMatch,
+						franchiseId: preferredMatch.franchise_id,
+					});
+					return;
+				}
+				if (match) {
+					set({
+						selectedLocation: match,
+						franchiseId: match.franchise_id,
+					});
+					return;
+				}
+				if (locations.length > 0) {
+					const fallback = locations[0];
+					set({
+						selectedLocation: fallback,
+						franchiseId: fallback.franchise_id,
+					});
+				}
 			},
 
 			// getter
@@ -400,7 +467,10 @@ export const useSessionStore = create<SessionState>()(
 			partialize: (state) => {
 				return {
 					selectedLocation: state.selectedLocation,
+					preferredLocationId: state.preferredLocationId,
 					deviceId: state.deviceId,
+					franchiseId: state.franchiseId,
+					timeInitialized: state.timeInitialized,
 				};
 			},
 		}
