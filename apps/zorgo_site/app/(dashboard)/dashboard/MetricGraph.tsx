@@ -53,17 +53,12 @@ const Chart = ({
   yAxisLabel?: string;
 }) => {
   const { dataPoints, metricConfig } = data;
-  if (!metricConfig || !dataPoints?.length) {
-    return (
-      <div className="flex items-center justify-center h-[400px] text-muted-foreground">
-        No data
-      </div>
-    );
-  }
-
-  const propsMeta = metricConfig.properties ?? [];
+  
+  // Compute all derived values unconditionally to maintain hook order
+  const propsMeta = metricConfig?.properties ?? [];
 
   const pickYIndex = () => {
+    if (!metricConfig) return 0;
     const sortedIdx = metricConfig.propertyBeingSorted ?? 0;
     const sortedType = propsMeta[sortedIdx]?.dataType;
     if (["number", "currency"].includes(sortedType ?? "")) return sortedIdx;
@@ -95,7 +90,7 @@ const Chart = ({
   // Use MetricHooks' formatting for display, but drive the chart from raw values:
   // - X: numeric (epoch for date/time), sorted ascending so timeseries render correctly
   // - Y: numeric (raw or cents→dollars), while tooltips use formatted display values
-  const chartData = dataPoints.map((dp: any) => {
+  const chartData = (dataPoints ?? []).map((dp: any) => {
     const rawX =
       (dp as any).rawProperties?.[xIndex] ?? (dp as any).properties?.[xIndex];
     const rawY =
@@ -127,8 +122,9 @@ const Chart = ({
     : chartData;
 
   // temporary check til we revisit this
-  const shouldCumulative = metricConfig.metricId === 1; // revenue over time only
+  const shouldCumulative = metricConfig?.metricId === 1; // revenue over time only
 
+  // Hooks must be called unconditionally (before any early returns)
   const plottedData = useMemo(() => {
     if (!sortedChartData.length) return [];
     if (!shouldCumulative) return sortedChartData;
@@ -157,10 +153,11 @@ const Chart = ({
     return getYMax(maxValue);
   }, [plottedData]);
 
-  if (!dataPoints || dataPoints.length === 0) {
+  // Early returns after all hooks have been called
+  if (!metricConfig || !dataPoints?.length) {
     return (
       <div className="flex items-center justify-center h-[400px] text-muted-foreground">
-        No data available
+        No data
       </div>
     );
   }

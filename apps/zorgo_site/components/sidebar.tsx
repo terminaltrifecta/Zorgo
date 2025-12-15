@@ -68,6 +68,7 @@ export default function Sidebar({ children }: SidebarProps) {
 		if (activeItem) {
 			setSelectedTab(activeItem.route);
 		}
+		// eslint-disable-next-line react-hooks/exhaustive-deps -- setSelectedTab is stable (router.push)
 	}, [pathname]);
 
 	return (

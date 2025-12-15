@@ -51,6 +51,7 @@ export function ItemModal({ itemId, categoryId }: ItemModalProps) {
 				createDefaultItem(categoryId);
 			setWorkingData(fresh);
 		}
+		// eslint-disable-next-line react-hooks/exhaustive-deps -- Intentional one-time initialization
 	}, []);
 
 	// Derived values

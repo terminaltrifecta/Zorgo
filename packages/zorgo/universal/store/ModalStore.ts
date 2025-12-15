@@ -33,13 +33,13 @@ export const useModalStore = create<ModalState>()(
 				const stack = get().stack;
 				if (stack.length > 1) {
 					const newStack = stack.slice(0, -1);
-					
+
 					// Always invalidate the modal we're going back to so it re-initializes
 					// from the latest source of truth (DB refresh) on mount.
 					newStack[newStack.length - 1] = {
 						...newStack[newStack.length - 1],
 						workingData: null,
-					};
+					} as ModalInstance;
 					set({ stack: newStack });
 				} else {
 					set({ stack: [] });
@@ -56,14 +56,14 @@ export const useModalStore = create<ModalState>()(
 				newStack[newStack.length - 1] = {
 					...newStack[newStack.length - 1],
 					workingData: data,
-				};
+				} as ModalInstance;
 				set({ stack: newStack });
 			},
 
 			getWorkingData: () => {
 				const stack = get().stack;
 				if (stack.length === 0) return undefined;
-				return stack[stack.length - 1].workingData;
+				return stack[stack.length - 1]!.workingData;
 			},
 		}),
 		{ name: "ModalStore" }

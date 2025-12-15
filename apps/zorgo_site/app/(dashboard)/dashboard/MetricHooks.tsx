@@ -106,9 +106,7 @@ export function useGetMetricData(metricId: number): MetricUIData {
     dataPoints,
     mostRecentRequestIndex,
     selectedLocation?.location_id,
-    selectedMetricConfig?.metricId,
-    selectedMetricConfig?.propertyBeingSorted,
-    selectedMetricConfig?.sortOrder,
+    selectedMetricConfig,
     metricId,
     rawStatsByRequest,
   ]);

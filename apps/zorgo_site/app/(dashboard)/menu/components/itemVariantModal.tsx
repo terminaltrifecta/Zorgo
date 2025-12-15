@@ -50,6 +50,7 @@ export function ItemVariantModal({
 				originalVariant ? (originalVariant.price / 100).toFixed(2) : ""
 			);
 		}
+		// eslint-disable-next-line react-hooks/exhaustive-deps -- Intentional one-time initialization
 	}, []);
 
 	// Derived values - must be before the guard to maintain hook order

@@ -3,7 +3,7 @@ import {
 	MenuItem,
 	ItemVariant,
 	Rule,
-	ItemComponent,
+	Component,
 	supabase,
 	AuthStore,
 	RuleComponent,
@@ -61,8 +61,8 @@ interface MenuManagementState {
 	deleteRule: (ruleId: number) => Promise<void>;
 
 	// components
-	createComponent: (component: ItemComponent) => Promise<void>;
-	updateComponent: (component: ItemComponent) => Promise<void>;
+	createComponent: (component: Component) => Promise<void>;
+	updateComponent: (component: Component) => Promise<void>;
 	deleteComponent: (componentId: number) => Promise<void>;
 }
 
@@ -391,7 +391,7 @@ const MenuManagementStore = create<MenuManagementState>()(
 			);
 		},
 
-		createComponent: async (component: ItemComponent) => {
+		createComponent: async (component: Component) => {
 			const { data, error } = await supabase
 				.from("components")
 				.insert(component)
@@ -406,7 +406,7 @@ const MenuManagementStore = create<MenuManagementState>()(
 			);
 		},
 
-		updateComponent: async (component: ItemComponent) => {
+		updateComponent: async (component: Component) => {
 			const { data, error } = await supabase
 				.from("components")
 				.update(component)
@@ -475,9 +475,9 @@ export const useUpdateRule = (rule: Rule) =>
 export const useDeleteRule = (ruleId: number) =>
 	MenuManagementStore.getState().deleteRule(ruleId);
 
-export const useCreateComponent = (component: ItemComponent) =>
+export const useCreateComponent = (component: Component) =>
 	MenuManagementStore.getState().createComponent(component);
-export const useUpdateComponent = (component: ItemComponent) =>
+export const useUpdateComponent = (component: Component) =>
 	MenuManagementStore.getState().updateComponent(component);
 export const useDeleteComponent = (componentId: number) =>
 	MenuManagementStore.getState().deleteComponent(componentId);

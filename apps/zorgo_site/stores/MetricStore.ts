@@ -1,16 +1,5 @@
-import {
-	Category,
-	MenuItem,
-	ItemVariant,
-	Rule,
-	ItemComponent,
-	supabase,
-} from "@zorgo";
 import { create } from "zustand";
 import { immer } from "zustand/middleware/immer";
-import { PostgrestError } from "@supabase/supabase-js";
-import UniversalMenuStore from "@zorgo/universal/store/MenuStore";
-import { Location, Order } from "@zorgo";
 import {
 	MetricRequest,
 	DataPoint,
@@ -60,7 +49,7 @@ const PerformanceDataStore = create<PerformanceDataState>()(
 		dataPoints: [],
 		recentRequests: [],
 		activeRequests: [],
-		windowWidth: window.innerWidth,
+		windowWidth: typeof window !== "undefined" ? window.innerWidth : 0,
 		rawStatsByRequest: [],
 
 		setPropertyBeingSorted: (metricId, propertyBeingSorted) => {

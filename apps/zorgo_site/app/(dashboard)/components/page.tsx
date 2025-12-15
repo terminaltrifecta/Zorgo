@@ -2,16 +2,17 @@
 
 import { openComponentModal } from "@/components/ModalMounter";
 import { Button } from "@/components/ui/button";
-import { AuthStore } from "@zorgo/universal";
-import useCIStore from "@zorgo/universal/store/ComponentIngredientStore";
+import { AuthStore, ComponentIngredientStore } from "@zorgo/universal";
 import { Plus } from "lucide-react";
 import React, { useEffect } from "react";
 
-export default function page() {
+export default function Page() {
 	const franchiseId = AuthStore((state) => state.franchiseId);
-	const components = useCIStore((state) => state.components);
-	const componentTypes = useCIStore((state) => state.componentTypes);
-	const start = useCIStore((state) => state.start);
+	const components = ComponentIngredientStore((state) => state.components);
+	const componentTypes = ComponentIngredientStore(
+		(state) => state.componentTypes
+	);
+	const start = ComponentIngredientStore((state) => state.start);
 
 	useEffect(() => {
 		if (!franchiseId) return;
@@ -20,7 +21,8 @@ export default function page() {
 			console.log("components", components);
 			console.log("componentTypes", componentTypes);
 		})();
-	}, [franchiseId]);
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [franchiseId, start]);
 
 	if (!components || !componentTypes) return <div>Loading...</div>;
 

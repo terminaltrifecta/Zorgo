@@ -41,6 +41,7 @@ export function ComponentModal({ component }: ComponentModalProps) {
 			const fresh = component ?? createDefaultComponent();
 			setWorkingData(fresh);
 		}
+		// eslint-disable-next-line react-hooks/exhaustive-deps -- Intentional one-time initialization
 	}, []);
 
 	const filteredTypes = useMemo(() => {

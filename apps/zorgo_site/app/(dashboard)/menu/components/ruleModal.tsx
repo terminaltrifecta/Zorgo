@@ -54,6 +54,7 @@ export function RuleModal({
 			const fresh = rule ?? createDefaultRule(parentId, modificationType);
 			setWorkingData(fresh);
 		}
+		// eslint-disable-next-line react-hooks/exhaustive-deps -- Intentional one-time initialization
 	}, []);
 
 	// Derived values - must be before the guard to maintain hook order
@@ -272,7 +273,9 @@ export function RuleModal({
 									className="rounded-xl w-full bg-gray-100 p-4 flex justify-between items-center gap-4"
 								>
 									<div className="flex-1 min-w-0">
-										<h3 className="font-semibold truncate">{option.name} {getParentName(menuItems, option.item_id)}</h3>
+										<h3 className="font-semibold truncate">
+											{option.name} {getParentName(menuItems, option.item_id)}
+										</h3>
 										<span className="text-xs text-gray-500">Item</span>
 									</div>
 									<div className="flex items-center gap-2">

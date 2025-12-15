@@ -71,7 +71,10 @@ export function openPromotionModal(promotionId?: number) {
 	});
 }
 
-export function openComponentModal(componentId?: number, componentType?: ComponentType) {
+export function openComponentModal(
+	componentId?: number,
+	componentType?: ComponentType
+) {
 	useModalStore.getState().openModal({
 		type: "COMPONENT_MODAL",
 		props: { componentId, componentType },

@@ -34,7 +34,7 @@ export default function MenuPage() {
 	useEffect(() => {
 		if (!franchiseId) return; // wait until auth has loaded franchiseId
 		getPromotions(selectedStatus).then(setPromotions);
-	}, [selectedStatus, franchiseId, allPromotions	]);
+	}, [selectedStatus, franchiseId, allPromotions, getPromotions]);
 
 	return (
 		<div className="w-full h-full min-h-screen p-8 flex flex-col gap-8">
