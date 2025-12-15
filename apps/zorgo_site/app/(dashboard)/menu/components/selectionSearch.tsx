@@ -9,7 +9,7 @@ import {
 	ComboboxOptions,
 } from "@headlessui/react";
 import { Check, Search } from "lucide-react";
-import type { MenuItem, Component, RuleItem, RuleComponent } from "@zorgo";
+import type { MenuItem, ItemComponent, RuleItem, RuleComponent } from "@zorgo";
 import { MenuStore } from "@zorgo";
 import { twMerge } from "tailwind-merge";
 
@@ -45,7 +45,7 @@ export default function SelectionSearch({ onSelect }: SelectionSearchProps) {
 
 	// Component options for the combobox
 	const componentOptions = useMemo(() => {
-		return components.map((comp: Component) => ({
+		return components.map((comp: ItemComponent) => ({
 			id: comp.id,
 			name: comp.name,
 		}));

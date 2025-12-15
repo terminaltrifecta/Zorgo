@@ -305,11 +305,10 @@ const MenuStore = create<MenuState>()(
 					servings_per_item: component.servings_per_item,
 					is_base: component.components?.is_base,
 					price_per_serving: component.components?.price_per_serving,
-					component_type: component.components?.component_type,
 					serving_weight: component.components?.serving_weight,
+					component_type_id: component.components?.component_type_id,
 					id: component.components?.id,
 					name: component.components?.name,
-					upcharge_price: component.components?.upcharge_price,
 					item_id: component.item_id,
 				})) as Component[];
 

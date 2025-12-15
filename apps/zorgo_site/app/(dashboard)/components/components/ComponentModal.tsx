@@ -1,37 +1,37 @@
 "use client";
 
-import { useMemo, useEffect } from "react";
-import { Button, Input } from "@headlessui/react";
-import { Trash, X } from "lucide-react";
-import type {
-	Rule,
-	RuleItem,
-	RuleComponent,
-	MenuItem,
-	Component,
-	ComponentType,
-} from "@zorgo";
-import { MenuStore, useModalStore } from "@zorgo";
-import MenuManagementStore from "@/stores/slices/MenuManagementStore";
+import { useMemo, useEffect, useState } from "react";
+import {
+	Combobox,
+	ComboboxButton,
+	ComboboxInput,
+	ComboboxOption,
+	ComboboxOptions,
+	Input,
+} from "@headlessui/react";
+import { ChevronDown } from "lucide-react";
+import type { Component, ComponentType } from "@zorgo";
+import { AuthStore, ComponentIngredientStore, useModalStore } from "@zorgo";
 import ModalBase from "@/components/ModalBase";
 
-/* -------------------------------------------------------------------------- */
-/*                               Main Component                               */
-/* -------------------------------------------------------------------------- */
-
-interface RuleModalProps {
-	componentType?: ComponentType;
+interface ComponentModalProps {
 	component?: Component;
 }
 
-export function ComponentModal({ component }: RuleModalProps) {
+export function ComponentModal({ component }: ComponentModalProps) {
 	const goBack = useModalStore((state) => state.goBack);
 	const setWorkingData = useModalStore((state) => state.setWorkingData);
+	const addComponent = ComponentIngredientStore((state) => state.addComponent);
 
-	// Subscribe to workingData from store
 	const workingComponent = useModalStore(
 		(state) => state.stack[state.stack.length - 1]?.workingData
-	) as Rule | undefined;
+	) as Component | undefined;
+
+	const componentTypes = ComponentIngredientStore(
+		(state) => state.componentTypes
+	);
+
+	const [query, setQuery] = useState("");
 
 	const isNew = !component;
 
@@ -43,299 +43,100 @@ export function ComponentModal({ component }: RuleModalProps) {
 		}
 	}, []);
 
-	// Derived values - must be before the guard to maintain hook order
+	const filteredTypes = useMemo(() => {
+		if (!query) return componentTypes;
+		return componentTypes.filter((t) =>
+			t.type_name.toLowerCase().includes(query.toLowerCase())
+		);
+	}, [componentTypes, query]);
+
 	const isModified = useMemo(() => {
-		if (!workingRule) return false;
+		if (!workingComponent) return false;
 		if (isNew) return true;
-		return JSON.stringify(workingRule) !== JSON.stringify(rule);
-	}, [workingRule, rule, isNew]);
+		return JSON.stringify(workingComponent) !== JSON.stringify(component);
+	}, [workingComponent, component, isNew]);
 
-	// Handlers - using workingRule! since these are only called after guard
 	const handleSave = () => {
-		if (isNew) {
-			MenuManagementStore.getState().createRule(workingRule!);
-		} else {
-			MenuManagementStore.getState().updateRule(workingRule!);
+		if (workingComponent) {
+			addComponent(workingComponent);
 		}
 		goBack();
 	};
 
-	const handleDelete = () => {
-		if (rule && rule.rule_id) {
-			MenuManagementStore.getState().deleteRule(rule.rule_id);
-		}
-		goBack();
-	};
-
-	const handleDeleteOption = (index: number, type: "item" | "component") => {
-		if (type === "item") {
-			const newItems = [...(workingRule!.items || [])];
-			newItems.splice(index, 1);
-			setWorkingData({ ...workingRule!, items: newItems });
-		} else {
-			const newComponents = [...(workingRule!.components || [])];
-			newComponents.splice(index, 1);
-			setWorkingData({ ...workingRule!, components: newComponents });
-		}
-	};
-
-	const handleAddSelection = (
-		selection: RuleItem | RuleComponent,
-		type: "item" | "component"
-	) => {
-		if (type === "item") {
-			const ruleItem = selection as RuleItem;
-			const exists = workingRule!.items?.some(
-				(item) => item.item_id === ruleItem.item_id
-			);
-			if (exists) return;
-			setWorkingData({
-				...workingRule!,
-				items: [...(workingRule!.items || []), ruleItem],
-			});
-		} else {
-			const ruleComponent = selection as RuleComponent;
-			const exists = workingRule!.components?.some(
-				(comp) => comp.component_id === ruleComponent.component_id
-			);
-			if (exists) return;
-			setWorkingData({
-				...workingRule!,
-				components: [...(workingRule!.components || []), ruleComponent],
-			});
-		}
-	};
-
-	const handleUpdateItemUpcharge = (index: number, dollarValue: string) => {
-		const cents = Math.round(parseFloat(dollarValue || "0") * 100);
-		const newItems = [...(workingRule!.items || [])] as RuleItem[];
-		const currentItem = newItems[index];
-		if (!currentItem) return;
-		newItems[index] = {
-			item_id: currentItem.item_id,
-			name: currentItem.name,
-			quantity: currentItem.quantity,
-			upcharge_price: cents,
-		};
-		setWorkingData({ ...workingRule!, items: newItems });
-	};
-
-	const handleUpdateComponentUpcharge = (
-		index: number,
-		dollarValue: string
-	) => {
-		const cents = Math.round(parseFloat(dollarValue || "0") * 100);
-		const newComponents = [
-			...(workingRule!.components || []),
-		] as RuleComponent[];
-		const currentComponent = newComponents[index];
-		if (!currentComponent) return;
-		newComponents[index] = {
-			component_id: currentComponent.component_id,
-			name: currentComponent.name,
-			quantity: currentComponent.quantity,
-			upcharge_price: cents,
-		};
-		setWorkingData({ ...workingRule!, components: newComponents });
-	};
-
-	// Guard while initializing
-	if (!workingRule) return null;
+	if (!workingComponent) return null;
 
 	return (
 		<ModalBase
-			title="Customize Modification"
-			description="Customize the details of a modification."
+			title={isNew ? "New Component" : "Edit Component"}
+			description="Configure the component details."
 			saveLabel={isModified ? "Save and Exit" : "Exit"}
 			onSave={handleSave}
 		>
-			<div className="overflow-y-auto no-scrollbar flex flex-col gap-8 flex-1">
-				{/* Basic Info Section */}
-				<div className="grid gap-4">
-					<div className="flex justify-between items-center">
-						<div className="font-bold text-xl">Basic Info</div>
-						<Button
-							className="rounded-xl h-min bg-red-500 p-3 flex justify-between items-center text-white hover:bg-red-600 transition-colors"
-							onClick={handleDelete}
-						>
-							<Trash className="w-5 h-5" />
-						</Button>
-					</div>
-
-					{/* Row 1: Rule Type & Parent */}
-					<div className="flex gap-4">
-						<div className="grid gap-2 flex-1">
-							<div className="text-gray-600">Modification Type</div>
-							<Input
-								readOnly
-								value={modificationType || ""}
-								className="w-full rounded-lg bg-gray-200 p-4 text-gray-700 cursor-default focus:outline-none"
-							/>
-						</div>
-						<div className="grid gap-2 flex-1">
-							<div className="text-gray-600">Parent</div>
-							<Input
-								readOnly
-								value={parentName || ""}
-								className="w-full rounded-lg bg-gray-200 p-4 text-gray-700 cursor-default focus:outline-none"
-							/>
-						</div>
-					</div>
-
-					{/* Row 2: Rule Name */}
-					<div className="grid gap-2">
-						<div className="text-gray-600">Modification Name</div>
-						<Input
-							placeholder="e.g. Extra Flavor"
-							onChange={(e) =>
-								setWorkingData({ ...workingRule, group_name: e.target.value })
-							}
-							defaultValue={workingRule.group_name}
-							type="text"
-							className="w-full rounded-lg border border-gray-500 bg-white p-4 shadow-lg focus:outline-gray-700"
-						/>
-					</div>
-
-					{/* Row 3: Min & Max Selections */}
-					<div className="flex gap-4">
-						<div className="grid gap-2 flex-1">
-							<div className="text-gray-600">Minimum Selections</div>
-							<Input
-								type="number"
-								min={0}
-								placeholder="0"
-								value={workingRule.min_selection}
-								onChange={(e) =>
-									setWorkingData({
-										...workingRule,
-										min_selection: parseInt(e.target.value) || 0,
-									})
-								}
-								className="w-full rounded-lg border border-gray-500 bg-white p-4 shadow-lg focus:outline-gray-700"
-							/>
-						</div>
-						<div className="grid gap-2 flex-1">
-							<div className="text-gray-600">Maximum Selections</div>
-							<Input
-								type="number"
-								min={1}
-								placeholder="1"
-								defaultValue={workingRule.max_selection}
-								onChange={(e) =>
-									setWorkingData({
-										...workingRule,
-										max_selection: parseInt(e.target.value) || 0,
-									})
-								}
-								className="w-full rounded-lg border border-gray-500 bg-white p-4 shadow-lg focus:outline-gray-700"
-							/>
-						</div>
-					</div>
+			<div className="flex flex-col gap-6">
+				{/* Name Input */}
+				<div className="grid gap-2">
+					<label className="text-gray-600 font-medium">Name</label>
+					<Input
+						type="text"
+						placeholder="e.g. Chicken"
+						value={workingComponent.name}
+						onChange={(e) =>
+							setWorkingData({ ...workingComponent, name: e.target.value })
+						}
+						className="w-full rounded-lg border border-gray-300 bg-white p-4 focus:outline-none focus:ring-2 focus:ring-blue-500"
+					/>
 				</div>
 
-				{/* Options Section */}
-				<div className="grid gap-4">
-					<h2 className="font-bold text-xl">Options</h2>
-
-					{/* Selection Search */}
-					<SelectionSearch onSelect={handleAddSelection} />
-
-					{(!workingRule.items ||
-						!workingRule.components ||
-						(workingRule.items.length === 0 &&
-							workingRule.components.length === 0)) && (
-						<p className="text-gray-600">
-							You do not have any selections added. Search above to add items or
-							components that customers can choose from!
-						</p>
-					)}
-
-					{/* List Options (Items and Components) */}
-					{workingRule.items && workingRule.components && (
-						<div className="grid gap-2">
-							{workingRule.items.map((option, index) => (
-								<div
-									key={option.item_id || index}
-									className="rounded-xl w-full bg-gray-100 p-4 flex justify-between items-center gap-4"
-								>
-									<div className="flex-1 min-w-0">
-										<h3 className="font-semibold truncate">
-											{option.name} {getParentName(menuItems, option.item_id)}
-										</h3>
-										<span className="text-xs text-gray-500">Item</span>
-									</div>
-									<div className="flex items-center gap-2">
-										<div className="relative">
-											<span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500 text-sm">
-												$
-											</span>
-											<Input
-												type="number"
-												min={0}
-												step={0.01}
-												placeholder="0.00"
-												value={
-													option.upcharge_price > 0
-														? (option.upcharge_price / 100).toFixed(2)
-														: ""
-												}
-												onChange={(e) =>
-													handleUpdateItemUpcharge(index, e.target.value)
-												}
-												className="w-24 rounded-lg border border-gray-300 bg-white py-2 pl-7 pr-2 text-sm focus:outline-none focus:ring-2 focus:ring-zirple-300 focus:border-transparent"
-											/>
-										</div>
-										<Button
-											onClick={() => handleDeleteOption(index, "item")}
-											className="p-2 rounded-lg hover:bg-gray-200 text-gray-500 hover:text-red-500 transition-colors"
-										>
-											<X className="w-4 h-4" />
-										</Button>
-									</div>
+				{/* Component Type Combobox */}
+				<div className="grid gap-2">
+					<label className="text-gray-600 font-medium">Component Type</label>
+					<Combobox
+						as="div"
+						className="relative"
+						value={workingComponent.component_type_id}
+						onChange={(id: number | null) => {
+							if (id) {
+								setWorkingData({
+									...workingComponent,
+									component_type_id: id,
+								});
+							}
+						}}
+						onClose={() => setQuery("")}
+					>
+						<ComboboxInput
+							className="w-full rounded-lg border-2 p-4 outline-none data-[focus]:border-zirple-300"
+							aria-label="Component Type"
+							displayValue={(id: number) =>
+								componentTypes.find((t) => t.id === id)?.type_name ?? ""
+							}
+							onChange={(e) => setQuery(e.target.value)}
+							placeholder="Search component types..."
+						/>
+						<ComboboxButton className="group absolute inset-y-0 right-8">
+							<ChevronDown />
+						</ComboboxButton>
+						<ComboboxOptions
+							anchor="bottom start"
+							className="w-[var(--input-width)] border-2 border-gray-200 bg-white shadow-xl rounded-lg max-h-60 z-[9999] [--anchor-gap:8px]"
+						>
+							{filteredTypes.length === 0 && query !== "" ? (
+								<div className="relative cursor-default select-none p-4 text-gray-700">
+									Nothing found.
 								</div>
-							))}
-
-							{workingRule.components.map((option, index) => (
-								<div
-									key={option.component_id || index}
-									className="rounded-xl w-full bg-gray-100 p-4 flex justify-between items-center gap-4"
-								>
-									<div className="flex-1 min-w-0">
-										<h3 className="font-semibold truncate">{option.name}</h3>
-										<span className="text-xs text-gray-500">Component</span>
-									</div>
-									<div className="flex items-center gap-2">
-										<div className="relative">
-											<span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500 text-sm">
-												$
-											</span>
-											<Input
-												type="number"
-												min={0}
-												step={0.01}
-												placeholder="0.00"
-												value={
-													option.upcharge_price > 0
-														? (option.upcharge_price / 100).toFixed(2)
-														: ""
-												}
-												onChange={(e) =>
-													handleUpdateComponentUpcharge(index, e.target.value)
-												}
-												className="w-24 rounded-lg border border-gray-300 bg-white py-2 pl-7 pr-2 text-sm focus:outline-none focus:ring-2 focus:ring-zirple-300 focus:border-transparent"
-											/>
-										</div>
-										<Button
-											onClick={() => handleDeleteOption(index, "component")}
-											className="p-2 rounded-lg hover:bg-gray-200 text-gray-500 hover:text-red-500 transition-colors"
-										>
-											<X className="w-4 h-4" />
-										</Button>
-									</div>
-								</div>
-							))}
-						</div>
-					)}
+							) : (
+								filteredTypes.map((type) => (
+									<ComboboxOption
+										key={type.id}
+										value={type.id}
+										className="cursor-default items-center rounded-md p-4 select-none data-[focus]:bg-gray-200"
+									>
+										{type.type_name}
+									</ComboboxOption>
+								))
+							)}
+						</ComboboxOptions>
+					</Combobox>
 				</div>
 			</div>
 		</ModalBase>
@@ -345,12 +146,7 @@ export function ComponentModal({ component }: RuleModalProps) {
 function createDefaultComponent(): Component {
 	return {
 		id: 0,
-		servings_per_item: 0,
-		is_base: false,
-		price_per_serving: 0,
-		component_type: 0,
-		serving_weight: null,
 		name: "",
-		item_id: 0,
+		component_type_id: 0,
 	};
 }

@@ -32,48 +32,47 @@ export default function page() {
 	}));
 
 	return (
-		<div className="w-full h-full min-h-screen p-8 flex flex-col gap-8">
+		<div className="mx-auto w-full h-full min-h-screen p-8 flex flex-col gap-8">
 			<div className="flex justify-between flex-col lg:flex-row gap-4">
 				<div className="text-4xl font-black">Manage Components</div>
+				<Button
+					onClick={() => openComponentModal()}
+					className="bg-zirple-200 text-white p-3 rounded-md hover:shadow-md hover:bg-zirple-300 transition"
+				>
+					<div className="text-lg">Add Component</div>
+					<Plus strokeWidth={3} />
+				</Button>
 			</div>
 
 			{/* a block for each category */}
-			{groupedComponents.map((group, index) => (
-				<div className="flex flex-col gap-4 w-full" key={index}>
-					<div className="flex justify-between">
-						<div className="text-2xl font-bold">
-							{group.componentType.type_name}
-						</div>
-
-						<div className="flex gap-2">
-							<Button
-								onClick={() =>
-									openComponentModal(undefined, group.componentType)
-								}
-								className="bg-zirple-200 text-white p-3 rounded-md hover:shadow-md hover:bg-zirple-300 transition"
-							>
-								<Plus strokeWidth={3} />
-							</Button>
-						</div>
-					</div>
-
-					{/* wrapper that contains all items in a category */}
-					<div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-						{group.components.map((component) => (
-							// the button card for each item
-							<Button
-								onClick={() => openComponentModal(component.id)}
-								className="flex items-center align-middle bg-gray-100 transition hover:bg-gray-200 flex-col gap-2 p-8 py-4 lg:py-8 rounded-lg shadow-lg"
-								key={component.id}
-							>
-								<div className="text-xl font-bold capitalize text-ellipsis line-clamp-2 lg:line-clamp-1">
-									{component.name}
+			{groupedComponents.map(
+				(group, index) =>
+					group.components.length > 0 && (
+						<div className="flex flex-col gap-4 w-full" key={index}>
+							<div className="flex justify-between">
+								<div className="text-2xl font-bold">
+									{group.componentType.type_name}
 								</div>
-							</Button>
-						))}
-					</div>
-				</div>
-			))}
+							</div>
+
+							{/* wrapper that contains all items in a category */}
+							<div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 2xl:grid-cols-8 gap-4">
+								{group.components.map((component, index) => (
+									// the button card for each item
+									<Button
+										onClick={() => openComponentModal(component.id)}
+										className="bg-gray-100 transition hover:bg-gray-200 flex-col gap-2 p-8 py-4 lg:py-8 rounded-lg shadow-lg"
+										key={index}
+									>
+										<div className="text-xl text-fontColor font-bold capitalize">
+											{component.name}
+										</div>
+									</Button>
+								))}
+							</div>
+						</div>
+					)
+			)}
 		</div>
 	);
 }

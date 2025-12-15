@@ -69,7 +69,11 @@ const useCIStore = create<ComponentIngredientState>()(
 
 				const { data, error } = await supabase
 					.from("components")
-					.insert(component)
+					.insert({
+						...component,
+						franchise_id: AuthStore.getState().franchiseId!,
+						id: undefined,
+					})
 					.select();
 
 				if (error || !data) {
