@@ -23,7 +23,7 @@ export const primitiveTokens = {
       800: '#5b21b6',
       900: '#4c1d95',
     },
-    
+
     // Neutral Colors
     neutral: {
       0: '#ffffff',
@@ -39,7 +39,7 @@ export const primitiveTokens = {
       900: '#111827',
       950: '#030712',
     },
-    
+
     // Semantic Colors
     success: {
       50: '#f0fdf4',
@@ -53,7 +53,7 @@ export const primitiveTokens = {
       800: '#166534',
       900: '#14532d',
     },
-    
+
     error: {
       50: '#fef2f2',
       100: '#fee2e2',
@@ -66,7 +66,7 @@ export const primitiveTokens = {
       800: '#991b1b',
       900: '#7f1d1d',
     },
-    
+
     warning: {
       50: '#fffbeb',
       100: '#fef3c7',
@@ -79,7 +79,7 @@ export const primitiveTokens = {
       800: '#78350f',
       900: '#451a03',
     },
-    
+
     // Employee Avatar Colors (Snapchat-style from analysis)
     avatar: {
       red: '#ef4444',
@@ -94,7 +94,7 @@ export const primitiveTokens = {
       cyan: '#06b6d4',
     },
   },
-  
+
   // Typography Scale
   typography: {
     fontFamily: {
@@ -123,7 +123,7 @@ export const primitiveTokens = {
       relaxed: '1.75',
     },
   },
-  
+
   // Spacing Scale
   spacing: {
     0: '0',
@@ -140,7 +140,7 @@ export const primitiveTokens = {
     20: '5rem',     // 80px
     24: '6rem',     // 96px
   },
-  
+
   // Border Radius
   borderRadius: {
     none: '0',
@@ -152,7 +152,7 @@ export const primitiveTokens = {
     '2xl': '1rem',    // 16px
     full: '9999px',
   },
-  
+
   // Shadows
   shadow: {
     sm: '0 1px 2px 0 rgb(0 0 0 / 0.05)',
@@ -162,7 +162,7 @@ export const primitiveTokens = {
     xl: '0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1)',
     '2xl': '0 25px 50px -12px rgb(0 0 0 / 0.25)',
   },
-  
+
   // Z-Index Scale
   zIndex: {
     hide: -1,
@@ -205,7 +205,7 @@ export const semanticTokens = {
         icon: primitiveTokens.colors.neutral[400],
       },
     },
-    
+
     // Buttons
     button: {
       primary: {
@@ -237,7 +237,7 @@ export const semanticTokens = {
         borderRadius: primitiveTokens.borderRadius.md,
       },
     },
-    
+
     // Forms
     form: {
       input: {
@@ -258,7 +258,7 @@ export const semanticTokens = {
         border: primitiveTokens.colors.error[200],
       },
     },
-    
+
     // Employee Management
     employee: {
       card: {
@@ -281,7 +281,7 @@ export const semanticTokens = {
         offline: primitiveTokens.colors.neutral[400],
       },
     },
-    
+
     // Schedule/Timeline
     schedule: {
       timeline: {
@@ -301,7 +301,7 @@ export const semanticTokens = {
         border: primitiveTokens.colors.zirple[200],
       },
     },
-    
+
     // Calendar
     calendar: {
       background: primitiveTokens.colors.neutral[0],
@@ -319,7 +319,7 @@ export const semanticTokens = {
       },
     },
   },
-  
+
   // State-based tokens
   states: {
     loading: {
@@ -342,7 +342,7 @@ export const semanticTokens = {
       border: primitiveTokens.colors.warning[200],
     },
   },
-  
+
   // Animation tokens
   animation: {
     duration: {
@@ -367,7 +367,7 @@ export const semanticTokens = {
  */
 export const getEmployeeColor = (index: number): string => {
   const colors = Object.values(primitiveTokens.colors.avatar);
-  return colors[index % colors.length];
+  return colors[index % colors.length] || 'bg-gray-500';
 };
 
 /**
@@ -389,8 +389,8 @@ export const getStatusColor = (status: 'available' | 'busy' | 'offline'): string
  */
 export const getShiftColor = (isAssigned: boolean, hasConflict: boolean = false): string => {
   if (hasConflict) return semanticTokens.components.schedule.shift.conflict;
-  return isAssigned 
-    ? semanticTokens.components.schedule.shift.assigned 
+  return isAssigned
+    ? semanticTokens.components.schedule.shift.assigned
     : semanticTokens.components.schedule.shift.unassigned;
 };
 

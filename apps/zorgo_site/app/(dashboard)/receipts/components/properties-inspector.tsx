@@ -34,6 +34,7 @@ export function PropertiesInspector() {
       ...selectedComponent.default_properties,
       ...selectedLayout.properties,
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- Using specific sub-properties for performance
   }, [
     selectedLayout?.layout_id,
     selectedComponent?.component_id,
@@ -45,6 +46,7 @@ export function PropertiesInspector() {
     if (selectedLayout && selectedComponent) {
       setLocalProperties(mergedProperties);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- Only update when selection changes, not on every property edit
   }, [selectedLayout?.layout_id, selectedComponent?.component_id]);
 
   // Debounced property change handler to prevent excessive re-renders
@@ -65,6 +67,7 @@ export function PropertiesInspector() {
         updateLayoutProperties(selectedLayout.layout_id, newProperties);
       }
     },
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- Using layout_id for identity, accessing selectedLayout via closure is intentional
     [selectedLayout?.layout_id, updateLayoutProperties]
   );
 
@@ -86,6 +89,7 @@ export function PropertiesInspector() {
     (key: string) => {
       return selectedLayout ? key in selectedLayout.properties : false;
     },
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- Using properties for identity check only
     [selectedLayout?.properties]
   );
 

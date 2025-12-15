@@ -1,4 +1,3 @@
-import { PerformanceTimeseriesDataPoint } from "./utils";
 import { supabase } from "../lib/supabase";
 
 export interface Location {
@@ -16,7 +15,7 @@ export async function getLocations(
   userId: string
 ): Promise<Location[] | null> {
   const { data, error } = await supabase
-    .schema("staging")
+    
     .from("locations")
     .select("location_id, name")
     .eq("user_id", userId);
@@ -29,32 +28,6 @@ export async function getLocations(
     location_id: row.location_id,
     location_name: (row as any).name,
   })) || null;
-}
-
-export async function getPerformanceTimeseries(
-  franchiseId: number,
-  startDate: string,
-  endDate: string,
-  interval: string,
-  locationId?: number | null
-): Promise<PerformanceTimeseriesDataPoint[] | null> {
-  const { data, error } = await supabase.rpc("get_performance_timeseries", {
-    p_franchise_id: franchiseId,
-    p_location_id: locationId || null,
-    p_start_date: startDate,
-    p_end_date: endDate,
-    p_interval: interval,
-  });
-
-  if (error) {
-    console.error(
-      `Error fetching performance data for location ${locationId}:`,
-      error.message
-    );
-    return null;
-  }
-
-  return data as PerformanceTimeseriesDataPoint[] | null;
 }
 
 export async function getUserFranchiseInfo(userId: string): Promise<UserFranchiseInfo | null> {
@@ -73,7 +46,7 @@ export async function getUserFranchiseInfo(userId: string): Promise<UserFranchis
   };
 
   const { data, error } = await supabase
-    .schema("staging")
+    
     .from("locations")
     .select(`
       location_id,
@@ -122,7 +95,7 @@ export async function validateUserLocationAccess(userId: string, locationId: num
   const effectiveUserId = process.env.NEXT_PUBLIC_OVERRIDE_USER_ID || userId;
 
   const { data, error } = await supabase
-    .schema("staging")
+    
     .from("locations")
     .select("location_id")
     .eq("user_id", effectiveUserId)
@@ -144,7 +117,7 @@ export async function getOrdersCount(
   end: string
 ): Promise<number> {
   const { count, error } = await supabase
-    .schema("staging")
+    
     .from("orders")
     .select("order_id", { count: "exact", head: true })
     .in("location_id", locationIds)
@@ -168,7 +141,7 @@ export async function getRevenueSum(
 ): Promise<number> {
   // Step 1: fetch order_ids that match location/time filters
   const { data: orderRows, error: orderError } = await supabase
-    .schema("staging")
+    
     .from("orders")
     .select("order_id")
     .in("location_id", locationIds)
@@ -185,7 +158,7 @@ export async function getRevenueSum(
 
   // Step 2: fetch order_items for these orders and sum price_at_order
   const { data: itemRows, error: itemsError } = await supabase
-    .schema("staging")
+    
     .from("order_items")
     .select("price_at_order")
     .in("order_id", orderIds);
@@ -213,16 +186,16 @@ export async function getRevenueSeries(
   const now = dayjs();
 
   if (timeRange === "weekly") {
-    const labels = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+    const labels: string[] = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
     for (let i = 0; i < 7; i++) {
       const start = now.startOf("week").add(i, "day");
       const end = start.endOf("day");
       let value = 0;
       value = await getRevenueSum(locationIds, start.toISOString(), end.toISOString());
-      series.push({ name: labels[i], value, value2: Math.round(value * 0.3) });
+      series.push({ name: labels[i]!, value, value2: Math.round(value * 0.3) });
     }
   } else if (timeRange === "monthly") {
-    const labels = [
+    const labels: string[] = [
       "Jan",
       "Feb",
       "Mar",
@@ -240,7 +213,7 @@ export async function getRevenueSeries(
       const start = now.startOf("year").add(m, "month");
       const end = start.endOf("month");
       const value = await getRevenueSum(locationIds, start.toISOString(), end.toISOString());
-      series.push({ name: labels[m], value, value2: Math.round(value * 0.3) });
+      series.push({ name: labels[m]!, value, value2: Math.round(value * 0.3) });
     }
   } else {
     // yearly - last 5 years

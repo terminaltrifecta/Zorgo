@@ -12,13 +12,6 @@ export function middleware(request: NextRequest) {
     pathname.startsWith(route)
   );
 
-  // Redirect disabled routes to dashboard
-  if (isDisabledRoute) {
-    const url = request.nextUrl.clone();
-    url.pathname = "/dashboard";
-    return NextResponse.redirect(url);
-  }
-
   return NextResponse.next();
 }
 

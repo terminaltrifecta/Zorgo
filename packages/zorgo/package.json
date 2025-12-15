@@ -3,6 +3,7 @@
 	"version": "1.0.0",
 	"private": true,
 	"main": "./universal/index.ts",
+	"types": "./universal/index.ts",
 	"sideEffects": false,
 	"scripts": {
 		"build": "echo \"No build step. Consumers transpile TS sources.\"",
@@ -46,14 +47,17 @@
 	},
 	"exports": {
 		".": {
+			"types": "./universal/index.ts",
 			"import": "./universal/index.ts",
 			"require": "./universal/index.ts"
 		},
 		"./universal": {
+			"types": "./universal/index.ts",
 			"import": "./universal/index.ts",
 			"require": "./universal/index.ts"
 		},
 		"./native": {
+			"types": "./native/index.ts",
 			"import": "./native/index.ts",
 			"require": "./native/index.ts"
 		},

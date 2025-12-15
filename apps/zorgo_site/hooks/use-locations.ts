@@ -11,7 +11,7 @@ export function useLocations(franchiseId: number) {
       try {
         setIsLoading(true);
         setError(null);
-        const data = await getLocations(franchiseId);
+        const data = await getLocations(franchiseId.toString());
         if (data) {
           setLocations(data);
         } else {

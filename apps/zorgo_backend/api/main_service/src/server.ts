@@ -16,11 +16,11 @@ import printReceiptRoute from "./routes/print-receipt";
 import sendReceiptRoute from "./routes/send-receipt";
 import testServiceRoute from "./routes/test-service";
 import webhookRoute from "./routes/webhook";
+import metricsRoute from "./routes/metrics";
 import stripeConfigRoute from "./routes/stripe-config";
 
 const app = express();
 const PORT = parseInt(process.env.PORT || "3000", 10);
-
 // Middleware
 app.use(cors());
 app.use("/webhook", express.raw({ type: "application/json" }), webhookRoute);
@@ -54,6 +54,8 @@ app.get("/", (req, res) => {
       "/stripe-config",
       "/webhook",
       "/webhook-staging",
+      "/metrics",
+      "./stripe-config",
     ],
   });
 });
@@ -65,7 +67,7 @@ app.use("/print-receipt", printReceiptRoute);
 app.use("/send-receipt", sendReceiptRoute);
 app.use("/test-service", testServiceRoute);
 app.use("/stripe-config", stripeConfigRoute);
-
+app.use("/metrics", metricsRoute);
 // Handle 404 - use proper Express syntax without problematic wildcard
 app.use((req, res) => {
   res.status(404).json({
@@ -82,6 +84,7 @@ app.use((req, res) => {
       "/test-service",
       "/stripe-config",
       "/webhook",
+      "/metrics",
     ],
   });
 });
