@@ -152,25 +152,31 @@ export interface CustomerData {
   phone_number: string;
 }
 
-
-
 // from transition schema
 export interface LocationData {
-location_id: number;
-name: string;
-force_close: boolean;
-monday_open: string | null;
-monday_close: string | null;
-tuesday_open: string | null;
-tuesday_close: string | null;
-wednesday_open: string | null;
-wednesday_close: string | null;
-thursday_open: string | null;
-thursday_close: string | null;
-friday_open: string | null;
-friday_close: string | null;
-saturday_open: string | null;
-saturday_close: string | null;
-sunday_open: string | null;
-sunday_close: string | null;
+  location_id: number;
+  name: string;
+  force_close: boolean;
+  monday_open: string | null;
+  monday_close: string | null;
+  tuesday_open: string | null;
+  tuesday_close: string | null;
+  wednesday_open: string | null;
+  wednesday_close: string | null;
+  thursday_open: string | null;
+  thursday_close: string | null;
+  friday_open: string | null;
+  friday_close: string | null;
+  saturday_open: string | null;
+  saturday_close: string | null;
+  sunday_open: string | null;
+  sunday_close: string | null;
+}
+
+export interface MetricRequest {
+  franchiseId: number;
+  metricId: number;
+  locationId?: number[]; // if no location is provided, franchise wide metric
+  startDate: string;
+  endDate: string;
 }

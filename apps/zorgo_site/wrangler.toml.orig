@@ -1,0 +1,29 @@
+name = "ztech"
+main = ".open-next/worker.js"
+compatibility_date = "2024-09-23"
+compatibility_flags = ["nodejs_compat"]
+<<<<<<< HEAD
+no_bundle = true
+
+=======
+>>>>>>> S4-All
+
+[assets]
+directory = ".open-next/assets"
+binding = "ASSETS"
+
+[vars]
+NEXT_PUBLIC_SUPABASE_URL = "https://dhnpoxorllfdobwftkyb.supabase.co"
+NEXT_PUBLIC_SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRobnBveG9ybGxmZG9id2Z0a3liIiwicm9sZSI6ImFub24iLCJpYXQiOjE3MzkwNTQxMDgsImV4cCI6MjA1NDYzMDEwOH0.zI8PwbgKwijHZ1QmxJqmaPrFvg02w1vOY2Qcs7SddzI"
+NEXT_PUBLIC_BASE_URL = "https://ztech.clawsorgo.workers.dev"
+
+[observability]
+enabled = true
+
+[build]
+<<<<<<< HEAD
+command = "pnpm build"
+=======
+command = "npx opennextjs-cloudflare@latest"
+>>>>>>> S4-All
+cwd = "apps/zorgo_site"

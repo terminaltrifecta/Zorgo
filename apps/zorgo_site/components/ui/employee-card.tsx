@@ -18,11 +18,11 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { cn } from '@/lib/utils';
-import { 
-  MoreVertical, 
-  Edit2, 
-  Trash2, 
-  Phone, 
+import {
+  MoreVertical,
+  Edit2,
+  Trash2,
+  Phone,
   DollarSign,
   Clock,
   AlertCircle,
@@ -36,17 +36,17 @@ export interface EmployeeCardProps {
    * Employee data
    */
   employee: Employee;
-  
+
   /**
    * Employee's primary role
    */
   role?: EmployeeRole;
-  
+
   /**
    * Current availability status
    */
   status?: 'available' | 'busy' | 'offline' | 'scheduled';
-  
+
   /**
    * Current shift information
    */
@@ -55,12 +55,12 @@ export interface EmployeeCardProps {
     endTime: string;
     role: string;
   };
-  
+
   /**
    * Show additional details
    */
   showDetails?: boolean;
-  
+
   /**
    * Actions available for this employee
    */
@@ -70,32 +70,32 @@ export interface EmployeeCardProps {
     onSchedule?: (employee: Employee) => void;
     onViewDetails?: (employee: Employee) => void;
   };
-  
+
   /**
    * Loading state
    */
   isLoading?: boolean;
-  
+
   /**
    * Selection state
    */
   isSelected?: boolean;
-  
+
   /**
    * Click handler for selection
    */
   onSelect?: (employee: Employee) => void;
-  
+
   /**
    * Additional CSS classes
    */
   className?: string;
-  
+
   /**
    * Compact display mode
    */
   compact?: boolean;
-  
+
   /**
    * Test ID for testing
    */
@@ -148,7 +148,7 @@ const avatarColors = [
 ];
 
 const getEmployeeColor = (employeeId: number): string => {
-  return avatarColors[employeeId % avatarColors.length];
+  return avatarColors[employeeId % avatarColors.length] || 'bg-gray-500';
 };
 
 const getEmployeeInitials = (firstName: string, lastName: string): string => {
@@ -205,17 +205,17 @@ export const EmployeeCard = React.memo<EmployeeCardProps>(({
   const initials = getEmployeeInitials(employee.first_name, employee.last_name);
   const fullName = `${employee.first_name} ${employee.last_name}`;
   const displayName = employee.display_name || fullName;
-  
+
   if (isLoading) {
     return <EmployeeCardSkeleton compact={compact} />;
   }
-  
+
   const handleCardClick = () => {
     if (onSelect) {
       onSelect(employee);
     }
   };
-  
+
   const cardContent = (
     <CardContent className={cn("p-4", compact && "p-3")}>
       <div className="flex items-center gap-3">
@@ -226,7 +226,7 @@ export const EmployeeCard = React.memo<EmployeeCardProps>(({
               {initials}
             </AvatarFallback>
           </Avatar>
-          
+
           {/* Status Indicator */}
           <div className={cn(
             "absolute -bottom-0.5 -right-0.5 rounded-full border-2 border-white",
@@ -234,7 +234,7 @@ export const EmployeeCard = React.memo<EmployeeCardProps>(({
             compact ? "w-3 h-3" : "w-4 h-4"
           )} />
         </div>
-        
+
         {/* Employee Info */}
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 mb-1">
@@ -244,20 +244,20 @@ export const EmployeeCard = React.memo<EmployeeCardProps>(({
             )}>
               {displayName}
             </h3>
-            
+
             {role && (
               <Badge variant="outline" className="text-xs flex-shrink-0">
                 {role.role_name}
               </Badge>
             )}
           </div>
-          
+
           <div className="flex items-center gap-3 text-xs text-gray-500">
             <Badge variant={statusInfo.badgeVariant} className="text-xs">
               <StatusIcon className="w-3 h-3 mr-1" />
               {statusInfo.label}
             </Badge>
-            
+
             {employee.pay_rate && !compact && (
               <div className="flex items-center gap-1">
                 <DollarSign className="w-3 h-3" />
@@ -265,7 +265,7 @@ export const EmployeeCard = React.memo<EmployeeCardProps>(({
               </div>
             )}
           </div>
-          
+
           {/* Current Shift Info */}
           {currentShift && !compact && (
             <div className="mt-2 text-xs text-gray-600">
@@ -277,7 +277,7 @@ export const EmployeeCard = React.memo<EmployeeCardProps>(({
               </div>
             </div>
           )}
-          
+
           {/* Detailed Info */}
           {showDetails && !compact && (
             <div className="mt-2 space-y-1 text-xs text-gray-600">
@@ -290,15 +290,15 @@ export const EmployeeCard = React.memo<EmployeeCardProps>(({
             </div>
           )}
         </div>
-        
+
         {/* Actions Menu */}
         {actions && Object.keys(actions).length > 0 && (
           <div className="flex-shrink-0">
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button 
-                  variant="ghost" 
-                  size="sm" 
+                <Button
+                  variant="ghost"
+                  size="sm"
                   className="h-8 w-8 p-0 hover:bg-gray-100"
                   aria-label={`Actions for ${fullName}`}
                 >
@@ -315,7 +315,7 @@ export const EmployeeCard = React.memo<EmployeeCardProps>(({
                     View Details
                   </DropdownMenuItem>
                 )}
-                
+
                 {actions.onSchedule && (
                   <DropdownMenuItem
                     onClick={() => actions.onSchedule?.(employee)}
@@ -325,7 +325,7 @@ export const EmployeeCard = React.memo<EmployeeCardProps>(({
                     Schedule Shift
                   </DropdownMenuItem>
                 )}
-                
+
                 {actions.onEdit && (
                   <>
                     <DropdownMenuSeparator />
@@ -338,7 +338,7 @@ export const EmployeeCard = React.memo<EmployeeCardProps>(({
                     </DropdownMenuItem>
                   </>
                 )}
-                
+
                 {actions.onDelete && (
                   <DropdownMenuItem
                     onClick={() => actions.onDelete?.(employee)}
@@ -355,7 +355,7 @@ export const EmployeeCard = React.memo<EmployeeCardProps>(({
       </div>
     </CardContent>
   );
-  
+
   const cardElement = (
     <Card
       className={cn(
@@ -378,7 +378,7 @@ export const EmployeeCard = React.memo<EmployeeCardProps>(({
       {cardContent}
     </Card>
   );
-  
+
   return (
     <motion.div
       initial={{ opacity: 0, y: 10 }}

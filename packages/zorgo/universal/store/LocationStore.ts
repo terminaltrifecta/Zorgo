@@ -5,92 +5,131 @@ import { Location } from "../interfaces";
 import { devtools, persist, createJSONStorage } from "zustand/middleware";
 
 interface LocationState {
-	user: User | null;
-	selectedLocation: Location | null;
-	locations: Location[];
-	franchiseId?: number;
-	forceClose: boolean | null;
+  user: User | null;
+  selectedLocation: Location | null;
+  locations: Location[];
+  franchiseId?: number;
+  forceClose: boolean | null;
 
-	setSelectedLocation: (location: Location) => void;
-	getLocations: () => Promise<Location[]>;
-	fetchForceClose: () => Promise<void>;
-	setForceClose: (value: boolean) => Promise<void>;
-	setFranchiseId: (franchiseId: number) => void;
+  initialize: () => Promise<void>;
+  setSelectedLocation: (location: Location) => void;
+  getLocations: () => Promise<Location[]>;
+  fetchForceClose: () => Promise<void>;
+  setForceClose: (value: boolean) => Promise<void>;
+  setFranchiseId: (franchiseId: number) => void;
 }
 
-export const useLocationStore = create<LocationState>()(devtools((set, get) => ({
-	selectedLocation: null,
-	franchiseId: undefined,
-	forceClose: null,
-	locations: [],
-	user: null,
+export const useLocationStore = create<LocationState>()(
+  devtools((set, get) => ({
+    selectedLocation: null,
+    franchiseId: 1,
+    forceClose: null,
+    locations: [],
+    user: null,
 
-	// requires locationId
-	fetchForceClose: async () => {
-		const { data, error } = await supabase
-			.from("locations")
-			.select("force_close")
-			.eq("location_id", get().selectedLocation?.location_id);
+    initialize: async () => {
+      const { data, error } = await supabase.auth.getUser();
+      if (error) throw error;
+      if (data.user) {
+        set({ user: data.user });
+      } else {
+        set({ user: null });
+      }
+      await get().getLocations();
+    },
 
-		if (error) throw error;
+    // requires locationId
+    fetchForceClose: async () => {
+      const { data, error } = await supabase
+        .from("locations")
+        .select("force_close")
+        .eq("location_id", get().selectedLocation?.location_id);
 
-		set({ forceClose: data as unknown as boolean });
-	},
+      if (error) throw error;
 
-	// requires locationId
-	setForceClose: async (value: boolean) => {
-		const { data, error } = await supabase
-			.from("locations")
-			.update({ force_close: value })
-			.eq("location_id", get().selectedLocation?.location_id);
+      set({ forceClose: data as unknown as boolean });
+    },
 
-		if (error) throw error;
+    // requires locationId
+    setForceClose: async (value: boolean) => {
+      const { data, error } = await supabase
+        .from("locations")
+        .update({ force_close: value })
+        .eq("location_id", get().selectedLocation?.location_id);
 
-		set({ forceClose: value });
-	},
+      if (error) throw error;
 
-	// requires user
-	getLocations: async () => {
-		const userId = get().user?.id;
-		const franchiseId = get().franchiseId;
-		let result: Location[] = [];
+      set({ forceClose: value });
+    },
 
-		if (franchiseId) {
-			// if on a website (no login)
-			const { data, error } = await supabase
-				.from("locations")
-				.select("*")
-				.eq("franchise_id", franchiseId);
+    // requires user
+    getLocations: async () => {
+      const userId = get().user?.id;
+      const franchiseId = get().franchiseId;
+      let result: Location[] = [];
 
-			if (error) throw error;
-			result = data;
-		} else if (userId) {
-			// they're logged in on an app
-			const { data, error } = await supabase
-				.from("locations")
-				.select("*")
-				.eq("user_id", userId);
+      // logged in user through some app
+      /* if (userId) {
+        console.log("userId flow", userId);
+        // they're logged in on an app
+        const { data, error } = await supabase
+          .from("locations")
+          .select("*")
+          .eq("user_id", userId);
 
-			if (error) throw error;
-			get().fetchForceClose();
-			result = data;
-		} else {
-			// not on an app and not logged in
-			// do nothing
-		}
+        if (error) throw error;
+        result = data;
 
-		set({ locations: result });
-		return result;
-	},
+        result = [
+          {
+            name: "All Locations",
+            location_id: 0,
+            franchise_id: data[0]!.franchise_id,
+            force_close: false,
+          } as Location,
+          ...result,
+        ];
+      } else { */
+      const { data, error } = await supabase
+        .from("locations")
+        .select("*")
+        .eq("franchise_id", franchiseId);
 
-	setFranchiseId: (franchiseId: number) => set({ franchiseId: franchiseId }),
+      if (error) throw error;
+      result = data;
+      /* } */
+      // default to first of the locations
+      set({ selectedLocation: result[0]! as Location });
+      get().fetchForceClose();
 
-	// setter
-	setSelectedLocation: (location: Location) => {
-		set({ selectedLocation: location });
-		get().setFranchiseId(location.franchise_id);
-		console.log("selectedLocation", get().selectedLocation);
-	},
-})));
+      set({ locations: result });
+      return result;
+    },
+
+    setFranchiseId: (franchiseId: number) => set({ franchiseId: franchiseId }),
+
+    // setter
+    setSelectedLocation: (location: Location) => {
+      set({ selectedLocation: location });
+      get().setFranchiseId(location.franchise_id);
+      console.log("selectedLocation", get().selectedLocation);
+    },
+  }))
+);
 
 export default useLocationStore;
+export const useGetLocations = () => {
+  return useLocationStore((state) => state.locations);
+};
+export const useGetSelectedLocation = () => {
+  return useLocationStore((state) => state.selectedLocation);
+};
+export const useSetSelectedLocation = () => {
+  return useLocationStore((state) => state.setSelectedLocation);
+};
+export const useFetchLocations = () => {
+  return useLocationStore((state) => state.getLocations());
+};
+export const useInitialize = () => {
+  return useLocationStore.getState().initialize();
+};

@@ -4,9 +4,13 @@ import Sidebar from "@/components/sidebar";
 import React from "react";
 
 export default function DashboardLayout({
-  children,
+	children,
 }: {
-  children: React.ReactNode;
+	children: React.ReactNode;
 }) {
-  return <Sidebar>{children}</Sidebar>;
+	return (
+		<Sidebar>
+			<div className="p-8">{children}</div>
+		</Sidebar>
+	);
 }

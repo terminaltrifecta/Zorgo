@@ -54,8 +54,11 @@ function Calendar({
         ...classNames,
       }}
       components={{
-        IconLeft: ({ ...props }) => <ChevronLeft className="h-4 w-4" />,
-        IconRight: ({ ...props }) => <ChevronRight className="h-4 w-4" />,
+
+        // @ts-ignore
+        IconLeft: ({ ...props }: React.ComponentProps<typeof ChevronLeft>) => <ChevronLeft className="h-4 w-4" />,
+        // @ts-ignore
+        IconRight: ({ ...props }: React.ComponentProps<typeof ChevronRight>) => <ChevronRight className="h-4 w-4" />,
       }}
       {...props}
     />

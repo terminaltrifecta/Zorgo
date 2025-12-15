@@ -4,7 +4,6 @@ import { Order } from '@zorgo';
 import { useState, useEffect, useRef } from 'react';
 import { motion } from 'framer-motion';
 import { ruleNames, itemComponentNames } from '@/lib/mockRules';
-import { Touchable } from 'react-native';
 
 const orderTypeMap: Record<number, string> = {
   1: 'Dine In',

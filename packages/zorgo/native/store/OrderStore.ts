@@ -6,7 +6,13 @@ import { persist, createJSONStorage } from "zustand/middleware";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { endOfDay, formatISO, startOfDay, subHours } from "date-fns";
 import { immer } from "zustand/middleware/immer";
-import { OrderItem, Selection, Order, OrderComponent, RuleSelection } from "../../universal/interfaces";
+import {
+	OrderItem,
+	Selection,
+	Order,
+	OrderComponent,
+	RuleSelection,
+} from "../../universal/interfaces";
 
 interface OrderState {
 	orders: Order[];
@@ -85,7 +91,8 @@ const useOrderStore = create<OrderState>()(
 					try {
 						const { data, error } = await supabase
 							.from("orders")
-							.select(`
+							.select(
+								`
                 order_id,
                 customer_id, 
                 location_id,
@@ -177,7 +184,6 @@ const useOrderStore = create<OrderState>()(
 							return [];
 						}
 
-
 						let orders = data.map((raw) => {
 							const customer = Array.isArray(raw.customers)
 								? raw.customers[0]
@@ -205,68 +211,61 @@ const useOrderStore = create<OrderState>()(
 										? item.items[0]
 										: item.items;
 
-
 									// first return remove components. denote "no + "
-									const removedComponents = (item.order_item_components || []).filter((c: any) => c.quantity_servings === 0).map((c: any) => {
-										return {
-											component_id: c.component_id,
-											quantity_servings: c.quantity_servings,
-											is_base: c.is_base,
-											name: "No " + c.components?.name,
-										} as OrderComponent;
-									});
-
+									const removedComponents = (item.order_item_components || [])
+										.filter((c: any) => c.quantity_servings === 0)
+										.map((c: any) => {
+											return {
+												id: c.component_id,
+												quantity_servings: c.quantity_servings,
+												is_base: c.is_base,
+												name: "No " + c.name,
+											} as OrderComponent;
+										});
 
 									// build components selected via rules
 									// we want to group components of the same rule on the receipt
-									// Group by rule_id first, then create selections for each group
-									const componentsByRule = (item.order_item_selected_components || []).reduce((acc: any, c: any) => {
-										if (!acc[c.rule_id]) {
-											acc[c.rule_id] = {
-												group_name: c.item_rules?.group_name || '',
+									const ruleComponents: RuleSelection[] =
+										item.order_item_selected_components.map((c: any) => {
+											return {
+												group_name: c.item_rules.group_name,
 												rule_id: c.rule_id,
-												selections: []
-											};
-										}
-										// components is a single object, not an array
-										if (c.components) {
-											acc[c.rule_id].selections.push({
-												type: "component",
-												id: c.components.id,
-												quantity: c.quantity,
-												name: c.components.name,
-												upcharge: c.upcharge_price || 0
-											} as Selection);
-										}
-										return acc;
-									}, {});
-									const ruleComponents: RuleSelection[] = Object.values(componentsByRule);
+												selections:
+													c.components?.map((s: Selection) => {
+														return {
+															type: "component",
+															id: s.id,
+															quantity: s.quantity,
+															name: s.name,
+															upcharge: s.upcharge,
+														} as Selection;
+													}) || [],
+											} as RuleSelection;
+										});
 
 									// build selected items i.e. part of combo dinners
-									// Group by rule_id first, then create selections for each group
-									const itemsByRule = (item.order_item_selected_items || []).reduce((acc: any, c: any) => {
-										if (!acc[c.rule_id]) {
-											acc[c.rule_id] = {
-												group_name: c.item_rules?.group_name || '',
+									const ruleItems: RuleSelection[] =
+										item.order_item_selected_items.map((c: any) => {
+											return {
+												group_name: c.item_rules.group_name,
 												rule_id: c.rule_id,
-												selections: []
-											};
-										}
-										// items is a single object, not an array
-										if (c.items) {
-											acc[c.rule_id].selections.push({
-												type: "item",
-												id: c.items.id,
-												quantity: c.quantity,
-												name: c.items.name,
-												upcharge: c.upcharge_price || 0
-											} as Selection);
-										}
-										return acc;
-									}, {});
-									const ruleItems: RuleSelection[] = Object.values(itemsByRule);
+												selections:
+													c.items?.map((s: Selection) => {
+														return {
+															type: "item",
+															id: s.id,
+															quantity: s.quantity,
+															name: s.name,
+															upcharge: s.upcharge,
+														} as Selection;
+													}) || [],
+											} as RuleSelection;
+										});
 
-									const selections: RuleSelection[] = [...ruleComponents, ...ruleItems];
+									const selections: RuleSelection[] = [
+										...ruleComponents,
+										...ruleItems,
+									];
 
 									return {
 										item_id: item.item_id,
@@ -281,19 +280,6 @@ const useOrderStore = create<OrderState>()(
 							};
 						});
 
-						// log orders in plain text including component selections
-						console.log("orders", JSON.stringify(orders, null, 2));
-
-
-
-
-
-
-
-
-
-
-
 						// sort the orders by order_id descending first
 						orders = orders?.sort((a, b) => b.order_id - a.order_id) || [];
 						orders = [
@@ -305,7 +291,10 @@ const useOrderStore = create<OrderState>()(
 						return orders;
 					} catch (error) {
 						console.error("Error getting orders:", error);
-						console.error("Full error details:", JSON.stringify(error, null, 2));
+						console.error(
+							"Full error details:",
+							JSON.stringify(error, null, 2)
+						);
 						throw error;
 					}
 				},
@@ -322,8 +311,28 @@ const useOrderStore = create<OrderState>()(
 					if (selectedDate) {
 						// Build UTC day boundaries for the selected calendar date (avoid local offset drift)
 						const d = new Date(selectedDate);
-						const startUTC = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), 0, 0, 0, 0));
-						const endUTC = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), 23, 59, 59, 999));
+						const startUTC = new Date(
+							Date.UTC(
+								d.getUTCFullYear(),
+								d.getUTCMonth(),
+								d.getUTCDate(),
+								0,
+								0,
+								0,
+								0
+							)
+						);
+						const endUTC = new Date(
+							Date.UTC(
+								d.getUTCFullYear(),
+								d.getUTCMonth(),
+								d.getUTCDate(),
+								23,
+								59,
+								59,
+								999
+							)
+						);
 						const startIso = startUTC.toISOString();
 						const endIso = endUTC.toISOString();
 						console.log("[OrderStore] Querying selected date range", {
@@ -383,7 +392,7 @@ const useOrderStore = create<OrderState>()(
 					if (prevChannel) {
 						try {
 							prevChannel.unsubscribe();
-						} catch { }
+						} catch {}
 					}
 					console.log("orderListener", location_id);
 
@@ -408,26 +417,35 @@ const useOrderStore = create<OrderState>()(
 
 							await new Promise((resolve) => setTimeout(resolve, 10000));
 
-
 							const order_row = (payload as any).new as Order | undefined;
 							if (order_row?.order_id) {
-
-
-								if (get().orders.some((order) => order.order_id === order_row.order_id)) {
+								if (
+									get().orders.some(
+										(order) => order.order_id === order_row.order_id
+									)
+								) {
 									console.log("Order already in store, skipping");
 									return;
 								} else {
 									try {
-										console.log("building order objects for order", order_row.order_id);
-										const newOrder = (await get().buildOrderObjects([order_row.order_id]))[0];
-
+										console.log(
+											"building order objects for order",
+											order_row.order_id
+										);
+										const newOrder = (
+											await get().buildOrderObjects([order_row.order_id])
+										)[0];
 
 										if (!newOrder) {
-											console.error(`[OrderStore] Failed to build order object for order #${order_row.order_id}`);
+											console.error(
+												`[OrderStore] Failed to build order object for order #${order_row.order_id}`
+											);
 											return;
 										}
 
-										console.log(`[OrderStore] Successfully fetched order #${order_row.order_id}, adding to store`);
+										console.log(
+											`[OrderStore] Successfully fetched order #${order_row.order_id}, adding to store`
+										);
 										const currentOrders = get().orders;
 										const updatedOrders = [...currentOrders, newOrder];
 										const sortedOrders = get().sortOrders(updatedOrders);
@@ -436,13 +454,16 @@ const useOrderStore = create<OrderState>()(
 										set((state) => {
 											state.orders = sortedOrders;
 										});
-										console.log(`[OrderStore] Order #${order_row.order_id} added to store. Total orders: ${sortedOrders.length}`);
+										console.log(
+											`[OrderStore] Order #${order_row.order_id} added to store. Total orders: ${sortedOrders.length}`
+										);
 									} catch (error) {
-										console.error(`[OrderStore] Error processing new order #${order_row.order_id}:`, error);
+										console.error(
+											`[OrderStore] Error processing new order #${order_row.order_id}:`,
+											error
+										);
 									}
-
 								}
-
 							}
 						}
 					);
@@ -451,11 +472,10 @@ const useOrderStore = create<OrderState>()(
 					set({ channel });
 				},
 
-
 				cleanup: () => {
 					const channel = get().channel;
 					if (channel) {
-						console.log('[OrderStore] Cleaning up channel');
+						console.log("[OrderStore] Cleaning up channel");
 						channel.unsubscribe();
 						set({ channel: null });
 					}
@@ -501,26 +521,27 @@ const useOrderStore = create<OrderState>()(
 	)
 );
 
-export const useGetOrders = () => useOrderStore((state) => {
-	// Only return orders that match the selected date (if any)
-	const { orders, selectedDate } = state;
+export const useGetOrders = () =>
+	useOrderStore((state) => {
+		// Only return orders that match the selected date (if any)
+		const { orders, selectedDate } = state;
 
-	if (!selectedDate) {
-		return orders;
-	}
+		if (!selectedDate) {
+			return orders;
+		}
 
-	// Filter orders to only show those from the selected date
-	return orders.filter((order) => {
-		if (!order.time_placed) return false;
-		const orderDate = new Date(order.time_placed);
-		const selected = new Date(selectedDate);
-		return (
-			orderDate.getUTCFullYear() === selected.getUTCFullYear() &&
-			orderDate.getUTCMonth() === selected.getUTCMonth() &&
-			orderDate.getUTCDate() === selected.getUTCDate()
-		);
+		// Filter orders to only show those from the selected date
+		return orders.filter((order) => {
+			if (!order.time_placed) return false;
+			const orderDate = new Date(order.time_placed);
+			const selected = new Date(selectedDate);
+			return (
+				orderDate.getUTCFullYear() === selected.getUTCFullYear() &&
+				orderDate.getUTCMonth() === selected.getUTCMonth() &&
+				orderDate.getUTCDate() === selected.getUTCDate()
+			);
+		});
 	});
-});
 export const useAddOrders = (orders: Order[]) =>
 	useOrderStore.getState().addOrders(orders);
 export const useUpdateOrder = (order: Order) =>

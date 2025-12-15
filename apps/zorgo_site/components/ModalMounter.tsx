@@ -1,6 +1,6 @@
 "use client";
 
-import { useModalStore } from "@zorgo";
+import { Rule, useModalStore, ComponentType } from "@zorgo";
 import {
 	Dialog,
 	DialogPanel,
@@ -11,30 +11,92 @@ import { Fragment } from "react";
 import { ItemModal } from "@/app/(dashboard)/menu/components/itemModal";
 import { ItemVariantModal } from "@/app/(dashboard)/menu/components/itemVariantModal";
 import { RuleModal } from "@/app/(dashboard)/menu/components/ruleModal";
-import { SelectionModal } from "@/app/(dashboard)/menu/components/selectionModal";
 import { X } from "lucide-react";
+import { CategoryModal } from "@/app/(dashboard)/menu/components/categoryModal";
+import { PromotionModal } from "@/app/(dashboard)/promotions/components/PromotionModal";
+import { ComponentModal } from "@/app/(dashboard)/components/components/ComponentModal";
+
+interface RuleModalProps {
+	modificationType?: "item" | "variant" | "category";
+	parentName?: string;
+	parentId?: number;
+	rule?: Rule;
+}
 
 const MODAL_COMPONENTS: Record<string, React.ComponentType<any>> = {
 	ITEM_MODAL: ItemModal,
 	ITEM_VARIANT_MODAL: ItemVariantModal,
 	RULE_MODAL: RuleModal,
-	SELECTION_MODAL: SelectionModal,
+	CATEGORY_MODAL: CategoryModal,
+	PROMOTION_MODAL: PromotionModal,
+	COMPONENT_MODAL: ComponentModal,
 };
+
+export function openItemModal(itemId?: number, categoryId?: number) {
+	useModalStore.getState().openModal({
+		type: "ITEM_MODAL",
+		props: { itemId, categoryId },
+	});
+}
+
+export function openCategoryModal(categoryId?: number) {
+	useModalStore.getState().openModal({
+		type: "CATEGORY_MODAL",
+		props: { categoryId },
+	});
+}
+
+export function openRuleModal(props: RuleModalProps) {
+	useModalStore.getState().openModal({
+		type: "RULE_MODAL",
+		props,
+	});
+}
+
+export function openItemVariantModal(
+	baseItemId: number,
+	variantId?: number,
+	categoryId?: number
+) {
+	useModalStore.getState().openModal({
+		type: "ITEM_VARIANT_MODAL",
+		props: { baseItemId, variantId, categoryId },
+	});
+}
+
+export function openPromotionModal(promotionId?: number) {
+	useModalStore.getState().openModal({
+		type: "PROMOTION_MODAL",
+		props: { promotionId },
+	});
+}
+
+export function openComponentModal(
+	componentId?: number,
+	componentType?: ComponentType
+) {
+	useModalStore.getState().openModal({
+		type: "COMPONENT_MODAL",
+		props: { componentId, componentType },
+	});
+}
 
 export function ModalMounter() {
 	const stack = useModalStore((state) => state.stack);
 	const close = useModalStore((state) => state.close);
 
 	const isOpen = stack.length > 0;
+	const currentModal = stack[stack.length - 1];
+	const Component = currentModal ? MODAL_COMPONENTS[currentModal.type] : null;
 
 	if (!isOpen) return null;
 
 	return (
 		<Transition appear show={isOpen} as={Fragment}>
-			<Dialog as="div" className="relative z-50" onClose={close}>
+			<Dialog as="div" className="flex flex-col relative z-50" onClose={close}>
 				<TransitionChild
 					as={Fragment}
-					enter="ease-out duration-300"
+					enter="ease-out duration-200"
 					enterFrom="opacity-0"
 					enterTo="opacity-100"
 					leave="ease-in duration-200"
@@ -47,42 +109,28 @@ export function ModalMounter() {
 				<div className="fixed flex inset-0 p-8 justify-center items-center">
 					<TransitionChild
 						as={Fragment}
-						enter="ease-out duration-300"
+						enter="ease-out duration-200"
 						enterFrom="opacity-0 scale-95"
 						enterTo="opacity-100 scale-100"
 						leave="ease-in duration-200"
 						leaveFrom="opacity-100 scale-100"
 						leaveTo="opacity-0 scale-95"
 					>
-						<DialogPanel className="h-[90%] w-full max-w-3xl transform rounded-2xl bg-white pt-16 px-12 text-left shadow-lg transition-all">
+						<DialogPanel className="max-h-[90%] flex flex-col w-full max-w-3xl transform rounded-2xl bg-white pt-16 p-8 lg:px-12 text-left shadow-lg transition-all overflow-hidden">
+							{/* Close Button */}
 							<div className="absolute right-4 top-4">
 								<button
 									type="button"
-									className="rounded-lg p-2 bg-gray-100 hover:"
+									className="rounded-lg p-2 bg-gray-100 hover:bg-gray-200 transition-colors"
 									onClick={close}
 								>
 									<X className="h-4 w-4 text-fontColor" />
 								</button>
 							</div>
-							{/* Render all modals in stack, but only show the topmost one */}
-							{stack.map((modal, index) => {
-								const Component = MODAL_COMPONENTS[modal.type];
-								if (!Component) {
-									console.warn(
-										`No modal component found for type: ${modal.type}`
-									);
-									return null;
-								}
-								const isTop = index === stack.length - 1;
-								return (
-									<div
-										key={`${modal.type}-${index}`}
-										className={isTop ? "h-full" : "hidden"}
-									>
-										<Component {...modal.props} />
-									</div>
-								);
-							})}
+
+							{Component && currentModal && (
+								<Component {...currentModal.props} />
+							)}
 						</DialogPanel>
 					</TransitionChild>
 				</div>

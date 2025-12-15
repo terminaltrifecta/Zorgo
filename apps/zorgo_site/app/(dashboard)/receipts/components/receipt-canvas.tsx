@@ -55,14 +55,14 @@ export function ReceiptCanvas() {
     e.dataTransfer.setData("text/html", layoutId);
 
     // Add visual feedback
-    e.currentTarget.style.opacity = "0.5";
+    (e.currentTarget as HTMLElement).style.opacity = "0.5";
   };
 
   const handleDragEnd = (e: React.DragEvent) => {
     console.log("Drag end");
     setDraggedItem(null);
     setDragOverItem(null);
-    e.currentTarget.style.opacity = "1";
+    (e.currentTarget as HTMLElement).style.opacity = "1";
   };
 
   const handleDragOver = (e: React.DragEvent, layoutId: string) => {

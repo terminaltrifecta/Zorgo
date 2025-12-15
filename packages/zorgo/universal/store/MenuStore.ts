@@ -1,256 +1,453 @@
 import { create } from "zustand";
-import { Category, Component, MenuItem, Rule } from "../interfaces";
+import {
+	Category,
+	Component,
+	ItemVariant,
+	MenuItem,
+	Rule,
+} from "../interfaces";
 import { supabase } from "../utils/supabase";
+import { devtools } from "zustand/middleware";
+import { AuthStore } from "./AuthStore";
 
-interface MenuState {
-  menu: MenuItem[];
-  getMenu: () => MenuItem[];
-  setMenuData: (menu: MenuItem[]) => void;
+export interface MenuState {
+	lastUpdatedAt: Date;
+	remoteMenuLastUpdated: () => Promise<Date>;
 
-  location_id: number;
-  franchise_id: number;
+	// functions
+	start: () => Promise<void>;
 
-  categoryData: Category[];
-  getCategoryData: () => Category[];
-  setCategoryData: (categoryData: Category[]) => void;
+	// keep in mind all of the "add" functions are only adding to the local state
+	items: MenuItem[];
+	setItems: (menu: MenuItem[]) => void;
+	addItem: (item: MenuItem) => void;
+	updateItem: (item: MenuItem) => void;
+	deleteItem: (itemId: number) => void;
 
-  start: () => Promise<void>;
-  remoteMenuLastUpdated: () => Promise<Date>;
-  isLocalMenuFresh: () => Promise<boolean>;
-  refreshLocalMenu: () => Promise<void>;
-  menuChangeListener: () => void;
+	// we shouldnt keep a list of variants since they're children to menuitems
+	addVariant: (variant: ItemVariant, baseId: number) => void;
+	updateVariant: (variant: ItemVariant, baseId: number) => void;
+	deleteVariant: (variantId: number, baseId: number) => void;
 
-  lastUpdatedAt: Date;
-  setLastUpdatedAt: (lastUpdatedAt: Date) => void;
+	categories: Category[];
+	setCategories: (categoryData: Category[]) => void;
+	addCategory: (category: Category) => void;
+	updateCategory: (category: Category) => void;
+	deleteCategory: (categoryId: number) => void;
+
+	rules: Rule[];
+	setRules: (rules: Rule[]) => void;
+	addRule: (rule: Rule) => void;
+	updateRule: (rule: Rule) => void;
+	deleteRule: (ruleId: number) => void;
+
+	components: Component[];
+	setComponents: (components: Component[]) => void;
+	addComponent: (component: Component) => void;
+	updateComponent: (component: Component) => void;
+	deleteComponent: (componentId: number) => void;
+
+	// helpers
+	isLocalMenuFresh: () => Promise<boolean>;
+	refreshLocalMenu: () => Promise<void>;
+	menuChangeListener: () => void;
+
+	setLastUpdatedAt: (lastUpdatedAt: Date) => void;
 }
 
-const MenuStore = create<MenuState>()((set, get) => ({
-  menu: [],
-  location_id: 2,
-  franchise_id: 1,
-  setMenuData: (menu: MenuItem[]) => {
-    set({ menu });
-  },
-  getMenu: () => get().menu,
+const MenuStore = create<MenuState>()(
+	devtools(
+		(set, get) => ({
+			location_id: undefined, // hardcoded right now
+			franchise_id: AuthStore.getState().franchiseId,
+			lastUpdatedAt: new Date(0),
+			remoteMenuLastUpdated: async () => {
+				const { data, error } = await supabase
+					.from("items")
+					.select("updated_at")
+					.order("updated_at", { ascending: false })
+					.limit(1)
+					.single();
+				if (error) {
+					console.log(error, "error getting menu last updated");
+					throw new Error("error getting menu last updated");
+				}
+				if (!data || !data.updated_at) {
+					return new Date(0);
+				}
+				return new Date(data.updated_at as unknown as string);
+			},
 
-  categoryData: [],
-  setCategoryData: (categoryData: Category[]) =>
-    set({ categoryData: categoryData }),
-  getCategoryData: () => get().categoryData,
+			start: async () => {
+				console.log("starting menu manager");
 
-  lastUpdatedAt: new Date(0),
-  getLastUpdatedAt: () => get().lastUpdatedAt,
+				if (!AuthStore.getState().franchiseId) {
+					console.log("franchise id is not set, cannot start menu manager");
+					return;
+				}
 
-  setLastUpdatedAt: (lastUpdatedAt: Date) => set({ lastUpdatedAt }),
+				get().remoteMenuLastUpdated();
 
-  start: async () => {
-    console.log("starting menu manager");
-    get().remoteMenuLastUpdated();
-    if (!(await get().isLocalMenuFresh())) {
-      console.log("menu is fresh, no need to refresh");
-    } else {
-      get().refreshLocalMenu();
-    }
+				if (!(await get().isLocalMenuFresh())) {
+					console.log("menu is fresh, no need to refresh");
+				} else {
+					get().refreshLocalMenu();
+				}
 
-    get().menuChangeListener();
-  },
+				get().menuChangeListener();
+			},
 
-  remoteMenuLastUpdated: async () => {
-    const { data, error } = await supabase
-      .from("items")
-      .select("updated_at")
-      .order("updated_at", { ascending: false })
-      .limit(1)
-      .single();
-    if (error) {
-      console.log(error, "error getting menu last updated");
-      throw new Error("error getting menu last updated");
-    }
-    if (!data || !data.updated_at) {
-      return new Date(0);
-    }
-    return new Date(data.updated_at as unknown as string);
-  },
+			items: [],
 
-  isLocalMenuFresh: async () => {
-    const remoteMenuLastTouched = await get().remoteMenuLastUpdated();
-    const localMenuLastTouched = get().lastUpdatedAt;
-    return remoteMenuLastTouched >= localMenuLastTouched;
-  },
+			setItems: (menu: MenuItem[]) => {
+				set({ items: menu });
+			},
 
-  refreshLocalMenu: async () => {
-    // get menu item data
-    let { data: menuItemData, error: menuItemError } = await supabase
-      .from("items")
-      .select("*, base_items(category_id, franchise_id)")
-      .eq("base_items.franchise_id", get().franchise_id);
+			addItem: (item: MenuItem) => {
+				set({ items: [...get().items, item] });
+			},
 
-    if (menuItemError) {
-      console.log(menuItemError, "error refreshing menu data");
-      throw new Error("error refreshing menu data");
-    } else if (!menuItemData) {
-      console.log("no menu item data found");
-      return;
-    }
+			updateItem: (item: MenuItem) => {
+				set({
+					items: get().items.map((i) =>
+						i.base_item_id === item.base_item_id ? item : i
+					),
+				});
+			},
 
-    // get cateogry data
-    const { data: categoryData, error: categoryError } = await supabase
-      .from("categories")
-      .select("*")
-      .eq("franchise_id", get().franchise_id);
+			deleteItem: (itemId: number) => {
+				set({ items: get().items.filter((i) => i.base_item_id !== itemId) });
+			},
 
-    if (categoryError) {
-      console.log(categoryError, "error refreshing category data");
-      throw new Error("error refreshing category data");
-    }
+			// adds variant as child to stored base item
+			addVariant: (variant: ItemVariant, baseId: number) => {
+				set({
+					items: get().items.map((i) =>
+						i.base_item_id === baseId
+							? { ...i, variants: [...i.variants, variant] }
+							: i
+					),
+				});
+			},
 
-    // get components
-    const { data: componentData, error: componentError } = await supabase
-      .from("item_components")
-      .select("components(*), item_id, servings_per_item")
-      .in(
-        "item_id",
-        menuItemData.map((item: any) => item.item_id)
-      );
+			updateVariant: (variant: ItemVariant, baseId: number) => {
+				set({
+					items: get().items.map((i) =>
+						i.base_item_id === baseId
+							? {
+									...i,
+									variants: i.variants.map((v) =>
+										v.item_id === variant.item_id ? variant : v
+									),
+								}
+							: i
+					),
+				});
+			},
 
-    if (componentError) {
-      console.log(componentError, "error getting component data");
-      throw new Error("error getting component data");
-    } else if (!componentData) {
-      console.log("no component data found");
-      return;
-    }
+			// delete variant from based item where it lives
+			deleteVariant: (variantId: number, baseId: number) => {
+				set({
+					items: get().items.map((i) =>
+						i.base_item_id === baseId
+							? {
+									...i,
+									variants: i.variants.filter((v) => v.item_id !== variantId),
+								}
+							: i
+					),
+				});
+			},
 
-    // flattern component data
-    const components = componentData.map((component: any) => ({
-      servings_per_item: component.servings_per_item,
-      is_base: component.components?.is_base,
-      price_per_serving: component.components?.price_per_serving,
-      component_type: component.components?.component_type,
-      serving_weight: component.components?.serving_weight,
-      component_id: component.components?.id,
-      name: component.components?.name,
-      upcharge_price: component.components?.upcharge_price,
-      item_id: component.item_id,
-    })) as Component[];
+			categories: [],
 
-    // Fetch rules with components and items
-    const { data: rulesData, error: rulesError } = await supabase.from(
-      "item_rules"
-    ).select(`
+			setCategories: (categoryData: Category[]) =>
+				set({ categories: categoryData }),
+
+			addCategory: (category: Category) => {
+				set({ categories: [...get().categories, category] });
+			},
+
+			updateCategory: (category: Category) => {
+				set({
+					categories: get().categories.map((c) =>
+						c.category_id === category.category_id ? category : c
+					),
+				});
+			},
+
+			deleteCategory: (categoryId: number) => {
+				set({
+					categories: get().categories.filter(
+						(c) => c.category_id !== categoryId
+					),
+				});
+			},
+
+			rules: [],
+
+			setRules: (rules: Rule[]) => {
+				set({ rules });
+			},
+
+			addRule: (rule: Rule) => {
+				set({ rules: [...get().rules, rule] });
+			},
+
+			updateRule: (rule: Rule) => {
+				set({
+					rules: get().rules.map((r) =>
+						r.rule_id === rule.rule_id ? rule : r
+					),
+				});
+			},
+
+			deleteRule: (ruleId: number) => {
+				set({ rules: get().rules.filter((r) => r.rule_id !== ruleId) });
+			},
+
+			components: [],
+
+			setComponents: (components: Component[]) => {
+				set({ components });
+			},
+
+			addComponent: (component: Component) => {
+				set({ components: [...get().components, component] });
+			},
+
+			updateComponent: (component: Component) => {
+				set({
+					components: get().components.map((c) =>
+						c.id === component.id ? component : c
+					),
+				});
+			},
+
+			deleteComponent: (componentId: number) => {
+				set({
+					components: get().components.filter((c) => c.id !== componentId),
+				});
+			},
+
+			isLocalMenuFresh: async () => {
+				const remoteMenuLastTouched = await get().remoteMenuLastUpdated();
+				const localMenuLastTouched = get().lastUpdatedAt;
+				return remoteMenuLastTouched >= localMenuLastTouched;
+			},
+
+			refreshLocalMenu: async () => {
+				// fetch the base items
+				const { data: baseItemData, error: baseItemError } = await supabase
+					.from("base_items")
+					.select("*")
+					.eq("franchise_id", AuthStore.getState().franchiseId);
+				console.log("[MENU STORE] base item data: ", baseItemData);
+				console.log(
+					"[MENU STORE] franchise_id: ",
+					AuthStore.getState().franchiseId
+				);
+
+				if (baseItemError) {
+					console.log(baseItemError, "error getting base item data");
+					throw new Error("error getting base item data");
+				}
+
+				// get the menu items associated with the base items
+
+				// list of base_item_ids that any item with a base_item_id is associated with
+				const baseItemIds: number[] = baseItemData.map(
+					(baseItem: any) => baseItem.base_item_id
+				);
+
+				console.log("[MENU STORE] base item ids: ", baseItemIds);
+
+				let { data: menuItemData, error: menuItemError } = await supabase
+					.from("items")
+					.select("*")
+					.in("base_item_id", baseItemIds);
+
+				if (menuItemError || !menuItemData) {
+					console.log(menuItemError, "error getting menu item data");
+					throw new Error("error getting menu item data");
+				}
+
+				// get cateogry data
+				const { data: categoryData, error: categoryError } = await supabase
+					.from("categories")
+					.select("*")
+					.eq("franchise_id", AuthStore.getState().franchiseId);
+
+				if (categoryError) {
+					console.log(categoryError, "error refreshing category data");
+					throw new Error("error refreshing category data");
+				}
+
+				// get components
+				const { data: componentData, error: componentError } = await supabase
+					.from("item_components")
+					.select("components(*), item_id, servings_per_item")
+					.in(
+						"item_id",
+						menuItemData.map((item: any) => item.item_id)
+					);
+
+				if (componentError) {
+					console.log(componentError, "error getting component data");
+					throw new Error("error getting component data");
+				} else if (!componentData) {
+					console.log("no component data found");
+					return;
+				}
+
+				// flattern component data
+				const components = componentData.map((component: any) => ({
+					servings_per_item: component.servings_per_item,
+					is_base: component.components?.is_base,
+					price_per_serving: component.components?.price_per_serving,
+					serving_weight: component.components?.serving_weight,
+					component_type_id: component.components?.component_type_id,
+					id: component.components?.id,
+					name: component.components?.name,
+					item_id: component.item_id,
+				})) as Component[];
+
+				// fetch rules with components and items
+				const itemIds = menuItemData.map((i: any) => i.item_id);
+				const categoryIds = categoryData.map((c: any) => c.category_id);
+
+				const orFilter = [
+					`item_id.in.(${itemIds.length > 0 ? itemIds.join(",") : -1})`,
+					`base_item_id.in.(${baseItemIds.length > 0 ? baseItemIds.join(",") : -1})`,
+					`category_id.in.(${categoryIds.length > 0 ? categoryIds.join(",") : -1})`,
+				].join(",");
+
+				const { data: rulesData, error: rulesError } = await supabase
+					.from("item_rules")
+					.select(
+						`
                     rule_id,
                     category_id,
                     item_id,
+                    base_item_id,
                     group_name,
                     min_selection,
                     max_selection,
                     included_quantity,
                     rule_components (
-                        component_id,
-                        upcharge_price,
-                        components (
-                            name
-                        )
+                      component_id,
+                      upcharge_price,
+                      components (
+                          name
+                      )
                     ),
                     rule_items (
+                      item_id,
+                      upcharge_price,
+                      items (
                         item_id,
-                        upcharge_price,
-                        items (
-						item_id,
-						name
-                        )
+                        name
+                      )
                     )
-                `);
+                `
+					)
+					.or(orFilter);
 
-    if (rulesError) {
-      console.error("Failed to fetch rules:", rulesError);
-    }
+				if (rulesError) {
+					console.error("Failed to fetch rules:", rulesError);
+				}
 
-    // Transform rules data to match Rule interface
-    const rules =
-      rulesData?.map((rule: any) => ({
-        rule_id: rule.rule_id,
-        group_name: rule.group_name,
-        min_selection: rule.min_selection,
-        max_selection: rule.max_selection,
-        included_quantity: rule.included_quantity,
-        item_id: rule.item_id,
-        category_id: rule.category_id,
-        components:
-          rule.rule_components?.map((rc: any) => ({
-            component_id: rc.component_id,
-            name: rc.components?.name || "",
-            upcharge_price: rc.upcharge_price || 0,
-          })) || [],
-        items:
-          rule.rule_items?.map((ri: any) => ({
-            item_id: ri.item_id,
-            name: ri.items?.name || "",
-            upcharge_price: ri.upcharge_price || 0,
-          })) || [],
-      })) || [];
+				// Transform rules data to match Rule interface
+				const rules =
+					rulesData?.map((rule: any) => ({
+						rule_id: rule.rule_id,
+						group_name: rule.group_name,
+						min_selection: rule.min_selection,
+						max_selection: rule.max_selection,
+						included_quantity: rule.included_quantity,
+						item_id: rule.item_id,
+						base_item_id: rule.base_item_id,
+						category_id: rule.category_id,
+						components:
+							rule.rule_components?.map((rc: any) => ({
+								component_id: rc.component_id,
+								name: rc.components?.name || "",
+								upcharge_price: rc.upcharge_price || 0,
+							})) || [],
+						items:
+							rule.rule_items?.map((ri: any) => ({
+								item_id: ri.item_id,
+								name: ri.items?.name || "",
+								upcharge_price: ri.upcharge_price || 0,
+							})) || [],
+					})) || [];
 
-    // link rules and components to menu items and flatten category_id and franchise_id
-    menuItemData = menuItemData.map((item) => ({
-      ...item,
-      rules: rules.filter((rule: Rule) => rule.item_id === item.item_id),
-      components: components.filter(
-        (component: Component) => component.item_id === item.item_id
-      ),
-      category_id: item.base_items?.category_id, // flatten category_id and franchise_id
-      franchise_id: item.base_items?.franchise_id,
-    }));
-    set({
-      menu: menuItemData as MenuItem[],
-      categoryData: categoryData as Category[],
-    });
+				set({ rules: rules }, false, "setRules");
 
-    set({ lastUpdatedAt: new Date() });
-  },
+				// link rules and components to menu items and flatten category_id and franchise_id
+				menuItemData = menuItemData.map((item) => ({
+					...item,
+					rules: rules.filter((rule: Rule) => rule.item_id === item.item_id),
+					components: components.filter(
+						(component: Component) => component.item_id === item.item_id
+					),
+					category_id: item.base_items?.category_id, // flatten category_id and franchise_id
+					franchise_id: item.base_items?.franchise_id,
+				}));
 
-  menuChangeListener: async () => {
-    const channel = supabase.channel("schema-db-changes").on(
-      "postgres_changes",
-      {
-        event: "*",
-        schema: "public",
-        table: "items",
-        filter: `franchise_id=eq.${get().franchise_id}`,
-      },
-      () => {
-        get().refreshLocalMenu();
-      }
-    );
-    channel.subscribe();
-  },
+				// sift the menu items + rules into their respective base items as per the BaseItem interface
+				const menu: MenuItem[] = baseItemData.map((baseItem: any) => ({
+					...baseItem,
+					variants: menuItemData.filter(
+						(item: any) => item.base_item_id === baseItem.base_item_id
+					),
+					rules: rules.filter(
+						(rule: Rule) => rule.base_item_id === baseItem.base_item_id
+					),
+				}));
 
-  newMenuChangeListener: async () => {
-    const newOrdersChannel = supabase.channel("orders-changes", {
-      config: {
-        broadcast: {
-          ack: true,
-        },
-      },
-    });
+				// put the rules into the respective categories
+				const categories = categoryData.map((category: any) => ({
+					...category,
+					rules: rules.filter(
+						(rule: Rule) => rule.category_id === category.category_id
+					),
+				}));
 
-    newOrdersChannel
-      .on("broadcast", { event: "*" }, (payload) => console.log(payload))
-      .subscribe();
-  },
-}));
+				// set the menu data
+				set(
+					{
+						items: menu as MenuItem[],
+						categories: categories as unknown as Category[],
+						components: components as unknown as Component[],
+					},
+					false,
+					"refreshLocalMenu"
+				);
 
-export const useGetMenu = () => MenuStore((state) => state.menu);
-export const setMenu = (menu: MenuItem[]) =>
-  MenuStore.getState().setMenuData(menu);
+				set({ lastUpdatedAt: new Date() });
+			},
 
-export const useGetLastUpdatedAt = () =>
-  MenuStore((state) => state.lastUpdatedAt);
-export const setLastUpdatedAt = (lastUpdatedAt: Date) =>
-  MenuStore.getState().setLastUpdatedAt(lastUpdatedAt);
+			menuChangeListener: async () => {
+				const channel = supabase.channel("schema-db-changes").on(
+					"postgres_changes",
+					{
+						event: "*",
+						schema: "public",
+						table: "items",
+						filter: `franchise_id=eq.${AuthStore.getState().franchiseId}`,
+					},
+					() => {
+						get().refreshLocalMenu();
+					}
+				);
+				channel.subscribe();
+			},
 
-export const useGetCategoryData = () =>
-  MenuStore((state) => state.categoryData);
-export const setCategoryData = (categoryData: Category[]) =>
-  MenuStore.getState().setCategoryData(categoryData);
+			setLastUpdatedAt: (lastUpdatedAt: Date) => set({ lastUpdatedAt }),
+		}),
+		{ name: "MenuStore" }
+	)
+);
 
 export default MenuStore;
