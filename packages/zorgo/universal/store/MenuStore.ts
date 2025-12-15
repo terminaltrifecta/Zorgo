@@ -450,4 +450,10 @@ const MenuStore = create<MenuState>()(
 	)
 );
 
+// -----------------------------------------------------------------
+// Selectors / hooks
+// -----------------------------------------------------------------
+export const useGetMenu = () => MenuStore((state) => state.items);
+export const useGetCategoryData = () => MenuStore((state) => state.categories);
+
 export default MenuStore;

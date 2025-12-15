@@ -219,48 +219,91 @@ const useOrderStore = create<OrderState>()(
 												id: c.component_id,
 												quantity_servings: c.quantity_servings,
 												is_base: c.is_base,
-												name: "No " + c.name,
+												name: "No " + (c.components?.name ?? c.name ?? ""),
 											} as OrderComponent;
 										});
 
 									// build components selected via rules
 									// we want to group components of the same rule on the receipt
-									const ruleComponents: RuleSelection[] =
-										item.order_item_selected_components.map((c: any) => {
-											return {
-												group_name: c.item_rules.group_name,
-												rule_id: c.rule_id,
-												selections:
-													c.components?.map((s: Selection) => {
-														return {
-															type: "component",
-															id: s.id,
-															quantity: s.quantity,
-															name: s.name,
-															upcharge: s.upcharge,
-														} as Selection;
-													}) || [],
+									const ruleComponentsByKey: Record<string, RuleSelection> = {};
+									(item.order_item_selected_components || []).forEach((c: any) => {
+										const group_name = c.item_rules?.group_name ?? "";
+										const rule_id = c.rule_id ?? 0;
+										const key = `${rule_id}:${group_name}`;
+
+										if (!ruleComponentsByKey[key]) {
+											ruleComponentsByKey[key] = {
+												group_name,
+												rule_id,
+												selections: [],
 											} as RuleSelection;
-										});
+										}
+
+										// Support both legacy array-shape and current join-row shape
+										if (Array.isArray(c.components)) {
+											ruleComponentsByKey[key].selections.push(
+												...c.components.map((s: any) => {
+													return {
+														type: "component",
+														id: s.id,
+														quantity: s.quantity,
+														name: s.name,
+														upcharge: s.upcharge,
+													} as Selection;
+												})
+											);
+										} else if (c.components && typeof c.components === "object") {
+											ruleComponentsByKey[key].selections.push({
+												type: "component",
+												id: c.components.id ?? c.component_id,
+												quantity: c.quantity ?? 1,
+												name: c.components.name ?? "",
+												upcharge: c.upcharge_price ?? 0,
+											} as Selection);
+										}
+									});
+									const ruleComponents: RuleSelection[] =
+										Object.values(ruleComponentsByKey);
 
 									// build selected items i.e. part of combo dinners
-									const ruleItems: RuleSelection[] =
-										item.order_item_selected_items.map((c: any) => {
-											return {
-												group_name: c.item_rules.group_name,
-												rule_id: c.rule_id,
-												selections:
-													c.items?.map((s: Selection) => {
-														return {
-															type: "item",
-															id: s.id,
-															quantity: s.quantity,
-															name: s.name,
-															upcharge: s.upcharge,
-														} as Selection;
-													}) || [],
+									const ruleItemsByKey: Record<string, RuleSelection> = {};
+									(item.order_item_selected_items || []).forEach((c: any) => {
+										const group_name = c.item_rules?.group_name ?? "";
+										const rule_id = c.rule_id ?? 0;
+										const key = `${rule_id}:${group_name}`;
+
+										if (!ruleItemsByKey[key]) {
+											ruleItemsByKey[key] = {
+												group_name,
+												rule_id,
+												selections: [],
 											} as RuleSelection;
-										});
+										}
+
+										// Support both legacy array-shape and current join-row shape
+										if (Array.isArray(c.items)) {
+											ruleItemsByKey[key].selections.push(
+												...c.items.map((s: any) => {
+													return {
+														type: "item",
+														id: s.id,
+														quantity: s.quantity,
+														name: s.name,
+														upcharge: s.upcharge,
+													} as Selection;
+												})
+											);
+										} else if (c.items && typeof c.items === "object") {
+											ruleItemsByKey[key].selections.push({
+												type: "item",
+												id: c.items.item_id ?? c.item_id ?? c.items.id,
+												quantity: c.quantity ?? 1,
+												name: c.items.name ?? "",
+												upcharge: c.upcharge_price ?? 0,
+											} as Selection);
+										}
+									});
+									const ruleItems: RuleSelection[] = Object.values(ruleItemsByKey);
 
 									const selections: RuleSelection[] = [
 										...ruleComponents,
@@ -392,7 +435,7 @@ const useOrderStore = create<OrderState>()(
 					if (prevChannel) {
 						try {
 							prevChannel.unsubscribe();
-						} catch {}
+						} catch { }
 					}
 					console.log("orderListener", location_id);
 
