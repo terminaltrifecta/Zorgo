@@ -12,10 +12,12 @@ import { AuthStore } from "./AuthStore";
 
 export interface MenuState {
 	lastUpdatedAt: Date;
+	franchiseId?: number;
 	remoteMenuLastUpdated: () => Promise<Date>;
 
 	// functions
 	start: () => Promise<void>;
+	setFranchiseId: (franchiseId: number) => void;
 
 	// keep in mind all of the "add" functions are only adding to the local state
 	items: MenuItem[];
@@ -59,8 +61,11 @@ const MenuStore = create<MenuState>()(
 	devtools(
 		(set, get) => ({
 			location_id: undefined, // hardcoded right now
-			franchise_id: AuthStore.getState().franchiseId,
+			franchiseId: AuthStore.getState().franchiseId ?? undefined,
 			lastUpdatedAt: new Date(0),
+
+			setFranchiseId: (franchiseId: number) => set({ franchiseId }),
+			
 			remoteMenuLastUpdated: async () => {
 				const { data, error } = await supabase
 					.from("items")
@@ -81,7 +86,7 @@ const MenuStore = create<MenuState>()(
 			start: async () => {
 				console.log("starting menu manager");
 
-				if (!AuthStore.getState().franchiseId) {
+				if (!get().franchiseId) {
 					console.log("franchise id is not set, cannot start menu manager");
 					return;
 				}
@@ -237,16 +242,18 @@ const MenuStore = create<MenuState>()(
 			},
 
 			refreshLocalMenu: async () => {
+				if (!get().franchiseId) {
+					console.log("franchise id is not set, cannot refresh menu");
+					return;
+				}
+
 				// fetch the base items
 				const { data: baseItemData, error: baseItemError } = await supabase
 					.from("base_items")
 					.select("*")
-					.eq("franchise_id", AuthStore.getState().franchiseId);
+					.eq("franchise_id", get().franchiseId);
 				console.log("[MENU STORE] base item data: ", baseItemData);
-				console.log(
-					"[MENU STORE] franchise_id: ",
-					AuthStore.getState().franchiseId
-				);
+				console.log("[MENU STORE] franchise_id: ", get().franchiseId);
 
 				if (baseItemError) {
 					console.log(baseItemError, "error getting base item data");
@@ -276,7 +283,7 @@ const MenuStore = create<MenuState>()(
 				const { data: categoryData, error: categoryError } = await supabase
 					.from("categories")
 					.select("*")
-					.eq("franchise_id", AuthStore.getState().franchiseId);
+					.eq("franchise_id", get().franchiseId);
 
 				if (categoryError) {
 					console.log(categoryError, "error refreshing category data");
@@ -435,7 +442,7 @@ const MenuStore = create<MenuState>()(
 						event: "*",
 						schema: "public",
 						table: "items",
-						filter: `franchise_id=eq.${AuthStore.getState().franchiseId}`,
+						filter: `franchise_id=eq.${get().franchiseId}`,
 					},
 					() => {
 						get().refreshLocalMenu();

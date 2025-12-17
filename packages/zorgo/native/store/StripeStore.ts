@@ -7,14 +7,11 @@ import {
 } from "@stripe/stripe-terminal-react-native";
 import { API_BASE_URL } from "../../universal/constants";
 import { Order } from "../../universal/interfaces";
-import type { TerminalInstance } from "../../../native/utils/stripeContext";
 import { PaymentIntent } from "@stripe/stripe-terminal-react-native";
 import { router } from "expo-router";
 import useCartStore from "../../universal/store/CartStore";
 import { Platform, PermissionsAndroid, Alert, Linking } from "react-native";
-import { CartStore } from "../../universal/store";
-import AsyncStorage from "@react-native-async-storage/async-storage";
-import { supabase } from "../../../native/utils/supabase";
+import { TerminalInstance } from "native/utils";
 
 // all the functions in this file will take the terminal reference as a parameter so that they can hide all the logic while obeying the rules of hooks + sdk
 interface StripeStore {
@@ -83,7 +80,7 @@ const initialState = {
 	updateRequired: false,
 	updateProgress: null,
 	paymentStatus: null,
-	simulated: false,
+	simulated: true,
 };
 
 const useStripeStore = create<StripeStore>()(

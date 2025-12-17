@@ -19,7 +19,7 @@ export default function Success() {
   return (
     <SafeAreaView className="flex-1 bg-[rgb(67,233,153)]">
       <Pressable className="flex-1 justify-center items-center w-[80%] ml-auto mr-auto" onPress={() => router.push("/")}>
-        <Image className="w-[100px] h-[100px] mb-[50px]" source={require("./assets/images/thumb-up.png")} />
+        <Image className="w-[100px] h-[100px] mb-[50px]" source={require("../../../assets/images/thumb-up.png")} />
         <Text className="text-white font-[600] text-[40px] text-center mb-[10px]">Payment Successful!</Text>
         <Text className="text-white font-[600] text-[30px] text-center">Expect a text from us when {"\n"} your order is ready.</Text>
       </Pressable>

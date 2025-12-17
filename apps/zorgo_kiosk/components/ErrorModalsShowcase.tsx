@@ -3,7 +3,7 @@ import { View, Text, TouchableOpacity, ScrollView, StatusBar } from 'react-nativ
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import * as Haptics from 'expo-haptics';
-import ErrorModal from '../components/ErrorModal';
+import ErrorModal from '../../components/ErrorModal';
 
 // error modal showcase for testing various error states
 export default function ErrorModalsShowcase() {

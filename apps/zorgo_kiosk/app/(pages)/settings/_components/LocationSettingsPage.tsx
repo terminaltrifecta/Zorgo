@@ -1,10 +1,8 @@
 import React from "react";
 import { View, Text, StyleSheet, FlatList } from "react-native";
-import { useGetLocations } from "../../native/store/SessionStore";
-import { useSelectedLocation } from "../../native/store/SessionStore";
-import { useSetSelectedLocation } from "../../native/store/SessionStore";
-import { LocationSelect } from "../../native/components";
-import PageTwoColumn from "../../native/components/mobile/SettingsPageComponents/PageTwoCol";
+import { useGetLocations, useSelectedLocation, useSetSelectedLocation } from "@zorgo/native/store/SessionStore";
+import { LocationSelect } from "@zorgo/native/components";
+import PageTwoColumn from "@zorgo/native/components/mobile/SettingsPageComponents/PageTwoCol";
 
 const LocationSettingsPage = () => {
     const locations = useGetLocations();
@@ -45,5 +43,6 @@ const styles = StyleSheet.create({
 });
 
 export default LocationSettingsPage;
+
 
 

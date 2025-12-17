@@ -20,7 +20,7 @@ export default function Failure() {
         <View className="gap-2 items-center">
           <Image
             className="w-[100px] h-[100px] rotate-180"
-            source={require("./assets/images/thumb-up.png")}
+            source={require("../../../assets/images/thumb-up.png")}
           />
           <Text className="text-white text-4xl font-bold text-center">
             Uh oh!

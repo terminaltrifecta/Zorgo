@@ -1,10 +1,8 @@
 import React from "react";
 import { View, Text, StyleSheet, Pressable } from "react-native";
-import { useSignIn, useSignOut, useGetUser } from "../../native/store/SessionStore";
-import UserBlock from "../components/mobile/SettingsPageComponents/UserBlock";
-import PageTwoColumn from "../components/mobile/SettingsPageComponents/PageTwoCol";
-
-
+import { useSignIn, useSignOut, useGetUser } from "@zorgo/native/store/SessionStore";
+import UserBlock from "@zorgo/native/components/mobile/SettingsPageComponents/UserBlock";
+import PageTwoColumn from "@zorgo/native/components/mobile/SettingsPageComponents/PageTwoCol";
 
 const AccountSettingsPage = () => {
     const user = useGetUser();
@@ -51,5 +49,6 @@ const styles = StyleSheet.create({
 });
 
 export default AccountSettingsPage;
+
 
 

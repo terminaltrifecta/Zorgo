@@ -16,12 +16,10 @@ export default function Name() {
 	const router = useRouter();
 
 	async function saveName() {
-		CartStore
-			.getState()
-			.setCustomer({
-				...CartStore.getState().workingOrder.customer,
-				first_name: firstName,
-			});
+		CartStore.getState().setCustomer({
+			...CartStore.getState().workingOrder.customer,
+			first_name: firstName,
+		});
 		await CartStore.getState().createCustomer();
 		router.push("/menu");
 	}
@@ -39,7 +37,7 @@ export default function Name() {
 				>
 					<Image
 						className="w-[30px] h-[30px]"
-						source={require("./assets/images/back.png")}
+						source={require("../../../assets/icons/back.png")}
 					/>
 				</View>
 			</TouchableOpacity>
@@ -59,7 +57,6 @@ export default function Name() {
 							className="flex-1 bg-[rgb(240,240,240)] rounded-[20px] mr-[10px] p-[20px] text-[25px] text-fontColor"
 						/>
 
-
 						<TouchableOpacity
 							className="bg-zorgoPurple rounded-[20px] p-[10px]"
 							style={
@@ -71,7 +68,7 @@ export default function Name() {
 						>
 							<Image
 								className="w-[50px] h-[50px]"
-								source={require("./assets/images/check.png")}
+								source={require("../../../assets/images/check.png")}
 							/>
 						</TouchableOpacity>
 					</View>

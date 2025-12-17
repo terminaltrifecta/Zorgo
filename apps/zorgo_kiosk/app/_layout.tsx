@@ -12,6 +12,8 @@ export default function RootLayout() {
 		MenuStore.getState().start();
 		SessionStore.getState().start();
 
+		SessionStore.getState().franchiseId &&
+			MenuStore.getState().setFranchiseId(SessionStore.getState().franchiseId!);
 	}, []);
 
 	return (

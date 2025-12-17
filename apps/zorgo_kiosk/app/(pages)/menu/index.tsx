@@ -18,17 +18,16 @@ import {
   MenuItem,
   Category,
   CartStore,
-  useGetMenu,
-  useGetCategoryData,
+  MenuStore,
 } from "@zorgo";
-import Item from "./components/menu/item";
-import CategorySection from "./components/menu/category";
+import Item from "../../../components/menu/item";
+import CategorySection from "../../../components/menu/category";
 
 export default function Name() {
   const router = useRouter();
   //pulls real menu data from zustand and combines it with the categories
-  const menu: MenuItem[] = useGetMenu();
-  const categories: Category[] = useGetCategoryData();
+  const menu: MenuItem[] = MenuStore((state) => state.items);
+  const categories: Category[] = MenuStore((state) => state.categories);
   const customer = CartStore((state) => state.workingOrder.customer);
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState(0);
@@ -111,7 +110,7 @@ export default function Name() {
           >
             <Image
               className="w-full h-full -rotate-90"
-              source={require("./assets/icons/restart.png")}
+              source={require("../../../assets/icons/restart.png")}
             />
           </Pressable>
         </View>
@@ -216,7 +215,7 @@ export default function Name() {
         >
           <View className="flex-row items-center gap-4">
             <Image
-              source={require("./assets/images/cart.png")}
+              source={require("../../../assets/images/cart.png")}
               className="h-8 w-8"
             />
             <Text className="text-white text-2xl font-bold">View Cart</Text>
