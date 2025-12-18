@@ -9,7 +9,12 @@ module.exports = {
     theme: {
         extend: {
             colors: {
-                zorgoPurple: "rgb(153,67,233)",
+                zirple: {
+                    "100": "#9B7BD5",
+                    "200": "#9943E9",
+                    "300": "#6636BF",
+                  },
+                  fontColor: "rgb(75,75,100)",
                 fontColor: "rgb(75,75,100)"
             }
         },

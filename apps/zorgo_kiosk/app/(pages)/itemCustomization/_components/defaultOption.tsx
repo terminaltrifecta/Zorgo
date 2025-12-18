@@ -20,7 +20,7 @@ export default function defaultOption(
         // set the quantity of the component to 0
         ...workingItem,
         components: workingItem.components?.map((c) =>
-          c.component_id === component.component_id
+          c.id === component.id
             ? { ...c, quantity_servings: 0 }
             : c
         ),
@@ -31,7 +31,7 @@ export default function defaultOption(
         ...workingItem,
         components:
           workingItem.components?.map((c) =>
-            c.component_id === component.component_id
+            c.id === component.id
               ? { ...c, quantity_servings: component.servings_per_item }
               : c
           ) || [],
@@ -43,7 +43,7 @@ export default function defaultOption(
     ? "border-zorgoPurple bg-purple-100"
     : "border-gray-100 bg-white";
   return (
-    <View key={component.component_id} className="h-[150px] w-[30%]">
+    <View key={component.id} className="h-[150px] w-[30%]">
       <Pressable
         onPress={handleClick}
         className={`px-2 rounded-3xl flex justify-center items-center h-full border-2 ${classes}`}

@@ -14,6 +14,7 @@ import {
 	useStripeTerminal,
 	Reader,
 } from "@stripe/stripe-terminal-react-native";
+import { Restart, X, Xmark } from "iconoir-react-native";
 
 const ReaderSettingsPage = () => {
 	const router = useRouter();
@@ -27,327 +28,135 @@ const ReaderSettingsPage = () => {
 	const discoverReaders = useStripeStore((state) => state.discoverReaders);
 
 	return (
-		<SafeAreaView style={styles.safeArea}>
-			<ScrollView
-				style={styles.scroll}
-				contentContainerStyle={styles.scrollContent}
-			>
-				<View style={styles.actionRow}>
-					<TouchableOpacity
-						onPress={() => discoverReaders(terminal)}
-						style={[styles.primaryAction, styles.shadow]}
-						activeOpacity={0.85}
-					>
-						<Text style={styles.primaryActionText}>Discover Readers</Text>
-					</TouchableOpacity>
+		<View className="flex flex-col w-full gap-4">
+			<View className="flex flex-col gap-4">
+				<Text className="text-fontColor text-5xl font-bold">
+					Reader Settings
+				</Text>
+				<Text className="text-fontColor text-2xl">
+					Manage your selected/available readers.
+				</Text>
+			</View>
 
-					<TouchableOpacity
-						onPress={() => {
-							console.log("log info ============");
-							console.log("connectedReader", connectedReader);
-							console.log("readers", readers);
-							console.log("====================");
-						}}
-						style={[styles.primaryAction, styles.shadow]}
-						activeOpacity={0.85}
-					>
-						<Text style={styles.primaryActionText}>Log Info</Text>
-					</TouchableOpacity>
-				</View>
+			<View className="w-full flex flex-row items-center gap-4">
+				<TouchableOpacity
+					onPress={() => discoverReaders(terminal)}
+					className="w-64 p-4 rounded-xl bg-gray-400"
+					activeOpacity={0.85}
+				>
+					<Text className="text-white text-2xl font-bold">
+						Discover Readers
+					</Text>
+				</TouchableOpacity>
 
-				<View style={styles.readerSummaryRow}>
-					<View
-						style={[
-							styles.readerIconWrapper,
-							connectedReader
-								? styles.readerIconConnected
-								: styles.readerIconDisconnected,
-							connectedReader && styles.shadow,
-						]}
-					>
-						{/*<Image source={BLUETOOTH_ICON} style={styles.readerIcon} /> */}
-					</View>
+				<TouchableOpacity
+					onPress={() => {
+						console.log("log info ============");
+						console.log("connectedReader", connectedReader);
+						console.log("readers", readers);
+						console.log("====================");
+					}}
+					className="w-64 p-4 rounded-xl bg-gray-400"
+					activeOpacity={0.85}
+				>
+					<Text className="text-white text-2xl font-bold">Log Info</Text>
+				</TouchableOpacity>
+			</View>
 
-					<View style={styles.readerSummaryTextContainer}>
-						<Text style={styles.readerSummaryTitle}>Paired Reader</Text>
-						<Text style={styles.readerSummarySubtitle}>
-							View the currently paired reader or select a new one.
-						</Text>
-					</View>
-					<View style={styles.flexSpacer} />
-				</View>
-
-				<View style={styles.availableReadersContainer}>
-					<Text style={styles.availableReadersTitle}>Available Readers</Text>
-					<View style={styles.readerListCard}>
-						{readers.length > 0 ? (
-							readers.map((item) =>
-								connectedReader?.deviceType === item.deviceType ? (
-									<SelectedReader
-										key={item.id}
-										reader={item}
-										onDisconnect={() => disconnectReader(terminal)}
-										onReboot={() => rebootReader(terminal)}
-									/>
-								) : (
-									<ReaderListItem
-										key={item.id}
-										reader={item}
-										onSelect={() => connectToReader(item, terminal)}
-									/>
-								)
+			<View className="flex flex-col gap-8">
+				<Text className="text-fontColor text-3xl font-bold">
+					Available Readers
+				</Text>
+				<View className="flex flex-col gap-2 items-center justify-between">
+					{readers.length > 0 ? (
+						readers.map((item, index) =>
+							connectedReader?.deviceType === item.deviceType ? (
+								<SelectedReader
+									key={"l" + index}
+									reader={item}
+									onDisconnect={() => disconnectReader(terminal)}
+									onReboot={() => rebootReader(terminal)}
+								/>
+							) : (
+								<ReaderComponent
+									key={"s" + index}
+									reader={item}
+									onSelect={() => connectToReader(item, terminal)}
+								/>
 							)
-						) : (
-							<Text style={styles.emptyStateText}>No readers found</Text>
-						)}
-					</View>
+						)
+					) : (
+						<Text className="text-white text-2xl font-bold">
+							No readers found
+						</Text>
+					)}
 				</View>
-			</ScrollView>
-		</SafeAreaView>
+			</View>
+		</View>
 	);
 };
 
-type ReaderListProps = {
+const ReaderComponent = ({
+	reader,
+	onSelect,
+}: {
 	reader: Reader.Type;
 	onSelect: () => void;
-};
-
-const ReaderListItem = ({ reader, onSelect }: ReaderListProps) => {
+}) => {
 	return (
 		<TouchableOpacity
 			onPress={onSelect}
-			style={styles.readerItem}
+			className="w-full p-4 rounded-xl bg-gray-400"
 			activeOpacity={0.85}
 		>
-			<Text style={styles.readerItemLabel}>{reader.deviceType}</Text>
+			<Text className="text-white text-2xl font-bold">{reader.deviceType}</Text>
 		</TouchableOpacity>
 	);
-};
-
-type SelectedReaderProps = {
-	reader: Reader.Type;
-	onDisconnect: () => void;
-	onReboot: () => void;
 };
 
 const SelectedReader = ({
 	reader,
 	onDisconnect,
 	onReboot,
-}: SelectedReaderProps) => {
+}: {
+	reader: Reader.Type;
+	onDisconnect: () => void;
+	onReboot: () => void;
+}) => {
 	return (
-		<View style={styles.selectedReaderContainer}>
+		<View className="rounded-xl p-4 bg-zirple-200 w-full flex flex-row items-center justify-between">
 			<View>
 				{reader.batteryLevel !== undefined && reader.batteryLevel !== null && (
-					<View style={styles.readerBatteryRow}>
-						<Text style={styles.readerBatteryText}>
+					<View className="flex flex-row items-center justify-between">
+						<Text className="text-white text-2xl font-bold">
 							{(reader.batteryLevel * 100).toFixed(0)}%
 						</Text>
 					</View>
 				)}
-				<Text style={styles.selectedReaderLabel}>{reader.deviceType}</Text>
+				<Text className="text-white text-2xl font-bold">
+					{reader.deviceType}
+				</Text>
 			</View>
 
-			<View style={styles.selectedReaderActions}>
+			<View className="flex flex-row items-center justify-between gap-2">
 				<TouchableOpacity
 					onPress={onDisconnect}
-					style={[styles.readerActionButton, styles.shadow]}
+					className="w-12 h-12 justify-center items-center flex-row p-2 rounded-xl bg-white"
 					activeOpacity={0.85}
 				>
-					<Text style={styles.readerActionButtonLabel}>X</Text>
+					<Xmark className="text-white" width={24} height={24} />
 				</TouchableOpacity>
 
 				<TouchableOpacity
 					onPress={onReboot}
-					style={[styles.readerActionButton, styles.shadow]}
+					className="w-12 h-12 justify-center items-center flex-row p-2 rounded-xl bg-white"
 					activeOpacity={0.85}
 				>
-					{/* <Image source={RESTART_ICON} style={styles.readerActionIcon} /> */}
+					<Restart className="text-white -rotate-45" width={16} height={16} />
 				</TouchableOpacity>
 			</View>
 		</View>
 	);
 };
 
-const styles = StyleSheet.create({
-	safeArea: {
-		flex: 1,
-		backgroundColor: "#ffffff",
-	},
-	backButtonWrapper: {
-		paddingHorizontal: 20,
-		paddingTop: 20,
-		paddingBottom: 8,
-	},
-	backButton: {
-		width: 60,
-		height: 60,
-		borderRadius: 20,
-		backgroundColor: "rgb(75,75,100)",
-		justifyContent: "center",
-		alignItems: "center",
-	},
-	backButtonIcon: {
-		width: 30,
-		height: 30,
-		resizeMode: "contain",
-	},
-	scroll: {
-		flex: 1,
-	},
-	scrollContent: {
-		paddingBottom: 60,
-	},
-	actionRow: {
-		flexDirection: "row",
-		justifyContent: "flex-start",
-		alignItems: "center",
-		marginHorizontal: 40,
-		marginBottom: 48,
-	},
-	primaryAction: {
-		backgroundColor: "rgb(153,67,233)",
-		borderRadius: 20,
-		paddingVertical: 16,
-		paddingHorizontal: 30,
-		marginRight: 16,
-	},
-	primaryActionText: {
-		fontSize: 20,
-		fontWeight: "600",
-		color: "#ffffff",
-	},
-	readerSummaryRow: {
-		flexDirection: "row",
-		alignItems: "center",
-		width: 500,
-		alignSelf: "center",
-		marginBottom: 60,
-	},
-	readerIconWrapper: {
-		width: 80,
-		height: 80,
-		borderRadius: 30,
-		justifyContent: "center",
-		alignItems: "center",
-		marginRight: 20,
-	},
-	readerIconConnected: {
-		backgroundColor: "rgb(153,67,233)",
-	},
-	readerIconDisconnected: {
-		backgroundColor: "rgb(220,220,220)",
-	},
-	readerIcon: {
-		width: 50,
-		height: 50,
-		resizeMode: "contain",
-	},
-	readerSummaryTextContainer: {
-		flex: 1,
-	},
-	readerSummaryTitle: {
-		fontSize: 35,
-		fontWeight: "600",
-		color: "rgb(75,75,100)",
-	},
-	readerSummarySubtitle: {
-		fontSize: 20,
-		color: "rgba(75,75,100,0.75)",
-	},
-	flexSpacer: {
-		width: 0,
-	},
-	availableReadersContainer: {
-		alignItems: "center",
-	},
-	availableReadersTitle: {
-		fontSize: 20,
-		color: "rgba(75,75,100,0.75)",
-		marginBottom: 20,
-	},
-	readerListCard: {
-		width: 500,
-		borderRadius: 20,
-		backgroundColor: "rgb(240,240,240)",
-		overflow: "hidden",
-		paddingVertical: 4,
-	},
-	readerItem: {
-		paddingVertical: 24,
-		paddingHorizontal: 48,
-		borderBottomWidth: 1,
-		borderBottomColor: "rgba(0,0,0,0.1)",
-	},
-	readerItemLabel: {
-		fontSize: 20,
-		fontWeight: "600",
-		color: "rgb(75,75,100)",
-	},
-	selectedReaderContainer: {
-		flexDirection: "row",
-		justifyContent: "space-between",
-		alignItems: "center",
-		backgroundColor: "rgb(153,67,233)",
-		paddingHorizontal: 48,
-		paddingVertical: 24,
-		borderBottomWidth: 1,
-		borderBottomColor: "rgba(0,0,0,0.1)",
-	},
-	readerBatteryRow: {
-		flexDirection: "row",
-		alignItems: "center",
-		marginBottom: 4,
-	},
-	readerBatteryText: {
-		color: "#ffffff",
-		fontWeight: "600",
-	},
-	selectedReaderLabel: {
-		fontSize: 24,
-		fontWeight: "700",
-		color: "#ffffff",
-	},
-	selectedReaderActions: {
-		flexDirection: "row",
-		alignItems: "center",
-	},
-	readerActionButton: {
-		width: 56,
-		height: 56,
-		borderRadius: 16,
-		backgroundColor: "#ffffff",
-		justifyContent: "center",
-		alignItems: "center",
-		marginLeft: 16,
-	},
-	readerActionButtonLabel: {
-		fontSize: 22,
-		fontWeight: "700",
-		color: "#000000",
-	},
-	readerActionIcon: {
-		width: 40,
-		height: 40,
-		tintColor: "#000000",
-		resizeMode: "contain",
-	},
-	emptyStateText: {
-		fontSize: 18,
-		color: "rgba(75,75,100,0.8)",
-		paddingVertical: 24,
-		textAlign: "center",
-	},
-	shadow: {
-		shadowColor: "#000",
-		shadowOffset: { width: 0, height: 4 },
-		shadowOpacity: 0.25,
-		shadowRadius: 10,
-		elevation: 10,
-	},
-});
-
 export default ReaderSettingsPage;
-
-
-

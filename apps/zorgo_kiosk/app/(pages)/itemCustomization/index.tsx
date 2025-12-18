@@ -5,7 +5,7 @@ import { Text, View, StyleSheet, ScrollView, Pressable } from "react-native";
 import { useState, useEffect, useMemo } from "react";
 import twMerge, { twJoin } from "tailwind-merge";
 import React from "react";
-import { OrderItem, MenuStore, Component } from "@zorgo";
+import { OrderItem, MenuStore, OrderComponent } from "@zorgo";
 import option from "./_components/option";
 import CartStore from "@zorgo/universal/store/CartStore";
 import selectedOption from "./_components/selectedOption";
@@ -61,8 +61,8 @@ export default function ItemCustomization() {
 			price: menuItem.price, // must change whenever selections are made
 			components: menuItem.components?.map((component) => ({
 				...component,
-				quantity_servings: component.servings_per_item, // default value
-			})) as Component[],
+				quantity_servings: component.servings_per_item ?? 1, // default value
+			})) as OrderComponent[],
 			selections: [],
 			// notes: undefined
 		}
@@ -78,7 +78,7 @@ export default function ItemCustomization() {
 			workingItem.components
 				?.filter((component) => component.quantity_servings > 0)
 				.map((component) => ({
-					id: component.component_id,
+					id: component.id,
 					name: component.name,
 					isOriginal: true,
 				}))
@@ -92,7 +92,7 @@ export default function ItemCustomization() {
 
 	const buttonClasses = useMemo(() => {
 		// true when all rules with required selections have at least the minimum number of selections
-		const isValid = menuItem.rules.every((rule) => {
+		const isValid = (menuItem.rules ?? []).every((rule) => {
 			return (
 				// either there are no required selection or the sum of all selections is greater than or equal to the minimum selection
 				rule.min_selection === 0 ||
@@ -217,7 +217,7 @@ export default function ItemCustomization() {
 							);
 
 						const maxSelected =
-							numSelected && numSelected >= rule.max_selection;
+							numSelected && numSelected >= (rule.max_selection ?? Infinity);
 
 						return (
 							<View key={rule.rule_id} className="mb-12">
@@ -233,7 +233,7 @@ export default function ItemCustomization() {
 										</View>
 									)}
 								</View>
-								{rule.max_selection > 1 &&
+								{(rule.max_selection ?? 0) > 1 &&
 									rule.min_selection !== rule.max_selection && (
 										<Text className="text-[1.2rem] text-gray-500 mb-4">
 											{maxSelected
@@ -309,11 +309,10 @@ export default function ItemCustomization() {
 							Default Ingredients
 						</Text>
 						<View className="gap-4 flex flex-row flex-wrap">
-							{menuItem.components.map((component) => {
+							{(menuItem.components ?? []).map((component) => {
 								const selected =
-									workingComponents?.some(
-										(c) => c.id === component.component_id
-									) || false;
+									workingComponents?.some((c) => c.id === component.id) ||
+									false;
 
 								return defaultOption(
 									workingItem,

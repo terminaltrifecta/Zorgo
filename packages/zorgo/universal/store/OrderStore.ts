@@ -1,6 +1,4 @@
 import { create } from "zustand";
-import { supabase } from "../utils/supabase";
-import SessionStore from "./SessionStore";
 import { RealtimeChannel } from "@supabase/supabase-js";
 import { persist, createJSONStorage } from "zustand/middleware";
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -12,11 +10,13 @@ import {
 	Order,
 	OrderComponent,
 	RuleSelection,
-} from "../../universal/interfaces";
+} from "../interfaces";
+import { supabase } from "../utils/supabase";
+import { LocationStore } from ".";
 
 interface OrderState {
 	orders: Order[];
-	location_id: number;
+	location_id?: number;
 	channel: RealtimeChannel | null; // Current realtime channel for receiving orders
 	selectedDate: Date | null;
 	unsubscribeSession?: () => void;
@@ -43,10 +43,7 @@ const useOrderStore = create<OrderState>()(
 	immer(
 		persist(
 			(set, get) => ({
-				location_id:
-					SessionStore.getState().selectedLocation.location_id !== null
-						? SessionStore.getState().selectedLocation.location_id
-						: 0,
+				location_id: undefined,
 				channel: null,
 				selectedDate: null,
 				orders: [],
@@ -72,11 +69,12 @@ const useOrderStore = create<OrderState>()(
 
 				start: async () => {
 					const currentLocationId =
-						SessionStore.getState().selectedLocation.location_id ?? 0;
+						LocationStore.getState().selectedLocation &&
+						LocationStore.getState().selectedLocation!.location_id
+							? LocationStore.getState().selectedLocation!.location_id
+							: 0;
 
-					if (currentLocationId !== get().location_id) {
-						set({ location_id: currentLocationId });
-					}
+					set({ location_id: currentLocationId });
 
 					get().clearOrders();
 
@@ -501,10 +499,13 @@ const useOrderStore = create<OrderState>()(
 					set({ orders: sortedOrders });
 				},
 
-				// TODO: get rid of this
 				setSelectedDate: (date: Date | null) => {
 					set({ selectedDate: date });
-					get().fetchOrders(get().location_id);
+					if (get().location_id) {
+						get().fetchOrders(get().location_id!);
+					} else {
+						console.log("ERROR: no location_id. Cannot fetch orders");
+					}
 					// replace the orders in the order store with the orders for the selected date
 				},
 			}),
