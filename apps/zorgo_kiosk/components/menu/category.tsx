@@ -13,8 +13,8 @@ export default function CategorySection({ category, items }: { category: Categor
       {/* iterates through the items */}
       <View className="flex flex-row flex-wrap gap-4">
         {
-        items.map((item) => (
-          <Item key={item.item_id} item={item} />
+        items.map((item, index) => (
+          <Item key={index} item={item} />
         ))}
       </View>
     </View>

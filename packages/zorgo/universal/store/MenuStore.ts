@@ -61,7 +61,7 @@ const MenuStore = create<MenuState>()(
 	devtools(
 		(set, get) => ({
 			location_id: undefined, // hardcoded right now
-			franchiseId: AuthStore.getState().franchiseId ?? undefined,
+			franchiseId: undefined,
 			lastUpdatedAt: new Date(0),
 
 			setFranchiseId: (franchiseId: number) => set({ franchiseId }),
@@ -93,11 +93,7 @@ const MenuStore = create<MenuState>()(
 
 				get().remoteMenuLastUpdated();
 
-				if (!(await get().isLocalMenuFresh())) {
-					console.log("menu is fresh, no need to refresh");
-				} else {
-					get().refreshLocalMenu();
-				}
+				get().refreshLocalMenu();
 
 				get().menuChangeListener();
 			},

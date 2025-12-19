@@ -1,14 +1,7 @@
 import React from "react";
 import { useRouter } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
-import {
-	View,
-	Text,
-	StyleSheet,
-	TouchableOpacity,
-	ScrollView,
-	Image,
-} from "react-native";
+import { View, Text, TouchableOpacity } from "react-native";
 import { StripeStore as useStripeStore } from "@zorgo/native/store";
 import {
 	useStripeTerminal,

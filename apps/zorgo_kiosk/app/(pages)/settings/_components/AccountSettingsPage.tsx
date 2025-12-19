@@ -11,8 +11,6 @@ const AccountSettingsPage = () => {
 	const signIn = useSignIn();
 	const signOut = useSignOut();
 
-	console.log("user", user);
-
 	return (
 		<>
 			<Text className="text-5xl font-bold text-fontColor">Account Settings</Text>

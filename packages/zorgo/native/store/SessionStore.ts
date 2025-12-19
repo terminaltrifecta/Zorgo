@@ -1,7 +1,6 @@
 import { create } from "zustand";
 import { User } from "@supabase/supabase-js";
 import { supabase } from "../utils/supabase";
-import { Location } from "../../universal/interfaces";
 import { persist, createJSONStorage } from "zustand/middleware";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
@@ -17,12 +16,7 @@ import { Platform } from "react-native";
  */
 interface SessionState {
 	user: User | null;
-	locations: Location[];
-	selectedLocation: Location;
 	REDIRECT_URL: string;
-	deviceId: number;
-	franchiseId?: number;
-	// this will be set on startup of a WEBSITE (no auth)
 
 	start: () => Promise<void>;
 	signIn: () => Promise<void>;
@@ -34,21 +28,9 @@ interface SessionState {
 	};
 	authStateChangeHandler: () => Promise<void>;
 
-	getLocations: () => Promise<Location[]>;
-
-	setFranchiseId: (franchiseId: number) => void;
 	getUser: () => User | null;
-	setSelectedLocation: (location: Location) => void;
-
-	fetchDeviceId: () => Promise<void>;
-	getDeviceId: () => number;
-	setDeviceId: (deviceId: number) => void;
 
 	timeInitialized: Date;
-
-	forceClose: boolean | null;
-	fetchForceClose: () => Promise<void>;
-	setForceClose: (value: boolean) => Promise<void>;
 
 	getTimeInitialized: () => Date;
 }
@@ -59,111 +41,11 @@ export const useSessionStore = create<SessionState>()(
 			REDIRECT_URL: Linking.createURL("/"),
 			user: null,
 			deviceId: 0,
-			locations: [],
-			selectedLocation: {
-				location_id: 0,
-				franchise_id: 0,
-				name: "",
-			},
 			timeInitialized: new Date(),
-			franchiseId: undefined,
-			forceClose: null,
 
 			// init
 			start: async () => {
 				get().authStateChangeHandler();
-			},
-
-			// requires locationId
-			fetchForceClose: async () => {
-				const { data, error } = await supabase
-					.from("locations")
-					.select("force_close")
-					.eq("location_id", get().selectedLocation.location_id);
-
-				if (error) throw error;
-
-				set({ forceClose: data as unknown as boolean });
-			},
-
-			// requires locationId
-			setForceClose: async (value: boolean) => {
-				const { data, error } = await supabase
-					.from("locations")
-					.update({ force_close: value })
-					.eq("location_id", get().selectedLocation.location_id);
-
-				if (error) throw error;
-
-				set({ forceClose: value });
-			},
-
-			// requires locationId
-			fetchDeviceId: async () => {
-				const rawDeviceId = await DeviceInfo.getAndroidId();
-
-				const paddedId = rawDeviceId.padEnd(32, "0");
-				const internalDeviceId = `${paddedId.slice(0, 8)}-${paddedId.slice(8, 12)}-${paddedId.slice(12, 16)}-${paddedId.slice(16, 20)}-${paddedId.slice(20, 32)}`;
-
-				const deviceType = (() => {
-					switch (Linking.createURL("/")) {
-						case "zorgokds://":
-							return 1;
-						case "zorgopos://":
-							return 2;
-						case "zorgokiosk://":
-							return 3;
-						default:
-							return 2;
-					}
-				})();
-
-				try {
-					// first compare if info is already in database based on location and internal device id
-					const { data: dbDeviceId, error: dbDeviceError } = await supabase
-						.from("devices")
-						.select("*")
-						.eq("location_id", get().selectedLocation.location_id)
-						.eq("internal_id", internalDeviceId)
-						.single();
-
-					if (dbDeviceError && dbDeviceError.code !== "PGRST116") {
-						// PGRST116 is "no rows returned" - not an error for our use case
-						console.error("Error fetching device:", dbDeviceError);
-						throw dbDeviceError;
-					}
-
-					if (dbDeviceId) {
-						set({ deviceId: dbDeviceId.device_id });
-						return;
-					} else {
-						// device id isnt in the database
-						const { data: newDbDeviceId, error: newDeviceError } =
-							await supabase
-								.from("devices")
-								.insert({
-									device_type: deviceType, // add dynamic linking; right now schema mismatch zorgopos:// vs zorgo_pos://
-									location_id: get().selectedLocation.location_id,
-									internal_id: internalDeviceId,
-									active: true,
-								})
-								.select("device_id")
-								.single();
-
-						console.log("inserted data to devices table", newDbDeviceId);
-						console.log("deviceType", deviceType);
-						console.log("internalDeviceId", internalDeviceId);
-						console.log("selectedLocation", get().selectedLocation);
-
-						if (newDeviceError) throw newDeviceError;
-						set({ deviceId: newDbDeviceId.device_id });
-						return;
-					}
-				} catch (error) {
-					console.error("fetchDeviceId error:", error);
-					// Set a default device_id of 0 to allow the app to continue
-					set({ deviceId: 0 });
-				}
 			},
 
 			// no dependencies
@@ -277,13 +159,6 @@ export const useSessionStore = create<SessionState>()(
 
 				set({
 					user: null,
-					locations: [],
-					selectedLocation: {
-						location_id: 0,
-						franchise_id: 0,
-						name: "",
-					},
-					forceClose: null,
 				});
 			},
 
@@ -310,99 +185,36 @@ export const useSessionStore = create<SessionState>()(
 					switch (event) {
 						case "INITIAL_SESSION": {
 							set({ user: nextSession?.user ?? null });
-							get().getLocations();
 							break;
 						}
 						case "SIGNED_IN": {
 							set({ user: nextSession?.user ?? null });
-							get().getLocations();
 							break;
 						}
 						case "TOKEN_REFRESHED": {
-							get().getLocations();
 							break;
 						}
 						case "USER_UPDATED": {
 							set({ user: nextSession?.user ?? null });
-							get().getLocations();
 							break;
 						}
 						case "SIGNED_OUT": {
 							set({ user: null });
-							set({ locations: [] });
 							break;
 						}
 						default: {
-							set({ locations: [] });
 							break;
 						}
 					}
 				});
 			},
 
-			// requires user
-			getLocations: async () => {
-				const userId = get().user?.id;
-				const franchiseId = get().franchiseId;
-				let result = [];
-
-				if (franchiseId) {
-					// if on a website (no login)
-					const { data, error } = await supabase
-						.from("locations")
-						.select("*")
-						.eq("franchise_id", franchiseId);
-
-					if (error) throw error;
-					result = data;
-				} else if (userId) {
-					// they're logged in on an app
-					const { data, error } = await supabase
-						.from("locations")
-						.select("*")
-						.eq("user_id", userId);
-
-					if (error) throw error;
-					get().fetchForceClose();
-					get().fetchDeviceId();
-					result = data;
-				} else {
-					// not on an app and not logged in
-					// do nothing
-				}
-
-				set({ locations: result });
-				return result;
-			},
-
-			setFranchiseId: (franchiseId: number) =>
-				set({ franchiseId: franchiseId }),
-
-			// setter
-			setSelectedLocation: (location: Location) => {
-				set({ selectedLocation: location });
-				get().setFranchiseId(location.franchise_id);
-				console.log("selectedLocation", get().selectedLocation);
-			},
-
 			// getter
 			getTimeInitialized: () => get().timeInitialized,
-
-			// getter
-			getDeviceId: () => get().deviceId,
-
-			// setter
-			setDeviceId: (deviceId: number) => set({ deviceId: deviceId }),
 		}),
 		{
 			name: "session",
 			storage: createJSONStorage(() => AsyncStorage),
-			partialize: (state) => {
-				return {
-					selectedLocation: state.selectedLocation,
-					deviceId: state.deviceId,
-				};
-			},
 		}
 	)
 );
@@ -410,16 +222,6 @@ export const useSessionStore = create<SessionState>()(
 export const useGetUser = () => useSessionStore((state) => state.user);
 export const useSignIn = () => useSessionStore((state) => state.signIn);
 export const useSignOut = () => useSessionStore((state) => state.signOut);
-export const useGetLocations = () =>
-	useSessionStore((state) => state.locations);
-export const useSelectedLocation = () =>
-	useSessionStore((state) => state.selectedLocation);
-export const useSetSelectedLocation = () =>
-	useSessionStore((state) => state.setSelectedLocation);
-export const useGetSelectedLocation = () =>
-	useSessionStore((state) => state.selectedLocation);
-export const useFetchForceClose = () =>
-	useSessionStore((state) => state.fetchForceClose);
 export const useGetTimeInitialized = () =>
 	useSessionStore((state) => state.getTimeInitialized);
 export default useSessionStore;

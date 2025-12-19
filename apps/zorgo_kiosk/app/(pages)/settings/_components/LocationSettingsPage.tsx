@@ -1,16 +1,13 @@
+import { useLocationStore } from "@zorgo/universal";
 import React from "react";
 import { View, Text, StyleSheet, FlatList, Pressable } from "react-native";
-import {
-	useGetLocations,
-	useSelectedLocation,
-	useSetSelectedLocation,
-} from "@zorgo/native/store/SessionStore";
+
 import { twMerge } from "tailwind-merge";
 
 const LocationSettingsPage = () => {
-	const locations = useGetLocations();
-	const selectedLocation = useSelectedLocation();
-	const setSelectedLocation = useSetSelectedLocation();
+	const locations = useLocationStore((state) => state.locations);
+	const selectedLocation = useLocationStore((state) => state.selectedLocation);
+	const setSelectedLocation = useLocationStore((state) => state.setSelectedLocation);
 
 	return (
 		<View className="flex flex-col gap-8">
@@ -19,6 +16,7 @@ const LocationSettingsPage = () => {
 			<View className="flex flex-col gap-2">
 				{locations.map((location) => (
 					<Pressable
+						key={location.location_id}
 						className={twMerge(
 							selectedLocation?.location_id === location.location_id
 								? "bg-zirple-200"

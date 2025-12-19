@@ -6,15 +6,32 @@ import SessionStore from "@zorgo/native/store/SessionStore";
 import { StripeContext } from "@zorgo/native/utils/stripeContext";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
+import LocationStore, {
+	useLocationStore,
+} from "@zorgo/universal/store/LocationStore";
+import { supabase } from "@zorgo/native/utils/supabase";
 
 export default function RootLayout() {
-	useEffect(() => {
-		MenuStore.getState().start();
-		SessionStore.getState().start();
+	const franchiseId = useLocationStore((state) => state.franchiseId);
 
-		SessionStore.getState().franchiseId &&
-			MenuStore.getState().setFranchiseId(SessionStore.getState().franchiseId!);
+	// these start right away so user can select a location
+	useEffect(() => {
+		LocationStore.getState().setSupabaseClient(supabase);
+		SessionStore.getState().start();
+		LocationStore.getState().initialize();
 	}, []);
+
+	// menu store locked behind selected franchise id
+	useEffect(() => {
+		if (!franchiseId) {
+			return;
+		}
+		MenuStore.getState().setFranchiseId(franchiseId);
+		MenuStore.getState().start();
+
+		console.log("franchiseId", franchiseId);
+		console.log("Menu Store Franchise ID", MenuStore.getState().franchiseId);
+	}, [franchiseId]);
 
 	return (
 		<SafeAreaProvider>
