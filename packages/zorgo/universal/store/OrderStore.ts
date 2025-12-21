@@ -1,7 +1,6 @@
 import { create } from "zustand";
 import { RealtimeChannel } from "@supabase/supabase-js";
 import { persist, createJSONStorage } from "zustand/middleware";
-import AsyncStorage from "@react-native-async-storage/async-storage";
 import { endOfDay, formatISO, startOfDay, subHours } from "date-fns";
 import { immer } from "zustand/middleware/immer";
 import {
@@ -511,7 +510,7 @@ const useOrderStore = create<OrderState>()(
 			}),
 			{
 				name: "orders",
-				storage: createJSONStorage(() => AsyncStorage),
+				storage: createJSONStorage(() => getStorage()),
 				partialize: (state) => {
 					return {
 						orders: state.orders,
@@ -521,6 +520,22 @@ const useOrderStore = create<OrderState>()(
 		)
 	)
 );
+
+function getStorage() {
+	// Check if we're in a browser environment (web)
+	// Using globalThis avoids needing DOM types in tsconfig
+	const global = globalThis as any;
+	if (
+		typeof global.window !== "undefined" &&
+		typeof global.window.localStorage !== "undefined"
+	) {
+		// Web - use localStorage (zustand's default)
+		return global.window.localStorage;
+	} else {
+		// React Native - use AsyncStorage
+		return require("@react-native-async-storage/async-storage").default;
+	}
+}
 
 export const useGetOrders = () =>
 	useOrderStore((state) => {
