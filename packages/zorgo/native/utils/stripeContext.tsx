@@ -56,10 +56,13 @@ function StripeInitializer({ children }: { children: React.ReactNode }) {
 	const lastEvent = useStripeStore((state) => state.lastEvent);
 
 	async function initializeTerminal() {
-		if (terminal) {
-			await terminal.initialize();
-			useStripeStore.getState().initialize(terminal);
+		if (!terminal) {
+			// try again after half a second
+			await new Promise((resolve) => setTimeout(resolve, 500));
+			initializeTerminal();
 		}
+		await terminal.initialize();
+		useStripeStore.getState().initialize(terminal);
 	}
 
 	useEffect(() => {

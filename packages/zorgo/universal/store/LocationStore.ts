@@ -22,90 +22,122 @@ interface LocationState {
 }
 
 export const useLocationStore = create<LocationState>()(
-	devtools((set, get) => ({
-		selectedLocation: null,
-		franchiseId: undefined,
-		forceClose: null,
-		locations: [],
-		user: null,
-		supabaseClient: universalSupabase,
+	persist(
+		devtools((set, get) => ({
+			selectedLocation: null,
+			franchiseId: undefined,
+			forceClose: null,
+			locations: [],
+			user: null,
+			supabaseClient: universalSupabase,
 
-		setSupabaseClient: (client: SupabaseClient) => {
-			set({ supabaseClient: client });
-		},
+			setSupabaseClient: (client: SupabaseClient) => {
+				set({ supabaseClient: client });
+			},
 
-		initialize: async () => {
-			const client = get().supabaseClient;
-			const { data, error } = await client.auth.getUser();
+			initialize: async () => {
+				const client = get().supabaseClient;
+				const { data, error } = await client.auth.getUser();
 
-			if (error || !data.user) {
-				set({ user: null });
-				throw error ?? new Error("No authenticated user");
-			}
+				if (error || !data.user) {
+					set({ user: null });
+					throw error ?? new Error("No authenticated user");
+				}
 
-			// now user is available
-			set({ user: data.user });
+				// now user is available
+				set({ user: data.user });
 
-			await get().getLocations();
-		},
+				await get().getLocations();
+			},
 
-		// requires locationId
-		fetchForceClose: async () => {
-			const client = get().supabaseClient;
-			const { data, error } = await client
-				.from("locations")
-				.select("force_close")
-				.eq("location_id", get().selectedLocation?.location_id);
+			// requires locationId
+			fetchForceClose: async () => {
+				const client = get().supabaseClient;
+				const { data, error } = await client
+					.from("locations")
+					.select("force_close")
+					.eq("location_id", get().selectedLocation?.location_id);
 
-			if (error) throw error;
+				if (error) throw error;
 
-			set({ forceClose: data as unknown as boolean });
-		},
+				set({ forceClose: data as unknown as boolean });
+			},
 
-		// requires locationId
-		setForceClose: async (value: boolean) => {
-			const client = get().supabaseClient;
-			const { data, error } = await client
-				.from("locations")
-				.update({ force_close: value })
-				.eq("location_id", get().selectedLocation?.location_id);
+			// requires locationId
+			setForceClose: async (value: boolean) => {
+				const client = get().supabaseClient;
+				const { data, error } = await client
+					.from("locations")
+					.update({ force_close: value })
+					.eq("location_id", get().selectedLocation?.location_id);
 
-			if (error) throw error;
+				if (error) throw error;
 
-			set({ forceClose: value });
-		},
+				set({ forceClose: value });
+			},
 
-		// requires user
-		getLocations: async () => {
-			const client = get().supabaseClient;
-			const userId = get().user?.id;
+			// requires user
+			getLocations: async () => {
+				const client = get().supabaseClient;
+				const userId = get().user?.id;
 
-			// logged in user through some app
-			if (!userId) {
-				throw new Error("Cannot fetch locations if no user is logged in");
-			}
+				// logged in user through some app
+				if (!userId) {
+					throw new Error("Cannot fetch locations if no user is logged in");
+				}
 
-			const { data, error } = await client
-				.from("locations")
-				.select("*")
-				.eq("user_id", userId);
+				const { data, error } = await client
+					.from("locations")
+					.select("*")
+					.eq("user_id", userId);
 
-			if (error) throw error;
+				if (error) throw error;
 
-			set({ locations: data });
-			return data;
-		},
+				set({ locations: data });
+				return data;
+			},
 
-		setFranchiseId: (franchiseId: number) => set({ franchiseId: franchiseId }),
+			setFranchiseId: (franchiseId: number) =>
+				set({ franchiseId: franchiseId }),
 
-		// setter
-		setSelectedLocation: (location: Location) => {
-			set({ selectedLocation: location });
-			get().setFranchiseId(location.franchise_id);
-			console.log("selectedLocation", get().selectedLocation);
-		},
-	}))
+			// setter
+			setSelectedLocation: (location: Location) => {
+				set({ selectedLocation: location });
+				get().setFranchiseId(location.franchise_id);
+				console.log("selectedLocation", get().selectedLocation);
+			},
+		})),
+		{
+			name: "location",
+			storage: createJSONStorage(() => getStorage()),
+			partialize: (state) => {
+				return {
+					selectedLocation: state.selectedLocation,
+					locations: state.locations,
+					user: state.user,
+					franchiseId: state.franchiseId,
+					forceClose: state.forceClose,
+				};
+			},
+		}
+	)
 );
+
+function getStorage() {
+	// Check if we're in a browser environment (web)
+	// Using globalThis avoids needing DOM types in tsconfig
+	const global = globalThis as any;
+	if (
+		typeof global.window !== "undefined" &&
+		typeof global.window.localStorage !== "undefined"
+	) {
+		// Web - use localStorage (zustand's default)
+		return global.window.localStorage;
+	} else {
+		// React Native - use AsyncStorage
+		return require("@react-native-async-storage/async-storage").default;
+	}
+}
 
 export default useLocationStore;
 export const useGetLocations = () => {

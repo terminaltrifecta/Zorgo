@@ -15,6 +15,7 @@ import type { ViewToken } from "react-native";
 import React from "react";
 import { MenuItem, Category, CartStore, MenuStore } from "@zorgo";
 import CategorySection from "../../../components/menu/category";
+import { twMerge } from "tailwind-merge";
 
 export default function Name() {
 	const router = useRouter();
@@ -40,7 +41,6 @@ export default function Name() {
 			});
 		}
 	}, [search]);
-
 
 	useEffect(() => {
 		console.log("franchiseId", MenuStore.getState().franchiseId);
@@ -101,7 +101,7 @@ export default function Name() {
 					<View className="flex-row items-center justify-between">
 						<Text className="text-5xl text-slate-700 font-bold">
 							Welcome back,
-							<Text className="text-zorgoPurple">
+							<Text className="text-zirple-200">
 								{" " + customer?.first_name}
 							</Text>
 						</Text>
@@ -155,12 +155,10 @@ export default function Name() {
 						return (
 							<Pressable
 								key={index}
-								className={
-									"rounded-[15px] p-[10px] pl-[20px] pr-[20px] mr-[20px] h-[60px] justify-center" +
-									(index == category
-										? " bg-zorgoPurple"
-										: " bg-[rgb(255,255,255)]")
-								}
+								className={twMerge(
+									"rounded-lg p-4 gap-4 mr-4 justify-center",
+									index == category ? " bg-zirple-200" : " bg-white"
+								)}
 								style={styles.shadow}
 								onPress={() => {
 									console.log("category pressed", index);
@@ -218,7 +216,7 @@ export default function Name() {
 			<View className="p-8 gap-4 w-full flex flex-row">
 				<Pressable
 					onPress={() => router.push("/cart")}
-					className="w-full h-24 bg-zorgoPurple p-6 px-12 rounded-xl flex justify-between items-center flex-row gap-6"
+					className="w-full h-24 bg-zirple-200 p-6 px-12 rounded-xl flex justify-between items-center flex-row gap-6"
 				>
 					<View className="flex-row items-center gap-4">
 						<Image

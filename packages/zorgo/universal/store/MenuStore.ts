@@ -7,7 +7,7 @@ import {
 	Rule,
 } from "../interfaces";
 import { supabase } from "../utils/supabase";
-import { devtools } from "zustand/middleware";
+import { devtools, persist } from "zustand/middleware";
 import { AuthStore } from "./AuthStore";
 
 export interface MenuState {
@@ -58,7 +58,7 @@ export interface MenuState {
 }
 
 const MenuStore = create<MenuState>()(
-	devtools(
+	persist(devtools(
 		(set, get) => ({
 			location_id: undefined, // hardcoded right now
 			franchiseId: undefined,
@@ -450,7 +450,9 @@ const MenuStore = create<MenuState>()(
 			setLastUpdatedAt: (lastUpdatedAt: Date) => set({ lastUpdatedAt }),
 		}),
 		{ name: "MenuStore" }
-	)
+	), {
+		name: "menu"
+	})
 );
 
 export default MenuStore;

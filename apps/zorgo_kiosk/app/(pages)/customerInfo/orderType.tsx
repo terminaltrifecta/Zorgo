@@ -32,7 +32,7 @@ export default function OrderType() {
 								CartStore.getState().setOrderType(1);
 								router.push("/payment");
 							}}
-							className="p-12 aspect-square bg-gray-100 rounded-3xl justify-center items-center"
+							className="p-24 aspect-square bg-gray-100 rounded-3xl justify-center items-center"
 						>
 							<Image
 								source={require("../../../assets/icons/togo.png")}
@@ -49,7 +49,7 @@ export default function OrderType() {
 								CartStore.getState().setOrderType(2);
 								router.push("/payment");
 							}}
-							className="p-12 aspect-square bg-gray-100 rounded-3xl justify-center items-center"
+							className="p-24 aspect-square bg-gray-100 rounded-3xl justify-center items-center"
 						>
 							<Image
 								source={require("../../../assets/icons/dinein.png")}

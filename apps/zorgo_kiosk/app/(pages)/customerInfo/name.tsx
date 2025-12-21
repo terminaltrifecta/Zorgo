@@ -58,7 +58,7 @@ export default function Name() {
 						/>
 
 						<TouchableOpacity
-							className="bg-zorgoPurple rounded-[20px] p-[10px]"
+							className="bg-zirple-200 rounded-[20px] p-[10px]"
 							style={
 								firstName.length == 0
 									? { backgroundColor: "rgb(220,220,220)" }

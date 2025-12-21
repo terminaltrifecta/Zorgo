@@ -72,6 +72,7 @@ export default function Settings() {
 				{SETTINGS_PAGES.map((page) => {
 					return (
 						<Pressable
+							key={page.id}
 							className={twMerge(
 								"w-full p-4 rounded-xl bg-gray-400",
 								selectedId === page.id && "bg-zirple-200"

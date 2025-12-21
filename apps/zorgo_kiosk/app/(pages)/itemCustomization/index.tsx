@@ -5,7 +5,13 @@ import { Text, View, StyleSheet, ScrollView, Pressable } from "react-native";
 import { useState, useEffect, useMemo } from "react";
 import twMerge, { twJoin } from "tailwind-merge";
 import React from "react";
-import { OrderItem, MenuStore, OrderComponent, ItemVariant, MenuItem } from "@zorgo";
+import {
+	OrderItem,
+	MenuStore,
+	OrderComponent,
+	ItemVariant,
+	MenuItem,
+} from "@zorgo";
 import option from "./_components/option";
 import CartStore from "@zorgo/universal/store/CartStore";
 import selectedOption from "./_components/selectedOption";
@@ -32,84 +38,63 @@ export default function ItemCustomization() {
 		? menu.find((item) => item.base_item_id === parseInt(base_item_id))
 		: menu.find((item) =>
 				item.variants.some((v) => v.item_id === parseInt(item_id || "0"))
-		  );
-
-	// State for selected variant
-	const [selectedVariant, setSelectedVariant] = useState<ItemVariant | null>(null);
+			);
 
 	// Get editing item if in edit mode
-	let editingItem: OrderItem | null = null;
-	if (isEditing && item_index) {
-		editingItem = CartStore(
-			(state) => state.workingOrder.items[parseInt(item_index)]
-		);
+	const editingItem: OrderItem | null =
+		isEditing && item_index
+			? (CartStore.getState().workingOrder.items[parseInt(item_index)] ?? null)
+			: null;
 
-		if (!editingItem) {
-			router.back();
-			return null;
-		}
-	}
+	// Helper to create a working item from a variant
+	const createWorkingItem = (variant: ItemVariant): OrderItem => ({
+		item_id: variant.item_id,
+		name: variant.name,
+		quantity: 1,
+		price: variant.price,
+		components: variant.components?.map((component) => ({
+			...component,
+			quantity_servings: component.servings_per_item ?? 1,
+		})) as OrderComponent[],
+		selections: [],
+	});
 
-	// Auto-select variant: if editing, find the variant; if single variant, auto-select
-	useEffect(() => {
-		if (!baseMenuItem) return;
-
-		if (isEditing && editingItem) {
-			// Find the variant that matches the editing item's item_id
-			const variant = baseMenuItem.variants.find(
-				(v) => v.item_id === editingItem!.item_id
+	// Determine initial variant: auto-select if only 1 variant, otherwise null
+	// For editing: find the variant matching the cart item
+	const getInitialVariant = (): ItemVariant | null => {
+		if (!baseMenuItem) return null;
+		if (isEditing && item_id) {
+			return (
+				baseMenuItem.variants.find((v) => v.item_id === parseInt(item_id)) ??
+				null
 			);
-			if (variant) {
-				setSelectedVariant(variant);
-			}
-		} else if (isEditing && item_id) {
-			// Editing from cart using item_id param (variant's id)
-			const variant = baseMenuItem.variants.find(
-				(v) => v.item_id === parseInt(item_id)
-			);
-			if (variant) {
-				setSelectedVariant(variant);
-			}
-		} else if (baseMenuItem.variants.length === 1) {
-			// Auto-select if only one variant
-			setSelectedVariant(baseMenuItem.variants[0]);
 		}
-	}, [baseMenuItem, isEditing, editingItem?.item_id, item_id]);
+		return baseMenuItem.variants.length === 1 ? baseMenuItem.variants[0] : null;
+	};
 
-	// Don't render if no base item found
-	if (!baseMenuItem) {
-		router.back();
-		return null;
-	}
+	const [selectedVariant, setSelectedVariant] = useState<ItemVariant | null>(
+		getInitialVariant
+	);
 
-	// Working item state - initialized when variant is selected
-	const [workingItem, setWorkingItem] = useState<OrderItem | null>(null);
+	// Working item state
+	const [workingItem, setWorkingItem] = useState<OrderItem | null>(() => {
+		if (!selectedVariant) return null;
+		if (isEditing && editingItem) return editingItem;
+		return createWorkingItem(selectedVariant);
+	});
 
-	// Initialize workingItem when selectedVariant changes
+	// Update workingItem when selectedVariant changes
 	useEffect(() => {
 		if (!selectedVariant) {
 			setWorkingItem(null);
 			return;
 		}
-
 		if (isEditing && editingItem) {
-			// Use the editing item directly
 			setWorkingItem(editingItem);
 		} else {
-			// Create new working item from selected variant
-			setWorkingItem({
-				item_id: selectedVariant.item_id,
-				name: selectedVariant.name,
-				quantity: 1,
-				price: selectedVariant.price,
-				components: selectedVariant.components?.map((component) => ({
-					...component,
-					quantity_servings: component.servings_per_item ?? 1,
-				})) as OrderComponent[],
-				selections: [],
-			});
+			setWorkingItem(createWorkingItem(selectedVariant));
 		}
-	}, [selectedVariant, isEditing, editingItem]);
+	}, [selectedVariant]);
 
 	const price = useMemo(() => {
 		if (!workingItem) return 0;
@@ -132,11 +117,11 @@ export default function ItemCustomization() {
 
 	const [components, setComponents] = useState<
 		{ id: number; name: string; isOriginal: boolean }[]
-	>(workingComponents || []);
+	>([]);
 
 	const buttonClasses = useMemo(() => {
 		if (!selectedVariant || !workingItem) return "bg-gray-300";
-		
+
 		// true when all rules with required selections have at least the minimum number of selections
 		const isValid = (selectedVariant.rules ?? []).every((rule) => {
 			return (
@@ -153,12 +138,12 @@ export default function ItemCustomization() {
 		});
 
 		console.log("isValid", isValid);
-		return isValid ? "bg-zorgoPurple text-white" : "bg-gray-300";
+		return isValid ? "bg-zirple-200 text-white" : "bg-gray-300";
 	}, [workingItem?.selections, selectedVariant?.rules]);
 
 	useEffect(() => {
 		if (!workingItem) return;
-		
+
 		// instead of original components
 		const newComponents = workingItem.selections
 			?.map((rule) => {
@@ -177,10 +162,22 @@ export default function ItemCustomization() {
 				a.name.localeCompare(b.name)
 			)
 		);
-	}, [workingItem?.selections, workingItem?.components]);
+	}, [workingItem?.selections, workingItem?.components, workingComponents]);
 
 	const addItem = CartStore((state) => state.addItem);
 	const updateItem = CartStore((state) => state.updateItem);
+
+	// Don't render if no base item found
+	if (!baseMenuItem) {
+		router.back();
+		return null;
+	}
+
+	// Don't render if editing and no editing item found
+	if (isEditing && item_index && !editingItem) {
+		router.back();
+		return null;
+	}
 
 	function handleUpdateItem() {
 		if (!workingItem) return;
@@ -195,7 +192,8 @@ export default function ItemCustomization() {
 	}
 
 	// Show variant selection when no variant is selected and there are multiple variants
-	const showVariantSelection = !selectedVariant && baseMenuItem.variants.length > 1;
+	const showVariantSelection =
+		!selectedVariant && baseMenuItem.variants.length > 1;
 
 	return (
 		<SafeAreaView className="h-full bg-white">
@@ -226,9 +224,7 @@ export default function ItemCustomization() {
 							{baseMenuItem.name}
 						</Text>
 					</View>
-					<Text className="text-[2rem] text-gray-500 mb-8">
-						Select a size
-					</Text>
+					<Text className="text-[2rem] text-gray-500 mb-8">Select a size</Text>
 					<VariantSelector
 						variants={baseMenuItem.variants}
 						onSelect={setSelectedVariant}
@@ -269,7 +265,7 @@ export default function ItemCustomization() {
 									);
 								} else {
 									return (
-										<Text key={index} className="text-zorgoPurple">
+										<Text key={index} className="text-zirple-200">
 											{component.name}
 											<Text className="text-fontColor">{ending}</Text>
 										</Text>
@@ -296,7 +292,8 @@ export default function ItemCustomization() {
 									);
 
 								const maxSelected =
-									numSelected && numSelected >= (rule.max_selection ?? Infinity);
+									numSelected &&
+									numSelected >= (rule.max_selection ?? Infinity);
 
 								return (
 									<View key={rule.rule_id} className="mb-12">

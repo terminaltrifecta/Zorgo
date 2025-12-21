@@ -40,7 +40,7 @@ export default function defaultOption(
   }
 
   const classes = selected
-    ? "border-zorgoPurple bg-purple-100"
+    ? "border-zirple-200 bg-purple-100"
     : "border-gray-100 bg-white";
   return (
     <View key={component.id} className="h-[150px] w-[30%]">

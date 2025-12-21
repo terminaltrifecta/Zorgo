@@ -89,7 +89,7 @@ export default function Cart() {
 					ItemSeparatorComponent={() => <View className="h-4" />}
 					renderItem={({ item, index }) => {
 						return (
-							<View className={"flex-row items-center py-4 gap-12"}>
+							<View className={" flex-row items-center py-4 gap-12"}>
 								<View className="flex-1">
 									<Text className=" text-fontColor text-4xl font-semibold">
 										{item.name}
@@ -175,7 +175,7 @@ export default function Cart() {
 			<View className="p-8 gap-4 w-full flex flex-row">
 				<Pressable
 					onPress={() => router.push("/customerInfo/orderType")}
-					className="h-24 w-full bg-zorgoPurple p-6 px-12 rounded-xl flex justify-center items-center flex-row gap-6"
+					className="h-24 w-full bg-zirple-200 p-6 px-12 rounded-xl flex justify-center items-center flex-row gap-6"
 				>
 					<Image
 						source={require("../../../assets/images/dollar.png")}
