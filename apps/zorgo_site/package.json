@@ -6,6 +6,7 @@
 		"dev": "next dev",
 		"build": "next build",
 		"build:worker": "next build",
+		"build:worker-ztech": "echo 'Build already complete'",
 		"start": "next start",
 		"lint": "next lint",
 		"preview": "opennextjs-cloudflare build && wrangler dev",
