@@ -12,6 +12,7 @@ import { router } from "expo-router";
 import useCartStore from "../../universal/store/CartStore";
 import { Platform, PermissionsAndroid, Alert, Linking } from "react-native";
 import { TerminalInstance } from "native/utils";
+import LocationStore from "../../universal/store/LocationStore";
 
 // all the functions in this file will take the terminal reference as a parameter so that they can hide all the logic while obeying the rules of hooks + sdk
 interface StripeStore {
@@ -23,6 +24,7 @@ interface StripeStore {
 	state: // displays non-mutually exclusive states
 	| "initializing"
 		| "rebooting"
+		| "discovering"
 		| "updating"
 		| "healthy"
 		| "mustSelectReader"
@@ -194,11 +196,13 @@ const useStripeStore = create<StripeStore>()(
 			} finally {
 				// Ensure we always clear the timer
 				clearTimeout(cancellationTimer);
+				set({ state: "mustSelectReader" });
 			}
 		},
 
 		cancelDiscovering: async (terminal: TerminalInstance) => {
 			set({ lastEvent: "cancelDiscovering" });
+
 			try {
 				await terminal.cancelDiscovering();
 			} catch (error) {
@@ -236,9 +240,21 @@ const useStripeStore = create<StripeStore>()(
 			set({ lastEvent: "connectToReader" });
 
 			try {
+				if (!terminal.getIsInitialized()) {
+					console.log("Terminal not initialized, initializing now...");
+					await terminal.initialize();
+					console.log("Initialization complete");
+				}
+
 				// break early if reader is already connected
-				if (get().connectedReader && get().connectedReader?.id == reader.id) {
+				console.log("connectedReader", get().connectedReader?.serialNumber);
+				console.log("reader", reader.serialNumber);
+				if (
+					get().connectedReader &&
+					get().connectedReader?.serialNumber == reader.serialNumber
+				) {
 					console.log("Reader already connected");
+					set({ state: "healthy" });
 					return;
 				}
 				// disconnect from current reader if you're trying to connect to a different one
@@ -332,13 +348,20 @@ const useStripeStore = create<StripeStore>()(
 				const backendPaymentIntent =
 					await get().getOrderPaymentIntent(currentOrder);
 
+				console.log("backendPaymentIntent", backendPaymentIntent);
+
+				if (!backendPaymentIntent) {
+					console.error("Payment intent not recieved from backend.", currentOrder);
+					return;
+				}
+
 				// Step 2: Retrieve the PaymentIntent through the Terminal SDK
 				// This adds the sdkUuid field that Stripe Terminal requires
 				const { paymentIntent, error: retrieveError } =
 					await terminal.retrievePaymentIntent(backendPaymentIntent);
 
 				if (retrieveError || !paymentIntent) {
-					console.error("Error retrieving payment intent:", retrieveError);
+					console.error("Error retrieving payment intent:");
 					return;
 				}
 
@@ -390,8 +413,11 @@ const useStripeStore = create<StripeStore>()(
 		) => {
 			if (result == "success") {
 				terminal.setSimulatedCard("4242424242424242");
+				console.log("set simulated card to succcess");
 			} else if (result == "fail") {
 				terminal.setSimulatedCard("4000000000000002");
+				console.log("set simulated card to failure");
+
 			}
 		},
 
@@ -402,7 +428,7 @@ const useStripeStore = create<StripeStore>()(
 					method: "POST",
 					headers: { "Content-Type": "application/json" },
 					body: JSON.stringify({
-						locationId: 1, // TODO: get locationId from user
+						locationId: LocationStore.getState().selectedLocation?.location_id,
 					}),
 				});
 				const { secret } = await response.json();

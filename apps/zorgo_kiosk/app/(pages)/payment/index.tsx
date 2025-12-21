@@ -16,12 +16,12 @@ import {
 } from "@zorgo/native/store/StripeStore";
 import StripeStore from "@zorgo/native/store/StripeStore";
 import CartStore from "@zorgo/universal/store/CartStore";
-import { useStripeTerminal } from "@stripe/stripe-terminal-react-native";
+import { useTerminal } from "@zorgo/native/utils/stripeContext";
 import { calculateItemPrice } from "@zorgo/universal/utils/priceUtils";
 
 export default function Payment() {
 	const router = useRouter();
-	const terminal = useStripeTerminal();
+	const terminal = useTerminal();
 	const paymentStatus = useGetPaymentStatus();
 	const setPaymentStatus = useSetPaymentStatus();
 	const simulated = StripeStore.getState().simulated;
@@ -54,8 +54,18 @@ export default function Payment() {
 
 	// calls the collect payment function when payment screen opens
 	useEffect(() => {
-		collectPayment(terminal);
-	}, []);
+		if (terminal) {
+			collectPayment(terminal);
+		}
+	}, [terminal]);
+
+	if (!terminal) {
+		return (
+			<SafeAreaView className="flex-1 bg-white justify-center items-center">
+				<Text>Loading Payment System...</Text>
+			</SafeAreaView>
+		);
+	}
 
 	return (
 		<SafeAreaView className="flex-1 bg-white">

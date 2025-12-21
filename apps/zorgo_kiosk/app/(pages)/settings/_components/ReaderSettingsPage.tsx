@@ -3,15 +3,17 @@ import { useRouter } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { View, Text, TouchableOpacity } from "react-native";
 import { StripeStore as useStripeStore } from "@zorgo/native/store";
-import {
-	useStripeTerminal,
-	Reader,
-} from "@stripe/stripe-terminal-react-native";
+import { Reader } from "@stripe/stripe-terminal-react-native";
+import { useTerminal } from "@zorgo/native/utils/stripeContext";
 import { Restart, X, Xmark } from "iconoir-react-native";
 
 const ReaderSettingsPage = () => {
 	const router = useRouter();
-	const terminal = useStripeTerminal();
+	const terminal = useTerminal();
+
+	if (!terminal) {
+		return <View><Text>Loading Terminal...</Text></View>;
+	}
 
 	const readers = useStripeStore((state) => state.readers);
 	const connectedReader = useStripeStore((state) => state.connectedReader);
