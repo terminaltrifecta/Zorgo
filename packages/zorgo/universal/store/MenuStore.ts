@@ -11,6 +11,8 @@ import { devtools, persist } from "zustand/middleware";
 import { AuthStore } from "./AuthStore";
 
 export interface MenuState {
+	logLevel: number;
+
 	lastUpdatedAt: Date;
 	franchiseId?: number;
 	remoteMenuLastUpdated: () => Promise<Date>;
@@ -19,7 +21,7 @@ export interface MenuState {
 	start: () => Promise<void>;
 	setFranchiseId: (franchiseId: number) => void;
 
-	// keep in mind all of the "add" functions are only adding to the local state
+	// keep in mind all of the "add" functions are only adding to the locl state
 	items: MenuItem[];
 	setItems: (menu: MenuItem[]) => void;
 	addItem: (item: MenuItem) => void;
@@ -60,6 +62,8 @@ export interface MenuState {
 const MenuStore = create<MenuState>()(
 	persist(devtools(
 		(set, get) => ({
+			logLevel: 4, // 1 for information, 2 for warnings, 3 for errors
+
 			location_id: undefined, // hardcoded right now
 			franchiseId: undefined,
 			lastUpdatedAt: new Date(0),
@@ -74,7 +78,9 @@ const MenuStore = create<MenuState>()(
 					.limit(1)
 					.single();
 				if (error) {
-					console.log(error, "error getting menu last updated");
+					if (get().logLevel <= 2) {
+						console.warn(error, "error getting menu last updated");
+					}
 					throw new Error("error getting menu last updated");
 				}
 				if (!data || !data.updated_at) {
@@ -84,10 +90,14 @@ const MenuStore = create<MenuState>()(
 			},
 
 			start: async () => {
-				console.log("starting menu manager");
+				if (get().logLevel <= 1) {
+					console.debug("starting menu manager");
+				}
 
 				if (!get().franchiseId) {
-					console.log("franchise id is not set, cannot start menu manager");
+					if (get().logLevel <= 2) {
+						console.warn("franchise id is not set, cannot start menu manager");
+					}
 					return;
 				}
 
@@ -239,7 +249,9 @@ const MenuStore = create<MenuState>()(
 
 			refreshLocalMenu: async () => {
 				if (!get().franchiseId) {
-					console.log("franchise id is not set, cannot refresh menu");
+					if (get().logLevel <= 2) {
+						console.warn("franchise id is not set, cannot refresh menu");
+					}
 					return;
 				}
 
@@ -248,11 +260,15 @@ const MenuStore = create<MenuState>()(
 					.from("base_items")
 					.select("*")
 					.eq("franchise_id", get().franchiseId);
-				console.log("[MENU STORE] base item data: ", baseItemData);
-				console.log("[MENU STORE] franchise_id: ", get().franchiseId);
+				if (get().logLevel <= 1) {
+					console.info("[MENU STORE] base item data: ", baseItemData);
+					console.info("[MENU STORE] franchise_id: ", get().franchiseId);
+				}
 
 				if (baseItemError) {
-					console.log(baseItemError, "error getting base item data");
+					if (get().logLevel <= 2) {
+						console.warn(baseItemError, "error getting base item data");
+					}
 					throw new Error("error getting base item data");
 				}
 
@@ -263,7 +279,9 @@ const MenuStore = create<MenuState>()(
 					(baseItem: any) => baseItem.base_item_id
 				);
 
-				console.log("[MENU STORE] base item ids: ", baseItemIds);
+				if (get().logLevel <= 1) {
+					console.info("[MENU STORE] base item ids: ", baseItemIds);
+				}
 
 				let { data: menuItemData, error: menuItemError } = await supabase
 					.from("items")
@@ -271,7 +289,9 @@ const MenuStore = create<MenuState>()(
 					.in("base_item_id", baseItemIds);
 
 				if (menuItemError || !menuItemData) {
-					console.log(menuItemError, "error getting menu item data");
+					if (get().logLevel <= 2) {
+						console.warn(menuItemError, "error getting menu item data");
+					}
 					throw new Error("error getting menu item data");
 				}
 
@@ -282,7 +302,9 @@ const MenuStore = create<MenuState>()(
 					.eq("franchise_id", get().franchiseId);
 
 				if (categoryError) {
-					console.log(categoryError, "error refreshing category data");
+					if (get().logLevel <= 2) {
+						console.warn(categoryError, "error refreshing category data");
+					}
 					throw new Error("error refreshing category data");
 				}
 
@@ -296,10 +318,14 @@ const MenuStore = create<MenuState>()(
 					);
 
 				if (componentError) {
-					console.log(componentError, "error getting component data");
+					if (get().logLevel <= 2) {
+						console.warn(componentError, "error getting component data");
+					}
 					throw new Error("error getting component data");
 				} else if (!componentData) {
-					console.log("no component data found");
+					if (get().logLevel <= 2) {
+						console.warn("no component data found");
+					}
 					return;
 				}
 
@@ -357,7 +383,9 @@ const MenuStore = create<MenuState>()(
 					.or(orFilter);
 
 				if (rulesError) {
-					console.error("Failed to fetch rules:", rulesError);
+					if (get().logLevel <= 3) {
+						console.error("Failed to fetch rules:", rulesError);
+					}
 				}
 
 				// Transform rules data to match Rule interface

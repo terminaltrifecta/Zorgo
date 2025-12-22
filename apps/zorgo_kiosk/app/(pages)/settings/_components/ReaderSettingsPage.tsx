@@ -21,6 +21,7 @@ const ReaderSettingsPage = () => {
 	const disconnectReader = useStripeStore((state) => state.disconnectReader);
 	const rebootReader = useStripeStore((state) => state.rebootReader);
 	const discoverReaders = useStripeStore((state) => state.discoverReaders);
+	const getStripeConnectedReader = useStripeStore((state) => state.getStripeConnectedReader);
 
 	return (
 		<View className="flex flex-col w-full gap-4">
@@ -48,7 +49,7 @@ const ReaderSettingsPage = () => {
 					onPress={() => {
 						console.log("log info ============");
 						console.log("connectedReader", connectedReader);
-						console.log("readers", readers);
+						console.log("getStripeConnectedReader", getStripeConnectedReader(terminal));
 						console.log("====================");
 					}}
 					className="w-64 p-4 rounded-xl bg-gray-400"

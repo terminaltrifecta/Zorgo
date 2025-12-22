@@ -1,6 +1,7 @@
 import "../global.css";
 import { Stack } from "expo-router";
-import React, { useEffect } from "react";
+import React, { useEffect, useRef } from "react";
+import { View } from "react-native";
 import MenuStore from "@zorgo/universal/store/MenuStore";
 import SessionStore from "@zorgo/native/store/SessionStore";
 import { StripeContext } from "@zorgo/native/utils/stripeContext";
@@ -10,9 +11,11 @@ import LocationStore, {
 	useLocationStore,
 } from "@zorgo/universal/store/LocationStore";
 import { supabase } from "@zorgo/native/utils/supabase";
+import InactivityModal from "../components/InactivityModal";
 
 export default function RootLayout() {
 	const franchiseId = useLocationStore((state) => state.franchiseId);
+	const lastInteraction = useRef(Date.now());
 
 	// these start right away so user can select a location
 	useEffect(() => {
@@ -35,12 +38,20 @@ export default function RootLayout() {
 
 	return (
 		<SafeAreaProvider>
-			<StatusBar hidden={true} />
-			<StripeContext>
-				<Stack screenOptions={{ headerShown: false }}>
-					<Stack.Screen name="index" />
-				</Stack>
-			</StripeContext>
+			<View
+				style={{ flex: 1 }}
+				onTouchStart={() => {
+					lastInteraction.current = Date.now();
+				}}
+			>
+				<StatusBar hidden={true} />
+				<StripeContext>
+					<Stack screenOptions={{ headerShown: false }}>
+						<Stack.Screen name="index" />
+					</Stack>
+				</StripeContext>
+				<InactivityModal lastInteraction={lastInteraction} />
+			</View>
 		</SafeAreaProvider>
 	);
 }

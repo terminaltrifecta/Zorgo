@@ -11,11 +11,12 @@ export type TerminalInstance = ReturnType<typeof useStripeTerminal>;
 
 // Creates context so that the terminal can be accessed from any component
 const TerminalContext = createContext<TerminalInstance | null>(null);
+const getConnectionToken = useStripeStore.getState().getConnectionToken;
 
 export const StripeContext = ({ children }: { children: React.ReactNode }) => {
 	return (
 		<StripeTerminalProvider
-			tokenProvider={useStripeStore.getState().getConnectionToken}
+			tokenProvider={getConnectionToken}
 		>
 			<StripeInitializer>{children}</StripeInitializer>
 		</StripeTerminalProvider>
