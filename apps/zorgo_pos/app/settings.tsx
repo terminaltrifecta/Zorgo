@@ -2,6 +2,7 @@ import { StyleSheet, View, ScrollView } from "react-native";
 import React from "react";
 import Navbar from "./components/Navbar";
 import { Ionicons } from "@expo/vector-icons";
+import { useLocalSearchParams } from "expo-router";
 import AccountSettingsPage from "@zorgo/native/pages/AccountSettingsPage";
 import LocationSettingsPage from "@zorgo/native/pages/LocationSettingsPage";
 import DevicesSettingsPage from "@zorgo/native/pages/DevicesSettingsPage";
@@ -25,7 +26,23 @@ const SETTINGS_PAGES: Array<{
   ];
 
 export default function Index() {
-  const [selectedId, setSelectedId] = React.useState<SettingsPageId>("account");
+  const { page } = useLocalSearchParams<{ page?: string }>();
+  const isSettingsPageId = (value: string | undefined): value is SettingsPageId =>
+    value === "account" ||
+    value === "location" ||
+    value === "devices" ||
+    value === "receipts";
+
+  const [selectedId, setSelectedId] = React.useState<SettingsPageId>(() =>
+    isSettingsPageId(page) ? page : "account"
+  );
+
+  React.useEffect(() => {
+    if (isSettingsPageId(page) && page !== selectedId) {
+      setSelectedId(page);
+    }
+  }, [page, selectedId]);
+
   const Active =
     SETTINGS_PAGES.find((p) => p.id === selectedId)?.component || AccountSettingsPage;
 
