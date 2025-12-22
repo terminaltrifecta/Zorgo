@@ -2,8 +2,7 @@ import { View, Text, StyleSheet, TouchableOpacity } from "react-native";
 import { calculateOrderTotal, Order } from "@zorgo";
 import { addToPrintQueue } from "@zorgo/native/store/PrinterStore";
 import { Ionicons } from "@expo/vector-icons";
-import { useCompleteOrder } from "@zorgo/native/store/OrderStore";
-import useOrderStore from "@zorgo/native/store/OrderStore";
+import useOrderStore from "@zorgo/universal/store/OrderStore";
 import { format } from "date-fns";
 import { addMinutes } from "date-fns";
 import { useGetMenu } from "@zorgo";
@@ -15,6 +14,7 @@ const OrderSummary = ({ order }: { order: Order }) => {
 	const selectedDate = useOrderStore((state) => state.selectedDate);
 	const isActiveOrder = order.order_status === 1 && !selectedDate;
 	const menu = useGetMenu();
+	const completeOrder = useOrderStore((state) => state.completeOrder);
 
 	const subTotal = calculateOrderTotal(order);
 	const total = (subTotal * 1.06).toFixed(2);
@@ -93,7 +93,9 @@ const OrderSummary = ({ order }: { order: Order }) => {
 							<View style={{ marginLeft: 10, flex: 1 }}>
 								{/* Render rules selections */}
 								{item.selections?.map((ruleSelection) => {
-									const menuItem = menu.find((m) => m.item_id === item.item_id);
+									const menuItem = menu.find(
+										(m) => m.base_item_id === item.item_id
+									);
 									const rule = menuItem?.rules?.find(
 										(r) => r.rule_id === ruleSelection.rule_id
 									);
@@ -130,9 +132,9 @@ const OrderSummary = ({ order }: { order: Order }) => {
 									</View>
 								)}
 
-								{item.notes && (
+								{item.comments && (
 									<Text style={styles.itemComponent}>
-										{"Comments from customer: " + item.notes}
+										{"Comments from customer: " + item.comments}
 									</Text>
 								)}
 							</View>
@@ -148,7 +150,7 @@ const OrderSummary = ({ order }: { order: Order }) => {
 				<TouchableOpacity
 					style={styles.orderCompleteButton}
 					onPress={() => {
-						useCompleteOrder(order.order_id);
+						completeOrder(order.order_id);
 					}}
 				>
 					<Text style={styles.orderCompleteButtonText}>Complete Order</Text>

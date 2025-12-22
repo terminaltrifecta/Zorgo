@@ -3,13 +3,6 @@ import React from "react";
 import Navbar from "./components/Navbar";
 import { Ionicons } from "@expo/vector-icons";
 import { useLocalSearchParams } from "expo-router";
-import AccountSettingsPage from "@zorgo/native/pages/AccountSettingsPage";
-import LocationSettingsPage from "@zorgo/native/pages/LocationSettingsPage";
-import DevicesSettingsPage from "@zorgo/native/pages/DevicesSettingsPage";
-import ReceiptsSettingsPage from "@zorgo/native/pages/ReceiptsSettingsPage";
-import SettingsLayout from "@zorgo/native/components/mobile/SettingsPageComponents/SettingsLayout";
-import SettingsList from "@zorgo/native/components/mobile/SettingsPageComponents/SettingsList";
-
 
 export type SettingsPageId = "account" | "location" | "devices" | "receipts";
 
