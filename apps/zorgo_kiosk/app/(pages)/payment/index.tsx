@@ -8,7 +8,7 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Image } from "@zorgo/native/components/Image";
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import {
 	useCollectPayments,
 	useSetPaymentStatus,
@@ -24,11 +24,12 @@ export default function Payment() {
 	const terminal = useTerminal();
 	const paymentStatus = useGetPaymentStatus();
 	const setPaymentStatus = useSetPaymentStatus();
-	const simulated = StripeStore.getState().simulated;
+	const collectionStarted = useRef(false);
 
-	const collectPaymentSimulated = StripeStore.getState().collectPayment;
-	const collectPayment = useCollectPayments();
-	const simulatePayment = StripeStore.getState().simulatePayment;
+	const simulated = StripeStore((state) => state.simulated);
+	const simulatedCard = StripeStore((state) => state.simulatedCard);
+	const collectPayment = StripeStore((state) => state.collectPayment);
+	const simulatePayment = StripeStore((state) => state.simulatePayment);
 
 	const cartItems = CartStore((state) => state.workingOrder.items);
 	const total = useMemo(() => {
@@ -54,7 +55,8 @@ export default function Payment() {
 
 	// calls the collect payment function when payment screen opens
 	useEffect(() => {
-		if (terminal) {
+		if (terminal && !collectionStarted.current) {
+			collectionStarted.current = true;
 			collectPayment(terminal);
 		}
 	}, [terminal]);
@@ -107,7 +109,6 @@ export default function Payment() {
 				<Pressable
 					onPress={async () => {
 						await simulatePayment("success", terminal);
-						collectPaymentSimulated(terminal);
 					}}
 					className="absolute right-12 bottom-8  w-24 h-16 rounded-[15px] bg-green-400"
 				>
@@ -121,7 +122,6 @@ export default function Payment() {
 				<Pressable
 					onPress={async () => {
 						await simulatePayment("fail", terminal);
-						collectPaymentSimulated(terminal);
 					}}
 					className="absolute left-12 bottom-8  w-24 h-16 rounded-[15px] bg-red-400"
 				>

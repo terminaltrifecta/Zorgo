@@ -16,7 +16,11 @@ import LocationStore from "../../universal/store/LocationStore";
 
 // all the functions in this file will take the terminal reference as a parameter so that they can hide all the logic while obeying the rules of hooks + sdk
 interface StripeStore {
+
+	// simulated states
 	simulated: boolean;
+	simulatedCard?: string;
+
 	connectedReader: Reader.Type | null;
 	readers: Reader.Type[];
 
@@ -72,6 +76,8 @@ interface StripeStore {
 }
 
 const initialState = {
+	simulated: true,
+	simulatedCard: undefined as string | undefined,
 	connectedReader: null,
 	readers: [],
 	isDiscovering: false,
@@ -82,7 +88,6 @@ const initialState = {
 	updateRequired: false,
 	updateProgress: null,
 	paymentStatus: null,
-	simulated: true,
 };
 
 const useStripeStore = create<StripeStore>()(
@@ -116,8 +121,13 @@ const useStripeStore = create<StripeStore>()(
 
 			await get().fixStaleConnections(terminal);
 
-			if (get().readers.length == 0 && !get().connectedReader) {
+			const currentReader = get().connectedReader;
+			if (get().readers.length == 0 && !currentReader) {
 				get().discoverReaders(terminal);
+				set({ state: "mustSelectReader" });
+			} else if (currentReader) {
+				console.log("Initialize found connected reader, setting state to healthy");
+				set({ state: "healthy" });
 			}
 		},
 
@@ -149,6 +159,7 @@ const useStripeStore = create<StripeStore>()(
 			if (terminal.getIsInitialized() === false) {
 				await terminal.initialize();
 				get().discoverReaders(terminal); // do not proceed unles initialized
+				return;
 			}
 
 			// make sure there are no readers connected
@@ -272,7 +283,7 @@ const useStripeStore = create<StripeStore>()(
 				set({ connectedReader: reader });
 
 				const { error } = await terminal.connectReader(
-					{ reader, locationId: "tml_GFgQ1wpxXomuKE" },
+					{ reader, locationId: "tml_GFgQ1wpxXomuKE" }, // get dynamically
 					"bluetoothScan"
 				);
 
@@ -342,6 +353,12 @@ const useStripeStore = create<StripeStore>()(
 		collectPayment: async (terminal: TerminalInstance) => {
 			set({ lastEvent: "collectPayment" });
 
+			if (!get().connectedReader) {
+				console.error("Cannot collect payment: No reader connected.");
+				get().setError("No reader connected. Please connect to a reader in settings.");
+				return;
+			}
+
 			try {
 				// Step 1: Get payment intent for the working order from backend
 				const currentOrder = useCartStore.getState().workingOrder;
@@ -357,11 +374,14 @@ const useStripeStore = create<StripeStore>()(
 
 				// Step 2: Retrieve the PaymentIntent through the Terminal SDK
 				// This adds the sdkUuid field that Stripe Terminal requires
+				console.log("Retrieving payment intent from Stripe SDK...");
 				const { paymentIntent, error: retrieveError } =
 					await terminal.retrievePaymentIntent(backendPaymentIntent);
 
+				console.log("Retrieved payment intent:", paymentIntent ? paymentIntent.id : "failed");
+
 				if (retrieveError || !paymentIntent) {
-					console.error("Error retrieving payment intent:");
+					console.error("Error retrieving payment intent:", retrieveError);
 					return;
 				}
 
@@ -379,6 +399,10 @@ const useStripeStore = create<StripeStore>()(
 				clearTimeout(timeout);
 
 				if (collectResult.error) {
+					if (collectResult.error.code === CommonError.Canceled) {
+						console.log("Payment collection cancelled.");
+						return;
+					}
 					console.error(
 						"Error collecting payment method:",
 						collectResult.error
@@ -412,10 +436,12 @@ const useStripeStore = create<StripeStore>()(
 			terminal: TerminalInstance
 		) => {
 			if (result == "success") {
+				set({ simulatedCard: "4242424242424242" });
 				terminal.setSimulatedCard("4242424242424242");
 				console.log("set simulated card to succcess");
 			} else if (result == "fail") {
 				terminal.setSimulatedCard("4000000000000002");
+				set({ simulatedCard: "4000000000000002" });
 				console.log("set simulated card to failure");
 
 			}

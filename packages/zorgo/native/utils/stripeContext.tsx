@@ -60,6 +60,7 @@ function StripeInitializer({ children }: { children: React.ReactNode }) {
 			// try again after half a second
 			await new Promise((resolve) => setTimeout(resolve, 500));
 			initializeTerminal();
+			return;
 		}
 		await terminal.initialize();
 		useStripeStore.getState().initialize(terminal);
