@@ -899,7 +899,7 @@ importers:
         specifier: ^12.18.1
         version: 12.23.24(react-dom@19.1.0(react@19.1.0))(react@19.1.0)
       gsap:
-        specifier: ^3.12.5
+        specifier: ^3.13.0
         version: 3.13.0
       immer:
         specifier: ^10.1.1

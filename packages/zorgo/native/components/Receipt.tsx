@@ -28,9 +28,6 @@ export default function Receipt({
 
   // keep ref in store for printer capture and clear on unmount
   useEffect(() => {
-    // #region agent log
-    fetch('http://127.0.0.1:7242/ingest/b1e4efb9-6dfb-45b4-ba47-7002b16a06b5', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sessionId: 'debug-session', runId: 'pre-fix', hypothesisId: 'H1', location: 'Receipt.tsx:useEffect:mount', message: 'Receipt mounted; registering receiptRef to store', data: { orderId: order?.order_id ?? null, hasRefObject: true, hasRefCurrent: !!receiptRef.current }, timestamp: Date.now() }) }).catch(() => { });
-    // #endregion
     usePrinterStore.setState({ receiptRef });
     return () => {
       usePrinterStore.setState({ receiptRef: null });
@@ -39,18 +36,12 @@ export default function Receipt({
 
   // reset readiness on order change
   useEffect(() => {
-    // #region agent log
-    fetch('http://127.0.0.1:7242/ingest/b1e4efb9-6dfb-45b4-ba47-7002b16a06b5', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sessionId: 'debug-session', runId: 'pre-fix', hypothesisId: 'H2', location: 'Receipt.tsx:useEffect:orderChange', message: 'Order changed; setReceiptReady(false)', data: { orderId: order?.order_id ?? null }, timestamp: Date.now() }) }).catch(() => { });
-    // #endregion
     // Ensure store keeps the ref for subsequent jobs (store may have been cleared elsewhere)
     usePrinterStore.setState({ receiptRef });
     setReceiptReady(false);
   }, [order?.order_id]);
 
   const handleLayout = () => {
-    // #region agent log
-    fetch('http://127.0.0.1:7242/ingest/b1e4efb9-6dfb-45b4-ba47-7002b16a06b5', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sessionId: 'debug-session', runId: 'pre-fix', hypothesisId: 'H2', location: 'Receipt.tsx:handleLayout', message: 'onLayout fired; scheduling setReceiptReady(true)', data: { orderId: order?.order_id ?? null }, timestamp: Date.now() }) }).catch(() => { });
-    // #endregion
     requestAnimationFrame(() => {
       InteractionManager.runAfterInteractions(() => {
         setReceiptReady(true);
@@ -71,13 +62,6 @@ export default function Receipt({
   const components = receiptTemplate.receipt_layout.sort(
     (a, b) => a.display_order - b.display_order
   );
-
-  // Debug: Log all components in the receipt layout
-  console.log('📋 All components in receipt layout:', components.map(c => ({
-    layout_id: c.layout_id,
-    component_id: c.component_id,
-    display_order: c.display_order
-  })));
 
   return (
     <ViewShot
@@ -107,13 +91,6 @@ export default function Receipt({
               (component: ReceiptComponent) =>
                 component.component_id === receiptLayout.component_id
             );
-
-            // Debug logging
-            console.log('🔍 Component Lookup:', {
-              component_id: receiptLayout.component_id,
-              component_type: receiptComponent?.component_type,
-              name: receiptComponent?.name,
-            });
 
             // next, we fetch the component from the registry using the component_type as the key
             const Component =

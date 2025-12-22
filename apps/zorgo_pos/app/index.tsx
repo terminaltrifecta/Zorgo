@@ -16,6 +16,7 @@ import { Platform } from "react-native";
 import TwoOptionDropdown from "./components/TwoOptionDropdown";
 import CalendarModal from "./components/CalendarModal";
 import { useGetOrders } from "@zorgo/native/store/OrderStore";
+import { useGetUser, useSelectedLocation } from "@zorgo/native/store/SessionStore";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { format, isSameDay, startOfDay } from "date-fns";
 import useOrderStore from "@zorgo/native/store/OrderStore";
@@ -34,12 +35,61 @@ export default function Index() {
 
   const orders = useGetOrders();
   const selectedDate = useOrderStore((state) => state.selectedDate);
+  const user = useGetUser();
+  const selectedLocation = useSelectedLocation();
+  const hasSelectedLocation = (selectedLocation?.location_id ?? 0) > 0;
 
   const [calendarOpen, setCalendarOpen] = useState(false);
 
   // states and values for the two dropdowns
   const [onlineDropdownOpen, setOnlineDropdownOpen] = useState(false);
   const onlineValues = ["Accepting Orders", "Force Close"];
+
+  // If user is logged out OR no location is selected, show an explicit empty state on the Orders screen.
+  if (!user || !hasSelectedLocation) {
+    return (
+
+      <View style={styles.main}>
+        <View style={{ flex: 1, padding: 30, justifyContent: "center" }}>
+          <View style={{ backgroundColor: "white", borderRadius: 20, padding: 24 }}>
+            <Text style={{ fontSize: 22, fontWeight: 700, color: "rgb(50,50,50)" }}>
+              {!user ? "You’re signed out" : "No location selected"}
+            </Text>
+            <Text style={{ marginTop: 10, fontSize: 16, color: "rgb(90,90,90)" }}>
+              {!user
+                ? "Sign in to load your locations and orders."
+                : "Select a location to start receiving orders."}
+            </Text>
+
+            <View style={{ flexDirection: "row", gap: 12, marginTop: 18 }}>
+              <Link
+                href={{
+                  pathname: "/settings",
+                  params: { page: !user ? "account" : "location" },
+                }}
+                asChild
+              >
+                <TouchableOpacity
+                  style={{
+                    backgroundColor: ZORGO_PURPLE,
+                    paddingHorizontal: 16,
+                    paddingVertical: 10,
+                    borderRadius: 10,
+                  }}
+                >
+                  <Text style={{ color: "white", fontWeight: 700 }}>
+                    {!user ? "Go to Sign In" : "Select Location"}
+                  </Text>
+                </TouchableOpacity>
+              </Link>
+
+
+            </View>
+          </View>
+        </View>
+      </View>
+    );
+  }
 
   return (
     <SafeAreaProvider style={styles.body}>
