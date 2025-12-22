@@ -1,18 +1,31 @@
 import { create } from "zustand";
 import { createJSONStorage, devtools, persist } from "zustand/middleware";
-import {
-	CommonError,
-	PaymentMethod,
+import type {
+	CommonError as CommonErrorType,
+	PaymentMethod as PaymentMethodType,
 	Reader,
+	PaymentIntent
 } from "@stripe/stripe-terminal-react-native";
 import { API_BASE_URL } from "../../universal/constants";
 import { Order } from "../../universal/interfaces";
-import { PaymentIntent } from "@stripe/stripe-terminal-react-native";
 import { router } from "expo-router";
 import useCartStore from "../../universal/store/CartStore";
 import { Platform, PermissionsAndroid, Alert, Linking } from "react-native";
 import { TerminalInstance } from "native/utils";
 import LocationStore from "../../universal/store/LocationStore";
+
+let CommonError: any = { Canceled: "Canceled" };
+let PaymentMethod: any;
+
+if (Platform.OS !== "web") {
+	try {
+		const StripeTerminal = require("@stripe/stripe-terminal-react-native");
+		CommonError = StripeTerminal.CommonError;
+		PaymentMethod = StripeTerminal.PaymentMethod;
+	} catch (e) {
+		console.warn("Failed to load Stripe Terminal SDK:", e);
+	}
+}
 
 // all the functions in this file will take the terminal reference as a parameter so that they can hide all the logic while obeying the rules of hooks + sdk
 interface StripeStore {
@@ -200,7 +213,7 @@ const useStripeStore = create<StripeStore>()(
 				});
 
 				// Check SDK error response
-				if (error && error.code !== ("USER_ERROR.CANCELED" as CommonError)) {
+				if (error && error.code !== ("USER_ERROR.CANCELED" as any)) {
 					get().setError(error.message as string);
 					return;
 				}
