@@ -15,7 +15,7 @@ interface AuthState {
 	setError: (error: Error | null) => void;
 	clearAuth: () => void;
 	setInitialized: (initialized: boolean) => void;
-	signInWithGoogle: () => Promise<void>;
+	signInWithGoogle(callbackPath?: string): Promise<void>;
 	signOut: () => Promise<void>;
 	initializeAuthListener: () => () => void;
 }
@@ -71,7 +71,7 @@ const AuthStore = create<AuthState>()(
 			/**
 			 * Initiates the Google OAuth sign-in process.
 			 */
-			signInWithGoogle: async () => {
+			signInWithGoogle: async (callbackPath?: string) => {
 				const { setLoading, setError } = AuthStore.getState();
 				setLoading(true);
 				setError(null);
@@ -79,7 +79,8 @@ const AuthStore = create<AuthState>()(
 				const baseUrl =
 					process.env.NEXT_PUBLIC_BASE_URL || "http://localhost:3000";
 
-				const redirectUrl = `${baseUrl}/auth/callback`;
+				let redirectUrl = `${baseUrl}/auth/callback`;
+				if (callbackPath != null) redirectUrl = baseUrl + "/" + callbackPath;
 
 				console.log(
 					"[Zorgo Site] Constructed redirectUrl for Google OAuth:",
@@ -96,7 +97,7 @@ const AuthStore = create<AuthState>()(
 				const { error } = await supabase.auth.signInWithOAuth({
 					provider: "google",
 					options: {
-						redirectTo: redirectUrl,
+						redirectTo: callbackPath,
 					},
 				});
 
