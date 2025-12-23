@@ -13,6 +13,7 @@ import useCartStore from "../../universal/store/CartStore";
 import { Platform, PermissionsAndroid, Alert, Linking } from "react-native";
 import { TerminalInstance } from "native/utils";
 import LocationStore from "../../universal/store/LocationStore";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 
 let CommonError: any = { Canceled: "Canceled" };
 let PaymentMethod: any;
@@ -106,7 +107,7 @@ const initialState = {
 };
 
 const useStripeStore = create<StripeStore>()(
-	devtools((set, get) => ({
+	persist(devtools((set, get) => ({
 		...initialState,
 
 		/**
@@ -389,7 +390,7 @@ const useStripeStore = create<StripeStore>()(
 
 				if (!backendPaymentIntent) {
 					console.error(
-						"Payment intent not recieved from backend.",
+						"Payment intent not received from backend.",
 						currentOrder
 					);
 					return;
@@ -538,7 +539,15 @@ const useStripeStore = create<StripeStore>()(
 			set({ lastEvent: "onDidStartInstallingUpdate" });
 			set({ updateProgress: 0 });
 		},
-	}))
+	})), {
+		name: "stripe",
+		storage: createJSONStorage(() => AsyncStorage),
+		partialize: (state) => {
+			return {
+				connectedReader: state.connectedReader,
+			};
+		},
+	})
 );
 
 /**
