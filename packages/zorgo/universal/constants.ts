@@ -10,7 +10,7 @@ export const ZORGO_PURPLE = "rgb(153,67,233)";
 export const expoGoGoogleClientId =
   "959654249401-dm6nbi27rj605ul1nkt8o2imb8f7daff.apps.googleusercontent.com";
 
-// Dynamically determine base URL based on environment
 export const API_BASE_URL =
-	process.env.NEXT_PUBLIC_BASE_URL ||
-	(typeof window !== "undefined" ? window.location.origin : "http://localhost:3000");
+	process.env.NODE_ENV === "production"
+		? "https://api.zorgotech.com"
+		: "https://railway.zorgotech.com";

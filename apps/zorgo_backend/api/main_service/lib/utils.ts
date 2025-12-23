@@ -309,7 +309,7 @@ async function _processOrderItem(
   // Find removed components: in default but NOT in attached (with quantity 0)
   const removedComponents = orderItem.components?.filter(
     (c) =>
-      defaultComponentIds.includes(c.component_id) && c.quantity_servings === 0
+      defaultComponentIds.includes(c.id) && c.quantity_servings === 0
   );
 
   // Find added components: in allComponentIds but NOT in default
@@ -320,15 +320,15 @@ async function _processOrderItem(
   // Find unchanged components: in both default and attached with quantity > 0
   const unchangedComponents = orderItem.components?.filter(
     (c) =>
-      defaultComponentIds.includes(c.component_id) && c.quantity_servings > 0
+      defaultComponentIds.includes(c.id) && c.quantity_servings > 0
   );
 
   console.log("[ORDER] Component analysis:", {
     default: defaultComponentIds,
     ruleSelections: ruleSelectionComponentIds,
-    removed: removedComponents?.map((c) => c.component_id),
+    removed: removedComponents?.map((c) => c.id),
     added: addedComponentIds,
-    unchanged: unchangedComponents?.map((c) => c.component_id),
+    unchanged: unchangedComponents?.map((c) => c.id),
   });
 
   const componentsToInsert: Array<{
@@ -343,7 +343,7 @@ async function _processOrderItem(
     removedComponents.forEach((component) => {
       componentsToInsert.push({
         order_item_id: orderItemId,
-        component_id: component.component_id,
+        component_id: component.id,
         quantity_servings: 0,
         is_base: true,
       });
@@ -358,7 +358,7 @@ async function _processOrderItem(
     addedComponentIds.forEach((componentId: number) => {
       // Get the actual quantity_servings from attachedComponents if it exists
       const attachedComp = orderItem.components?.find(
-        (c) => c.component_id === componentId
+        (c) => c.id === componentId
       );
       const quantity = attachedComp?.quantity_servings || 1;
 
@@ -379,7 +379,7 @@ async function _processOrderItem(
     unchangedComponents.forEach((component) => {
       componentsToInsert.push({
         order_item_id: orderItemId,
-        component_id: component.component_id,
+          component_id: component.id,
         quantity_servings: component.quantity_servings,
         is_base: true,
       });
@@ -432,7 +432,7 @@ async function processOrderItem(
   const components = orderItem.components
     ? orderItem.components.map((component) => ({
       order_item_id: orderItemId,
-      component_id: component.component_id,
+      component_id: component.id,
       quantity_servings: component.quantity_servings,
       is_base: component.is_base,
     }))

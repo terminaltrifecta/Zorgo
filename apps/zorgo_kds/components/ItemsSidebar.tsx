@@ -11,8 +11,9 @@ interface ItemsSidebarProps {
 
 export default function ItemsSidebar({ orders, completed }: ItemsSidebarProps) {
   // count up all the items from every order
+  
+  
   const itemCounts = new Map<string, number>();
-
   
   orders.forEach((order) => {
     let itemInd = 0;

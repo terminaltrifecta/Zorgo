@@ -15,12 +15,10 @@ import { Platform } from "react-native";
 
 import TwoOptionDropdown from "./components/TwoOptionDropdown";
 import CalendarModal from "./components/CalendarModal";
-import { useGetOrders } from "@zorgo/native/store/OrderStore";
-import { useGetUser, useSelectedLocation } from "@zorgo/native/store/SessionStore";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { format, isSameDay, startOfDay } from "date-fns";
-import useOrderStore from "@zorgo/native/store/OrderStore";
-import { Order } from "@zorgo";
+import useOrderStore from "@zorgo/universal/store/OrderStore";
+import { LocationStore } from "@zorgo/universal";
 
 if (Platform.OS !== "web") {
   ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.LANDSCAPE);
@@ -33,10 +31,10 @@ export default function Index() {
 
   // re render orders list when orders array change
 
-  const orders = useGetOrders();
+  const orders = useOrderStore((state) => state.orders);
   const selectedDate = useOrderStore((state) => state.selectedDate);
-  const user = useGetUser();
-  const selectedLocation = useSelectedLocation();
+  const user = LocationStore((state) => state.user);
+  const selectedLocation = LocationStore((state) => state.selectedLocation);
   const hasSelectedLocation = (selectedLocation?.location_id ?? 0) > 0;
 
   const [calendarOpen, setCalendarOpen] = useState(false);
