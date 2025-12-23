@@ -1,15 +1,37 @@
 // Conditionally import InterfaceType if star-io10 is available
 type InterfaceType = any;
 
+// Franchise Interface
+export interface Franchise {
+	franchise_id: number;
+	name: string;
+	manager_id?: string;
+	design_id?: number; // Reference to franchise_designs table
+}
+
+// Franchise Design Interface
+export interface FranchiseDesign {
+	design_id: number;
+	franchise_id: number;
+	primary_color: string;
+	accent_color: string;
+	background_color: string;
+	text_color: string;
+	created_at?: string;
+	updated_at?: string;
+}
+
 // Menu Interfaces
 export interface Location {
 	location_id: number;
 	franchise_id: number;
-	name: string;
+	name: string; // Location name (public schema uses 'name')
+	address?: string;
 	force_close?: boolean;
 
 	// these are temporary and for the website to function properly
 	stripe_account_id?: string;
+	stripe_location_id?: string;
 
 	monday_open?: string;
 	monday_close?: string;
@@ -25,6 +47,11 @@ export interface Location {
 	saturday_close?: string;
 	sunday_open?: string;
 	sunday_close?: string;
+}
+
+// Helper to get location display name
+export function getLocationDisplayName(location: Location): string {
+	return location.name || "Unnamed Location";
 }
 
 export interface Category {

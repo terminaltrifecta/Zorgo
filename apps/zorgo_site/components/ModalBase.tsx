@@ -39,10 +39,7 @@ export default function ModalBase({
 				{onDelete && (
 					<Button
 						className="p-4 h-min w-min aspect-square bg-red-500 text-white rounded-xl"
-						onClick={() => {
-							onDelete();
-							goBack();
-						}}
+						onClick={onDelete}
 					>
 						<Trash className="w-4 h-4" />
 					</Button>

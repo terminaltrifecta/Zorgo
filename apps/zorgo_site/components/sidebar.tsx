@@ -10,8 +10,9 @@ import {
 	Package,
 	ChefHat,
 	HomeIcon,
-  Star,
-  Carrot,
+	Star,
+	Carrot,
+	Store,
 } from "lucide-react";
 import Image from "next/image";
 import { Button } from "@headlessui/react";
@@ -30,6 +31,11 @@ export const menuItems = [
 		route: "/dashboard",
 	},
 	{
+		title: "Franchise",
+		icon: Store,
+		route: "/franchise",
+	},
+	{
 		title: "Receipts",
 		icon: Receipt,
 		route: "/receipts",
@@ -39,16 +45,16 @@ export const menuItems = [
 		icon: ChefHat,
 		route: "/menu",
 	},
-  {
-    title: "Promotions",
-    icon: Star,
-    route: "/promotions"
-  },
-  {
-    title: "Components",
-    icon: Package,
-    route: "/components"
-  }
+	{
+		title: "Promotions",
+		icon: Star,
+		route: "/promotions",
+	},
+	{
+		title: "Components",
+		icon: Package,
+		route: "/components",
+	},
 ];
 
 export default function Sidebar({ children }: SidebarProps) {

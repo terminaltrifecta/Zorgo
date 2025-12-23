@@ -15,6 +15,7 @@ import { X } from "lucide-react";
 import { CategoryModal } from "@/app/(dashboard)/menu/components/categoryModal";
 import { PromotionModal } from "@/app/(dashboard)/promotions/components/PromotionModal";
 import { ComponentModal } from "@/app/(dashboard)/components/components/ComponentModal";
+import { LocationModal } from "@/app/(dashboard)/franchise/components/LocationModal";
 
 interface RuleModalProps {
 	modificationType?: "item" | "variant" | "category";
@@ -30,6 +31,7 @@ const MODAL_COMPONENTS: Record<string, React.ComponentType<any>> = {
 	CATEGORY_MODAL: CategoryModal,
 	PROMOTION_MODAL: PromotionModal,
 	COMPONENT_MODAL: ComponentModal,
+	LOCATION_MODAL: LocationModal,
 };
 
 export function openItemModal(itemId?: number, categoryId?: number) {
@@ -78,6 +80,20 @@ export function openComponentModal(
 	useModalStore.getState().openModal({
 		type: "COMPONENT_MODAL",
 		props: { componentId, componentType },
+	});
+}
+
+export function openLocationModal(locationId: number) {
+	useModalStore.getState().openModal({
+		type: "LOCATION_MODAL",
+		props: { locationId, isNew: false },
+	});
+}
+
+export function openNewLocationModal(franchiseId: number) {
+	useModalStore.getState().openModal({
+		type: "LOCATION_MODAL",
+		props: { franchiseId, isNew: true },
 	});
 }
 
