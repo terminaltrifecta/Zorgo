@@ -5,6 +5,7 @@ import {
 	StripeTerminalProvider,
 } from "@stripe/stripe-terminal-react-native";
 import useStripeStore from "../store/StripeStore";
+import { useLocationStore } from "../../universal/store/LocationStore";
 
 // Export the terminal type for use in the store
 export type TerminalInstance = ReturnType<typeof useStripeTerminal>;
@@ -14,9 +15,14 @@ const TerminalContext = createContext<TerminalInstance | null>(null);
 const getConnectionToken = useStripeStore.getState().getConnectionToken;
 
 export const StripeContext = ({ children }: { children: React.ReactNode }) => {
+	const locationId = useLocationStore(
+		(state) => state.selectedLocation?.location_id
+	);
+
 	return (
 		<StripeTerminalProvider
 			tokenProvider={getConnectionToken}
+			key={locationId}
 		>
 			<StripeInitializer>{children}</StripeInitializer>
 		</StripeTerminalProvider>

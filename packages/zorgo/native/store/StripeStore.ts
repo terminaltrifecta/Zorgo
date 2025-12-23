@@ -269,6 +269,19 @@ const useStripeStore = create<StripeStore>()(
 			console.log("connectToReader", reader.serialNumber);
 			set({ lastEvent: "connectToReader" });
 
+			const selectedLocation = LocationStore.getState().selectedLocation;
+			const stripeLocationId = LocationStore.getState().selectedLocation?.stripe_location_id;
+
+			if (!selectedLocation) {
+				get().setError("Please select a location before connecting to a reader");
+				return;
+			}
+
+			if (!stripeLocationId) {
+				get().setError("Cannot connect to reader. Your selected location does not have a stripe location id set.");
+				return;
+			}
+
 			try {
 				if (!terminal.getIsInitialized()) {
 					console.log("Terminal not initialized, initializing now...");
@@ -302,7 +315,7 @@ const useStripeStore = create<StripeStore>()(
 				set({ connectedReader: reader });
 
 				const { error } = await terminal.connectReader(
-					{ reader, locationId: "tml_GFgQ1wpxXomuKE" }, // get dynamically
+					{ reader, locationId: stripeLocationId }, // get dynamically
 					"bluetoothScan"
 				);
 
@@ -383,6 +396,15 @@ const useStripeStore = create<StripeStore>()(
 			try {
 				// Step 1: Get payment intent for the working order from backend
 				const currentOrder = useCartStore.getState().workingOrder;
+				
+				// Check for location mismatch
+				const connectionLocationId = LocationStore.getState().selectedLocation?.location_id;
+				if (connectionLocationId && currentOrder.location_id != connectionLocationId) {
+					console.error(
+						`[CRITICAL] LOCATION MISMATCH: Terminal connected via Location ${connectionLocationId}, but Order is for Location ${currentOrder.location_id}. This WILL cause "No such payment_intent" error.`
+					);
+				}
+
 				const backendPaymentIntent =
 					await get().getOrderPaymentIntent(currentOrder);
 
@@ -458,20 +480,33 @@ const useStripeStore = create<StripeStore>()(
 			set({ paymentStatus: status });
 		},
 
-		simulatePayment: async (
-			result: "fail" | "success",
-			terminal: TerminalInstance
-		) => {
-			if (result == "success") {
-				set({ simulatedCard: "4242424242424242" });
-				terminal.setSimulatedCard("4242424242424242");
-				console.log("set simulated card to succcess");
-			} else if (result == "fail") {
-				terminal.setSimulatedCard("4000000000000002");
-				set({ simulatedCard: "4000000000000002" });
-				console.log("set simulated card to failure");
+	simulatePayment: async (
+		result: "fail" | "success",
+		terminal: TerminalInstance
+	) => {
+		console.log(`Simulating payment result: ${result}`);
+		const card = result === "success" ? "4242424242424242" : "4000000000000002";
+		
+		set({ simulatedCard: card });
+		
+		try {
+			// This method exists in the SDK and triggers the read on simulated readers
+			// checking if function exists first to be safe, though types say it should
+			if (terminal.setSimulatedCard) {
+				const response = await terminal.setSimulatedCard(card);
+				if (response && response.error) {
+					console.error("Error setting simulated card:", response.error);
+					get().setError("Failed to simulate card: " + response.error.message);
+				} else {
+					console.log("Successfully set simulated card on terminal");
+				}
+			} else {
+				console.error("terminal.setSimulatedCard is not available");
 			}
-		},
+		} catch (error) {
+			console.error("Exception in simulatePayment:", error);
+		}
+	},
 
 		getConnectionToken: async () => {
 			const locationId = LocationStore.getState().selectedLocation?.location_id;

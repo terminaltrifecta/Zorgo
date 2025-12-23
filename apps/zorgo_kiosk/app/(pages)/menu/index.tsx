@@ -42,12 +42,6 @@ export default function Name() {
 		}
 	}, [search]);
 
-	useEffect(() => {
-		console.log("franchiseId", MenuStore.getState().franchiseId);
-		console.log("menu", menu);
-		console.log("categories", categories);
-	}, [menu, categories]);
-
 	const getTotalItemCount = () => {
 		return cartItems.reduce((total, item) => total + item.quantity, 0);
 	};

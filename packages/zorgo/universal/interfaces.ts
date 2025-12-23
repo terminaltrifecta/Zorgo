@@ -10,6 +10,7 @@ export interface Location {
 
 	// these are temporary and for the website to function properly
 	stripe_account_id?: string;
+	stripe_location_id?: string;
 
 	monday_open?: string;
 	monday_close?: string;
