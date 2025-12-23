@@ -7,8 +7,15 @@ import SettingsToggle from '@/components/SettingsToggle';
 import SettingsNumberInput from '@/components/SettingsNumberInput';
 import Clock from '@/components/Clock';
 
+import { AuthStore } from "@zorgo/universal/store/AuthStore";
+
 export default function Settings() {
   const router = useRouter();
+
+  const signInWithGoogle = AuthStore((state) => state.signInWithGoogle);
+  const signOut = AuthStore((state) => state.signOut);
+  const user = AuthStore((state) => state.user);
+  const franchiseId = AuthStore((state) => state.franchiseId);
 
   const [autoPrint, setAutoPrint] = useState(true);
   const [printSize, setPrintSize] = useState(12);
@@ -56,6 +63,32 @@ export default function Settings() {
               </div>
 
         <AnimatePresence mode="popLayout">
+          {/* Account */}
+          <div className='w-[80%] max-w-[800px] m-auto mt-10'>
+            <p className="text-[22px] font-semibold text-[rgba(75,75,100,.75)] mb-3">Account</p>
+          </div>
+          
+
+          <motion.div
+
+            layout
+            initial={{ opacity: 0, scale: 0.9, x: -20 }}
+            animate={{ opacity: 1, scale: 1, x: 0 }}
+            exit={{ opacity: 0, scale: 0.9, x: -20 }}
+            transition={{
+              duration: 0.15,
+              ease: [0.16, 1, 0.3, 1],
+              layout: { duration: 0.2, ease: [0.16, 1, 0.3, 1] }
+            }} className="bg-white w-[80%] max-w-[800px] m-auto p-[12px] pl-[20px] rounded-[20px] shadow-md">
+
+            <div className="flex justify-between items-center">
+              <p className="text-[22px] font-semibold text-[rgb(75,75,100)]">{franchiseId == null?"bro":"no"}</p>
+              <button onClick={() => signInWithGoogle("")} className="bg-[rgb(157,67,255)] text-white text-[18px] font-semibold p-2 px-3 rounded-xl">Sign in with Google</button>
+            </div>
+
+
+          </motion.div>
+
 
           {/* Printing Configuration */}
           <div className='w-[80%] max-w-[800px] m-auto mt-[40px]'>

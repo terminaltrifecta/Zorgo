@@ -22,7 +22,9 @@
     "paths": {
       "@/*": [
         "./*"
-      ]
+      ],
+      "@zorgo": ["../../packages/zorgo/src"],
+      "@zorgo/*": ["../../packages/zorgo/src/*"]
     },
     "strict": true,
     "noUnusedLocals": true,
