@@ -46,10 +46,10 @@ const ReaderSettingsPage = () => {
 				</TouchableOpacity>
 
 				<TouchableOpacity
-					onPress={() => {
+					onPress={async () => {
 						console.log("log info ============");
 						console.log("connectedReader", connectedReader);
-						console.log("getStripeConnectedReader", getStripeConnectedReader(terminal));
+						console.log("getStripeConnectedReader", await getStripeConnectedReader(terminal));
 						console.log("====================");
 					}}
 					className="w-64 p-4 rounded-xl bg-gray-400"

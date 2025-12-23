@@ -12,9 +12,11 @@ import LocationStore, {
 } from "@zorgo/universal/store/LocationStore";
 import { supabase } from "@zorgo/native/utils/supabase";
 import InactivityModal from "../components/InactivityModal";
+import CartStore from "@zorgo/universal/store/CartStore";
 
 export default function RootLayout() {
 	const franchiseId = useLocationStore((state) => state.franchiseId);
+	const locationId = useLocationStore((state) => state.selectedLocation?.location_id);
 	const lastInteraction = useRef(Date.now());
 
 	// these start right away so user can select a location
@@ -35,6 +37,12 @@ export default function RootLayout() {
 		console.log("franchiseId", franchiseId);
 		console.log("Menu Store Franchise ID", MenuStore.getState().franchiseId);
 	}, [franchiseId]);
+
+	useEffect(() => {
+		if (locationId) {
+			CartStore.getState().setLocationId(locationId);
+		}
+	}, [locationId]);
 
 	return (
 		<SafeAreaProvider>
