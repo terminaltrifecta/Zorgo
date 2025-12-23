@@ -22,7 +22,7 @@ export const StripeContext = ({ children }: { children: React.ReactNode }) => {
 	return (
 		<StripeTerminalProvider
 			tokenProvider={getConnectionToken}
-			key={locationId}
+			logLevel="verbose"
 		>
 			<StripeInitializer>{children}</StripeInitializer>
 		</StripeTerminalProvider>
@@ -79,10 +79,13 @@ function StripeInitializer({ children }: { children: React.ReactNode }) {
 
 	// error logging useEffect
 	useEffect(() => {
-		console.log("-------------------------------");
-		console.log("EVENT CALLED: ", lastEvent);
-		console.log("STATE: ", state);
-		console.log("--------------------------------");
+		const logLevel = useStripeStore.getState().logLevel;
+		if (logLevel <= 1) {
+			console.log("-------------------------------");
+			console.log("EVENT CALLED: ", lastEvent);
+			console.log("STATE: ", state);
+			console.log("--------------------------------");
+		}
 	}, [state, lastEvent]);
 
 	return (

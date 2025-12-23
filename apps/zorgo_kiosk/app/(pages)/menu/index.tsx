@@ -73,11 +73,6 @@ export default function Name() {
 		[]
 	);
 
-	useEffect(() => {
-		console.log("category", categories);
-		console.log("menu", menu);
-	}, []);
-
 	// Auto-scroll category selector to show selected category at the left
 	// useEffect(() => {
 	//   categoryScrollRef.current?.scrollToIndex({
