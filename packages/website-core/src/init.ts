@@ -14,10 +14,10 @@ export class Zorgo {
 
 	constructor(franchiseId: number) {
 		this.franchiseId = franchiseId;
-		
+
 		LocationStore.getState().setFranchiseId(franchiseId);
 		// MenuStore uses Zustand's setState() directly since it doesn't have a setFranchiseId method
-		MenuStore.setState({ franchise_id: franchiseId });
+		MenuStore.setState({ franchiseId: franchiseId });
 
 		this.cart = createCartService();
 		// Don't pass apiBaseUrl - let service determine based on NODE_ENV
@@ -32,7 +32,7 @@ export class Zorgo {
 
 		// Validate API key - MUST succeed or throw error
 		await this.validateApiKey(apiKey, this.franchiseId);
-		
+
 		this._initialized = true;
 	}
 
@@ -64,12 +64,12 @@ export class Zorgo {
 	}
 
 	async initMenu(): Promise<void> {
-		MenuStore.setState({ franchise_id: this.franchiseId });
+		MenuStore.setState({ franchiseId: this.franchiseId });
 		await MenuStore.getState().start();
 	}
 
 	async initLocations(): Promise<Location[]> {
-		const locations = await LocationStore.getState().getLocations();
+		const locations = await LocationStore.getState().fetchLocations();
 		return locations;
 	}
 }

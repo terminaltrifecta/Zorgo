@@ -69,7 +69,7 @@ export function PromotionModal({ promotionId }: { promotionId?: number }) {
 	useEffect(() => {
 		if (franchiseId) {
 			useLocationStore.getState().setFranchiseId(franchiseId);
-			useLocationStore.getState().getLocations();
+			useLocationStore.getState().fetchLocations();
 		}
 	}, [franchiseId]);
 
@@ -107,8 +107,8 @@ export function PromotionModal({ promotionId }: { promotionId?: number }) {
 				...workingPromotion.schedule_details_json,
 				days: workingPromotion.schedule_details_json.days?.includes(index)
 					? workingPromotion.schedule_details_json.days?.filter(
-							(id) => id !== index
-						)
+						(id) => id !== index
+					)
 					: [...(workingPromotion.schedule_details_json.days || []), index],
 			},
 		});
@@ -345,9 +345,9 @@ export function PromotionModal({ promotionId }: { promotionId?: number }) {
 									value={
 										workingPromotion.start_date
 											? formatDate(
-													new Date(workingPromotion.start_date),
-													"yyyy-MM-dd"
-												)
+												new Date(workingPromotion.start_date),
+												"yyyy-MM-dd"
+											)
 											: ""
 									}
 									onChange={(e) =>
@@ -363,9 +363,9 @@ export function PromotionModal({ promotionId }: { promotionId?: number }) {
 									value={
 										workingPromotion.end_date
 											? formatDate(
-													new Date(workingPromotion.end_date),
-													"yyyy-MM-dd"
-												)
+												new Date(workingPromotion.end_date),
+												"yyyy-MM-dd"
+											)
 											: ""
 									}
 									onChange={(e) =>

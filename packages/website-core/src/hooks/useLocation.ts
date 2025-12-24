@@ -9,6 +9,6 @@ export function useLocation() {
 		locations,
 		selectedLocation: selectedLocation?.location_id ? selectedLocation : null,
 		setSelectedLocation: store.setSelectedLocation,
-		loadLocations: () => store.getLocations(),
+		loadLocations: () => store.fetchLocations(),
 	};
 }

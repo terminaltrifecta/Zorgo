@@ -13,7 +13,7 @@ export function useLocationSelection(requireLocation: boolean = true): UseLocati
   const locations = LocationStore((state) => state.locations);
   const selectedLocation = LocationStore((state) => state.selectedLocation);
   const setSelectedLocation = LocationStore((state) => state.setSelectedLocation);
-  const getLocations = LocationStore((state) => state.getLocations);
+  const getLocations = LocationStore((state) => state.fetchLocations);
 
   const shouldShowModal = requireLocation && (!selectedLocation || selectedLocation.location_id === 0);
 
