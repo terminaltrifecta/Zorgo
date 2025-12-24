@@ -34,7 +34,8 @@ interface StripeStore {
 
 	// simulated states
 	simulated: boolean;
-	simulatedCard?: string;
+	simulatedCard: string | null;
+	setSimulatedCard: (card?: string) => void;
 
 	connectedReader: Reader.Type | null;
 	readers: Reader.Type[];
@@ -97,7 +98,7 @@ interface StripeStore {
 const initialState = {
 	logLevel: 1, // 1 for information, 2 for warnings, 3 for errors
 	simulated: true,
-	simulatedCard: undefined as string | undefined,
+	simulatedCard: null,
 	connectedReader: null,
 	readers: [],
 	isDiscovering: false,
@@ -631,6 +632,10 @@ const useStripeStore = create<StripeStore>()(
 				set({ paymentStatus: status });
 			},
 
+			setSimulatedCard: (card?: string) => {
+				set({ simulatedCard: card });
+			},
+
 			simulatePayment: async (
 				result: "fail" | "success",
 				terminal: TerminalInstance
@@ -646,23 +651,21 @@ const useStripeStore = create<StripeStore>()(
 				try {
 					// This method exists in the SDK and triggers the read on simulated readers
 					// checking if function exists first to be safe, though types say it should
-					if (terminal.setSimulatedCard) {
-						const response = await terminal.setSimulatedCard(card);
-						if (response && response.error) {
-							if (get().logLevel <= 3) {
-								console.error("Error setting simulated card:", response.error);
-							}
-							get().setError(
-								"Failed to simulate card: " + response.error.message
-							);
-						} else {
-							if (get().logLevel <= 1) {
-								console.log("Successfully set simulated card on terminal");
-							}
-						}
-					} else {
+					if (!terminal.setSimulatedCard) {
+						return;
+					}
+					const response = await terminal.setSimulatedCard(card);
+
+					if (response && response.error) {
 						if (get().logLevel <= 3) {
-							console.error("terminal.setSimulatedCard is not available");
+							console.error("Error setting simulated card:", response.error);
+						}
+						get().setError(
+							"Failed to simulate card: " + response.error.message
+						);
+					} else {
+						if (get().logLevel <= 1) {
+							console.log("Successfully set simulated card on terminal");
 						}
 					}
 				} catch (error) {
