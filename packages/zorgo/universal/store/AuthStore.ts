@@ -76,28 +76,23 @@ const AuthStore = create<AuthState>()(
 				setLoading(true);
 				setError(null);
 
+				// Use env var, or detect from current browser URL, or fallback to localhost for dev
 				const baseUrl =
-					process.env.NEXT_PUBLIC_BASE_URL || "http://localhost:3000";
+					process.env.NEXT_PUBLIC_BASE_URL ||
+					(typeof window !== "undefined" ? window.location.origin : "http://localhost:3000");
 
 				let redirectUrl = `${baseUrl}/auth/callback`;
-				if (callbackPath != null) redirectUrl = baseUrl + "/" + callbackPath;
+				if(callbackPath != null) redirectUrl = baseUrl + "/" + callbackPath;
 
 				console.log(
 					"[Zorgo Site] Constructed redirectUrl for Google OAuth:",
 					redirectUrl
 				);
 
-				if (!process.env.NEXT_PUBLIC_BASE_URL) {
-					console.warn(
-						"NEXT_PUBLIC_BASE_URL is not set. Defaulting OAuth redirect to http://localhost:3000/auth/v1/callback. \n" +
-							"Please set this in your environment variables for production."
-					);
-				}
-
 				const { error } = await supabase.auth.signInWithOAuth({
 					provider: "google",
 					options: {
-						redirectTo: callbackPath,
+						redirectTo: redirectUrl,
 					},
 				});
 
