@@ -5,17 +5,24 @@ import {
 	StripeTerminalProvider,
 } from "@stripe/stripe-terminal-react-native";
 import useStripeStore from "../store/StripeStore";
+import { useLocationStore } from "../../universal/store/LocationStore";
 
 // Export the terminal type for use in the store
 export type TerminalInstance = ReturnType<typeof useStripeTerminal>;
 
 // Creates context so that the terminal can be accessed from any component
 const TerminalContext = createContext<TerminalInstance | null>(null);
+const getConnectionToken = useStripeStore.getState().getConnectionToken;
 
 export const StripeContext = ({ children }: { children: React.ReactNode }) => {
+	const locationId = useLocationStore(
+		(state) => state.selectedLocation?.location_id
+	);
+
 	return (
 		<StripeTerminalProvider
-			tokenProvider={useStripeStore.getState().getConnectionToken}
+			tokenProvider={getConnectionToken}
+			logLevel="verbose"
 		>
 			<StripeInitializer>{children}</StripeInitializer>
 		</StripeTerminalProvider>
@@ -72,10 +79,13 @@ function StripeInitializer({ children }: { children: React.ReactNode }) {
 
 	// error logging useEffect
 	useEffect(() => {
-		console.log("-------------------------------");
-		console.log("EVENT CALLED: ", lastEvent);
-		console.log("STATE: ", state);
-		console.log("--------------------------------");
+		const logLevel = useStripeStore.getState().logLevel;
+		if (logLevel <= 1) {
+			console.log("-------------------------------");
+			console.log("EVENT CALLED: ", lastEvent);
+			console.log("STATE: ", state);
+			console.log("--------------------------------");
+		}
 	}, [state, lastEvent]);
 
 	return (

@@ -28,6 +28,7 @@ export default function Payment() {
 
 	const simulated = StripeStore((state) => state.simulated);
 	const simulatedCard = StripeStore((state) => state.simulatedCard);
+	const setSimulatedCard = StripeStore((state) => state.setSimulatedCard);
 	const collectPayment = StripeStore((state) => state.collectPayment);
 	const simulatePayment = StripeStore((state) => state.simulatePayment);
 
@@ -55,9 +56,10 @@ export default function Payment() {
 
 	// calls the collect payment function when payment screen opens
 	useEffect(() => {
-		if (terminal && !collectionStarted.current) {
+		if (terminal && !collectionStarted.current && simulatedCard) { //don't run on default if simulated
 			collectionStarted.current = true;
 			collectPayment(terminal);
+			setSimulatedCard(undefined);
 		}
 	}, [terminal]);
 

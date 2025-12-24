@@ -42,12 +42,6 @@ export default function Name() {
 		}
 	}, [search]);
 
-	useEffect(() => {
-		console.log("franchiseId", MenuStore.getState().franchiseId);
-		console.log("menu", menu);
-		console.log("categories", categories);
-	}, [menu, categories]);
-
 	const getTotalItemCount = () => {
 		return cartItems.reduce((total, item) => total + item.quantity, 0);
 	};
@@ -78,11 +72,6 @@ export default function Name() {
 		},
 		[]
 	);
-
-	useEffect(() => {
-		console.log("category", categories);
-		console.log("menu", menu);
-	}, []);
 
 	// Auto-scroll category selector to show selected category at the left
 	// useEffect(() => {

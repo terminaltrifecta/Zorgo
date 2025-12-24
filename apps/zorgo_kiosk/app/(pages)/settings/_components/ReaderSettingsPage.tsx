@@ -21,6 +21,7 @@ const ReaderSettingsPage = () => {
 	const disconnectReader = useStripeStore((state) => state.disconnectReader);
 	const rebootReader = useStripeStore((state) => state.rebootReader);
 	const discoverReaders = useStripeStore((state) => state.discoverReaders);
+	const getStripeConnectedReader = useStripeStore((state) => state.getStripeConnectedReader);
 
 	return (
 		<View className="flex flex-col w-full gap-4">
@@ -45,10 +46,10 @@ const ReaderSettingsPage = () => {
 				</TouchableOpacity>
 
 				<TouchableOpacity
-					onPress={() => {
+					onPress={async () => {
 						console.log("log info ============");
 						console.log("connectedReader", connectedReader);
-						console.log("readers", readers);
+						console.log("getStripeConnectedReader", await getStripeConnectedReader(terminal));
 						console.log("====================");
 					}}
 					className="w-64 p-4 rounded-xl bg-gray-400"
@@ -147,7 +148,7 @@ const SelectedReader = ({
 					className="w-12 h-12 justify-center items-center flex-row p-2 rounded-xl bg-white"
 					activeOpacity={0.85}
 				>
-					<Restart className="text-white -rotate-45" width={16} height={16} />
+					<Restart className="text-white" strokeWidth={2} width={16} height={16} />
 				</TouchableOpacity>
 			</View>
 		</View>

@@ -348,6 +348,9 @@ importers:
       '@upstash/redis':
         specifier: ^1.35.6
         version: 1.35.7
+      '@zorgo':
+        specifier: workspace:*
+        version: link:../../../../packages/zorgo
       cors:
         specifier: ^2.8.5
         version: 2.8.5
@@ -486,8 +489,8 @@ importers:
         specifier: ^3.3.0
         version: 3.3.0(redux@5.0.1)
       '@stripe/stripe-terminal-react-native':
-        specifier: 0.0.1-beta.27
-        version: 0.0.1-beta.27(react-native@0.81.4(@babel/core@7.27.1)(@react-native-community/cli@20.0.2(typescript@5.9.3))(@types/react@19.1.17)(react@19.1.0))(react-test-renderer@19.0.0(react@19.1.0))(react@19.1.0)
+        specifier: 0.0.1-beta.28
+        version: 0.0.1-beta.28(react-native@0.81.4(@babel/core@7.27.1)(@react-native-community/cli@20.0.2(typescript@5.9.3))(@types/react@19.1.17)(react@19.1.0))(react@19.1.0)
       '@supabase/supabase-js':
         specifier: ^2.57.4
         version: 2.81.0
@@ -587,6 +590,9 @@ importers:
       react-native-worklets:
         specifier: 0.5.1
         version: 0.5.1(@babel/core@7.27.1)(react-native@0.81.4(@babel/core@7.27.1)(@react-native-community/cli@20.0.2(typescript@5.9.3))(@types/react@19.1.17)(react@19.1.0))(react@19.1.0)
+      stripe-terminal-react-native:
+        specifier: 0.0.1-security
+        version: 0.0.1-security
       supabase:
         specifier: ^2.48.3
         version: 2.54.11
@@ -639,6 +645,9 @@ importers:
       '@redux-devtools/extension':
         specifier: ^3.3.0
         version: 3.3.0(redux@5.0.1)
+      '@stripe/stripe-terminal-react-native':
+        specifier: 0.0.1-beta.28
+        version: 0.0.1-beta.28(react-native@0.81.4(@babel/core@7.27.1)(@react-native-community/cli@20.0.2(typescript@5.9.3))(@types/react@19.1.17)(react@19.1.0))(react@19.1.0)
       '@supabase/supabase-js':
         specifier: ^2.57.4
         version: 2.81.0
@@ -1100,6 +1109,9 @@ importers:
       react-native-view-shot:
         specifier: '*'
         version: 4.0.3(react-native@0.81.4(@babel/core@7.27.1)(@react-native-community/cli@20.0.2(typescript@5.9.3))(@types/react@19.1.17)(react@19.1.0))(react@19.1.0)
+      stripe-terminal-react-native:
+        specifier: 0.0.1-security
+        version: 0.0.1-security
       zustand:
         specifier: ^4.x.x
         version: 4.5.7(@types/react@19.1.17)(immer@10.2.0)(react@19.1.0)
@@ -6089,12 +6101,6 @@ packages:
     resolution: {integrity: sha512-PTigkxMdMUP6B5ISS7jMqJAKhgrhZwjprDqR1eATtFfh0OpKVNp110xiH+goeVdrJ29/4LeZJR4FaHHWstsu0A==}
     engines: {node: '>=12.16'}
 
-  '@stripe/stripe-terminal-react-native@0.0.1-beta.27':
-    resolution: {integrity: sha512-0tPrlPZEToODfmj/Y5b60RgAq1ok0ux9IOl+bi6B0dZp3ZJtxnkoqf+eXV7h8c7vee/KdnrHjSXeGBNklBLfCg==}
-    peerDependencies:
-      react: 19.1.0
-      react-native: 0.81.4
-
   '@stripe/stripe-terminal-react-native@0.0.1-beta.28':
     resolution: {integrity: sha512-9O+P+eCvtU1fAnucE3o2f+adhckgqx+JEQFKZ7s5L6hwWFrnXQ6xzNYCz3dKkvnwm/XiKU8u2DLTQS43xYK3ng==}
     peerDependencies:
@@ -9971,6 +9977,7 @@ packages:
   next@15.1.2:
     resolution: {integrity: sha512-nLJDV7peNy+0oHlmY2JZjzMfJ8Aj0/dd3jCwSZS8ZiO5nkQfcZRqDrRN3U5rJtqVTQneIOGZzb6LCNrk7trMCQ==}
     engines: {node: ^18.18.0 || ^19.8.0 || >= 20.0.0}
+    deprecated: This version has a security vulnerability. Please upgrade to a patched version. See https://nextjs.org/blog/CVE-2025-66478 for more details.
     hasBin: true
     peerDependencies:
       '@opentelemetry/api': ^1.1.0
@@ -9992,6 +9999,7 @@ packages:
   next@15.2.4:
     resolution: {integrity: sha512-VwL+LAaPSxEkd3lU2xWbgEOtrM8oedmyhBqaVNmgKB+GvZlCy9rgaEc+y2on0wv+l0oSFqLtYD6dcC1eAedUaQ==}
     engines: {node: ^18.18.0 || ^19.8.0 || >= 20.0.0}
+    deprecated: This version has a security vulnerability. Please upgrade to a patched version. See https://nextjs.org/blog/CVE-2025-66478 for more details.
     hasBin: true
     peerDependencies:
       '@opentelemetry/api': ^1.1.0
@@ -10013,6 +10021,7 @@ packages:
   next@15.3.2:
     resolution: {integrity: sha512-CA3BatMyHkxZ48sgOCLdVHjFU36N7TF1HhqAHLFOkV6buwZnvMI84Cug8xD56B9mCuKrqXnLn94417GrZ/jjCQ==}
     engines: {node: ^18.18.0 || ^19.8.0 || >= 20.0.0}
+    deprecated: This version has a security vulnerability. Please upgrade to a patched version. See https://nextjs.org/blog/CVE-2025-66478 for more details.
     hasBin: true
     peerDependencies:
       '@opentelemetry/api': ^1.1.0
@@ -11385,6 +11394,9 @@ packages:
   strip-json-comments@3.1.1:
     resolution: {integrity: sha512-6fPc+R4ihwqP6N/aIv2f1gMH8lOVtWQHoqC4yK6oSDVVocumAsfCqjkXnqiYMhmMwS/mEHLp7Vehlt3ql6lEig==}
     engines: {node: '>=8'}
+
+  stripe-terminal-react-native@0.0.1-security:
+    resolution: {integrity: sha512-/z00GTQ86K0CSQnS77H9Rio7C/g5Yn227gMUWovceDLZJjz1c2BgT8icpcHHLBmPBGOGyd3xpFlhDwT9c4QdlA==}
 
   stripe@14.25.0:
     resolution: {integrity: sha512-wQS3GNMofCXwH8TSje8E1SE8zr6ODiGtHQgPtO95p9Mb4FhKC9jvXR2NUTpZ9ZINlckJcFidCmaTFV4P6vsb9g==}
@@ -20393,17 +20405,6 @@ snapshots:
 
   '@stripe/stripe-js@5.10.0': {}
 
-  '@stripe/stripe-terminal-react-native@0.0.1-beta.27(react-native@0.81.4(@babel/core@7.27.1)(@react-native-community/cli@20.0.2(typescript@5.9.3))(@types/react@19.1.17)(react@19.1.0))(react-test-renderer@19.0.0(react@19.1.0))(react@19.1.0)':
-    dependencies:
-      '@testing-library/react-native': 12.9.0(react-native@0.81.4(@babel/core@7.27.1)(@react-native-community/cli@20.0.2(typescript@5.9.3))(@types/react@19.1.17)(react@19.1.0))(react-test-renderer@19.0.0(react@19.1.0))(react@19.1.0)
-      base-64: 1.0.0
-      react: 19.1.0
-      react-native: 0.81.4(@babel/core@7.27.1)(@react-native-community/cli@20.0.2(typescript@5.9.3))(@types/react@19.1.17)(react@19.1.0)
-      react-native-gradle-plugin: 0.71.19
-    transitivePeerDependencies:
-      - jest
-      - react-test-renderer
-
   '@stripe/stripe-terminal-react-native@0.0.1-beta.28(react-native@0.81.4(@babel/core@7.27.1)(@react-native-community/cli@20.0.2(typescript@5.9.3))(@types/react@19.1.17)(react@19.1.0))(react@19.1.0)':
     dependencies:
       base-64: 1.0.0
@@ -20620,6 +20621,7 @@ snapshots:
       react-native: 0.81.4(@babel/core@7.27.1)(@react-native-community/cli@20.0.2(typescript@5.9.3))(@types/react@19.1.17)(react@19.1.0)
       react-test-renderer: 19.0.0(react@19.1.0)
       redent: 3.0.0
+    optional: true
 
   '@tsconfig/node10@1.0.11': {}
 
@@ -22216,7 +22218,8 @@ snapshots:
 
   didyoumean@1.2.2: {}
 
-  diff-sequences@29.6.3: {}
+  diff-sequences@29.6.3:
+    optional: true
 
   diff@4.0.2: {}
 
@@ -24280,7 +24283,8 @@ snapshots:
 
   imurmurhash@0.1.4: {}
 
-  indent-string@4.0.0: {}
+  indent-string@4.0.0:
+    optional: true
 
   inflight@1.0.6:
     dependencies:
@@ -24519,6 +24523,7 @@ snapshots:
       diff-sequences: 29.6.3
       jest-get-type: 29.6.3
       pretty-format: 29.7.0
+    optional: true
 
   jest-environment-node@29.7.0:
     dependencies:
@@ -24553,6 +24558,7 @@ snapshots:
       jest-diff: 29.7.0
       jest-get-type: 29.6.3
       pretty-format: 29.7.0
+    optional: true
 
   jest-message-util@29.7.0:
     dependencies:
@@ -25278,7 +25284,8 @@ snapshots:
 
   mimic-fn@2.1.0: {}
 
-  min-indent@1.0.1: {}
+  min-indent@1.0.1:
+    optional: true
 
   miniflare@3.20250718.2:
     dependencies:
@@ -26561,6 +26568,7 @@ snapshots:
       react: 19.1.0
       react-is: 19.2.0
       scheduler: 0.25.0
+    optional: true
 
   react-textarea-autosize@8.5.9(@types/react@19.1.17)(react@19.1.0):
     dependencies:
@@ -26621,6 +26629,7 @@ snapshots:
     dependencies:
       indent-string: 4.0.0
       strip-indent: 3.0.0
+    optional: true
 
   redis@4.7.1:
     dependencies:
@@ -26818,7 +26827,8 @@ snapshots:
 
   sax@1.4.3: {}
 
-  scheduler@0.25.0: {}
+  scheduler@0.25.0:
+    optional: true
 
   scheduler@0.26.0: {}
 
@@ -27247,10 +27257,13 @@ snapshots:
   strip-indent@3.0.0:
     dependencies:
       min-indent: 1.0.1
+    optional: true
 
   strip-json-comments@2.0.1: {}
 
   strip-json-comments@3.1.1: {}
+
+  stripe-terminal-react-native@0.0.1-security: {}
 
   stripe@14.25.0:
     dependencies:

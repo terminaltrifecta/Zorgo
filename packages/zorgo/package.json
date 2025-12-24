@@ -12,16 +12,17 @@
 	},
 	"dependencies": {
 		"@supabase/supabase-js": "^2.x.x",
-		"zustand": "^4.x.x",
-		"date-fns": "^4.1.0"
+		"date-fns": "^4.1.0",
+		"stripe-terminal-react-native": "0.0.1-security",
+		"zustand": "^4.x.x"
 	},
 	"peerDependencies": {
-		"react": "*",
-		"react-native": "*",
 		"@react-native-async-storage/async-storage": "*",
 		"@stripe/stripe-terminal-react-native": "*",
-		"react-native-view-shot": "*",
-		"expo-web-browser": "*"
+		"expo-web-browser": "*",
+		"react": "*",
+		"react-native": "*",
+		"react-native-view-shot": "*"
 	},
 	"peerDependenciesMeta": {
 		"react-native-star-io10": {
@@ -41,9 +42,9 @@
 		}
 	},
 	"devDependencies": {
-		"typescript": "^5.3.3",
 		"@types/react": "^18.x.x",
-		"@types/react-native": "^0.x.x"
+		"@types/react-native": "^0.x.x",
+		"typescript": "^5.3.3"
 	},
 	"exports": {
 		".": {
