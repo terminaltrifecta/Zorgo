@@ -20,10 +20,7 @@ export const StripeContext = ({ children }: { children: React.ReactNode }) => {
 	);
 
 	return (
-		<StripeTerminalProvider
-			tokenProvider={getConnectionToken}
-			logLevel="verbose"
-		>
+		<StripeTerminalProvider tokenProvider={getConnectionToken}>
 			<StripeInitializer>{children}</StripeInitializer>
 		</StripeTerminalProvider>
 	);
@@ -63,14 +60,14 @@ function StripeInitializer({ children }: { children: React.ReactNode }) {
 	const lastEvent = useStripeStore((state) => state.lastEvent);
 
 	async function initializeTerminal() {
-		if (!terminal) {
+		if (terminal) {
+			await terminal.initialize();
+			useStripeStore.getState().initialize(terminal);
+		} else {
 			// try again after half a second
 			await new Promise((resolve) => setTimeout(resolve, 500));
 			initializeTerminal();
-			return;
 		}
-		await terminal.initialize();
-		useStripeStore.getState().initialize(terminal);
 	}
 
 	useEffect(() => {

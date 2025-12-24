@@ -327,8 +327,6 @@ const useStripeStore = create<StripeStore>()(
 						}
 					}
 
-					// break early if reader is already connected
-
 					if (get().logLevel <= 1) {
 						console.log("connectedReader", get().connectedReader?.serialNumber);
 
@@ -654,6 +652,7 @@ const useStripeStore = create<StripeStore>()(
 					if (!terminal.setSimulatedCard) {
 						return;
 					}
+					
 					const response = await terminal.setSimulatedCard(card);
 
 					if (response && response.error) {
