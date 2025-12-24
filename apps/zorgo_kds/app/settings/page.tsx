@@ -15,7 +15,6 @@ export default function Settings() {
   const signInWithGoogle = AuthStore((state) => state.signInWithGoogle);
   const signOut = AuthStore((state) => state.signOut);
   const user = AuthStore((state) => state.user);
-  const franchiseId = AuthStore((state) => state.franchiseId);
 
   const [autoPrint, setAutoPrint] = useState(true);
   const [printSize, setPrintSize] = useState(12);
@@ -82,8 +81,8 @@ export default function Settings() {
             }} className="bg-white w-[80%] max-w-[800px] m-auto p-[12px] pl-[20px] rounded-[20px] shadow-md">
 
             <div className="flex justify-between items-center">
-              <p className="text-[22px] font-semibold text-[rgb(75,75,100)]">{franchiseId == null?"bro":"no"}</p>
-              <button onClick={() => signInWithGoogle("")} className="bg-[rgb(157,67,255)] text-white text-[18px] font-semibold p-2 px-3 rounded-xl">Sign in with Google</button>
+              <p className="text-[22px] font-semibold text-[rgb(75,75,100)]">{user != null?user.email:"Not signed in"}</p>
+              <button onClick={() => signInWithGoogle("")} className="bg-[rgb(157,67,255)] text-white text-[18px] font-semibold p-2 px-4 rounded-xl">Sign in with Google</button>
             </div>
 
 
