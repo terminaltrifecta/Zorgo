@@ -1,4 +1,3 @@
-import { SupabaseClient } from "@supabase/supabase-js";
 import { Order, OrderItem, Promotion } from "../interfaces";
 import { supabase } from "./supabase";
 

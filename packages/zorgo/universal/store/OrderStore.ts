@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import { RealtimeChannel } from "@supabase/supabase-js";
 import { persist, createJSONStorage } from "zustand/middleware";
-import { endOfDay, formatISO, startOfDay, subHours } from "date-fns";
+import { subHours } from "date-fns";
 import { immer } from "zustand/middleware/immer";
 import {
 	OrderItem,
@@ -486,11 +486,13 @@ const useOrderStore = create<OrderState>()(
 								: order
 						),
 					}));
-					try {
-						const { data, error } = await supabase
-							.from("orders")
-							.update({ order_status: 2 })
-							.eq("order_id", order_id);
+				try {
+					const { error } = await supabase
+						.from("orders")
+						.update({ order_status: 2 })
+						.eq("order_id", order_id);
+					
+					if (error) throw error;
 					} catch (error) {
 						console.log("error completing order", error);
 					}

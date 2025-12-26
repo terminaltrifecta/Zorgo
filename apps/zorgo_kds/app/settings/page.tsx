@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import SettingsToggle from '@/components/SettingsToggle';
 import SettingsNumberInput from '@/components/SettingsNumberInput';
@@ -13,7 +13,6 @@ export default function Settings() {
   const router = useRouter();
 
   const signInWithGoogle = AuthStore((state) => state.signInWithGoogle);
-  const signOut = AuthStore((state) => state.signOut);
   const user = AuthStore((state) => state.user);
 
   const [autoPrint, setAutoPrint] = useState(true);
@@ -25,7 +24,7 @@ export default function Settings() {
   const [twoRowLayout, setTwoRowLayout] = useState(false);
 
   const printers = ["Printer 1", "Printer 2", "Printer 3"];
-  const [printerIndex, setPrinterIndex] = useState(0);
+  const printerIndex = 0; // TODO: Make this configurable
 
   // Load and save two-row layout setting
   useEffect(() => {

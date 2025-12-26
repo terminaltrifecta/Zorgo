@@ -107,6 +107,9 @@ enabled = true
 # in emails.
 site_url = "http://localhost:3000"
 # A list of *exact* URLs that auth providers are permitted to redirect to post authentication.
+# Note: For Tauri OAuth, we use dynamic localhost ports (e.g., localhost:9999, localhost:12345, etc.)
+# The tauri-plugin-oauth will use a random available port, so we need to allow localhost with any port
+# In production, you may want to restrict this or use a specific port range
 additional_redirect_urls = ["http://localhost:3000/auth/callback", "http://127.0.0.1:54321/auth/v1/callback", "http://localhost:54321/auth/v1/callback"]
 # How long tokens are valid for, in seconds. Defaults to 3600 (1 hour), maximum 604,800 (1 week).
 jwt_expiry = 3600

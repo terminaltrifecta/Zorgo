@@ -6,7 +6,6 @@ import { useRouter } from 'next/navigation';
 import OrderCard from '@/components/OrderCard';
 import ItemsSidebar from '@/components/ItemsSidebar';
 import Clock from '@/components/Clock';
-import { mockOrders } from '@/lib/mockOrders';
 //import useOrderStore from '@zorgo/native/store/OrderStore';
 import useOrderStore from '@zorgo/universal/store/OrderStore';
 
@@ -26,7 +25,7 @@ export default function Home() {
   const completedTemp:itemStateDict = {};
   for(let i of orders){
     const cur = [];
-    for(let j of i.items) cur.push(false);
+    for(let _ of i.items) cur.push(false);
     completedTemp[i.order_id] = cur;
   }
 

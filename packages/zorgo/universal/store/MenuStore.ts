@@ -8,7 +8,6 @@ import {
 } from "../interfaces";
 import { supabase } from "../utils/supabase";
 import { devtools, persist } from "zustand/middleware";
-import { AuthStore } from "./AuthStore";
 
 export interface MenuState {
 	lastUpdatedAt: Date;

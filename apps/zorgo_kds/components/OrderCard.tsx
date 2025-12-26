@@ -40,7 +40,7 @@ export default function OrderCard({ order, toggleItemComplete, onRemove, twoRowM
 
   // tracking the state of items
   let temp = [];
-  for(let i in order.items) temp.push(false);
+  for(let _ in order.items) temp.push(false);
   const [itemsCompleted, setItemsCompleted] = useState(temp);
 
   const toggleItem = (ind:number) => {
@@ -129,9 +129,9 @@ export default function OrderCard({ order, toggleItemComplete, onRemove, twoRowM
               <span className={"font-semibold text-lg text-gray-800 " + (itemsCompleted[idx] && "line-through")}>{item.name}</span>
               <span className="text-gray-500 text-base font-medium">{item.quantity}</span>
             </div>
-            {item.notes && (
+            {item.comments && (
               <p className="text-base text-gray-600 italic mb-2 ml-1">
-                {item.notes}
+                {item.comments}
               </p>
             )}
             {item.selections && item.selections.length > 0 && (
