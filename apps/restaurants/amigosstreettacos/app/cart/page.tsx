@@ -9,6 +9,8 @@ import Button from "../components/Button";
 import { CartStore, calculateOrderTotal, OrderItem, LocationStore } from "@zorgo";
 import { useRouter } from "next/navigation";
 import PromoCode from "../components/PromoCode";
+import { useCart, useLocation, usePromotions } from "@zorgo-website-core/src";
+import Tips from "./components/tips";
 
 export default function Cart() {
   const router = useRouter();
@@ -270,6 +272,8 @@ export default function Cart() {
               By proceeding, you agree to our Terms of Service and Privacy Policy.
             </label>
           </div>
+
+          <Tips />
 
           {closed ? (
             <Button disabled variant="bigRed" className="h-[4.5rem] p-3">
