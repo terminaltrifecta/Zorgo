@@ -118,7 +118,7 @@ export function ItemCustomizationModal({
 	if (showVariantSelection) {
 		return (
 			<Modal open={isOpen} onClose={onClose}>
-				<div className="text-center flex flex-col items-center w-2/3 max-w-2xl">
+				<div className="text-center flex flex-col items-center w-[75vw] sm:w-[50vw] lg:w-96 max-w-5xl">
 					<VariantSelector
 						variants={item.variants}
 						onSelect={setSelectedVariant}
@@ -126,7 +126,7 @@ export function ItemCustomizationModal({
 					/>
 					<div className="flex gap-4 w-full mt-6">
 						<div className="btn btn-light w-full" onClick={() => onClose()}>
-							<div className="uppercase">Cancel</div>
+							<div className="uppercase w-full">Cancel</div>
 						</div>
 					</div>
 				</div>
@@ -140,8 +140,8 @@ export function ItemCustomizationModal({
 	return (
 		<>
 			<Modal open={isOpen} onClose={onClose}>
-				<div className="text-center flex flex-col items-center w-2/3 max-w-2xl">
-					<div className="my-4 space-y-2">
+				<div className="text-center flex flex-col items-center w-[75vw] sm:w-[50vw] lg:w-96 max-w-5xl">
+					<div className="my-4 space-y-2 w-full">
 						<div className="">
 							<div className="text-lg font-black text-gray-800">
 								{workingItem.name}

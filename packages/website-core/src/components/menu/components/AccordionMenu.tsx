@@ -34,7 +34,7 @@ export default function AccordionMenu({
 }: AccordionMenuProps) {
 	return (
 		<div
-			className={className}
+			className='p-2 rounded-xl'
 			style={{ backgroundColor: resolvedTheme.background }}>
 			{menuContent || (
 				<Accordion selectionMode="multiple" defaultExpandedKeys={["1"]}>
@@ -49,7 +49,6 @@ export default function AccordionMenu({
 							<AccordionItem
 								key={category.category_id.toString()}
 								aria-label={category.name}
-								className="px-2 py-1"
 								indicator={({ isOpen }) => (
 									<NavArrowDown
 										width={20}
@@ -62,15 +61,15 @@ export default function AccordionMenu({
 								}>
 								<div className="space-y-2">
 									{categoryItems.map((item: MenuItem) => (
-										<div
+										<button
 											key={item.base_item_id}
-											onClick={() => handleItemClick(item)}
-											className="flex items-center justify-between py-1 px-2 border-b last:border-0"
+											onClick={(e) => handlePlusClick(item, e)}
+											className="flex items-center justify-between py-2 border-b last:border-0 w-full"
 											style={{
 												backgroundColor: resolvedTheme.cardBackground,
 												borderColor: resolvedTheme.border,
 											}}>
-											<div className="flex-1">
+											<div className="items-start flex flex-col">
 												<div
 													className="font-medium"
 													style={{ color: resolvedTheme.textPrimary }}>
@@ -92,8 +91,7 @@ export default function AccordionMenu({
 														{getItemPriceDisplay(item)}
 													</div>
 												)}
-												<button
-													onClick={(e) => handlePlusClick(item, e)}
+												<div
 													className="flex items-center justify-center rounded-full transition-transform hover:scale-110 p-0"
 													style={{
 														color: resolvedTheme.accent,
@@ -105,9 +103,9 @@ export default function AccordionMenu({
 														height={24}
 														strokeWidth={1.5}
 													/>
-												</button>
+												</div>
 											</div>
-										</div>
+										</button>
 									))}
 								</div>
 							</AccordionItem>
