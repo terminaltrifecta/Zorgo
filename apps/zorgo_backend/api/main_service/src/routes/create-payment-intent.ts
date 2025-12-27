@@ -49,6 +49,9 @@ router.post("/", async (req: any, res: any) => {
 		}
 
 		try {
+
+			// (For test purposes)
+			order.location_id = 15
 			
 			// 1. Calculate charges
 			const charges = await calculateCharges(order);

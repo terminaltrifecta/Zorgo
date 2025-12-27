@@ -7,10 +7,10 @@ interface FranchiseDesignState {
 	designs: Map<number, FranchiseDesign>;
 	loading: boolean;
 	error: Error | null;
-	fetchDesignForFranchise: (franchiseId: number) => Promise<FranchiseDesign | null>;
+	fetchDesignForFranchise: (franchiseId: number) => Promise<FranchiseDesign | undefined>;
 	createDesign: (franchiseId: number, design: Partial<FranchiseDesign>) => Promise<FranchiseDesign>;
 	updateDesign: (franchiseId: number, updates: Partial<FranchiseDesign>) => Promise<FranchiseDesign>;
-	getDesign: (franchiseId: number) => FranchiseDesign | null;
+	getDesign: (franchiseId: number) => FranchiseDesign | undefined;
 }
 
 const HEX_REGEX = /^#([A-Fa-f0-9]{6}|[A-Fa-f0-9]{3})$/;
@@ -34,7 +34,7 @@ const FranchiseDesignStore = create<FranchiseDesignState>()(
 				try {
 					const { data, error } = await supabase.from("franchise_designs").select("*").eq("franchise_id", franchiseId).single();
 					if (error) {
-						if (error.code === "PGRST116") return null;
+						if (error.code === "PGRST116") return undefined;
 						throw error;
 					}
 					const design = data as FranchiseDesign;
@@ -45,7 +45,7 @@ const FranchiseDesignStore = create<FranchiseDesignState>()(
 				} catch (error) {
 					console.error("Error fetching franchise design:", error);
 					set({ error: error as Error, loading: false });
-					return null;
+					return undefined;
 				}
 			},
 
@@ -103,7 +103,7 @@ const FranchiseDesignStore = create<FranchiseDesignState>()(
 				}
 			},
 
-			getDesign: (franchiseId: number) => get().designs.get(franchiseId) || null,
+			getDesign: (franchiseId: number) => get().designs.get(franchiseId) || undefined,
 		}),
 		{ name: "FranchiseDesignStore" }
 	)

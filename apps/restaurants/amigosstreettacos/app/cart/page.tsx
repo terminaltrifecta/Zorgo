@@ -179,7 +179,7 @@ export default function Cart() {
 									setErrors((prev) => ({ ...prev, firstName: true }));
 								}
 							}}
-							className={`flex-1 p-3 rounded-xl border ${
+							className={`flex-1 p-3 rounded-xl border normal-case ${
 								errors.firstName
 									? "border-red-500 bg-red-100"
 									: "border-slate-300"
@@ -199,7 +199,7 @@ export default function Cart() {
 									setErrors((prev) => ({ ...prev, lastName: true }));
 								}
 							}}
-							className={`flex-1 p-3 rounded-xl border ${
+							className={`flex-1 p-3 rounded-xl border normal-case ${
 								errors.lastName
 									? "border-red-500 bg-red-100"
 									: "border-slate-300"
@@ -220,7 +220,7 @@ export default function Cart() {
 								setErrors((prev) => ({ ...prev, email: true }));
 							}
 						}}
-						className={`w-full p-3 rounded-xl border ${
+						className={`w-full p-3 rounded-xl border normal-case ${
 							errors.email ? "border-red-500 bg-red-100" : "border-slate-300"
 						}`}
 						placeholder="Email Address"

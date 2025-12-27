@@ -1,22 +1,30 @@
 import { useCart } from "../../hooks/useCart";
 import React, { useMemo, useState } from "react";
+import { setTip } from "@zorgo/universal/store/CartStore";
 
 export default function Tips() {
 	const tipValues = [10, 18, 20]; // percentage of tip reccomendations
 
-	const { total, setTip } = useCart();
+	const { total } = useCart();
 	const [selectedTip, setSelectedTip] = useState<number | "custom" | null>(
 		null
 	);
 	const [customTipInput, setCustomTipInput] = useState("");
 
-	const handleCustomTipChange = (text: string) => {
+	function handleTipChange(tip: number) {
+		console.log("[UI] handling tip change", tip);
+		setTip(tip);
+	}
+
+	function handleCustomTipChange(text: string) {
 		// Allow only numbers and one decimal point
+		console.log("[UI] handling custom tip change", text);
+
 		if (/^\d*\.?\d{0,2}$/.test(text)) {
 			setCustomTipInput(text);
-			setTip(Math.round(Number(text) * 100));
+			handleTipChange(Math.round(Number(text)*100));
 		}
-	};
+	}
 
 	if (total === 0) return null;
 
@@ -30,7 +38,10 @@ export default function Tips() {
 				{tipValues.map((tip, index) => (
 					<button
 						key={index}
-						onClick={() => setSelectedTip(tip)}
+						onClick={() => {
+							setSelectedTip(tip);
+							handleTipChange((total * tip) / 100);
+						}}
 						className={`flex justify-between items-center rounded-xl px-6 py-2 ${
 							selectedTip === tip
 								? "bg-amigosred text-white"
