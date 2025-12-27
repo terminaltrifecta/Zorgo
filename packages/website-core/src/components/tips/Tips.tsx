@@ -1,19 +1,20 @@
-import { useCart } from "@zorgo-website-core/src";
+import { useCart } from "../../hooks/useCart";
 import React, { useMemo, useState } from "react";
 
 export default function Tips() {
 	const tipValues = [10, 18, 20]; // percentage of tip reccomendations
 
-	const { total } = useCart();
-	const [selectedTip, setSelectedTip] = useState<number | "custom" | null>(null);
-	const [customTipCents, setCustomTipCents] = useState(0);
+	const { total, setTip } = useCart();
+	const [selectedTip, setSelectedTip] = useState<number | "custom" | null>(
+		null
+	);
 	const [customTipInput, setCustomTipInput] = useState("");
 
 	const handleCustomTipChange = (text: string) => {
 		// Allow only numbers and one decimal point
 		if (/^\d*\.?\d{0,2}$/.test(text)) {
 			setCustomTipInput(text);
-			setCustomTipCents(Math.round(Number(text) * 100));
+			setTip(Math.round(Number(text) * 100));
 		}
 	};
 
@@ -30,10 +31,12 @@ export default function Tips() {
 					<button
 						key={index}
 						onClick={() => setSelectedTip(tip)}
-						className={`flex flex-col items-center justify-center rounded-xl px-4 py-2 text-white ${
-							selectedTip === tip ? "bg-amigosred" : "bg-black"
+						className={`flex justify-between items-center rounded-xl px-6 py-2 ${
+							selectedTip === tip
+								? "bg-amigosred text-white"
+								: "bg-gray-100 border-2 border-gray-200 text-gray-700"
 						}`}>
-						<div className="text-sm text-fontColor font-nold">{tip}%</div>
+						<div className="text-lg text-fontColor font-bold">{tip}%</div>
 						<div className="text-sm text-fontColor">
 							${((total * tip) / 100 / 100).toFixed(2)}
 						</div>
@@ -42,13 +45,13 @@ export default function Tips() {
 
 				<button
 					onClick={() => setSelectedTip("custom")}
-					className={`flex flex-col items-center justify-center rounded-xl px-4 py-2 ${
+					className={`flex justify-between items-center rounded-xl px-4 py-2 ${
 						selectedTip === "custom"
 							? "bg-amigosred text-white border-none"
 							: "border-2 border-gray-500 text-gray-600"
 					}`}>
 					<div
-						className={`text-sm font-bold ${
+						className={`text-lg font-bold ${
 							selectedTip === "custom" ? "text-white" : "text-fontColor"
 						}`}>
 						Custom Tip

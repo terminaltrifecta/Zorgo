@@ -8,6 +8,10 @@ export function createCartService() {
 			CartStore.getState().addItem(item);
 		},
 
+		setTip: (tip: number) => {
+			CartStore.getState().setTip(tip);
+		},
+
 		removeItem: (index: number) => {
 			const store = CartStore.getState();
 			if (index < 0 || index >= store.workingOrder.items.length) {

@@ -201,6 +201,20 @@ export interface Order {
 	items: OrderItem[];
 	order_status: number;
 	promo_code?: string;
+	charges: Charge[];
+}
+
+export interface Charge {
+	id?: number;
+	order_id?: number;
+	total?: number;
+	subtotal?: number;
+	tax?: number;
+	tip?: number;
+	discount?: number;
+	service_fee?: number;
+	charge_id?: string;
+	created_at?: Date;
 }
 
 export interface Promotion {

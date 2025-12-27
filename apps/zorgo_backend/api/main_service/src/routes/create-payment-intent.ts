@@ -5,6 +5,7 @@ import {
 	getStripeAccountIdForLocation,
 	storeOrderInRedis,
 	calculateOrderTotal,
+	calculateCharges,
 } from "../../lib/utils";
 import { getPromoDiscount } from "@zorgo/universal";
 import { Order } from "@zorgo/universal";
@@ -48,35 +49,12 @@ router.post("/", async (req: any, res: any) => {
 		}
 
 		try {
-			// 1. Store order in Redis and get key
-			const redisKey = await storeOrderInRedis(order);
+			
+			// 1. Calculate charges
+			const charges = await calculateCharges(order);
 
-			// 2. Calculate cart total from order items
-			let amount = await calculateOrderTotal(order);
-			console.log(
-				`[PAYMENT] Calculated order total: $${amount / 100} (${amount} cents)`
-			);
-
-			// 3. Apply promotion if promo code is provided
-			const { discount } = await getPromoDiscount(amount, order);
-			amount = amount - discount; // discount will return zero if it is invalid
-			console.log(
-				`[PAYMENT] Applied promotion: -$${discount / 100} code ${order.promo_code}, New Total: $${amount / 100}`
-			);
-
-			// 4. Apply tax
-			amount = Math.floor(amount * 1.06);
-			console.log(
-				`[PAYMENT] Applied tax: +$${amount / 100}, New Total: $${amount / 100}`
-			);
-
-			// Validate amount
-			if (amount <= 0) {
-				res
-					.status(400)
-					.json({ error: "Order total must be greater than zero" });
-				return;
-			}
+			// 2. Store order in Redis and get key
+			const redisKey = await storeOrderInRedis({...order, charges: charges});
 
 			// 3. Get Stripe account ID for the location
 			const stripeAccountId = await getStripeAccountIdForLocation(
@@ -85,11 +63,11 @@ router.post("/", async (req: any, res: any) => {
 
 			// 4. Create payment intent with Redis key in metadata
 			const paymentIntent = await createPaymentIntent(
-				amount,
+				charges[0].total!,
 				redisKey,
 				order.location_id,
 				order.method_id,
-				stripeAccountId
+				stripeAccountId,
 			);
 
 			res.json({
