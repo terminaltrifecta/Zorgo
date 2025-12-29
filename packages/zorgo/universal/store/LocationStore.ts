@@ -26,13 +26,14 @@ interface LocationState {
 	getLocationsByUser: () => Promise<Location[]>;
 	createLocation: (franchiseId: number, locationData: Partial<Location>) => Promise<Location>;
 	deleteLocation: (locationId: number) => Promise<void>;
+	grantPermission: (targetUserId: string, role: string, locationId: number | null) => Promise<void>;
 }
 
 export const useLocationStore = create<LocationState>()(
 	persist(
 		devtools((set, get) => ({
 			selectedLocation: null,
-			franchiseId: 1,
+			franchiseId: AuthStore.getState().franchiseId,
 			forceClose: null,
 			locations: [],
 			user: null,
@@ -98,17 +99,50 @@ export const useLocationStore = create<LocationState>()(
 			},
 
 			getLocationsByUser: async () => {
-				const client = get().supabaseClient;
-				const userId = get().user?.id;
-				// logged in flow
-				const { data, error } = await client
-					.from("locations")
-					.select("*")
-					.eq("user_id", userId);
+                const client = get().supabaseClient;
+                const userId = get().user?.id;
+                
+                if (!userId) return [];
 
-				if (error) throw error;
-				return data;
-			},
+                // 1. Get permissions from permissions table
+                const { data: permissions, error: permError } = await client
+                    .from("permissions")
+                    .select("franchise_id, location_id")
+                    .eq("user_id", userId);
+
+                if (permError) throw permError;
+                if (!permissions || permissions.length === 0) return [];
+
+                // 2. Sort permissions into franchise ids and location ids
+                const franchiseIds = permissions
+                    .filter((p) => !p.location_id)
+                    .map((p) => p.franchise_id);
+
+                const specificLocationIds = permissions
+                    .filter((p) => p.location_id)
+                    .map((p) => p.location_id);
+
+                // 3. Fetch the specific locations matching those ids
+                const queryConditions: string[] = [];
+                
+                if (franchiseIds.length > 0) {
+                    queryConditions.push(`franchise_id.in.(${franchiseIds.join(",")})`);
+                }
+                if (specificLocationIds.length > 0) {
+                    queryConditions.push(`location_id.in.(${specificLocationIds.join(",")})`);
+                }
+
+                // Handle edge case where nothing is found
+                if (queryConditions.length === 0) return [];
+
+                const { data, error } = await client
+                    .from("locations")
+                    .select("*")
+                    .or(queryConditions.join(","));
+
+                if (error) throw error;
+                return data;
+            },
 
 			setFranchiseId: (franchiseId: number) =>
 				set({ franchiseId: franchiseId }),
@@ -173,22 +207,56 @@ export const useLocationStore = create<LocationState>()(
 			},
 
 			createLocation: async (franchiseId: number, locationData: Partial<Location>) => {
-				const client = get().supabaseClient;
-				let userId = get().user?.id;
-				if (!userId) {
-					const { data: userData, error: userError } = await client.auth.getUser();
-					if (userError || !userData.user) throw new Error("Cannot create location without authenticated user");
-					userId = userData.user.id;
-					set({ user: userData.user });
-				}
-				const { data, error } = await client.from("locations").insert({ franchise_id: franchiseId, user_id: userId, name: locationData.name || "New Location", ...locationData }).select().single();
-				if (error) {
-					console.error("Error creating location:", error.message, error.code);
-					throw new Error(error.message || "Failed to create location");
-				}
-				set({ locations: [...get().locations, data] });
-				return data;
-			},
+                const client = get().supabaseClient;
+                let userId = get().user?.id;
+
+                // 1. Ensure User is authenticated
+                if (!userId) {
+                    const { data: userData, error: userError } = await client.auth.getUser();
+                    if (userError || !userData.user) throw new Error("Cannot create location without authenticated user");
+                    userId = userData.user.id;
+                    set({ user: userData.user });
+                }
+
+                // 2. Ensure user has franchise wide access before letting them make a new location
+                const { data: ownerPerms, error: permError } = await client
+                    .from("permissions")
+                    .select("id")
+                    .eq("user_id", userId)
+                    .eq("franchise_id", franchiseId)
+                    .is("location_id", null)
+                    .maybeSingle();
+
+                if (permError) {
+                    console.error("Error verifying permissions:", permError.message);
+                    throw new Error("Failed to verify permissions.");
+                }
+
+                if (!ownerPerms) {
+                    throw new Error("Unauthorized: Only Franchise Owners can create new locations.");
+                }
+
+                // 3. Create the location
+                const { data: newLocation, error: locError } = await client
+                    .from("locations")
+                    .insert({ 
+                        franchise_id: franchiseId, 
+                        user_id: userId, // todo: remove this once we check for dependencies and can safely drop the column
+                        name: locationData.name || "New Location", 
+                        ...locationData 
+                    })
+                    .select()
+                    .single();
+
+                if (locError) {
+                    console.error("Error creating location:", locError.message, locError.code);
+                    throw new Error(locError.message || "Failed to create location");
+                }
+
+                // 4. Update local state
+                set({ locations: [...get().locations, newLocation] });
+                return newLocation;
+            },
 
 			// Delete a location
 			deleteLocation: async (locationId: number) => {
@@ -232,6 +300,46 @@ export const useLocationStore = create<LocationState>()(
 
 				console.log(`Successfully deleted location ${locationId}`);
 			},
+
+			grantPermission: async (targetUserId: string, role: string, locationId: number | null) => {
+                const client = get().supabaseClient;
+                const franchiseId = get().franchiseId;
+                const currentUserId = get().user?.id;
+
+                if (!currentUserId || !franchiseId) {
+                    throw new Error("Cannot grant permissions: Missing user or franchise context.");
+                }
+
+                // 1. Security Check: Verify current user is a Franchise Owner
+                const { data: isOwner, error: checkError } = await client
+                    .from("permissions")
+                    .select("id")
+                    .eq("user_id", currentUserId)
+                    .eq("franchise_id", franchiseId)
+                    .is("location_id", null) 
+                    .maybeSingle();
+
+                if (checkError || !isOwner) {
+                    throw new Error("Unauthorized: Only Franchise Owners can grant permissions.");
+                }
+
+                // 2. Grant the permission
+                const { error: insertError } = await client
+                    .from("permissions")
+                    .insert({
+                        user_id: targetUserId,
+                        franchise_id: franchiseId, // ALWAYS include this
+                        location_id: locationId,   // Can be null (for new owners) or set (for managers)
+                        role: role
+                    });
+
+                if (insertError) {
+                    console.error("Error granting permission:", insertError.message);
+                    throw new Error("Failed to grant permission.");
+                }
+                
+                console.log(`Successfully granted '${role}' to user ${targetUserId}`);
+            },
 		})),
 		{
 			name: "location",

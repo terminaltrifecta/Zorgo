@@ -40,14 +40,27 @@ const AuthStore = create<AuthState>()(
 				// Automatically fetch franchiseId when user is set
 				if (session?.user) {
 					try {
-						const { data, error } = await supabase
-							.from("franchises")
+						const { data: permissions, error } = await supabase
+							.from("permissions")
 							.select("franchise_id")
-							.eq("manager_id", session.user.id)
-							.single(); // update to support multiple franchises for one owner
+							.eq("user_id", session.user.id);
 
-						if (!error && data) {
-							set({ franchiseId: data.franchise_id });
+						if (error) {
+							console.error("Error fetching permissions:", error);
+							return;
+						}
+
+						// If we find permissions, set the first franchise_id we see.
+						// TODO: store 'permissions' in state and show a selector UI.
+						if (permissions && permissions.length > 0) {
+							set({ franchiseId: permissions[0].franchise_id });
+							console.log(
+								"Auto-selected franchise:",
+								permissions[0].franchise_id
+							);
+						} else {
+							// User is logged in but has no franchises assigned yet
+							set({ franchiseId: undefined });
 						}
 					} catch (err) {
 						console.error("Error fetching franchiseId:", err);
@@ -78,8 +91,7 @@ const AuthStore = create<AuthState>()(
 
 				// Use env var, or detect from current browser URL, or fallback to localhost for dev
 				const baseUrl =
-					process.env.NEXT_PUBLIC_BASE_URL ||
-					(typeof window !== "undefined" ? window.location.origin : "http://localhost:3000");
+					process.env.NEXT_PUBLIC_BASE_URL || "http://localhost:3000";
 
 				const redirectUrl = `${baseUrl}/auth/callback`;
 

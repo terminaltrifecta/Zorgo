@@ -1077,8 +1077,8 @@ importers:
         specifier: ^1.4.2
         version: 1.4.2(react-dom@19.1.0(react@19.1.0))(react@19.1.0)
       lucide-react:
-        specifier: ^0.511.0
-        version: 0.511.0(react@19.1.0)
+        specifier: 0.474.0
+        version: 0.474.0(react@19.1.0)
       next:
         specifier: 15.1.11
         version: 15.1.11(@babel/core@7.27.1)(babel-plugin-react-compiler@1.0.0)(react-dom@19.1.0(react@19.1.0))(react@19.1.0)
@@ -9557,11 +9557,6 @@ packages:
 
   lucide-react@0.474.0:
     resolution: {integrity: sha512-CmghgHkh0OJNmxGKWc0qfPJCYHASPMVSyGY8fj3xgk4v84ItqDg64JNKFZn5hC6E0vHi6gxnbCgwhyVB09wQtA==}
-    peerDependencies:
-      react: 19.1.0
-
-  lucide-react@0.511.0:
-    resolution: {integrity: sha512-VK5a2ydJ7xm8GvBeKLS9mu1pVK6ucef9780JVUjw6bAjJL/QXnd4Y0p7SPeOUMC27YhzNCZvm5d/QX0Tp3rc0w==}
     peerDependencies:
       react: 19.1.0
 
@@ -24621,10 +24616,6 @@ snapshots:
       yallist: 3.1.1
 
   lucide-react@0.474.0(react@19.1.0):
-    dependencies:
-      react: 19.1.0
-
-  lucide-react@0.511.0(react@19.1.0):
     dependencies:
       react: 19.1.0
 
