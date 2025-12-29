@@ -35,6 +35,7 @@ import {
 	startOfYear,
 	endOfYear,
 	addYears,
+	isEqual,
 } from "date-fns";
 import { useGetMetricData } from "./MetricHooks";
 import { MetricUIData } from "@zorgo/universal/interfaces";
@@ -44,6 +45,7 @@ import MetricGraphSummary from "./MetricGraphSummary";
 
 import { useGetAvailableMetrics } from "@/stores/MetricStore";
 import { CardConfig } from "@zorgo/universal/interfaces";
+import { cn } from "@/lib/utils";
 
 type GraphCardConfig = Extract<CardConfig, { type: "graph" }>;
 
@@ -118,6 +120,21 @@ export default function DashboardPage() {
 	// === selected date n time ===
 	const [startDate, setStartDate] = useState<Date>(new Date("2025-01-01"));
 	const [endDate, setEndDate] = useState<Date>(new Date("2025-12-31"));
+
+	const now = new Date();
+	const presetRanges = {
+		today: { start: startOfDay(now), end: endOfDay(now) },
+		week: { start: startOfWeek(now), end: endOfWeek(now) },
+		month: { start: startOfMonth(now), end: endOfMonth(now) },
+		year: { start: startOfYear(now), end: endOfYear(now) },
+		allTime: {
+			start: startOfYear(new Date(0)),
+			end: endOfYear(addYears(now, 100)),
+		},
+	} as const;
+
+	const isSelectedRange = (start: Date, end: Date) =>
+		isEqual(startDate, start) && isEqual(endDate, end);
 
 	// === metrics and its data ===
 	const availableMetrics = useGetAvailableMetrics();
@@ -216,46 +233,86 @@ export default function DashboardPage() {
 						</Select>
 
 						<Button
-							variant="outline"
+							variant={
+								isSelectedRange(presetRanges.today.start, presetRanges.today.end)
+									? "zirple"
+									: "outline"
+							}
+							className={cn(
+								isSelectedRange(presetRanges.today.start, presetRanges.today.end) &&
+								"hover:bg-zirple-300"
+							)}
 							onClick={() => {
-								setStartDate(startOfDay(new Date()));
-								setEndDate(endOfDay(new Date()));
+								setStartDate(presetRanges.today.start);
+								setEndDate(presetRanges.today.end);
 							}}
 						>
 							Today
 						</Button>
 						<Button
-							variant="outline"
+							variant={
+								isSelectedRange(presetRanges.week.start, presetRanges.week.end)
+									? "zirple"
+									: "outline"
+							}
+							className={cn(
+								isSelectedRange(presetRanges.week.start, presetRanges.week.end) &&
+								"hover:bg-zirple-300"
+							)}
 							onClick={() => {
-								setStartDate(startOfWeek(new Date()));
-								setEndDate(endOfWeek(new Date()));
+								setStartDate(presetRanges.week.start);
+								setEndDate(presetRanges.week.end);
 							}}
 						>
 							This Week
 						</Button>
 						<Button
-							variant="outline"
+							variant={
+								isSelectedRange(presetRanges.month.start, presetRanges.month.end)
+									? "zirple"
+									: "outline"
+							}
+							className={cn(
+								isSelectedRange(presetRanges.month.start, presetRanges.month.end) &&
+								"hover:bg-zirple-300"
+							)}
 							onClick={() => {
-								setStartDate(startOfMonth(new Date()));
-								setEndDate(endOfMonth(new Date()));
+								setStartDate(presetRanges.month.start);
+								setEndDate(presetRanges.month.end);
 							}}
 						>
 							This Month
 						</Button>
 						<Button
-							variant="outline"
+							variant={
+								isSelectedRange(presetRanges.year.start, presetRanges.year.end)
+									? "zirple"
+									: "outline"
+							}
+							className={cn(
+								isSelectedRange(presetRanges.year.start, presetRanges.year.end) &&
+								"hover:bg-zirple-300"
+							)}
 							onClick={() => {
-								setStartDate(startOfYear(new Date()));
-								setEndDate(endOfYear(new Date()));
+								setStartDate(presetRanges.year.start);
+								setEndDate(presetRanges.year.end);
 							}}
 						>
 							This Year
 						</Button>
 						<Button
-							variant="outline"
+							variant={
+								isSelectedRange(presetRanges.allTime.start, presetRanges.allTime.end)
+									? "zirple"
+									: "outline"
+							}
+							className={cn(
+								isSelectedRange(presetRanges.allTime.start, presetRanges.allTime.end) &&
+								"hover:bg-zirple-300"
+							)}
 							onClick={() => {
-								setStartDate(startOfYear(new Date(0)));
-								setEndDate(endOfYear(addYears(new Date(), 100)));
+								setStartDate(presetRanges.allTime.start);
+								setEndDate(presetRanges.allTime.end);
 							}}
 						>
 							All Time
