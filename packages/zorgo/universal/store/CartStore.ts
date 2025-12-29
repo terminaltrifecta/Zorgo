@@ -170,4 +170,7 @@ const useCartStore = create<CartState>()(
 );
 
 export default useCartStore;
+
+export function setTip(number: number) {
+	useCartStore.getState().setTip(number);
 }
