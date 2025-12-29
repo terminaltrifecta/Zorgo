@@ -60,9 +60,11 @@ export default function Index() {
             </Text>
             <Text style={{ marginTop: 10, fontSize: 16, color: "rgb(90,90,90)" }}>
               {!user
-                ? "Sign in to load your locations and orders."
+                ? "Sign in to load yours locations and orders."
                 : "Select a location to start receiving orders."}
             </Text>
+
+            <Link href={"/menu"}><Text>Jump to menu</Text></Link>
 
             <View style={{ flexDirection: "row", gap: 12, marginTop: 18 }}>
               <Link
@@ -129,6 +131,12 @@ export default function Index() {
             setCalendarOpen={setCalendarOpen}
           />
         </View>
+
+        <Link href={"/menu"}>
+            <View style={[styles.navElement, {backgroundColor:"purple"}]}>
+              <Text style={{fontSize:20, fontWeight:700, color:"white"}}>New Order</Text>
+            </View>
+        </Link>
       </View>
 
       <View style={styles.main}>
