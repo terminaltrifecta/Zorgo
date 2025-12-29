@@ -10,13 +10,15 @@ import {
   FlatList
 } from "react-native";
 
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import * as ScreenOrientation from "expo-screen-orientation";
 import { Link } from "expo-router";
 import { Platform } from "react-native";
 
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { format, isSameDay, startOfDay } from "date-fns";
+import { calculateOrderTotal, MenuStore } from "@zorgo/universal";
+import { calculate, MenuStoreOrderTotal, CartStore, Category } from "@zorgo/universal";
 
 
 if (Platform.OS !== "web") {
@@ -39,37 +41,29 @@ function MenuItem({data}: {data:any}){
 export default function Index() {
 
 
-    // dummy data, to be replaced
-    const menu = {
-        "Breakfast":[
-            {"name":"Breakfast Item 1", "desc":"Blah blah blah desc", "price":10},
-            {"name":"Breakfast Item 2", "desc":"Blah blah blah desc", "price":10},
-            {"name":"Breakfast Item 3", "desc":"Blah blah blah desc", "price":10},
-            {"name":"Breakfast Item 4", "desc":"Blah blah blah desc", "price":10},
-        ],
-        "Lunch":[
-            {"name":"Lunch Item 1", "desc":"Blah blah blah desc", "price":20},
-            {"name":"Lunch Item 2", "desc":"Blah blah blah desc", "price":20},
-            {"name":"Lunch Item 3", "desc":"Blah blah blah desc", "price":20},
-            {"name":"Lunch Item 4", "desc":"Blah blah blah desc", "price":20},
-        ],
-        "Dinner":[
-            {"name":"Dinner Item 1", "desc":"Blah blah blah desc", "price":20},
-            {"name":"Dinner Item 2", "desc":"Blah blah blah desc", "price":20},
-            {"name":"Dinner Item 3", "desc":"Blah blah blah desc", "price":20},
-            {"name":"Dinner Item 4", "desc":"Blah blah blah desc", "price":20},
-            {"name":"Dinner Item 5", "desc":"Blah blah blah desc", "price":20},
-            {"name":"Dinner Item 6", "desc":"Blah blah blah desc", "price":20},
-            {"name":"Dinner Item 7", "desc":"Blah blah blah desc", "price":20},
-        ],
-    }
-    const categories = ["Breakfast", "Lunch", "Dinner"];
-    const [cart, setCart] = useState([
-        {"name":"Lunch Item 1", "rules":"rules blah blah blah", "price":20, "count":1},
-        {"name":"Dinner Item 1", "rules":"rules blah blah bla rules blah blah bla rules blah blah bla ", "price":20, "count":2},
-    ]);
-    const truePrice = 30;
-    const discPrice = 20;
+    
+    const categories = MenuStore((state) => state.categories);
+	const items = MenuStore((state) => state.items);
+
+	const menu = useMemo(() => {
+		return categories.map((category: Category) => {
+			const categoryItems = items.filter(
+				(item) => item.category_id === category.category_id
+			);
+
+			if (categoryItems.length > 0) {
+				return {
+					...category,
+					items: categoryItems,
+				};
+			}
+		});
+	}, [items, categories]);
+
+    const cart = CartStore((state) => state.workingOrder);
+    
+    const subtotal = calculateOrderTotal(cart)
+    const total = subtotal * 1.06;
 
     // tracking currently viewed category
     const [currentCategory,setCurrentCategory] = useState(0);
