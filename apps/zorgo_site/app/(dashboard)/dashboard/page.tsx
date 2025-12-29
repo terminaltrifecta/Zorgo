@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import PerformanceDataStore, {
 	fetchData,
 	useGetActiveRequests,
@@ -104,6 +104,8 @@ function useIsMobile(breakpoint = 768) {
 }
 
 export default function DashboardPage() {
+	const chartContainerRef = useRef<HTMLDivElement | null>(null);
+
 	// === location bullshit that should be its own component ===
 	const locations = useGetLocations();
 	const selectedLocation = useGetSelectedLocation();
@@ -128,6 +130,22 @@ export default function DashboardPage() {
 			?.metricId ?? 1;
 	const selectedCardConfig = cardConfigs.find((c) => c.id === selectedCard);
 	const metricData = useGetMetricData(selectedMetricId) as MetricUIData;
+
+	useEffect(() => {
+		// Measure the *actual* chart container width and pass it to MetricStore
+		// so bucket density matches what is rendered (not full window width).
+		const el = chartContainerRef.current;
+		if (!el || typeof ResizeObserver === "undefined") return;
+
+		const ro = new ResizeObserver((entries) => {
+			const w = Math.floor(entries[0]?.contentRect?.width ?? 0);
+			if (!w) return;
+			PerformanceDataStore.getState().setWindowWidth(w);
+		});
+
+		ro.observe(el);
+		return () => ro.disconnect();
+	}, [isMobile]);
 
 	useEffect(() => {
 		const requests: MetricRequest[] = [];
@@ -280,7 +298,7 @@ export default function DashboardPage() {
 								</div>
 							</div>
 							{!isMobile && (
-								<div className="w-3/5 flex-shrink-0">
+								<div className="w-3/5 flex-shrink-0" ref={chartContainerRef as any}>
 									<div className="bg-card rounded-lg border p-12">
 										{/* right hand side of content */}
 

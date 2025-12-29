@@ -1,116 +1,68 @@
 export const revenueOverTimeSQL = `
 with params as (
-  select
-    $1::int[]        as location_ids,
-    $2::int          as franchise_id,
-    $3::timestamptz  as start_date,
-    $4::timestamptz  as end_date,
-    -- clamp bucket count so we don't return an excessive number of points
-    greatest(1, least(2000, floor($5::numeric / 5)))::int as bucket_count
+  select $1::int[] as loc,$2::int as fid,$3::timestamptz as sd,$4::timestamptz as ed,
+    greatest(1,least(2000,floor($5::numeric/21)))::int as bc
+),
+locs as (
+  select l.location_id,coalesce(l.force_close,false) as fc,
+    l.sunday_open so,l.sunday_close sc,l.monday_open mo,l.monday_close mc,
+    l.tuesday_open tuo,l.tuesday_close tuc,l.wednesday_open wo,l.wednesday_close wc,
+    l.thursday_open tho,l.thursday_close thc,l.friday_open fo,l.friday_close frc,
+    l.saturday_open sao,l.saturday_close sac,
+    extract(timezone from coalesce(l.monday_open,l.monday_close,l.tuesday_open,l.tuesday_close,
+      l.wednesday_open,l.wednesday_close,l.thursday_open,l.thursday_close,l.friday_open,
+      l.friday_close,l.saturday_open,l.saturday_close,l.sunday_open,l.sunday_close,
+      '00:00+00'::timetz)) as tz
+  from locations l where
+    (coalesce(cardinality($1::int[]),0)>0 and l.location_id=any($1)) or
+    (coalesce(cardinality($1::int[]),0)=0 and l.franchise_id=$2)
 ),
 raw as (
-  -- aggregate to order-level revenue so stats represent orders, not line items
-  select
-    o.order_id,
-    o.time_placed,
-    sum(
-      oi.quantity * oi.price_at_order
-      + coalesce(oisc.component_upcharges, 0)
-      + coalesce(oisi.item_upcharges, 0)
-    ) as order_revenue
+  select o.order_id,o.time_placed,
+    sum(oi.quantity*oi.price_at_order+coalesce(oisc.cu,0)+coalesce(oisi.iu,0)) as rev
   from orders o
-  join order_items oi on oi.order_id = o.order_id
-  left join (
-    select 
-      order_item_id,
-      sum(quantity * upcharge_price) as component_upcharges
-    from order_item_selected_components
-    group by order_item_id
-  ) oisc on oisc.order_item_id = oi.order_item_id
-  left join (
-    select 
-      order_item_id,
-      sum(quantity * upcharge_price) as item_upcharges
-    from order_item_selected_items
-    group by order_item_id
-  ) oisi on oisi.order_item_id = oi.order_item_id
-  join locations l on l.location_id = o.location_id
-  join params p on true
-  where
-    (
-      (
-        coalesce(cardinality($1::int[]), 0) > 0
-        and o.location_id = any($1)
-      )
-      or
-      (
-        coalesce(cardinality($1::int[]), 0) = 0
-        and l.franchise_id = $2
-      )
-    )
-    and o.time_placed >= p.start_date
-    and o.time_placed <= p.end_date
-  group by o.order_id, o.time_placed
+  join order_items oi on oi.order_id=o.order_id
+  left join (select order_item_id,sum(quantity*upcharge_price) cu from order_item_selected_components group by 1) oisc on oisc.order_item_id=oi.order_item_id
+  left join (select order_item_id,sum(quantity*upcharge_price) iu from order_item_selected_items group by 1) oisi on oisi.order_item_id=oi.order_item_id
+  join locs sl on sl.location_id=o.location_id
+  where o.time_placed>=$3 and o.time_placed<=$4
+  group by o.order_id,o.time_placed
 ),
--- compute stats over the *raw* values (not bucketed), as a JSON array
--- aligned to metric property indices:
---   index 0 -> revenue stats (cents)
---   index 1 -> time stats (epoch ms)
 stats as (
-  select
-    jsonb_build_array(
-      -- property index 0: revenue (per order)
-      jsonb_build_object(
-        'min',    min(order_revenue),
-        'max',    max(order_revenue),
-        'mean',   avg(order_revenue),
-        'stdDev', stddev_pop(order_revenue),
-        'median', percentile_cont(0.5) within group (order by order_revenue),
-        'sum',    sum(order_revenue),
-        'count',  count(*)
-      ),
-      -- property index 1: time (stored as epoch milliseconds)
-      jsonb_build_object(
-        'min',    extract(epoch from min(time_placed)) * 1000,
-        'max',    extract(epoch from max(time_placed)) * 1000,
-        'mean',   avg(extract(epoch from time_placed)) * 1000,
-        'stdDev', stddev_pop(extract(epoch from time_placed)) * 1000,
-        'median', percentile_cont(0.5)
-                    within group (order by extract(epoch from time_placed)) * 1000,
-        'sum',    null,
-        'count',  count(*)
-      )
-    ) as raw_stats
-  from raw
+  select jsonb_build_array(
+    jsonb_build_object('min',min(rev),'max',max(rev),'mean',avg(rev),'stdDev',stddev_pop(rev),
+      'median',percentile_cont(0.5) within group(order by rev),'sum',sum(rev),'count',count(*)),
+    jsonb_build_object('min',extract(epoch from min(time_placed))*1000,'max',extract(epoch from max(time_placed))*1000,
+      'mean',avg(extract(epoch from time_placed))*1000,'stdDev',stddev_pop(extract(epoch from time_placed))*1000,
+      'median',percentile_cont(0.5) within group(order by extract(epoch from time_placed))*1000,'sum',null,'count',count(*))
+  ) as raw_stats from raw
 ),
-bucketed as (
-  select
-    -- compute a bucket index from 0..bucket_count-1 based on where the
-    -- timestamp falls between start_date and end_date
-    least(
-      p.bucket_count - 1,
-      floor(
-        extract(epoch from (r.time_placed - p.start_date)) /
-        nullif(extract(epoch from (p.end_date - p.start_date)) / p.bucket_count, 0)
-      )::int
-    ) as bucket_index,
-    r.order_revenue,
-    p.start_date,
-    p.end_date,
-    p.bucket_count
-  from raw r
-  join params p on true
+bagg as (
+  select least(p.bc-1,floor(extract(epoch from(r.time_placed-p.sd))/nullif(extract(epoch from(p.ed-p.sd))/p.bc,0))::int) as bi,
+    sum(r.rev) as revenue from raw r,params p group by 1
+),
+bser as (
+  select gs.bi,(p.sd+(gs.bi*(p.ed-p.sd)/p.bc)) bs,(p.sd+((gs.bi+1)*(p.ed-p.sd)/p.bc)) be
+  from params p,lateral generate_series(0,p.bc-1) gs(bi)
+),
+oflags as (
+  select bs.bi,
+    (ba.revenue is not null or exists(
+      select 1 from locs sl,
+        lateral(select (bs.bs at time zone'UTC')+(sl.tz*interval'1 second') ls,(bs.be at time zone'UTC')+(sl.tz*interval'1 second') le) li,
+        lateral(select d::date ld from generate_series(date_trunc('day',li.ls),date_trunc('day',li.le-interval'1 microsecond'),interval'1 day') d) days,
+        lateral(select
+          (array[sl.so,sl.mo,sl.tuo,sl.wo,sl.tho,sl.fo,sl.sao])[extract(dow from days.ld)::int+1]::time ot,
+          (array[sl.sc,sl.mc,sl.tuc,sl.wc,sl.thc,sl.frc,sl.sac])[extract(dow from days.ld)::int+1]::time ct) h,
+        lateral(select (days.ld::timestamp+h.ot) os,
+          case when h.ct>h.ot then days.ld::timestamp+h.ct else days.ld::timestamp+h.ct+interval'1 day' end oe) w
+      where not sl.fc and h.ot is not null and h.ct is not null and w.os<li.le and w.oe>li.ls
+    )) as io
+  from bser bs left join bagg ba on ba.bi=bs.bi
 )
-select
-  -- use the start of the bucket as the "time" for this datapoint
-  (start_date + (bucket_index * (end_date - start_date) / bucket_count)) as time_placed,
-  sum(order_revenue) as revenue,
-  -- global stats over the raw data, repeated on every row as a JSONB array
-  s.raw_stats
-from bucketed b
-cross join stats s
-group by bucket_index, start_date, end_date, bucket_count, s.raw_stats
-order by time_placed asc;
+select bs.bs as time_placed,case when of.io then coalesce(ba.revenue,0) else null end as revenue,s.raw_stats
+from bser bs join oflags of on of.bi=bs.bi left join bagg ba on ba.bi=bs.bi cross join stats s
+order by bs.bs;
 `;
 
 export const topItemsSQL = `
@@ -292,128 +244,81 @@ order by times_ordered desc, total_order_value desc;
 
 export const averageOrderValueOverTimeSQL = `
 with params as (
-  select
-    $1::int[]        as location_ids,
-    $2::int          as franchise_id,
-    $3::timestamptz  as start_date,
-    $4::timestamptz  as end_date,
-    greatest(1, least(2000, floor($5::numeric / 5)))::int as bucket_count
+  select $1::int[] as loc,$2::int as fid,$3::timestamptz as sd,$4::timestamptz as ed,
+    bc.bc,least(bc.bc,greatest(3,floor($5::numeric/160))::int) as rw
+  from (select greatest(1,least(2000,floor($5::numeric/24)))::int as bc) bc
+),
+locs as (
+  select l.location_id,coalesce(l.force_close,false) as fc,
+    l.sunday_open so,l.sunday_close sc,l.monday_open mo,l.monday_close mc,
+    l.tuesday_open tuo,l.tuesday_close tuc,l.wednesday_open wo,l.wednesday_close wc,
+    l.thursday_open tho,l.thursday_close thc,l.friday_open fo,l.friday_close frc,
+    l.saturday_open sao,l.saturday_close sac,
+    extract(timezone from coalesce(l.monday_open,l.monday_close,l.tuesday_open,l.tuesday_close,
+      l.wednesday_open,l.wednesday_close,l.thursday_open,l.thursday_close,l.friday_open,
+      l.friday_close,l.saturday_open,l.saturday_close,l.sunday_open,l.sunday_close,
+      '00:00+00'::timetz)) as tz
+  from locations l where
+    (coalesce(cardinality($1::int[]),0)>0 and l.location_id=any($1)) or
+    (coalesce(cardinality($1::int[]),0)=0 and l.franchise_id=$2)
 ),
 raw as (
-  -- aggregate to order-level revenue
-  select
-    o.order_id,
-    o.time_placed,
-    sum(
-      oi.quantity * oi.price_at_order
-      + coalesce(oisc.component_upcharges, 0)
-      + coalesce(oisi.item_upcharges, 0)
-    ) as order_revenue
+  select o.order_id,o.time_placed,
+    sum(oi.quantity*oi.price_at_order+coalesce(oisc.cu,0)+coalesce(oisi.iu,0)) as rev
   from orders o
-  join order_items oi on oi.order_id = o.order_id
-  left join (
-    select 
-      order_item_id,
-      sum(quantity * upcharge_price) as component_upcharges
-    from order_item_selected_components
-    group by order_item_id
-  ) oisc on oisc.order_item_id = oi.order_item_id
-  left join (
-    select 
-      order_item_id,
-      sum(quantity * upcharge_price) as item_upcharges
-    from order_item_selected_items
-    group by order_item_id
-  ) oisi on oisi.order_item_id = oi.order_item_id
-  join locations l on l.location_id = o.location_id
-  join params p on true
-  where
-    (
-      (
-        coalesce(cardinality($1::int[]), 0) > 0
-        and o.location_id = any($1)
-      )
-      or
-      (
-        coalesce(cardinality($1::int[]), 0) = 0
-        and l.franchise_id = $2
-      )
-    )
-    and o.time_placed >= p.start_date
-    and o.time_placed <= p.end_date
-  group by o.order_id, o.time_placed
+  join order_items oi on oi.order_id=o.order_id
+  left join (select order_item_id,sum(quantity*upcharge_price) cu from order_item_selected_components group by 1) oisc on oisc.order_item_id=oi.order_item_id
+  left join (select order_item_id,sum(quantity*upcharge_price) iu from order_item_selected_items group by 1) oisi on oisi.order_item_id=oi.order_item_id
+  join locs sl on sl.location_id=o.location_id
+  where o.time_placed>=$3 and o.time_placed<=$4
+  group by o.order_id,o.time_placed
 ),
--- stats over raw order values
 stats as (
-  select
-    jsonb_build_array(
-      -- property index 0: average order value (per order)
-      jsonb_build_object(
-        'min',    min(order_revenue),
-        'max',    max(order_revenue),
-        'mean',   avg(order_revenue),
-        'stdDev', stddev_pop(order_revenue),
-        'median', percentile_cont(0.5) within group (order by order_revenue),
-        'sum',    sum(order_revenue),
-        'count',  count(*)
-      ),
-      -- property index 1: time (epoch ms)
-      jsonb_build_object(
-        'min',    extract(epoch from min(time_placed)) * 1000,
-        'max',    extract(epoch from max(time_placed)) * 1000,
-        'mean',   avg(extract(epoch from time_placed)) * 1000,
-        'stdDev', stddev_pop(extract(epoch from time_placed)) * 1000,
-        'median', percentile_cont(0.5)
-                    within group (order by extract(epoch from time_placed)) * 1000,
-        'sum',    null,
-        'count',  count(*)
-      )
-    ) as raw_stats
-  from raw
+  select jsonb_build_array(
+    jsonb_build_object('min',min(rev),'max',max(rev),'mean',avg(rev),'stdDev',stddev_pop(rev),
+      'median',percentile_cont(0.5) within group(order by rev),'sum',sum(rev),'count',count(*)),
+    jsonb_build_object('min',extract(epoch from min(time_placed))*1000,'max',extract(epoch from max(time_placed))*1000,
+      'mean',avg(extract(epoch from time_placed))*1000,'stdDev',stddev_pop(extract(epoch from time_placed))*1000,
+      'median',percentile_cont(0.5) within group(order by extract(epoch from time_placed))*1000,'sum',null,'count',count(*))
+  ) as raw_stats from raw
 ),
-bucketed as (
-  select
-    least(
-      p.bucket_count - 1,
-      floor(
-        extract(epoch from (r.time_placed - p.start_date)) /
-        nullif(extract(epoch from (p.end_date - p.start_date)) / p.bucket_count, 0)
-      )::int
-    ) as bucket_index,
-    r.order_revenue,
-    p.start_date,
-    p.end_date,
-    p.bucket_count
-  from raw r
-  join params p on true
+bagg as (
+  select least(p.bc-1,floor(extract(epoch from(r.time_placed-p.sd))/nullif(extract(epoch from(p.ed-p.sd))/p.bc,0))::int) as bi,
+    sum(r.rev) as bsum,count(*) as bord from raw r,params p group by 1
 ),
-bucketed_agg as (
-  select
-    bucket_index,
-    start_date,
-    end_date,
-    bucket_count,
-    sum(order_revenue) as bucket_sum,
-    count(*) as bucket_orders
-  from bucketed
-  group by bucket_index, start_date, end_date, bucket_count
+bser as (
+  select gs.bi,(p.sd+(gs.bi*(p.ed-p.sd)/p.bc)) bs,(p.sd+((gs.bi+1)*(p.ed-p.sd)/p.bc)) be
+  from params p,lateral generate_series(0,p.bc-1) gs(bi)
 ),
-running as (
-  select
-    bucket_index,
-    start_date,
-    end_date,
-    bucket_count,
-    sum(bucket_sum) over (order by bucket_index) as cumulative_sum,
-    sum(bucket_orders) over (order by bucket_index) as cumulative_orders
-  from bucketed_agg
+oflags as (
+  select bs.bi,
+    (ba.bord is not null and ba.bord>0 or exists(
+      select 1 from locs sl,
+        lateral(select (bs.bs at time zone'UTC')+(sl.tz*interval'1 second') ls,(bs.be at time zone'UTC')+(sl.tz*interval'1 second') le) li,
+        lateral(select d::date ld from generate_series(date_trunc('day',li.ls),date_trunc('day',li.le-interval'1 microsecond'),interval'1 day') d) days,
+        lateral(select
+          (array[sl.so,sl.mo,sl.tuo,sl.wo,sl.tho,sl.fo,sl.sao])[extract(dow from days.ld)::int+1]::time ot,
+          (array[sl.sc,sl.mc,sl.tuc,sl.wc,sl.thc,sl.frc,sl.sac])[extract(dow from days.ld)::int+1]::time ct) h,
+        lateral(select (days.ld::timestamp+h.ot) os,
+          case when h.ct>h.ot then days.ld::timestamp+h.ct else days.ld::timestamp+h.ct+interval'1 day' end oe) w
+      where not sl.fc and h.ot is not null and h.ct is not null and w.os<li.le and w.oe>li.ls
+    )) as io
+  from bser bs left join bagg ba on ba.bi=bs.bi
+),
+oser as (
+  select bs.bi,bs.bs tp,row_number() over(order by bs.bs) rn
+  from bser bs join oflags of on of.bi=bs.bi where of.io
+),
+ser as (
+  select os.bi,os.tp,coalesce(ba.bsum,0) bsum,coalesce(ba.bord,0) bord,os.rn
+  from oser os left join bagg ba on ba.bi=os.bi
+),
+roll as (
+  select s1.bi,s1.tp,sum(s2.bsum) ws,sum(s2.bord) wo
+  from ser s1 join ser s2 on s2.rn between greatest(1,s1.rn-(select rw from params)+1) and s1.rn
+  group by s1.bi,s1.tp,s1.rn
 )
-select
-  (start_date + (bucket_index * (end_date - start_date) / bucket_count)) as time_placed,
-  cumulative_sum / nullif(cumulative_orders, 0) as average_order_value,
-  s.raw_stats
-from running r
-cross join stats s
-group by bucket_index, start_date, end_date, bucket_count, cumulative_sum, cumulative_orders, s.raw_stats
-order by time_placed asc;
+select bs.bs as time_placed,case when of.io then r.ws/nullif(r.wo,0) else null end as average_order_value,s.raw_stats
+from bser bs join oflags of on of.bi=bs.bi left join roll r on r.bi=bs.bi cross join stats s
+order by bs.bs;
 `;

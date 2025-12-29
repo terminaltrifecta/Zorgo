@@ -917,12 +917,16 @@ async function mapData(
 			const rows = result.rows as any[];
 
 			// Build datapoints for the graph (bucketed series)
+			const revenueForRow = (row: any) =>
+				row?.revenue === null || typeof row?.revenue === "undefined"
+					? null
+					: Number(row.revenue);
 			const dataPoints: DataPoint[] = rows.map((row) => ({
 				metricId: request.metricId,
 				franchiseId: request.franchiseId,
 				locationId: request.locationId ?? [],
 				properties: [
-					Number(row.revenue), // property 0: revenue (cents)
+					revenueForRow(row), // property 0: revenue (cents) OR null (closed)
 					new Date(row.time_placed).getTime(), // property 1: time (ms timestamp)
 				],
 			}));
@@ -1048,7 +1052,7 @@ async function mapData(
 				franchiseId: request.franchiseId,
 				locationId: request.locationId ?? [],
 				properties: [
-					Number(row.average_order_value), // property 0: avg order value (cents)
+					aovForRow(row), // property 0: avg order value (cents) OR null (closed)
 					new Date(row.time_placed).getTime(), // property 1: time (ms timestamp)
 				],
 			}));
