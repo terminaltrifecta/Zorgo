@@ -1,7 +1,7 @@
 import { CartStore } from "@zorgo/universal/store";
 import { createCartService } from "../services/cartService";
 import { useMemo } from "react";
-import { calculateOrderTotal, calculateItemPrice } from "../utils/priceUtils";
+import { calculateOrderTotal } from "../utils/priceUtils";
 
 export function useCart() {
 	const workingOrder = CartStore((state) => state.workingOrder);
@@ -29,6 +29,7 @@ export function useCart() {
 		setTimeRequested: cart.setTimeRequested,
 		getOrder: cart.getOrder,
         setPromoCode: cart.setPromoCode,
+		setTip: cart.setTip,
         promoCode: workingOrder.promo_code,
 	};
 }

@@ -5,11 +5,11 @@ import { supabase } from "@zorgo/universal/utils/supabase";
 
 export function createPaymentService(config?: { apiBaseUrl?: string }) {
   // Determine API base URL: use config if provided, otherwise check NODE_ENV
-  const apiBaseUrl =
-    config?.apiBaseUrl ||
-    (process.env.NODE_ENV === "development"
-      ? "https://railway.zorgotech.com"
-      : "https://api.zorgotech.com");
+  const apiBaseUrl = "http://localhost:4000"
+    // config?.apiBaseUrl ||
+    // (process.env.NODE_ENV === "development"
+    //   ? "https://railway.zorgotech.com"
+    //   : "https://api.zorgotech.com");
 
   return {
     getStripeAccountIdForLocation: async (

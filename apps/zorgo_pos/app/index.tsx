@@ -37,6 +37,11 @@ export default function Index() {
   const selectedLocation = LocationStore((state) => state.selectedLocation);
   const hasSelectedLocation = (selectedLocation?.location_id ?? 0) > 0;
 
+  useEffect(() => {
+    console.log("user", user);
+    console.log("selectedLocation", selectedLocation);
+  }, [user, selectedLocation]);
+
   const [calendarOpen, setCalendarOpen] = useState(false);
 
   // states and values for the two dropdowns

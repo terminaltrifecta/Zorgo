@@ -137,6 +137,10 @@ export interface OrderItem {
 	name?: string; // Add name field that was missing
 	quantity: number;
 	price: number;
+	order_item_id?: number;
+	category_id?: number;
+	category_name?: string;
+	is_catering?: boolean; // From categories.is_catering flag
 	components?: OrderComponent[]; // All components (base + selected)
 	selections?: RuleSelection[]; // Track all rule-based selections
 	comments?: string;
@@ -150,6 +154,7 @@ export interface OrderComponent extends Component {
 
 export interface RuleSelection {
 	rule_id: number;
+	group_name?: string;
 	selections: Selection[];
 }
 
@@ -190,6 +195,16 @@ export interface Customer {
 	email?: string;
 }
 
+export interface OrderMeta {
+	ready_at?: Date | string | null;
+	requested_minutes?: number | null;
+	is_scheduled?: boolean;
+	is_catering?: boolean;
+	is_third_party?: boolean;
+	source?: string;
+	tags?: string[];
+}
+
 export interface Order {
 	order_id: number;
 	customer: Customer;
@@ -201,6 +216,21 @@ export interface Order {
 	items: OrderItem[];
 	order_status: number;
 	promo_code?: string;
+	charges: Charge[];
+	meta?: OrderMeta;
+}
+
+export interface Charge {
+	id?: number;
+	order_id?: number;
+	total?: number;
+	subtotal?: number;
+	tax?: number;
+	tip?: number;
+	discount?: number;
+	service_fee?: number;
+	charge_id?: string;
+	created_at?: Date;
 }
 
 export interface Promotion {

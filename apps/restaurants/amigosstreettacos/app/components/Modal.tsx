@@ -23,7 +23,7 @@ export default function Modal({
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className={`bg-amigoswhite rounded-xl shadow p-6 transition-all ${
+        className={`bg-amigoswhite rounded-xl shadow p-8 transition-all ${
           open ? "scale-100 opacity-100" : "scale-125 opacity-0"
         }`}
         style={{ zIndex: 10000 }}

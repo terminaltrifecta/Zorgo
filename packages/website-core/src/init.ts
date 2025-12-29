@@ -2,7 +2,7 @@ import { MenuStore, LocationStore } from "@zorgo/universal";
 import type { Location } from "@zorgo/universal/interfaces";
 import { createCartService } from "./services/cartService";
 import { createPaymentService } from "./services/payment";
-import { Menu } from "./components/Menu";
+import { Menu } from "./components/menu/Menu";
 import { supabase } from "@zorgo/universal/utils/supabase";
 
 export class Zorgo {
@@ -36,7 +36,10 @@ export class Zorgo {
 		this._initialized = true;
 	}
 
-	private async validateApiKey(apiKey: string, franchiseId: number): Promise<void> {
+	private async validateApiKey(
+		apiKey: string,
+		franchiseId: number
+	): Promise<void> {
 		const { data, error } = await supabase
 			.from("api_keys")
 			.select("franchise_id, allowed_domains, is_active")
@@ -48,7 +51,11 @@ export class Zorgo {
 			throw new Error("Invalid API key or franchise ID");
 		}
 
-		if (data.allowed_domains && data.allowed_domains.length > 0 && typeof window !== "undefined") {
+		if (
+			data.allowed_domains &&
+			data.allowed_domains.length > 0 &&
+			typeof window !== "undefined"
+		) {
 			const origin = window.location.hostname;
 			const isAllowed = data.allowed_domains.some((domain: string) => {
 				if (domain.startsWith("*.")) {
@@ -74,7 +81,10 @@ export class Zorgo {
 	}
 }
 
-export async function initializeZorgo(franchiseId: number, apiKey: string): Promise<Zorgo> {
+export async function initializeZorgo(
+	franchiseId: number,
+	apiKey: string
+): Promise<Zorgo> {
 	const instance = new Zorgo(franchiseId);
 	await instance.initialize(apiKey);
 	return instance;

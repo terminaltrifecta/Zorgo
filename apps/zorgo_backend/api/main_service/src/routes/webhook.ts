@@ -93,7 +93,7 @@ async function handleChargeSucceeded(event: Stripe.Event) {
     }
 
     // 2. Process order to database
-    const orderId = await processOrderToDatabase(order, supabase);
+    const orderId = await processOrderToDatabase(order, supabase, charge.id);
 
     // 3. Send confirmation email
     await sendOrderConfirmation(order, orderId);
