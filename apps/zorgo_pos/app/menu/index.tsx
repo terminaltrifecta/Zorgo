@@ -64,7 +64,6 @@ export default function Index() {
         ],
     }
     const categories = ["Breakfast", "Lunch", "Dinner"];
-    const testCategories = ["Breakfast", "Lunch", "Dinner", "Dinner", "Dinner", "Dinner", "Dinner", "Dinner", "Dinner", "Dinner"]
     const [cart, setCart] = useState([
         {"name":"Lunch Item 1", "rules":"rules blah blah blah", "price":20, "count":1},
         {"name":"Dinner Item 1", "rules":"rules blah blah bla rules blah blah bla rules blah blah bla ", "price":20, "count":2},
@@ -140,7 +139,7 @@ export default function Index() {
                     <FlatList
                         ref={categoryScrollRef}
                         style={{overflow:"hidden", borderRadius:10}}
-                        data={testCategories}
+                        data={categories}
                         horizontal={true}
                         renderItem={ ({item,index}) => 
                             <Pressable
