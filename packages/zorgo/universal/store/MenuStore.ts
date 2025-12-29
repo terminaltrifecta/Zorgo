@@ -100,11 +100,10 @@ const MenuStore = create<MenuState>()(
 					}
 					return;
 				}
-
-				get().remoteMenuLastUpdated();
-
+				// get menu
 				get().refreshLocalMenu();
-
+				
+				// starts the menu change listener
 				get().menuChangeListener();
 			},
 
