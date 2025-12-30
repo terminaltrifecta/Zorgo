@@ -10,7 +10,7 @@ import {
 import { useState, useEffect } from "react";
 import OrderSummary from "./components/OrderSummary";
 import * as ScreenOrientation from "expo-screen-orientation";
-import { Link } from "expo-router";
+import { Href, Link } from "expo-router";
 import { Platform } from "react-native";
 
 import TwoOptionDropdown from "./components/TwoOptionDropdown";
@@ -65,6 +65,8 @@ export default function Index() {
             </Text>
 
             <Link href={"/menu"}><Text>Jump to menu</Text></Link>
+            <Link style={{padding:10,backgroundColor:"red"}} href={"/payment" as Href}><Text>Jump to payment</Text></Link>
+            
 
             <View style={{ flexDirection: "row", gap: 12, marginTop: 18 }}>
               <Link

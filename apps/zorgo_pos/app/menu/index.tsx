@@ -12,7 +12,7 @@ import {
 
 import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import * as ScreenOrientation from "expo-screen-orientation";
-import { Link } from "expo-router";
+import { Href, Link } from "expo-router";
 import { Platform } from "react-native";
 
 import { SafeAreaProvider } from "react-native-safe-area-context";
@@ -238,10 +238,12 @@ export default function Index() {
                         <Text style={{ fontSize: 20, color: BLACK_50, fontWeight: 600, textAlign: "center" }}>2 active promotions</Text>
                     </TouchableOpacity>
 
-                    <TouchableOpacity style={[{ backgroundColor: PRIMARY, flexDirection: "row", justifyContent: "center", padding: 20, borderRadius: 18 }, styles.shadow]}>
-                        <Text style={{ fontSize: 20, color: ON_PRIMARY, fontWeight: 600 }}>Pay a discount!!!!</Text>
-                        <Text style={{ fontSize: 20, color: ON_PRIMARY, opacity: .5, fontWeight: 600, textDecorationLine: "line-through", marginLeft: 10 }}>$discount!!!!</Text>
-                    </TouchableOpacity>
+                    <Link href={"/payment" as Href}>
+                        <View style={[{ backgroundColor: PRIMARY, flexDirection: "row", justifyContent: "center", padding: 20, borderRadius: 18 }, styles.shadow]}>
+                            <Text style={{ fontSize: 20, color: ON_PRIMARY, fontWeight: 600 }}>Pay a discount!!!!</Text>
+                            <Text style={{ fontSize: 20, color: ON_PRIMARY, opacity: .5, fontWeight: 600, textDecorationLine: "line-through", marginLeft: 10 }}>$discount!!!!</Text>
+                        </View>
+                    </Link>
 
                 </View>
             </View>
