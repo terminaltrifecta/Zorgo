@@ -5,7 +5,6 @@ import { supabase } from "../utils/supabase";
 
 interface AuthState {
 	session: Session | null;
-	franchiseId?: number;
 	user: User | null;
 	loading: boolean;
 	error: Error | null;
@@ -28,7 +27,6 @@ const AuthStore = create<AuthState>()(
 			loading: false,
 			error: null,
 			isInitialized: false,
-			franchiseId: undefined,
 			setSession: async (session) => {
 				set({
 					session,
@@ -36,38 +34,6 @@ const AuthStore = create<AuthState>()(
 					loading: false,
 					error: null,
 				});
-
-				// Automatically fetch franchiseId when user is set
-				if (session?.user) {
-					try {
-						const { data: permissions, error } = await supabase
-							.from("permissions")
-							.select("franchise_id")
-							.eq("user_id", session.user.id);
-
-						if (error) {
-							console.error("Error fetching permissions:", error);
-							return;
-						}
-
-						// If we find permissions, set the first franchise_id we see.
-						// TODO: store 'permissions' in state and show a selector UI.
-						if (permissions && permissions.length > 0) {
-							set({ franchiseId: permissions[0].franchise_id });
-							console.log(
-								"Auto-selected franchise:",
-								permissions[0].franchise_id
-							);
-						} else {
-							// User is logged in but has no franchises assigned yet
-							set({ franchiseId: undefined });
-						}
-					} catch (err) {
-						console.error("Error fetching franchiseId:", err);
-					}
-				} else {
-					set({ franchiseId: undefined });
-				}
 			},
 			setLoading: (loading) => set({ loading }),
 			setError: (error) => set({ error, loading: false }),
@@ -76,8 +42,7 @@ const AuthStore = create<AuthState>()(
 					session: null,
 					user: null,
 					loading: false,
-					error: null,
-					franchiseId: undefined,
+					error: null
 				}),
 			setInitialized: (initialized) => set({ isInitialized: initialized }),
 

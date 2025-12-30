@@ -17,6 +17,7 @@ import { Platform } from "react-native";
 interface SessionState {
 	user: User | null;
 	REDIRECT_URL: string;
+	logLevel: number;
 
 	start: () => Promise<void>;
 	signIn: () => Promise<void>;
@@ -42,6 +43,7 @@ export const useSessionStore = create<SessionState>()(
 			user: null,
 			deviceId: 0,
 			timeInitialized: new Date(),
+			logLevel: 1, // 1 for information, 2 for warnings, 3 for errors
 
 			// init
 			start: async () => {
@@ -54,6 +56,8 @@ export const useSessionStore = create<SessionState>()(
 			// no dependencies
 			signIn: async () => {
 				const redirectUrl = get().REDIRECT_URL;
+
+				get().logLevel <= 1 && console.log("[SIGN IN] redirectUrl:", redirectUrl);
 
 				if (Platform.OS === "web") {
 					const { error } = await supabase.auth.signInWithOAuth({
