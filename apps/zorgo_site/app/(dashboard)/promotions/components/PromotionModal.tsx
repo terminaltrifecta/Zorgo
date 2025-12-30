@@ -65,14 +65,6 @@ export function PromotionModal({ promotionId }: { promotionId?: number }) {
 
 	const [restrictDates, setRestrictDates] = useState<boolean>(false);
 
-	// Load locations
-	useEffect(() => {
-		if (franchiseId) {
-			useLocationStore.getState().setFranchiseId(franchiseId);
-			useLocationStore.getState().fetchLocations();
-		}
-	}, [franchiseId]);
-
 	// Initialize workingData once if empty
 	useEffect(() => {
 		if (workingPromotion) return;
@@ -114,8 +106,8 @@ export function PromotionModal({ promotionId }: { promotionId?: number }) {
 				...workingPromotion.schedule_details_json,
 				days: workingPromotion.schedule_details_json.days?.includes(index)
 					? workingPromotion.schedule_details_json.days?.filter(
-						(id) => id !== index
-					)
+							(id) => id !== index
+						)
 					: [...(workingPromotion.schedule_details_json.days || []), index],
 			},
 		});
@@ -141,8 +133,7 @@ export function PromotionModal({ promotionId }: { promotionId?: number }) {
 			saveLabel="Save and Exit"
 			onSave={handleSave}
 			saveDisabled={!isValid}
-			onDelete={handleDelete}
-		>
+			onDelete={handleDelete}>
 			<div className="overflow-y-auto no-scrollbar flex flex-col gap-8 flex-1">
 				{/* Basic Information */}
 				<div className="flex flex-col gap-4">
@@ -184,8 +175,7 @@ export function PromotionModal({ promotionId }: { promotionId?: number }) {
 											isSelected
 												? "bg-zirple-200 text-white"
 												: "bg-gray-100 hover:bg-gray-200"
-										)}
-									>
+										)}>
 										<Icon className="w-5 h-5" />
 										<span className="text-sm">{type.label}</span>
 									</Button>
@@ -334,7 +324,18 @@ export function PromotionModal({ promotionId }: { promotionId?: number }) {
 					<div className="flex gap-4">
 						<Switch
 							checked={restrictDates}
-							onChange={setRestrictDates}
+							onChange={() => {
+								setRestrictDates(!restrictDates);
+								setWorkingData({
+									...workingPromotion,
+									start_date: restrictDates
+										? null
+										: workingPromotion.start_date,
+									end_date: restrictDates
+										? null
+										: workingPromotion.end_date,
+								});
+							}}
 							className={twMerge(
 								"relative inline-flex h-6 w-11 items-center rounded-full transition",
 								restrictDates ? "bg-zirple-200" : "bg-gray-200"
@@ -352,9 +353,9 @@ export function PromotionModal({ promotionId }: { promotionId?: number }) {
 									value={
 										workingPromotion.start_date
 											? formatDate(
-												new Date(workingPromotion.start_date),
-												"yyyy-MM-dd"
-											)
+													new Date(workingPromotion.start_date),
+													"yyyy-MM-dd"
+												)
 											: ""
 									}
 									onChange={(e) =>
@@ -370,9 +371,9 @@ export function PromotionModal({ promotionId }: { promotionId?: number }) {
 									value={
 										workingPromotion.end_date
 											? formatDate(
-												new Date(workingPromotion.end_date),
-												"yyyy-MM-dd"
-											)
+													new Date(workingPromotion.end_date),
+													"yyyy-MM-dd"
+												)
 											: ""
 									}
 									onChange={(e) =>
@@ -393,7 +394,7 @@ export function PromotionModal({ promotionId }: { promotionId?: number }) {
 						</div>
 
 						<Listbox
-							value={workingPromotion.schedule_details_json.interval}
+							value={workingPromotion.schedule_details_json?.interval}
 							onChange={(value) =>
 								setWorkingData({
 									...workingPromotion,
@@ -402,13 +403,12 @@ export function PromotionModal({ promotionId }: { promotionId?: number }) {
 										interval: value,
 									},
 								})
-							}
-						>
+							}>
 							<ListboxButton className="w-full flex items-center justify-between rounded-lg border-2 bg-white p-4 focus:outline-zirple-300">
 								<div>
 									{frequencyOptions.find(
 										(opt) =>
-											opt === workingPromotion.schedule_details_json.interval
+											opt === workingPromotion.schedule_details_json?.interval
 									) ?? "Daily"}
 								</div>
 								<ChevronDown className="w-4 h-4 text-gray-400" />
@@ -425,8 +425,7 @@ export function PromotionModal({ promotionId }: { promotionId?: number }) {
 												: i === frequencyOptions.length - 1
 													? "rounded-b-lg"
 													: ""
-										)}
-									>
+										)}>
 										{option}
 									</ListboxOption>
 								))}
@@ -434,7 +433,7 @@ export function PromotionModal({ promotionId }: { promotionId?: number }) {
 						</Listbox>
 					</div>
 
-					{workingPromotion.schedule_details_json.interval === "weekly" && (
+					{workingPromotion.schedule_details_json?.interval === "weekly" && (
 						<div className="grid gap-2">
 							<div className="text-gray-600">What days should this apply?</div>
 							<div className="flex gap-2">
@@ -443,14 +442,13 @@ export function PromotionModal({ promotionId }: { promotionId?: number }) {
 										key={index}
 										className={twMerge(
 											"w-10 h-10 rounded-full transition font-bold bg-gray-100 hover:bg-gray-200",
-											workingPromotion.schedule_details_json.days?.includes(
+											workingPromotion.schedule_details_json?.days?.includes(
 												index
 											)
 												? "bg-zirple-200 hover:bg-zirple-300 text-white"
 												: ""
 										)}
-										onClick={() => handleDayClick(index)}
-									>
+										onClick={() => handleDayClick(index)}>
 										{day}
 									</Button>
 								))}
@@ -465,7 +463,7 @@ export function PromotionModal({ promotionId }: { promotionId?: number }) {
 						<div className="flex gap-4">
 							<Input
 								type="time"
-								value={workingPromotion.schedule_details_json.start_time || ""}
+								value={workingPromotion.schedule_details_json?.start_time || ""}
 								onChange={(e) =>
 									setWorkingData({
 										...workingPromotion,
@@ -479,7 +477,7 @@ export function PromotionModal({ promotionId }: { promotionId?: number }) {
 							/>
 							<Input
 								type="time"
-								value={workingPromotion.schedule_details_json.end_time || ""}
+								value={workingPromotion.schedule_details_json?.end_time || ""}
 								onChange={(e) =>
 									setWorkingData({
 										...workingPromotion,
@@ -502,16 +500,17 @@ export function PromotionModal({ promotionId }: { promotionId?: number }) {
 					<div className="text-gray-600">Where is the promotion available?</div>
 
 					<div className="flex items-center gap-4">
-						            <Switch
-						              checked={!workingPromotion.location_id}
-						              onChange={(checked) =>
-						                setWorkingData({
-						                  ...workingPromotion,
-						                  location_id: checked ? undefined : locations[0]?.location_id,
-						                  franchise_id: franchiseId, // Always include franchise_id
-						                })
-						              }
-						              className={twMerge(								"relative inline-flex h-6 w-11 items-center rounded-full transition",
+						<Switch
+							checked={!workingPromotion.location_id}
+							onChange={(checked) =>
+								setWorkingData({
+									...workingPromotion,
+									location_id: checked ? undefined : locations[0]?.location_id,
+									franchise_id: franchiseId, // Always include franchise_id
+								})
+							}
+							className={twMerge(
+								"relative inline-flex h-6 w-11 items-center rounded-full transition",
 								!workingPromotion.location_id ? "bg-zirple-200" : "bg-gray-200"
 							)}
 						/>
@@ -524,8 +523,7 @@ export function PromotionModal({ promotionId }: { promotionId?: number }) {
 							{locations.map((location) => (
 								<label
 									key={location.location_id}
-									className="flex items-center gap-4 cursor-pointer"
-								>
+									className="flex items-center gap-4 cursor-pointer">
 									<Switch
 										checked={
 											workingPromotion.location_id === location.location_id
@@ -561,11 +559,11 @@ function createDefaultPromotion(franchiseId?: number): Promotion {
 		is_automatic: true,
 		is_active: true,
 		franchise_id: franchiseId,
-		location_id: undefined,
-		promo_code: undefined,
-		start_date: undefined,
-		end_date: undefined,
-		min_purchase_amount: undefined,
-		max_purchase_amount: undefined,
+		location_id: null,
+		promo_code: null,
+		start_date: null,
+		end_date: null,
+		min_purchase_amount: null,
+		min_purchase_quantity: null,
 	};
 }
