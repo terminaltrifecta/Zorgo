@@ -230,7 +230,7 @@ export default function Index() {
     if(pageState == 0 || pageState == 5 || pageState == 10){
 
         // if there's nothing left to pay, return to index
-        if(totalRemaining <= 0) router.navigate("/");
+        if(parseFloat(totalRemaining.toFixed(2)) <= 0) router.navigate("/");
 
         const proceedToPayment = () => {
             if(pageState == 0) setPageState(1);
