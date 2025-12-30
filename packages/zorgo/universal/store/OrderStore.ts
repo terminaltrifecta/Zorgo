@@ -272,7 +272,9 @@ const useOrderStore = create<OrderState>()(
 				clearOrders: () => set({ orders: [] }),
 
 				start: async () => {
-					const currentLocationId = LocationStore.getState().selectedLocation?.location_id ?? 0;
+					const locState = LocationStore.getState();
+					const currentLocationId = locState.selectedLocation?.location_id ?? 0;
+
 					set({ location_id: currentLocationId });
 					get().clearOrders();
 					await get().fetchOrders(currentLocationId);
