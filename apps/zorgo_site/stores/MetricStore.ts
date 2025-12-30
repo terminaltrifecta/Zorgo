@@ -266,7 +266,6 @@ const PerformanceDataStore = create<PerformanceDataState>()(
           },
         ],
       },
-      /*
       {
         metricId: 7,
         metricTypeId: 2, // timeseries
@@ -287,7 +286,6 @@ const PerformanceDataStore = create<PerformanceDataState>()(
           },
         ],
       },
-      */
     ],
 
     cardConfigs: [
