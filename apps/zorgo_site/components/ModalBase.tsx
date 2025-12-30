@@ -62,7 +62,7 @@ export default function ModalBase({
 				)}
 				<Button
 					className={twMerge(
-						"p-6 text-white text-center rounded-xl flex-1 transition-colors bg-zirple-300",
+						"p-6 text-white text-center rounded-xl flex-1 transition-colors bg-zirple-200",
 						saveDisabled && "opacity-50 cursor-not-allowed"
 					)}
 					onClick={onSave}

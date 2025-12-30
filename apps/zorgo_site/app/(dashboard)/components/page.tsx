@@ -2,27 +2,17 @@
 
 import { openComponentModal } from "@/components/ModalMounter";
 import { Button } from "@/components/ui/button";
-import { AuthStore, ComponentIngredientStore } from "@zorgo/universal";
+import {
+	ComponentIngredientStore,
+} from "@zorgo/universal";
 import { Plus } from "lucide-react";
-import React, { useEffect } from "react";
+import React from "react";
 
 export default function Page() {
-	const franchiseId = AuthStore((state) => state.franchiseId);
 	const components = ComponentIngredientStore((state) => state.components);
 	const componentTypes = ComponentIngredientStore(
 		(state) => state.componentTypes
 	);
-	const start = ComponentIngredientStore((state) => state.start);
-
-	useEffect(() => {
-		if (!franchiseId) return;
-		(async () => {
-			await start();
-			console.log("components", components);
-			console.log("componentTypes", componentTypes);
-		})();
-		// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, [franchiseId, start]);
 
 	if (!components || !componentTypes) return <div>Loading...</div>;
 
@@ -39,8 +29,7 @@ export default function Page() {
 				<div className="text-4xl font-black">Manage Components</div>
 				<Button
 					onClick={() => openComponentModal()}
-					className="bg-zirple-200 text-white p-3 rounded-md hover:shadow-md hover:bg-zirple-300 transition"
-				>
+					className="bg-zirple-200 text-white p-3 rounded-md hover:shadow-md hover:bg-zirple-300 transition">
 					<div className="text-lg">Add Component</div>
 					<Plus strokeWidth={3} />
 				</Button>
@@ -62,11 +51,10 @@ export default function Page() {
 								{group.components.map((component, index) => (
 									// the button card for each item
 									<Button
-										onClick={() => openComponentModal(component.id)}
-										className="bg-gray-100 transition hover:bg-gray-200 flex-col gap-2 p-8 py-4 lg:py-8 rounded-lg shadow-lg"
-										key={index}
-									>
-										<div className="text-xl text-fontColor font-bold capitalize">
+										onClick={() => openComponentModal(component)}
+										className="bg-gray-100 transition hover:bg-gray-200 flex-col gap-2 py-12 rounded-lg shadow-lg"
+										key={index}>
+										<div className="text-xl text-fontColor font-bold capitalize text-wrap">
 											{component.name}
 										</div>
 									</Button>

@@ -241,19 +241,18 @@ export interface Promotion {
 	discount_value: number;
 	promotion_type_id: number;
 	franchise_id?: number;
-	location_id?: number;
+	location_id: number | null;
 	customer_group_id?: number;
 	is_automatic: boolean;
-	promo_code?: string;
-	start_date?: Date;
-	end_date?: Date;
+	promo_code: string | null;
+	start_date: Date | null;
+	end_date: Date | null;
 	schedule_details_json: PromotionScheduleDetails;
-	min_purchase_amount?: number;
-	min_purchase_quantity?: number;
+	min_purchase_amount?: number | null;
+	min_purchase_quantity?: number | null;
 	discount_target_type: "category" | "item" | "item_variant" | null;
 	discount_target_ids?: number[];
 	is_active: boolean;
-	max_purchase_amount?: number;
 }
 
 export interface PromotionScheduleDetails {

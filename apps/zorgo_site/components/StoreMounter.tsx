@@ -1,21 +1,36 @@
 "use client";
 
 import { useEffect } from "react";
-import { AuthStore, ComponentIngredientStore, LocationStore, MenuStore } from "@zorgo";
+import {
+	AuthStore,
+	ComponentIngredientStore,
+	LocationStore,
+	MenuStore,
+} from "@zorgo";
 
 export function StoreMounter() {
-	const franchiseId = AuthStore((state) => state.franchiseId);
+	
+	const franchiseId = LocationStore((state) => state.franchiseId);
+	const user = AuthStore((state) => state.user);
 
-	useEffect(() => {
-		if (!franchiseId) return;
-    MenuStore.getState().setFranchiseId(franchiseId);
-    ComponentIngredientStore.getState().start();
-    LocationStore.getState().initialize(franchiseId);
-	}, [franchiseId]);
-
+	// first, start the auth listener
 	useEffect(() => {
 		AuthStore.getState().initializeAuthListener();
 	}, []);
+
+	// if somebody is signed in, get their locations and franchises
+	useEffect(() => {
+		if (user) {
+			LocationStore.getState().initialize(user);
+		}
+	}, [user]);
+
+	// if a franchise is selected, start all the specific stores
+	useEffect(() => {
+		if (!franchiseId) return;
+		MenuStore.getState().setFranchiseId(franchiseId);
+		ComponentIngredientStore.getState().start();
+	}, [franchiseId]);
 
 	return null;
 }

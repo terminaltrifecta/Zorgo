@@ -3,14 +3,15 @@ import { Promotion } from "../interfaces";
 import { supabase } from "../utils/supabase";
 
 // dependencies
-import { AuthStore } from "./AuthStore";
 import { immer } from "zustand/middleware/immer";
 import { devtools } from "zustand/middleware";
 import { isAfter, isBefore } from "date-fns";
+import { useLocationStore as LocationStore } from "./LocationStore";
 
 export interface PromotionState {
 	// keep in mind all of the "add" functions are only adding to the local state
 	promotions: Promotion[];
+	logLevel: number;
 
 	getPromotions: (status: string) => Promise<Promotion[]>;
 
@@ -22,19 +23,21 @@ export interface PromotionState {
 const PromotionStore = create<PromotionState>()(
 	devtools(
 		immer((set, get) => ({
+			logLevel: 1, // 1 for information, 2 for warnings, 3 for errors
 			promotions: [],
 
 			// returns the promotions filtered by status. does not fetch or update the store promotions
 			getPromotions: async (status: string): Promise<Promotion[]> => {
-				console.log("getPromotions called with status:", status);
+				get().logLevel <= 1 &&
+					console.log("getPromotions called with status:", status);
 				const normalizedStatus = status.toLowerCase();
 
 				function filterByStatus(promos: Promotion[]) {
 					if (normalizedStatus === "all") {
 						return promos;
 					} else if (normalizedStatus === "past") {
-						return promos.filter((p) =>
-							isBefore(new Date(p.end_date!), new Date())
+						return promos.filter(
+							(p) => p.end_date && isBefore(new Date(p.end_date!), new Date())
 						);
 					} else if (normalizedStatus === "active") {
 						return promos.filter(
@@ -60,9 +63,9 @@ const PromotionStore = create<PromotionState>()(
 					return filterByStatus(get().promotions);
 				}
 
-				const franchiseId = AuthStore.getState().franchiseId;
+				const franchiseId = LocationStore.getState().franchiseId;
 				if (!franchiseId) {
-					console.log("No franchise ID found");
+					get().logLevel <= 2 && console.warn("No franchise ID found");
 					return [];
 				}
 
@@ -72,12 +75,15 @@ const PromotionStore = create<PromotionState>()(
 					.eq("franchise_id", franchiseId);
 
 				if (error) throw error;
-				if (!data) console.log("No promotions found for franchise");
+				if (!data)
+					get().logLevel <= 2 &&
+						console.warn("No promotions found for franchise");
 
 				set({ promotions: data as Promotion[] }, false, "getPromotions");
 
 				// Avoid recursion: filter the freshly fetched data directly.
-				console.log("filtering promotions by status", data);
+				get().logLevel <= 1 &&
+					console.log("filtering promotions by status", data);
 				return filterByStatus(data as Promotion[]);
 			},
 
@@ -89,7 +95,7 @@ const PromotionStore = create<PromotionState>()(
 					.single();
 
 				if (error) throw error;
-				if (!data) console.log("No promotion added");
+				if (!data) get().logLevel <= 2 && console.warn("No promotion added");
 
 				set((state) => {
 					state.promotions.push(data as Promotion);
@@ -97,6 +103,12 @@ const PromotionStore = create<PromotionState>()(
 			},
 
 			updatePromotion: async (promotion: Promotion) => {
+				get().logLevel <= 1 &&
+					console.log(
+						"updatePromotion called with:",
+						JSON.stringify(promotion, null, 2)
+					);
+
 				const { data, error } = await supabase
 					.from("promotions")
 					.update(promotion)
@@ -104,8 +116,17 @@ const PromotionStore = create<PromotionState>()(
 					.select("*")
 					.single();
 
-				if (error) throw error;
-				if (!data) console.log("No promotion updated");
+				if (error) {
+					get().logLevel <= 3 &&
+						console.error("Error updating promotion:", error.message);
+					throw error;
+				}
+
+				if (!data) get().logLevel <= 2 && console.warn("No promotion updated");
+
+				if (get().logLevel <= 1) {
+					console.log("[PROMOTION STORE] promotion updated:", JSON.stringify(data, null, 2));
+				}
 
 				set({
 					promotions: get().promotions.map((p) =>

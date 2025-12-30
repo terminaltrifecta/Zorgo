@@ -48,12 +48,6 @@ export default function Navbar() {
 		{ display: "Contact", path: "/contact" },
 	];
 
-	function handleClick(href: string) {
-		if (path !== href) {
-			animatePageOut(href, router);
-		}
-	}
-
 	function AuthButtons() {
 		if (!isInitialized || loading) {
 			return (
@@ -77,7 +71,7 @@ export default function Navbar() {
 					>
 						<LogOut className="h-4 w-4"/>					</Button>
 					<Button
-						onClick={() => handleClick("/menu")}
+						onClick={() => router.push("/menu")}
 						variant="outline"
 						className="mr-2"
 					>
@@ -105,7 +99,7 @@ export default function Navbar() {
 			<NavigationMenuList>
 				<NavigationMenuItem>
 					<ButtonIcon
-						onClick={() => handleClick("/")}
+						onClick={() => router.push("/")}
 						className="px-2 my-2 hover:shadow-lg rounded-lg "
 					>
 						<Image
@@ -121,7 +115,7 @@ export default function Navbar() {
 					{pages.map((page) => {
 						return (
 							<NavigationMenuItem key={page.display}>
-								<Button variant="ghost" onClick={() => handleClick(page.path)}>
+								<Button variant="ghost" onClick={() => router.push(page.path)}>
 									{page.display}
 								</Button>
 							</NavigationMenuItem>
@@ -149,7 +143,7 @@ export default function Navbar() {
 										<Button
 											variant="ghost"
 											className="w-full justify-start"
-											onClick={() => handleClick(page.path)}
+											onClick={() => router.push(page.path)}
 										>
 											{page.display}
 										</Button>
