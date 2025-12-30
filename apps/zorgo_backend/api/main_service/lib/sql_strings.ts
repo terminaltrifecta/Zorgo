@@ -1,7 +1,13 @@
 export const revenueOverTimeSQL = `
 with params as (
   select $1::int[] as loc,$2::int as fid,$3::timestamptz as sd,$4::timestamptz as ed,
-    greatest(1,least(2000,floor($5::numeric/30)))::int as bc
+    (case
+      -- Monthly timespan (28-31 days): use one bucket per day
+      when extract(epoch from ($4::timestamptz - $3::timestamptz))/86400 between 28 and 31
+      then ceil(extract(epoch from ($4::timestamptz - $3::timestamptz))/86400)::int
+      -- Otherwise: use window-width-based bucket count
+      else greatest(1,least(2000,floor($5::numeric/30)))::int
+    end) as bc
 ),
 locs as (
   select l.location_id,coalesce(l.force_close,false) as fc,
@@ -246,7 +252,13 @@ export const averageOrderValueOverTimeSQL = `
 with params as (
   select $1::int[] as loc,$2::int as fid,$3::timestamptz as sd,$4::timestamptz as ed,
     bc.bc,least(bc.bc,greatest(3,floor($5::numeric/160))::int) as rw
-  from (select greatest(1,least(2000,floor($5::numeric/24)))::int as bc) bc
+  from (select (case
+    -- Monthly timespan (28-31 days): use one bucket per day
+    when extract(epoch from ($4::timestamptz - $3::timestamptz))/86400 between 28 and 31
+    then ceil(extract(epoch from ($4::timestamptz - $3::timestamptz))/86400)::int
+    -- Otherwise: use window-width-based bucket count
+    else greatest(1,least(2000,floor($5::numeric/24)))::int
+  end) as bc) bc
 ),
 locs as (
   select l.location_id,coalesce(l.force_close,false) as fc,
