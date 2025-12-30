@@ -173,7 +173,7 @@ export default function Index() {
     const [tip, setTip] = useState(0);
 
     // dummy data
-    const [totalRemaining,setTotalRemaining] = useState(100);
+    const [totalRemaining,setTotalRemaining] = useState(100); // these should initially be the same, assuming the customer will be paying in one go
     const [partialPayment,setPartialPayment] = useState(100);
     
     const [cart, setCart] = useState([
