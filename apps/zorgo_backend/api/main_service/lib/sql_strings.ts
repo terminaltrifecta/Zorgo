@@ -1,7 +1,7 @@
 export const revenueOverTimeSQL = `
 with params as (
   select $1::int[] as loc,$2::int as fid,$3::timestamptz as sd,$4::timestamptz as ed,
-    greatest(1,least(2000,floor($5::numeric/21)))::int as bc
+    greatest(1,least(2000,floor($5::numeric/30)))::int as bc
 ),
 locs as (
   select l.location_id,coalesce(l.force_close,false) as fc,
