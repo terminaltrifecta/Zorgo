@@ -404,8 +404,11 @@ export default function Index() {
         )
     }
 
-    // in this state, the current paying customer chooses which items they are paying for
+    // in this state, the current paying customer chooses how to split the remaining cost
     else if(pageState == 4){
+
+        // if there's nothing left to pay, return to index
+        if(parseFloat(totalRemaining.toFixed(2)) <= 0) router.navigate("/");
 
         const payPrice = (price:number) => {
             setPartialPayment(price);
