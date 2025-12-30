@@ -7,6 +7,7 @@ import { AuthStore } from "./AuthStore";
 import { immer } from "zustand/middleware/immer";
 import { devtools } from "zustand/middleware";
 import { isAfter, isBefore } from "date-fns";
+import { useLocationStore as LocationStore } from "./LocationStore";
 
 export interface PromotionState {
 	// keep in mind all of the "add" functions are only adding to the local state
@@ -60,7 +61,7 @@ const PromotionStore = create<PromotionState>()(
 					return filterByStatus(get().promotions);
 				}
 
-				const franchiseId = AuthStore.getState().franchiseId;
+				const franchiseId = LocationStore.getState().franchiseId;
 				if (!franchiseId) {
 					console.log("No franchise ID found");
 					return [];

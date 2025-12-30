@@ -52,7 +52,7 @@ export function PromotionModal({ promotionId }: { promotionId?: number }) {
 	const goBack = useModalStore((state) => state.goBack);
 	const setWorkingData = useModalStore((state) => state.setWorkingData);
 
-	const franchiseId = AuthStore((state) => state.franchiseId);
+	const franchiseId = useLocationStore((state) => state.franchiseId);
 	const locations = useLocationStore((state) => state.locations);
 
 	// Subscribe to workingData from store
@@ -76,6 +76,9 @@ export function PromotionModal({ promotionId }: { promotionId?: number }) {
 	// Initialize workingData once if empty
 	useEffect(() => {
 		if (workingPromotion) return;
+		// Wait for franchiseId if we are creating a new promotion
+		if (!originalPromotion && !franchiseId) return;
+
 		const promotion = originalPromotion ?? createDefaultPromotion(franchiseId);
 		setWorkingData(promotion);
 	}, [workingPromotion, originalPromotion, franchiseId, setWorkingData]);
@@ -97,7 +100,11 @@ export function PromotionModal({ promotionId }: { promotionId?: number }) {
 
 	// Handlers
 	const handleLocationChange = (locationId: number) => {
-		setWorkingData({ ...workingPromotion, location_id: locationId });
+		setWorkingData({
+			...workingPromotion,
+			location_id: locationId,
+			franchise_id: franchiseId, // Always include franchise_id
+		});
 	};
 
 	const handleDayClick = (index: number) => {
@@ -495,16 +502,16 @@ export function PromotionModal({ promotionId }: { promotionId?: number }) {
 					<div className="text-gray-600">Where is the promotion available?</div>
 
 					<div className="flex items-center gap-4">
-						<Switch
-							checked={!workingPromotion.location_id}
-							onChange={(checked) =>
-								setWorkingData({
-									...workingPromotion,
-									location_id: checked ? undefined : locations[0]?.location_id,
-								})
-							}
-							className={twMerge(
-								"relative inline-flex h-6 w-11 items-center rounded-full transition",
+						            <Switch
+						              checked={!workingPromotion.location_id}
+						              onChange={(checked) =>
+						                setWorkingData({
+						                  ...workingPromotion,
+						                  location_id: checked ? undefined : locations[0]?.location_id,
+						                  franchise_id: franchiseId, // Always include franchise_id
+						                })
+						              }
+						              className={twMerge(								"relative inline-flex h-6 w-11 items-center rounded-full transition",
 								!workingPromotion.location_id ? "bg-zirple-200" : "bg-gray-200"
 							)}
 						/>

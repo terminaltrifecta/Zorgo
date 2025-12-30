@@ -1,17 +1,53 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useEffect } from "react";
 import { useReceiptBuilderStore } from "@/stores/print-store";
 import { ComponentLibrary } from "@/app/(dashboard)/receipts/components/component-library";
 import { ReceiptCanvas } from "@/app/(dashboard)/receipts/components/receipt-canvas";
 import { PropertiesInspector } from "@/app/(dashboard)/receipts/components/properties-inspector";
 import { TemplateManager } from "@/app/(dashboard)/receipts/components/template-manager";
 import { Button } from "@/components/ui/button";
-import { Eye, Settings } from "lucide-react";
+import { Settings2, Eye } from "lucide-react";
+
+const SimpleMode = () => (
+  <div className="flex-1 overflow-y-auto p-8 animate-in fade-in slide-in-from-bottom-4 duration-500 custom-scrollbar">
+    <ReceiptCanvas />
+  </div>
+);
+
+const AdvancedMode = () => (
+  <div className="flex-1 flex overflow-hidden h-full animate-in fade-in duration-300">
+    {/* Left Panel - Component Library */}
+    <div className="w-80 bg-white border-r border-gray-100 flex flex-col shadow-sm flex-shrink-0">
+      <div className="p-6 border-b border-gray-50 bg-light/30 flex-shrink-0">
+        <h2 className="text-lg font-bold text-night">Library</h2>
+        <p className="text-sm text-muted-foreground">Add components to canvas</p>
+      </div>
+      <div className="flex-1 overflow-y-auto custom-scrollbar">
+        <ComponentLibrary />
+      </div>
+    </div>
+
+    {/* Center Panel - Canvas */}
+    <div className="flex-1 bg-light/50 p-8 overflow-y-auto custom-scrollbar">
+      <ReceiptCanvas />
+    </div>
+
+    {/* Right Panel - Properties Inspector */}
+    <div className="w-80 bg-white border-l border-gray-100 flex flex-col shadow-sm flex-shrink-0">
+      <div className="p-6 border-b border-gray-50 bg-light/30 flex-shrink-0">
+        <h2 className="text-lg font-bold text-night">Properties</h2>
+        <p className="text-sm text-muted-foreground">Edit selected item</p>
+      </div>
+      <div className="flex-1 overflow-y-auto custom-scrollbar">
+        <PropertiesInspector />
+      </div>
+    </div>
+  </div>
+);
 
 export default function ReceiptBuilder() {
   const store = useReceiptBuilderStore();
-  const activeTemplate = store.getActiveTemplate();
   const {
     mode,
     setMode,
@@ -22,7 +58,6 @@ export default function ReceiptBuilder() {
     isLoadingTemplates,
   } = store;
 
-  // Fetch data on component mount
   useEffect(() => {
     const loadData = async () => {
       await Promise.all([
@@ -31,141 +66,68 @@ export default function ReceiptBuilder() {
         fetchReceiptLayouts(),
       ]);
     };
-
     loadData();
   }, [fetchReceiptComponents, fetchReceiptTemplates, fetchReceiptLayouts]);
 
-  // Loading state
   if (isLoadingComponents || isLoadingTemplates) {
     return (
-      <div className="flex-1 bg-gray-50 flex items-center justify-center">
-        <div className="text-center">
-          <div className="w-16 h-16 bg-gradient-to-br from-[#6636bf] to-violet-600 rounded-full flex items-center justify-center mx-auto mb-4 animate-pulse">
-            <span className="text-white font-bold text-lg">Z</span>
+      <div className="flex-1 bg-light flex items-center justify-center">
+        <div className="text-center animate-in fade-in zoom-in duration-300">
+          <div className="w-20 h-20 bg-gradient-to-br from-zirple-200 to-zirple-300 rounded-2xl flex items-center justify-center mx-auto mb-6 shadow-xl shadow-zirple-200/20 animate-bounce">
+            <span className="text-white font-bold text-3xl">Z</span>
           </div>
-          <p className="text-lg font-medium text-[#1e1e1e]">
-            Loading Receipt Builder...
+          <p className="text-xl font-semibold text-night mb-2">
+            Preparing your builder...
           </p>
-          <p className="text-sm text-[#737272]">
-            Fetching components and templates
+          <p className="text-muted-foreground">
+            Gathering components and templates
           </p>
         </div>
       </div>
     );
   }
 
-  const SimpleMode = () => (
-    <div className="p-6">
-      <div className="max-w-2xl mx-auto">
-        <ReceiptCanvas />
-      </div>
-    </div>
-  );
-
-  const AdvancedMode = () => (
-    <div className="flex-1 flex overflow-hidden h-[600px]">
-      {/* Left Panel - Component Library */}
-      <div className="w-80 bg-white border-r border-gray-200 flex flex-col shadow-sm h-full">
-        <div className="p-4 border-b border-gray-100 bg-gray-50 flex-shrink-0">
-          <h2 className="text-lg font-semibold text-[#1e1e1e]">
-            Component Library
-          </h2>
-          <p className="text-sm text-[#737272]">
-            Click to add components to your receipt
-          </p>
-        </div>
-        <div className="flex-1 overflow-hidden">
-          <ComponentLibrary />
-        </div>
-      </div>
-
-      {/* Center Panel - Canvas */}
-      <div className="flex-1 bg-gray-50 p-6 overflow-auto h-full">
-        <ReceiptCanvas />
-      </div>
-
-      {/* Right Panel - Properties Inspector */}
-      <div className="w-80 bg-white border-l border-gray-200 flex flex-col shadow-sm h-full">
-        <div className="p-4 border-b border-gray-100 bg-gray-50 flex-shrink-0">
-          <h2 className="text-lg font-semibold text-[#1e1e1e]">
-            Properties Inspector
-          </h2>
-          <p className="text-sm text-[#737272]">
-            Edit selected component properties
-          </p>
-        </div>
-        <div className="flex-1 overflow-hidden">
-          <PropertiesInspector />
-        </div>
-      </div>
-    </div>
-  );
-
   return (
-    <div className="flex-1 bg-gray-50 overflow-hidden">
-      {/* Main Header - Simplified */}
-      <div className="bg-white pt-16 pb-6 px-6 shadow-sm">
-        <div className="flex items-center justify-between mb-2">
-          <div className="flex items-center gap-4">
-            <div className="gap-3">
-              
-              <h1 className="text-3xl font-bold text-[#1e1e1e]">
-                Receipt Builder
-              </h1>
-              <p className="text-[#737272] text-base">
-                Design and customize your receipt templates with drag-and-drop
-                simplicity
-              </p>
-            </div>
+    <div className="flex flex-col h-full bg-light overflow-hidden">
+      {/* Main Header */}
+      <header className="bg-white pt-6 pb-6 px-8 border-b border-gray-100 shadow-sm z-10 flex-shrink-0">
+        <div className="max-w-[1600px] mx-auto flex items-center justify-between">
+          <div>
+            <h1 className="text-4xl font-black text-night mb-2 tracking-tight">
+              Receipt <span className="text-zirple-200">Builder</span>
+            </h1>
+            <p className="text-muted-foreground text-lg">
+              Design professional templates with ease.
+            </p>
           </div>
 
-          {/* Template Manager and Mode Switcher */}
           <div className="flex items-center gap-4">
-            
-
-            {/* Mode Toggle Button */}
             <Button
               onClick={() => setMode(mode === "simple" ? "advanced" : "simple")}
               variant="outline"
-              size="sm"
-              className="shadow-md border-[rgba(0,0,0,0.1)] text-[#6636bf] text-[14px] pt-[17px] pb-[17px]"
+              className="h-12 px-6 rounded-xl border-gray-200 text-zirple-200 font-bold hover:bg-zirple-100/10 transition-all shadow-sm"
             >
               {mode === "simple" ? (
                 <>
-                  <Settings className="w-4 h-4 mr-2" aria-hidden="true" />
+                  <Settings2 className="w-5 h-5 mr-2" />
                   Advanced Mode
                 </>
               ) : (
                 <>
-                  <Eye className="w-4 h-4 mr-2" aria-hidden="true" />
-                  Simple Mode
+                  <Eye className="w-5 h-5 mr-2" />
+                  Preview Mode
                 </>
               )}
             </Button>
-
             <TemplateManager />
           </div>
         </div>
+      </header>
 
-        <div className="flex items-center justify-between">
-          
-
-          {/*activeTemplate && (
-            <div className="text-sm text-[#737272]">
-              Editing:{" "}
-              <span className="font-medium text-[#1e1e1e]">
-                {activeTemplate.template_name}
-              </span>{" "}
-              ({activeTemplate.purpose})
-            </div>
-          )*/}
-        </div>
-      </div>
-
-      {/* Content based on mode */}
-      <div className="flex-1 overflow-hidden">
+      {/* Content Area */}
+      <main className="flex-1 overflow-hidden relative">
         {mode === "simple" ? <SimpleMode /> : <AdvancedMode />}
-      </div>
+      </main>
     </div>
   );
 }
