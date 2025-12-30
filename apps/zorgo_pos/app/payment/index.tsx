@@ -12,7 +12,7 @@ import {
 
 import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import * as ScreenOrientation from "expo-screen-orientation";
-import { Link } from "expo-router";
+import { Link , useRouter} from "expo-router";
 import { Platform } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
@@ -167,6 +167,8 @@ function TippingUI({total, setTip}:{total:number, setTip:(tip:number)=>void}){
 
 export default function Index() {
 
+    const router = useRouter();
+
     // the tip percent is constantly tracked here
     const [tip, setTip] = useState(0);
 
@@ -226,6 +228,10 @@ export default function Index() {
     
     // In these states, the customer is choosing their tip amount and whether they are paying by cash or card.
     if(pageState == 0 || pageState == 5 || pageState == 10){
+
+        // if there's nothing left to pay, return to index
+        if(totalRemaining <= 0) router.navigate("/");
+
         const proceedToPayment = () => {
             if(pageState == 0) setPageState(1);
             if(pageState == 5) setPageState(6);
@@ -348,8 +354,13 @@ export default function Index() {
     // in these states, the payment was successful
     else if(pageState == 2 || pageState == 7 || pageState == 12){
         const escapePayment = () => {
-            setTotalRemaining(totalRemaining - partialPayment);
+
+            // subtract the partial payment from the remaining
+            const left = totalRemaining - partialPayment;
+            setTotalRemaining(left);
+            setPartialPayment(left);
             setTip(0);
+
             if(pageState == 2)setPageState(0);
             if(pageState == 7) setPageState(4);
             if(pageState == 12) setPageState(9);
