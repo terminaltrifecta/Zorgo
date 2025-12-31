@@ -8,9 +8,47 @@ import { useGetReceiptTemplates, useGetOrderInQuestion, setOrderInQuestion, prin
 import useGetSelectedLocation from "@zorgo/native/store/SessionStore";
 import { useGetTimeInitialized } from "@zorgo/native/store/SessionStore";
 import { useGetOrders } from "@zorgo/universal/store/OrderStore";
-import { LocationStore } from "@zorgo/universal/store";
+import { CartStore, LocationStore } from "@zorgo/universal/store";
 
 export function Mount() {
+
+    const user = SessionStore((state) => state.user);
+	const franchiseId = LocationStore((state) => state.franchiseId);
+	const locationId = LocationStore(
+		(state) => state.selectedLocation?.location_id
+	);
+
+	// these start right away so user can select a location
+	useEffect(() => {
+		LocationStore.getState().setSupabaseClient(supabase);
+		SessionStore.getState().start();
+	}, []);
+
+	// get locations + franchises once logged in
+	useEffect(() => {
+		if (user) {
+			LocationStore.getState().initialize(user);
+		}
+	}, [user]);
+
+	// menu store locked behind selected franchise id
+	useEffect(() => {
+		if (!franchiseId) {
+			return;
+		}
+
+		MenuStore.getState().setFranchiseId(franchiseId);
+		MenuStore.getState().start();
+        OrderStore.getState().start();
+	}, [franchiseId]);
+
+	useEffect(() => {
+		if (locationId) {
+			CartStore.getState().setLocationId(locationId);
+		}
+	}, [locationId]);
+
+    
     const orders = useGetOrders();
     const location = useGetSelectedLocation();
     const receiptTemplates = useGetReceiptTemplates();
@@ -45,9 +83,6 @@ export function Mount() {
                 // Initialize after permissions are requested (whether granted or not)
                 PrinterStore.getState().initializeStarManager();
                 SessionStore.getState().start();
-
-                OrderStore.getState().start();
-                MenuStore.getState().start();
                 PrinterStore.getState().fetchReceiptComponents();
             } catch (error) {
                 console.error('Permission request error:', error);
@@ -56,11 +91,6 @@ export function Mount() {
 
         requestPermissions();
     }, []);
-
-    useEffect(() => {
-        LocationStore.getState().fetchForceClose();
-        console.log("fetching force close");
-    }, [location]);
 
     // print new orders as they come in
     useEffect(() => {
