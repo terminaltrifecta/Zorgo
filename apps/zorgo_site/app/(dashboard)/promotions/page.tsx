@@ -23,7 +23,7 @@ import { openPromotionModal } from "@/components/ModalMounter";
 import PromotionCard from "./components/PromotionCard";
 
 export default function MenuPage() {
-	const franchiseId = AuthStore((state) => state.franchiseId);
+	const franchiseId = LocationStore((state) => state.franchiseId);
 
 	const [selectedStatus, setSelectedStatus] = useState<string>("All");
 	const allPromotions = PromotionStore((state) => state.promotions);

@@ -46,7 +46,7 @@ interface LocationState {
 export const useLocationStore = create<LocationState>()(
 	persist(
 		devtools((set, get) => ({
-			logLevel: 1, // 1 for information, 2 for warnings, 3 for errors
+			logLevel: 4, // 1 for information, 2 for warnings, 3 for errors
 			selectedLocation: null,
 
 			franchises: [],

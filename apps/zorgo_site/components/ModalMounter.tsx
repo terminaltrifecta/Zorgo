@@ -1,6 +1,6 @@
 "use client";
 
-import { Rule, useModalStore, ComponentType } from "@zorgo";
+import { Rule, useModalStore, ComponentType, Component } from "@zorgo";
 import {
 	Dialog,
 	DialogPanel,
@@ -74,12 +74,13 @@ export function openPromotionModal(promotionId?: number) {
 }
 
 export function openComponentModal(
-	componentId?: number,
-	componentType?: ComponentType
+	component?: Component
 ) {
+
+	console.log("opening component modal with component:", component);
 	useModalStore.getState().openModal({
 		type: "COMPONENT_MODAL",
-		props: { componentId, componentType },
+		props: { component },
 	});
 }
 

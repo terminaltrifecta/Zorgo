@@ -4,29 +4,28 @@ import { useEffect } from "react";
 import { useReceiptBuilderStore } from "@/stores/print-store";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { Plus } from "lucide-react";
 
 const componentIcons: Record<string, string> = {
-  LOGO: "🏢",
-  BUSINESS_INFO: "📍",
+  LOGO: "🖼️",
+  BUSINESS_INFO: "🏪",
   DATE_TIME: "📅",
   ORDER_NUMBER: "🔢",
   CUSTOMER_INFO: "👤",
-  ITEM_LIST: "📝",
+  ITEM_LIST: "📋",
   TOTALS_TABLE: "💰",
   QR_CODE: "📱",
-  TEXT: "📝",
+  TEXT: "✍️",
   DIVIDER: "➖",
   PAYMENT_METHOD: "💳",
-  PROMOTIONAL_MESSAGE: "💬",
+  PROMOTIONAL_MESSAGE: "🎁",
 };
 
 export function ComponentLibrary() {
   const store = useReceiptBuilderStore();
-  const { receiptComponents, addComponentToTemplate, fetchReceiptComponents } =
-    store;
+  const { receiptComponents, addComponentToTemplate, fetchReceiptComponents } = store;
   const activeLayouts = store.getActiveLayouts();
 
-  // Fetch components if not already loaded
   useEffect(() => {
     if (receiptComponents.length === 0) {
       fetchReceiptComponents();
@@ -34,98 +33,72 @@ export function ComponentLibrary() {
   }, [fetchReceiptComponents, receiptComponents.length]);
 
   const getComponentUsageCount = (componentId: string) => {
-    return activeLayouts.filter((layout) => layout.component_id === componentId)
-      .length;
+    return activeLayouts.filter((layout) => layout.component_id === componentId).length;
   };
 
   const handleAddComponent = (componentId: string) => {
-    console.log("Adding component:", componentId);
-
-    // Find the receipt canvas scroll container and preserve its position
-    const canvasContainer = document.querySelector(
-      "[data-receipt-canvas]"
-    ) as HTMLElement;
+    const canvasContainer = document.querySelector("[data-receipt-canvas]") as HTMLElement;
     const scrollTop = canvasContainer?.scrollTop || 0;
-
     addComponentToTemplate(componentId);
-
-    // Restore scroll position after component is added
     setTimeout(() => {
-      if (canvasContainer) {
-        canvasContainer.scrollTop = scrollTop;
-      }
+      if (canvasContainer) canvasContainer.scrollTop = scrollTop;
     }, 0);
   };
 
-  // Show loading state if no components
   if (receiptComponents.length === 0) {
     return (
-      <div className="h-full overflow-auto p-4">
-        <div className="space-y-3">
-          {[...Array(8)].map((_, i) => (
-            <Card key={i} className="animate-pulse">
-              <CardContent className="p-4">
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 bg-gray-200 rounded-lg" />
-                  <div className="flex-1">
-                    <div className="h-4 bg-gray-200 rounded mb-2" />
-                    <div className="h-3 bg-gray-200 rounded w-2/3" />
-                  </div>
-                  <div className="w-12 h-6 bg-gray-200 rounded" />
-                </div>
-              </CardContent>
-            </Card>
-          ))}
-        </div>
+      <div className="p-6 space-y-4">
+        {[...Array(6)].map((_, i) => (
+          <div key={i} className="h-24 w-full animate-pulse rounded-2xl bg-gray-50" />
+        ))}
       </div>
     );
   }
 
   return (
-    <div className="h-full overflow-auto p-4">
-      <div className="space-y-3">
-        {receiptComponents.map((component) => {
-          const usageCount = getComponentUsageCount(component.component_id);
-          const isUsed = usageCount > 0;
+    <div className="p-6 space-y-4">
+      {receiptComponents.map((component) => {
+        const usageCount = getComponentUsageCount(component.component_id);
+        const isUsed = usageCount > 0;
 
-          return (
-            <Card
-              key={component.component_id}
-              className="cursor-pointer hover:shadow-md transition-all duration-200 border-gray-200 hover:border-[#6636bf] hover:bg-purple-50/50"
-            >
-              <CardContent className="p-4">
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 bg-gradient-to-br from-[#6636bf]/10 to-violet-100 rounded-lg flex items-center justify-center">
-                    <span className="text-xl">
-                      {componentIcons[component.component_type] || "📄"}
-                    </span>
-                  </div>
-                  <div className="flex-1">
-                    <h3 className="font-medium text-sm text-[#1e1e1e]">
-                      {component.name}
-                    </h3>
-                    <p className="text-xs text-[#737272]">
+        return (
+          <Card
+            key={component.component_id}
+            className="group relative overflow-hidden rounded-2xl border-none bg-white shadow-sm transition-all hover:-translate-y-1 hover:shadow-md active:scale-[0.98]"
+          >
+            <CardContent className="p-4">
+              <div className="flex items-center gap-4">
+                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-light transition-colors group-hover:bg-zirple-100/10">
+                  <span className="text-2xl">{componentIcons[component.component_type] || "📄"}</span>
+                </div>
+                <div className="flex-1 min-w-0">
+                  <h3 className="font-bold text-night truncate">{component.name}</h3>
+                  <div className="flex items-center gap-2">
+                    <span className="text-[10px] font-black uppercase tracking-wider text-muted-foreground/60">
                       {component.component_type}
-                    </p>
+                    </span>
                     {isUsed && (
-                      <p className="text-xs text-green-600 font-medium">
-                        Used {usageCount} time(s)
-                      </p>
+                      <span className="flex h-4 items-center rounded-full bg-green-50 px-1.5 text-[10px] font-bold text-green-600">
+                        x{usageCount}
+                      </span>
                     )}
                   </div>
-                  <Button
-                    size="sm"
-                    onClick={() => handleAddComponent(component.component_id)}
-                    className="text-xs bg-[#6636bf] hover:bg-[#5528a0] text-white shadow-sm"
-                  >
-                    Add
-                  </Button>
                 </div>
-              </CardContent>
-            </Card>
-          );
-        })}
-      </div>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => handleAddComponent(component.component_id)}
+                  className="h-10 w-10 rounded-xl p-0 text-zirple-200 hover:bg-zirple-200 hover:text-white"
+                >
+                  <Plus className="h-5 w-5" />
+                </Button>
+              </div>
+            </CardContent>
+            {/* Hover highlight line */}
+            <div className="absolute bottom-0 left-0 h-1 w-0 bg-zirple-200 transition-all group-hover:w-full" />
+          </Card>
+        );
+      })}
     </div>
   );
 }
