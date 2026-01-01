@@ -1,29 +1,16 @@
 import { View, Text, Pressable, StyleSheet } from "react-native";
 import { useModalStore } from "@zorgo/universal/store/ModalStore";
 import VariantModal from "./modals/VariantModal";
-import RuleSelectionModal from "./modals/EmptyNextModal";
+import RuleSelectionModal from "./modals/RuleComponentsModal";
 import { ItemVariant } from "@zorgo/universal/interfaces";
 
-/**
- * POS ModalMounter
- *
- * Same concept as web `apps/zorgo_site/components/ModalMounter.tsx`:
- * - Read the ModalStore stack
- * - Render the top modal based on `type`
- * - Pass `props` into that modal component
- *
- * IMPORTANT:
- * Modal components should render *only* the inner content area.
- * ModalMounter owns the backdrop + modal card frame.
- */
 
 const MODAL_CONFIG: Record<
     string,
     { title: string; Component: React.ComponentType<any> }
 > = {
     VARIANT_SELECTION_MODAL: { title: "Which Variant?", Component: VariantModal },
-    EMPTY_NEXT_MODAL: { title: "Next Modal", Component: RuleSelectionModal },
-    // RULE_SELECTION_MODAL: { title: "Customize", Component: RuleSelectionModal },
+    RULE_SELECTION_MODAL: { title: "Any modifications?", Component: RuleSelectionModal },
 };
 
 export function openVariantSelectionModal(baseItemId: number) {
@@ -33,10 +20,28 @@ export function openVariantSelectionModal(baseItemId: number) {
     });
 }
 
-export function openRuleSelectionModal(variant: ItemVariant) {
+export function openRuleSelectionModal(variant: ItemVariant, baseItemId: number) {
     useModalStore.getState().openModal({
         type: "RULE_SELECTION_MODAL",
-        props: { variant },
+        props: { variant, baseItemId },
+    });
+}
+
+export function openEditItemModal(
+    variant: ItemVariant,
+    baseItemId: number,
+    existingItem: import("@zorgo/universal/interfaces").OrderItem,
+    editIndex: number
+) {
+    useModalStore.getState().openModal({
+        type: "RULE_SELECTION_MODAL",
+        props: {
+            variant,
+            baseItemId,
+            editMode: true,
+            editIndex,
+            existingItem,
+        },
     });
 }
 
@@ -70,7 +75,6 @@ export function ModalMounter() {
             >
 
                 <View style={styles.headerContainer}>
-                    {/* Header title is determined by modal type (like the web ModalMounter) */}
                     <Text style={styles.headerText}>{config.title}</Text>
                 </View>
                 <View style={styles.contentContainer}>
@@ -112,61 +116,19 @@ const styles = StyleSheet.create({
         flex: 1,
         justifyContent: "center",
         paddingLeft: "5%",
-        backgroundColor: "red",
+        backgroundColor: "white",
     },
     headerText: {
         fontSize: 48,
         fontWeight: 700,
         color: "rgb(75,75,100)",
     },
-    // Style for showing the selected variant in the header
-    selectedText: {
-        fontSize: 24,
-        fontWeight: 600,
-        color: "rgb(100,100,120)",
-        marginTop: 8,
-    },
     contentContainer: {
         gap: 24,
-        flex: 3,
+        flex: 5,
         backgroundColor: "white",
         paddingLeft: "5%",
         paddingRight: "5%",
     },
-    variantContainer: {
-        marginTop: "5%",
-        flex: 1,
-        flexDirection: "row",
-        gap: 24,
-        height: "40%",
-    },
-    variantInner: {
-        flex: 1,
-        backgroundColor: "blue",
-        alignItems: "center",
-        justifyContent: "center",
-        borderRadius: 12,
-        height: "100%",
-    },
-    // Visual indicator for the selected variant (e.g., border or different background)
-    variantSelected: {
-        borderWidth: 4,
-        borderColor: "rgb(34, 197, 94)", // Green border for selected item
-        backgroundColor: "rgb(59, 130, 246)", // Slightly different shade when selected
-    },
-    contentText: {
-        fontSize: 24,
-        fontWeight: 700,
-        color: "rgb(0, 0, 0)",
-    },
-    // Style for displaying price information
-    priceText: {
-        fontSize: 18,
-        fontWeight: 600,
-        color: "rgb(50, 50, 50)",
-        marginTop: 4,
-    },
-
-
 })
 

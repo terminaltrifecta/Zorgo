@@ -1,6 +1,6 @@
 import type { ItemVariant } from "@zorgo/universal/interfaces";
 import { View, Text, StyleSheet } from "react-native";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { useGetMenu } from "@zorgo/universal";
 import { useModalStore } from "@zorgo/universal/store/ModalStore";
 import AnimatedButton from "../AnimatedButton";
@@ -27,17 +27,10 @@ interface VariantModalProps {
 }
 
 export default function VariantModal({ baseItemId }: VariantModalProps) {
-    // #region agent log
-    fetch('http://127.0.0.1:7242/ingest/b1e4efb9-6dfb-45b4-ba47-7002b16a06b5', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sessionId: 'debug-session', runId: 'run1', hypothesisId: 'A', location: 'VariantModal.tsx:render', message: 'VariantModal render', data: { baseItemId }, timestamp: Date.now() }) }).catch(() => { });
-    // #endregion
-
     const { getWorkingData, setWorkingData, openModal } = useModalStore();
 
     // Restore prior selection (if user navigates away and comes back)
     const savedData = getWorkingData() as VariantModalWorkingData | undefined;
-    // #region agent log
-    fetch('http://127.0.0.1:7242/ingest/b1e4efb9-6dfb-45b4-ba47-7002b16a06b5', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sessionId: 'debug-session', runId: 'run1', hypothesisId: 'A', location: 'VariantModal.tsx:savedData', message: 'VariantModal savedData snapshot', data: { hasSavedData: !!savedData, savedBaseItemId: savedData?.baseItemId, hasSelected: !!savedData?.selectedVariant }, timestamp: Date.now() }) }).catch(() => { });
-    // #endregion
 
     const [selectedVariant, setSelectedVariant] = useState<ItemVariant | null>(
         savedData?.baseItemId === baseItemId ? savedData.selectedVariant : null
@@ -58,11 +51,8 @@ export default function VariantModal({ baseItemId }: VariantModalProps) {
 
     const handleVariantSelect = (variant: ItemVariant) => {
         setSelectedVariant(variant);
-
-        // Pass the full variant object in props so the next modal has access to it
-        // This follows the same pattern as zorgo_site where data is passed explicitly through props
         openModal({
-            type: "EMPTY_NEXT_MODAL",
+            type: "RULE_SELECTION_MODAL",
             props: {
                 baseItemId,
                 variant, // Pass the full variant object, not just the ID
@@ -103,14 +93,15 @@ const styles = StyleSheet.create({
         flexDirection: "row",
         gap: 24,
         height: "40%",
+        alignContent: "center",
     },
     variantInner: {
         flex: 1,
-        backgroundColor: "blue",
+        backgroundColor: "white",
         alignItems: "center",
         justifyContent: "center",
         borderRadius: 12,
-        height: "100%",
+        height: "20%",
         ...shadow,
     },
     // Visual indicator for the selected variant (e.g., border or different background)
