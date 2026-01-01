@@ -21,6 +21,7 @@
 		"@supabase/supabase-js": "^2.57.4",
 		"@zorgo": "workspace:*",
 		"expo": "~54.0.25",
+		"expo-auth-session": "^7.0.10",
 		"expo-blur": "~15.0.7",
 		"expo-build-properties": "^1.0.9",
 		"expo-constants": "~18.0.9",
