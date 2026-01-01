@@ -7,8 +7,11 @@ import {
     Image,
     TextInput,
     Pressable,
-    FlatList
+    FlatList,
+    Animated,
 } from "react-native";
+
+import MenuItem from "../components/MenuItem";
 
 import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import * as ScreenOrientation from "expo-screen-orientation";
@@ -20,52 +23,44 @@ import { format, isSameDay, startOfDay } from "date-fns";
 import { calculateOrderTotal, ItemVariant, MenuStore } from "@zorgo/universal";
 import { CartStore, Category } from "@zorgo/universal";
 
+import { openVariantSelectionModal } from "../components/ModalMounter";
 
+
+// should be in index
 if (Platform.OS !== "web") {
     ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.LANDSCAPE);
 }
 
 
-
-function MenuItem({ itemVariant }: { itemVariant: ItemVariant }) {
-    return (
-        <TouchableOpacity style={[styles.menuItem, styles.shadow]}>
-            <Text style={{ fontSize: 20, color: "rgb(75,75,100)", fontWeight: 600 }}>{itemVariant.name}</Text>
-            <Text style={{ fontSize: 20, color: "rgba(75,75,100,.5)", fontWeight: 600 }}>${(itemVariant.price! / 100).toFixed(2) ?? "no price"}</Text>
-        </TouchableOpacity>
-    )
-}
-
-
-
 export default function Index() {
 
-
-
+    // data n stuff
     const categories = MenuStore((state) => state.categories);
     const items = MenuStore((state) => state.items);
+    const cart = CartStore((state) => state.workingOrder);
+    const subtotal = calculateOrderTotal(cart)
+    const total = subtotal * 1.06;
 
     const menu = useMemo(() => {
         return categories.map((category: Category) => {
-            const categoryVariants = items.filter((item) => item.base_item_id === category.category_id).flatMap((item) => item.variants);
             return {
                 ...category,
-                variants: categoryVariants,
+                items: items.filter((item) => item.category_id === category.category_id),
             };
         });
     }, [items, categories]);
 
-    const cart = CartStore((state) => state.workingOrder);
 
-    const subtotal = calculateOrderTotal(cart)
-    const total = subtotal * 1.06;
 
-    // tracking currently viewed category
+    // ui states
     const [currentCategory, setCurrentCategory] = useState(0);
+
+    // Modal flow is handled by ModalStore + ModalMounter now (no local “selectedItem” overlay state)
+
 
     const onViewableItemsChanged = useCallback(({ viewableItems }: any) => {
         if (viewableItems && viewableItems.length > 0) {
-            setCurrentCategory(viewableItems[0].index);
+            setCurrentCategory(viewableItems[0].item.category_id ?? 0);
         }
     }, []);
 
@@ -77,8 +72,6 @@ export default function Index() {
             viewOffset: 0,
             viewPosition: 0,
         });
-        console.log("please work why don't you work");
-
     }
 
     const categoryScrollRef = useRef<FlatList>(null);
@@ -168,20 +161,20 @@ export default function Index() {
                             });
                         }, 50);
                     }}
-                    renderItem={({ item, index }) => {
+                    renderItem={({ item: menuItem, index }) => {
 
                         // break items into rows of 3 while filtering by search, makes spacing easier to control
                         const menuItems = [];
                         let curRow = [];
-                        for (let i = 0; i < (item.variants as any).length; i++) {
+                        for (let i = 0; i < (menuItem.items).length; i++) {
 
-                            const itemNameLower = (item.variants as any)[i].name.toLowerCase();
+                            const itemNameLower = (menuItem.items as any)[i].name.toLowerCase();
                             if (itemNameLower.includes(searchText.toLowerCase())) {
-                                curRow.push((item.variants as any)[i]);
+                                curRow.push((menuItem.items as any)[i]);
                             }
 
 
-                            if (curRow.length === 3 || i === (item.variants as any).length - 1) {
+                            if (curRow.length === 3 || i === (menuItem.items as any).length - 1) {
                                 if (curRow.length > 0) menuItems.push(curRow);
                                 curRow = [];
                             }
@@ -189,13 +182,13 @@ export default function Index() {
 
                         return (
                             <View key={index}>
-                                <Text style={[styles.categoryTitle, { color: BLACK }]}>{item.name}</Text>
+                                <Text style={[styles.categoryTitle, { color: BLACK }]}>{menuItem.name}</Text>
                                 {menuItems.map((row) =>
                                     <View style={{ flexDirection: "row", justifyContent: "center", marginLeft: -10 }}>
 
-                                        <MenuItem itemVariant={row[0]} />
-                                        {row.length > 1 ? <MenuItem itemVariant={row[1]} /> : <View style={[styles.menuItem, { opacity: 0 }]} />}
-                                        {row.length > 2 ? <MenuItem itemVariant={row[2]} /> : <View style={[styles.menuItem, { opacity: 0 }]} />}
+                                        <MenuItem itemVariant={row[0]} onPress={() => openVariantSelectionModal((row[0] as any).base_item_id)} />
+                                        {row.length > 1 ? <MenuItem itemVariant={row[1]} onPress={() => openVariantSelectionModal((row[1] as any).base_item_id)} /> : <View />}
+                                        {row.length > 2 ? <MenuItem itemVariant={row[2]} onPress={() => openVariantSelectionModal((row[2] as any).base_item_id)} /> : <View />}
 
 
                                     </View>
@@ -247,6 +240,8 @@ export default function Index() {
 
                 </View>
             </View>
+
+            {/* Modal is rendered globally by <ModalMounter /> in `app/_layout.tsx` */}
         </SafeAreaProvider>
 
     );
@@ -285,15 +280,6 @@ const styles = StyleSheet.create({
         marginBottom: 10,
     },
 
-    menuItem: {
-        flex: 1,
-        margin: 10,
-        padding: 15,
-        borderColor: "rgba(75,75,100,.1)",
-        borderWidth: 2,
-        borderRadius: 18,
-        backgroundColor: "white"
-    },
 
     cart: {
         flex: 1,
