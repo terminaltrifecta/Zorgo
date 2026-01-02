@@ -204,7 +204,7 @@ export default function RuleSelectionModal({
             <View style={styles.header}>
                 <View style={styles.headerRow}>
                     <Text style={styles.variantName}>{variant.name}</Text>
-                    <Text style={styles.price}>${(price / 100).toFixed(2)}</Text>
+                    <Text style={styles.variantName}>${(price / 100).toFixed(2)}</Text>
                 </View>
                 <Text style={styles.summary}>
                     {allComponents.map((c, i) => (
@@ -329,7 +329,7 @@ export default function RuleSelectionModal({
                     <Text style={styles.sectionTitle}>Special Instructions</Text>
                     <TextInput
                         style={styles.comments}
-                        placeholder="Special..."
+                        placeholder="Extra Mandwini Sauce..? Maybe extra vegetables?"
                         placeholderTextColor="rgba(0,0,0,0.4)"
                         value={workingItem.comments || ""}
                         onChangeText={(t) => setWorkingItem({ ...workingItem, comments: t })}
@@ -363,7 +363,6 @@ const styles = StyleSheet.create({
     header: { paddingHorizontal: 16, paddingBottom: 12, borderBottomWidth: 1, borderBottomColor: "rgba(0,0,0,0.1)," },
     headerRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
     variantName: { fontSize: 28, fontWeight: "800", color: "rgb(40,40,60)" },
-    price: { fontSize: 24, fontWeight: "700", color: "rgb(34,197,94)" },
     summary: { marginTop: 8, fontSize: 16, lineHeight: 22 },
     defaultText: { color: "rgb(75,85,99)" },
     selectedText: { color: "rgb(147,51,234)", fontWeight: "600" },
@@ -402,7 +401,7 @@ const styles = StyleSheet.create({
     cancelText: { fontSize: 18, fontWeight: "800", color: "rgb(75,85,99)" },
     backBtn: { flex: 1, backgroundColor: "rgb(229,231,235)", borderRadius: 12, alignItems: "center", justifyContent: "center", paddingVertical: 14, ...shadow },
     backText: { fontSize: 18, fontWeight: "800", color: "#000" },
-    addBtn: { flex: 2, backgroundColor: "rgb(34,197,94)", borderRadius: 12, alignItems: "center", justifyContent: "center", paddingVertical: 14, ...shadow },
+    addBtn: { flex: 2, backgroundColor: "rgb(147,51,234)", borderRadius: 12, alignItems: "center", justifyContent: "center", paddingVertical: 14, ...shadow },
     addBtnDisabled: { backgroundColor: "rgb(156,163,175)" },
     addText: { fontSize: 18, fontWeight: "900", color: "white" },
 });

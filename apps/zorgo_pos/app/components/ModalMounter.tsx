@@ -20,10 +20,10 @@ export function openVariantSelectionModal(baseItemId: number) {
     });
 }
 
-export function openRuleSelectionModal(variant: ItemVariant, baseItemId: number) {
+export function openRuleSelectionModal(variant: ItemVariant) {
     useModalStore.getState().openModal({
         type: "RULE_SELECTION_MODAL",
-        props: { variant, baseItemId },
+        props: { variant },
     });
 }
 

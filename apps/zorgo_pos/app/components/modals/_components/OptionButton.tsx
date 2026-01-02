@@ -40,7 +40,7 @@ export default function OptionButton({
                 text={name}
             >
                 {displayUpcharge > 0 && (
-                    <Text style={[styles.upcharge, toggled && styles.upchargeToggled]}>
+                    <Text style={[, toggled && styles.upchargeToggled]}>
                         +${(displayUpcharge / 100).toFixed(2)}
                     </Text>
                 )}
@@ -65,12 +65,6 @@ const styles = StyleSheet.create({
         minHeight: 70,
         shadowColor: "rgb(0, 0, 0)",
         elevation: 10,
-    },
-    upcharge: {
-        fontSize: 12,
-        fontWeight: "600",
-        color: "rgb(34, 197, 94)",
-        marginTop: 4,
     },
     upchargeToggled: {
         color: "rgba(255, 255, 255, 0.8)",

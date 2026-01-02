@@ -36,7 +36,6 @@ export default function VariantModal({ baseItemId }: VariantModalProps) {
         savedData?.baseItemId === baseItemId ? savedData.selectedVariant : null
     );
 
-    // Persist selection in this modal's workingData
     useEffect(() => {
         setWorkingData({
             baseItemId,
@@ -44,7 +43,15 @@ export default function VariantModal({ baseItemId }: VariantModalProps) {
         } satisfies VariantModalWorkingData);
     }, [baseItemId, selectedVariant, setWorkingData]);
 
-    // Load variants for this base item from the menu
+    useEffect(() => { // proceed to rule selection if there exists only one variant
+        if (variants.length === 1) {
+            openModal({
+                type: "RULE_SELECTION_MODAL",
+                props: { baseItemId, variant: variants[0] },
+            });
+        }
+    }, [baseItemId, openModal]);
+
     const variants = useGetMenu()
         .filter((item) => item.base_item_id === baseItemId)
         .flatMap((item) => item.variants);
@@ -55,7 +62,7 @@ export default function VariantModal({ baseItemId }: VariantModalProps) {
             type: "RULE_SELECTION_MODAL",
             props: {
                 baseItemId,
-                variant, // Pass the full variant object, not just the ID
+                variant,
             },
         });
     };
@@ -90,7 +97,7 @@ const styles = StyleSheet.create({
     variantContainer: {
         marginTop: "5%",
         flex: 1,
-        flexDirection: "row",
+        flexDirection: "column",
         gap: 24,
         height: "40%",
         alignContent: "center",
@@ -101,7 +108,6 @@ const styles = StyleSheet.create({
         alignItems: "center",
         justifyContent: "center",
         borderRadius: 12,
-        height: "20%",
         ...shadow,
     },
     // Visual indicator for the selected variant (e.g., border or different background)
