@@ -22,8 +22,9 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import { format, isSameDay, startOfDay } from "date-fns";
 import { calculateOrderTotal, ItemVariant, MenuStore } from "@zorgo/universal";
 import { CartStore, Category } from "@zorgo/universal";
+import AnimatedButton from "../components/AnimatedButton";
 
-import { openVariantSelectionModal } from "../components/ModalMounter";
+import { openEditItemModal, openVariantSelectionModal } from "../components/ModalMounter";
 
 
 // should be in index
@@ -205,24 +206,41 @@ export default function Index() {
                 <FlatList
                     data={cart.items}
                     renderItem={({ item, index }) =>
+                        <AnimatedButton onPress={() => {
+                            const base = (items as any[]).find((m) =>
+                                (m?.variants ?? []).some((v: any) => v?.item_id === item.item_id)
+                            );
+                            const variant = (base?.variants ?? []).find((v: any) => v?.item_id === item.item_id);
 
-                        <View key={index} style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingVertical: 20, borderBottomColor: BLACK_15, borderBottomWidth: 2 }}>
+                            if (base?.base_item_id && variant) {
+                                openEditItemModal(variant, base.base_item_id, item, index);
+                                return;
+                            }
 
-                            <View>
-                                <View style={{ flexDirection: "row", alignItems: "center", marginBottom: 10 }}>
-                                    <Text style={{ fontSize: 20, color: BLACK, fontWeight: 600, marginRight: 20 }}>{item.name}</Text>
-                                    <Text style={{ fontSize: 16, color: BLACK_50, fontWeight: 600 }}>${(item.quantity * item.price).toFixed(2)}</Text>
+                            console.warn("[POS] Could not resolve variant/baseItemId for cart item", {
+                                item_id: item.item_id,
+                                name: item.name,
+                            });
+                        }}>
+                            {/*make this into its own component */}
+                            <View key={index} style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingVertical: 20, borderBottomColor: BLACK_15, borderBottomWidth: 2, }}>
+
+                                <View>
+                                    <View style={{ flexDirection: "row", alignItems: "center", marginBottom: 10 }}>
+                                        <Text style={{ fontSize: 20, color: BLACK, fontWeight: 600, marginRight: 20 }}>{item.name}</Text>
+                                        <Text style={{ fontSize: 16, color: BLACK_50, fontWeight: 600 }}>${(item.quantity * item.price).toFixed(2)}</Text>
+                                    </View>
+                                    <Text style={{ fontSize: 16, color: BLACK_50, width: 200 }}>{item.selections?.map((selection) => selection.group_name).join(", ")}</Text>
                                 </View>
-                                <Text style={{ fontSize: 16, color: BLACK_50, width: 200 }}>{item.selections?.map((selection) => selection.group_name).join(", ")}</Text>
-                            </View>
 
-                            <View style={{ alignItems: "center", marginLeft: 20 }}>
-                                <Text style={{ fontSize: 20, color: BLACK, fontWeight: 600 }}>+</Text>
-                                <Text style={{ fontSize: 20, color: BLACK, fontWeight: 600 }}>{item.quantity}</Text>
-                                <Text style={{ fontSize: 20, color: BLACK, fontWeight: 600 }}>-</Text>
-                            </View>
+                                <View style={{ alignItems: "center", marginLeft: 20 }}>
+                                    <Text style={{ fontSize: 20, color: BLACK, fontWeight: 600 }}>+</Text>
+                                    <Text style={{ fontSize: 20, color: BLACK, fontWeight: 600 }}>{item.quantity}</Text>
+                                    <Text style={{ fontSize: 20, color: BLACK, fontWeight: 600 }}>-</Text>
+                                </View>
 
-                        </View>}
+                            </View>
+                        </AnimatedButton>}
                 />
 
                 <View>

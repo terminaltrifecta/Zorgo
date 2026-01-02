@@ -134,7 +134,7 @@ export interface RuleComponent {
 // Order Interfaces
 export interface OrderItem {
 	item_id: number;
-	name?: string; // Add name field that was missing
+	name: string; // Add name field that was missing
 	quantity: number;
 	price: number;
 	order_item_id?: number;
