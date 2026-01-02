@@ -134,7 +134,7 @@ export interface RuleComponent {
 // Order Interfaces
 export interface OrderItem {
 	item_id: number;
-	name?: string; // Add name field that was missing
+	name: string; // Add name field that was missing
 	quantity: number;
 	price: number;
 	order_item_id?: number;
@@ -383,19 +383,19 @@ export type MetricStatsProperty = keyof MetricStats;
 
 export type CardConfig =
 	| {
-			id: number;
-			metricId: number;
-			type: "graph";
-			title: string;
-			propertyIndex: number;
-			stat: MetricStatsProperty;
-	  }
+		id: number;
+		metricId: number;
+		type: "graph";
+		title: string;
+		propertyIndex: number;
+		stat: MetricStatsProperty;
+	}
 	| {
-			id: number;
-			metricId: number;
-			type: "list";
-			title: string;
-	  };
+		id: number;
+		metricId: number;
+		type: "list";
+		title: string;
+	};
 
 export interface RawStats {
 	min: number;
