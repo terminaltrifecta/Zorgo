@@ -8,7 +8,14 @@ import { v4 as uuidv4 } from "uuid";
 import { addMinutes } from "date-fns";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { redis, supabase } from "./clients";
-import { Component, Customer, Order, OrderItem, OrderComponent } from "@zorgo/universal";
+import {
+  Component,
+  Customer,
+  Order,
+  OrderItem,
+  OrderComponent,
+  getPromoDiscount,
+} from "@zorgo/universal";
 import { resend } from "./clients";
 import { render } from "@react-email/render";
 import OrderConfirmationEmail from "./OrderConfirmationEmail";
@@ -18,7 +25,7 @@ import {
   SelectedComponent,
   SelectedItem,
 } from "@zorgo/universal";
-import { DataPoint, RawStats } from "@zorgo/universal/interfaces";
+import { Charge, DataPoint, RawStats } from "@zorgo/universal/interfaces";
 import { Pool } from "pg";
 import {
   topItemsSQL,
@@ -175,7 +182,8 @@ export const createCustomer = async (customer: Customer): Promise<number> => {
 
 export async function processOrderToDatabase(
   order: Order,
-  supabase: any
+  supabase: any,
+  chargeId: string
 ): Promise<number> {
   try {
     console.log("processing order to database", order);
@@ -241,6 +249,25 @@ export async function processOrderToDatabase(
     for (const orderItem of order.items) {
       await processOrderItem(supabase, orderId, orderItem);
     }
+
+    // 4. Insert Charges
+    const charge = order.charges[0];
+    const { data: chargesData, error: chargesError } = await supabase
+      .from("charges")
+      .insert([
+        {
+          order_id: orderId,
+          total: charge.total!,
+          subtotal: charge.subtotal!,
+          tax: charge.tax!,
+          tip: charge.tip ?? undefined,
+          discount: charge.discount ?? undefined,
+          service_fee: charge.service_fee ?? undefined,
+          charge_id: chargeId,
+        },
+      ]);
+
+    if (chargesError) throw chargesError;
 
     console.log(`[ORDER] Successfully processed order ${orderId} to database`);
     return orderId;
@@ -308,8 +335,7 @@ async function _processOrderItem(
 
   // Find removed components: in default but NOT in attached (with quantity 0)
   const removedComponents = orderItem.components?.filter(
-    (c) =>
-      defaultComponentIds.includes(c.id) && c.quantity_servings === 0
+    (c) => defaultComponentIds.includes(c.id) && c.quantity_servings === 0
   );
 
   // Find added components: in allComponentIds but NOT in default
@@ -319,8 +345,7 @@ async function _processOrderItem(
 
   // Find unchanged components: in both default and attached with quantity > 0
   const unchangedComponents = orderItem.components?.filter(
-    (c) =>
-      defaultComponentIds.includes(c.id) && c.quantity_servings > 0
+    (c) => defaultComponentIds.includes(c.id) && c.quantity_servings > 0
   );
 
   console.log("[ORDER] Component analysis:", {
@@ -379,7 +404,7 @@ async function _processOrderItem(
     unchangedComponents.forEach((component) => {
       componentsToInsert.push({
         order_item_id: orderItemId,
-          component_id: component.id,
+        component_id: component.id,
         quantity_servings: component.quantity_servings,
         is_base: true,
       });
@@ -431,11 +456,11 @@ async function processOrderItem(
   // insert order item components
   const components = orderItem.components
     ? orderItem.components.map((component) => ({
-      order_item_id: orderItemId,
-      component_id: component.id,
-      quantity_servings: component.quantity_servings,
-      is_base: component.is_base,
-    }))
+        order_item_id: orderItemId,
+        component_id: component.id,
+        quantity_servings: component.quantity_servings,
+        is_base: component.is_base,
+      }))
     : [];
 
   const { data: orderItemComponentsData, error: orderItemComponentsError } =
@@ -452,34 +477,34 @@ async function processOrderItem(
 
   orderItem.selections
     ? orderItem.selections.map((rule) =>
-      rule.selections.map((selection) => {
-        if (selection.type === "item") {
-          selectedItems.push({
-            order_item_id: orderItemId,
-            rule_id: rule.rule_id || 0,
-            quantity: selection.quantity,
-            upcharge: selection.upcharge,
-            item: {
-              item_id: selection.id,
-              name: selection.name,
-              price: selection.upcharge,
-            },
-          });
-        } else if (selection.type === "component") {
-          selectedComponents.push({
-            order_item_id: orderItemId,
-            rule_id: rule.rule_id || 0,
-            quantity: selection.quantity,
-            upcharge: selection.upcharge,
-            component: {
-              //maybe get rid of entire component object here
-              component_id: selection.id,
-              name: selection.name,
-            },
-          });
-        }
-      })
-    )
+        rule.selections.map((selection) => {
+          if (selection.type === "item") {
+            selectedItems.push({
+              order_item_id: orderItemId,
+              rule_id: rule.rule_id || 0,
+              quantity: selection.quantity,
+              upcharge: selection.upcharge,
+              item: {
+                item_id: selection.id,
+                name: selection.name,
+                price: selection.upcharge,
+              },
+            });
+          } else if (selection.type === "component") {
+            selectedComponents.push({
+              order_item_id: orderItemId,
+              rule_id: rule.rule_id || 0,
+              quantity: selection.quantity,
+              upcharge: selection.upcharge,
+              component: {
+                //maybe get rid of entire component object here
+                component_id: selection.id,
+                name: selection.name,
+              },
+            });
+          }
+        })
+      )
     : [];
 
   // push selected items and components to the database
@@ -750,6 +775,46 @@ export async function getItemDisplayNames(
 
 // === STRIPE/PAYMENT OPERATIONS ===
 
+export async function calculateCharges(order: Order): Promise<Charge[]> {
+  const amount = await calculateOrderTotal(order);
+
+  console.log(
+    `[PAYMENT] Calculated order total: $${amount / 100} (${amount} cents)`
+  );
+
+  const { discount } = await getPromoDiscount(amount, order);
+
+  console.log(
+    `[PAYMENT] Applied promotion: -$${discount / 100} code ${order.promo_code}, New Total: $${amount / 100}`
+  );
+
+  const tax = (amount - discount) * 0.06;
+
+  console.log(
+    `[PAYMENT] Applied tax: +$${tax / 100}, New Total: $${amount / 100}`
+  );
+
+  if (amount <= 0) {
+    throw new Error("Order total must be greater than zero");
+  }
+
+  let tip = order.charges[0].tip;
+
+  if (!tip || tip <= 0) {
+    tip = undefined;
+  }
+
+  return [
+    {
+      subtotal: amount,
+      tax: tax,
+      total: amount - discount + tax + (tip ?? 0),
+      discount: discount ?? undefined,
+      tip: order.charges[0].tip ?? undefined,
+    },
+  ];
+}
+
 export function calculateApplicationFee(
   amount: number,
   methodId: number
@@ -807,7 +872,7 @@ export async function createPaymentIntent(
     }
 
     const paymentIntentParams: Stripe.PaymentIntentCreateParams = {
-      amount: Math.floor(amount * 1.06), // add 6% tax
+      amount: amount,
       currency: "usd",
       payment_method_types: paymentMethodTypes,
       capture_method: captureMethod,

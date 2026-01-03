@@ -122,7 +122,7 @@ const Chart = ({
     : chartData;
 
   // temporary check til we revisit this
-  const shouldCumulative = metricConfig?.metricId === 1; // revenue over time only
+  const shouldCumulative = false; // revenue should be bucketed (non-cumulative)
 
   // Hooks must be called unconditionally (before any early returns)
   const plottedData = useMemo(() => {

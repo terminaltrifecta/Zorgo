@@ -148,7 +148,7 @@ const SelectedReader = ({
 					className="w-12 h-12 justify-center items-center flex-row p-2 rounded-xl bg-white"
 					activeOpacity={0.85}
 				>
-					<Restart className="text-white -rotate-45" width={16} height={16} />
+					<Restart className="text-white" strokeWidth={2} width={16} height={16} />
 				</TouchableOpacity>
 			</View>
 		</View>

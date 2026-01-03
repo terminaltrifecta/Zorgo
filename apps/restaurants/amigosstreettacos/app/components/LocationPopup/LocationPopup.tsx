@@ -13,6 +13,14 @@ interface LocationPopupProps {
 const LocationPopup: React.FC<LocationPopupProps> = ({ show, onClose }) => {
   const { locations, setSelectedLocation } = useLocationSelection(false);
 
+  // Debug logging
+  React.useEffect(() => {
+    if (show) {
+      console.log("[LocationPopup] Modal shown, locations:", locations);
+      console.log("[LocationPopup] Locations count:", locations.length);
+    }
+  }, [show, locations]);
+
   return (
     <Modal
       show={show}

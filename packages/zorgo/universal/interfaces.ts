@@ -1,11 +1,32 @@
 // Conditionally import InterfaceType if star-io10 is available
 type InterfaceType = any;
 
+// Franchise Interface
+export interface Franchise {
+	franchise_id: number;
+	name: string;
+	manager_id?: string;
+	design_id?: number; // Reference to franchise_designs table
+}
+
+// Franchise Design Interface
+export interface FranchiseDesign {
+	design_id: number;
+	franchise_id: number;
+	primary_color: string;
+	accent_color: string;
+	background_color: string;
+	text_color: string;
+	created_at?: string;
+	updated_at?: string;
+}
+
 // Menu Interfaces
 export interface Location {
 	location_id: number;
 	franchise_id: number;
-	name: string;
+	name: string; // Location name (public schema uses 'name')
+	address?: string;
 	force_close?: boolean;
 
 	// these are temporary and for the website to function properly
@@ -26,6 +47,11 @@ export interface Location {
 	saturday_close?: string;
 	sunday_open?: string;
 	sunday_close?: string;
+}
+
+// Helper to get location display name
+export function getLocationDisplayName(location: Location): string {
+	return location.name || "Unnamed Location";
 }
 
 export interface Category {
@@ -108,9 +134,13 @@ export interface RuleComponent {
 // Order Interfaces
 export interface OrderItem {
 	item_id: number;
-	name?: string; // Add name field that was missing
+	name: string; // Add name field that was missing
 	quantity: number;
 	price: number;
+	order_item_id?: number;
+	category_id?: number;
+	category_name?: string;
+	is_catering?: boolean; // From categories.is_catering flag
 	components?: OrderComponent[]; // All components (base + selected)
 	selections?: RuleSelection[]; // Track all rule-based selections
 	comments?: string;
@@ -124,6 +154,7 @@ export interface OrderComponent extends Component {
 
 export interface RuleSelection {
 	rule_id: number;
+	group_name?: string;
 	selections: Selection[];
 }
 
@@ -164,6 +195,16 @@ export interface Customer {
 	email?: string;
 }
 
+export interface OrderMeta {
+	ready_at?: Date | string | null;
+	requested_minutes?: number | null;
+	is_scheduled?: boolean;
+	is_catering?: boolean;
+	is_third_party?: boolean;
+	source?: string;
+	tags?: string[];
+}
+
 export interface Order {
 	order_id: number;
 	customer: Customer;
@@ -175,6 +216,21 @@ export interface Order {
 	items: OrderItem[];
 	order_status: number;
 	promo_code?: string;
+	charges: Charge[];
+	meta?: OrderMeta;
+}
+
+export interface Charge {
+	id?: number;
+	order_id?: number;
+	total?: number;
+	subtotal?: number;
+	tax?: number;
+	tip?: number;
+	discount?: number;
+	service_fee?: number;
+	charge_id?: string;
+	created_at?: Date;
 }
 
 export interface Promotion {
@@ -185,19 +241,18 @@ export interface Promotion {
 	discount_value: number;
 	promotion_type_id: number;
 	franchise_id?: number;
-	location_id?: number;
+	location_id: number | null;
 	customer_group_id?: number;
 	is_automatic: boolean;
-	promo_code?: string;
-	start_date?: Date;
-	end_date?: Date;
+	promo_code: string | null;
+	start_date: Date | null;
+	end_date: Date | null;
 	schedule_details_json: PromotionScheduleDetails;
-	min_purchase_amount?: number;
-	min_purchase_quantity?: number;
+	min_purchase_amount?: number | null;
+	min_purchase_quantity?: number | null;
 	discount_target_type: "category" | "item" | "item_variant" | null;
 	discount_target_ids?: number[];
 	is_active: boolean;
-	max_purchase_amount?: number;
 }
 
 export interface PromotionScheduleDetails {
@@ -328,19 +383,19 @@ export type MetricStatsProperty = keyof MetricStats;
 
 export type CardConfig =
 	| {
-			id: number;
-			metricId: number;
-			type: "graph";
-			title: string;
-			propertyIndex: number;
-			stat: MetricStatsProperty;
-	  }
+		id: number;
+		metricId: number;
+		type: "graph";
+		title: string;
+		propertyIndex: number;
+		stat: MetricStatsProperty;
+	}
 	| {
-			id: number;
-			metricId: number;
-			type: "list";
-			title: string;
-	  };
+		id: number;
+		metricId: number;
+		type: "list";
+		title: string;
+	};
 
 export interface RawStats {
 	min: number;

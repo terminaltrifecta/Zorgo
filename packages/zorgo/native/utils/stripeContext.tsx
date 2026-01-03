@@ -1,35 +1,53 @@
 // stripeContext.tsx
 import React, { createContext, useContext, useEffect } from "react";
-import {
-	useStripeTerminal,
-	StripeTerminalProvider,
-} from "@stripe/stripe-terminal-react-native";
+import { Platform } from "react-native";
 import useStripeStore from "../store/StripeStore";
 import { useLocationStore } from "../../universal/store/LocationStore";
+import type { useStripeTerminal as TerminalInstance } from "@stripe/stripe-terminal-react-native";
 
-// Export the terminal type for use in the store
-export type TerminalInstance = ReturnType<typeof useStripeTerminal>;
+// Conditionally import Stripe Terminal SDK only on native platforms
+let useStripeTerminal: any = null;
+let StripeTerminalProvider: any = null;
+
+if (Platform.OS !== "web") {
+	try {
+		const StripeTerminal = require("@stripe/stripe-terminal-react-native");
+		useStripeTerminal = StripeTerminal.useStripeTerminal;
+		StripeTerminalProvider = StripeTerminal.StripeTerminalProvider;
+	} catch (e) {
+		console.warn("Failed to load Stripe Terminal SDK:", e);
+	}
+}
+
+export type TerminalInstance = typeof TerminalInstance;
 
 // Creates context so that the terminal can be accessed from any component
 const TerminalContext = createContext<TerminalInstance | null>(null);
 const getConnectionToken = useStripeStore.getState().getConnectionToken;
 
 export const StripeContext = ({ children }: { children: React.ReactNode }) => {
+	// On web, just return children without Stripe Terminal provider
+	if (Platform.OS === "web" || !StripeTerminalProvider) {
+		return <>{children}</>;
+	}
+
 	const locationId = useLocationStore(
 		(state) => state.selectedLocation?.location_id
 	);
 
 	return (
-		<StripeTerminalProvider
-			tokenProvider={getConnectionToken}
-			logLevel="verbose"
-		>
+		<StripeTerminalProvider tokenProvider={getConnectionToken}>
 			<StripeInitializer>{children}</StripeInitializer>
 		</StripeTerminalProvider>
 	);
 };
 
 function StripeInitializer({ children }: { children: React.ReactNode }) {
+	// Dont initialize terminal on web
+	if (Platform.OS === "web" || !useStripeTerminal) {
+		return <>{children}</>;
+	}
+
 	// OBEDIENT stripe terminal object that follows the rules of hooks + sdk
 	const terminal = useStripeTerminal({
 		// Add callbacks as needed
@@ -63,14 +81,14 @@ function StripeInitializer({ children }: { children: React.ReactNode }) {
 	const lastEvent = useStripeStore((state) => state.lastEvent);
 
 	async function initializeTerminal() {
-		if (!terminal) {
+		if (terminal) {
+			await terminal.initialize();
+			useStripeStore.getState().initialize(terminal);
+		} else {
 			// try again after half a second
 			await new Promise((resolve) => setTimeout(resolve, 500));
 			initializeTerminal();
-			return;
 		}
-		await terminal.initialize();
-		useStripeStore.getState().initialize(terminal);
 	}
 
 	useEffect(() => {
@@ -96,4 +114,11 @@ function StripeInitializer({ children }: { children: React.ReactNode }) {
 }
 
 // Hook to use terminal
-export const useTerminal = () => useContext(TerminalContext);
+export const useTerminal = () => {
+	const terminal = useContext(TerminalContext);
+	// On web, return null since terminal doesn't exist
+	if (Platform.OS === "web" || !terminal) {
+		return null;
+	}
+	return terminal;
+};

@@ -1,15 +1,17 @@
+import { diffJson } from "diff";
 import { create } from "zustand";
 import { devtools } from "zustand/middleware";
 
 export interface ModalInstance {
 	type: string; // specific to the app
 	props: any;
-	workingData?: any; // per-modal cached state
+	workingData?: any; // per-modal cached state	
 }
 
 interface ModalState {
 	// keeps a log of the modal stack
 	stack: ModalInstance[];
+	logLevel: number;
 
 	// Navigation
 	openModal: (modal: ModalInstance) => void;
@@ -24,6 +26,7 @@ interface ModalState {
 export const useModalStore = create<ModalState>()(
 	devtools(
 		(set, get) => ({
+			logLevel: 4, // 1 for information, 2 for warnings, 3 for errors
 			stack: [],
 
 			openModal: (modal: ModalInstance) =>
@@ -49,6 +52,14 @@ export const useModalStore = create<ModalState>()(
 			close: () => set({ stack: [] }),
 
 			setWorkingData: (data: any) => {
+
+				// log working data diff from old:
+				if (get().logLevel <= 1 && get().stack.length > 1) {
+					const oldData = get().getWorkingData();
+					const diff = diffJson(oldData, data);
+					console.log("[MODAL STORE] working data diff from old:", diff);
+				}
+				
 				const stack = get().stack;
 				if (stack.length === 0) return;
 
@@ -63,7 +74,7 @@ export const useModalStore = create<ModalState>()(
 			getWorkingData: () => {
 				const stack = get().stack;
 				if (stack.length === 0) return undefined;
-				return stack[stack.length - 1]!.workingData;
+				return stack[stack.length - 1].workingData;
 			},
 		}),
 		{ name: "ModalStore" }

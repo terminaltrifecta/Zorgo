@@ -3,8 +3,8 @@
 import { useReceiptBuilderStore } from "@/stores/print-store";
 import { ReceiptComponent } from "./receipt-components";
 import { Button } from "@/components/ui/button";
-import { Trash2, GripVertical } from "lucide-react";
-import { useRef, useEffect, useState } from "react";
+import { Trash2, GripVertical, FileText } from "lucide-react";
+import { useRef, useState } from "react";
 
 export function ReceiptCanvas() {
   const store = useReceiptBuilderStore();
@@ -21,87 +21,49 @@ export function ReceiptCanvas() {
   const [draggedItem, setDraggedItem] = useState<string | null>(null);
   const [dragOverItem, setDragOverItem] = useState<string | null>(null);
 
-  // Scroll preservation
-  const preserveScrollPosition = () => {
-    return scrollContainerRef.current?.scrollTop || 0;
-  };
-
-  const restoreScrollPosition = (scrollTop: number) => {
-    setTimeout(() => {
-      if (scrollContainerRef.current) {
-        scrollContainerRef.current.scrollTop = scrollTop;
-      }
-    }, 0);
-  };
-
   const handleSelectComponent = (layoutId: string) => {
-    console.log("Selecting component:", layoutId);
     setSelectedLayout(layoutId);
   };
 
   const handleDeleteComponent = (e: React.MouseEvent, layoutId: string) => {
     e.stopPropagation();
-    console.log("Deleting component:", layoutId);
-    const scrollTop = preserveScrollPosition();
     removeComponentFromTemplate(layoutId);
-    restoreScrollPosition(scrollTop);
   };
 
-  // Drag and Drop handlers
   const handleDragStart = (e: React.DragEvent, layoutId: string) => {
-    console.log("Drag start:", layoutId);
     setDraggedItem(layoutId);
     e.dataTransfer.effectAllowed = "move";
-    e.dataTransfer.setData("text/html", layoutId);
-
-    // Add visual feedback
-    (e.currentTarget as HTMLElement).style.opacity = "0.5";
   };
 
-  const handleDragEnd = (e: React.DragEvent) => {
-    console.log("Drag end");
+  const handleDragEnd = () => {
     setDraggedItem(null);
     setDragOverItem(null);
-    (e.currentTarget as HTMLElement).style.opacity = "1";
   };
 
   const handleDragOver = (e: React.DragEvent, layoutId: string) => {
     e.preventDefault();
-    e.dataTransfer.dropEffect = "move";
     setDragOverItem(layoutId);
-  };
-
-  const handleDragLeave = () => {
-    setDragOverItem(null);
   };
 
   const handleDrop = (e: React.DragEvent, targetLayoutId: string) => {
     e.preventDefault();
-    const draggedLayoutId = draggedItem;
-
-    if (!draggedLayoutId || draggedLayoutId === targetLayoutId) {
-      setDragOverItem(null);
-      return;
+    if (draggedItem && draggedItem !== targetLayoutId) {
+      reorderComponentsInTemplate(draggedItem, targetLayoutId);
     }
-
-    console.log("Dropping", draggedLayoutId, "onto", targetLayoutId);
-
-    const scrollTop = preserveScrollPosition();
-    reorderComponentsInTemplate(draggedLayoutId, targetLayoutId);
-    restoreScrollPosition(scrollTop);
-
     setDraggedItem(null);
     setDragOverItem(null);
   };
 
   return (
-    <div className="max-w-md mx-auto">
-      <div className="bg-white shadow-2xl rounded-xl overflow-hidden border border-gray-200">
-        {/* Receipt Paper */}
+    <div className="mx-auto w-full max-w-lg">
+      <div className="relative bg-white shadow-2xl rounded-[2rem] border-8 border-light overflow-hidden transition-all duration-500">
+        {/* Decorative receipt top edge */}
+        <div className="h-6 w-full bg-[radial-gradient(circle,transparent_8px,#fff_8px)] bg-[length:16px_16px] bg-repeat-x rotate-180 -mb-1 opacity-20" />
+        
         <div
           ref={scrollContainerRef}
           data-receipt-canvas
-          className="p-6 space-y-4 min-h-[600px] max-h-[600px] bg-white overflow-y-auto"
+          className="p-8 space-y-4 min-h-[700px] max-h-[800px] overflow-y-auto custom-scrollbar bg-white"
         >
           {activeLayouts.map((layout) => {
             const component = receiptComponents.find(
@@ -113,7 +75,6 @@ export function ReceiptCanvas() {
             const isDraggedOver = dragOverItem === layout.layout_id;
             const isDragging = draggedItem === layout.layout_id;
 
-            // Merge default properties with custom properties
             const mergedProps = {
               ...component.default_properties,
               ...layout.properties,
@@ -126,96 +87,69 @@ export function ReceiptCanvas() {
                 onDragStart={(e) => handleDragStart(e, layout.layout_id)}
                 onDragEnd={handleDragEnd}
                 onDragOver={(e) => handleDragOver(e, layout.layout_id)}
-                onDragLeave={handleDragLeave}
                 onDrop={(e) => handleDrop(e, layout.layout_id)}
-                className={`cursor-pointer transition-all duration-200 rounded-lg p-3 relative group ${
+                className={`group relative rounded-2xl p-4 transition-all duration-300 ${
                   isSelected
-                    ? "ring-2 ring-[#6636bf] ring-offset-2 bg-gradient-to-r from-purple-50 to-violet-50 shadow-sm"
-                    : "hover:bg-gray-50 hover:shadow-sm"
-                } ${isDraggedOver ? "border-t-4 border-[#6636bf]" : ""} ${
-                  isDragging ? "opacity-50" : ""
-                } bg-[rgb(243,243,243)]`}
+                    ? "bg-zirple-100/5 ring-2 ring-zirple-200 shadow-lg shadow-zirple-200/10"
+                    : "hover:bg-light"
+                } ${isDraggedOver ? "border-t-4 border-zirple-200" : ""} ${
+                  isDragging ? "opacity-20 scale-95" : ""
+                } cursor-pointer active:scale-[0.99]`}
                 onClick={() => handleSelectComponent(layout.layout_id)}
               >
-                {/* Component controls - shows on hover or when selected */}
+                {/* Floating controls */}
                 <div
-                  className={`absolute -top-2 -right-2 flex gap-1 transition-opacity ${
-                    isSelected
-                      ? "opacity-100"
-                      : "opacity-0 group-hover:opacity-100"
+                  className={`absolute -right-2 -top-2 z-10 flex gap-1 transition-all duration-300 ${
+                    isSelected ? "translate-y-0 opacity-100" : "translate-y-2 opacity-0 group-hover:translate-y-0 group-hover:opacity-100"
                   }`}
                 >
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    className="w-6 h-6 p-0 bg-white border-gray-300 hover:bg-gray-50 cursor-grab active:cursor-grabbing"
-                    onMouseDown={(e) => {
-                      e.stopPropagation();
-                    }}
-                  >
-                    <GripVertical className="w-3 h-3" />
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="destructive"
-                    className="w-6 h-6 p-0"
-                    onClick={(e) => handleDeleteComponent(e, layout.layout_id)}
-                  >
-                    <Trash2 className="w-3 h-3" />
-                  </Button>
+                  <div className="flex items-center gap-1 rounded-xl bg-white p-1 shadow-xl ring-1 ring-black/5">
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="h-8 w-8 cursor-grab rounded-lg p-0 text-muted-foreground hover:bg-light active:cursor-grabbing"
+                    >
+                      <GripVertical className="h-4 w-4" />
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="h-8 w-8 rounded-lg p-0 text-red-400 hover:bg-red-50 hover:text-red-500"
+                      onClick={(e) => handleDeleteComponent(e, layout.layout_id)}
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
+                  </div>
                 </div>
 
-                {/* Component order indicator 
-
-                I'm ngl i dont think they need to see the count
-
-                <div className="absolute -left-4 top-3 w-5 h-6 bg-[#6636bf] text-white text-xs rounded-full flex items-center justify-center font-bold">
-                  {layout.display_order}
-                </div>*/}
-
-                {/* Component status indicator */}
-                {/* Object.keys(layout.properties).length > 0 && (
-                  <div
-                    className="absolute -left-2 top-8 w-3 h-3 bg-orange-500 rounded-full"
-                    title="Customized"
+                <div className="pointer-events-none overflow-hidden rounded-lg bg-white/50">
+                  <ReceiptComponent
+                    type={component.component_type}
+                    props={mergedProps}
                   />
-                ) */}
-
-                <ReceiptComponent
-                  type={component.component_type}
-                  props={mergedProps}
-                />
+                </div>
               </div>
             );
           })}
 
           {activeLayouts.length === 0 && (
-            <div className="text-center text-gray-400 py-20">
-              <div className="w-16 h-16 bg-gradient-to-br from-gray-100 to-gray-200 rounded-full flex items-center justify-center mx-auto mb-4">
-                <span className="text-2xl">📄</span>
+            <div className="flex flex-col items-center justify-center py-32 text-center animate-in fade-in duration-500">
+              <div className="mb-6 flex h-24 w-24 items-center justify-center rounded-[2.5rem] bg-light text-zirple-200 shadow-inner">
+                <FileText className="h-10 w-10 opacity-30" />
               </div>
-              <p className="text-lg font-medium">No components added yet</p>
-              <p className="text-sm">
-                Add components from the library to get started
+              <h3 className="text-xl font-black text-night">Blank Canvas</h3>
+              <p className="max-w-[200px] text-sm font-medium text-muted-foreground mt-2">
+                Add elements from the library to start building.
               </p>
             </div>
           )}
         </div>
 
-        {/* Template info footer */}
-        <div className="px-6 py-3 bg-gray-50 border-t border-gray-200">
-          <div className="flex justify-between items-center text-xs text-gray-600">
-            <span>{activeLayouts.length} components</span>
-            <span>
-              {
-                activeLayouts.filter(
-                  (l) => Object.keys(l.properties).length > 0
-                ).length
-              }{" "}
-              customized
-            </span>
-          </div>
-        </div>
+        {/* Decorative receipt bottom edge */}
+        <div className="h-6 w-full bg-[radial-gradient(circle,transparent_8px,#fff_8px)] bg-[length:16px_16px] bg-repeat-x -mt-1 opacity-20" />
+        
+        {/* Paper texture overlay */}
+        <div className="pointer-events-none absolute inset-0 bg-[url('https://www.transparenttextures.com/patterns/p6.png')] opacity-[0.03]" />
       </div>
     </div>
   );

@@ -51,7 +51,7 @@ export default function PromotionCard({ promotion }: { promotion: Promotion }) {
 				)}
 
 				{/* when its active during the week */}
-				{promotion.schedule_details_json.days &&
+				{promotion.schedule_details_json?.days &&
 					promotion.schedule_details_json.days.length > 0 && (
 						<div className="flex gap-1">
 							{days.map((day, index) => {
@@ -76,7 +76,7 @@ export default function PromotionCard({ promotion }: { promotion: Promotion }) {
 
 				{/* shows the times */}
 				<div className="flex gap-2 flex-row">
-					{promotion.schedule_details_json.start_time && (
+					{promotion.schedule_details_json?.start_time && (
 						<div className="text-fontColor">
 							{"From " +
 								formatDate(
@@ -89,7 +89,7 @@ export default function PromotionCard({ promotion }: { promotion: Promotion }) {
 								)}
 						</div>
 					)}
-					{promotion.schedule_details_json.end_time && (
+					{promotion.schedule_details_json?.end_time && (
 						<div className="text-fontColor">
 							{" until " +
 								formatDate(

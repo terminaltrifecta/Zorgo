@@ -10,7 +10,7 @@ import {
 import { useState, useEffect } from "react";
 import OrderSummary from "./components/OrderSummary";
 import * as ScreenOrientation from "expo-screen-orientation";
-import { Link } from "expo-router";
+import { Href, Link } from "expo-router";
 import { Platform } from "react-native";
 
 import TwoOptionDropdown from "./components/TwoOptionDropdown";
@@ -37,6 +37,11 @@ export default function Index() {
   const selectedLocation = LocationStore((state) => state.selectedLocation);
   const hasSelectedLocation = (selectedLocation?.location_id ?? 0) > 0;
 
+  useEffect(() => {
+    console.log("user", user);
+    console.log("selectedLocation", selectedLocation);
+  }, [user, selectedLocation]);
+
   const [calendarOpen, setCalendarOpen] = useState(false);
 
   // states and values for the two dropdowns
@@ -55,9 +60,13 @@ export default function Index() {
             </Text>
             <Text style={{ marginTop: 10, fontSize: 16, color: "rgb(90,90,90)" }}>
               {!user
-                ? "Sign in to load your locations and orders."
+                ? "Sign in to load yours locations and orders."
                 : "Select a location to start receiving orders."}
             </Text>
+
+            <Link href={"/menu"}><Text>Jump to menu</Text></Link>
+            <Link style={{padding:10,backgroundColor:"red"}} href={"/payment" as Href}><Text>Jump to payment</Text></Link>
+            
 
             <View style={{ flexDirection: "row", gap: 12, marginTop: 18 }}>
               <Link
@@ -124,6 +133,12 @@ export default function Index() {
             setCalendarOpen={setCalendarOpen}
           />
         </View>
+
+        <Link href={"/menu"}>
+            <View style={[styles.navElement, {backgroundColor:"purple"}]}>
+              <Text style={{fontSize:20, fontWeight:700, color:"white"}}>New Order</Text>
+            </View>
+        </Link>
       </View>
 
       <View style={styles.main}>

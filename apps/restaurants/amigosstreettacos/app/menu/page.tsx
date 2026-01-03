@@ -3,13 +3,15 @@
 import { useEffect, useState } from "react";
 import ImageOverlay from "../components/ImageOverlay/ImageOverlay";
 import LocationPopup from "../components/LocationPopup/LocationPopup";
-import ItemCustomizationModal from "../components/ItemCustomizationModal";
 import {
 	Menu,
 	useCart,
 	useLocationSelection,
 	usePromotions,
+	ItemCustomizationModal,
 } from "@zorgo-website-core";
+import Modal from "../components/Modal";
+import NumberInput from "../components/numberInput/numberInput";
 import type { MenuItem } from "@zorgo/universal/interfaces";
 
 export default function MenuPage() {
@@ -97,6 +99,8 @@ export default function MenuPage() {
 						setSelectedItem(null);
 					}}
 					onAddToCart={addItem}
+					Modal={Modal}
+					NumberInput={NumberInput}
 				/>
 				<Menu
 					displayType="accordion"

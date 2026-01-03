@@ -5,7 +5,6 @@ import { supabase } from "../utils/supabase";
 
 interface AuthState {
 	session: Session | null;
-	franchiseId?: number;
 	user: User | null;
 	loading: boolean;
 	error: Error | null;
@@ -28,7 +27,6 @@ const AuthStore = create<AuthState>()(
 			loading: false,
 			error: null,
 			isInitialized: false,
-			franchiseId: undefined,
 			setSession: async (session) => {
 				set({
 					session,
@@ -36,25 +34,6 @@ const AuthStore = create<AuthState>()(
 					loading: false,
 					error: null,
 				});
-
-				// Automatically fetch franchiseId when user is set
-				if (session?.user) {
-					try {
-						const { data, error } = await supabase
-							.from("franchises")
-							.select("franchise_id")
-							.eq("manager_id", session.user.id)
-							.single(); // update to support multiple franchises for one owner
-
-						if (!error && data) {
-							set({ franchiseId: data.franchise_id });
-						}
-					} catch (err) {
-						console.error("Error fetching franchiseId:", err);
-					}
-				} else {
-					set({ franchiseId: undefined });
-				}
 			},
 			setLoading: (loading) => set({ loading }),
 			setError: (error) => set({ error, loading: false }),
@@ -63,8 +42,7 @@ const AuthStore = create<AuthState>()(
 					session: null,
 					user: null,
 					loading: false,
-					error: null,
-					franchiseId: undefined,
+					error: null
 				}),
 			setInitialized: (initialized) => set({ isInitialized: initialized }),
 
@@ -78,8 +56,7 @@ const AuthStore = create<AuthState>()(
 
 				// Use env var, or detect from current browser URL, or fallback to localhost for dev
 				const baseUrl =
-					process.env.NEXT_PUBLIC_BASE_URL ||
-					(typeof window !== "undefined" ? window.location.origin : "http://localhost:3000");
+					process.env.NEXT_PUBLIC_BASE_URL || "http://localhost:3000";
 
 				const redirectUrl = `${baseUrl}/auth/callback`;
 

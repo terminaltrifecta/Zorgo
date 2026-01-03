@@ -9,12 +9,12 @@ import {
 import { supabase } from "../utils/supabase";
 import { immer } from "zustand/middleware/immer";
 import { devtools } from "zustand/middleware";
-import { calculateOrderTotal } from "../utils/priceUtils";
-import { AuthStore } from "./AuthStore";
+import { useLocationStore } from "./LocationStore";
 
 interface ComponentIngredientState {
 	components: Component[];
 	componentTypes: ComponentType[];
+	logLevel: number;
 
 	start: () => Promise<void>;
 	addComponent: (component: Component) => Promise<void>;
@@ -25,6 +25,7 @@ interface ComponentIngredientState {
 const useCIStore = create<ComponentIngredientState>()(
 	devtools(
 		immer((set, get) => ({
+			logLevel: 1, // 1 for information, 2 for warnings, 3 for errors
 			components: [],
 			componentTypes: [],
 
@@ -33,11 +34,19 @@ const useCIStore = create<ComponentIngredientState>()(
 				const { data, error } = await supabase
 					.from("components")
 					.select("*")
-					.eq("franchise_id", AuthStore.getState().franchiseId!)
+					.eq("franchise_id", useLocationStore.getState().franchiseId!)
 					.order("id", { ascending: true });
 
 				if (error || !data) {
-					console.log("error getting components:", error);
+					get().logLevel <= 3 &&
+						console.error("error getting components:", error);
+				}
+
+				if (get().logLevel <= 1) {
+					console.log(
+						"[COMPONENT INGREDIENT STORE] components:",
+						JSON.stringify(data, null, 2)
+					);
 				}
 
 				// get the component types
@@ -48,7 +57,18 @@ const useCIStore = create<ComponentIngredientState>()(
 						.order("id", { ascending: true });
 
 				if (componentTypesError || !componentTypesData) {
-					console.log("error getting component types:", componentTypesError);
+					get().logLevel <= 3 &&
+						console.error(
+							"error getting component types:",
+							componentTypesError
+						);
+				}
+
+				if (get().logLevel <= 1) {
+					console.log(
+						"[COMPONENT INGREDIENT STORE] component types:",
+						JSON.stringify(componentTypesData, null, 2)
+					);
 				}
 
 				set(
@@ -71,7 +91,7 @@ const useCIStore = create<ComponentIngredientState>()(
 					.from("components")
 					.insert({
 						...component,
-						franchise_id: AuthStore.getState().franchiseId!,
+						franchise_id: useLocationStore.getState().franchiseId!,
 						id: undefined,
 					})
 					.select();
@@ -89,13 +109,16 @@ const useCIStore = create<ComponentIngredientState>()(
 				const { data, error } = await supabase
 					.from("components")
 					.update(component)
-					.eq("component_id", component.id)
-					.select();
+					.eq("id", component.id)
+					.eq("franchise_id", useLocationStore.getState().franchiseId!)
+					.select("*");
 
 				if (error || !data) {
 					console.log("error updating component:", error);
 					return;
 				}
+
+				get().logLevel <= 1 && console.log("updated component:", JSON.stringify(data, null, 2));
 
 				set((state) => {
 					state.components = state.components.map((c) =>
@@ -107,10 +130,10 @@ const useCIStore = create<ComponentIngredientState>()(
 				const { data, error } = await supabase
 					.from("components")
 					.delete()
-					.eq("component_id", component_id);
+					.eq("id", component_id);
 
-				if (error || !data) {
-					console.log("error deleting component:", error);
+				if (error || data) {
+					console.log("error deleting component:", error, "component_id:", component_id);
 					return;
 				}
 

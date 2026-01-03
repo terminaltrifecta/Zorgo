@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import PerformanceDataStore, {
 	fetchData,
 	useGetActiveRequests,
@@ -35,6 +35,7 @@ import {
 	startOfYear,
 	endOfYear,
 	addYears,
+	isEqual,
 } from "date-fns";
 import { useGetMetricData } from "./MetricHooks";
 import { MetricUIData } from "@zorgo/universal/interfaces";
@@ -44,6 +45,7 @@ import MetricGraphSummary from "./MetricGraphSummary";
 
 import { useGetAvailableMetrics } from "@/stores/MetricStore";
 import { CardConfig } from "@zorgo/universal/interfaces";
+import { cn } from "@/lib/utils";
 
 type GraphCardConfig = Extract<CardConfig, { type: "graph" }>;
 
@@ -104,6 +106,8 @@ function useIsMobile(breakpoint = 768) {
 }
 
 export default function DashboardPage() {
+	const chartContainerRef = useRef<HTMLDivElement | null>(null);
+
 	// === location bullshit that should be its own component ===
 	const locations = useGetLocations();
 	const selectedLocation = useGetSelectedLocation();
@@ -117,6 +121,21 @@ export default function DashboardPage() {
 	const [startDate, setStartDate] = useState<Date>(new Date("2025-01-01"));
 	const [endDate, setEndDate] = useState<Date>(new Date("2025-12-31"));
 
+	const now = new Date();
+	const presetRanges = {
+		today: { start: startOfDay(now), end: endOfDay(now) },
+		week: { start: startOfWeek(now), end: endOfWeek(now) },
+		month: { start: startOfMonth(now), end: endOfMonth(now) },
+		year: { start: startOfYear(now), end: endOfYear(now) },
+		allTime: {
+			start: startOfYear(new Date(0)),
+			end: endOfYear(addYears(now, 100)),
+		},
+	} as const;
+
+	const isSelectedRange = (start: Date, end: Date) =>
+		isEqual(startDate, start) && isEqual(endDate, end);
+
 	// === metrics and its data ===
 	const availableMetrics = useGetAvailableMetrics();
 	const [selectedCard, setSelectedCard] = useState<number>(1);
@@ -128,6 +147,22 @@ export default function DashboardPage() {
 			?.metricId ?? 1;
 	const selectedCardConfig = cardConfigs.find((c) => c.id === selectedCard);
 	const metricData = useGetMetricData(selectedMetricId) as MetricUIData;
+
+	useEffect(() => {
+		// Measure the *actual* chart container width and pass it to MetricStore
+		// so bucket density matches what is rendered (not full window width).
+		const el = chartContainerRef.current;
+		if (!el || typeof ResizeObserver === "undefined") return;
+
+		const ro = new ResizeObserver((entries) => {
+			const w = Math.floor(entries[0]?.contentRect?.width ?? 0);
+			if (!w) return;
+			PerformanceDataStore.getState().setWindowWidth(w);
+		});
+
+		ro.observe(el);
+		return () => ro.disconnect();
+	}, [isMobile]);
 
 	useEffect(() => {
 		const requests: MetricRequest[] = [];
@@ -198,46 +233,86 @@ export default function DashboardPage() {
 						</Select>
 
 						<Button
-							variant="outline"
+							variant={
+								isSelectedRange(presetRanges.today.start, presetRanges.today.end)
+									? "zirple"
+									: "outline"
+							}
+							className={cn(
+								isSelectedRange(presetRanges.today.start, presetRanges.today.end) &&
+								"hover:bg-zirple-300"
+							)}
 							onClick={() => {
-								setStartDate(startOfDay(new Date()));
-								setEndDate(endOfDay(new Date()));
+								setStartDate(presetRanges.today.start);
+								setEndDate(presetRanges.today.end);
 							}}
 						>
 							Today
 						</Button>
 						<Button
-							variant="outline"
+							variant={
+								isSelectedRange(presetRanges.week.start, presetRanges.week.end)
+									? "zirple"
+									: "outline"
+							}
+							className={cn(
+								isSelectedRange(presetRanges.week.start, presetRanges.week.end) &&
+								"hover:bg-zirple-300"
+							)}
 							onClick={() => {
-								setStartDate(startOfWeek(new Date()));
-								setEndDate(endOfWeek(new Date()));
+								setStartDate(presetRanges.week.start);
+								setEndDate(presetRanges.week.end);
 							}}
 						>
 							This Week
 						</Button>
 						<Button
-							variant="outline"
+							variant={
+								isSelectedRange(presetRanges.month.start, presetRanges.month.end)
+									? "zirple"
+									: "outline"
+							}
+							className={cn(
+								isSelectedRange(presetRanges.month.start, presetRanges.month.end) &&
+								"hover:bg-zirple-300"
+							)}
 							onClick={() => {
-								setStartDate(startOfMonth(new Date()));
-								setEndDate(endOfMonth(new Date()));
+								setStartDate(presetRanges.month.start);
+								setEndDate(presetRanges.month.end);
 							}}
 						>
 							This Month
 						</Button>
 						<Button
-							variant="outline"
+							variant={
+								isSelectedRange(presetRanges.year.start, presetRanges.year.end)
+									? "zirple"
+									: "outline"
+							}
+							className={cn(
+								isSelectedRange(presetRanges.year.start, presetRanges.year.end) &&
+								"hover:bg-zirple-300"
+							)}
 							onClick={() => {
-								setStartDate(startOfYear(new Date()));
-								setEndDate(endOfYear(new Date()));
+								setStartDate(presetRanges.year.start);
+								setEndDate(presetRanges.year.end);
 							}}
 						>
 							This Year
 						</Button>
 						<Button
-							variant="outline"
+							variant={
+								isSelectedRange(presetRanges.allTime.start, presetRanges.allTime.end)
+									? "zirple"
+									: "outline"
+							}
+							className={cn(
+								isSelectedRange(presetRanges.allTime.start, presetRanges.allTime.end) &&
+								"hover:bg-zirple-300"
+							)}
 							onClick={() => {
-								setStartDate(startOfYear(new Date(0)));
-								setEndDate(endOfYear(addYears(new Date(), 100)));
+								setStartDate(presetRanges.allTime.start);
+								setEndDate(presetRanges.allTime.end);
 							}}
 						>
 							All Time
@@ -280,7 +355,7 @@ export default function DashboardPage() {
 								</div>
 							</div>
 							{!isMobile && (
-								<div className="w-3/5 flex-shrink-0">
+								<div className="w-3/5 flex-shrink-0" ref={chartContainerRef as any}>
 									<div className="bg-card rounded-lg border p-12">
 										{/* right hand side of content */}
 

@@ -4,6 +4,7 @@ import { useState, useEffect, useMemo } from "react";
 import {
 	AuthStore,
 	ComponentIngredientStore,
+	LocationStore,
 	MenuStore,
 } from "@zorgo";
 import { Button } from "@headlessui/react";
@@ -14,7 +15,7 @@ export default function MenuPage() {
 	// ensures user is logged in
 	const user = AuthStore((state) => state.user);
 	const signInWithGoogle = AuthStore((state) => state.signInWithGoogle);
-	const franchiseId = AuthStore((state) => state.franchiseId);
+	const franchiseId = LocationStore((state) => state.franchiseId);
 
 	// get items & categories from menu store
 	const items = MenuStore((state) => state.items);

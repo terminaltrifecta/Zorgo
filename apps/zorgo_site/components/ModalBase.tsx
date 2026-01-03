@@ -39,10 +39,7 @@ export default function ModalBase({
 				{onDelete && (
 					<Button
 						className="p-4 h-min w-min aspect-square bg-red-500 text-white rounded-xl"
-						onClick={() => {
-							onDelete();
-							goBack();
-						}}
+						onClick={onDelete}
 					>
 						<Trash className="w-4 h-4" />
 					</Button>
@@ -65,7 +62,7 @@ export default function ModalBase({
 				)}
 				<Button
 					className={twMerge(
-						"p-6 text-white text-center rounded-xl flex-1 transition-colors bg-zirple-300",
+						"p-6 text-white text-center rounded-xl flex-1 transition-colors bg-zirple-200",
 						saveDisabled && "opacity-50 cursor-not-allowed"
 					)}
 					onClick={onSave}
