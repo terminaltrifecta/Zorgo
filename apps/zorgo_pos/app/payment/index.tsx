@@ -8,6 +8,7 @@ import {
     TextInput,
     Pressable,
     Modal,
+    FlatList
 } from "react-native";
 
 import { useState, useEffect, useRef, useCallback, useMemo } from "react";
@@ -15,6 +16,7 @@ import * as ScreenOrientation from "expo-screen-orientation";
 import { Link , useRouter} from "expo-router";
 import { Platform } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
+import parseErrorStack from "react-native/Libraries/Core/Devtools/parseErrorStack";
 
 
 
@@ -176,11 +178,38 @@ export default function Index() {
     const [totalRemaining,setTotalRemaining] = useState(100); // these should initially be the same, assuming the customer will be paying in one go
     const [partialPayment,setPartialPayment] = useState(100);
     
-    const [cart, setCart] = useState([
+
+    const cart = [
         {"name":"Lunch Item 1", "rules":"rules blah blah blah", "price":20, "count":1},
         {"name":"Dinner Item 1", "rules":"rules blah blah bla rules blah blah bla rules blah blah bla ", "price":20, "count":2},
-    ]);
-    const [purchasedItems, setPurchaseItems] = useState([false,false]);
+    ];
+    
+    const splitCart = []; // we break up items with multiple counts
+    for(let i = 0; i < cart.length; i++){
+        for(let j = 0; j < cart[i]["count"]; j++){
+            splitCart.push({ "name" : cart[i]["name"], "rules" : cart[i]["rules"], "price" : cart[i]["price"] });
+        }
+    }
+
+    const listOfFalses:Boolean[] = [];
+    for(let i = 0; i < splitCart.length; i++) listOfFalses.push(false);
+
+    const [purchasedItems, setPurchaseItems] = useState(listOfFalses); // keep track of which items have been purchased
+    const [selectedItems, setSelectedItems] = useState(listOfFalses); // keep track of which items are currently selected to be purchased
+    const toggleSelectItem = (index:number) => {
+        const temp = [...selectedItems];
+        temp[index] = !temp[index];
+        setSelectedItems(temp);
+    }
+    const purchaseSelectedItems = () => {
+        const temp = [...purchasedItems];
+        for(let i = 0; i < temp.length; i++){
+            if(selectedItems[i]) temp[i] = true;
+        }
+        setPurchaseItems(temp);
+        setSelectedItems(listOfFalses);
+    }
+    
 
     
     
@@ -278,7 +307,7 @@ export default function Index() {
                     <View style={{width:"33%", marginHorizontal:"auto"}}>
 
                         <Pressable
-                            style={[styles.proceedButton,{backgroundColor:PRIMARY},styles.shadow]}
+                            style={[styles.proceedButton,{backgroundColor:PRIMARY},styles.darkShadow]}
                             onPress={()=>proceedToPayment()}
                         >
                             <Text style={[styles.proceedButtonText, {color:ON_PRIMARY}]}>Proceed to Payemnt</Text>
@@ -363,7 +392,10 @@ export default function Index() {
 
             if(pageState == 2)setPageState(0);
             if(pageState == 7) setPageState(4);
-            if(pageState == 12) setPageState(9);
+            if(pageState == 12){
+                purchaseSelectedItems();
+                setPageState(9);
+            }
         }
         return (
             <SafeAreaProvider style={{flex:1}}>
@@ -470,6 +502,73 @@ export default function Index() {
         )
     }
 
+    // the customer is splitting the order by item and is choosing which items to pay for
+    else if(pageState == 9){
+
+        // if there's no items left, return to index
+        let nothingLeft = true;
+        for(let i of purchasedItems){
+            if(!i) nothingLeft = false;
+        }
+        if(nothingLeft) router.navigate("/");
+
+        // track cost of selected items
+        let cost = 0;
+        for(let i = 0; i < selectedItems.length; i++){
+            if(selectedItems[i]) cost += splitCart[i].price;
+        }
+
+
+        return (
+            <SafeAreaProvider style={{flexDirection:"row",flex:1, backgroundColor:"white"}}>
+                
+                <View style={{flex:1, borderRightColor:BLACK_15, borderRightWidth:2, padding:30}}>
+
+                    <Text style={{color:BLACK, fontSize:30, textAlign:"center", fontWeight:600, marginBottom:20}}>Remaining Items</Text>
+
+                    <FlatList
+                        data={splitCart}
+                        renderItem={({ item, index }) => 
+                            
+                            <>
+                            { !purchasedItems[index]?
+                            <Pressable
+                                key={index}
+                                style={[styles.cartItem,styles.shadow,selectedItems[index]==true?{backgroundColor:SECONDARY_BG, elevation:0}:{}]}
+                                onPress={() => toggleSelectItem(index)}
+                            >
+                                
+                                <View style={{ flexDirection: "row", alignItems: "center", marginBottom: 10}}>
+                                    <Text style={{ fontSize: 20, color: BLACK, fontWeight: 600, marginRight: 20, flex:1}}>{item.name}</Text>
+                                    <Text style={{ fontSize: 16, color: BLACK_50, fontWeight: 600}}>${item.price.toFixed(2)}</Text>
+                                </View>
+
+                                <Text style={{ fontSize: 16, color: BLACK_50, width: 200 }}>{item.rules}</Text>
+
+                            </Pressable>:<></>}
+                            </>
+                        }
+                    />
+                </View>
+
+                {/* right side */}
+                <View style={{flex:1, justifyContent:"center"}}>
+                    <View>
+                        <Text style={styles.totalText}>${cost.toFixed(2)}</Text>
+                        
+                        {cost > 0 ?
+                        <Pressable
+                            style={[styles.proceedButton,{backgroundColor:PRIMARY, width:"50%", marginHorizontal:"auto", marginTop:20},styles.darkShadow]}
+                            onPress={()=>{setPartialPayment(cost);setPageState(10)}}
+                        >
+                            <Text style={[styles.proceedButtonText, {color:ON_PRIMARY}]}>Proceed to Payemnt</Text>
+                        </Pressable>:<></>}
+                    </View>
+                </View>
+
+            </SafeAreaProvider>
+        )
+    }
 
     else{
         return <Text>Not done yet!</Text>
@@ -530,6 +629,16 @@ const styles = StyleSheet.create({
         fontWeight:600,
         color:"white",
         opacity:.5
+    },
+    cartItem:{
+        padding: 20,
+        backgroundColor:"white",
+        marginBottom:20,
+        borderRadius:18,
+        width:"70%",
+        marginHorizontal:"auto",
+        borderWidth:2,
+        borderColor:"rgba(75,100,100,0.1)"
     },
     dropdownOverlay:{
         flex: 1,

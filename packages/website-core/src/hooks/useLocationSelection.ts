@@ -12,20 +12,28 @@ export interface UseLocationSelectionReturn {
 export function useLocationSelection(requireLocation: boolean = true): UseLocationSelectionReturn {
   const locations = LocationStore((state) => state.locations);
   const selectedLocation = LocationStore((state) => state.selectedLocation);
+  const franchiseId = LocationStore((state) => state.franchiseId);
   const setSelectedLocation = LocationStore((state) => state.setSelectedLocation);
   const getLocations = LocationStore((state) => state.fetchLocations);
 
-  const shouldShowModal = requireLocation && (!selectedLocation || selectedLocation.location_id === 0);
+  // Filter locations by current franchise and validate selectedLocation
+  const filteredLocations = locations.filter(loc => loc.franchise_id === franchiseId);
+  const validatedSelectedLocation = selectedLocation?.location_id && 
+    selectedLocation.franchise_id === franchiseId 
+    ? selectedLocation 
+    : null;
+
+  const shouldShowModal = requireLocation && (!validatedSelectedLocation || validatedSelectedLocation.location_id === 0);
 
   useEffect(() => {
-    if (shouldShowModal && locations.length === 0) {
+    if (shouldShowModal && filteredLocations.length === 0) {
       getLocations();
     }
-  }, [shouldShowModal, locations.length, getLocations]);
+  }, [shouldShowModal, filteredLocations.length, getLocations]);
 
   return {
-    locations,
-    selectedLocation,
+    locations: filteredLocations,
+    selectedLocation: validatedSelectedLocation,
     setSelectedLocation,
     shouldShowModal,
   };

@@ -15,6 +15,11 @@ export class Zorgo {
 	constructor(franchiseId: number) {
 		this.franchiseId = franchiseId;
 
+		// Set franchiseId on window for persistence scoping
+		if (typeof window !== "undefined") {
+			(window as any).__ZORGO_FRANCHISE_ID__ = franchiseId;
+		}
+
 		LocationStore.getState().setFranchiseId(franchiseId);
 		// MenuStore uses Zustand's setState() directly since it doesn't have a setFranchiseId method
 		MenuStore.setState({ franchiseId: franchiseId });

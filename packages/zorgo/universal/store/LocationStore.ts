@@ -168,11 +168,26 @@ export const useLocationStore = create<LocationState>()(
 				return data;
 			},
 
-			setFranchiseId: (franchiseId: number) =>
-				set({ franchiseId: franchiseId }),
+			setFranchiseId: (franchiseId: number) => {
+				const currentSelectedLocation = get().selectedLocation;
+				// Clear selectedLocation if it belongs to a different franchise
+				if (currentSelectedLocation && currentSelectedLocation.franchise_id !== franchiseId) {
+					console.log(`[LocationStore] Franchise changed from ${currentSelectedLocation.franchise_id} to ${franchiseId}. Clearing selected location.`);
+					set({ franchiseId: franchiseId, selectedLocation: null });
+				} else {
+					set({ franchiseId: franchiseId });
+				}
+			},
 
 			// setter
 			setSelectedLocation: (location: Location) => {
+				const currentFranchiseId = get().franchiseId;
+				// Validate location belongs to current franchise
+				if (location.franchise_id !== currentFranchiseId) {
+					console.warn(`[LocationStore] Attempted to select location ${location.location_id} from franchise ${location.franchise_id}, but current franchise is ${currentFranchiseId}. Clearing selection.`);
+					set({ selectedLocation: null });
+					return;
+				}
 				set({ selectedLocation: location });
 				get().setFranchiseId(location.franchise_id);
 				console.log("selectedLocation", get().selectedLocation);
@@ -457,7 +472,14 @@ export const useLocationStore = create<LocationState>()(
 			},
 		})),
 		{
-			name: "location",
+			name: (() => {
+				// Scope persistence by franchiseId to prevent cross-app contamination
+				// If franchiseId is set, use franchise-specific key, otherwise use default
+				const franchiseId = typeof window !== "undefined" 
+					? (window as any).__ZORGO_FRANCHISE_ID__ 
+					: undefined;
+				return franchiseId ? `location-franchise-${franchiseId}` : "location";
+			})(),
 			storage: createJSONStorage(() => getStorage()),
 			partialize: (state) => {
 				return {
@@ -482,10 +504,25 @@ function getStorage() {
 	) {
 		// Web - use localStorage (zustand's default)
 		return global.window.localStorage;
-	} else {
-		// React Native - use AsyncStorage
-		return require("@react-native-async-storage/async-storage").default;
 	}
+	
+	// Check if we're in React Native
+	const isReactNative =
+		global?.navigator?.product === "ReactNative" ||
+		(typeof global?.document === "undefined" && typeof process === "undefined");
+	
+	if (isReactNative) {
+		try {
+			// React Native - use AsyncStorage
+			return require("@react-native-async-storage/async-storage").default;
+		} catch {
+			// AsyncStorage not available, return undefined (no persistence)
+			return undefined;
+		}
+	}
+	
+	// Node.js/server environment - no persistence
+	return undefined;
 }
 
 export default useLocationStore;

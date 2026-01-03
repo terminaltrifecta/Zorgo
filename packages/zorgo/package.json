@@ -43,6 +43,7 @@
 		}
 	},
 	"devDependencies": {
+		"@types/diff": "^8.0.0",
 		"@types/react": "^18.x.x",
 		"@types/react-native": "^0.x.x",
 		"typescript": "^5.3.3"
