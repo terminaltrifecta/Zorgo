@@ -46,6 +46,10 @@ config.resolver.extraNodeModules = {
 		workspaceRoot,
 		"node_modules/react-native-safe-area-context"
 	),
+	"@react-navigation/native": path.resolve(
+		workspaceRoot,
+		"node_modules/@react-navigation/native"
+	),
 	"@shared": path.resolve(workspaceRoot, "packages/shared/src"),
 };
 
