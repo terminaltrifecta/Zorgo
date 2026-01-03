@@ -8,6 +8,13 @@ export default function LocationSelector() {
   const [open, setOpen] = useState(false);
   const { locations, selectedLocation, setSelectedLocation } = useLocation();
 
+  // Debug logging
+  React.useEffect(() => {
+    console.log("[LocationSelector] Locations:", locations);
+    console.log("[LocationSelector] Selected location:", selectedLocation);
+    console.log("[LocationSelector] Open state:", open);
+  }, [locations, selectedLocation, open]);
+
   return (
     <div>
       <div className={open ? "backdrop" : ""} onClick={() => setOpen(false)} />

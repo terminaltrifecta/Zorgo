@@ -2,8 +2,6 @@
 
 import React, { useState, useEffect, useMemo } from "react";
 import { CheckCircle } from "react-bootstrap-icons";
-import Modal from "../../../../../apps/restaurants/amigosstreettacos/app/components/Modal";
-import NumberInput from "../../../../../apps/restaurants/amigosstreettacos/app/components/numberInput/numberInput";
 import { useItemCustomization } from "@zorgo-website-core";
 import { getDefaultVariant } from "../../utils/menuUtils";
 import { VariantSelector } from "./VariantSelector";
@@ -21,11 +19,48 @@ interface Popup {
 	message: string;
 }
 
+// Default Modal component - try to import from Amigos as fallback
+let DefaultModal: any;
+let DefaultNumberInput: any;
+
+try {
+	DefaultModal = require("../../../../../apps/restaurants/amigosstreettacos/app/components/Modal").default;
+	DefaultNumberInput = require("../../../../../apps/restaurants/amigosstreettacos/app/components/numberInput/numberInput").default;
+} catch {
+	// Fallback if imports fail
+	DefaultModal = ({ open, onClose, children }: any) => (
+		<div
+			onClick={onClose}
+			className={`fixed inset-0 flex justify-center items-center transition-colors ${
+				open ? "visible bg-black/20" : "invisible"
+			}`}
+			style={{ zIndex: 9999 }}>
+			<div
+				onClick={(e: any) => e.stopPropagation()}
+				className={`bg-white rounded-xl shadow p-8 transition-all ${
+					open ? "scale-100 opacity-100" : "scale-125 opacity-0"
+				}`}
+				style={{ zIndex: 10000 }}>
+				{children}
+			</div>
+		</div>
+	);
+	DefaultNumberInput = ({ value, decrease, increase }: any) => (
+		<div className="flex items-center border-2 rounded-full w-full max-w-96 h-16">
+			<button className="bg-white text-red-500 px-4 py-2 rounded-l-full h-full w-full" onClick={decrease}>-</button>
+			<div className="text-center text-md font-bold bg-white text-black py-2 w-full h-full flex items-center justify-center">{value}</div>
+			<button className="bg-white text-red-500 px-4 py-2 rounded-r-full h-full w-full" onClick={increase}>+</button>
+		</div>
+	);
+}
+
 interface ItemCustomizationModalProps {
 	item: MenuItem | null;
 	isOpen: boolean;
 	onClose: () => void;
 	onAddToCart: (orderItem: OrderItem) => void;
+	Modal?: React.ComponentType<{ open: boolean; onClose: () => void; children: React.ReactNode }>;
+	NumberInput?: React.ComponentType<{ value: number; decrease: () => void; increase: () => void }>;
 }
 
 export function ItemCustomizationModal({
@@ -33,6 +68,8 @@ export function ItemCustomizationModal({
 	isOpen,
 	onClose,
 	onAddToCart,
+	Modal = DefaultModal,
+	NumberInput = DefaultNumberInput,
 }: ItemCustomizationModalProps) {
 	const [popups, setPopups] = useState<Popup[]>([]);
 	const [selectedVariant, setSelectedVariant] = useState<ItemVariant | null>(

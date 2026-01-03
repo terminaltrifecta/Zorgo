@@ -10,6 +10,8 @@ import {
 	usePromotions,
 	ItemCustomizationModal,
 } from "@zorgo-website-core";
+import Modal from "../components/Modal";
+import NumberInput from "../components/numberInput/numberInput";
 import type { MenuItem } from "@zorgo/universal/interfaces";
 
 export default function MenuPage() {
@@ -97,6 +99,8 @@ export default function MenuPage() {
 						setSelectedItem(null);
 					}}
 					onAddToCart={addItem}
+					Modal={Modal}
+					NumberInput={NumberInput}
 				/>
 				<Menu
 					displayType="accordion"
