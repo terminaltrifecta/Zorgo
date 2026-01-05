@@ -1,0 +1,52 @@
+{
+	"order_id": 1,
+	"customer": {
+		"first_name": "John",
+		"last_name": "Doe",
+		"phone": "555-123-4567",
+		"email": "john.doe@example.com"
+	},
+	"location_id": 2,
+	"method_id": 1,
+	"type_id": 1,
+	"time_placed": 1714857600000,
+	"order_status": 1,
+	"items": [
+		{
+			"item_id": 1,
+			"name": "Test Item",
+			"quantity": 1,
+			"price": 1299,
+			"components": [
+				{
+					"component_id": 1,
+					"servings_per_item": 1,
+					"is_base": false,
+					"price_per_serving": 150
+				}
+			],
+			"selections": [
+				{
+					"rule_id": 1,
+					"selections": [
+						{
+							"type": "component",
+							"id": 1,
+							"name": "Extra Topping",
+							"quantity": 1,
+							"upcharge": 150
+						}
+					]
+				}
+			],
+			"notes": "No onions, extra pickles"
+		}
+	],
+	"charges": [
+		{
+			"subtotal": 1449,
+			"tax": 116,
+			"total": 1565
+		}
+	]
+}
