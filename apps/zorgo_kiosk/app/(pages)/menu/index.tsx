@@ -72,16 +72,6 @@ export default function Name() {
 		},
 		[]
 	);
-
-	// Auto-scroll category selector to show selected category at the left
-	// useEffect(() => {
-	//   categoryScrollRef.current?.scrollToIndex({
-	//     animated: true,
-	//     index: category,
-	//     viewPosition: 0, // Position at the left edge
-	//   });
-	// }, [category]);
-
 	return (
 		<SafeAreaView className="flex-1 bg-white">
 			{/* top navbar */}
@@ -171,7 +161,7 @@ export default function Name() {
 			{/* iterates through each category */}
 			<FlatList
 				ref={flatListRef}
-				className="p-16 pt-8 flex flex-col"
+				className="p-8 pt-8 flex flex-col"
 				viewabilityConfig={{ itemVisiblePercentThreshold: 50 }}
 				onViewableItemsChanged={onViewableItemsChanged}
 				data={categories}

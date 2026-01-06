@@ -52,13 +52,13 @@ export default function Index() {
 
   // re render orders list when orders array change
 
-  
+
   const orders = useOrderStore((state) => state.orders);
   const selectedDate = useOrderStore((state) => state.selectedDate);
   const user = LocationStore((state) => state.user);
   const selectedLocation = LocationStore((state) => state.selectedLocation);
   const hasSelectedLocation = (selectedLocation?.location_id ?? 0) > 0;
-  
+
 
   useEffect(() => {
     console.log("user", user);
@@ -82,14 +82,14 @@ export default function Index() {
   if (!user || !hasSelectedLocation) {
     return (
 
-      <View style={{backgroundColor:WHITE, justifyContent:"center", alignItems:"center", flex:1}}>
+      <View style={{ backgroundColor: WHITE, justifyContent: "center", alignItems: "center", flex: 1 }}>
         <Text style={{ fontSize: 60, fontWeight: 800, color: BLACK }}>Let's begin!</Text>
 
-        <View style={{width:"25%"}}>
-          <Text style={{ marginTop: 10, fontSize: 20, color: BLACK_75, textAlign:"center", marginBottom:20}}>
+        <View style={{ width: "25%" }}>
+          <Text style={{ marginTop: 10, fontSize: 20, color: BLACK_75, textAlign: "center", marginBottom: 20 }}>
             {!user
-            ? "Sign in to load your locations and begin viewing orders."
-            : "Select a location to start receiving orders."}
+              ? "Sign in to load your locations and begin viewing orders."
+              : "Select a location to start receiving orders."}
           </Text>
 
 
@@ -106,16 +106,16 @@ export default function Index() {
                 paddingHorizontal: 16,
                 paddingVertical: 10,
                 borderRadius: 18,
-                elevation:10
+                elevation: 10
               }}
             >
-              <Text style={{ color: WHITE, fontWeight: 700, textAlign:"center", fontSize:18}}>
+              <Text style={{ color: WHITE, fontWeight: 700, textAlign: "center", fontSize: 18 }}>
                 {!user ? "Go to Sign In" : "Select Location"}
               </Text>
             </TouchableOpacity>
 
           </Link>
-          
+
         </View>
 
 
@@ -130,7 +130,7 @@ export default function Index() {
         <Link href={"/settings"}>
           <View style={styles.navElement}>
             <Image
-              style={{ width: 30, height: 30}}
+              style={{ width: 30, height: 30 }}
               source={require("../assets/images/settings-cog-icon.png")}
             />
           </View>
@@ -142,7 +142,7 @@ export default function Index() {
             onPress={() => setCalendarOpen(!calendarOpen)}
           >
             <Image
-              style={{ width: 30, height: 30, marginRight: 10}}
+              style={{ width: 30, height: 30, marginRight: 10 }}
               source={require("../assets/images/calendar-icon.png")}
             />
 
@@ -159,15 +159,7 @@ export default function Index() {
           />
         </View>
 
-        <Link href={"/menu"}>
-            <View style={[styles.navElement, {backgroundColor:BLACK, flexDirection:"row", alignItems:"center"}, styles.darkShadow]}>
-              <Image
-                style={{ width: 20, height:20, marginRight: 10 }}
-                source={require("../assets/images/plus-icon.png")}
-              />
-              <Text style={{fontSize:18, fontWeight:600, color:ON_PRIMARY}}>New order</Text>
-            </View>
-        </Link>
+
       </View>
 
       <View style={styles.main}>
@@ -220,8 +212,8 @@ const styles = StyleSheet.create({
     borderRadius: 18,
     //borderColor:BLACK_15,
     //borderWidth:2,
-    height:45,
-    justifyContent:"center"
+    height: 45,
+    justifyContent: "center"
   },
 
   middleBar: {
@@ -243,7 +235,7 @@ const styles = StyleSheet.create({
     fontSize: 18,
     marginRight: 10,
     fontWeight: 600,
-    color:BLACK
+    color: BLACK
   },
 
   main: {

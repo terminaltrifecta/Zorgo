@@ -37,8 +37,8 @@ export default function ItemCustomization() {
 	const baseMenuItem: MenuItem | undefined = base_item_id
 		? menu.find((item) => item.base_item_id === parseInt(base_item_id))
 		: menu.find((item) =>
-				item.variants.some((v) => v.item_id === parseInt(item_id || "0"))
-			);
+			item.variants.some((v) => v.item_id === parseInt(item_id || "0"))
+		);
 
 	// Get editing item if in edit mode
 	const editingItem: OrderItem | null =
@@ -75,6 +75,8 @@ export default function ItemCustomization() {
 	const [selectedVariant, setSelectedVariant] = useState<ItemVariant | null>(
 		getInitialVariant
 	);
+
+	let rules = [...(selectedVariant?.rules ?? []), ...(baseMenuItem?.rules ?? [])];
 
 	// Working item state
 	const [workingItem, setWorkingItem] = useState<OrderItem | null>(() => {
@@ -128,12 +130,12 @@ export default function ItemCustomization() {
 				// either there are no required selection or the sum of all selections is greater than or equal to the minimum selection
 				rule.min_selection === 0 ||
 				rule.min_selection <=
-					(workingItem.selections
-						?.find((s) => s.rule_id === rule.rule_id)
-						?.selections.reduce(
-							(acc, selection) => acc + selection.quantity,
-							0
-						) || 0)
+				(workingItem.selections
+					?.find((s) => s.rule_id === rule.rule_id)
+					?.selections.reduce(
+						(acc, selection) => acc + selection.quantity,
+						0
+					) || 0)
 			);
 		});
 
@@ -196,10 +198,12 @@ export default function ItemCustomization() {
 		!selectedVariant && baseMenuItem.variants.length > 1;
 
 	return (
-		<SafeAreaView className="h-full bg-white">
+		<SafeAreaView
+			edges={["top", "bottom"]}
+			className="h-full bg-white" >
 			{/* back button in the corner */}
-			<Pressable
-				className="relative left-12 top-12 w-[60px] h-[60px] bg-fontColor rounded-[20px] justify-center items-center"
+			< Pressable
+				className="relative left-4 top-4 w-[60px] h-[60px] bg-fontColor rounded-[20px] justify-center items-center z-10"
 				style={styles.shadow}
 				onPress={() => {
 					if (selectedVariant && baseMenuItem.variants.length > 1) {
@@ -214,253 +218,263 @@ export default function ItemCustomization() {
 					className="w-[30px] h-[30px]"
 					source={require("../../../assets/icons/back.png")}
 				/>
-			</Pressable>
+			</Pressable >
 
-			{showVariantSelection ? (
-				// Variant Selection View
-				<View className="mt-24 flex-1 overflow-auto px-24 h-full">
-					<View className="flex-row items-center justify-between">
-						<Text className="w-full text-[5rem] font-bold text-fontColor">
-							{baseMenuItem.name}
-						</Text>
-					</View>
-					<Text className="text-[2rem] text-gray-500 mb-8">Select a size</Text>
-					<VariantSelector
-						variants={baseMenuItem.variants}
-						onSelect={setSelectedVariant}
-					/>
-				</View>
-			) : selectedVariant && workingItem ? (
-				// Customization View
-				<>
-					<View className="mt-24 flex-1 overflow-auto px-24 h-full">
-						{/* item information */}
+			{
+				showVariantSelection ? (
+					// Variant Selection View
+					<View className="mt-24 flex-1 overflow-auto px-24 h-full" >
 						<View className="flex-row items-center justify-between">
-							<Text className="w-3/4 text-[5rem] font-bold text-fontColor">
-								{selectedVariant.name}
+							<Text className="w-full text-[5rem] font-bold text-fontColor">
+								{baseMenuItem.name}
 							</Text>
-							{workingItem.price && (
-								<Text className="w-1/4 text-[2.5rem] text-fontColor">
-									${(price / 100).toFixed(2)}
-								</Text>
-							)}
 						</View>
-						<Text className="text-[2rem] text-fontColor">
-							{components.map((component, index) => {
-								let ending;
-
-								if (index === components.length - 1) {
-									ending = ".";
-								} else if (index === components.length - 2) {
-									ending = ", and ";
-								} else {
-									ending = ", ";
-								}
-
-								if (component.isOriginal) {
-									return (
-										<Text key={index} className="text-fontColor">
-											{component.name + ending}
+						<Text className="text-[2rem] text-gray-500 mb-8">Select a size</Text>
+						<VariantSelector
+							variants={baseMenuItem.variants}
+							onSelect={setSelectedVariant}
+						/>
+					</View>
+				) : selectedVariant && workingItem ? (
+					// Customization View
+					<>
+						<View className="flex-1 overflow-auto px-12 h-full">
+							{/* item information */}
+							<View className="py-8">
+								<View className="flex flex-col items-center mb-8">
+									<View className="w-full">
+										<Text
+											numberOfLines={2}
+											ellipsizeMode="tail"
+											className=" w-4/5 text-start text-[4.6rem] font-bold text-fontColor">
+											{selectedVariant.name}
 										</Text>
-									);
-								} else {
-									return (
-										<Text key={index} className="text-zirple-200">
-											{component.name}
-											<Text className="text-fontColor">{ending}</Text>
-										</Text>
-									);
-								}
-							})}
-						</Text>
-
-						{/* customization options */}
-						<ScrollView className="h-full mt-16">
-							{selectedVariant.rules?.map((rule) => {
-								const required = rule.min_selection > 0;
-
-								const numSelected =
-									workingItem.selections &&
-									workingItem.selections.reduce(
-										(acc, selection) =>
-											acc +
-											selection.selections.reduce(
-												(acc, selection) => acc + selection.quantity,
-												0
-											),
-										0
-									);
-
-								const maxSelected =
-									numSelected &&
-									numSelected >= (rule.max_selection ?? Infinity);
-
-								return (
-									<View key={rule.rule_id} className="mb-12">
-										<View className="flex-row items-center gap-3 mb-2">
-											<Text className="text-[2.5rem] font-bold text-fontColor">
-												{rule.group_name}
+									</View>
+									<View className="w-full absolute bottom-0">
+										{workingItem.price && (
+											<Text className="text-right text-[2.5rem] text-fontColor">
+												${(price / 100).toFixed(2)}
 											</Text>
-											{required && (
-												<View className="bg-green-400 rounded-full px-4 py-1">
-													<Text className="text-white text-[1rem] font-medium">
-														{rule.min_selection} Required
-													</Text>
-												</View>
-											)}
-										</View>
-										{(rule.max_selection ?? 0) > 1 &&
-											rule.min_selection !== rule.max_selection && (
-												<Text className="text-[1.2rem] text-gray-500 mb-4">
-													{maxSelected
-														? `Max Selected`
-														: `Up to ${rule.max_selection}`}
+										)}
+									</View>
+								</View>
+								<Text className="text-[1.8rem] text-fontColor">
+									{components.map((component, index) => {
+										let ending;
+
+										if (index === components.length - 1) {
+											ending = ".";
+										} else if (index === components.length - 2) {
+											ending = ", and ";
+										} else {
+											ending = ", ";
+										}
+
+										if (component.isOriginal) {
+											return (
+												<Text key={index} className="text-fontColor">
+													{component.name + ending}
 												</Text>
-											)}
+											);
+										} else {
+											return (
+												<Text key={index} className="text-zirple-200">
+													{component.name}
+													<Text className="text-fontColor">{ending}</Text>
+												</Text>
+											);
+										}
+									})}
+								</Text>
+							</View>
 
-										<View className="gap-4 flex-row flex-wrap">
-											{rule.components?.map((component) => {
-												// if the component is present in your selections
-												const selection = workingItem.selections?.find(
-													(s) =>
-														s.rule_id === rule.rule_id &&
-														s.selections.some(
-															(s) => s.id === component.component_id
-														)
-												);
+							{/* customization options */}
+							<ScrollView className="h-full mt-2">
+								{rules.map((rule) => {
+									const required = rule.min_selection > 0;
 
-												if (selection) {
-													// render the selected option
-													return selectedOption(
+									const numSelected =
+										workingItem.selections &&
+										workingItem.selections.reduce(
+											(acc, selection) =>
+												acc +
+												selection.selections.reduce(
+													(acc, selection) => acc + selection.quantity,
+													0
+												),
+											0
+										);
+
+									const maxSelected =
+										numSelected &&
+										numSelected >= (rule.max_selection ?? Infinity);
+
+									return (
+										<View key={rule.rule_id} className="mb-12">
+											<View className="flex-row items-center gap-3 mb-2">
+												<Text className="text-[2.5rem] font-bold text-fontColor">
+													{rule.group_name}
+												</Text>
+												{required && (
+													<View className="bg-green-400 rounded-full px py-1">
+														<Text className="text-white text-[1rem] font-medium">
+															{rule.min_selection} Required
+														</Text>
+													</View>
+												)}
+											</View>
+											{(rule.max_selection ?? 0) > 1 &&
+												rule.min_selection !== rule.max_selection && (
+													<Text className="text-[1.2rem] text-gray-500 mb-4">
+														{maxSelected
+															? `Max Selected`
+															: `Up to ${rule.max_selection}`}
+													</Text>
+												)}
+
+											<View className="gap-4 flex-row flex-wrap">
+												{rule.components?.map((component) => {
+													// if the component is present in your selections
+													const selection = workingItem.selections?.find(
+														(s) =>
+															s.rule_id === rule.rule_id &&
+															s.selections.some(
+																(s) => s.id === component.component_id
+															)
+													);
+
+													if (selection) {
+														// render the selected option
+														return selectedOption(
+															workingItem,
+															setWorkingItem,
+															component,
+															rule,
+															"component"
+														);
+													}
+													// render the option
+													return option(
 														workingItem,
 														setWorkingItem,
 														component,
 														rule,
 														"component"
 													);
-												}
-												// render the option
-												return option(
-													workingItem,
-													setWorkingItem,
-													component,
-													rule,
-													"component"
-												);
-											})}
-											{rule.items?.map((item) => {
-												// render the selection option
-												const selection = workingItem.selections?.find(
-													(s) =>
-														s.rule_id === rule.rule_id &&
-														s.selections.some((s) => s.id === item.item_id)
-												);
-												if (selection) {
-													// render the selected option
-													return selectedOption(
+												})}
+												{rule.items?.map((item) => {
+													// render the selection option
+													const selection = workingItem.selections?.find(
+														(s) =>
+															s.rule_id === rule.rule_id &&
+															s.selections.some((s) => s.id === item.item_id)
+													);
+													if (selection) {
+														// render the selected option
+														return selectedOption(
+															workingItem,
+															setWorkingItem,
+															item,
+															rule,
+															"item"
+														);
+													}
+													// render the option
+													return option(
 														workingItem,
 														setWorkingItem,
 														item,
 														rule,
 														"item"
 													);
-												}
-												// render the option
-												return option(
-													workingItem,
-													setWorkingItem,
-													item,
-													rule,
-													"item"
-												);
-											})}
+												})}
+											</View>
 										</View>
+									);
+								})}
+
+								{/* remove components */}
+								<View className="w-full">
+									<Text className="text-[2.5rem] font-bold text-fontColor mb-3">
+										Default Ingredients
+									</Text>
+									<View className="gap-4 flex flex-row flex-wrap">
+										{(selectedVariant.components ?? []).map((component) => {
+											const selected =
+												workingComponents?.some((c) => c.id === component.id) ||
+												false;
+
+											return defaultOption(
+												workingItem,
+												setWorkingItem,
+												component,
+												selected
+											);
+										})}
 									</View>
-								);
-							})}
-
-							{/* remove components */}
-							<View className="w-full">
-								<Text className="text-[2.5rem] font-bold text-fontColor mb-3">
-									Default Ingredients
-								</Text>
-								<View className="gap-4 flex flex-row flex-wrap">
-									{(selectedVariant.components ?? []).map((component) => {
-										const selected =
-											workingComponents?.some((c) => c.id === component.id) ||
-											false;
-
-										return defaultOption(
-											workingItem,
-											setWorkingItem,
-											component,
-											selected
-										);
-									})}
 								</View>
-							</View>
-						</ScrollView>
-					</View>
-
-					{/* bottom view */}
-					<View className="p-8 gap-4 w-full flex flex-row">
-						<Pressable
-							onPress={isEditing ? handleUpdateItem : handleAddToCart}
-							className={twJoin(
-								"w-3/4 h-24 p-6 px-12 rounded-xl flex justify-center items-center flex-row gap-6",
-								buttonClasses
-							)}
-						>
-							<Image
-								source={require("../../../assets/images/cart.png")}
-								className="h-8 w-8"
-							/>
-							<Text className="text-white text-2xl font-bold">
-								{isEditing ? "Update Item" : "Add to cart"}
-							</Text>
-						</Pressable>
-
-						<View className="w-1/4 rounded-xl border border-gray-300 p-2 flex flex-row justify-between items-center">
-							<Pressable
-								onPress={() => {
-									if (workingItem.quantity <= 1) {
-										return;
-									}
-									setWorkingItem({
-										...workingItem,
-										quantity: workingItem.quantity - 1,
-									});
-								}}
-								className="aspect-square w-1/3 bg-gray-300 rounded-xl flex items-center justify-center"
-							>
-								<Image
-									source={require("../../../assets/images/minus.png")}
-									className="w-6 h-6"
-								/>
-							</Pressable>
-							<Text className="text-fontColor text-2xl font-bold w-1/3 text-center">
-								{workingItem.quantity}
-							</Text>
-							<Pressable
-								onPress={() => {
-									console.log("adding quantity", workingItem.quantity);
-									setWorkingItem({
-										...workingItem,
-										quantity: workingItem.quantity + 1,
-									});
-								}}
-								className="aspect-square w-1/3 bg-gray-300 rounded-xl flex items-center justify-center"
-							>
-								<Image
-									source={require("../../../assets/images/plus.png")}
-									className="w-6 h-6"
-								/>
-							</Pressable>
+							</ScrollView>
 						</View>
-					</View>
-				</>
-			) : null}
-		</SafeAreaView>
+
+						{/* bottom view */}
+						<View className="p-8 gap-4 w-full flex flex-row">
+							<Pressable
+								onPress={isEditing ? handleUpdateItem : handleAddToCart}
+								className={twJoin(
+									"w-3/4 h-24 p-6 px-12 rounded-xl flex justify-center items-center flex-row gap-6",
+									buttonClasses
+								)}
+							>
+								<Image
+									source={require("../../../assets/images/cart.png")}
+									className="h-8 w-8"
+								/>
+								<Text className="text-white text-2xl font-bold">
+									{isEditing ? "Update Item" : "Add to cart"}
+								</Text>
+							</Pressable>
+
+							<View className="w-1/4 rounded-xl border border-gray-300 p-2 flex flex-row justify-between items-center">
+								<Pressable
+									onPress={() => {
+										if (workingItem.quantity <= 1) {
+											return;
+										}
+										setWorkingItem({
+											...workingItem,
+											quantity: workingItem.quantity - 1,
+										});
+									}}
+									className="aspect-square w-1/3 bg-gray-300 rounded-xl flex items-center justify-center"
+								>
+									<Image
+										source={require("../../../assets/images/minus.png")}
+										className="w-6 h-6"
+									/>
+								</Pressable>
+								<Text className="text-fontColor text-2xl font-bold w-1/3 text-center">
+									{workingItem.quantity}
+								</Text>
+								<Pressable
+									onPress={() => {
+										console.log("adding quantity", workingItem.quantity);
+										setWorkingItem({
+											...workingItem,
+											quantity: workingItem.quantity + 1,
+										});
+									}}
+									className="aspect-square w-1/3 bg-gray-300 rounded-xl flex items-center justify-center"
+								>
+									<Image
+										source={require("../../../assets/images/plus.png")}
+										className="w-6 h-6"
+									/>
+								</Pressable>
+							</View>
+						</View>
+					</>
+				) : null}
+		</SafeAreaView >
 	);
 }
 

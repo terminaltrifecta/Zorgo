@@ -15,7 +15,7 @@ export default function Index() {
 		<SafeAreaView className="flex-1 bg-white">
 			<TouchableOpacity
 				onPress={() => {
-					router.push("/settings");
+					router.push("/settings/settingsPasscode");
 				}}
 			>
 				<View
@@ -31,7 +31,7 @@ export default function Index() {
 
 			<Pressable
 				className="flex-1 justify-center items-center"
-				onPress={() => router.push("/menu")}
+				onPress={() => router.push("/phone")}
 			>
 				<Image
 					className="w-[100px] h-[100px] mb-[50px]"

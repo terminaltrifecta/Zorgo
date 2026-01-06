@@ -46,7 +46,7 @@ interface LocationState {
 export const useLocationStore = create<LocationState>()(
 	persist(
 		devtools((set, get) => ({
-			logLevel: 4, // 1 for information, 2 for warnings, 3 for errors
+			logLevel: 0, // 1 for information, 2 for warnings, 3 for errors
 			selectedLocation: null,
 
 			franchises: [],
@@ -62,7 +62,7 @@ export const useLocationStore = create<LocationState>()(
 			},
 
 			initialize: async (user?: User) => {
-				
+
 				user && set({ user });
 
 				await get().fetchLocations();
@@ -70,17 +70,21 @@ export const useLocationStore = create<LocationState>()(
 
 			fetchLocations: async () => {
 				const client = get().supabaseClient;
-				const { data: userData, error: userError } =
-					await client.auth.getUser();
+				const { data: userData, error: userError } = await client.auth.getUser();
 
-				await get().getFranchises(); // gets franchises after user is fetched
+				if (userData?.user && !userError) {
+					set({ user: userData.user });
+				}
+
+				await get().getFranchises();
 
 				const franchiseId = get().franchiseId;
 
-				if (userData && !userError) {
-					// set({ user: userData.user });
-					get().logLevel <= 1 && console.log("[FETCH LOCATIONS] User Data:", userData);
-					get().logLevel <= 1 && console.log("[FETCH LOCATIONS] Cached User Data:", get().user);
+				if (userData?.user && !userError) {
+					get().logLevel <= 1 &&
+						console.log("[FETCH LOCATIONS] User Data:", userData);
+					get().logLevel <= 1 &&
+						console.log("[FETCH LOCATIONS] Cached User Data:", get().user);
 					const locations = await get().getLocationsByUser();
 					set({ locations });
 					return locations;
@@ -185,11 +189,10 @@ export const useLocationStore = create<LocationState>()(
 				// Validate location belongs to current franchise
 				if (location.franchise_id !== currentFranchiseId) {
 					console.warn(`[LocationStore] Attempted to select location ${location.location_id} from franchise ${location.franchise_id}, but current franchise is ${currentFranchiseId}. Clearing selection.`);
-					set({ selectedLocation: null });
-					return;
 				}
-				set({ selectedLocation: location });
 				get().setFranchiseId(location.franchise_id);
+				set({ selectedLocation: location });
+
 				console.log("selectedLocation", get().selectedLocation);
 			},
 
@@ -417,7 +420,16 @@ export const useLocationStore = create<LocationState>()(
 					console.log("[GET FRANCHISES] Fetching franchises...");
 
 				const client = get().supabaseClient;
-				const userId = get().user?.id;
+				let userId = get().user?.id;
+
+				// If we don't have a user yet, try to hydrate from Supabase auth.
+				if (!userId) {
+					const { data, error } = await client.auth.getUser();
+					if (!error && data?.user) {
+						set({ user: data.user });
+						userId = data.user.id;
+					}
+				}
 
 				get().logLevel <= 1 && console.log("[GET FRANCHISES] User ID:", userId);
 
@@ -475,8 +487,8 @@ export const useLocationStore = create<LocationState>()(
 			name: (() => {
 				// Scope persistence by franchiseId to prevent cross-app contamination
 				// If franchiseId is set, use franchise-specific key, otherwise use default
-				const franchiseId = typeof window !== "undefined" 
-					? (window as any).__ZORGO_FRANCHISE_ID__ 
+				const franchiseId = typeof globalThis !== "undefined"
+					? (globalThis as any).__ZORGO_FRANCHISE_ID__
 					: undefined;
 				return franchiseId ? `location-franchise-${franchiseId}` : "location";
 			})(),
@@ -505,12 +517,12 @@ function getStorage() {
 		// Web - use localStorage (zustand's default)
 		return global.window.localStorage;
 	}
-	
+
 	// Check if we're in React Native
 	const isReactNative =
 		global?.navigator?.product === "ReactNative" ||
 		(typeof global?.document === "undefined" && typeof process === "undefined");
-	
+
 	if (isReactNative) {
 		try {
 			// React Native - use AsyncStorage
@@ -520,7 +532,7 @@ function getStorage() {
 			return undefined;
 		}
 	}
-	
+
 	// Node.js/server environment - no persistence
 	return undefined;
 }

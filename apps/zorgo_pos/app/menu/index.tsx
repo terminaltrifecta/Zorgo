@@ -22,7 +22,7 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import { format, isSameDay, startOfDay } from "date-fns";
 import { calculateOrderTotal, ItemVariant, MenuStore } from "@zorgo/universal";
 import { CartStore, Category } from "@zorgo/universal";
-import AnimatedButton from "../components/AnimatedButton";
+import AnimatedButton from "@zorgo/native/components/AnimatedButton";
 
 import { openEditItemModal, openVariantSelectionModal } from "../components/ModalMounter";
 

@@ -3,6 +3,7 @@ import { router } from "expo-router";
 import React, { useMemo } from "react";
 import { Pressable, View, Text } from "react-native";
 import { StyleSheet } from "react-native";
+import AnimatedButton from "@zorgo/native/components/AnimatedButton";
 
 export default function Item({ item }: { item: MenuItem }) {
 	// Get price display - show range if variants have different prices
@@ -31,29 +32,40 @@ export default function Item({ item }: { item: MenuItem }) {
 	}, [item.variants]);
 
 	return (
-		<Pressable
-			onPress={() =>
-				router.push(`/itemCustomization?base_item_id=${item.base_item_id}`)
-			}
-			className="flex h-[225px] w-[30%] flex-col justify-between rounded-3xl bg-white p-8"
+		<View
+			className="flex h-[225px] w-[31%] flex-col justify-between rounded-3xl bg-white p-4"
 			style={styles.shadow}
 		>
-			{/* top part of the card */}
-			<View className="flex gap-y-2">
-				<Text className="text-3xl font-bold text-fontColor">{item?.name}</Text>
-				<Text
-					className="text-md text-fontColor"
-					numberOfLines={3}
-					ellipsizeMode="tail"
-				>
-					{componentsDisplay}
-				</Text>
-			</View>
+			<AnimatedButton
+				onPress={() =>
+					router.push(`/itemCustomization?base_item_id=${item.base_item_id}`)}>
+				<View className="flex flex-col justify-between h-full">
+					<View>
+						<Text
+							ellipsizeMode="middle"
+							numberOfLines={2}
+							className="text-3xl font-bold text-fontColor">{item?.name}</Text>
+					</View>
 
-			<Text className="w-full text-right font-bold text-2xl text-fontColor">
-				{priceDisplay}
-			</Text>
-		</Pressable>
+					<View className="flex-1 justify-start">
+						<Text
+							className="text-md text-fontColor"
+							numberOfLines={3}
+							ellipsizeMode="tail"
+						>
+							{componentsDisplay}
+						</Text>
+					</View>
+
+					<View>
+						<Text className="w-full text-right font-bold text-2xl text-fontColor">
+							{priceDisplay}
+						</Text>
+					</View>
+				</View>
+			</AnimatedButton>
+
+		</View>
 	);
 }
 

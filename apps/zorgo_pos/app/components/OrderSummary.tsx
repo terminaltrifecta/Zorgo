@@ -7,7 +7,6 @@ import { format } from "date-fns";
 import { addMinutes } from "date-fns";
 import { useGetMenu } from "@zorgo";
 
-
 const WHITE = "rgb(255,255,255)";
 const BLACK = "rgb(75,75,100)";
 const BLACK_75 = "rgba(75,75,100,.75)"
@@ -21,7 +20,7 @@ const FADED_ZORGO_PURPLE = "rgb(175, 126, 221)";
 const OrderSummary = ({ order }: { order: Order }) => {
 
 	const PRIMARY = "rgb(157,67,255)";
-  	const ON_PRIMARY = "white";
+	const ON_PRIMARY = "white";
 
 	const selectedDate = useOrderStore((state) => state.selectedDate);
 	const isActiveOrder = order.order_status === 1 && !selectedDate;
@@ -35,67 +34,59 @@ const OrderSummary = ({ order }: { order: Order }) => {
 		<View style={[styles.container]}>
 			<View
 				style={
-					isActiveOrder ? [styles.activeOrderHeader,{backgroundColor:PRIMARY}] : styles.inactiveOrderHeader
+					isActiveOrder ? [styles.activeOrderHeader, { backgroundColor: PRIMARY }] : styles.inactiveOrderHeader
 				}
-			>	
+			>
 				{/* name and buttons */}
-				<View style={{flexDirection:"row", justifyContent:"space-between", alignItems:"center"}}>
-					<Text style={{color:ON_PRIMARY, fontSize:20, fontWeight:600, maxWidth:225}}>
-						{order.customer.first_name + " " + order.customer.last_name}
-					</Text>
+				<View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start" }}>
+					<View style={{ flex: 1, marginRight: 12 }}>
+						<Text style={{ color: ON_PRIMARY, fontSize: 20, fontWeight: 600 }}>
+							{order.customer.first_name + " " + order.customer.last_name}
+						</Text>
 
-					<View style={{flexDirection:"row"}}>
+						{/* order info*/}
+						<View style={{ opacity: 0.75, marginTop: 4 }}>
+							<Text style={{ color: ON_PRIMARY, fontWeight: 600 }}>
+								#{order.order_id}  -  {order.type_id === 1 ? "Dine In" : "To Go"}
+							</Text>
 
+							{isActiveOrder ? (
+								<Text style={{ color: ON_PRIMARY }}>
+									{/* Calculate due time by adding time_requested (minutes) to time_placed */}
+									Due at {format(addMinutes(order.time_placed, 20), "h:mm a")}
+								</Text>
+							) : (
+								<View>
+									<Text className="font-bold text-white">Past Order</Text>
+									<Text style={{ color: ON_PRIMARY }}>
+										Ordered at {format(order.time_placed as Date, "MM/d/yy h:mm a")}
+									</Text>
+								</View>
+							)}
+
+							<Text style={{ color: ON_PRIMARY }}>
+								{order.customer.phone.replace(
+									/(\d{3})(\d{3})(\d{4})/,
+									"($1) $2-$3"
+								)}
+							</Text>
+						</View>
+					</View>
+
+					<View style={{ flexDirection: "row", alignItems: "center" }}>
 						<Pressable style={styles.headerButton} onPress={() => addToPrintQueue(order)}>
-							<Text style={{fontSize:16, fontWeight:600, color:BLACK}}>Print</Text>
+							<Ionicons name="print-outline" size={24} color={BLACK} />
 						</Pressable>
-
-					
 
 						{order.order_status === 1 && (
 							<Pressable
-								style={[styles.headerButton,{marginLeft:10}]}
+								style={[styles.headerButton, { marginLeft: 10 }]}
 								onPress={() => completeOrder(order.order_id)}
 							>
-								<Text style={{fontSize:16, fontWeight:600, color:BLACK}}>Complete</Text>
+								<Text style={{ fontSize: 16, fontWeight: 600, color: BLACK }}>Complete</Text>
 							</Pressable>
 						)}
 					</View>
-
-				</View>
-
-				{/* order info*/}
-				<View style={{opacity:.75}}>
-					
-
-					<Text style={{color:ON_PRIMARY, fontWeight:600}}>
-						#{order.order_id}  -  {order.type_id === 1 ? "Dine In" : "To Go"}
-					</Text>
-
-					{isActiveOrder ? (
-						<Text style={{color:ON_PRIMARY}}>
-							{/* Calculate due time by adding time_requested (minutes) to time_placed */}
-							Due at {format(addMinutes(order.time_placed, 20), "h:mm a")}
-						</Text>
-					) : (
-						<View>
-							<Text className="font-bold text-white">Past Order</Text>
-							<Text style={{color:ON_PRIMARY}}>
-								Ordered at {format(order.time_placed as Date, "MM/d/yy h:mm a")}
-							</Text>
-						</View>
-					)}
-
-					<View>
-						
-					</View>
-
-					<Text style={{color:ON_PRIMARY}}>
-						{order.customer.phone.replace(
-							/(\d{3})(\d{3})(\d{4})/,
-							"($1) $2-$3"
-						)}
-					</Text>
 				</View>
 			</View>
 
@@ -122,7 +113,7 @@ const OrderSummary = ({ order }: { order: Order }) => {
 												{rule?.group_name || `Rule ${ruleSelection.rule_id}`}
 											</Text>
 											{ruleSelection.selections.map((selection) => (
-												
+
 												<Text key={selection.id} style={styles.itemComponent}>
 													• {selection.name}{" "}
 													{selection.upcharge > 0
@@ -164,7 +155,7 @@ const OrderSummary = ({ order }: { order: Order }) => {
 				{"$" + (Number(total) / 100).toFixed(2)}
 			</Text>
 
-		
+
 		</View>
 	);
 };
@@ -177,7 +168,7 @@ const styles = StyleSheet.create({
 		padding: 0,
 		borderRadius: 18,
 		margin: 20,
-		elevation:8,
+		elevation: 8,
 		overflow: "hidden",
 		flex: 1,
 
@@ -201,11 +192,11 @@ const styles = StyleSheet.create({
 		padding: 20,
 		borderRadius: 0,
 	},
-	headerButton:{
-		backgroundColor:WHITE,
-		padding:8,
-		paddingHorizontal:16,
-		borderRadius:12
+	headerButton: {
+		backgroundColor: WHITE,
+		padding: 8,
+		paddingHorizontal: 16,
+		borderRadius: 12
 	},
 	printButton: {
 		backgroundColor: "rgba(255,255,255,0.2)",

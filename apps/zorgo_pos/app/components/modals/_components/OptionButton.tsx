@@ -1,5 +1,5 @@
 import { View, Text, StyleSheet } from "react-native";
-import AnimatedButton from "../../AnimatedButton";
+import AnimatedButton from "@zorgo/native/components/AnimatedButton";
 import { OrderComponent, RuleItem, RuleComponent } from "@zorgo/universal/interfaces";
 
 interface OptionButtonProps {

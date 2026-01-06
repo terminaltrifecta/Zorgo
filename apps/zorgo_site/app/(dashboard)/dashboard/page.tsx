@@ -8,7 +8,6 @@ import PerformanceDataStore, {
 } from "@/stores/MetricStore";
 import Chart from "./MetricGraph";
 import { Button } from "@/components/ui/button";
-import { DropdownMenu, DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import {
 	Select,
 	SelectContent,
@@ -26,6 +25,7 @@ import useLocationStore from "@zorgo/universal/store/LocationStore";
 import MetricListCard from "./MetricListSummary";
 import { MetricRequest } from "@zorgo/universal/interfaces";
 import {
+	format,
 	startOfDay,
 	endOfDay,
 	startOfWeek,
@@ -105,6 +105,19 @@ function useIsMobile(breakpoint = 768) {
 	return isMobile;
 }
 
+function toDateInputValue(d: Date) {
+	// Convert to local YYYY-MM-DD for <input type="date">
+	return format(d, "yyyy-MM-dd");
+}
+
+function parseDateInputValue(v: string) {
+	// Interpret as local date (no timezone suffix) so startOfDay/endOfDay behave as expected.
+	// Returns null if invalid/empty.
+	if (!v) return null;
+	const d = new Date(`${v}T00:00:00`);
+	return Number.isNaN(d.getTime()) ? null : d;
+}
+
 export default function DashboardPage() {
 	const chartContainerRef = useRef<HTMLDivElement | null>(null);
 
@@ -120,6 +133,13 @@ export default function DashboardPage() {
 	// === selected date n time ===
 	const [startDate, setStartDate] = useState<Date>(new Date("2025-01-01"));
 	const [endDate, setEndDate] = useState<Date>(new Date("2025-12-31"));
+	const [customStart, setCustomStart] = useState<string>(() =>
+		toDateInputValue(new Date("2025-01-01"))
+	);
+	const [customEnd, setCustomEnd] = useState<string>(() =>
+		toDateInputValue(new Date("2025-12-31"))
+	);
+	const [customError, setCustomError] = useState<string>("");
 
 	const now = new Date();
 	const presetRanges = {
@@ -181,6 +201,13 @@ export default function DashboardPage() {
 		fetchData(requests);
 	}, [availableMetrics, selectedLocation, startDate, endDate]);
 
+	// Keep custom input fields in sync when presets (or other state changes) update the range.
+	useEffect(() => {
+		setCustomStart(toDateInputValue(startDate));
+		setCustomEnd(toDateInputValue(endDate));
+		setCustomError("");
+	}, [startDate, endDate]);
+
 	useEffect(() => {
 		if (!isMobile) {
 			setIsModalOpen(false);
@@ -204,7 +231,7 @@ export default function DashboardPage() {
 				</header>
 
 				<main className="flex-1 p-6">
-					<div className="flex flex-row gap-2 justify-left mb-4">
+					<div className="flex flex-row flex-wrap gap-2 justify-left mb-4 items-center">
 						<Select
 							value={
 								selectedLocation?.location_id === 0
@@ -317,6 +344,55 @@ export default function DashboardPage() {
 						>
 							All Time
 						</Button>
+
+						<div className="flex items-center gap-2 flex-wrap">
+							<div className="text-sm text-muted-foreground">Custom:</div>
+							<input
+								type="date"
+								value={customStart}
+								onChange={(e) => {
+									setCustomStart(e.target.value);
+									setCustomError("");
+								}}
+								className="h-10 rounded-md border border-input bg-background px-3 py-2 text-sm"
+								aria-label="Custom start date"
+							/>
+							<div className="text-sm text-muted-foreground">to</div>
+							<input
+								type="date"
+								value={customEnd}
+								onChange={(e) => {
+									setCustomEnd(e.target.value);
+									setCustomError("");
+								}}
+								className="h-10 rounded-md border border-input bg-background px-3 py-2 text-sm"
+								aria-label="Custom end date"
+							/>
+							<Button
+								variant="outline"
+								onClick={() => {
+									const s = parseDateInputValue(customStart);
+									const e = parseDateInputValue(customEnd);
+									if (!s || !e) {
+										setCustomError("Please pick both a start and end date.");
+										return;
+									}
+									if (s.getTime() > e.getTime()) {
+										setCustomError("Start date must be before (or equal to) end date.");
+										return;
+									}
+
+									setStartDate(startOfDay(s));
+									setEndDate(endOfDay(e));
+									setCustomError("");
+								}}
+							>
+								Apply
+							</Button>
+						</div>
+						{customError ? (
+							<div className="text-sm text-destructive">{customError}</div>
+						) : null}
 					</div>
 					<div className="gap-4 flex flex-col">
 						<div className="flex gap-4 flex-col md:flex-row">

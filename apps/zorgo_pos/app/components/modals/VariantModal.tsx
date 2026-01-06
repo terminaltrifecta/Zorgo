@@ -3,7 +3,7 @@ import { View, Text, StyleSheet } from "react-native";
 import { useEffect, useState } from "react";
 import { useGetMenu } from "@zorgo/universal";
 import { useModalStore } from "@zorgo/universal/store/ModalStore";
-import AnimatedButton from "../AnimatedButton";
+import AnimatedButton from "@zorgo/native/components/AnimatedButton";
 
 /**
  * VariantModal (POS)

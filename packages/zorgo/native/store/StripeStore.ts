@@ -43,12 +43,12 @@ interface StripeStore {
 	connectionStatus: Reader.ConnectionStatus | null;
 	state: // displays non-mutually exclusive states
 	| "initializing"
-		| "rebooting"
-		| "discovering"
-		| "updating"
-		| "healthy"
-		| "mustSelectReader"
-		| null;
+	| "rebooting"
+	| "discovering"
+	| "updating"
+	| "healthy"
+	| "mustSelectReader"
+	| null;
 	lastEvent?: string; // used for logging actions
 	paymentStatus: PaymentIntent.Status | "failed" | null;
 
@@ -97,7 +97,7 @@ interface StripeStore {
 
 const initialState = {
 	logLevel: 1, // 1 for information, 2 for warnings, 3 for errors
-	simulated: true,
+	simulated: false,
 	simulatedCard: null,
 	connectedReader: null,
 	readers: [],
@@ -652,7 +652,7 @@ const useStripeStore = create<StripeStore>()(
 					if (!terminal.setSimulatedCard) {
 						return;
 					}
-					
+
 					const response = await terminal.setSimulatedCard(card);
 
 					if (response && response.error) {
@@ -847,11 +847,11 @@ async function checkBluetoothPermissions(): Promise<boolean> {
 
 			const allGranted =
 				results[PermissionsAndroid.PERMISSIONS.BLUETOOTH_SCAN] ===
-					PermissionsAndroid.RESULTS.GRANTED &&
+				PermissionsAndroid.RESULTS.GRANTED &&
 				results[PermissionsAndroid.PERMISSIONS.BLUETOOTH_CONNECT] ===
-					PermissionsAndroid.RESULTS.GRANTED &&
+				PermissionsAndroid.RESULTS.GRANTED &&
 				results[PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION] ===
-					PermissionsAndroid.RESULTS.GRANTED;
+				PermissionsAndroid.RESULTS.GRANTED;
 
 			if (!allGranted) {
 				// Show alert if permissions denied
