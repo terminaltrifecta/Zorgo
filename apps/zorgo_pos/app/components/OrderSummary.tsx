@@ -1,4 +1,4 @@
-import { View, Text, StyleSheet, TouchableOpacity } from "react-native";
+import { View, Text, StyleSheet, TouchableOpacity, Pressable } from "react-native";
 import { calculateOrderTotal, Order } from "@zorgo";
 import { addToPrintQueue } from "@zorgo/native/store/PrinterStore";
 import { Ionicons } from "@expo/vector-icons";
@@ -7,10 +7,22 @@ import { format } from "date-fns";
 import { addMinutes } from "date-fns";
 import { useGetMenu } from "@zorgo";
 
+
+const WHITE = "rgb(255,255,255)";
+const BLACK = "rgb(75,75,100)";
+const BLACK_75 = "rgba(75,75,100,.75)"
+const BLACK_50 = "rgba(75,75,100,.5)";
+const BLACK_15 = "rgba(75,75,100,.15)";
+const SECONDARY_BG = "rgb(235,235,235)";
+
 const ZORGO_PURPLE = "rgb(153,67,233)";
 const FADED_ZORGO_PURPLE = "rgb(175, 126, 221)";
 
 const OrderSummary = ({ order }: { order: Order }) => {
+
+	const PRIMARY = "rgb(157,67,255)";
+  	const ON_PRIMARY = "white";
+
 	const selectedDate = useOrderStore((state) => state.selectedDate);
 	const isActiveOrder = order.order_status === 1 && !selectedDate;
 	const menu = useGetMenu();
@@ -20,65 +32,70 @@ const OrderSummary = ({ order }: { order: Order }) => {
 	const total = (subTotal * 1.06).toFixed(2);
 
 	return (
-		<View style={styles.container}>
+		<View style={[styles.container]}>
 			<View
 				style={
-					isActiveOrder ? styles.activeOrderHeader : styles.inactiveOrderHeader
+					isActiveOrder ? [styles.activeOrderHeader,{backgroundColor:PRIMARY}] : styles.inactiveOrderHeader
 				}
-			>
-				{/* left side of header */}
-				<View style={styles.headerLeft}>
-					<Text style={styles.name}>
+			>	
+				{/* name and buttons */}
+				<View style={{flexDirection:"row", justifyContent:"space-between", alignItems:"center"}}>
+					<Text style={{color:ON_PRIMARY, fontSize:20, fontWeight:600, maxWidth:225}}>
 						{order.customer.first_name + " " + order.customer.last_name}
 					</Text>
 
+					<View style={{flexDirection:"row"}}>
+
+						<Pressable style={styles.headerButton} onPress={() => addToPrintQueue(order)}>
+							<Text style={{fontSize:16, fontWeight:600, color:BLACK}}>Print</Text>
+						</Pressable>
+
+					
+
+						{order.order_status === 1 && (
+							<Pressable
+								style={[styles.headerButton,{marginLeft:10}]}
+								onPress={() => completeOrder(order.order_id)}
+							>
+								<Text style={{fontSize:16, fontWeight:600, color:BLACK}}>Complete</Text>
+							</Pressable>
+						)}
+					</View>
+
+				</View>
+
+				{/* order info*/}
+				<View style={{opacity:.75}}>
+					
+
+					<Text style={{color:ON_PRIMARY, fontWeight:600}}>
+						#{order.order_id}  -  {order.type_id === 1 ? "Dine In" : "To Go"}
+					</Text>
+
 					{isActiveOrder ? (
-						<Text style={styles.dueWarning}>
+						<Text style={{color:ON_PRIMARY}}>
 							{/* Calculate due time by adding time_requested (minutes) to time_placed */}
 							Due at {format(addMinutes(order.time_placed, 20), "h:mm a")}
 						</Text>
 					) : (
 						<View>
 							<Text className="font-bold text-white">Past Order</Text>
-							<Text style={styles.dueWarning}>
+							<Text style={{color:ON_PRIMARY}}>
 								Ordered at {format(order.time_placed as Date, "MM/d/yy h:mm a")}
 							</Text>
 						</View>
 					)}
 
 					<View>
-						<Text className="font-bold text-white">Order Type</Text>
-						<Text style={styles.dueWarning}>
-							{order.type_id === 1 ? "Dine In" : "To Go"}
-						</Text>
+						
 					</View>
 
-					<Text style={styles.dueWarning}>
+					<Text style={{color:ON_PRIMARY}}>
 						{order.customer.phone.replace(
 							/(\d{3})(\d{3})(\d{4})/,
 							"($1) $2-$3"
 						)}
 					</Text>
-					<Text style={styles.dueWarning}>Order Number #{order.order_id}</Text>
-				</View>
-
-				{/* right side of header */}
-				<View
-					style={{
-						alignItems: "center",
-						display: "flex",
-						flexDirection: "row",
-						gap: 10,
-					}}
-				>
-					<TouchableOpacity
-						style={styles.printButton}
-						onPress={() => {
-							addToPrintQueue(order);
-						}}
-					>
-						<Ionicons name="print-outline" size={24} color="white" />
-					</TouchableOpacity>
 				</View>
 			</View>
 
@@ -105,6 +122,7 @@ const OrderSummary = ({ order }: { order: Order }) => {
 												{rule?.group_name || `Rule ${ruleSelection.rule_id}`}
 											</Text>
 											{ruleSelection.selections.map((selection) => (
+												
 												<Text key={selection.id} style={styles.itemComponent}>
 													• {selection.name}{" "}
 													{selection.upcharge > 0
@@ -146,32 +164,23 @@ const OrderSummary = ({ order }: { order: Order }) => {
 				{"$" + (Number(total) / 100).toFixed(2)}
 			</Text>
 
-			{order.order_status === 1 && (
-				<TouchableOpacity
-					style={styles.orderCompleteButton}
-					onPress={() => {
-						completeOrder(order.order_id);
-					}}
-				>
-					<Text style={styles.orderCompleteButtonText}>Complete Order</Text>
-				</TouchableOpacity>
-			)}
+		
 		</View>
 	);
 };
 
 const styles = StyleSheet.create({
 	container: {
-		backgroundColor: "rgb(255,255,255)",
-		borderColor: "rgba(0,0,0,0.2)",
+		backgroundColor: WHITE,
+		borderColor: "rgba(75,75,100,.1)",
 		borderWidth: 0,
 		padding: 0,
-		borderRadius: 30,
+		borderRadius: 18,
 		margin: 20,
-
+		elevation:8,
 		overflow: "hidden",
 		flex: 1,
-		elevation: 10,
+
 	},
 
 	content: {
@@ -180,10 +189,7 @@ const styles = StyleSheet.create({
 	},
 
 	activeOrderHeader: {
-		flexDirection: "row",
-		justifyContent: "space-between",
-		alignItems: "center",
-		backgroundColor: ZORGO_PURPLE,
+		backgroundColor: WHITE,
 		padding: 20,
 		borderRadius: 0,
 	},
@@ -195,6 +201,12 @@ const styles = StyleSheet.create({
 		padding: 20,
 		borderRadius: 0,
 	},
+	headerButton:{
+		backgroundColor:WHITE,
+		padding:8,
+		paddingHorizontal:16,
+		borderRadius:12
+	},
 	printButton: {
 		backgroundColor: "rgba(255,255,255,0.2)",
 		paddingHorizontal: 12,
@@ -202,11 +214,7 @@ const styles = StyleSheet.create({
 		borderRadius: 10,
 		marginRight: 15,
 		color: "white",
-		elevation: 20,
-	},
-
-	headerLeft: {
-		flex: 1,
+		//elevation: 20,
 	},
 
 	orderTypeImage: {
@@ -296,6 +304,21 @@ const styles = StyleSheet.create({
 		fontSize: 16,
 		fontWeight: 600,
 		textAlign: "center",
+	},
+	shadow: {
+		shadowColor: "rgba(75,75,100,.5)",
+		shadowOffset: { width: 0, height: 4 },
+		shadowOpacity: 0,
+		shadowRadius: 10,
+		elevation: 10,
+	},
+
+	darkShadow: {
+		shadowColor: "rgb(0,0,0)",
+		shadowOffset: { width: 0, height: 4 },
+		shadowOpacity: 0,
+		shadowRadius: 10,
+		elevation: 10,
 	},
 });
 

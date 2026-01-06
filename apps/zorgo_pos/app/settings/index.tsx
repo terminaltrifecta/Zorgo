@@ -5,11 +5,20 @@ import {
 	View,
 	Text,
 	Pressable,
-    Image
+    Image,
+	StyleSheet,
+	ScrollView
 } from "react-native";
 import AccountSettingsPage from "./_components/AccountSettingsPage";
 import LocationSettingsPage from "./_components/LocationSettingsPage";
 import PrinterSettingsPage from "./_components/PrinterSettingsPage";
+
+const WHITE = "rgb(255,255,255)";
+const BLACK = "rgb(75,75,100)";
+const BLACK_75 = "rgba(75,75,100,.75)"
+const BLACK_50 = "rgba(75,75,100,.5)";
+const BLACK_15 = "rgba(75,75,100,.15)";
+const SECONDARY_BG = "rgb(235,235,235)";
 
 type SettingsPageId = "account" | "location" | "printer";
 
@@ -36,6 +45,9 @@ const SETTINGS_PAGES: Array<{
 ];
 
 export default function Settings() {
+	const PRIMARY = "rgb(157,67,255)";
+  	const ON_PRIMARY = "white";
+
 	const router = useRouter();
     const { page } = useLocalSearchParams<{ page?: string }>();
     
@@ -55,35 +67,38 @@ export default function Settings() {
 		AccountSettingsPage;
 
 	return (
-		<SafeAreaView className="p-12 gap-8 flex flex-row h-full bg-white">
-			<View className="w-1/3 h-full flex flex-col gap-4">
-				<View className="flex flex-row gap-8 items-center mb-12">
-					<Pressable
-						className="w-12 h-12 p-2 rounded-xl bg-gray-400"
-						onPress={() => {
-							router.dismissTo("/");
-						}}
-					>
-                        {/* Using standard Image with require for local asset */}
-						<Image
-							className="w-full h-full"
-							source={require("../../assets/images/back-icon.png")}
-						/>
-					</Pressable>
-				</View>
+		<SafeAreaView className="flex flex-row h-full bg-white">
+
+			<View className="w-1/4 h-full flex flex-col gap-4 p-7" style={{borderRightColor:BLACK_15, borderRightWidth:2}}>
+				
+				<Pressable
+					className="w-11 h-11 p-2 ml-[-8px]"
+					onPress={() => {
+						router.dismissTo("/");
+					}}
+				>
+					{/* Using standard Image with require for local asset */}
+					<Image
+						className="w-full h-full"
+						source={require("../../assets/images/back-icon.png")}
+					/>
+				</Pressable>
+				
 
 				{SETTINGS_PAGES.map((page) => {
 					return (
 						<Pressable
 							key={page.id}
-							className={`w-full p-4 rounded-xl ${
-								selectedId === page.id ? "bg-zirple-200" : "bg-gray-400"
-							}`}
+							className={`w-full p-3 px-6 rounded-2xl`}
+							style={ selectedId === page.id ? [{backgroundColor:PRIMARY},styles.darkShadow] : {backgroundColor:SECONDARY_BG}}
 							onPress={() => {
 								setSelectedId(page.id);
 							}}
 						>
-							<Text className="text-white text-2xl font-bold">
+							<Text
+								className="text-xl font-bold"
+								style={ selectedId === page.id ? {color:ON_PRIMARY} : {color:BLACK}}
+							>
 								{page.label}
 							</Text>
 						</Pressable>
@@ -91,9 +106,27 @@ export default function Settings() {
 				})}
 			</View>
 
-			<View className="w-2/3 h-full">
+			<ScrollView className="flex-1 h-full p-7">
 				<ActivePage />
-			</View>
+			</ScrollView>
 		</SafeAreaView>
 	);
 }
+
+const styles = StyleSheet.create({
+  shadow: {
+	shadowColor: BLACK_50,
+	shadowOffset: { width: 0, height: 4 },
+	shadowOpacity: 0,
+	shadowRadius: 10,
+	elevation: 10,
+  },
+
+  darkShadow: {
+	shadowColor: "rgb(0,0,0)",
+	shadowOffset: { width: 0, height: 4 },
+	shadowOpacity: 0,
+	shadowRadius: 10,
+	elevation: 10,
+  },
+});
