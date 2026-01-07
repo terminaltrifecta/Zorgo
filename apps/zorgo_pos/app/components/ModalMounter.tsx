@@ -2,7 +2,8 @@ import { View, Text, Pressable, StyleSheet } from "react-native";
 import { useModalStore } from "@zorgo/universal/store/ModalStore";
 import VariantModal from "./modals/VariantModal";
 import RuleSelectionModal from "./modals/RuleComponentsModal";
-import { ItemVariant } from "@zorgo/universal/interfaces";
+import { ItemVariant, ReceiptTemplate } from "@zorgo/universal/interfaces";
+import ReceiptPreviewModal from "./modals/ReceiptPreviewModal";
 
 
 const MODAL_CONFIG: Record<
@@ -11,6 +12,7 @@ const MODAL_CONFIG: Record<
 > = {
     VARIANT_SELECTION_MODAL: { title: "Which Variant?", Component: VariantModal },
     RULE_SELECTION_MODAL: { title: "Any modifications?", Component: RuleSelectionModal },
+    RECEIPT_PREVIEW_MODAL: { title: "Receipt Preview", Component: ReceiptPreviewModal },
 };
 
 export function openVariantSelectionModal(baseItemId: number) {
@@ -42,6 +44,13 @@ export function openEditItemModal(
             editIndex,
             existingItem,
         },
+    });
+}
+
+export function openReceiptPreviewModal(receiptTemplate: ReceiptTemplate) {
+    useModalStore.getState().openModal({
+        type: "RECEIPT_PREVIEW_MODAL",
+        props: { receiptTemplate },
     });
 }
 

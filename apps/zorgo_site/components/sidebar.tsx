@@ -36,11 +36,11 @@ export const menuItems = [
 		icon: Store,
 		route: "/franchise",
 	},
-	{
-		title: "Receipts",
-		icon: Receipt,
-		route: "/receipts",
-	},
+	// {
+	// 	title: "Receipts",
+	// 	icon: Receipt,
+	// 	route: "/receipts",
+	// },
 	{
 		title: "Menu",
 		icon: ChefHat,

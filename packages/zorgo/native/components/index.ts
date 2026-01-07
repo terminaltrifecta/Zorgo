@@ -23,4 +23,7 @@ export * from './ReceiptComponents/registry';
 // Receipt colors/theming
 export * from './ReceiptComponents/colors';
 
-export { Image } from './Image';
+export { Image } from "./Image";
+
+// Modal Components
+export { default as ModalBase } from "./Modal/ModalBase";
