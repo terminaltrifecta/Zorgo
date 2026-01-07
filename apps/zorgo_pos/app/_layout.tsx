@@ -11,6 +11,10 @@ export const unstable_settings = {
 	initialRouteName: "index",
 };
 
+import * as WebBrowser from "expo-web-browser";
+
+WebBrowser.maybeCompleteAuthSession();
+
 export default function RootLayout() {
 	return (
 		<>
