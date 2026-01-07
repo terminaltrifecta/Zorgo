@@ -19,6 +19,11 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import parseErrorStack from "react-native/Libraries/Core/Devtools/parseErrorStack";
 
 
+const BLACK = "rgb(75,75,100)";
+const BLACK_50 = "rgba(75,75,100,.5)";
+const BLACK_15 = "rgba(75,75,100,.15)";
+const SECONDARY_BG = "rgb(235,235,235)";
+
 
 if (Platform.OS !== "web") {
     ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.LANDSCAPE);
@@ -35,6 +40,10 @@ function CustomAmountModal(
     const [showWarning,setShowWarning] = useState(false);
 
     const checkInput  = () => {
+        if(amountString.length == 0){
+            setShowWarning(true);
+            return
+        }
         let inputToNumber = 0;
         try{
             inputToNumber = parseFloat(amountString);
@@ -107,6 +116,7 @@ function TippingUI({total, setTip}:{total:number, setTip:(tip:number)=>void}){
 
     return (
         <>
+            <Text style={{fontSize:20, textAlign:"center", marginVertical:10, color:BLACK_50}}>Choose an amount to tip.</Text>
             <View style={{width:"60%", marginHorizontal:"auto", flexDirection:"row"}}>
 
                 <Pressable 
@@ -249,13 +259,8 @@ export default function Index() {
 
     const PRIMARY = "rgb(157,67,255)";
     const ON_PRIMARY = "white";
-    const BLACK = "rgb(75,75,100)";
-    const BLACK_50 = "rgba(75,75,100,.5)";
-    const BLACK_15 = "rgba(75,75,100,.15)";
-    const SECONDARY_BG = "rgb(235,235,235)";
-
     
-    // In these states, the customer is choosing their tip amount and whether they are paying by cash or card.
+    // The customer is choosing their tip amount and whether they are paying by cash or card.
     if(pageState == 0 || pageState == 5 || pageState == 10){
 
         // if there's nothing left to pay, return to index
@@ -273,29 +278,48 @@ export default function Index() {
             if(pageState == 10) setPageState(12);
         }
 
+        const cancel = () => {
+            if(pageState == 0) router.navigate("/");
+            if(pageState == 5) setPageState(4);
+            if(pageState == 10) setPageState(9);
+        }
+
         return (
         
                 
             
             <SafeAreaProvider style={{flex: 1,backgroundColor: "white",padding: 30}}>
 
-                {pageState == 0?
-                    <View style={{flexDirection:"row", marginTop:10, width:"25%"}}>
+                
+                <View style={{flexDirection:"row", alignItems:"center", marginTop:10, width:"25%"}}>
 
-                        <TouchableOpacity
-                            style={[styles.splitOptionButton,{backgroundColor:SECONDARY_BG, marginRight:5}]}
-                            onPress={()=>setPageState(4)}
-                        >
-                            <Text style={[styles.splitOptionText, {color:BLACK}]}>Split by Price</Text>
-                        </TouchableOpacity>
+                    <TouchableOpacity 
+                        style={{width:30, height:30, marginRight:10}}
+                        onPress={()=>cancel()}
+                    >
+                        <Image
+                            style={{width:30, height:30}}
+                            source={require("../../assets/images/back-icon.png")}
+                        />
+                    </TouchableOpacity>
 
-                        <TouchableOpacity
-                            style={[styles.splitOptionButton,{backgroundColor:SECONDARY_BG}]}
-                            onPress={()=>setPageState(9)}
-                        >
-                            <Text style={[styles.splitOptionText, {color:BLACK}]}>Split by Item</Text>
-                        </TouchableOpacity>
-                    </View>:<></>}
+                    {pageState ==0 ?
+                    <TouchableOpacity
+                        style={[styles.splitOptionButton,{backgroundColor:SECONDARY_BG, marginRight:5}]}
+                        onPress={()=>setPageState(4)}
+                    >
+                        <Text style={[styles.splitOptionText, {color:BLACK}]}>Split by Price</Text>
+                    </TouchableOpacity>:<></>}
+
+                    {pageState == 0 ? 
+                    <TouchableOpacity
+                        style={[styles.splitOptionButton,{backgroundColor:SECONDARY_BG}]}
+                        onPress={()=>setPageState(9)}
+                    >
+                        <Text style={[styles.splitOptionText, {color:BLACK}]}>Split by Item</Text>
+                    </TouchableOpacity>:<></>}
+
+                </View>
 
                 <View style={{justifyContent:"space-around", flex:1}}>
 
@@ -317,7 +341,7 @@ export default function Index() {
                             style={[styles.proceedButton,{backgroundColor:"transparent", paddingTop:0,marginTop:10}]}
                             onPress={()=>payInCash()}
                         >
-                            <Text style={[styles.proceedButtonText, {color:BLACK,opacity:.75, fontSize:16}]}>Customer paid in cash</Text>
+                            <Text style={[styles.proceedButtonText, {color:BLACK_50, fontSize:16, fontWeight:"normal"}]}>Customer paid in cash</Text>
                         </Pressable>
 
                     </View>
@@ -331,8 +355,15 @@ export default function Index() {
         )
     }
 
-    // in these states, the customer is prompted to swipe/tap/insert
+    // The customer is prompted to swipe/tap/insert
     else if(pageState == 1 || pageState == 6 || pageState == 11){
+        
+        const cancel = () => {
+            if(pageState == 1) setPageState(0);
+            if(pageState == 6) setPageState(5);
+            if(pageState == 11) setPageState(10);
+        }
+        
         const successfulPay = () => {
             if(pageState == 1) setPageState(2);
             if(pageState == 6) setPageState(7);
@@ -345,42 +376,54 @@ export default function Index() {
             if(pageState == 11) setPageState(13);
         }
         return (
-            <SafeAreaProvider style={{flex: 1,backgroundColor: "white",padding: 30,justifyContent:"space-around"}}>
+            <SafeAreaProvider style={{flex: 1,backgroundColor: "white",padding: 30}}>
 
-                <Image
-                    style={{ width: 150, height: 150, marginHorizontal:"auto" }}
-                    source={require("../../assets/images/tap-card.png")}
-                />
-                <View>
-                    <Text style={[styles.totalText,{fontSize:60}]}>${(partialPayment * (1 + tip)).toFixed(2)}</Text>
-                    <Text style={[styles.totalText,{fontSize:40}]}>Swipe, tap, or insert</Text>
+                <TouchableOpacity 
+                    style={{width:30, height:30, marginRight:10}}
+                    onPress={()=>cancel()}
+                >
+                    <Image
+                        style={{width:30, height:30}}
+                        source={require("../../assets/images/back-icon.png")}
+                    />
+                </TouchableOpacity>
 
-                    {/*for testing*/}
-                    <View style={{flexDirection:"row", marginHorizontal:"auto", marginTop:10}}>
-                        <Pressable 
-                            style={{padding:10, backgroundColor:SECONDARY_BG, marginRight:10}}
-                            onPress={()=>successfulPay()}    
-                        >
-                            <Text style={{color:BLACK}}>Simulate successful tap</Text>
-                        </Pressable>
+                <View style={{flex:1,justifyContent:"space-around"}}>
 
-                        <Pressable 
-                            style={{padding:10, backgroundColor:SECONDARY_BG}}
-                            onPress={()=>unsuccessfulPay()}  
-                        >
-                            <Text style={{color:BLACK}}>Simulate unsuccessful tap</Text>
-                        </Pressable>
+                    <Image
+                        style={{ width: 150, height: 150, marginHorizontal:"auto" }}
+                        source={require("../../assets/images/tap-card.png")}
+                    />
+                    <View>
+                        <Text style={[styles.totalText,{fontSize:60}]}>${(partialPayment * (1 + tip)).toFixed(2)}</Text>
+                        <Text style={[styles.totalText,{fontSize:40}]}>Swipe, tap, or insert</Text>
+
+                        {/*for testing*/}
+                        <View style={{flexDirection:"row", marginHorizontal:"auto", marginTop:10}}>
+                            <Pressable 
+                                style={{padding:10, backgroundColor:SECONDARY_BG, marginRight:10}}
+                                onPress={()=>successfulPay()}    
+                            >
+                                <Text style={{color:BLACK}}>Simulate successful tap</Text>
+                            </Pressable>
+
+                            <Pressable 
+                                style={{padding:10, backgroundColor:SECONDARY_BG}}
+                                onPress={()=>unsuccessfulPay()}  
+                            >
+                                <Text style={{color:BLACK}}>Simulate unsuccessful tap</Text>
+                            </Pressable>
+                        </View>
                     </View>
-                </View>
                 
 
-
+                </View>
             </SafeAreaProvider>
             
         )
     }
 
-    // in these states, the payment was successful
+    // The payment was successful
     else if(pageState == 2 || pageState == 7 || pageState == 12){
         const escapePayment = () => {
 
@@ -413,7 +456,7 @@ export default function Index() {
         )
     }
 
-    // in these states, payment was unsuccessful :(
+    // Payment was unsuccessful :(
     else if(pageState == 3 || pageState == 8 || pageState == 13){
         const tryPaymentAgain = () => {
             if(pageState == 3) setPageState(1);
@@ -436,11 +479,15 @@ export default function Index() {
         )
     }
 
-    // in this state, the current paying customer chooses how to split the remaining cost
+    // The current paying customer chooses how to split the remaining cost
     else if(pageState == 4){
 
         // if there's nothing left to pay, return to index
         if(parseFloat(totalRemaining.toFixed(2)) <= 0) router.navigate("/");
+
+        const cancel = () => {
+            setPageState(0);
+        }        
 
         const payPrice = (price:number) => {
             setPartialPayment(price);
@@ -455,42 +502,57 @@ export default function Index() {
 
         return (
             <>
-            <SafeAreaProvider style={{flex: 1,backgroundColor: "white",padding: 30,justifyContent:"space-around"}}>
-                <Text style={styles.totalText}>${totalRemaining.toFixed(2)}</Text>
+            <SafeAreaProvider style={{flex: 1,backgroundColor: "white", padding:30}}>
 
-                <View style={{width:"50%", marginHorizontal:"auto"}}>
+                <TouchableOpacity 
+                    style={{width:30, height:30, marginRight:10}}
+                    onPress={()=>cancel()}
+                >
+                    <Image
+                        style={{width:30, height:30}}
+                        source={require("../../assets/images/back-icon.png")}
+                    />
+                </TouchableOpacity>
+                
+                <View style={{flex:1, justifyContent:"space-around"}}>
+                
+                    <Text style={styles.totalText}>${totalRemaining.toFixed(2)}</Text>
 
-                    <View style={{flexDirection:"row",marginBottom:10}}>
+                    <View style={{width:"50%", marginHorizontal:"auto"}}>
 
-                        <Pressable
-                            style={[styles.priceSplitButton,{backgroundColor:PRIMARY},styles.darkShadow]}
-                            onPress={()=>payPrice(totalRemaining)}
-                        >
-                            <Text style={styles.priceSplitButtonText}>Pay remainder</Text>
-                            <Text style={styles.priceSplitButtonSub}>${totalRemaining.toFixed(2)}</Text>
-                        </Pressable>
-                        
-                        <Pressable
-                            style={[styles.priceSplitButton,{backgroundColor:BLACK}]}
-                            onPress={()=>payPrice(totalRemaining/2)}
-                        >
-                            <Text style={styles.priceSplitButtonText}>Pay half</Text>
-                            <Text style={styles.priceSplitButtonSub}>${(totalRemaining/2).toFixed(2)}</Text>
-                        </Pressable>
+                        <View style={{flexDirection:"row",marginBottom:10}}>
 
-                        <Pressable
-                            style={[styles.priceSplitButton,{backgroundColor:BLACK}]}
-                            onPress={()=>setCustomModalOpen(true)}
-                        >
-                            <Text style={styles.priceSplitButtonText}>Pay custom</Text>
-                        </Pressable>
+                            <Pressable
+                                style={[styles.priceSplitButton,{backgroundColor:PRIMARY},styles.darkShadow]}
+                                onPress={()=>payPrice(totalRemaining)}
+                            >
+                                <Text style={styles.priceSplitButtonText}>Pay remainder</Text>
+                                <Text style={styles.priceSplitButtonSub}>${totalRemaining.toFixed(2)}</Text>
+                            </Pressable>
+                            
+                            <Pressable
+                                style={[styles.priceSplitButton,{backgroundColor:BLACK}]}
+                                onPress={()=>payPrice(totalRemaining/2)}
+                            >
+                                <Text style={styles.priceSplitButtonText}>Pay half</Text>
+                                <Text style={styles.priceSplitButtonSub}>${(totalRemaining/2).toFixed(2)}</Text>
+                            </Pressable>
+
+                            <Pressable
+                                style={[styles.priceSplitButton,{backgroundColor:BLACK}]}
+                                onPress={()=>setCustomModalOpen(true)}
+                            >
+                                <Text style={styles.priceSplitButtonText}>Pay custom</Text>
+                            </Pressable>
+
+
+                        </View>
 
 
                     </View>
-
-
                 </View>
             </SafeAreaProvider>
+
             <CustomAmountModal 
                 open={customModalOpen} 
                 setOpen={setCustomModalOpen}
@@ -502,7 +564,7 @@ export default function Index() {
         )
     }
 
-    // the customer is splitting the order by item and is choosing which items to pay for
+    // The customer is splitting the order by item and is choosing which items to pay for
     else if(pageState == 9){
 
         // if there's no items left, return to index
@@ -511,6 +573,10 @@ export default function Index() {
             if(!i) nothingLeft = false;
         }
         if(nothingLeft) router.navigate("/");
+
+        const cancel = () => {
+            setPageState(0);
+        }
 
         // track cost of selected items
         let cost = 0;
@@ -523,6 +589,15 @@ export default function Index() {
             <SafeAreaProvider style={{flexDirection:"row",flex:1, backgroundColor:"white"}}>
                 
                 <View style={{flex:1, borderRightColor:BLACK_15, borderRightWidth:2, padding:30}}>
+                    <TouchableOpacity 
+                        style={{width:30, height:30, marginRight:10}}
+                        onPress={()=>cancel()}
+                    >
+                        <Image
+                            style={{width:30, height:30}}
+                            source={require("../../assets/images/back-icon.png")}
+                        />
+                    </TouchableOpacity>
 
                     <Text style={{color:BLACK, fontSize:30, textAlign:"center", fontWeight:600, marginBottom:20}}>Remaining Items</Text>
 

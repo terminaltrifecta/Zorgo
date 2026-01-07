@@ -26,6 +26,12 @@ import AnimatedButton from "@zorgo/native/components/AnimatedButton";
 
 import { openEditItemModal, openVariantSelectionModal } from "../components/ModalMounter";
 
+const BLACK = "rgb(75,75,100)";
+const BLACK_50 = "rgba(75,75,100,.5)";
+const BLACK_15 = "rgba(75,75,100,.15)";
+const SECONDARY_BG = "rgb(235,235,235)";
+
+
 
 // should be in index
 if (Platform.OS !== "web") {
@@ -92,11 +98,6 @@ export default function Index() {
 
     const PRIMARY = "rgb(157,67,255)";
     const ON_PRIMARY = "white";
-    const BLACK = "rgb(75,75,100)";
-    const BLACK_50 = "rgba(75,75,100,.5)";
-    const BLACK_15 = "rgba(75,75,100,.15)";
-    const SECONDARY_BG = "rgb(235,235,235)";
-
 
     const [searchText, setSearchText] = useState("");
 
