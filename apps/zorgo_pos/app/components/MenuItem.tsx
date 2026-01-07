@@ -1,7 +1,7 @@
 import { ItemVariant } from "@zorgo/universal";
 import { useState, useRef } from "react";
 import { Pressable, Text, Animated, StyleSheet } from "react-native";
-import AnimatedButton from "./AnimatedButton";
+import AnimatedButton from "@zorgo/native/components/AnimatedButton";
 
 export interface MenuItemProps {
     itemVariant: ItemVariant;

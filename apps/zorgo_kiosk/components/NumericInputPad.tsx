@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { View, TouchableOpacity, StyleSheet } from "react-native";
 import NumberInputBox from "./NumberInputBox";
 import NumpadKey from "./NumpadKey";
+import AnimatedButton from "@zorgo/native/components/AnimatedButton";
 
 interface NumericInputPadProps {
     numberOfInputs: number;
@@ -101,15 +102,16 @@ const NumericInputPad = ({
         };
 
         return (
-            <TouchableOpacity
-                key={value}
-                className="rounded-[30px] overflow-hidden bg-white m-[10px]"
-                style={styles.shadow}
-                onPress={onPress}
-                activeOpacity={0.7}
-            >
-                <NumpadKey number={keyValue} />
-            </TouchableOpacity>
+            <AnimatedButton onPress={onPress}>
+                <View
+                    key={value}
+                    className="rounded-[30px] overflow-hidden bg-white m-[10px]"
+                    style={styles.shadow}
+
+                >
+                    <NumpadKey number={keyValue} />
+                </View>
+            </AnimatedButton>
         );
     };
 

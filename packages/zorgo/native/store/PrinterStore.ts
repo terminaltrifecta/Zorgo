@@ -574,9 +574,6 @@ const useGetError = () => {
 const initializeManager = () => {
 	usePrintStore.getState().initializeStarManager();
 };
-const useDiscoverPrinters = () => {
-	usePrintStore.getState().discoverStarPrinters();
-};
 const printReceipt = () => {
 	usePrintStore.getState().printReceipt();
 };
@@ -630,7 +627,6 @@ export {
 	useGetManager,
 	useGetError,
 	initializeManager,
-	useDiscoverPrinters,
 	printReceipt,
 	initializeReceipts,
 	useGetReceiptTemplates,

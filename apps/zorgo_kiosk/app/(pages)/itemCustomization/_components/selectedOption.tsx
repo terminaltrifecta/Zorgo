@@ -1,5 +1,5 @@
-import { OrderItem, Rule, RuleComponent, RuleItem } from "@zorgo/interfaces";
-import useCartStore from "@zorgo/store/CartStore";
+import { OrderItem, Rule, RuleComponent, RuleItem } from "@zorgo/universal";
+import useCartStore from "@zorgo/universal/store/CartStore";
 import {
 	TouchableOpacity,
 	View,
@@ -29,21 +29,21 @@ export default function selectedOption(
 			?.selections.find((s) => s.id === id)?.quantity || 0;
 
 	function handleIncrement() {
-		if (quantity + 1 > rule.max_selection) return;
+		if (quantity + 1 > rule.max_selection!) return;
 
 		setWorkingItem({
 			...workingItem,
 			selections: workingItem.selections?.map((s) =>
 				s.rule_id === rule.rule_id
 					? {
-							...s,
-							selections: s.selections.map((s) =>
-								s.id === (selection as RuleItem).item_id ||
+						...s,
+						selections: s.selections.map((s) =>
+							s.id === (selection as RuleItem).item_id ||
 								s.id === (selection as RuleComponent).component_id
-									? { ...s, quantity: s.quantity + 1 }
-									: s
-							),
-						}
+								? { ...s, quantity: s.quantity + 1 }
+								: s
+						),
+					}
 					: s
 			),
 		});
@@ -60,14 +60,14 @@ export default function selectedOption(
 			selections: workingItem.selections?.map((s) =>
 				s.rule_id === rule.rule_id
 					? {
-							...s,
-							selections: s.selections.map((s) =>
-								s.id === (selection as RuleItem).item_id ||
+						...s,
+						selections: s.selections.map((s) =>
+							s.id === (selection as RuleItem).item_id ||
 								s.id === (selection as RuleComponent).component_id
-									? { ...s, quantity: s.quantity - 1 }
-									: s
-							),
-						}
+								? { ...s, quantity: s.quantity - 1 }
+								: s
+						),
+					}
 					: s
 			),
 		});

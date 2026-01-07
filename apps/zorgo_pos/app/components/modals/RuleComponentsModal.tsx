@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo } from "react";
 import { View, Text, StyleSheet, ScrollView, TextInput } from "react-native";
-import AnimatedButton from "../AnimatedButton";
+import AnimatedButton from "@zorgo/native/components/AnimatedButton";
 import { useModalStore } from "@zorgo/universal/store/ModalStore";
 import { CartStore } from "@zorgo/universal";
 import { calculateItemPrice } from "@zorgo/universal/utils/priceUtils";

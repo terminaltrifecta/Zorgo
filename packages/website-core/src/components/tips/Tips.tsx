@@ -59,7 +59,7 @@ export default function Tips() {
 					className={`flex justify-between items-center rounded-xl px-4 py-2 ${
 						selectedTip === "custom"
 							? "bg-amigosred text-white border-none"
-							: "border-2 border-gray-500 text-gray-600"
+							: "border-2 border-gray-200 text-gray-700"
 					}`}>
 					<div
 						className={`text-lg font-bold ${

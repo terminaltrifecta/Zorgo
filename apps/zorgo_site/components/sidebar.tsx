@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import Image from "next/image";
 import { Button } from "@headlessui/react";
+import { FranchiseSelector } from "./FranchiseSelector";
 
 interface SidebarProps {
 	children: React.ReactNode;
@@ -35,11 +36,11 @@ export const menuItems = [
 		icon: Store,
 		route: "/franchise",
 	},
-	{
-		title: "Receipts",
-		icon: Receipt,
-		route: "/receipts",
-	},
+	// {
+	// 	title: "Receipts",
+	// 	icon: Receipt,
+	// 	route: "/receipts",
+	// },
 	{
 		title: "Menu",
 		icon: ChefHat,
@@ -89,7 +90,7 @@ export default function Sidebar({ children }: SidebarProps) {
 				onMouseLeave={() => setIsHovered(false)}
 			>
 				{/* Menu Items */}
-				<div className="flex flex-col pt-4 gap-12">
+				<div className="flex flex-col pt-4 gap-12 flex-1">
 					<Button onClick={() => router.push("/")} className="w-full justify-center flex">
 						<Image
 							src="/branding/zorgoLogoWhite.png"
@@ -140,6 +141,9 @@ export default function Sidebar({ children }: SidebarProps) {
 						})}
 					</div>
 				</div>
+
+				{/* Franchise Selector - Bottom of Sidebar */}
+				<FranchiseSelector isExpanded={isHovered} />
 			</div>
 
 			{/* Main Content */}

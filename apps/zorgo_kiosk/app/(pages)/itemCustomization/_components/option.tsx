@@ -3,7 +3,7 @@ import {
   Rule,
   RuleComponent,
   RuleItem,
-} from "@zorgo/interfaces";
+} from "@zorgo/universal";
 import React from "react";
 import { TouchableOpacity, View, Text, Pressable, StyleSheet } from "react-native";
 
@@ -35,29 +35,12 @@ export default function option(
       ...workingItem,
       selections: existingRuleSelection
         ? // Add to existing RuleSelection's selections array
-          workingItem.selections?.map((s) =>
-            s.rule_id === rule.rule_id
-              ? {
-                  ...s,
-                  selections: [
-                    ...s.selections,
-                    {
-                      id: id,
-                      quantity: 1,
-                      type: type,
-                      upcharge: option.upcharge_price,
-                      name: option.name,
-                    },
-                  ],
-                }
-              : s
-          )
-        : // Create new RuleSelection
-          [
-            ...(workingItem.selections || []),
-            {
-              rule_id: rule.rule_id,
+        workingItem.selections?.map((s) =>
+          s.rule_id === rule.rule_id
+            ? {
+              ...s,
               selections: [
+                ...s.selections,
                 {
                   id: id,
                   quantity: 1,
@@ -66,8 +49,25 @@ export default function option(
                   name: option.name,
                 },
               ],
-            },
-          ],
+            }
+            : s
+        )
+        : // Create new RuleSelection
+        [
+          ...(workingItem.selections || []),
+          {
+            rule_id: rule.rule_id!,
+            selections: [
+              {
+                id: id,
+                quantity: 1,
+                type: type,
+                upcharge: option.upcharge_price,
+                name: option.name,
+              },
+            ],
+          },
+        ],
     });
   }
 
@@ -77,7 +77,7 @@ export default function option(
         onPress={handleAdd}
         className="px-2 rounded-3xl flex justify-center items-center h-full bg-white border-gray-200 border"
       >
-        <View className="flex items-start justify-center">
+        <View className="flex items-start justify-center w-full">
           <Text className="text-[1.5rem] font-semibold text-start text-fontColor">
             {option.name}
           </Text>

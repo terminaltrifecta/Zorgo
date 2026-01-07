@@ -1,4 +1,4 @@
-import { OrderItem, Component, OrderComponent } from "@zorgo/interfaces";
+import { OrderItem, Component } from "@zorgo/universal/interfaces";
 import React from "react";
 import {
   TouchableOpacity,
@@ -32,7 +32,7 @@ export default function defaultOption(
         components:
           workingItem.components?.map((c) =>
             c.id === component.id
-              ? { ...c, quantity_servings: component.servings_per_item }
+              ? { ...c, quantity_servings: component.servings_per_item! }
               : c
           ) || [],
       });

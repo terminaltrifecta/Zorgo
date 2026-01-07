@@ -17,6 +17,54 @@ const DAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday"
 const INPUT_CLASS = "px-4 py-3 rounded-lg border-2 border-gray-200 focus:outline-none focus:ring-2 focus:ring-zirple-300 focus:border-transparent";
 const TIME_INPUT_CLASS = "px-3 py-2 rounded-lg border border-gray-200 focus:outline-none focus:ring-2 focus:ring-zirple-300 text-sm";
 
+/**
+ * Normalizes a time value from the database to HH:MM format for HTML time inputs.
+ * Handles formats like:
+ * - "09:00:00" -> "09:00"
+ * - "09:00:00+00:00" -> "09:00"
+ * - "09:00" -> "09:00"
+ * - null/undefined -> ""
+ */
+const normalizeTimeForInput = (timeValue: string | null | undefined): string => {
+	if (!timeValue) return "";
+	
+	// Remove timezone information if present (e.g., "+00:00", "-05:00")
+	const withoutTimezone = timeValue.split(/[+-]/)[0];
+	
+	// Extract HH:MM from HH:MM:SS format
+	const parts = withoutTimezone.split(":");
+	if (parts.length >= 2) {
+		const hours = parts[0]?.padStart(2, "0") || "00";
+		const minutes = parts[1]?.padStart(2, "0") || "00";
+		return `${hours}:${minutes}`;
+	}
+	
+	return timeValue;
+};
+
+/**
+ * Normalizes a time value from HTML input (HH:MM) to database format (HH:MM:SS).
+ * PostgreSQL time with time zone expects HH:MM:SS format.
+ */
+const normalizeTimeForDatabase = (timeValue: string | null | undefined): string | null => {
+	if (!timeValue) return null;
+	
+	// If already in HH:MM:SS format, return as is
+	if (timeValue.match(/^\d{2}:\d{2}:\d{2}/)) {
+		return timeValue;
+	}
+	
+	// Convert HH:MM to HH:MM:00
+	const parts = timeValue.split(":");
+	if (parts.length >= 2) {
+		const hours = parts[0]?.padStart(2, "0") || "00";
+		const minutes = parts[1]?.padStart(2, "0") || "00";
+		return `${hours}:${minutes}:00`;
+	}
+	
+	return timeValue;
+};
+
 const createDefaultLocation = (franchiseId: number): Partial<Location> => ({
 	franchise_id: franchiseId,
 	name: "",
@@ -55,7 +103,19 @@ export function LocationModal({ locationId, franchiseId, isNew }: LocationModalP
 			if (isNew && franchiseId) {
 				setWorkingData(createDefaultLocation(franchiseId));
 			} else if (originalLocation) {
-				setWorkingData({ ...originalLocation });
+				// Normalize time values when loading from database
+				const normalizedLocation = { ...originalLocation };
+				DAYS.forEach((day) => {
+					const openKey = `${day}_open` as keyof Location;
+					const closeKey = `${day}_close` as keyof Location;
+					if (normalizedLocation[openKey]) {
+						normalizedLocation[openKey] = normalizeTimeForInput(normalizedLocation[openKey] as string) as any;
+					}
+					if (normalizedLocation[closeKey]) {
+						normalizedLocation[closeKey] = normalizeTimeForInput(normalizedLocation[closeKey] as string) as any;
+					}
+				});
+				setWorkingData(normalizedLocation);
 			}
 		}
 	}, [workingLocation, originalLocation, isNew, franchiseId, setWorkingData]);
@@ -71,10 +131,23 @@ export function LocationModal({ locationId, franchiseId, isNew }: LocationModalP
 
 	const handleSave = async () => {
 		try {
+			// Normalize time values for database before saving
+			const normalizedLocation = { ...workingLocation };
+			DAYS.forEach((day) => {
+				const openKey = `${day}_open` as keyof Location;
+				const closeKey = `${day}_close` as keyof Location;
+				if (normalizedLocation[openKey]) {
+					normalizedLocation[openKey] = normalizeTimeForDatabase(normalizedLocation[openKey] as string) as any;
+				}
+				if (normalizedLocation[closeKey]) {
+					normalizedLocation[closeKey] = normalizeTimeForDatabase(normalizedLocation[closeKey] as string) as any;
+				}
+			});
+
 			if (isNew && franchiseId) {
-				await createLocation(franchiseId, { ...workingLocation, name: locationName });
+				await createLocation(franchiseId, { ...normalizedLocation, name: locationName });
 			} else if (locationId) {
-				const { name, address, force_close, ...hours } = workingLocation;
+				const { name, address, force_close, ...hours } = normalizedLocation;
 				await updateLocation(locationId, { name: locationName, address, force_close, ...hours });
 			}
 			close();
@@ -166,9 +239,19 @@ export function LocationModal({ locationId, franchiseId, isNew }: LocationModalP
 							<div key={day} className="flex items-center gap-4 p-3 bg-gray-50 rounded-lg">
 								<span className="w-28 font-medium text-gray-700 capitalize">{day}</span>
 								<div className="flex items-center gap-2 flex-1">
-									<Input type="time" value={(workingLocation[`${day}_open` as keyof Location] as string) || ""} onChange={(e) => updateField(`${day}_open` as keyof Location, e.target.value as any)} className={TIME_INPUT_CLASS} />
+									<Input 
+										type="time" 
+										value={normalizeTimeForInput(workingLocation[`${day}_open` as keyof Location] as string)} 
+										onChange={(e) => updateField(`${day}_open` as keyof Location, e.target.value as any)} 
+										className={TIME_INPUT_CLASS} 
+									/>
 									<span className="text-gray-400">to</span>
-									<Input type="time" value={(workingLocation[`${day}_close` as keyof Location] as string) || ""} onChange={(e) => updateField(`${day}_close` as keyof Location, e.target.value as any)} className={TIME_INPUT_CLASS} />
+									<Input 
+										type="time" 
+										value={normalizeTimeForInput(workingLocation[`${day}_close` as keyof Location] as string)} 
+										onChange={(e) => updateField(`${day}_close` as keyof Location, e.target.value as any)} 
+										className={TIME_INPUT_CLASS} 
+									/>
 								</div>
 							</div>
 						))}

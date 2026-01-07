@@ -19,6 +19,15 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import { format, isSameDay, startOfDay } from "date-fns";
 import useOrderStore from "@zorgo/universal/store/OrderStore";
 import { LocationStore } from "@zorgo/universal";
+import {
+  OrderItem,
+  Selection,
+  Order,
+  OrderComponent,
+  RuleSelection,
+  OrderMeta,
+} from "@zorgo/universal/interfaces";
+import { mockOrders } from "../lib/mockOrders";
 
 if (Platform.OS !== "web") {
   ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.LANDSCAPE);
@@ -27,9 +36,22 @@ if (Platform.OS !== "web") {
 // move this into global constants at monorepo level eventually pls
 const ZORGO_PURPLE = "rgb(153,67,233)";
 
+
+const WHITE = "rgb(255,255,255)";
+const BLACK = "rgb(75,75,100)";
+const BLACK_75 = "rgba(75,75,100,.75)"
+const BLACK_50 = "rgba(75,75,100,.5)";
+const BLACK_15 = "rgba(75,75,100,.15)";
+const SECONDARY_BG = "rgb(235,235,235)";
+
+
 export default function Index() {
 
+  const PRIMARY = "rgb(157,67,255)";
+  const ON_PRIMARY = "white";
+
   // re render orders list when orders array change
+
 
   const orders = useOrderStore((state) => state.orders);
   const selectedDate = useOrderStore((state) => state.selectedDate);
@@ -37,10 +59,18 @@ export default function Index() {
   const selectedLocation = LocationStore((state) => state.selectedLocation);
   const hasSelectedLocation = (selectedLocation?.location_id ?? 0) > 0;
 
+
   useEffect(() => {
     console.log("user", user);
     console.log("selectedLocation", selectedLocation);
   }, [user, selectedLocation]);
+
+
+  /* uncomment for shiloh to test without signing in
+  const orders = mockOrders;
+  const user = null;
+  const hasSelectedLocation = false;
+  const selectedDate = Date.now(); */
 
   const [calendarOpen, setCalendarOpen] = useState(false);
 
@@ -52,48 +82,43 @@ export default function Index() {
   if (!user || !hasSelectedLocation) {
     return (
 
-      <View style={styles.main}>
-        <View style={{ flex: 1, padding: 30, justifyContent: "center" }}>
-          <View style={{ backgroundColor: "white", borderRadius: 20, padding: 24 }}>
-            <Text style={{ fontSize: 22, fontWeight: 700, color: "rgb(50,50,50)" }}>
-              {!user ? "You’re signed out" : "No location selected"}
-            </Text>
-            <Text style={{ marginTop: 10, fontSize: 16, color: "rgb(90,90,90)" }}>
-              {!user
-                ? "Sign in to load yours locations and orders."
-                : "Select a location to start receiving orders."}
-            </Text>
+      <View style={{ backgroundColor: WHITE, justifyContent: "center", alignItems: "center", flex: 1 }}>
+        <Text style={{ fontSize: 60, fontWeight: 800, color: BLACK }}>Let's begin!</Text>
 
-            <Link href={"/menu"}><Text>Jump to menu</Text></Link>
-            <Link style={{padding:10,backgroundColor:"red"}} href={"/payment" as Href}><Text>Jump to payment</Text></Link>
-            
-
-            <View style={{ flexDirection: "row", gap: 12, marginTop: 18 }}>
-              <Link
-                href={{
-                  pathname: "/settings",
-                  params: { page: !user ? "account" : "location" },
-                }}
-                asChild
-              >
-                <TouchableOpacity
-                  style={{
-                    backgroundColor: ZORGO_PURPLE,
-                    paddingHorizontal: 16,
-                    paddingVertical: 10,
-                    borderRadius: 10,
-                  }}
-                >
-                  <Text style={{ color: "white", fontWeight: 700 }}>
-                    {!user ? "Go to Sign In" : "Select Location"}
-                  </Text>
-                </TouchableOpacity>
-              </Link>
+        <View style={{ width: "25%" }}>
+          <Text style={{ marginTop: 10, fontSize: 20, color: BLACK_75, textAlign: "center", marginBottom: 20 }}>
+            {!user
+              ? "Sign in to load your locations and begin viewing orders."
+              : "Select a location to start receiving orders."}
+          </Text>
 
 
-            </View>
-          </View>
+          <Link
+            href={{
+              pathname: "/settings",
+              params: { page: !user ? "account" : "location" },
+            }}
+            asChild
+          >
+            <TouchableOpacity
+              style={{
+                backgroundColor: PRIMARY,
+                paddingHorizontal: 16,
+                paddingVertical: 10,
+                borderRadius: 18,
+                elevation: 10
+              }}
+            >
+              <Text style={{ color: WHITE, fontWeight: 700, textAlign: "center", fontSize: 18 }}>
+                {!user ? "Go to Sign In" : "Select Location"}
+              </Text>
+            </TouchableOpacity>
+
+          </Link>
+
         </View>
+
+
       </View>
     );
   }
@@ -105,7 +130,7 @@ export default function Index() {
         <Link href={"/settings"}>
           <View style={styles.navElement}>
             <Image
-              style={{ width: 35, height: 35 }}
+              style={{ width: 30, height: 30 }}
               source={require("../assets/images/settings-cog-icon.png")}
             />
           </View>
@@ -134,11 +159,7 @@ export default function Index() {
           />
         </View>
 
-        <Link href={"/menu"}>
-            <View style={[styles.navElement, {backgroundColor:"purple"}]}>
-              <Text style={{fontSize:20, fontWeight:700, color:"white"}}>New Order</Text>
-            </View>
-        </Link>
+
       </View>
 
       <View style={styles.main}>
@@ -148,7 +169,7 @@ export default function Index() {
             paddingTop: 0,
             paddingBottom: 0,
             flex: 1,
-            borderRadius: 50,
+            borderRadius: 50
           }}
         >
           <FlatList
@@ -169,7 +190,7 @@ export default function Index() {
 const styles = StyleSheet.create({
   body: {
     flex: 1,
-    backgroundColor: "rgb(245,245,245)",
+    backgroundColor: WHITE,
   },
 
   navbar: {
@@ -179,7 +200,7 @@ const styles = StyleSheet.create({
     paddingRight: 50,
     flexDirection: "row",
     alignItems: "center",
-    borderColor: "rgba(0,0,0,0.1)",
+    borderColor: BLACK_15,
     borderBottomWidth: 2,
   },
 
@@ -187,9 +208,12 @@ const styles = StyleSheet.create({
     padding: 5,
     paddingLeft: 20,
     paddingRight: 20,
-    backgroundColor: "white",
-    borderRadius: 20,
-    elevation: 10,
+    backgroundColor: SECONDARY_BG,
+    borderRadius: 18,
+    //borderColor:BLACK_15,
+    //borderWidth:2,
+    height: 45,
+    justifyContent: "center"
   },
 
   middleBar: {
@@ -208,9 +232,10 @@ const styles = StyleSheet.create({
   },
 
   dropdownText: {
-    fontSize: 20,
+    fontSize: 18,
     marginRight: 10,
     fontWeight: 600,
+    color: BLACK
   },
 
   main: {
@@ -268,5 +293,21 @@ const styles = StyleSheet.create({
   closeButtonText: {
     color: "white",
     fontWeight: "bold",
+  },
+
+  shadow: {
+    shadowColor: "rgba(75,75,100,.5)",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0,
+    shadowRadius: 10,
+    elevation: 10,
+  },
+
+  darkShadow: {
+    shadowColor: "rgb(0,0,0)",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0,
+    shadowRadius: 10,
+    elevation: 10,
   },
 });
