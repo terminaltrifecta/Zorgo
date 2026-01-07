@@ -808,7 +808,7 @@ export async function calculateCharges(order: Order): Promise<Charge[]> {
     {
       subtotal: amount,
       tax: tax,
-      total: amount - discount + tax + (tip ?? 0),
+      total: Math.floor(amount - discount + tax + (tip ?? 0)),
       discount: discount ?? undefined,
       tip: order.charges[0].tip ?? undefined,
     },
