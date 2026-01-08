@@ -217,6 +217,7 @@ export interface Order {
 	order_status: number;
 	promo_code?: string;
 	charges: Charge[];
+	subtotal?: number;
 	meta?: OrderMeta;
 }
 

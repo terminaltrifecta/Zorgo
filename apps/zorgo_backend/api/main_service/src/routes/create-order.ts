@@ -1,0 +1,83 @@
+// this endpoint is called to create a "temporary" order in the database before an order is charged.
+// for pos orders, they will be visible after this endpoint is hit, whereas for kiosk & website 
+// orders, they will be visible after the charge is fulfilled (webhook endpoint)
+
+import express from "express";
+import {
+	createPaymentIntent,
+	getStripeAccountIdForLocation,
+	storeOrderInRedis,
+	calculateCharges,
+    processOrderToDatabase,
+} from "../../lib/utils";
+import { Order } from "@zorgo/universal";
+import { supabase } from "../../lib/clients";
+
+const router = express.Router();
+
+// Health check for this specific route
+router.get("/health", (req, res) => {
+	res.json({
+		status: "healthy",
+		service: "create-payment-intent",
+		timestamp: new Date().toISOString(),
+	});
+});
+// Create payment intent endpoint
+router.post("/", async (req: any, res: any) => {
+	// Development CORS
+	res.setHeader("Access-Control-Allow-Origin", "*");
+	res.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");
+	res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
+
+	try {
+		// Logging
+		console.log("Received request body:", req.body);
+
+		const { order }: { order: Order } = req.body;
+
+		if (!order) {
+			res.status(400).json({ error: "Missing order in request body" });
+			return;
+		}
+
+		if (!order.location_id) {
+			res.status(400).json({ error: "Missing location_id in order" });
+			return;
+		}
+
+		if (!order.items || order.items.length === 0) {
+			res.status(400).json({ error: "Order must contain items" });
+			return;
+		}
+
+		try {
+			
+            const orderId = await processOrderToDatabase(order, supabase);
+            
+            res.json({
+				orderId: orderId,
+			});
+
+		} catch (err: any) {
+			console.error("Order creation error:", err.message);
+			res.status(500).json({ error: err.message });
+		}
+	} catch (error: any) {
+		console.error("Payment intent creation error:", error);
+		res.status(500).json({
+			error: "Failed to create payment intent",
+			details: error.message,
+		});
+	}
+});
+
+// OPTIONS handler for CORS
+router.options("/", (req, res) => {
+	res.setHeader("Access-Control-Allow-Origin", "*");
+	res.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");
+	res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
+	res.status(200).end();
+});
+
+export default router;

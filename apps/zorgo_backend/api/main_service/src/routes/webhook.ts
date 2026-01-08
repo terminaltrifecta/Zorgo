@@ -3,9 +3,11 @@ import Stripe from "stripe";
 import { supabase } from "../../lib/clients";
 import {
   getOrderFromRedis,
+  processCharge,
   processOrderToDatabase,
   sendOrderConfirmation,
 } from "../../lib/utils";
+import { getOrder } from "@zorgo/universal";
 const router = express.Router();
 
 // Stripe setup
@@ -84,19 +86,19 @@ async function handleChargeSucceeded(event: Stripe.Event) {
     const pi = await stripe.paymentIntents.retrieve(paymentIntent, {
       stripeAccount: event.account,
     });
-    const redisKey = pi.metadata.redis_key;
+    const tipAmount = pi.metadata.tip_amount;
+    const orderId = pi.metadata.order_id;
 
-    // 1. Retrieve order from Redis
-    const order = await getOrderFromRedis(redisKey);
+    const order = await getOrder(Number(orderId), supabase);
     if (!order) {
-      throw new Error(`No order found for redis key: ${redisKey}`);
+      throw new Error(`No order found for order id: ${orderId}`);
     }
 
-    // 2. Process order to database
-    const orderId = await processOrderToDatabase(order, supabase, charge.id);
+    // 1. Insert charge into database
+    await processCharge(order, charge, Number(tipAmount));
 
-    // 3. Send confirmation email
-    await sendOrderConfirmation(order, orderId);
+    // 2. Send confirmation email
+    await sendOrderConfirmation(order, Number(orderId));
 
   } catch (error: any) {
     console.error(
