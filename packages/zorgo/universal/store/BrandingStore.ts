@@ -12,7 +12,7 @@ interface BrandingState {
 	initialize: () => Promise<void>;
 }
 
-export const useBrandingStore = create<BrandingState>()(
+const useBrandingStore = create<BrandingState>()(
 	persist(
 		devtools((set, get) => ({
 			initialize: async () => {
@@ -83,19 +83,4 @@ function getStorage() {
 	return undefined;
 }
 
-export default useLocationStore;
-export const useGetLocations = () => {
-	return useLocationStore((state) => state.locations);
-};
-export const useGetSelectedLocation = () => {
-	return useLocationStore((state) => state.selectedLocation);
-};
-export const useSetSelectedLocation = () => {
-	return useLocationStore((state) => state.setSelectedLocation);
-};
-export const useFetchLocations = () => {
-	return useLocationStore((state) => state.fetchLocations());
-};
-export const useInitialize = () => {
-	return useLocationStore.getState().initialize();
-};
+export default useBrandingStore;

@@ -8,7 +8,8 @@ import { useGetReceiptTemplates, useGetOrderInQuestion, setOrderInQuestion, prin
 import useGetSelectedLocation from "@zorgo/native/store/SessionStore";
 import { useGetTimeInitialized } from "@zorgo/native/store/SessionStore";
 import { useGetOrders } from "@zorgo/universal/store/OrderStore";
-import { CartStore, LocationStore } from "@zorgo/universal/store";
+import { BrandingStore, CartStore, LocationStore } from "@zorgo/universal/store";
+import { vars } from "nativewind";
 
 export function Mount() {
 
@@ -40,6 +41,7 @@ export function Mount() {
 		MenuStore.getState().setFranchiseId(franchiseId);
 		MenuStore.getState().start();
         OrderStore.getState().start();
+        BrandingStore.getState().initialize();
 	}, [franchiseId]);
 
 	useEffect(() => {

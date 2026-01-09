@@ -1,5 +1,5 @@
 import { View, Text, StyleSheet, TouchableOpacity, Pressable } from "react-native";
-import { calculateOrderTotal, Order } from "@zorgo";
+import { BrandingStore, calculateOrderTotal, Order } from "@zorgo";
 import { addToPrintQueue } from "@zorgo/native/store/PrinterStore";
 import { Ionicons } from "@expo/vector-icons";
 import useOrderStore from "@zorgo/universal/store/OrderStore";
@@ -19,8 +19,12 @@ const FADED_ZORGO_PURPLE = "rgb(175, 126, 221)";
 
 const OrderSummary = ({ order }: { order: Order }) => {
 
-	const PRIMARY = "rgb(157,67,255)";
-	const ON_PRIMARY = "white";
+
+	const branding = BrandingStore((state) => state.branding);
+	const PRIMARY = branding?.primary_color;
+	const ON_PRIMARY = branding?.text_color;
+	const ACCENT = branding?.accent_color;
+	
 
 	const selectedDate = useOrderStore((state) => state.selectedDate);
 	const isActiveOrder = order.order_status === 1 && !selectedDate;
@@ -34,8 +38,9 @@ const OrderSummary = ({ order }: { order: Order }) => {
 		<View style={[styles.container]}>
 			<View
 				style={
-					isActiveOrder ? [styles.activeOrderHeader, { backgroundColor: PRIMARY }] : styles.inactiveOrderHeader
+					isActiveOrder ? [styles.activeOrderHeader] : [styles.inactiveOrderHeader]
 				}
+				className="bg-accent"
 			>
 				{/* name and buttons */}
 				<View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start" }}>
@@ -188,7 +193,6 @@ const styles = StyleSheet.create({
 		flexDirection: "row",
 		justifyContent: "space-between",
 		alignItems: "center",
-		backgroundColor: FADED_ZORGO_PURPLE,
 		padding: 20,
 		borderRadius: 0,
 	},

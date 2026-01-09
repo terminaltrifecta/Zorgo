@@ -10,24 +10,14 @@ import {
 import { useState, useEffect } from "react";
 import OrderSummary from "./components/OrderSummary";
 import * as ScreenOrientation from "expo-screen-orientation";
-import { Href, Link } from "expo-router";
+import { Link } from "expo-router";
 import { Platform } from "react-native";
 
-import TwoOptionDropdown from "./components/TwoOptionDropdown";
 import CalendarModal from "./components/CalendarModal";
 import { SafeAreaProvider } from "react-native-safe-area-context";
-import { format, isSameDay, startOfDay } from "date-fns";
+import { format } from "date-fns";
 import useOrderStore from "@zorgo/universal/store/OrderStore";
-import { LocationStore } from "@zorgo/universal";
-import {
-  OrderItem,
-  Selection,
-  Order,
-  OrderComponent,
-  RuleSelection,
-  OrderMeta,
-} from "@zorgo/universal/interfaces";
-import { mockOrders } from "../lib/mockOrders";
+import { BrandingStore, LocationStore } from "@zorgo/universal";
 
 if (Platform.OS !== "web") {
   ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.LANDSCAPE);
@@ -47,8 +37,10 @@ const SECONDARY_BG = "rgb(235,235,235)";
 
 export default function Index() {
 
-  const PRIMARY = "rgb(157,67,255)";
-  const ON_PRIMARY = "white";
+  const branding = BrandingStore((state) => state.branding);
+
+  const PRIMARY = branding?.primary_color;
+  const ON_PRIMARY = branding?.text_color;
 
   // re render orders list when orders array change
 
