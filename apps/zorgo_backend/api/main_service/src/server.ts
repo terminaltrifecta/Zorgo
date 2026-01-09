@@ -11,7 +11,9 @@ console.log(
 
 // Import route handlers (after env vars are loaded)
 import connectionTokenRoute from "./routes/connection-token";
+import createOrderRoute from "./routes/create-order";
 import createPaymentIntentRoute from "./routes/create-payment-intent";
+import cashChargeRoute from "./routes/cash-charge";
 import printReceiptRoute from "./routes/print-receipt";
 import sendReceiptRoute from "./routes/send-receipt";
 import testServiceRoute from "./routes/test-service";
@@ -46,23 +48,24 @@ app.get("/", (req, res) => {
     endpoints: [
       "/health",
       "/connection-token",
+      "/create-order",
       "/create-payment-intent",
+      "/cash-charge",
       "/print-receipt",
       "/send-receipt",
-      "/simulate-payment-success",
       "/test-service",
       "/stripe-config",
       "/webhook",
-      "/webhook-staging",
       "/metrics",
-      "./stripe-config",
     ],
   });
 });
 
 // API Routes
 app.use("/connection-token", connectionTokenRoute);
+app.use("/create-order", createOrderRoute);
 app.use("/create-payment-intent", createPaymentIntentRoute);
+app.use("/cash-charge", cashChargeRoute);
 app.use("/print-receipt", printReceiptRoute);
 app.use("/send-receipt", sendReceiptRoute);
 app.use("/test-service", testServiceRoute);
@@ -78,7 +81,9 @@ app.use((req, res) => {
     availableEndpoints: [
       "/health",
       "/connection-token",
+      "/create-order",
       "/create-payment-intent",
+      "/cash-charge",
       "/print-receipt",
       "/send-receipt",
       "/test-service",

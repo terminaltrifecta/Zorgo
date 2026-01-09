@@ -5,9 +5,7 @@ import {
 	createPaymentIntent,
 	getStripeAccountIdForLocation,
 } from "../../lib/utils";
-import {
-	getOrderCharges,
-} from "@zorgo/universal";
+import { getOrderCharges } from "@zorgo/universal";
 import { getOrderRow } from "@zorgo/universal/utils/orderUtils";
 
 const router = express.Router();
@@ -73,6 +71,7 @@ router.post("/", async (req: any, res: any) => {
 			orderRow.location_id,
 			orderRow.method_id,
 			stripeAccountId,
+			orderId,
 			tipAmount
 		);
 

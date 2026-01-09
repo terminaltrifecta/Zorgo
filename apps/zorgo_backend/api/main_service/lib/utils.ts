@@ -17,6 +17,7 @@ import {
 	RuleSelection,
 	Selection,
 	getPromoDiscount,
+	getOrderCharges,
 } from "@zorgo/universal";
 import { resend } from "./clients";
 import { render } from "@react-email/render";
@@ -38,6 +39,7 @@ import {
 	topCustomersSQL,
 	averageOrderValueOverTimeSQL,
 } from "./sql_strings";
+import { getOrderRow } from "@zorgo/universal/utils/orderUtils";
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);
 
@@ -299,6 +301,41 @@ export async function processCharge(
 	} catch (error) {
 		console.error("[ORDER] Failed to process charge to database:", error);
 		throw new Error(`Database processing failed: ${error}`);
+	}
+}
+
+export async function updateOrderPaymentStatus(orderId: number): Promise<void> {
+	try {
+		const [charges, orderRow] = await Promise.all([
+			getOrderCharges(orderId, supabase),
+			getOrderRow(orderId, supabase),
+		]);
+
+		const amountPaid = charges.reduce(
+			(sum, charge) => sum + (charge.subtotal || 0),
+			0
+		);
+		const orderTotal = orderRow.subtotal || 0;
+		const isFullyPaid = amountPaid >= orderTotal;
+
+		const { error } = await supabase
+			.from("orders")
+			.update({
+				order_status: isFullyPaid ? 6 : 7, // 6 = paid, 7 = partially_paid
+			})
+			.eq("order_id", orderId); 
+
+		if (error) {
+			console.error(`[WEBHOOK] Failed to update order status:`, error);
+			throw error;
+		}
+
+		console.log(
+			`[WEBHOOK] Order ${orderId} status updated to ${isFullyPaid ? "paid" : "partially_paid"} (${amountPaid}/${orderTotal} cents)`
+		);
+	} catch (error: any) {
+		console.error(`[WEBHOOK] Error updating payment status:`, error.message);
+		throw error;
 	}
 }
 
@@ -862,14 +899,15 @@ export async function createPaymentIntent(
 	locationId: number,
 	methodId: number,
 	stripeAccountId: string,
-  tipAmount?: number
+	orderId: number,
+	tipAmount?: number
 ): Promise<Stripe.PaymentIntent> {
-
-  const chargeAmount = subtotal + (tipAmount ?? 0);
+	const chargeAmount = subtotal + (tipAmount ?? 0);
 	const applicationFeeAmount = calculateApplicationFee(chargeAmount, methodId);
 
 	console.log("Creating PaymentIntent:");
 	console.log(`  Amount: ${chargeAmount} cents`);
+	console.log(`  Order ID: ${orderId}`);
 	console.log(`  Location ID: ${locationId}`);
 	console.log(`  Method ID: ${methodId}`);
 	console.log(`  Application Fee: ${applicationFeeAmount} cents`);
@@ -903,10 +941,11 @@ export async function createPaymentIntent(
 			payment_method_types: paymentMethodTypes,
 			capture_method: captureMethod,
 			metadata: {
+				order_id: orderId.toString(),
 				location_id: locationId.toString(),
 				method_id: methodId.toString(),
 				created_at: new Date().toISOString(),
-        tip_amount: tipAmount ?? 0,
+				tip_amount: tipAmount ?? 0,
 			},
 		};
 
