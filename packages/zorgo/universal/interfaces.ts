@@ -6,7 +6,7 @@ export interface Franchise {
 	franchise_id: number;
 	name: string;
 	manager_id?: string;
-	design_id?: number; // Reference to franchise_designs table
+	design_id?: number; // Reference to franchise_branding table
 }
 
 // Franchise Design Interface

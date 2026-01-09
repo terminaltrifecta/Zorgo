@@ -327,7 +327,16 @@ const useOrderStore = create<OrderState>()(
 							}
 						}
 					);
-					channel.subscribe();
+					channel.subscribe((status) => {
+						if (status === "SUBSCRIBED") {
+							console.log(`[OrderStore] Subscribed to orders for location ${location_id}`);
+							return
+						}
+						console.warn(`[OrderStore] Subscription status: ${status}. Reconnecting in 5s...`);
+						setTimeout(() => {
+							get().orderListener(location_id);
+						}, 5000);
+					});
 					set({ channel });
 				},
 

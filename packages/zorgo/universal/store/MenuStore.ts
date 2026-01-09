@@ -459,19 +459,31 @@ const MenuStore = create<MenuState>()(
 			},
 
 			menuChangeListener: async () => {
-				const channel = supabase.channel("schema-db-changes").on(
+				const franchiseId = get().franchiseId;
+				const channel = supabase.channel(`menu-changes-${franchiseId}`).on(
 					"postgres_changes",
 					{
 						event: "*",
 						schema: "public",
 						table: "items",
-						filter: `franchise_id=eq.${get().franchiseId}`,
+						filter: `franchise_id=eq.${franchiseId}`,
 					},
 					() => {
 						get().refreshLocalMenu();
 					}
 				);
-				channel.subscribe();
+				channel.subscribe((status) => {
+					if (status === "SUBSCRIBED") {
+						if (get().logLevel <= 1) console.log(`[MenuStore] Subscribed to menu changes`);
+						return;
+					}
+					
+					console.warn(`[MenuStore] Subscription status: ${status}. Reconnecting in 5s...`);
+					setTimeout(() => {
+						get().menuChangeListener();
+					}, 5000);
+
+				});
 			},
 
 			setLastUpdatedAt: (lastUpdatedAt: Date) => set({ lastUpdatedAt }),

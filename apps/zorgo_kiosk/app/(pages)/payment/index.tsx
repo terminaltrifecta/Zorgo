@@ -56,12 +56,22 @@ export default function Payment() {
 
 	// calls the collect payment function when payment screen opens
 	useEffect(() => {
-		if (terminal && !collectionStarted.current && simulatedCard) { //don't run on default if simulated
-			collectionStarted.current = true;
-			collectPayment(terminal);
+		if (!terminal || collectionStarted.current) {
+			return;
+		}
+		
+		if (simulated && !simulatedCard) {
+			return;
+		}
+		
+		// All conditions met
+		collectionStarted.current = true;
+		collectPayment(terminal);
+		
+		if (simulated) {
 			setSimulatedCard(undefined);
 		}
-	}, [terminal]);
+	}, [terminal, simulated, simulatedCard]);
 
 	if (!terminal) {
 		return (

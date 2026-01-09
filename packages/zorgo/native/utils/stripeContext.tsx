@@ -3,23 +3,12 @@ import React, { createContext, useContext, useEffect } from "react";
 import { Platform } from "react-native";
 import useStripeStore from "../store/StripeStore";
 import { useLocationStore } from "../../universal/store/LocationStore";
-import type { useStripeTerminal as TerminalInstance } from "@stripe/stripe-terminal-react-native";
+import {
+	useStripeTerminal,
+	StripeTerminalProvider,
+} from "@stripe/stripe-terminal-react-native";
 
-// Conditionally import Stripe Terminal SDK only on native platforms
-let useStripeTerminal: any = null;
-let StripeTerminalProvider: any = null;
-
-if (Platform.OS !== "web") {
-	try {
-		const StripeTerminal = require("@stripe/stripe-terminal-react-native");
-		useStripeTerminal = StripeTerminal.useStripeTerminal;
-		StripeTerminalProvider = StripeTerminal.StripeTerminalProvider;
-	} catch (e) {
-		console.warn("Failed to load Stripe Terminal SDK:", e);
-	}
-}
-
-export type TerminalInstance = typeof TerminalInstance;
+export type TerminalInstance = ReturnType<typeof useStripeTerminal>;
 
 // Creates context so that the terminal can be accessed from any component
 const TerminalContext = createContext<TerminalInstance | null>(null);
@@ -27,7 +16,7 @@ const getConnectionToken = useStripeStore.getState().getConnectionToken;
 
 export const StripeContext = ({ children }: { children: React.ReactNode }) => {
 	// On web, just return children without Stripe Terminal provider
-	if (Platform.OS === "web" || !StripeTerminalProvider) {
+	if (Platform.OS === "web") {
 		return <>{children}</>;
 	}
 
