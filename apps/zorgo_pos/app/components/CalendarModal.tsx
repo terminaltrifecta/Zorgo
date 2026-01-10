@@ -57,9 +57,9 @@ export default function CalendarModal(props: CalendarModalProps) {
 
 	function getBackgroundColor(date: Date) {
 		if (isToday(date)) {
-			return " bg-[rgb(153,67,233)]";
+			return " bg-accent";
 		} else if (selectedDate && isSameDay(date, selectedDate)) {
-			return " bg-white border-[1px] border-[rgb(153,67,233)]";
+			return " bg-white border-[1px] border-primary";
 		} else {
 			return "";
 		}
@@ -113,9 +113,9 @@ export default function CalendarModal(props: CalendarModalProps) {
 				{selectedDate && (
 					<Pressable
 						onPress={() => setNewDay(null)}
-						className="absolute right-[30px] top-8  w-[75px] h-[50px] rounded-[15px] bg-[rgb(153,67,233)] "
+						className="absolute right-[30px] top-8  w-[75px] h-[50px] rounded-[15px] bg-accent "
 					>
-						<Text className="font-bold  text-white text-center align-middle h-full">
+						<Text className="font-bold  text-accentText text-center align-middle h-full">
 							Reset
 						</Text>
 					</Pressable>

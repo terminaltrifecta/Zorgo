@@ -1,7 +1,17 @@
 import { create } from "zustand";
 import { RealtimeChannel } from "@supabase/supabase-js";
 import { persist, createJSONStorage } from "zustand/middleware";
-import { addHours, addMinutes, subHours, startOfDay, endOfDay, differenceInMinutes, isSameDay, isValid, parseISO } from "date-fns";
+import {
+	addHours,
+	addMinutes,
+	subHours,
+	startOfDay,
+	endOfDay,
+	differenceInMinutes,
+	isSameDay,
+	isValid,
+	parseISO,
+} from "date-fns";
 import { immer } from "zustand/middleware/immer";
 import {
 	OrderItem,
@@ -16,7 +26,6 @@ import { LocationStore } from ".";
 
 interface OrderState {
 	orders: Order[];
-	location_id?: number;
 	channel: RealtimeChannel | null;
 	selectedDate: Date | null;
 	addOrders: (orders: Order[]) => void;
@@ -35,8 +44,16 @@ interface OrderState {
 const DEFAULTS = { PREP_MINUTES: 20, PAST_HOURS: 24, FUTURE_HOURS: 72 };
 const THIRD_PARTY_METHODS = new Set([5, 6, 7, 8, 9, 10]);
 const METHOD_LABELS: Record<number, string> = {
-	1: "Kiosk", 2: "Website", 3: "POS", 4: "App",
-	5: "3rd Party", 6: "DoorDash", 7: "UberEats", 8: "Grubhub", 9: "Postmates", 10: "Third-Party",
+	1: "Kiosk",
+	2: "Website",
+	3: "POS",
+	4: "App",
+	5: "3rd Party",
+	6: "DoorDash",
+	7: "UberEats",
+	8: "Grubhub",
+	9: "Postmates",
+	10: "Third-Party",
 };
 
 // Supabase query string: defines what fields and nested relationships to fetch from orders table
@@ -80,7 +97,8 @@ const ORDER_SELECT = `
 // Utilities
 const toDate = (v: any) => {
 	if (!v) return undefined;
-	const d = v instanceof Date ? v : (typeof v === 'string' ? parseISO(v) : new Date(v));
+	const d =
+		v instanceof Date ? v : typeof v === "string" ? parseISO(v) : new Date(v);
 	return isValid(d) ? d : undefined;
 };
 
@@ -92,27 +110,48 @@ const getUtcDayBounds = (date: Date) => ({
 const buildQueryWindow = (selectedDate: Date | null) =>
 	selectedDate
 		? getUtcDayBounds(selectedDate)
-		: { startIso: subHours(new Date(), DEFAULTS.PAST_HOURS).toISOString(), endIso: addHours(new Date(), DEFAULTS.FUTURE_HOURS).toISOString() };
+		: {
+				startIso: subHours(new Date(), DEFAULTS.PAST_HOURS).toISOString(),
+				endIso: addHours(new Date(), DEFAULTS.FUTURE_HOURS).toISOString(),
+			};
 
 const normalizeRequestedTiming = (rawRequested: any, placedAt?: Date) => {
-	if (!placedAt) return { readyAt: toDate(rawRequested), requestedMinutes: null };
+	if (!placedAt)
+		return { readyAt: toDate(rawRequested), requestedMinutes: null };
 	if (typeof rawRequested === "number")
-		return { readyAt: addMinutes(placedAt, rawRequested), requestedMinutes: rawRequested };
+		return {
+			readyAt: addMinutes(placedAt, rawRequested),
+			requestedMinutes: rawRequested,
+		};
 
 	const requestedAsDate = toDate(rawRequested);
 	if (requestedAsDate) {
 		const minutes = Math.max(differenceInMinutes(requestedAsDate, placedAt), 0);
 		return { readyAt: requestedAsDate, requestedMinutes: minutes };
 	}
-	return { readyAt: addMinutes(placedAt, DEFAULTS.PREP_MINUTES), requestedMinutes: null };
+	return {
+		readyAt: addMinutes(placedAt, DEFAULTS.PREP_MINUTES),
+		requestedMinutes: null,
+	};
 };
 
-const deriveOrderMeta = (raw: any, items: OrderItem[], placedAt?: Date): OrderMeta => {
-	const { readyAt, requestedMinutes } = normalizeRequestedTiming(raw.time_requested, placedAt);
+const deriveOrderMeta = (
+	raw: any,
+	items: OrderItem[],
+	placedAt?: Date
+): OrderMeta => {
+	const { readyAt, requestedMinutes } = normalizeRequestedTiming(
+		raw.time_requested,
+		placedAt
+	);
 	const hasCateringItem = items.some((item) => item.is_catering === true);
-	const sourceLabel = METHOD_LABELS[raw.order_method] || `Method ${raw.order_method ?? "-"}`;
-	const isThirdParty = THIRD_PARTY_METHODS.has(raw.order_method ?? 0) || sourceLabel.toLowerCase().includes("party");
-	const isScheduled = !!readyAt && readyAt.getTime() > new Date().getTime() + 60_000;
+	const sourceLabel =
+		METHOD_LABELS[raw.order_method] || `Method ${raw.order_method ?? "-"}`;
+	const isThirdParty =
+		THIRD_PARTY_METHODS.has(raw.order_method ?? 0) ||
+		sourceLabel.toLowerCase().includes("party");
+	const isScheduled =
+		!!readyAt && readyAt.getTime() > new Date().getTime() + 60_000;
 
 	const tags: string[] = [];
 	if (isScheduled) tags.push("scheduled");
@@ -131,23 +170,39 @@ const deriveOrderMeta = (raw: any, items: OrderItem[], placedAt?: Date): OrderMe
 };
 
 // Unified grouping for components and items
-const groupRuleSelections = (rows: any[] = [], type: "component" | "item"): RuleSelection[] => {
+const groupRuleSelections = (
+	rows: any[] = [],
+	type: "component" | "item"
+): RuleSelection[] => {
 	const grouped: Record<string, RuleSelection> = {};
 	rows.forEach((row) => {
 		const key = `${row.rule_id ?? 0}:${row.item_rules?.group_name ?? ""}`;
 		if (!grouped[key]) {
-			grouped[key] = { rule_id: row.rule_id ?? 0, group_name: row.item_rules?.group_name ?? "", selections: [] };
+			grouped[key] = {
+				rule_id: row.rule_id ?? 0,
+				group_name: row.item_rules?.group_name ?? "",
+				selections: [],
+			};
 		}
 
 		const data = type === "component" ? row.components : row.items;
 		if (Array.isArray(data)) {
-			grouped[key].selections.push(...data.map((s: any) => ({
-				type, id: s.id ?? s.item_id, quantity: s.quantity, name: s.name, upcharge: s.upcharge,
-			})));
+			grouped[key].selections.push(
+				...data.map((s: any) => ({
+					type,
+					id: s.id ?? s.item_id,
+					quantity: s.quantity,
+					name: s.name,
+					upcharge: s.upcharge,
+				}))
+			);
 		} else if (data && typeof data === "object") {
 			grouped[key].selections.push({
 				type,
-				id: type === "component" ? (data.id ?? row.component_id) : (data.item_id ?? row.item_id ?? data.id),
+				id:
+					type === "component"
+						? (data.id ?? row.component_id)
+						: (data.item_id ?? row.item_id ?? data.id),
 				quantity: row.quantity ?? 1,
 				name: data.name ?? "",
 				upcharge: row.upcharge_price ?? 0,
@@ -159,17 +214,24 @@ const groupRuleSelections = (rows: any[] = [], type: "component" | "item"): Rule
 
 const mapOrderItem = (item: any): OrderItem => {
 	const itemData = Array.isArray(item.items) ? item.items[0] : item.items;
-	const baseItems = Array.isArray(itemData?.base_items) ? itemData?.base_items[0] : itemData?.base_items;
-	const categories = Array.isArray(baseItems?.categories) ? baseItems?.categories[0] : baseItems?.categories;
-	
+	const baseItems = Array.isArray(itemData?.base_items)
+		? itemData?.base_items[0]
+		: itemData?.base_items;
+	const categories = Array.isArray(baseItems?.categories)
+		? baseItems?.categories[0]
+		: baseItems?.categories;
+
 	const removedComponents = (item.order_item_components || [])
 		.filter((c: any) => c.quantity_servings === 0)
-		.map((c: any) => ({
-			id: c.component_id,
-			quantity_servings: 0,
-			is_base: c.is_base,
-			name: "No " + (c.components?.name ?? c.name ?? ""),
-		} as OrderComponent));
+		.map(
+			(c: any) =>
+				({
+					id: c.component_id,
+					quantity_servings: 0,
+					is_base: c.is_base,
+					name: "No " + (c.components?.name ?? c.name ?? ""),
+				}) as OrderComponent
+		);
 
 	return {
 		order_item_id: item.order_item_id,
@@ -182,12 +244,17 @@ const mapOrderItem = (item: any): OrderItem => {
 		category_name: categories?.name,
 		is_catering: categories?.is_catering ?? false,
 		components: removedComponents,
-		selections: [...groupRuleSelections(item.order_item_selected_components, "component"), ...groupRuleSelections(item.order_item_selected_items, "item")],
+		selections: [
+			...groupRuleSelections(item.order_item_selected_components, "component"),
+			...groupRuleSelections(item.order_item_selected_items, "item"),
+		],
 	} as OrderItem;
 };
 
 const mapOrderRow = (raw: any): Order => {
-	const customer = Array.isArray(raw.customers) ? raw.customers[0] : raw.customers;
+	const customer = Array.isArray(raw.customers)
+		? raw.customers[0]
+		: raw.customers;
 	const placedAt = toDate(raw.time_placed);
 	const items = (raw.order_items || []).map(mapOrderItem);
 	const meta = deriveOrderMeta(raw, items, placedAt);
@@ -205,7 +272,10 @@ const mapOrderRow = (raw: any): Order => {
 		method_id: raw.order_method,
 		type_id: raw.order_type_id,
 		time_placed: placedAt ?? new Date(),
-		time_requested: typeof raw.time_requested === "number" ? raw.time_requested : meta.requested_minutes ?? undefined,
+		time_requested:
+			typeof raw.time_requested === "number"
+				? raw.time_requested
+				: (meta.requested_minutes ?? undefined),
 		order_status: raw.order_status ?? 0,
 		items,
 		promo_code: raw.promo_code,
@@ -215,7 +285,14 @@ const mapOrderRow = (raw: any): Order => {
 };
 
 const getReadyTimestamp = (order: Order): number => {
-	const readyDate = toDate(order.meta?.ready_at) ?? (order.time_requested ? addMinutes(toDate(order.time_placed) ?? new Date(), order.time_requested) : undefined);
+	const readyDate =
+		toDate(order.meta?.ready_at) ??
+		(order.time_requested
+			? addMinutes(
+					toDate(order.time_placed) ?? new Date(),
+					order.time_requested
+				)
+			: undefined);
 	if (readyDate) return readyDate.getTime();
 	const placed = toDate(order.time_placed);
 	return placed ? addMinutes(placed, DEFAULTS.PREP_MINUTES).getTime() : 0;
@@ -223,19 +300,27 @@ const getReadyTimestamp = (order: Order): number => {
 
 const sortOrders = (orders: Order[]): Order[] =>
 	[...orders].sort((a, b) => {
-		if (a.order_status !== b.order_status) return (a.order_status === 1 ? 0 : 1) - (b.order_status === 1 ? 0 : 1);
-		const schedA = a.meta?.is_scheduled ? 0 : 1, schedB = b.meta?.is_scheduled ? 0 : 1;
+		if (a.order_status !== b.order_status)
+			return (a.order_status === 1 ? 0 : 1) - (b.order_status === 1 ? 0 : 1);
+		const schedA = a.meta?.is_scheduled ? 0 : 1,
+			schedB = b.meta?.is_scheduled ? 0 : 1;
 		if (schedA !== schedB) return schedA - schedB;
 		const readyDiff = getReadyTimestamp(a) - getReadyTimestamp(b);
 		return readyDiff !== 0 ? readyDiff : b.order_id - a.order_id;
 	});
 
-const fetchOrdersForRange = async (location_id: number, startIso: string, endIso: string) => {
+const fetchOrdersForRange = async (
+	location_id: number,
+	startIso: string,
+	endIso: string
+) => {
 	const { data, error } = await supabase
 		.from("orders")
 		.select(ORDER_SELECT)
 		.eq("location_id", location_id)
-		.or(`and(time_placed.gte.${startIso},time_placed.lte.${endIso}),and(time_requested.gte.${startIso},time_requested.lte.${endIso})`)
+		.or(
+			`and(time_placed.gte.${startIso},time_placed.lte.${endIso}),and(time_requested.gte.${startIso},time_requested.lte.${endIso})`
+		)
 		.order("time_placed", { ascending: false });
 	if (error) throw error;
 	return (data || []).map(mapOrderRow);
@@ -243,7 +328,10 @@ const fetchOrdersForRange = async (location_id: number, startIso: string, endIso
 
 const fetchOrdersByIds = async (order_ids: number[]) => {
 	if (!order_ids.length) return [];
-	const { data, error } = await supabase.from("orders").select(ORDER_SELECT).in("order_id", order_ids);
+	const { data, error } = await supabase
+		.from("orders")
+		.select(ORDER_SELECT)
+		.in("order_id", order_ids);
 	if (error) throw error;
 	return (data || []).map(mapOrderRow);
 };
@@ -261,24 +349,30 @@ const useOrderStore = create<OrderState>()(
 				addOrders: (orders: Order[]) =>
 					set((state) => {
 						const existingIds = new Set(state.orders.map((o) => o.order_id));
-						state.orders = sortOrders([...state.orders, ...orders.filter((o) => !existingIds.has(o.order_id))]);
+						state.orders = sortOrders([
+							...state.orders,
+							...orders.filter((o) => !existingIds.has(o.order_id)),
+						]);
 					}),
 
 				updateOrder: (order: Order) =>
 					set((state) => {
-						state.orders = sortOrders(state.orders.map((o) => (o.order_id === order.order_id ? order : o)));
+						state.orders = sortOrders(
+							state.orders.map((o) =>
+								o.order_id === order.order_id ? order : o
+							)
+						);
 					}),
 
 				clearOrders: () => set({ orders: [] }),
 
 				start: async () => {
-					const locState = LocationStore.getState();
-					const currentLocationId = locState.selectedLocation?.location_id ?? 0;
+					const locationId = LocationStore.getState().selectedLocation?.location_id;
+					if (!locationId) return;
 
-					set({ location_id: currentLocationId });
 					get().clearOrders();
-					await get().fetchOrders(currentLocationId);
-					get().orderListener(currentLocationId);
+					await get().fetchOrders(locationId);
+					get().orderListener(locationId);
 				},
 
 				buildOrderObjects: async (order_ids: number[]) => {
@@ -293,7 +387,11 @@ const useOrderStore = create<OrderState>()(
 				fetchOrders: async (location_id: number) => {
 					const { startIso, endIso } = buildQueryWindow(get().selectedDate);
 					try {
-						const orders = await fetchOrdersForRange(location_id, startIso, endIso);
+						const orders = await fetchOrdersForRange(
+							location_id,
+							startIso,
+							endIso
+						);
 						set({ orders: sortOrders(orders) });
 					} catch (error) {
 						console.error("[OrderStore] order query error", error);
@@ -311,28 +409,51 @@ const useOrderStore = create<OrderState>()(
 						}
 					}
 
-					const channel = supabase.channel(`orders-changes-${location_id}`).on(
-						"postgres_changes",
-						{ event: "*", schema: "public", table: "orders", filter: `location_id=eq.${location_id}` },
-						async (payload) => {
-							await new Promise((resolve) => setTimeout(resolve, 5000));
-							const order_row = (payload as any).new as Order | undefined;
-							if (!order_row?.order_id || get().orders.some((o) => o.order_id === order_row.order_id)) return;
+					const channel = supabase
+						.channel(`orders-changes-${location_id}`)
+						.on(
+							"postgres_changes",
+							{
+								event: "*",
+								schema: "public",
+								table: "orders",
+								filter: `location_id=eq.${location_id}`,
+							},
+							async (payload) => {
+								await new Promise((resolve) => setTimeout(resolve, 5000));
+								const order_row = (payload as any).new as Order | undefined;
+								if (
+									!order_row?.order_id ||
+									get().orders.some((o) => o.order_id === order_row.order_id)
+								)
+									return;
 
-							try {
-								const [newOrder] = await get().buildOrderObjects([order_row.order_id]);
-								if (newOrder) set((state) => { state.orders = sortOrders([...state.orders, newOrder]); });
-							} catch (error) {
-								console.error(`[OrderStore] Error processing new order #${order_row.order_id}:`, error);
+								try {
+									const [newOrder] = await get().buildOrderObjects([
+										order_row.order_id,
+									]);
+									if (newOrder)
+										set((state) => {
+											state.orders = sortOrders([...state.orders, newOrder]);
+										});
+								} catch (error) {
+									console.error(
+										`[OrderStore] Error processing new order #${order_row.order_id}:`,
+										error
+									);
+								}
 							}
-						}
-					);
+						);
 					channel.subscribe((status) => {
 						if (status === "SUBSCRIBED") {
-							console.log(`[OrderStore] Subscribed to orders for location ${location_id}`);
-							return
+							console.log(
+								`[OrderStore] Subscribed to orders for location ${location_id}`
+							);
+							return;
 						}
-						console.warn(`[OrderStore] Subscription status: ${status}. Reconnecting in 5s...`);
+						console.warn(
+							`[OrderStore] Subscription status: ${status}. Reconnecting in 5s...`
+						);
 						setTimeout(() => {
 							get().orderListener(location_id);
 						}, 5000);
@@ -350,10 +471,17 @@ const useOrderStore = create<OrderState>()(
 
 				completeOrder: async (order_id: number) => {
 					set((state) => {
-						state.orders = sortOrders(state.orders.map((o) => (o.order_id === order_id ? { ...o, order_status: 2 } : o)));
+						state.orders = sortOrders(
+							state.orders.map((o) =>
+								o.order_id === order_id ? { ...o, order_status: 2 } : o
+							)
+						);
 					});
 					try {
-						await supabase.from("orders").update({ order_status: 2 }).eq("order_id", order_id);
+						await supabase
+							.from("orders")
+							.update({ order_status: 2 })
+							.eq("order_id", order_id);
 					} catch (error) {
 						console.error("error completing order", error);
 					}
@@ -361,7 +489,7 @@ const useOrderStore = create<OrderState>()(
 
 				setSelectedDate: (date: Date | null) => {
 					set({ selectedDate: date });
-					const loc_id = get().location_id;
+					const loc_id = LocationStore.getState().selectedLocation?.location_id;
 					if (loc_id) get().fetchOrders(loc_id);
 					else console.error("ERROR: no location_id. Cannot fetch orders");
 				},
@@ -386,14 +514,18 @@ export const useGetOrders = () =>
 		if (!selectedDate) return orders;
 		const selected = new Date(selectedDate);
 		return orders.filter((order) => {
-			const candidateDate = toDate(order.meta?.ready_at) || toDate(order.time_placed);
+			const candidateDate =
+				toDate(order.meta?.ready_at) || toDate(order.time_placed);
 			return candidateDate && isSameDay(candidateDate, selected);
 		});
 	});
 
-export const useAddOrders = (orders: Order[]) => useOrderStore.getState().addOrders(orders);
-export const useUpdateOrder = (order: Order) => useOrderStore.getState().updateOrder(order);
+export const useAddOrders = (orders: Order[]) =>
+	useOrderStore.getState().addOrders(orders);
+export const useUpdateOrder = (order: Order) =>
+	useOrderStore.getState().updateOrder(order);
 export const useClearOrders = () => useOrderStore.getState().clearOrders();
-export const useCompleteOrder = (order_id: number) => useOrderStore.getState().completeOrder(order_id);
+export const useCompleteOrder = (order_id: number) =>
+	useOrderStore.getState().completeOrder(order_id);
 
 export default useOrderStore;

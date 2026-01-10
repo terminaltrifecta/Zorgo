@@ -19,7 +19,8 @@ module.exports = {
                 primary: "var(--primary)",
                 accent: "var(--accent)",
                 background: "var(--background)",
-                text: "var(--text)",
+                primaryText: "var(--primary-text)",
+                accentText: "var(--accent-text)",
             }
         },
     },

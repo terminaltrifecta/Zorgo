@@ -15,6 +15,7 @@ export const unstable_settings = {
 };
 
 import * as WebBrowser from "expo-web-browser";
+import Color from "color";
 
 WebBrowser.maybeCompleteAuthSession();
 
@@ -22,13 +23,17 @@ export default function RootLayout() {
 
 
 	const branding = BrandingStore((state) => state.branding);
-	
+
+	const primaryText = Color(branding?.primary_color).isLight() ? "#000000" : "#FFFFFF";
+	const accentText = Color(branding?.accent_color).isLight() ? "#000000" : "#FFFFFF";
+
     // update css variable based on branding
     const theme = useMemo(() => vars({
         "--primary": branding?.primary_color || "#000000",
         "--accent": branding?.accent_color || "#000000",
         "--background": branding?.background_color || "#000000",
-        "--text": branding?.text_color || "#000000",
+        "--primary-text": primaryText,
+		"--accent-text": accentText,
       }), [branding]);
 
 	return (
