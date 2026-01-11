@@ -39,6 +39,28 @@ const METHOD_LABELS: Record<number, string> = {
 	5: "3rd Party", 6: "DoorDash", 7: "UberEats", 8: "Grubhub", 9: "Postmates", 10: "Third-Party",
 };
 
+// Order status constants
+const ORDER_STATUS = {
+	PREPARING: 1,
+	PAID: 6,
+	PARTIALLY_PAID: 7,
+};
+
+// POS method ID - orders from POS show immediately without payment
+const POS_METHOD_ID = 3;
+
+/**
+ * Determines if an order should be visible on the KDS/POS screen.
+ * - POS orders (method_id=3): Show immediately (trusted employee created)
+ * - Non-POS orders (kiosk, website): Only show when paid (status=6)
+ */
+const shouldShowOrder = (order: { order_method?: number; order_status?: number }): boolean => {
+
+	if (!order.order_method || !order.order_status) return false;
+
+	return order.order_method === POS_METHOD_ID || order.order_status === ORDER_STATUS.PAID;
+};
+
 // Supabase query string: defines what fields and nested relationships to fetch from orders table
 // Includes customer info, order items with their selections, components, and category data for catering detection
 // Relationship: order_items → items → base_items → categories (with is_catering flag)
@@ -238,7 +260,10 @@ const fetchOrdersForRange = async (location_id: number, startIso: string, endIso
 		.or(`and(time_placed.gte.${startIso},time_placed.lte.${endIso}),and(time_requested.gte.${startIso},time_requested.lte.${endIso})`)
 		.order("time_placed", { ascending: false });
 	if (error) throw error;
-	return (data || []).map(mapOrderRow);
+	// - POS orders (method=3): Always visible
+	// - Non-POS orders: Only visible when paid (status=6)
+	const visibleOrders = (data || []).filter(shouldShowOrder);
+	return visibleOrders.map(mapOrderRow);
 };
 
 const fetchOrdersByIds = async (order_ids: number[]) => {
@@ -317,8 +342,15 @@ const useOrderStore = create<OrderState>()(
 						{ event: "*", schema: "public", table: "orders", filter: `location_id=eq.${location_id}` },
 						async (payload) => {
 							await new Promise((resolve) => setTimeout(resolve, 5000));
-							const order_row = (payload as any).new as Order | undefined;
-							if (!order_row?.order_id || get().orders.some((o) => o.order_id === order_row.order_id)) return;
+							const order_row = (payload as any).new as { order_id?: number; order_method?: number; order_status?: number } | undefined;
+							if (!order_row?.order_id) return;
+
+							if (!shouldShowOrder(order_row)) {
+								return;
+							}
+
+							// Skip if we already have this order
+							if (get().orders.some((o) => o.order_id === order_row.order_id)) return;
 
 							try {
 								const [newOrder] = await get().buildOrderObjects([order_row.order_id]);

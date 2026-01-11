@@ -48,10 +48,10 @@ export function createPaymentService(config?: { apiBaseUrl?: string; apiKey?: st
       return process.env.NEXT_PUBLIC_STRIPE_PUBLIC_KEY;
     },
 
-    createPaymentIntent: async (
+    createOrder: async (
       order: Order,
       location: Location
-    ): Promise<{ clientSecret: string; amount: number }> => {
+    ): Promise<number> => {
       if (
         !order?.items?.length ||
         !location?.location_id ||
@@ -63,12 +63,12 @@ export function createPaymentService(config?: { apiBaseUrl?: string; apiKey?: st
       const orderData = {
         ...order,
         location_id: location.location_id,
-        method_id: 2,
+        method_id: 2, // website
       };
 
-      const response = await fetch(`${apiBaseUrl}/create-payment-intent`, {
+      const response = await fetch(`${apiBaseUrl}/create-order`, {
         method: "POST",
-        headers: { 
+        headers: {
           "Content-Type": "application/json",
           ...(apiKey && { "X-Zorgo-Api-Key": apiKey }),
         },
@@ -83,9 +83,42 @@ export function createPaymentService(config?: { apiBaseUrl?: string; apiKey?: st
       }
 
       const data = await response.json();
+      return data.orderId;
+    },
+
+    createPaymentIntent: async (
+      order: Order,
+      location: Location
+    ): Promise<{ clientSecret: string; amount: number; orderId: number }> => {
+      // Step 1: Create the order first
+      const paymentService = createPaymentService(config);
+      const orderId = await paymentService.createOrder(order, location);
+
+      // Step 2: Create payment intent with orderId
+      const tipAmount = order.charges?.[0]?.tip || 0;
+
+      const response = await fetch(`${apiBaseUrl}/create-payment-intent`, {
+        method: "POST",
+        headers: { 
+          "Content-Type": "application/json",
+          ...(apiKey && { "X-Zorgo-Api-Key": apiKey }),
+        },
+        body: JSON.stringify({
+          orderId,
+          tipAmount,
+        }),
+      });
+
+      if (!response.ok) {
+        const err = await response.json();
+        throw new Error(err.error || `Server error: ${response.status}`);
+      }
+
+      const data = await response.json();
       return {
         clientSecret: data.clientSecret,
         amount: data.amount,
+        orderId,
       };
     },
 

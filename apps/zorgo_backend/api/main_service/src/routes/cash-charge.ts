@@ -88,7 +88,7 @@ router.post("/", async (req: any, res: any) => {
 		const { error: statusError } = await supabase
 			.from("orders")
 			.update({
-				order_status: isFullyPaid ? 3 : 2, // 3 = paid, 2 = partially_paid
+				order_status: isFullyPaid ? 6 : 7, // 6 = paid, 7 = partially_paid
 			})
 			.eq("order_id", orderId);
 
