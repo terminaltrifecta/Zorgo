@@ -131,6 +131,7 @@ export default function Cart() {
 			const formatted = formatPhoneNumber(customer.phone);
 			setPhone(formatted);
 		}
+		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, []); // Only run once on mount
 
 	return (
@@ -168,7 +169,7 @@ export default function Cart() {
 
 					{appliedPromo && discountAmount === 0 && (
 						<div className="text-xs text-amber-600 flex justify-between py-1">
-							<span>Promotion "{appliedPromo.name}" applied (no discount)</span>
+							<span>Promotion &quot;{appliedPromo.name}&quot; applied (no discount)</span>
 						</div>
 					)}
 
