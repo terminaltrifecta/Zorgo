@@ -28,7 +28,7 @@ export default function PaymentPage() {
   } = usePayment({
     methodId: 2,
     taxRate: 0.06,
-    fallbackStripeAccountId: "acct_1QsWjfFNnWO2txyN", // For testing only
+    //fallbackStripeAccountId: "acct_1QsWjfFNnWO2txyN", // For testing only
     promoCode: hookPromoCode,
   });
 
