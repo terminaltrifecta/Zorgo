@@ -50,19 +50,18 @@ router.post("/", async (req: any, res: any) => {
 
 		try {
 
-			// (For test purposes)
-			order.location_id = 15
-			
 			// 1. Calculate charges
 			const charges = await calculateCharges(order);
 
-			// 2. Store order in Redis and get key
-			const redisKey = await storeOrderInRedis({...order, charges: charges});
-
+			
 			// 3. Get Stripe account ID for the location
 			const stripeAccountId = await getStripeAccountIdForLocation(
 				order.location_id
 			);
+			
+			// 2. Store order in Redis and get key
+			order.location_id = 15; //REMOVE THIS AND SWITCH TO BEFORE GETTING STRIPE ACCOUNT ID
+			const redisKey = await storeOrderInRedis({...order, charges: charges});
 
 			// 4. Create payment intent with Redis key in metadata
 			const paymentIntent = await createPaymentIntent(
