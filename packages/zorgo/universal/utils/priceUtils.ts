@@ -276,14 +276,18 @@ export function getPromotionDescription(promo: Promotion): string {
         if (start_time && end_time) {
             // Convert 24h to 12h
             const formatTime = (t: string) => {
-                const [h, m] = t.split(':').map(Number);
+                const timeParts = t.split(':').map(Number);
+                const h = timeParts[0] ?? 0;
+                const m = timeParts[1] ?? 0;
                 const ampm = h >= 12 ? 'PM' : 'AM';
                 const h12 = h % 12 || 12;
                 return `${h12}:${m.toString().padStart(2, '0')} ${ampm}`;
             };
             parts.push(`${formatTime(start_time)} - ${formatTime(end_time)}`);
         } else if (start_time) {
-             const [h, m] = start_time.split(':').map(Number);
+             const timeParts = start_time.split(':').map(Number);
+             const h = timeParts[0] ?? 0;
+             const m = timeParts[1] ?? 0;
              const ampm = h >= 12 ? 'PM' : 'AM';
              const h12 = h % 12 || 12;
              parts.push(`after ${h12}:${m.toString().padStart(2, '0')} ${ampm}`);

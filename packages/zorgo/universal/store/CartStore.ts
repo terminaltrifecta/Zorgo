@@ -64,7 +64,10 @@ const useCartStore = create<CartState>()(
 
 			setTip: (tip: number) =>
 				set((state) => {
-					state.workingOrder.charges[0].tip = tip;
+					if (!state.workingOrder.charges || state.workingOrder.charges.length === 0) {
+						state.workingOrder.charges = [{ tip: 0 }];
+					}
+					state.workingOrder.charges![0]!.tip = tip;
 				}),
 
 			removeItem: (index: number) =>

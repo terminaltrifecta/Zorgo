@@ -39,7 +39,7 @@ export function getDefaultVariant(item: MenuItem): ItemVariant | null {
 	if (!item.variants || item.variants.length === 0) {
 		return null;
 	}
-	return item.variants[0];
+	return item.variants[0] || null;
 }
 
 /**
