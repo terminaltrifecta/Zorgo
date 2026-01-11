@@ -7,7 +7,6 @@ import {
 } from "@stripe/react-stripe-js";
 import React from "react";
 import { useCheckout, useLocation } from "@zorgo-website-core";
-import PromoCode from "./PromoCode";
 
 export default function CheckoutPage({
   amount,
