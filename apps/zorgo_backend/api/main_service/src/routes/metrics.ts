@@ -1,5 +1,4 @@
 import express from "express";
-import { supabase } from "../../lib/clients";
 import { MetricRequest } from "@zorgo/universal/interfaces";
 import { fetchMetric } from "../../lib/utils";
 import { Pool } from "pg";
@@ -9,9 +8,14 @@ let pool: Pool | null = null;
 
 function getPool(): Pool {
   if (!pool) {
+
+    if (!process.env.POSTGRES_PASSWORD || process.env.POSTGRES_PASSWORD === "") {
+      throw new Error("POSTGRES_PASSWORD is not set");
+    }
+
     pool = new Pool({
       connectionString:
-        "postgresql://postgres.dhnpoxorllfdobwftkyb:ZorgoAnon321@aws-0-us-east-1.pooler.supabase.com:6543/postgres",
+        "postgresql://postgres.dhnpoxorllfdobwftkyb:" + process.env.POSTGRES_PASSWORD + "@aws-0-us-east-1.pooler.supabase.com:6543/postgres",
     });
 
     // Handle connection errors
@@ -36,6 +40,9 @@ router.post("/", async (req, res) => {
   res.setHeader("Access-Control-Allow-Origin", "*");
   res.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");
   res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
+
+
+
 
   try {
     const { franchiseId, metricId, locationId, startDate, endDate } =
