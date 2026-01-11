@@ -9,7 +9,7 @@ export default function page() {
         secondary="At Zorgo, we create websites for 
       restaurants and integrate our own online ordering system within the website."
       />
-      
+      // very intriguing intro paragraph about the company and the services we offer
       <div className="p-12 space-y-4">
           <div className="font-bold text-2xl">
             How does it work?
