@@ -273,7 +273,13 @@ export async function processOrderToDatabase(
     return orderId;
   } catch (error) {
     console.error("[ORDER] Failed to process order to database:", error);
-    throw new Error(`Database processing failed: ${error}`);
+    const details =
+      error instanceof Error
+        ? error.message
+        : typeof error === "string"
+          ? error
+          : JSON.stringify(error);
+    throw new Error(`Database processing failed: ${details}`);
   }
 }
 
@@ -456,11 +462,11 @@ async function processOrderItem(
   // insert order item components
   const components = orderItem.components
     ? orderItem.components.map((component) => ({
-        order_item_id: orderItemId,
-        component_id: component.id,
-        quantity_servings: component.quantity_servings,
-        is_base: component.is_base,
-      }))
+      order_item_id: orderItemId,
+      component_id: component.id,
+      quantity_servings: component.quantity_servings,
+      is_base: component.is_base,
+    }))
     : [];
 
   const { data: orderItemComponentsData, error: orderItemComponentsError } =
@@ -477,34 +483,34 @@ async function processOrderItem(
 
   orderItem.selections
     ? orderItem.selections.map((rule) =>
-        rule.selections.map((selection) => {
-          if (selection.type === "item") {
-            selectedItems.push({
-              order_item_id: orderItemId,
-              rule_id: rule.rule_id || 0,
-              quantity: selection.quantity,
-              upcharge: selection.upcharge,
-              item: {
-                item_id: selection.id,
-                name: selection.name,
-                price: selection.upcharge,
-              },
-            });
-          } else if (selection.type === "component") {
-            selectedComponents.push({
-              order_item_id: orderItemId,
-              rule_id: rule.rule_id || 0,
-              quantity: selection.quantity,
-              upcharge: selection.upcharge,
-              component: {
-                //maybe get rid of entire component object here
-                component_id: selection.id,
-                name: selection.name,
-              },
-            });
-          }
-        })
-      )
+      rule.selections.map((selection) => {
+        if (selection.type === "item") {
+          selectedItems.push({
+            order_item_id: orderItemId,
+            rule_id: rule.rule_id || 0,
+            quantity: selection.quantity,
+            upcharge: selection.upcharge,
+            item: {
+              item_id: selection.id,
+              name: selection.name,
+              price: selection.upcharge,
+            },
+          });
+        } else if (selection.type === "component") {
+          selectedComponents.push({
+            order_item_id: orderItemId,
+            rule_id: rule.rule_id || 0,
+            quantity: selection.quantity,
+            upcharge: selection.upcharge,
+            component: {
+              //maybe get rid of entire component object here
+              component_id: selection.id,
+              name: selection.name,
+            },
+          });
+        }
+      })
+    )
     : [];
 
   // push selected items and components to the database
@@ -783,12 +789,14 @@ export async function calculateCharges(order: Order): Promise<Charge[]> {
   );
 
   const { discount } = await getPromoDiscount(amount, order);
+  const discountCents = discount ?? 0;
 
   console.log(
-    `[PAYMENT] Applied promotion: -$${discount / 100} code ${order.promo_code}, New Total: $${amount / 100}`
+    `[PAYMENT] Applied promotion: -$${discountCents / 100} code ${order.promo_code}, New Total: $${amount / 100}`
   );
 
-  const tax = (amount - discount) * 0.06;
+  const taxableAmountCents = amount - discountCents;
+  const tax = Math.round((taxableAmountCents * 6) / 100); // 6%
 
   console.log(
     `[PAYMENT] Applied tax: +$${tax / 100}, New Total: $${amount / 100}`
@@ -804,9 +812,9 @@ export async function calculateCharges(order: Order): Promise<Charge[]> {
     {
       subtotal: amount,
       tax: tax,
-      total: Math.floor(amount - discount + tax + (tip ?? 0)),
-      discount: discount ?? undefined,
-      tip
+      total: taxableAmountCents + tax + tip,
+      discount: discountCents || undefined,
+      tip,
     },
   ];
 }
