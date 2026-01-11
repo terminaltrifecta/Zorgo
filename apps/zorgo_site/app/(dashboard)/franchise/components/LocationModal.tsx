@@ -29,7 +29,7 @@ const normalizeTimeForInput = (timeValue: string | null | undefined): string => 
 	if (!timeValue) return "";
 	
 	// Remove timezone information if present (e.g., "+00:00", "-05:00")
-	const withoutTimezone = timeValue.split(/[+-]/)[0];
+	const withoutTimezone = timeValue.split(/[+-]/)[0] ?? timeValue;
 	
 	// Extract HH:MM from HH:MM:SS format
 	const parts = withoutTimezone.split(":");
@@ -104,18 +104,18 @@ export function LocationModal({ locationId, franchiseId, isNew }: LocationModalP
 				setWorkingData(createDefaultLocation(franchiseId));
 			} else if (originalLocation) {
 				// Normalize time values when loading from database
-				const normalizedLocation = { ...originalLocation };
+				const normalizedLocation = { ...originalLocation } as Record<string, any>;
 				DAYS.forEach((day) => {
-					const openKey = `${day}_open` as keyof Location;
-					const closeKey = `${day}_close` as keyof Location;
+					const openKey = `${day}_open`;
+					const closeKey = `${day}_close`;
 					if (normalizedLocation[openKey]) {
-						normalizedLocation[openKey] = normalizeTimeForInput(normalizedLocation[openKey] as string) as any;
+						normalizedLocation[openKey] = normalizeTimeForInput(normalizedLocation[openKey] as string);
 					}
 					if (normalizedLocation[closeKey]) {
-						normalizedLocation[closeKey] = normalizeTimeForInput(normalizedLocation[closeKey] as string) as any;
+						normalizedLocation[closeKey] = normalizeTimeForInput(normalizedLocation[closeKey] as string);
 					}
 				});
-				setWorkingData(normalizedLocation);
+				setWorkingData(normalizedLocation as Location);
 			}
 		}
 	}, [workingLocation, originalLocation, isNew, franchiseId, setWorkingData]);

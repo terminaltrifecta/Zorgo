@@ -44,6 +44,12 @@ export function Mount() {
 
 	useEffect(() => {
 		if (locationId) {
+			const orderStoreLocationId = (OrderStore.getState() as any)?.location_id ?? null;
+
+			if (orderStoreLocationId !== locationId) {
+				OrderStore.getState().start();
+			}
+
 			CartStore.getState().setLocationId(locationId);
 		}
 	}, [locationId]);

@@ -32,20 +32,20 @@ interface CarouselImage {
 
 const carouselImages: CarouselImage[] = [
 	{
-		desktopSrc: "/static/assets/IMG_6043.jpg",
-		mobileSrc: "/static/assets/IMG_6043.jpg",
+		desktopSrc: "/static/assets/IMG_6049.jpg",
+		mobileSrc: "/static/assets/IMG_6049.jpg",
 		alt: "Delicious Food",
 		caption: "Delicious Food",
 	},
 	{
-		desktopSrc: "/static/assets/IMG_6044.jpg",
-		mobileSrc: "/static/assets/IMG_6044.jpg",
+		desktopSrc: "/static/assets/IMG_6048.jpg",
+		mobileSrc: "/static/assets/IMG_6048.jpg",
 		alt: "Fresh Ingredients",
 		caption: "Fresh Ingredients",
 	},
 	{
-		desktopSrc: "/static/assets/IMG_6045.jpg",
-		mobileSrc: "/static/assets/IMG_6045.jpg",
+		desktopSrc: "/static/assets/IMG_6041.jpg",
+		mobileSrc: "/static/assets/IMG_6041.jpg",
 		alt: "Great Atmosphere",
 		caption: "Great Atmosphere",
 	},

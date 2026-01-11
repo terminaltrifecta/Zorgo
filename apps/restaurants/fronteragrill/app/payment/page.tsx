@@ -4,18 +4,9 @@ import React, { useEffect, useState } from "react";
 import { Elements } from "@stripe/react-stripe-js";
 import CheckoutPage from "../components/CheckoutPage";
 import Image from "next/image";
-import { usePayment, usePromotions } from "@zorgo-website-core";
+import { usePayment } from "@zorgo-website-core";
 
 export default function PaymentPage() {
-  const {
-    promoCode: hookPromoCode,
-    applyPromo,
-    removePromo,
-    appliedPromo,
-    discountAmount,
-    error: promoError,
-    loading: promoLoading,
-  } = usePromotions();
 
   const {
     clientSecret,
@@ -28,8 +19,7 @@ export default function PaymentPage() {
   } = usePayment({
     methodId: 2,
     taxRate: 0.06,
-    fallbackStripeAccountId: "acct_1QsWjfFNnWO2txyN", // For testing only
-    promoCode: hookPromoCode,
+    //fallbackStripeAccountId: "acct_1QsWjfFNnWO2txyN", // For testing only
   });
 
   const [elementsReady, setElementsReady] = useState(false);
@@ -86,15 +76,6 @@ export default function PaymentPage() {
           <CheckoutPage
             amount={total}
             clientSecret={clientSecret}
-            promoProps={{
-              onApply: applyPromo,
-              onRemove: removePromo,
-              appliedPromo,
-              discountAmount,
-              error: promoError,
-              loading: promoLoading,
-              currentCode: hookPromoCode,
-            }}
           />
         </Elements>
 

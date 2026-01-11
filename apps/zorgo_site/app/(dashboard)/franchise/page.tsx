@@ -10,7 +10,7 @@ import { ColorPicker } from "@/components/ui/color-picker";
 export default function FranchisePage() {
 	const user = AuthStore((state) => state.user);
 	const signInWithGoogle = AuthStore((state) => state.signInWithGoogle);
-	const franchiseId = AuthStore((state) => state.franchiseId);
+	const franchiseId = LocationStore((state) => state.franchiseId);
 
 	const franchise = FranchiseStore((state) => state.franchise);
 	const franchiseLoading = FranchiseStore((state) => state.loading);
@@ -66,12 +66,21 @@ export default function FranchisePage() {
 		if (!franchise) return;
 		const design = getDesign(franchiseId || 0);
 		const nameChanged = franchiseName !== (franchise.name || "");
+		
+		// Check if colors have changed from the loaded design OR from defaults if no design exists
 		const colorsChanged = design ? (
 			primaryColor !== design.primary_color ||
 			accentColor !== design.accent_color ||
 			backgroundColor !== design.background_color ||
 			textColor !== design.text_color
-		) : false;
+		) : (
+			// If no design exists, check against default values
+			primaryColor !== "#6636BF" ||
+			accentColor !== "#9943E9" ||
+			backgroundColor !== "#FFFFFF" ||
+			textColor !== "#1F2937"
+		);
+		
 		setHasChanges(nameChanged || colorsChanged);
 	}, [franchise, franchiseName, primaryColor, accentColor, backgroundColor, textColor, franchiseId, getDesign]);
 

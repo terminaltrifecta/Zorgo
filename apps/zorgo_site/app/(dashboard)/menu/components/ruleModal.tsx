@@ -64,20 +64,20 @@ export function RuleModal({
 		return JSON.stringify(workingRule) !== JSON.stringify(rule);
 	}, [workingRule, rule, isNew]);
 
-	// Handlers - using workingRule! since these are only called after guard
-	const handleSave = () => {
+	const handleSave = async () => {
 		if (isNew) {
-			MenuManagementStore.getState().createRule(workingRule!);
+			await MenuManagementStore.getState().createRule(workingRule!);
 		} else {
-			MenuManagementStore.getState().updateRule(workingRule!);
+			await MenuManagementStore.getState().updateRule(workingRule!);
 		}
 		goBack();
 	};
 
-	const handleDelete = () => {
+	const handleDelete = async () => {
 		if (rule && rule.rule_id) {
-			MenuManagementStore.getState().deleteRule(rule.rule_id);
+			await MenuManagementStore.getState().deleteRule(rule.rule_id);
 		}
+
 		goBack();
 	};
 
@@ -258,11 +258,11 @@ export function RuleModal({
 						!workingRule.components ||
 						(workingRule.items.length === 0 &&
 							workingRule.components.length === 0)) && (
-						<p className="text-gray-600">
-							You do not have any selections added. Search above to add items or
-							components that customers can choose from!
-						</p>
-					)}
+							<p className="text-gray-600">
+								You do not have any selections added. Search above to add items or
+								components that customers can choose from!
+							</p>
+						)}
 
 					{/* List Options (Items and Components) */}
 					{workingRule.items && workingRule.components && (

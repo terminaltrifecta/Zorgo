@@ -27,7 +27,4 @@ const nextConfig = {
 
 export default nextConfig;
 
-// Only initialize Cloudflare dev mode when NOT building for Vercel
-if (!process.env.VERCEL) {
-  initOpenNextCloudflareForDev();
-}
+initOpenNextCloudflareForDev();

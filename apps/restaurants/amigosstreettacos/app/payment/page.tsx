@@ -4,13 +4,9 @@ import { useEffect, useState } from "react";
 import { Elements } from "@stripe/react-stripe-js";
 import CheckoutPage from "../components/CheckoutPage";
 import Image from "next/image";
-import { usePayment, usePromotions } from "@zorgo-website-core";
+import { usePayment } from "@zorgo-website-core";
 
 export default function PaymentPage() {
-  const {
-    promoCode: hookPromoCode,
-  } = usePromotions();
-
   const {
     clientSecret,
     stripePromise,
@@ -22,7 +18,6 @@ export default function PaymentPage() {
   } = usePayment({
     methodId: 2,
     taxRate: 0.06,
-    promoCode: hookPromoCode,
   });
 
   const [elementsReady, setElementsReady] = useState(false);

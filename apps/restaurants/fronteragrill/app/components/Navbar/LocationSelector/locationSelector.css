@@ -6,7 +6,7 @@
 .menuOptions {
     top: 12vh;
     left: 100vw;
-    background-color: var(---white);
+    background-color: var(--white);
     border-radius: 1rem;
     width: clamp(20%, 300px, 70%);
     z-index: 11;
@@ -16,6 +16,8 @@
     position: fixed;
     right: -55%;
     transition: 0.25s ease-in-out;
+    padding: 0.5rem;
+    box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
 }
 
 .open {
@@ -30,8 +32,8 @@
 }
 
 .option:hover {
-    background-color: var(---black);
-    color: var(---white);
+    background-color: var(--black);
+    color: var(--white);
 }
 
 .selectedLocation {
@@ -39,18 +41,18 @@
     padding: 0.5rem 0.5rem;
     border-radius: 0.8rem;
     transition: ease-in 0.125s;
-    background-color: var(---red);
-    color: var(---white);
+    background-color: var(--red);
+    color: var(--white);
 }
 
 .backdrop {
     transition: ease-in-out 0.25s;
     z-index: 10;
-    background-color: var(---black);
+    background-color: var(--black);
     position:absolute;
     width: 100vw;
     height: 100vh;
     top: 10vh;
     left: 0;
-    opacity: 0.5
+    opacity: 0.5;
 }

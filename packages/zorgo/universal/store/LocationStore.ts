@@ -484,14 +484,7 @@ export const useLocationStore = create<LocationState>()(
 			},
 		})),
 		{
-			name: (() => {
-				// Scope persistence by franchiseId to prevent cross-app contamination
-				// If franchiseId is set, use franchise-specific key, otherwise use default
-				const franchiseId = typeof globalThis !== "undefined"
-					? (globalThis as any).__ZORGO_FRANCHISE_ID__
-					: undefined;
-				return franchiseId ? `location-franchise-${franchiseId}` : "location";
-			})(),
+			name: "location",
 			storage: createJSONStorage(() => getStorage()),
 			partialize: (state) => {
 				return {

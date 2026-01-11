@@ -80,7 +80,7 @@ export function ItemCustomizationModal({
 	useEffect(() => {
 		if (item && isOpen) {
 			if (item.variants && item.variants.length === 1) {
-				setSelectedVariant(item.variants[0]);
+				setSelectedVariant(item.variants[0] || null);
 			} else {
 				setSelectedVariant(null);
 			}

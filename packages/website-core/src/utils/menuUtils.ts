@@ -17,7 +17,7 @@ export function getItemPriceDisplay(item: MenuItem): string {
 	}
 
 	if (item.variants.length === 1) {
-		return formatPrice(item.variants[0].price);
+		return formatPrice(item.variants[0]?.price ?? 0);
 	}
 
 	// Multiple variants - show price range
@@ -39,7 +39,7 @@ export function getDefaultVariant(item: MenuItem): ItemVariant | null {
 	if (!item.variants || item.variants.length === 0) {
 		return null;
 	}
-	return item.variants[0];
+	return item.variants[0] || null;
 }
 
 /**
@@ -56,6 +56,8 @@ export function getItemDescription(
 
 	// Use first variant's components for description
 	const firstVariant = item.variants[0];
+    if (!firstVariant) return null;
+    
 	if (!firstVariant.components || firstVariant.components.length === 0) {
 		return null;
 	}

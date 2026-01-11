@@ -50,54 +50,253 @@ export function calculateItemPrice(item: OrderItem): number {
 	return itemTotal;
 }
 
+/**
+ * Validates if a promotion is active based on its schedule details
+ * @param promo The promotion to validate
+ * @param now The current date/time (defaults to now)
+ * @returns true if the promotion is currently active based on schedule, false otherwise
+ */
+export function isPromotionScheduleActive(promo: Promotion, now: Date = new Date()): boolean {
+	const schedule = promo.schedule_details_json;
+	
+	// If no schedule details, promotion is always active (schedule-wise)
+	if (!schedule) {
+		return true;
+	}
+
+	// Validate day of week for weekly interval
+	if (schedule.interval === "weekly" && schedule.days && schedule.days.length > 0) {
+		const currentDay = now.getDay(); // 0 = Sunday, 1 = Monday, ..., 6 = Saturday
+		if (!schedule.days.includes(currentDay)) {
+            console.log(`Promo ${promo.id} rejected: Day ${currentDay} not in allowed days [${schedule.days}]`);
+			return false;
+		}
+	}
+
+	// Validate time window (applies to all interval types)
+	if (schedule.start_time || schedule.end_time) {
+		const currentTime = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+		
+		// If start_time is specified, current time must be >= start_time
+		if (schedule.start_time && currentTime < schedule.start_time) {
+            console.log(`Promo ${promo.id} rejected: Time ${currentTime} < Start ${schedule.start_time}`);
+			return false;
+		}
+		
+		// If end_time is specified, current time must be < end_time
+		if (schedule.end_time && currentTime >= schedule.end_time) {
+            console.log(`Promo ${promo.id} rejected: Time ${currentTime} >= End ${schedule.end_time}`);
+			return false;
+		}
+	}
+
+	return true;
+}
+
+export function calculatePromoDiscount(
+	promo: Promotion,
+	amount: number,
+	locationId?: number
+): number {
+	const now = new Date();
+	
+	// Validate dates
+	if (promo.start_date) {
+		const start = new Date(promo.start_date);
+		if (start > now) {
+            console.log(`Promo ${promo.id} rejected: Not started yet`);
+            return 0;
+        }
+	}
+	if (promo.end_date) {
+		const end = new Date(promo.end_date);
+		if (end < now) {
+            console.log(`Promo ${promo.id} rejected: Expired`);
+            return 0;
+        }
+	}
+	
+	// Validate location
+	if (promo.location_id && promo.location_id !== locationId) {
+        console.log(`Promo ${promo.id} rejected: Location mismatch (${promo.location_id} vs ${locationId})`);
+		return 0;
+	}
+	
+	// Validate schedule (day of week and time window)
+	if (!isPromotionScheduleActive(promo, now)) {
+        // Log is already in isPromotionScheduleActive
+		return 0;
+	}
+	
+	// Validate minimum purchase
+	// min_purchase_amount is stored in cents in the database
+	if (promo.min_purchase_amount && amount < promo.min_purchase_amount) {
+        console.log(`Promo ${promo.id} rejected: Amount ${amount} < Min ${promo.min_purchase_amount}`);
+		return 0;
+	}
+	
+	// Calculate discount
+	let discount = 0;
+	if (promo.promotion_type_id === 1) {
+		// Percentage: discount_value is a percentage (e.g., 15 = 15%)
+		discount = Math.floor(amount * (promo.discount_value / 100));
+	} else if (promo.promotion_type_id === 2) {
+		// Fixed: discount_value is stored in cents in the database
+		discount = promo.discount_value;
+		if (discount > amount) discount = amount;
+	}
+	
+	return discount;
+}
+
 export async function getPromoDiscount(
 	amount: number,
 	order: Order
 ): Promise<{promo?: Promotion, discount: number}> {
-	
-  if (!order.promo_code) {
-		return {discount: 0};
-	}
-
-	// get the database object
-	const { data: promo, error: promoError } = await supabase
-		.from("promotions")
-		.select("*")
-		.eq("promo_code", order.promo_code)
-		.eq("is_active", true)
+	// 1. Get franchise_id from location_id
+	const { data: locationData, error: locationError } = await supabase
+		.from("locations")
+		.select("franchise_id")
+		.eq("location_id", order.location_id)
 		.single();
 
-	// early end if there's an error or the promo code is not found
-	if (promoError || !promo) {
+	if (locationError || !locationData) {
+		console.error("Error fetching franchise_id for location:", locationError);
 		return {discount: 0};
 	}
 
-	const now = new Date();
-	const start = new Date(promo.start_date);
-	const end = new Date(promo.end_date);
+	const franchiseId = locationData.franchise_id;
 
-	let isValid = true;
+	// 2. Collect all promotion candidates
+	const candidates: Promotion[] = [];
 
-	if (start > now || end < now) isValid = false;
-	if (promo.location_id && promo.location_id !== order.location_id)
-		isValid = false;
-	if (promo.min_purchase_amount && amount < promo.min_purchase_amount * 100)
-		isValid = false;
+	// 2a. Fetch manual promotion if promo_code is provided
+	if (order.promo_code) {
+		const { data: manualPromo, error: manualError } = await supabase
+			.from("promotions")
+			.select("*")
+			.eq("promo_code", order.promo_code)
+			.eq("franchise_id", franchiseId)
+			.eq("is_active", true)
+			.single();
 
-	// end if there promo isn't valid
-	if (!isValid) {
-		return {discount: 0};
+		if (!manualError && manualPromo) {
+			candidates.push(manualPromo as Promotion);
+		}
 	}
 
-	let discount = 0;
+	// 2b. Fetch automatic promotions
+	const { data: autoPromos, error: autoError } = await supabase
+		.from("promotions")
+		.select("*")
+		.eq("is_active", true)
+		.eq("franchise_id", franchiseId)
+		.eq("is_automatic", true);
+
+	if (!autoError && autoPromos) {
+		const nowDate = new Date();
+		
+		// Filter automatic promotions (date validity and location matching)
+		const filteredAutoPromos = autoPromos.filter((promo: any) => {
+			// Check date validity
+			if (promo.start_date) {
+				const startDate = new Date(promo.start_date);
+				if (startDate > nowDate) return false;
+			}
+			if (promo.end_date) {
+				const endDate = new Date(promo.end_date);
+				if (endDate < nowDate) return false;
+			}
+
+			// Check location (global (null) or matching)
+			if (promo.location_id !== null && promo.location_id !== order.location_id) {
+				return false;
+			}
+
+			return true;
+		});
+
+		candidates.push(...(filteredAutoPromos as Promotion[]));
+	}
+
+	// 3. Evaluate all candidates and find the best discount
+	let bestPromo: Promotion | undefined;
+	let bestDiscount = 0;
+
+	for (const promo of candidates) {
+		const discount = calculatePromoDiscount(promo, amount, order.location_id);
+		if (discount > bestDiscount) {
+			bestDiscount = discount;
+			bestPromo = promo;
+		}
+	}
+
+	return {
+		promo: bestPromo,
+		discount: bestDiscount
+	};
+}
+
+export function getPromotionDescription(promo: Promotion): string {
+	let description = "";
 
 	if (promo.promotion_type_id === 1) {
 		// Percentage
-		discount = Math.floor(amount * (promo.discount_value / 100));
+		description = `${promo.discount_value}% off`;
 	} else if (promo.promotion_type_id === 2) {
-		// Fixed
-		discount = promo.discount_value * 100;
+		// Fixed amount
+		const dollars = (promo.discount_value / 100).toFixed(2);
+		// Remove .00 if present
+		const formattedDollars = dollars.endsWith(".00") ? dollars.slice(0, -3) : dollars;
+		description = `$${formattedDollars} off`;
 	}
 
-	return {promo, discount};
+	if (promo.min_purchase_amount && promo.min_purchase_amount > 0) {
+		const minDollars = (promo.min_purchase_amount / 100).toFixed(2);
+		const formattedMin = minDollars.endsWith(".00") ? minDollars.slice(0, -3) : minDollars;
+		description += ` on orders above $${formattedMin}`;
+	}
+
+    // Add schedule details
+    if (promo.schedule_details_json) {
+        const { days, start_time, end_time, interval } = promo.schedule_details_json;
+        const parts: string[] = [];
+
+        if (interval === "weekly" && days && days.length > 0) {
+            const dayNames = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+            // Check for ranges or lists? valid days are 0-6
+            const validDays = days.filter(d => d >= 0 && d <= 6).sort();
+            if (validDays.length === 7) {
+                parts.push("Daily");
+            } else if (validDays.length > 0) {
+                parts.push(validDays.map(d => dayNames[d]).join(", "));
+            }
+        }
+
+        if (start_time && end_time) {
+            // Convert 24h to 12h
+            const formatTime = (t: string) => {
+                const timeParts = t.split(':').map(Number);
+                const h = timeParts[0] ?? 0;
+                const m = timeParts[1] ?? 0;
+                const ampm = h >= 12 ? 'PM' : 'AM';
+                const h12 = h % 12 || 12;
+                return `${h12}:${m.toString().padStart(2, '0')} ${ampm}`;
+            };
+            parts.push(`${formatTime(start_time)} - ${formatTime(end_time)}`);
+        } else if (start_time) {
+             const timeParts = start_time.split(':').map(Number);
+             const h = timeParts[0] ?? 0;
+             const m = timeParts[1] ?? 0;
+             const ampm = h >= 12 ? 'PM' : 'AM';
+             const h12 = h % 12 || 12;
+             parts.push(`after ${h12}:${m.toString().padStart(2, '0')} ${ampm}`);
+        }
+
+        if (parts.length > 0) {
+            description += ` (${parts.join(" ")})`;
+        }
+    }
+
+	return description;
 }

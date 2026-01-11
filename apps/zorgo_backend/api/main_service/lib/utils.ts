@@ -860,21 +860,17 @@ export async function calculateCharges(order: Order): Promise<Charge[]> {
 		throw new Error("Order total must be greater than zero");
 	}
 
-	let tip = order.charges[0].tip;
+  const tip = order.charges[0].tip || 0;
 
-	if (!tip || tip <= 0) {
-		tip = undefined;
-	}
-
-	return [
-		{
-			subtotal: amount,
-			tax: tax,
-			total: Math.floor(amount - discount + tax + (tip ?? 0)),
-			discount: discount ?? undefined,
-			tip: order.charges[0].tip ?? undefined,
-		},
-	];
+  return [
+    {
+      subtotal: amount,
+      tax: tax,
+      total: amount - discount + tax + tip,
+      discount: discount || undefined,
+      tip,
+    },
+  ];
 }
 
 export function calculateApplicationFee(

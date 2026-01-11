@@ -74,7 +74,7 @@ export const useModalStore = create<ModalState>()(
 			getWorkingData: () => {
 				const stack = get().stack;
 				if (stack.length === 0) return undefined;
-				return stack[stack.length - 1].workingData;
+				return stack[stack.length - 1]?.workingData;
 			},
 		}),
 		{ name: "ModalStore" }

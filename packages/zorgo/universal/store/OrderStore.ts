@@ -161,7 +161,7 @@ const mapOrderItem = (item: any): OrderItem => {
 	const itemData = Array.isArray(item.items) ? item.items[0] : item.items;
 	const baseItems = Array.isArray(itemData?.base_items) ? itemData?.base_items[0] : itemData?.base_items;
 	const categories = Array.isArray(baseItems?.categories) ? baseItems?.categories[0] : baseItems?.categories;
-	
+
 	const removedComponents = (item.order_item_components || [])
 		.filter((c: any) => c.quantity_servings === 0)
 		.map((c: any) => ({
@@ -305,6 +305,7 @@ const useOrderStore = create<OrderState>()(
 					const prevChannel = get().channel;
 					if (prevChannel) {
 						try {
+							set({ channel: null });
 							prevChannel.unsubscribe();
 						} catch (error) {
 							console.warn("[OrderStore] error unsubscribing", error);
@@ -328,14 +329,18 @@ const useOrderStore = create<OrderState>()(
 						}
 					);
 					channel.subscribe((status) => {
+						const state = get();
+
+						// Ignore status events from stale channels (prevents ping-pong reconnect loops).
+						if (state.channel !== channel) return;
+
 						if (status === "SUBSCRIBED") {
 							console.log(`[OrderStore] Subscribed to orders for location ${location_id}`);
 							return
 						}
-						console.warn(`[OrderStore] Subscription status: ${status}. Reconnecting in 5s...`);
-						setTimeout(() => {
-							get().orderListener(location_id);
-						}, 5000);
+						// Supabase Realtime handles reconnection internally; manual reconnecting here
+						// can resurrect old subscriptions and cause location-id ping-pong loops.
+						console.warn(`[OrderStore] Subscription status: ${status}.`);
 					});
 					set({ channel });
 				},

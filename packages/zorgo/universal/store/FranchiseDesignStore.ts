@@ -32,7 +32,7 @@ const FranchiseDesignStore = create<FranchiseDesignState>()(
 			fetchDesignForFranchise: async (franchiseId: number) => {
 				set({ loading: true, error: null });
 				try {
-					const { data, error } = await supabase.from("franchise_designs").select("*").eq("franchise_id", franchiseId).single();
+					const { data, error } = await supabase.from("franchise_branding").select("*").eq("franchise_id", franchiseId).single();
 					if (error) {
 						if (error.code === "PGRST116") return undefined;
 						throw error;
@@ -59,7 +59,7 @@ const FranchiseDesignStore = create<FranchiseDesignState>()(
 				};
 				validateColors(colors);
 				try {
-					const { data, error } = await supabase.from("franchise_designs").insert({ franchise_id: franchiseId, ...colors }).select().single();
+					const { data, error } = await supabase.from("franchise_branding").insert({ franchise_id: franchiseId, ...colors }).select().single();
 					if (error) {
 						console.error("Error creating franchise design:", error.message, error.code, error.details);
 						throw new Error(error.message || "Failed to create franchise design");
@@ -86,7 +86,7 @@ const FranchiseDesignStore = create<FranchiseDesignState>()(
 						design = await get().fetchDesignForFranchise(franchiseId);
 						if (!design) return await get().createDesign(franchiseId, updates);
 					}
-					const { data, error } = await supabase.from("franchise_designs").update({ ...updates, updated_at: new Date().toISOString() }).eq("design_id", design.design_id).select().single();
+					const { data, error } = await supabase.from("franchise_branding").update({ ...updates, updated_at: new Date().toISOString() }).eq("design_id", design.design_id).select().single();
 					if (error) {
 						console.error("Error updating franchise design:", error.message, error.code, error.details);
 						throw new Error(error.message || "Failed to update franchise design");

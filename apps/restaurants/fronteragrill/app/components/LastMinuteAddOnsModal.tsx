@@ -29,9 +29,9 @@ export default function LastMinuteAddOnsModal({
   const menu = useGetMenu();
   // Filter for specific last-minute add-on items (IDs: 61, 65, 68)
   const lastMinuteAddOnIds = [61, 65, 68];
-  const lastMinuteAddOns = (menu as MenuItem[]).filter((item) =>
-    lastMinuteAddOnIds.includes(item.item_id)
-  );
+  const lastMinuteAddOns = (menu as MenuItem[])
+    .flatMap((item) => item.variants)
+    .filter((variant) => lastMinuteAddOnIds.includes(variant.item_id));
 
   // State for components view (for a single selected item)
   const [selectedItem, setSelectedItem] = useState<MenuItemData | null>(null);
