@@ -953,9 +953,6 @@ importers:
       '@cloudflare/kv-asset-handler':
         specifier: ^0.4.0
         version: 0.4.0
-      '@headlessui/react':
-        specifier: ^2.2.9
-        version: 2.2.9(react-dom@19.1.0(react@19.1.0))(react@19.1.0)
       '@radix-ui/react-accordion':
         specifier: ^1.2.11
         version: 1.2.12(@types/react-dom@19.0.0)(@types/react@19.1.17)(react-dom@19.1.0(react@19.1.0))(react@19.1.0)
@@ -1149,6 +1146,9 @@ importers:
       '@config/typescript-config':
         specifier: workspace:*
         version: link:../../packages/config/typescript-config
+      '@headlessui/react':
+        specifier: ^2.2.9
+        version: 2.2.9(react-dom@19.1.0(react@19.1.0))(react@19.1.0)
       '@types/node':
         specifier: ^20
         version: 20.19.24
