@@ -14,6 +14,16 @@ import { Platform, PermissionsAndroid, Alert, Linking } from "react-native";
 import { TerminalInstance } from "native/utils";
 import LocationStore from "../../universal/store/LocationStore";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { supabase } from "../../universal/utils/supabase";
+
+/** Get auth headers with JWT token for API calls */
+async function getAuthHeaders(): Promise<Record<string, string>> {
+	const { data } = await supabase.auth.getSession();
+	return {
+		"Content-Type": "application/json",
+		...(data.session && { Authorization: `Bearer ${data.session.access_token}` }),
+	};
+}
 
 let CommonError: any = { Canceled: "Canceled" };
 let PaymentMethod: any;
@@ -448,12 +458,12 @@ const useStripeStore = create<StripeStore>()(
 						console.log(`${API_BASE_URL}/create-payment-intent`);
 					}
 
+					const headers = await getAuthHeaders();
 					const response = await fetch(
 						`${API_BASE_URL}/create-payment-intent`,
-
 						{
 							method: "POST",
-							headers: { "Content-Type": "application/json" },
+							headers,
 							body: JSON.stringify({ order }),
 						}
 					);
@@ -700,9 +710,10 @@ const useStripeStore = create<StripeStore>()(
 					}
 
 					// make the request with location id
+					const headers = await getAuthHeaders();
 					const response = await fetch(`${API_BASE_URL}/connection-token`, {
 						method: "POST",
-						headers: { "Content-Type": "application/json" },
+						headers,
 						body: JSON.stringify({
 							locationId: locationId,
 						}),

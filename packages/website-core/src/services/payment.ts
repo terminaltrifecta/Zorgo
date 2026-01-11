@@ -3,7 +3,7 @@ import type { Stripe, StripeElements } from "@stripe/stripe-js";
 import { formatPhoneForStripe } from "../utils/phoneUtils";
 import { supabase } from "@zorgo/universal/utils/supabase";
 
-export function createPaymentService(config?: { apiBaseUrl?: string }) {
+export function createPaymentService(config?: { apiBaseUrl?: string; apiKey?: string }) {
   // Determine API base URL: use config if provided, otherwise check NODE_ENV
   const apiBaseUrl =
   //  "http://localhost:4000"
@@ -11,6 +11,8 @@ export function createPaymentService(config?: { apiBaseUrl?: string }) {
     (process.env.NODE_ENV === "development"
       ? "https://railway.zorgotech.com"
       : "https://api.zorgotech.com");
+  
+  const apiKey = config?.apiKey;
 
   return {
     getStripeAccountIdForLocation: async (
@@ -66,7 +68,10 @@ export function createPaymentService(config?: { apiBaseUrl?: string }) {
 
       const response = await fetch(`${apiBaseUrl}/create-payment-intent`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { 
+          "Content-Type": "application/json",
+          ...(apiKey && { "X-Zorgo-Api-Key": apiKey }),
+        },
         body: JSON.stringify({
           order: orderData,
         }),
