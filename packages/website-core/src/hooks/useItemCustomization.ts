@@ -63,6 +63,10 @@ export function useItemCustomization(
 			(candidate) => candidate.rule_id === ruleId
 		);
 		if (!rule) return;
+		const maxSelection =
+			typeof rule.max_selection === "number" && Number.isFinite(rule.max_selection)
+				? rule.max_selection
+				: Infinity;
 
 		const currentSelections = workingItem.selections ?? [];
 		const existingRuleSelection = currentSelections.find(
@@ -131,8 +135,8 @@ export function useItemCustomization(
 				0
 			) ?? 0;
 
-		if (currentCount >= rule.max_selection) {
-			if (rule.max_selection === 1) {
+		if (currentCount >= maxSelection) {
+			if (maxSelection === 1) {
 				const replacementSelections = existingRuleSelection
 					? currentSelections.map((ruleSelection) =>
 							ruleSelection.rule_id === ruleId
@@ -216,12 +220,16 @@ export function useItemCustomization(
 				(acc, selection) => acc + selection.quantity,
 				0
 			) || 0;
+		const maxSelection =
+			typeof rule.max_selection === "number" && Number.isFinite(rule.max_selection)
+				? rule.max_selection
+				: Infinity;
 
 		if (totalQuantity < rule.min_selection) {
 			return `Please select at least ${rule.min_selection} option${rule.min_selection > 1 ? "s" : ""}`;
 		}
-		if (totalQuantity > rule.max_selection) {
-			return `Please select no more than ${rule.max_selection} option${rule.max_selection > 1 ? "s" : ""}`;
+		if (totalQuantity > maxSelection) {
+			return `Please select no more than ${maxSelection} option${maxSelection > 1 ? "s" : ""}`;
 		}
 		return null;
 	};

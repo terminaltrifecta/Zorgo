@@ -57,6 +57,7 @@ export function getLocationDisplayName(location: Location): string {
 export interface Category {
 	category_id: number;
 	name: string;
+	is_catering?: boolean;
 	rules: Rule[];
 }
 
@@ -73,6 +74,7 @@ export interface MenuItem {
 	category_id: number;
 	franchise_id: number;
 	name: string;
+	per_person?: boolean | null;
 	variants: ItemVariant[]; // Array of variants for this base item
 	rules: Rule[];
 }

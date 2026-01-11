@@ -34,14 +34,20 @@ const MODAL_COMPONENTS: Record<string, React.ComponentType<any>> = {
 	LOCATION_MODAL: LocationModal,
 };
 
-export function openItemModal(itemId?: number, categoryId?: number) {
+export function openItemModal(
+	itemId?: number,
+	categoryId?: number,
+	opts?: { isCatering?: boolean }
+) {
 	useModalStore.getState().openModal({
 		type: "ITEM_MODAL",
-		props: { itemId, categoryId },
+		props: { itemId, categoryId, isCatering: opts?.isCatering },
 	});
 }
 
-export function openCategoryModal(categoryId?: number) {
+export function openCategoryModal(
+	categoryId?: number
+) {
 	useModalStore.getState().openModal({
 		type: "CATEGORY_MODAL",
 		props: { categoryId },
