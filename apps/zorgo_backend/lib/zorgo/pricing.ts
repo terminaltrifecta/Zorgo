@@ -8,7 +8,57 @@ import type {
   OrderedItemData,
   PromoValidationResult,
   PromotionData,
+  PromotionScheduleDetails,
 } from "@zorgo";
+
+/**
+ * Extended promotion interface with schedule details
+ * Uses flexible typing to accept raw database results from Supabase
+ */
+interface PromotionWithSchedule {
+  schedule_details_json?: PromotionScheduleDetails;
+  [key: string]: any;
+}
+
+/**
+ * Validates if a promotion is active based on its schedule details
+ * @param promo The promotion to validate
+ * @param now The current date/time (defaults to now)
+ * @returns true if the promotion is currently active based on schedule, false otherwise
+ */
+function isPromotionScheduleActive(promo: PromotionWithSchedule, now: Date = new Date()): boolean {
+  const schedule = promo.schedule_details_json;
+  
+  // If no schedule details, promotion is always active (schedule-wise)
+  if (!schedule) {
+    return true;
+  }
+
+  // Validate day of week for weekly interval
+  if (schedule.interval === "weekly" && schedule.days && schedule.days.length > 0) {
+    const currentDay = now.getDay(); // 0 = Sunday, 1 = Monday, ..., 6 = Saturday
+    if (!schedule.days.includes(currentDay)) {
+      return false;
+    }
+  }
+
+  // Validate time window (applies to all interval types)
+  if (schedule.start_time || schedule.end_time) {
+    const currentTime = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+    
+    // If start_time is specified, current time must be >= start_time
+    if (schedule.start_time && currentTime < schedule.start_time) {
+      return false;
+    }
+    
+    // If end_time is specified, current time must be < end_time
+    if (schedule.end_time && currentTime >= schedule.end_time) {
+      return false;
+    }
+  }
+
+  return true;
+}
 
 export async function validatePromoCode(
   supabase: SupabaseClient,
@@ -58,6 +108,14 @@ export async function validatePromoCode(
   }
   if (!promotion.promotion_type_id || promotion.discount_value <= 0) {
     return { valid: false, message: "Invalid promotion details." };
+  }
+
+  // Validate schedule (day of week and time window)
+  if (!isPromotionScheduleActive(promo)) {
+    return {
+      valid: false,
+      message: "This promotion is not currently active based on its schedule.",
+    };
   }
 
   return {
@@ -138,6 +196,14 @@ export async function validatePromoCodeStaging(
   }
   if (!promo.promotion_type_id || promo.discount_value <= 0) {
     return { valid: false, message: "Invalid promotion details." };
+  }
+
+  // Validate schedule (day of week and time window)
+  if (!isPromotionScheduleActive(promo)) {
+    return {
+      valid: false,
+      message: "This promotion is not currently active based on its schedule.",
+    };
   }
 
   return {
