@@ -3,36 +3,70 @@ import type { Promotion } from "@zorgo/universal/interfaces";
 import { getPromoDiscount } from "@zorgo/universal/utils/priceUtils";
 
 export const promotionService = {
-  getActivePromotions: async (locationId?: number): Promise<Promotion[]> => {
-    const now = new Date().toISOString();
-    
-    let query = supabase
+  getActivePromotions: async (franchiseId: number, locationId?: number): Promise<Promotion[]> => {
+    // Fetch all active promotions for the franchise
+    const { data, error } = await supabase
       .from("promotions")
       .select("*")
       .eq("is_active", true)
-      .eq("private", false)
-      .lte("start_date", now)
-      .gte("end_date", now);
-
-    if (locationId) {
-        // If location is specified, get global promos OR location-specific promos
-        query = query.or(`location_id.eq.${locationId},location_id.is.null`);
-    } 
-    // If location is NOT specified, we normally might want only global promos
-    // But to show SOMETHING on the landing page, let's fetch global promos
-    // (The previous logic query.is("location_id", null) was correct for strictly global)
-    else {
-        query = query.is("location_id", null);
-    }
-
-    const { data, error } = await query;
+      .eq("franchise_id", franchiseId);
 
     if (error) {
       console.error("Error fetching promotions:", error);
       return [];
     }
+
+    const nowDate = new Date();
     
-    return data as Promotion[];
+    // Filter in-memory for robustness
+    const filtered = (data || []).filter((promo: Promotion) => {
+      // 1. Check Date Validity
+      if (promo.start_date) {
+        const startDate = new Date(promo.start_date);
+        if (startDate > nowDate) return false;
+      }
+      if (promo.end_date) {
+        const endDate = new Date(promo.end_date);
+        if (endDate < nowDate) return false;
+      }
+      
+      // 2. Check Automatic Status
+      // We only want automatic promotions here
+      if (!promo.is_automatic) {
+          return false;
+      }
+
+      // 3. Check Location (Global (null) or Matching)
+      if (promo.location_id !== null && locationId !== undefined) {
+          if (promo.location_id !== locationId) {
+              return false;
+          }
+      } else if (promo.location_id !== null && locationId === undefined) {
+          // If we don't have a specific location, we only want global promos
+          // (Or maybe we shouldn't be here if location is required)
+          return false;
+      }
+      
+      return true;
+    });
+    
+    return filtered;
+  },
+
+  getPromotionByCode: async (code: string, franchiseId: number): Promise<Promotion | null> => {
+    const { data, error } = await supabase
+      .from("promotions")
+      .select("*")
+      .eq("promo_code", code)
+      .eq("franchise_id", franchiseId)
+      .eq("is_active", true)
+      .single();
+
+    if (error || !data) {
+      return null;
+    }
+    
+    return data as Promotion;
   }
 };
 

@@ -147,19 +147,34 @@ export default function Cart() {
 			<br />
 			<div className="bg-amigoswhite whiteBorder p-4 space-y-4">
 				<div className="">
-					<div className="text-sm text-slate-500">
-						Subtotal: ${subtotal.toFixed(2)}
+					<div className="text-sm text-slate-500 flex justify-between">
+						<span>Subtotal:</span>
+						<span>${subtotal.toFixed(2)}</span>
 					</div>
 
-					{appliedPromo && (
-						<div className="text-sm text-green-600 flex justify-between">
-							<span>Discount ({appliedPromo.name}):</span>
+					{appliedPromo && discountAmount > 0 && (
+						<div className="text-sm font-semibold text-green-600 flex justify-between py-1 border-b border-green-200">
+							<span>
+								🎉 Discount {appliedPromo.promo_code ? `(${appliedPromo.promo_code})` : `(${appliedPromo.name})`}:
+							</span>
 							<span>-${discount.toFixed(2)}</span>
 						</div>
 					)}
 
-					<div className="text-sm text-slate-500">Tax: ${tax.toFixed(2)}</div>
-					<div className="text-lg">Total: ${total.toFixed(2)}</div>
+					{appliedPromo && discountAmount === 0 && (
+						<div className="text-xs text-amber-600 flex justify-between py-1">
+							<span>Promotion "{appliedPromo.name}" applied (no discount)</span>
+						</div>
+					)}
+
+					<div className="text-sm text-slate-500 flex justify-between mt-2">
+						<span>Tax:</span>
+						<span>${tax.toFixed(2)}</span>
+					</div>
+					<div className="text-lg font-bold flex justify-between mt-2 pt-2 border-t border-slate-200">
+						<span>Total:</span>
+						<span>${total.toFixed(2)}</span>
+					</div>
 				</div>
 
 				{/* Customer Information Form */}
