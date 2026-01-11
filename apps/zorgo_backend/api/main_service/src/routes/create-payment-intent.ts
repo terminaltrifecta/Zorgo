@@ -50,8 +50,6 @@ router.post("/", async (req: any, res: any) => {
 
 		try {
 
-			order.location_id = 15; //REMOVE THIS AND SWITCH TO BEFORE GETTING STRIPE ACCOUNT ID
-
 			// 1. Calculate charges
 			const charges = await calculateCharges(order);
 
