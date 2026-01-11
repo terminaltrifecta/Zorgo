@@ -35,6 +35,7 @@ export default function LocationSelector() {
               }
               onClick={() => {
                 setSelectedLocation(location);
+                setOpen(false);
               }}
             >
               {location.name}

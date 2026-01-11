@@ -153,26 +153,88 @@ export async function getPromoDiscount(
 	amount: number,
 	order: Order
 ): Promise<{promo?: Promotion, discount: number}> {
-	
-  if (!order.promo_code) {
-		return {discount: 0};
-	}
-
-	// get the database object
-	const { data: promo, error: promoError } = await supabase
-		.from("promotions")
-		.select("*")
-		.eq("promo_code", order.promo_code)
-		.eq("is_active", true)
+	// 1. Get franchise_id from location_id
+	const { data: locationData, error: locationError } = await supabase
+		.from("locations")
+		.select("franchise_id")
+		.eq("location_id", order.location_id)
 		.single();
 
-	// early end if there's an error or the promo code is not found
-	if (promoError || !promo) {
+	if (locationError || !locationData) {
+		console.error("Error fetching franchise_id for location:", locationError);
 		return {discount: 0};
 	}
 
-	const discount = calculatePromoDiscount(promo, amount, order.location_id);
-	return {promo, discount};
+	const franchiseId = locationData.franchise_id;
+
+	// 2. Collect all promotion candidates
+	const candidates: Promotion[] = [];
+
+	// 2a. Fetch manual promotion if promo_code is provided
+	if (order.promo_code) {
+		const { data: manualPromo, error: manualError } = await supabase
+			.from("promotions")
+			.select("*")
+			.eq("promo_code", order.promo_code)
+			.eq("franchise_id", franchiseId)
+			.eq("is_active", true)
+			.single();
+
+		if (!manualError && manualPromo) {
+			candidates.push(manualPromo as Promotion);
+		}
+	}
+
+	// 2b. Fetch automatic promotions
+	const { data: autoPromos, error: autoError } = await supabase
+		.from("promotions")
+		.select("*")
+		.eq("is_active", true)
+		.eq("franchise_id", franchiseId)
+		.eq("is_automatic", true);
+
+	if (!autoError && autoPromos) {
+		const nowDate = new Date();
+		
+		// Filter automatic promotions (date validity and location matching)
+		const filteredAutoPromos = autoPromos.filter((promo: any) => {
+			// Check date validity
+			if (promo.start_date) {
+				const startDate = new Date(promo.start_date);
+				if (startDate > nowDate) return false;
+			}
+			if (promo.end_date) {
+				const endDate = new Date(promo.end_date);
+				if (endDate < nowDate) return false;
+			}
+
+			// Check location (global (null) or matching)
+			if (promo.location_id !== null && promo.location_id !== order.location_id) {
+				return false;
+			}
+
+			return true;
+		});
+
+		candidates.push(...(filteredAutoPromos as Promotion[]));
+	}
+
+	// 3. Evaluate all candidates and find the best discount
+	let bestPromo: Promotion | undefined;
+	let bestDiscount = 0;
+
+	for (const promo of candidates) {
+		const discount = calculatePromoDiscount(promo, amount, order.location_id);
+		if (discount > bestDiscount) {
+			bestDiscount = discount;
+			bestPromo = promo;
+		}
+	}
+
+	return {
+		promo: bestPromo,
+		discount: bestDiscount
+	};
 }
 
 export function getPromotionDescription(promo: Promotion): string {
