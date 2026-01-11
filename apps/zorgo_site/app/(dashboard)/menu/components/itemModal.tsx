@@ -130,7 +130,7 @@ export function ItemModal({ itemId, categoryId, isCatering }: ItemModalProps) {
     if (!workingItem.variants || workingItem.variants.length !== 1) return;
 
     const [variant] = workingItem.variants;
-    if (variant.name === workingItem.name) return;
+    if (!variant || variant.name === workingItem.name) return;
 
     setWorkingData({
       ...workingItem,

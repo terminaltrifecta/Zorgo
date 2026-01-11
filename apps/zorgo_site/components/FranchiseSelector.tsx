@@ -40,7 +40,7 @@ export function FranchiseSelector({ isExpanded }: FranchiseSelectorProps) {
 			}
 
 			// Get unique franchise IDs
-			const franchiseIds = [...new Set(franchisesFromStore.map((f) => f.franchise_id))];
+			const franchiseIds = Array.from(new Set(franchisesFromStore.map((f) => f.franchise_id)));
 
 			// #region agent log (debug-session)
 			fetch("http://127.0.0.1:7242/ingest/b1e4efb9-6dfb-45b4-ba47-7002b16a06b5", {
