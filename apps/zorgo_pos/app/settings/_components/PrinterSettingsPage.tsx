@@ -21,24 +21,41 @@ import usePrintStore, {
 import Receipt from "@zorgo/native/components/Receipt";
 import { openReceiptPreviewModal } from "../../components/ModalMounter";
 
+
+const WHITE = "rgb(255,255,255)";
+const BLACK = "rgb(75,75,100)";
+const BLACK_75 = "rgba(75,75,100,.75)"
+const BLACK_50 = "rgba(75,75,100,.5)";
+const BLACK_15 = "rgba(75,75,100,.15)";
+const SECONDARY_BG = "rgb(235,235,235)";
+
+
 const PrinterSummary = ({
 	name,
 	connected,
 }: {
 	name: string;
 	connected: boolean;
-}) => (
+}) => {
+	const PRIMARY = "rgb(157,67,255)";
+  	const ON_PRIMARY = "white";
+
+	return (
 	<View
-		className={`flex flex-row items-center justify-between p-4 rounded-lg mb-2 ${connected ? "bg-zirple-200" : "bg-gray-200"}`}>
+		className="flex flex-row items-center justify-between p-4 rounded-lg mb-2"
+		style={connected?{backgroundColor:PRIMARY}:{backgroundColor:SECONDARY_BG}}	
+	>
 		<Text
-			className={`text-xl font-bold ${connected ? "text-white" : "text-gray-700"}`}>
+			className="text-xl font-bold"
+			style={connected?{color:WHITE}:{color:BLACK}}	
+		>
 			{name}
 		</Text>
-		<Text className={`${connected ? "text-white" : "text-gray-500"}`}>
+		<Text style={connected?{color:WHITE}:{color:BLACK_75}}>
 			{connected ? "Connected" : "Disconnected"}
 		</Text>
-	</View>
-);
+	</View>);
+};
 
 const PrinterSettingsPage = () => {
 	const discoveredPrinters = useGetPrinters();
@@ -67,19 +84,21 @@ const PrinterSettingsPage = () => {
 		<ScrollView className="flex flex-col gap-8 pb-20">
 			{/* Printers Section */}
 			<View>
-				<Text className="text-5xl font-bold text-fontColor mb-4">Printers</Text>
-				<View className="flex flex-row gap-4 mb-4">
-					<Pressable
-						onPress={onRescan}
-						className="bg-gray-400 p-4 rounded-xl self-start">
-						<Text className="text-white text-xl font-bold">
-							Rescan Printers
-						</Text>
-					</Pressable>
-				</View>
+				<Text className="text-4xl font-bold text-fontColor mb-4">Printers</Text>
+				
+				<Pressable
+					onPress={onRescan}
+					className="p-3 px-6 rounded-2xl self-start mb-4"
+					style={{backgroundColor:BLACK}}	
+				>
+					<Text className="text-xl font-semibold text-white">
+						Rescan Printers
+					</Text>
+				</Pressable>
+				
 
 				{discoveredPrinters.length === 0 ? (
-					<Text className="text-xl text-gray-500">No printers found.</Text>
+					<Text className="text-xl" style={{color:BLACK_75}}>No printers found.</Text>
 				) : (
 					discoveredPrinters.map((item: any, idx: number) => {
 						const isSelected = selectedPrinters?.some(
@@ -104,7 +123,7 @@ const PrinterSettingsPage = () => {
 				)}
 
 				<View className="mt-4">
-					<Text className="text-xl text-gray-600">Status: {status}</Text>
+					<Text className="text-xl" style={{color:BLACK_75}}>Status: {status}</Text>
 					{error && (
 						<Text className="text-xl text-red-500">Error: {error}</Text>
 					)}
@@ -113,16 +132,17 @@ const PrinterSettingsPage = () => {
 
 			{/* Receipt Settings Section */}
 			<View className="mt-8 border-t border-gray-300 pt-8">
-				<Text className="text-5xl font-bold text-fontColor mb-4">
+				<Text className="text-4xl font-bold text-fontColor mb-4">
 					Receipt Settings
 				</Text>
 
 				<View className="mb-8">
-					<Text className="text-2xl font-bold text-fontColor mb-2">
+					<Text className="text-xl font-semibold text-fontColor mb-2">
 						Receipt DPI
 					</Text>
 					<TextInput
-						className="bg-gray-200 p-4 rounded-xl text-xl text-fontColor w-32"
+						className="p-3 px-6 rounded-xl text-xl text-fontColor w-32"
+						style={{backgroundColor:SECONDARY_BG}}
 						keyboardType="numeric"
 						defaultValue={printerDPI.toString()}
 						onChangeText={(v) => {
@@ -133,16 +153,17 @@ const PrinterSettingsPage = () => {
 				</View>
 
 				<View>
-					<Text className="text-2xl font-bold text-fontColor mb-4">
+					
+					<Text className="text-xl font-semibold text-fontColor mb-2">
 						Receipt Preview
 					</Text>
-					<Text className="text-lg text-gray-500 mb-4">
+					<Text className="text-lg mb-4" style={{color:BLACK_75}}>
 						After printing your first receipt of the day, an example receipt
 						will be displayed here.
 					</Text>
 					{receiptTemplates?.length > 0 ? (
 						receiptTemplates.map((template) => (
-							<View key={template.template_id} className="flex flex-row justify-between items-center border border-gray-300 p-4 bg-white rounded-xl">
+							<View key={template.template_id} className="flex flex-row justify-between items-center border border-gray-300 p-4 bg-white rounded-2xl">
 								<Text className="text-xl font-bold text-fontColor">
 									Template: {template.template_name}
 								</Text>
@@ -159,7 +180,7 @@ const PrinterSettingsPage = () => {
 							</View>
 						))
 					) : (
-						<View className="p-8 bg-gray-100 rounded-xl items-center">
+						<View className="p-8 rounded-2xl items-center" style={{backgroundColor:SECONDARY_BG}}>
 							<Text className="text-xl text-gray-500">
 								No receipt templates available.
 							</Text>

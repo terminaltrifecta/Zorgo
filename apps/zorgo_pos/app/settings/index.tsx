@@ -12,6 +12,7 @@ import {
 import AccountSettingsPage from "./_components/AccountSettingsPage";
 import LocationSettingsPage from "./_components/LocationSettingsPage";
 import PrinterSettingsPage from "./_components/PrinterSettingsPage";
+import RevenueReportPage from "./_components/RevenueReportPage";
 
 const WHITE = "rgb(255,255,255)";
 const BLACK = "rgb(75,75,100)";
@@ -20,7 +21,7 @@ const BLACK_50 = "rgba(75,75,100,.5)";
 const BLACK_15 = "rgba(75,75,100,.15)";
 const SECONDARY_BG = "rgb(235,235,235)";
 
-type SettingsPageId = "account" | "location" | "printer";
+type SettingsPageId = "account" | "location" | "printer" | "revenue";
 
 const SETTINGS_PAGES: Array<{
 	id: SettingsPageId;
@@ -41,7 +42,12 @@ const SETTINGS_PAGES: Array<{
         id: "printer",
         label: "Printers",
         component: PrinterSettingsPage,
-    }
+    },
+	{
+		id:"revenue",
+		label: "Daily Revenue",
+		component: RevenueReportPage
+	}
 ];
 
 export default function Settings() {
