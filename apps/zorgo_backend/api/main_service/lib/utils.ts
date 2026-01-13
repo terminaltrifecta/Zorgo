@@ -808,10 +808,13 @@ export async function calculateCharges(order: Order): Promise<Charge[]> {
 
   const tip = order.charges[0].tip || 0;
 
+  const serviceFee = calculateApplicationFee(amount, order.method_id);
+
   return [
     {
       subtotal: amount,
       tax: tax,
+      service_fee: serviceFee,
       total: taxableAmountCents + tax + tip,
       discount: discountCents || undefined,
       tip,
@@ -838,13 +841,12 @@ export function calculateApplicationFee(
 
 export async function createPaymentIntent(
   amount: number,
+  applicationFeeAmount: number,
   redisKey: string,
   locationId: number,
   methodId: number,
   stripeAccountId: string
 ): Promise<Stripe.PaymentIntent> {
-  const applicationFeeAmount = calculateApplicationFee(amount, methodId);
-
   console.log("Creating PaymentIntent:");
   console.log(`  Amount: ${amount} cents`);
   console.log(`  Redis Key: ${redisKey}`);
