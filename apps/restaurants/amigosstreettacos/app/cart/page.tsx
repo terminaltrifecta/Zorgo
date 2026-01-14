@@ -55,8 +55,10 @@ export default function Cart() {
 	const discount = discountAmount / 100;
 	const discountedSubtotal = subtotal - discount;
 	const tax = discountedSubtotal * 0.06;
+	
 	const tip = (cart.charges[0]?.tip ?? 0) / 100;
 	const total = discountedSubtotal + tax + tip;
+	const serviceFee = total * 0.02
 
 	const customer = cart.customer;
 
@@ -174,8 +176,8 @@ export default function Cart() {
 					)}
 
 					<div className="text-sm text-slate-500 flex justify-between mt-2">
-						<span>Tax:</span>
-						<span>${tax.toFixed(2)}</span>
+						<span>Taxes and Fees:</span>
+						<span>${(tax + serviceFee).toFixed(2)}</span>
 					</div>
 
 					{tip > 0 && <div className="text-sm text-slate-500 flex justify-between mt-2">

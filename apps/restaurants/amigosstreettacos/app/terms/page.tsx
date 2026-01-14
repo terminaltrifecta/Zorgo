@@ -97,7 +97,7 @@ const TermsPage: React.FC = () => {
                     <h4 className="terms-subsection-heading">Sales Tax and Fees</h4>
                     <p className="terms-paragraph">
                         Prices displayed on the Website do not include sales tax, and will be applied at checkout. Delivery fees or other service charges, if applicable, will be added to the total
-                        during the checkout process.
+                        during the checkout process. Zorgo will charge a 2% upcharge to your order to facilitate operation costs.
                     </p>
                 </div>
 
