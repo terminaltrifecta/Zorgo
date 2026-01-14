@@ -19,6 +19,7 @@ module.exports = {
                 primary: "var(--primary)",
                 accent: "var(--accent)",
                 background: "var(--background)",
+                backgroundText: "var(--background-text)",
                 primaryText: "var(--primary-text)",
                 accentText: "var(--accent-text)",
             }

@@ -94,7 +94,7 @@ export default function Settings() {
 							}}
 						>
 							<Text
-								className={twMerge("text-xl font-bold", selectedId === page.id && "text-primaryText")}
+								className={twMerge("text-xl font-bold text-backgroundText", selectedId === page.id && "text-primaryText")}
 							>
 								{page.label}
 							</Text>

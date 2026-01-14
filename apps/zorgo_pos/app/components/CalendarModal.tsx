@@ -16,6 +16,7 @@ import {
 	subYears,
 	getYear,
 } from "date-fns";
+import { twMerge } from "tailwind-merge";
 
 interface CalendarModalProps {
 	calendarOpen: boolean;
@@ -23,7 +24,6 @@ interface CalendarModalProps {
 }
 
 export default function CalendarModal(props: CalendarModalProps) {
-	const ZORGO_PURPLE = "rgb(153,67,233)";
 	const [pageState, setPageState] = useState(0);
 	const setSelectedDate = useOrderStore((state) => state.setSelectedDate);
 
@@ -93,7 +93,7 @@ export default function CalendarModal(props: CalendarModalProps) {
 		page = (
 			<>
 				<Pressable
-					className="mb-[20px]"
+					className="mb-[20px] flex-row items-center"
 					onPress={() => {
 						setPageState(1);
 					}}
@@ -113,9 +113,9 @@ export default function CalendarModal(props: CalendarModalProps) {
 				{selectedDate && (
 					<Pressable
 						onPress={() => setNewDay(null)}
-						className="absolute right-[30px] top-8  w-[75px] h-[50px] rounded-[15px] bg-accent "
+						className="absolute right-[30px] top-8  w-[75px] h-[50px] rounded-[15px] bg-accent justify-center"
 					>
-						<Text className="font-bold  text-accentText text-center align-middle h-full">
+						<Text className="font-bold text-accentText text-center">
 							Reset
 						</Text>
 					</Pressable>
@@ -160,10 +160,10 @@ export default function CalendarModal(props: CalendarModalProps) {
 							return (
 								<TouchableOpacity
 									key={dayIndex}
-									className={
-										"w-[50px] h-[50px] justify-center items-center rounded-[15px]" +
-										(cellDate ? getBackgroundColor(cellDate) : "")
-									}
+									className={twMerge(
+										"w-[50px] h-[50px] justify-center items-center rounded-[15px]",
+										cellDate ? getBackgroundColor(cellDate) : ""
+									)}
 									style={isTodayCell ? styles.shadow : {}}
 									onPress={
 										day != -1
@@ -175,12 +175,12 @@ export default function CalendarModal(props: CalendarModalProps) {
 								>
 									{day != -1 ? (
 										<Text
-											className={
-												"text-[20px]" +
-												(isTodayCell
-													? " text-white font-bold"
-													: " text-[rgb(75,75,100)]")
-											}
+											className={twMerge(
+												"text-[20px]",
+												isTodayCell
+													? "text-accentText font-bold"
+													: "text-[rgb(75,75,100)]"
+											)}
 										>
 											{day}
 										</Text>
@@ -263,10 +263,10 @@ export default function CalendarModal(props: CalendarModalProps) {
 							return (
 								<TouchableOpacity
 									key={colIndex}
-									className={
-										"w-[110px] pl-[15px] justify-center items-start rounded-[15px] pb-[10px] pt-[10px] mr-[10px] mb-[10px]" +
-										(isCurrentMonth ? " bg-[rgb(153,67,233)]" : "")
-									}
+									className={twMerge(
+										"w-[110px] pl-[15px] justify-center items-start rounded-[15px] pb-[10px] pt-[10px] mr-[10px] mb-[10px]",
+										isCurrentMonth ? "bg-primary" : ""
+									)}
 									style={isCurrentMonth ? styles.shadow : {}}
 									onPress={() => {
 										setViewingDate(new Date(viewingYear, monthIndex, 1));
@@ -274,12 +274,12 @@ export default function CalendarModal(props: CalendarModalProps) {
 									}}
 								>
 									<Text
-										className={
-											"text-[18px]" +
-											(isCurrentMonth
-												? " text-white font-semibold"
-												: " text-[rgb(75,75,100)]")
-										}
+										className={twMerge(
+											"text-[18px]",
+											isCurrentMonth
+												? "text-primaryText font-semibold"
+												: "text-[rgb(75,75,100)]"
+										)}
 									>
 										{format(monthDate, "MMMM")}
 									</Text>
@@ -343,17 +343,6 @@ const styles = StyleSheet.create({
 		fontSize: 18,
 		fontWeight: "500",
 	},
-	selectedDropdownItem: {
-		padding: 15,
-		backgroundColor: "rgba(153,67,233,0.1)",
-		borderRadius: 10,
-	},
-	selectedDropdownItemText: {
-		fontSize: 18,
-		fontWeight: "700",
-		color: "rgb(153,67,233)",
-	},
-
 	shadow: {
 		shadowColor: "#000",
 		shadowOffset: { width: 0, height: 4 },

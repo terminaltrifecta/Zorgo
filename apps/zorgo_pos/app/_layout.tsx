@@ -24,14 +24,20 @@ export default function RootLayout() {
 
 	const branding = BrandingStore((state) => state.branding);
 
-	const primaryText = Color(branding?.primary_color).isLight() ? "#000000" : "#FFFFFF";
-	const accentText = Color(branding?.accent_color).isLight() ? "#000000" : "#FFFFFF";
+	const primaryColor = branding?.primary_color || "#9943E9"; // zirple-200
+	const backgroundColor = branding?.background_color || "#EBEBEB"; // secondaryBg
+	const accentColor = branding?.accent_color || "#6636BF"; // zirple-300
+
+	const primaryText = Color(primaryColor).isLight() ? "#000000" : "#FFFFFF";
+	const backgroundText = Color(backgroundColor).isLight() ? "#000000" : "#FFFFFF";
+	const accentText = Color(accentColor).isLight() ? "#000000" : "#FFFFFF";	
 
     // update css variable based on branding
     const theme = useMemo(() => vars({
-        "--primary": branding?.primary_color || "#000000",
-        "--accent": branding?.accent_color || "#000000",
-        "--background": branding?.background_color || "#000000",
+        "--primary": primaryColor,
+        "--accent": accentColor,
+        "--background": backgroundColor,
+        "--background-text": backgroundText,
         "--primary-text": primaryText,
 		"--accent-text": accentText,
       }), [branding]);
