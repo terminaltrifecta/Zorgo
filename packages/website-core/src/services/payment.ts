@@ -73,7 +73,7 @@ export function createPaymentService(config?: { apiBaseUrl?: string; apiKey?: st
           ...(apiKey && { "X-Zorgo-Api-Key": apiKey }),
         },
         body: JSON.stringify({
-          order: orderData,
+          order: orderData
         }),
       });
 
@@ -88,15 +88,14 @@ export function createPaymentService(config?: { apiBaseUrl?: string; apiKey?: st
 
     createPaymentIntent: async (
       order: Order,
-      location: Location
+      location: Location,
+      tipAmount?: number
     ): Promise<{ clientSecret: string; amount: number; orderId: number }> => {
       // Step 1: Create the order first
       const paymentService = createPaymentService(config);
       const orderId = await paymentService.createOrder(order, location);
 
       // Step 2: Create payment intent with orderId
-      const tipAmount = order.charges?.[0]?.tip || 0;
-
       const response = await fetch(`${apiBaseUrl}/create-payment-intent`, {
         method: "POST",
         headers: { 

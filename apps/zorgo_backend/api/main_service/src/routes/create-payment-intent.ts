@@ -18,7 +18,7 @@ router.post("/", async (req: any, res: any) => {
 	res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
 
 	try {
-		const { orderId, amount, tipAmount = 0 } = req.body;
+		const { orderId, amount, tipAmount } = req.body;
 
 		if (!orderId) {
 			return res.status(400).json({ error: "Missing orderId" });
@@ -72,7 +72,7 @@ router.post("/", async (req: any, res: any) => {
 			orderRow.method_id,
 			stripeAccountId,
 			orderId,
-			tipAmount
+			tipAmount || 0
 		);
 
 		res.json({

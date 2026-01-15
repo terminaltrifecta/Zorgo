@@ -549,7 +549,7 @@ const useStripeStore = create<StripeStore>()(
 				try {
 					// Step 1: Create order in database first
 					const currentOrder = useCartStore.getState().workingOrder;
-					const tipAmount = useCartStore.getState().workingOrder.charges?.[0]?.tip || 0;
+					const tipAmount = useCartStore.getState().selectedTip || 0;
 
 					// Check for location mismatch
 					const connectionLocationId =
