@@ -79,23 +79,36 @@ export const useLocationStore = create<LocationState>()(
 				await get().getFranchises();
 
 				const franchiseId = get().franchiseId;
+				const currentSelectedLocation = get().selectedLocation;
 
+				let locations: Location[] = [];
 				if (userData?.user && !userError) {
 					get().logLevel <= 1 &&
 						console.log("[FETCH LOCATIONS] User Data:", userData);
 					get().logLevel <= 1 &&
 						console.log("[FETCH LOCATIONS] Cached User Data:", get().user);
-					const locations = await get().getLocationsByUser();
+					locations = await get().getLocationsByUser();
 					set({ locations });
-					return locations;
 				} else if (franchiseId) {
-					const locations = await get().getLocationsByFranchise(franchiseId);
+					locations = await get().getLocationsByFranchise(franchiseId);
 					set({ locations });
-					return locations;
 				} else {
 					set({ user: null });
 				}
-				return [];
+
+				// Sync selectedLocation with fresh location data if it exists
+				// This ensures persisted location data gets updated with any new fields
+				if (currentSelectedLocation && locations.length > 0) {
+					const freshLocation = locations.find(
+						loc => loc.location_id === currentSelectedLocation.location_id
+					);
+					if (freshLocation) {
+						// Update selectedLocation with fresh data to ensure all fields are present
+						set({ selectedLocation: freshLocation });
+					}
+				}
+
+				return locations;
 			},
 
 			// requires locationId
@@ -190,8 +203,18 @@ export const useLocationStore = create<LocationState>()(
 				if (location.franchise_id !== currentFranchiseId) {
 					console.warn(`[LocationStore] Attempted to select location ${location.location_id} from franchise ${location.franchise_id}, but current franchise is ${currentFranchiseId}. Clearing selection.`);
 				}
-				get().setFranchiseId(location.franchise_id);
-				set({ selectedLocation: location });
+				
+				// Try to find a fresh version of this location from the locations array
+				// This ensures we always use the most up-to-date location data with all fields
+				const freshLocation = get().locations.find(
+					loc => loc.location_id === location.location_id
+				);
+				
+				// Use the fresh location data if available, otherwise fall back to the passed location
+				const locationToSet = freshLocation || location;
+				
+				get().setFranchiseId(locationToSet.franchise_id);
+				set({ selectedLocation: locationToSet });
 
 				console.log("selectedLocation", get().selectedLocation);
 			},
