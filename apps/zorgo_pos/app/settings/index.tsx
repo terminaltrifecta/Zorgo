@@ -12,6 +12,7 @@ import {
 import AccountSettingsPage from "./_components/AccountSettingsPage";
 import LocationSettingsPage from "./_components/LocationSettingsPage";
 import PrinterSettingsPage from "./_components/PrinterSettingsPage";
+import { twMerge } from "tailwind-merge";
 
 const WHITE = "rgb(255,255,255)";
 const BLACK = "rgb(75,75,100)";
@@ -45,8 +46,6 @@ const SETTINGS_PAGES: Array<{
 ];
 
 export default function Settings() {
-	const PRIMARY = "rgb(157,67,255)";
-  	const ON_PRIMARY = "white";
 
 	const router = useRouter();
     const { page } = useLocalSearchParams<{ page?: string }>();
@@ -89,15 +88,13 @@ export default function Settings() {
 					return (
 						<Pressable
 							key={page.id}
-							className={`w-full p-3 px-6 rounded-2xl`}
-							style={ selectedId === page.id ? [{backgroundColor:PRIMARY},styles.darkShadow] : {backgroundColor:SECONDARY_BG}}
+							className={twMerge(`w-full p-3 px-6 rounded-2xl bg-primary`, selectedId === page.id ? "bg-primary" : "bg-background")}
 							onPress={() => {
 								setSelectedId(page.id);
 							}}
 						>
 							<Text
-								className="text-xl font-bold"
-								style={ selectedId === page.id ? {color:ON_PRIMARY} : {color:BLACK}}
+								className={twMerge("text-xl font-bold text-backgroundText", selectedId === page.id && "text-primaryText")}
 							>
 								{page.label}
 							</Text>

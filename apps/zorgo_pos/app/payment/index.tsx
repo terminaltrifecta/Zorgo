@@ -1,6 +1,5 @@
 import "../../global.css";
 import {
-    StyleSheet,
     Text,
     TouchableOpacity,
     View,
@@ -11,19 +10,12 @@ import {
     FlatList
 } from "react-native";
 
-import { useState, useEffect, useRef, useCallback, useMemo } from "react";
+import { useState } from "react";
 import * as ScreenOrientation from "expo-screen-orientation";
-import { Link , useRouter} from "expo-router";
+import { useRouter } from "expo-router";
 import { Platform } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
-import parseErrorStack from "react-native/Libraries/Core/Devtools/parseErrorStack";
-
-
-const BLACK = "rgb(75,75,100)";
-const BLACK_50 = "rgba(75,75,100,.5)";
-const BLACK_15 = "rgba(75,75,100,.15)";
-const SECONDARY_BG = "rgb(235,235,235)";
-
+import { twMerge } from "tailwind-merge";
 
 if (Platform.OS !== "web") {
     ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.LANDSCAPE);
@@ -33,9 +25,6 @@ if (Platform.OS !== "web") {
 function CustomAmountModal(
     {open, setOpen, amountString, setAmountString, confirm}
     :{open:boolean, setOpen:(value:boolean)=>void, amountString:string, setAmountString:(value:string)=>void, confirm:()=>void}){
-
-    const PRIMARY = "rgb(157,67,255)";
-    const ON_PRIMARY = "white";
 
     const [showWarning,setShowWarning] = useState(false);
 
@@ -69,24 +58,24 @@ function CustomAmountModal(
             onRequestClose={()=>setOpen(false)}
         >
             <TouchableOpacity
-                style={styles.dropdownOverlay}
+                className="flex-1 justify-center items-center bg-black/30"
                 activeOpacity={1}
                 onPress={() => setOpen(false)}
             >
-                <View style={[{width:"33%", backgroundColor:"white", padding:10, borderRadius:18}, styles.darkShadow]}>
-                    {showWarning?<Text>Invalid amount. Try again</Text>:<></>}
+                <View className="w-1/3 bg-white p-2.5 rounded-[18px] shadow-lg">
+                    {showWarning && <Text>Invalid amount. Try again</Text>}
                     <TextInput 
                         value={amountString}
                         keyboardType="numeric"
                         onChangeText={setAmountString}
                         placeholder="Enter custom amount..."
-                        style={{paddingHorizontal: 10,borderWidth: 2,borderRadius: 10,borderColor:"rgb(75,75,100,.15)"}}
+                        className="px-2.5 border-2 rounded-[10px] border-[rgba(75,75,100,0.15)]"
                     />
                     <Pressable 
-                        style={[{padding:10, backgroundColor:PRIMARY, borderRadius:10, marginTop:10},styles.darkShadow]}
+                        className="p-2.5 bg-primary rounded-[10px] mt-2.5 shadow-lg"
                         onPress={()=>checkInput()}    
                     >
-                        <Text style={{color:ON_PRIMARY, textAlign:"center", fontSize:18, fontWeight:600}}>Confirm</Text>
+                        <Text className="text-primaryText text-center text-lg font-semibold">Confirm</Text>
                     </Pressable>
                 </View>
             </TouchableOpacity>
@@ -97,8 +86,6 @@ function CustomAmountModal(
 
 // the buttons that are used for tipping
 function TippingUI({total, setTip}:{total:number, setTip:(tip:number)=>void}){
-    const SECONDARY_BG = "rgb(235,235,235)";
-    const BLACK = "rgb(75,75,100)";
     const [tipPercent,setTipPercent] = useState(-1);
 
     const [customModalOpen, setCustomModalOpen] = useState(false);
@@ -116,51 +103,66 @@ function TippingUI({total, setTip}:{total:number, setTip:(tip:number)=>void}){
 
     return (
         <>
-            <Text style={{fontSize:20, textAlign:"center", marginVertical:10, color:BLACK_50}}>Choose an amount to tip.</Text>
-            <View style={{width:"60%", marginHorizontal:"auto", flexDirection:"row"}}>
+            <Text className="text-xl text-center my-2.5 text-[rgba(75,75,100,0.5)]">Choose an amount to tip.</Text>
+            <View className="w-3/5 mx-auto flex-row">
 
                 <Pressable 
                     onPress={() => confirmTip(.2)}
-                    style={[styles.priceSplitButton,tipPercent==.2?{backgroundColor:BLACK}:{backgroundColor:SECONDARY_BG}]}
+                    className={twMerge(
+                        "flex-1 p-4 rounded-[18px] justify-center mx-[5px]",
+                        tipPercent==.2 ? "bg-[rgb(75,75,100)]" : "bg-[#EBEBEB]"
+                    )}
                 >
-                    <Text style={[styles.priceSplitButtonText,tipPercent==.2?{color:"white"}:{color:BLACK}]}>20%</Text>
-                    <Text style={[styles.priceSplitButtonSub,tipPercent==.2?{color:"white"}:{color:BLACK}]}>${(total*.2).toFixed(2)}</Text>
+                    <Text className={twMerge("text-center text-base font-semibold", tipPercent==.2 ? "text-white" : "text-[rgb(75,75,100)]")}>20%</Text>
+                    <Text className={twMerge("text-center text-base font-semibold opacity-50", tipPercent==.2 ? "text-white" : "text-[rgb(75,75,100)]")}>${(total*.2).toFixed(2)}</Text>
 
                 </Pressable>
 
                 <Pressable 
                     onPress={() => confirmTip(.15)}
-                    style={[styles.priceSplitButton,tipPercent==.15?{backgroundColor:BLACK}:{backgroundColor:SECONDARY_BG}]}
+                    className={twMerge(
+                        "flex-1 p-4 rounded-[18px] justify-center mx-[5px]",
+                        tipPercent==.15 ? "bg-[rgb(75,75,100)]" : "bg-[#EBEBEB]"
+                    )}
                 >
-                    <Text style={[styles.priceSplitButtonText,tipPercent==.15?{color:"white"}:{color:BLACK}]}>15%</Text>
-                    <Text style={[styles.priceSplitButtonSub,tipPercent==.15?{color:"white"}:{color:BLACK}]}>${(total*.15).toFixed(2)}</Text>
+                    <Text className={twMerge("text-center text-base font-semibold", tipPercent==.15 ? "text-white" : "text-[rgb(75,75,100)]")}>15%</Text>
+                    <Text className={twMerge("text-center text-base font-semibold opacity-50", tipPercent==.15 ? "text-white" : "text-[rgb(75,75,100)]")}>${(total*.15).toFixed(2)}</Text>
 
                 </Pressable>
 
 
                 <Pressable 
                     onPress={() => confirmTip(.10)}
-                    style={[styles.priceSplitButton,tipPercent==.10?{backgroundColor:BLACK}:{backgroundColor:SECONDARY_BG}]}
+                    className={twMerge(
+                        "flex-1 p-4 rounded-[18px] justify-center mx-[5px]",
+                        tipPercent==.10 ? "bg-[rgb(75,75,100)]" : "bg-[#EBEBEB]"
+                    )}
                 >
-                    <Text style={[styles.priceSplitButtonText,tipPercent==.10?{color:"white"}:{color:BLACK}]}>10%</Text>
-                    <Text style={[styles.priceSplitButtonSub,tipPercent==.10?{color:"white"}:{color:BLACK}]}>${(total*.10).toFixed(2)}</Text>
+                    <Text className={twMerge("text-center text-base font-semibold", tipPercent==.10 ? "text-white" : "text-[rgb(75,75,100)]")}>10%</Text>
+                    <Text className={twMerge("text-center text-base font-semibold opacity-50", tipPercent==.10 ? "text-white" : "text-[rgb(75,75,100)]")}>${(total*.10).toFixed(2)}</Text>
 
                 </Pressable>
 
                 <Pressable 
                     onPress={() => setCustomModalOpen(true)}
-                    style={[styles.priceSplitButton,[.20,.15,.10,-1,0].includes(tipPercent)==false?{backgroundColor:BLACK}:{backgroundColor:SECONDARY_BG}]}
+                    className={twMerge(
+                        "flex-1 p-4 rounded-[18px] justify-center mx-[5px]",
+                        ![.20,.15,.10,-1,0].includes(tipPercent) ? "bg-[rgb(75,75,100)]" : "bg-[#EBEBEB]"
+                    )}
                 >
-                    <Text style={[styles.priceSplitButtonText,[.20,.15,.10,-1,0].includes(tipPercent)==false?{color:"white"}:{color:BLACK}]}>Custom</Text>
-                    {[.20,.15,.10,-1,0].includes(tipPercent)==false?<Text style={[styles.priceSplitButtonSub,{color:"white"}]}>${(total*tipPercent).toFixed(2)}</Text>:<></>}
+                    <Text className={twMerge("text-center text-base font-semibold", ![.20,.15,.10,-1,0].includes(tipPercent) ? "text-white" : "text-[rgb(75,75,100)]")}>Custom</Text>
+                    {![.20,.15,.10,-1,0].includes(tipPercent) && <Text className="text-center text-base font-semibold text-white opacity-50">${(total*tipPercent).toFixed(2)}</Text>}
 
                 </Pressable>
 
                 <Pressable 
                     onPress={() => confirmTip(0)}
-                    style={[styles.priceSplitButton,tipPercent==0?{backgroundColor:BLACK}:{backgroundColor:SECONDARY_BG}]}
+                    className={twMerge(
+                        "flex-1 p-4 rounded-[18px] justify-center mx-[5px]",
+                        tipPercent==0 ? "bg-[rgb(75,75,100)]" : "bg-[#EBEBEB]"
+                    )}
                 >
-                    <Text style={[styles.priceSplitButtonText,tipPercent==0?{color:"white"}:{color:BLACK}]}>No tip</Text>
+                    <Text className={twMerge("text-center text-base font-semibold", tipPercent==0 ? "text-white" : "text-[rgb(75,75,100)]")}>No tip</Text>
         
 
                 </Pressable>
@@ -254,11 +256,6 @@ export default function Index() {
     const [customPrice, setCusomPrice] = useState(0);
     const [customPriceString,setCustomPriceString] = useState("");
 
-
-    // style constants, will be plugged into
-
-    const PRIMARY = "rgb(157,67,255)";
-    const ON_PRIMARY = "white";
     
     // The customer is choosing their tip amount and whether they are paying by cash or card.
     if(pageState == 0 || pageState == 5 || pageState == 10){
@@ -288,13 +285,13 @@ export default function Index() {
         
                 
             
-            <SafeAreaProvider style={{flex: 1,backgroundColor: "white",padding: 30}}>
+            <SafeAreaProvider className="flex-1 bg-white p-[30px]">
 
                 
-                <View style={{flexDirection:"row", alignItems:"center", marginTop:10, width:"25%"}}>
+                <View className="flex-row items-center mt-2.5 w-1/4">
 
                     <TouchableOpacity 
-                        style={{width:30, height:30, marginRight:10}}
+                        className="w-[30px] h-[30px] mr-2.5"
                         onPress={()=>cancel()}
                     >
                         <Image
@@ -305,43 +302,43 @@ export default function Index() {
 
                     {pageState ==0 ?
                     <TouchableOpacity
-                        style={[styles.splitOptionButton,{backgroundColor:SECONDARY_BG, marginRight:5}]}
+                        className="flex-1 p-2 rounded-[18px] bg-[#EBEBEB] mr-1.5"
                         onPress={()=>setPageState(4)}
                     >
-                        <Text style={[styles.splitOptionText, {color:BLACK}]}>Split by Price</Text>
+                        <Text className="text-center text-xs font-semibold text-[rgb(75,75,100)]">Split by Price</Text>
                     </TouchableOpacity>:<></>}
 
                     {pageState == 0 ? 
                     <TouchableOpacity
-                        style={[styles.splitOptionButton,{backgroundColor:SECONDARY_BG}]}
+                        className="flex-1 p-2 rounded-[18px] bg-[#EBEBEB]"
                         onPress={()=>setPageState(9)}
                     >
-                        <Text style={[styles.splitOptionText, {color:BLACK}]}>Split by Item</Text>
+                        <Text className="text-center text-xs font-semibold text-[rgb(75,75,100)]">Split by Item</Text>
                     </TouchableOpacity>:<></>}
 
                 </View>
 
-                <View style={{justifyContent:"space-around", flex:1}}>
+                <View className="justify-around flex-1">
 
                     <View>
-                        <Text style={styles.totalText}>${partialPayment.toFixed(2)}</Text>
+                        <Text className="text-[128px] font-semibold text-[rgb(75,75,100)] text-center">${partialPayment.toFixed(2)}</Text>
                         <TippingUI total={partialPayment} setTip={setTip}/>
                     </View>
 
-                    <View style={{width:"33%", marginHorizontal:"auto"}}>
+                    <View className="w-1/3 mx-auto">
 
                         <Pressable
-                            style={[styles.proceedButton,{backgroundColor:PRIMARY},styles.darkShadow]}
+                            className="p-[15px] rounded-[18px] bg-primary shadow-lg"
                             onPress={()=>proceedToPayment()}
                         >
-                            <Text style={[styles.proceedButtonText, {color:ON_PRIMARY}]}>Proceed to Payemnt</Text>
+                            <Text className="text-xl font-semibold text-center text-primaryText">Proceed to Payment</Text>
                         </Pressable>
 
                         <Pressable
-                            style={[styles.proceedButton,{backgroundColor:"transparent", paddingTop:0,marginTop:10}]}
+                            className="p-[15px] rounded-[18px] bg-transparent pt-0 mt-2.5"
                             onPress={()=>payInCash()}
                         >
-                            <Text style={[styles.proceedButtonText, {color:BLACK_50, fontSize:16, fontWeight:"normal"}]}>Customer paid in cash</Text>
+                            <Text className="text-center text-base text-[rgba(75,75,100,0.5)]">Customer paid in cash</Text>
                         </Pressable>
 
                     </View>
@@ -376,10 +373,10 @@ export default function Index() {
             if(pageState == 11) setPageState(13);
         }
         return (
-            <SafeAreaProvider style={{flex: 1,backgroundColor: "white",padding: 30}}>
+            <SafeAreaProvider className="flex-1 bg-white p-[30px]">
 
                 <TouchableOpacity 
-                    style={{width:30, height:30, marginRight:10}}
+                    className="w-[30px] h-[30px] mr-2.5"
                     onPress={()=>cancel()}
                 >
                     <Image
@@ -388,30 +385,31 @@ export default function Index() {
                     />
                 </TouchableOpacity>
 
-                <View style={{flex:1,justifyContent:"space-around"}}>
+                <View className="flex-1 justify-around">
 
                     <Image
-                        style={{ width: 150, height: 150, marginHorizontal:"auto" }}
+                        className="mx-auto"
+                        style={{ width: 150, height: 150 }}
                         source={require("../../assets/images/tap-card.png")}
                     />
                     <View>
-                        <Text style={[styles.totalText,{fontSize:60}]}>${(partialPayment * (1 + tip)).toFixed(2)}</Text>
-                        <Text style={[styles.totalText,{fontSize:40}]}>Swipe, tap, or insert</Text>
+                        <Text className="text-[60px] font-semibold text-[rgb(75,75,100)] text-center">${(partialPayment * (1 + tip)).toFixed(2)}</Text>
+                        <Text className="text-[40px] font-semibold text-[rgb(75,75,100)] text-center">Swipe, tap, or insert</Text>
 
-                        {/*for testing*/}
-                        <View style={{flexDirection:"row", marginHorizontal:"auto", marginTop:10}}>
+                        {/*for testing */}
+                        <View className="flex-row mx-auto mt-2.5">
                             <Pressable 
-                                style={{padding:10, backgroundColor:SECONDARY_BG, marginRight:10}}
+                                className="p-2.5 bg-[#EBEBEB] mr-2.5"
                                 onPress={()=>successfulPay()}    
                             >
-                                <Text style={{color:BLACK}}>Simulate successful tap</Text>
+                                <Text className="text-[rgb(75,75,100)]">Simulate successful tap</Text>
                             </Pressable>
 
                             <Pressable 
-                                style={{padding:10, backgroundColor:SECONDARY_BG}}
+                                className="p-2.5 bg-[#EBEBEB]"
                                 onPress={()=>unsuccessfulPay()}  
                             >
-                                <Text style={{color:BLACK}}>Simulate unsuccessful tap</Text>
+                                <Text className="text-[rgb(75,75,100)]">Simulate unsuccessful tap</Text>
                             </Pressable>
                         </View>
                     </View>
@@ -441,16 +439,17 @@ export default function Index() {
             }
         }
         return (
-            <SafeAreaProvider style={{flex:1}}>
+            <SafeAreaProvider className="flex-1">
                 <Pressable 
-                    style={{flex:1, backgroundColor:"rgb(67, 255, 157)", justifyContent:"center"}}
+                    className="flex-1 bg-[rgb(67,255,157)] justify-center"
                     onPress={()=>escapePayment()}
                 >
                     <Image
-                        style={{ width: 150, height: 150, marginHorizontal:"auto", marginBottom:20}}
+                        className="mx-auto mb-5"
+                        style={{ width: 150, height: 150}}
                         source={require("../../assets/images/thumb-up.png")}
                     />
-                    <Text style={{fontSize:30, color:"white", textAlign:"center", fontWeight:"600"}}>Payment Successful!{"\n"}Tap anywhere to continue.</Text>
+                    <Text className="text-[30px] text-white text-center font-semibold">Payment Successful!{"\n"}Tap anywhere to continue.</Text>
                 </Pressable>
             </SafeAreaProvider>
         )
@@ -464,16 +463,17 @@ export default function Index() {
             if(pageState == 13) setPageState(11);
         }
         return (
-            <SafeAreaProvider style={{flex:1}}>
+            <SafeAreaProvider className="flex-1">
                 <Pressable 
-                    style={{flex:1, backgroundColor:"rgb(255, 67, 67)", justifyContent:"center"}}
+                    className="flex-1 bg-[rgb(255,67,67)] justify-center"
                     onPress={()=>tryPaymentAgain()}
                 >
                     <Image
-                        style={{ width: 150, height: 150, transform:[{ scaleY: -1 }], marginHorizontal:"auto", marginBottom:20}}
+                        className="mx-auto mb-5"
+                        style={{ width: 150, height: 150, transform:[{ scaleY: -1 }]}}
                         source={require("../../assets/images/thumb-up.png")}
                     />
-                    <Text style={{fontSize:30, color:"white", textAlign:"center", fontWeight:"600"}}>Something went wrong...{"\n"}Tap anywhere to continue.</Text>
+                    <Text className="text-[30px] text-white text-center font-semibold">Something went wrong...{"\n"}Tap anywhere to continue.</Text>
                 </Pressable>
             </SafeAreaProvider>
         )
@@ -502,10 +502,10 @@ export default function Index() {
 
         return (
             <>
-            <SafeAreaProvider style={{flex: 1,backgroundColor: "white", padding:30}}>
+            <SafeAreaProvider className="flex-1 bg-white p-[30px]">
 
                 <TouchableOpacity 
-                    style={{width:30, height:30, marginRight:10}}
+                    className="w-[30px] h-[30px] mr-2.5"
                     onPress={()=>cancel()}
                 >
                     <Image
@@ -514,35 +514,35 @@ export default function Index() {
                     />
                 </TouchableOpacity>
                 
-                <View style={{flex:1, justifyContent:"space-around"}}>
+                <View className="flex-1 justify-around">
                 
-                    <Text style={styles.totalText}>${totalRemaining.toFixed(2)}</Text>
+                    <Text className="text-[128px] font-semibold text-[rgb(75,75,100)] text-center">${totalRemaining.toFixed(2)}</Text>
 
-                    <View style={{width:"50%", marginHorizontal:"auto"}}>
+                    <View className="w-1/2 mx-auto">
 
-                        <View style={{flexDirection:"row",marginBottom:10}}>
+                        <View className="flex-row mb-2.5">
 
                             <Pressable
-                                style={[styles.priceSplitButton,{backgroundColor:PRIMARY},styles.darkShadow]}
+                                className="flex-1 p-[15px] rounded-[18px] justify-center mx-[5px] bg-primary shadow-lg"
                                 onPress={()=>payPrice(totalRemaining)}
                             >
-                                <Text style={styles.priceSplitButtonText}>Pay remainder</Text>
-                                <Text style={styles.priceSplitButtonSub}>${totalRemaining.toFixed(2)}</Text>
+                                <Text className="text-center text-base font-semibold text-white">Pay remainder</Text>
+                                <Text className="text-center text-base font-semibold text-white opacity-50">${totalRemaining.toFixed(2)}</Text>
                             </Pressable>
                             
                             <Pressable
-                                style={[styles.priceSplitButton,{backgroundColor:BLACK}]}
+                                className="flex-1 p-[15px] rounded-[18px] justify-center mx-[5px] bg-[rgb(75,75,100)]"
                                 onPress={()=>payPrice(totalRemaining/2)}
                             >
-                                <Text style={styles.priceSplitButtonText}>Pay half</Text>
-                                <Text style={styles.priceSplitButtonSub}>${(totalRemaining/2).toFixed(2)}</Text>
+                                <Text className="text-center text-base font-semibold text-white">Pay half</Text>
+                                <Text className="text-center text-base font-semibold text-white opacity-50">${(totalRemaining/2).toFixed(2)}</Text>
                             </Pressable>
 
                             <Pressable
-                                style={[styles.priceSplitButton,{backgroundColor:BLACK}]}
+                                className="flex-1 p-[15px] rounded-[18px] justify-center mx-[5px] bg-[rgb(75,75,100)]"
                                 onPress={()=>setCustomModalOpen(true)}
                             >
-                                <Text style={styles.priceSplitButtonText}>Pay custom</Text>
+                                <Text className="text-center text-base font-semibold text-white">Pay custom</Text>
                             </Pressable>
 
 
@@ -586,11 +586,11 @@ export default function Index() {
 
 
         return (
-            <SafeAreaProvider style={{flexDirection:"row",flex:1, backgroundColor:"white"}}>
+            <SafeAreaProvider className="flex-row flex-1 bg-white">
                 
-                <View style={{flex:1, borderRightColor:BLACK_15, borderRightWidth:2, padding:30}}>
+                <View className="flex-1 border-r-2 border-r-[rgba(75,75,100,0.15)] p-[30px]">
                     <TouchableOpacity 
-                        style={{width:30, height:30, marginRight:10}}
+                        className="w-[30px] h-[30px] mr-2.5"
                         onPress={()=>cancel()}
                     >
                         <Image
@@ -599,7 +599,7 @@ export default function Index() {
                         />
                     </TouchableOpacity>
 
-                    <Text style={{color:BLACK, fontSize:30, textAlign:"center", fontWeight:600, marginBottom:20}}>Remaining Items</Text>
+                    <Text className="text-[rgb(75,75,100)] text-[30px] text-center font-semibold mb-5">Remaining Items</Text>
 
                     <FlatList
                         data={splitCart}
@@ -609,16 +609,19 @@ export default function Index() {
                             { !purchasedItems[index]?
                             <Pressable
                                 key={index}
-                                style={[styles.cartItem,styles.shadow,selectedItems[index]==true?{backgroundColor:SECONDARY_BG, elevation:0}:{}]}
+                                className={twMerge(
+                                    "p-5 bg-white mb-5 rounded-[18px] w-[70%] mx-auto border-2 border-[rgba(75,100,100,0.1)] shadow-md",
+                                    selectedItems[index]==true ? "bg-[#EBEBEB] shadow-none" : ""
+                                )}
                                 onPress={() => toggleSelectItem(index)}
                             >
                                 
-                                <View style={{ flexDirection: "row", alignItems: "center", marginBottom: 10}}>
-                                    <Text style={{ fontSize: 20, color: BLACK, fontWeight: 600, marginRight: 20, flex:1}}>{item.name}</Text>
-                                    <Text style={{ fontSize: 16, color: BLACK_50, fontWeight: 600}}>${item.price.toFixed(2)}</Text>
+                                <View className="flex-row items-center mb-2.5">
+                                    <Text className="text-xl text-[rgb(75,75,100)] font-semibold mr-5 flex-1">{item.name}</Text>
+                                    <Text className="text-base text-[rgba(75,75,100,0.5)] font-semibold">${item.price.toFixed(2)}</Text>
                                 </View>
 
-                                <Text style={{ fontSize: 16, color: BLACK_50, width: 200 }}>{item.rules}</Text>
+                                <Text className="text-base text-[rgba(75,75,100,0.5)] w-[200px]">{item.rules}</Text>
 
                             </Pressable>:<></>}
                             </>
@@ -627,16 +630,16 @@ export default function Index() {
                 </View>
 
                 {/* right side */}
-                <View style={{flex:1, justifyContent:"center"}}>
+                <View className="flex-1 justify-center">
                     <View>
-                        <Text style={styles.totalText}>${cost.toFixed(2)}</Text>
+                        <Text className="text-[128px] font-semibold text-[rgb(75,75,100)] text-center">${cost.toFixed(2)}</Text>
                         
                         {cost > 0 ?
                         <Pressable
-                            style={[styles.proceedButton,{backgroundColor:PRIMARY, width:"50%", marginHorizontal:"auto", marginTop:20},styles.darkShadow]}
+                            className="p-[15px] rounded-[18px] bg-primary w-1/2 mx-auto mt-5 shadow-lg"
                             onPress={()=>{setPartialPayment(cost);setPageState(10)}}
                         >
-                            <Text style={[styles.proceedButtonText, {color:ON_PRIMARY}]}>Proceed to Payemnt</Text>
+                            <Text className="text-xl font-semibold text-center text-primaryText">Proceed to Payment</Text>
                         </Pressable>:<></>}
                     </View>
                 </View>
@@ -648,93 +651,4 @@ export default function Index() {
     else{
         return <Text>Not done yet!</Text>
     }
-
 }
-
-const styles = StyleSheet.create({
-    body: {
-        flex: 1,
-        backgroundColor: "white",
-        padding: 30,
-    },
-    totalText:{
-        fontSize:128,
-        fontWeight:600,
-        color:"rgb(75,75,100)",
-        textAlign:"center"
-    },
-    proceedButton:{
-        padding: 15,
-        borderRadius: 18, 
-    },
-    proceedButtonText:{
-        fontSize:20,
-        fontWeight:600,
-        textAlign:"center"
-
-    },
-    splitOptionButton:{
-        flex:1,
-        padding:8,
-        borderRadius:18
-    },
-    splitOptionText:{
-        textAlign:"center",
-        fontSize:12,
-        fontWeight:600,
-        //opacity:.75,
-    },
-
-    priceSplitButton:{
-        flex:1,
-        padding:15,
-        borderRadius:18,
-        justifyContent:"center",
-        marginHorizontal:5
-    },
-    priceSplitButtonText:{
-        textAlign:"center",
-        fontSize:16,
-        fontWeight:600,
-        color:"white"
-    },
-    priceSplitButtonSub:{
-        textAlign:"center",
-        fontSize:16,
-        fontWeight:600,
-        color:"white",
-        opacity:.5
-    },
-    cartItem:{
-        padding: 20,
-        backgroundColor:"white",
-        marginBottom:20,
-        borderRadius:18,
-        width:"70%",
-        marginHorizontal:"auto",
-        borderWidth:2,
-        borderColor:"rgba(75,100,100,0.1)"
-    },
-    dropdownOverlay:{
-        flex: 1,
-		justifyContent: "center",
-		alignItems: "center",
-		backgroundColor: "rgba(0,0,0,0.3)",
-    },
-    shadow: {
-        shadowColor: "rgba(75,75,100,.5)",
-        shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0,
-        shadowRadius: 10,
-        elevation: 10,
-    },
-
-    darkShadow: {
-        shadowColor: "rgb(0,0,0)",
-        shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0,
-        shadowRadius: 10,
-        elevation: 10,
-    },
-
-});

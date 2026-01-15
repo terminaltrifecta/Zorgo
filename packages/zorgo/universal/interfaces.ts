@@ -10,7 +10,7 @@ export interface Franchise {
 }
 
 // Franchise Design Interface
-export interface FranchiseDesign {
+export interface FranchiseBranding {
 	design_id: number;
 	franchise_id: number;
 	primary_color: string;
@@ -330,7 +330,6 @@ export interface MetricRequest {
 
 // The structure stored in the 'config' column
 export interface ReceiptConfig {
-
 	font_family: "sans-serif" | "serif" | "monospace";
 
 	header: {
@@ -450,4 +449,11 @@ export interface RawStats {
 	median: number;
 	sum: number;
 	count: number;
+}
+export interface AuthContext {
+	type: "jwt" | "api_key";
+	userId?: string;
+	franchiseId?: number;
+	locationIds: number[]; // Empty array = all locations in franchise
+	role?: string;
 }

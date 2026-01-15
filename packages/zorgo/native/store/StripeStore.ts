@@ -53,12 +53,12 @@ interface StripeStore {
 	connectionStatus: Reader.ConnectionStatus | null;
 	state: // displays non-mutually exclusive states
 	| "initializing"
-	| "rebooting"
-	| "discovering"
-	| "updating"
-	| "healthy"
-	| "mustSelectReader"
-	| null;
+		| "rebooting"
+		| "discovering"
+		| "updating"
+		| "healthy"
+		| "mustSelectReader"
+		| null;
 	lastEvent?: string; // used for logging actions
 	paymentStatus: PaymentIntent.Status | "failed" | null;
 
@@ -104,6 +104,8 @@ interface StripeStore {
 	onUpdateProgress: (progress: string) => void;
 	onDidFinishInstallingUpdate: (error: any) => void;
 	onDidStartInstallingUpdate: (update: Reader.SoftwareUpdate) => void;
+	onDidDisconnect: (reason?: Reader.DisconnectReason) => void;
+	onDidFailReaderReconnect: () => void;
 }
 
 const initialState = {
@@ -378,9 +380,9 @@ const useStripeStore = create<StripeStore>()(
 						await terminal.connectReader(
 							{
 								reader,
-								// locationId: stripeLocationId
-							}, // get dynamically
-
+								autoReconnectOnUnexpectedDisconnect: true,
+								locationId: stripeLocationId,
+							},
 							"bluetoothScan"
 						);
 
@@ -865,6 +867,21 @@ const useStripeStore = create<StripeStore>()(
 				set({ lastEvent: "onDidStartInstallingUpdate" });
 				set({ updateProgress: 0 });
 			},
+
+			onDidDisconnect: (reason?: Reader.DisconnectReason) => {
+				if (get().logLevel <= 1) {
+					console.log("onDidDisconnect", reason);
+				}
+				set({ lastEvent: "onDidDisconnect" });
+				// fixStaleConnections will be called by the interval or next payment attempt
+			},
+
+			onDidFailReaderReconnect: () => {
+				if (get().logLevel <= 1) {
+					console.log("onDidFailReaderReconnect - SDK auto-reconnect failed");
+				}
+				set({ lastEvent: "onDidFailReaderReconnect" });
+			},
 		})),
 		{
 			name: "stripe",
@@ -915,11 +932,11 @@ async function checkBluetoothPermissions(): Promise<boolean> {
 
 			const allGranted =
 				results[PermissionsAndroid.PERMISSIONS.BLUETOOTH_SCAN] ===
-				PermissionsAndroid.RESULTS.GRANTED &&
+					PermissionsAndroid.RESULTS.GRANTED &&
 				results[PermissionsAndroid.PERMISSIONS.BLUETOOTH_CONNECT] ===
-				PermissionsAndroid.RESULTS.GRANTED &&
+					PermissionsAndroid.RESULTS.GRANTED &&
 				results[PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION] ===
-				PermissionsAndroid.RESULTS.GRANTED;
+					PermissionsAndroid.RESULTS.GRANTED;
 
 			if (!allGranted) {
 				// Show alert if permissions denied

@@ -1,14 +1,11 @@
 import "../../global.css";
 import {
-    StyleSheet,
     Text,
     TouchableOpacity,
     View,
-    Image,
     TextInput,
     Pressable,
     FlatList,
-    Animated,
 } from "react-native";
 
 import MenuItem from "../components/MenuItem";
@@ -19,25 +16,16 @@ import { Href, Link } from "expo-router";
 import { Platform } from "react-native";
 
 import { SafeAreaProvider } from "react-native-safe-area-context";
-import { format, isSameDay, startOfDay } from "date-fns";
-import { calculateOrderTotal, ItemVariant, MenuStore } from "@zorgo/universal";
+import { calculateOrderTotal, MenuStore } from "@zorgo/universal";
 import { CartStore, Category } from "@zorgo/universal";
 import AnimatedButton from "@zorgo/native/components/AnimatedButton";
 
 import { openEditItemModal, openVariantSelectionModal } from "../components/ModalMounter";
+import { twMerge } from "tailwind-merge";
 
-const BLACK = "rgb(75,75,100)";
-const BLACK_50 = "rgba(75,75,100,.5)";
-const BLACK_15 = "rgba(75,75,100,.15)";
-const SECONDARY_BG = "rgb(235,235,235)";
-
-
-
-// should be in index
 if (Platform.OS !== "web") {
     ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.LANDSCAPE);
 }
-
 
 export default function Index() {
 
@@ -46,7 +34,7 @@ export default function Index() {
     const items = MenuStore((state) => state.items);
     const cart = CartStore((state) => state.workingOrder);
     const subtotal = calculateOrderTotal(cart)
-    const total = subtotal * 1.06;
+    // const total = subtotal * 1.06; // unused
 
     const menu = useMemo(() => {
         return categories.map((category: Category) => {
@@ -57,13 +45,8 @@ export default function Index() {
         });
     }, [items, categories]);
 
-
-
     // ui states
     const [currentCategory, setCurrentCategory] = useState(0);
-
-    // Modal flow is handled by ModalStore + ModalMounter now (no local “selectedItem” overlay state)
-
 
     const onViewableItemsChanged = useCallback(({ viewableItems }: any) => {
         if (viewableItems && viewableItems.length > 0) {
@@ -93,69 +76,59 @@ export default function Index() {
         }, 100);
     }, [currentCategory]);
 
-
-    // style constants, will be plugged into
-
-    const PRIMARY = "rgb(157,67,255)";
-    const ON_PRIMARY = "white";
-
     const [searchText, setSearchText] = useState("");
 
-
     return (
-
-        <SafeAreaProvider style={styles.body}>
-            <View style={styles.menu}>
+        <SafeAreaProvider className="flex-1 bg-white flex-row mt-2.5">
+            <View className="flex-[3] pb-[30px]">
 
                 {/* Search bar */}
-                <View style={[styles.searchBar, { borderColor: BLACK_15 }]}>
+                <View className="px-2.5 border-2 rounded-[18px] mb-2.5 mx-[30px] mt-[30px] border-[rgba(75,75,100,0.15)]">
                     <TextInput
-                        style={{ color: BLACK, fontSize: 20 }}
+                        className="text-[rgb(75,75,100)] text-xl p-2.5"
                         onChangeText={setSearchText}
                         value={searchText}
                         placeholder="Search items..."
+                        placeholderTextColor="rgba(75,75,100,0.5)"
                     />
                 </View>
 
                 {/* Categories */}
-
-                <View style={{ paddingHorizontal: 30, marginBottom: 10 }}>
+                <View className="px-[30px] mb-2.5">
                     <FlatList
                         ref={categoryScrollRef}
-                        style={{ overflow: "hidden", borderRadius: 10 }}
+                        className="overflow-hidden rounded-[10px]"
                         data={categories}
                         horizontal={true}
+                        showsHorizontalScrollIndicator={false}
                         renderItem={({ item: category, index }) =>
                             <Pressable
                                 key={index}
                                 onPress={() => scrollToIndex(index)}
-                                style={[
-                                    styles.categoryButton,
-                                    (index == currentCategory ? { backgroundColor: BLACK } : { backgroundColor: SECONDARY_BG }),
-                                ]}
+                                className={twMerge(
+                                    "p-2.5 px-5 mr-2.5 rounded-[18px]",
+                                    index == currentCategory ? "bg-primary" : "bg-[#EBEBEB]"
+                                )}
                             >
                                 <Text
-                                    style={[
-                                        { fontSize: 20, fontWeight: 600 },
-                                        (index == currentCategory ? { color: "rgb(255,255,255)" } : { color: BLACK })
-                                    ]}
+                                    className={twMerge(
+                                        "text-xl font-semibold",
+                                        index == currentCategory ? "text-primaryText" : "text-[rgb(75,75,100)]"
+                                    )}
                                 >{category.name}</Text>
                             </Pressable>
                         }
                     />
                 </View>
 
-
                 {/* Items */}
                 <FlatList
                     ref={flatListRef}
-                    style={{ flex: 1, paddingHorizontal: 30 }}
+                    className="flex-1 px-[30px]"
                     data={menu}
                     viewabilityConfig={{ itemVisiblePercentThreshold: 50 }}
                     onViewableItemsChanged={onViewableItemsChanged}
                     onScrollToIndexFailed={(info) => {
-                        // wait for layout, then retry
-                        console.log("test")
                         setTimeout(() => {
                             flatListRef.current?.scrollToIndex({
                                 index: info.index,
@@ -164,17 +137,14 @@ export default function Index() {
                         }, 50);
                     }}
                     renderItem={({ item: menuItem, index }) => {
-
-                        // break items into rows of 3 while filtering by search, makes spacing easier to control
+                        // break items into rows of 3 while filtering by search
                         const menuItems = [];
                         let curRow = [];
                         for (let i = 0; i < (menuItem.items).length; i++) {
-
                             const itemNameLower = (menuItem.items as any)[i].name.toLowerCase();
                             if (itemNameLower.includes(searchText.toLowerCase())) {
                                 curRow.push((menuItem.items as any)[i]);
                             }
-
 
                             if (curRow.length === 3 || i === (menuItem.items as any).length - 1) {
                                 if (curRow.length > 0) menuItems.push(curRow);
@@ -184,26 +154,21 @@ export default function Index() {
 
                         return (
                             <View key={index}>
-                                <Text style={[styles.categoryTitle, { color: BLACK }]}>{menuItem.name}</Text>
-                                {menuItems.map((row) =>
-                                    <View style={{ flexDirection: "row", justifyContent: "center", marginLeft: -10 }}>
-
+                                <Text className="text-[32px] font-bold mt-[30px] mb-[10px] text-[rgb(75,75,100)]">{menuItem.name}</Text>
+                                {menuItems.map((row, rIndex) =>
+                                    <View key={rIndex} className="flex-row justify-center ml-[-10px]">
                                         <MenuItem itemVariant={row[0]} onPress={() => openVariantSelectionModal((row[0] as any).base_item_id)} />
-                                        {row.length > 1 ? <MenuItem itemVariant={row[1]} onPress={() => openVariantSelectionModal((row[1] as any).base_item_id)} /> : <View />}
-                                        {row.length > 2 ? <MenuItem itemVariant={row[2]} onPress={() => openVariantSelectionModal((row[2] as any).base_item_id)} /> : <View />}
-
-
+                                        {row.length > 1 ? <MenuItem itemVariant={row[1]} onPress={() => openVariantSelectionModal((row[1] as any).base_item_id)} /> : <View className="flex-1 m-[10px]" />}
+                                        {row.length > 2 ? <MenuItem itemVariant={row[2]} onPress={() => openVariantSelectionModal((row[2] as any).base_item_id)} /> : <View className="flex-1 m-[10px]" />}
                                     </View>
                                 )}
                             </View>)
-
                     }}
                 />
-
             </View>
 
             {/* Cart */}
-            <View style={styles.cart}>
+            <View className="flex-1 p-[30px] border-l-2 border-l-[rgba(75,75,100,0.15)]">
                 <FlatList
                     data={cart.items}
                     renderItem={({ item, index }) =>
@@ -217,102 +182,37 @@ export default function Index() {
                                 openEditItemModal(variant, base.base_item_id, item, index);
                                 return;
                             }
-
-                            console.warn("[POS] Could not resolve variant/baseItemId for cart item", {
-                                item_id: item.item_id,
-                                name: item.name,
-                            });
+                            console.warn("[POS] Could not resolve variant/baseItemId for cart item", { item_id: item.item_id });
                         }}>
-                            {/*make this into its own component */}
-                            <View key={index} style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingVertical: 20, borderBottomColor: BLACK_15, borderBottomWidth: 2, }}>
-
+                            <View key={index} className="flex-row justify-between items-center py-5 border-b-2 border-b-[rgba(75,75,100,0.15)]">
                                 <View>
-                                    <View style={{ flexDirection: "row", alignItems: "center", marginBottom: 10 }}>
-                                        <Text style={{ fontSize: 20, color: BLACK, fontWeight: 600, marginRight: 20 }}>{item.name}</Text>
-                                        <Text style={{ fontSize: 16, color: BLACK_50, fontWeight: 600 }}>${(item.quantity * item.price).toFixed(2)}</Text>
+                                    <View className="flex-row items-center mb-2.5">
+                                        <Text className="text-xl text-[rgb(75,75,100)] font-semibold mr-5">{item.name}</Text>
+                                        <Text className="text-base text-[rgba(75,75,100,0.5)] font-semibold">${(item.quantity * item.price / 100).toFixed(2)}</Text>
                                     </View>
-                                    <Text style={{ fontSize: 16, color: BLACK_50, width: 200 }}>{item.selections?.map((selection) => selection.group_name).join(", ")}</Text>
+                                    <Text className="text-base text-[rgba(75,75,100,0.5)] w-[200px]">{item.selections?.map((selection) => selection.group_name).join(", ")}</Text>
                                 </View>
 
-                                <View style={{ alignItems: "center", marginLeft: 20 }}>
-                                    <Text style={{ fontSize: 20, color: BLACK, fontWeight: 600 }}>+</Text>
-                                    <Text style={{ fontSize: 20, color: BLACK, fontWeight: 600 }}>{item.quantity}</Text>
-                                    <Text style={{ fontSize: 20, color: BLACK, fontWeight: 600 }}>-</Text>
+                                <View className="items-center ml-5">
+                                    <Text className="text-xl text-[rgb(75,75,100)] font-semibold">{item.quantity}</Text>
                                 </View>
-
                             </View>
                         </AnimatedButton>}
                 />
 
                 <View>
-
-                    <TouchableOpacity style={{ backgroundColor: SECONDARY_BG, padding: 10, borderRadius: 18, marginBottom: 10 }}>
-                        <Text style={{ fontSize: 20, color: BLACK_50, fontWeight: 600, textAlign: "center" }}>2 active promotions</Text>
+                    <TouchableOpacity className="bg-[#EBEBEB] p-2.5 rounded-[18px] mb-2.5">
+                        <Text className="text-xl text-[rgba(75,75,100,0.5)] font-semibold text-center">No active promotions</Text>
                     </TouchableOpacity>
 
-                    <Link href={"/payment" as Href}>
-                        <View style={[{ backgroundColor: PRIMARY, flexDirection: "row", justifyContent: "center", padding: 20, borderRadius: 18 }, styles.shadow]}>
-                            <Text style={{ fontSize: 20, color: ON_PRIMARY, fontWeight: 600 }}>Pay a discount!!!!</Text>
-                            <Text style={{ fontSize: 20, color: ON_PRIMARY, opacity: .5, fontWeight: 600, textDecorationLine: "line-through", marginLeft: 10 }}>$discount!!!!</Text>
-                        </View>
+                    <Link href={"/payment" as Href} asChild>
+                        <TouchableOpacity className="bg-primary flex-row justify-center p-5 rounded-[18px] shadow-md">
+                            <Text className="text-xl text-primaryText font-semibold">Pay</Text>
+                            <Text className="text-xl text-primaryText font-semibold ml-2.5">${(subtotal / 100).toFixed(2)}</Text>
+                        </TouchableOpacity>
                     </Link>
-
                 </View>
             </View>
-
-            {/* Modal is rendered globally by <ModalMounter /> in `app/_layout.tsx` */}
         </SafeAreaProvider>
-
     );
 }
-
-const styles = StyleSheet.create({
-    body: {
-        flex: 1,
-        backgroundColor: "white",
-        flexDirection: "row",
-        marginTop: 10,
-    },
-    menu: {
-        flex: 3,
-        paddingBottom: 30,
-    },
-    searchBar: {
-        paddingHorizontal: 10,
-        borderWidth: 2,
-        borderRadius: 18,
-        marginBottom: 10,
-        marginHorizontal: 30,
-        marginTop: 30,
-    },
-    categoryButton: {
-        padding: 10,
-        paddingHorizontal: 20,
-        marginRight: 10,
-        borderRadius: 18,
-    },
-
-    categoryTitle: {
-        fontSize: 32,
-        fontWeight: 700,
-        marginTop: 30,
-        marginBottom: 10,
-    },
-
-
-    cart: {
-        flex: 1,
-        padding: 30,
-        borderLeftWidth: 2,
-        borderLeftColor: "rgb(75,75,100,.15)"
-    },
-
-    shadow: {
-        shadowColor: "rgba(75,75,100,.5)",
-        shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0,
-        shadowRadius: 10,
-        elevation: 10,
-    },
-
-});

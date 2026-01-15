@@ -58,6 +58,12 @@ function StripeInitializer({ children }: { children: React.ReactNode }) {
 		onDidStartInstallingUpdate: (update) => {
 			useStripeStore.getState().onDidStartInstallingUpdate(update);
 		},
+
+		// disconnect/reconnect callbacks
+		onDidDisconnect: useStripeStore.getState().onDidDisconnect,
+
+		onDidFailReaderReconnect:
+			useStripeStore.getState().onDidFailReaderReconnect
 	});
 
 	// Watch store state changes and re-run initialize to update health state
@@ -83,6 +89,17 @@ function StripeInitializer({ children }: { children: React.ReactNode }) {
 	useEffect(() => {
 		initializeTerminal();
 	}, []);
+
+	// Periodic health check to detect and recover from stale connections
+	useEffect(() => {
+		const interval = setInterval(() => {
+			if (terminal) {
+				useStripeStore.getState().fixStaleConnections(terminal);
+			}
+		}, 30000); // Every 30 seconds
+
+		return () => clearInterval(interval);
+	}, [terminal]);
 
 	// error logging useEffect
 	useEffect(() => {

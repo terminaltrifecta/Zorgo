@@ -838,7 +838,7 @@ export async function getItemDisplayNames(
 // === STRIPE/PAYMENT OPERATIONS ===
 
 export async function calculateCharges(order: Order): Promise<Charge[]> {
-	const amount = await calculateOrderTotal(order);
+  let amount = await calculateOrderTotal(order);
 
 	console.log(
 		`[PAYMENT] Calculated order total: $${amount / 100} (${amount} cents)`
@@ -862,6 +862,12 @@ export async function calculateCharges(order: Order): Promise<Charge[]> {
 
   const tip = order.charges[0].tip || 0;
 
+  let serviceFee = calculateApplicationFee(amount, order.method_id);
+
+  if (order.method_id == 2) { // order is on website
+    amount *= 1.02 // add 2 percent customer facing so that only 2% comes from jose
+  }
+
   return [
     {
       subtotal: amount,
@@ -869,6 +875,7 @@ export async function calculateCharges(order: Order): Promise<Charge[]> {
       total: amount - discount + tax + tip,
       discount: discount || undefined,
       tip,
+      service_fee: serviceFee,
     },
   ];
 }
@@ -880,13 +887,9 @@ export function calculateApplicationFee(
 	// Method IDs: 1=kiosk, 2=website, 3=pos, etc.
 	switch (methodId) {
 		case 1:
-			return 20;
-		case 2:
-			return Math.floor(0.02 * amount);
-		case 3:
-			return Math.floor(0.02 * amount); // 2%
+			return 25;
 		default:
-			return Math.floor(0.02 * amount);
+			return Math.floor(0.04 * amount);
 	}
 }
 

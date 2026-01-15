@@ -6,6 +6,7 @@ import {
 	useSignOut,
 	useGetUser,
 } from "@zorgo/native/store/SessionStore";
+import { twMerge } from "tailwind-merge";
 
 const WHITE = "rgb(255,255,255)";
 const BLACK = "rgb(75,75,100)";
@@ -17,9 +18,6 @@ const SECONDARY_BG = "rgb(235,235,235)";
 
 
 const AccountSettingsPage = () => {
-
-	const PRIMARY = "rgb(157,67,255)";
-  	const ON_PRIMARY = "white";
 
 	const user = useGetUser();
 	const signIn = useSignIn();
@@ -37,8 +35,7 @@ const AccountSettingsPage = () => {
 					</Text>
 					<Pressable
 						onPress={() => signOut()}
-						className="p-2 rounded-2xl w-[120px]"
-						style={[{backgroundColor:PRIMARY},styles.darkShadow]}
+						className={twMerge("p-2 rounded-2xl w-[120px] bg-primary")}
 					>
 						<Text className="text-white text-xl font-bold text-center">Sign Out</Text>
 					</Pressable>
@@ -54,8 +51,7 @@ const AccountSettingsPage = () => {
 					</Text>
 					<Pressable
 						onPress={() => signIn()}
-						className="p-2 rounded-2xl w-[120px]"
-						style={[{backgroundColor:PRIMARY},styles.darkShadow]}
+						className={twMerge("p-2 rounded-2xl w-[120px] bg-primary")}
 					>
 						<Text className="text-white text-xl font-bold text-center">Sign In</Text>
 					</Pressable>

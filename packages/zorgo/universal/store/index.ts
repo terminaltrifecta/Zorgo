@@ -32,3 +32,6 @@ export * from "./FranchiseStore";
 // Franchise Design Management
 export { default as FranchiseDesignStore } from "./FranchiseDesignStore";
 export * from "./FranchiseDesignStore";
+
+// Branding Store
+export { default as BrandingStore } from "./BrandingStore";

@@ -49,6 +49,7 @@ export default function Cart() {
   const discountedSubtotal = subtotal - discount;
   const tax = discountedSubtotal * 0.06;
   const total = discountedSubtotal + tax;
+	const serviceFee = total * 0.02
 
   const customer = cart.customer;
 
@@ -151,7 +152,7 @@ export default function Cart() {
             </div>
           )}
 
-          <div className="text-sm text-slate-500">Tax: ${tax.toFixed(2)}</div>
+          <div className="text-sm text-slate-500">Taxes and Fees: ${(tax + serviceFee).toFixed(2)}</div>
           <div className="text-lg">Total: ${total.toFixed(2)}</div>
         </div>
 

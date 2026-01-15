@@ -29,12 +29,12 @@ const PrinterSummary = ({
 	connected: boolean;
 }) => (
 	<View
-		className={`flex flex-row items-center justify-between p-4 rounded-lg mb-2 ${connected ? "bg-zirple-200" : "bg-gray-200"}`}>
+		className={`flex flex-row items-center justify-between p-4 rounded-lg mb-2 ${connected ? "bg-primary" : "bg-gray-200"}`}>
 		<Text
-			className={`text-xl font-bold ${connected ? "text-white" : "text-gray-700"}`}>
+			className={`text-xl font-bold ${connected ? "text-primaryText" : "text-gray-700"}`}>
 			{name}
 		</Text>
-		<Text className={`${connected ? "text-white" : "text-gray-500"}`}>
+		<Text className={`${connected ? "text-primaryText" : "text-gray-500"}`}>
 			{connected ? "Connected" : "Disconnected"}
 		</Text>
 	</View>
@@ -67,12 +67,12 @@ const PrinterSettingsPage = () => {
 		<ScrollView className="flex flex-col gap-8 pb-20">
 			{/* Printers Section */}
 			<View>
-				<Text className="text-5xl font-bold text-fontColor mb-4">Printers</Text>
+				<Text className="text-5xl font-bold text-primaryText mb-4">Printers</Text>
 				<View className="flex flex-row gap-4 mb-4">
 					<Pressable
 						onPress={onRescan}
 						className="bg-gray-400 p-4 rounded-xl self-start">
-						<Text className="text-white text-xl font-bold">
+						<Text className="text-primaryText text-xl font-bold">
 							Rescan Printers
 						</Text>
 					</Pressable>
@@ -150,8 +150,8 @@ const PrinterSettingsPage = () => {
 									onPress={() => {
 										openReceiptPreviewModal(template);
 									}}>
-									<View className="bg-zirple-200 p-2 rounded-lg">
-										<Text className="text-white text-xl font-bold">
+									<View className="bg-primary p-2 rounded-lg">
+										<Text className="text-primaryText text-xl font-bold">
 											Preview
 										</Text>
 									</View>

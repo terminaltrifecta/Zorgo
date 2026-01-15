@@ -1,20 +1,20 @@
 import { create } from "zustand";
 import { devtools } from "zustand/middleware";
 import { supabase } from "../utils/supabase";
-import type { FranchiseDesign } from "../interfaces";
+import type { FranchiseBranding } from "../interfaces";
 
 interface FranchiseDesignState {
-	designs: Map<number, FranchiseDesign>;
+	designs: Map<number, FranchiseBranding>;
 	loading: boolean;
 	error: Error | null;
-	fetchDesignForFranchise: (franchiseId: number) => Promise<FranchiseDesign | undefined>;
-	createDesign: (franchiseId: number, design: Partial<FranchiseDesign>) => Promise<FranchiseDesign>;
-	updateDesign: (franchiseId: number, updates: Partial<FranchiseDesign>) => Promise<FranchiseDesign>;
-	getDesign: (franchiseId: number) => FranchiseDesign | undefined;
+	fetchDesignForFranchise: (franchiseId: number) => Promise<FranchiseBranding | undefined>;
+	createDesign: (franchiseId: number, design: Partial<FranchiseBranding>) => Promise<FranchiseBranding>;
+	updateDesign: (franchiseId: number, updates: Partial<FranchiseBranding>) => Promise<FranchiseBranding>;
+	getDesign: (franchiseId: number) => FranchiseBranding | undefined;
 }
 
 const HEX_REGEX = /^#([A-Fa-f0-9]{6}|[A-Fa-f0-9]{3})$/;
-const validateColors = (updates: Partial<FranchiseDesign>) => {
+const validateColors = (updates: Partial<FranchiseBranding>) => {
 	for (const [key, value] of Object.entries(updates)) {
 		if (key.includes("color") && value && typeof value === "string" && !HEX_REGEX.test(value)) {
 			throw new Error(`Invalid hex color for ${key}: ${value}`);
@@ -37,7 +37,7 @@ const FranchiseDesignStore = create<FranchiseDesignState>()(
 						if (error.code === "PGRST116") return undefined;
 						throw error;
 					}
-					const design = data as FranchiseDesign;
+					const design = data as FranchiseBranding;
 					const designs = new Map(get().designs);
 					designs.set(franchiseId, design);
 					set({ designs, loading: false });
@@ -49,7 +49,7 @@ const FranchiseDesignStore = create<FranchiseDesignState>()(
 				}
 			},
 
-			createDesign: async (franchiseId: number, designData: Partial<FranchiseDesign>) => {
+			createDesign: async (franchiseId: number, designData: Partial<FranchiseBranding>) => {
 				set({ loading: true, error: null });
 				const colors = {
 					primary_color: designData.primary_color || "#6636BF",
@@ -64,7 +64,7 @@ const FranchiseDesignStore = create<FranchiseDesignState>()(
 						console.error("Error creating franchise design:", error.message, error.code, error.details);
 						throw new Error(error.message || "Failed to create franchise design");
 					}
-					const design = data as FranchiseDesign;
+					const design = data as FranchiseBranding;
 					const designs = new Map(get().designs);
 					designs.set(franchiseId, design);
 					await supabase.from("franchises").update({ design_id: design.design_id }).eq("franchise_id", franchiseId);
@@ -77,7 +77,7 @@ const FranchiseDesignStore = create<FranchiseDesignState>()(
 				}
 			},
 
-			updateDesign: async (franchiseId: number, updates: Partial<FranchiseDesign>) => {
+			updateDesign: async (franchiseId: number, updates: Partial<FranchiseBranding>) => {
 				set({ loading: true, error: null });
 				try {
 					validateColors(updates);
@@ -91,7 +91,7 @@ const FranchiseDesignStore = create<FranchiseDesignState>()(
 						console.error("Error updating franchise design:", error.message, error.code, error.details);
 						throw new Error(error.message || "Failed to update franchise design");
 					}
-					const updatedDesign = data as FranchiseDesign;
+					const updatedDesign = data as FranchiseBranding;
 					const designs = new Map(get().designs);
 					designs.set(franchiseId, updatedDesign);
 					set({ designs, loading: false });

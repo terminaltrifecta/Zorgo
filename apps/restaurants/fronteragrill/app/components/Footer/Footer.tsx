@@ -19,9 +19,9 @@ function Footer() {
               href={mapsUrl("5823 17 Mile Rd, Sterling Heights, MI 48310")}
               className={link}
             >
-              5823 17 Mile Rd
+              15318 E Jefferson Ave
               <br />
-              Sterling Heights, MI 48310
+              Grosse Pointe Park, MI  48230
             </a>
           </div>
         </div>
@@ -47,8 +47,8 @@ function Footer() {
         <div className="footer-section">
           <h5 className="font-bold">Contact</h5>
           <div className="flex flex-col">
-            <Link href="tel:3134299090" className={link}>
-              313-429-9090
+            <Link href="tel:3133320037" className={link}>
+              (313) 332-0037
             </Link>
           </div>
         </div>
