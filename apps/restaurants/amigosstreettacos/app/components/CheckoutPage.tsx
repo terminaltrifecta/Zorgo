@@ -21,9 +21,9 @@ export default function CheckoutPage({
     useCheckout({ stripe, elements });
   const { selectedLocation } = useLocation();
 
-  const baseUrl = process.env.NEXT_PUBLIC_VERCEL_PROJECT_PRODUCTION_URL
-    ? `https://${process.env.NEXT_PUBLIC_VERCEL_PROJECT_PRODUCTION_URL}`
-    : "http://localhost:3002";
+
+
+  const baseUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3002"
 
   const onSubmit = (event: React.FormEvent<HTMLFormElement>) => {
     handleSubmit(
