@@ -59,6 +59,7 @@ export default function Cart() {
 	const tip = (cart.charges[0]?.tip ?? 0) / 100;
 	const total = discountedSubtotal + tax + tip;
 	const serviceFee = total * 0.02
+	const grandTotal = total + serviceFee
 
 	const customer = cart.customer;
 
@@ -187,7 +188,7 @@ export default function Cart() {
 
 					<div className="text-lg font-bold flex justify-between mt-2 pt-2 border-t border-slate-200">
 						<span>Total:</span>
-						<span>${total.toFixed(2)}</span>
+						<span>${grandTotal.toFixed(2)}</span>
 					</div>
 				</div>
 
