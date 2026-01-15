@@ -46,10 +46,11 @@ export default function Index() {
 			<View className="flex-1 justify-evenly items-center">
 				{/* Display number*/}
 				<View className="items-center">
-					<Text className="font-[600] text-fontColor text-[30px] mb-[40px]">
-						We'll text you once your order is ready.
+					<Text className=" text-fontColor text-[40px] font-bold">
+						What's your number?
 					</Text>
-					<NumericInputPad numberOfInputs={10} onSuccess={handleSuccess} />
+					<Text className="text-fontColor text-2xl opacity-50 mb-[40px]">We'll text you once your order is ready.</Text>
+					<NumericInputPad numberOfInputs={10} onSuccess={handleSuccess} placeholder="0000000000" />
 				</View>
 			</View>
 		</SafeAreaView>

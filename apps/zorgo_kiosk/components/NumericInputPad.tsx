@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { View, TouchableOpacity, StyleSheet } from "react-native";
+import { View, TouchableOpacity, StyleSheet, Text } from "react-native";
 import NumberInputBox from "./NumberInputBox";
 import NumpadKey from "./NumpadKey";
 import AnimatedButton from "@zorgo/native/components/AnimatedButton";
@@ -8,6 +8,7 @@ interface NumericInputPadProps {
     numberOfInputs: number;
     onSuccess: (input: string) => void | Promise<void>;
     correctSequence?: number[];
+    placeholder?: string
 }
 
 const buildInitialState = (length: number) => Array(length).fill(-1);
@@ -16,8 +17,11 @@ const NumericInputPad = ({
     numberOfInputs,
     onSuccess,
     correctSequence,
+    placeholder
 }: NumericInputPadProps) => {
     const [inputs, setInputs] = useState<number[]>(() => buildInitialState(numberOfInputs));
+    let inputString = inputs.join("").replaceAll("-1","");
+    if(placeholder && inputString == "") inputString = placeholder;
 
     useEffect(() => {
         setInputs(buildInitialState(numberOfInputs));
@@ -103,27 +107,24 @@ const NumericInputPad = ({
 
         return (
             <AnimatedButton onPress={onPress}>
-                <View
+                {keyValue != 10 && (<View
                     key={value}
-                    className="rounded-[30px] overflow-hidden bg-white m-[10px]"
-                    style={styles.shadow}
-
+                    className="rounded-[20px] overflow-hidden m-2"
+                    style={keyValue == 11?{elevation:5}:{}}
                 >
                     <NumpadKey number={keyValue} />
-                </View>
+                </View>)}
             </AnimatedButton>
         );
     };
 
     return (
         <View className="items-center">
-            <View className="flex-row">
-                {inputs.map((value, index) => (
-                    <NumberInputBox key={index} number={value} />
-                ))}
-            </View>
+            
+            <Text className={`text-5xl text-center text-fontColor ${(placeholder && inputString == placeholder)?"opacity-50":"opacity-75 font-bold"}`}>{inputString}</Text>
+            
 
-            <View className="mt-[40px]">
+            <View className="mt-[80px]">
                 {keypadRows.map((row, rowIndex) => (
                     <View key={rowIndex} className="flex-row">
                         {row.map(renderKey)}
