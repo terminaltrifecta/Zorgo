@@ -836,6 +836,93 @@ export async function createPaymentIntent(
   }
 }
 
+
+// == MENU ITEM IMAGE INSERTION AND FETCHING ==
+
+ // We store processed image locations in Supabase Storage and hang the path off the
+    // "items" table so all apps can resolve URLs consistently.
+
+    type MenuItemImageKind = "hero" | "kiosk" | "pos" | "thumb";
+
+    interface MenuItemImagePathOptions {
+      itemId: number;
+      kind?: MenuItemImageKind;
+    }
+
+    /**
+     * Build the canonical storage path for a menu item's image.
+     * Example: items/123/kiosk.png
+     */
+    export function buildMenuItemImagePath(
+      options: MenuItemImagePathOptions
+    ): string {
+      const { itemId, kind = "kiosk" } = options;
+      // pipeline currently outputs PNGs.
+      return `items/${itemId}/${kind}.png`;
+    }
+
+    /**
+     * Insert the given storage path for a menu item image into the items table.
+     *
+     * This assumes the "items" table has a column, e.g. image_path (text), that
+     * stores the relative path inside the product-images bucket.
+     */
+    export async function setMenuItemImagePath(
+      itemId: number,
+      imagePath: string
+    ): Promise<void> {
+      const { error } = await supabase
+        .from("items")
+        .update({ image_path: imagePath })
+        .eq("item_id", itemId);
+
+      if (error) {
+        console.error("[ITEM_IMAGE] Failed to set image path", {
+          itemId,
+          imagePath,
+          error,
+        });
+        throw error;
+      }
+
+      console.log("[ITEM_IMAGE] Stored image path for item", { itemId, imagePath });
+    }
+
+    /**
+     * Fetch the stored image path for a menu item from the items table.
+     * Returns null if no image_path is set.
+     */
+    export async function getMenuItemImagePath(
+      itemId: number
+    ): Promise<string | null> {
+      const { data, error } = await supabase
+        .from("items")
+        .select("image_path")
+        .eq("item_id", itemId)
+        .single();
+
+      if (error) {
+        console.error("[ITEM_IMAGE] Failed to fetch image path", { itemId, error });
+        throw error;
+      }
+
+      return (data as any)?.image_path ?? null;
+    }
+
+    /**
+     * given a Supabase client and item id, return a public URL
+     * for the item's image if one is set. 
+     */
+    export function getMenuItemImagePublicUrl(
+      client: SupabaseClient,
+      bucket: string,
+      imagePath: string | null
+    ): string | null {
+      if (!imagePath) return null;
+      const { data } = client.storage.from(bucket).getPublicUrl(imagePath);
+      return data?.publicUrl ?? null;
+    }
+
 // === METRIC AND DATA FETCHING ===
 
 // middleware function that all of the data fetching functions use on data success/error
