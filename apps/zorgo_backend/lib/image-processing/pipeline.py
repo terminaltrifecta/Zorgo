@@ -202,7 +202,7 @@ def stylize_with_gemini(
             p for p in parts if "inline_data" in p and "data" in p["inline_data"]
         )
         out_b64 = image_part["inline_data"]["data"]
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc: 
         raise RuntimeError(f"Unexpected Gemini response format: {data}") from exc
 
     out_bytes = base64.b64decode(out_b64)
