@@ -39,6 +39,7 @@ interface LocationState {
 		role: string,
 		locationId: number | null
 	) => Promise<void>;
+	syncSelectedLocation: () => Promise<void>;
 
 	getFranchises: () => Promise<void>;
 }
@@ -66,6 +67,7 @@ export const useLocationStore = create<LocationState>()(
 				user && set({ user });
 
 				await get().fetchLocations();
+				await get().syncSelectedLocation();
 			},
 
 			fetchLocations: async () => {
@@ -79,10 +81,10 @@ export const useLocationStore = create<LocationState>()(
 				await get().getFranchises();
 
 				const franchiseId = get().franchiseId;
-				const currentSelectedLocation = get().selectedLocation;
 
 				let locations: Location[] = [];
-				if (userData?.user && !userError) {
+
+				if (get().user) {
 					get().logLevel <= 1 &&
 						console.log("[FETCH LOCATIONS] User Data:", userData);
 					get().logLevel <= 1 &&
@@ -96,8 +98,14 @@ export const useLocationStore = create<LocationState>()(
 					set({ user: null });
 				}
 
-				// Sync selectedLocation with fresh location data if it exists
-				// This ensures persisted location data gets updated with any new fields
+				return locations;
+			},
+
+			syncSelectedLocation: async () => {
+				// Makes sure that the selected location has its details updated with the latest data.
+				const currentSelectedLocation = get().selectedLocation;
+				const locations = get().locations;
+
 				if (currentSelectedLocation && locations.length > 0) {
 					const freshLocation = locations.find(
 						loc => loc.location_id === currentSelectedLocation.location_id
@@ -107,8 +115,6 @@ export const useLocationStore = create<LocationState>()(
 						set({ selectedLocation: freshLocation });
 					}
 				}
-
-				return locations;
 			},
 
 			// requires locationId
