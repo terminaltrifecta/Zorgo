@@ -8,9 +8,58 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Image } from "@zorgo/native/components/Image";
+import useSessionStore, { useGetUser } from "@zorgo/native/store/SessionStore";
+import useLocationStore, { useGetSelectedLocation } from "@zorgo/universal/store/LocationStore";
 
 export default function Index() {
 	const router = useRouter();
+	const user = useSessionStore((state) => state.user);
+	const selectedLocation = useLocationStore((state) => state.selectedLocation);
+	const hasSelectedLocation = (selectedLocation?.location_id ?? 0) > 0;
+
+	// If user is logged out OR no location is selected, show a warning screen
+	if (!user || !hasSelectedLocation) {
+		return (
+			<SafeAreaView className="flex-1 bg-white">
+				{/* Settings button - always accessible */}
+				<TouchableOpacity
+					onPress={() => {
+						router.push("/settings/settingsPasscode");
+					}}
+				>
+					<View
+						className="w-[60px] h-[60px] bg-white rounded-[20px] justify-center items-center m-[20px] ml-auto"
+						style={styles.shadow}
+					>
+						<Image
+							className="w-[40px] h-[40px]"
+							source={require("../assets/images/settings.png")}
+						/>
+					</View>
+				</TouchableOpacity>
+
+				<View className="flex-1 justify-center items-center px-12">
+					<Text className="text-5xl font-bold text-fontColor mb-6 text-center h-16">
+						Uh-oh! Something went wrong.
+					</Text>
+					<Text className="text-2xl text-gray-500 text-center mb-8">
+						{!user
+							? "Please contact a staff member to sign in and enable this kiosk."
+							: "Please select a location in Settings."}
+					</Text>
+					<TouchableOpacity
+						className="bg-zirple-200 px-8 py-4 rounded-xl"
+						onPress={() => router.push("/settings/settingsPasscode")}
+					>
+						<Text className="text-white text-xl font-bold">
+							{!user ? "Go to Sign In" : "Select Location"}
+						</Text>
+					</TouchableOpacity>
+				</View>
+			</SafeAreaView>
+		);
+	}
+
 	return (
 		<SafeAreaView className="flex-1 bg-white">
 			<TouchableOpacity
