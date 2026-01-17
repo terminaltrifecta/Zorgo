@@ -24,13 +24,13 @@ export default function RootLayout() {
 
 	const branding = BrandingStore((state) => state.branding);
 
-	const primaryColor = branding?.primary_color || "#9943E9"; // zirple-200
+	const primaryColor = branding?.primary_color || "#9D43FF"; // zirple-200
 	const backgroundColor = branding?.background_color || "#EBEBEB"; // secondaryBg
 	const accentColor = branding?.accent_color || "#6636BF"; // zirple-300
 
-	const primaryText = Color(primaryColor).isLight() ? "#000000" : "#FFFFFF";
-	const backgroundText = Color(backgroundColor).isLight() ? "#000000" : "#FFFFFF";
-	const accentText = Color(accentColor).isLight() ? "#000000" : "#FFFFFF";	
+	const primaryText = Color(primaryColor).isLight() ? "#4B4B64" : "#FFFFFF";
+	const backgroundText = Color(backgroundColor).isLight() ? "#4B4B64" : "#FFFFFF";
+	const accentText = Color(accentColor).isLight() ? "#4B4B64" : "#FFFFFF";	
 
     // update css variable based on branding
     const theme = useMemo(() => vars({

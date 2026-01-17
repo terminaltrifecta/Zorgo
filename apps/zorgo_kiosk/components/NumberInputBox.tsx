@@ -10,8 +10,8 @@ const NumberInputBox = (props: NumberInputBoxProps) => {
 
 
     return (
-        <View className="bg-[rgb(240,240,240)] w-[50px] h-[50px] rounded-[20px] justify-center items-center m-[2px]">
-            <Text className="text-fontColor text-[30px] font-[600]">{props.number != -1 ? props.number: ""}</Text>
+        <View className="bg-[rgb(235,235,235)] w-[30px] h-[30px] rounded-[20px] justify-center items-center m-[2px]">
+            <Text className="text-fontColor text-[20px] font-[600] opacity-[.75]">{props.number != -1 ? props.number: ""}</Text>
         </View>
     )
 }

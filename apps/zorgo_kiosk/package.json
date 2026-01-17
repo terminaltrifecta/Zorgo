@@ -24,6 +24,7 @@
 		"@stripe/stripe-terminal-react-native": "0.0.1-beta.28",
 		"@supabase/supabase-js": "^2.57.4",
 		"@zorgo": "workspace:*",
+		"color": "^5.0.3",
 		"expo": "~54.0.13",
 		"expo-blur": "~15.0.7",
 		"expo-build-properties": "^1.0.9",
