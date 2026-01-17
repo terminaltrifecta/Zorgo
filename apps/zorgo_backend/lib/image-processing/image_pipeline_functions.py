@@ -6,7 +6,8 @@ This module currently exposes:
 - remove_background: uses a pretrained ML model (rembg) to remove the background
   from an image and return an RGBA image with transparency.
 - white_background: (stub) will composite the result onto a white background.
-- lighting: (stub) will adjust lighting so it appears to come from the upper left.
+- lighting: will adjust lighting so it appears brighter.
+- stylize_with_gemini: uses gemini image generation 1.5 (nano banana pro)
 '''
 
 from io import BytesIO

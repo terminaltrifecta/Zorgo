@@ -1,5 +1,5 @@
 # Simple version of the ML API for testing
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, UploadFile, File
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 from typing import List, Optional, Dict
@@ -7,6 +7,13 @@ import json
 import logging
 import os
 from datetime import datetime
+from io import BytesIO
+
+from PIL import Image
+
+from apps.zorgo_backend.api.ml_api.app.core.supabase_client import get_supabase_client
+from apps.zorgo_backend.api.ml_api.app.services.image_processing_pipeline import process_and_store_item_image
+
 
 # Setup logging
 logging.basicConfig(level=logging.INFO)
@@ -76,6 +83,20 @@ MOCK_MENU_ITEMS = {
     109: {"item_id": 109, "name": "Margherita Pizza", "description": "Fresh mozzarella, basil, tomato sauce", "price": 15.99, "category": "Pizza"},
     110: {"item_id": 110, "name": "Chocolate Cake", "description": "Rich chocolate cake with frosting", "price": 7.99, "category": "Desserts"},
 }
+
+@app.post("/api/v1/image/process")
+async def process_menu_item_image(item_id: int, file: UploadFile = File(...)):
+    raw_bytes = await file.read()
+    if not raw_bytes:
+        raise HTTPException(status_code=400, detail="Empty image upload")
+
+    try:
+        bucket, path = process_and_store_item_image(item_id, raw_bytes)
+    except Exception as e:
+        # log and wrap as HTTP error
+        raise HTTPException(status_code=500, detail=str(e))
+
+    return {"status": "success", "item_id": item_id, "bucket": bucket, "path": path}
 
 @app.get("/", tags=["Root"])
 async def read_root():
