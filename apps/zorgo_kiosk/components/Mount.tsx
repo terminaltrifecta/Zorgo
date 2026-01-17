@@ -9,14 +9,20 @@ export function Mount(){
 
     const franchiseId = useLocationStore((state) => state.franchiseId);
 	const locationId = useLocationStore((state) => state.selectedLocation?.location_id);
-	const lastInteraction = useRef(Date.now());
+	const user = SessionStore((state) => state.user);
 
 	// these start right away so user can select a location
 	useEffect(() => {
 		LocationStore.getState().setSupabaseClient(supabase);
 		SessionStore.getState().start();
-		LocationStore.getState().initialize();
 	}, []);
+
+	// get locations + franchises once logged in
+	useEffect(() => {
+		if (user) {
+			LocationStore.getState().initialize(user);
+		}
+	}, [user]);
 
 	// menu store locked behind selected franchise id
 	useEffect(() => {

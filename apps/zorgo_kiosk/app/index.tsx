@@ -5,16 +5,11 @@ import {
 	Pressable,
 	TouchableOpacity,
 	StyleSheet,
-	Animated,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Image } from "@zorgo/native/components/Image";
 import useSessionStore from "@zorgo/native/store/SessionStore";
 import useLocationStore from "@zorgo/universal/store/LocationStore";
-import { BrandingStore } from "@zorgo/universal/store";
-import { vars } from "nativewind";
-import { useMemo } from "react";
-import Color from "color";
 import PulsingIcon from "../components/PulsingIcon";
 
 export default function Index() {
@@ -47,7 +42,7 @@ export default function Index() {
 
 				<View className="flex-1 justify-center items-center px-12">
 					<Text className="text-5xl font-bold text-fontColor mb-6 text-center h-16">
-						Uh-oh! Something went wrong.
+						Uh-oh! We're missing something.
 					</Text>
 					<Text className="text-2xl text-gray-500 text-center mb-8">
 						{!user
@@ -67,23 +62,6 @@ export default function Index() {
 		);
 	}
 
-	
-	// branding colors
-	const branding = BrandingStore((state) => state.branding);
-	const primaryColor = branding?.primary_color || "#9D43FF";
-	const backgroundColor = branding?.background_color || "#EBEBEB";
-	
-	const theme = useMemo(() => vars({
-		"--primary": primaryColor,
-		"--primary-text": Color(primaryColor).isLight() ? "#4B4B64" : "#FFFFFF",
-		"--background": backgroundColor,
-		"--background-text": Color(backgroundColor).isLight() ? "#4B4B64" : "#FFFFFF",
-		
-
-	}), [branding]);
-
-
-
 	// hints
 	const hints = [
 		"Try ordering on our website next time! Make your life easier!",
@@ -92,7 +70,7 @@ export default function Index() {
 	const hint = hints[Math.floor(Math.random() * hints.length)];
 	
 	return (
-		<SafeAreaView className="flex-1 bg-white" style={theme}>
+		<SafeAreaView className="flex-1 bg-white">
 
 			<TouchableOpacity
 				onPress={() => {

@@ -30,7 +30,7 @@ const NumpadKey = (props: NumpadKeyProps) => {
 
     if (props.number == 11) {
         return (
-            <View style={{ justifyContent: "center", alignItems: "center", backgroundColor: "rgb(153,67,233)", width: size, height: size }}>
+            <View className="bg-primary" style={{ justifyContent: "center", alignItems: "center", width: size, height: size }}>
                 <Image className="w-[40px] h-[40px]" source={require("../assets/images/check.png")} />
             </View>
         );
