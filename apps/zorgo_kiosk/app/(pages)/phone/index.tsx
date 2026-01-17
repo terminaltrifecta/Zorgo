@@ -50,7 +50,7 @@ export default function Index() {
 						What's your number?
 					</Text>
 					<Text className="text-fontColor text-2xl opacity-50 mb-[40px]">We'll text you once your order is ready.</Text>
-					<NumericInputPad numberOfInputs={10} onSuccess={handleSuccess} placeholder="0000000000" />
+					<NumericInputPad numberOfInputs={10} onSuccess={handleSuccess} />
 				</View>
 			</View>
 		</SafeAreaView>

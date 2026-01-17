@@ -8,7 +8,6 @@ interface NumericInputPadProps {
     numberOfInputs: number;
     onSuccess: (input: string) => void | Promise<void>;
     correctSequence?: number[];
-    placeholder?: string
 }
 
 const buildInitialState = (length: number) => Array(length).fill(-1);
@@ -17,11 +16,11 @@ const NumericInputPad = ({
     numberOfInputs,
     onSuccess,
     correctSequence,
-    placeholder
 }: NumericInputPadProps) => {
+
     const [inputs, setInputs] = useState<number[]>(() => buildInitialState(numberOfInputs));
     let inputString = inputs.join("").replaceAll("-1","");
-    if(placeholder && inputString == "") inputString = placeholder;
+    if(inputString == "") inputString = " ";
 
     useEffect(() => {
         setInputs(buildInitialState(numberOfInputs));
@@ -121,7 +120,7 @@ const NumericInputPad = ({
     return (
         <View className="items-center">
             
-            <Text className={`text-5xl text-center text-fontColor ${(placeholder && inputString == placeholder)?"opacity-50":"opacity-75 font-bold"}`}>{inputString}</Text>
+            <Text className="text-5xl text-center text-fontColor opacity-75 font-bold">{inputString}</Text>
             
 
             <View className="mt-[80px]">
