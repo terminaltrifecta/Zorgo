@@ -1,8 +1,16 @@
+# Overall Structure
+
+The core functions that actually process the image are in (1) lib/image_pipeline_functions (this folder). This folder also contains a test image.
+
+The file (2) apps/zorgo_backend/api/ml_api/app/services/image_processing_pipeline.py contains a function with input (item_id, bytes), converts the bytes to an image, calls the final function in (1), and uploads the processed image to supabase.
+
+The file (3) apps/zorgo_backend/api/ml_api/app/simple_main contains @app.post("/api/v1/image/process") which is the callable end-point for the front end. (JS Integration)
+
 # Current Keys Needed
 
 The image processing pipeline works, except that...
 1. We need a Gemini API key, and
-2. The supabase client needs to be configured in supabase_client.py
+2. The supabase client needs to be configured in supabase_client.py.
 
 # How to use/integrate with the rest of the system
 
