@@ -122,7 +122,7 @@ export default function ItemCustomization() {
 	>([]);
 
 	const buttonClasses = useMemo(() => {
-		if (!selectedVariant || !workingItem) return "bg-gray-300";
+		if (!selectedVariant || !workingItem) return "bg-background";
 
 		// true when all rules with required selections have at least the minimum number of selections
 		const isValid = (selectedVariant.rules ?? []).every((rule) => {
@@ -140,7 +140,7 @@ export default function ItemCustomization() {
 		});
 
 		console.log("isValid", isValid);
-		return isValid ? "bg-zirple-200 text-white" : "bg-gray-300";
+		return isValid ? "bg-primary text-white" : "bg-background";
 	}, [workingItem?.selections, selectedVariant?.rules]);
 
 	useEffect(() => {
@@ -278,7 +278,7 @@ export default function ItemCustomization() {
 											);
 										} else {
 											return (
-												<Text key={index} className="text-zirple-200">
+												<Text key={index} className="text-primary">
 													{component.name}
 													<Text className="text-fontColor">{ending}</Text>
 												</Text>

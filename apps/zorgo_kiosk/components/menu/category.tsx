@@ -7,7 +7,7 @@ export default function CategorySection({ category, items }: { category: Categor
 
   return (
     <View className="w-full">
-      <Text className="mb-4 text-5xl font-bold text-fontColor">
+      <Text className="my-8 text-4xl font-semibold text-fontColor">
         {category.name}
       </Text>
       {/* iterates through the items */}

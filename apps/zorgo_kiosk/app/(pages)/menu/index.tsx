@@ -16,15 +16,30 @@ import React from "react";
 import { MenuItem, Category, CartStore, MenuStore } from "@zorgo";
 import CategorySection from "../../../components/menu/category";
 import { twMerge } from "tailwind-merge";
+import { mockMenu } from "../../../lib/mockMenu";
+import { mockCategories } from "../../../lib/mockCategories";
+import { mockCustomer } from "../../../lib/mockCustomer";
+
+
 
 export default function Name() {
+
+	
 	const router = useRouter();
 	//pulls real menu data from zustand and combines it with the categories
+
+	
 	const menu: MenuItem[] = MenuStore((state) => state.items);
 	const categories: Category[] = MenuStore((state) => state.categories);
 	const customer = CartStore((state) => state.workingOrder.customer);
+
+	/* for when shiloh's auth is working
+	const menu: MenuItem[] = mockMenu;
+	const categories: Category[] = mockCategories;
+	const customer = mockCustomer;*/
+	
 	const [search, setSearch] = useState("");
-	const [category, setCategory] = useState(0);
+	const [category, setCategory] = useState(-1);
 
 	const flatListRef = useRef<FlatList<any>>(null);
 	const categoryScrollRef = useRef<FlatList<any>>(null);
@@ -40,7 +55,7 @@ export default function Name() {
 				return item.name.toLowerCase().includes(search.toLowerCase());
 			});
 		}
-	}, [search]);
+	}, [search, menu]);
 
 	const getTotalItemCount = () => {
 		return cartItems.reduce((total, item) => total + item.quantity, 0);
@@ -75,28 +90,28 @@ export default function Name() {
 	return (
 		<SafeAreaView className="flex-1 bg-white">
 			{/* top navbar */}
-			<View className="flex flex-col p-16 pb-0 gap-y-8">
-				<View className="flex flex-row justify-between align-middle">
-					<View className="flex-row items-center justify-between">
-						<Text className="text-5xl text-slate-700 font-bold">
-							Welcome back,
-							<Text className="text-zirple-200">
-								{" " + customer?.first_name}
-							</Text>
+			<View className="flex flex-col p-8 gap-y-4 border-b-2 border-b-[rgba(75,75,100,0.15)]">
+				<View className="flex flex-row justify-between align-middle py-4">
+					
+					<Text className="text-5xl text-fontColor font-bold">
+						Welcome back,
+						<Text className="text-primary">
+							{" " + customer?.first_name}
 						</Text>
-					</View>
+					</Text>
+					
 
 					{/* restart button */}
 					<Pressable
-						className="w-12 h-12 p-2 rounded-xl bg-white"
+						className="w-12 h-12 rounded-xl"
 						onPress={() => {
 							router.dismissTo("/");
 							CartStore.getState().resetOrder();
 						}}
 					>
 						<Image
-							className="w-full h-full -rotate-90"
-							source={require("../../../assets/icons/restart.png")}
+							className="w-12 h-12"
+							source={require("../../../assets/icons/back.png")}
 						/>
 					</Pressable>
 				</View>
@@ -108,8 +123,7 @@ export default function Name() {
 						placeholderTextColor={"rgba(0,0,0,0.4)"}
 						value={search}
 						onChangeText={setSearch}
-						className="flex-1 bg-white rounded-[20px] h-[60px] pl-[20px] text-[18px] text-fontColor"
-						style={styles.shadow}
+						className="flex-1 bg-white rounded-2xl pl-5 text-xl text-fontColor border-2 border-[rgba(75,75,100,0.15)]"
 					/>
 				</View>
 
@@ -118,7 +132,6 @@ export default function Name() {
 					ref={categoryScrollRef}
 					horizontal={true}
 					data={categories}
-					contentContainerStyle={{ paddingBottom: 20 }}
 					onScrollToIndexFailed={(info) => {
 						// Handle scroll failure gracefully (e.g., when list hasn't fully rendered)
 						const wait = new Promise((resolve) => setTimeout(resolve, 100));
@@ -135,18 +148,19 @@ export default function Name() {
 							<Pressable
 								key={index}
 								className={twMerge(
-									"rounded-lg p-4 gap-4 mr-4 justify-center",
-									index == category ? " bg-zirple-200" : " bg-white"
+									"rounded-2xl p-4 gap-4 mr-4 justify-center",
+									index == category ? " bg-fontColor" : " bg-background"
 								)}
-								style={styles.shadow}
 								onPress={() => {
-									console.log("category pressed", index);
-									handleSelectCategory(index);
+									// rewrite this to simply filter the items by the category
+									// since scrolling isn't working
+									if(index == category) setCategory(-1);
+									else setCategory(index);
 								}}
 							>
 								<Text
 									className={
-										"font-semibold text-[20px]" +
+										"font-semibold text-xl" +
 										(index == category ? " text-white" : " text-fontColor")
 									}
 								>
@@ -163,14 +177,18 @@ export default function Name() {
 				ref={flatListRef}
 				className="p-8 pt-8 flex flex-col"
 				viewabilityConfig={{ itemVisiblePercentThreshold: 50 }}
-				onViewableItemsChanged={onViewableItemsChanged}
+				onViewableItemsChanged={/*onViewableItemsChanged*/() => {}}
 				data={categories}
-				renderItem={({ item: category, index }) => {
+				renderItem={({ item: cat, index }) => {
 					const categoryItems = items.filter(
-						(item) => item.category_id === category.category_id
+						(item) => item.category_id === cat.category_id
 					) as MenuItem[];
 
 					if (categoryItems.length <= 0) {
+						return <View></View>;
+					}
+
+					if (index != category && category != -1){
 						return <View></View>;
 					}
 
@@ -183,7 +201,7 @@ export default function Name() {
 						>
 							<CategorySection
 								key={index}
-								category={category}
+								category={cat}
 								items={categoryItems}
 							/>
 						</View>
@@ -192,10 +210,11 @@ export default function Name() {
 			/>
 
 			{/* bottom view */}
-			<View className="p-8 gap-4 w-full flex flex-row">
+			<View className="p-8 gap-4 w-full flex flex-row border-t-2 border-t-[rgba(75,75,100,0.15)]">
 				<Pressable
 					onPress={() => router.push("/cart")}
-					className="w-full h-24 bg-zirple-200 p-6 px-12 rounded-xl flex justify-between items-center flex-row gap-6"
+					style={{elevation:5}}
+					className="w-full h-24 bg-primary p-6 px-12 rounded-3xl flex justify-between items-center flex-row gap-6"
 				>
 					<View className="flex-row items-center gap-4">
 						<Image

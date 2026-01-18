@@ -12,7 +12,10 @@ import useSessionStore from "@zorgo/native/store/SessionStore";
 import useLocationStore from "@zorgo/universal/store/LocationStore";
 import PulsingIcon from "../components/PulsingIcon";
 
+
 export default function Index() {
+
+
 
 	const router = useRouter();
 	const user = useSessionStore((state) => state.user);
@@ -20,7 +23,7 @@ export default function Index() {
 	const hasSelectedLocation = (selectedLocation?.location_id ?? 0) > 0;
 
 	// If user is logged out OR no location is selected, show a warning screen
-	if (!user || !hasSelectedLocation) {
+	if (user || !hasSelectedLocation) {
 		return (
 			<SafeAreaView className="flex-1 bg-white">
 				{/* Settings button - always accessible */}
@@ -41,7 +44,7 @@ export default function Index() {
 				</TouchableOpacity>
 
 				<View className="flex-1 justify-center items-center px-12">
-					<Text className="text-5xl font-bold text-fontColor mb-6 text-center h-16">
+					<Text className="text-5xl font-bold text-fontColor mb-6 text-center">
 						Uh-oh! We're missing something.
 					</Text>
 					<Text className="text-2xl text-gray-500 text-center mb-8">
@@ -72,15 +75,8 @@ export default function Index() {
 	return (
 		<SafeAreaView className="flex-1 bg-white">
 
-			<TouchableOpacity
-				onPress={() => {
-					router.push("/settings/settingsPasscode");
-				}}
-			>
-				<View
-					className="w-[60px] h-[60px] bg-white rounded-2xl justify-center items-center m-5 ml-auto"
-					style={styles.shadow}
-				>
+			<TouchableOpacity onPress={() => {router.push("/settings/settingsPasscode")}}>
+				<View className="p-10 ml-auto">
 					<Image
 						className="w-10 h-10"
 						source={require("../assets/images/settings.png")}

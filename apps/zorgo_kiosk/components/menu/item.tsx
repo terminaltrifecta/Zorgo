@@ -17,7 +17,7 @@ export default function Item({ item }: { item: MenuItem }) {
 		if (minPrice === maxPrice) {
 			return `$${(minPrice / 100).toFixed(2)}`;
 		}
-		return `$${(minPrice / 100).toFixed(2)} - $${(maxPrice / 100).toFixed(2)}`;
+		return `$${(minPrice / 100).toFixed(2)}`; // I think we should only show min price
 	}, [item.variants]);
 
 	// Get components from the first variant for display
@@ -33,35 +33,37 @@ export default function Item({ item }: { item: MenuItem }) {
 
 	return (
 		<View
-			className="flex h-[225px] w-[31%] flex-col justify-between rounded-3xl bg-white p-4"
-			style={styles.shadow}
+			className="w-[31%] h-[150px] bg-background rounded-2xl p-4 border-0 border-[rgba(75,75,100,0.05)]"
+			
 		>
 			<AnimatedButton
 				onPress={() =>
 					router.push(`/itemCustomization?base_item_id=${item.base_item_id}`)}>
-				<View className="flex flex-col justify-between h-full">
-					<View>
+				<View className="justify-between h-full w-full">
+					
+					<View className="flex-1">
 						<Text
 							ellipsizeMode="middle"
 							numberOfLines={2}
-							className="text-3xl font-bold text-fontColor">{item?.name}</Text>
-					</View>
-
-					<View className="flex-1 justify-start">
+							className="text-2xl font-bold text-fontColor"
+						>
+							{item?.name}
+						</Text>
+					
 						<Text
-							className="text-md text-fontColor"
+							className="text-md text-fontColor opacity-75"
 							numberOfLines={3}
 							ellipsizeMode="tail"
 						>
 							{componentsDisplay}
 						</Text>
 					</View>
+				
 
-					<View>
-						<Text className="w-full text-right font-bold text-2xl text-fontColor">
-							{priceDisplay}
-						</Text>
-					</View>
+				
+					<Text className="text-right font-bold text-xl text-fontColor opacity-75">
+						{priceDisplay}
+					</Text>
 				</View>
 			</AnimatedButton>
 
