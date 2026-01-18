@@ -5,7 +5,7 @@ from typing import Tuple
 
 from PIL import Image
 
-from app.core.supabase_client import get_supabase_client
+from apps.zorgo_backend.api.ml_api.app.core.supabase_client import get_supabase_client
 from apps.zorgo_backend.lib.image_processing.image_pipeline_functions import run_pipeline
 
 BUCKET_NAME = "product-images"
