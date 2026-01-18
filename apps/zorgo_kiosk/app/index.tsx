@@ -19,11 +19,10 @@ export default function Index() {
 
 	const router = useRouter();
 	const user = useSessionStore((state) => state.user);
-	const selectedLocation = useLocationStore((state) => state.selectedLocation);
-	const hasSelectedLocation = (selectedLocation?.location_id ?? 0) > 0;
+	const selectedLocation = useLocationStore((state) => state.selectedLocation?.location_id);
 
 	// If user is logged out OR no location is selected, show a warning screen
-	if (user || !hasSelectedLocation) {
+	if (!user || !selectedLocation) {
 		return (
 			<SafeAreaView className="flex-1 bg-white">
 				{/* Settings button - always accessible */}
@@ -53,10 +52,10 @@ export default function Index() {
 							: "Please select a location in Settings."}
 					</Text>
 					<TouchableOpacity
-						className="bg-zirple-200 px-8 py-4 rounded-xl"
+						className="bg-primary px-8 py-4 rounded-xl"
 						onPress={() => router.push("/settings/settingsPasscode")}
 					>
-						<Text className="text-white text-xl font-bold">
+						<Text className="text-primaryText text-xl font-bold">
 							{!user ? "Go to Sign In" : "Select Location"}
 						</Text>
 					</TouchableOpacity>

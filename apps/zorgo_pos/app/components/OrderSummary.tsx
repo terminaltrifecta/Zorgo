@@ -90,7 +90,7 @@ const OrderSummary = ({ order }: { order: Order }) => {
 			<View className="p-5 flex-1">
 				{order.items.map((item, index) => (
 					<View className="mb-5 flex-row" key={index}>
-						<Text className={twMerge("text-xl font-bold mr-2.5 text-gray-800", isActiveOrder ? "text-accentText" : "text-primaryText")}>
+						<Text className={twMerge("text-xl font-bold mr-2.5 text-gray-800")}>
 							{item.quantity}
 						</Text>
 

@@ -33,7 +33,7 @@ export default function Item({ item }: { item: MenuItem }) {
 
 	return (
 		<View
-			className="w-[31%] h-[150px] bg-background rounded-2xl p-4 border-0 border-[rgba(75,75,100,0.05)]"
+			className="w-[31%] h-48 bg-background rounded-2xl p-4 border-0 border-[rgba(75,75,100,0.05)]"
 			
 		>
 			<AnimatedButton

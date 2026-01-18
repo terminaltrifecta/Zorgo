@@ -59,7 +59,7 @@ const AccountSettingsPage = () => {
 				</View>
 			)}
 
-			<View style={{gap:4, marginTop:400}}>
+			{/* <View style={{gap:4, marginTop:400}}>
 				<Text>Debugging stuff, will delete later</Text>
 				<Link href={"/menu"}>
 					<View style={{padding:10, backgroundColor:SECONDARY_BG, borderRadius:10}}>
@@ -71,7 +71,7 @@ const AccountSettingsPage = () => {
 						<Text>Jump to payment</Text>
 					</View>
 				</Link>
-			</View>
+			</View> */}
 		</View>
 	);
 };
