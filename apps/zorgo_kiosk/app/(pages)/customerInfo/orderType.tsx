@@ -4,8 +4,12 @@ import { Pressable, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Image } from "@zorgo/native/components/Image";
 import CartStore from "@zorgo/universal/store/CartStore";
+import { Bag, Cutlery } from "iconoir-react-native";
+import useBrandingStore from "@zorgo/universal/store/BrandingStore";
 
 export default function OrderType() {
+	const primary = useBrandingStore((state) => state.branding?.primary_color);
+
 	return (
 		<SafeAreaView className="flex-1 bg-white">
 			{/* back button in the corner */}
@@ -34,10 +38,7 @@ export default function OrderType() {
 							}}
 							className="p-24 aspect-square bg-gray-100 rounded-3xl justify-center items-center"
 						>
-							<Image
-								source={require("../../../assets/icons/togo.png")}
-								className="filter invert w-full h-full"
-							/>
+							<Bag strokeWidth={2} color={primary} width={150} height={150}/>
 						</Pressable>
 					</View>
 
@@ -51,10 +52,7 @@ export default function OrderType() {
 							}}
 							className="p-24 aspect-square bg-gray-100 rounded-3xl justify-center items-center"
 						>
-							<Image
-								source={require("../../../assets/icons/dinein.png")}
-								className="w-full h-full"
-							/>
+							<Cutlery strokeWidth={2} color={primary} width={150} height={150}/>
 						</Pressable>
 					</View>
 				</View>

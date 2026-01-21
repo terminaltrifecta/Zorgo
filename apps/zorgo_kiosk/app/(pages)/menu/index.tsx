@@ -46,7 +46,7 @@ export default function Name() {
 	const categoryPositions = useRef<{ [key: number]: number }>({});
 	const cartItems = CartStore((state) => state.workingOrder.items);
 
-	let items = useMemo(() => {
+	const items = useMemo(() => {
 		if (search == null || search == "") {
 			return menu;
 		} else {
@@ -200,7 +200,7 @@ export default function Name() {
 							}}
 						>
 							<CategorySection
-								key={index}
+								key={cat.category_id}
 								category={cat}
 								items={categoryItems}
 							/>
@@ -210,7 +210,7 @@ export default function Name() {
 			/>
 
 			{/* bottom view */}
-			<View className="p-8 gap-4 w-full flex flex-row border-t-2 border-t-[rgba(75,75,100,0.15)]">
+			<View className="p-8 gap-4 w-full flex flex-row">
 				<Pressable
 					onPress={() => router.push("/cart")}
 					style={{elevation:5}}

@@ -33,13 +33,13 @@ export default function Item({ item }: { item: MenuItem }) {
 
 	return (
 		<View
-			className="w-[31%] h-48 bg-background rounded-2xl p-4 border-0 border-[rgba(75,75,100,0.05)]"
+			className="w-[31%] bg-background rounded-xl p-4 border-2 border-[rgba(75,75,100,0.1)]"
 			
 		>
 			<AnimatedButton
 				onPress={() =>
 					router.push(`/itemCustomization?base_item_id=${item.base_item_id}`)}>
-				<View className="justify-between h-full w-full">
+				<View className="justify-between w-full">
 					
 					<View className="flex-1">
 						<Text
