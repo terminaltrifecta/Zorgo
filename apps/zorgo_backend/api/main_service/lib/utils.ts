@@ -304,7 +304,29 @@ export async function processCharge(
 	}
 }
 
-export async function updateOrderPaymentStatus(orderId: number): Promise<void> {
+export async function updateOrderPaymentStatus(orderId: number, isFullyPaid?: boolean): Promise<void> {
+	
+	if (isFullyPaid) {
+		const { error } = await supabase
+			.from("orders")
+			.update({
+				order_status: 6, // 6 = paid
+			})
+			.eq("order_id", orderId);
+
+		if (error) {
+			console.error(`[WEBHOOK] Failed to update order status:`, error);
+			throw error;
+		}
+
+		console.log(
+			`[WEBHOOK] Order ${orderId} status updated to paid`
+		);
+
+		return;
+	}
+
+	//  check if its partially paid
 	try {
 		const [charges, orderRow] = await Promise.all([
 			getOrderCharges(orderId, supabase),
@@ -837,47 +859,67 @@ export async function getItemDisplayNames(
 
 // === STRIPE/PAYMENT OPERATIONS ===
 
-export async function calculateCharges(order: Order): Promise<Charge[]> {
-  let amount = await calculateOrderTotal(order);
+/**
+ * Calculate charges for an order or partial payment.
+ * 
+ * @param order - The order to calculate charges for (includes promo_code for discounts)
+ * @param tipAmount - Tip amount in cents (default 0)
+ * @param paymentAmount - Optional partial payment amount in cents (for split payments).
+ *                        If not provided, calculates for the full order subtotal.
+ * @returns A single Charge object with all financial breakdown
+ */
+export async function calculateCharges(
+	order: Order,
+	tipAmount: number = 0,
+	paymentAmount?: number
+): Promise<Charge> {
+	// Calculate full order subtotal
+	const orderSubtotal = await calculateOrderTotal(order);
+	
+	// Use paymentAmount if provided (split payment), otherwise use full order subtotal
+	let amount = paymentAmount ?? orderSubtotal;
 
 	console.log(
-		`[PAYMENT] Calculated order total: $${amount / 100} (${amount} cents)`
+		`[PAYMENT] Calculating charges: orderSubtotal=$${orderSubtotal / 100}, paymentAmount=$${amount / 100} (${amount} cents)`
 	);
 
-  const promoResult = await getPromoDiscount(amount, order);
-  const { discount } = promoResult;
-  const discountCents = discount ?? 0;
+	// Apply promo discount to the payment amount
+	const promoResult = await getPromoDiscount(amount, order);
+	const discountCents = promoResult.discount ?? 0;
 
-
-  const taxableAmount = amount - discountCents;
-  const tax = Math.round(taxableAmount * 0.06); // 6%
+	const taxableAmount = amount - discountCents;
+	const tax = Math.round(taxableAmount * 0.06); // 6%
 
 	console.log(
-		`[PAYMENT] Applied tax: +$${tax / 100}, New Total: $${amount / 100}`
+		`[PAYMENT] Discount: $${discountCents / 100}, Taxable: $${taxableAmount / 100}, Tax: $${tax / 100}`
 	);
 
 	if (amount <= 0) {
 		throw new Error("Order total must be greater than zero");
 	}
 
-  const tip = order.charges[0].tip || 0;
+	const tip = tipAmount;
+	let serviceFee = calculateApplicationFee(amount, order.method_id);
 
-  let serviceFee = calculateApplicationFee(amount, order.method_id);
+	// Website 2% customer markup
+	if (order.method_id === 2) {
+		amount = Math.round(amount * 1.02);
+	}
 
-  if (order.method_id === 2) {
-	amount *= 1.02;
-  }
+	const total = taxableAmount + tax + serviceFee + tip;
 
-  return [
-    {
-      subtotal: amount,
-      tax: tax,
-      service_fee: serviceFee,
-      total: taxableAmount + tax + serviceFee,
-      discount: discountCents || undefined,
-      tip
-    },
-  ];
+	console.log(
+		`[PAYMENT] Final breakdown: subtotal=$${amount / 100}, tax=$${tax / 100}, tip=$${tip / 100}, serviceFee=$${serviceFee / 100}, total=$${total / 100}`
+	);
+
+	return {
+		subtotal: amount,
+		tax: tax,
+		service_fee: serviceFee,
+		total: total,
+		discount: discountCents || undefined,
+		tip
+	};
 }
 
 export function calculateApplicationFee(
@@ -894,19 +936,21 @@ export function calculateApplicationFee(
 }
 
 export async function createPaymentIntent(
-	subtotal: number,
+	total: number,
 	locationId: number,
 	methodId: number,
 	stripeAccountId: string,
 	orderId: number,
+	pendingChargeId: number,
 	tipAmount?: number
 ): Promise<Stripe.PaymentIntent> {
-	const chargeAmount = subtotal + (tipAmount ?? 0);
-	const applicationFeeAmount = calculateApplicationFee(chargeAmount, methodId);
+	// total should already include tax, service fee, and tip
+	const applicationFeeAmount = calculateApplicationFee(total, methodId);
 
 	console.log("Creating PaymentIntent:");
-	console.log(`  Amount: ${chargeAmount} cents`);
+	console.log(`  Amount: ${total} cents`);
 	console.log(`  Order ID: ${orderId}`);
+	console.log(`  Pending Charge ID: ${pendingChargeId}`);
 	console.log(`  Location ID: ${locationId}`);
 	console.log(`  Method ID: ${methodId}`);
 	console.log(`  Application Fee: ${applicationFeeAmount} cents`);
@@ -935,12 +979,13 @@ export async function createPaymentIntent(
 		}
 
 		const paymentIntentParams: Stripe.PaymentIntentCreateParams = {
-			amount: chargeAmount,
+			amount: total,
 			currency: "usd",
 			payment_method_types: paymentMethodTypes,
 			capture_method: captureMethod,
 			metadata: {
 				order_id: orderId.toString(),
+				pending_charge_id: pendingChargeId.toString(),
 				location_id: locationId.toString(),
 				method_id: methodId.toString(),
 				created_at: new Date().toISOString(),

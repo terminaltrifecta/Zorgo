@@ -2,12 +2,10 @@ import express from "express";
 import Stripe from "stripe";
 import { supabase } from "../../lib/clients";
 import {
-	processCharge,
 	sendOrderConfirmation,
 	updateOrderPaymentStatus,
 } from "../../lib/utils";
 import { getOrder } from "@zorgo/universal";
-
 
 const router = express.Router();
 
@@ -77,32 +75,51 @@ router.post("/", async (req, res) => {
 
 // Webhook event handlers
 async function handleChargeSucceeded(event: Stripe.Event) {
-	console.log("Charge succeeded:", event.id);
+	console.log("[WEBHOOK] Charge succeeded:", event.id);
 
 	try {
 		const charge = event.data.object as Stripe.Charge;
 		const paymentIntent = charge.payment_intent as string;
 
-		// Extract redis key from payment intent metadata
+		// Retrieve payment intent metadata
 		const pi = await stripe.paymentIntents.retrieve(paymentIntent, {
 			stripeAccount: event.account,
 		});
-		const tipAmount = pi.metadata.tip_amount;
-		const orderId = pi.metadata.order_id;
 
-		const order = await getOrder(Number(orderId), supabase);
-		if (!order) {
-			throw new Error(`No order found for order id: ${orderId}`);
+		const orderId = pi.metadata.order_id;
+		const pendingChargeId = pi.metadata.pending_charge_id;
+
+		if (!orderId) {
+			throw new Error("Missing order_id in payment intent metadata");
 		}
 
-		// 1. Insert charge into database
-		await processCharge(order, charge, Number(tipAmount));
+		if (!pendingChargeId) {
+			throw new Error("Missing pending_charge_id in payment intent metadata");
+		}
+
+		console.log(`[WEBHOOK] Processing charge for order ${orderId}, pending charge ${pendingChargeId}`);
+
+		// 1. Update the pending charge record with Stripe charge_id
+		const { error: updateError } = await supabase
+			.from("charges")
+			.update({ charge_id: charge.id })
+			.eq("id", Number(pendingChargeId));
+
+		if (updateError) {
+			console.error("[WEBHOOK] Failed to update pending charge:", updateError);
+			throw new Error(`Failed to update charge record: ${updateError.message}`);
+		}
+
+		console.log(`[WEBHOOK] Updated charge ${pendingChargeId} with Stripe charge_id: ${charge.id}`);
 
 		// 2. Update order status based on total charges vs order total
 		await updateOrderPaymentStatus(Number(orderId));
 
 		// 3. Send confirmation email
-		await sendOrderConfirmation(order, Number(orderId));
+		const order = await getOrder(Number(orderId), supabase);
+		if (order) {
+			await sendOrderConfirmation(order, Number(orderId));
+		}
 	} catch (error: any) {
 		console.error(
 			`[WEBHOOK] Error processing payment intent ${event.id}:`,
