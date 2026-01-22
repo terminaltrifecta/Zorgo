@@ -849,7 +849,8 @@ export async function calculateCharges(order: Order): Promise<Charge[]> {
   const discountCents = discount ?? 0;
 
 
-	const tax = (amount - discount) * 0.06;
+  const taxableAmount = amount - discountCents;
+  const tax = Math.round(taxableAmount * 0.06); // 6%
 
 	console.log(
 		`[PAYMENT] Applied tax: +$${tax / 100}, New Total: $${amount / 100}`
@@ -863,22 +864,18 @@ export async function calculateCharges(order: Order): Promise<Charge[]> {
 
   let serviceFee = calculateApplicationFee(amount, order.method_id);
 
-  const websiteUpchargeApplied = order.method_id == 2;
-  const preUpchargeTotalCents = taxableAmountCents + tax + tip;
-  const customerUpchargeCents = websiteUpchargeApplied
-    ? Math.round(preUpchargeTotalCents * 0.02)
-    : 0;
-  const finalTotalCents = preUpchargeTotalCents + customerUpchargeCents;
+  if (order.method_id === 2) {
+	amount *= 1.02;
+  }
 
   return [
     {
       subtotal: amount,
       tax: tax,
       service_fee: serviceFee,
-      total: finalTotalCents,
+      total: taxableAmount + tax + serviceFee,
       discount: discountCents || undefined,
-      tip,
-      service_fee: serviceFee,
+      tip
     },
   ];
 }
