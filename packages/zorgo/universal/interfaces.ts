@@ -14,9 +14,11 @@ export interface FranchiseBranding {
 	design_id: number;
 	franchise_id: number;
 	primary_color: string;
+	primary_text: string;
 	accent_color: string;
+	accent_text: string;
 	background_color: string;
-	text_color: string;
+	background_text: string;
 	created_at?: string;
 	updated_at?: string;
 }

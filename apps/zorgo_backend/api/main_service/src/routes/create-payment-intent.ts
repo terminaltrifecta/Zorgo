@@ -1,96 +1,97 @@
 import express from "express";
+import Stripe from "stripe";
 import { supabase } from "../../lib/clients";
 import {
 	createPaymentIntent,
 	getStripeAccountIdForLocation,
-	storeOrderInRedis,
-	calculateOrderTotal,
-	calculateCharges,
 } from "../../lib/utils";
-import { getPromoDiscount } from "@zorgo/universal";
-import { Order } from "@zorgo/universal";
+import { getOrderCharges } from "@zorgo/universal";
+import { getOrderRow } from "@zorgo/universal/utils/orderUtils";
 
 const router = express.Router();
+const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);
 
-// Health check for this specific route
-router.get("/health", (req, res) => {
-	res.json({
-		status: "healthy",
-		service: "create-payment-intent",
-		timestamp: new Date().toISOString(),
-	});
-});
-// Create payment intent endpoint
 router.post("/", async (req: any, res: any) => {
-	// Development CORS
+	// Standard CORS headers
 	res.setHeader("Access-Control-Allow-Origin", "*");
 	res.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");
 	res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
 
 	try {
-		// Logging
-		console.log("Received request body:", req.body);
+		const { orderId, amount, tipAmount } = req.body;
 
-		const { order }: { order: Order } = req.body;
-
-		if (!order) {
-			res.status(400).json({ error: "Missing order in request body" });
-			return;
+		if (!orderId) {
+			return res.status(400).json({ error: "Missing orderId" });
 		}
 
-		if (!order.location_id) {
-			res.status(400).json({ error: "Missing location_id in order" });
-			return;
+		// 1. Get the Order & relevant info from Supabase
+
+		const charges = await getOrderCharges(orderId, supabase);
+		const orderRow = await getOrderRow(orderId, supabase);
+
+		const amountPaid = charges.reduce(
+			(sum, charge) => sum + (charge.subtotal || 0),
+			0
+		);
+
+		const remainingBalance = (orderRow.subtotal || 0) - amountPaid;
+
+		// 3. Determine how much to charge
+		const chargeAmount = amount || remainingBalance;
+
+		// 4. Validations
+		// i. Prevent charging if order is already paid
+		if (remainingBalance <= 0) {
+			return res.status(400).json({ error: "Order is already paid in full." });
 		}
 
-		if (!order.items || order.items.length === 0) {
-			res.status(400).json({ error: "Order must contain items" });
-			return;
+		// ii. Ensure positive amount (catch weird edge cases)
+		if (chargeAmount <= 0) {
+			return res
+				.status(400)
+				.json({ error: "Invalid payment amount calculated." });
 		}
 
-		try {
-
-			// 1. Calculate charges
-			const charges = await calculateCharges(order);
-
-			// 2. Store order in Redis and get key
-			const redisKey = await storeOrderInRedis({...order, charges: charges});
-			
-			// 3. Get Stripe account ID for the location
-			const stripeAccountId = await getStripeAccountIdForLocation(
-				order.location_id
-			);
-			
-
-			// 4. Create payment intent with Redis key in metadata
-			const paymentIntent = await createPaymentIntent(
-				charges[0].total!,
-				charges[0].service_fee || 0,
-				redisKey,
-				order.location_id,
-				order.method_id,
-				stripeAccountId,
-			);
-
-			res.json({
-				clientSecret: paymentIntent.client_secret,
-				amount: paymentIntent.amount,
-				status: paymentIntent.status,
+		// iii. Prevent Overpayment (Only checks the Bill portion, ignores Tip)
+		// We use a strict check here to prevent paying more than owed
+		if (chargeAmount > remainingBalance) {
+			return res.status(400).json({
+				error: "Amount exceeds remaining balance",
+				remainingBalance: remainingBalance,
 			});
-		} catch (err: any) {
-			console.error("Payment intent creation error:", err.message);
-			res.status(500).json({ error: err.message });
 		}
-	} catch (error: any) {
-		console.error("Payment intent creation error:", error);
-		res.status(500).json({
-			error: "Failed to create payment intent",
-			details: error.message,
+
+		// 5. Create Stripe Payment Intent
+		const stripeAccountId = await getStripeAccountIdForLocation(
+			orderRow.location_id
+		);
+
+		const paymentIntent = await createPaymentIntent(
+			chargeAmount,
+			orderRow.location_id,
+			orderRow.method_id,
+			stripeAccountId,
+			orderId,
+			tipAmount || 0
+		);
+
+		res.json({
+			clientSecret: paymentIntent.client_secret,
+			id: paymentIntent.id,
+			amount: chargeAmount + tipAmount, // Useful to return this so the UI knows what it defaulted to
+			remainingBalance: remainingBalance,
 		});
+	} catch (error: any) {
+		console.error("Payment intent error:", error.message);
+		res.status(500).json({ error: error.message });
 	}
 });
 
-// OPTIONS handler for CORS
+function calculateApplicationFee(amount: number): number {
+	return Math.floor(amount * 0.01);
+}
+
+// OPTIONS handler
 router.options("/", (req, res) => {
 	res.setHeader("Access-Control-Allow-Origin", "*");
 	res.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");

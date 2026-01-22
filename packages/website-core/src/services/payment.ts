@@ -3,7 +3,7 @@ import type { Stripe, StripeElements } from "@stripe/stripe-js";
 import { formatPhoneForStripe } from "../utils/phoneUtils";
 import { supabase } from "@zorgo/universal/utils/supabase";
 
-export function createPaymentService(config?: { apiBaseUrl?: string }) {
+export function createPaymentService(config?: { apiBaseUrl?: string; apiKey?: string }) {
   // Determine API base URL: use config if provided, otherwise check NODE_ENV
   const apiBaseUrl =
   //  "http://localhost:4000"
@@ -11,6 +11,8 @@ export function createPaymentService(config?: { apiBaseUrl?: string }) {
     (process.env.NODE_ENV === "development"
       ? "https://railway.zorgotech.com"
       : "https://api.zorgotech.com");
+  
+  const apiKey = config?.apiKey;
 
   return {
     getStripeAccountIdForLocation: async (
@@ -46,10 +48,10 @@ export function createPaymentService(config?: { apiBaseUrl?: string }) {
       return process.env.NEXT_PUBLIC_STRIPE_PUBLIC_KEY;
     },
 
-    createPaymentIntent: async (
+    createOrder: async (
       order: Order,
       location: Location
-    ): Promise<{ clientSecret: string; amount: number }> => {
+    ): Promise<number> => {
       if (
         !order?.items?.length ||
         !location?.location_id ||
@@ -61,14 +63,48 @@ export function createPaymentService(config?: { apiBaseUrl?: string }) {
       const orderData = {
         ...order,
         location_id: location.location_id,
-        method_id: 2,
+        method_id: 2, // website
       };
 
+      const response = await fetch(`${apiBaseUrl}/create-order`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(apiKey && { "X-Zorgo-Api-Key": apiKey }),
+        },
+        body: JSON.stringify({
+          order: orderData
+        }),
+      });
+
+      if (!response.ok) {
+        const err = await response.json();
+        throw new Error(err.error || `Server error: ${response.status}`);
+      }
+
+      const data = await response.json();
+      return data.orderId;
+    },
+
+    createPaymentIntent: async (
+      order: Order,
+      location: Location,
+      tipAmount?: number
+    ): Promise<{ clientSecret: string; amount: number; orderId: number }> => {
+      // Step 1: Create the order first
+      const paymentService = createPaymentService(config);
+      const orderId = await paymentService.createOrder(order, location);
+
+      // Step 2: Create payment intent with orderId
       const response = await fetch(`${apiBaseUrl}/create-payment-intent`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { 
+          "Content-Type": "application/json",
+          ...(apiKey && { "X-Zorgo-Api-Key": apiKey }),
+        },
         body: JSON.stringify({
-          order: orderData,
+          orderId,
+          tipAmount,
         }),
       });
 
@@ -81,6 +117,7 @@ export function createPaymentService(config?: { apiBaseUrl?: string }) {
       return {
         clientSecret: data.clientSecret,
         amount: data.amount,
+        orderId,
       };
     },
 

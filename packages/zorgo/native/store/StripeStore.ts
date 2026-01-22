@@ -14,6 +14,16 @@ import { Platform, PermissionsAndroid, Alert, Linking } from "react-native";
 import { TerminalInstance } from "native/utils";
 import LocationStore from "../../universal/store/LocationStore";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { supabase } from "../../universal/utils/supabase";
+
+/** Get auth headers with JWT token for API calls */
+async function getAuthHeaders(): Promise<Record<string, string>> {
+	const { data } = await supabase.auth.getSession();
+	return {
+		"Content-Type": "application/json",
+		...(data.session && { Authorization: `Bearer ${data.session.access_token}` }),
+	};
+}
 
 let CommonError: any = { Canceled: "Canceled" };
 let PaymentMethod: any;
@@ -80,7 +90,8 @@ interface StripeStore {
 	setLogLevel: (level: number) => void;
 
 	// providers from our backend
-	getOrderPaymentIntent: (order: Order) => Promise<string>;
+	createOrder: (order: Order) => Promise<number>;
+	getOrderPaymentIntent: (orderId: number, tipAmount?: number) => Promise<string>;
 	getConnectionToken: () => Promise<string>;
 	getStripeConnectedReader: (
 		terminal: TerminalInstance
@@ -440,31 +451,71 @@ const useStripeStore = create<StripeStore>()(
 				}
 			},
 
-			getOrderPaymentIntent: async (order: Order) => {
-				set({ lastEvent: "getOrderPaymentIntent" });
+			createOrder: async (order: Order) => {
+				set({ lastEvent: "createOrder" });
 
 				try {
 					if (get().logLevel <= 1) {
-						console.log("Getting order payment intent");
-
-						console.log(`${API_BASE_URL}/create-payment-intent`);
+						console.log("Creating order");
+						console.log(`${API_BASE_URL}/create-order`);
 					}
 
-					const response = await fetch(
-						`${API_BASE_URL}/create-payment-intent`,
+					const headers = await getAuthHeaders();
+					const response = await fetch(`${API_BASE_URL}/create-order`, {
+						method: "POST",
+						headers,
+						body: JSON.stringify({ order }),
+					});
 
-						{
-							method: "POST",
-							headers: { "Content-Type": "application/json" },
-							body: JSON.stringify({ order }),
-						}
-					);
+					if (!response.ok) {
+						const err = await response.json();
+						throw new Error(err.error || `Server error: ${response.status}`);
+					}
 
 					const data = await response.json();
 
 					if (get().logLevel <= 1) {
-						console.log("data", data);
-						console.log("order", order);
+						console.log("Order created with ID:", data.orderId);
+					}
+
+					return data.orderId;
+				} catch (error) {
+					if (get().logLevel <= 3) {
+						console.error("Error creating order:", error);
+					}
+					get().setError(("Error creating order: " + error) as string);
+					throw error;
+				}
+			},
+
+			getOrderPaymentIntent: async (orderId: number, tipAmount?: number) => {
+				set({ lastEvent: "getOrderPaymentIntent" });
+
+				try {
+					if (get().logLevel <= 1) {
+						console.log("Getting payment intent for order:", orderId);
+						console.log(`${API_BASE_URL}/create-payment-intent`);
+					}
+
+					const headers = await getAuthHeaders();
+					const response = await fetch(
+						`${API_BASE_URL}/create-payment-intent`,
+						{
+							method: "POST",
+							headers,
+							body: JSON.stringify({ orderId, tipAmount: tipAmount || 0 }),
+						}
+					);
+
+					if (!response.ok) {
+						const err = await response.json();
+						throw new Error(err.error || `Server error: ${response.status}`);
+					}
+
+					const data = await response.json();
+
+					if (get().logLevel <= 1) {
+						console.log("Payment intent data:", data);
 					}
 
 					return data.clientSecret;
@@ -496,12 +547,11 @@ const useStripeStore = create<StripeStore>()(
 				}
 
 				try {
-					// Step 1: Get payment intent for the working order from backend
-
+					// Step 1: Create order in database first
 					const currentOrder = useCartStore.getState().workingOrder;
+					const tipAmount = useCartStore.getState().selectedTip || 0;
 
 					// Check for location mismatch
-
 					const connectionLocationId =
 						LocationStore.getState().selectedLocation?.location_id;
 
@@ -516,8 +566,25 @@ const useStripeStore = create<StripeStore>()(
 						}
 					}
 
-					const backendPaymentIntent =
-						await get().getOrderPaymentIntent(currentOrder);
+					// Create order first to get orderId
+					const orderId = await get().createOrder(currentOrder);
+
+					if (!orderId) {
+						if (get().logLevel <= 3) {
+							console.error("Failed to create order in database.");
+						}
+						return;
+					}
+
+					if (get().logLevel <= 1) {
+						console.log("Order created with ID:", orderId);
+					}
+
+					// Step 2: Get payment intent using orderId
+					const backendPaymentIntent = await get().getOrderPaymentIntent(
+						orderId,
+						tipAmount
+					);
 
 					if (get().logLevel <= 1) {
 						console.log("backendPaymentIntent", backendPaymentIntent);
@@ -702,9 +769,10 @@ const useStripeStore = create<StripeStore>()(
 					}
 
 					// make the request with location id
+					const headers = await getAuthHeaders();
 					const response = await fetch(`${API_BASE_URL}/connection-token`, {
 						method: "POST",
-						headers: { "Content-Type": "application/json" },
+						headers,
 						body: JSON.stringify({
 							locationId: locationId,
 						}),

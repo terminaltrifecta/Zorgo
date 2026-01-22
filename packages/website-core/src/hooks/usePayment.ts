@@ -4,6 +4,7 @@ import { useZorgo } from "../components/ZorgoProvider";
 import { useCart } from "./useCart";
 import { useLocation } from "./useLocation";
 import { calculateOrderTotal } from "../utils/priceUtils";
+import { CartStore } from "@zorgo/universal/store";
 
 export interface UsePaymentReturn {
 	clientSecret: string | null;
@@ -40,6 +41,7 @@ export function usePayment(config: UsePaymentConfig): UsePaymentReturn {
 	const methodId = config.methodId ?? 2;
 	const taxRate = config.taxRate ?? 0.06;
     const promoCode = config.promoCode ?? (order as any)?.promo_code;
+    const tipAmount = CartStore((state) => state.selectedTip) || 0;
 
 	const subtotal = calculateOrderTotal(order);
 	const estimatedTotal = parseFloat(((subtotal / 100) * (1 + taxRate)).toFixed(2));
@@ -99,7 +101,8 @@ export function usePayment(config: UsePaymentConfig): UsePaymentReturn {
 
 				const { clientSecret, amount } = await zorgo.payment.createPaymentIntent(
 					orderData,
-					selectedLocation
+					selectedLocation,
+                    tipAmount
 				);
 
 				if (isMounted) {

@@ -21,7 +21,6 @@ WebBrowser.maybeCompleteAuthSession();
 
 export default function RootLayout() {
 
-
 	const branding = BrandingStore((state) => state.branding);
 
 	const primaryColor = branding?.primary_color || "#9D43FF"; // zirple-200
@@ -34,12 +33,12 @@ export default function RootLayout() {
 
     // update css variable based on branding
     const theme = useMemo(() => vars({
-        "--primary": primaryColor,
-        "--accent": accentColor,
-        "--background": backgroundColor,
-        "--background-text": backgroundText,
-        "--primary-text": primaryText,
-		"--accent-text": accentText,
+        "--primary": branding?.primary_color,
+        "--accent": branding?.accent_color,
+        "--background": branding?.background_color,
+        "--background-text": branding?.background_text,
+        "--primary-text": branding?.primary_text,
+		"--accent-text": branding?.accent_text,
       }), [branding]);
 
 	return (
