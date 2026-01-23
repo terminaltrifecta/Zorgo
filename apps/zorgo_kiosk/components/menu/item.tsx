@@ -41,7 +41,7 @@ export default function Item({ item }: { item: MenuItem }) {
 					router.push(`/itemCustomization?base_item_id=${item.base_item_id}`)}>
 				<View className="justify-between w-full">
 					
-					<View className="flex-1">
+					<View>
 						<Text
 							ellipsizeMode="middle"
 							numberOfLines={2}
@@ -61,7 +61,7 @@ export default function Item({ item }: { item: MenuItem }) {
 				
 
 				
-					<Text className="text-right font-bold text-xl text-fontColor opacity-75">
+					<Text className="text-right font-bold text-xl text-fontColor opacity-75 mt-2">
 						{priceDisplay}
 					</Text>
 				</View>

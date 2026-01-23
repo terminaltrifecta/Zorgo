@@ -41,18 +41,16 @@ export default function defaultOption(
   }
 
   const mainClasses = selected
-    ? "border-primary bg-primary"
-    : "border-gray-100 bg-background";
-
-    const textClass = selected ? "text-primaryText" : "text-backgroundText";
+    ? "border-primary"
+    : "border-gray-100 bg-background border-none";
   return (
     <View key={component.id} className="h-[150px] w-[30%]">
       <Pressable
         onPress={handleClick}
         className={twMerge("px-2 rounded-3xl flex justify-center items-center h-full border-2", mainClasses)}
       >
-        <View className="flex items-start justify-center">
-          <Text className={twMerge("text-[1.5rem] font-semibold text-start", textClass)}>
+        <View className="flex items-start justify-center w-full">
+          <Text className="text-[1.5rem] font-semibold text-start text-backgroundText">
             {component.name}
           </Text>
         </View>

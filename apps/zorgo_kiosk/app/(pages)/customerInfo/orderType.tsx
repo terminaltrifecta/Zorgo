@@ -4,7 +4,7 @@ import { Pressable, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Image } from "@zorgo/native/components/Image";
 import CartStore from "@zorgo/universal/store/CartStore";
-import { Bag, Cutlery } from "iconoir-react-native";
+import { Bag, Cutlery, NavArrowLeft } from "iconoir-react-native";
 import useBrandingStore from "@zorgo/universal/store/BrandingStore";
 
 export default function OrderType() {
@@ -17,10 +17,7 @@ export default function OrderType() {
 				className="relative left-12 top-12 w-[60px] h-[60px] bg-fontColor rounded-[20px] justify-center items-center"
 				onPress={() => router.back()}
 			>
-				<Image
-					source={require("../../../assets/icons/back.png")}
-					className="w-[30px] h-[30px]"
-				/>
+				<NavArrowLeft width={30} height={30} color="white" strokeWidth={3} />
 			</Pressable>
 
 			<View className="mt-24 overflow-auto px-24">

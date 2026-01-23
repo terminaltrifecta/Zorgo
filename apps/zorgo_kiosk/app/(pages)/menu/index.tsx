@@ -19,7 +19,7 @@ import { twMerge } from "tailwind-merge";
 import { mockMenu } from "../../../lib/mockMenu";
 import { mockCategories } from "../../../lib/mockCategories";
 import { mockCustomer } from "../../../lib/mockCustomer";
-
+import { NavArrowLeft } from "iconoir-react-native";
 
 
 export default function Name() {
@@ -109,10 +109,7 @@ export default function Name() {
 							CartStore.getState().resetOrder();
 						}}
 					>
-						<Image
-							className="w-12 h-12"
-							source={require("../../../assets/icons/back.png")}
-						/>
+						<NavArrowLeft width={30} height={30} color="black"  strokeWidth={3} />
 					</Pressable>
 				</View>
 

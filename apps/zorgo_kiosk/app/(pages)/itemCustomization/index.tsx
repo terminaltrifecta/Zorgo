@@ -18,6 +18,7 @@ import selectedOption from "./_components/selectedOption";
 import defaultOption from "./_components/defaultOption";
 import { calculateItemPrice } from "@zorgo/universal/utils/priceUtils";
 import VariantSelector from "./_components/variantSelector";
+import { NavArrowLeft } from "iconoir-react-native";
 
 export default function ItemCustomization() {
 	const router = useRouter();
@@ -214,10 +215,7 @@ export default function ItemCustomization() {
 					}
 				}}
 			>
-				<Image
-					className="w-[30px] h-[30px]"
-					source={require("../../../assets/icons/back.png")}
-				/>
+				<NavArrowLeft width={30} height={30} color="white"  strokeWidth={3} />
 			</Pressable >
 
 			{
