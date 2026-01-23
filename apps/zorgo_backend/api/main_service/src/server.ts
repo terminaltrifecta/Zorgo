@@ -17,6 +17,7 @@ import sendReceiptRoute from "./routes/send-receipt";
 import testServiceRoute from "./routes/test-service";
 import webhookRoute from "./routes/webhook";
 import metricsRoute from "./routes/metrics";
+import itemImageRoute from "./routes/item-image";
 import stripeConfigRoute from "./routes/stripe-config";
 
 const app = express();
@@ -68,6 +69,7 @@ app.use("/send-receipt", sendReceiptRoute);
 app.use("/test-service", testServiceRoute);
 app.use("/stripe-config", stripeConfigRoute);
 app.use("/metrics", metricsRoute);
+app.use("/item-image", itemImageRoute);
 // Handle 404 - use proper Express syntax without problematic wildcard
 app.use((req, res) => {
   res.status(404).json({

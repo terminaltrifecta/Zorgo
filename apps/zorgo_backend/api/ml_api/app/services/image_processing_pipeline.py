@@ -4,6 +4,7 @@ from io import BytesIO
 from typing import Tuple
 
 from PIL import Image
+from fastapi import logger
 
 from apps.zorgo_backend.api.ml_api.app.core.supabase_client import get_supabase_client
 from apps.zorgo_backend.lib.image_processing.image_pipeline_functions import run_pipeline
@@ -27,11 +28,12 @@ def process_and_store_item_image(item_id: int, raw_bytes: bytes) -> Tuple[str, s
 
     path = f"items/{item_id}/kiosk.png"
 
-    # Optional: delete any existing file at that path
+    # Delete any existing file at that path
     try:
         client.storage.from_(BUCKET_NAME).remove([path])
-    except Exception:
-        pass
+    except Exception as e:
+        # log a warning
+        logger.warning(f"Failed to delete existing file at {path}: {e}")
 
     resp = client.storage.from_(BUCKET_NAME).upload(
         path=path,
