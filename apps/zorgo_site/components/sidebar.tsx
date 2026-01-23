@@ -56,6 +56,11 @@ export const menuItems = [
     icon: Package,
     route: "/components",
   },
+  {
+    title: "Franchise",
+    icon: Building2,
+    route: "/franchise",
+  },
 ];
 
 export default function Sidebar({ children }: SidebarProps) {
@@ -107,9 +112,7 @@ export default function Sidebar({ children }: SidebarProps) {
           <div className="flex flex-col">
             {menuItems.map((item) => {
               const IconComponent = item.icon;
-              const isActive = selectedTab
-                ? selectedTab === item.route
-                : pathname === item.route;
+              const isActive = pathname === item.route || pathname.startsWith(item.route + "/");
 
               return (
                 <button
