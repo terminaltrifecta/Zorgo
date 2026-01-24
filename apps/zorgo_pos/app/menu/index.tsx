@@ -12,11 +12,11 @@ import MenuItem from "../components/MenuItem";
 
 import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import * as ScreenOrientation from "expo-screen-orientation";
-import { Href, Link } from "expo-router";
+import { Href, Link, router } from "expo-router";
 import { Platform } from "react-native";
 
 import { SafeAreaProvider } from "react-native-safe-area-context";
-import { calculateOrderTotal, MenuStore } from "@zorgo/universal";
+import { BrandingStore, calculateOrderTotal, MenuStore } from "@zorgo/universal";
 import { CartStore, Category } from "@zorgo/universal";
 import AnimatedButton from "@zorgo/native/components/AnimatedButton";
 
@@ -25,6 +25,7 @@ import {
 	openVariantSelectionModal,
 } from "../components/ModalMounter";
 import { twMerge } from "tailwind-merge";
+import { NavArrowLeft } from "iconoir-react-native";
 
 if (Platform.OS !== "web") {
 	ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.LANDSCAPE);
@@ -43,7 +44,7 @@ export default function Index() {
 			return {
 				...category,
 				items: items.filter(
-					(item) => item.category_id === category.category_id
+					(item) => item.category_id === category.category_id,
 				),
 			};
 		});
@@ -81,20 +82,34 @@ export default function Index() {
 	}, [currentCategory]);
 
 	const [searchText, setSearchText] = useState("");
+	
+	const backgroundText = BrandingStore((state) => state.branding.background_text);
 
 	return (
 		<SafeAreaProvider className="bg-white flex-row">
 			<View className="flex-1 p-8 flex gap-4">
 				<View className="flex-1">
-					{/* Search bar */}
-					<View className="px-2.5 border-2 rounded-[18px] mb-2.5  border-[rgba(75,75,100,0.15)]">
-						<TextInput
-							className="text-[rgb(75,75,100)] text-xl p-4"
-							onChangeText={setSearchText}
-							value={searchText}
-							placeholder="Search items..."
-							placeholderTextColor="rgba(75,75,100,0.5)"
-						/>
+					<View className="flex flex-row gap-4 items-center mb-2">
+						{/* Search bar */}
+						<View className="flex-1 px-2.5 border-2 rounded-[18px] border-[rgba(75,75,100,0.15)]">
+							<TextInput
+								className="text-[rgb(75,75,100)] text-xl p-4"
+								onChangeText={setSearchText}
+								value={searchText}
+								placeholder="Search items..."
+								placeholderTextColor={backgroundText}
+							/>
+						</View>
+
+						{/* back button */}
+						<TouchableOpacity onPress={() => router.back()}>
+							<NavArrowLeft
+								width={24}
+								height={24}
+								strokeWidth={3}
+								color={backgroundText}
+							/>
+						</TouchableOpacity>
 					</View>
 
 					{/* Categories */}
@@ -111,14 +126,14 @@ export default function Index() {
 									onPress={() => scrollToIndex(index)}
 									className={twMerge(
 										"p-4 mr-4 rounded-xl",
-										index == currentCategory ? "bg-primary" : "bg-[#EBEBEB]"
+										index == currentCategory ? "bg-primary" : "bg-[#EBEBEB]",
 									)}>
 									<Text
 										className={twMerge(
 											"text-xl font-semibold",
 											index == currentCategory
 												? "text-primaryText"
-												: "text-[rgb(75,75,100)]"
+												: "text-[rgb(75,75,100)]",
 										)}>
 										{category.name}
 									</Text>
@@ -176,7 +191,7 @@ export default function Index() {
 												itemVariant={row[0]}
 												onPress={() =>
 													openVariantSelectionModal(
-														(row[0] as any).base_item_id
+														(row[0] as any).base_item_id,
 													)
 												}
 											/>
@@ -185,7 +200,7 @@ export default function Index() {
 													itemVariant={row[1]}
 													onPress={() =>
 														openVariantSelectionModal(
-															(row[1] as any).base_item_id
+															(row[1] as any).base_item_id,
 														)
 													}
 												/>
@@ -197,7 +212,7 @@ export default function Index() {
 													itemVariant={row[2]}
 													onPress={() =>
 														openVariantSelectionModal(
-															(row[2] as any).base_item_id
+															(row[2] as any).base_item_id,
 														)
 													}
 												/>
@@ -222,11 +237,11 @@ export default function Index() {
 									onPress={() => {
 										const base = (items as any[]).find((m) =>
 											(m?.variants ?? []).some(
-												(v: any) => v?.item_id === item.item_id
-											)
+												(v: any) => v?.item_id === item.item_id,
+											),
 										);
 										const variant = (base?.variants ?? []).find(
-											(v: any) => v?.item_id === item.item_id
+											(v: any) => v?.item_id === item.item_id,
 										);
 
 										if (base?.base_item_id && variant) {
@@ -234,13 +249,13 @@ export default function Index() {
 												variant,
 												base.base_item_id,
 												item,
-												index
+												index,
 											);
 											return;
 										}
 										console.warn(
 											"[POS] Could not resolve variant/baseItemId for cart item",
-											{ item_id: item.item_id }
+											{ item_id: item.item_id },
 										);
 									}}>
 									<View
