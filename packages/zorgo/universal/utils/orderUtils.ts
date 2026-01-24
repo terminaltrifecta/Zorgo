@@ -73,7 +73,7 @@ export async function getOrder(
 				supabase
 					.from("order_item_components")
 					.select(
-						"*, components(id, name, component_type_id, price_per_serving, serving_weight)"
+						"*, components(id, name, component_type_id, serving_weight)"
 					)
 					.in("order_item_id", orderItemIds),
 				supabase
@@ -234,6 +234,7 @@ export async function getOrder(
 			items,
 			order_status: orderData.order_status,
 			charges: charges || [],
+			subtotal: orderData.subtotal
 		};
 
 		console.log(`[ORDER] Successfully retrieved order ${orderId}`);
