@@ -58,16 +58,6 @@ const METHOD_LABELS: Record<number, string> = {
 	10: "Third-Party",
 };
 
-// Order status constants
-const ORDER_STATUS = {
-	PREPARING: 1,
-	PAID: 6,
-	PARTIALLY_PAID: 7,
-};
-
-// POS method ID - orders from POS show immediately without payment
-const POS_METHOD_ID = 3;
-
 /**
  * Determines if an order should be visible on the KDS/POS screen.
  * - POS orders (method_id=3): Show immediately (trusted employee created)
