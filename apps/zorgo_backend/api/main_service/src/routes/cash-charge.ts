@@ -73,6 +73,7 @@ router.post("/", async (req: any, res: any) => {
 					discount: 0,
 					service_fee: 0, // No service fee for cash
 					charge_id: `cash_${orderId}_${Date.now()}`, // Generate unique cash charge ID
+					charge_status: 1, // 1 = complete
 				},
 			])
 			.select("id")

@@ -286,7 +286,7 @@ export async function createCharge(
 					service_fee: charge.service_fee,
 					total: charge.total,
 					charge_id: null, // Pending until webhook confirms payment
-					status: 2, // 2 = pending
+					charge_status: 2, // 2 = pending
 				},
 			])
 			.select("id")
@@ -322,7 +322,7 @@ export async function updateChargeStatus(
 		.from("charges")
 		.update({
 			charge_id: stripeCharge?.id,
-			status: status,
+			charge_status: status,
 		})
 		.eq("id", Number(chargeId));
 
