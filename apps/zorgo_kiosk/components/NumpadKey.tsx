@@ -8,12 +8,13 @@ interface NumpadKeyProps {
 }
 
 const NumpadKey = (props: NumpadKeyProps) => {
+    const size = 80;
 
     // backspace
     if (props.number == -1) {
         return (
-            <View style={{ justifyContent: "center", alignItems: "center", backgroundColor: "rgb(75,75,100)", width: 100, height: 100 }}>
-                <Image className="w-[60px] h-[60px]" source={require("../assets/images/backspace.png")} />
+            <View style={{ justifyContent: "center", alignItems: "center", width: size, height: size }}>
+                <Image className="w-[70px] h-[70px]" source={require("../assets/images/backspace.png")} />
             </View>
         );
     }
@@ -21,7 +22,7 @@ const NumpadKey = (props: NumpadKeyProps) => {
     // continue button
     if (props.number == 10) {
         return (
-            <View style={{ justifyContent: "center", alignItems: "center", backgroundColor: "rgb(220,220,220)", width: 100, height: 100 }}>
+            <View style={{ justifyContent: "center", alignItems: "center", backgroundColor: "rgb(220,220,220)", width: size, height: size }}>
                 <Image className="w-[60px] h-[60px]" source={require("../assets/images/check.png")} />
             </View>
         );
@@ -29,8 +30,8 @@ const NumpadKey = (props: NumpadKeyProps) => {
 
     if (props.number == 11) {
         return (
-            <View style={{ justifyContent: "center", alignItems: "center", backgroundColor: "rgb(153,67,233)", width: 100, height: 100 }}>
-                <Image className="w-[60px] h-[60px]" source={require("../assets/images/check.png")} />
+            <View className="bg-primary" style={{ justifyContent: "center", alignItems: "center", width: size, height: size }}>
+                <Image className="w-[40px] h-[40px]" source={require("../assets/images/check.png")} />
             </View>
         );
     }
@@ -38,7 +39,7 @@ const NumpadKey = (props: NumpadKeyProps) => {
     // actual numbers
 
     return (
-        <View style={{ justifyContent: "center", alignItems: "center", backgroundColor: "white", width: 100, height: 100 }}>
+        <View style={{ justifyContent: "center", alignItems: "center", backgroundColor:"rgb(235,235,235)", width: size, height: size }}>
             <Text className="text-fontColor text-[30px] font-[600]">{props.number}</Text>
         </View>
     )

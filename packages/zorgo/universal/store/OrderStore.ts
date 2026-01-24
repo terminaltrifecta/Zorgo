@@ -20,6 +20,7 @@ import {
 	OrderComponent,
 	RuleSelection,
 	OrderMeta,
+	Charge,
 } from "../interfaces";
 import { supabase } from "../utils/supabase";
 import { LocationStore } from ".";
@@ -40,7 +41,8 @@ interface OrderState {
 	completeOrder: (order_id: number) => Promise<void>;
 }
 
-// Constants
+
+// to whoever put these here i want to kill you
 const DEFAULTS = { PREP_MINUTES: 20, PAST_HOURS: 24, FUTURE_HOURS: 72 };
 const THIRD_PARTY_METHODS = new Set([5, 6, 7, 8, 9, 10]);
 const METHOD_LABELS: Record<number, string> = {
@@ -86,8 +88,16 @@ const shouldShowOrder = (order: { order_method?: number; order_status?: number }
 const ORDER_SELECT = `
 	order_id, customer_id, location_id, order_method, order_type_id,
 	time_placed, time_requested, order_status,
-	customers (customer_id, first_name, last_name, phone_number, email),
-	order_items (
+
+	charges (
+	id, order_id, tip
+	),
+
+	customers
+	 (customer_id, first_name, last_name, phone_number, email),
+
+	order_items
+	 (
 		order_item_id, item_id, quantity, price_at_order, order_id, comments,
 		items (
 			item_id, name, price,
@@ -131,14 +141,17 @@ const getUtcDayBounds = (date: Date) => ({
 	endIso: endOfDay(date).toISOString(),
 });
 
+//  unintuitive
 const buildQueryWindow = (selectedDate: Date | null) =>
 	selectedDate
 		? getUtcDayBounds(selectedDate)
 		: {
-				startIso: subHours(new Date(), DEFAULTS.PAST_HOURS).toISOString(),
-				endIso: addHours(new Date(), DEFAULTS.FUTURE_HOURS).toISOString(),
-			};
+			startIso: subHours(new Date(), DEFAULTS.PAST_HOURS).toISOString(),
+			endIso: addHours(new Date(), DEFAULTS.FUTURE_HOURS).toISOString(),
+		};
 
+
+// also slop code
 const normalizeRequestedTiming = (rawRequested: any, placedAt?: Date) => {
 	if (!placedAt)
 		return { readyAt: toDate(rawRequested), requestedMinutes: null };
@@ -159,6 +172,7 @@ const normalizeRequestedTiming = (rawRequested: any, placedAt?: Date) => {
 	};
 };
 
+// slop
 const deriveOrderMeta = (
 	raw: any,
 	items: OrderItem[],
@@ -193,7 +207,7 @@ const deriveOrderMeta = (
 	};
 };
 
-// Unified grouping for components and items
+// build rule groups
 const groupRuleSelections = (
 	rows: any[] = [],
 	type: "component" | "item"
@@ -236,6 +250,7 @@ const groupRuleSelections = (
 	return Object.values(grouped);
 };
 
+// from sql data to orderItem object
 const mapOrderItem = (item: any): OrderItem => {
 	const itemData = Array.isArray(item.items) ? item.items[0] : item.items;
 	const baseItems = Array.isArray(itemData?.base_items)
@@ -275,6 +290,7 @@ const mapOrderItem = (item: any): OrderItem => {
 	} as OrderItem;
 };
 
+// map sql data to order object
 const mapOrderRow = (raw: any): Order => {
 	const customer = Array.isArray(raw.customers)
 		? raw.customers[0]
@@ -313,9 +329,9 @@ const getReadyTimestamp = (order: Order): number => {
 		toDate(order.meta?.ready_at) ??
 		(order.time_requested
 			? addMinutes(
-					toDate(order.time_placed) ?? new Date(),
-					order.time_requested
-				)
+				toDate(order.time_placed) ?? new Date(),
+				order.time_requested
+			)
 			: undefined);
 	if (readyDate) return readyDate.getTime();
 	const placed = toDate(order.time_placed);
@@ -452,26 +468,28 @@ const useOrderStore = create<OrderState>()(
 							// Skip if we already have this order
 							if (get().orders.some((o) => o.order_id === order_row.order_id)) return;
 
-								try {
-									const [newOrder] = await get().buildOrderObjects([
-										order_row.order_id,
-									]);
-									if (newOrder)
-										set((state) => {
-											state.orders = sortOrders([...state.orders, newOrder]);
-										});
-								} catch (error) {
-									console.error(
-										`[OrderStore] Error processing new order #${order_row.order_id}:`,
-										error
-									);
-								}
+							// Skip if we already have this order
+							if (get().orders.some((o) => o.order_id === order_row.order_id)) return;
+
+							try {
+								const [newOrder] = await get().buildOrderObjects([
+									order_row.order_id,
+								]);
+								if (newOrder)
+									set((state) => {
+										state.orders = sortOrders([...state.orders, newOrder]);
+									});
+							} catch (error) {
+								console.error(
+									`[OrderStore] Error processing new order #${order_row.order_id}:`,
+									error
+								);
 							}
-						);
+						}
+					);
 					channel.subscribe((status) => {
 						const state = get();
 
-						// Ignore status events from stale channels (prevents ping-pong reconnect loops).
 						if (state.channel !== channel) return;
 
 						if (status === "SUBSCRIBED") {
@@ -525,6 +543,21 @@ const useOrderStore = create<OrderState>()(
 			}),
 			{
 				name: "orders",
+				onRehydrateStorage: () => (state, error) => {
+					if (error || !state) return;
+					const orders = (state as any).orders;
+					// If we rehydrated old/bad data (missing `items`), clear it so UI won't crash.
+					if (
+						Array.isArray(orders) &&
+						orders.some((o) => !Array.isArray((o as any)?.items))
+					) {
+						try {
+							(state as any).clearOrders?.();
+						} catch (e) {
+							// no-op: fallback to letting `start()` overwrite state later
+						}
+					}
+				},
 				storage: createJSONStorage(() => {
 					const global = globalThis as any;
 					return typeof global.window?.localStorage !== "undefined"

@@ -88,7 +88,7 @@ export default function selectedOption(
 		<View key={id} className="h-[150px] w-[30%]">
 			<Pressable
 				onPress={handleRemove}
-				className="px-4 rounded-3xl flex flex-row justify-center items-center h-full bg-purple-100 border-2 border-zirple-200"
+				className="px-4 rounded-3xl flex flex-row justify-center items-center h-full bg-purple-100 border-2 border-primary"
 			>
 				<View className="flex-1 items-start justify-center">
 					<Text className="text-[1.5rem] font-semibold text-start text-fontColor">
@@ -102,9 +102,9 @@ export default function selectedOption(
 				</View>
 				<View className="flex items-center mt-4">
 					<Pressable onPress={handleIncrement} className="w-8 h-8 items-center">
-						<Text className="text-zirple-200 text-xl font-bold">+</Text>
+						<Text className="text-primary text-xl font-bold">+</Text>
 					</Pressable>
-					<Text className="text-zirple-200 text-xl font-bold min-w-[30px] text-center">
+					<Text className="text-primary text-xl font-bold min-w-[30px] text-center">
 						{quantity}
 					</Text>
 					{
@@ -112,7 +112,7 @@ export default function selectedOption(
 							onPress={handleDecrement}
 							className="w-8 h-8 items-center"
 						>
-							<Text className="text-zirple-200 text-xl font-bold">−</Text>
+							<Text className="text-primary text-xl font-bold">−</Text>
 						</Pressable>
 					}
 				</View>

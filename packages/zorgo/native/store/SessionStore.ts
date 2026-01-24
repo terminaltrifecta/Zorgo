@@ -47,6 +47,31 @@ export const useSessionStore = create<SessionState>()(
 
 			// init
 			start: async () => {
+				const timestamp = new Date().toISOString();
+				
+				// Checks for a session on initialization
+				try {
+					const { data, error } = await supabase.auth.getSession();
+					
+					if (error) {
+						console.error(`[SessionStore] Session recovery failed at ${timestamp}:`, error.message);
+						set({ user: null });
+					} else {
+						const user = data.session?.user ?? null;
+						set({ user });
+						
+						if (user) {
+							console.log(`[SessionStore] Session recovered for ${user.email} at ${timestamp}`);
+						} else {
+							console.warn(`[SessionStore] No active session found at ${timestamp}`);
+						}
+					}
+				} catch (error) {
+					console.error(`[SessionStore] Unhandled error in getSession at ${timestamp}:`, error);
+					set({ user: null });
+				}
+				
+				// Listens to any changes in state
 				get().authStateChangeHandler();
 			},
 
@@ -186,27 +211,36 @@ export const useSessionStore = create<SessionState>()(
 				const {
 					data: { subscription },
 				} = supabase.auth.onAuthStateChange(async (event, nextSession) => {
+					const timestamp = new Date().toISOString();
+					const userEmail = nextSession?.user?.email ?? "unknown";
+					
 					switch (event) {
 						case "INITIAL_SESSION": {
+							console.log(`[SessionStore] INITIAL_SESSION at ${timestamp} - user: ${userEmail}`);
 							set({ user: nextSession?.user ?? null });
 							break;
 						}
 						case "SIGNED_IN": {
+							console.log(`[SessionStore] SIGNED_IN at ${timestamp} - user: ${userEmail}`);
 							set({ user: nextSession?.user ?? null });
 							break;
 						}
 						case "TOKEN_REFRESHED": {
+							console.log(`[SessionStore] TOKEN_REFRESHED at ${timestamp} - user: ${userEmail}`);
 							break;
 						}
 						case "USER_UPDATED": {
+							console.log(`[SessionStore] USER_UPDATED at ${timestamp} - user: ${userEmail}`);
 							set({ user: nextSession?.user ?? null });
 							break;
 						}
 						case "SIGNED_OUT": {
+							console.warn(`[SessionStore] SIGNED_OUT at ${timestamp} - Session ended unexpectedly or user signed out`);
 							set({ user: null });
 							break;
 						}
 						default: {
+							console.log(`[SessionStore] ${event} at ${timestamp}`);
 							break;
 						}
 					}

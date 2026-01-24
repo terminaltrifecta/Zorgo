@@ -32,19 +32,9 @@ export const menuItems = [
     route: "/dashboard",
   },
   {
-    title: "Receipts",
-    icon: Receipt,
-    route: "/receipts",
-  },
-  {
     title: "Menu",
     icon: ChefHat,
     route: "/menu",
-  },
-  {
-    title: "Catering",
-    icon: Cake,
-    route: "/catering",
   },
   {
     title: "Promotions",
@@ -55,6 +45,11 @@ export const menuItems = [
     title: "Components",
     icon: Package,
     route: "/components",
+  },
+  {
+    title: "Franchise",
+    icon: Building2,
+    route: "/franchise",
   },
 ];
 
@@ -107,9 +102,7 @@ export default function Sidebar({ children }: SidebarProps) {
           <div className="flex flex-col">
             {menuItems.map((item) => {
               const IconComponent = item.icon;
-              const isActive = selectedTab
-                ? selectedTab === item.route
-                : pathname === item.route;
+              const isActive = pathname === item.route || pathname.startsWith(item.route + "/");
 
               return (
                 <button

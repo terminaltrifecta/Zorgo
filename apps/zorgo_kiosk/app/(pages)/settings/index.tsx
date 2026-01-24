@@ -75,7 +75,7 @@ export default function Settings() {
 							key={page.id}
 							className={twMerge(
 								"w-full p-4 rounded-xl bg-gray-400",
-								selectedId === page.id && "bg-zirple-200"
+								selectedId === page.id && "bg-primary"
 							)}
 							onPress={() => {
 								setSelectedId(page.id);

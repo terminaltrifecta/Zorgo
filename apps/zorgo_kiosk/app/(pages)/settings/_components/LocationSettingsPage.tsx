@@ -19,7 +19,7 @@ const LocationSettingsPage = () => {
 						key={location.location_id}
 						className={twMerge(
 							selectedLocation?.location_id === location.location_id
-								? "bg-zirple-200"
+								? "bg-primary"
 								: "bg-gray-400",
 							"flex flex-row items-center justify-between p-4 rounded-lg text-white"
 						)}

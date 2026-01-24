@@ -16,6 +16,10 @@ const OrderSummary = ({ order }: { order: Order }) => {
 	const menu = useGetMenu();
 	const completeOrder = useOrderStore((state) => state.completeOrder);
 
+	// Be defensive: persisted/partial orders may not have these arrays yet.
+	const items = (order as any)?.items ?? [];
+	const charges = (order as any)?.charges ?? [];
+
 	const subTotal = calculateOrderTotal(order);
 	const total = (subTotal * 1.06).toFixed(2);
 
@@ -59,10 +63,10 @@ const OrderSummary = ({ order }: { order: Order }) => {
 							)}
 
 							<Text className={twMerge("text-primaryText", isActiveOrder ? "text-accentText" : "text-primaryText")}>
-								{order.customer.phone.replace(
+								{(order.customer?.phone || "").replace(
 									/(\d{3})(\d{3})(\d{4})/,
 									"($1) $2-$3"
-								)}
+								) || ""}
 							</Text>
 						</View>
 					</View>
@@ -88,9 +92,9 @@ const OrderSummary = ({ order }: { order: Order }) => {
 			</View>
 
 			<View className="p-5 flex-1">
-				{order.items.map((item, index) => (
+				{items.map((item: any, index: number) => (
 					<View className="mb-5 flex-row" key={index}>
-						<Text className={twMerge("text-xl font-bold mr-2.5 text-gray-800", isActiveOrder ? "text-accentText" : "text-primaryText")}>
+						<Text className={twMerge("text-xl font-bold mr-2.5 text-gray-800")}>
 							{item.quantity}
 						</Text>
 
@@ -101,13 +105,13 @@ const OrderSummary = ({ order }: { order: Order }) => {
 
 							<View className="ml-2.5 flex-1">
 								{/* Render rules selections */}
-								{item.selections?.map((ruleSelection) => {
+								{item.selections?.map((ruleSelection: any) => {
 									return (
 										<View key={ruleSelection.rule_id}>
 											<Text className="text-base font-semibold text-gray-800 mt-2 mb-1">
 												{ruleSelection.group_name}
 											</Text>
-											{ruleSelection.selections.map((selection) => (
+											{ruleSelection.selections.map((selection: any) => (
 												<Text
 													key={selection.id}
 													className="text-sm text-gray-500 mt-0.5">
@@ -126,7 +130,7 @@ const OrderSummary = ({ order }: { order: Order }) => {
 										<Text className="text-base font-semibold text-gray-800 mt-2 mb-1">
 											Removed Ingredients
 										</Text>
-										{item.components.map((component, compIndex) => {
+										{item.components.map((component: any, compIndex: number) => {
 											if (component.quantity_servings === 0) {
 												return (
 													<Text
@@ -142,18 +146,31 @@ const OrderSummary = ({ order }: { order: Order }) => {
 								)}
 
 								{item.comments && (
-									<Text className="text-sm text-gray-500 mt-0.5">
+									<Text className="text-base font-semibold text-gray-800 mt-2 mb-1">
 										{"Comments from customer: " + item.comments}
 									</Text>
 								)}
+
 							</View>
 						</View>
 					</View>
 				))}
 			</View>
-			<Text className="text-3xl text-right m-5 font-bold text-gray-800">
-				{"$" + (Number(total) / 100).toFixed(2)}
-			</Text>
+			<View className="flex flex-row justify-between">
+				<View className="justify-center items-center">
+					{charges.reduce((sum: number, charge: any) => sum + (charge.tip || 0), 0) > 0 && (
+						<Text className="text-xl font-semibold text-gray-800 mt-2 mb-1 ml-4">
+							{"Tip: $" + ((charges.reduce((sum: number, charge: any) => sum + (charge.tip || 0), 0)) / 100).toFixed(2)}
+						</Text>
+					)}
+				</View>
+
+				<View >
+					<Text className="text-3xl text-right m-5 font-bold text-gray-800">
+						{"$" + (Number(total) / 100).toFixed(2)}
+					</Text>
+				</View>
+			</View>
 		</View>
 	);
 };

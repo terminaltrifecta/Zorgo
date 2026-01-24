@@ -920,9 +920,9 @@ export async function calculateCharges(
 	let subtotal =
 		paymentAmount || orderSubtotal;
 
-	console.log(
-		`[PAYMENT] Calculating charges: orderSubtotal=$${orderSubtotal / 100}, paymentAmount=$${subtotal / 100} (${subtotal} cents)`,
-	);
+  console.log(
+    `[PAYMENT] Applied promotion: -$${discountCents / 100} code ${order.promo_code}, New Total: $${amount / 100}`
+  );
 
 	// calculate any discounts
 	const { discount } = await getPromoDiscount(subtotal, order);

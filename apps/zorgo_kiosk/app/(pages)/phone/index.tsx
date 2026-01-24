@@ -5,7 +5,10 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { CartStore } from "@zorgo";
 import NumericInputPad from "../../../components/NumericInputPad";
 
+
 export default function Index() {
+
+	
 	const router = useRouter();
 
 	async function handleSuccess(input: string) {
@@ -27,28 +30,21 @@ export default function Index() {
 
 	return (
 		<SafeAreaView className="flex-1 bg-white">
-			<TouchableOpacity
-				onPress={() => {
-					router.dismissTo("/");
-				}}
-			>
-				<View
-					className="w-[60px] h-[60px] bg-fontColor rounded-[20px] justify-center items-center m-[10px]"
-					style={styles.shadow}
-				>
-					<Image
-						className="w-[30px] h-[30px]"
-						source={require("../../../assets/icons/back.png")}
-					/>
-				</View>
+
+			<TouchableOpacity onPress={() => {router.dismissTo("/")}}>
+				<Image
+					className="w-12 h-12 m-10"
+					source={require("../../../assets/icons/back.png")}
+				/>
 			</TouchableOpacity>
 
 			<View className="flex-1 justify-evenly items-center">
 				{/* Display number*/}
 				<View className="items-center">
-					<Text className="font-[600] text-fontColor text-[30px] mb-[40px]">
-						We'll text you once your order is ready.
+					<Text className=" text-fontColor text-[40px] font-bold">
+						What's your number?
 					</Text>
+					<Text className="text-fontColor text-2xl opacity-50 mb-10">We'll text you once your order is ready.</Text>
 					<NumericInputPad numberOfInputs={10} onSuccess={handleSuccess} />
 				</View>
 			</View>

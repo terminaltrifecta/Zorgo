@@ -109,7 +109,7 @@ interface StripeStore {
 }
 
 const initialState = {
-	logLevel: 1, // 1 for information, 2 for warnings, 3 for errors
+	logLevel: 3, // 1 for information, 2 for warnings, 3 for errors
 	simulated: false,
 	simulatedCard: null,
 	connectedReader: null,

@@ -16,18 +16,31 @@ import { Mount } from "../components/Mount";
 import { vars } from "nativewind";
 import { BrandingStore } from "@zorgo/universal/store";
 
+import * as WebBrowser from "expo-web-browser";
+import Color from "color";
+
 export default function RootLayout() {
 
 	const lastInteraction = useRef(Date.now());
 
 	const branding = BrandingStore((state) => state.branding);
-	
+
+	const primaryColor = branding?.primary_color || "#9D43FF"; // zirple-200
+	const backgroundColor = branding?.background_color || "#EBEBEB"; // secondaryBg
+	const accentColor = branding?.accent_color || "#6636BF"; // zirple-300
+
+	const primaryText = Color(primaryColor).isLight() ? "#4B4B64" : "#FFFFFF";
+	const backgroundText = Color(backgroundColor).isLight() ? "#4B4B64" : "#FFFFFF";
+	const accentText = Color(accentColor).isLight() ? "#4B4B64" : "#FFFFFF";	
+
     // update css variable based on branding
     const theme = useMemo(() => vars({
-        "--primary": branding?.primary_color || "#000000",
-        "--accent": branding?.accent_color || "#000000",
-        "--background": branding?.background_color || "#000000",
-        "--text": branding?.text_color || "#000000",
+        "--primary": primaryColor,
+        "--accent": accentColor,
+        "--background": backgroundColor,
+        "--background-text": backgroundText,
+        "--primary-text": primaryText,
+		"--accent-text": accentText,
       }), [branding]);
 
 	return (
