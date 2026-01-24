@@ -2,14 +2,14 @@ import express from "express";
 import Stripe from "stripe";
 import { supabase } from "../../lib/clients";
 import {
+	calculateCharges,
+	createCharge,
 	createPaymentIntent,
 	getStripeAccountIdForLocation,
 } from "../../lib/utils";
-import { getOrderCharges } from "@zorgo/universal";
-import { getOrderRow } from "@zorgo/universal/utils/orderUtils";
+import { getOrder } from "@zorgo/universal";
 
 const router = express.Router();
-const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);
 
 router.post("/", async (req: any, res: any) => {
 	// Standard CORS headers
@@ -24,22 +24,22 @@ router.post("/", async (req: any, res: any) => {
 			return res.status(400).json({ error: "Missing orderId" });
 		}
 
-		// 1. Get the Order & relevant info from Supabase
-
-		const charges = await getOrderCharges(orderId, supabase);
-		const orderRow = await getOrderRow(orderId, supabase);
-
-		const amountPaid = charges.reduce(
+		// 1. Fetch the full order from DB (includes promo_code for discount calculation)
+		const order = await getOrder(orderId, supabase);
+		if (!order) {
+			return res.status(404).json({ error: "Order not found" });
+		}
+		const amountPaid = order.charges.reduce(
 			(sum, charge) => sum + (charge.subtotal || 0),
-			0
+			0,
 		);
 
-		const remainingBalance = (orderRow.subtotal || 0) - amountPaid;
+		// Use order.subtotal for remaining balance calculation
+		const orderSubtotal = order.subtotal || 0;
+		const remainingBalance = orderSubtotal - amountPaid;
+		let chargeAmount = amount || remainingBalance;
 
-		// 3. Determine how much to charge
-		const chargeAmount = amount || remainingBalance;
-
-		// 4. Validations
+		// 2. Validations
 		// i. Prevent charging if order is already paid
 		if (remainingBalance <= 0) {
 			return res.status(400).json({ error: "Order is already paid in full." });
@@ -52,44 +52,42 @@ router.post("/", async (req: any, res: any) => {
 				.json({ error: "Invalid payment amount calculated." });
 		}
 
-		// iii. Prevent Overpayment (Only checks the Bill portion, ignores Tip)
-		// We use a strict check here to prevent paying more than owed
 		if (chargeAmount > remainingBalance) {
-			return res.status(400).json({
-				error: "Amount exceeds remaining balance",
-				remainingBalance: remainingBalance,
-			});
+			console.warn("[PAYMENT] Amount exceeds remaining balance");
+			chargeAmount = remainingBalance; // set to remaining balance to prevent overcharging
 		}
 
-		// 5. Create Stripe Payment Intent
+		// 3. Calculate & create charge using the shared logic (handles discount, tax, service fee)
+		let charge = await calculateCharges(order, tipAmount, chargeAmount);
+		const chargeId = await createCharge(orderId, charge);
+		charge.id = chargeId;
+
+		// 4. Get Stripe account for the location
 		const stripeAccountId = await getStripeAccountIdForLocation(
-			orderRow.location_id
+			order.location_id,
 		);
 
+		// 5. Create Stripe Payment Intent with charge ID in metadata
 		const paymentIntent = await createPaymentIntent(
 			chargeAmount,
-			orderRow.location_id,
-			orderRow.method_id,
+			order.location_id,
+			order.method_id,
 			stripeAccountId,
 			orderId,
-			tipAmount || 0
+			chargeId
 		);
 
 		res.json({
 			clientSecret: paymentIntent.client_secret,
 			id: paymentIntent.id,
-			amount: chargeAmount + tipAmount, // Useful to return this so the UI knows what it defaulted to
-			remainingBalance: remainingBalance,
+			charges: charge, // Return full breakdown to client
+			remainingBalance: remainingBalance - chargeAmount,
 		});
 	} catch (error: any) {
 		console.error("Payment intent error:", error.message);
 		res.status(500).json({ error: error.message });
 	}
 });
-
-function calculateApplicationFee(amount: number): number {
-	return Math.floor(amount * 0.01);
-}
 
 // OPTIONS handler
 router.options("/", (req, res) => {

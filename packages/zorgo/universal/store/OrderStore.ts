@@ -70,6 +70,8 @@ const POS_METHOD_ID = 3;
  * Determines if an order should be visible on the KDS/POS screen.
  * - POS orders (method_id=3): Show immediately (trusted employee created)
  * - Non-POS orders (kiosk, website): Only show when paid (status=6)
+ * @param order - The components of order to check
+ * @returns True if the order should be visible, false otherwise
  */
 const shouldShowOrder = (order: { order_method?: number; order_status?: number }): boolean => {
 

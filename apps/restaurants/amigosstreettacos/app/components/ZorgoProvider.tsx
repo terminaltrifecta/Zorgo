@@ -12,11 +12,12 @@ export default function ZorgoProvider({
 }: {
   children: React.ReactNode;
 }) {
-  const apiKey = process.env.NEXT_PUBLIC_ZORGO_API_KEY || "";
+  const apiKey = "poopoo";
+  // process.env.NEXT_PUBLIC_ZORGO_API_KEY || "";
 
   return (
     <ZorgoProviderPackage 
-      franchiseId={1} 
+      franchiseId={11} 
       apiKey={apiKey}
       loadingComponent={<LoadingSpinner />}
     >

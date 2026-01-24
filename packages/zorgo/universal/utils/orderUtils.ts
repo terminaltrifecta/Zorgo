@@ -191,8 +191,8 @@ export async function getOrder(
 				category_id: item.items?.base_items?.category_id,
 				category_name: item.items?.base_items?.categories?.name,
 				is_catering: item.items?.base_items?.categories?.is_catering || false,
-				components: components.length > 0 ? components : undefined,
-				selections: selections.length > 0 ? selections : undefined,
+				components: components || undefined,
+				selections: selections || undefined,
 			};
 
 			return orderItem;

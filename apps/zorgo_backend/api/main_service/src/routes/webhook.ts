@@ -2,7 +2,7 @@ import express from "express";
 import Stripe from "stripe";
 import { supabase } from "../../lib/clients";
 import {
-	processCharge,
+	updateChargeStatus,
 	sendOrderConfirmation,
 	updateOrderPaymentStatus,
 } from "../../lib/utils";
@@ -30,7 +30,7 @@ router.post("/", async (req, res) => {
 	res.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");
 	res.setHeader(
 		"Access-Control-Allow-Headers",
-		"Content-Type, Authorization, Stripe-Signature"
+		"Content-Type, Authorization, Stripe-Signature",
 	);
 
 	const rawBody = req.body;
@@ -41,7 +41,7 @@ router.post("/", async (req, res) => {
 		event = stripe.webhooks.constructEvent(
 			rawBody,
 			sig as string,
-			endpointSecret
+			endpointSecret,
 		);
 	} catch (err: any) {
 		console.error("Webhook signature verification failed:", err.message);
@@ -80,33 +80,44 @@ async function handleChargeSucceeded(event: Stripe.Event) {
 	console.log("Charge succeeded:", event.id);
 
 	try {
-		const charge = event.data.object as Stripe.Charge;
-		const paymentIntent = charge.payment_intent as string;
+		const stripeCharge = event.data.object as Stripe.Charge;
+		const paymentIntent = stripeCharge.payment_intent as string;
 
 		// Extract redis key from payment intent metadata
 		const pi = await stripe.paymentIntents.retrieve(paymentIntent, {
 			stripeAccount: event.account,
 		});
-		const tipAmount = pi.metadata.tip_amount;
-		const orderId = pi.metadata.order_id;
 
-		const order = await getOrder(Number(orderId), supabase);
-		if (!order) {
-			throw new Error(`No order found for order id: ${orderId}`);
+		const orderId = Number(pi.metadata.order_id);
+		const chargeId = Number(pi.metadata.charge_id);
+
+		if (!orderId) {
+			throw new Error("Missing order_id in payment intent metadata");
 		}
 
-		// 1. Insert charge into database
-		await processCharge(order, charge, Number(tipAmount));
+		if (!chargeId) {
+			throw new Error("Missing pending_charge_id in payment intent metadata");
+		}
+
+		console.log(
+			`[WEBHOOK] Processing charge for order ${orderId}, charge ${chargeId}`,
+		);
+
+		// 1. Update the pending charge record with Stripe charge_id
+		await updateChargeStatus(chargeId, stripeCharge, 1); // 1 = complete
 
 		// 2. Update order status based on total charges vs order total
-		await updateOrderPaymentStatus(Number(orderId));
+		await updateOrderPaymentStatus(orderId);
 
 		// 3. Send confirmation email
-		await sendOrderConfirmation(order, Number(orderId));
+		const order = await getOrder(orderId, supabase);
+		if (order) {
+			await sendOrderConfirmation(order, orderId);
+		}
 	} catch (error: any) {
 		console.error(
 			`[WEBHOOK] Error processing payment intent ${event.id}:`,
-			error.message
+			error.message,
 		);
 		throw error; // Re-throw to trigger webhook retry
 	}
@@ -118,7 +129,7 @@ router.options("/", (req, res) => {
 	res.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");
 	res.setHeader(
 		"Access-Control-Allow-Headers",
-		"Content-Type, Authorization, Stripe-Signature"
+		"Content-Type, Authorization, Stripe-Signature",
 	);
 	res.status(200).end();
 });
