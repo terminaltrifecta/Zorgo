@@ -359,6 +359,8 @@ const useOrderStore = create<OrderState>()(
 				clearOrders: () => set({ orders: [] }),
 
 				start: async () => {
+					// see I'm gonna be honest, I don't know what the fuck this is doing.
+					// but I'm gonna keep it because the menustore has a similar functionality
 					if (get().logLevel <= 1) {
 						console.debug("starting order store");
 					}
@@ -390,6 +392,7 @@ const useOrderStore = create<OrderState>()(
 				fetchOrders: async (location_id: number) => {
 					const selectedDate = get().selectedDate;
 					// build query window from selected date or default time range
+					// got rid of the function and just inserted ternary logic instead here
 					const { startIso, endIso } = selectedDate
 						? {
 							startIso: startOfDay(selectedDate).toISOString(),
