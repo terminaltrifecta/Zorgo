@@ -93,7 +93,7 @@ export default function Index() {
 						{/* Search bar */}
 						<View className="flex-1 px-2.5 border-2 rounded-[18px] border-[rgba(75,75,100,0.15)]">
 							<TextInput
-								className="text-[rgb(75,75,100)] text-xl p-4"
+								className="text-backgroundText text-xl p-4"
 								onChangeText={setSearchText}
 								value={searchText}
 								placeholder="Search items..."
