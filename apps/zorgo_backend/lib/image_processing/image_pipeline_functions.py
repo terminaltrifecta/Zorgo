@@ -32,6 +32,9 @@ def remove_background(image: Image.Image) -> Image.Image:
         A Pillow Image in RGBA mode with background made transparent.
     """
 
+    if not isinstance(image, Image.Image):
+        raise TypeError("remove_background expected a PIL.Image.Image instance")
+
     # Ensure we are working with an RGBA-capable format
     if image.mode not in ("RGB", "RGBA"):
         image = image.convert("RGBA")
@@ -50,6 +53,15 @@ def remove_background(image: Image.Image) -> Image.Image:
 
 
 def white_background(image: Image.Image) -> Image.Image:
+    """Composite an RGBA image onto a solid white background.
+
+    Expects a Pillow Image. Callers should pass the output of
+    ``remove_background`` or ensure the image has an alpha channel.
+    """
+
+    if not isinstance(image, Image.Image):
+        raise TypeError("white_background expected a PIL.Image.Image instance")
+
     # composite the transparent result from remove_background onto white
     white_bg = Image.new("RGBA", image.size, (255, 255, 255, 255))
     white_bg.paste(image, (0, 0), image)
@@ -57,10 +69,13 @@ def white_background(image: Image.Image) -> Image.Image:
 
 
 def replace_background_white(image: Image.Image) -> Image.Image:
-    """
-    Uses rembg to remove the background, then composites the result onto a solid white background.
+    """Remove background with rembg and composite onto white.
+
     Returns a solid RGB image (no transparency).
     """
+
+    if not isinstance(image, Image.Image):
+        raise TypeError("replace_background_white expected a PIL.Image.Image instance")
     transparent_result = remove_background(image)
 
     white_bg = Image.new("RGBA", transparent_result.size, (255, 255, 255, 255))
@@ -73,16 +88,19 @@ def replace_background_white(image: Image.Image) -> Image.Image:
 
 
 def lighting(image: Image.Image, gamma: float = 1.6) -> Image.Image:
-    """
-    Brighten primarily shadows and midtones using a gamma-like curve,
-    while preserving overall contrast and avoiding washed-out highlights.
+    """Apply gamma-based lighting adjustments to an image.
 
-    This:
-      - applies a moderate gamma brighten,
-      - weights it by luminance so darks are lifted more than brights,
-      - gently blends very bright highlights back toward the original, and
-      - adds a small contrast/saturation bump to recover punch.
+    Brightens primarily shadows and midtones while preserving highlights.
+
+    Args:
+        image: Pillow Image to adjust.
+        gamma: Gamma factor; must be > 0. Values > 1 brighten shadows.
     """
+    if not isinstance(image, Image.Image):
+        raise TypeError("lighting expected a PIL.Image.Image instance")
+
+    if not isinstance(gamma, (int, float)) or gamma <= 0:
+        raise ValueError("lighting 'gamma' must be a positive number")
     if image.mode != "RGB":
         image = image.convert("RGB")
 
@@ -93,13 +111,13 @@ def lighting(image: Image.Image, gamma: float = 1.6) -> Image.Image:
     arr_gamma = np.power(arr, inv_gamma)
 
     # 2. Approximate luminance (0=dark, 1=bright)
+    # These are RGB luminance arrays with values suggested by sites online
     lum = 0.2126 * arr[..., 0] + 0.7152 * arr[..., 1] + 0.0722 * arr[..., 2]
 
     # 3. Weight: more effect on shadows, quickly taper for brights
     base_weight = 1.0 - np.clip(lum, 0.0, 1.0)
 
-    
-    shadow_bias = 1.4  
+    shadow_bias = 1.4  # More effect on shadows; suggested by online sources
     weight = np.power(base_weight, shadow_bias)
     weight_3c = weight[..., None]
 
@@ -107,8 +125,8 @@ def lighting(image: Image.Image, gamma: float = 1.6) -> Image.Image:
     out = arr * (1.0 - weight_3c) + arr_gamma * weight_3c
 
     # 5. Gently clamp extreme highlights back toward original
-    out_lum = 0.2126 * out[..., 0] + 0.7152 * out[..., 1] + 0.0722 * out[..., 2]
-    highlight_mask = np.clip((out_lum - 0.85) / 0.15, 0.0, 1.0)[..., None]
+    out_lum = 0.2126 * out[..., 0] + 0.7152 * out[..., 1] + 0.0722 * out[..., 2] # same RGB weights as before
+    highlight_mask = np.clip((out_lum - 0.85) / 0.15, 0.0, 1.0)[..., None] # Ratio ideal according to online sources
     preserve_factor = 0.5  # slightly less aggressive than before
     out = out * (1.0 - highlight_mask * preserve_factor) + arr * (highlight_mask * preserve_factor)
 
@@ -146,12 +164,23 @@ def stylize_with_gemini(
         A new Pillow Image stylized by Gemini.
 
     Raises:
-        RuntimeError on configuration or API errors.
+        TypeError: if ``image`` is not a Pillow Image.
+        RuntimeError: on configuration or API errors.
     """
 
-    api_key = api_key or os.getenv("GEMINI_API_KEY")
-    if not api_key:
+    if not isinstance(image, Image.Image):
+        raise TypeError("stylize_with_gemini expected a PIL.Image.Image instance")
+
+    # Normalize and validate API key
+    raw_api_key = api_key if api_key is not None else os.getenv("GEMINI_API_KEY")
+
+    if not raw_api_key:
         raise RuntimeError("GEMINI_API_KEY is not set; cannot call Gemini.")
+
+    if isinstance(raw_api_key, bool):
+        raise RuntimeError("GEMINI_API_KEY must not be a boolean")
+
+    api_key_str = str(raw_api_key)
 
     model = model or os.getenv("GEMINI_IMAGE_MODEL") or "gemini-1.5-pro"
 
@@ -163,8 +192,7 @@ def stylize_with_gemini(
         )
 
     # Gemini image endpoint (REST).
-    # POST https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key=API_KEY
-    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}"
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
 
     # Encode image as base64 PNG
     buf = io.BytesIO()
@@ -188,8 +216,24 @@ def stylize_with_gemini(
             }
         ]
     }
+    headers = {
+        "Authorization": f"Bearer {api_key_str}",
+    }
 
-    resp = requests.post(url, json=payload, timeout=60)
+    # Debug: log header types and values to diagnose any non-string issues
+    print(
+        "DEBUG GEMINI headers:",
+        {k: (type(v).__name__, repr(v)) for k, v in headers.items()},
+    )
+
+    resp = requests.post(
+        url,
+        json=payload,
+        timeout=60,
+        headers=headers,
+    )
+
+
     if not resp.ok:
         raise RuntimeError(f"Gemini API error: {resp.status_code} {resp.text}")
 
@@ -222,6 +266,9 @@ def run_pipeline(image: Image.Image) -> Image.Image:
 
     If Gemini fails for any reason, this returns the locally-processed image.
     """
+
+    if not isinstance(image, Image.Image):
+        raise TypeError("run_pipeline expected a PIL.Image.Image instance")
 
     base = replace_background_white(image)
     lit = lighting(base)

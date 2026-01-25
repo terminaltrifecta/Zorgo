@@ -1,6 +1,7 @@
 import express from "express";
 import axios from "axios";
 import multer from "multer";
+import FormData from "form-data";
 import type { Request, Response } from "express";
 
 import { setMenuItemImagePath } from "../../lib/utils";
@@ -39,14 +40,16 @@ router.post("/:itemId", upload.single("file"), async (req: Request, res: Respons
     // uploading the processed image to Supabase Storage and returning bucket/path.
     const mlApiBaseUrl = process.env.ML_API_BASE_URL || "http://127.0.0.1:8000";
 
+    // Build a proper multipart/form-data payload for FastAPI's UploadFile
+    const form = new FormData();
+    form.append("file", file.buffer, file.originalname);
+
     const mlResponse = await axios.post(
       `${mlApiBaseUrl}/api/v1/image/process`,
-      file.buffer,
+      form,
       {
         params: { item_id: numericItemId },
-        headers: {
-          "Content-Type": "multipart/form-data",
-        },
+        headers: form.getHeaders(),
       }
     );
 
