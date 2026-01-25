@@ -359,8 +359,7 @@ const useOrderStore = create<OrderState>()(
 				clearOrders: () => set({ orders: [] }),
 
 				start: async () => {
-					// see I'm gonna be honest, I don't know what the fuck this is doing.
-					// but I'm gonna keep it because the menustore has a similar functionality
+					// starts based upon log level and location id
 					if (get().logLevel <= 1) {
 						console.debug("starting order store");
 					}
