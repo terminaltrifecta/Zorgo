@@ -29,7 +29,9 @@ import AnimatedButton from "@zorgo/native/components/AnimatedButton";
 import {
 	openEditItemModal,
 	openVariantSelectionModal,
+	openPhoneInputModal,
 } from "../components/ModalMounter";
+import { useModalStore } from "@zorgo/universal/store/ModalStore";
 import { twMerge } from "tailwind-merge";
 import { NavArrowLeft } from "iconoir-react-native";
 
@@ -42,8 +44,13 @@ export default function Index() {
 	const categories = MenuStore((state) => state.categories);
 	const items = MenuStore((state) => state.items);
 	const cart = CartStore((state) => state.workingOrder);
+	const customer = CartStore((state) => state.workingOrder.customer);
 	const createPosOrder = useOrderStore((state) => state.createPosOrder);
+	const closeModal = useModalStore((state) => state.close);
 	const subtotal = calculateOrderTotal(cart);
+
+	// Check if customer has been set (has name or customer_id)
+	const hasCustomer = !!(customer?.first_name || customer?.customer_id);
 
 	const [isCreatingOrder, setIsCreatingOrder] = useState(false);
 
@@ -63,10 +70,8 @@ export default function Index() {
 		}
 	};
 
-	// Create order and immediately go to payment
-	const handleAddOrderAndPay = async () => {
-		if (cart.items.length === 0) return;
-
+	// Proceed to payment (extracted for reuse)
+	const proceedToPayment = async () => {
 		setIsCreatingOrder(true);
 		try {
 			const orderId = await createPosOrder();
@@ -77,6 +82,30 @@ export default function Index() {
 		} finally {
 			setIsCreatingOrder(false);
 		}
+	};
+
+	// Create order and immediately go to payment
+	const handleAddOrderAndPay = async () => {
+		if (cart.items.length === 0) return;
+
+		const currentCustomer = CartStore.getState().workingOrder.customer;
+		if (!currentCustomer?.first_name && !currentCustomer?.customer_id) {
+			// Force phone modal - on close, proceed to payment anyway
+			openPhoneInputModal(
+				(c) => {
+					CartStore.getState().setCustomer(c);
+					closeModal();
+					proceedToPayment();
+				},
+				() => {
+					// onClose callback - proceed to payment even if modal is dismissed
+					proceedToPayment();
+				},
+			);
+			return;
+		}
+
+		proceedToPayment();
 	};
 
 	const menu = useMemo(() => {
@@ -271,7 +300,7 @@ export default function Index() {
 
 				{/* Cart */}
 				<View className="px-8">
-					{cart.items.length > 0 && (
+					
 						<FlatList
 							data={cart.items}
 							renderItem={({ item, index }) => (
@@ -327,17 +356,20 @@ export default function Index() {
 								</AnimatedButton>
 							)}
 						/>
-					)}
+					
 
 					<View className="gap-2">
-						{/* <TouchableOpacity className="bg-[#EBEBEB] p-2.5 rounded-[18px] mb-2.5">
-							<Text className="text-xl text-[rgba(75,75,100,0.5)] font-semibold text-center">
-								No active promotions
+						{/* Customer button */}
+						<TouchableOpacity
+							className="bg-[#EBEBEB] p-5 rounded-[18px]"
+							onPress={() =>
+								openPhoneInputModal((c) => CartStore.getState().setCustomer(c))
+							}>
+							<Text className="text-xl text-[rgb(75,75,100)] font-semibold text-center">
+								{hasCustomer ? customer.first_name : "Add Customer"}
 							</Text>
-						</TouchableOpacity> */}
+						</TouchableOpacity>
 
-						{/* Customer */}
-						
 						{/* Add Order & Pay button - creates order and navigates to payment */}
 						<TouchableOpacity
 							className={twMerge(

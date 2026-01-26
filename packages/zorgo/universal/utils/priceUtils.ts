@@ -21,7 +21,7 @@ export function calculateOrderTotal(order: Order) {
 		const itemTotal = ((basePrice || 0) + selectionsTotal) * item.quantity;
 
 		console.log(
-			`Item ${item.item_id}: base=${basePrice}, selections=${selectionsTotal}, total=${itemTotal}`
+			`Item ${item.item_id}: base=${basePrice}, selections=${selectionsTotal}, total=${itemTotal}`,
 		);
 
 		return total + itemTotal;
@@ -56,7 +56,10 @@ export function calculateItemPrice(item: OrderItem): number {
  * @param now The current date/time (defaults to now)
  * @returns true if the promotion is currently active based on schedule, false otherwise
  */
-export function isPromotionScheduleActive(promo: Promotion, now: Date = new Date()): boolean {
+export function isPromotionScheduleActive(
+	promo: Promotion,
+	now: Date = new Date(),
+): boolean {
 	const schedule = promo.schedule_details_json;
 
 	// If no schedule details, promotion is always active (schedule-wise)
@@ -65,27 +68,37 @@ export function isPromotionScheduleActive(promo: Promotion, now: Date = new Date
 	}
 
 	// Validate day of week for weekly interval
-	if (schedule.interval === "weekly" && schedule.days && schedule.days.length > 0) {
+	if (
+		schedule.interval === "weekly" &&
+		schedule.days &&
+		schedule.days.length > 0
+	) {
 		const currentDay = now.getDay(); // 0 = Sunday, 1 = Monday, ..., 6 = Saturday
 		if (!schedule.days.includes(currentDay)) {
-			console.log(`Promo ${promo.id} rejected: Day ${currentDay} not in allowed days [${schedule.days}]`);
+			console.log(
+				`Promo ${promo.id} rejected: Day ${currentDay} not in allowed days [${schedule.days}]`,
+			);
 			return false;
 		}
 	}
 
 	// Validate time window (applies to all interval types)
 	if (schedule.start_time || schedule.end_time) {
-		const currentTime = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+		const currentTime = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
 
 		// If start_time is specified, current time must be >= start_time
 		if (schedule.start_time && currentTime < schedule.start_time) {
-			console.log(`Promo ${promo.id} rejected: Time ${currentTime} < Start ${schedule.start_time}`);
+			console.log(
+				`Promo ${promo.id} rejected: Time ${currentTime} < Start ${schedule.start_time}`,
+			);
 			return false;
 		}
 
 		// If end_time is specified, current time must be < end_time
 		if (schedule.end_time && currentTime >= schedule.end_time) {
-			console.log(`Promo ${promo.id} rejected: Time ${currentTime} >= End ${schedule.end_time}`);
+			console.log(
+				`Promo ${promo.id} rejected: Time ${currentTime} >= End ${schedule.end_time}`,
+			);
 			return false;
 		}
 	}
@@ -96,7 +109,7 @@ export function isPromotionScheduleActive(promo: Promotion, now: Date = new Date
 export function calculatePromoDiscount(
 	promo: Promotion,
 	amount: number,
-	locationId?: number
+	locationId?: number,
 ): number {
 	const now = new Date();
 
@@ -118,7 +131,9 @@ export function calculatePromoDiscount(
 
 	// Validate location
 	if (promo.location_id && promo.location_id !== locationId) {
-		console.log(`Promo ${promo.id} rejected: Location mismatch (${promo.location_id} vs ${locationId})`);
+		console.log(
+			`Promo ${promo.id} rejected: Location mismatch (${promo.location_id} vs ${locationId})`,
+		);
 		return 0;
 	}
 
@@ -131,7 +146,9 @@ export function calculatePromoDiscount(
 	// Validate minimum purchase
 	// min_purchase_amount is stored in cents in the database
 	if (promo.min_purchase_amount && amount < promo.min_purchase_amount) {
-		console.log(`Promo ${promo.id} rejected: Amount ${amount} < Min ${promo.min_purchase_amount}`);
+		console.log(
+			`Promo ${promo.id} rejected: Amount ${amount} < Min ${promo.min_purchase_amount}`,
+		);
 		return 0;
 	}
 
@@ -151,8 +168,8 @@ export function calculatePromoDiscount(
 
 export async function getPromoDiscount(
 	amount: number,
-	order: Order
-): Promise<{ promo?: Promotion, discount: number }> {
+	order: Order,
+): Promise<{ promo?: Promotion; discount: number }> {
 	// 1. Get franchise_id from location_id
 	const { data: locationData, error: locationError } = await supabase
 		.from("locations")
@@ -173,21 +190,37 @@ export async function getPromoDiscount(
 	console.log("promo candidates", JSON.stringify(candidates, null, 2));
 
 	// 2a. Fetch manual promotion if promo_code is provided
-	if (order.promo_code) {
-		console.log("there exists a promo code", order.promo_code);
-		const { data: manualPromo, error: manualError } = await supabase
-			.from("promotions")
-			.select("*")
-			.eq("promo_code", order.promo_code)
-			.eq("franchise_id", franchiseId)
-			.eq("is_active", true)
-			.single();
-
-		if (!manualError && manualPromo) {
-			console.log("manualPromo", JSON.stringify(manualPromo, null, 2));
-			candidates.push(manualPromo as Promotion);
-		}
+	if (!order.promo_code) {
+		return {
+			promo: undefined,
+			discount: 0,
+		};
 	}
+
+	console.log("there exists a promo code", order.promo_code);
+	const { data: manualPromo, error: manualError } = await supabase
+		.from("promotions")
+		.select("*")
+		.eq("promo_code", order.promo_code)
+		.eq("franchise_id", franchiseId)
+		.eq("is_active", true)
+		.single();
+
+	if (!manualError && manualPromo) {
+		console.log("manualPromo", JSON.stringify(manualPromo, null, 2));
+		candidates.push(manualPromo as Promotion);
+	}
+
+	const discount = calculatePromoDiscount(
+		manualPromo,
+		amount,
+		order.location_id,
+	);
+
+	return {
+		promo: manualPromo,
+		discount,
+	};
 
 	// 2b. Fetch automatic promotions
 	const { data: autoPromos, error: autoError } = await supabase
@@ -202,9 +235,14 @@ export async function getPromoDiscount(
 		const nowDate = new Date();
 
 		// Filter automatic promotions (date validity and location matching)
-		const filteredAutoPromos = autoPromos.filter((promo: any) => {
+		const filteredAutoPromos = autoPromos?.filter((promo: any) => {
 			// Check date validity
-			console.log("checking date validity. start date", promo.start_date, "end date", promo.end_date);
+			console.log(
+				"checking date validity. start date",
+				promo.start_date,
+				"end date",
+				promo.end_date,
+			);
 			if (promo.start_date) {
 				const startDate = new Date(promo.start_date);
 				if (startDate > nowDate) return false;
@@ -217,7 +255,10 @@ export async function getPromoDiscount(
 			}
 
 			// Check location (global (null) or matching)
-			if (promo.location_id !== null && promo.location_id !== order.location_id) {
+			if (
+				promo.location_id !== null &&
+				promo.location_id !== order.location_id
+			) {
 				console.log("location mismatch");
 				return false;
 			}
@@ -246,7 +287,7 @@ export async function getPromoDiscount(
 
 	return {
 		promo: bestPromo,
-		discount: bestDiscount
+		discount: bestDiscount,
 	};
 }
 
@@ -260,50 +301,55 @@ export function getPromotionDescription(promo: Promotion): string {
 		// Fixed amount
 		const dollars = (promo.discount_value / 100).toFixed(2);
 		// Remove .00 if present
-		const formattedDollars = dollars.endsWith(".00") ? dollars.slice(0, -3) : dollars;
+		const formattedDollars = dollars.endsWith(".00")
+			? dollars.slice(0, -3)
+			: dollars;
 		description = `$${formattedDollars} off`;
 	}
 
 	if (promo.min_purchase_amount && promo.min_purchase_amount > 0) {
 		const minDollars = (promo.min_purchase_amount / 100).toFixed(2);
-		const formattedMin = minDollars.endsWith(".00") ? minDollars.slice(0, -3) : minDollars;
+		const formattedMin = minDollars.endsWith(".00")
+			? minDollars.slice(0, -3)
+			: minDollars;
 		description += ` on orders above $${formattedMin}`;
 	}
 
 	// Add schedule details
 	if (promo.schedule_details_json) {
-		const { days, start_time, end_time, interval } = promo.schedule_details_json;
+		const { days, start_time, end_time, interval } =
+			promo.schedule_details_json;
 		const parts: string[] = [];
 
 		if (interval === "weekly" && days && days.length > 0) {
 			const dayNames = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 			// Check for ranges or lists? valid days are 0-6
-			const validDays = days.filter(d => d >= 0 && d <= 6).sort();
+			const validDays = days.filter((d) => d >= 0 && d <= 6).sort();
 			if (validDays.length === 7) {
 				parts.push("Daily");
 			} else if (validDays.length > 0) {
-				parts.push(validDays.map(d => dayNames[d]).join(", "));
+				parts.push(validDays.map((d) => dayNames[d]).join(", "));
 			}
 		}
 
 		if (start_time && end_time) {
 			// Convert 24h to 12h
 			const formatTime = (t: string) => {
-				const timeParts = t.split(':').map(Number);
+				const timeParts = t.split(":").map(Number);
 				const h = timeParts[0] ?? 0;
 				const m = timeParts[1] ?? 0;
-				const ampm = h >= 12 ? 'PM' : 'AM';
+				const ampm = h >= 12 ? "PM" : "AM";
 				const h12 = h % 12 || 12;
-				return `${h12}:${m.toString().padStart(2, '0')} ${ampm}`;
+				return `${h12}:${m.toString().padStart(2, "0")} ${ampm}`;
 			};
 			parts.push(`${formatTime(start_time)} - ${formatTime(end_time)}`);
 		} else if (start_time) {
-			const timeParts = start_time.split(':').map(Number);
+			const timeParts = start_time.split(":").map(Number);
 			const h = timeParts[0] ?? 0;
 			const m = timeParts[1] ?? 0;
-			const ampm = h >= 12 ? 'PM' : 'AM';
+			const ampm = h >= 12 ? "PM" : "AM";
 			const h12 = h % 12 || 12;
-			parts.push(`after ${h12}:${m.toString().padStart(2, '0')} ${ampm}`);
+			parts.push(`after ${h12}:${m.toString().padStart(2, "0")} ${ampm}`);
 		}
 
 		if (parts.length > 0) {

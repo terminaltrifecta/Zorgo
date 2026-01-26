@@ -943,7 +943,7 @@ export async function calculateCharges(
 	// calculate the tax on the order
 	const tax = Math.floor(subtotal * 0.06);
 
-	const total = subtotal + tax - discount;
+	const total = subtotal + tax + tip - discount;
 
 	console.log(
 		`[PAYMENT] Final breakdown: subtotal=$${subtotal / 100}, tax=$${tax / 100}, tip=$${tip / 100}, serviceFee=$${serviceFee / 100}, total=$${total / 100}`,

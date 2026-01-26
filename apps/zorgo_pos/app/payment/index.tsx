@@ -12,6 +12,8 @@ import useOrderStore from "@zorgo/universal/store/OrderStore";
 import { calculateOrderTotal } from "@zorgo/universal/utils/priceUtils";
 import TipSelection from "./_components/TipSelection";
 import PaymentCollection from "./_components/PaymentCollection";
+import { NavArrowLeft } from "iconoir-react-native";
+import useBrandingStore from "@zorgo/universal/store/BrandingStore";
 
 if (Platform.OS !== "web") {
 	ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.LANDSCAPE);
@@ -20,6 +22,7 @@ if (Platform.OS !== "web") {
 type PaymentState = "tip_selection" | "collecting_payment";
 
 export default function Payment() {
+	const branding = useBrandingStore((state) => state.branding);
 	const router = useRouter();
 	const params = useLocalSearchParams<{ orderId?: string }>();
 
@@ -108,12 +111,13 @@ export default function Payment() {
 	return (
 		<SafeAreaProvider className="flex-1 bg-white p-8">
 			<View className="flex-row items-center mt-2.5 w-1/4">
-				<TouchableOpacity
-					className="w-[30px] h-[30px] mr-2.5"
-					onPress={handleCancel}>
-					<Image
-						style={{ width: 30, height: 30 }}
-						source={require("../../assets/images/back-icon.png")}
+				{/* Back button */}
+				<TouchableOpacity onPress={handleCancel}>
+					<NavArrowLeft
+						width={32}
+						height={32}
+						strokeWidth={3}
+						color={branding?.background_text}
 					/>
 				</TouchableOpacity>
 			</View>

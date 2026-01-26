@@ -8,6 +8,7 @@ import { addMinutes } from "date-fns";
 import { useGetMenu } from "@zorgo";
 import { twMerge } from "tailwind-merge";
 import { useRouter, Href } from "expo-router";
+import { CreditCard } from "iconoir-react-native";
 
 const POS_METHOD_ID = 3;
 
@@ -16,8 +17,10 @@ const OrderSummary = ({ order }: { order: Order }) => {
 	const branding = BrandingStore((state) => state.branding);
 
 	const selectedDate = useOrderStore((state) => state.selectedDate);
-	const isActiveOrder = order.order_status === 6 && !selectedDate;
-	const menu = useGetMenu();
+	
+	const isActiveOrder = (order.order_status !== 2 && !selectedDate)
+	const isPastOrder = order.order_status === 2
+	
 	const completeOrder = useOrderStore((state) => state.completeOrder);
 
 	// Be defensive: persisted/partial orders may not have these arrays yet.
@@ -29,12 +32,7 @@ const OrderSummary = ({ order }: { order: Order }) => {
 
 	// Determine if this is an unpaid POS order
 	const isPosOrder = order.method_id === POS_METHOD_ID;
-	const totalPaid = charges.reduce(
-		(sum: number, charge: any) => sum + (charge.total || 0),
-		0,
-	);
-	const orderTotalCents = Math.round(subTotal * 1.06); // with tax
-	const isUnpaid = totalPaid < orderTotalCents;
+	const isUnpaid = order.order_status === 1;
 
 	const handlePayOrder = () => {
 		router.push(`/payment?orderId=${order.order_id}` as Href);
@@ -73,7 +71,7 @@ const OrderSummary = ({ order }: { order: Order }) => {
 								- {order.method_id === 1 ? "Kiosk" : "Website"}
 							</Text>
 
-							{isActiveOrder ? (
+							{isActiveOrder && (
 								<Text
 									className={twMerge(
 										"text-primaryText",
@@ -81,7 +79,9 @@ const OrderSummary = ({ order }: { order: Order }) => {
 									)}>
 									Due at {format(addMinutes(order.time_placed, 20), "h:mm a")}
 								</Text>
-							) : (
+							)}
+							
+							{isPastOrder && (
 								<View className="flex flex-row justify-between">
 									<Text
 										className={twMerge(
@@ -100,6 +100,8 @@ const OrderSummary = ({ order }: { order: Order }) => {
 									</Text>
 								</View>
 							)}
+							
+
 
 							<Text
 								className={twMerge(
@@ -125,15 +127,6 @@ const OrderSummary = ({ order }: { order: Order }) => {
 							/>
 						</Pressable>
 
-						{/* Pay button for unpaid POS orders */}
-						{isPosOrder && isUnpaid && (
-							<Pressable
-								className="bg-accent p-2 px-4 rounded-xl ml-2.5"
-								onPress={handlePayOrder}>
-								<Text className={"font-semibold text-accentText"}>Pay</Text>
-							</Pressable>
-						)}
-
 						{isActiveOrder && (
 							<Pressable
 								className="bg-primary p-2 px-4 rounded-xl ml-2.5"
@@ -141,6 +134,16 @@ const OrderSummary = ({ order }: { order: Order }) => {
 								<Text className={"font-semibold text-primaryText"}>
 									Complete
 								</Text>
+							</Pressable>
+						)}
+
+						{/* Pay button for unpaid POS orders */}
+						{isPosOrder && isUnpaid && (
+							<Pressable
+								className="bg-background items-center flex-row gap-2 p-2 px-4 rounded-xl ml-2.5"
+								onPress={handlePayOrder}>
+								<CreditCard width={16} height={16} strokeWidth={2} color={branding?.background_text} />
+								<Text className={"font-semibold text-backgroundText"}>Pay</Text>
 							</Pressable>
 						)}
 					</View>

@@ -2,9 +2,11 @@ import { View, Text, Pressable, StyleSheet } from "react-native";
 import { useModalStore } from "@zorgo/universal/store/ModalStore";
 import VariantModal from "./modals/VariantModal";
 import RuleSelectionModal from "./modals/RuleComponentsModal";
-import { ItemVariant, ReceiptTemplate } from "@zorgo/universal/interfaces";
+import { ItemVariant, ReceiptTemplate, Customer } from "@zorgo/universal/interfaces";
 import ReceiptPreviewModal from "./modals/ReceiptPreviewModal";
 import CustomAmountInputModal from "./modals/CustomAmountInputModal";
+import PhoneInputModal from "./modals/PhoneInputModal";
+import NameInputModal from "./modals/NameInputModal";
 
 const MODAL_CONFIG: Record<
 	string,
@@ -22,6 +24,14 @@ const MODAL_CONFIG: Record<
 	CUSTOM_AMOUNT_MODAL: {
 		title: "Enter Amount",
 		Component: CustomAmountInputModal,
+	},
+	PHONE_INPUT_MODAL: {
+		title: "Customer Phone",
+		Component: PhoneInputModal,
+	},
+	NAME_INPUT_MODAL: {
+		title: "Customer Name",
+		Component: NameInputModal,
 	},
 };
 
@@ -71,6 +81,26 @@ export function openCustomAmountModal(
 	useModalStore.getState().openModal({
 		type: "CUSTOM_AMOUNT_MODAL",
 		props: { onConfirm, placeholder },
+	});
+}
+
+export function openPhoneInputModal(
+	onComplete: (customer: Customer) => void,
+	onClose?: () => void,
+) {
+	useModalStore.getState().openModal({
+		type: "PHONE_INPUT_MODAL",
+		props: { onComplete, onClose },
+	});
+}
+
+export function openNameInputModal(
+	phone: string,
+	onComplete: (customer: Customer) => void,
+) {
+	useModalStore.getState().openModal({
+		type: "NAME_INPUT_MODAL",
+		props: { phone, onComplete },
 	});
 }
 

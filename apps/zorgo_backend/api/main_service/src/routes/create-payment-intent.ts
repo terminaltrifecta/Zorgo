@@ -29,7 +29,7 @@ router.post("/", async (req: any, res: any) => {
 		if (!order) {
 			return res.status(404).json({ error: "Order not found" });
 		}
-		const amountPaid = order.charges.reduce(
+		const amountPaid = order.charges.filter((charge) => charge.charge_status == 1).reduce(
 			(sum, charge) => sum + (charge.subtotal || 0),
 			0,
 		);
@@ -38,6 +38,8 @@ router.post("/", async (req: any, res: any) => {
 		const orderSubtotal = order.subtotal || 0;
 		const remainingBalance = orderSubtotal - amountPaid;
 		let chargeAmount = amount || remainingBalance;
+
+		console.log("[CREATE-PAYMENT-INTENT] orderId", orderId, "remainingBalance", remainingBalance, "chargeAmount", chargeAmount);
 
 		// 2. Validations
 		// i. Prevent charging if order is already paid
@@ -59,6 +61,8 @@ router.post("/", async (req: any, res: any) => {
 
 		// 3. Calculate & create charge using the shared logic (handles discount, tax, service fee)
 		let charge = await calculateCharges(order, tipAmount, chargeAmount);
+
+		console.log("[CREATE-PAYMENT-INTENT] charge", charge);
 		const chargeId = await createCharge(orderId, charge);
 		charge.id = chargeId;
 
