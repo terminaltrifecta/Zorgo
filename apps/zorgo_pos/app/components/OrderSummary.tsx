@@ -12,7 +12,7 @@ const OrderSummary = ({ order }: { order: Order }) => {
 	const branding = BrandingStore((state) => state.branding);
 
 	const selectedDate = useOrderStore((state) => state.selectedDate);
-	const isActiveOrder = order.order_status === 1 && !selectedDate;
+	const isActiveOrder = order.order_status === 6 && !selectedDate;
 	const menu = useGetMenu();
 	const completeOrder = useOrderStore((state) => state.completeOrder);
 
@@ -73,16 +73,16 @@ const OrderSummary = ({ order }: { order: Order }) => {
 
 					<View className="flex-row items-center">
 						<Pressable
-							className="bg-white p-2 px-4 rounded-xl"
+							className="bg-primary p-2 px-4 rounded-xl"
 							onPress={() => addToPrintQueue(order)}>
-							<Ionicons name="print-outline" size={24} color="rgb(75,75,100)" />
+							<Ionicons name="print-outline" size={24} color={branding?.primary_text} />
 						</Pressable>
 
-						{order.order_status === 1 && (
+						{isActiveOrder && (
 							<Pressable
-								className="bg-white p-2 px-4 rounded-xl ml-2.5"
+								className="bg-primary p-2 px-4 rounded-xl ml-2.5"
 								onPress={() => completeOrder(order.order_id)}>
-								<Text className={twMerge("text-base font-semibold text-gray-700", isActiveOrder ? "text-accentText" : "text-primaryText")}>
+								<Text className={"font-semibold text-primaryText"}>
 									Complete
 								</Text>
 							</Pressable>

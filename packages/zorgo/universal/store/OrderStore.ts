@@ -42,7 +42,6 @@ interface OrderState {
 	completeOrder: (order_id: number) => Promise<void>;
 }
 
-
 const DEFAULTS = { PREP_MINUTES: 20, PAST_HOURS: 24, FUTURE_HOURS: 72 };
 const ORDER_STATUS = {
 	PREPARING: 1,
@@ -50,7 +49,6 @@ const ORDER_STATUS = {
 	PARTIALLY_PAID: 7,
 };
 const POS_METHOD_ID = 3;
-
 
 const ORDER_SELECT = `
 	order_id, customer_id, location_id, order_method, order_type_id,
@@ -99,15 +97,18 @@ const ORDER_SELECT = `
 const toDate = (dateValue: any) => {
 	if (!dateValue) return undefined;
 	const parsedDate =
-		dateValue instanceof Date ? dateValue : typeof dateValue === "string" ? parseISO(dateValue) : new Date(dateValue);
+		dateValue instanceof Date
+			? dateValue
+			: typeof dateValue === "string"
+				? parseISO(dateValue)
+				: new Date(dateValue);
 	return isValid(parsedDate) ? parsedDate : undefined;
 };
-
 
 // group rule selections by rule_id and group_name
 const groupRuleSelections = (
 	selectionRows: any[] = [],
-	type: "component" | "item"
+	type: "component" | "item",
 ): RuleSelection[] => {
 	const grouped: Record<string, RuleSelection> = {};
 	selectionRows.forEach((selectionRow) => {
@@ -120,7 +121,8 @@ const groupRuleSelections = (
 			};
 		}
 
-		const selectionData = type === "component" ? selectionRow.components : selectionRow.items;
+		const selectionData =
+			type === "component" ? selectionRow.components : selectionRow.items;
 		if (Array.isArray(selectionData)) {
 			grouped[key].selections.push(
 				...selectionData.map((selection: any) => ({
@@ -129,7 +131,7 @@ const groupRuleSelections = (
 					quantity: selection.quantity,
 					name: selection.name,
 					upcharge: selection.upcharge,
-				}))
+				})),
 			);
 		} else if (selectionData && typeof selectionData === "object") {
 			grouped[key].selections.push({
@@ -137,7 +139,9 @@ const groupRuleSelections = (
 				id:
 					type === "component"
 						? (selectionData.id ?? selectionRow.component_id)
-						: (selectionData.item_id ?? selectionRow.item_id ?? selectionData.id),
+						: (selectionData.item_id ??
+							selectionRow.item_id ??
+							selectionData.id),
 				quantity: selectionRow.quantity ?? 1,
 				name: selectionData.name ?? "",
 				upcharge: selectionRow.upcharge_price ?? 0,
@@ -149,7 +153,9 @@ const groupRuleSelections = (
 
 // transform SQL order item data to OrderItem object
 const mapOrderItem = (orderItemRow: any): OrderItem => {
-	const itemData = Array.isArray(orderItemRow.items) ? orderItemRow.items[0] : orderItemRow.items;
+	const itemData = Array.isArray(orderItemRow.items)
+		? orderItemRow.items[0]
+		: orderItemRow.items;
 	const baseItems = Array.isArray(itemData?.base_items)
 		? itemData?.base_items[0]
 		: itemData?.base_items;
@@ -167,7 +173,7 @@ const mapOrderItem = (orderItemRow: any): OrderItem => {
 					quantity_servings: 0,
 					is_base: component.is_base,
 					name: "No " + (component.components?.name ?? component.name ?? ""),
-				}) as OrderComponent
+				}) as OrderComponent,
 		);
 
 	return {
@@ -182,7 +188,10 @@ const mapOrderItem = (orderItemRow: any): OrderItem => {
 		is_catering: categories?.is_catering ?? false,
 		components: removedComponents,
 		selections: [
-			...groupRuleSelections(orderItemRow.order_item_selected_components, "component"),
+			...groupRuleSelections(
+				orderItemRow.order_item_selected_components,
+				"component",
+			),
 			...groupRuleSelections(orderItemRow.order_item_selected_items, "item"),
 		],
 	} as OrderItem;
@@ -208,7 +217,10 @@ const mapOrderRow = (orderRow: any): Order => {
 		} else {
 			const requestedAsDate = toDate(timeRequested);
 			if (requestedAsDate) {
-				const minutes = Math.max(differenceInMinutes(requestedAsDate, placedAt), 0);
+				const minutes = Math.max(
+					differenceInMinutes(requestedAsDate, placedAt),
+					0,
+				);
 				readyAt = requestedAsDate;
 				requestedMinutes = minutes;
 			} else {
@@ -222,10 +234,13 @@ const mapOrderRow = (orderRow: any): Order => {
 	}
 
 	// build order metadata
-	const hasCateringItem = items.some((orderItem) => orderItem.is_catering === true);
+	const hasCateringItem = items.some(
+		(orderItem) => orderItem.is_catering === true,
+	);
 	const methodId = orderRow.order_method;
 	const isThirdParty = methodId >= 5 && methodId <= 10;
-	const isScheduled = !!readyAt && readyAt.getTime() > new Date().getTime() + 60_000;
+	const isScheduled =
+		!!readyAt && readyAt.getTime() > new Date().getTime() + 60_000;
 
 	const tags: string[] = [];
 	if (isScheduled) tags.push("scheduled");
@@ -272,9 +287,9 @@ const getReadyTimestamp = (order: Order): number => {
 		toDate(order.meta?.ready_at) ??
 		(order.time_requested
 			? addMinutes(
-				toDate(order.time_placed) ?? new Date(),
-				order.time_requested
-			)
+					toDate(order.time_placed) ?? new Date(),
+					order.time_requested,
+				)
 			: undefined);
 	if (readyDate) return readyDate.getTime();
 	const placed = toDate(order.time_placed);
@@ -297,21 +312,24 @@ const sortOrders = (orders: Order[]): Order[] =>
 const fetchOrdersForRange = async (
 	location_id: number,
 	startIso: string,
-	endIso: string
+	endIso: string,
 ) => {
 	const { data: orderRows, error } = await supabase
 		.from("orders")
 		.select(ORDER_SELECT)
 		.eq("location_id", location_id)
 		.or(
-			`and(time_placed.gte.${startIso},time_placed.lte.${endIso}),and(time_requested.gte.${startIso},time_requested.lte.${endIso})`
+			`and(time_placed.gte.${startIso},time_placed.lte.${endIso}),and(time_requested.gte.${startIso},time_requested.lte.${endIso})`,
 		)
 		.order("time_placed", { ascending: false });
 	if (error) throw error;
 	// filter to only show POS orders or paid orders
 	const visibleOrders = (orderRows || []).filter((orderRow: any) => {
 		if (!orderRow.order_method || !orderRow.order_status) return false;
-		return orderRow.order_method === POS_METHOD_ID || orderRow.order_status === ORDER_STATUS.PAID;
+		return (
+			orderRow.order_method === POS_METHOD_ID ||
+			orderRow.order_status === ORDER_STATUS.PAID
+		);
 	});
 	return visibleOrders.map(mapOrderRow);
 };
@@ -331,7 +349,7 @@ const useOrderStore = create<OrderState>()(
 	immer(
 		persist(
 			(set, get) => ({
-				logLevel: 3, // 1 for information, 2 for warnings, 3 for errors
+				logLevel: 1, // 1 for information, 2 for warnings, 3 for errors
 
 				location_id: undefined,
 				channel: null,
@@ -351,8 +369,8 @@ const useOrderStore = create<OrderState>()(
 					set((state) => {
 						state.orders = sortOrders(
 							state.orders.map((o) =>
-								o.order_id === order.order_id ? order : o
-							)
+								o.order_id === order.order_id ? order : o,
+							),
 						);
 					}),
 
@@ -364,7 +382,8 @@ const useOrderStore = create<OrderState>()(
 						console.debug("starting order store");
 					}
 
-					const locationId = LocationStore.getState().selectedLocation?.location_id;
+					const locationId =
+						LocationStore.getState().selectedLocation?.location_id;
 					if (!locationId) {
 						if (get().logLevel <= 2) {
 							console.warn("location id is not set, cannot start order store");
@@ -394,20 +413,29 @@ const useOrderStore = create<OrderState>()(
 					// got rid of the function and just inserted ternary logic instead here
 					const { startIso, endIso } = selectedDate
 						? {
-							startIso: startOfDay(selectedDate).toISOString(),
-							endIso: endOfDay(selectedDate).toISOString(),
-						}
+								startIso: startOfDay(selectedDate).toISOString(),
+								endIso: endOfDay(selectedDate).toISOString(),
+							}
 						: {
-							startIso: subHours(new Date(), DEFAULTS.PAST_HOURS).toISOString(),
-							endIso: addHours(new Date(), DEFAULTS.FUTURE_HOURS).toISOString(),
-						};
+								startIso: subHours(
+									new Date(),
+									DEFAULTS.PAST_HOURS,
+								).toISOString(),
+								endIso: addHours(
+									new Date(),
+									DEFAULTS.FUTURE_HOURS,
+								).toISOString(),
+							};
 					try {
 						const orders = await fetchOrdersForRange(
 							location_id,
 							startIso,
-							endIso
+							endIso,
 						);
 						set({ orders: sortOrders(orders) });
+
+						get().logLevel <= 1 &&
+							console.log("orders", JSON.stringify(orders, null, 2));
 					} catch (error) {
 						if (get().logLevel <= 3) {
 							console.error(error, "error fetching orders");
@@ -429,35 +457,56 @@ const useOrderStore = create<OrderState>()(
 						}
 					}
 
-					const channel = supabase.channel(`orders-changes-${location_id}`).on(
-						"postgres_changes",
-						{ event: "*", schema: "public", table: "orders", filter: `location_id=eq.${location_id}` },
-						async (payload) => {
-							await new Promise((resolve) => setTimeout(resolve, 5000));
-							const orderRow = (payload as any).new as { order_id?: number; order_method?: number; order_status?: number } | undefined;
-							if (!orderRow?.order_id) return;
+					const channel = supabase
+						.channel(`orders-changes-${location_id}`)
+						.on(
+							"postgres_changes",
+							{
+								event: "*",
+								schema: "public",
+								table: "orders",
+								filter: `location_id=eq.${location_id}`,
+							},
+							async (payload) => {
+								await new Promise((resolve) => setTimeout(resolve, 5000));
+								const orderRow = (payload as any).new as
+									| {
+											order_id?: number;
+											order_method?: number;
+											order_status?: number;
+									  }
+									| undefined;
+								if (!orderRow?.order_id) return;
 
-							// only process POS orders or paid orders
-							if (!orderRow.order_method || !orderRow.order_status) return;
-							if (orderRow.order_method !== POS_METHOD_ID && orderRow.order_status !== ORDER_STATUS.PAID) return;
+								// only process POS orders or paid orders
+								if (!orderRow.order_method || !orderRow.order_status) return;
+								if (
+									orderRow.order_method !== POS_METHOD_ID &&
+									orderRow.order_status !== ORDER_STATUS.PAID
+								)
+									return;
 
-							if (get().orders.some((o) => o.order_id === orderRow.order_id)) return;
+								if (get().orders.some((o) => o.order_id === orderRow.order_id))
+									return;
 
-							try {
-								const [newOrder] = await get().buildOrderObjects([
-									orderRow.order_id,
-								]);
-								if (newOrder)
-									set((state) => {
-										state.orders = sortOrders([...state.orders, newOrder]);
-									});
-							} catch (error) {
-								if (get().logLevel <= 3) {
-									console.error(error, `error processing new order #${orderRow.order_id}`);
+								try {
+									const [newOrder] = await get().buildOrderObjects([
+										orderRow.order_id,
+									]);
+									if (newOrder)
+										set((state) => {
+											state.orders = sortOrders([...state.orders, newOrder]);
+										});
+								} catch (error) {
+									if (get().logLevel <= 3) {
+										console.error(
+											error,
+											`error processing new order #${orderRow.order_id}`,
+										);
+									}
 								}
-							}
-						}
-					);
+							},
+						);
 					channel.subscribe((status) => {
 						const state = get();
 
@@ -465,12 +514,16 @@ const useOrderStore = create<OrderState>()(
 
 						if (status === "SUBSCRIBED") {
 							if (get().logLevel <= 1) {
-								console.log(`[OrderStore] Subscribed to orders for location ${location_id}`);
+								console.log(
+									`[OrderStore] Subscribed to orders for location ${location_id}`,
+								);
 							}
 							return;
 						}
 						if (get().logLevel <= 2) {
-							console.warn(`[OrderStore] Subscription status: ${status}. Reconnecting in 5s...`);
+							console.warn(
+								`[OrderStore] Subscription status: ${status}. Reconnecting in 5s...`,
+							);
 						}
 						setTimeout(() => {
 							get().orderListener(location_id);
@@ -491,8 +544,8 @@ const useOrderStore = create<OrderState>()(
 					set((state) => {
 						state.orders = sortOrders(
 							state.orders.map((o) =>
-								o.order_id === order_id ? { ...o, order_status: 2 } : o
-							)
+								o.order_id === order_id ? { ...o, order_status: 2 } : o,
+							),
 						);
 					});
 					try {
@@ -509,7 +562,8 @@ const useOrderStore = create<OrderState>()(
 
 				setSelectedDate: (date: Date | null) => {
 					set({ selectedDate: date });
-					const locationId = LocationStore.getState().selectedLocation?.location_id;
+					const locationId =
+						LocationStore.getState().selectedLocation?.location_id;
 					if (locationId) get().fetchOrders(locationId);
 					else {
 						if (get().logLevel <= 3) {
@@ -542,9 +596,9 @@ const useOrderStore = create<OrderState>()(
 						: require("@react-native-async-storage/async-storage").default;
 				}),
 				partialize: (state) => ({ orders: state.orders }),
-			}
-		)
-	)
+			},
+		),
+	),
 );
 
 export const useGetOrders = () =>
