@@ -54,7 +54,7 @@ export default function PaymentCollection({
 			paymentStatus === "requiresAction"
 		) {
 			setPaymentStatus(null);
-			router.push("/payment/failure");
+			router.push(`/payment/failure?orderId=${orderId}`);
 		}
 	}, [paymentStatus]);
 

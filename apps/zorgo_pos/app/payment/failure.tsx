@@ -1,13 +1,19 @@
-import { useRouter } from "expo-router";
+import { useRouter, useLocalSearchParams, Href } from "expo-router";
 import { Text, View, TouchableOpacity, Image, StyleSheet } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import useCartStore from "@zorgo/universal/store/CartStore";
 
 export default function Failure() {
 	const router = useRouter();
+	const params = useLocalSearchParams<{ orderId?: string }>();
+	const orderId = params.orderId;
 
 	const handleTryAgain = () => {
-		router.push("/payment");
+		if (orderId) {
+			router.push(`/payment?orderId=${orderId}` as Href);
+		} else {
+			router.push("/payment" as Href);
+		}
 	};
 
 	const handleCancel = () => {

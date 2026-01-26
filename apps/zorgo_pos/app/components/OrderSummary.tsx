@@ -1,5 +1,5 @@
 import { View, Text, Pressable, StyleSheet } from "react-native";
-import { BrandingStore, calculateOrderTotal, Order, OrderItem } from "@zorgo";
+import { BrandingStore, calculateOrderTotal, getOrderMethod, Order, OrderItem } from "@zorgo";
 import { addToPrintQueue } from "@zorgo/native/store/PrinterStore";
 import { Ionicons } from "@expo/vector-icons";
 import useOrderStore from "@zorgo/universal/store/OrderStore";
@@ -68,7 +68,7 @@ const OrderSummary = ({ order }: { order: Order }) => {
 									isActiveOrder ? "text-accentText" : "text-primaryText",
 								)}>
 								#{order.order_id} - {order.type_id === 1 ? "Dine In" : "To Go"}{" "}
-								- {order.method_id === 1 ? "Kiosk" : "Website"}
+								- {getOrderMethod(order.method_id)}
 							</Text>
 
 							{isActiveOrder && (

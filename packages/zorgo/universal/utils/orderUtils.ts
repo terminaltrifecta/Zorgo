@@ -10,6 +10,19 @@ import {
 } from "../interfaces";
 import { supabase as defaultSupabase } from "./supabase";
 
+export function getOrderMethod(methodId: number): string {
+	switch (methodId) {
+		case 1:
+			return "Kiosk";
+		case 2:
+			return "Website";
+		case 3:
+			return "POS";
+		default:
+			return ""
+	}
+}
+
 export async function getOrder(
 	orderId: number,
 	supabaseOverride?: SupabaseClient

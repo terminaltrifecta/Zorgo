@@ -35,6 +35,7 @@ interface OrderState {
 	selectedDate: Date | null;
 	addOrders: (orders: Order[]) => void;
 	updateOrder: (order: Order) => void;
+	updateOrderStatus: (order_id: number, status: number) => void;
 	clearOrders: () => void;
 	setSelectedDate: (date: Date | null) => void;
 	start: () => Promise<void>;
@@ -378,6 +379,15 @@ const useOrderStore = create<OrderState>()(
 						);
 					}),
 
+				updateOrderStatus: (order_id: number, status: number) =>
+					set((state) => {
+						state.orders = sortOrders(
+							state.orders.map((o) =>
+								o.order_id === order_id ? { ...o, order_status: status } : o,
+							),
+						);
+					}),
+
 				clearOrders: () => set({ orders: [] }),
 
 				start: async () => {
@@ -564,7 +574,7 @@ const useOrderStore = create<OrderState>()(
 
 				createPosOrder: async () => {
 					try {
-						const order = useCartStore.getState().workingOrder;
+						const cartOrder = useCartStore.getState().workingOrder;
 						const locationId =
 							LocationStore.getState().selectedLocation?.location_id;
 
@@ -583,7 +593,7 @@ const useOrderStore = create<OrderState>()(
 							headers,
 							body: JSON.stringify({
 								order: {
-									...order,
+									...cartOrder,
 									method_id: POS_METHOD_ID, // POS = 3
 									location_id: locationId,
 								},
@@ -596,12 +606,40 @@ const useOrderStore = create<OrderState>()(
 						}
 
 						const data = await response.json();
+						const orderId = data.orderId;
 
 						if (get().logLevel <= 1) {
-							console.log("POS Order created with ID:", data.orderId);
+							console.log("POS Order created with ID:", orderId);
 						}
 
-						return data.orderId;
+						// Optimistic update: build order object and add to store immediately
+						const now = new Date();
+						const newOrder: Order = {
+							order_id: orderId,
+							customer: cartOrder.customer,
+							location_id: locationId,
+							method_id: POS_METHOD_ID,
+							type_id: cartOrder.type_id,
+							time_placed: now,
+							time_requested: cartOrder.time_requested,
+							order_status: ORDER_STATUS.PREPARING,
+							items: cartOrder.items,
+							promo_code: cartOrder.promo_code,
+							charges: [],
+							meta: {
+								ready_at: addMinutes(now, cartOrder.time_requested || DEFAULTS.PREP_MINUTES),
+								requested_minutes: cartOrder.time_requested || DEFAULTS.PREP_MINUTES,
+								is_scheduled: false,
+								is_catering: false,
+								is_third_party: false,
+								source: `Method ${POS_METHOD_ID}`,
+								tags: [],
+							},
+						};
+
+						get().addOrders([newOrder]);
+
+						return orderId;
 					} catch (error) {
 						if (get().logLevel <= 3) {
 							console.error("Error creating POS order:", error);

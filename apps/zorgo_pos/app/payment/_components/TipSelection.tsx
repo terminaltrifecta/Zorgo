@@ -9,7 +9,7 @@ interface TipSelectionProps {
 }
 
 export default function TipSelection({ subtotal }: TipSelectionProps) {
-	const [tipPercent, setTipPercent] = useState(-1);
+	const [tipPercent, setTipPercent] = useState(0); // Default to no tip
 	const setTip = useCartStore((state) => state.setTip);
 
 	// Convert subtotal from cents to dollars for display
@@ -78,39 +78,24 @@ export default function TipSelection({ subtotal }: TipSelectionProps) {
 					}
 					className={twMerge(
 						"flex-1 p-4 rounded-[18px] justify-center mx-[5px]",
-						![0.2, 0.15, 0.1, -1, 0].includes(tipPercent)
+						![0.2, 0.15, 0.1, 0].includes(tipPercent)
 							? "bg-[rgb(75,75,100)]"
 							: "bg-[#EBEBEB]",
 					)}>
 					<Text
 						className={twMerge(
 							"text-center text-base font-semibold",
-							![0.2, 0.15, 0.1, -1, 0].includes(tipPercent)
+							![0.2, 0.15, 0.1, 0].includes(tipPercent)
 								? "text-white"
 								: "text-[rgb(75,75,100)]",
 						)}>
 						Custom
 					</Text>
-					{![0.2, 0.15, 0.1, -1, 0].includes(tipPercent) && (
+					{![0.2, 0.15, 0.1, 0].includes(tipPercent) && (
 						<Text className="text-center text-base font-semibold text-white opacity-50">
 							${(subtotalDollars * tipPercent).toFixed(2)}
 						</Text>
 					)}
-				</Pressable>
-
-				<Pressable
-					onPress={() => confirmTip(0)}
-					className={twMerge(
-						"flex-1 p-4 rounded-[18px] justify-center mx-[5px]",
-						tipPercent === 0 ? "bg-[rgb(75,75,100)]" : "bg-[#EBEBEB]",
-					)}>
-					<Text
-						className={twMerge(
-							"text-center text-base font-semibold",
-							tipPercent === 0 ? "text-white" : "text-[rgb(75,75,100)]",
-						)}>
-						No tip
-					</Text>
 				</Pressable>
 			</View>
 		</>

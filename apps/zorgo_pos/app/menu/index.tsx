@@ -54,10 +54,8 @@ export default function Index() {
 
 	const [isCreatingOrder, setIsCreatingOrder] = useState(false);
 
-	// Create order and go back to orders list
-	const handleAddOrder = async () => {
-		if (cart.items.length === 0) return;
-
+	// Proceed to add order (extracted for reuse)
+	const proceedToAddOrder = async () => {
 		setIsCreatingOrder(true);
 		try {
 			await createPosOrder();
@@ -68,6 +66,30 @@ export default function Index() {
 		} finally {
 			setIsCreatingOrder(false);
 		}
+	};
+
+	// Create order and go back to orders list
+	const handleAddOrder = async () => {
+		if (cart.items.length === 0) return;
+
+		const currentCustomer = CartStore.getState().workingOrder.customer;
+		if (!currentCustomer?.first_name && !currentCustomer?.customer_id) {
+			// Force phone modal - on close, proceed to add order anyway
+			openPhoneInputModal(
+				(c) => {
+					CartStore.getState().setCustomer(c);
+					closeModal();
+					proceedToAddOrder();
+				},
+				() => {
+					// onClose callback - proceed to add order even if modal is dismissed
+					proceedToAddOrder();
+				},
+			);
+			return;
+		}
+
+		proceedToAddOrder();
 	};
 
 	// Proceed to payment (extracted for reuse)
@@ -374,7 +396,7 @@ export default function Index() {
 						<TouchableOpacity
 							className={twMerge(
 								" bg-accent flex-row justify-center items-center p-5 rounded-[18px] shadow-md",
-								(cart.items.length === 0 || isCreatingOrder) && "opacity-50",
+								(cart.items.length === 0) && "opacity-50",
 							)}
 							onPress={handleAddOrderAndPay}
 							disabled={cart.items.length === 0 || isCreatingOrder}>
@@ -388,7 +410,7 @@ export default function Index() {
 						<TouchableOpacity
 							className={twMerge(
 								"bg-primary flex-row justify-center items-center p-5 rounded-[18px] shadow-md",
-								(cart.items.length === 0 || isCreatingOrder) && "opacity-50",
+								(cart.items.length === 0) && "opacity-50",
 							)}
 							onPress={handleAddOrder}
 							disabled={cart.items.length === 0 || isCreatingOrder}>
