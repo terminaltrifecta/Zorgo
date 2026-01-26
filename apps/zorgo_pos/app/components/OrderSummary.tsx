@@ -1,5 +1,5 @@
 import { View, Text, Pressable, StyleSheet } from "react-native";
-import { BrandingStore, calculateOrderTotal, Order } from "@zorgo";
+import { BrandingStore, calculateOrderTotal, Order, OrderItem } from "@zorgo";
 import { addToPrintQueue } from "@zorgo/native/store/PrinterStore";
 import { Ionicons } from "@expo/vector-icons";
 import useOrderStore from "@zorgo/universal/store/OrderStore";
@@ -17,8 +17,8 @@ const OrderSummary = ({ order }: { order: Order }) => {
 	const completeOrder = useOrderStore((state) => state.completeOrder);
 
 	// Be defensive: persisted/partial orders may not have these arrays yet.
-	const items = (order as any)?.items ?? [];
-	const charges = (order as any)?.charges ?? [];
+	const items = (order)?.items ?? [];
+	const charges = (order)?.charges ?? [];
 
 	const subTotal = calculateOrderTotal(order);
 	const total = (subTotal * 1.06).toFixed(2);
@@ -92,7 +92,7 @@ const OrderSummary = ({ order }: { order: Order }) => {
 			</View>
 
 			<View className="p-5 flex-1">
-				{items.map((item: any, index: number) => (
+				{items.map((item: OrderItem, index: number) => (
 					<View className="mb-5 flex-row" key={index}>
 						<Text className={twMerge("text-xl font-bold mr-2.5 text-gray-800")}>
 							{item.quantity}
