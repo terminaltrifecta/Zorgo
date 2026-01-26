@@ -62,13 +62,13 @@ export const useLocationStore = create<LocationState>()(
 				set({ supabaseClient: client });
 			},
 
-			initialize: async (user?: User) => {
+		initialize: async (user?: User) => {
 
-				user && set({ user });
+			user && set({ user });
 
-				await get().fetchLocations();
-				await get().syncSelectedLocation();
-			},
+			await get().fetchLocations();
+			await get().syncSelectedLocation();
+		},
 
 			fetchLocations: async () => {
 				const client = get().supabaseClient;
@@ -490,13 +490,16 @@ export const useLocationStore = create<LocationState>()(
 					// If we find permissions, set the first franchise_id we see.
 					// TODO: store 'permissions' in state and show a selector UI.
 					if (permissions && permissions.length > 0) {
+						
+						const franchises = permissions.map((p) => ({
+							franchise_id: p.franchise_id,
+							name: p.name,
+						}));
+
+						const franchiseId = get().selectedLocation?.franchise_id || franchises[0].franchise_id;
 						set({
-							franchiseId: permissions[0].franchise_id,
-							franchises: permissions.map((p) => ({
-								// double check this even tho its irrelevant rn
-								franchise_id: p.franchise_id,
-								name: p.name,
-							})),
+							franchiseId: franchiseId,
+							franchises: franchises,
 						});
 						console.log(
 							"Auto-selected franchise:",

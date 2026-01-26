@@ -62,7 +62,7 @@ export interface MenuState {
 const MenuStore = create<MenuState>()(
 	persist(devtools(
 		(set, get) => ({
-			logLevel: 4, // 1 for information, 2 for warnings, 3 for errors
+			logLevel: 3, // 1 for information, 2 for warnings, 3 for errors
 
 			location_id: undefined, // hardcoded right now
 			franchiseId: undefined,

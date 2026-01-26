@@ -15,6 +15,7 @@ export const unstable_settings = {
 };
 
 import * as WebBrowser from "expo-web-browser";
+import Color from "color";
 
 WebBrowser.maybeCompleteAuthSession();
 

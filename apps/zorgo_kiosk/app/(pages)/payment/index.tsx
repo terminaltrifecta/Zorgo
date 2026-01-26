@@ -18,6 +18,7 @@ import StripeStore from "@zorgo/native/store/StripeStore";
 import CartStore from "@zorgo/universal/store/CartStore";
 import { useTerminal } from "@zorgo/native/utils/stripeContext";
 import { calculateItemPrice } from "@zorgo/universal/utils/priceUtils";
+import { NavArrowLeft } from "iconoir-react-native";
 
 export default function Payment() {
 	const router = useRouter();
@@ -92,10 +93,7 @@ export default function Payment() {
 					className="w-[60px] h-[60px] bg-fontColor rounded-[20px] justify-center items-center m-[10px]"
 					style={styles.shadow}
 				>
-					<Image
-						className="w-[30px] h-[30px]"
-						source={require("../../../assets/icons/back.png")}
-					/>
+					<NavArrowLeft width={30} height={30} color="black"  strokeWidth={3} />
 				</View>
 			</TouchableOpacity>
 

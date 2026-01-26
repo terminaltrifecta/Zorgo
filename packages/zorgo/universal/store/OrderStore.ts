@@ -58,16 +58,6 @@ const METHOD_LABELS: Record<number, string> = {
 	10: "Third-Party",
 };
 
-// Order status constants
-const ORDER_STATUS = {
-	PREPARING: 1,
-	PAID: 6,
-	PARTIALLY_PAID: 7,
-};
-
-// POS method ID - orders from POS show immediately without payment
-const POS_METHOD_ID = 3;
-
 /**
  * Determines if an order should be visible on the KDS/POS screen.
  * - POS orders (method_id=3): Show immediately (trusted employee created)
@@ -82,9 +72,22 @@ const shouldShowOrder = (order: { order_method?: number; order_status?: number }
 	return order.order_method === POS_METHOD_ID || order.order_status === ORDER_STATUS.PAID;
 };
 
-// Supabase query string: defines what fields and nested relationships to fetch from orders table
-// Includes customer info, order items with their selections, components, and category data for catering detection
-// Relationship: order_items → items → base_items → categories (with is_catering flag)
+// Order status constants
+const ORDER_STATUS = {
+	PREPARING: 1,
+	PAID: 6,
+	PARTIALLY_PAID: 7,
+};
+
+// POS method ID - orders from POS show immediately without payment
+const POS_METHOD_ID = 3;
+/*
+using the order store, there should be no reason to hide an order.
+
+ */
+
+
+// sql master select
 const ORDER_SELECT = `
 	order_id, customer_id, location_id, order_method, order_type_id,
 	time_placed, time_requested, order_status,
@@ -464,9 +467,6 @@ const useOrderStore = create<OrderState>()(
 							if (!shouldShowOrder(order_row)) {
 								return;
 							}
-
-							// Skip if we already have this order
-							if (get().orders.some((o) => o.order_id === order_row.order_id)) return;
 
 							// Skip if we already have this order
 							if (get().orders.some((o) => o.order_id === order_row.order_id)) return;
