@@ -15,6 +15,7 @@ import StripeStore, {
 	useSetPaymentStatus,
 } from "@zorgo/native/store/StripeStore";
 import useCartStore from "@zorgo/universal/store/CartStore";
+import useOrderStore from "@zorgo/universal/store/OrderStore";
 
 interface PaymentCollectionProps {
 	orderId: number;
@@ -40,6 +41,7 @@ export default function PaymentCollection({
 		(state) => state.collectPaymentForOrder,
 	);
 	const simulatePayment = StripeStore((state) => state.simulatePayment);
+	const updateOrderStatus = useOrderStore((state) => state.updateOrderStatus);
 
 	const tipAmount = useCartStore((state) => state.selectedTip) || 0;
 
@@ -70,7 +72,11 @@ export default function PaymentCollection({
 
 		// All conditions met - start collecting payment
 		collectionStarted.current = true;
-		collectPaymentForOrder(terminal, orderId, tipAmount);
+		collectPaymentForOrder(terminal, orderId, tipAmount).then(() => {
+			if (paymentStatus == "succeeded") {
+				updateOrderStatus(orderId, 6); // set the order to paid after successful payment
+			}
+		});
 
 		if (simulated) {
 			setSimulatedCard(undefined);
