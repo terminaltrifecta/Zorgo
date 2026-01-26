@@ -23,6 +23,9 @@ import {
 } from "../interfaces";
 import { supabase } from "../utils/supabase";
 import { LocationStore } from ".";
+import { API_BASE_URL } from "../constants";
+import useCartStore from "./CartStore";
+import { getAuthHeaders } from "../utils/misc";
 
 interface OrderState {
 	logLevel: number;
@@ -40,6 +43,7 @@ interface OrderState {
 	orderListener: (location_id: number) => void;
 	cleanup: () => void;
 	completeOrder: (order_id: number) => Promise<void>;
+	createPosOrder: () => Promise<number>;
 }
 
 const DEFAULTS = { PREP_MINUTES: 20, PAST_HOURS: 24, FUTURE_HOURS: 72 };
@@ -457,56 +461,54 @@ const useOrderStore = create<OrderState>()(
 						}
 					}
 
-					const channel = supabase
-						.channel(`orders-changes-${location_id}`)
-						.on(
-							"postgres_changes",
-							{
-								event: "*",
-								schema: "public",
-								table: "orders",
-								filter: `location_id=eq.${location_id}`,
-							},
-							async (payload) => {
-								await new Promise((resolve) => setTimeout(resolve, 5000));
-								const orderRow = (payload as any).new as
-									| {
-											order_id?: number;
-											order_method?: number;
-											order_status?: number;
-									  }
-									| undefined;
-								if (!orderRow?.order_id) return;
+					const channel = supabase.channel(`orders-changes-${location_id}`).on(
+						"postgres_changes",
+						{
+							event: "*",
+							schema: "public",
+							table: "orders",
+							filter: `location_id=eq.${location_id}`,
+						},
+						async (payload) => {
+							await new Promise((resolve) => setTimeout(resolve, 5000));
+							const orderRow = (payload as any).new as
+								| {
+										order_id?: number;
+										order_method?: number;
+										order_status?: number;
+								  }
+								| undefined;
+							if (!orderRow?.order_id) return;
 
-								// only process POS orders or paid orders
-								if (!orderRow.order_method || !orderRow.order_status) return;
-								if (
-									orderRow.order_method !== POS_METHOD_ID &&
-									orderRow.order_status !== ORDER_STATUS.PAID
-								)
-									return;
+							// only process POS orders or paid orders
+							if (!orderRow.order_method || !orderRow.order_status) return;
+							if (
+								orderRow.order_method !== POS_METHOD_ID &&
+								orderRow.order_status !== ORDER_STATUS.PAID
+							)
+								return;
 
-								if (get().orders.some((o) => o.order_id === orderRow.order_id))
-									return;
+							if (get().orders.some((o) => o.order_id === orderRow.order_id))
+								return;
 
-								try {
-									const [newOrder] = await get().buildOrderObjects([
-										orderRow.order_id,
-									]);
-									if (newOrder)
-										set((state) => {
-											state.orders = sortOrders([...state.orders, newOrder]);
-										});
-								} catch (error) {
-									if (get().logLevel <= 3) {
-										console.error(
-											error,
-											`error processing new order #${orderRow.order_id}`,
-										);
-									}
+							try {
+								const [newOrder] = await get().buildOrderObjects([
+									orderRow.order_id,
+								]);
+								if (newOrder)
+									set((state) => {
+										state.orders = sortOrders([...state.orders, newOrder]);
+									});
+							} catch (error) {
+								if (get().logLevel <= 3) {
+									console.error(
+										error,
+										`error processing new order #${orderRow.order_id}`,
+									);
 								}
-							},
-						);
+							}
+						},
+					);
 					channel.subscribe((status) => {
 						const state = get();
 
@@ -557,6 +559,54 @@ const useOrderStore = create<OrderState>()(
 						if (get().logLevel <= 3) {
 							console.error(error, "error completing order");
 						}
+					}
+				},
+
+				createPosOrder: async () => {
+					try {
+						const order = useCartStore.getState().workingOrder;
+						const locationId =
+							LocationStore.getState().selectedLocation?.location_id;
+
+						if (!locationId) {
+							throw new Error("No location selected");
+						}
+
+						if (get().logLevel <= 1) {
+							console.log("Creating POS order");
+							console.log(`${API_BASE_URL}/create-order`);
+						}
+
+						const headers = await getAuthHeaders();
+						const response = await fetch(`${API_BASE_URL}/create-order`, {
+							method: "POST",
+							headers,
+							body: JSON.stringify({
+								order: {
+									...order,
+									method_id: POS_METHOD_ID, // POS = 3
+									location_id: locationId,
+								},
+							}),
+						});
+
+						if (!response.ok) {
+							const err = await response.json();
+							throw new Error(err.error || `Server error: ${response.status}`);
+						}
+
+						const data = await response.json();
+
+						if (get().logLevel <= 1) {
+							console.log("POS Order created with ID:", data.orderId);
+						}
+
+						return data.orderId;
+					} catch (error) {
+						if (get().logLevel <= 3) {
+							console.error("Error creating POS order:", error);
+						}
+						throw error;
 					}
 				},
 

@@ -59,41 +59,41 @@ const useCartStore = create<CartState>()(
 					promo_code: undefined,
 					charges: [],
 				},
-	
+
 				addItem: (item: OrderItem) =>
 					set((state) => {
 						console.log("adding item", JSON.stringify(item, null, 2));
 						state.workingOrder.items.push(item);
 					}),
-	
+
 				setTip: (tip: number) =>
 					set((state) => {
 						state.selectedTip = tip;
 					}),
-	
+
 				removeItem: (index: number) =>
 					set((state) => {
 						const item = state.workingOrder.items[index];
 						console.log("removing item", JSON.stringify(item, null, 2));
-	
+
 						state.workingOrder.items.splice(index, 1);
 					}),
-	
+
 				updateItem: (item: OrderItem, index: number) =>
 					set((state) => {
 						// set the item at the index to the provided item
 						state.workingOrder.items[index] = item;
 					}),
-	
+
 				setCustomer: (customer: Customer) =>
 					set((state) => {
 						state.workingOrder.customer = customer;
 					}),
-	
+
 				// used to check if a customer exists
 				getCustomer: async (phone: string) => {
 					console.log("CartStore.getCustomer called with:", phone);
-	
+
 					const { data, error } = await supabase
 						.from("customers")
 						.select("*")
@@ -105,10 +105,10 @@ const useCartStore = create<CartState>()(
 						console.log("Error fetching customer:", error);
 						return null;
 					}
-	
+
 					return data as Customer;
 				},
-	
+
 				// used to create a new customer
 				createCustomer: async () => {
 					const customer = get().workingOrder.customer;
@@ -131,52 +131,54 @@ const useCartStore = create<CartState>()(
 						return data as Customer;
 					}
 				},
-	
+
 				// used to maintain this
 				setLocationId: (location_id: number) =>
 					set((state) => {
 						state.workingOrder.location_id = location_id;
 					}),
-	
+
 				// used to set the order type
 				setOrderType: (type_id: number) =>
 					set((state) => {
 						state.workingOrder.type_id = type_id;
 					}),
-	
+
 				setPromoCode: (code: string | undefined) =>
 					set((state) => {
 						state.workingOrder.promo_code = code;
 					}),
-	
+
 				// upon order completion, resets the order
 				resetOrder: () =>
 					set((state) => ({
 						workingOrder: {
 							...state.workingOrder,
-							location_id: LocationStore.getState().selectedLocation?.location_id,
+							location_id:
+								LocationStore.getState().selectedLocation?.location_id,
 							customer: { first_name: "", last_name: "", phone: "", email: "" },
 							items: [],
 							promo_code: undefined,
 						},
+						selectedTip: undefined,
 					})),
-	
+
 				setOrder: (order: Order) =>
 					set((state) => {
 						state.workingOrder = order;
 					}),
-	
+
 				getOrderTotal: () => {
 					return calculateOrderTotal(get().workingOrder);
 				},
-			}))
+			})),
 		),
 		{
 			name: "cart",
 			storage: createJSONStorage(() => getStorage()),
 			partialize: (state) => ({ workingOrder: state.workingOrder }),
-		}
-	)
+		},
+	),
 );
 
 export default useCartStore;

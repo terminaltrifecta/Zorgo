@@ -1,3 +1,16 @@
+import { supabase } from "./supabase";
+
+/** Get auth headers with JWT token for API calls */
+export async function getAuthHeaders(): Promise<Record<string, string>> {
+	const { data } = await supabase.auth.getSession();
+	return {
+		"Content-Type": "application/json",
+		...(data.session && {
+			Authorization: `Bearer ${data.session.access_token}`,
+		}),
+	};
+}
+
 export function getStorage() {
 	// Check if we're in a browser environment (web)
 	// Using globalThis avoids needing DOM types in tsconfig

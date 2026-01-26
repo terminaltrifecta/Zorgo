@@ -7,8 +7,12 @@ import { format } from "date-fns";
 import { addMinutes } from "date-fns";
 import { useGetMenu } from "@zorgo";
 import { twMerge } from "tailwind-merge";
+import { useRouter, Href } from "expo-router";
+
+const POS_METHOD_ID = 3;
 
 const OrderSummary = ({ order }: { order: Order }) => {
+	const router = useRouter();
 	const branding = BrandingStore((state) => state.branding);
 
 	const selectedDate = useOrderStore((state) => state.selectedDate);
@@ -17,11 +21,24 @@ const OrderSummary = ({ order }: { order: Order }) => {
 	const completeOrder = useOrderStore((state) => state.completeOrder);
 
 	// Be defensive: persisted/partial orders may not have these arrays yet.
-	const items = (order)?.items ?? [];
-	const charges = (order)?.charges ?? [];
+	const items = order?.items ?? [];
+	const charges = order?.charges ?? [];
 
 	const subTotal = calculateOrderTotal(order);
 	const total = (subTotal * 1.06).toFixed(2);
+
+	// Determine if this is an unpaid POS order
+	const isPosOrder = order.method_id === POS_METHOD_ID;
+	const totalPaid = charges.reduce(
+		(sum: number, charge: any) => sum + (charge.total || 0),
+		0,
+	);
+	const orderTotalCents = Math.round(subTotal * 1.06); // with tax
+	const isUnpaid = totalPaid < orderTotalCents;
+
+	const handlePayOrder = () => {
+		router.push(`/payment?orderId=${order.order_id}` as Href);
+	};
 
 	return (
 		<View
@@ -32,40 +49,66 @@ const OrderSummary = ({ order }: { order: Order }) => {
 					"p-5",
 					isActiveOrder
 						? "bg-accent"
-						: " bg-primary flex-row justify-between items-center"
+						: " bg-primary flex-row justify-between items-center",
 				)}>
 				{/* name and buttons */}
 				<View className="flex-row justify-between items-start">
 					<View className="flex-1 mr-3">
-						<Text className={twMerge("text-xl font-semibold", isActiveOrder ? "text-accentText" : "text-primaryText")}>
+						<Text
+							className={twMerge(
+								"text-xl font-semibold",
+								isActiveOrder ? "text-accentText" : "text-primaryText",
+							)}>
 							{order.customer.first_name + " " + order.customer.last_name}
 						</Text>
 
 						{/* order info*/}
 						<View className="opacity-75 mt-1">
-							<Text className={twMerge("font-semibold", isActiveOrder ? "text-accentText" : "text-primaryText")}>
+							<Text
+								className={twMerge(
+									"font-semibold",
+									isActiveOrder ? "text-accentText" : "text-primaryText",
+								)}>
 								#{order.order_id} - {order.type_id === 1 ? "Dine In" : "To Go"}{" "}
 								- {order.method_id === 1 ? "Kiosk" : "Website"}
 							</Text>
 
 							{isActiveOrder ? (
-								<Text className={twMerge("text-primaryText", isActiveOrder ? "text-accentText" : "text-primaryText")}>
+								<Text
+									className={twMerge(
+										"text-primaryText",
+										isActiveOrder ? "text-accentText" : "text-primaryText",
+									)}>
 									Due at {format(addMinutes(order.time_placed, 20), "h:mm a")}
 								</Text>
 							) : (
 								<View className="flex flex-row justify-between">
-									<Text className={twMerge("font-bold", isActiveOrder ? "text-accentText" : "text-primaryText")}>Past Order</Text>
-									<Text className={twMerge("text-primaryText", isActiveOrder ? "text-accentText" : "text-primaryText")}>
+									<Text
+										className={twMerge(
+											"font-bold",
+											isActiveOrder ? "text-accentText" : "text-primaryText",
+										)}>
+										Past Order
+									</Text>
+									<Text
+										className={twMerge(
+											"text-primaryText",
+											isActiveOrder ? "text-accentText" : "text-primaryText",
+										)}>
 										Ordered at{" "}
 										{format(order.time_placed as Date, "MM/d/yy h:mm a")}
 									</Text>
 								</View>
 							)}
 
-							<Text className={twMerge("text-primaryText", isActiveOrder ? "text-accentText" : "text-primaryText")}>
+							<Text
+								className={twMerge(
+									"text-primaryText",
+									isActiveOrder ? "text-accentText" : "text-primaryText",
+								)}>
 								{(order.customer?.phone || "").replace(
 									/(\d{3})(\d{3})(\d{4})/,
-									"($1) $2-$3"
+									"($1) $2-$3",
 								) || ""}
 							</Text>
 						</View>
@@ -75,8 +118,21 @@ const OrderSummary = ({ order }: { order: Order }) => {
 						<Pressable
 							className="bg-primary p-2 px-4 rounded-xl"
 							onPress={() => addToPrintQueue(order)}>
-							<Ionicons name="print-outline" size={24} color={branding?.primary_text} />
+							<Ionicons
+								name="print-outline"
+								size={24}
+								color={branding?.primary_text}
+							/>
 						</Pressable>
+
+						{/* Pay button for unpaid POS orders */}
+						{isPosOrder && isUnpaid && (
+							<Pressable
+								className="bg-accent p-2 px-4 rounded-xl ml-2.5"
+								onPress={handlePayOrder}>
+								<Text className={"font-semibold text-accentText"}>Pay</Text>
+							</Pressable>
+						)}
 
 						{isActiveOrder && (
 							<Pressable
@@ -130,18 +186,20 @@ const OrderSummary = ({ order }: { order: Order }) => {
 										<Text className="text-base font-semibold text-gray-800 mt-2 mb-1">
 											Removed Ingredients
 										</Text>
-										{item.components.map((component: any, compIndex: number) => {
-											if (component.quantity_servings === 0) {
-												return (
-													<Text
-														key={compIndex}
-														className="text-sm text-gray-500 mt-0.5">
-														• {component.name}
-													</Text>
-												);
-											}
-											return null;
-										})}
+										{item.components.map(
+											(component: any, compIndex: number) => {
+												if (component.quantity_servings === 0) {
+													return (
+														<Text
+															key={compIndex}
+															className="text-sm text-gray-500 mt-0.5">
+															• {component.name}
+														</Text>
+													);
+												}
+												return null;
+											},
+										)}
 									</View>
 								)}
 
@@ -150,7 +208,6 @@ const OrderSummary = ({ order }: { order: Order }) => {
 										{"Comments from customer: " + item.comments}
 									</Text>
 								)}
-
 							</View>
 						</View>
 					</View>
@@ -158,14 +215,23 @@ const OrderSummary = ({ order }: { order: Order }) => {
 			</View>
 			<View className="flex flex-row justify-between">
 				<View className="justify-center items-center">
-					{charges.reduce((sum: number, charge: any) => sum + (charge.tip || 0), 0) > 0 && (
+					{charges.reduce(
+						(sum: number, charge: any) => sum + (charge.tip || 0),
+						0,
+					) > 0 && (
 						<Text className="text-xl font-semibold text-gray-800 mt-2 mb-1 ml-4">
-							{"Tip: $" + ((charges.reduce((sum: number, charge: any) => sum + (charge.tip || 0), 0)) / 100).toFixed(2)}
+							{"Tip: $" +
+								(
+									charges.reduce(
+										(sum: number, charge: any) => sum + (charge.tip || 0),
+										0,
+									) / 100
+								).toFixed(2)}
 						</Text>
 					)}
 				</View>
 
-				<View >
+				<View>
 					<Text className="text-3xl text-right m-5 font-bold text-gray-800">
 						{"$" + (Number(total) / 100).toFixed(2)}
 					</Text>
