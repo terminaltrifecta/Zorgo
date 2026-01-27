@@ -53,12 +53,12 @@ interface StripeStore {
 	connectionStatus: Reader.ConnectionStatus | null;
 	state: // displays non-mutually exclusive states
 	| "initializing"
-		| "rebooting"
-		| "discovering"
-		| "updating"
-		| "healthy"
-		| "mustSelectReader"
-		| null;
+	| "rebooting"
+	| "discovering"
+	| "updating"
+	| "healthy"
+	| "mustSelectReader"
+	| null;
 	lastEvent?: string; // used for logging actions
 	paymentStatus: PaymentIntent.Status | "failed" | null;
 
@@ -81,10 +81,10 @@ interface StripeStore {
 	fixStaleConnections: (terminal: TerminalInstance) => Promise<void>;
 	setError: (message: string | null, terminal?: TerminalInstance) => void;
 	updateReader: (terminal: TerminalInstance) => Promise<void>;
-	
+
 	legacyCollectPayment: (terminal: TerminalInstance) => Promise<void>;
 	legacyGetOrderPaymentIntent: (order: Order) => Promise<string>;
-	
+
 	collectPayment: (terminal: TerminalInstance) => Promise<void>;
 	simulatePayment: (
 		result: "fail" | "success",
@@ -114,7 +114,7 @@ interface StripeStore {
 
 const initialState = {
 	logLevel: 1, // 1 for information, 2 for warnings, 3 for errors
-	simulated: true,
+	simulated: false,
 	simulatedCard: null,
 	connectedReader: null,
 	readers: [],
@@ -1141,11 +1141,11 @@ async function checkBluetoothPermissions(): Promise<boolean> {
 
 			const allGranted =
 				results[PermissionsAndroid.PERMISSIONS.BLUETOOTH_SCAN] ===
-					PermissionsAndroid.RESULTS.GRANTED &&
+				PermissionsAndroid.RESULTS.GRANTED &&
 				results[PermissionsAndroid.PERMISSIONS.BLUETOOTH_CONNECT] ===
-					PermissionsAndroid.RESULTS.GRANTED &&
+				PermissionsAndroid.RESULTS.GRANTED &&
 				results[PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION] ===
-					PermissionsAndroid.RESULTS.GRANTED;
+				PermissionsAndroid.RESULTS.GRANTED;
 
 			if (!allGranted) {
 				// Show alert if permissions denied
