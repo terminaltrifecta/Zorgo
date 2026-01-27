@@ -804,7 +804,7 @@ export async function calculateCharges(order: Order): Promise<Charge[]> {
     throw new Error("Order total must be greater than zero");
   }
 
-  const tip = order.charges[0].tip || 0;
+  const tip = order.charges?.[0]?.tip ?? 0;
 
   let serviceFee = calculateApplicationFee(amount, order.method_id);
 
