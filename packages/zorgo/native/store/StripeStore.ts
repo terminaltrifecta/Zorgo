@@ -81,6 +81,10 @@ interface StripeStore {
 	fixStaleConnections: (terminal: TerminalInstance) => Promise<void>;
 	setError: (message: string | null, terminal?: TerminalInstance) => void;
 	updateReader: (terminal: TerminalInstance) => Promise<void>;
+	
+	legacyCollectPayment: (terminal: TerminalInstance) => Promise<void>;
+	legacyGetOrderPaymentIntent: (order: Order) => Promise<string>;
+	
 	collectPayment: (terminal: TerminalInstance) => Promise<void>;
 	simulatePayment: (
 		result: "fail" | "success",
@@ -109,8 +113,8 @@ interface StripeStore {
 }
 
 const initialState = {
-	logLevel: 3, // 1 for information, 2 for warnings, 3 for errors
-	simulated: false,
+	logLevel: 1, // 1 for information, 2 for warnings, 3 for errors
+	simulated: true,
 	simulatedCard: null,
 	connectedReader: null,
 	readers: [],
@@ -531,7 +535,7 @@ const useStripeStore = create<StripeStore>()(
 				}
 			},
 
-			collectPayment: async (terminal: TerminalInstance) => {
+			legacyCollectPayment: async (terminal: TerminalInstance) => {
 				set({ lastEvent: "collectPayment" });
 
 				if (!get().connectedReader) {
@@ -547,11 +551,12 @@ const useStripeStore = create<StripeStore>()(
 				}
 
 				try {
-					// Step 1: Create order in database first
+					// Step 1: Get payment intent for the working order from backend
+
 					const currentOrder = useCartStore.getState().workingOrder;
-					const tipAmount = useCartStore.getState().selectedTip || 0;
 
 					// Check for location mismatch
+
 					const connectionLocationId =
 						LocationStore.getState().selectedLocation?.location_id;
 
@@ -566,25 +571,8 @@ const useStripeStore = create<StripeStore>()(
 						}
 					}
 
-					// Create order first to get orderId
-					const orderId = await get().createOrder(currentOrder);
-
-					if (!orderId) {
-						if (get().logLevel <= 3) {
-							console.error("Failed to create order in database.");
-						}
-						return;
-					}
-
-					if (get().logLevel <= 1) {
-						console.log("Order created with ID:", orderId);
-					}
-
-					// Step 2: Get payment intent using orderId
-					const backendPaymentIntent = await get().getOrderPaymentIntent(
-						orderId,
-						tipAmount
-					);
+					const backendPaymentIntent =
+						await get().legacyGetOrderPaymentIntent(currentOrder);
 
 					if (get().logLevel <= 1) {
 						console.log("backendPaymentIntent", backendPaymentIntent);
@@ -638,6 +626,218 @@ const useStripeStore = create<StripeStore>()(
 					}, 30000);
 
 					set({ paymentStatus: "processing" });
+
+					const collectResult = await terminal.collectPaymentMethod({
+						paymentIntent: paymentIntent, // Now using Terminal SDK PaymentIntent with sdkUuid
+					});
+
+					clearTimeout(timeout);
+
+					if (collectResult.error) {
+						if (collectResult.error.code === CommonError.Canceled) {
+							if (get().logLevel <= 1) {
+								console.log("Payment collection cancelled.");
+							}
+
+							return;
+						}
+
+						if (get().logLevel <= 3) {
+							console.error(
+								"Error collecting payment method:",
+
+								collectResult.error
+							);
+						}
+
+						set({ paymentStatus: "failed" });
+
+						return;
+					}
+
+					// Step 4: Confirm the payment
+
+					const confirmResult = await terminal.confirmPaymentIntent({
+						paymentIntent: collectResult.paymentIntent, // Use the PaymentIntent from collectResult
+					});
+
+					if (confirmResult.error) {
+						if (get().logLevel <= 1) {
+							console.log(
+								"Error confirming payment intent:",
+
+								confirmResult.error
+							);
+						}
+
+						set({ paymentStatus: "failed" });
+
+						return;
+					}
+
+					set({ paymentStatus: confirmResult.paymentIntent?.status });
+				} catch (error) {
+					if (get().logLevel <= 3) {
+						console.error("Payment processing error:", error);
+					}
+				}
+			},
+
+			legacyGetOrderPaymentIntent: async (order: Order) => {
+				set({ lastEvent: "getOrderPaymentIntent" });
+
+				try {
+					if (get().logLevel <= 1) {
+						console.log("Getting order payment intent");
+
+						console.log(`${API_BASE_URL}/create-payment-intent`);
+					}
+
+					const response = await fetch(
+						`${API_BASE_URL}/create-payment-intent`,
+
+						{
+							method: "POST",
+							headers: { "Content-Type": "application/json" },
+							body: JSON.stringify({ order }),
+						}
+					);
+
+					const data = await response.json();
+
+					if (get().logLevel <= 1) {
+						console.log("data", data);
+						console.log("order", order);
+					}
+
+					return data.clientSecret;
+				} catch (error) {
+					if (get().logLevel <= 3) {
+						console.error("Error getting order payment intent:", error);
+					}
+					get().setError(
+						("Error getting order payment intent: " + error) as string
+					);
+
+					throw error;
+				}
+			},
+
+			collectPayment: async (terminal: TerminalInstance) => {
+				set({ lastEvent: "collectPayment" });
+
+				// Guard against duplicate calls
+				if (get().paymentStatus === "processing") {
+					if (get().logLevel <= 1) {
+						console.log("Payment already in progress, skipping duplicate call");
+					}
+					return;
+				}
+
+				if (!get().connectedReader) {
+					if (get().logLevel <= 3) {
+						console.error("Cannot collect payment: No reader connected.");
+					}
+
+					get().setError(
+						"No reader connected. Please connect to a reader in settings."
+					);
+
+					return;
+				}
+
+				// Set processing status immediately to prevent duplicate calls
+				set({ paymentStatus: "processing" });
+
+				try {
+					// Step 1: Create order in database first
+					const currentOrder = useCartStore.getState().workingOrder;
+					const tipAmount = useCartStore.getState().selectedTip || 0;
+
+					// Check for location mismatch
+					const connectionLocationId =
+						LocationStore.getState().selectedLocation?.location_id;
+
+					if (
+						connectionLocationId &&
+						currentOrder.location_id != connectionLocationId
+					) {
+						if (get().logLevel <= 3) {
+							console.error(
+								`[CRITICAL] LOCATION MISMATCH: Terminal connected via Location ${connectionLocationId}, but Order is for Location ${currentOrder.location_id}. This WILL cause "No such payment_intent" error.`
+							);
+						}
+					}
+
+					// Create order first to get orderId
+					const orderId = await get().createOrder(currentOrder);
+
+					if (!orderId) {
+						if (get().logLevel <= 3) {
+							console.error("Failed to create order in database.");
+						}
+						return;
+					}
+
+					if (get().logLevel <= 1) {
+						console.log("Order created with ID:", orderId);
+					}
+
+					// Step 2: Get payment intent using orderId
+					const backendPaymentIntent = await get().getOrderPaymentIntent(
+						orderId,
+						tipAmount
+					);
+
+					if (get().logLevel <= 1) {
+						console.log("backendPaymentIntent", backendPaymentIntent);
+					}
+
+					if (!backendPaymentIntent) {
+						if (get().logLevel <= 3) {
+							console.error(
+								"Payment intent not received from backend.",
+								currentOrder
+							);
+						}
+
+						return;
+					}
+
+					// Step 2: Retrieve the PaymentIntent through the Terminal SDK
+
+					// This adds the sdkUuid field that Stripe Terminal requires
+
+					if (get().logLevel <= 1) {
+						console.log("Retrieving payment intent from Stripe SDK...");
+					}
+
+					const { paymentIntent, error: retrieveError } =
+						await terminal.retrievePaymentIntent(backendPaymentIntent);
+
+					if (get().logLevel <= 1) {
+						console.log(
+							"Retrieved payment intent:",
+
+							paymentIntent ? paymentIntent.id : "failed"
+						);
+					}
+
+					if (retrieveError || !paymentIntent) {
+						if (get().logLevel <= 3) {
+							console.error("Error retrieving payment intent:", retrieveError);
+						}
+
+						return;
+					}
+
+					// Step 3: Collect payment method on the connected reader. Stays here until user pays or for 30 seconds, wherein itll reset the payment.
+
+					const timeout = setTimeout(() => {
+						terminal.cancelCollectPaymentMethod();
+
+						router.push("/cart"); // redirect to cart screen
+					}, 30000);
 
 					const collectResult = await terminal.collectPaymentMethod({
 						paymentIntent: paymentIntent, // Now using Terminal SDK PaymentIntent with sdkUuid

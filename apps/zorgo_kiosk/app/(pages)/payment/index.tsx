@@ -8,7 +8,7 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Image } from "@zorgo/native/components/Image";
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo } from "react";
 import {
 	useCollectPayments,
 	useSetPaymentStatus,
@@ -25,12 +25,12 @@ export default function Payment() {
 	const terminal = useTerminal();
 	const paymentStatus = useGetPaymentStatus();
 	const setPaymentStatus = useSetPaymentStatus();
-	const collectionStarted = useRef(false);
+	const logLevel = StripeStore((state) => state.logLevel);
 
 	const simulated = StripeStore((state) => state.simulated);
 	const simulatedCard = StripeStore((state) => state.simulatedCard);
 	const setSimulatedCard = StripeStore((state) => state.setSimulatedCard);
-	const collectPayment = StripeStore((state) => state.collectPayment);
+	const legacyCollectPayment = StripeStore((state) => state.legacyCollectPayment);
 	const simulatePayment = StripeStore((state) => state.simulatePayment);
 
 	const cartItems = CartStore((state) => state.workingOrder.items);
@@ -57,19 +57,21 @@ export default function Payment() {
 
 	// calls the collect payment function when payment screen opens
 	useEffect(() => {
-		if (!terminal || collectionStarted.current) {
+		if (!terminal) {
+			logLevel <= 3 && console.log("Terminal not found");
 			return;
 		}
 		
 		if (simulated && !simulatedCard) {
+			logLevel <= 3 && console.log("Simulated card not found");
 			return;
 		}
 		
-		// All conditions met
-		collectionStarted.current = true;
-		collectPayment(terminal);
+		logLevel <= 1 && console.log("Collecting payment");
+		legacyCollectPayment(terminal);
 		
 		if (simulated) {
+			logLevel <= 1 && console.log("Resetting simulated card");
 			setSimulatedCard(undefined);
 		}
 	}, [terminal, simulated, simulatedCard]);
