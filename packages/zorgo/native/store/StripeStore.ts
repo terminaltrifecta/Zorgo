@@ -538,6 +538,14 @@ const useStripeStore = create<StripeStore>()(
 			legacyCollectPayment: async (terminal: TerminalInstance) => {
 				set({ lastEvent: "collectPayment" });
 
+				// Guard against duplicate calls
+				if (get().paymentStatus === "processing") {
+					if (get().logLevel <= 1) {
+						console.log("Payment already in progress, skipping duplicate call");
+					}
+					return;
+				}
+
 				if (!get().connectedReader) {
 					if (get().logLevel <= 3) {
 						console.error("Cannot collect payment: No reader connected.");
@@ -549,6 +557,9 @@ const useStripeStore = create<StripeStore>()(
 
 					return;
 				}
+
+				// Set processing status immediately to prevent duplicate calls
+				set({ paymentStatus: "processing" });
 
 				try {
 					// Step 1: Get payment intent for the working order from backend
@@ -624,8 +635,6 @@ const useStripeStore = create<StripeStore>()(
 
 						router.push("/cart"); // redirect to cart screen
 					}, 30000);
-
-					set({ paymentStatus: "processing" });
 
 					const collectResult = await terminal.collectPaymentMethod({
 						paymentIntent: paymentIntent, // Now using Terminal SDK PaymentIntent with sdkUuid
