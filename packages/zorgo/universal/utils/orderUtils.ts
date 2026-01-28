@@ -10,6 +10,19 @@ import {
 } from "../interfaces";
 import { supabase as defaultSupabase } from "./supabase";
 
+export function getOrderMethod(methodId: number): string {
+	switch (methodId) {
+		case 1:
+			return "Kiosk";
+		case 2:
+			return "Website";
+		case 3:
+			return "POS";
+		default:
+			return ""
+	}
+}
+
 export async function getOrder(
 	orderId: number,
 	supabaseOverride?: SupabaseClient
@@ -73,7 +86,7 @@ export async function getOrder(
 				supabase
 					.from("order_item_components")
 					.select(
-						"*, components(id, name, component_type_id, price_per_serving, serving_weight)"
+						"*, components(id, name, component_type_id, serving_weight)"
 					)
 					.in("order_item_id", orderItemIds),
 				supabase
@@ -191,8 +204,8 @@ export async function getOrder(
 				category_id: item.items?.base_items?.category_id,
 				category_name: item.items?.base_items?.categories?.name,
 				is_catering: item.items?.base_items?.categories?.is_catering || false,
-				components: components.length > 0 ? components : undefined,
-				selections: selections.length > 0 ? selections : undefined,
+				components: components || undefined,
+				selections: selections || undefined,
 			};
 
 			return orderItem;
@@ -234,6 +247,7 @@ export async function getOrder(
 			items,
 			order_status: orderData.order_status,
 			charges: charges || [],
+			subtotal: orderData.subtotal
 		};
 
 		console.log(`[ORDER] Successfully retrieved order ${orderId}`);

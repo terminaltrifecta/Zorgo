@@ -70,6 +70,7 @@ export default function AnimatedButton({ children, onPress, style, toggled = fal
             onPressIn={pressIn}
             onPressOut={pressOut}
             onPress={onPress}
+            className="p-2"
             style={flex !== undefined ? { flex } : undefined}
         >
             <Animated.View style={[styles.inner, animatedStyle, innerStyle, toggledStyle]}>

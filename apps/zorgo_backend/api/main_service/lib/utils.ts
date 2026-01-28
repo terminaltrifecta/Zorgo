@@ -46,11 +46,11 @@ const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);
 // === DATABASE OPERATIONS ===
 
 export async function getStripeAccountIdForLocation(
-	locationId: number
+	locationId: number,
 ): Promise<string> {
 	try {
 		console.log(
-			`[STRIPE] Fetching Stripe account for location ID: ${locationId}`
+			`[STRIPE] Fetching Stripe account for location ID: ${locationId}`,
 		);
 
 		const { data: locationData, error: locationError } = await supabase
@@ -67,27 +67,27 @@ export async function getStripeAccountIdForLocation(
 		if (!locationData) {
 			console.error(`[STRIPE] No location found with ID: ${locationId}`);
 			throw new Error(
-				`Location not found for ID: ${locationId}. Please check if this location exists in the database.`
+				`Location not found for ID: ${locationId}. Please check if this location exists in the database.`,
 			);
 		}
 
 		if (!locationData.stripe_account_id) {
 			console.error(
-				`[STRIPE] Location ${locationId} exists but has no stripe_account_id`
+				`[STRIPE] Location ${locationId} exists but has no stripe_account_id`,
 			);
 			throw new Error(
-				`Location ${locationId} exists but has no Stripe account configured. Please set up the Stripe account for this location.`
+				`Location ${locationId} exists but has no Stripe account configured. Please set up the Stripe account for this location.`,
 			);
 		}
 
 		console.log(
-			`[STRIPE] Found Stripe account ID: ${locationData.stripe_account_id}`
+			`[STRIPE] Found Stripe account ID: ${locationData.stripe_account_id}`,
 		);
 		return locationData.stripe_account_id;
 	} catch (err: any) {
 		console.error(
 			`[STRIPE] Error fetching Stripe Account ID for location ${locationId}:`,
-			err.message
+			err.message,
 		);
 		throw new Error(`Failed to fetch Stripe account ID - ${err.message}`);
 	}
@@ -117,7 +117,7 @@ export async function storeOrderInRedis(order: Order): Promise<string> {
 		try {
 			const testJson = JSON.stringify(orderData);
 			console.log(
-				`[ORDER] JSON serialization test successful, length: ${testJson.length}`
+				`[ORDER] JSON serialization test successful, length: ${testJson.length}`,
 			);
 		} catch (jsonError) {
 			console.error(`[ORDER] JSON serialization failed:`, jsonError);
@@ -186,11 +186,11 @@ export const createCustomer = async (customer: Customer): Promise<number> => {
 
 export async function processOrderToDatabase(
 	order: Order,
-	supabase: any
+	supabase: any,
 ): Promise<number> {
 	try {
 		console.log("processing order to database", order);
-    const subtotal = await calculateOrderTotal(order);
+		const subtotal = await calculateOrderTotal(order);
 
 		// 1. Create or find customer
 		let customerId = order.customer.customer_id;
@@ -238,7 +238,7 @@ export async function processOrderToDatabase(
 					order_type_id: order.type_id,
 					order_method: order.method_id,
 					time_placed: new Date().toISOString(),
-          subtotal,
+					subtotal,
 					time_requested: order.time_requested
 						? new Date(order.time_requested * 1000).toISOString()
 						: null,
@@ -263,49 +263,89 @@ export async function processOrderToDatabase(
 	}
 }
 
-// WIP
-export async function processCharge(
-	order: Order,
-	charge: Stripe.Charge,
-	tipAmount: number
-): Promise<void> {
+/**
+ * Used to create a charge record in the database. This charge is marked as pending until the webhook confirms it.
+ * @param orderId - The order ID to create the charge for
+ * @param charge - The charge object to insert
+ * @returns The ID of the created charge
+ */
+export async function createCharge(
+	orderId: number,
+	charge: Charge,
+): Promise<number> {
 	try {
-		console.log("processing charge to database", charge);
-		
-    if (!order.subtotal) {
-      throw new Error("Order subtotal is required");
-    }
-    
-    const subtotal = order.subtotal;
-    const tax = subtotal * 0.06;
-    const tip = tipAmount;
-    
-    const total = subtotal + tax + tip;
-
-		const { data: chargesData, error: chargesError } = await supabase
+		const { data, error } = await supabase
 			.from("charges")
 			.insert([
 				{
-					order_id: order.order_id,
-					total: total,
-					subtotal: subtotal,
-					tax: tax,
-					tip: tip,
-					discount: 0,
-					service_fee: subtotal * 0.02,
-					charge_id: charge.id,
+					order_id: orderId,
+					subtotal: charge.subtotal,
+					tax: charge.tax,
+					tip: charge.tip,
+					discount: charge.discount || 0,
+					service_fee: charge.service_fee,
+					total: charge.total,
+					charge_id: null, // Pending until webhook confirms payment
+					charge_status: 2, // 2 = pending
 				},
-			]);
+			])
+			.select("id")
+			.single();
 
-		if (chargesError) throw chargesError;
+		if (error) {
+			console.error("[PAYMENT] Failed to insert pending charge:", error);
+			throw new Error("Failed to create pending charge record");
+		}
+
+		console.log(
+			`[PAYMENT] Created pending charge ${data.id} for order ${orderId}`,
+		);
+		return data.id;
 	} catch (error) {
-		console.error("[ORDER] Failed to process charge to database:", error);
+		console.error("[ORDER] Failed to create charge:", error);
 		throw new Error(`Database processing failed: ${error}`);
 	}
 }
 
-export async function updateOrderPaymentStatus(orderId: number, isFullyPaid?: boolean): Promise<void> {
-	
+/**
+ * Used to mark a charge as complete in the database.
+ * @param chargeId - The Zorgo database charge ID to mark as complete
+ * @param stripeCharge - The Stripe charge object
+ * @param status - The status to update the charge to (1 = complete, 2 = pending)
+ */
+export async function updateChargeStatus(
+	chargeId: number,
+	stripeCharge?: Stripe.Charge,
+	status?: number,
+): Promise<void> {
+	const { error: updateError } = await supabase
+		.from("charges")
+		.update({
+			charge_id: stripeCharge?.id,
+			charge_status: status,
+		})
+		.eq("id", Number(chargeId));
+
+	if (updateError) {
+		console.error("[WEBHOOK] Failed to update pending charge:", updateError);
+		throw new Error(`Failed to update charge record: ${updateError.message}`);
+	}
+
+	console.log(
+		`[WEBHOOK] Updated charge ${chargeId} with Stripe charge_id: ${stripeCharge?.id} to status complete ${status}`,
+	);
+}
+
+/**
+ * Automatically checks if an order is fully paid based on the charges associated with the order then updated the order status.
+ * @param orderId - The order ID to update the payment status for
+ * @param isFullyPaid - An override confirming the order is fully paid
+ * @returns The order status (6 = paid, 7 = partially_paid)
+ */
+export async function updateOrderPaymentStatus(
+	orderId: number,
+	isFullyPaid?: boolean,
+): Promise<number> {
 	if (isFullyPaid) {
 		const { error } = await supabase
 			.from("orders")
@@ -319,14 +359,12 @@ export async function updateOrderPaymentStatus(orderId: number, isFullyPaid?: bo
 			throw error;
 		}
 
-		console.log(
-			`[WEBHOOK] Order ${orderId} status updated to paid`
-		);
+		console.log(`[WEBHOOK] Order ${orderId} status updated to paid`);
 
-		return;
+		return 6;
 	}
 
-	//  check if its partially paid
+	// check payment status
 	try {
 		const [charges, orderRow] = await Promise.all([
 			getOrderCharges(orderId, supabase),
@@ -335,26 +373,29 @@ export async function updateOrderPaymentStatus(orderId: number, isFullyPaid?: bo
 
 		const amountPaid = charges.reduce(
 			(sum, charge) => sum + (charge.subtotal || 0),
-			0
+			0,
 		);
 		const orderTotal = orderRow.subtotal || 0;
 		const isFullyPaid = amountPaid >= orderTotal;
 
+		const orderStatus = isFullyPaid ? 6 : 7;
+
 		const { error } = await supabase
 			.from("orders")
 			.update({
-				order_status: isFullyPaid ? 6 : 7, // 6 = paid, 7 = partially_paid
+				order_status: orderStatus,
 			})
-			.eq("order_id", orderId); 
-
+			.eq("order_id", orderId);
 		if (error) {
 			console.error(`[WEBHOOK] Failed to update order status:`, error);
 			throw error;
 		}
 
 		console.log(
-			`[WEBHOOK] Order ${orderId} status updated to ${isFullyPaid ? "paid" : "partially_paid"} (${amountPaid}/${orderTotal} cents)`
+			`[WEBHOOK] Order ${orderId} status updated to ${isFullyPaid ? "paid" : "partially_paid"} (${amountPaid}/${orderTotal} cents)`,
 		);
+
+		return orderStatus;
 	} catch (error: any) {
 		console.error(`[WEBHOOK] Error updating payment status:`, error.message);
 		throw error;
@@ -364,7 +405,7 @@ export async function updateOrderPaymentStatus(orderId: number, isFullyPaid?: bo
 async function _processOrderItem(
 	supabase: any,
 	orderId: number,
-	orderItem: OrderItem
+	orderItem: OrderItem,
 ): Promise<number> {
 	const { data: orderItemData, error: orderItemError } = await supabase
 		.from("order_items")
@@ -396,7 +437,7 @@ async function _processOrderItem(
 
 	// default ids
 	const defaultComponentIds = (defaultComponents || []).map(
-		(c: any) => c.component_id
+		(c: any) => c.component_id,
 	);
 
 	// extract ids from rules if for all rule selections that are components
@@ -419,17 +460,17 @@ async function _processOrderItem(
 
 	// Find removed components: in default but NOT in attached (with quantity 0)
 	const removedComponents = orderItem.components?.filter(
-		(c) => defaultComponentIds.includes(c.id) && c.quantity_servings === 0
+		(c) => defaultComponentIds.includes(c.id) && c.quantity_servings === 0,
 	);
 
 	// Find added components: in allComponentIds but NOT in default
 	const addedComponentIds = allComponentIds.filter(
-		(id) => !defaultComponentIds.includes(id)
+		(id) => !defaultComponentIds.includes(id),
 	);
 
 	// Find unchanged components: in both default and attached with quantity > 0
 	const unchangedComponents = orderItem.components?.filter(
-		(c) => defaultComponentIds.includes(c.id) && c.quantity_servings > 0
+		(c) => defaultComponentIds.includes(c.id) && c.quantity_servings > 0,
 	);
 
 	console.log("[ORDER] Component analysis:", {
@@ -458,7 +499,7 @@ async function _processOrderItem(
 			});
 		});
 		console.log(
-			`[ORDER] Prepared ${removedComponents?.length} removed components`
+			`[ORDER] Prepared ${removedComponents?.length} removed components`,
 		);
 	}
 
@@ -467,7 +508,7 @@ async function _processOrderItem(
 		addedComponentIds.forEach((componentId: number) => {
 			// Get the actual quantity_servings from attachedComponents if it exists
 			const attachedComp = orderItem.components?.find(
-				(c) => c.id === componentId
+				(c) => c.id === componentId,
 			);
 			const quantity = attachedComp?.quantity_servings || 1;
 
@@ -479,7 +520,7 @@ async function _processOrderItem(
 			});
 		});
 		console.log(
-			`[ORDER] Prepared ${addedComponentIds.length} added components`
+			`[ORDER] Prepared ${addedComponentIds.length} added components`,
 		);
 	}
 
@@ -494,7 +535,7 @@ async function _processOrderItem(
 			});
 		});
 		console.log(
-			`[ORDER] Prepared ${unchangedComponents.length} unchanged default components`
+			`[ORDER] Prepared ${unchangedComponents.length} unchanged default components`,
 		);
 	}
 
@@ -508,7 +549,7 @@ async function _processOrderItem(
 			throw insertError;
 		}
 		console.log(
-			`[ORDER] Successfully inserted ${componentsToInsert.length} total components`
+			`[ORDER] Successfully inserted ${componentsToInsert.length} total components`,
 		);
 	}
 	return orderItemId as number;
@@ -517,7 +558,7 @@ async function _processOrderItem(
 async function processOrderItem(
 	supabase: any,
 	orderId: number,
-	orderItem: OrderItem
+	orderItem: OrderItem,
 ): Promise<void> {
 	// insert order item
 	const { data: orderItemData, error: orderItemError } = await supabase
@@ -587,7 +628,7 @@ async function processOrderItem(
 							},
 						});
 					}
-				})
+				}),
 			)
 		: [];
 
@@ -603,7 +644,7 @@ async function processOrderItem(
 					quantity: item.quantity,
 					upcharge_price: item.upcharge,
 				};
-			})
+			}),
 		);
 	const { error: selectedComponentsError } = await supabase
 		.from("order_item_selected_components")
@@ -616,20 +657,20 @@ async function processOrderItem(
 					quantity: component.quantity,
 					upcharge_price: component.upcharge,
 				};
-			})
+			}),
 		);
 
 	if (selectedItemsError) {
 		console.error(
 			"[ORDER] Failed to insert selected items:",
-			selectedItemsError
+			selectedItemsError,
 		);
 		throw selectedItemsError;
 	}
 	if (selectedComponentsError) {
 		console.error(
 			"[ORDER] Failed to insert selected components:",
-			selectedComponentsError
+			selectedComponentsError,
 		);
 		throw selectedComponentsError;
 	}
@@ -641,7 +682,7 @@ async function processOrderItem(
 
 export async function sendOrderConfirmation(
 	order: Order,
-	orderId: number
+	orderId: number,
 ): Promise<void> {
 	try {
 		// 1. Get order details
@@ -681,7 +722,7 @@ export async function sendOrderConfirmation(
 
 		// Fetch item display names using base item context (single round trip group)
 		const uniqueItemIds = Array.from(
-			new Set(order.items.map((it) => it.item_id))
+			new Set(order.items.map((it) => it.item_id)),
 		);
 		let itemNamesObj: Record<number, string> = {};
 		try {
@@ -689,7 +730,7 @@ export async function sendOrderConfirmation(
 		} catch (e) {
 			console.warn(
 				"[EMAIL] Failed to compute item display names, falling back to IDs",
-				e
+				e,
 			);
 		}
 
@@ -698,7 +739,7 @@ export async function sendOrderConfirmation(
 			OrderConfirmationEmail({
 				...templateProps,
 				itemNames: itemNamesObj,
-			})
+			}),
 		);
 
 		const { data, error } = await resend.emails.send({
@@ -715,7 +756,7 @@ export async function sendOrderConfirmation(
 
 		console.log(
 			`[EMAIL] Order confirmation sent to ${order.customer.email}:`,
-			data?.id
+			data?.id,
 		);
 	} catch (error) {
 		console.error("[EMAIL] Error sending order confirmation:", error);
@@ -744,7 +785,7 @@ export async function calculateOrderTotal(order: Order): Promise<number> {
 		const itemTotal = (basePrice + selectionsTotal) * item.quantity;
 
 		console.log(
-			`Item ${item.item_id}: base=${basePrice}, selections=${selectionsTotal}, total=${itemTotal}`
+			`Item ${item.item_id}: base=${basePrice}, selections=${selectionsTotal}, total=${itemTotal}`,
 		);
 
 		return total + itemTotal;
@@ -754,7 +795,7 @@ export async function calculateOrderTotal(order: Order): Promise<number> {
 }
 
 export async function getItemPrices(
-	itemIds: number[]
+	itemIds: number[],
 ): Promise<Map<number, number>> {
 	const { data, error } = await supabase
 		.from("items")
@@ -771,7 +812,7 @@ export async function getItemPrices(
 }
 
 export async function getItemNames(
-	itemIds: number[]
+	itemIds: number[],
 ): Promise<Map<number, string>> {
 	const { data, error } = await supabase
 		.from("items")
@@ -793,7 +834,7 @@ export async function getItemNames(
  * If a base item has a single item, display just base_items.name.
  */
 export async function getItemDisplayNames(
-	itemIds: number[]
+	itemIds: number[],
 ): Promise<Record<number, string>> {
 	if (itemIds.length === 0) return {};
 
@@ -807,7 +848,7 @@ export async function getItemDisplayNames(
 
 	// 2) Collect all referenced base_item_id's
 	const baseIds = Array.from(
-		new Set((itemsData || []).map((row: any) => row.base_item_id))
+		new Set((itemsData || []).map((row: any) => row.base_item_id)),
 	);
 
 	// 3) Fetch counts per base_item_id to know if there are multiple items per base
@@ -861,7 +902,7 @@ export async function getItemDisplayNames(
 
 /**
  * Calculate charges for an order or partial payment.
- * 
+ *
  * @param order - The order to calculate charges for (includes promo_code for discounts)
  * @param tipAmount - Tip amount in cents (default 0)
  * @param paymentAmount - Optional partial payment amount in cents (for split payments).
@@ -870,61 +911,57 @@ export async function getItemDisplayNames(
  */
 export async function calculateCharges(
 	order: Order,
-	tipAmount: number = 0,
-	paymentAmount?: number
+	tip: number = 0,
+	paymentAmount?: number,
 ): Promise<Charge> {
-	// Calculate full order subtotal
-	const orderSubtotal = await calculateOrderTotal(order);
+	// get the order's subtotal
+	const orderSubtotal = order.subtotal || (await calculateOrderTotal(order))
 	
-	// Use paymentAmount if provided (split payment), otherwise use full order subtotal
-	let amount = paymentAmount ?? orderSubtotal;
+	let subtotal =
+		paymentAmount || orderSubtotal;
+
+	// calculate any discounts
+	const { discount } = await getPromoDiscount(subtotal, order);
 
 	console.log(
-		`[PAYMENT] Calculating charges: orderSubtotal=$${orderSubtotal / 100}, paymentAmount=$${amount / 100} (${amount} cents)`
+		`[PAYMENT] Discount: $${discount / 100}, Subtotal: $${subtotal / 100}`,
 	);
 
-	// Apply promo discount to the payment amount
-	const promoResult = await getPromoDiscount(amount, order);
-	const discountCents = promoResult.discount ?? 0;
-
-	const taxableAmount = amount - discountCents;
-	const tax = Math.round(taxableAmount * 0.06); // 6%
-
-	console.log(
-		`[PAYMENT] Discount: $${discountCents / 100}, Taxable: $${taxableAmount / 100}, Tax: $${tax / 100}`
-	);
-
-	if (amount <= 0) {
+	if (subtotal <= 0) {
 		throw new Error("Order total must be greater than zero");
 	}
 
-	const tip = tipAmount;
-	let serviceFee = calculateApplicationFee(amount, order.method_id);
+	// calculate aplication fee
+	let serviceFee = calculateApplicationFee(subtotal, order.method_id);
 
-	// Website 2% customer markup
-	if (order.method_id === 2) {
-		amount = Math.round(amount * 1.02);
+	// account for website 2% markup in service fee
+	if (order.method_id == 2) {
+		// order is on website
+		subtotal *= 1.02; // add 2 percent customer facing so that only 2% comes from jose
 	}
 
-	const total = taxableAmount + tax + serviceFee + tip;
+	// calculate the tax on the order
+	const tax = Math.floor(subtotal * 0.06);
+
+	const total = subtotal + tax + tip - discount;
 
 	console.log(
-		`[PAYMENT] Final breakdown: subtotal=$${amount / 100}, tax=$${tax / 100}, tip=$${tip / 100}, serviceFee=$${serviceFee / 100}, total=$${total / 100}`
+		`[PAYMENT] Final breakdown: subtotal=$${subtotal / 100}, tax=$${tax / 100}, tip=$${tip / 100}, serviceFee=$${serviceFee / 100}, total=$${total / 100}`,
 	);
 
 	return {
-		subtotal: amount,
-		tax: tax,
+		subtotal,
+		tax,
 		service_fee: serviceFee,
-		total: total,
-		discount: discountCents || undefined,
-		tip
+		total,
+		discount: discount || undefined,
+		tip,
 	};
 }
 
 export function calculateApplicationFee(
 	amount: number,
-	methodId: number
+	methodId: number,
 ): number {
 	// Method IDs: 1=kiosk, 2=website, 3=pos, etc.
 	switch (methodId) {
@@ -936,21 +973,19 @@ export function calculateApplicationFee(
 }
 
 export async function createPaymentIntent(
-	total: number,
+	amount: number,
 	locationId: number,
 	methodId: number,
 	stripeAccountId: string,
 	orderId: number,
-	pendingChargeId: number,
-	tipAmount?: number
+	chargeId: number,
 ): Promise<Stripe.PaymentIntent> {
-	// total should already include tax, service fee, and tip
-	const applicationFeeAmount = calculateApplicationFee(total, methodId);
+	const applicationFeeAmount = calculateApplicationFee(amount, methodId);
 
 	console.log("Creating PaymentIntent:");
-	console.log(`  Amount: ${total} cents`);
+	console.log(`  Amount: ${amount} cents`);
 	console.log(`  Order ID: ${orderId}`);
-	console.log(`  Pending Charge ID: ${pendingChargeId}`);
+	console.log(`  Charge ID: ${chargeId}`);
 	console.log(`  Location ID: ${locationId}`);
 	console.log(`  Method ID: ${methodId}`);
 	console.log(`  Application Fee: ${applicationFeeAmount} cents`);
@@ -979,17 +1014,16 @@ export async function createPaymentIntent(
 		}
 
 		const paymentIntentParams: Stripe.PaymentIntentCreateParams = {
-			amount: total,
+			amount,
 			currency: "usd",
 			payment_method_types: paymentMethodTypes,
 			capture_method: captureMethod,
 			metadata: {
 				order_id: orderId.toString(),
-				pending_charge_id: pendingChargeId.toString(),
+				charge_id: chargeId.toString(),
 				location_id: locationId.toString(),
 				method_id: methodId.toString(),
 				created_at: new Date().toISOString(),
-				tip_amount: tipAmount ?? 0,
 			},
 		};
 
@@ -999,7 +1033,7 @@ export async function createPaymentIntent(
 
 		const paymentIntent = await stripe.paymentIntents.create(
 			paymentIntentParams,
-			{ stripeAccount: stripeAccountId }
+			{ stripeAccount: stripeAccountId },
 		);
 
 		console.log("PaymentIntent created:", paymentIntent.id);
@@ -1018,7 +1052,7 @@ export async function createPaymentIntent(
 
 async function mapData(
 	result: any,
-	request: MetricRequest
+	request: MetricRequest,
 ): Promise<{ dataPoints: DataPoint[]; stats: RawStats[] }> {
 	switch (request.metricId) {
 		case 1: {
@@ -1189,7 +1223,7 @@ async function mapData(
 export async function fetchMetric(
 	request: MetricRequest,
 	windowWidth: number,
-	pool: Pool
+	pool: Pool,
 ): Promise<{ dataPoints: DataPoint[]; stats: RawStats[] } | Error> {
 	console.log("fetching metric with request", request);
 	try {

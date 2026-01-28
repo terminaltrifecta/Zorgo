@@ -235,6 +235,7 @@ export interface Charge {
 	discount?: number;
 	service_fee?: number;
 	charge_id?: string;
+	charge_status?: number; // 1 = paid, 2 = pending
 	created_at?: Date;
 }
 

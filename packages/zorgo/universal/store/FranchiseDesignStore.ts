@@ -54,8 +54,7 @@ const FranchiseDesignStore = create<FranchiseDesignState>()(
 				const colors = {
 					primary_color: designData.primary_color || "#6636BF",
 					accent_color: designData.accent_color || "#9943E9",
-					background_color: designData.background_color || "#FFFFFF",
-					text_color: designData.text_color || "#1F2937",
+					background_color: designData.background_color || "#FFFFFF"
 				};
 				validateColors(colors);
 				try {

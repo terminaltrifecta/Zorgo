@@ -40,7 +40,7 @@ export function usePayment(config: UsePaymentConfig): UsePaymentReturn {
 
 	const methodId = config.methodId ?? 2;
 	const taxRate = config.taxRate ?? 0.06;
-    const promoCode = config.promoCode ?? (order as any)?.promo_code;
+    const promoCode = config.promoCode;
     const tipAmount = CartStore((state) => state.selectedTip) || 0;
 
 	const subtotal = calculateOrderTotal(order);

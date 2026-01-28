@@ -35,8 +35,6 @@ export default function Receipt({
     };
   }, []);
 
-  console.log("Receipt template", JSON.stringify(receiptTemplate.receipt_layout, null, 2));
-
   // reset readiness on order change
   useEffect(() => {
     // Ensure store keeps the ref for subsequent jobs (store may have been cleared elsewhere)

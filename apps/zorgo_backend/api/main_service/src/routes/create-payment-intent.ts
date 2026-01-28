@@ -1,12 +1,13 @@
 import express from "express";
+import Stripe from "stripe";
 import { supabase } from "../../lib/clients";
 import {
 	calculateCharges,
+	createCharge,
 	createPaymentIntent,
 	getStripeAccountIdForLocation,
 } from "../../lib/utils";
-import { getOrder, getOrderCharges } from "@zorgo/universal";
-import { getOrderRow } from "@zorgo/universal/utils/orderUtils";
+import { getOrder } from "@zorgo/universal";
 
 const router = express.Router();
 
@@ -17,7 +18,7 @@ router.post("/", async (req: any, res: any) => {
 	res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
 
 	try {
-		const { orderId, amount: paymentAmount, tipAmount = 0 } = req.body;
+		const { orderId, amount, tipAmount } = req.body;
 
 		if (!orderId) {
 			return res.status(400).json({ error: "Missing orderId" });
@@ -28,86 +29,66 @@ router.post("/", async (req: any, res: any) => {
 		if (!order) {
 			return res.status(404).json({ error: "Order not found" });
 		}
-
-		// 2. Get existing charges to calculate remaining balance
-		const existingCharges = await getOrderCharges(orderId, supabase);
-		const amountPaid = existingCharges.reduce(
+		const amountPaid = order.charges.filter((charge) => charge.charge_status == 1).reduce(
 			(sum, charge) => sum + (charge.subtotal || 0),
-			0
+			0,
 		);
 
 		// Use order.subtotal for remaining balance calculation
 		const orderSubtotal = order.subtotal || 0;
 		const remainingBalance = orderSubtotal - amountPaid;
+		let chargeAmount = amount || remainingBalance;
 
-		// 3. Determine how much to charge (use provided amount or remaining balance)
-		const chargeSubtotal = paymentAmount || remainingBalance;
+		console.log("[CREATE-PAYMENT-INTENT] orderId", orderId, "remainingBalance", remainingBalance, "chargeAmount", chargeAmount);
 
-		// 4. Validations
+		// 2. Validations
+		// i. Prevent charging if order is already paid
 		if (remainingBalance <= 0) {
 			return res.status(400).json({ error: "Order is already paid in full." });
 		}
 
-		if (chargeSubtotal <= 0) {
-			return res.status(400).json({ error: "Invalid payment amount." });
+		// ii. Ensure positive amount (catch weird edge cases)
+		if (chargeAmount <= 0) {
+			return res
+				.status(400)
+				.json({ error: "Invalid payment amount calculated." });
 		}
 
-		if (chargeSubtotal > remainingBalance) {
-			return res.status(400).json({
-				error: "Amount exceeds remaining balance",
-				remainingBalance,
-			});
+		if (chargeAmount > remainingBalance) {
+			console.warn("[PAYMENT] Amount exceeds remaining balance");
+			chargeAmount = remainingBalance; // set to remaining balance to prevent overcharging
 		}
 
-		// 5. Calculate charges using the shared logic (handles discount, tax, service fee)
-		const charge = await calculateCharges(order, tipAmount, chargeSubtotal);
+		// 3. Calculate & create charge using the shared logic (handles discount, tax, service fee)
+		let charge = await calculateCharges(order, tipAmount, chargeAmount);
 
-		// 6. Insert PENDING charge record (charge_id = null until webhook confirms)
-		const { data: pendingCharge, error: chargeError } = await supabase
-			.from("charges")
-			.insert([{
-				order_id: orderId,
-				subtotal: charge.subtotal,
-				tax: charge.tax,
-				tip: charge.tip,
-				discount: charge.discount || 0,
-				service_fee: charge.service_fee,
-				total: charge.total,
-				charge_id: null, // Pending until webhook confirms payment
-			}])
-			.select("id")
-			.single();
+		console.log("[CREATE-PAYMENT-INTENT] charge", charge);
+		const chargeId = await createCharge(orderId, charge);
+		charge.id = chargeId;
 
-		if (chargeError) {
-			console.error("[PAYMENT] Failed to insert pending charge:", chargeError);
-			throw new Error("Failed to create pending charge record");
-		}
+		// 4. Get Stripe account for the location
+		const stripeAccountId = await getStripeAccountIdForLocation(
+			order.location_id,
+		);
 
-		console.log(`[PAYMENT] Created pending charge ${pendingCharge.id} for order ${orderId}`);
-
-		// 7. Get Stripe account for the location
-		const stripeAccountId = await getStripeAccountIdForLocation(order.location_id);
-
-		// 8. Create Stripe Payment Intent with pending charge ID in metadata
+		// 5. Create Stripe Payment Intent with charge ID in metadata
 		const paymentIntent = await createPaymentIntent(
-			charge.total!, // Total includes subtotal + tax + service fee + tip
+			chargeAmount,
 			order.location_id,
 			order.method_id,
 			stripeAccountId,
 			orderId,
-			pendingCharge.id,
-			tipAmount
+			chargeId
 		);
 
 		res.json({
 			clientSecret: paymentIntent.client_secret,
 			id: paymentIntent.id,
-			pendingChargeId: pendingCharge.id,
 			charges: charge, // Return full breakdown to client
-			remainingBalance: remainingBalance - chargeSubtotal,
+			remainingBalance: remainingBalance - chargeAmount,
 		});
 	} catch (error: any) {
-		console.error("[PAYMENT] Payment intent error:", error.message);
+		console.error("Payment intent error:", error.message);
 		res.status(500).json({ error: error.message });
 	}
 });

@@ -14,16 +14,7 @@ import { Platform, PermissionsAndroid, Alert, Linking } from "react-native";
 import { TerminalInstance } from "native/utils";
 import LocationStore from "../../universal/store/LocationStore";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { supabase } from "../../universal/utils/supabase";
-
-/** Get auth headers with JWT token for API calls */
-async function getAuthHeaders(): Promise<Record<string, string>> {
-	const { data } = await supabase.auth.getSession();
-	return {
-		"Content-Type": "application/json",
-		...(data.session && { Authorization: `Bearer ${data.session.access_token}` }),
-	};
-}
+import { getAuthHeaders } from "../../universal/utils/misc";
 
 let CommonError: any = { Canceled: "Canceled" };
 let PaymentMethod: any;
@@ -73,7 +64,7 @@ interface StripeStore {
 	discoverReaders: (terminal: TerminalInstance) => Promise<void>;
 	connectToReader: (
 		reader: Reader.Type,
-		terminal: TerminalInstance
+		terminal: TerminalInstance,
 	) => Promise<void>;
 	cancelDiscovering: (terminal: TerminalInstance) => Promise<void>;
 	disconnectReader: (terminal: TerminalInstance) => Promise<void>;
@@ -86,19 +77,27 @@ interface StripeStore {
 	legacyGetOrderPaymentIntent: (order: Order) => Promise<string>;
 
 	collectPayment: (terminal: TerminalInstance) => Promise<void>;
+	collectPaymentForOrder: (
+		terminal: TerminalInstance,
+		orderId: number,
+		tipAmount?: number,
+	) => Promise<void>;
 	simulatePayment: (
 		result: "fail" | "success",
-		terminal: TerminalInstance
+		terminal: TerminalInstance,
 	) => Promise<void>;
 	setPaymentStatus: (status: PaymentIntent.Status | null) => void;
 	setLogLevel: (level: number) => void;
 
 	// providers from our backend
 	createOrder: (order: Order) => Promise<number>;
-	getOrderPaymentIntent: (orderId: number, tipAmount?: number) => Promise<string>;
+	getOrderPaymentIntent: (
+		orderId: number,
+		tipAmount?: number,
+	) => Promise<string>;
 	getConnectionToken: () => Promise<string>;
 	getStripeConnectedReader: (
-		terminal: TerminalInstance
+		terminal: TerminalInstance,
 	) => Promise<string | null>;
 
 	// callbacks from the sdk
@@ -171,7 +170,7 @@ const useStripeStore = create<StripeStore>()(
 				} else if (currentReader) {
 					if (get().logLevel <= 1) {
 						console.log(
-							"Initialize found connected reader, setting state to healthy"
+							"Initialize found connected reader, setting state to healthy",
 						);
 					}
 					set({ state: "healthy" });
@@ -188,7 +187,7 @@ const useStripeStore = create<StripeStore>()(
 					if (get().logLevel <= 1) {
 						console.log(
 							"Attempting to reconnect to stored reader:",
-							connectedReader.serialNumber
+							connectedReader.serialNumber,
 						);
 					}
 
@@ -228,7 +227,7 @@ const useStripeStore = create<StripeStore>()(
 				const hasPermissions = await checkBluetoothPermissions();
 				if (!hasPermissions) {
 					get().setError(
-						"Bluetooth permissions are required to discover card readers"
+						"Bluetooth permissions are required to discover card readers",
 					);
 					return;
 				}
@@ -303,7 +302,7 @@ const useStripeStore = create<StripeStore>()(
 			connectToReader: async (
 				reader: Reader.Type,
 
-				terminal: TerminalInstance
+				terminal: TerminalInstance,
 			) => {
 				if (get().logLevel <= 1) {
 					console.log("connectToReader", reader.serialNumber);
@@ -318,7 +317,7 @@ const useStripeStore = create<StripeStore>()(
 
 				if (!selectedLocation) {
 					get().setError(
-						"Please select a location before connecting to a reader"
+						"Please select a location before connecting to a reader",
 					);
 
 					return;
@@ -326,7 +325,7 @@ const useStripeStore = create<StripeStore>()(
 
 				if (!stripeLocationId) {
 					get().setError(
-						"Cannot connect to reader. Your selected location does not have a stripe location id set."
+						"Cannot connect to reader. Your selected location does not have a stripe location id set.",
 					);
 					return;
 				}
@@ -387,7 +386,7 @@ const useStripeStore = create<StripeStore>()(
 								autoReconnectOnUnexpectedDisconnect: true,
 								locationId: stripeLocationId,
 							},
-							"bluetoothScan"
+							"bluetoothScan",
 						);
 
 					// Check SDK error response
@@ -508,7 +507,7 @@ const useStripeStore = create<StripeStore>()(
 							method: "POST",
 							headers,
 							body: JSON.stringify({ orderId, tipAmount: tipAmount || 0 }),
-						}
+						},
 					);
 
 					if (!response.ok) {
@@ -528,7 +527,7 @@ const useStripeStore = create<StripeStore>()(
 						console.error("Error getting order payment intent:", error);
 					}
 					get().setError(
-						("Error getting order payment intent: " + error) as string
+						("Error getting order payment intent: " + error) as string,
 					);
 
 					throw error;
@@ -552,7 +551,7 @@ const useStripeStore = create<StripeStore>()(
 					}
 
 					get().setError(
-						"No reader connected. Please connect to a reader in settings."
+						"No reader connected. Please connect to a reader in settings.",
 					);
 
 					return;
@@ -577,7 +576,7 @@ const useStripeStore = create<StripeStore>()(
 					) {
 						if (get().logLevel <= 3) {
 							console.error(
-								`[CRITICAL] LOCATION MISMATCH: Terminal connected via Location ${connectionLocationId}, but Order is for Location ${currentOrder.location_id}. This WILL cause "No such payment_intent" error.`
+								`[CRITICAL] LOCATION MISMATCH: Terminal connected via Location ${connectionLocationId}, but Order is for Location ${currentOrder.location_id}. This WILL cause "No such payment_intent" error.`,
 							);
 						}
 					}
@@ -592,19 +591,15 @@ const useStripeStore = create<StripeStore>()(
 					if (!backendPaymentIntent) {
 						if (get().logLevel <= 3) {
 							console.error(
-								"Payment intent not received from backend.",
-
-								currentOrder
+								"Payment intent not received from backend for order:",
+								orderId,
 							);
 						}
 
 						return;
 					}
 
-					// Step 2: Retrieve the PaymentIntent through the Terminal SDK
-
-					// This adds the sdkUuid field that Stripe Terminal requires
-
+					// Retrieve the PaymentIntent through the Terminal SDK
 					if (get().logLevel <= 1) {
 						console.log("Retrieving payment intent from Stripe SDK...");
 					}
@@ -615,8 +610,7 @@ const useStripeStore = create<StripeStore>()(
 					if (get().logLevel <= 1) {
 						console.log(
 							"Retrieved payment intent:",
-
-							paymentIntent ? paymentIntent.id : "failed"
+							paymentIntent ? paymentIntent.id : "failed",
 						);
 					}
 
@@ -628,12 +622,10 @@ const useStripeStore = create<StripeStore>()(
 						return;
 					}
 
-					// Step 3: Collect payment method on the connected reader. Stays here until user pays or for 30 seconds, wherein itll reset the payment.
-
+					// Collect payment method on the connected reader
 					const timeout = setTimeout(() => {
 						terminal.cancelCollectPaymentMethod();
-
-						router.push("/cart"); // redirect to cart screen
+						router.push("/"); // redirect to home screen for POS
 					}, 30000);
 
 					const collectResult = await terminal.collectPaymentMethod({
@@ -849,7 +841,7 @@ const useStripeStore = create<StripeStore>()(
 					}, 30000);
 
 					const collectResult = await terminal.collectPaymentMethod({
-						paymentIntent: paymentIntent, // Now using Terminal SDK PaymentIntent with sdkUuid
+						paymentIntent: paymentIntent,
 					});
 
 					clearTimeout(timeout);
@@ -866,8 +858,7 @@ const useStripeStore = create<StripeStore>()(
 						if (get().logLevel <= 3) {
 							console.error(
 								"Error collecting payment method:",
-
-								collectResult.error
+								collectResult.error,
 							);
 						}
 
@@ -876,18 +867,16 @@ const useStripeStore = create<StripeStore>()(
 						return;
 					}
 
-					// Step 4: Confirm the payment
-
+					// Confirm the payment
 					const confirmResult = await terminal.confirmPaymentIntent({
-						paymentIntent: collectResult.paymentIntent, // Use the PaymentIntent from collectResult
+						paymentIntent: collectResult.paymentIntent,
 					});
 
 					if (confirmResult.error) {
 						if (get().logLevel <= 1) {
 							console.log(
 								"Error confirming payment intent:",
-
-								confirmResult.error
+								confirmResult.error,
 							);
 						}
 
@@ -901,6 +890,7 @@ const useStripeStore = create<StripeStore>()(
 					if (get().logLevel <= 3) {
 						console.error("Payment processing error:", error);
 					}
+					set({ paymentStatus: "failed" });
 				}
 			},
 
@@ -914,7 +904,7 @@ const useStripeStore = create<StripeStore>()(
 
 			simulatePayment: async (
 				result: "fail" | "success",
-				terminal: TerminalInstance
+				terminal: TerminalInstance,
 			) => {
 				if (get().logLevel <= 1) {
 					console.log(`Simulating payment result: ${result}`);
@@ -938,7 +928,7 @@ const useStripeStore = create<StripeStore>()(
 							console.error("Error setting simulated card:", response.error);
 						}
 						get().setError(
-							"Failed to simulate card: " + response.error.message
+							"Failed to simulate card: " + response.error.message,
 						);
 					} else {
 						if (get().logLevel <= 1) {
@@ -959,7 +949,7 @@ const useStripeStore = create<StripeStore>()(
 				if (get().logLevel <= 1) {
 					console.log(
 						"[StripeStore] Getting connection token. LocationID:",
-						locationId
+						locationId,
 					);
 				}
 
@@ -973,7 +963,7 @@ const useStripeStore = create<StripeStore>()(
 				try {
 					if (get().logLevel <= 1) {
 						console.log(
-							`[StripeStore] Fetching from ${API_BASE_URL}/connection-token with locationId: ${locationId}`
+							`[StripeStore] Fetching from ${API_BASE_URL}/connection-token with locationId: ${locationId}`,
 						);
 					}
 
@@ -992,7 +982,7 @@ const useStripeStore = create<StripeStore>()(
 
 						if (get().logLevel <= 3) {
 							console.error(
-								`[StripeStore] Connection token fetch failed. Status: ${response.status}. Body: ${text}`
+								`[StripeStore] Connection token fetch failed. Status: ${response.status}. Body: ${text}`,
 							);
 						}
 
@@ -1006,7 +996,7 @@ const useStripeStore = create<StripeStore>()(
 						if (get().logLevel <= 3) {
 							console.error(
 								"[StripeStore] No secret received in response:",
-								data
+								data,
 							);
 						}
 						throw new Error("No secret received in response");
@@ -1021,7 +1011,7 @@ const useStripeStore = create<StripeStore>()(
 					if (get().logLevel <= 3) {
 						console.error(
 							"[StripeStore] Exception in getConnectionToken:",
-							error
+							error,
 						);
 					}
 					get().setError(`Failed to connect to Stripe: ${error as string}`);
@@ -1100,8 +1090,8 @@ const useStripeStore = create<StripeStore>()(
 					connectedReader: state.connectedReader,
 				};
 			},
-		}
-	)
+		},
+	),
 );
 
 /**
@@ -1119,13 +1109,13 @@ async function checkBluetoothPermissions(): Promise<boolean> {
 		try {
 			// Check if permissions are already granted
 			const scanGranted = await PermissionsAndroid.check(
-				PermissionsAndroid.PERMISSIONS.BLUETOOTH_SCAN
+				PermissionsAndroid.PERMISSIONS.BLUETOOTH_SCAN,
 			);
 			const connectGranted = await PermissionsAndroid.check(
-				PermissionsAndroid.PERMISSIONS.BLUETOOTH_CONNECT
+				PermissionsAndroid.PERMISSIONS.BLUETOOTH_CONNECT,
 			);
 			const locationGranted = await PermissionsAndroid.check(
-				PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION
+				PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION,
 			);
 
 			if (scanGranted && connectGranted && locationGranted) {
@@ -1158,7 +1148,7 @@ async function checkBluetoothPermissions(): Promise<boolean> {
 							text: "Open Settings",
 							onPress: () => Linking.openSettings(),
 						},
-					]
+					],
 				);
 				return false;
 			}

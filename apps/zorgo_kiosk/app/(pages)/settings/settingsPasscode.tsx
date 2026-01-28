@@ -2,11 +2,11 @@ import { useRouter } from "expo-router";
 import { Image } from "@zorgo/native/components/Image";
 import { Text, View, TouchableOpacity, StyleSheet } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import NumericInputPad from "../../../components/NumericInputPad";
+import { NumericInputPad } from "@zorgo/native/components";
 import { NavArrowLeft } from "iconoir-react-native";
 
 // dummy data
-const passcode = [1, 2, 3, 4];
+const passcode = "1234";
 
 export default function Index() {
 	const router = useRouter();
@@ -19,12 +19,10 @@ export default function Index() {
 			<TouchableOpacity
 				onPress={() => {
 					router.dismissTo("/");
-				}}
-			>
+				}}>
 				<View
 					className="w-[60px] h-[60px] bg-fontColor rounded-[20px] justify-center items-center m-[20px]"
-					style={styles.shadow}
-				>
+					style={styles.shadow}>
 					<NavArrowLeft width={30} height={30} color="white" strokeWidth={3} />
 				</View>
 			</TouchableOpacity>
@@ -36,7 +34,7 @@ export default function Index() {
 						Enter passcode to view settings.
 					</Text>
 					<NumericInputPad
-						numberOfInputs={4}
+						maxLength={4}
 						correctSequence={passcode}
 						onSuccess={handleSuccess}
 					/>
