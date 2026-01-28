@@ -333,43 +333,39 @@ export interface MetricRequest {
 
 // The structure stored in the 'config' column
 export interface ReceiptConfig {
-	font_family: "sans-serif" | "serif" | "monospace";
+    // Global Styles: The "Source of Truth"
+    global: {
+        font_family: "sans-serif" | "serif" | "monospace";
+        base_font_size: "small" | "medium" | "large";
+        text_alignment: "left" | "center"; // Receipts rarely look good right-aligned
+    };
 
-	header: {
-		logo_url?: string;
-		show_logo: boolean;
-		show_date: boolean;
-		show_time: boolean;
-		font_size: "small" | "medium" | "large";
-		font_style?: "italics" | "bold";
-		text_alignment: "left" | "center" | "right";
-	};
+    // Section Toggles & Specific Content
+    header: {
+        logo_url?: string;
+        show_logo: boolean;
+        show_order_info: boolean; // Date, Time, Order #
+        title_style: "bold" | "normal";
+    };
 
-	body: {
-		show_modifiers: boolean; // e.g., "No Onions"
-		show_item_notes: boolean; // e.g., "Allergy!"
-		font_size: "small" | "medium" | "large";
-	};
+    body: {
+        show_modifiers: boolean;
+        show_item_notes: boolean;
+		show_prices: boolean;
+        compact_view: boolean; // Removes extra whitespace between items
+    };
 
-	footer: {
-		show_tax_breakdown: boolean;
-		show_payment_method: boolean;
-		custom_message?: string; // "Thanks for dining with us!"
-		// show_qr_code: boolean; // For surveys or loyalty
-		// show_wifi_code: boolean;
-	};
-
-	order_number: {
-		location: "top" | "bottom";
-		font_size: "small" | "medium" | "large";
-		text_alignment: "left" | "center" | "right";
-	};
-
-	customer_info: {
-		font_size: "small" | "medium" | "large";
-		font_style?: "italics" | "bold";
-		text_alignment: "left" | "center" | "right";
-	};
+    footer: {
+        show_tax_breakdown: boolean;
+        show_payment_details: boolean;
+        custom_message?: string;
+        
+        extras: {
+            qr_code_url?: string;
+            wifi_ssid?: string;
+            wifi_password?: string;
+        };
+    };
 }
 
 // the types of data a single data point can hold
