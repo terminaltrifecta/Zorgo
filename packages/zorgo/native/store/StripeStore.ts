@@ -592,7 +592,7 @@ const useStripeStore = create<StripeStore>()(
 						if (get().logLevel <= 3) {
 							console.error(
 								"Payment intent not received from backend for order:",
-								orderId,
+								currentOrder.order_id,
 							);
 						}
 
@@ -839,6 +839,136 @@ const useStripeStore = create<StripeStore>()(
 
 						router.push("/cart"); // redirect to cart screen
 					}, 30000);
+
+					const collectResult = await terminal.collectPaymentMethod({
+						paymentIntent: paymentIntent,
+					});
+
+					clearTimeout(timeout);
+
+					if (collectResult.error) {
+						if (collectResult.error.code === CommonError.Canceled) {
+							if (get().logLevel <= 1) {
+								console.log("Payment collection cancelled.");
+							}
+
+							return;
+						}
+
+						if (get().logLevel <= 3) {
+							console.error(
+								"Error collecting payment method:",
+								collectResult.error,
+							);
+						}
+
+						set({ paymentStatus: "failed" });
+
+						return;
+					}
+
+					// Confirm the payment
+					const confirmResult = await terminal.confirmPaymentIntent({
+						paymentIntent: collectResult.paymentIntent,
+					});
+
+					if (confirmResult.error) {
+						if (get().logLevel <= 1) {
+							console.log(
+								"Error confirming payment intent:",
+								confirmResult.error,
+							);
+						}
+
+						set({ paymentStatus: "failed" });
+
+						return;
+					}
+
+					set({ paymentStatus: confirmResult.paymentIntent?.status });
+				} catch (error) {
+					if (get().logLevel <= 3) {
+						console.error("Payment processing error:", error);
+					}
+					set({ paymentStatus: "failed" });
+				}
+			},
+
+			collectPaymentForOrder: async (
+				terminal: TerminalInstance,
+				orderId: number,
+				tipAmount?: number,
+			) => {
+				set({ lastEvent: "collectPaymentForOrder" });
+
+				if (!get().connectedReader) {
+					if (get().logLevel <= 3) {
+						console.error("Cannot collect payment: No reader connected.");
+					}
+
+					get().setError(
+						"No reader connected. Please connect to a reader in settings.",
+					);
+
+					return;
+				}
+
+				try {
+					if (get().logLevel <= 1) {
+						console.log("Collecting payment for existing order:", orderId);
+					}
+
+					// Get payment intent for the existing order
+					const backendPaymentIntent = await get().getOrderPaymentIntent(
+						orderId,
+						tipAmount || 0,
+					);
+
+					if (get().logLevel <= 1) {
+						console.log("backendPaymentIntent", backendPaymentIntent);
+					}
+
+					if (!backendPaymentIntent) {
+						if (get().logLevel <= 3) {
+							console.error(
+								"Payment intent not received from backend for order:",
+								orderId,
+							);
+						}
+
+						return;
+					}
+
+					// Retrieve the PaymentIntent through the Terminal SDK
+					if (get().logLevel <= 1) {
+						console.log("Retrieving payment intent from Stripe SDK...");
+					}
+
+					const { paymentIntent, error: retrieveError } =
+						await terminal.retrievePaymentIntent(backendPaymentIntent);
+
+					if (get().logLevel <= 1) {
+						console.log(
+							"Retrieved payment intent:",
+							paymentIntent ? paymentIntent.id : "failed",
+						);
+					}
+
+					if (retrieveError || !paymentIntent) {
+						if (get().logLevel <= 3) {
+							console.error("Error retrieving payment intent:", retrieveError);
+						}
+
+						return;
+					}
+
+					// Collect payment method on the connected reader
+					const timeout = setTimeout(() => {
+						terminal.cancelCollectPaymentMethod();
+						router.push("/"); // redirect to home screen for POS
+					}, 30000);
+
+					set({ paymentStatus: "processing" });
 
 					const collectResult = await terminal.collectPaymentMethod({
 						paymentIntent: paymentIntent,
