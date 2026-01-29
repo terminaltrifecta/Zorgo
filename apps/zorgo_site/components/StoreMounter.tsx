@@ -6,6 +6,7 @@ import {
 	ComponentIngredientStore,
 	LocationStore,
 	MenuStore,
+	ReceiptStore,
 } from "@zorgo";
 
 export function StoreMounter() {
@@ -30,6 +31,7 @@ export function StoreMounter() {
 		if (!franchiseId) return;
 		MenuStore.getState().setFranchiseId(franchiseId);
 		ComponentIngredientStore.getState().start();
+		ReceiptStore.getState().initialize();
 	}, [franchiseId]);
 
 	return null;
