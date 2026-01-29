@@ -40,7 +40,7 @@ export default function Failure() {
 				<View className="w-3/4 gap-2 flex flex-row">
 					<TouchableOpacity
 						className="flex-1 p-4 bg-white rounded-lg"
-						onPress={() => router.push("/payment")}>
+						onPress={() => router.replace("/payment")}>
 						<Text className="text-black text-xl font-bold text-center">
 							Try again
 						</Text>

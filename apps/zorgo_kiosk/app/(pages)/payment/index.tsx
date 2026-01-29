@@ -8,9 +8,8 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Image } from "@zorgo/native/components/Image";
-import { useEffect, useMemo, useCallback } from "react";
+import { useEffect, useMemo, useCallback, useRef, useState } from "react";
 import {
-	useCollectPayments,
 	useSetPaymentStatus,
 	useGetPaymentStatus,
 } from "@zorgo/native/store/StripeStore";
@@ -26,6 +25,8 @@ export default function Payment() {
 	const paymentStatus = useGetPaymentStatus();
 	const setPaymentStatus = useSetPaymentStatus();
 	const logLevel = StripeStore((state) => state.logLevel);
+	const [isFocused, setIsFocused] = useState(false);
+	const hasStartedPaymentRef = useRef(false);
 
 	const simulated = StripeStore((state) => state.simulated);
 	const simulatedCard = StripeStore((state) => state.simulatedCard);
@@ -47,13 +48,14 @@ export default function Payment() {
 	// Note: We don't reset paymentStatus here - the destination pages handle that
 	useEffect(() => {
 		if (paymentStatus === "succeeded") {
-			CartStore.getState().resetOrder();
-			router.push("/payment/success");
+			// Payment success page already resets the order; doing it here can race with
+			// any other in-flight payment attempt and cause "Order must contain items".
+			router.replace("/payment/success");
 		} else if (
 			paymentStatus === "failed" ||
 			paymentStatus === "requiresAction"
 		) {
-			router.push("/payment/failure");
+			router.replace("/payment/failure");
 		}
 	}, [paymentStatus]);
 
@@ -61,12 +63,29 @@ export default function Payment() {
 	// useFocusEffect runs every time the screen comes into focus, not just on mount
 	useFocusEffect(
 		useCallback(() => {
-			setPaymentStatus(null);
+			setIsFocused(true);
+			hasStartedPaymentRef.current = false;
+
+			// CRITICAL: never clear status while a payment attempt is in-flight
+			if (StripeStore.getState().paymentStatus !== "processing") {
+				setPaymentStatus(null);
+			}
+
+			return () => {
+				setIsFocused(false);
+				hasStartedPaymentRef.current = false;
+			};
 		}, []),
 	);
 
 	// calls the collect payment function when payment screen opens
 	useEffect(() => {
+		// Only allow automatic payment start while this screen is focused.
+		// NOTE: useEffect can run before useFocusEffect; using state makes this reliable.
+		if (!isFocused) {
+			return;
+		}
+
 		if (!terminal) {
 			logLevel <= 3 && console.log("Terminal not found");
 			return;
@@ -77,6 +96,13 @@ export default function Payment() {
 			return;
 		}
 
+		// Only start once per focus session.
+		if (hasStartedPaymentRef.current) {
+			return;
+		}
+
+		hasStartedPaymentRef.current = true;
+
 		logLevel <= 1 && console.log("Collecting payment");
 		legacyCollectPayment(terminal);
 
@@ -84,7 +110,7 @@ export default function Payment() {
 			logLevel <= 1 && console.log("Resetting simulated card");
 			setSimulatedCard(undefined);
 		}
-	}, [terminal, simulated, simulatedCard]);
+	}, [isFocused, terminal, simulated, simulatedCard]);
 
 	if (!terminal) {
 		return (
