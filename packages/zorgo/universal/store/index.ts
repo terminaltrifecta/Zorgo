@@ -35,3 +35,7 @@ export * from "./FranchiseDesignStore";
 
 // Branding Store
 export { default as BrandingStore } from "./BrandingStore";
+
+// Receipt Management
+export { default as ReceiptStore } from "./ReceiptStore";
+export * from "./ReceiptStore";

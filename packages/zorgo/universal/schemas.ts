@@ -1,6 +1,9 @@
 import { z } from "zod";
 
-export const ReceiptConfigSchema = z.object({
+export const ReceiptSchema = z.object({
+  
+  type: z.enum(["kitchen", "customer"]).default("kitchen"), // shown in dropdown
+
   global: z.object({
     font_family: z.enum(["sans-serif", "serif", "monospace"]).default("sans-serif"),
     base_font_size: z.enum(["small", "medium", "large"]).default("medium"),
@@ -8,30 +11,24 @@ export const ReceiptConfigSchema = z.object({
   }).default({}),
 
   header: z.object({
-    logo_url: z.string().url().optional().or(z.literal("")),
-    show_logo: z.boolean().default(true),
-    show_order_info: z.boolean().default(true),
-    title_style: z.enum(["bold", "normal"]).default("bold"),
+    show_logo: z.boolean().default(true), // the logo will be pulled from the database
+    show_name_and_date: z.boolean().default(true),
+    show_order_number: z.boolean().default(true),
+    order_number_style: z.enum(["bold", "normal, small"]).default("bold"), // only visible if show_order_number is true
   }).default({}),
 
   body: z.object({
     show_modifiers: z.boolean().default(true),
     show_item_notes: z.boolean().default(true),
     show_prices: z.boolean().default(true),
-    compact_view: z.boolean().default(false),
+    compact_view: z.boolean().default(true), // if true, selections will be listed on the same line as the rule name in a comma separated list
   }).default({}),
 
   footer: z.object({
     show_tax_breakdown: z.boolean().default(true),
-    show_payment_details: z.boolean().default(true),
-    custom_message: z.string().max(200).optional().default(""),
-    extras: z.object({
-      qr_code_url: z.string().url().optional().or(z.literal("")),
-      wifi_ssid: z.string().optional().default(""),
-      wifi_password: z.string().optional().default(""),
-    }).default({}),
+    custom_message: z.string().max(200).optional().default("")
   }).default({}),
 });
 
 // This line extracts the TypeScript interface automatically from the schema
-export type ReceiptConfig = z.infer<typeof ReceiptConfigSchema>;
+export type ReceiptConfig = z.infer<typeof ReceiptSchema>;
