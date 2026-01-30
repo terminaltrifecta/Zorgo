@@ -460,3 +460,41 @@ export interface AuthContext {
 	locationIds: number[]; // Empty array = all locations in franchise
 	role?: string;
 }
+
+// Device Health & Error Logging Interfaces
+export type DeviceStatus = "online" | "offline";
+export type AppSource = "kiosk" | "pos";
+
+export interface DeviceHealthRow {
+	id: number;
+	device_id: string;
+	franchise_id: number;
+	status: DeviceStatus;
+	created_at: string;
+}
+
+export type DeviceHealthInsert = Omit<DeviceHealthRow, "id" | "created_at">;
+
+export interface LogEntry {
+	level: "info" | "warn" | "error";
+	message: string;
+	timestamp: string;
+}
+
+export interface DeviceErrorPayload {
+	stack_trace: string;
+	log_history: LogEntry[];
+}
+
+export interface DeviceErrorRow {
+	id: number;
+	device_id: string;
+	franchise_id: number;
+	app_source: AppSource;
+	app_version: string;
+	error_message: string;
+	payload: DeviceErrorPayload;
+	created_at: string;
+}
+
+export type DeviceErrorInsert = Omit<DeviceErrorRow, "id" | "created_at">;

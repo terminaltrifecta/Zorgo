@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react"
-import { SessionStore, OrderStore, PrinterStore } from "@zorgo/native/store"
+import { SessionStore, OrderStore, PrinterStore, DeviceStore } from "@zorgo/native/store"
 import { View, Text, PermissionsAndroid } from "react-native"
 import { supabase } from "@zorgo/native/utils/supabase";
 import MenuStore from "@zorgo/universal/store/MenuStore";
@@ -9,11 +9,15 @@ import useGetSelectedLocation from "@zorgo/native/store/SessionStore";
 import { useGetTimeInitialized } from "@zorgo/native/store/SessionStore";
 import { useGetOrders } from "@zorgo/universal/store/OrderStore";
 import { BrandingStore, CartStore, LocationStore } from "@zorgo/universal/store";
+import LogStore from "@zorgo/universal/store/LogStore";
 import { vars } from "nativewind";
 
 export function Mount() {
 
     const user = SessionStore((state) => state.user);
+	const device = DeviceStore((state) => state.device);
+	const appSource = DeviceStore((state) => state.appSource);
+	const appVersion = DeviceStore((state) => state.appVersion);
 	const franchiseId = LocationStore((state) => state.franchiseId);
 	const locationId = LocationStore(
 		(state) => state.selectedLocation?.location_id
@@ -23,6 +27,56 @@ export function Mount() {
 	useEffect(() => {
 		LocationStore.getState().setSupabaseClient(supabase);
 		SessionStore.getState().start();
+		DeviceStore.getState().initialize("pos");
+	}, []);
+
+	useEffect(() => {
+		if (!device || !appSource) {
+			return;
+		}
+		LogStore.getState().setContext({
+			deviceId: device.id,
+			franchiseId: device.franchise_id,
+			appSource,
+			appVersion,
+		});
+	}, [device, appSource, appVersion]);
+
+	useEffect(() => {
+		const deviceId = device?.id ?? null;
+		const rest = (supabase as any)?.rest;
+
+		if (!rest?.headers) {
+			return;
+		}
+
+		if (deviceId) {
+			rest.headers["x-zorgo-device-id"] = deviceId;
+		} else {
+			delete rest.headers["x-zorgo-device-id"];
+		}
+	}, [device]);
+
+	useEffect(() => {
+		const globalObj = globalThis as any;
+		const errorUtils = globalObj?.ErrorUtils;
+
+		if (!errorUtils?.setGlobalHandler) {
+			return;
+		}
+
+		const defaultHandler = errorUtils.getGlobalHandler?.();
+		errorUtils.setGlobalHandler((error: Error, isFatal?: boolean) => {
+			LogStore.getState().reportError(error, !!isFatal);
+
+			defaultHandler?.(error, isFatal);
+		});
+
+		return () => {
+			if (defaultHandler) {
+				errorUtils.setGlobalHandler(defaultHandler);
+			}
+		};
 	}, []);
 
 	// get locations + franchises once logged in
