@@ -228,9 +228,9 @@ export interface Order {
 export interface Charge {
 	id?: number;
 	order_id?: number;
-	total?: number;
-	subtotal?: number;
-	tax?: number;
+	total: number;
+	subtotal: number;
+	tax: number;
 	tip?: number;
 	discount?: number;
 	service_fee?: number;

@@ -7,7 +7,7 @@
 		"email": "john.doe@example.com"
 	},
 	"location_id": 2,
-	"method_id": 1,
+	"method_id": 2,
 	"type_id": 1,
 	"time_placed": 1714857600000,
 	"order_status": 1,
@@ -115,6 +115,14 @@
 			"subtotal": 2448,
 			"tax": 196,
 			"total": 2644,
+			"charge_status": 1
+		},
+		{
+			"id": 1,
+			"subtotal": 100,
+			"tip": 600,
+			"tax": 6,
+			"total": 106,
 			"charge_status": 1
 		}
 	]

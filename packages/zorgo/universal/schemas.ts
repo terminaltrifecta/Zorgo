@@ -14,8 +14,9 @@ export const ReceiptConfigSchema = z.object({
 	header: z
 		.object({
 			show_logo: z.boolean().default(true), // the logo will be pulled from the database
-			show_name_and_date: z.boolean().default(true),
-			show_order_number: z.boolean().default(true),
+			show_customer_name: z.boolean().default(true), // name + order source
+			show_time_info: z.boolean().default(true), // time placed + due time
+			show_order_number: z.boolean().default(true), // order number
 			order_number_style: z.enum(["bold", "normal, small"]).default("bold"), // only visible if show_order_number is true
 		})
 		.prefault({}),
@@ -73,11 +74,11 @@ export const OrderComponentSchema = z.object({
 	is_base: z.boolean().optional(),
 	price_per_serving: z.number().optional(),
 	franchise_id: z.number().optional(),
-	component_type_id: z.number().optional(),
+	component_type_id: z.number(),
 	serving_weight: z.number().optional(),
-	name: z.string().optional(),
+	name: z.string().default(""),
 	item_id: z.number().optional(),
-	quantity_servings: z.number().optional(),
+	quantity_servings: z.number(),
 	upcharge: z.number().optional(),
 	rule_id: z.number().optional(),
 });
@@ -130,7 +131,7 @@ export const OrderSchema = z.object({
 	method_id: z.number(),
 	type_id: z.number(),
 	time_placed: z.coerce.date(),
-	time_requested: z.number().optional(),
+	time_requested: z.coerce.date().optional(),
 	items: z.array(OrderItemSchema),
 	order_status: z.number(),
 	promo_code: z.string().optional(),

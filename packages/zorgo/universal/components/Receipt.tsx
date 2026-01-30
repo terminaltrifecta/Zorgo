@@ -5,10 +5,11 @@ import {
 	OrderConfig,
 	OrderItemSchema,
 	ChargeSchema,
-	OrderSchema,
 } from "../schemas";
 import { z } from "zod";
-import { format } from "date-fns";
+import { addMinutes, format, isValid } from "date-fns";
+import { aggergateCharges, calculateItemPrice } from "../utils/priceUtils";
+import { getOrderMethod } from "../utils/orderUtils";
 
 type OrderItem = z.infer<typeof OrderItemSchema>;
 
@@ -68,6 +69,14 @@ function formatPrice(cents: number): string {
 	return `$${(cents / 100).toFixed(2)}`;
 }
 
+function formatPhone(phone: string): string {
+	const digits = (phone || "").replace(/\D/g, "");
+	if (digits.length === 10) {
+		return `(${digits.slice(0, 3)}) ${digits.slice(3, 6)}-${digits.slice(6)}`;
+	}
+	return phone || "";
+}
+
 export default function Receipt({ order, config, logo }: ReceiptProps) {
 	const { global, header, body, footer } = config;
 	const sizes = sizeStyles[global.base_font_size];
@@ -75,12 +84,36 @@ export default function Receipt({ order, config, logo }: ReceiptProps) {
 	const alignment =
 		global.text_alignment === "center" ? "text-center" : "text-left";
 
-	// Calculate totals from charges
-	const charge = ChargeSchema.parse(order.charges[0]);
+	const source =
+		// supports both OrderStore-enriched orders and raw orders
+		(order as any)?.meta?.source ||
+		getOrderMethod(order.method_id) ||
+		`Method ${order.method_id ?? "-"}`;
 
-	const subtotal = order.subtotal;
-	const tax = charge.tax;
-	const total = charge.total || subtotal;
+	const dueAt = (() => {
+		// preferred: DB time_requested is a timestamp (Date)
+		const tr = order.time_requested as unknown;
+		if (tr instanceof Date && isValid(tr)) return tr;
+		if (typeof tr === "string" || typeof tr === "number") {
+			const parsed = new Date(tr as any);
+			if (isValid(parsed)) return parsed;
+		}
+		// fallback: 20 minutes after placed
+		return addMinutes(order.time_placed, 20);
+	})();
+
+	// Calculate totals from charges
+	// TODO: Before we move into different states, pull the tax from a shared source
+	const hasCharges = Array.isArray(order.charges) && order.charges.length > 0;
+	const charge = hasCharges
+		? aggergateCharges(order.charges)
+		: ChargeSchema.parse({
+				id: -1,
+				total: order.subtotal + Math.floor(order.subtotal * 0.06),
+				subtotal: order.subtotal,
+				tax: Math.floor(order.subtotal * 0.06),
+				charge_status: 1,
+			});
 
 	return (
 		<div
@@ -114,14 +147,29 @@ export default function Receipt({ order, config, logo }: ReceiptProps) {
 					)}
 				</div>
 
-				{/* Customer Name & Date */}
-				{header.show_name_and_date && (
+				{/* Customer Name */}
+				{header.show_customer_name && (
 					<div className={sizes.headerText}>
 						<div className="font-medium">
-							{order.customer.first_name} {order.customer.last_name}
+							{order.customer.first_name} {order.customer.last_name}{" "}
+							<span className="text-gray-500">- {source}</span>
+						</div>
+						{!!order.customer.phone && (
+							<div className="text-gray-600">
+								{formatPhone(order.customer.phone)}
+							</div>
+						)}
+					</div>
+				)}
+
+				{/* Customer Name */}
+				{header.show_time_info && (
+					<div className={sizes.headerText}>
+						<div className="text-gray-600">
+							Placed {format(order.time_placed, "MM/dd/yyyy h:mm a")}
 						</div>
 						<div className="text-gray-600">
-							{format(order.time_placed, "MM/dd/yyyy h:mm a")}
+							Due {format(dueAt, "h:mm a")}
 						</div>
 					</div>
 				)}
@@ -155,7 +203,7 @@ export default function Receipt({ order, config, logo }: ReceiptProps) {
 					<>
 						<div className={twMerge("flex justify-between", sizes.price)}>
 							<span>Subtotal</span>
-							<span>{formatPrice(subtotal)}</span>
+							<span>{formatPrice(charge.subtotal)}</span>
 						</div>
 						<div
 							className={twMerge(
@@ -164,13 +212,31 @@ export default function Receipt({ order, config, logo }: ReceiptProps) {
 								"text-gray-600",
 							)}>
 							<span>Tax</span>
-							<span>{formatPrice(tax)}</span>
+							<span>{formatPrice(charge.tax)}</span>
 						</div>
+
+						{charge.tip && charge.tip > 0 && (
+							<div
+								className={twMerge(
+									"flex justify-between",
+									sizes.price,
+									"text-gray-600",
+								)}>
+								<span>Tip</span>
+								<span>{formatPrice(charge.tip)}</span>
+							</div>
+						)}
 					</>
 				)}
-				<div className={twMerge("flex", sizes.total, global.text_alignment === "center" ? "justify-center" : "justify-end")}>
-					
-					{formatPrice(total)}
+				<div
+					className={twMerge(
+						"flex",
+						sizes.total,
+						global.text_alignment === "center"
+							? "justify-center"
+							: "justify-end",
+					)}>
+					{formatPrice(charge.total)}
 				</div>
 
 				{/* Custom Message */}
@@ -210,6 +276,9 @@ function ReceiptItem({
 			?.filter((comp) => comp.is_base && comp.quantity_servings === 0)
 			.map((comp) => comp.name) || [];
 
+	// adds up all the prices of the item and its selections
+	const price = calculateItemPrice(item);
+
 	return (
 		<div className="flex flex-col gap-0.5">
 			{/* Item name with quantity */}
@@ -223,9 +292,7 @@ function ReceiptItem({
 					<span className={sizes.itemName}>{item.name}</span>
 				</div>
 				{showPrices && (
-					<span className={sizes.price}>
-						{formatPrice(item.price * item.quantity)}
-					</span>
+					<span className={sizes.price}>{formatPrice(price)}</span>
 				)}
 			</div>
 

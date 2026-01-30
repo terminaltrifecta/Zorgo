@@ -106,7 +106,10 @@ export default function ReceiptsPage() {
 										onClick={() =>
 											setReceipt({
 												...receiptConfig,
-												global: { ...receiptConfig.global, base_font_size: size },
+												global: {
+													...receiptConfig.global,
+													base_font_size: size,
+												},
 											})
 										}
 										className={twMerge(
@@ -133,7 +136,10 @@ export default function ReceiptsPage() {
 										onClick={() =>
 											setReceipt({
 												...receiptConfig,
-												global: { ...receiptConfig.global, text_alignment: align },
+												global: {
+													...receiptConfig.global,
+													text_alignment: align,
+												},
 											})
 										}
 										className={twMerge(
@@ -163,12 +169,29 @@ export default function ReceiptsPage() {
 							}
 						/>
 						<ToggleRow
-							label="Show Date & Time"
-							checked={receiptConfig.header.show_name_and_date}
+							label="Show customer info"
+							checked={receiptConfig.header.show_customer_name}
 							onChange={(value) =>
 								setReceipt({
 									...receiptConfig,
-									header: { ...receiptConfig.header, show_name_and_date: value },
+									header: {
+										...receiptConfig.header,
+										show_customer_name: value,
+									},
+								})
+							}
+						/>
+
+						<ToggleRow
+							label="Show time info"
+							checked={receiptConfig.header.show_time_info}
+							onChange={(value) =>
+								setReceipt({
+									...receiptConfig,
+									header: {
+										...receiptConfig.header,
+										show_time_info: value,
+									},
 								})
 							}
 						/>
@@ -238,7 +261,10 @@ export default function ReceiptsPage() {
 							onChange={(value) =>
 								setReceipt({
 									...receiptConfig,
-									footer: { ...receiptConfig.footer, show_tax_breakdown: value },
+									footer: {
+										...receiptConfig.footer,
+										show_tax_breakdown: value,
+									},
 								})
 							}
 						/>
