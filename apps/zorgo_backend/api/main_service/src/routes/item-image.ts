@@ -21,7 +21,10 @@ const upload = multer({ storage: multer.memoryStorage() });
  * 4. Store the image path on the `items` table via setMenuItemImagePath.
  * 5. Return the storage info to the caller.
  */
-router.post("/:itemId", upload.single("file"), async (req: Request, res: Response) => {
+router.post(
+  "/:itemId",
+  upload.single("file") as any,
+  async (req: Request, res: Response) => {
   const { itemId } = req.params;
 
   if (!itemId || Number.isNaN(Number(itemId))) {
