@@ -22,6 +22,7 @@ import testServiceRoute from "./routes/test-service";
 import webhookRoute from "./routes/webhook";
 import metricsRoute from "./routes/metrics";
 import stripeConfigRoute from "./routes/stripe-config";
+import sendSmsRoute from "./routes/send-sms";
 import { authMiddleware } from "./middleware/auth";
 
 const app = express();
@@ -56,6 +57,7 @@ app.get("/", (req, res) => {
 			"/cash-charge",
 			"/print-receipt",
 			"/send-receipt",
+			"/send-sms",
 			"/test-service",
 			"/stripe-config",
 			"/webhook",
@@ -76,6 +78,7 @@ app.use("/send-receipt", authMiddleware, sendReceiptRoute);
 app.use("/test-service", testServiceRoute);
 app.use("/stripe-config", stripeConfigRoute);
 app.use("/metrics", metricsRoute);
+app.use("/send-sms", sendSmsRoute);
 // Handle 404 - use proper Express syntax without problematic wildcard
 app.use((req, res) => {
 	res.status(404).json({
@@ -91,6 +94,7 @@ app.use((req, res) => {
 			"/cash-charge",
 			"/print-receipt",
 			"/send-receipt",
+			"/send-sms",
 			"/test-service",
 			"/stripe-config",
 			"/webhook",

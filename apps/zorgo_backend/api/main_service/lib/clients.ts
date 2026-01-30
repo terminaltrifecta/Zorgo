@@ -4,6 +4,7 @@ import {
 } from "@supabase/supabase-js";
 import { Redis } from "@upstash/redis";
 import { Resend } from "resend";
+import twilio from "twilio";
 
 // safety check on environmental variables
 if (!process.env.SUPABASE_URL || !process.env.SUPABASE_SECRET_KEY) {
@@ -49,3 +50,19 @@ export const redis = Redis.fromEnv();
 
 // Resend client setup
 export const resend = new Resend(process.env.RESEND_API_KEY!);
+
+// Twilio client setup (initialized lazily to avoid errors if keys not set)
+let twilioClient: twilio.Twilio | null = null;
+export const getTwilioClient = () => {
+  if (!twilioClient) {
+    const accountSid = process.env.TWILIO_ACCOUNT_SID;
+    const authToken = process.env.TWILIO_AUTH_TOKEN;
+    
+    if (!accountSid || !authToken) {
+      throw new Error("Missing TWILIO_ACCOUNT_SID or TWILIO_AUTH_TOKEN");
+    }
+    
+    twilioClient = twilio(accountSid, authToken);
+  }
+  return twilioClient;
+};
