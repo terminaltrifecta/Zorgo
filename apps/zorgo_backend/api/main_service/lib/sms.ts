@@ -1,4 +1,4 @@
-import { getTwilioClient, supabase } from "./clients";
+import { getTwilioClientForSubaccount, supabase } from "./clients";
 
 // GSM-7 character set for detecting single-segment messages
 const GSM_CHARSET =
@@ -41,27 +41,35 @@ export function validateMessageCost(body: string): {
   return { safe: true, charCount, limit };
 }
 
+interface FranchiseTwilioConfig {
+  subaccountSid: string;
+  phoneNumber: string;
+}
+
 /**
- * Fetches the Twilio phone number for a given franchise from franchise_info table
+ * Fetches Twilio config (subaccount SID + phone number) for a franchise
  */
-async function getFranchiseTwilioNumber(
+async function getFranchiseTwilioConfig(
   franchiseId: number
-): Promise<string | null> {
+): Promise<FranchiseTwilioConfig | null> {
   const { data, error } = await supabase
     .from("franchise_info")
-    .select("twilio_phone_number")
+    .select("twilio_subaccount_sid, twilio_phone_number")
     .eq("franchise_id", franchiseId)
     .single();
 
-  if (error || !data?.twilio_phone_number) {
+  if (error || !data?.twilio_subaccount_sid || !data?.twilio_phone_number) {
     console.error(
-      `[SMS] No Twilio number found for franchise ${franchiseId}:`,
+      `[SMS] Missing Twilio config for franchise ${franchiseId}:`,
       error?.message
     );
     return null;
   }
 
-  return data.twilio_phone_number;
+  return {
+    subaccountSid: data.twilio_subaccount_sid,
+    phoneNumber: data.twilio_phone_number,
+  };
 }
 
 export interface SendSmsOptions {
@@ -84,8 +92,8 @@ export interface SendSmsResult {
 }
 
 /**
- * Sends an SMS message from a franchise's Twilio number
- * Includes cost safety checks to prevent multi-segment charges
+ * Sends an SMS message from a franchise's Twilio subaccount
+ * Uses master API keys + franchise subaccount SID for security
  */
 export async function sendFranchiseSms({
   franchiseId,
@@ -108,21 +116,21 @@ export async function sendFranchiseSms({
     };
   }
 
-  // 2. Get franchise's Twilio number
-  const fromNumber = await getFranchiseTwilioNumber(franchiseId);
-  if (!fromNumber) {
+  // 2. Get franchise's Twilio config (subaccount SID + phone number)
+  const config = await getFranchiseTwilioConfig(franchiseId);
+  if (!config) {
     return {
       success: false,
-      error: `No Twilio number configured for franchise: ${franchiseId}`,
+      error: `No Twilio config found for franchise: ${franchiseId}`,
     };
   }
 
-  // 3. Send the message
+  // 3. Send message using master keys scoped to franchise subaccount
   try {
-    const client = getTwilioClient();
+    const client = getTwilioClientForSubaccount(config.subaccountSid);
     const message = await client.messages.create({
       body,
-      from: fromNumber,
+      from: config.phoneNumber,
       to,
     });
 

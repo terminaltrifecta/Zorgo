@@ -51,18 +51,17 @@ export const redis = Redis.fromEnv();
 // Resend client setup
 export const resend = new Resend(process.env.RESEND_API_KEY!);
 
-// Twilio client setup (initialized lazily to avoid errors if keys not set)
-let twilioClient: twilio.Twilio | null = null;
-export const getTwilioClient = () => {
-  if (!twilioClient) {
-    const accountSid = process.env.TWILIO_ACCOUNT_SID;
-    const authToken = process.env.TWILIO_AUTH_TOKEN;
-    
-    if (!accountSid || !authToken) {
-      throw new Error("Missing TWILIO_ACCOUNT_SID or TWILIO_AUTH_TOKEN");
-    }
-    
-    twilioClient = twilio(accountSid, authToken);
+// Twilio: Master API keys from .env, subaccount SID from database per-franchise
+const twilioApiKeySid = process.env.TWILIO_API_KEY_SID;
+const twilioApiKeySecret = process.env.TWILIO_API_KEY_SECRET;
+
+/**
+ * Creates a Twilio client scoped to a specific franchise's subaccount
+ * Uses master API keys + franchise subaccount SID
+ */
+export const getTwilioClientForSubaccount = (subaccountSid: string) => {
+  if (!twilioApiKeySid || !twilioApiKeySecret) {
+    throw new Error("Missing TWILIO_API_KEY_SID or TWILIO_API_KEY_SECRET");
   }
-  return twilioClient;
+  return twilio(twilioApiKeySid, twilioApiKeySecret, { accountSid: subaccountSid });
 };
