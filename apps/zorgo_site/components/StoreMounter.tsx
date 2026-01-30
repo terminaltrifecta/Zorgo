@@ -10,7 +10,6 @@ import {
 } from "@zorgo";
 
 export function StoreMounter() {
-	
 	const franchiseId = LocationStore((state) => state.franchiseId);
 	const user = AuthStore((state) => state.user);
 

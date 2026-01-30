@@ -11,7 +11,8 @@ export const ReceiptConfigSchema = z.object({
 		})
 		.prefault({}),
 
-	header: z.object({
+	header: z
+		.object({
 			show_logo: z.boolean().default(true), // the logo will be pulled from the database
 			show_name_and_date: z.boolean().default(true),
 			show_order_number: z.boolean().default(true),

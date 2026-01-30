@@ -52,18 +52,7 @@ const useReceiptStore = create<ReceiptStore>()(
 					const updatedReceipt = get().receipts.find((r) => r.type === type);
 
 					// if no receipt is found, it will set it to a default receipt
-					const receipt = ReceiptSchema.parse(updatedReceipt);
-
-					// either add it to the receipts array or update the existing receipt
-					if (updatedReceipt) {
-						set({
-							receipts: get().receipts.map((r) =>
-								r.id === updatedReceipt.id ? receipt : r,
-							),
-						});
-					} else {
-						set({ receipts: [...get().receipts, receipt] });
-					}
+					const receipt = ReceiptSchema.parse(updatedReceipt || {});
 
 					set({ activeReceipt: receipt });
 				},
@@ -96,7 +85,7 @@ const useReceiptStore = create<ReceiptStore>()(
 					if (receipt) {
 						set({ activeReceipt: receipt });
 					} else {
-						// will use the default receipt
+						set({ activeReceipt: ReceiptSchema.parse({}) }); // on the case that they switch franchises
 					}
 				},
 
@@ -112,46 +101,69 @@ const useReceiptStore = create<ReceiptStore>()(
 						(r) => r.type === receiptType,
 					);
 
-					// existing receipt exists; update it
-					let error: any;
-					let path: "update" | "create";
-					if (existingReceipt) {
-						path = "update";
+					const path = existingReceipt ? "update" : "create";
+
+					if (path == "update") {
 						const { error: updateError } = await supabase
 							.from("receipts")
 							.update({
-								config: receiptData,
+								config: receiptData.config,
 							})
-							.eq("id", existingReceipt.id);
-						error = updateError;
-					} else {
-						// no existing receipt; create a new one
-						path = "create";
-						const { error: createError } = await supabase
-							.from("receipts")
-							.insert({
-								franchise_id: franchiseId,
-								type: receiptType,
-								config: receiptData,
-							});
+							.eq("id", existingReceipt?.id);
 
-						error = createError;
-					}
-
-					if (error) {
-						if (get().logLevel <= 3) {
-							console.error("Error saving receipt:", error, "on path:", path);
+						if (updateError) {
+							get().logLevel <= 3 &&
+								console.error("Error UPDATING receipt:", updateError);
+							return;
 						}
+
+						return;
+					} //
+
+					const { data: createdReceipt, error: createError } = await supabase
+						.from("receipts")
+						.insert({
+							franchise_id: franchiseId,
+							type: receiptType,
+							config: receiptData.config,
+						})
+						.select("*")
+						.single();
+
+					if (createError) {
+						get().logLevel <= 3 &&
+							console.error("Error CREATING receipt:", createError);
 						return;
 					}
 
-					if (path === "create") {
-						set({ receipts: [...get().receipts, receiptData] });
+					// either add it to the receipts array or update the existing receipt
+					if (path == "create") {
+						get().logLevel <= 1 &&
+							console.log(
+								"[RECEIPT STORE] Adding new receipt to store:",
+								JSON.stringify(createdReceipt, null, 2),
+								"parsed:",
+								JSON.stringify(ReceiptSchema.parse(createdReceipt), null, 2),
+							);
+
+						set({
+							receipts: [
+								...get().receipts,
+								ReceiptSchema.parse(createdReceipt), // add new receipt with id
+							],
+						});
+					} else if (path == "update") {
+						// update the existing receipt
+						set({
+							receipts: get().receipts.map((receipt) =>
+								receipt.id === existingReceipt?.id ? receiptData : receipt,
+							),
+						});
 					}
 				},
 			}),
 			{
-				name: "receiptsStore-v1", // Bump version to invalidate old cache
+				name: "receiptStore", // Bump version to invalidate old cache
 				storage: createJSONStorage(() => getStorage()),
 				partialize: (state) => {
 					return {
@@ -161,7 +173,7 @@ const useReceiptStore = create<ReceiptStore>()(
 			},
 		),
 		{
-			name: "receiptStore",
+			name: "ReceiptStore",
 		},
 	),
 );
