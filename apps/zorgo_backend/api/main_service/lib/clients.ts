@@ -65,3 +65,16 @@ export const getTwilioClientForSubaccount = (subaccountSid: string) => {
   }
   return twilio(twilioApiKeySid, twilioApiKeySecret, { accountSid: subaccountSid });
 };
+
+
+
+/**
+ * This is how you test the twilio endpoint
+ * launch backend with pnpm dev
+# Send SMS
+curl -X POST http://localhost:3000/send-sms \
+-H "Content-Type: application/json" \
+-d '{"franchiseId": 1, "phone": "+15863501415", "message": "Test!"}'
+
+please delete this after testing
+ */
