@@ -2,11 +2,12 @@ import { View, Text, Pressable, StyleSheet } from "react-native";
 import { useModalStore } from "@zorgo/universal/store/ModalStore";
 import VariantModal from "./modals/VariantModal";
 import RuleSelectionModal from "./modals/RuleComponentsModal";
-import { ItemVariant, ReceiptTemplate, Customer } from "@zorgo/universal/interfaces";
+import { ItemVariant, Customer } from "@zorgo/universal/interfaces";
 import ReceiptPreviewModal from "./modals/ReceiptPreviewModal";
 import CustomAmountInputModal from "./modals/CustomAmountInputModal";
 import PhoneInputModal from "./modals/PhoneInputModal";
 import NameInputModal from "./modals/NameInputModal";
+import { ReceiptStore } from "@zorgo/universal";
 
 const MODAL_CONFIG: Record<
 	string,
@@ -67,10 +68,11 @@ export function openEditItemModal(
 	});
 }
 
-export function openReceiptPreviewModal(receiptTemplate: ReceiptTemplate) {
+export function openReceiptPreviewModal() {
+	
 	useModalStore.getState().openModal({
 		type: "RECEIPT_PREVIEW_MODAL",
-		props: { receiptTemplate },
+		props: {},
 	});
 }
 

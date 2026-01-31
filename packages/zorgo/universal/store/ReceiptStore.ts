@@ -1,8 +1,9 @@
 import { create } from "zustand";
-import { supabase } from "../utils/supabase";
 import { useLocationStore } from ".";
 import { Receipt, ReceiptConfig, ReceiptSchema } from "../schemas";
 import { z } from "zod";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { supabase } from "../utils/supabase";
 import { getStorage } from "../utils/misc";
 import { createJSONStorage, devtools, persist } from "zustand/middleware";
 
@@ -12,9 +13,11 @@ interface ReceiptStore {
 	receipts: Receipt[];
 	activeReceipt: Receipt;
 	receiptType: Receipt["type"];
+	supabaseClient: SupabaseClient | null;
 
 	setActiveReceipt: (receipt: ReceiptConfig) => void;
 	setReceiptType: (type: Receipt["type"]) => void;
+	setSupabaseClient: (client: SupabaseClient | null) => void;
 	initialize: () => Promise<void>;
 	saveReceipt: () => Promise<void>;
 }
@@ -28,6 +31,7 @@ const useReceiptStore = create<ReceiptStore>()(
 				receipts: [],
 				receiptType: "kitchen",
 				activeReceipt: ReceiptSchema.parse({}),
+				supabaseClient: null,
 
 				setActiveReceipt: (receipt: ReceiptConfig) => {
 					const franchiseId = useLocationStore.getState().franchiseId;
@@ -57,10 +61,17 @@ const useReceiptStore = create<ReceiptStore>()(
 					set({ activeReceipt: receipt });
 				},
 
-				initialize: async () => {
-					const franchiseId = useLocationStore.getState().franchiseId;
+				setSupabaseClient: (client: SupabaseClient | null) => {
+					set({ supabaseClient: client });
+				},
 
-					const { data: rawReceipts, error: receiptsError } = await supabase
+				initialize: async () => {
+					get().logLevel <= 1 && console.log("[RECEIPT STORE] Initializing:");
+
+					const franchiseId = useLocationStore.getState().franchiseId;
+					const client = get().supabaseClient || supabase;
+
+					const { data: rawReceipts, error: receiptsError } = await client
 						.from("receipts")
 						.select("*")
 						.eq("franchise_id", franchiseId);
@@ -74,8 +85,20 @@ const useReceiptStore = create<ReceiptStore>()(
 						}
 					}
 
+					get().logLevel <= 1 &&
+						console.log(
+							"[RECEIPT STORE] RAW receipts:",
+							JSON.stringify(rawReceipts, null, 2),
+						);
+					
 					// stash the receipts in the store
 					const receipts = z.array(ReceiptSchema).parse(rawReceipts || []);
+
+					get().logLevel <= 1 &&
+						console.log(
+							"[RECEIPT STORE] PARSED receipts:",
+							JSON.stringify(receipts, null, 2),
+						);
 
 					set({ receipts });
 
@@ -91,6 +114,7 @@ const useReceiptStore = create<ReceiptStore>()(
 
 				saveReceipt: async () => {
 					const franchiseId = useLocationStore.getState().franchiseId;
+					const client = get().supabaseClient || supabase;
 					const receiptType = get().receiptType;
 					const receipt = get().activeReceipt;
 
@@ -104,7 +128,7 @@ const useReceiptStore = create<ReceiptStore>()(
 					const path = existingReceipt ? "update" : "create";
 
 					if (path == "update") {
-						const { error: updateError } = await supabase
+						const { error: updateError } = await client
 							.from("receipts")
 							.update({
 								config: receiptData.config,
@@ -120,7 +144,7 @@ const useReceiptStore = create<ReceiptStore>()(
 						return;
 					} //
 
-					const { data: createdReceipt, error: createError } = await supabase
+					const { data: createdReceipt, error: createError } = await client
 						.from("receipts")
 						.insert({
 							franchise_id: franchiseId,

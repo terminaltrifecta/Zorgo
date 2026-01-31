@@ -7,9 +7,15 @@ import {
 	ChargeSchema,
 } from "../schemas";
 import { z } from "zod";
-import { addMinutes, format, isValid } from "date-fns";
+import { addMinutes, format } from "date-fns";
 import { aggergateCharges, calculateItemPrice } from "../utils/priceUtils";
 import { getOrderMethod } from "../utils/orderUtils";
+import {
+	fontFamilyMap,
+	formatPhone,
+	formatPrice,
+	sizeStyles,
+} from "../utils/receiptUtils";
 
 type OrderItem = z.infer<typeof OrderItemSchema>;
 
@@ -19,64 +25,6 @@ interface ReceiptProps {
 	logo?: string;
 }
 
-// Font size heuristics - affects overall receipt "feel"
-const sizeStyles = {
-	small: {
-		container: "p-3 gap-2",
-		orderNumber: "text-3xl",
-		headerText: "text-xs",
-		itemName: "text-sm font-semibold",
-		itemQuantity: "text-sm",
-		modifier: "text-xs",
-		notes: "text-xs italic",
-		price: "text-sm",
-		total: "text-base font-bold",
-		footer: "text-xs",
-	},
-	medium: {
-		container: "p-4 gap-3",
-		orderNumber: "text-4xl",
-		headerText: "text-sm",
-		itemName: "text-base font-semibold",
-		itemQuantity: "text-base",
-		modifier: "text-sm",
-		notes: "text-sm italic",
-		price: "text-base",
-		total: "text-lg font-bold",
-		footer: "text-sm",
-	},
-	large: {
-		container: "p-6 gap-4",
-		orderNumber: "text-5xl",
-		headerText: "text-base",
-		itemName: "text-lg font-semibold",
-		itemQuantity: "text-lg",
-		modifier: "text-base",
-		notes: "text-base italic",
-		price: "text-lg",
-		total: "text-xl font-bold",
-		footer: "text-base",
-	},
-};
-
-const fontFamilyMap = {
-	"sans-serif": "font-sans",
-	serif: "font-serif",
-	monospace: "font-mono",
-};
-
-function formatPrice(cents: number): string {
-	return `$${(cents / 100).toFixed(2)}`;
-}
-
-function formatPhone(phone: string): string {
-	const digits = (phone || "").replace(/\D/g, "");
-	if (digits.length === 10) {
-		return `(${digits.slice(0, 3)}) ${digits.slice(3, 6)}-${digits.slice(6)}`;
-	}
-	return phone || "";
-}
-
 export default function Receipt({ order, config, logo }: ReceiptProps) {
 	const { global, header, body, footer } = config;
 	const sizes = sizeStyles[global.base_font_size];
@@ -84,23 +32,9 @@ export default function Receipt({ order, config, logo }: ReceiptProps) {
 	const alignment =
 		global.text_alignment === "center" ? "text-center" : "text-left";
 
-	const source =
-		// supports both OrderStore-enriched orders and raw orders
-		(order as any)?.meta?.source ||
-		getOrderMethod(order.method_id) ||
-		`Method ${order.method_id ?? "-"}`;
-
-	const dueAt = (() => {
-		// preferred: DB time_requested is a timestamp (Date)
-		const tr = order.time_requested as unknown;
-		if (tr instanceof Date && isValid(tr)) return tr;
-		if (typeof tr === "string" || typeof tr === "number") {
-			const parsed = new Date(tr as any);
-			if (isValid(parsed)) return parsed;
-		}
-		// fallback: 20 minutes after placed
-		return addMinutes(order.time_placed, 20);
-	})();
+	const dueAt = order.time_requested // time that its due
+		? new Date(order.time_requested)
+		: addMinutes(order.time_placed, 20);
 
 	// Calculate totals from charges
 	// TODO: Before we move into different states, pull the tax from a shared source
@@ -152,7 +86,9 @@ export default function Receipt({ order, config, logo }: ReceiptProps) {
 					<div className={sizes.headerText}>
 						<div className="font-medium">
 							{order.customer.first_name} {order.customer.last_name}{" "}
-							<span className="text-gray-500">- {source}</span>
+							<span className="text-gray-500">
+								- {getOrderMethod(order.method_id)}
+							</span>
 						</div>
 						{!!order.customer.phone && (
 							<div className="text-gray-600">
@@ -168,9 +104,7 @@ export default function Receipt({ order, config, logo }: ReceiptProps) {
 						<div className="text-gray-600">
 							Placed {format(order.time_placed, "MM/dd/yyyy h:mm a")}
 						</div>
-						<div className="text-gray-600">
-							Due {format(dueAt, "h:mm a")}
-						</div>
+						<div className="text-gray-600">Due {format(dueAt, "h:mm a")}</div>
 					</div>
 				)}
 			</div>
