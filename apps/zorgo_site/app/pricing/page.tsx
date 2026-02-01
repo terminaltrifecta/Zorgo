@@ -107,39 +107,12 @@ export default function PricingPage() {
 			className="relative overflow-hidden bg-white text-white"
 		>
 			<div className="pointer-events-none absolute inset-0">
+				<div className="absolute inset-0 opacity-95 bg-[radial-gradient(900px_circle_at_8%_0%,rgba(149,95,255,0.5),transparent_58%),radial-gradient(1000px_circle_at_92%_18%,rgba(147,197,253,0.38),transparent_58%),radial-gradient(900px_circle_at_45%_85%,rgba(109,40,217,0.55),transparent_72%),linear-gradient(180deg,rgba(255,255,255,1)_0%,rgba(244,236,255,0.98)_14%,rgba(205,182,255,0.8)_30%,rgba(152,104,231,0.82)_48%,rgba(118,74,205,0.82)_62%,rgba(98,56,182,0.78)_74%,rgba(200,205,232,0.9)_90%,rgba(249,250,251,1)_100%)]" />
+				<div className="absolute inset-0 opacity-35 bg-[radial-gradient(rgba(120,86,200,0.2)_1px,transparent_1px)] bg-[length:30px_30px]" />
+				<div className="absolute inset-0 opacity-70 mix-blend-screen bg-[radial-gradient(620px_at_var(--mouse-x)_var(--mouse-y),rgba(255,255,255,0.7),transparent_70%)]" />
 				<div
-					className="absolute inset-0 opacity-95"
-					style={{
-						backgroundImage: `
-              radial-gradient(900px circle at 8% 0%, rgba(149,95,255,0.5), transparent 58%),
-              radial-gradient(1000px circle at 92% 18%, rgba(147,197,253,0.38), transparent 58%),
-              radial-gradient(900px circle at 45% 85%, rgba(109,40,217,0.55), transparent 72%),
-              linear-gradient(180deg, rgba(255,255,255,1) 0%, rgba(244,236,255,0.98) 14%, rgba(205,182,255,0.8) 30%, rgba(152,104,231,0.82) 48%, rgba(118,74,205,0.82) 62%, rgba(98,56,182,0.78) 74%, rgba(200,205,232,0.9) 90%, rgba(249,250,251,1) 100%)
-            `,
-					}}
-				/>
-				<div
-					className="absolute inset-0 opacity-35"
-					style={{
-						backgroundImage:
-							"radial-gradient(rgba(120,86,200,0.2) 1px, transparent 1px)",
-						backgroundSize: "30px 30px",
-					}}
-				/>
-				<div
-					className="absolute inset-0 opacity-70 mix-blend-screen"
-					style={{
-						backgroundImage:
-							"radial-gradient(620px at var(--mouse-x) var(--mouse-y), rgba(255,255,255,0.7), transparent 70%)",
-					}}
-				/>
-				<div
-					className="absolute inset-0 opacity-80"
-					style={{
-						backgroundImage:
-							"radial-gradient(1200px circle at 50% calc(115% - var(--scroll-shift)), rgba(96,38,184,0.95), transparent 65%)",
-						opacity: "var(--envelop-opacity)",
-					}}
+					className="absolute inset-0 opacity-80 bg-[radial-gradient(1200px_circle_at_50%_calc(115%_-_var(--scroll-shift)),rgba(96,38,184,0.95),transparent_65%)]"
+					style={{ opacity: "var(--envelop-opacity)" }}
 				/>
 			</div>
 
@@ -291,13 +264,7 @@ export default function PricingPage() {
 					</div>
 				))}
 			</section>
-			<div
-				className="pointer-events-none absolute inset-x-0 bottom-0 h-64"
-				style={{
-					background:
-						"linear-gradient(180deg, rgba(249,250,251,0) 0%, rgba(243,236,255,0.35) 45%, rgba(249,250,251,0.9) 85%, rgba(249,250,251,1) 100%)",
-				}}
-			/>
+			<div className="pointer-events-none absolute inset-x-0 bottom-0 h-64 bg-[linear-gradient(180deg,rgba(249,250,251,0)_0%,rgba(243,236,255,0.35)_45%,rgba(249,250,251,0.9)_85%,rgba(249,250,251,1)_100%)]" />
 		</div>
 	);
 }
