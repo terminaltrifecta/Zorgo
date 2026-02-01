@@ -236,21 +236,21 @@ export function LocationModal({ locationId, franchiseId, isNew }: LocationModalP
 					</div>
 					<div className="grid gap-3">
 						{DAYS.map((day) => (
-							<div key={day} className="flex items-center gap-4 p-3 bg-gray-50 rounded-lg">
-								<span className="w-28 font-medium text-gray-700 capitalize">{day}</span>
-								<div className="flex items-center gap-2 flex-1">
+							<div key={day} className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-4 p-3 bg-gray-50 rounded-lg">
+								<span className="w-full sm:w-28 font-medium text-gray-700 capitalize">{day}</span>
+								<div className="flex items-center gap-2 flex-1 flex-wrap">
 									<Input 
 										type="time" 
 										value={normalizeTimeForInput(workingLocation[`${day}_open` as keyof Location] as string)} 
 										onChange={(e) => updateField(`${day}_open` as keyof Location, e.target.value as any)} 
-										className={TIME_INPUT_CLASS} 
+										className={`${TIME_INPUT_CLASS} w-full sm:w-auto`} 
 									/>
 									<span className="text-gray-400">to</span>
 									<Input 
 										type="time" 
 										value={normalizeTimeForInput(workingLocation[`${day}_close` as keyof Location] as string)} 
 										onChange={(e) => updateField(`${day}_close` as keyof Location, e.target.value as any)} 
-										className={TIME_INPUT_CLASS} 
+										className={`${TIME_INPUT_CLASS} w-full sm:w-auto`} 
 									/>
 								</div>
 							</div>
