@@ -36,6 +36,7 @@ export default function Navbar() {
 	const isDashboardPage = menuItems.some((item) =>
 		path?.startsWith(item.route)
 	);
+	const isPricingPage = path === "/pricing";
 
 	if (isDashboardPage) {
 		return null; // hides the navbar on dashboard pages
@@ -45,6 +46,7 @@ export default function Navbar() {
 		{ display: "POS", path: "/pos" },
 		{ display: "Kiosk", path: "/kiosk" },
 		{ display: "Kitchen Display", path: "kds" },
+		{ display: "Pricing", path: "/pricing" },
 		{ display: "Contact", path: "/contact" },
 	];
 
@@ -95,7 +97,13 @@ export default function Navbar() {
 	}
 
 	return (
-		<NavigationMenu className="bg-white sticky top-0 justify-between w-full flex p-2 md:px-4 md:py-2 z-50">
+		<NavigationMenu
+			className={`sticky top-0 justify-between w-full flex p-2 md:px-4 md:py-2 z-50 ${
+				isPricingPage
+					? "bg-white border-b border-white/30"
+					: "bg-white"
+			}`}
+		>
 			<NavigationMenuList>
 				<NavigationMenuItem>
 					<ButtonIcon
