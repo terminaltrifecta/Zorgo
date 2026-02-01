@@ -20,6 +20,7 @@ interface LocationState {
 	setSupabaseClient: (client: SupabaseClient) => void;
 	initialize: (user?: User) => Promise<void>;
 	setSelectedLocation: (location: Location) => void;
+	setSelectedLocationById: (locationId: number) => Promise<void>;
 	fetchForceClose: () => Promise<void>;
 	setForceClose: (value: boolean) => Promise<void>;
 	setFranchiseId: (franchiseId: number) => void;
@@ -223,6 +224,27 @@ export const useLocationStore = create<LocationState>()(
 				set({ selectedLocation: locationToSet });
 
 				console.log("selectedLocation", get().selectedLocation);
+			},
+
+			setSelectedLocationById: async (locationId: number) => {
+				const existing = get().locations.find(
+					(loc) => loc.location_id === locationId,
+				);
+
+				if (existing) {
+					get().setSelectedLocation(existing);
+					return;
+				}
+
+				const client = get().supabaseClient;
+				const { data, error } = await client
+					.from("locations")
+					.select("*")
+					.eq("location_id", locationId)
+					.single();
+
+				if (error) throw error;
+				get().setSelectedLocation(data);
 			},
 
 			// Update a location's details

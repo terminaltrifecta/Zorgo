@@ -463,12 +463,12 @@ export interface AuthContext {
 
 // Device Health & Error Logging Interfaces
 export type DeviceStatus = "online" | "offline";
-export type AppSource = "kiosk" | "pos";
+export type AppSource = "kiosk" | "pos" | "kitchen_display";
 
 export interface DeviceHealthRow {
 	id: number;
-	device_id: string;
-	franchise_id: number;
+	device_id: number;
+	location_id: number;
 	status: DeviceStatus;
 	created_at: string;
 }
@@ -488,8 +488,8 @@ export interface DeviceErrorPayload {
 
 export interface DeviceErrorRow {
 	id: number;
-	device_id: string;
-	franchise_id: number;
+	device_id: number;
+	location_id: number;
 	app_source: AppSource;
 	app_version: string;
 	error_message: string;

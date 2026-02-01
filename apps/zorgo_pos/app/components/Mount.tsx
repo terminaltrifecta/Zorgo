@@ -10,6 +10,7 @@ import { useGetTimeInitialized } from "@zorgo/native/store/SessionStore";
 import { useGetOrders } from "@zorgo/universal/store/OrderStore";
 import { BrandingStore, CartStore, LocationStore } from "@zorgo/universal/store";
 import LogStore from "@zorgo/universal/store/LogStore";
+import { useHeartbeat } from "@zorgo/universal/utils";
 import { vars } from "nativewind";
 
 export function Mount() {
@@ -18,6 +19,10 @@ export function Mount() {
 	const device = DeviceStore((state) => state.device);
 	const appSource = DeviceStore((state) => state.appSource);
 	const appVersion = DeviceStore((state) => state.appVersion);
+	const deviceId = device?.device_id ?? null;
+	const deviceLocationId = device?.location_id ?? null;
+
+	useHeartbeat(deviceId, deviceLocationId);
 	const franchiseId = LocationStore((state) => state.franchiseId);
 	const locationId = LocationStore(
 		(state) => state.selectedLocation?.location_id
@@ -35,27 +40,18 @@ export function Mount() {
 			return;
 		}
 		LogStore.getState().setContext({
-			deviceId: device.id,
-			franchiseId: device.franchise_id,
+			deviceId: device.device_id,
+			locationId: device.location_id,
 			appSource,
 			appVersion,
 		});
 	}, [device, appSource, appVersion]);
 
 	useEffect(() => {
-		const deviceId = device?.id ?? null;
-		const rest = (supabase as any)?.rest;
-
-		if (!rest?.headers) {
-			return;
+		if (deviceLocationId && !locationId) {
+			LocationStore.getState().setSelectedLocationById(deviceLocationId);
 		}
-
-		if (deviceId) {
-			rest.headers["x-zorgo-device-id"] = deviceId;
-		} else {
-			delete rest.headers["x-zorgo-device-id"];
-		}
-	}, [device]);
+	}, [deviceLocationId, locationId]);
 
 	useEffect(() => {
 		const globalObj = globalThis as any;

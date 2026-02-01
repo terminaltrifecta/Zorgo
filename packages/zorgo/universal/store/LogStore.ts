@@ -6,8 +6,8 @@ const MAX_BUFFER_SIZE = 30;
 const ERROR_DEDUPE_WINDOW_MS = 60 * 1000;
 
 interface LogContext {
-	deviceId: string;
-	franchiseId: number;
+	deviceId: number;
+	locationId: number;
 	appSource: AppSource;
 	appVersion: string;
 }
@@ -98,7 +98,7 @@ export const useLogStore = create<LogState>()((set, get) => ({
 
 		const errorPayload: DeviceErrorInsert = {
 			device_id: context.deviceId,
-			franchise_id: context.franchiseId,
+			location_id: context.locationId,
 			app_source: context.appSource,
 			app_version: context.appVersion,
 			error_message: errorMessage,

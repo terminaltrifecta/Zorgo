@@ -2,15 +2,16 @@ import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import DeviceInfo from "react-native-device-info";
-import { supabase } from "../utils/supabase";
+import { supabase, setDeviceAuth as setNativeDeviceAuth } from "../utils/supabase";
 import type { AppSource } from "../../universal/interfaces";
 import { LocationStore } from "../../universal/store";
+import { setDeviceAuth as setUniversalDeviceAuth } from "../../universal/utils/supabase";
 
 interface DeviceRecord {
-	id: string;
-	miradore_id: string | null;
-	name: string | null;
-	franchise_id: number;
+	device_id: number;
+	serial_number: string | null;
+	device_name: string | null;
+	location_id: number;
 }
 
 type DeviceStatus = "uninitialized" | "loading" | "verified" | "unverified" | "error";
@@ -18,15 +19,15 @@ type DeviceStatus = "uninitialized" | "loading" | "verified" | "unverified" | "e
 interface DeviceState {
 	status: DeviceStatus;
 	device: DeviceRecord | null;
-	miradoreId: string | null;
+	serialNumber: string | null;
 	appSource: AppSource | null;
 	appVersion: string;
 	error: string | null;
 
 	initialize: (appSource: AppSource) => Promise<void>;
 	verifyDevice: () => Promise<boolean>;
-	getDeviceId: () => string | null;
-	getFranchiseId: () => number | null;
+	getDeviceId: () => number | null;
+	getLocationId: () => number | null;
 	getDeviceName: () => string | null;
 	reset: () => void;
 }
@@ -34,7 +35,7 @@ interface DeviceState {
 const initialState = {
 	status: "uninitialized" as DeviceStatus,
 	device: null as DeviceRecord | null,
-	miradoreId: null as string | null,
+	serialNumber: null as string | null,
 	appSource: null as AppSource | null,
 	appVersion: DeviceInfo.getVersion(),
 	error: null as string | null,
@@ -49,20 +50,20 @@ export const useDeviceStore = create<DeviceState>()(
 				set({ status: "loading", appSource, error: null });
 
 				try {
-					const miradoreId = await getMiradoreId();
+					const serialNumber = await getSerialNumber();
 
-					if (!miradoreId) {
-						throw new Error("Unable to retrieve miradore ID");
+					if (!serialNumber) {
+						throw new Error("Unable to retrieve serial number");
 					}
 
-					set({ miradoreId });
+					set({ serialNumber });
 
 					const verified = await get().verifyDevice();
 
 					if (!verified) {
 						console.warn(
-							"[DeviceStore] Device not registered. Miradore ID:",
-							miradoreId
+							"[DeviceStore] Device not registered. Serial Number:",
+							serialNumber
 						);
 						set({ status: "unverified" });
 					}
@@ -74,22 +75,22 @@ export const useDeviceStore = create<DeviceState>()(
 			},
 
 			verifyDevice: async () => {
-				const miradoreId = get().miradoreId;
+				const serialNumber = get().serialNumber;
 				const locationStore = LocationStore.getState();
-				const selectedFranchiseId = locationStore.franchiseId ?? null;
+				const selectedLocationId = locationStore.selectedLocation?.location_id ?? null;
 
-				if (!miradoreId) {
-					set({ status: "error", error: "No miradore ID available" });
+				if (!serialNumber) {
+					set({ status: "error", error: "No serial number available" });
 					return false;
 				}
 
 				let query = supabase
 					.from("devices")
-					.select("id, miradore_id, name, franchise_id")
-					.eq("miradore_id", miradoreId);
+					.select("device_id, serial_number, device_name, location_id")
+					.eq("serial_number", serialNumber);
 
-				if (selectedFranchiseId) {
-					query = query.eq("franchise_id", selectedFranchiseId);
+				if (selectedLocationId) {
+					query = query.eq("location_id", selectedLocationId);
 				}
 
 				const { data, error } = await query.maybeSingle();
@@ -106,24 +107,28 @@ export const useDeviceStore = create<DeviceState>()(
 				}
 
 				set({ device: data, status: "verified" });
-				console.log("[DeviceStore] Device verified:", data.id);
+				setNativeDeviceAuth(data.device_id);
+				setUniversalDeviceAuth(data.device_id);
+				console.log("[DeviceStore] Device verified:", data.device_id);
 				return true;
 			},
 
 			getDeviceId: () => {
-				return get().device?.id ?? null;
+				return get().device?.device_id ?? null;
 			},
 
-			getFranchiseId: () => {
-				return get().device?.franchise_id ?? null;
+			getLocationId: () => {
+				return get().device?.location_id ?? null;
 			},
 
 			getDeviceName: () => {
-				return get().device?.name ?? null;
+				return get().device?.device_name ?? null;
 			},
 
 			reset: () => {
 				set(initialState);
+				setNativeDeviceAuth(null);
+				setUniversalDeviceAuth(null);
 			},
 		}),
 		{
@@ -131,7 +136,7 @@ export const useDeviceStore = create<DeviceState>()(
 			storage: createJSONStorage(() => AsyncStorage),
 			partialize: (state) => ({
 				device: state.device,
-				miradoreId: state.miradoreId,
+				serialNumber: state.serialNumber,
 				appSource: state.appSource,
 			}),
 		}
@@ -142,11 +147,11 @@ export const useDeviceId = () => useDeviceStore((s) => s.getDeviceId());
 export const useDeviceStatus = () => useDeviceStore((s) => s.status);
 export const useDeviceError = () => useDeviceStore((s) => s.error);
 export const useDevice = () => useDeviceStore((s) => s.device);
-export const useDeviceFranchiseId = () => useDeviceStore((s) => s.getFranchiseId());
+export const useDeviceLocationId = () => useDeviceStore((s) => s.getLocationId());
 export const useDeviceName = () => useDeviceStore((s) => s.getDeviceName());
 
 export default useDeviceStore;
 
-async function getMiradoreId(): Promise<string> {
-	return DeviceInfo.getUniqueId();
+async function getSerialNumber(): Promise<string> {
+	return DeviceInfo.getSerialNumber();
 }

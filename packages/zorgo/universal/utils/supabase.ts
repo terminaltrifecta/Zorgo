@@ -33,3 +33,15 @@ export const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
 		lock: processLock,
 	},
 });
+
+export function setDeviceAuth(deviceId: number | string | null) {
+	if (!supabase?.rest?.headers) {
+		return;
+	}
+
+	if (deviceId) {
+		supabase.rest.headers["x-zorgo-device-id"] = String(deviceId);
+	} else {
+		delete supabase.rest.headers["x-zorgo-device-id"];
+	}
+}

@@ -4,6 +4,7 @@ export {
 	getPromoDiscount,
 } from "./priceUtils";
 export * from "./supabase";
+export * from "./useHeartbeat";
 
 export { getOrder, getOrderCharges, getOrderMethod } from "./orderUtils";
 
