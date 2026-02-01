@@ -7,8 +7,11 @@ import {
 	Rule,
 } from "../interfaces";
 import { supabase } from "../utils/supabase";
-import { devtools, persist } from "zustand/middleware";
+import { createJSONStorage, devtools, persist } from "zustand/middleware";
 import { AuthStore } from "./AuthStore";
+
+let __zorgoMenuChannel: any | null = null;
+let __zorgoMenuRetryTimeout: any | null = null;
 
 export interface MenuState {
 	logLevel: number;
@@ -62,14 +65,14 @@ export interface MenuState {
 const MenuStore = create<MenuState>()(
 	persist(devtools(
 		(set, get) => ({
-			logLevel: 4, // 1 for information, 2 for warnings, 3 for errors
+			logLevel: 3, // 1 for information, 2 for warnings, 3 for errors
 
 			location_id: undefined, // hardcoded right now
 			franchiseId: undefined,
 			lastUpdatedAt: new Date(0),
 
 			setFranchiseId: (franchiseId: number) => set({ franchiseId }),
-			
+
 			remoteMenuLastUpdated: async () => {
 				const { data, error } = await supabase
 					.from("items")
@@ -102,7 +105,7 @@ const MenuStore = create<MenuState>()(
 				}
 				// get menu
 				get().refreshLocalMenu();
-				
+
 				// starts the menu change listener
 				get().menuChangeListener();
 			},
@@ -145,11 +148,11 @@ const MenuStore = create<MenuState>()(
 					items: get().items.map((i) =>
 						i.base_item_id === baseId
 							? {
-									...i,
-									variants: i.variants.map((v) =>
-										v.item_id === variant.item_id ? variant : v
-									),
-								}
+								...i,
+								variants: i.variants.map((v) =>
+									v.item_id === variant.item_id ? variant : v
+								),
+							}
 							: i
 					),
 				});
@@ -161,9 +164,9 @@ const MenuStore = create<MenuState>()(
 					items: get().items.map((i) =>
 						i.base_item_id === baseId
 							? {
-									...i,
-									variants: i.variants.filter((v) => v.item_id !== variantId),
-								}
+								...i,
+								variants: i.variants.filter((v) => v.item_id !== variantId),
+							}
 							: i
 					),
 				});
@@ -460,6 +463,27 @@ const MenuStore = create<MenuState>()(
 
 			menuChangeListener: async () => {
 				const franchiseId = get().franchiseId;
+				if (!franchiseId) {
+					if (get().logLevel <= 2) {
+						console.warn("[MenuStore] Cannot subscribe to menu changes without franchiseId");
+					}
+					return;
+				}
+				// Ensure we don't accumulate realtime channels / retry timers over long runtimes
+				if (__zorgoMenuRetryTimeout) {
+					clearTimeout(__zorgoMenuRetryTimeout);
+					__zorgoMenuRetryTimeout = null;
+				}
+				if (__zorgoMenuChannel) {
+					try {
+						__zorgoMenuChannel.unsubscribe?.();
+					} catch { }
+					try {
+						(supabase as any).removeChannel?.(__zorgoMenuChannel);
+					} catch { }
+					__zorgoMenuChannel = null;
+				}
+
 				const channel = supabase.channel(`menu-changes-${franchiseId}`).on(
 					"postgres_changes",
 					{
@@ -472,14 +496,43 @@ const MenuStore = create<MenuState>()(
 						get().refreshLocalMenu();
 					}
 				);
+				__zorgoMenuChannel = channel;
 				channel.subscribe((status) => {
 					if (status === "SUBSCRIBED") {
 						if (get().logLevel <= 1) console.log(`[MenuStore] Subscribed to menu changes`);
 						return;
 					}
-					
+
+					// CLOSED is expected when we intentionally unsubscribe (e.g., refresh/restart)
+					if (status === "CLOSED") {
+						if (get().logLevel <= 1) {
+							console.log(`[MenuStore] Subscription status: ${status}`);
+						}
+						return;
+					}
+
+					// Only retry for actual error states
+					if (status !== "CHANNEL_ERROR" && status !== "TIMED_OUT") {
+						if (get().logLevel <= 2) {
+							console.warn(`[MenuStore] Subscription status: ${status}`);
+						}
+						return;
+					}
+
 					console.warn(`[MenuStore] Subscription status: ${status}. Reconnecting in 5s...`);
-					setTimeout(() => {
+					// Always cleanup the old channel before retrying
+					try {
+						__zorgoMenuChannel?.unsubscribe?.();
+					} catch { }
+					try {
+						(supabase as any).removeChannel?.(__zorgoMenuChannel);
+					} catch { }
+					__zorgoMenuChannel = null;
+
+					if (__zorgoMenuRetryTimeout) {
+						clearTimeout(__zorgoMenuRetryTimeout);
+					}
+					__zorgoMenuRetryTimeout = setTimeout(() => {
 						get().menuChangeListener();
 					}, 5000);
 
@@ -490,7 +543,22 @@ const MenuStore = create<MenuState>()(
 		}),
 		{ name: "MenuStore" }
 	), {
-		name: "menu"
+		name: "menu",
+		onRehydrateStorage: () => (state, error) => {
+			if (error || !state) return;
+			const items = (state as any).items;
+			if (items) {
+				MenuStore.setState({ items: items });
+			} else {
+				MenuStore.setState({ items: [] });
+			}
+		},
+		storage: createJSONStorage(() => {
+			const global = globalThis as any;
+			return typeof global.window?.localStorage !== "undefined"
+				? global.window.localStorage
+				: require("@react-native-async-storage/async-storage").default;
+		}),
 	})
 );
 

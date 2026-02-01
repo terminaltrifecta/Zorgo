@@ -11,15 +11,13 @@ import { Image } from "@zorgo/native/components/Image";
 import useSessionStore from "@zorgo/native/store/SessionStore";
 import useLocationStore from "@zorgo/universal/store/LocationStore";
 import PulsingIcon from "../components/PulsingIcon";
-
+import { useIsFocused } from "@react-navigation/native";
 
 export default function Index() {
-
-
-
 	const router = useRouter();
 	const user = useSessionStore((state) => state.user);
 	const selectedLocation = useLocationStore((state) => state.selectedLocation?.location_id);
+	const isFocused = useIsFocused();
 
 	// If user is logged out OR no location is selected, show a warning screen
 	if (!user || !selectedLocation) {
@@ -70,11 +68,11 @@ export default function Index() {
 		"This kiosk is powered by Zorgo! Like what you see? Learn more at www.zorgotech.com."
 	];
 	const hint = hints[Math.floor(Math.random() * hints.length)];
-	
+
 	return (
 		<SafeAreaView className="flex-1 bg-white">
 
-			<TouchableOpacity onPress={() => {router.push("/settings/settingsPasscode")}}>
+			<TouchableOpacity onPress={() => { router.push("/settings/settingsPasscode") }}>
 				<View className="p-10 ml-auto">
 					<Image
 						className="w-10 h-10"
