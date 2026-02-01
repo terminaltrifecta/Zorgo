@@ -14,7 +14,6 @@ import ReaderSettingsPage from "./_components/ReaderSettingsPage";
 import AccountSettingsPage from "./_components/AccountSettingsPage";
 import LocationSettingsPage from "./_components/LocationSettingsPage";
 import { twMerge } from "tailwind-merge";
-import { NavArrowLeft } from "iconoir-react-native";
 
 type SettingsPageId = "terminal" | "account" | "location";
 
@@ -63,7 +62,10 @@ export default function Settings() {
 							router.dismissTo("/");
 						}}
 					>
-						<NavArrowLeft width={30} height={30} color="black"  strokeWidth={3} />
+						<Image
+							className="w-full h-full"
+							source={require("../../../assets/icons/back.png")}
+						/>
 					</Pressable>
 				</View>
 

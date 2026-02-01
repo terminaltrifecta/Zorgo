@@ -10,7 +10,6 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useState } from "react";
 import { CartStore } from "@zorgo";
-import { NavArrowLeft } from "iconoir-react-native";
 
 
 export default function Name() {
@@ -32,7 +31,10 @@ export default function Name() {
 		<SafeAreaView className="flex-1 bg-white">
 
 			<TouchableOpacity onPress={() => {router.dismissTo("/")}}>
-				<NavArrowLeft width={30} height={30} color="black"  strokeWidth={3} />
+				<Image
+					className="w-12 h-12 m-10"
+					source={require("../../../assets/icons/back.png")}
+				/>
 			</TouchableOpacity>
 
 			<View className="flex-1 justify-center items-center">

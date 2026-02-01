@@ -7,7 +7,6 @@ import {
   Pressable,
   StyleSheet,
 } from "react-native";
-import { twMerge } from "tailwind-merge";
 
 export default function defaultOption(
   workingItem: OrderItem,
@@ -40,17 +39,17 @@ export default function defaultOption(
     }
   }
 
-  const mainClasses = selected
-    ? "border-primary"
-    : "border-gray-100 bg-background border-none";
+  const classes = selected
+    ? "border-primary bg-primary"
+    : "border-gray-100 bg-white";
   return (
     <View key={component.id} className="h-[150px] w-[30%]">
       <Pressable
         onPress={handleClick}
-        className={twMerge("px-2 rounded-3xl flex justify-center items-center h-full border-2", mainClasses)}
+        className={`px-2 rounded-3xl flex justify-center items-center h-full border-2 ${classes}`}
       >
-        <View className="flex items-start justify-center w-full">
-          <Text className="text-[1.5rem] font-semibold text-start text-backgroundText">
+        <View className="flex items-start justify-center">
+          <Text className="text-[1.5rem] font-semibold text-start text-fontColor">
             {component.name}
           </Text>
         </View>

@@ -19,7 +19,7 @@ import { twMerge } from "tailwind-merge";
 import { mockMenu } from "../../../lib/mockMenu";
 import { mockCategories } from "../../../lib/mockCategories";
 import { mockCustomer } from "../../../lib/mockCustomer";
-import { NavArrowLeft } from "iconoir-react-native";
+
 
 
 export default function Name() {
@@ -46,7 +46,7 @@ export default function Name() {
 	const categoryPositions = useRef<{ [key: number]: number }>({});
 	const cartItems = CartStore((state) => state.workingOrder.items);
 
-	const items = useMemo(() => {
+	let items = useMemo(() => {
 		if (search == null || search == "") {
 			return menu;
 		} else {
@@ -109,7 +109,10 @@ export default function Name() {
 							CartStore.getState().resetOrder();
 						}}
 					>
-						<NavArrowLeft width={30} height={30} color="black"  strokeWidth={3} />
+						<Image
+							className="w-12 h-12"
+							source={require("../../../assets/icons/back.png")}
+						/>
 					</Pressable>
 				</View>
 
@@ -197,7 +200,7 @@ export default function Name() {
 							}}
 						>
 							<CategorySection
-								key={cat.category_id}
+								key={index}
 								category={cat}
 								items={categoryItems}
 							/>
@@ -207,7 +210,7 @@ export default function Name() {
 			/>
 
 			{/* bottom view */}
-			<View className="p-8 gap-4 w-full flex flex-row">
+			<View className="p-8 gap-4 w-full flex flex-row border-t-2 border-t-[rgba(75,75,100,0.15)]">
 				<Pressable
 					onPress={() => router.push("/cart")}
 					style={{elevation:5}}

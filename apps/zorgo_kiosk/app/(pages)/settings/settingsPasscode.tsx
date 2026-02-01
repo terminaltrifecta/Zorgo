@@ -3,7 +3,6 @@ import { Image } from "@zorgo/native/components/Image";
 import { Text, View, TouchableOpacity, StyleSheet } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import NumericInputPad from "../../../components/NumericInputPad";
-import { NavArrowLeft } from "iconoir-react-native";
 
 // dummy data
 const passcode = [1, 2, 3, 4];
@@ -25,7 +24,10 @@ export default function Index() {
 					className="w-[60px] h-[60px] bg-fontColor rounded-[20px] justify-center items-center m-[20px]"
 					style={styles.shadow}
 				>
-					<NavArrowLeft width={30} height={30} color="white" strokeWidth={3} />
+					<Image
+						className="w-[30px] h-[30px]"
+						source={require("../../../assets/icons/back.png")}
+					/>
 				</View>
 			</TouchableOpacity>
 

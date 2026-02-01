@@ -5,161 +5,144 @@ import NumpadKey from "./NumpadKey";
 import AnimatedButton from "@zorgo/native/components/AnimatedButton";
 
 interface NumericInputPadProps {
-	type?: "phone" | "passcode";
-	numberOfInputs: number;
-	onSuccess: (input: string) => void | Promise<void>;
-	correctSequence?: number[];
+    numberOfInputs: number;
+    onSuccess: (input: string) => void | Promise<void>;
+    correctSequence?: number[];
 }
 
 const buildInitialState = (length: number) => Array(length).fill(-1);
 
 const NumericInputPad = ({
-	type,
-	numberOfInputs,
-	onSuccess,
-	correctSequence,
+    numberOfInputs,
+    onSuccess,
+    correctSequence,
 }: NumericInputPadProps) => {
-	const [inputs, setInputs] = useState<number[]>(() =>
-		buildInitialState(numberOfInputs),
-	);
 
-	const filteredInput = useMemo(
-		() => {
-            return inputs.join("").replaceAll("-1", "")},
-		[inputs],
-	);
+    const [inputs, setInputs] = useState<number[]>(() => buildInitialState(numberOfInputs));
+    let inputString = inputs.join("").replaceAll("-1","");
+    if(inputString == "") inputString = " ";
 
-    const formattedNumber = useMemo(() => {
-        if(type === "phone" && inputs.length === 10) {
-            return filteredInput.replace(/(\d{3})(\d{3})(\d{4})/, "($1) $2-$3");
+    useEffect(() => {
+        setInputs(buildInitialState(numberOfInputs));
+    }, [numberOfInputs]);
+
+    const isComplete = useMemo(() => inputs.every((value) => value !== -1), [inputs]);
+
+    const resetInputs = () => {
+        setInputs(buildInitialState(numberOfInputs));
+    };
+
+    const handleDigitPress = (digit: number) => {
+        const nextIndex = inputs.indexOf(-1);
+        if (nextIndex === -1) {
+            return;
         }
-        return filteredInput;
-    }, [filteredInput, type]);
 
-	useEffect(() => {
-		setInputs(buildInitialState(numberOfInputs));
-	}, [numberOfInputs]);
+        const nextInputs = [...inputs];
+        nextInputs[nextIndex] = digit;
+        setInputs(nextInputs);
+    };
 
-	const isComplete = useMemo(
-		() => inputs.every((value) => value !== -1),
-		[inputs],
-	);
+    const handleBackspace = () => {
+        let nextIndex = inputs.indexOf(-1);
+        if (nextIndex === 0) {
+            return;
+        }
 
-	const resetInputs = () => {
-		setInputs(buildInitialState(numberOfInputs));
-	};
+        if (nextIndex === -1) {
+            nextIndex = inputs.length;
+        }
 
-	const handleDigitPress = (digit: number) => {
-		const nextIndex = inputs.indexOf(-1);
-		if (nextIndex === -1) {
-			return;
-		}
+        const nextInputs = [...inputs];
+        nextInputs[nextIndex - 1] = -1;
+        setInputs(nextInputs);
+    };
 
-		const nextInputs = [...inputs];
-		nextInputs[nextIndex] = digit;
-		setInputs(nextInputs);
-	};
+    const handleSubmit = async () => {
+        if (!isComplete) {
+            return;
+        }
 
-	const handleBackspace = () => {
-		let nextIndex = inputs.indexOf(-1);
-		if (nextIndex === 0) {
-			return;
-		}
+        const inputString = inputs.join("");
 
-		if (nextIndex === -1) {
-			nextIndex = inputs.length;
-		}
+        if (correctSequence) {
+            const expected = correctSequence.join("");
+            if (inputString !== expected) {
+                resetInputs();
+                return;
+            }
+        }
 
-		const nextInputs = [...inputs];
-		nextInputs[nextIndex - 1] = -1;
-		setInputs(nextInputs);
-	};
+        await onSuccess(inputString);
+    };
 
-	const handleSubmit = async () => {
-		if (!isComplete) {
-			return;
-		}
+    const keypadRows = useMemo(
+        () => [
+            [1, 2, 3],
+            [4, 5, 6],
+            [7, 8, 9],
+            [-1, 0, 12],
+        ],
+        []
+    );
 
-		const inputString = inputs.join("");
+    const renderKey = (value: number) => {
+        const isSubmitKey = value === 12;
+        const keyValue = isSubmitKey ? (isComplete ? 11 : 10) : value;
 
-		if (correctSequence) {
-			const expected = correctSequence.join("");
-			if (inputString !== expected) {
-				resetInputs();
-				return;
-			}
-		}
+        const onPress = () => {
+            if (isSubmitKey) {
+                handleSubmit();
+                return;
+            }
 
-		await onSuccess(inputString);
-	};
+            if (value === -1) {
+                handleBackspace();
+                return;
+            }
 
-	const keypadRows = useMemo(
-		() => [
-			[1, 2, 3],
-			[4, 5, 6],
-			[7, 8, 9],
-			[-1, 0, 12],
-		],
-		[],
-	);
+            handleDigitPress(value);
+        };
 
-	const renderKey = (value: number) => {
-		const isSubmitKey = value === 12;
-		const keyValue = isSubmitKey ? (isComplete ? 11 : 10) : value;
+        return (
+            <AnimatedButton onPress={onPress}>
+                {keyValue != 10 && (<View
+                    key={value}
+                    className="rounded-[20px] overflow-hidden m-2"
+                    style={keyValue == 11?{elevation:5}:{}}
+                >
+                    <NumpadKey number={keyValue} />
+                </View>)}
+            </AnimatedButton>
+        );
+    };
 
-		const onPress = () => {
-			if (isSubmitKey) {
-				handleSubmit();
-				return;
-			}
+    return (
+        <View className="items-center">
+            
+            <Text className="text-5xl text-center text-fontColor opacity-75 font-bold">{inputString}</Text>
+            
 
-			if (value === -1) {
-				handleBackspace();
-				return;
-			}
-
-			handleDigitPress(value);
-		};
-
-		return (
-			<AnimatedButton onPress={onPress}>
-				{keyValue != 10 && (
-					<View
-						key={value}
-						className="rounded-[20px] overflow-hidden m-2"
-						style={keyValue == 11 ? { elevation: 5 } : {}}>
-						<NumpadKey number={keyValue} />
-					</View>
-				)}
-			</AnimatedButton>
-		);
-	};
-
-	return (
-		<View className="items-center">
-			<Text className="text-5xl text-center text-fontColor opacity-75 font-bold">
-				{formattedNumber}
-			</Text>
-
-			<View className="mt-[80px]">
-				{keypadRows.map((row, rowIndex) => (
-					<View key={rowIndex} className="flex-row">
-						{row.map(renderKey)}
-					</View>
-				))}
-			</View>
-		</View>
-	);
+            <View className="mt-[80px]">
+                {keypadRows.map((row, rowIndex) => (
+                    <View key={rowIndex} className="flex-row">
+                        {row.map(renderKey)}
+                    </View>
+                ))}
+            </View>
+        </View>
+    );
 };
 
 const styles = StyleSheet.create({
-	shadow: {
-		shadowColor: "#000",
-		shadowOffset: { width: 0, height: 4 },
-		shadowOpacity: 0.25,
-		shadowRadius: 10,
-		elevation: 10,
-	},
+    shadow: {
+        shadowColor: "#000",
+        shadowOffset: { width: 0, height: 4 },
+        shadowOpacity: 0.25,
+        shadowRadius: 10,
+        elevation: 10,
+    },
 });
 
 export default NumericInputPad;
+

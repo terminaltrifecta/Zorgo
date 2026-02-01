@@ -120,11 +120,11 @@ const SelectedReader = ({
 	onReboot: () => void;
 }) => {
 	return (
-		<View className="rounded-xl p-4 bg-primary w-full flex flex-row items-center justify-between">
+		<View className="rounded-xl p-4 bg-zirple-200 w-full flex flex-row items-center justify-between">
 			<View>
 				{reader.batteryLevel !== undefined && reader.batteryLevel !== null && (
 					<View className="flex flex-row items-center justify-between">
-						<Text className="text-primaryText text-2xl font-bold">
+						<Text className="text-white text-2xl font-bold">
 							{(reader.batteryLevel * 100).toFixed(0)}%
 						</Text>
 					</View>

@@ -18,7 +18,6 @@ import selectedOption from "./_components/selectedOption";
 import defaultOption from "./_components/defaultOption";
 import { calculateItemPrice } from "@zorgo/universal/utils/priceUtils";
 import VariantSelector from "./_components/variantSelector";
-import { NavArrowLeft } from "iconoir-react-native";
 
 export default function ItemCustomization() {
 	const router = useRouter();
@@ -141,7 +140,7 @@ export default function ItemCustomization() {
 		});
 
 		console.log("isValid", isValid);
-		return isValid ? "bg-primary text-primaryText" : "bg-background text-backgroundText";
+		return isValid ? "bg-primary text-white" : "bg-background";
 	}, [workingItem?.selections, selectedVariant?.rules]);
 
 	useEffect(() => {
@@ -215,7 +214,10 @@ export default function ItemCustomization() {
 					}
 				}}
 			>
-				<NavArrowLeft width={30} height={30} color="white"  strokeWidth={3} />
+				<Image
+					className="w-[30px] h-[30px]"
+					source={require("../../../assets/icons/back.png")}
+				/>
 			</Pressable >
 
 			{
@@ -314,7 +316,7 @@ export default function ItemCustomization() {
 													{rule.group_name}
 												</Text>
 												{required && (
-													<View className="bg-green-400 rounded-full px-4 py-1">
+													<View className="bg-green-400 rounded-full px py-1">
 														<Text className="text-white text-[1rem] font-medium">
 															{rule.min_selection} Required
 														</Text>
@@ -393,7 +395,7 @@ export default function ItemCustomization() {
 
 								{/* remove components */}
 								<View className="w-full">
-									<Text className="text-[2.5rem] font-bold text-backgroundText mb-3">
+									<Text className="text-[2.5rem] font-bold text-fontColor mb-3">
 										Default Ingredients
 									</Text>
 									<View className="gap-4 flex flex-row flex-wrap">

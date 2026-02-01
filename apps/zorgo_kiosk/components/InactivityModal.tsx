@@ -73,16 +73,16 @@ export default function InactivityModal({
 				<View className="flex-row gap-4 w-full justify-center">
 					<TouchableOpacity
 						onPress={handleRestart}
-						className="bg-background px-8 py-4 rounded-lg flex-1 items-center"
+						className="bg-gray-100 px-8 py-4 rounded-lg flex-1 items-center"
 					>
-						<Text className="text-lg font-semibold text-backgroundText">Restart</Text>
+						<Text className="text-lg font-semibold text-gray-800">Restart</Text>
 					</TouchableOpacity>
 
 					<TouchableOpacity
 						onPress={handleContinue}
-						className="bg-primary px-8 py-4 rounded-lg flex-1 items-center"
+						className="bg-zirple-200 px-8 py-4 rounded-lg flex-1 items-center"
 					>
-						<Text className="text-lg font-semibold text-primaryText">Yes</Text>
+						<Text className="text-lg font-semibold text-white">Yes</Text>
 					</TouchableOpacity>
 				</View>
 			</View>
