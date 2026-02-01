@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react";
 import { Button, Input } from "@headlessui/react";
 import { Pencil, Plus, MapPin, Clock, Building2, Power, Palette } from "lucide-react";
-import { AuthStore, FranchiseStore, LocationStore, FranchiseDesignStore, getLocationDisplayName } from "@zorgo";
+import { AuthStore, LocationStore, FranchiseDesignStore, getLocationDisplayName } from "@zorgo";
 import { openLocationModal, openNewLocationModal } from "@/components/ModalMounter";
 import { ColorPicker } from "@/components/ui/color-picker";
 
@@ -12,10 +12,10 @@ export default function FranchisePage() {
 	const signInWithGoogle = AuthStore((state) => state.signInWithGoogle);
 	const franchiseId = LocationStore((state) => state.franchiseId);
 
-	const franchise = FranchiseStore((state) => state.franchise);
-	const franchiseLoading = FranchiseStore((state) => state.loading);
-	const fetchFranchise = FranchiseStore((state) => state.fetchFranchise);
-	const updateFranchise = FranchiseStore((state) => state.updateFranchise);
+	const franchise = LocationStore((state) => state.franchise);
+	const franchiseLoading = LocationStore((state) => state.loading);
+	const fetchFranchise = LocationStore((state) => state.fetchFranchise);
+	const updateFranchise = LocationStore((state) => state.updateFranchise);
 
 	const locations = LocationStore((state) => state.locations);
 	const getLocationsByFranchise = LocationStore(
