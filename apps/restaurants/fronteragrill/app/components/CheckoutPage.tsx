@@ -24,7 +24,7 @@ export default function CheckoutPage({
     useCheckout({ stripe, elements });
   const { selectedLocation } = useLocation();
 
-  const baseUrl = process.env.CF_PAGES_URL ?? "https://frontera-grill.com";
+  const baseUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "https://frontera-grill.com";
 
   const onSubmit = (event: React.FormEvent<HTMLFormElement>) => {
     handleSubmit(
