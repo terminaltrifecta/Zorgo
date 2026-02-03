@@ -306,8 +306,18 @@ export default function Cart() {
 						<label
 							htmlFor="agreement"
 							className="text-sm text-slate-600 leading-tight">
-							By proceeding, you agree to our Terms of Service and Privacy
-							Policy.
+							Check box to agree: By checking this box, I provide my express written consent to receive
+							recurring automated marketing messages from Amigos Street Tacos at the phone number provided,
+							including promotions, coupons, and cart reminders. Consent is not a condition of purchase.
+							Msg &amp; data rates may apply. Reply STOP to cancel. View{" "}
+							<a href="/terms" target="_blank" rel="noopener noreferrer">
+								Terms of Service
+							</a>{" "}
+							and{" "}
+							<a href="/privacy" target="_blank" rel="noopener noreferrer">
+								Privacy Policy
+							</a>
+							.
 						</label>
 					</div>
 

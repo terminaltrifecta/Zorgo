@@ -54,11 +54,11 @@ async function getFranchiseTwilioConfig(
 ): Promise<FranchiseTwilioConfig | null> {
   const { data, error } = await supabase
     .from("franchise_info")
-    .select("twilio_subaccount_sid, twilio_phone_number")
+    .select("twilio_sid, twilio_phone_number")
     .eq("franchise_id", franchiseId)
     .single();
 
-  if (error || !data?.twilio_subaccount_sid || !data?.twilio_phone_number) {
+  if (error || !data?.twilio_sid || !data?.twilio_phone_number) {
     console.error(
       `[SMS] Missing Twilio config for franchise ${franchiseId}:`,
       error?.message
@@ -67,7 +67,7 @@ async function getFranchiseTwilioConfig(
   }
 
   return {
-    subaccountSid: data.twilio_subaccount_sid,
+    subaccountSid: data.twilio_sid,
     phoneNumber: data.twilio_phone_number,
   };
 }

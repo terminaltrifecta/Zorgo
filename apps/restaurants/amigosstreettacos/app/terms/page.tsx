@@ -6,7 +6,7 @@ const TermsPage: React.FC = () => {
         <div className="terms-page-container">
             <div className="terms-content-wrapper">
                 <h2 className="terms-main-heading">Amigos Street Tacos LLC – Online Ordering Terms of Use</h2>
-                <p className="terms-last-updated">Last Updated: December 4, 2025</p>
+                <p className="terms-last-updated">Last Updated: February 2, 2026</p>
 
                 <div className="terms-section">
                     <h3 className="terms-section-heading">1. Acceptance of Terms</h3>
@@ -33,7 +33,14 @@ const TermsPage: React.FC = () => {
                         storage and processing of your data by Zorgo LLC for the purpose of order fulfillment and related customer service.
                         Details about data handling practices are further described in our Privacy Policy.
                     </p>
-                    <h4 className="terms-subsection-heading">Prohibited Uses</h4>
+                    <h4 className="terms-subsection-heading">Text Message Consent (Marketing)</h4>
+                    <p className="terms-paragraph">
+                        If you choose to provide your phone number and check the consent box during checkout, you are providing your
+                        <b> express written consent</b> to receive <b>recurring automated marketing messages</b> from Amigos Street Tacos LLC
+                        at the number provided, including promotions, coupons, and cart reminders. Consent is not a condition of purchase.
+                        <b> Msg &amp; data rates may apply.</b> You may opt out at any time by replying <b>STOP</b>. For help, reply <b>HELP</b>.
+                    </p>
+                    <h4 className="terms-subsection-heading">Prohibited Uses</h4>
                     <ul className="terms-list">
                         <li className="terms-list-item">Use the Website for any unlawful purpose.</li>
                         <li className="terms-list-item">Attempt to gain unauthorized access to any portion of the Website, server, or related systems or networks.</li>
