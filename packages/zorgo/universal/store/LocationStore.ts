@@ -496,7 +496,7 @@ export const useLocationStore = create<LocationState>()(
 							name: p.name,
 						}));
 
-						const franchiseId = get().selectedLocation?.franchise_id || franchises[0].franchise_id;
+						const franchiseId = get().selectedLocation?.franchise_id || franchises[0]?.franchise_id;
 						set({
 							franchiseId: franchiseId,
 							franchises: franchises,
