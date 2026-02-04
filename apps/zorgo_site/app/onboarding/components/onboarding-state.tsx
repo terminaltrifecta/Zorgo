@@ -4,23 +4,31 @@ import HorBar from "@/components/ui/hor-bar";
 import TextInput from "@/components/ui/text-input";
 import { useRouter, usePathname } from "next/navigation";
 
+import IntroSection from "./onbarding-sections/introduction";
+import FranchiseInfoSection from "./onbarding-sections/franchise-info";
+import MenuSection from "./onbarding-sections/menu";
+import LocationSection from "./onbarding-sections/locations";
+import CompleteSection from "./onbarding-sections/complete";
+
 export default function OnboardingStatePage(){
 
     const router = useRouter();  
     
-    const sections = ["Introduction", "Franchise Info", "Menu", "Locations", "Complete"];
+    const [canProceed, setCanProceed] = useState(false);
+    const sections = ["Introduction", "Franchise", "Menu", "Locations", "Complete"];
     const [section, setSection] = useState(0);
 
-    let page = <></>;
+    const sectionComps = [
+        <IntroSection setCanProceed={setCanProceed}/>,
+        <FranchiseInfoSection setCanProceed={setCanProceed}/>,
+        <MenuSection setCanProceed={setCanProceed}/>,
+        <LocationSection setCanProceed={setCanProceed}/>,
+        <CompleteSection setCanProceed={setCanProceed}/>,
+    ]
+    const page = sectionComps[section];
 
-    if (section == 0){
-        page = (
-            <div className="py-20">
-                <p className="text-center text-7xl font-bold text-fontColor">Welcome to Zorgo 👋</p>
-                <p className="text-center font-xl text-fontColor opacity-75 w-[80%] max-w-[600px] m-auto my-10">Before we can start working together, there’s some information we need to collect about your franchise. This shouldn’t take more than 15 minutes of your time.</p>
-            </div>
-        )
-    }
+    
+
     return (
         <div className="p-8">
 
@@ -38,15 +46,26 @@ export default function OnboardingStatePage(){
 
             {page}
 
-            <div className="flex w-[80%] m-auto justify-end gap-2">
+            <div className="flex w-[80%] m-auto justify-end gap-2 pt-10">
                 <button
                     onClick={section != 0?()=>setSection(section-1):()=>{}}
                     className={"text-white text-xl bg-fontColor p-2 px-8 rounded-xl " + (section == 0?"opacity-25":"")}
                 >Prev</button>
+                
+                {section != sections.length-1?
                 <button
-                    onClick={section != sections.length-1?()=>setSection(section+1):()=>{}}
-                    className={"text-white text-xl bg-zirple-200 p-2 px-8 rounded-xl " + (section == sections.length-1?"opacity-25":"")}
+                    onClick={canProceed?()=>setSection(section+1):()=>{}}
+                    className={"text-white text-xl bg-zirple-200 p-2 px-8 rounded-xl " + (canProceed?"":"opacity-25")}
                 >Next</button>
+                
+                :
+
+                <button
+                    onClick={() => {}}
+                    className="text-white text-xl bg-zirple-200 p-2 px-8 rounded-xl"
+                >Complete</button>
+
+                }
             </div>
         </div>
     )
