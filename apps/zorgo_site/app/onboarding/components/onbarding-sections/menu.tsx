@@ -14,7 +14,7 @@ export default function MenuSection({setCanProceed}:{setCanProceed:any}){
 
     // proceed conditions
     let done = true;
-    if (menuFile == null || modifications == "") done = false;
+    if (menuFile == null) done = false;
     setCanProceed(done);
 
     return (
@@ -36,7 +36,7 @@ export default function MenuSection({setCanProceed}:{setCanProceed:any}){
                 value={modifications}
                 onChange={setModifications}
                 name="Describe any modifications that aren’t visible on the menu so that our agents can get your menu right." 
-                placeholder="A Ex: Any entree can be served with a side of fries, potato skins, or chicken nuggets for +$1.00-style, old-fashioned restaurant for burgers, shakes, and other tasty items."
+                placeholder="Ex: Any entree can be served with a side of fries, potato skins, or chicken nuggets for +$1.00-style, old-fashioned restaurant for burgers, shakes, and other tasty items."
                 multi
             />
         </div>

@@ -74,7 +74,7 @@ export default function FranchiseInfoSection({setCanProceed}:{setCanProceed:any}
                     {colors.map((color, index) => 
                         <button 
                             key={index}
-                            className={"w-12 h-12 rounded-2xl border-4 " + (primaryColor == color ? "border-fontColor" : "border-white")}
+                            className={"w-12 h-12 rounded-2xl border-4 " + (primaryColor == color ? "border-fontColor shadow-md" : "border-white")}
                             style={{backgroundColor:color}}
                             onClick={() => setPrimaryColor(color)}
                         >

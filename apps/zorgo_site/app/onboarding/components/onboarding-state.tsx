@@ -9,6 +9,7 @@ import FranchiseInfoSection from "./onbarding-sections/franchise-info";
 import MenuSection from "./onbarding-sections/menu";
 import LocationSection from "./onbarding-sections/locations";
 import CompleteSection from "./onbarding-sections/complete";
+import Image from "next/image";
 
 export default function OnboardingStatePage(){
 
@@ -49,14 +50,21 @@ export default function OnboardingStatePage(){
             <div className="flex w-[80%] m-auto justify-end gap-2 pt-10">
                 <button
                     onClick={section != 0?()=>setSection(section-1):()=>{}}
-                    className={"text-white text-xl bg-fontColor p-2 px-8 rounded-xl " + (section == 0?"opacity-25":"")}
-                >Prev</button>
+                    className={" bg-fontColor p-2 px-8 rounded-xl flex items-center " + (section == 0?"opacity-25":"")}
+                >
+                    <Image alt="left icon" src="/left.svg" width={100} height={100} className="w-6"/>
+                    <p className="text-white text-xl">Prev</p>
+                    
+                </button>
                 
                 {section != sections.length-1?
                 <button
                     onClick={canProceed?()=>setSection(section+1):()=>{}}
-                    className={"text-white text-xl bg-zirple-200 p-2 px-8 rounded-xl " + (canProceed?"":"opacity-25")}
-                >Next</button>
+                    className={" bg-zirple-200 p-2 px-8 rounded-xl flex items-center " + (canProceed?"":"opacity-25")}
+                >
+                    <p className="text-white text-xl">Next</p>
+                    <Image alt="right icon" src="/right.svg" width={100} height={100} className="w-6"/>
+                </button>
                 
                 :
 
