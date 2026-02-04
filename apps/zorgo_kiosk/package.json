@@ -9,7 +9,9 @@
 		"ios": "expo run:ios",
 		"web": "expo start --web",
 		"lint": "expo lint",
-		"build": "cd android && ./gradlew assembleRelease",
+		"bundle:android": "npx expo export:embed --platform android --entry-file node_modules/expo-router/entry --bundle-output android/app/src/main/assets/index.android.bundle --assets-dest android/app/src/main/res",
+		"build": "pnpm bundle:android && cd android && ./gradlew assembleRelease",
+		"build:release": "npx expo run:android --variant release",
 		"clean": "cd android && ./gradlew clean",
 		"prebuild": "pnpm expo prebuild --platform android"
 	},
