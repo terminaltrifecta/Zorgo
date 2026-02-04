@@ -23,7 +23,7 @@ export default function CheckoutPage({
 
 
 
-  const baseUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3002"
+  const baseUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "https://amigosstreettacos.net"
 
   const onSubmit = (event: React.FormEvent<HTMLFormElement>) => {
     handleSubmit(
