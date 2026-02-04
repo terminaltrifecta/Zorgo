@@ -22,6 +22,8 @@ import testServiceRoute from "./routes/test-service";
 import webhookRoute from "./routes/webhook";
 import metricsRoute from "./routes/metrics";
 import stripeConfigRoute from "./routes/stripe-config";
+import messageBlastsRoute from "./routes/message-blasts";
+import twilioOptOutRoute from "./routes/twilio-opt-out";
 import { authMiddleware } from "./middleware/auth";
 
 const app = express();
@@ -32,6 +34,12 @@ app.use("/webhook", express.raw({ type: "application/json" }), webhookRoute);
 
 // Parse JSON for all routes except webhook (which needs raw body)
 app.use(express.json());
+// Twilio posts urlencoded bodies; scope it to this route only
+app.use(
+	"/twilio/opt-out",
+	express.urlencoded({ extended: false }),
+	twilioOptOutRoute
+);
 
 // Health check endpoint
 app.get("/health", (req, res) => {
@@ -60,6 +68,8 @@ app.get("/", (req, res) => {
 			"/stripe-config",
 			"/webhook",
 			"/metrics",
+			"/message-blasts",
+			"/twilio/opt-out",
 		],
 	});
 });
@@ -71,6 +81,7 @@ app.use("/create-payment-intent", authMiddleware, createPaymentIntentRoute);
 app.use("/cash-charge", authMiddleware, cashChargeRoute);
 app.use("/print-receipt", authMiddleware, printReceiptRoute);
 app.use("/send-receipt", authMiddleware, sendReceiptRoute);
+app.use("/message-blasts", authMiddleware, messageBlastsRoute);
 
 // Public API Routes
 app.use("/test-service", testServiceRoute);
@@ -95,6 +106,8 @@ app.use((req, res) => {
 			"/stripe-config",
 			"/webhook",
 			"/metrics",
+			"/message-blasts",
+			"/twilio/opt-out",
 		],
 	});
 });

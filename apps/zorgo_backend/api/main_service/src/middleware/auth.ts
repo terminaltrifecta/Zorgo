@@ -8,17 +8,16 @@
 
 import { Request, Response, NextFunction } from "express";
 import { supabase } from "../../lib/clients";
+import { z } from "zod";
 
-export interface AuthContext {
-	type: "jwt" | "api_key";
-	userId?: string;
-	franchiseIds: number[];
-	locationIds: number[];
-}
+export const authContext = z.object({
+	type: z.enum(["jwt", "api_key"]),
+	userId: z.string().optional(),
+	franchiseIds: z.array(z.number()),
+	locationIds: z.array(z.number()),
+});
 
-export interface AuthenticatedRequest extends Request {
-	auth: AuthContext;
-}
+type AuthContext = z.infer<typeof authContext>;
 
 /**
  * Auth middleware - validates JWT or API key
@@ -26,7 +25,7 @@ export interface AuthenticatedRequest extends Request {
 export async function authMiddleware(
 	req: Request,
 	res: Response,
-	next: NextFunction
+	next: NextFunction,
 ): Promise<void> {
 	const authHeader = req.headers.authorization;
 	const apiKey = req.headers["x-zorgo-api-key"] as string | undefined;
@@ -77,12 +76,12 @@ export async function authMiddleware(
 				}
 			}
 
-			(req as AuthenticatedRequest).auth = {
+			(req as any).auth = authContext.parse({
 				type: "jwt",
 				userId: user.id,
 				franchiseIds,
 				locationIds: [...new Set(allLocationIds)],
-			};
+			});
 			return next();
 		} catch {
 			res.status(401).json({ error: "Token validation failed" });
@@ -113,7 +112,7 @@ export async function authMiddleware(
 					const allowed = data.allowed_domains.some((d: string) =>
 						d.startsWith("*.")
 							? hostname.endsWith(d.slice(1)) || hostname === d.slice(2)
-							: hostname === d
+							: hostname === d,
 					);
 					if (!allowed) {
 						res.status(403).json({ error: "Domain not allowed" });
@@ -130,11 +129,11 @@ export async function authMiddleware(
 				.select("location_id")
 				.eq("franchise_id", data.franchise_id);
 
-			(req as AuthenticatedRequest).auth = {
+			(req as any).auth = authContext.parse({
 				type: "api_key",
 				franchiseIds: [data.franchise_id],
 				locationIds: locs?.map((l) => l.location_id) || [],
-			};
+			});
 			return next();
 		} catch {
 			res.status(401).json({ error: "API key validation failed" });
