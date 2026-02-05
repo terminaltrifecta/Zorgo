@@ -75,6 +75,63 @@ export function Mount() {
 		};
 	}, []);
 
+	useEffect(() => {
+		const originalLog = console.log;
+		const originalWarn = console.warn;
+		const originalError = console.error;
+		const criticalPatterns = [
+			/\bSessionStore\b/i,
+			/\bAuthStore\b/i,
+			/\bOrderStore\b/i,
+			/\bStripe\b/i,
+			/\bpayment\b/i,
+			/\breader\b/i,
+			/\border\b/i,
+		];
+
+		const toText = (value: unknown) => {
+			if (value instanceof Error) {
+				return `${value.name}: ${value.message}`;
+			}
+			if (typeof value === "string") {
+				return value;
+			}
+			try {
+				return JSON.stringify(value);
+			} catch {
+				return String(value);
+			}
+		};
+
+		const isCriticalError = (args: unknown[]) => {
+			const message = args.map(toText).join(" ");
+			return criticalPatterns.some((pattern) => pattern.test(message));
+		};
+
+		console.log = (...args: any[]) => {
+			LogStore.getState().info(args.map(String).join(" "));
+			originalLog(...args);
+		};
+
+		console.warn = (...args: any[]) => {
+			LogStore.getState().warn(args.map(String).join(" "));
+			originalWarn(...args);
+		};
+
+		console.error = (...args: any[]) => {
+			if (isCriticalError(args)) {
+				LogStore.getState().error(args.map(String).join(" "));
+			}
+			originalError(...args);
+		};
+
+		return () => {
+			console.log = originalLog;
+			console.warn = originalWarn;
+			console.error = originalError;
+		};
+	}, []);
+
 	// get locations + franchises once logged in
 	useEffect(() => {
 		if (user) {
