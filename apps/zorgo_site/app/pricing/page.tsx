@@ -1,49 +1,51 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useState } from "react";
 import Link from "next/link";
+import { Button } from "@/components/ui/button";
 
 type BillingMode = "monthly" | "annual";
 
 const tiers = [
 	{
-		name: "Starter",
-		baseMonthly: 119,
-		locationMonthly: 39,
+		name: "Operator",
+		baseMonthly: 100,
+		locationMonthly: 50,
 		accent: "bg-violet-400",
-		description: "Best for single-location restaurants getting started.",
-		features: ["POS + Kiosk", "Basic analytics", "Email support", "Menu sync"],
+		description: "Mom & Pop / Dine-in",
+		features: ["POS System", "Owner Portal"],
 	},
 	{
-		name: "Growth",
-		baseMonthly: 179,
-		locationMonthly: 59,
+		name: "Digital",
+		baseMonthly: 150,
+		locationMonthly: 50,
 		accent: "bg-cyan-400",
-		description: "Built for multi-location teams that move fast.",
+		description: "Takeout / Delivery Heavy",
 		features: [
-			"All Starter features",
-			"Kitchen Display",
-			"Advanced reporting",
-			"Priority support",
+			"POS System",
+			"Owner Portal",
+			"Custom Website",
+			"1 Kiosk License",
+			"Basic ML Upsells",
 		],
 	},
 	{
-		name: "Franchise",
-		baseMonthly: 279,
-		locationMonthly: 79,
+		name: "Autopilot",
+		baseMonthly: 200,
+		locationMonthly: 50,
 		accent: "bg-fuchsia-400",
-		description: "Enterprise-grade control for large operators.",
+		description: "QSR / High Volume",
 		features: [
-			"All Growth features",
-			"Role-based access",
-			"Custom integrations",
-			"Dedicated success lead",
+			"POS System",
+			"Owner Portal",
+			"Custom Website",
+			"1 Kiosk License",
+			"Advanced ML Upsells",
 		],
 	},
 ];
 
 export default function PricingPage() {
-	const containerRef = useRef<HTMLDivElement | null>(null);
 	const [billing, setBilling] = useState<BillingMode>("monthly");
 	const [locations, setLocations] = useState(1);
 
@@ -56,215 +58,189 @@ export default function PricingPage() {
 			: monthly;
 	};
 
-	useEffect(() => {
-		const node = containerRef.current;
-		if (!node) {
-			return;
-		}
-
-		node.style.setProperty("--mouse-x", "50%");
-		node.style.setProperty("--mouse-y", "30%");
-		node.style.setProperty("--scroll-shift", "0px");
-		node.style.setProperty("--envelop-opacity", "0");
-
-		const handleScroll = () => {
-			const progress = Math.min(1, window.scrollY / 560);
-			node.style.setProperty("--scroll-shift", `${progress * 140}px`);
-			node.style.setProperty("--envelop-opacity", `${Math.min(1, progress + 0.2)}`);
-		};
-
-		handleScroll();
-		window.addEventListener("scroll", handleScroll, { passive: true });
-		return () => window.removeEventListener("scroll", handleScroll);
-	}, []);
-
-	const handleMouseMove = (event: React.MouseEvent<HTMLDivElement>) => {
-		const node = containerRef.current;
-		if (!node) {
-			return;
-		}
-		const rect = node.getBoundingClientRect();
-		const x = ((event.clientX - rect.left) / rect.width) * 100;
-		const y = ((event.clientY - rect.top) / rect.height) * 100;
-		node.style.setProperty("--mouse-x", `${x.toFixed(2)}%`);
-		node.style.setProperty("--mouse-y", `${y.toFixed(2)}%`);
-	};
-
-	const handleMouseLeave = () => {
-		const node = containerRef.current;
-		if (!node) {
-			return;
-		}
-		node.style.setProperty("--mouse-x", "50%");
-		node.style.setProperty("--mouse-y", "30%");
-	};
-
 	return (
-		<div
-			ref={containerRef}
-			onMouseMove={handleMouseMove}
-			onMouseLeave={handleMouseLeave}
-			className="relative overflow-hidden bg-white text-white"
-		>
-			<div className="pointer-events-none absolute inset-0">
-				<div className="absolute inset-0 opacity-95 bg-[radial-gradient(900px_circle_at_8%_0%,rgba(149,95,255,0.5),transparent_58%),radial-gradient(1000px_circle_at_92%_18%,rgba(147,197,253,0.38),transparent_58%),radial-gradient(900px_circle_at_45%_85%,rgba(109,40,217,0.55),transparent_72%),linear-gradient(180deg,rgba(255,255,255,1)_0%,rgba(244,236,255,0.98)_14%,rgba(205,182,255,0.8)_30%,rgba(152,104,231,0.82)_48%,rgba(118,74,205,0.82)_62%,rgba(98,56,182,0.78)_74%,rgba(200,205,232,0.9)_90%,rgba(249,250,251,1)_100%)]" />
-				<div className="absolute inset-0 opacity-35 bg-[radial-gradient(rgba(120,86,200,0.2)_1px,transparent_1px)] bg-[length:30px_30px]" />
-				<div className="absolute inset-0 opacity-70 mix-blend-screen bg-[radial-gradient(620px_at_var(--mouse-x)_var(--mouse-y),rgba(255,255,255,0.7),transparent_70%)]" />
-				<div
-					className="absolute inset-0 opacity-80 bg-[radial-gradient(1200px_circle_at_50%_calc(115%_-_var(--scroll-shift)),rgba(96,38,184,0.95),transparent_65%)]"
-					style={{ opacity: "var(--envelop-opacity)" }}
-				/>
-			</div>
-
-			<section className="relative px-6 pt-28 md:pt-32 lg:pt-36">
-				<div className="mx-auto flex max-w-4xl flex-col items-center text-center">
-					<p className="text-xs uppercase tracking-[0.4em] text-slate-500">
+		<div className="min-h-screen bg-gradient-to-b from-background via-background to-muted/30">
+			<header className="bg-card/70 backdrop-blur-sm">
+				<div className="p-6 space-y-1">
+					<div className="inline-flex items-center gap-2 rounded-full border bg-background px-3 py-1 text-xs text-muted-foreground">
 						Pricing
+					</div>
+					<h1 className="text-3xl font-bold text-gray-900">Tier + Trim</h1>
+					<p className="text-sm text-muted-foreground">
+						Premium plans that scale with locations and volume.
 					</p>
-					<h1 className="mt-5 text-4xl font-semibold leading-tight md:text-5xl lg:text-6xl text-slate-900">
-						Experience the Future of Restaurant Technology.
-						<br />
-						Priced for Your Success.
-					</h1>
-					<p className="mt-6 max-w-2xl text-base text-slate-600 md:text-lg">
-						Choose a plan that fits your restaurant, from a single location
-						to a franchise empire.
-					</p>
-					<Link
-						href="#pricing-selector"
-						className="mt-8 inline-flex items-center justify-center rounded-full bg-[#6d28d9] px-8 py-3 text-sm font-semibold text-white shadow-[0_0_40px_rgba(109,40,217,0.35)] transition duration-500 hover:scale-[1.03] hover:bg-[#7c3aed]"
-					>
-						View Pricing Plans
-					</Link>
 				</div>
+			</header>
 
-				<div className="mt-24 flex justify-center">
+			<main className="p-6">
+				<div className="mx-auto max-w-5xl space-y-6">
 					<div
 						id="pricing-selector"
-						className="w-full max-w-3xl rounded-3xl border border-white/40 bg-white/45 p-6 shadow-[0_30px_120px_rgba(120,68,219,0.35)] backdrop-blur-3xl ring-1 ring-white/30 transition duration-700 hover:-translate-y-1"
+						className="bg-card/70 rounded-2xl p-6 space-y-6 shadow-sm"
 					>
-						<div className="flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
+						<div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
 							<div>
-								<p className="text-lg font-semibold text-slate-900">
-									Pricing Selector
-								</p>
-								<p className="text-sm text-slate-500">
-									Adjust your billing cycle and number of locations.
+								<p className="text-lg font-semibold text-gray-900">Billing</p>
+								<p className="text-sm text-muted-foreground">
+									Save 15% when you pay annually.
 								</p>
 							</div>
-							<div className="flex items-center gap-3">
-								<span className="text-xs text-slate-500">Save 15% annually</span>
-								<div className="relative h-10 w-56 rounded-full bg-white/70 p-1 shadow-[inset_0_0_10px_rgba(109,40,217,0.15)] backdrop-blur-xl">
-									<div
-										className={`absolute top-1 h-8 w-28 rounded-full bg-[#6d28d9] shadow-[0_10px_28px_rgba(109,40,217,0.35)] transition-all duration-500 ${
-											billing === "annual" ? "translate-x-[100%]" : "translate-x-0"
-										}`}
-									/>
-									<button
-										type="button"
-										onClick={() => setBilling("monthly")}
-										className={`relative z-10 w-1/2 text-xs font-semibold ${
-											billing === "monthly" ? "text-white" : "text-slate-600"
-										}`}
-									>
-										Monthly
-									</button>
-									<button
-										type="button"
-										onClick={() => setBilling("annual")}
-										className={`relative z-10 w-1/2 text-xs font-semibold ${
-											billing === "annual" ? "text-white" : "text-slate-600"
-										}`}
-									>
-										Annual
-									</button>
-								</div>
+							<div className="flex items-center gap-2">
+								<Button
+									variant={billing === "monthly" ? "zirple" : "outline"}
+									size="sm"
+									onClick={() => setBilling("monthly")}
+								>
+									Monthly
+								</Button>
+								<Button
+									variant={billing === "annual" ? "zirple" : "outline"}
+									size="sm"
+									onClick={() => setBilling("annual")}
+								>
+									Annual
+								</Button>
 							</div>
 						</div>
 
-						<div className="mt-6 grid gap-6 md:grid-cols-[1.2fr_1fr]">
-							<div className="rounded-2xl border border-white/40 bg-white/35 p-5 backdrop-blur-2xl ring-1 ring-white/30">
+						<div className="grid gap-6 md:grid-cols-[1.2fr_1fr]">
+							<div className="rounded-xl p-5 space-y-3 bg-background/60">
 								<div className="flex items-center justify-between">
-									<p className="text-sm text-slate-500">Locations</p>
-									<span className="text-sm font-semibold text-slate-900">
+									<p className="text-sm text-muted-foreground">Locations</p>
+									<span className="text-sm font-semibold text-gray-900">
 										{locations}
 									</span>
 								</div>
 								<input
 									type="range"
 									min={1}
-									max={12}
+									max={10}
 									value={locations}
 									onChange={(event) => setLocations(Number(event.target.value))}
-									className="mt-4 w-full accent-violet-500 appearance-none rounded-full bg-white/40 shadow-[inset_0_0_12px_rgba(109,40,217,0.25)] backdrop-blur-md"
+									className="w-full accent-zirple-300"
 								/>
-								<p className="mt-2 text-xs text-slate-500">
-									Scale seamlessly as you grow.
+								<p className="text-xs text-muted-foreground">
+									Each additional location adds $50/mo.
+								</p>
+								<p className="text-xs text-muted-foreground">
+									10+ locations?{" "}
+									<Link href="/contact" className="underline underline-offset-2">
+										Let’s talk
+									</Link>
+									.
 								</p>
 							</div>
 
-							<div className="flex flex-col justify-between rounded-2xl border border-white/40 bg-white/35 p-5 backdrop-blur-2xl ring-1 ring-white/30">
+							<div className="flex flex-col justify-between rounded-xl p-5 bg-background/60">
 								<div>
-									<p className="text-sm text-slate-500">Billing summary</p>
-									<p className="mt-2 text-base font-semibold text-slate-900">
+									<p className="text-sm text-muted-foreground">Billing summary</p>
+									<p className="mt-2 text-base font-semibold text-gray-900">
 										{billing === "annual"
 											? "Annual billing (15% off)"
 											: "Monthly billing"}
 									</p>
-									<p className="mt-1 text-xs text-slate-500">
+									<p className="mt-1 text-xs text-muted-foreground">
 										Prices update in each plan below.
 									</p>
 								</div>
-								<Link
-									href="/contact"
-									className="mt-6 inline-flex items-center justify-center rounded-full bg-slate-900 px-5 py-2 text-sm font-semibold text-white transition duration-500 hover:-translate-y-0.5 hover:bg-slate-800"
-								>
-									Start a conversation
-								</Link>
+								<Button asChild variant="zirple" className="mt-6 w-fit">
+									<Link href="/contact">Start a conversation</Link>
+								</Button>
 							</div>
 						</div>
 					</div>
-				</div>
-			</section>
 
-			<section className="relative mx-auto mt-12 grid max-w-6xl gap-8 px-6 pb-44 md:grid-cols-3">
-				{tiers.map((tier) => (
-					<div
-						key={tier.name}
-						className="flex h-full flex-col rounded-3xl border border-white/35 bg-white/40 p-6 text-slate-900 shadow-[0_20px_60px_rgba(24,8,46,0.35)] backdrop-blur-3xl ring-1 ring-white/25 transition duration-700 hover:-translate-y-2 hover:border-white/50"
-					>
-						<p className="text-sm font-semibold tracking-[0.28em] text-slate-900">
-							{tier.name.toUpperCase()}
-						</p>
-						<div className="mt-4 flex items-baseline gap-2">
-							<span className="text-3xl font-semibold text-slate-900">
-								${getTierPrice(tier.baseMonthly, tier.locationMonthly)}
-							</span>
-							<span className="text-sm text-slate-600">
-								{billing === "annual" ? "/mo billed yearly" : "/mo"}
-							</span>
+					<div className="bg-card/70 rounded-2xl p-6 space-y-6 shadow-sm">
+						<div className="space-y-1">
+							<h2 className="text-lg font-semibold text-gray-900">
+								The Tiers (Monthly Subscriptions)
+							</h2>
+							<p className="text-sm text-muted-foreground">
+								Bundles that simplify the base + module math into clear
+								upgrades.
+							</p>
 						</div>
-						<h3 className="mt-3 text-xl font-semibold text-slate-900">
-							{tier.description}
-						</h3>
-						<ul className="mt-6 space-y-3 text-sm text-slate-700">
-							{tier.features.map((feature) => (
-								<li key={feature} className="flex items-start gap-2">
-									<span className={`mt-1 h-2 w-2 rounded-full ${tier.accent}`} />
-									<span>{feature}</span>
-								</li>
-							))}
-						</ul>
-						<Link
-							href="/contact"
-							className="mt-8 inline-flex items-center justify-center rounded-full border border-violet-200 px-4 py-2 text-sm font-semibold text-violet-700 transition duration-500 hover:bg-violet-50"
-						>
-							Explore {tier.name}
-						</Link>
+						<div className="grid gap-4 md:grid-cols-3">
+						{tiers.map((tier) => (
+							<div
+								key={tier.name}
+								className={`flex h-full flex-col rounded-2xl p-6 shadow-sm transition ${
+									tier.name === "Autopilot"
+										? "bg-background/80 shadow-[0_14px_34px_rgba(153,67,233,0.16)]"
+										: "bg-background/60"
+								}`}
+							>
+								<p className="text-xs font-semibold tracking-[0.3em] text-muted-foreground">
+									TIER {tier.name === "Operator" ? "1" : tier.name === "Digital" ? "2" : "3"}
+								</p>
+								<p className="mt-1 text-sm font-semibold text-gray-900">
+									{tier.name}
+								</p>
+								<div className="mt-4 flex items-baseline gap-2">
+									<span className="text-3xl font-semibold text-gray-900">
+										${getTierPrice(tier.baseMonthly, tier.locationMonthly)}
+									</span>
+									<span className="text-sm text-muted-foreground">
+										{billing === "annual" ? "/mo billed yearly" : "/mo"}
+									</span>
+								</div>
+								<p className="mt-2 text-xs text-muted-foreground">
+									+$50 per additional location
+								</p>
+								<h3 className="mt-3 text-lg font-semibold text-gray-900">
+									{tier.description}
+								</h3>
+								<ul className="mt-6 space-y-3 text-sm text-muted-foreground">
+									{tier.features.map((feature) => (
+										<li key={feature} className="flex items-start gap-2">
+											<span className="mt-1 h-2 w-2 rounded-full bg-zirple-300" />
+											<span>{feature}</span>
+										</li>
+									))}
+								</ul>
+							</div>
+						))}
+						</div>
 					</div>
-				))}
-			</section>
-			<div className="pointer-events-none absolute inset-x-0 bottom-0 h-64 bg-[linear-gradient(180deg,rgba(249,250,251,0)_0%,rgba(243,236,255,0.35)_45%,rgba(249,250,251,0.9)_85%,rgba(249,250,251,1)_100%)]" />
+
+					<div className="bg-card/70 rounded-2xl p-6 space-y-6 shadow-sm">
+						<div className="space-y-1">
+							<h2 className="text-lg font-semibold text-gray-900">
+								The Trims (Hardware & Volume Add-ons)
+							</h2>
+							<p className="text-sm text-muted-foreground">
+								Scale revenue within a single client.
+							</p>
+						</div>
+						<div>
+							<div className="rounded-xl p-5 space-y-2 bg-background/60">
+								<p className="text-sm font-semibold text-gray-900">
+									Extra Kiosk License
+								</p>
+								<p className="text-2xl font-semibold text-gray-900">$50/mo</p>
+								<p className="text-sm text-muted-foreground">
+									Per additional screen. Example: 3 kiosks = Tier 3 ($250) + 2
+									add-ons ($100) = $350/mo total.
+								</p>
+							</div>
+						</div>
+					</div>
+
+					<div className="bg-card/70 rounded-2xl p-6 shadow-sm">
+						<p className="text-sm text-muted-foreground">
+							Transaction fees stay lower than third-party delivery platforms —
+							designed to be cheaper than a cashier’s wages.
+						</p>
+					</div>
+
+					<div className="flex justify-center pt-2">
+						<Button asChild variant="zirple" size="xl" className="px-12">
+							<Link href="/contact">Let’s talk pricing</Link>
+						</Button>
+					</div>
+
+				</div>
+			</main>
 		</div>
 	);
 }
