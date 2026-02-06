@@ -17,10 +17,11 @@ const config: Config = {
       colors: {
         zirple: {
           "100": "#9B7BD5",
-          "200": "#9943E9",
+          "200": "#9D43FF",
           "300": "#6636BF",
         },
         fontColor: "rgb(75,75,100)",
+        secondaryBg:"rgb(235,235,235)",
         night: "#151313",
         light: "#F9F9F9",
         easter: {
