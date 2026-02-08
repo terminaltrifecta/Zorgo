@@ -48,6 +48,7 @@ const useCartStore = create<CartState>()(
 						last_name: "",
 						phone: "",
 						email: "",
+						allow_marketing: false,
 					},
 					location_id:
 						LocationStore.getState().selectedLocation?.location_id || 0, // this should be overridden by the set values
@@ -156,7 +157,13 @@ const useCartStore = create<CartState>()(
 							...state.workingOrder,
 							location_id:
 								LocationStore.getState().selectedLocation?.location_id,
-							customer: { first_name: "", last_name: "", phone: "", email: "" },
+							customer: {
+								first_name: "",
+								last_name: "",
+								phone: "",
+								email: "",
+								allow_marketing: false,
+							},
 							items: [],
 							promo_code: undefined,
 						},

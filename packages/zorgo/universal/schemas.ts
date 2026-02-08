@@ -103,6 +103,7 @@ export const CustomerSchema = z.object({
 	last_name: z.string(),
 	phone: z.string(),
 	email: z.string().optional(),
+	allow_marketing: z.boolean().optional(),
 });
 
 export enum ChargeStatus {
