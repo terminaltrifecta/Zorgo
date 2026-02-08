@@ -7,6 +7,7 @@ export interface Franchise {
 	name: string;
 	manager_id?: string;
 	design_id?: number; // Reference to franchise_branding table
+	site_url?: string;
 }
 
 // Franchise Design Interface
@@ -228,9 +229,9 @@ export interface Order {
 export interface Charge {
 	id?: number;
 	order_id?: number;
-	total?: number;
-	subtotal?: number;
-	tax?: number;
+	total: number;
+	subtotal: number;
+	tax: number;
 	tip?: number;
 	discount?: number;
 	service_fee?: number;
@@ -329,47 +330,6 @@ export interface MetricRequest {
 	locationId?: number[]; // if no location is provided, franchise wide metric
 	startDate: string;
 	endDate: string;
-}
-
-// The structure stored in the 'config' column
-export interface ReceiptConfig {
-	font_family: "sans-serif" | "serif" | "monospace";
-
-	header: {
-		logo_url?: string;
-		show_logo: boolean;
-		show_date: boolean;
-		show_time: boolean;
-		font_size: "small" | "medium" | "large";
-		font_style?: "italics" | "bold";
-		text_alignment: "left" | "center" | "right";
-	};
-
-	body: {
-		show_modifiers: boolean; // e.g., "No Onions"
-		show_item_notes: boolean; // e.g., "Allergy!"
-		font_size: "small" | "medium" | "large";
-	};
-
-	footer: {
-		show_tax_breakdown: boolean;
-		show_payment_method: boolean;
-		custom_message?: string; // "Thanks for dining with us!"
-		// show_qr_code: boolean; // For surveys or loyalty
-		// show_wifi_code: boolean;
-	};
-
-	order_number: {
-		location: "top" | "bottom";
-		font_size: "small" | "medium" | "large";
-		text_alignment: "left" | "center" | "right";
-	};
-
-	customer_info: {
-		font_size: "small" | "medium" | "large";
-		font_style?: "italics" | "bold";
-		text_alignment: "left" | "center" | "right";
-	};
 }
 
 // the types of data a single data point can hold

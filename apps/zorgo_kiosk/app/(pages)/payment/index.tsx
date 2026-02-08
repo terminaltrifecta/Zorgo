@@ -1,4 +1,4 @@
-import { useRouter } from "expo-router";
+import { useRouter, useFocusEffect } from "expo-router";
 import {
 	Text,
 	View,
@@ -8,9 +8,8 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Image } from "@zorgo/native/components/Image";
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useCallback, useRef, useState } from "react";
 import {
-	useCollectPayments,
 	useSetPaymentStatus,
 	useGetPaymentStatus,
 } from "@zorgo/native/store/StripeStore";
@@ -26,55 +25,92 @@ export default function Payment() {
 	const paymentStatus = useGetPaymentStatus();
 	const setPaymentStatus = useSetPaymentStatus();
 	const logLevel = StripeStore((state) => state.logLevel);
+	const [isFocused, setIsFocused] = useState(false);
+	const hasStartedPaymentRef = useRef(false);
 
 	const simulated = StripeStore((state) => state.simulated);
 	const simulatedCard = StripeStore((state) => state.simulatedCard);
 	const setSimulatedCard = StripeStore((state) => state.setSimulatedCard);
-	const legacyCollectPayment = StripeStore((state) => state.legacyCollectPayment);
+	const legacyCollectPayment = StripeStore(
+		(state) => state.legacyCollectPayment,
+	);
 	const simulatePayment = StripeStore((state) => state.simulatePayment);
 
 	const cartItems = CartStore((state) => state.workingOrder.items);
 	const total = useMemo(() => {
 		return cartItems.reduce(
 			(total, item) => total + calculateItemPrice(item),
-			0
+			0,
 		);
 	}, [cartItems]);
 
+	// Navigate based on payment result
+	// Note: We don't reset paymentStatus here - the destination pages handle that
 	useEffect(() => {
 		if (paymentStatus === "succeeded") {
-			CartStore.getState().resetOrder();
-			setPaymentStatus(null);
-			router.push("/payment/success");
+			// Payment success page already resets the order; doing it here can race with
+			// any other in-flight payment attempt and cause "Order must contain items".
+			router.replace("/payment/success");
 		} else if (
 			paymentStatus === "failed" ||
 			paymentStatus === "requiresAction"
 		) {
-			setPaymentStatus(null);
-			router.push("/payment/failure");
+			router.replace("/payment/failure");
 		}
 	}, [paymentStatus]);
 
+	// Reset payment status when entering the payment page to clear any stale state
+	// useFocusEffect runs every time the screen comes into focus, not just on mount
+	useFocusEffect(
+		useCallback(() => {
+			setIsFocused(true);
+			hasStartedPaymentRef.current = false;
+
+			// CRITICAL: never clear status while a payment attempt is in-flight
+			if (StripeStore.getState().paymentStatus !== "processing") {
+				setPaymentStatus(null);
+			}
+
+			return () => {
+				setIsFocused(false);
+				hasStartedPaymentRef.current = false;
+			};
+		}, []),
+	);
+
 	// calls the collect payment function when payment screen opens
 	useEffect(() => {
+		// Only allow automatic payment start while this screen is focused.
+		// NOTE: useEffect can run before useFocusEffect; using state makes this reliable.
+		if (!isFocused) {
+			return;
+		}
+
 		if (!terminal) {
 			logLevel <= 3 && console.log("Terminal not found");
 			return;
 		}
-		
+
 		if (simulated && !simulatedCard) {
 			logLevel <= 3 && console.log("Simulated card not found");
 			return;
 		}
-		
+
+		// Only start once per focus session.
+		if (hasStartedPaymentRef.current) {
+			return;
+		}
+
+		hasStartedPaymentRef.current = true;
+
 		logLevel <= 1 && console.log("Collecting payment");
 		legacyCollectPayment(terminal);
-		
+
 		if (simulated) {
 			logLevel <= 1 && console.log("Resetting simulated card");
 			setSimulatedCard(undefined);
 		}
-	}, [terminal, simulated, simulatedCard]);
+	}, [isFocused, terminal, simulated, simulatedCard]);
 
 	if (!terminal) {
 		return (
@@ -89,13 +125,11 @@ export default function Payment() {
 			<TouchableOpacity
 				onPress={() => {
 					router.dismissTo("/cart");
-				}}
-			>
+				}}>
 				<View
 					className="w-[60px] h-[60px] bg-fontColor rounded-[20px] justify-center items-center m-[10px]"
-					style={styles.shadow}
-				>
-					<NavArrowLeft width={30} height={30} color="black"  strokeWidth={3} />
+					style={styles.shadow}>
+					<NavArrowLeft width={30} height={30} color="black" strokeWidth={3} />
 				</View>
 			</TouchableOpacity>
 
@@ -122,8 +156,7 @@ export default function Payment() {
 					onPress={async () => {
 						await simulatePayment("success", terminal);
 					}}
-					className="absolute right-12 bottom-8  w-24 h-16 rounded-[15px] bg-green-400"
-				>
+					className="absolute right-12 bottom-8  w-24 h-16 rounded-[15px] bg-green-400">
 					<Text className="font-bold  text-white text-center align-middle h-full">
 						Success
 					</Text>
@@ -135,8 +168,7 @@ export default function Payment() {
 					onPress={async () => {
 						await simulatePayment("fail", terminal);
 					}}
-					className="absolute left-12 bottom-8  w-24 h-16 rounded-[15px] bg-red-400"
-				>
+					className="absolute left-12 bottom-8  w-24 h-16 rounded-[15px] bg-red-400">
 					<Text className="font-bold  text-white text-center align-middle h-full">
 						Fail
 					</Text>

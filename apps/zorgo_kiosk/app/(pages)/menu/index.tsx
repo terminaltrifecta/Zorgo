@@ -8,27 +8,22 @@ import {
 	StyleSheet,
 	FlatList,
 	Pressable,
-	ScrollView,
 } from "react-native";
-import { useState, useCallback, useRef, useEffect, useMemo } from "react";
-import type { ViewToken } from "react-native";
+import { useState, useRef, useMemo } from "react";
 import React from "react";
 import { MenuItem, Category, CartStore, MenuStore } from "@zorgo";
 import CategorySection from "../../../components/menu/category";
 import { twMerge } from "tailwind-merge";
-import { mockMenu } from "../../../lib/mockMenu";
-import { mockCategories } from "../../../lib/mockCategories";
-import { mockCustomer } from "../../../lib/mockCustomer";
 import { NavArrowLeft } from "iconoir-react-native";
 
 
 export default function Name() {
 
-	
+
 	const router = useRouter();
 	//pulls real menu data from zustand and combines it with the categories
 
-	
+
 	const menu: MenuItem[] = MenuStore((state) => state.items);
 	const categories: Category[] = MenuStore((state) => state.categories);
 	const customer = CartStore((state) => state.workingOrder.customer);
@@ -37,9 +32,9 @@ export default function Name() {
 	const menu: MenuItem[] = mockMenu;
 	const categories: Category[] = mockCategories;
 	const customer = mockCustomer;*/
-	
+
 	const [search, setSearch] = useState("");
-	const [category, setCategory] = useState(-1);
+	const [selectedCategoryId, setSelectedCategoryId] = useState<number | null>(null);
 
 	const flatListRef = useRef<FlatList<any>>(null);
 	const categoryScrollRef = useRef<FlatList<any>>(null);
@@ -57,49 +52,42 @@ export default function Name() {
 		}
 	}, [search, menu]);
 
+	const itemsByCategoryId = useMemo(() => {
+		const map = new Map<number, MenuItem[]>();
+		for (const it of items) {
+			const id = (it as any).category_id as number | undefined;
+			if (typeof id !== "number") continue;
+			const arr = map.get(id);
+			if (arr) arr.push(it);
+			else map.set(id, [it]);
+		}
+		return map;
+	}, [items]);
+
+	const displayedCategories = useMemo(() => {
+		if (selectedCategoryId == null) return categories;
+		return categories.filter((c) => c.category_id === selectedCategoryId);
+	}, [categories, selectedCategoryId]);
+
+	// (debug instrumentation removed)
+
 	const getTotalItemCount = () => {
 		return cartItems.reduce((total, item) => total + item.quantity, 0);
 	};
 
-	const handleSelectCategory = (index: number) => {
-		setCategory(index);
-		// Fallback to scrollToIndex if position not yet measured
-		// flatListRef.current?.scrollToIndex({
-		//   animated: true,
-		//   index,
-		//   viewPosition: 0,
-		// });
-	};
-
-	// adjusted the types to the ones we used
-	const onViewableItemsChanged = useCallback(
-		(info: {
-			viewableItems: ViewToken<Category>[];
-			changed: ViewToken<Category>[];
-		}) => {
-			if (
-				info.viewableItems.length > 0 &&
-				typeof info.viewableItems[0].index === "number" &&
-				info.viewableItems[0].index !== null
-			) {
-				setCategory(info.viewableItems[0].index);
-			}
-		},
-		[]
-	);
 	return (
 		<SafeAreaView className="flex-1 bg-white">
 			{/* top navbar */}
 			<View className="flex flex-col p-8 gap-y-4 border-b-2 border-b-[rgba(75,75,100,0.15)]">
 				<View className="flex flex-row justify-between align-middle py-4">
-					
+
 					<Text className="text-5xl text-fontColor font-bold">
 						Welcome back,
 						<Text className="text-primary">
 							{" " + customer?.first_name}
 						</Text>
 					</Text>
-					
+
 
 					{/* restart button */}
 					<Pressable
@@ -109,7 +97,7 @@ export default function Name() {
 							CartStore.getState().resetOrder();
 						}}
 					>
-						<NavArrowLeft width={30} height={30} color="black"  strokeWidth={3} />
+						<NavArrowLeft width={30} height={30} color="black" strokeWidth={3} />
 					</Pressable>
 				</View>
 
@@ -128,7 +116,8 @@ export default function Name() {
 				<FlatList
 					ref={categoryScrollRef}
 					horizontal={true}
-					data={categories}
+					data={[{ category_id: -1, name: "All" } as any, ...categories]}
+					keyExtractor={(c: any) => String(c.category_id)}
 					onScrollToIndexFailed={(info) => {
 						// Handle scroll failure gracefully (e.g., when list hasn't fully rendered)
 						const wait = new Promise((resolve) => setTimeout(resolve, 100));
@@ -141,24 +130,30 @@ export default function Name() {
 						});
 					}}
 					renderItem={({ item, index }) => {
+						const isAll = (item as any).category_id === -1;
+						const isSelected = isAll
+							? selectedCategoryId == null
+							: selectedCategoryId === (item as any).category_id;
 						return (
 							<Pressable
 								key={index}
 								className={twMerge(
 									"rounded-2xl p-4 gap-4 mr-4 justify-center",
-									index == category ? " bg-fontColor" : " bg-background"
+									isSelected ? " bg-fontColor" : " bg-background"
 								)}
 								onPress={() => {
-									// rewrite this to simply filter the items by the category
-									// since scrolling isn't working
-									if(index == category) setCategory(-1);
-									else setCategory(index);
+									if (isAll) {
+										setSelectedCategoryId(null);
+										return;
+									}
+									const id = (item as any).category_id as number;
+									setSelectedCategoryId((prev) => (prev === id ? null : id));
 								}}
 							>
 								<Text
 									className={
 										"font-semibold text-xl" +
-										(index == category ? " text-white" : " text-fontColor")
+										(isSelected ? " text-white" : " text-fontColor")
 									}
 								>
 									{item.name}
@@ -174,28 +169,22 @@ export default function Name() {
 				ref={flatListRef}
 				className="p-8 pt-8 flex flex-col"
 				viewabilityConfig={{ itemVisiblePercentThreshold: 50 }}
-				onViewableItemsChanged={/*onViewableItemsChanged*/() => {}}
-				data={categories}
+				onViewableItemsChanged={() => { }}
+				data={displayedCategories}
+				keyExtractor={(cat) => String(cat.category_id)}
+				removeClippedSubviews={true}
+				initialNumToRender={3}
+				maxToRenderPerBatch={4}
+				windowSize={7}
 				renderItem={({ item: cat, index }) => {
-					const categoryItems = items.filter(
-						(item) => item.category_id === cat.category_id
-					) as MenuItem[];
+					const categoryItems = (itemsByCategoryId.get(cat.category_id) ?? []) as MenuItem[];
 
 					if (categoryItems.length <= 0) {
-						return <View></View>;
-					}
-
-					if (index != category && category != -1){
-						return <View></View>;
+						return null;
 					}
 
 					return (
-						<View
-							className="mb-16"
-							onLayout={(event) => {
-								categoryPositions.current[index] = event.nativeEvent.layout.y;
-							}}
-						>
+						<View className="mb-16">
 							<CategorySection
 								key={cat.category_id}
 								category={cat}
@@ -210,7 +199,7 @@ export default function Name() {
 			<View className="p-8 gap-4 w-full flex flex-row">
 				<Pressable
 					onPress={() => router.push("/cart")}
-					style={{elevation:5}}
+					style={{ elevation: 5 }}
 					className="w-full h-24 bg-primary p-6 px-12 rounded-3xl flex justify-between items-center flex-row gap-6"
 				>
 					<View className="flex-row items-center gap-4">
