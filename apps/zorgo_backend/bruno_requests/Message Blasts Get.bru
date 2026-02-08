@@ -1,0 +1,31 @@
+meta {
+  name: Message Blasts Get
+  type: http
+  seq: 12
+}
+
+get {
+  url: {{base_url}}/message-blasts/{{blast_id}}
+  body: none
+  auth: bearer
+}
+
+headers {
+  Content-Type: application/json
+}
+
+auth:bearer {
+  token: {{jwt_token}}
+}
+
+vars:pre-request {
+  blast_id: your-blast-uuid-here
+}
+
+docs {
+  # Get Message Blast
+  
+  Retrieves a specific message blast by ID.
+  
+  Replace `blast_id` variable with the UUID returned from the Create endpoint.
+}

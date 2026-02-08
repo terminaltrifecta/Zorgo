@@ -1,6 +1,7 @@
 import express from "express";
 import cors from "cors";
 import dotenv from "dotenv";
+import { startBoss } from "./messaging/queue/boss";
 
 // Load environment variables FIRST
 dotenv.config();
@@ -10,6 +11,9 @@ console.log(
 		? process.env.WEBHOOK_SECRET.slice(0, 20) + "…"
 		: "(missing)"
 );
+
+// The server instance should be aware of the boss instance locally.
+startBoss();
 
 // Import route handlers (after env vars are loaded)
 import connectionTokenRoute from "./routes/connection-token";
@@ -22,6 +26,8 @@ import testServiceRoute from "./routes/test-service";
 import webhookRoute from "./routes/webhook";
 import metricsRoute from "./routes/metrics";
 import stripeConfigRoute from "./routes/stripe-config";
+import messageBlastsRoute from "./routes/message-blasts";
+import twilioOptOutRoute from "./routes/twilio-opt-out";
 import { authMiddleware } from "./middleware/auth";
 
 const app = express();
@@ -32,6 +38,12 @@ app.use("/webhook", express.raw({ type: "application/json" }), webhookRoute);
 
 // Parse JSON for all routes except webhook (which needs raw body)
 app.use(express.json());
+// Twilio posts urlencoded bodies; scope it to this route only
+app.use(
+	"/twilio/opt-out",
+	express.urlencoded({ extended: false }),
+	twilioOptOutRoute
+);
 
 // Health check endpoint
 app.get("/health", (req, res) => {
@@ -60,6 +72,8 @@ app.get("/", (req, res) => {
 			"/stripe-config",
 			"/webhook",
 			"/metrics",
+			"/message-blasts",
+			"/twilio/opt-out",
 		],
 	});
 });
@@ -71,11 +85,55 @@ app.use("/create-payment-intent", authMiddleware, createPaymentIntentRoute);
 app.use("/cash-charge", authMiddleware, cashChargeRoute);
 app.use("/print-receipt", authMiddleware, printReceiptRoute);
 app.use("/send-receipt", authMiddleware, sendReceiptRoute);
+app.use("/message-blasts", authMiddleware, messageBlastsRoute);
 
 // Public API Routes
 app.use("/test-service", testServiceRoute);
 app.use("/stripe-config", stripeConfigRoute);
 app.use("/metrics", metricsRoute);
+
+// ----------------------------------------------------------------
+// Development-only test route for messaging (no auth required)
+// ----------------------------------------------------------------
+if (process.env.NODE_ENV === "development") {
+	app.post("/dev/test-blast", async (req, res) => {
+		console.log("[DEV] Test blast endpoint hit");
+		try {
+			const { createMessageBlastJob } = await import("./messaging/producer");
+			const { CreateBlastBodySchema } = await import("./messaging/types");
+
+			// Get franchise ID from query param or default to 1
+			const franchiseId = Number(req.query.franchiseId) || 1;
+
+			const request = CreateBlastBodySchema.parse({
+				...req.body,
+				dryRun: req.body.dryRun ?? true, // Default to dry run for safety
+			});
+
+			console.log(`[DEV] Creating blast for franchise ${franchiseId}:`, request);
+
+			const { blast, jobId } = await createMessageBlastJob(franchiseId, request);
+
+			console.log(`[DEV] Blast created: ${blast.id}, Job: ${jobId}`);
+
+			res.status(201).json({
+				ok: true,
+				message: "Blast created! Watch the worker terminal for processing logs.",
+				blastId: blast.id,
+				jobId,
+				blast,
+			});
+		} catch (err: any) {
+			console.error("[DEV] Test blast error:", err);
+			res.status(400).json({
+				ok: false,
+				error: err?.message ?? String(err),
+			});
+		}
+	});
+
+	console.log("🧪 Dev test route enabled: POST /dev/test-blast");
+}
 // Handle 404 - use proper Express syntax without problematic wildcard
 app.use((req, res) => {
 	res.status(404).json({
@@ -95,6 +153,8 @@ app.use((req, res) => {
 			"/stripe-config",
 			"/webhook",
 			"/metrics",
+			"/message-blasts",
+			"/twilio/opt-out",
 		],
 	});
 });

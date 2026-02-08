@@ -32,3 +32,8 @@ export * from "./utils";
 // Zod Schemas (Database validation layers)
 // =================================================================
 export * from "./schemas";
+
+// =================================================================
+// Messaging schemas (Personal Marketer / SMS blasts)
+// =================================================================
+export * from "./messagingSchemas";

@@ -7,6 +7,7 @@ export interface Franchise {
 	name: string;
 	manager_id?: string;
 	design_id?: number; // Reference to franchise_branding table
+	site_url?: string;
 }
 
 // Franchise Design Interface
