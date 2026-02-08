@@ -15,34 +15,6 @@ export const CreateBlastBodySchema = z
 		targetGroup: TargetGroupSchema,
 		promotionId: z.number().int().nullable().optional(),
 		dryRun: z.boolean().default(true),
-		metadata: z
-			.object({
-				config: z
-					.object({
-						cooldownDays: z.number().int().positive().optional(),
-						shortUrlTtlDays: z.number().int().positive().optional(),
-						quietHours: z
-							.object({
-								start: z.string(),
-								end: z.string(),
-							})
-							.optional(),
-						staggerMinutesPerRecipient: z.number().int().min(0).optional(),
-					})
-					.optional(),
-				stats: z
-					.object({
-						targetedCount: z.number().int().min(0).optional(),
-						eligibleCount: z.number().int().min(0).optional(),
-						enqueuedCount: z.number().int().min(0).optional(),
-						sentCount: z.number().int().min(0).optional(),
-						failedCount: z.number().int().min(0).optional(),
-						clickCount: z.number().int().min(0).optional(),
-					})
-					.optional(),
-				errors: z.array(z.record(z.string(), z.unknown())).optional(),
-			})
-			.optional(),
 	})
 	.strict();
 

@@ -1,4 +1,3 @@
-import { addMinutes } from "date-fns";
 import { fromZonedTime } from "date-fns-tz";
 import type { Job } from "pg-boss";
 import type { MessageBlastJob } from "../types";
@@ -8,11 +7,15 @@ import {
 	CADENCE_COOLDOWN_DAYS,
 	QUEUE_BIG_BLASTS,
 	QUEUE_INDIVIDUAL_SMS,
-	QUIET_HOURS_DEFAULT,
+	SEND_WINDOW_DEFAULT,
+	JOB_SINGLETON_SECONDS,
 } from "../config";
 import { supabase } from "../../../lib/clients";
 import { getTargetCustomers, computeNextAllowedSendTime } from "../utils";
-import { incrementBlastStat } from "../../utils/messagingUtils";
+import { subMinutes } from "date-fns";
+
+// Default timezone for scheduling (can be made configurable per franchise later)
+const DEFAULT_TIMEZONE = "America/Detroit";
 
 /**
  * Fan-out worker:
@@ -35,72 +38,82 @@ export function registerFanOutWorker() {
 async function handleBigBlast(payload: MessageBlastJob) {
 	const { blastId, franchiseId, targetGroup, promotionId, dryRun } = payload;
 
-	// Fetch blast metadata for scheduling config (optional)
-	const { data: blastRow } = await supabase
-		.from("message_blasts")
-		.select("metadata")
-		.eq("id", blastId)
-		.single();
-
-	const metadata = (blastRow?.metadata ?? {}) as any;
-	const franchiseTimezone: string =
-		metadata?.config?.timezone ?? "America/Detroit";
-	const quietHours =
-		metadata?.config?.quietHours ?? metadata?.quietHours ?? QUIET_HOURS_DEFAULT;
-	const staggerMinutesPerRecipient: number =
-		metadata?.config?.staggerMinutesPerRecipient ?? 0;
+	console.log("\n" + "=".repeat(60));
+	console.log(`[FAN-OUT] Processing blast: ${blastId}`);
+	console.log(`  Franchise: ${franchiseId}`);
+	console.log(`  Target Group: ${targetGroup}`);
+	console.log(`  Dry Run: ${dryRun}`);
+	console.log("=".repeat(60));
 
 	const targeted = await getTargetCustomers({
 		franchiseId,
 		targetGroup,
 	});
 
-	await incrementBlastStat(blastId, "targetedCount", targeted.length);
+	console.log(
+		`[FAN-OUT] Found ${targeted.length} customers in "${targetGroup}" group`,
+	);
 
-	// Filter allow_marketing + cooldown in a simple modular way
+	// Filter allow_marketing + cooldown
 	const eligible: Array<{
 		customerId: number;
 		phoneNumber: string;
 	}> = [];
 
+	let skippedOptOut = 0;
+	let skippedCooldown = 0;
+
 	for (const c of targeted) {
-		if (!c.allowMarketing) continue;
+		if (!c.allowMarketing) {
+			skippedOptOut++;
+			continue;
+		}
 
 		const isCooldownOk = await isOutsideCooldownWindow({
 			customerId: c.customerId,
 			franchiseId,
 			cooldownDays: CADENCE_COOLDOWN_DAYS,
 		});
-		if (!isCooldownOk) continue;
+		if (!isCooldownOk) {
+			skippedCooldown++;
+			continue;
+		}
 
 		eligible.push({ customerId: c.customerId, phoneNumber: c.phoneNumber });
 	}
 
-	await incrementBlastStat(blastId, "eligibleCount", eligible.length);
+	console.log(`[FAN-OUT] Filtering results:`);
+	console.log(`  - Eligible: ${eligible.length}`);
+	console.log(`  - Skipped (opted out): ${skippedOptOut}`);
+	console.log(`  - Skipped (cooldown): ${skippedCooldown}`);
 
-	// Schedule the batch starting at the next allowed send time.
+	if (eligible.length === 0) {
+		console.log(`[FAN-OUT] No eligible customers. Blast complete.`);
+		return;
+	}
+
+	// Schedule the batch starting at the next allowed send time
 	const now = new Date();
-	let nextSendAt = computeNextAllowedSendTime({
+	const nextSendAt = computeNextAllowedSendTime({
 		now,
-		timezone: franchiseTimezone,
-		quietHours,
+		timezone: DEFAULT_TIMEZONE,
+		sendWindow: SEND_WINDOW_DEFAULT,
 	});
 
-	// pg-boss expects startAfter as Date/string
+	console.log(
+		`[FAN-OUT] Scheduling ${eligible.length} messages for: ${nextSendAt.toISOString()}`,
+	);
+
 	const boss = getBoss();
+	let enqueuedCount = 0;
 
 	for (let i = 0; i < eligible.length; i += BOSS_BATCH_SIZE) {
 		const batch = eligible.slice(i, i + BOSS_BATCH_SIZE);
 
-		const jobIds: Array<string | null> = [];
 		for (const recipient of batch) {
-			const sendAfter = nextSendAt;
-			nextSendAt = addMinutes(nextSendAt, staggerMinutesPerRecipient);
+			const sendAfterUTC = fromZonedTime(nextSendAt, DEFAULT_TIMEZONE);
 
-			// Convert local scheduled time into a zoned ISO string
-			const sendAfterUTC = fromZonedTime(sendAfter, franchiseTimezone);
-
-			const id = await boss.send(
+			await boss.send(
 				QUEUE_INDIVIDUAL_SMS,
 				{
 					blastId,
@@ -113,21 +126,16 @@ async function handleBigBlast(payload: MessageBlastJob) {
 				},
 				{
 					startAfter: sendAfterUTC,
-					// Best-effort idempotency: one job per customer per blast per slot.
-					// If duplicates are sent within singletonSeconds, pg-boss resolves null.
 					singletonKey: `${blastId}:${recipient.customerId}`,
-					singletonSeconds: 60 * 60 * 24 * 7,
+					singletonSeconds: JOB_SINGLETON_SECONDS,
 				},
 			);
-			jobIds.push(id);
+			enqueuedCount++;
 		}
-
-		await incrementBlastStat(
-			blastId,
-			"enqueuedCount",
-			jobIds.filter(Boolean).length,
-		);
 	}
+
+	console.log(`[FAN-OUT] Enqueued ${enqueuedCount} individual SMS jobs`);
+	console.log(`[FAN-OUT] Blast ${blastId} fan-out complete!\n`);
 }
 
 async function isOutsideCooldownWindow(params: {
@@ -136,7 +144,7 @@ async function isOutsideCooldownWindow(params: {
 	cooldownDays: number;
 }): Promise<boolean> {
 	const { customerId, franchiseId, cooldownDays } = params;
-	const cutoff = addMinutes(new Date(), -cooldownDays * 24 * 60);
+	const cutoff = subMinutes(new Date(), cooldownDays * 24 * 60);
 
 	// Find latest send for this customer+franchise
 	const { data, error } = await supabase

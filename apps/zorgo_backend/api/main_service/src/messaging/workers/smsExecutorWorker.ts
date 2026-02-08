@@ -4,7 +4,6 @@ import { getBoss } from "../queue/boss";
 import { QUEUE_INDIVIDUAL_SMS, SHORT_URL_TTL_DAYS } from "../config";
 import { supabase } from "../../../lib/clients";
 import { getPersonalizedContent, createShortUrl, buildSmsText } from "../utils";
-import { incrementBlastStat } from "../../utils/messagingUtils";
 
 /**
  * Individual SMS executor:
@@ -99,28 +98,25 @@ async function handleIndividualSms(
 		shortUrl: created.shortUrl,
 	});
 
-	// Twilio send intentionally left blank; dry-run only
-	// await sendSms(phoneNumber, smsText)
-	void smsText;
+	// Log what WOULD be sent (always, for debugging)
+	console.log("\n" + "=".repeat(60));
+	console.log(`[SMS ${dryRun ? "DRY-RUN" : "LIVE"}] Message ready to send:`);
+	console.log(`  To: ${phoneNumber}`);
+	console.log(`  Customer ID: ${customerId}`);
+	console.log(`  Message: "${smsText}"`);
+	console.log(`  Short URL: ${created.shortUrl}`);
+	console.log(`  Destination: ${JSON.stringify(content.destination)}`);
+	console.log("=".repeat(60) + "\n");
+
+	if (!dryRun) {
+		// TODO: Twilio integration from other branch
+		// await sendSms(phoneNumber, smsText)
+		console.log("[SMS] Would send via Twilio (not yet integrated)");
+	}
 
 	// Link this job attempt to the log for idempotency on retries
 	await supabase
 		.from("sent_messages_log")
 		.update({ provider_message_id: idempotencyKey })
 		.eq("id", created.sentMessageLogId);
-
-	await incrementBlastStat(blastId, "sentCount", 1);
-
-	// Best-effort: also store message text on the shortened_url metadata for debugging
-	await supabase
-		.from("shortened_urls")
-		.update({
-			metadata: {
-				createdBy: "sms_worker",
-				dryRun,
-				destination: content.destination,
-				sms_preview: smsText,
-			},
-		} as any)
-		.eq("id", created.shortenedUrlId);
 }

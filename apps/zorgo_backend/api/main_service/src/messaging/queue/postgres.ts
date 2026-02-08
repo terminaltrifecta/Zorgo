@@ -3,20 +3,16 @@ import { Pool } from "pg";
 let pool: Pool | null = null;
 
 /**
- * Mirrors the existing metrics route connection approach, but centralizes it
- * so queue code + cancellation helpers can share it.
+ * Returns a shared Postgres connection pool for messaging queue operations.
+ * Uses DATABASE_URL environment variable for the connection string.
  */
 export function getMessagingPool(): Pool {
 	if (pool) return pool;
 
-	if (!process.env.POSTGRES_PASSWORD || process.env.POSTGRES_PASSWORD === "") {
-		throw new Error("POSTGRES_PASSWORD is not set");
+	const connectionString = process.env.DATABASE_URL;
+	if (!connectionString) {
+		throw new Error("DATABASE_URL environment variable is not set");
 	}
-
-	const connectionString =
-		"postgresql://postgres.dhnpoxorllfdobwftkyb:" +
-		process.env.POSTGRES_PASSWORD +
-		"@aws-0-us-east-1.pooler.supabase.com:6543/postgres";
 
 	pool = new Pool({ connectionString });
 	pool.on("error", (err) => {

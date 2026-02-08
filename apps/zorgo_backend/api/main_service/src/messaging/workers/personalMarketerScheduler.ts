@@ -2,8 +2,7 @@ import type { TargetGroup } from "@zorgo/universal";
 import { getBoss } from "../queue/boss";
 import { supabase } from "../../../lib/clients";
 import { createMessageBlastJob } from "../producer";
-
-const QUEUE_PERSONAL_MARKETER = "personal-marketer-daily";
+import { QUEUE_PERSONAL_MARKETER } from "../config";
 
 interface OptInFranchise {
 	franchise_id: number;
@@ -22,7 +21,7 @@ async function getOptInFranchises(): Promise<OptInFranchise[]> {
 	if (error) {
 		console.error(
 			"[PERSONAL_MARKETER] Failed to fetch opt-in franchises:",
-			error
+			error,
 		);
 		return [];
 	}
@@ -42,7 +41,7 @@ async function handlePersonalMarketerJob(): Promise<void> {
 
 	const franchises = await getOptInFranchises();
 	console.log(
-		`[PERSONAL_MARKETER] Found ${franchises.length} opt-in franchises`
+		`[PERSONAL_MARKETER] Found ${franchises.length} opt-in franchises`,
 	);
 
 	for (const franchise of franchises) {
@@ -53,16 +52,16 @@ async function handlePersonalMarketerJob(): Promise<void> {
 					type: "auto",
 					targetGroup: franchise.personal_marketer_group,
 					dryRun: false, // Real sends for automated blasts
-				}
+				},
 			);
 
 			console.log(
-				`[PERSONAL_MARKETER] Created blast for franchise ${franchise.franchise_id}: ${blast.id}`
+				`[PERSONAL_MARKETER] Created blast for franchise ${franchise.franchise_id}: ${blast.id}`,
 			);
 		} catch (err) {
 			console.error(
 				`[PERSONAL_MARKETER] Failed to create blast for franchise ${franchise.franchise_id}:`,
-				err
+				err,
 			);
 			// Continue with other franchises even if one fails
 		}
@@ -82,9 +81,7 @@ export async function registerPersonalMarketerScheduler(): Promise<void> {
 	// Cron format: minute hour day month dayOfWeek
 	await boss.schedule(QUEUE_PERSONAL_MARKETER, "0 10 * * *", {});
 
-	console.log(
-		"[PERSONAL_MARKETER] Scheduled daily job (10:00 AM)"
-	);
+	console.log("[PERSONAL_MARKETER] Scheduled daily job (10:00 AM)");
 
 	// Register the worker to handle the scheduled job
 	boss.work(QUEUE_PERSONAL_MARKETER, async () => {

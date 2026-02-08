@@ -1,6 +1,7 @@
 import express from "express";
 import cors from "cors";
 import dotenv from "dotenv";
+import { startBoss } from "./messaging/queue/boss";
 
 // Load environment variables FIRST
 dotenv.config();
@@ -10,6 +11,9 @@ console.log(
 		? process.env.WEBHOOK_SECRET.slice(0, 20) + "…"
 		: "(missing)"
 );
+
+// The server instance should be aware of the boss instance locally.
+startBoss();
 
 // Import route handlers (after env vars are loaded)
 import connectionTokenRoute from "./routes/connection-token";
@@ -87,6 +91,49 @@ app.use("/message-blasts", authMiddleware, messageBlastsRoute);
 app.use("/test-service", testServiceRoute);
 app.use("/stripe-config", stripeConfigRoute);
 app.use("/metrics", metricsRoute);
+
+// ----------------------------------------------------------------
+// Development-only test route for messaging (no auth required)
+// ----------------------------------------------------------------
+if (process.env.NODE_ENV === "development") {
+	app.post("/dev/test-blast", async (req, res) => {
+		console.log("[DEV] Test blast endpoint hit");
+		try {
+			const { createMessageBlastJob } = await import("./messaging/producer");
+			const { CreateBlastBodySchema } = await import("./messaging/types");
+
+			// Get franchise ID from query param or default to 1
+			const franchiseId = Number(req.query.franchiseId) || 1;
+
+			const request = CreateBlastBodySchema.parse({
+				...req.body,
+				dryRun: req.body.dryRun ?? true, // Default to dry run for safety
+			});
+
+			console.log(`[DEV] Creating blast for franchise ${franchiseId}:`, request);
+
+			const { blast, jobId } = await createMessageBlastJob(franchiseId, request);
+
+			console.log(`[DEV] Blast created: ${blast.id}, Job: ${jobId}`);
+
+			res.status(201).json({
+				ok: true,
+				message: "Blast created! Watch the worker terminal for processing logs.",
+				blastId: blast.id,
+				jobId,
+				blast,
+			});
+		} catch (err: any) {
+			console.error("[DEV] Test blast error:", err);
+			res.status(400).json({
+				ok: false,
+				error: err?.message ?? String(err),
+			});
+		}
+	});
+
+	console.log("🧪 Dev test route enabled: POST /dev/test-blast");
+}
 // Handle 404 - use proper Express syntax without problematic wildcard
 app.use((req, res) => {
 	res.status(404).json({

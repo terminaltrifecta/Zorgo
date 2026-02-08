@@ -1,12 +1,22 @@
 import { randomBytes } from "crypto";
 import { z } from "zod";
 import { toZonedTime } from "date-fns-tz";
-import { subMonths } from "date-fns";
-import type { ShortUrlDestination, TargetGroup, Promotion } from "@zorgo/universal";
+import { subMonths, parse, addDays } from "date-fns";
+import type {
+	ShortUrlDestination,
+	TargetGroup,
+	Promotion,
+	Order,
+} from "@zorgo/universal";
 import { TargetGroupSchema } from "@zorgo/universal";
+import { calculatePromoDiscount } from "@zorgo/universal/utils/priceUtils";
 import { supabase } from "../../lib/clients";
-import { SHORT_URL_BASE, SMS_CHAR_LIMIT } from "./config";
-import { appendBlastError } from "../utils/messagingUtils";
+import {
+	SMS_CHAR_LIMIT,
+	REGULARS_MIN_ORDERS,
+	REGULARS_LOOKBACK_MONTHS,
+	BIG_BUYERS_MIN_AOV_CENTS,
+} from "./config";
 
 // ----------------------------------------------------------------
 // Slug Generation
@@ -53,6 +63,20 @@ export async function createShortUrl(params: {
 	slug: string;
 	shortUrl: string;
 }> {
+	// get base url from franchise id
+	const { data: franchiseData } = await supabase
+		.from("franchises")
+		.select("*")
+		.eq("franchise_id", params.franchiseId)
+		.single();
+
+	const baseUrl = franchiseData?.site_url;
+
+	if (!baseUrl) {
+		// cannot send the url if there is no franchise site url
+		throw new Error("Franchise site URL not found, cannot send url");
+	}
+
 	let slug = generateSlug(7);
 
 	// Best-effort uniqueness: try a few times if collision exists.
@@ -67,33 +91,28 @@ export async function createShortUrl(params: {
 		slug = generateSlug(7);
 	}
 
-	const { data, error } = await supabase.rpc(
-		"messaging_create_short_url_and_log",
-		{
-			p_blast_id: params.blastId,
-			p_customer_id: params.customerId,
-			p_franchise_id: params.franchiseId,
-			p_phone_number: params.phoneNumber,
-			p_promotion_id: params.promotionId,
-			p_order_id: params.orderId,
-			p_cart_data: params.cartData,
-			p_expires_at: params.expiresAt.toISOString(),
-			p_slug: slug,
-			p_sent_at: params.sentAt.toISOString(),
-			p_dry_run: params.dryRun,
-		},
-	);
+	const { data, error } = await supabase.rpc("create_sms_log", {
+		blast_id: params.blastId,
+		customer_id: params.customerId,
+		franchise_id: params.franchiseId,
+		phone_number: params.phoneNumber,
+		promotion_id: params.promotionId,
+		order_id: params.orderId,
+		cart_data: params.cartData,
+		expires_at: params.expiresAt.toISOString(),
+		slug: slug,
+		sent_at: params.sentAt.toISOString(),
+		dry_run: params.dryRun,
+	});
 
 	if (error) {
-		throw new Error(
-			`RPC messaging_create_short_url_and_log failed: ${error.message}`,
-		);
+		throw new Error(`RPC create_sms_log failed: ${error.message}`);
 	}
 
 	const row = Array.isArray(data) ? data[0] : data;
 	const parsed = RpcResultSchema.parse(row);
 
-	const shortUrl = `${SHORT_URL_BASE}/${slug}`;
+	const shortUrl = `${baseUrl}/s/${slug}`;
 
 	return {
 		shortenedUrlId: parsed.shortened_url_id,
@@ -158,7 +177,9 @@ export async function getTargetCustomers(params: {
 /**
  * Helper to fetch customers by IDs
  */
-async function fetchCustomerDetails(customerIds: number[]): Promise<TargetCustomer[]> {
+async function fetchCustomerDetails(
+	customerIds: number[],
+): Promise<TargetCustomer[]> {
 	if (customerIds.length === 0) return [];
 
 	const { data, error } = await supabase
@@ -172,7 +193,7 @@ async function fetchCustomerDetails(customerIds: number[]): Promise<TargetCustom
 		return [];
 	}
 
-	return (data ?? []).map((row: any) => ({
+	return (data ?? []).map((row) => ({
 		customerId: Number(row.customer_id),
 		phoneNumber: String(row.phone_number),
 		allowMarketing: row.allow_marketing !== false,
@@ -187,12 +208,12 @@ async function getFranchiseLocations(franchiseId: number): Promise<number[]> {
 		.from("locations")
 		.select("location_id")
 		.eq("franchise_id", franchiseId);
-	return (data ?? []).map((l: any) => l.location_id);
+	return (data ?? []).map((l) => l.location_id);
 }
 
 /**
  * Target: Regulars
- * Criteria: >= 3 orders in the last 6 months
+ * Criteria: >= REGULARS_MIN_ORDERS orders in the last REGULARS_LOOKBACK_MONTHS months
  */
 async function regulars(params: {
 	franchiseId: number;
@@ -200,7 +221,7 @@ async function regulars(params: {
 	const locationIds = await getFranchiseLocations(params.franchiseId);
 	if (!locationIds.length) return [];
 
-	const cutoff = subMonths(new Date(), 6).toISOString();
+	const cutoff = subMonths(new Date(), REGULARS_LOOKBACK_MONTHS).toISOString();
 
 	// Fetch orders to aggregate in memory
 	// Note: For very large datasets, this should be a DB view or RPC.
@@ -221,7 +242,7 @@ async function regulars(params: {
 
 	const eligibleIds: number[] = [];
 	for (const [cid, count] of counts.entries()) {
-		if (count >= 3) eligibleIds.push(cid);
+		if (count >= REGULARS_MIN_ORDERS) eligibleIds.push(cid);
 	}
 
 	return fetchCustomerDetails(eligibleIds);
@@ -229,7 +250,7 @@ async function regulars(params: {
 
 /**
  * Target: Big Buyers
- * Criteria: Average Order Value > $40 (across all time or recent)
+ * Criteria: Average Order Value > BIG_BUYERS_MIN_AOV_CENTS (in cents)
  */
 async function bigBuyers(params: {
 	franchiseId: number;
@@ -237,7 +258,7 @@ async function bigBuyers(params: {
 	const locationIds = await getFranchiseLocations(params.franchiseId);
 	if (!locationIds.length) return [];
 
-	// Fetch orders with subtotal
+	// Fetch orders with subtotal (stored in cents)
 	const { data: orders } = await supabase
 		.from("orders")
 		.select("customer_id, subtotal")
@@ -257,8 +278,8 @@ async function bigBuyers(params: {
 
 	const eligibleIds: number[] = [];
 	for (const [cid, stat] of stats.entries()) {
-		const avg = stat.total / stat.count;
-		if (avg > 40) eligibleIds.push(cid);
+		const avgCents = stat.total / stat.count;
+		if (avgCents > BIG_BUYERS_MIN_AOV_CENTS) eligibleIds.push(cid);
 	}
 
 	return fetchCustomerDetails(eligibleIds);
@@ -324,15 +345,15 @@ export async function getPersonalizedContent(params: {
 			.select("name")
 			.eq("franchise_id", franchiseId)
 			.single();
-		
-		const franchiseName = franchise?.name?.toUpperCase() ?? "ZORGO";
+
+		const franchiseName = franchise?.name?.toUpperCase();
 
 		// 2. Get Last Order (basis for personalization)
 		const lastOrder = await getCustomerMostRecentOrder(customerId, franchiseId);
 
 		// 3. Get/Find Promotion
 		let promo: Promotion | null = null;
-		
+
 		if (promotionId) {
 			// Manual blast: fetch the specific promotion
 			const { data } = await supabase
@@ -354,21 +375,23 @@ export async function getPersonalizedContent(params: {
 			// SCENARIO A: Personal Deal (Order + Promo)
 			// Calculate savings to make it compelling
 			// e.g. "AMIGOS: We miss you! Take 20% off your usual order. $50.00 $40.00"
-			
-			const originalPrice = lastOrder.subtotal;
-			const discountAmount = calculatePromoDiscountSimple(promo, originalPrice);
+
+			const originalPrice = lastOrder.subtotal ?? 0;
+			const discountAmount = calculatePromoDiscount(
+				promo,
+				originalPrice,
+				lastOrder.location_id,
+			);
 			const newPrice = Math.max(0, originalPrice - discountAmount);
 
-			const oldPriceStr = `$${originalPrice.toFixed(2)}`;
-			const newPriceStr = `$${newPrice.toFixed(2)}`;
+			const newPriceStr = `$${(newPrice / 100).toFixed(2)}`;
 
-			text = `${franchiseName}: We miss you! Use this link to take off your typical order. ${oldPriceStr} ${newPriceStr}`;
-			
+			text = `${franchiseName}: We miss you! Use this link to get your typical order for only ${newPriceStr}!`;
+
 			destination = {
 				kind: "order",
 				orderId: lastOrder.order_id,
 			};
-
 		} else if (promo) {
 			// SCENARIO B: Generic Deal (Promo only, no suitable order history)
 			text = `${franchiseName}: Here is a special offer just for you! Tap to redeem:`;
@@ -377,7 +400,6 @@ export async function getPersonalizedContent(params: {
 				franchiseId,
 				promotionId: promo.id,
 			};
-
 		} else if (lastOrder) {
 			// SCENARIO C: Reminder (Order, no Promo)
 			text = `${franchiseName}: Hungry? Tap to reorder your favorites:`;
@@ -385,7 +407,6 @@ export async function getPersonalizedContent(params: {
 				kind: "order",
 				orderId: lastOrder.order_id,
 			};
-
 		} else {
 			// SCENARIO D: Generic Welcome (No Order, No Promo)
 			text = `${franchiseName}: Hungry? Check out our latest menu:`;
@@ -396,17 +417,8 @@ export async function getPersonalizedContent(params: {
 		}
 
 		return { text, destination };
-
 	} catch (err: any) {
 		console.error("[MESSAGING] getPersonalizedContent error:", err);
-		
-		if (blastId) {
-			await appendBlastError({
-				blastId,
-				code: "PERSONALIZED_CONTENT_FAILED",
-				message: err?.message ?? String(err),
-			});
-		}
 
 		// Fail-safe fallback
 		return {
@@ -424,19 +436,13 @@ export async function getPersonalizedContent(params: {
 // Order Lookup for Personalization
 // ----------------------------------------------------------------
 
-interface SimpleOrder {
-	order_id: number;
-	location_id: number;
-	subtotal: number;
-}
-
 /**
  * Gets a customer's most recent order for a franchise.
  */
 async function getCustomerMostRecentOrder(
 	customerId: number,
-	franchiseId: number
-): Promise<SimpleOrder | null> {
+	franchiseId: number,
+): Promise<Order | null> {
 	// Get location IDs for this franchise
 	const { data: locations, error: locError } = await supabase
 		.from("locations")
@@ -452,7 +458,7 @@ async function getCustomerMostRecentOrder(
 	// Get customer's most recent order at any of these locations
 	const { data: orders, error: orderError } = await supabase
 		.from("orders")
-		.select("order_id, location_id, subtotal")
+		.select("*")
 		.eq("customer_id", customerId)
 		.in("location_id", locationIds)
 		.order("time_placed", { ascending: false })
@@ -462,12 +468,7 @@ async function getCustomerMostRecentOrder(
 		return null;
 	}
 
-	const order = orders[0];
-	return {
-		order_id: order.order_id,
-		location_id: order.location_id,
-		subtotal: order.subtotal ?? 0,
-	};
+	return orders[0];
 }
 
 /**
@@ -475,8 +476,8 @@ async function getCustomerMostRecentOrder(
  * Returns null if no applicable promotion exists.
  */
 async function findBestPromoForOrder(
-	order: SimpleOrder,
-	franchiseId: number
+	order: Order,
+	franchiseId: number,
 ): Promise<Promotion | null> {
 	const now = new Date();
 	const currentDate = now.toISOString();
@@ -501,7 +502,11 @@ async function findBestPromoForOrder(
 	let bestDiscount = 0;
 
 	for (const promo of promos) {
-		const discount = calculatePromoDiscountSimple(promo, order.subtotal);
+		const discount = calculatePromoDiscount(
+			promo,
+			order.subtotal ?? 0,
+			order.location_id,
+		);
 		if (discount > bestDiscount) {
 			bestDiscount = discount;
 			bestPromo = promo as Promotion;
@@ -511,64 +516,33 @@ async function findBestPromoForOrder(
 	return bestPromo;
 }
 
+// ----------------------------------------------------------------
+// Send Window / Scheduling
+// ----------------------------------------------------------------
+
 /**
- * Simplified promo discount calculation for messaging purposes.
- * Validates min purchase and calculates discount amount.
+ * Computes the next allowed send time based on the send window.
+ * If current time is within the window, returns now.
+ * If before the window, returns the start of today's window.
+ * If after the window, returns the start of tomorrow's window.
  */
-function calculatePromoDiscountSimple(
-	promo: any,
-	orderAmount: number
-): number {
-	// Check minimum purchase requirement
-	if (promo.min_purchase_amount && orderAmount < promo.min_purchase_amount) {
-		return 0;
-	}
-
-	// Calculate discount based on type
-	if (promo.promotion_type_id === 1) {
-		// Percentage discount
-		return Math.floor(orderAmount * (promo.discount_value / 100));
-	} else if (promo.promotion_type_id === 2) {
-		// Fixed amount discount
-		const discount = promo.discount_value;
-		return discount > orderAmount ? orderAmount : discount;
-	}
-
-	return 0;
-}
-
-// ----------------------------------------------------------------
-// Quiet Hours / Scheduling
-// ----------------------------------------------------------------
-
 export function computeNextAllowedSendTime(params: {
 	now: Date;
 	timezone: string;
-	quietHours: { start: string; end: string };
+	sendWindow: { start: string; end: string };
 }): Date {
-	const { now, timezone, quietHours } = params;
+	const { now, timezone, sendWindow } = params;
 
 	const localNow = toZonedTime(now, timezone);
-	const { hour: startHour, minute: startMinute } = parseHHMM(quietHours.start);
-	const { hour: endHour, minute: endMinute } = parseHHMM(quietHours.end);
 
-	const startToday = new Date(localNow);
-	startToday.setHours(startHour, startMinute, 0, 0);
-
-	const endToday = new Date(localNow);
-	endToday.setHours(endHour, endMinute, 0, 0);
+	// Parse HH:mm strings using date-fns
+	const startToday = parse(sendWindow.start, "HH:mm", localNow);
+	const endToday = parse(sendWindow.end, "HH:mm", localNow);
 
 	if (localNow < startToday) return startToday;
 	if (localNow > endToday) {
-		const startTomorrow = new Date(startToday);
-		startTomorrow.setDate(startTomorrow.getDate() + 1);
-		return startTomorrow;
+		return addDays(startToday, 1);
 	}
 
 	return localNow;
-}
-
-function parseHHMM(value: string): { hour: number; minute: number } {
-	const [hh, mm] = value.split(":").map((v) => Number(v));
-	return { hour: hh || 0, minute: mm || 0 };
 }

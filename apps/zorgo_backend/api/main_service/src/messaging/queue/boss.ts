@@ -1,5 +1,10 @@
 import { PgBoss } from "pg-boss";
-import { PGBOSS_SCHEMA, QUEUE_INDIVIDUAL_SMS } from "../config";
+import {
+	PGBOSS_SCHEMA,
+	QUEUE_BIG_BLASTS,
+	QUEUE_INDIVIDUAL_SMS,
+	QUEUE_PERSONAL_MARKETER,
+} from "../config";
 import { getMessagingPool } from "./postgres";
 
 let boss: PgBoss | null = null;
@@ -8,16 +13,8 @@ export function getBoss(): PgBoss {
 	if (!boss) {
 		const pool = getMessagingPool();
 
-		// pg-boss requires a db adapter with executeSql method
-		const dbAdapter = {
-			executeSql: async (text: string, values: unknown[]) => {
-				const result = await pool.query(text, values);
-				return { rows: result.rows };
-			},
-		};
-
 		boss = new PgBoss({
-			db: dbAdapter,
+			connectionString: process.env.DATABASE_URL,
 			schema: PGBOSS_SCHEMA,
 		});
 
@@ -35,6 +32,13 @@ export function getBoss(): PgBoss {
 export async function startBoss(): Promise<void> {
 	const b = getBoss();
 	await b.start();
+
+	// pg-boss v10+ requires explicit queue creation before workers can subscribe
+	const queues = [QUEUE_BIG_BLASTS, QUEUE_INDIVIDUAL_SMS, QUEUE_PERSONAL_MARKETER];
+	for (const queue of queues) {
+		await b.createQueue(queue);
+		console.log(`[PGBOSS] Queue created: ${queue}`);
+	}
 }
 
 export async function stopBoss(): Promise<void> {
