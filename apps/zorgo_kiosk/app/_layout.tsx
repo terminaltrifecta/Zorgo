@@ -31,17 +31,17 @@ export default function RootLayout() {
 
 	const primaryText = Color(primaryColor).isLight() ? "#4B4B64" : "#FFFFFF";
 	const backgroundText = Color(backgroundColor).isLight() ? "#4B4B64" : "#FFFFFF";
-	const accentText = Color(accentColor).isLight() ? "#4B4B64" : "#FFFFFF";	
+	const accentText = Color(accentColor).isLight() ? "#4B4B64" : "#FFFFFF";
 
-    // update css variable based on branding
-    const theme = useMemo(() => vars({
-        "--primary": primaryColor,
-        "--accent": accentColor,
-        "--background": backgroundColor,
-        "--background-text": backgroundText,
-        "--primary-text": primaryText,
+	// update css variable based on branding
+	const theme = useMemo(() => vars({
+		"--primary": primaryColor,
+		"--accent": accentColor,
+		"--background": backgroundColor,
+		"--background-text": backgroundText,
+		"--primary-text": primaryText,
 		"--accent-text": accentText,
-      }), [branding]);
+	}), [branding]);
 
 	return (
 		<SafeAreaProvider>
@@ -53,7 +53,7 @@ export default function RootLayout() {
 			>
 				<StatusBar hidden={true} />
 				<StripeContext>
-					<Stack screenOptions={{ headerShown: false }}>
+					<Stack screenOptions={{ headerShown: false, animation: "none", gestureEnabled: false, navigationBarHidden: true }}>
 						<Stack.Screen name="index" />
 					</Stack>
 					<Mount />

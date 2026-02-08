@@ -51,6 +51,11 @@ export const menuItems = [
     icon: Building2,
     route: "/franchise",
   },
+  {
+    title: "Receipts",
+    icon: Receipt,
+    route: "/receipts"
+  }
 ];
 
 export default function Sidebar({ children }: SidebarProps) {

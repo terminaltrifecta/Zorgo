@@ -1,129 +1,351 @@
-
-import React, { useRef, useEffect } from "react";
-
-import * as receiptComponents from "./ReceiptComponents/registry";
-import {
-  ReceiptComponent,
-  ReceiptLayout,
-  ReceiptTemplate,
-  Order,
-} from "../../universal/interfaces";
-import { View, Text, InteractionManager } from "react-native";
-import usePrinterStore from "../store/PrinterStore";
+import React, { useEffect, useRef } from "react";
+import { InteractionManager, Text, View } from "react-native";
 import ViewShot from "react-native-view-shot";
-import { useGetReceiptTemplates, setReceiptReady } from "../store/PrinterStore";
+import { addMinutes, format, isValid } from "date-fns";
 
-// props for the receipt component
+import { ChargeSchema, type ReceiptConfig } from "../../universal/schemas";
+import type { OrderConfig } from "../../universal/schemas";
+import { getOrderMethod } from "../../universal/utils/orderUtils";
+import {
+	aggergateCharges,
+	calculateItemPrice,
+} from "../../universal/utils/priceUtils";
+import {
+	fontFamilyMap,
+	formatPhone,
+	formatPrice,
+	sizeStyles,
+} from "../../universal/utils/receiptUtils";
+import { Image } from "./Image";
+
+import usePrinterStore, { setReceiptReady } from "../store/PrinterStore";
+
 interface ReceiptProps {
-  receiptTemplate: ReceiptTemplate;
-  order?: Order | null;
+	order?: OrderConfig | null;
+	config: ReceiptConfig;
+	logo?: string;
 }
 
+export default function Receipt({ order, config, logo }: ReceiptProps) {
+	const receiptRef = useRef<ViewShot>(null!);
 
-export default function Receipt({
-  receiptTemplate,
-  order,
-}: ReceiptProps) {
-  const receiptTemplates = useGetReceiptTemplates();
-  const receiptRef = useRef<ViewShot>(null!);
+	// keep ref in store for printer capture and clear on unmount
+	useEffect(() => {
+		usePrinterStore.setState({ receiptRef });
+		return () => {
+			usePrinterStore.setState({ receiptRef: null });
+		};
+	}, []);
 
-  // keep ref in store for printer capture and clear on unmount
-  useEffect(() => {
-    usePrinterStore.setState({ receiptRef });
-    return () => {
-      usePrinterStore.setState({ receiptRef: null });
-    };
-  }, []);
+	// reset readiness on order change
+	useEffect(() => {
+		usePrinterStore.setState({ receiptRef });
+		setReceiptReady(false);
+	}, [order?.order_id]);
 
-  // reset readiness on order change
-  useEffect(() => {
-    // Ensure store keeps the ref for subsequent jobs (store may have been cleared elsewhere)
-    usePrinterStore.setState({ receiptRef });
-    setReceiptReady(false);
-  }, [order?.order_id]);
+	const handleLayout = () => {
+		requestAnimationFrame(() => {
+			InteractionManager.runAfterInteractions(() => {
+				setReceiptReady(true);
+			});
+		});
+	};
 
-  const handleLayout = () => {
-    requestAnimationFrame(() => {
-      InteractionManager.runAfterInteractions(() => {
-        setReceiptReady(true);
-      });
-    });
-  };
+	const { global, header, body, footer } = config;
+	const sizes = sizeStyles[global.base_font_size];
+	const fontFamily = fontFamilyMap[global.font_family];
+	const alignment =
+		global.text_alignment === "center" ? "text-center" : "text-left";
 
-  if (!receiptTemplate?.receipt_layout) {
-    console.error("Receipt template missing receipt_layout");
-    return (
-      <View style={{ padding: 20, backgroundColor: "white" }}>
-        <Text>Error: Receipt template missing layout data</Text>
-        <Text>Template structure: {JSON.stringify(receiptTemplate)}</Text>
-      </View>
-    );
-  }
+	if (!order) {
+		return (
+			<ViewShot
+				ref={receiptRef}
+				style={{ backgroundColor: "white", alignSelf: "flex-start" }}
+				options={{
+					format: "jpg",
+					quality: 0.9,
+					handleGLSurfaceViewOnAndroid: true,
+				}}>
+				<View
+					collapsable={false}
+					onLayout={handleLayout}
+					className={["bg-white w-[300px] flex flex-col", sizes.container].join(
+						" ",
+					)}>
+					<Text className="text-black">No order selected</Text>
+				</View>
+			</ViewShot>
+		);
+	}
 
-  const components = receiptTemplate?.receipt_layout.sort(
-    (a, b) => a.display_order - b.display_order
-  );
+	const source =
+		getOrderMethod(order.method_id) || `Method ${order.method_id ?? "-"}`;
 
-  return (
-    <ViewShot
-      ref={receiptRef}
-      style={{
-        backgroundColor: "white",
-        alignSelf: 'flex-start',
-      }}
-      options={{
-        format: 'jpg',
-        quality: 0.9,
-        handleGLSurfaceViewOnAndroid: true,
-      }}
-    >
-      {!!order && receiptTemplates.length > 0 && (
-        <View collapsable={false} onLayout={handleLayout} style={{
-          backgroundColor: "white",
-          width: (300),
-        }}>
+	const dueAt = (() => {
+		if (!order.time_requested) return addMinutes(order.time_placed, 20);
+		const parsed = new Date(order.time_requested as any);
+		return isValid(parsed) ? parsed : addMinutes(order.time_placed, 20);
+	})();
 
-          {/* we map through the components in the order of ReceiptLayout.display_order */}
-          {components?.map((receiptLayout: ReceiptLayout) => {
+	// Calculate totals from charges
+	const hasCharges = Array.isArray(order.charges) && order.charges.length > 0;
+	const charge = hasCharges
+		? aggergateCharges(order.charges)
+		: ChargeSchema.parse({
+				id: -1,
+				total: order.subtotal + Math.floor(order.subtotal * 0.06),
+				subtotal: order.subtotal,
+				tax: Math.floor(order.subtotal * 0.06),
+				charge_status: 1,
+			});
 
-            const storedReceiptComponents =
-              usePrinterStore.getState().receiptComponents;
-            const receiptComponent = storedReceiptComponents.find(
-              (component: ReceiptComponent) =>
-                component.component_id === receiptLayout.component_id
-            );
+	return (
+		<ViewShot
+			ref={receiptRef}
+			style={{ backgroundColor: "white", alignSelf: "flex-start" }}
+			options={{
+				format: "jpg",
+				quality: 0.9,
+				handleGLSurfaceViewOnAndroid: true,
+			}}>
+			<View
+				collapsable={false}
+				onLayout={handleLayout}
+				className={[
+					"bg-white w-[300px] flex flex-col",
+					fontFamily,
+					sizes.container,
+				].join(" ")}>
+				{/* Header Section */}
+				<View className="flex flex-col gap-1">
+					{/* Order Number & Logo Row */}
+					<View
+						className={[
+							"flex flex-row items-start justify-between",
+							global.text_alignment === "center" && "justify-center",
+						].join(" ")}>
+						{header.show_order_number && (
+							<Text
+								className={[
+									sizes.orderNumber,
+									header.order_number_style === "bold"
+										? "font-black"
+										: "font-normal",
+									"text-black",
+								].join(" ")}>
+								{order.order_id}
+							</Text>
+						)}
 
-            // next, we fetch the component from the registry using the component_type as the key
-            const Component =
-              receiptComponent &&
-              receiptComponents[
-              receiptComponent.component_type as keyof typeof receiptComponents
-              ];
+						{header.show_logo &&
+							!!logo &&
+							global.text_alignment !== "center" && (
+								<Image
+									source={{ uri: logo }}
+									className="w-12 h-12"
+									resizeMode="contain"
+								/>
+							)}
+					</View>
 
+					{/* Customer Name */}
+					{header.show_customer_name && (
+						<View className={[sizes.headerText, alignment].join(" ")}>
+							<Text className="font-medium text-black">
+								{order.customer.first_name} {order.customer.last_name}{" "}
+								<Text className="text-gray-500">- {source}</Text>
+							</Text>
+							{!!order.customer.phone && (
+								<Text className="text-gray-600">
+									{formatPhone(order.customer.phone)}
+								</Text>
+							)}
+						</View>
+					)}
 
-            // finally, we either return the component or an indication that it could not render
-            return Component ? (
-              <View key={receiptLayout.layout_id} style={{ width: '100%' }}>
-                <Component
-                  order={order}
-                  layout={receiptLayout}
-                  component={receiptComponent}
-                />
-              </View>
-            ) : (
-              <View style={{ padding: 16, backgroundColor: '#ffcccc', width: '100%' }}>
-                <Text style={{ color: 'red' }}>
-                  Component not found: {receiptComponent?.name || 'Unknown'} (ID: {receiptLayout.component_id})
-                </Text>
-                <Text>Available component types: {Object.keys(receiptComponents).join(', ')}</Text>
-                <Text>Component type from DB: {receiptComponent?.component_type}</Text>
-              </View>
-            );
-          })}
+					{/* Times */}
+					{header.show_time_info && (
+						<View className={[sizes.headerText, alignment].join(" ")}>
+							<Text className="text-gray-600">
+								Placed {format(order.time_placed, "MM/dd/yyyy h:mm a")}
+							</Text>
+							<Text className="text-gray-600">
+								Due {format(dueAt, "h:mm a")}
+							</Text>
+						</View>
+					)}
+				</View>
 
+				<View className="border-t border-gray-300" />
 
-        </View>
-      )}
-    </ViewShot >
-  );
+				{/* Body Section - Items */}
+				<View className="flex flex-col gap-3">
+					{order.items.map((item, idx) => {
+						const removals =
+							item.components
+								?.filter(
+									(comp: any) => comp.is_base && comp.quantity_servings === 0,
+								)
+								.map((comp: any) => comp.name) || [];
+
+						const price = calculateItemPrice(item as any);
+
+						return (
+							<View
+								key={`${item.item_id}-${idx}`}
+								className="flex flex-col gap-0.5">
+								{/* Item name with quantity */}
+								<View
+									className={[
+										"flex flex-row",
+										global.text_alignment === "center"
+											? "justify-center gap-4"
+											: "justify-between",
+									].join(" ")}>
+									<View className="flex flex-row gap-2 items-baseline">
+										<Text
+											className={[sizes.itemQuantity, "text-black"].join(" ")}>
+											{item.quantity}
+										</Text>
+										<Text className={[sizes.itemName, "text-black"].join(" ")}>
+											{item.name}
+										</Text>
+									</View>
+									{body.show_prices && (
+										<Text className={[sizes.price, "text-black"].join(" ")}>
+											{formatPrice(price)}
+										</Text>
+									)}
+								</View>
+
+								{/* Selections/Modifiers grouped by rule */}
+								{body.show_modifiers &&
+									item.selections?.map((ruleSelection: any, rsIdx: number) => {
+										const activeSelections = (
+											ruleSelection.selections || []
+										).filter((s: any) => (s.quantity ?? 0) > 0);
+										if (activeSelections.length === 0) return null;
+
+										return (
+											<View key={rsIdx} className="ml-6">
+												<Text
+													className={[sizes.modifier, "text-gray-600"].join(
+														" ",
+													)}>
+													<Text className="font-medium">
+														{ruleSelection.group_name}:
+													</Text>{" "}
+													{body.compact_view
+														? activeSelections
+																.map((s: any) =>
+																	s.quantity > 1
+																		? `${s.quantity}x ${s.name}`
+																		: s.name,
+																)
+																.join(", ")
+														: ""}
+												</Text>
+
+												{!body.compact_view &&
+													activeSelections.map((s: any) => (
+														<Text
+															key={s.id}
+															className={[
+																sizes.modifier,
+																"text-gray-600 ml-2",
+															].join(" ")}>
+															{s.quantity > 1
+																? `• ${s.quantity}x ${s.name}`
+																: `• ${s.name}`}
+														</Text>
+													))}
+											</View>
+										);
+									})}
+
+								{/* Removals */}
+								{body.show_modifiers && removals.length > 0 && (
+									<View className="ml-6">
+										<Text
+											className={[sizes.modifier, "text-gray-600"].join(" ")}>
+											<Text className="font-medium">Remove:</Text>{" "}
+											{removals.join(", ")}
+										</Text>
+									</View>
+								)}
+
+								{/* Item Notes/Comments */}
+								{body.show_item_notes && !!item.comments && (
+									<View className="ml-6">
+										<Text className={[sizes.notes, "text-gray-500"].join(" ")}>
+											<Text className="font-medium not-italic">Comments:</Text>{" "}
+											{item.comments}
+										</Text>
+									</View>
+								)}
+							</View>
+						);
+					})}
+				</View>
+
+				<View className="border-t border-gray-300" />
+
+				{/* Footer Section - Totals */}
+				<View className="flex flex-col gap-1">
+					{footer.show_tax_breakdown && (
+						<>
+							<View
+								className={["flex flex-row justify-between", sizes.price].join(
+									" ",
+								)}>
+								<Text>Subtotal</Text>
+								<Text>{formatPrice(charge.subtotal)}</Text>
+							</View>
+							<View
+								className={[
+									"flex flex-row justify-between",
+									sizes.price,
+									"text-gray-600",
+								].join(" ")}>
+								<Text>Tax</Text>
+								<Text>{formatPrice(charge.tax)}</Text>
+							</View>
+							{!!charge.tip && charge.tip > 0 && (
+								<View
+									className={[
+										"flex flex-row justify-between",
+										sizes.price,
+										"text-gray-600",
+									].join(" ")}>
+									<Text>Tip</Text>
+									<Text>{formatPrice(charge.tip)}</Text>
+								</View>
+							)}
+						</>
+					)}
+
+					<View
+						className={[
+							"flex flex-row",
+							sizes.total,
+							global.text_alignment === "center"
+								? "justify-center"
+								: "justify-end",
+						].join(" ")}>
+						<Text>{formatPrice(charge.total)}</Text>
+					</View>
+
+					{!!footer.custom_message && (
+						<Text
+							className={["mt-2 text-gray-600", sizes.footer, alignment].join(
+								" ",
+							)}>
+							{footer.custom_message}
+						</Text>
+					)}
+				</View>
+			</View>
+		</ViewShot>
+	);
 }

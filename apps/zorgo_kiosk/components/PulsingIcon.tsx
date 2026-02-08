@@ -1,35 +1,63 @@
-import { View, Text, StyleSheet, TouchableOpacity, FlatList } from "react-native"
+import React, { useEffect } from "react";
+import Animated, {
+    cancelAnimation,
+    Easing,
+    useAnimatedStyle,
+    useSharedValue,
+    withRepeat,
+    withTiming,
+} from "react-native-reanimated";
 import { Image } from "@zorgo/native/components/Image";
-import { useEffect, useState } from "react";
-import React from "react"
 
 
 interface PulsingIconProps {
     src: any
-    size:number
+    size: number
 }
 
 const PulsingIcon = (props: PulsingIconProps) => {
-    
-    const [rad, setRad] = useState(0);
+    const scale = useSharedValue(1);
+
     useEffect(() => {
-        const interval = setInterval(() => {
+        scale.value = withRepeat(
+            withTiming(1.5, {
+                duration: 800,
+                easing: Easing.inOut(Easing.sin),
+            }),
+            -1,
+            true
+        );
 
-            setRad(prev=> prev > Math.PI * 2 ? 0 : prev + 0.05);
+        return () => {
+            cancelAnimation(scale);
+        };
+    }, [scale]);
 
-        }, 10);
-        return () => clearInterval(interval);
-    }, []);
-    const scale = 1 + .10 * Math.sin(rad);
-    return <>
-        <Image
-            style={{
-                width:Math.round(props.size * scale),
-                height: Math.round(props.size * scale)
-            }} 
-            source={props.src} 
-        />
-    </>
+    const animatedStyle = useAnimatedStyle(() => {
+        return {
+            transform: [{ scale: scale.value }],
+        };
+    });
+
+    return (
+        <Animated.View
+            style={[
+                {
+                    width: props.size,
+                    height: props.size,
+                },
+                animatedStyle,
+            ]}
+        >
+            <Image
+                style={{
+                    width: props.size,
+                    height: props.size,
+                }}
+                source={props.src}
+            />
+        </Animated.View>
+    );
 
 }
 

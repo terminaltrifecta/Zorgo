@@ -1,6 +1,7 @@
 import express from "express";
 import cors from "cors";
 import dotenv from "dotenv";
+import { startBoss } from "./messaging/queue/boss";
 
 // Load environment variables FIRST
 dotenv.config();
@@ -10,6 +11,9 @@ console.log(
 		? process.env.WEBHOOK_SECRET.slice(0, 20) + "…"
 		: "(missing)"
 );
+
+// The server instance should be aware of the boss instance locally.
+startBoss();
 
 // Import route handlers (after env vars are loaded)
 import connectionTokenRoute from "./routes/connection-token";
@@ -33,6 +37,12 @@ app.use("/webhook", express.raw({ type: "application/json" }), webhookRoute);
 
 // Parse JSON for all routes except webhook (which needs raw body)
 app.use(express.json());
+// Twilio posts urlencoded bodies; scope it to this route only
+app.use(
+	"/twilio/opt-out",
+	express.urlencoded({ extended: false }),
+	twilioOptOutRoute
+);
 
 // Health check endpoint
 app.get("/health", (req, res) => {
@@ -62,6 +72,8 @@ app.get("/", (req, res) => {
 			"/stripe-config",
 			"/webhook",
 			"/metrics",
+			"/message-blasts",
+			"/twilio/opt-out",
 		],
 	});
 });
@@ -73,6 +85,7 @@ app.use("/create-payment-intent", authMiddleware, createPaymentIntentRoute);
 app.use("/cash-charge", authMiddleware, cashChargeRoute);
 app.use("/print-receipt", authMiddleware, printReceiptRoute);
 app.use("/send-receipt", authMiddleware, sendReceiptRoute);
+app.use("/message-blasts", authMiddleware, messageBlastsRoute);
 
 // Public API Routes
 app.use("/test-service", testServiceRoute);
@@ -99,6 +112,8 @@ app.use((req, res) => {
 			"/stripe-config",
 			"/webhook",
 			"/metrics",
+			"/message-blasts",
+			"/twilio/opt-out",
 		],
 	});
 });

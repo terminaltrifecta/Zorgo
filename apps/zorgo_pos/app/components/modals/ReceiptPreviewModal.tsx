@@ -1,22 +1,15 @@
 import React from "react";
 import { useModalStore } from "@zorgo/universal/store/ModalStore";
-import { Order, ReceiptTemplate } from "@zorgo/universal/interfaces";
+import { ReceiptStore } from "@zorgo/universal/store";
 import { ModalBase, Receipt } from "@zorgo/native/components";
-import usePrintStore, {
-	addToPrintQueue,
-} from "@zorgo/native/store/PrinterStore";
+import { addToPrintQueue } from "@zorgo/native/store/PrinterStore";
 import { testOrder } from "@zorgo/universal";
 import { ScrollView, View } from "react-native";
 
-interface RuleSelectionModalProps {
-	receiptTemplate: ReceiptTemplate;
-}
-
-export default function ReceiptPreviewModal({
-	receiptTemplate,
-}: RuleSelectionModalProps) {
+export default function ReceiptPreviewModal() {
 	const { goBack, close, stack, getWorkingData, setWorkingData } =
 		useModalStore();
+	const receiptConfig = ReceiptStore((state) => state.activeReceipt.config);
 
 	return (
 		<ModalBase
@@ -27,10 +20,11 @@ export default function ReceiptPreviewModal({
 				// print the receipt
 				addToPrintQueue(testOrder as any);
 			}}>
-			<ScrollView className="flex-1"
+			<ScrollView
+				className="flex-1"
 				contentContainerClassName="justify-center flex gap-8">
 				<View className="w-fit p-2 border-2 border-gray-600 rounded-xl">
-					<Receipt receiptTemplate={receiptTemplate} order={testOrder as any} />
+					<Receipt order={testOrder as any} config={receiptConfig as any} />
 				</View>
 			</ScrollView>
 		</ModalBase>
