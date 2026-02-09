@@ -261,7 +261,11 @@ export default function Cart() {
               type="checkbox"
               id="agreement"
               checked={isAgreed}
-              onChange={(e) => setIsAgreed(e.target.checked)}
+              onChange={(e) => {
+                const checked = e.target.checked;
+                setIsAgreed(checked);
+                setCustomer({ ...customer, allow_marketing: checked });
+              }}
               className="mt-1 w-4 h-4 rounded border-slate-300 text-brandred focus:ring-brandred"
             />
             <label

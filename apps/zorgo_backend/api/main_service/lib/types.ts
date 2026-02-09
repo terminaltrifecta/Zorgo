@@ -100,6 +100,7 @@ export interface Customer {
   last_name: string;
   phone: string;
   email?: string;
+  allow_marketing?: boolean;
 }
 
 export interface Order {

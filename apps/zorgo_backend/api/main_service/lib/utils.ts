@@ -173,6 +173,9 @@ export const createCustomer = async (customer: Customer): Promise<number> => {
 		email: customer.email,
 		phone_number: parseInt(customer.phone, 10),
 	};
+	if (customer.allow_marketing === true) {
+		(customerData as any).allow_marketing = true;
+	}
 
 	const { data: customerResult, error: customerError } = await supabase
 		.from("customers")
@@ -194,6 +197,7 @@ export async function processOrderToDatabase(
 
 		// 1. Create or find customer
 		let customerId = order.customer.customer_id;
+	const shouldOptInMarketing = order.customer.allow_marketing === true;
 
 		if (!customerId) {
 			// if they didn't provide an id
@@ -206,18 +210,26 @@ export async function processOrderToDatabase(
 
 			if (existingCustomer) {
 				customerId = existingCustomer.customer_id;
+			if (shouldOptInMarketing) {
+				await supabase
+					.from("customers")
+					.update({ allow_marketing: true })
+					.eq("customer_id", customerId);
+			}
 			} else {
 				// Create new customer
+			const newCustomerData: Record<string, any> = {
+				first_name: order.customer.first_name,
+				last_name: order.customer.last_name,
+				phone_number: order.customer.phone,
+				email: order.customer.email,
+			};
+			if (shouldOptInMarketing) {
+				newCustomerData.allow_marketing = true;
+			}
 				const { data: newCustomer, error: customerError } = await supabase
 					.from("customers")
-					.insert([
-						{
-							first_name: order.customer.first_name,
-							last_name: order.customer.last_name,
-							phone_number: order.customer.phone,
-							email: order.customer.email,
-						},
-					])
+				.insert([newCustomerData])
 					.select("customer_id")
 					.single();
 
@@ -225,7 +237,13 @@ export async function processOrderToDatabase(
 				customerId = newCustomer.customer_id;
 			}
 		} else {
-			// they provided an id, so we can use it. nothing needs to be done
+		// they provided an id, so we can use it. update marketing consent if provided
+		if (shouldOptInMarketing) {
+			await supabase
+				.from("customers")
+				.update({ allow_marketing: true })
+				.eq("customer_id", customerId);
+		}
 		}
 
 		// 2. Create main order
