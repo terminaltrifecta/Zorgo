@@ -421,19 +421,19 @@ export interface AuthContext {
 	role?: string;
 }
 
-// Device Health & Error Logging Interfaces
+// Device Health & Error Logging
 export type DeviceStatus = "online" | "offline";
 export type AppSource = "kiosk" | "pos" | "kitchen_display";
 
-export interface DeviceHealthRow {
-	id: number;
+export interface DeviceRecord {
 	device_id: number;
+	device_type: number;
 	location_id: number;
-	status: DeviceStatus;
-	created_at: string;
+	device_name: string | null;
+	active: boolean;
+	serial_number: string | null;
+	last_seen: string | null;
 }
-
-export type DeviceHealthInsert = Omit<DeviceHealthRow, "id" | "created_at">;
 
 export interface LogEntry {
 	level: "info" | "warn" | "error";
@@ -445,16 +445,3 @@ export interface DeviceErrorPayload {
 	stack_trace: string;
 	log_history: LogEntry[];
 }
-
-export interface DeviceErrorRow {
-	id: number;
-	device_id: number;
-	location_id: number;
-	app_source: AppSource;
-	app_version: string;
-	error_message: string;
-	payload: DeviceErrorPayload;
-	created_at: string;
-}
-
-export type DeviceErrorInsert = Omit<DeviceErrorRow, "id" | "created_at">;

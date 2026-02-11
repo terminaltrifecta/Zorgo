@@ -36,6 +36,9 @@ export * from "./FranchiseDesignStore";
 // Branding Store
 export { default as BrandingStore } from "./BrandingStore";
 
-// Log Store (Device Health & Error Logging)
+// Receipt Management
+export { default as ReceiptStore } from "./ReceiptStore";
+export * from "./ReceiptStore";
+
+// Log Management
 export { default as LogStore } from "./LogStore";
-export * from "./LogStore";

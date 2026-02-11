@@ -1,6 +1,6 @@
-import { useEffect, useRef } from "react"
-import { SessionStore, OrderStore, PrinterStore, DeviceStore } from "@zorgo/native/store"
-import { View, Text, PermissionsAndroid } from "react-native"
+import { useEffect, useRef } from "react";
+import { SessionStore, OrderStore, PrinterStore, DeviceStore } from "@zorgo/native/store";
+import { View, Text, PermissionsAndroid } from "react-native";
 import { supabase } from "@zorgo/native/utils/supabase";
 import MenuStore from "@zorgo/universal/store/MenuStore";
 import Receipt from "@zorgo/native/components/Receipt";
@@ -11,21 +11,18 @@ import {
 import useGetSelectedLocation from "@zorgo/native/store/SessionStore";
 import { useGetTimeInitialized } from "@zorgo/native/store/SessionStore";
 import { useGetOrders } from "@zorgo/universal/store/OrderStore";
-import { BrandingStore, CartStore, LocationStore } from "@zorgo/universal/store";
-import LogStore from "@zorgo/universal/store/LogStore";
-import { useHeartbeat } from "@zorgo/universal/utils";
+import {
+	BrandingStore,
+	CartStore,
+	LocationStore,
+	LogStore,
+	ReceiptStore,
+} from "@zorgo/universal/store";
 import { vars } from "nativewind";
 
 export function Mount() {
-
-    const user = SessionStore((state) => state.user);
+	const user = SessionStore((state) => state.user);
 	const device = DeviceStore((state) => state.device);
-	const appSource = DeviceStore((state) => state.appSource);
-	const appVersion = DeviceStore((state) => state.appVersion);
-	const deviceId = device?.device_id ?? null;
-	const deviceLocationId = device?.location_id ?? null;
-
-	useHeartbeat(deviceId, deviceLocationId);
 	const franchiseId = LocationStore((state) => state.franchiseId);
 	const locationId = LocationStore(
 		(state) => state.selectedLocation?.location_id,
@@ -34,106 +31,35 @@ export function Mount() {
 	// these start right away so user can select a location
 	useEffect(() => {
 		LocationStore.getState().setSupabaseClient(supabase);
+		LogStore.getState().setSupabaseClient(supabase);
 		SessionStore.getState().start();
 		DeviceStore.getState().initialize("pos");
 	}, []);
 
+	// set LogStore context + start heartbeat once device is verified
 	useEffect(() => {
-		if (!device || !appSource) {
-			return;
-		}
+		if (!device) return;
+
+		const { appSource, appVersion } = DeviceStore.getState();
+
 		LogStore.getState().setContext({
 			deviceId: device.device_id,
 			locationId: device.location_id,
-			appSource,
+			appSource: appSource!,
 			appVersion,
 		});
-	}, [device, appSource, appVersion]);
+		LogStore.getState().startHeartbeat();
 
-	useEffect(() => {
-		if (deviceLocationId && !locationId) {
-			LocationStore.getState().setSelectedLocationById(deviceLocationId);
-		}
-	}, [deviceLocationId, locationId]);
-
-	useEffect(() => {
-		const globalObj = globalThis as any;
-		const errorUtils = globalObj?.ErrorUtils;
-
-		if (!errorUtils?.setGlobalHandler) {
-			return;
+		// auto-select location from device if not already selected
+		if (device.location_id && !LocationStore.getState().selectedLocation) {
+			const loc = LocationStore.getState().locations.find(
+				(l) => l.location_id === device.location_id,
+			);
+			if (loc) LocationStore.getState().setSelectedLocation(loc);
 		}
 
-		const defaultHandler = errorUtils.getGlobalHandler?.();
-		errorUtils.setGlobalHandler((error: Error, isFatal?: boolean) => {
-			LogStore.getState().reportError(error, !!isFatal);
-
-			defaultHandler?.(error, isFatal);
-		});
-
-		return () => {
-			if (defaultHandler) {
-				errorUtils.setGlobalHandler(defaultHandler);
-			}
-		};
-	}, []);
-
-	useEffect(() => {
-		const originalLog = console.log;
-		const originalWarn = console.warn;
-		const originalError = console.error;
-		const criticalPatterns = [
-			/\bSessionStore\b/i,
-			/\bAuthStore\b/i,
-			/\bOrderStore\b/i,
-			/\bStripe\b/i,
-			/\bpayment\b/i,
-			/\breader\b/i,
-			/\border\b/i,
-		];
-
-		const toText = (value: unknown) => {
-			if (value instanceof Error) {
-				return `${value.name}: ${value.message}`;
-			}
-			if (typeof value === "string") {
-				return value;
-			}
-			try {
-				return JSON.stringify(value);
-			} catch {
-				return String(value);
-			}
-		};
-
-		const isCriticalError = (args: unknown[]) => {
-			const message = args.map(toText).join(" ");
-			return criticalPatterns.some((pattern) => pattern.test(message));
-		};
-
-		console.log = (...args: any[]) => {
-			LogStore.getState().info(args.map(String).join(" "));
-			originalLog(...args);
-		};
-
-		console.warn = (...args: any[]) => {
-			LogStore.getState().warn(args.map(String).join(" "));
-			originalWarn(...args);
-		};
-
-		console.error = (...args: any[]) => {
-			if (isCriticalError(args)) {
-				LogStore.getState().error(args.map(String).join(" "));
-			}
-			originalError(...args);
-		};
-
-		return () => {
-			console.log = originalLog;
-			console.warn = originalWarn;
-			console.error = originalError;
-		};
-	}, []);
+		return () => LogStore.getState().stopHeartbeat();
+	}, [device]);
 
 	// get locations + franchises once logged in
 	useEffect(() => {

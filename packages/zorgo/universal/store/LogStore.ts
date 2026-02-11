@@ -1,9 +1,8 @@
 import { create } from "zustand";
-import type { LogEntry, DeviceErrorInsert, AppSource } from "../interfaces";
-import { supabase } from "../utils/supabase";
-
-const MAX_BUFFER_SIZE = 30;
-const ERROR_DEDUPE_WINDOW_MS = 60 * 1000;
+import { devtools } from "zustand/middleware";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { supabase as universalSupabase } from "../utils/supabase";
+import type { LogEntry, AppSource } from "../interfaces";
 
 interface LogContext {
 	deviceId: number;
@@ -13,130 +12,144 @@ interface LogContext {
 }
 
 interface LogState {
+	logLevel: number;
+
 	buffer: LogEntry[];
 	context: LogContext | null;
 	lastErrorSent: { message: string; timestamp: number } | null;
+	supabaseClient: SupabaseClient;
+	heartbeatInterval: ReturnType<typeof setInterval> | null;
+
+	setSupabaseClient: (client: SupabaseClient) => void;
+	setContext: (context: LogContext) => void;
 
 	info: (message: string) => void;
 	warn: (message: string) => void;
 	error: (message: string) => void;
-
 	getLogSnapshot: () => LogEntry[];
-	clearBuffer: () => void;
-	setContext: (context: LogContext) => void;
 
-	reportError: (error: Error, fatal: boolean) => Promise<void>;
+	reportError: (error: Error) => Promise<void>;
+	startHeartbeat: () => void;
+	stopHeartbeat: () => void;
 }
 
-export const useLogStore = create<LogState>()((set, get) => ({
-	buffer: [],
-	context: null,
-	lastErrorSent: null,
+const MAX_BUFFER = 30;
+const DEDUPE_WINDOW_MS = 60_000;
+const HEARTBEAT_MS = 120_000;
 
-	info: (message: string) => {
-		const entry: LogEntry = {
-			level: "info",
-			message,
-			timestamp: new Date().toISOString(),
-		};
-		set((state) => ({
-			buffer: pushToBuffer(state.buffer, entry),
-		}));
-	},
+const useLogStore = create<LogState>()(
+	devtools(
+		(set, get) => ({
+			logLevel: 1,
 
-	warn: (message: string) => {
-		const entry: LogEntry = {
-			level: "warn",
-			message,
-			timestamp: new Date().toISOString(),
-		};
-		set((state) => ({
-			buffer: pushToBuffer(state.buffer, entry),
-		}));
-		console.warn(`[LogStore] ${message}`);
-	},
+			buffer: [],
+			context: null,
+			lastErrorSent: null,
+			supabaseClient: universalSupabase,
+			heartbeatInterval: null,
 
-	error: (message: string) => {
-		const entry: LogEntry = {
-			level: "error",
-			message,
-			timestamp: new Date().toISOString(),
-		};
-		set((state) => ({
-			buffer: pushToBuffer(state.buffer, entry),
-		}));
-		console.error(`[LogStore] ${message}`);
-	},
+			setSupabaseClient: (client) => set({ supabaseClient: client }),
 
-	getLogSnapshot: () => {
-		return [...get().buffer];
-	},
+			setContext: (context) => set({ context }),
 
-	clearBuffer: () => {
-		set({ buffer: [] });
-	},
-
-	setContext: (context: LogContext) => {
-		set({ context });
-	},
-
-	reportError: async (error: Error, fatal: boolean) => {
-		const context = get().context;
-		const errorMessage = error?.message ?? "Unknown error";
-		const now = Date.now();
-		const lastSent = get().lastErrorSent;
-
-		if (lastSent?.message === errorMessage && now - lastSent.timestamp < ERROR_DEDUPE_WINDOW_MS) {
-			return;
-		}
-
-		if (!context) {
-			return;
-		}
-
-		const logSnapshot = get().getLogSnapshot();
-
-		const errorPayload: DeviceErrorInsert = {
-			device_id: context.deviceId,
-			location_id: context.locationId,
-			app_source: context.appSource,
-			app_version: context.appVersion,
-			error_message: errorMessage,
-			payload: {
-				stack_trace: error?.stack ?? "",
-				log_history: logSnapshot,
+			info: (message) => {
+				set((state) => ({
+					buffer: [
+						...state.buffer,
+						{ level: "info", message, timestamp: new Date().toISOString() },
+					].slice(-MAX_BUFFER),
+				}));
 			},
-		};
 
-		void fatal;
-		const { error: insertError } = await supabase
-			.from("device_errors")
-			.insert(errorPayload);
+			warn: (message) => {
+				set((state) => ({
+					buffer: [
+						...state.buffer,
+						{ level: "warn", message, timestamp: new Date().toISOString() },
+					].slice(-MAX_BUFFER),
+				}));
+			},
 
-		if (insertError) {
-			console.error("[LogStore] Failed to report error:", insertError.message);
-			return;
-		}
+			error: (message) => {
+				set((state) => ({
+					buffer: [
+						...state.buffer,
+						{ level: "error", message, timestamp: new Date().toISOString() },
+					].slice(-MAX_BUFFER),
+				}));
+			},
 
-		set({ lastErrorSent: { message: errorMessage, timestamp: now } });
-	},
-}));
+			getLogSnapshot: () => [...get().buffer],
 
-function pushToBuffer(buffer: LogEntry[], entry: LogEntry): LogEntry[] {
-	if (buffer.length >= MAX_BUFFER_SIZE) {
-		return [...buffer.slice(1), entry];
-	}
-	return [...buffer, entry];
-}
+			reportError: async (error: Error) => {
+				const { context, lastErrorSent, supabaseClient } = get();
+				const errorMessage = error?.message ?? "Unknown error";
+				const now = Date.now();
 
-export const useLog = () => {
-	const info = useLogStore((s) => s.info);
-	const warn = useLogStore((s) => s.warn);
-	const error = useLogStore((s) => s.error);
-	return { info, warn, error };
-};
+				if (
+					lastErrorSent?.message === errorMessage &&
+					now - lastErrorSent.timestamp < DEDUPE_WINDOW_MS
+				) {
+					return;
+				}
 
-export const useLogSnapshot = () => useLogStore((s) => s.getLogSnapshot);
-export const useReportError = () => useLogStore((s) => s.reportError);
+				if (!context) return;
+
+				const logSnapshot = get().getLogSnapshot();
+
+				const { error: insertError } = await supabaseClient
+					.from("device_errors")
+					.insert({
+						device_id: context.deviceId,
+						location_id: context.locationId,
+						app_source: context.appSource,
+						app_version: context.appVersion,
+						error_message: errorMessage,
+						payload: {
+							stack_trace: error?.stack ?? "",
+							log_history: logSnapshot,
+						},
+					});
+
+				if (insertError) {
+					console.error(
+						"[LogStore] Failed to report error:",
+						insertError.message,
+					);
+					return;
+				}
+
+				set({ lastErrorSent: { message: errorMessage, timestamp: now } });
+			},
+
+			startHeartbeat: () => {
+				if (get().heartbeatInterval) return;
+
+				const sendHeartbeat = async () => {
+					const { context, supabaseClient } = get();
+					if (!context?.deviceId) return;
+
+					await supabaseClient
+						.from("devices")
+						.update({ last_seen: new Date().toISOString() })
+						.eq("device_id", context.deviceId);
+				};
+
+				sendHeartbeat();
+				const interval = setInterval(sendHeartbeat, HEARTBEAT_MS);
+				set({ heartbeatInterval: interval });
+			},
+
+			stopHeartbeat: () => {
+				const interval = get().heartbeatInterval;
+				if (!interval) return;
+
+				clearInterval(interval);
+				set({ heartbeatInterval: null });
+			},
+		}),
+		{ name: "LogStore" },
+	),
+);
 
 export default useLogStore;

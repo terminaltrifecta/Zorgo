@@ -13,18 +13,6 @@ export const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
 	},
 });
 
-export function setDeviceAuth(deviceId: number | string | null) {
-	if (!supabase?.rest?.headers) {
-		return;
-	}
-
-	if (deviceId) {
-		supabase.rest.headers["x-zorgo-device-id"] = String(deviceId);
-	} else {
-		delete supabase.rest.headers["x-zorgo-device-id"];
-	}
-}
-
 if (Platform.OS !== "web") {
 	AppState.addEventListener("change", (state) => {
 		if (state === "active") {
@@ -34,3 +22,11 @@ if (Platform.OS !== "web") {
 		}
 	});
 }
+
+export const setDeviceAuth = (deviceId: number | null) => {
+	if (deviceId) {
+		supabase.rest.headers["x-zorgo-device-id"] = deviceId.toString();
+	} else {
+		delete supabase.rest.headers["x-zorgo-device-id"];
+	}
+};
