@@ -96,13 +96,12 @@ export const useLocationStore = create<LocationState>()(
 					if (logLevel <= 1) console.log("[LocationStore.fetchLocations] resolving locations by device id:", device.device_id);
 
 					const loc = await state.getLocationsById();
-					const locations = [loc];
-					set({ locations });
-					return locations;
+					set({ locations: [loc], selectedLocation: loc });
+					return [loc];
 				}
 
 				// then logged in (Ztech)
-				if (user) {
+				else if (user) {
 					if (logLevel <= 1) console.log("[LocationStore.fetchLocations] resolving locations by current user:", user);
 
 					const locations = await state.getLocationsByUser();
@@ -111,7 +110,7 @@ export const useLocationStore = create<LocationState>()(
 				}
 
 				// then franchiseId for websites
-				if (franchiseId) {
+				else if (franchiseId) {
 					if (logLevel <= 1) console.log("[LocationStore.fetchLocations] resolving locations by franchise id:", franchiseId);
 
 					const locations = await state.getLocationsByFranchise(franchiseId);
