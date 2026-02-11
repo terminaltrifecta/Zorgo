@@ -4,6 +4,8 @@ import { getBoss } from "../queue/boss";
 import { QUEUE_INDIVIDUAL_SMS, SHORT_URL_TTL_DAYS } from "../config";
 import { supabase } from "../../../lib/clients";
 import { getPersonalizedContent, createShortUrl, buildSmsText } from "../utils";
+import { getOrder } from "@zorgo/universal/utils/orderUtils";
+import { Order, OrderSchema } from "@zorgo/universal";
 
 /**
  * Individual SMS executor:
@@ -74,6 +76,24 @@ async function handleIndividualSms(
 	);
 	const sentAt = new Date();
 
+	// Resolve the raw cart/order data, then run it through JSON round-trip
+	// once so Dates become ISO strings and the result is a clean jsonb value.
+	let rawCartData;
+
+	if (content.destination.kind === "order") {
+		rawCartData = await getOrder(content.destination.orderId, supabase);
+	} else if (content.destination.kind === "cart") {
+		rawCartData = content.destination.cartData;
+	}
+
+	// checks the contents
+	const parsedCartData = OrderSchema.parse(rawCartData);
+
+	// makes sure its packed into a nice JSON envelope
+	const serializedCartData = parsedCartData
+		? JSON.parse(JSON.stringify(rawCartData))
+		: null;
+
 	// Atomic: shortened_urls + sent_messages_log via Supabase RPC
 	const created = await createShortUrl({
 		blastId,
@@ -83,10 +103,7 @@ async function handleIndividualSms(
 		promotionId: promotionId ?? null,
 		orderId:
 			content.destination.kind === "order" ? content.destination.orderId : null,
-		cartData:
-			content.destination.kind === "cart"
-				? (content.destination.cartData as any)
-				: null,
+		cartData: serializedCartData,
 		expiresAt,
 		sentAt,
 		dryRun,

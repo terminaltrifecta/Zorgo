@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { OrderSchema } from "./schemas";
 
 // ================================================================
 // Messaging / Personal Marketer Schemas
@@ -67,7 +68,7 @@ export const ShortUrlDestinationSchema = z.discriminatedUnion("kind", [
 	z
 		.object({
 			kind: z.literal("cart"),
-			cartData: z.object({}).passthrough(),
+			cartData: OrderSchema.nullable().optional(),
 		})
 		.strict(),
 	z

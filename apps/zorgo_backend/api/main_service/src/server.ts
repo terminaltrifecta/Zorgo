@@ -27,6 +27,7 @@ import webhookRoute from "./routes/webhook";
 import metricsRoute from "./routes/metrics";
 import stripeConfigRoute from "./routes/stripe-config";
 import sendSmsRoute from "./routes/send-sms";
+import resolveSlugRoute from "./routes/resolve-slug";
 import { authMiddleware } from "./middleware/auth";
 
 const app = express();
@@ -74,6 +75,7 @@ app.get("/", (req, res) => {
 			"/metrics",
 			"/message-blasts",
 			"/twilio/opt-out",
+			"/s/:slug",
 		],
 	});
 });
@@ -86,6 +88,7 @@ app.use("/cash-charge", authMiddleware, cashChargeRoute);
 app.use("/print-receipt", authMiddleware, printReceiptRoute);
 app.use("/send-receipt", authMiddleware, sendReceiptRoute);
 app.use("/message-blasts", authMiddleware, messageBlastsRoute);
+app.use("/s", authMiddleware, resolveSlugRoute);
 
 // Public API Routes
 app.use("/test-service", testServiceRoute);
@@ -114,6 +117,7 @@ app.use((req, res) => {
 			"/metrics",
 			"/message-blasts",
 			"/twilio/opt-out",
+			"/s/:slug",
 		],
 	});
 });
