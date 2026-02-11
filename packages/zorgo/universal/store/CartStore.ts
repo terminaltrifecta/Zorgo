@@ -204,6 +204,8 @@ const useCartStore = create<CartState>()(
 								...cart_data,
 								order_id: 0, // reset -- this will be a new order
 								order_status: 1, // preparing
+							};
+							if (promotion_id) {
 								state.workingOrder.promo_code = String(promotion_id);
 							}
 						});
