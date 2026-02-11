@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { SessionStore, OrderStore, PrinterStore } from "@zorgo/native/store";
+import { SessionStore, OrderStore, PrinterStore, DeviceStore } from "@zorgo/native/store";
 import { View, Text, PermissionsAndroid } from "react-native";
 import { supabase } from "@zorgo/native/utils/supabase";
 import MenuStore from "@zorgo/universal/store/MenuStore";
@@ -15,12 +15,14 @@ import {
 	BrandingStore,
 	CartStore,
 	LocationStore,
+	LogStore,
 	ReceiptStore,
 } from "@zorgo/universal/store";
 import { vars } from "nativewind";
 
 export function Mount() {
 	const user = SessionStore((state) => state.user);
+	const device = DeviceStore((state) => state.device);
 	const franchiseId = LocationStore((state) => state.franchiseId);
 	const locationId = LocationStore(
 		(state) => state.selectedLocation?.location_id,
@@ -29,8 +31,35 @@ export function Mount() {
 	// these start right away so user can select a location
 	useEffect(() => {
 		LocationStore.getState().setSupabaseClient(supabase);
+		LogStore.getState().setSupabaseClient(supabase);
 		SessionStore.getState().start();
+		DeviceStore.getState().initialize("pos");
 	}, []);
+
+	// set LogStore context + start heartbeat once device is verified
+	useEffect(() => {
+		if (!device) return;
+
+		const { appSource, appVersion } = DeviceStore.getState();
+
+		LogStore.getState().setContext({
+			deviceId: device.device_id,
+			locationId: device.location_id,
+			appSource: appSource!,
+			appVersion,
+		});
+		LogStore.getState().startHeartbeat();
+
+		// auto-select location from device if not already selected
+		if (device.location_id && !LocationStore.getState().selectedLocation) {
+			const loc = LocationStore.getState().locations.find(
+				(l) => l.location_id === device.location_id,
+			);
+			if (loc) LocationStore.getState().setSelectedLocation(loc);
+		}
+
+		return () => LogStore.getState().stopHeartbeat();
+	}, [device]);
 
 	// get locations + franchises once logged in
 	useEffect(() => {

@@ -421,3 +421,28 @@ export interface AuthContext {
 	locationIds: number[]; // Empty array = all locations in franchise
 	role?: string;
 }
+
+// Device Health & Error Logging
+export type DeviceStatus = "online" | "offline";
+export type AppSource = "kiosk" | "pos" | "kitchen_display";
+
+export interface DeviceRecord {
+	device_id: number;
+	device_type: number;
+	location_id: number;
+	device_name: string | null;
+	active: boolean;
+	serial_number: string | null;
+	last_seen: string | null;
+}
+
+export interface LogEntry {
+	level: "info" | "warn" | "error";
+	message: string;
+	timestamp: string;
+}
+
+export interface DeviceErrorPayload {
+	stack_trace: string;
+	log_history: LogEntry[];
+}

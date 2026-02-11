@@ -3,6 +3,7 @@ import { User } from "@supabase/supabase-js";
 import { supabase } from "../utils/supabase";
 import { persist, createJSONStorage } from "zustand/middleware";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import LogStore from "../../universal/store/LogStore";
 
 import DeviceInfo from "react-native-device-info";
 import * as Linking from "expo-linking";
@@ -53,10 +54,11 @@ export const useSessionStore = create<SessionState>()(
 				try {
 					const { data, error } = await supabase.auth.getSession();
 					
-					if (error) {
-						console.error(`[SessionStore] Session recovery failed at ${timestamp}:`, error.message);
-						set({ user: null });
-					} else {
+				if (error) {
+					console.error(`[SessionStore] Session recovery failed at ${timestamp}:`, error.message);
+					LogStore.getState().reportError(error);
+					set({ user: null });
+				} else {
 						const user = data.session?.user ?? null;
 						set({ user });
 						
@@ -66,10 +68,11 @@ export const useSessionStore = create<SessionState>()(
 							console.warn(`[SessionStore] No active session found at ${timestamp}`);
 						}
 					}
-				} catch (error) {
-					console.error(`[SessionStore] Unhandled error in getSession at ${timestamp}:`, error);
-					set({ user: null });
-				}
+			} catch (error) {
+				console.error(`[SessionStore] Unhandled error in getSession at ${timestamp}:`, error);
+				if (error instanceof Error) LogStore.getState().reportError(error);
+				set({ user: null });
+			}
 				
 				// Listens to any changes in state
 				get().authStateChangeHandler();

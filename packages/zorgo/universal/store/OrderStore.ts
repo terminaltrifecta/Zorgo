@@ -26,6 +26,7 @@ import { LocationStore } from ".";
 import { API_BASE_URL } from "../constants";
 import useCartStore from "./CartStore";
 import { getAuthHeaders } from "../utils/misc";
+import LogStore from "./LogStore";
 
 interface OrderState {
 	logLevel: number;
@@ -450,12 +451,13 @@ const useOrderStore = create<OrderState>()(
 
 						get().logLevel <= 1 &&
 							console.log("orders", JSON.stringify(orders, null, 2));
-					} catch (error) {
-						if (get().logLevel <= 3) {
-							console.error(error, "error fetching orders");
-						}
-						set({ orders: [] });
+				} catch (error) {
+					if (get().logLevel <= 3) {
+						console.error(error, "error fetching orders");
 					}
+					if (error instanceof Error) LogStore.getState().reportError(error);
+					set({ orders: [] });
+				}
 				},
 
 				orderListener: (location_id: number) => {
@@ -565,11 +567,12 @@ const useOrderStore = create<OrderState>()(
 							.from("orders")
 							.update({ order_status: 2 })
 							.eq("order_id", order_id);
-					} catch (error) {
-						if (get().logLevel <= 3) {
-							console.error(error, "error completing order");
-						}
+				} catch (error) {
+					if (get().logLevel <= 3) {
+						console.error(error, "error completing order");
 					}
+					if (error instanceof Error) LogStore.getState().reportError(error);
+				}
 				},
 
 				createPosOrder: async () => {
@@ -640,12 +643,13 @@ const useOrderStore = create<OrderState>()(
 						get().addOrders([newOrder]);
 
 						return orderId;
-					} catch (error) {
-						if (get().logLevel <= 3) {
-							console.error("Error creating POS order:", error);
-						}
-						throw error;
+				} catch (error) {
+					if (get().logLevel <= 3) {
+						console.error("Error creating POS order:", error);
 					}
+					if (error instanceof Error) LogStore.getState().reportError(error);
+					throw error;
+				}
 				},
 
 				setSelectedDate: (date: Date | null) => {

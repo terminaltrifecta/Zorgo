@@ -1,0 +1,108 @@
+import { create } from "zustand";
+import { persist, createJSONStorage } from "zustand/middleware";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import DeviceInfo from "react-native-device-info";
+import { supabase, setDeviceAuth } from "../utils/supabase";
+import type { DeviceRecord, AppSource } from "../../universal/interfaces";
+
+interface DeviceState {
+	device: DeviceRecord | null;
+	serialNumber: string | null;
+	appSource: AppSource | null;
+	appVersion: string;
+	status: "idle" | "loading" | "verified" | "unverified" | "error";
+	error: string | null;
+
+	initialize: (appSource: AppSource) => Promise<void>;
+	verifyDevice: () => Promise<boolean>;
+}
+
+const useDeviceStore = create<DeviceState>()(
+	persist(
+		(set, get) => ({
+			device: null,
+			serialNumber: null,
+			appSource: null,
+			appVersion: DeviceInfo.getVersion(),
+			status: "idle",
+			error: null,
+
+			initialize: async (appSource) => {
+				set({ status: "loading", appSource, error: null });
+
+				try {
+					const serialNumber = await DeviceInfo.getSerialNumber();
+
+					if (!serialNumber || serialNumber === "unknown") {
+						throw new Error("Unable to retrieve device serial number");
+					}
+
+					set({ serialNumber });
+
+					const verified = await get().verifyDevice();
+
+					if (!verified) {
+						console.warn(
+							"[DeviceStore] Device not registered:",
+							serialNumber,
+						);
+						set({ status: "unverified" });
+					}
+				} catch (err) {
+					const message =
+						err instanceof Error ? err.message : "Unknown error";
+					console.error("[DeviceStore] Init failed:", message);
+					set({ status: "error", error: message });
+				}
+			},
+
+			verifyDevice: async () => {
+				const serialNumber = get().serialNumber;
+
+				if (!serialNumber) {
+					set({ status: "error", error: "No serial number" });
+					return false;
+				}
+
+				const { data, error } = await supabase
+					.from("devices")
+					.select("*")
+					.eq("serial_number", serialNumber)
+					.maybeSingle();
+
+				if (error) {
+					console.error("[DeviceStore] Query failed:", error.message);
+					set({ status: "error", error: error.message });
+					return false;
+				}
+
+				if (!data) {
+					set({ device: null, status: "unverified" });
+					setDeviceAuth(null);
+					return false;
+				}
+
+				set({ device: data, status: "verified" });
+				setDeviceAuth(data.device_id);
+				console.log("[DeviceStore] Verified:", data.device_id);
+
+				return true;
+			},
+		}),
+		{
+			name: "device",
+			storage: createJSONStorage(() => AsyncStorage),
+			partialize: (state) => ({
+				device: state.device,
+				serialNumber: state.serialNumber,
+				appSource: state.appSource,
+			}),
+		},
+	),
+);
+
+export default useDeviceStore;
+export const useDeviceId = () =>
+	useDeviceStore((state) => state.device?.device_id ?? null);
+export const useDeviceStatus = () =>
+	useDeviceStore((state) => state.status);

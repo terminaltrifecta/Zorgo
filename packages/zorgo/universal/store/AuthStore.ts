@@ -2,6 +2,7 @@ import { create } from "zustand";
 import { devtools } from "zustand/middleware";
 import type { Session, User } from "@supabase/supabase-js";
 import { supabase } from "../utils/supabase";
+import LogStore from "./LogStore";
 
 interface AuthState {
 	session: Session | null;
@@ -72,11 +73,12 @@ const AuthStore = create<AuthState>()(
 					},
 				});
 
-				if (error) {
-					console.error("Error signing in with Google:", error);
-					setError(error);
-					setLoading(false);
-				}
+			if (error) {
+				console.error("Error signing in with Google:", error);
+				LogStore.getState().reportError(error);
+				setError(error);
+				setLoading(false);
+			}
 				// setLoading(false) will be handled by the auth listener on success/failure of OAuth
 			},
 
@@ -117,10 +119,11 @@ const AuthStore = create<AuthState>()(
 				supabase.auth
 					.getSession()
 					.then(({ data, error }) => {
-						if (error) {
-							console.error("Error getting initial session:", error);
-							setError(error);
-						}
+					if (error) {
+						console.error("Error getting initial session:", error);
+						LogStore.getState().reportError(error);
+						setError(error);
+					}
 						setSession(data.session);
 						setLoading(false);
 					})
