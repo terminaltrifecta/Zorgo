@@ -13,6 +13,7 @@ export const TargetGroupSchema = z.enum([
 	"Regulars",
 	"BigBuyers",
 	"OneHitWonders",
+	"All"
 ]);
 
 export type TargetGroup = z.infer<typeof TargetGroupSchema>;
