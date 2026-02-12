@@ -1,0 +1,5 @@
+# Image Processing Pipeline Dependencies
+Pillow==10.1.0
+rembg==2.0.56
+numpy==1.26.4
+google-generativeai==0.3.2

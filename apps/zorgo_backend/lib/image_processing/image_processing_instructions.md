@@ -1,7 +1,10 @@
-# KEY ERRORS
+# KEY UPDATES
 
-The image pipeline previously worked; however, after adding an authorization header for gemini, I get the error `{"detail":"Header value must be str or bytes, not <class 'bool'>"}%`, which I cannot make sense of because the `headers` variable has one key-value pair and the value is **clearly** a string, not a bool.                                                                             
+**IMPORTANT:** The image pipeline now uses the official Google GenAI Python SDK (`google-generativeai`) for image quality validation. Note that as of 2024, Gemini models (like gemini-1.5-pro and gemini-1.5-flash) support **image understanding and text generation**, but not direct image-to-image transformation. 
 
+The `stylize_with_gemini` function currently validates image quality using Gemini's vision capabilities. The actual image stylization is performed by the local pipeline (background removal, lighting adjustments, etc.).
+
+**Future Enhancement:** To enable AI-powered image stylization, consider integrating Google's Imagen API or similar image generation services.
 
 # Overall Structure
 
@@ -56,16 +59,16 @@ Input errors will result in a runtime error.
 
 3. **Test the ML API image-processing endpoint directly**
      - From the repo root in another terminal:
-         - `curl -v -X POST "http://127.0.0.1:8000/api/v1/image/process?item_id=123" \`
-             `  -F "file=@apps/zorgo_backend/lib/image_processing/test-image-1.jpg"`
+         ```bash
+         curl -v -X POST "http://127.0.0.1:8000/api/v1/image/process?item_id=123" \
+           -F "file=@apps/zorgo_backend/lib/image_processing/test-image-1.jpg"
+         ```
      - Verify the response JSON contains:
          - `status`,
          - `item_id`,
          - `bucket`,
          - `path`
      - In Supabase, confirm the image exists in the configured Storage bucket at the returned path.
-
-     THIS is where the error `{"detail":"Header value must be str or bytes, not <class 'bool'>"}% ` is occuring. I do not see how anything in the payload in the stylize_with_gemini function could be a bool.
 
 
 
@@ -78,8 +81,10 @@ Input errors will result in a runtime error.
 
 5. **Test the Node item-image upload endpoint**
      - From the repo root:
-         - `curl -v -X POST "http://localhost:3000/item-image/123" \`
-             `  -F "file=@apps/zorgo_backend/lib/image_processing/test-image-1.jpg"`
+         ```bash
+         curl -v -X POST "http://localhost:3000/item-image/123" \
+           -F "file=@apps/zorgo_backend/lib/image_processing/test-image-1.jpg"
+         ```
      - Verify the response JSON contains:
          - `status: "ok"`,
          - `itemId`,

@@ -44,3 +44,4 @@ psutil==5.9.6
 # Image processing pipeline
 Pillow==10.1.0
 rembg==2.0.56
+google-generativeai==0.3.2

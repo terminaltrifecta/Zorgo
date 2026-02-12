@@ -86,17 +86,36 @@ MOCK_MENU_ITEMS = {
 
 @app.post("/api/v1/image/process")
 async def process_menu_item_image(item_id: int, file: UploadFile = File(...)):
-    raw_bytes = await file.read()
-    if not raw_bytes:
-        raise HTTPException(status_code=400, detail="Empty image upload")
-
+    from fastapi.responses import JSONResponse
+    import traceback
+    
     try:
-        bucket, path = process_and_store_item_image(item_id, raw_bytes)
-    except Exception as e:
-        # log and wrap as HTTP error
-        raise HTTPException(status_code=500, detail=str(e))
+        raw_bytes = await file.read()
+        # Close the file to ensure no metadata leaks
+        await file.close()
+        
+        if not raw_bytes:
+            raise HTTPException(status_code=400, detail="Empty image upload")
 
-    return {"status": "success", "item_id": item_id, "bucket": bucket, "path": path}
+        bucket, path = process_and_store_item_image(item_id, raw_bytes)
+        
+        # Explicitly return a JSONResponse with only string/int values
+        return JSONResponse(
+            content={
+                "status": "success",
+                "item_id": int(item_id),
+                "bucket": str(bucket),
+                "path": str(path)
+            },
+            status_code=200
+        )
+    except HTTPException:
+        raise
+    except Exception as e:
+        # log full traceback for debugging
+        logger.error(f"Image processing error: {e}")
+        logger.error(traceback.format_exc())
+        raise HTTPException(status_code=500, detail=str(e))
 
 @app.get("/", tags=["Root"])
 async def read_root():
