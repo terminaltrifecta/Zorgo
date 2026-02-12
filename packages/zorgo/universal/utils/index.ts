@@ -1,7 +1,9 @@
 export {
 	calculateOrderTotal,
 	calculateItemPrice,
+	aggergateCharges,
 	getPromoDiscount,
+	calculatePromoDiscount,
 } from "./priceUtils";
 export * from "./supabase";
 

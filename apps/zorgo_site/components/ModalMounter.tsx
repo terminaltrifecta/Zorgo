@@ -129,7 +129,7 @@ export function ModalMounter() {
 					<div className="fixed inset-0 bg-black/25" />
 				</TransitionChild>
 
-				<div className="fixed flex inset-0 p-8 justify-center items-center">
+				<div className="fixed flex inset-0 p-4 sm:p-8 justify-center items-center">
 					<TransitionChild
 						as={Fragment}
 						enter="ease-out duration-200"
@@ -139,7 +139,7 @@ export function ModalMounter() {
 						leaveFrom="opacity-100 scale-100"
 						leaveTo="opacity-0 scale-95"
 					>
-						<DialogPanel className="max-h-[90%] flex flex-col w-full max-w-3xl transform rounded-2xl bg-white pt-16 p-8 lg:px-12 text-left shadow-lg transition-all overflow-hidden">
+						<DialogPanel className="max-h-[90vh] flex flex-col w-full max-w-[calc(100vw-2rem)] sm:max-w-3xl transform rounded-2xl bg-white pt-12 sm:pt-16 p-4 sm:p-8 lg:px-12 text-left shadow-lg transition-all overflow-hidden">
 							{/* Close Button */}
 							<div className="absolute right-4 top-4">
 								<button

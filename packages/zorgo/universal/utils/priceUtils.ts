@@ -1,5 +1,5 @@
 import { SupabaseClient } from "@supabase/supabase-js";
-import { Order, OrderItem, Promotion } from "../interfaces";
+import { Charge, Order, OrderItem, Promotion } from "../interfaces";
 import { supabase } from "./supabase";
 
 export function calculateOrderTotal(order: Order) {
@@ -48,6 +48,32 @@ export function calculateItemPrice(item: OrderItem): number {
 	const itemTotal = (basePrice + selectionsTotal) * item.quantity;
 
 	return itemTotal;
+}
+
+// Aggregates multiple charges into a single "main" charge by summing numeric fields.
+export function aggergateCharges(charges: Charge[]): Charge {
+	const safeCharges = Array.isArray(charges) ? charges : [];
+
+	return safeCharges.reduce<Charge>(
+		(acc, charge) => {
+			return {
+				subtotal: acc.subtotal + charge.subtotal,
+				tax: acc.tax + charge.tax,
+				tip: (acc.tip || 0) + (charge.tip || 0),
+				discount: (acc.discount || 0) + (charge.discount || 0),
+				service_fee: (acc.service_fee || 0) + (charge.service_fee || 0),
+				total: acc.total + charge.total,
+			};
+		},
+		{
+			subtotal: 0,
+			tax: 0,
+			tip: 0,
+			discount: 0,
+			service_fee: 0,
+			total: 0,
+		},
+	);
 }
 
 /**

@@ -1,9 +1,9 @@
-import React from "react";
+import React, { memo } from "react";
 import { View, Text } from "react-native";
 import { Category, MenuItem } from "@zorgo";
 import Item from "./item";
 
-export default function CategorySection({ category, items }: { category: Category, items: MenuItem[] }) {
+function CategorySection({ category, items }: { category: Category, items: MenuItem[] }) {
 
   return (
     <View className="w-full">
@@ -20,3 +20,5 @@ export default function CategorySection({ category, items }: { category: Categor
     </View>
   );
 }
+
+export default memo(CategorySection);

@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
 import { Inter } from "next/font/google";
 import "./globals.css";
-import Navbar from "./navbar";
-import Footer from "./footer";
+import RootShell from "./RootShell";
 import { StoreMounter } from "@/components/StoreMounter";
 import { ModalMounter } from "@/components/ModalMounter";
 
@@ -24,9 +23,7 @@ export default function RootLayout({
 			<body className={inter.className}>
 				<StoreMounter />
 				<ModalMounter />
-				<Navbar />
-				{children}
-				<Footer />
+				<RootShell>{children}</RootShell>
 			</body>
 		</html>
 	);

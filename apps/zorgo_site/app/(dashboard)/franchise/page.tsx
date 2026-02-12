@@ -137,16 +137,16 @@ export default function FranchisePage() {
 	return (
 		<div className="w-full min-h-screen flex flex-col gap-8">
 			{/* Header */}
-			<div className="flex justify-between items-center">
+			<div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
 				<div className="flex items-center gap-4">
 					<Building2 className="w-10 h-10 text-zirple-300" />
-					<h1 className="text-4xl font-black">Franchise Settings</h1>
+					<h1 className="text-3xl sm:text-4xl font-black">Franchise Settings</h1>
 				</div>
 				{franchise && (
 					<Button
 						onClick={handleSave}
 						disabled={!hasChanges || saving}
-						className={`px-6 py-3 rounded-lg font-medium transition ${
+						className={`w-full md:w-auto px-6 py-3 rounded-lg font-medium transition ${
 							hasChanges && !saving
 								? "bg-zirple-300 text-white hover:bg-zirple-200"
 								: "bg-gray-200 text-gray-400 cursor-not-allowed"
@@ -159,7 +159,7 @@ export default function FranchisePage() {
 
 			{/* Franchise Name */}
 			{franchise && (
-				<section className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100">
+				<section className="bg-white rounded-2xl p-4 sm:p-6 shadow-sm border border-gray-100">
 					<h2 className="text-xl font-bold mb-4">Franchise Information</h2>
 					<div className="grid gap-4 max-w-md">
 						<div className="flex flex-col gap-2">
@@ -180,7 +180,7 @@ export default function FranchisePage() {
 
 			{/* Brand Colors */}
 			{franchise && (
-				<section className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100">
+				<section className="bg-white rounded-2xl p-4 sm:p-6 shadow-sm border border-gray-100">
 					<div className="flex items-center gap-2 mb-4">
 						<Palette className="w-5 h-5 text-zirple-300" />
 						<h2 className="text-xl font-bold">Brand Colors</h2>
@@ -193,7 +193,7 @@ export default function FranchisePage() {
 						<div className="text-gray-500 text-sm">Loading design...</div>
 					) : (
 						<>
-							<div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+							<div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
 								<ColorPicker
 									label="Primary Color"
 									value={primaryColor}
@@ -253,8 +253,8 @@ export default function FranchisePage() {
 			)}
 
 			{/* Locations */}
-			<section className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100">
-				<div className="flex justify-between items-center mb-6">
+			<section className="bg-white rounded-2xl p-4 sm:p-6 shadow-sm border border-gray-100">
+				<div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between mb-6">
 					<div>
 						<h2 className="text-xl font-bold">Locations</h2>
 						<p className="text-gray-600 text-sm">
@@ -263,7 +263,7 @@ export default function FranchisePage() {
 					</div>
 					<Button
 						onClick={() => franchiseId && openNewLocationModal(franchiseId)}
-						className="flex items-center gap-2 px-4 py-2 bg-zirple-300 text-white rounded-lg hover:bg-zirple-200 transition"
+						className="w-full sm:w-auto flex items-center justify-center gap-2 px-4 py-2 bg-zirple-300 text-white rounded-lg hover:bg-zirple-200 transition"
 					>
 						<Plus className="w-5 h-5" />
 						Add Location
@@ -291,7 +291,7 @@ export default function FranchisePage() {
 							return (
 							<div
 								key={location.location_id}
-								className="flex items-center justify-between p-4 bg-gray-50 rounded-xl hover:bg-gray-100 transition cursor-pointer"
+								className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between p-4 bg-gray-50 rounded-xl hover:bg-gray-100 transition cursor-pointer"
 								onClick={() => openLocationModal(location.location_id)}
 							>
 								<div className="flex items-center gap-4">
@@ -308,7 +308,7 @@ export default function FranchisePage() {
 									</div>
 								</div>
 
-								<div className="flex items-center gap-4">
+								<div className="flex items-center gap-4 flex-wrap">
 									{/* Status indicator */}
 									<div
 										className={`flex items-center gap-2 px-3 py-1 rounded-full text-sm ${

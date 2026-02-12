@@ -22,3 +22,11 @@ if (Platform.OS !== "web") {
 		}
 	});
 }
+
+export const setDeviceAuth = (deviceId: number | null) => {
+	if (deviceId) {
+		supabase.rest.headers["x-zorgo-device-id"] = deviceId.toString();
+	} else {
+		delete supabase.rest.headers["x-zorgo-device-id"];
+	}
+};

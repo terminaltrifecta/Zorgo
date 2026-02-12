@@ -300,14 +300,28 @@ export default function Cart() {
 							type="checkbox"
 							id="agreement"
 							checked={isAgreed}
-							onChange={(e) => setIsAgreed(e.target.checked)}
+							onChange={(e) => {
+								const checked = e.target.checked;
+								setIsAgreed(checked);
+								setCustomer({ ...customer, allow_marketing: checked });
+							}}
 							className="mt-1 w-4 h-4 rounded border-slate-300 text-amigosred focus:ring-amigosred"
 						/>
 						<label
 							htmlFor="agreement"
 							className="text-sm text-slate-600 leading-tight">
-							By proceeding, you agree to our Terms of Service and Privacy
-							Policy.
+							Check box to agree: By checking this box, I provide my express written consent to receive
+							recurring automated marketing messages from Amigos Street Tacos at the phone number provided,
+							including promotions, coupons, and cart reminders. Consent is not a condition of purchase.
+							Msg &amp; data rates may apply. Reply STOP to cancel. View{" "}
+							<a href="/terms" target="_blank" rel="noopener noreferrer">
+								Terms of Service
+							</a>{" "}
+							and{" "}
+							<a href="/privacy" target="_blank" rel="noopener noreferrer">
+								Privacy Policy
+							</a>
+							.
 						</label>
 					</div>
 

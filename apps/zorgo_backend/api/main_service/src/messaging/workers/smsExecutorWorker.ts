@@ -1,0 +1,139 @@
+import type { Job } from "pg-boss";
+import type { IndividualMessageBlast } from "../types";
+import { getBoss } from "../queue/boss";
+import { QUEUE_INDIVIDUAL_SMS, SHORT_URL_TTL_DAYS } from "../config";
+import { supabase } from "../../../lib/clients";
+import { getPersonalizedContent, createShortUrl, buildSmsText } from "../utils";
+import { getOrder } from "@zorgo/universal/utils/orderUtils";
+import { Order, OrderSchema } from "@zorgo/universal";
+
+/**
+ * Individual SMS executor:
+ * - re-check allow_marketing (STOP race)
+ * - fetch personalized content (fail-soft)
+ * - create shortened_url + sent_messages_log via RPC atomically
+ * - in dry-run, do not send; log simulated status
+ */
+export function registerSmsExecutorWorker() {
+	const boss = getBoss();
+
+	boss.work<IndividualMessageBlast>(
+		QUEUE_INDIVIDUAL_SMS,
+		async (jobs: Job[]) => {
+			for (const job of jobs) {
+				const payload = job.data as IndividualMessageBlast;
+				await handleIndividualSms(payload, job.id);
+			}
+		},
+	);
+}
+
+async function handleIndividualSms(
+	payload: IndividualMessageBlast,
+	jobId: string,
+) {
+	const { blastId, customerId, franchiseId, phoneNumber, promotionId, dryRun } =
+		payload;
+
+	// Idempotency for retries: if we already logged this job, no-op
+	const idempotencyKey = `pgboss:${jobId}`;
+	const { data: existingLog } = await supabase
+		.from("sent_messages_log")
+		.select("id,status")
+		.eq("provider_message_id", idempotencyKey)
+		.limit(1)
+		.maybeSingle();
+
+	if (existingLog) {
+		return;
+	}
+
+	// Re-check opt-out state right before any side effects
+	const { data: customerRow, error: customerErr } = await supabase
+		.from("customers")
+		.select("customer_id, allow_marketing")
+		.eq("customer_id", customerId)
+		.single();
+
+	if (customerErr || !customerRow) {
+		// Fail-soft: if we can't confirm customer, skip
+		return;
+	}
+	if (customerRow.allow_marketing === false) {
+		// opted out; nothing further
+		return;
+	}
+
+	const content = await getPersonalizedContent({
+		customerId,
+		franchiseId,
+		promotionId: promotionId ?? undefined,
+		blastId,
+	});
+
+	const expiresAt = new Date(
+		Date.now() + SHORT_URL_TTL_DAYS * 24 * 60 * 60 * 1000,
+	);
+	const sentAt = new Date();
+
+	// Resolve the raw cart/order data, then run it through JSON round-trip
+	// once so Dates become ISO strings and the result is a clean jsonb value.
+	let rawCartData;
+
+	if (content.destination.kind === "order") {
+		rawCartData = await getOrder(content.destination.orderId, supabase);
+	} else if (content.destination.kind === "cart") {
+		rawCartData = content.destination.cartData;
+	}
+
+	// checks the contents
+	const parsedCartData = OrderSchema.parse(rawCartData);
+
+	// makes sure its packed into a nice JSON envelope
+	const serializedCartData = parsedCartData
+		? JSON.parse(JSON.stringify(rawCartData))
+		: null;
+
+	// Atomic: shortened_urls + sent_messages_log via Supabase RPC
+	const created = await createShortUrl({
+		blastId,
+		customerId,
+		franchiseId,
+		phoneNumber,
+		promotionId: promotionId ?? null,
+		orderId:
+			content.destination.kind === "order" ? content.destination.orderId : null,
+		cartData: serializedCartData,
+		expiresAt,
+		sentAt,
+		dryRun,
+		destination: content.destination,
+	});
+
+	const smsText = buildSmsText({
+		baseText: content.text,
+		shortUrl: created.shortUrl,
+	});
+
+	// Log what WOULD be sent (always, for debugging)
+	console.log("\n" + "=".repeat(60));
+	console.log(`[SMS ${dryRun ? "DRY-RUN" : "LIVE"}] Message ready to send:`);
+	console.log(`  To: ${phoneNumber}`);
+	console.log(`  Customer ID: ${customerId}`);
+	console.log(`  Message: "${smsText}"`);
+	console.log(`  Short URL: ${created.shortUrl}`);
+	console.log(`  Destination: ${JSON.stringify(content.destination)}`);
+	console.log("=".repeat(60) + "\n");
+
+	if (!dryRun) {
+		// TODO: Twilio integration from other branch
+		// await sendSms(phoneNumber, smsText)
+		console.log("[SMS] Would send via Twilio (not yet integrated)");
+	}
+
+	// Link this job attempt to the log for idempotency on retries
+	await supabase
+		.from("sent_messages_log")
+		.update({ provider_message_id: idempotencyKey })
+		.eq("id", created.sentMessageLogId);
+}

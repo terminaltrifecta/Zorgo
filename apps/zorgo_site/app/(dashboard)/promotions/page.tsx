@@ -80,12 +80,12 @@ export default function MenuPage() {
 	const atEnd = page * messagesPerPage + messagesPerPage >= messages.length;
 
 	return (
-		<div className="w-full h-full min-h-screen p-8 flex flex-col gap-8">
+		<div className="w-full h-full min-h-screen p-4 sm:p-6 lg:p-8 flex flex-col gap-8">
 			<div className="flex justify-between flex-col lg:flex-row gap-4">
 				<div className="text-4xl text-fontColor font-bold">Manage Promotions</div>
 
 				{/* right side buttons & dropdown */}
-				<div className="flex gap-2">
+				<div className="flex gap-2 flex-wrap">
 					{/* active or inactive dropdown */}
 					<Menu>
 						<MenuButton className="flex gap-4 justify-center items-center bg-fontColor text-white p-3 w-32 rounded-2xl shadow-md hover:opacity-90 transition">
@@ -131,7 +131,7 @@ export default function MenuPage() {
 			)}
 
 			{promotions.length > 0 && (
-				<div className="grid xl:grid-cols-2 gap-4">
+				<div className="grid sm:grid-cols-2 xl:grid-cols-2 gap-4">
 					{/* a button for each promotion */}
 					{promotions.map((promotion) => (
 						<PromotionCard key={promotion.id} promotion={promotion} />

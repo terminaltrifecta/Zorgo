@@ -1,6 +1,7 @@
 import express from "express";
 import cors from "cors";
 import dotenv from "dotenv";
+import { startBoss } from "./messaging/queue/boss";
 
 // Load environment variables FIRST
 dotenv.config();
@@ -10,6 +11,9 @@ console.log(
 		? process.env.WEBHOOK_SECRET.slice(0, 20) + "…"
 		: "(missing)"
 );
+
+// The server instance should be aware of the boss instance locally.
+startBoss();
 
 // Import route handlers (after env vars are loaded)
 import connectionTokenRoute from "./routes/connection-token";
@@ -22,6 +26,8 @@ import testServiceRoute from "./routes/test-service";
 import webhookRoute from "./routes/webhook";
 import metricsRoute from "./routes/metrics";
 import stripeConfigRoute from "./routes/stripe-config";
+import sendSmsRoute from "./routes/send-sms";
+import resolveSlugRoute from "./routes/resolve-slug";
 import { authMiddleware } from "./middleware/auth";
 
 const app = express();
@@ -32,6 +38,12 @@ app.use("/webhook", express.raw({ type: "application/json" }), webhookRoute);
 
 // Parse JSON for all routes except webhook (which needs raw body)
 app.use(express.json());
+// Twilio posts urlencoded bodies; scope it to this route only
+app.use(
+	"/twilio/opt-out",
+	express.urlencoded({ extended: false }),
+	twilioOptOutRoute
+);
 
 // Health check endpoint
 app.get("/health", (req, res) => {
@@ -56,10 +68,14 @@ app.get("/", (req, res) => {
 			"/cash-charge",
 			"/print-receipt",
 			"/send-receipt",
+			"/send-sms",
 			"/test-service",
 			"/stripe-config",
 			"/webhook",
 			"/metrics",
+			"/message-blasts",
+			"/twilio/opt-out",
+			"/s/:slug",
 		],
 	});
 });
@@ -71,11 +87,14 @@ app.use("/create-payment-intent", authMiddleware, createPaymentIntentRoute);
 app.use("/cash-charge", authMiddleware, cashChargeRoute);
 app.use("/print-receipt", authMiddleware, printReceiptRoute);
 app.use("/send-receipt", authMiddleware, sendReceiptRoute);
+app.use("/message-blasts", authMiddleware, messageBlastsRoute);
+app.use("/s", authMiddleware, resolveSlugRoute);
 
 // Public API Routes
 app.use("/test-service", testServiceRoute);
 app.use("/stripe-config", stripeConfigRoute);
 app.use("/metrics", metricsRoute);
+app.use("/send-sms", sendSmsRoute);
 // Handle 404 - use proper Express syntax without problematic wildcard
 app.use((req, res) => {
 	res.status(404).json({
@@ -91,10 +110,14 @@ app.use((req, res) => {
 			"/cash-charge",
 			"/print-receipt",
 			"/send-receipt",
+			"/send-sms",
 			"/test-service",
 			"/stripe-config",
 			"/webhook",
 			"/metrics",
+			"/message-blasts",
+			"/twilio/opt-out",
+			"/s/:slug",
 		],
 	});
 });
