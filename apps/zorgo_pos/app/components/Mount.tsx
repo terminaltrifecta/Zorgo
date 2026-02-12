@@ -23,7 +23,7 @@ import { vars } from "nativewind";
 export function Mount() {
 	const user = SessionStore((state) => state.user);
 	const device = DeviceStore((state) => state.device);
-	const franchiseId = LocationStore((state) => state.franchiseId);
+	const franchiseId = LocationStore((state) => state.franchiseId); // based off locationStore
 	const locationId = LocationStore(
 		(state) => state.selectedLocation?.location_id,
 	);
@@ -50,23 +50,16 @@ export function Mount() {
 		});
 		LogStore.getState().startHeartbeat();
 
-		// auto-select location from device if not already selected
-		if (device.location_id && !LocationStore.getState().selectedLocation) {
-			const loc = LocationStore.getState().locations.find(
-				(l) => l.location_id === device.location_id,
-			);
-			if (loc) LocationStore.getState().setSelectedLocation(loc);
-		}
+
 
 		return () => LogStore.getState().stopHeartbeat();
 	}, [device]);
 
-	// get locations + franchises once logged in
+	// no need to pass parameters for franchiseId or user because these are no longer relevant to the POS/kiosk
 	useEffect(() => {
-		if (user) {
-			LocationStore.getState().initialize(user);
-		}
-	}, [user]);
+		LocationStore.getState().initialize(device!)
+	}, [device])
+
 
 	// menu store locked behind selected franchise id
 	useEffect(() => {
