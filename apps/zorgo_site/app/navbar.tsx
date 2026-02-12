@@ -46,6 +46,7 @@ export default function Navbar() {
 		{ display: "Kiosk", path: "/kiosk" },
 		{ display: "Kitchen Display", path: "kds" },
 		{ display: "Contact", path: "/contact" },
+		{ display: "Metrics (temp)", path: "/internal"}
 	];
 
 	function AuthButtons() {
