@@ -9,7 +9,9 @@ import {
 	MenuStore,
 	Promotion,
 	PromotionStore,
+	TargetGroup,
 	useModalStore,
+	SentMessageLog
 } from "@zorgo";
 import {
 	Button,
@@ -23,6 +25,7 @@ import { openPromotionModal } from "@/components/ModalMounter";
 import PromotionCard from "./components/PromotionCard";
 import Image from 'next/image';
 
+
 export default function MenuPage() {
 	const franchiseId = LocationStore((state) => state.franchiseId);
 
@@ -32,38 +35,41 @@ export default function MenuPage() {
 
 	const getPromotions = PromotionStore((state) => state.getPromotions);
 
-	const [personalMarketerActive, setPersonalMarketerActive] = useState(false);
+	
 
 	useEffect(() => {
 		if (!franchiseId) return; // wait until auth has loaded franchiseId
 		getPromotions(selectedStatus).then(setPromotions);
 	}, [selectedStatus, franchiseId, allPromotions, getPromotions]);
 
+	// personal marketer
 
+
+	const personalMarketerEnabled = PromotionStore((state) => state.personalMarketerEnabled);
+	const setPersonalMarketerEnabled = PromotionStore((state) => state.setPersonalMarketerEnabled)
+
+	const regularGroup:TargetGroup = "Regulars";
+	const bigBuyerGroup:TargetGroup = "BigBuyers";
+	const oneHitWonderGroup:TargetGroup = "OneHitWonders";
+	const allGroup:TargetGroup = "All";
 	// customer group selections
 	const customerGroups = [
-		{"name":"Biggest Payers", "white-icon":"/dollar-white.png", "black-icon":"/dollar-black.png"},
-		{"name":"Frequent Buyers", "white-icon":"/clock-white.png", "black-icon":"/clock-black.png"},
-		{"name":"Inactive Customers", "white-icon":"/sleep-white.png", "black-icon":"/sleep-black.png"},
-		{"name":"All Customers", "white-icon":"/people-white.png", "black-icon":"/people-black.png"},
+		{"group":regularGroup, "name":"Regulars", "white-icon":"/clock-white.png", "black-icon":"/clock-black.png"},
+		{"group":bigBuyerGroup, "name":"Big Buyers", "white-icon":"/dollar-white.png", "black-icon":"/dollar-black.png"},
+		{"group":oneHitWonderGroup, "name":"One Hit Wonders", "white-icon":"/sleep-white.png", "black-icon":"/sleep-black.png"},
+		//{"group":allGroup, "name":"All Customers", "white-icon":"/people-white.png", "black-icon":"/people-black.png"},
 	];
-	const [selectedGroup, setSelectedGroup] = useState(0);
+
+	const personalMarketerGroup = PromotionStore((state) => state.personalMarketerGroup)
+	const setPersonalMarketerGroup = PromotionStore((state) => state.setPersonalMarketerGroup)
 
 	// stats report dummy data
 	const messagesSent = 503;
 	const conversionRate = 25;
 	const revenue = 502.45;
 
-	// messages dummy data
-	const messages = [];
-	for(let i = 0; i < 100; i++){
-		const cur = {
-			"text":`This is message ${i+1}. Blah blah blah blah blah blah blah blah blah blah blah blah blah blah blah blah blah blah blah blah`,
-			"timestamp":"2/1/2026 8:25 AM",
-			"reach":150
-		}
-		messages.push(cur);
-	}
+
+	const messages = PromotionStore((state) => state.recentMessageLogs)
 
 	// pagination ui for messages
 	const messagesPerPage = 5;
@@ -149,32 +155,32 @@ export default function MenuPage() {
 						Just flip the switch and we’ll start sending messages in the background. </p>
 				</div>
 
-				<SwitchButton state={personalMarketerActive} toggle={setPersonalMarketerActive}/>
+				<SwitchButton state={personalMarketerEnabled} toggle={setPersonalMarketerEnabled}/>
 			</div>
 
-			{ personalMarketerActive && (<>
+			{ personalMarketerEnabled && (<>
 			<div className="bg-fontColor opacity-30 h-[2px] my-5"></div>
 
 			<div>
 				<p className="text-fontColor text-2xl font-semibold">Customer Groups</p>
 				<p className="text-fontColor text-xl opacity-75">Select who you want these messages to target.</p>
 
-				<div className="flex gap-4 mt-8 max-w-[75%] w-[1000px]">
+				<div className="flex gap-4 mt-8">
 					{customerGroups.map((group,index) => (
 
 						<button
-							onClick={() => setSelectedGroup(index)}
-							className={"flex-1 rounded-2xl p-4 flex items-center justify-center gap-4 " + (index==selectedGroup?"bg-zirple-200 shadow-xl":"bg-secondaryBg")}
+							onClick={() => setPersonalMarketerGroup(customerGroups[index]["group"])}
+							className={"w-[250px] rounded-2xl p-4 flex items-center justify-center gap-4 " + (customerGroups[index]["group"]==personalMarketerGroup?"bg-zirple-200 shadow-xl":"bg-secondaryBg")}
 						>
 							<Image
-								src={index==selectedGroup?group["white-icon"]:group["black-icon"]}
+								src={customerGroups[index]["group"]==personalMarketerGroup?group["white-icon"]:group["black-icon"]}
 								height={500}
 								width={500}
-								className={"w-12 h-12 " + (index==selectedGroup?"":"opacity-75")}
+								className={"w-12 h-12 " + (customerGroups[index]["group"]==personalMarketerGroup?"":"opacity-75")}
 								alt=""
 							/>
 							<p 
-								className={"text-xl font-semibold text-left " + (index == selectedGroup?"text-white":"text-fontColor opacity-75")}
+								className={"text-xl font-semibold text-left " + (customerGroups[index]["group"]==personalMarketerGroup?"text-white":"text-fontColor opacity-75")}
 							>
 								{group["name"]}
 							</p>
@@ -214,38 +220,41 @@ export default function MenuPage() {
 			<div>
 				<p className="text-fontColor text-2xl font-semibold">Recently Sent Messages</p>
 				<p className="text-fontColor text-xl opacity-75">See the last messages that we automatically sent.</p>
+				
+				{messages.length > 0?
+				<>
+					<div>{shownMessages.map((message,index)=> (
+						<>
+							<div
+								key={index}
+								className="bg-secondaryBg p-6 rounded-r-2xl rounded-t-2xl w-[80%] max-w-[800px] mt-10"
+							>
+								<p className="text-xl text-fontColor">Temporary text</p>
+							</div>
+							<p className="text-fontColor opacity-75">Sent: {message.sent_at}</p>
+						</>
+					))}</div>
 
-				<div>{shownMessages.map((message,index)=> (
-					<>
-						<div
-							key={index}
-							className="bg-secondaryBg p-6 rounded-r-2xl rounded-t-2xl w-[80%] max-w-[800px] mt-10"
-						>
-							<p className="text-xl text-fontColor">{message["text"]}</p>
-						</div>
-						<p className="text-fontColor opacity-75">Sent: {message["timestamp"]}</p>
-						<p className="text-fontColor opacity-75">Reach: {message["reach"]} customers</p>
-					</>
-				))}</div>
+					<div className="flex p-4 w-fit rounded-2xl border-2 mt-10">
 
-				<div className="flex p-4 w-fit rounded-2xl border-2 mt-10">
+						<button
+							onClick={(!atStart?()=>setPage(page-1):()=>{})}
+							className={"text-fontColor " + (atStart?"opacity-50":"")}
+						>Prev
+						</button>
+						<p className="font-semibold text-fontColor border-2 border-[rgba(75,75,100,0.30)] px-6 mx-3 border-y-0">
+							{page*messagesPerPage + 1} - {Math.min(page*messagesPerPage + messagesPerPage,messages.length)} of {messages.length} messages
+						</p>
 
-					<button
-						onClick={(!atStart?()=>setPage(page-1):()=>{})}
-						className={"text-fontColor " + (atStart?"opacity-50":"")}
-					>Prev
-					</button>
-					<p className="font-semibold text-fontColor border-2 border-[rgba(75,75,100,0.30)] px-6 mx-3 border-y-0">
-						{page*messagesPerPage + 1} - {Math.min(page*messagesPerPage + messagesPerPage,messages.length)} of {messages.length} messages
-					</p>
+						<button
+							onClick={(!atEnd?()=>setPage(page+1):()=>{})}
+							className={"text-fontColor " + (atEnd?"opacity-50":"")}
+						>Next
+						</button>
 
-					<button
-						onClick={(!atEnd?()=>setPage(page+1):()=>{})}
-						className={"text-fontColor " + (atEnd?"opacity-50":"")}
-					>Next
-					</button>
-
-				</div>
+					</div>
+				</>:
+				<p className="text-fontColor text-xl mt-10 font-semibold opacity-50">No messages have been sent recently. Sometimes it takes a few days.</p>}
 			</div>
 			</>)}
 
