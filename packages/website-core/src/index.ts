@@ -35,6 +35,8 @@ export {
 export { useCheckout, type UseCheckoutReturn } from "./hooks/useCheckout";
 export { usePromotions } from "./hooks/usePromotions";
 
+export { ShortUrlPage } from "./components/ShortUrlPage";
+
 export { createCartService } from "./services/cartService";
 
 export { createPaymentService } from "./services/payment";
