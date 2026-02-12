@@ -195,7 +195,8 @@ export default function MenuPage() {
 			</div>
 
 			<div className="bg-fontColor opacity-30 h-[2px] my-5"></div>
-
+			
+			{/* temporarily removed statstic reports
 			<div>
 				<p className="text-fontColor text-2xl font-semibold">Statistic Reports</p>
 				<p className="text-fontColor text-xl opacity-75">See the impact our marketing has made on your business.<br/>Changes may take up to a few days to show.</p>
@@ -219,7 +220,7 @@ export default function MenuPage() {
 			
 			</div>
 
-			<div className="bg-fontColor opacity-30 h-[2px] my-5"></div>
+			<div className="bg-fontColor opacity-30 h-[2px] my-5"></div>*/}
 
 			<div>
 				<p className="text-fontColor text-2xl font-semibold">Recently Sent Messages</p>
