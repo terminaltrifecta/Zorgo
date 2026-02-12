@@ -40,13 +40,17 @@ export default function MenuPage() {
 	useEffect(() => {
 		if (!franchiseId) return; // wait until auth has loaded franchiseId
 		getPromotions(selectedStatus).then(setPromotions);
+		PromotionStore.getState().getPersonalMarketerSettings();
+		PromotionStore.getState().getRecentBlasts();
+		PromotionStore.getState().getRecentMessageLogs();
 	}, [selectedStatus, franchiseId, allPromotions, getPromotions]);
 
 	// personal marketer
 
 
+
 	const personalMarketerEnabled = PromotionStore((state) => state.personalMarketerEnabled);
-	const setPersonalMarketerEnabled = PromotionStore((state) => state.setPersonalMarketerEnabled)
+	const setPersonalMarketerEnabled = PromotionStore((state) => state.setPersonalMarketerEnabled);
 
 	const regularGroup:TargetGroup = "Regulars";
 	const bigBuyerGroup:TargetGroup = "BigBuyers";
