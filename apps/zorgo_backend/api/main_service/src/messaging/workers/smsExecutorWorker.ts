@@ -6,7 +6,8 @@ import { supabase } from "../../../lib/clients";
 import { getPersonalizedContent, createShortUrl, buildSmsText } from "../utils";
 import { getOrder } from "@zorgo/universal/utils/orderUtils";
 import { Order, OrderSchema } from "@zorgo/universal";
-
+import { sendFranchiseSms } from "../../../lib/sms";
+import { SendSmsOptions } from "../../../lib/sms";
 /**
  * Individual SMS executor:
  * - re-check allow_marketing (STOP race)
@@ -126,9 +127,15 @@ async function handleIndividualSms(
 	console.log("=".repeat(60) + "\n");
 
 	if (!dryRun) {
-		// TODO: Twilio integration from other branch
-		// await sendSms(phoneNumber, smsText)
-		console.log("[SMS] Would send via Twilio (not yet integrated)");
+		const args: SendSmsOptions = {
+			franchiseId: payload.franchiseId,
+			to: phoneNumber,
+			body: smsText
+		}
+
+		console.log("[smsExecutorWorker.handleIndividualSMS]: about to call aiden's send sms function with this object: ", JSON.stringify(args))
+		const result = await sendFranchiseSms(args)
+		console.log("[smsExecutorWorker.handleIndividualSMS] result of calling his function: ", result)
 	}
 
 	// Link this job attempt to the log for idempotency on retries

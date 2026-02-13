@@ -28,6 +28,8 @@ import metricsRoute from "./routes/metrics";
 import stripeConfigRoute from "./routes/stripe-config";
 import sendSmsRoute from "./routes/send-sms";
 import resolveSlugRoute from "./routes/resolve-slug";
+import twilioOptOutRoute from "./routes/twilio-opt-out"
+import messageBlastsRoute from "./routes/message-blasts"
 import { authMiddleware } from "./middleware/auth";
 
 const app = express();
