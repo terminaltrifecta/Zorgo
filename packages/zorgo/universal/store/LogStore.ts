@@ -57,7 +57,7 @@ const useLogStore = create<LogState>()(
 					buffer: [
 						...state.buffer,
 						{ level: "info", message, timestamp: new Date().toISOString() },
-					].slice(-MAX_BUFFER),
+					].slice(-MAX_BUFFER) as LogEntry[],
 				}));
 			},
 
@@ -66,7 +66,7 @@ const useLogStore = create<LogState>()(
 					buffer: [
 						...state.buffer,
 						{ level: "warn", message, timestamp: new Date().toISOString() },
-					].slice(-MAX_BUFFER),
+					].slice(-MAX_BUFFER) as LogEntry[],
 				}));
 			},
 
@@ -75,7 +75,7 @@ const useLogStore = create<LogState>()(
 					buffer: [
 						...state.buffer,
 						{ level: "error", message, timestamp: new Date().toISOString() },
-					].slice(-MAX_BUFFER),
+					].slice(-MAX_BUFFER) as LogEntry[],
 				}));
 			},
 
