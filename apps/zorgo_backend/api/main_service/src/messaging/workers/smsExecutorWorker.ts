@@ -134,6 +134,6 @@ async function handleIndividualSms(
 	// Link this job attempt to the log for idempotency on retries
 	await supabase
 		.from("sent_messages_log")
-		.update({ provider_message_id: idempotencyKey })
+		.update({ provider_message_id: idempotencyKey, message: smsText })
 		.eq("id", created.sentMessageLogId);
 }
