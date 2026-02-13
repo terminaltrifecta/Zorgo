@@ -15,10 +15,9 @@ import { SendSmsOptions } from "../../../lib/sms";
  * - create shortened_url + sent_messages_log via RPC atomically
  * - in dry-run, do not send; log simulated status
  */
-export function registerSmsExecutorWorker() {
-	const boss = getBoss();
-
-	boss.work<IndividualMessageBlast>(
+export async function registerSmsExecutorWorker() {
+	const boss = await getBoss();
+	await boss.work<IndividualMessageBlast>(
 		QUEUE_INDIVIDUAL_SMS,
 		async (jobs: Job[]) => {
 			for (const job of jobs) {
