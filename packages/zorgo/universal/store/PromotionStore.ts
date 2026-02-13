@@ -1,10 +1,11 @@
 import { create } from "zustand";
 import { Promotion } from "../interfaces";
 import { supabase } from "../utils/supabase";
-import type {
-	TargetGroup,
-	MessageBlast,
-	SentMessageLog,
+import {
+	type TargetGroup,
+	type MessageBlast,
+	type SentMessageLog,
+	SentMessageLogSchema,
 } from "../messagingSchemas";
 
 // dependencies
@@ -12,6 +13,7 @@ import { immer } from "zustand/middleware/immer";
 import { devtools } from "zustand/middleware";
 import { isAfter, isBefore } from "date-fns";
 import { useLocationStore as LocationStore } from "./LocationStore";
+import z from "zod";
 
 export interface PromotionState {
 	// keep in mind all of the "add" functions are only adding to the local state
@@ -67,7 +69,7 @@ const PromotionStore = create<PromotionState>()(
 						return promos;
 					} else if (normalizedStatus === "past") {
 						return promos.filter(
-							(p) => p.end_date && isBefore(new Date(p.end_date!), new Date())
+							(p) => p.end_date && isBefore(new Date(p.end_date!), new Date()),
 						);
 					} else if (normalizedStatus === "active") {
 						return promos.filter(
@@ -75,13 +77,13 @@ const PromotionStore = create<PromotionState>()(
 								p.is_active && // not forced off
 								(!p.start_date ||
 									isBefore(new Date(p.start_date!), new Date())) && // has started
-								(!p.end_date || isAfter(new Date(p.end_date!), new Date())) // has not ended
+								(!p.end_date || isAfter(new Date(p.end_date!), new Date())), // has not ended
 						);
 					} else if (normalizedStatus === "inactive") {
 						return promos.filter(
 							(p) =>
 								!p.is_active || // forced off
-								isAfter(new Date(p.start_date!), new Date()) // hasn't started yet
+								isAfter(new Date(p.start_date!), new Date()), // hasn't started yet
 						);
 					}
 
@@ -136,7 +138,7 @@ const PromotionStore = create<PromotionState>()(
 				get().logLevel <= 1 &&
 					console.log(
 						"updatePromotion called with:",
-						JSON.stringify(promotion, null, 2)
+						JSON.stringify(promotion, null, 2),
 					);
 
 				const { data, error } = await supabase
@@ -155,12 +157,15 @@ const PromotionStore = create<PromotionState>()(
 				if (!data) get().logLevel <= 2 && console.warn("No promotion updated");
 
 				if (get().logLevel <= 1) {
-					console.log("[PROMOTION STORE] promotion updated:", JSON.stringify(data, null, 2));
+					console.log(
+						"[PROMOTION STORE] promotion updated:",
+						JSON.stringify(data, null, 2),
+					);
 				}
 
 				set({
 					promotions: get().promotions.map((p) =>
-						p.id === promotion.id ? promotion : p
+						p.id === promotion.id ? promotion : p,
 					),
 				});
 			},
@@ -188,7 +193,8 @@ const PromotionStore = create<PromotionState>()(
 			getPersonalMarketerSettings: async () => {
 				const franchiseId = LocationStore.getState().franchiseId;
 				if (!franchiseId) {
-					get().logLevel <= 2 && console.warn("[PROMOTION STORE] No franchise ID found");
+					get().logLevel <= 2 &&
+						console.warn("[PROMOTION STORE] No franchise ID found");
 					return;
 				}
 
@@ -200,20 +206,29 @@ const PromotionStore = create<PromotionState>()(
 
 				if (error) {
 					get().logLevel <= 3 &&
-						console.error("[PROMOTION STORE] Error fetching marketer settings:", error.message);
+						console.error(
+							"[PROMOTION STORE] Error fetching marketer settings:",
+							error.message,
+						);
 					return;
 				}
 
-				set({
-					personalMarketerEnabled: data?.personal_marketer ?? false,
-					personalMarketerGroup: (data?.personal_marketer_group as TargetGroup) ?? null,
-				}, false, "getPersonalMarketerSettings");
+				set(
+					{
+						personalMarketerEnabled: data?.personal_marketer ?? false,
+						personalMarketerGroup:
+							(data?.personal_marketer_group as TargetGroup) ?? null,
+					},
+					false,
+					"getPersonalMarketerSettings",
+				);
 			},
 
 			setPersonalMarketerEnabled: async (enabled: boolean) => {
 				const franchiseId = LocationStore.getState().franchiseId;
 				if (!franchiseId) {
-					get().logLevel <= 2 && console.warn("[PROMOTION STORE] No franchise ID found");
+					get().logLevel <= 2 &&
+						console.warn("[PROMOTION STORE] No franchise ID found");
 					return;
 				}
 
@@ -226,17 +241,25 @@ const PromotionStore = create<PromotionState>()(
 
 				if (error) {
 					get().logLevel <= 3 &&
-						console.error("[PROMOTION STORE] Error toggling personal marketer:", error.message);
+						console.error(
+							"[PROMOTION STORE] Error toggling personal marketer:",
+							error.message,
+						);
 					throw error;
 				}
 
-				set({ personalMarketerEnabled: enabled }, false, "setPersonalMarketerEnabled");
+				set(
+					{ personalMarketerEnabled: enabled },
+					false,
+					"setPersonalMarketerEnabled",
+				);
 			},
 
 			setPersonalMarketerGroup: async (group: TargetGroup) => {
 				const franchiseId = LocationStore.getState().franchiseId;
 				if (!franchiseId) {
-					get().logLevel <= 2 && console.warn("[PROMOTION STORE] No franchise ID found");
+					get().logLevel <= 2 &&
+						console.warn("[PROMOTION STORE] No franchise ID found");
 					return;
 				}
 
@@ -249,11 +272,18 @@ const PromotionStore = create<PromotionState>()(
 
 				if (error) {
 					get().logLevel <= 3 &&
-						console.error("[PROMOTION STORE] Error setting marketer group:", error.message);
+						console.error(
+							"[PROMOTION STORE] Error setting marketer group:",
+							error.message,
+						);
 					throw error;
 				}
 
-				set({ personalMarketerGroup: group }, false, "setPersonalMarketerGroup");
+				set(
+					{ personalMarketerGroup: group },
+					false,
+					"setPersonalMarketerGroup",
+				);
 			},
 
 			// ----------------------------------------------------------------
@@ -263,7 +293,8 @@ const PromotionStore = create<PromotionState>()(
 			getRecentBlasts: async (limit: number = 10): Promise<MessageBlast[]> => {
 				const franchiseId = LocationStore.getState().franchiseId;
 				if (!franchiseId) {
-					get().logLevel <= 2 && console.warn("[PROMOTION STORE] No franchise ID found");
+					get().logLevel <= 2 &&
+						console.warn("[PROMOTION STORE] No franchise ID found");
 					return [];
 				}
 
@@ -276,7 +307,10 @@ const PromotionStore = create<PromotionState>()(
 
 				if (error) {
 					get().logLevel <= 3 &&
-						console.error("[PROMOTION STORE] Error fetching blasts:", error.message);
+						console.error(
+							"[PROMOTION STORE] Error fetching blasts:",
+							error.message,
+						);
 					throw error;
 				}
 
@@ -285,10 +319,13 @@ const PromotionStore = create<PromotionState>()(
 				return blasts;
 			},
 
-			getRecentMessageLogs: async (limit: number = 20): Promise<SentMessageLog[]> => {
+			getRecentMessageLogs: async (
+				limit: number = 20,
+			): Promise<SentMessageLog[]> => {
 				const franchiseId = LocationStore.getState().franchiseId;
 				if (!franchiseId) {
-					get().logLevel <= 2 && console.warn("[PROMOTION STORE] No franchise ID found");
+					get().logLevel <= 2 &&
+						console.warn("[PROMOTION STORE] No franchise ID found");
 					return [];
 				}
 
@@ -299,19 +336,34 @@ const PromotionStore = create<PromotionState>()(
 					.order("sent_at", { ascending: false })
 					.limit(limit);
 
+				get().logLevel > 1 &&
+					console.log(
+						"[PROMOTION STORE] message logs:",
+						JSON.stringify(data, null, 2),
+					);
+
 				if (error) {
 					get().logLevel <= 3 &&
-						console.error("[PROMOTION STORE] Error fetching message logs:", error.message);
+						console.error(
+							"[PROMOTION STORE] Error fetching message logs:",
+							error.message,
+						);
 					throw error;
 				}
 
-				const logs = (data ?? []) as SentMessageLog[];
+				const logs = SentMessageLogSchema.array().parse(data);
+				
+				console.log(
+					"[PROMOTION STORE] message logs:",
+					JSON.stringify(logs, null, 2),
+				);
+
 				set({ recentMessageLogs: logs }, false, "getRecentMessageLogs");
 				return logs;
 			},
 		})),
-		{ name: "PromotionStore" }
-	)
+		{ name: "PromotionStore" },
+	),
 );
 
 export default PromotionStore;

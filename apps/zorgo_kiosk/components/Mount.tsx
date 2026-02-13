@@ -47,7 +47,7 @@ export function Mount(){
 	// get locations + franchises once logged in
 	useEffect(() => {
 		if (user) {
-			LocationStore.getState().initialize(user);
+			LocationStore.getState().initialize({user});
 		}
 	}, [user]);
 

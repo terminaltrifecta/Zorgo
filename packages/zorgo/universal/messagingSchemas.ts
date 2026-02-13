@@ -34,6 +34,7 @@ export type MessageBlastStatus = z.infer<typeof MessageBlastStatusSchema>;
 
 export const SentMessageStatusSchema = z.enum([
 	"created",
+	"dry_run",
 	"skipped_opted_out",
 	"skipped_cooldown",
 	"simulated_sent",
@@ -122,14 +123,17 @@ export type ShortenedUrl = z.infer<typeof ShortenedUrlSchema>;
 
 export const SentMessageLogSchema = z
 	.object({
-		id: z.string().uuid().optional(),
+		id: z.uuid().optional(),
 		created_at: z.string().optional(),
 		customer_id: z.number().int(),
 		franchise_id: z.number().int(),
-		shortened_url_id: z.string().uuid().nullable().optional(),
+		shortened_url_id: z.uuid().nullable().optional(),
 		status: SentMessageStatusSchema,
 		provider_message_id: z.string().nullable().optional(),
 		sent_at: z.string(),
+		blast_id: z.string().uuid().nullable().optional(),
+		message: z.string().nullable(),
+		phone_number: z.string().nullable().optional(),
 	})
 	.strict();
 

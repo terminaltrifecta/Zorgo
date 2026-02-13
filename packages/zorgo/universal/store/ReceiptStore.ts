@@ -26,7 +26,7 @@ const useReceiptStore = create<ReceiptStore>()(
 	devtools(
 		persist(
 			(set, get) => ({
-				logLevel: 1, // 1 for information, 2 for warnings, 3 for errors
+				logLevel: 3, // 1 for information, 2 for warnings, 3 for errors
 
 				receipts: [],
 				receiptType: "kitchen",

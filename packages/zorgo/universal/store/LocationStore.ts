@@ -21,7 +21,7 @@ interface LocationState {
 	fetchLocations: () => Promise<Location[]>;
 
 	setSupabaseClient: (client: SupabaseClient) => void;
-	initialize: (device?: DeviceRecord, user?: User, franchiseId?: number) => Promise<void>;
+	initialize: ({device, user, franchiseId}: {device?: DeviceRecord, user?: User, franchiseId?: number}) => Promise<void>;
 	setSelectedLocation: (location: Location) => void;
 	fetchForceClose: () => Promise<void>;
 	setForceClose: (value: boolean) => Promise<void>;
@@ -73,7 +73,7 @@ export const useLocationStore = create<LocationState>()(
 				set({ supabaseClient: client });
 			},
 
-			initialize: async (device?: DeviceRecord, user?: User, franchiseId?: number) => {
+			initialize: async ({device, user, franchiseId}: {device?: DeviceRecord, user?: User, franchiseId?: number}) => {
 				user && set({ user });
 				franchiseId && set({ franchiseId });
 				device && set({ device });
@@ -83,19 +83,19 @@ export const useLocationStore = create<LocationState>()(
 			},
 
 			fetchLocations: async () => {
-				const state = get();
-				const logLevel = state.logLevel;
+				const logLevel = get().logLevel;
 
-				const device = state.device;
-				const franchiseId = state.franchiseId;
-				const user = state.user;
+				const device = get().device;
+				const franchiseId = get().franchiseId;
+				const user = get().user;
 
 
 				// device takes priority (hardware path)
 				if (device) {
-					if (logLevel <= 1) console.log("[LocationStore.fetchLocations] resolving locations by device id:", device.device_id);
+					if (logLevel <= 1) console.log("[LocationStore.fetchLocations] resolving locations by device", JSON.stringify(device));
 
-					const loc = await state.getLocationsById();
+					const loc = await get().getLocationsById();
+
 					set({ locations: [loc], selectedLocation: loc });
 					return [loc];
 				}
@@ -104,7 +104,8 @@ export const useLocationStore = create<LocationState>()(
 				else if (user) {
 					if (logLevel <= 1) console.log("[LocationStore.fetchLocations] resolving locations by current user:", user);
 
-					const locations = await state.getLocationsByUser();
+					const locations = await get().getLocationsByUser();
+					await get().getFranchises();
 					set({ locations });
 					return locations;
 				}
@@ -113,7 +114,7 @@ export const useLocationStore = create<LocationState>()(
 				else if (franchiseId) {
 					if (logLevel <= 1) console.log("[LocationStore.fetchLocations] resolving locations by franchise id:", franchiseId);
 
-					const locations = await state.getLocationsByFranchise(franchiseId);
+					const locations = await get().getLocationsByFranchise(franchiseId);
 					set({ locations });
 					return locations;
 				}
@@ -615,7 +616,4 @@ export const useSetSelectedLocation = () => {
 };
 export const useFetchLocations = () => {
 	return useLocationStore((state) => state.fetchLocations());
-};
-export const useInitialize = () => {
-	return useLocationStore.getState().initialize();
 };

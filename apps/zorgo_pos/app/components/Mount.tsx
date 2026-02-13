@@ -22,7 +22,7 @@ import { vars } from "nativewind";
 
 export function Mount() {
 	const user = SessionStore((state) => state.user);
-	const device = DeviceStore((state) => state.device);
+	const device = DeviceStore((state) => state.device) || undefined;
 	const franchiseId = LocationStore((state) => state.franchiseId); // based off locationStore
 	const locationId = LocationStore(
 		(state) => state.selectedLocation?.location_id,
@@ -57,7 +57,7 @@ export function Mount() {
 
 	// no need to pass parameters for franchiseId or user because these are no longer relevant to the POS/kiosk
 	useEffect(() => {
-		LocationStore.getState().initialize(device!)
+		LocationStore.getState().initialize({device});
 	}, [device])
 
 

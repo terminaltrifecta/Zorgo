@@ -21,7 +21,7 @@ export function StoreMounter() {
 	// if somebody is signed in, get their locations and franchises
 	useEffect(() => {
 		if (user) {
-			LocationStore.getState().initialize(user);
+			LocationStore.getState().initialize({user});
 		}
 	}, [user]);
 

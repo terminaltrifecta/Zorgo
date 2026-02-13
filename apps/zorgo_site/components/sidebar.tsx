@@ -116,6 +116,7 @@ export default function Sidebar({ children }: SidebarProps) {
                 alt="Zorgo"
                 width={128}
                 height={128}
+                className="aspect-square h-10 w-auto"
               />
             </Button>
           </div>

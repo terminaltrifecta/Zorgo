@@ -129,7 +129,11 @@ export function FranchiseSelector({ isExpanded }: FranchiseSelectorProps) {
 	}, [franchisesFromStore]);
 
 	// Don't render if no franchises or loading
+
 	if (!franchisesFromStore || franchisesFromStore.length === 0 || loading) {
+		console.log("[ERROR] franchisesFromStore", franchisesFromStore);
+		console.log("[ERROR] loading", loading);	
+		console.log("[ERROR] franchises", franchises);
 		return null;
 	}
 
