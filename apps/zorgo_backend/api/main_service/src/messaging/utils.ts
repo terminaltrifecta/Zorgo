@@ -171,6 +171,8 @@ export async function getTargetCustomers(params: {
 			return bigBuyers({ franchiseId });
 		case "OneHitWonders":
 			return oneHitWonders({ franchiseId });
+		default:
+			throw new Error(`Invalid target group: ${targetGroup}`);
 	}
 }
 

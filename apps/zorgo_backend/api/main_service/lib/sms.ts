@@ -103,8 +103,10 @@ export async function sendFranchiseSms({
 }: SendSmsOptions): Promise<SendSmsResult> {
   // 1. Validate message cost
   const costCheck = validateMessageCost(body);
+  console.log("costCheck: ", JSON.stringify(costCheck))
 
   if (!costCheck.safe && !force) {
+    console.log("costCheck is not safe and force is false, returning error")
     return {
       success: false,
       error: `COST_SAFETY: ${costCheck.reason}`,
@@ -119,6 +121,7 @@ export async function sendFranchiseSms({
   // 2. Get franchise's Twilio config (subaccount SID + phone number)
   const config = await getFranchiseTwilioConfig(franchiseId);
   if (!config) {
+    console.log("no config found for franchise: ", franchiseId)
     return {
       success: false,
       error: `No Twilio config found for franchise: ${franchiseId}`,
@@ -127,6 +130,7 @@ export async function sendFranchiseSms({
 
   // 3. Send message using master keys scoped to franchise subaccount
   try {
+    console.log("about to send message using master keys scoped to franchise subaccount")
     const client = getTwilioClientForSubaccount(config.subaccountSid);
     const message = await client.messages.create({
       body,

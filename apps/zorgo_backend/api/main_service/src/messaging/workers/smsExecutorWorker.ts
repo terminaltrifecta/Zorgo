@@ -5,7 +5,7 @@ import { QUEUE_INDIVIDUAL_SMS, SHORT_URL_TTL_DAYS } from "../config";
 import { supabase } from "../../../lib/clients";
 import { getPersonalizedContent, createShortUrl, buildSmsText } from "../utils";
 import { getOrder } from "@zorgo/universal/utils/orderUtils";
-import { Order, OrderSchema } from "@zorgo/universal";
+import { OrderSchema } from "@zorgo/universal";
 import { sendFranchiseSms } from "../../../lib/sms";
 import { SendSmsOptions } from "../../../lib/sms";
 /**
@@ -93,13 +93,18 @@ async function handleIndividualSms(
 		rawCartData = content.destination.cartData;
 	}
 
-	// checks the contents
-	const parsedCartData = OrderSchema.parse(rawCartData);
+	// Validate cart data (log-only – never block sending over schema mismatches)
+	const cartParseResult = OrderSchema.safeParse(rawCartData);
+	if (!cartParseResult.success) {
+		console.warn(
+			"[smsExecutorWorker] OrderSchema validation warnings (non-blocking):",
+			JSON.stringify(cartParseResult.error.issues),
+		);
+	}
 
-	console.log("parsed cart data: ", JSON.stringify(parsedCartData))
 	// makes sure its packed into a nice JSON envelope
-	const serializedCartData = parsedCartData
-		? JSON.parse(JSON.stringify(rawCartData))
+	const serializedCartData = cartParseResult
+		? JSON.parse(JSON.stringify(cartParseResult))
 		: null;
 
 	// Atomic: shortened_urls + sent_messages_log via Supabase RPC
