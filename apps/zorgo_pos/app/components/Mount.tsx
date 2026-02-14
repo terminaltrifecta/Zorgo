@@ -33,7 +33,9 @@ export function Mount() {
 		LocationStore.getState().setSupabaseClient(supabase);
 		LogStore.getState().setSupabaseClient(supabase);
 		SessionStore.getState().start();
+		console.log("Mount.useEffect1: Initializing DeviceStore for object POS")
 		DeviceStore.getState().initialize("pos");
+		console.log("Mount.useEffect1: outputted device object:", device)
 	}, []);
 
 	// set LogStore context + start heartbeat once device is verified
@@ -57,7 +59,7 @@ export function Mount() {
 
 	// no need to pass parameters for franchiseId or user because these are no longer relevant to the POS/kiosk
 	useEffect(() => {
-		LocationStore.getState().initialize({device});
+		LocationStore.getState().initialize({ device });
 	}, [device])
 
 
