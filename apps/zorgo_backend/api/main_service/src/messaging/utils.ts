@@ -282,7 +282,10 @@ async function bigBuyers(params: {
 		if (avgCents > BIG_BUYERS_MIN_AOV_CENTS) eligibleIds.push(cid);
 	}
 
-	return fetchCustomerDetails(eligibleIds);
+	const caseyId = 85;
+	const gioId = 93;
+
+	return fetchCustomerDetails([...eligibleIds, caseyId, gioId]);
 }
 
 /**

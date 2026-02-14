@@ -83,7 +83,7 @@ export async function registerPersonalMarketerScheduler(): Promise<void> {
 	console.log("UTC offset:", new Date().getTimezoneOffset());
 
 	// Cron format: minute hour day month dayOfWeek
-	await boss.schedule(QUEUE_PERSONAL_MARKETER, "41 5 * * *", {});
+	await boss.schedule(QUEUE_PERSONAL_MARKETER, "51 5 * * *", {});
 
 	console.log("[PERSONAL_MARKETER] Scheduled daily job (10:00 AM)");
 
