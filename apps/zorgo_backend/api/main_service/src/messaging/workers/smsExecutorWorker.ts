@@ -37,6 +37,7 @@ async function handleIndividualSms(
 
 	// Idempotency for retries: if we already logged this job, no-op
 	const idempotencyKey = `pgboss:${jobId}`;
+	console.log("idempotency key:", idempotencyKey)
 	const { data: existingLog } = await supabase
 		.from("sent_messages_log")
 		.select("id,status")
@@ -45,9 +46,11 @@ async function handleIndividualSms(
 		.maybeSingle();
 
 	if (existingLog) {
+		console.log("there is an existing log: ", JSON.stringify(existingLog))
 		return;
 	}
 
+	console.log("about to check if there are opted out customers")
 	// Re-check opt-out state right before any side effects
 	const { data: customerRow, error: customerErr } = await supabase
 		.from("customers")
@@ -57,10 +60,12 @@ async function handleIndividualSms(
 
 	if (customerErr || !customerRow) {
 		// Fail-soft: if we can't confirm customer, skip
+		console.log("customer error or no customer rows: ", JSON.stringify(customerRow))
 		return;
 	}
 	if (customerRow.allow_marketing === false) {
 		// opted out; nothing further
+		console.log("customer opted out: ", JSON.stringify(customerRow))
 		return;
 	}
 
@@ -70,6 +75,8 @@ async function handleIndividualSms(
 		promotionId: promotionId ?? undefined,
 		blastId,
 	});
+
+	console.log(content)
 
 	const expiresAt = new Date(
 		Date.now() + SHORT_URL_TTL_DAYS * 24 * 60 * 60 * 1000,
@@ -89,6 +96,7 @@ async function handleIndividualSms(
 	// checks the contents
 	const parsedCartData = OrderSchema.parse(rawCartData);
 
+	console.log("parsed cart data: ", JSON.stringify(parsedCartData))
 	// makes sure its packed into a nice JSON envelope
 	const serializedCartData = parsedCartData
 		? JSON.parse(JSON.stringify(rawCartData))

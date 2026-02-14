@@ -77,7 +77,11 @@ async function handlePersonalMarketerJob(): Promise<void> {
 export async function registerPersonalMarketerScheduler(): Promise<void> {
 	const boss = await getBoss();
 
-	// Schedule to run daily at 9:00 PM (temporary)
+	console.log("about to check timezone and stuff")
+
+	console.log("Server timezone:", Intl.DateTimeFormat().resolvedOptions().timeZone);
+	console.log("UTC offset:", new Date().getTimezoneOffset());
+
 	// Cron format: minute hour day month dayOfWeek
 	await boss.schedule(QUEUE_PERSONAL_MARKETER, "0 21 * * *", {});
 
