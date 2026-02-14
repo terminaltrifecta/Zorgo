@@ -77,9 +77,9 @@ async function handlePersonalMarketerJob(): Promise<void> {
 export async function registerPersonalMarketerScheduler(): Promise<void> {
 	const boss = await getBoss();
 
-	// Schedule to run daily at 10:00 AM
+	// Schedule to run daily at 9:00 PM (temporary)
 	// Cron format: minute hour day month dayOfWeek
-	await boss.schedule(QUEUE_PERSONAL_MARKETER, "0 10 * * *", {});
+	await boss.schedule(QUEUE_PERSONAL_MARKETER, "0 21 * * *", {});
 
 	console.log("[PERSONAL_MARKETER] Scheduled daily job (10:00 AM)");
 
