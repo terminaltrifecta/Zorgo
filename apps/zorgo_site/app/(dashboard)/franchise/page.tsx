@@ -11,16 +11,17 @@ export default function FranchisePage() {
 	const user = AuthStore((state) => state.user);
 	const signInWithGoogle = AuthStore((state) => state.signInWithGoogle);
 	const franchiseId = LocationStore((state) => state.franchiseId);
-
-	const franchise = LocationStore((state) => state.franchise);
-	const franchiseLoading = LocationStore((state) => state.loading);
-	const fetchFranchise = LocationStore((state) => state.fetchFranchise);
+	const franchises = LocationStore((state) => state.franchises);
+	const getFranchises = LocationStore((state) => state.getFranchises);
 	const updateFranchise = LocationStore((state) => state.updateFranchise);
 
 	const locations = LocationStore((state) => state.locations);
 	const getLocationsByFranchise = LocationStore(
 		(state) => state.getLocationsByFranchise
 	);
+
+	// Get the current franchise from the franchises array
+	const franchise = franchiseId ? franchises.find((f) => f.franchise_id === franchiseId) : null;
 
 	const fetchDesignForFranchise = FranchiseDesignStore((state) => state.fetchDesignForFranchise);
 	const updateDesign = FranchiseDesignStore((state) => state.updateDesign);
@@ -36,16 +37,16 @@ export default function FranchisePage() {
 	const [saving, setSaving] = useState(false);
 	const [designLoading, setDesignLoading] = useState(false);
 
-	// Fetch franchise, design, and locations when franchiseId is available
+	// Fetch franchises, design, and locations when franchiseId is available
 	useEffect(() => {
 		if (!franchiseId) return;
 		setDesignLoading(true);
 		Promise.all([
-			fetchFranchise(franchiseId),
+			getFranchises(),
 			fetchDesignForFranchise(franchiseId),
 			getLocationsByFranchise(franchiseId),
 		]).catch(console.error).finally(() => setDesignLoading(false));
-	}, [franchiseId, fetchFranchise, fetchDesignForFranchise, getLocationsByFranchise]);
+	}, [franchiseId, getFranchises, fetchDesignForFranchise, getLocationsByFranchise]);
 
 	// Sync local state with franchise and design data
 	useEffect(() => {
@@ -90,7 +91,7 @@ export default function FranchisePage() {
 		try {
 			// Update franchise name if changed
 			if (franchiseName !== (franchise?.name || "")) {
-				await updateFranchise({ name: franchiseName });
+				await updateFranchise(franchiseId, { name: franchiseName });
 			}
 			
 			// Update design colors
@@ -102,7 +103,7 @@ export default function FranchisePage() {
 			});
 
 			// Refetch to update store and reset hasChanges
-			await fetchFranchise(franchiseId);
+			await getFranchises();
 			await fetchDesignForFranchise(franchiseId);
 		} catch (error) {
 			console.error("Error saving franchise:", error);
@@ -125,7 +126,7 @@ export default function FranchisePage() {
 		);
 	}
 
-	if (franchiseLoading && !franchise) {
+	if (!franchiseId || (franchises.length === 0 && !franchise)) {
 		return (
 			<div className="min-h-screen flex items-center justify-center">
 				<div className="animate-pulse text-gray-500">Loading franchise...</div>

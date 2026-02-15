@@ -11,9 +11,6 @@ interface LocationState {
 	locations: Location[];
 	franchiseId?: number;
 	franchises: Franchise[];
-	franchise: Franchise | null;
-	loading: boolean;
-	error: Error | null;
 	forceClose: boolean | null;
 	supabaseClient: SupabaseClient;
 	logLevel: number;
@@ -45,9 +42,7 @@ interface LocationState {
 	syncSelectedLocation: () => Promise<void>;
 
 	getFranchises: () => Promise<void>;
-	fetchFranchise: (franchiseId: number) => Promise<void>;
-	updateFranchise: (franchise: Partial<Franchise>) => Promise<void>;
-	resetFranchise: () => void;
+	updateFranchise: (franchiseId: number, updates: Partial<Franchise>) => Promise<void>;
 }
 
 export const useLocationStore = create<LocationState>()(
@@ -58,9 +53,6 @@ export const useLocationStore = create<LocationState>()(
 
 			franchises: [],
 			franchiseId: undefined,
-			franchise: null,
-			loading: false,
-			error: null,
 
 			forceClose: null,
 			locations: [],
@@ -124,74 +116,6 @@ export const useLocationStore = create<LocationState>()(
 						set({ selectedLocation: freshLocation });
 					}
 				}
-			},
-
-			fetchFranchise: async (franchiseId: number) => {
-				const client = get().supabaseClient;
-				set({ loading: true, error: null });
-
-				const { data, error } = await client
-					.from("franchises")
-					.select("*")
-					.eq("franchise_id", franchiseId)
-					.single();
-
-				if (error) {
-					console.error("Error fetching franchise:", error.message, error.code, error.details);
-					set({ error: new Error(error.message || "Failed to fetch franchise"), loading: false });
-					return;
-				}
-
-				set({
-					franchise: data as Franchise,
-					loading: false,
-				});
-			},
-
-			updateFranchise: async (updates: Partial<Franchise>) => {
-				const client = get().supabaseClient;
-				const { franchise } = get();
-				if (!franchise) {
-					set({ error: new Error("No franchise loaded") });
-					return;
-				}
-
-				set({ loading: true, error: null });
-
-				// Only send fields that exist in the database
-				const dbUpdates: Record<string, any> = {};
-				if (updates.name !== undefined) dbUpdates.name = updates.name;
-
-				const { data, error } = await client
-					.from("franchises")
-					.update(dbUpdates)
-					.eq("franchise_id", franchise.franchise_id)
-					.select()
-					.single();
-
-				if (error) {
-					console.error("Error updating franchise:", error.message, error.code, error.details);
-					set({ error: new Error(error.message || "Failed to update franchise"), loading: false });
-					return;
-				}
-
-				set((state) => ({
-					franchise: { ...franchise, ...data } as Franchise,
-					franchises: state.franchises.map((entry) =>
-						entry.franchise_id === franchise.franchise_id
-							? { ...entry, name: data?.name ?? entry.name }
-							: entry
-					),
-					loading: false,
-				}));
-			},
-
-			resetFranchise: () => {
-				set({
-					franchise: null,
-					loading: false,
-					error: null,
-				});
 			},
 
 			// requires locationId
@@ -590,6 +514,35 @@ export const useLocationStore = create<LocationState>()(
 					console.error("Error fetching franchiseId:", err);
 					set({ franchiseId: undefined });
 				}
+			},
+
+			updateFranchise: async (franchiseId: number, updates: Partial<Franchise>) => {
+				const client = get().supabaseClient;
+
+				// Only send fields that exist in the database
+				const dbUpdates: Record<string, any> = {};
+				if (updates.name !== undefined) dbUpdates.name = updates.name;
+
+				const { data, error } = await client
+					.from("franchises")
+					.update(dbUpdates)
+					.eq("franchise_id", franchiseId)
+					.select()
+					.single();
+
+				if (error) {
+					console.error("Error updating franchise:", error.message, error.code, error.details);
+					throw new Error(error.message || "Failed to update franchise");
+				}
+
+				// Update the franchises array
+				set((state) => ({
+					franchises: state.franchises.map((entry) =>
+						entry.franchise_id === franchiseId
+							? { ...entry, ...data }
+							: entry
+					),
+				}));
 			},
 		})),
 		{
