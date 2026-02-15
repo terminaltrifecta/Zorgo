@@ -74,7 +74,8 @@ export default function Cart() {
 		return digitsOnly.length === 10 || digitsOnly.length === 11;
 	};
 
-	const [isAgreed, setIsAgreed] = useState(false);
+	const [isTosAgreed, setIsTosAgreed] = useState(false);
+	const [allowMarketing, setAllowMarketing] = useState(false);
 
 	const isFormValid = useMemo(() => {
 		return (
@@ -84,9 +85,9 @@ export default function Cart() {
 			phone.trim() !== "" &&
 			validateEmail(email) &&
 			validatePhone(phone) &&
-			isAgreed
+			isTosAgreed
 		);
-	}, [firstName, lastName, email, phone, isAgreed]);
+	}, [firstName, lastName, email, phone, isTosAgreed]);
 
 	const getValidationErrors = useMemo(() => {
 		const errors: string[] = [];
@@ -133,6 +134,9 @@ export default function Cart() {
 		if (customer.phone) {
 			const formatted = formatPhoneNumber(customer.phone);
 			setPhone(formatted);
+		}
+		if (customer.allow_marketing === true) {
+			setAllowMarketing(true);
 		}
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, []); // Only run once on mount
@@ -295,33 +299,51 @@ export default function Cart() {
 					{/* adds support for tips via the website-core package */}
 					<Tips />
 
+					{/* Required Terms of Service Checkbox */}
 					<div className="flex items-start space-x-2 px-1">
 						<input
 							type="checkbox"
-							id="agreement"
-							checked={isAgreed}
+							id="tos-agreement"
+							checked={isTosAgreed}
 							onChange={(e) => {
 								const checked = e.target.checked;
-								setIsAgreed(checked);
+								setIsTosAgreed(checked);
+							}}
+							className="mt-1 w-4 h-4 rounded border-slate-300 text-amigosred focus:ring-amigosred"
+							required
+						/>
+						<label
+							htmlFor="tos-agreement"
+							className="text-sm text-slate-600 leading-tight">
+							<strong>I agree to the{" "}
+							<a href="/terms" target="_blank" rel="noopener noreferrer" className="underline">
+								Terms of Service
+							</a>{" "}
+							and{" "}
+							<a href="/privacy" target="_blank" rel="noopener noreferrer" className="underline">
+								Privacy Policy
+							</a>
+							</strong> (required to place an order)
+						</label>
+					</div>
+
+					{/* Optional SMS Marketing Checkbox */}
+					<div className="flex items-start space-x-2 px-1">
+						<input
+							type="checkbox"
+							id="sms-consent"
+							checked={allowMarketing}
+							onChange={(e) => {
+								const checked = e.target.checked;
+								setAllowMarketing(checked);
 								setCustomer({ ...customer, allow_marketing: checked });
 							}}
 							className="mt-1 w-4 h-4 rounded border-slate-300 text-amigosred focus:ring-amigosred"
 						/>
 						<label
-							htmlFor="agreement"
+							htmlFor="sms-consent"
 							className="text-sm text-slate-600 leading-tight">
-							Check box to agree: By checking this box, I provide my express written consent to receive
-							recurring automated marketing messages from Amigos Street Tacos at the phone number provided,
-							including promotions, coupons, and cart reminders. Consent is not a condition of purchase.
-							Msg &amp; data rates may apply. Reply STOP to cancel. View{" "}
-							<a href="/terms" target="_blank" rel="noopener noreferrer">
-								Terms of Service
-							</a>{" "}
-							and{" "}
-							<a href="/privacy" target="_blank" rel="noopener noreferrer">
-								Privacy Policy
-							</a>
-							.
+							<em>(Optional)</em> I provide my express written consent to receive recurring automated marketing messages from Amigos Street Tacos at the phone number provided, including promotions, coupons, and cart reminders. Consent is not a condition of purchase. Msg &amp; data rates may apply. Reply STOP to cancel.
 						</label>
 					</div>
 
