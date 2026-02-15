@@ -49,7 +49,7 @@ interface LocationState {
 
 	getFranchises: () => Promise<void>;
 
-
+	updateFranchise: (franchiseId: number, updates: Partial<Franchise>) => Promise<void>;
 }
 
 export const useLocationStore = create<LocationState>()(
@@ -575,6 +575,35 @@ export const useLocationStore = create<LocationState>()(
 
 				// should only be called if a user exists
 
+			},
+
+			updateFranchise: async (franchiseId: number, updates: Partial<Franchise>) => {
+				const client = get().supabaseClient;
+
+				// Only send fields that exist in the database
+				const dbUpdates: Record<string, any> = {};
+				if (updates.name !== undefined) dbUpdates.name = updates.name;
+
+				const { data, error } = await client
+					.from("franchises")
+					.update(dbUpdates)
+					.eq("franchise_id", franchiseId)
+					.select()
+					.single();
+
+				if (error) {
+					console.error("Error updating franchise:", error.message, error.code, error.details);
+					throw new Error(error.message || "Failed to update franchise");
+				}
+
+				// Update the franchises array
+				set((state) => ({
+					franchises: state.franchises.map((entry) =>
+						entry.franchise_id === franchiseId
+							? { ...entry, ...data }
+							: entry
+					),
+				}));
 			},
 		})),
 		{
