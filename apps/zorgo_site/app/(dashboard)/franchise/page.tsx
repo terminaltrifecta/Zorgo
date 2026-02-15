@@ -11,7 +11,7 @@ export default function FranchisePage() {
 	const user = AuthStore((state) => state.user);
 	const signInWithGoogle = AuthStore((state) => state.signInWithGoogle);
 	const franchiseId = LocationStore((state) => state.franchiseId);
-	const franchises = LocationStore((state) => state.franchises);
+	const franchise = LocationStore((state) => state.franchises.find((f) => f.franchise_id === state.franchiseId) ?? null);
 	const getFranchises = LocationStore((state) => state.getFranchises);
 	const updateFranchise = LocationStore((state) => state.updateFranchise);
 
@@ -19,9 +19,6 @@ export default function FranchisePage() {
 	const getLocationsByFranchise = LocationStore(
 		(state) => state.getLocationsByFranchise
 	);
-
-	// Get the current franchise from the franchises array
-	const franchise = franchiseId ? franchises.find((f) => f.franchise_id === franchiseId) : null;
 
 	const fetchDesignForFranchise = FranchiseDesignStore((state) => state.fetchDesignForFranchise);
 	const updateDesign = FranchiseDesignStore((state) => state.updateDesign);
@@ -126,7 +123,7 @@ export default function FranchisePage() {
 		);
 	}
 
-	if (!franchiseId || (franchises.length === 0 && !franchise)) {
+	if (!franchiseId || !franchise) {
 		return (
 			<div className="min-h-screen flex items-center justify-center">
 				<div className="animate-pulse text-gray-500">Loading franchise...</div>
