@@ -348,6 +348,123 @@ def gemini_direct_call(image: Image.Image, prompt: str) -> Image.Image:
         pass
     return None
 
+def run_pipeline(image: Image.Image) -> Image.Image:
+    """Run the full pipeline and then attempt image-to-image generative editing.
+
+    1) Remove and replace background with white.
+    2) Apply lighting (gamma-based shadow lift).
+    3) Call ``image_to_image_editing`` which attempts Imagen *image-to-image*.
+
+    If the generative step fails for any reason, this returns the locally-processed image.
+    """
+
+    if not isinstance(image, Image.Image):
+        raise TypeError("run_pipeline expected a PIL.Image.Image instance")
+
+    base = replace_background_white(image)
+    lit = lighting(base)
+
+    provider = 'gemini'
+
+    if provider in ("off", "none", "local"):
+        return lit
+
+    if provider in ("gemini", "gemini_direct", "google"):
+        try:
+            # Convert image to 1024 x 1024 first via our special function
+            lit = to_square_1024(lit)
+            edited = gemini_direct_call(
+                lit,
+                prompt=os.getenv("GEMINI_EDIT_PROMPT")
+                or "Take this image and make a proper menu thumbnail to display to customers. Bright, clear colors with a white background. There should be minimal shadows on the food; however, there should be a slight shadow under the food to show depth.",
+            )
+            if isinstance(edited, Image.Image):
+                return edited
+            # Safety: never allow downstream to receive None/non-image.
+            print("gemini_direct_call returned a non-image; falling back to local processing.")
+            return lit
+        except Exception as e:
+            print(f"gemini_direct_call failed; falling back to local processing. ({e})")
+            return lit
+
+    if provider in ("openai", "dalle", "dall-e"):
+        try:
+            return stylize_with_openai_dalle_edit(lit)
+        except Exception as e:
+            print(f"stylize_with_openai_dalle_edit failed; falling back to local processing. ({e})")
+            return lit
+
+    # Default: Vertex
+    try:
+        return stylize_with_imagen_vertex(lit)
+    except Exception as e:
+        print(f"stylize_with_imagen_vertex failed; falling back to local processing. ({e})")
+        return lit
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+# Additional functions that could be useful for image processing pipelines/other image
+# processing tasks.
 
 def stylize_with_gemini(
     image: Image.Image,
@@ -661,57 +778,3 @@ def stylize_with_imagen_vertex(
 
     print("Vertex Imagen warning: unexpected response shape")
     return image
-
-
-def run_pipeline(image: Image.Image) -> Image.Image:
-    """Run the full pipeline and then attempt image-to-image generative editing.
-
-    1) Remove and replace background with white.
-    2) Apply lighting (gamma-based shadow lift).
-    3) Call ``image_to_image_editing`` which attempts Imagen *image-to-image*.
-
-    If the generative step fails for any reason, this returns the locally-processed image.
-    """
-
-    if not isinstance(image, Image.Image):
-        raise TypeError("run_pipeline expected a PIL.Image.Image instance")
-
-    base = replace_background_white(image)
-    lit = lighting(base)
-
-    provider = 'gemini'
-
-    if provider in ("off", "none", "local"):
-        return lit
-
-    if provider in ("gemini", "gemini_direct", "google"):
-        try:
-            # Convert image to 1024 x 1024 first via our special function
-            lit = to_square_1024(lit)
-            edited = gemini_direct_call(
-                lit,
-                prompt=os.getenv("GEMINI_EDIT_PROMPT")
-                or "Take this image and make a proper menu thumbnail to display to customers. Bright, clear colors with a white background. There should be minimal shadows on the food; however, there should be a slight shadow under the food to show depth.",
-            )
-            if isinstance(edited, Image.Image):
-                return edited
-            # Safety: never allow downstream to receive None/non-image.
-            print("gemini_direct_call returned a non-image; falling back to local processing.")
-            return lit
-        except Exception as e:
-            print(f"gemini_direct_call failed; falling back to local processing. ({e})")
-            return lit
-
-    if provider in ("openai", "dalle", "dall-e"):
-        try:
-            return stylize_with_openai_dalle_edit(lit)
-        except Exception as e:
-            print(f"stylize_with_openai_dalle_edit failed; falling back to local processing. ({e})")
-            return lit
-
-    # Default: Vertex
-    try:
-        return stylize_with_imagen_vertex(lit)
-    except Exception as e:
-        print(f"stylize_with_imagen_vertex failed; falling back to local processing. ({e})")
-        return lit

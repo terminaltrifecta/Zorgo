@@ -1,10 +1,8 @@
 # KEY UPDATES
 
-**IMPORTANT:** The image pipeline now uses the official Google GenAI Python SDK (`google-generativeai`) for image quality validation. Note that as of 2024, Gemini models (like gemini-1.5-pro and gemini-1.5-flash) support **image understanding and text generation**, but not direct image-to-image transformation. 
-
-The `stylize_with_gemini` function currently validates image quality using Gemini's vision capabilities. The actual image stylization is performed by the local pipeline (background removal, lighting adjustments, etc.).
-
-**Future Enhancement:** To enable AI-powered image stylization, consider integrating Google's Imagen API or similar image generation services.
+**Config summary:**
+- `run_pipeline(image: PIL.Image) -> PIL.Image` is the single entrypoint used by the ML API.
+- Any AI calls (Gemini validation) are treated as **optional** and should never crash the pipeline. If the AI step fails, the pipeline returns the locally-processed image.
 
 # Overall Structure
 
@@ -16,32 +14,84 @@ The file (3) apps/zorgo_backend/api/ml_api/app/simple_main contains @app.post("/
 
 The file (4) apps/zorgo_backend/api/main_service/src/routes/item-image.ts contains the node backend that is callable from the front end. (It has not been tested because of the error on line #64).
 
-# Current Keys Needed
 
-The image processing pipeline has the required components, except that...
-1. We need a Gemini API key, and
 
 # How to use/integrate with the rest of the system
 
-From the frontend, upload the image to the node backend, and call @app.post("/api/v1/image/process?item_id=ITEM_ID") to run the backend pipleline.
+This system has a simple flow:
 
-Note you must include ITEM_ID (in the post request).
+1) **Frontend → Node backend**
+- The frontend uploads an image to the Node service.
+- Node forwards the file to the Python ML API and includes the `item_id`.
 
-Core run_pipeline Function: 
+2) **Node backend → Python ML API**
+- The Python ML API exposes:
+  - `POST /api/v1/image/process?item_id=ITEM_ID`
+  - Multipart form-data field: `file` (the uploaded image)
 
-    Input: image (PIL)
+3) **Python ML API → Image pipeline → Supabase Storage**
+- The ML API:
+  1. parses uploaded bytes into a `PIL.Image`
+  2. calls `run_pipeline(image)` from `apps/zorgo_backend/lib/image_processing/image_pipeline_functions.py`
+  3. saves the returned `PIL.Image` to PNG bytes
+  4. uploads to Supabase Storage using `item_id` to determine the object path
+  5. returns `{status, item_id, bucket, path}` to Node
 
-    Output: image (PIL)
+## Where each piece lives (implementation map)
 
-The ML API service function deals with uploading this to supabase by using item_id.
+- **Core image processing (PIL in → PIL out):**
+  - `apps/zorgo_backend/lib/image_processing/image_pipeline_functions.py`
+  - Entry function: `run_pipeline(image: PIL.Image) -> PIL.Image`
 
-NOTE: The image is automatically uploaded to supabase, regardless of whether the user approves it or not. However, if they upload a new image, the processed version of that image will overwrite the original.
+- **ML API service wrapper (bytes in → bytes out + upload):**
+  - `apps/zorgo_backend/api/ml_api/app/services/image_processing_pipeline.py`
+  - Function: accepts `(item_id, raw_bytes)`, converts to PIL, calls `run_pipeline`, uploads to Supabase
+
+- **ML API HTTP endpoint (called by Node):**
+  - `apps/zorgo_backend/api/ml_api/app/simple_main.py`
+  - Route: `POST /api/v1/image/process?item_id=...`
+
+- **Node backend endpoint (called by frontend):**
+  - `apps/zorgo_backend/api/main_service/src/routes/item-image.ts`
+  - Receives upload, then calls ML API route above, then stores `path` in DB
+
+## Calling the pipeline end-to-end
+
+### From the frontend (recommended)
+- Upload the image to the Node backend route.
+- Ensure Node includes `item_id` (either from a dropdown of existing items or a newly-created item).
+
+### Directly calling the ML API (debugging)
+You must provide:
+- a query parameter `item_id`
+- a multipart form field named `file`
+
+Example:
+
+```bash
+curl -v -X POST "http://127.0.0.1:8000/api/v1/image/process?item_id=123" \
+  -F "file=@apps/zorgo_backend/lib/image_processing/test-image-1.jpg"
+```
+
+You should receive JSON containing:
+- `status`
+- `item_id`
+- `bucket`
+- `path`
+
+## Important behavior notes
+
+- **Uploads always overwrite:** The processed image is uploaded to Supabase regardless of user approval. Uploading a new image for the same `item_id` will overwrite the previous processed image at that storage path.
+- **Non-fatal processing errors:** If any step inside `run_pipeline` fails, the pipeline should return the most recent valid image (often the input image or the locally-processed result). Input parsing errors (e.g., invalid bytes) should raise a runtime error at the ML API layer.
 
 # Errors
 
 Any errors in the image processing pipeline result in the function from which that error originated being passed over (the output will be the same as the input). At worst, the original image will be returned.
 
-Input errors will result in a runtime error.
+Input errors will result in runtime errors.
+
+
+
 
 # Backend Testing
 
@@ -60,8 +110,8 @@ Input errors will result in a runtime error.
 3. **Test the ML API image-processing endpoint directly**
      - From the repo root in another terminal:
          ```bash
-         curl -v -X POST "http://127.0.0.1:8000/api/v1/image/process?item_id=123" \
-           -F "file=@apps/zorgo_backend/lib/image_processing/test-image-1.jpg"
+         curl -v -X POST "http://127.0.0.1:8000/api/v1/image/process?item_id=[ITEM ID]" \
+           -F "file=[PATH TO FILE]"
          ```
      - Verify the response JSON contains:
          - `status`,
@@ -98,14 +148,3 @@ Input errors will result in a runtime error.
 # Key Questions to Answer
 
 1. What is the easiest way to integrate item_id into the POST request? At present, I think a dropdown menu of their present items is best. If they will upload images as they insert items, the ML API (with supabase) will need to be updated accordingly.
-
-
-
-
-
-
-
-
-bash
-         curl -v -X POST "http://127.0.0.1:8000/api/v1/image/process?item_id=1007" \
-           -F "file=@apps/zorgo_backend/lib/image_processing/amigos/amigos-7.webp"
