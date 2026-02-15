@@ -21,7 +21,7 @@ interface LocationState {
 	fetchLocations: () => Promise<Location[]>;
 
 	setSupabaseClient: (client: SupabaseClient) => void;
-	initialize: ({device, user, franchiseId}: {device?: DeviceRecord, user?: User, franchiseId?: number}) => Promise<void>;
+	initialize: ({ device, user, franchiseId }: { device?: DeviceRecord, user?: User, franchiseId?: number }) => Promise<void>;
 	setSelectedLocation: (location: Location) => void;
 	fetchForceClose: () => Promise<void>;
 	setForceClose: (value: boolean) => Promise<void>;
@@ -73,10 +73,12 @@ export const useLocationStore = create<LocationState>()(
 				set({ supabaseClient: client });
 			},
 
-			initialize: async ({device, user, franchiseId}: {device?: DeviceRecord, user?: User, franchiseId?: number}) => {
+			initialize: async ({ device, user, franchiseId }: { device?: DeviceRecord, user?: User, franchiseId?: number }) => {
 				user && set({ user });
 				franchiseId && set({ franchiseId });
 				device && set({ device });
+
+				console.log("[LocationStore.Initialize: device, user, and franchise id: ]", device, user, franchiseId)
 
 				await get().fetchLocations();
 				await get().syncSelectedLocation();
@@ -497,64 +499,82 @@ export const useLocationStore = create<LocationState>()(
 				if (!userId) {
 					const { data, error } = await client.auth.getUser();
 					if (!error && data?.user) {
+						// can successfully get user info
 						set({ user: data.user });
 						userId = data.user.id;
+
+						try {
+							const { data: permissions, error } = await client
+								.from("permissions")
+								.select("*")
+								.eq("user_id", userId);
+
+							if (error) {
+								get().logLevel <= 3 &&
+									console.error("Error fetching permissions:", error);
+								return;
+							}
+
+							get().logLevel <= 1 &&
+								console.log("[GET FRANCHISES] Permissions:", permissions);
+							console.log(
+								"[GET FRANCHISES] First franchise_id:",
+								permissions[0].franchise_id
+							);
+
+							// If we find permissions, set the first franchise_id we see.
+							// TODO: store 'permissions' in state and show a selector UI.
+							if (permissions && permissions.length > 0) {
+
+								const franchises = permissions.map((p) => ({
+									franchise_id: p.franchise_id,
+									name: p.name,
+								}));
+
+								const franchiseId = get().selectedLocation?.franchise_id || franchises[0].franchise_id;
+								set({
+									franchiseId: franchiseId,
+									franchises: franchises,
+								});
+								console.log(
+									"Auto-selected franchise:",
+									permissions[0].franchise_id
+								);
+							} else {
+								// User is logged in but has no franchises assigned yet
+								set({ franchiseId: undefined });
+							}
+						} catch (err) {
+							console.error("Error fetching franchiseId:", err);
+							set({ franchiseId: undefined });
+						}
+					}
+					else {
+						get().logLevel <= 2 &&
+							console.warn("[GET FRANCHISES] No user id found.");
+						// no user session, fetch franchise based off of location id
+
+						try {
+							const { data: franchise, error } = await client
+								.from("franchises")
+								.select("*")
+								.eq("location_id", get().locations[0])
+								.single()
+
+							if (franchise && !error) set({ franchiseId: franchise })
+
+						} catch (err) {
+							console.error("Error fetching franchiseId:", err);
+							set({ franchiseId: undefined });
+						}
 					}
 				}
 
 				get().logLevel <= 1 && console.log("[GET FRANCHISES] User ID:", userId);
 
-				if (!userId) {
-					get().logLevel <= 2 &&
-						console.warn("[GET FRANCHISES] No user id found.");
-					return;
-				}
 
-				try {
-					const { data: permissions, error } = await client
-						.from("permissions")
-						.select("*")
-						.eq("user_id", userId);
+				// should only be called if a user exists
 
-					if (error) {
-						get().logLevel <= 3 &&
-							console.error("Error fetching permissions:", error);
-						return;
-					}
-
-					get().logLevel <= 1 &&
-						console.log("[GET FRANCHISES] Permissions:", permissions);
-					console.log(
-						"[GET FRANCHISES] First franchise_id:",
-						permissions[0].franchise_id
-					);
-
-					// If we find permissions, set the first franchise_id we see.
-					// TODO: store 'permissions' in state and show a selector UI.
-					if (permissions && permissions.length > 0) {
-
-						const franchises = permissions.map((p) => ({
-							franchise_id: p.franchise_id,
-							name: p.name,
-						}));
-
-						const franchiseId = get().selectedLocation?.franchise_id || franchises[0].franchise_id;
-						set({
-							franchiseId: franchiseId,
-							franchises: franchises,
-						});
-						console.log(
-							"Auto-selected franchise:",
-							permissions[0].franchise_id
-						);
-					} else {
-						// User is logged in but has no franchises assigned yet
-						set({ franchiseId: undefined });
-					}
-				} catch (err) {
-					console.error("Error fetching franchiseId:", err);
-					set({ franchiseId: undefined });
-				}
 			},
 		})),
 		{
