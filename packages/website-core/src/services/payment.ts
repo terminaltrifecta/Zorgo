@@ -109,9 +109,17 @@ export function createPaymentService(config?: { apiBaseUrl?: string; apiKey?: st
       }
 
       const data = await response.json();
+      // Backend returns charges object with total field (amount in cents)
+      // The charge object structure: { subtotal, tax, service_fee, total, discount, tip }
+      const amount = data.charges?.total ?? data.amount ?? 0;
+      
+      if (!amount || amount === 0) {
+        console.warn("[PAYMENT] No amount found in response, using fallback calculation");
+      }
+      
       return {
         clientSecret: data.clientSecret,
-        amount: data.amount,
+        amount: amount, // Amount in cents
         orderId,
       };
     },

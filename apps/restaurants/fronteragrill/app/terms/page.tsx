@@ -39,7 +39,7 @@ const TermsPage: React.FC = () => {
                         This consent is necessary for us to process your order, handle your payment, and fulfill your request.
                         You cannot place an order without accepting these terms.
                     </p>
-                    <h4 className="terms-subsection-heading">Optional Text Message Consent (Marketing)</h4>
+                    <h4 id="sms-consent" className="terms-subsection-heading">Optional Text Message Consent (Marketing)</h4>
                     <p className="terms-paragraph">
                         <b>This consent is completely optional and is not required to place an order.</b> If you choose to check the optional
                         SMS marketing consent box during checkout, you are providing your <b>express written consent</b> to receive
