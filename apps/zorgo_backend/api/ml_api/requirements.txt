@@ -45,3 +45,11 @@ psutil==5.9.6
 Pillow==10.1.0
 rembg==2.0.56
 google-generativeai==0.3.2
+
+# Optional (no extra deps): OpenAI image editing is called via raw REST in
+# `apps/zorgo_backend/lib/image_processing/image_pipeline_functions.py`.
+# Env vars:
+#   - IMAGE_EDIT_PROVIDER=openai
+#   - OPENAI_API_KEY=...
+#   - OPENAI_IMAGE_MODEL=gpt-image-1   (optional)
+#   - OPENAI_IMAGE_PROMPT=...          (optional)

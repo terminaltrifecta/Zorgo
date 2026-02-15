@@ -98,3 +98,14 @@ Input errors will result in a runtime error.
 # Key Questions to Answer
 
 1. What is the easiest way to integrate item_id into the POST request? At present, I think a dropdown menu of their present items is best. If they will upload images as they insert items, the ML API (with supabase) will need to be updated accordingly.
+
+
+
+
+
+
+
+
+bash
+         curl -v -X POST "http://127.0.0.1:8000/api/v1/image/process?item_id=1007" \
+           -F "file=@apps/zorgo_backend/lib/image_processing/amigos/amigos-7.webp"
