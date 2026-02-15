@@ -1,5 +1,10 @@
 import { useEffect, useRef } from "react";
-import { SessionStore, OrderStore, PrinterStore, DeviceStore } from "@zorgo/native/store";
+import {
+	SessionStore,
+	OrderStore,
+	PrinterStore,
+	DeviceStore,
+} from "@zorgo/native/store";
 import { View, Text, PermissionsAndroid } from "react-native";
 import { supabase } from "@zorgo/native/utils/supabase";
 import MenuStore from "@zorgo/universal/store/MenuStore";
@@ -21,8 +26,10 @@ import {
 import { vars } from "nativewind";
 
 export function Mount() {
-	const user = SessionStore((state) => state.user);
+	const user = SessionStore((state) => state.user) || undefined;
+	const deviceStatus = DeviceStore((state) => state.status);
 	const device = DeviceStore((state) => state.device) || undefined;
+
 	const franchiseId = LocationStore((state) => state.franchiseId); // based off locationStore
 	const locationId = LocationStore(
 		(state) => state.selectedLocation?.location_id,
@@ -59,9 +66,11 @@ export function Mount() {
 
 	// no need to pass parameters for franchiseId or user because these are no longer relevant to the POS/kiosk
 	useEffect(() => {
-		LocationStore.getState().initialize({ device });
-	}, [device])
-
+		LocationStore.getState().initialize({
+			device: deviceStatus === "verified" ? device : undefined, // only pass device if it is verified
+			user: device ? undefined : user, // only pass user if device is not verified
+		});
+	}, [device]);
 
 	// menu store locked behind selected franchise id
 	useEffect(() => {
