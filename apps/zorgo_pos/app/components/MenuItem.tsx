@@ -1,6 +1,6 @@
 import { ItemVariant } from "@zorgo/universal";
 import { useState, useRef } from "react";
-import { Pressable, Text, Animated, StyleSheet } from "react-native";
+import { Pressable, Text, Animated, StyleSheet, View } from "react-native";
 import AnimatedButton from "@zorgo/native/components/AnimatedButton";
 
 export interface MenuItemProps {
@@ -12,15 +12,15 @@ export interface MenuItemProps {
 export default function MenuItem({ itemVariant, onPress }: MenuItemProps) {
 
     return (
-        <AnimatedButton
-            onPress={onPress}
-            style={[
-                styles.menuItem,
-                styles.shadow,
-            ]}
-        >
-            <Text style={{ fontSize: 20, color: "rgb(75,75,100)", fontWeight: 600 }}>{itemVariant.name}</Text>
-        </AnimatedButton>
+        <View style={styles.menuItem}>
+            <Pressable
+                onPress={onPress}
+                style={{flex:1}}
+            >
+
+                <Text style={{ fontSize: 20, color: "rgb(75,75,100)", fontWeight: 600 }}>{itemVariant.name}</Text>
+            </Pressable>`
+        </View>
     )
 }
 
@@ -29,12 +29,13 @@ const styles = StyleSheet.create({
 
     menuItem: {
         flex: 1,
-        margin: 10,
         padding: 15,
         borderColor: "rgba(75,75,100,.1)",
         borderWidth: 2,
         borderRadius: 18,
-        backgroundColor: "white"
+        backgroundColor: "white",
+        shadowColor:"rgba(75,75,100,0.5)",
+        elevation:5,
     },
 
     menuItemPressed: {

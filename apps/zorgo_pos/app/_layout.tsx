@@ -43,7 +43,7 @@ export default function RootLayout() {
 	);
 
 	return (
-		<View style={[theme, { flex: 1 }]}>
+		<View style={[theme, { flex: 1, backgroundColor:"white"}]}>
 			<StatusBar hidden={true} />
 			<StripeContext>
 				<Stack screenOptions={{ headerShown: false }}>

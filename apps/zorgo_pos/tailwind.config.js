@@ -15,11 +15,10 @@ module.exports = {
                     "300": "#6636BF",
                   },
                 fontColor: "rgb(75,75,100)",
-                secondaryBg: "#EBEBEB",
+                secondaryBg: "rgb(235,235,235)",
                 primary: "var(--primary)",
                 accent: "var(--accent)",
-                background: "var(--background)",
-                backgroundText: "var(--background-text)",
+                background: "white",
                 primaryText: "var(--primary-text)",
                 accentText: "var(--accent-text)",
             }

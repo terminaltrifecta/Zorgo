@@ -37,7 +37,7 @@ const AccountSettingsPage = () => {
 						onPress={() => signOut()}
 						className={twMerge("p-2 rounded-2xl w-[120px] bg-primary")}
 					>
-						<Text className="text-white text-xl font-bold text-center">Sign Out</Text>
+						<Text className="text-primaryText text-xl font-bold text-center">Sign Out</Text>
 					</Pressable>
 					
 				</View>
@@ -53,7 +53,7 @@ const AccountSettingsPage = () => {
 						onPress={() => signIn()}
 						className={twMerge("p-2 rounded-2xl w-[120px] bg-primary")}
 					>
-						<Text className="text-white text-xl font-bold text-center">Sign In</Text>
+						<Text className="text-primaryText text-xl font-bold text-center">Sign In</Text>
 					</Pressable>
 					
 				</View>

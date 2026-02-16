@@ -15,14 +15,14 @@ const LocationSettingsPage = () => {
 				{locations.map((location) => (
 					<Pressable
 						key={location.location_id}
-						className={`flex flex-row items-center justify-between p-4 rounded-lg ${
+						className={`flex flex-row items-center justify-between p-4 rounded-2xl ${
 							selectedLocation?.location_id === location.location_id
 								? "bg-primary"
-								: "bg-gray-400"
+								: "bg-secondaryBg"
 						}`}
 						onPress={() => setSelectedLocation(location)}
 					>
-						<Text className="text-primaryText text-2xl font-bold">
+						<Text className={"text-xl font-bold " + (selectedLocation?.location_id === location.location_id ? "text-primaryText" : "text-fontColor")}>
 							{location.name}
 						</Text>
 					</Pressable>

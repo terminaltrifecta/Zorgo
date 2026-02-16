@@ -23,6 +23,7 @@ import {
 	MenuStore,
 } from "@zorgo/universal";
 import { CartStore, Category } from "@zorgo/universal";
+import type { RuleSelection } from "@zorgo/universal";
 import useOrderStore from "@zorgo/universal/store/OrderStore";
 import AnimatedButton from "@zorgo/native/components/AnimatedButton";
 
@@ -33,7 +34,8 @@ import {
 } from "../components/ModalMounter";
 import { useModalStore } from "@zorgo/universal/store/ModalStore";
 import { twMerge } from "tailwind-merge";
-import { NavArrowLeft } from "iconoir-react-native";
+import { EditPencil } from "iconoir-react-native";
+import BackButton from "@zorgo/native/components/BackButton";
 
 if (Platform.OS !== "web") {
 	ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.LANDSCAPE);
@@ -52,7 +54,8 @@ export default function Index() {
 	// Check if customer has been set (has name or customer_id)
 	const hasCustomer = !!(customer?.first_name || customer?.customer_id);
 
-	const [isCreatingOrder, setIsCreatingOrder] = useState(false);
+	const [isCreatingOrder, setIsCreatingOrder] = useState(false); // for the spinner animation on the add order button
+	const [isPaying, setIsPaying] = useState(false); // for the spinner animation on the pay button
 
 	// Proceed to add order (extracted for reuse)
 	const proceedToAddOrder = async () => {
@@ -94,7 +97,7 @@ export default function Index() {
 
 	// Proceed to payment (extracted for reuse)
 	const proceedToPayment = async () => {
-		setIsCreatingOrder(true);
+		setIsPaying(true);
 		try {
 			const orderId = await createPosOrder();
 			CartStore.getState().resetOrder();
@@ -102,7 +105,7 @@ export default function Index() {
 		} catch (error) {
 			console.error("Failed to create order:", error);
 		} finally {
-			setIsCreatingOrder(false);
+			setIsPaying(false);
 		}
 	};
 
@@ -178,67 +181,78 @@ export default function Index() {
 		(state) => state.branding.background_text,
 	);
 
-	return (
-		<SafeAreaProvider className="bg-white flex-row">
-			<View className="flex-1 p-8 flex flex-row gap-4">
-				<View className="flex-1">
-					<View className="flex flex-row gap-4 items-center mb-4">
-						{/* Back button */}
-						<TouchableOpacity onPress={() => router.back()}>
-							<NavArrowLeft
-								width={32}
-								height={32}
-								strokeWidth={3}
-								color={backgroundText}
-							/>
-						</TouchableOpacity>
+	const selectionsToString = (ruleSelections: RuleSelection[]) => {
+		return ruleSelections
+			.map((group) => {
+				const groupPrefix = group.group_name ? `${group.group_name}: ` : "";
+				const selections = (group.selections ?? [])
+					.map((s) => `${s.quantity > 1 ? `${s.quantity}x ` : ""}${s.name}`)
+					.join(", ");
 
-						{/* Search bar */}
-						<View className="flex-1 px-2.5 border-2 rounded-[18px] border-[rgba(75,75,100,0.15)]">
-							<TextInput
-								className="text-backgroundText text-xl p-4"
-								onChangeText={setSearchText}
-								value={searchText}
-								placeholder="Search items..."
-								placeholderTextColor={backgroundText}
+				return selections ? `${groupPrefix}${selections}` : "";
+			})
+			.filter(Boolean)
+			.join(" • ");
+	};
+
+	return (
+		<SafeAreaProvider className="bg-white flex-row" style={{backgroundColor:"white"}}>
+			<View className="flex-1 flex flex-row">
+				<View className="flex-1 border-r-2 border-r-[rgba(75,75,100,.15)]">
+					{/* top section */}
+					<View className="p-8 border-b-0 border-b-[rgba(75,75,100,.15)]">
+						<View className="flex flex-row gap-4 items-center mb-4">
+							{/* Back button */}
+							<BackButton link={"/"}/>
+
+							{/* Search bar */}
+							<View className="flex-1 px-2.5 border-2 rounded-2xl border-[rgba(75,75,100,0.15)]">
+								<TextInput
+									className="text-fontColor text-xl font-semibold"
+									onChangeText={setSearchText}
+									value={searchText}
+									placeholder="Search items..."
+									placeholderTextColor={"rgba(75,75,100,0.5)"}
+								/>
+							</View>
+						</View>
+
+						{/* Categories */}
+						<View className="">
+							<FlatList
+								ref={categoryScrollRef}
+								className="overflow-hidden rounded-2xl"
+								data={categories}
+								horizontal={true}
+								showsHorizontalScrollIndicator={false}
+								renderItem={({ item: category, index }) => (
+									<Pressable
+										key={index}
+										onPress={() => scrollToIndex(index)}
+										className={twMerge(
+											"p-4 px-6 mr-2 rounded-2xl",
+											index == currentCategory ? "bg-primary" : "bg-secondaryBg",
+										)}>
+										<Text
+											className={twMerge(
+												"text-xl font-semibold",
+												index == currentCategory
+													? "text-primaryText"
+													: "text-fontColor",
+											)}>
+											{category.name}
+										</Text>
+									</Pressable>
+								)}
 							/>
 						</View>
-					</View>
 
-					{/* Categories */}
-					<View className="mb-4">
-						<FlatList
-							ref={categoryScrollRef}
-							className="overflow-hidden rounded-[10px]"
-							data={categories}
-							horizontal={true}
-							showsHorizontalScrollIndicator={false}
-							renderItem={({ item: category, index }) => (
-								<Pressable
-									key={index}
-									onPress={() => scrollToIndex(index)}
-									className={twMerge(
-										"p-4 mr-4 rounded-xl",
-										index == currentCategory ? "bg-primary" : "bg-[#EBEBEB]",
-									)}>
-									<Text
-										className={twMerge(
-											"text-xl font-semibold",
-											index == currentCategory
-												? "text-primaryText"
-												: "text-[rgb(75,75,100)]",
-										)}>
-										{category.name}
-									</Text>
-								</Pressable>
-							)}
-						/>
 					</View>
 
 					{/* Items */}
 					<FlatList
 						ref={flatListRef}
-						className="flex-1"
+						className="flex-1 p-8 bg-white"
 						data={menu}
 						viewabilityConfig={{ itemVisiblePercentThreshold: 50 }}
 						onViewableItemsChanged={onViewableItemsChanged}
@@ -272,14 +286,14 @@ export default function Index() {
 							}
 
 							return (
-								<View key={index}>
-									<Text className="text-4xl font-bold mt-2 mb-6 text-[rgb(75,75,100)]">
+								<View key={index} className="mb-10">
+									<Text className="text-4xl font-bold mb-4 ml-4 text-[rgba(75,75,100,1)]">
 										{menuItem.name}
 									</Text>
 									{menuItems.map((row, rIndex) => (
 										<View
 											key={rIndex}
-											className="flex-row justify-center ml-[-10px]">
+											className="flex-row justify-center gap-4 mb-4">
 											<MenuItem
 												itemVariant={row[0]}
 												onPress={() =>
@@ -298,7 +312,7 @@ export default function Index() {
 													}
 												/>
 											) : (
-												<View className="flex-1 m-[10px]" />
+												<View className="flex-1" />
 											)}
 											{row.length > 2 ? (
 												<MenuItem
@@ -310,7 +324,7 @@ export default function Index() {
 													}
 												/>
 											) : (
-												<View className="flex-1 m-[10px]" />
+												<View className="flex-1 p-[15px]" />
 											)}
 										</View>
 									))}
@@ -321,61 +335,80 @@ export default function Index() {
 				</View>
 
 				{/* Cart */}
-				<View className="px-8">
+				<View className="p-4 w-1/4 pt-9">
 					
 						<FlatList
 							data={cart.items}
 							renderItem={({ item, index }) => (
-								<AnimatedButton
-									onPress={() => {
-										const base = (items as any[]).find((m) =>
-											(m?.variants ?? []).some(
-												(v: any) => v?.item_id === item.item_id,
-											),
-										);
-										const variant = (base?.variants ?? []).find(
-											(v: any) => v?.item_id === item.item_id,
-										);
 
-										if (base?.base_item_id && variant) {
-											openEditItemModal(
-												variant,
-												base.base_item_id,
-												item,
-												index,
+								<>
+									<TouchableOpacity
+										onPress={() => {
+											const base = (items as any[]).find((m) =>
+												(m?.variants ?? []).some(
+													(v: any) => v?.item_id === item.item_id,
+												),
 											);
-											return;
-										}
-										console.warn(
-											"[POS] Could not resolve variant/baseItemId for cart item",
-											{ item_id: item.item_id },
-										);
-									}}>
-									<View
-										key={index}
-										className="flex-row gap-8 flex items-center">
-										<View className="flex items-center">
-											<View className="flex-row items-center gap-4">
-												<Text className="text-xl text-backgroundText font-semibold">
-													{item.name}
-												</Text>
-												<Text className="text-backgroundText font-semibold">
-													${((item.quantity * item.price) / 100).toFixed(2)}
-												</Text>
-											</View>
-											{item.selections && item.selections.length > 0 && (
-												<Text className="text-backgroundText w-[200px]">
-													{item.selections
-														.map((selection) => selection.group_name)
-														.join(", ")}
-												</Text>
-											)}
+											const variant = (base?.variants ?? []).find(
+												(v: any) => v?.item_id === item.item_id,
+											);
+
+											if (base?.base_item_id && variant) {
+												openEditItemModal(
+													variant,
+													base.base_item_id,
+													item,
+													index,
+												);
+												return;
+											}
+											console.warn(
+												"[POS] Could not resolve variant/baseItemId for cart item",
+												{ item_id: item.item_id },
+											);
+										}}>
+									
+										<View
+											key={index}
+											className="flex-row items-center justify-between w-full">
+
+												{/* item information */}
+												<View
+													className="flex-1 gap-2 pr-3"
+													style={{ minWidth: 0 }}>
+													<View className="flex-row flex-wrap items-center gap-4">
+														<Text
+															className="text-xl text-fontColor font-semibold"
+															style={{ flexShrink: 1 }}>
+															{item.quantity} {item.name}
+														</Text>
+														<Text className="text-lg text-fontColor opacity-75 font-semibold">
+															${((item.price * item.quantity) / 100).toFixed(2)}
+														</Text>
+													</View>
+													{item.selections && item.selections.length > 0 && (
+														<Text
+															className="text-fontColor text-lg opacity-50"
+															style={{ flexShrink: 1 }}>
+															{selectionsToString(item.selections)}
+														</Text>
+													)}
+												</View>
+
+												<View className="shrink-0 pt-1">
+													<EditPencil
+														width={25}
+														height={25}
+														color={"rgb(75,75,100)"}
+														strokeWidth={2}
+													/>
+												</View>
+												
+
 										</View>
-										<Text className="text-xl text-backgroundText font-semibold">
-											{item.quantity}
-										</Text>
-									</View>
-								</AnimatedButton>
+									</TouchableOpacity>
+									<View className="my-5 h-[2px] bg-[rgba(75,75,100,0.15)]"/>
+								</>
 							)}
 						/>
 					
@@ -400,10 +433,16 @@ export default function Index() {
 							)}
 							onPress={handleAddOrderAndPay}
 							disabled={cart.items.length === 0 || isCreatingOrder}>
-							<Text className="text-xl text-accentText font-semibold">Pay</Text>
-							<Text className="text-xl text-accentText font-semibold ml-2.5">
-								${(subtotal / 100).toFixed(2)}
-							</Text>
+							{isCreatingOrder ? (
+								<ActivityIndicator color="white" />
+							) : (
+								<>
+									<Text className="text-xl text-accentText font-semibold">Pay</Text>
+									<Text className="text-xl text-accentText font-semibold ml-2.5">
+										${(subtotal / 100).toFixed(2)}
+									</Text>
+								</>
+							)}
 						</TouchableOpacity>
 
 						{/* Add Order button - creates order and goes back to orders */}

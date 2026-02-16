@@ -16,6 +16,8 @@ import ReaderSettingsPage from "./_components/ReaderSettingsPage";
 import { twMerge } from "tailwind-merge";
 import RevenueReportPage from "./_components/RevenueReportPage";
 
+import BackButton from "@zorgo/native/components/BackButton";
+
 const WHITE = "rgb(255,255,255)";
 const BLACK = "rgb(75,75,100)";
 const BLACK_75 = "rgba(75,75,100,.75)";
@@ -83,32 +85,24 @@ export default function Settings() {
 			<View
 				className="w-1/4 h-full flex flex-col gap-4 p-7"
 				style={{ borderRightColor: BLACK_15, borderRightWidth: 2 }}>
-				<Pressable
-					className="w-11 h-11 p-2 ml-[-8px]"
-					onPress={() => {
-						router.dismissTo("/");
-					}}>
-					{/* Using standard Image with require for local asset */}
-					<Image
-						className="w-full h-full"
-						source={require("../../assets/images/back-icon.png")}
-					/>
-				</Pressable>
+				
+				<BackButton link={"/"}/>
 
 				{SETTINGS_PAGES.map((page) => {
 					return (
 						<Pressable
 							key={page.id}
+							style={selectedId === page.id ? styles.darkShadow:{}}
 							className={twMerge(
 								`w-full p-3 px-6 rounded-2xl bg-primary`,
-								selectedId === page.id ? "bg-primary" : "bg-background",
+								selectedId === page.id ? "bg-primary" : "bg-secondaryBg",
 							)}
 							onPress={() => {
 								setSelectedId(page.id);
 							}}>
 							<Text
 								className={twMerge(
-									"text-xl font-bold text-backgroundText",
+									"text-xl font-bold text-fontColor",
 									selectedId === page.id && "text-primaryText",
 								)}>
 								{page.label}
