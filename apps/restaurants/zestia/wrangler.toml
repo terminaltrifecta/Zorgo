@@ -13,5 +13,5 @@ binding = "ASSETS"
 enabled = true
 
 [build]
-command = "npx opennextjs-cloudflare@latest"
+command = "npx opennextjs-cloudflare@latest build"
 cwd = "apps/restaurants/zestia"
