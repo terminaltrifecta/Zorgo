@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react";
 import { Button, Input } from "@headlessui/react";
 import { Pencil, Plus, MapPin, Clock, Building2, Power, Palette } from "lucide-react";
-import { AuthStore, FranchiseStore, LocationStore, FranchiseDesignStore, getLocationDisplayName } from "@zorgo";
+import { AuthStore, LocationStore, FranchiseDesignStore, getLocationDisplayName } from "@zorgo";
 import { openLocationModal, openNewLocationModal } from "@/components/ModalMounter";
 import { ColorPicker } from "@/components/ui/color-picker";
 
@@ -11,11 +11,9 @@ export default function FranchisePage() {
 	const user = AuthStore((state) => state.user);
 	const signInWithGoogle = AuthStore((state) => state.signInWithGoogle);
 	const franchiseId = LocationStore((state) => state.franchiseId);
-
-	const franchise = FranchiseStore((state) => state.franchise);
-	const franchiseLoading = FranchiseStore((state) => state.loading);
-	const fetchFranchise = FranchiseStore((state) => state.fetchFranchise);
-	const updateFranchise = FranchiseStore((state) => state.updateFranchise);
+	const franchise = LocationStore((state) => state.franchises.find((f) => f.franchise_id === state.franchiseId) ?? null);
+	const getFranchises = LocationStore((state) => state.getFranchises);
+	const updateFranchise = LocationStore((state) => state.updateFranchise);
 
 	const locations = LocationStore((state) => state.locations);
 	const getLocationsByFranchise = LocationStore(
@@ -36,16 +34,16 @@ export default function FranchisePage() {
 	const [saving, setSaving] = useState(false);
 	const [designLoading, setDesignLoading] = useState(false);
 
-	// Fetch franchise, design, and locations when franchiseId is available
+	// Fetch franchises, design, and locations when franchiseId is available
 	useEffect(() => {
 		if (!franchiseId) return;
 		setDesignLoading(true);
 		Promise.all([
-			fetchFranchise(franchiseId),
+			getFranchises(),
 			fetchDesignForFranchise(franchiseId),
 			getLocationsByFranchise(franchiseId),
 		]).catch(console.error).finally(() => setDesignLoading(false));
-	}, [franchiseId, fetchFranchise, fetchDesignForFranchise, getLocationsByFranchise]);
+	}, [franchiseId, getFranchises, fetchDesignForFranchise, getLocationsByFranchise]);
 
 	// Sync local state with franchise and design data
 	useEffect(() => {
@@ -90,7 +88,7 @@ export default function FranchisePage() {
 		try {
 			// Update franchise name if changed
 			if (franchiseName !== (franchise?.name || "")) {
-				await updateFranchise({ name: franchiseName });
+				await updateFranchise(franchiseId, { name: franchiseName });
 			}
 			
 			// Update design colors
@@ -102,7 +100,7 @@ export default function FranchisePage() {
 			});
 
 			// Refetch to update store and reset hasChanges
-			await fetchFranchise(franchiseId);
+			await getFranchises();
 			await fetchDesignForFranchise(franchiseId);
 		} catch (error) {
 			console.error("Error saving franchise:", error);
@@ -125,7 +123,7 @@ export default function FranchisePage() {
 		);
 	}
 
-	if (franchiseLoading && !franchise) {
+	if (!franchiseId || !franchise) {
 		return (
 			<div className="min-h-screen flex items-center justify-center">
 				<div className="animate-pulse text-gray-500">Loading franchise...</div>
