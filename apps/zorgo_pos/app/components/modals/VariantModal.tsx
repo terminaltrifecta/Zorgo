@@ -68,7 +68,7 @@ export default function VariantModal({ baseItemId }: VariantModalProps) {
     };
 
     return (
-        <View style={styles.variantContainer}>
+        <View>
             {variants.map((variant) => (
                 <AnimatedButton
                     key={variant.item_id}
@@ -95,12 +95,10 @@ const shadow = {
 
 const styles = StyleSheet.create({
     variantContainer: {
-        marginTop: "5%",
         flex: 1,
         flexDirection: "column",
-        gap: 24,
-        height: "40%",
-        alignContent: "center",
+        alignItems: "center",
+        justifyContent: "center",
     },
     variantInner: {
         flex: 1,

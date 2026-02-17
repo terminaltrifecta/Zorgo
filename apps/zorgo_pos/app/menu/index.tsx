@@ -147,6 +147,11 @@ export default function Index() {
 	// ui states
 	const [currentCategory, setCurrentCategory] = useState(0);
 
+	const categoryTabs = useMemo<Category[]>(() => {
+		const everything: Category = { category_id: -1, name: "Everything", rules: [] };
+		return [everything, ...(categories ?? [])];
+	}, [categories]);
+
 	const onViewableItemsChanged = useCallback(({ viewableItems }: any) => {
 		if (viewableItems && viewableItems.length > 0) {
 			setCurrentCategory(viewableItems[0].index ?? 0);
@@ -203,7 +208,7 @@ export default function Index() {
 					<View className="p-8 border-b-0 border-b-[rgba(75,75,100,.15)]">
 						<View className="flex flex-row gap-4 items-center mb-4">
 							{/* Back button */}
-							<BackButton link={"/"}/>
+							<BackButton onPress={() => router.dismissTo("/")}/>
 
 							{/* Search bar */}
 							<View className="flex-1 px-2.5 border-2 rounded-2xl border-[rgba(75,75,100,0.15)]">
@@ -219,16 +224,21 @@ export default function Index() {
 
 						{/* Categories */}
 						<View className="">
+
 							<FlatList
 								ref={categoryScrollRef}
 								className="overflow-hidden rounded-2xl"
-								data={categories}
+								data={categoryTabs}
 								horizontal={true}
 								showsHorizontalScrollIndicator={false}
+								keyExtractor={(c) => String(c.category_id)}
 								renderItem={({ item: category, index }) => (
 									<Pressable
 										key={index}
-										onPress={() => scrollToIndex(index)}
+										onPress={() => {
+											setCurrentCategory(index);
+											scrollToIndex(Math.max(index - 1, 0));
+										}}
 										className={twMerge(
 											"p-4 px-6 mr-2 rounded-2xl",
 											index == currentCategory ? "bg-primary" : "bg-secondaryBg",
@@ -254,16 +264,6 @@ export default function Index() {
 						ref={flatListRef}
 						className="flex-1 p-8 bg-white"
 						data={menu}
-						viewabilityConfig={{ itemVisiblePercentThreshold: 50 }}
-						onViewableItemsChanged={onViewableItemsChanged}
-						onScrollToIndexFailed={(info) => {
-							setTimeout(() => {
-								flatListRef.current?.scrollToIndex({
-									index: info.index,
-									animated: true,
-								});
-							}, 50);
-						}}
 						renderItem={({ item: menuItem, index }) => {
 							// break items into rows of 3 while filtering by search
 							const menuItems = [];
@@ -285,6 +285,8 @@ export default function Index() {
 								}
 							}
 
+							if ((currentCategory != 0 && currentCategory-1 != index) || menuItems.length == 0) return <></>
+
 							return (
 								<View key={index} className="mb-10">
 									<Text className="text-4xl font-bold mb-4 ml-4 text-[rgba(75,75,100,1)]">
@@ -297,18 +299,14 @@ export default function Index() {
 											<MenuItem
 												itemVariant={row[0]}
 												onPress={() =>
-													openVariantSelectionModal(
-														(row[0] as any).base_item_id,
-													)
+													router.push("/customization" as Href)
 												}
 											/>
 											{row.length > 1 ? (
 												<MenuItem
 													itemVariant={row[1]}
 													onPress={() =>
-														openVariantSelectionModal(
-															(row[1] as any).base_item_id,
-														)
+														router.push("/customization" as Href)
 													}
 												/>
 											) : (
@@ -318,9 +316,7 @@ export default function Index() {
 												<MenuItem
 													itemVariant={row[2]}
 													onPress={() =>
-														openVariantSelectionModal(
-															(row[2] as any).base_item_id,
-														)
+														router.push("/customization" as Href)
 													}
 												/>
 											) : (
@@ -421,7 +417,7 @@ export default function Index() {
 								openPhoneInputModal((c) => CartStore.getState().setCustomer(c))
 							}>
 							<Text className="text-xl text-[rgb(75,75,100)] font-semibold text-center">
-								{hasCustomer ? customer.first_name : "Add Customer"}
+								{hasCustomer ? customer.first_name : "Need phone number"}
 							</Text>
 						</TouchableOpacity>
 
@@ -431,8 +427,10 @@ export default function Index() {
 								" bg-accent flex-row justify-center items-center p-5 rounded-[18px] shadow-md",
 								(cart.items.length === 0) && "opacity-50",
 							)}
-							onPress={handleAddOrderAndPay}
-							disabled={cart.items.length === 0 || isCreatingOrder}>
+							onPress={()=>{router.push("/destination" as Href); //handleAddOrderAndPay()
+							}}
+							//disabled={cart.items.length === 0 || isCreatingOrder}
+							>
 							{isCreatingOrder ? (
 								<ActivityIndicator color="white" />
 							) : (
@@ -451,8 +449,10 @@ export default function Index() {
 								"bg-primary flex-row justify-center items-center p-5 rounded-[18px] shadow-md",
 								(cart.items.length === 0) && "opacity-50",
 							)}
-							onPress={handleAddOrder}
-							disabled={cart.items.length === 0 || isCreatingOrder}>
+							onPress={()=>{router.push("/destination" as Href); //handleAddOrder()
+							}}
+							//disabled={cart.items.length === 0 || isCreatingOrder}
+							>
 							{isCreatingOrder ? (
 								<ActivityIndicator color="white" />
 							) : (

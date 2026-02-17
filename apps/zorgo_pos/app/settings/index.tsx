@@ -86,7 +86,7 @@ export default function Settings() {
 				className="w-1/4 h-full flex flex-col gap-4 p-7"
 				style={{ borderRightColor: BLACK_15, borderRightWidth: 2 }}>
 				
-				<BackButton link={"/"}/>
+				<BackButton onPress={() => router.dismissTo("/")}/>
 
 				{SETTINGS_PAGES.map((page) => {
 					return (

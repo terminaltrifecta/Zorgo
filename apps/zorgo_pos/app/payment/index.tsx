@@ -14,6 +14,7 @@ import TipSelection from "./_components/TipSelection";
 import PaymentCollection from "./_components/PaymentCollection";
 import { NavArrowLeft } from "iconoir-react-native";
 import useBrandingStore from "@zorgo/universal/store/BrandingStore";
+import BackButton from "@zorgo/native/components/BackButton";
 
 if (Platform.OS !== "web") {
 	ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.LANDSCAPE);
@@ -112,14 +113,8 @@ export default function Payment() {
 		<SafeAreaProvider className="flex-1 bg-white p-8">
 			<View className="flex-row items-center mt-2.5 w-1/4">
 				{/* Back button */}
-				<TouchableOpacity onPress={handleCancel}>
-					<NavArrowLeft
-						width={32}
-						height={32}
-						strokeWidth={3}
-						color={branding?.background_text}
-					/>
-				</TouchableOpacity>
+				<BackButton onPress={handleCancel}/>
+
 			</View>
 
 			<View className="justify-around flex-1">

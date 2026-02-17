@@ -16,6 +16,7 @@ import StripeStore, {
 } from "@zorgo/native/store/StripeStore";
 import useCartStore from "@zorgo/universal/store/CartStore";
 import useOrderStore from "@zorgo/universal/store/OrderStore";
+import BackButton from "@zorgo/native/components/BackButton";
 
 interface PaymentCollectionProps {
 	orderId: number;
@@ -95,12 +96,8 @@ export default function PaymentCollection({
 
 	return (
 		<SafeAreaProvider className="flex-1 bg-white p-[30px]">
-			<TouchableOpacity className="w-[30px] h-[30px] mr-2.5" onPress={onCancel}>
-				<Image
-					style={{ width: 30, height: 30 }}
-					source={require("../../../assets/images/back-icon.png")}
-				/>
-			</TouchableOpacity>
+			<BackButton onPress={onCancel}/>
+		
 
 			<View className="flex-1 justify-around">
 				<Image

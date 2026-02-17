@@ -19,11 +19,11 @@ const useBrandingStore = create<BrandingState>()(
 			branding: {
 				design_id: 0,
 				franchise_id: 0,
-				primary_color: "#9943E9",
+				primary_color: "#9D43FF",
 				accent_color: "#6636BF",
 				background_color: "#EBEBEB",
 				background_text: "#000000",
-				primary_text: "#000000",
+				primary_text: "#FFFFFF",
 				accent_text: "#000000",
 			},
 			initialize: async () => {
@@ -56,9 +56,9 @@ const useBrandingStore = create<BrandingState>()(
 				logLevel <= 1 &&
 					console.log("[BRANDING STORE] Fetched franchise branding:", data);
 
-				const primary_text = Color(data.primary_color).isLight() ? "#000000" : "#FFFFFF";
-				const accent_text = Color(data.accent_color).isLight() ? "#000000" : "#FFFFFF";
-				const background_text = Color(data.background_color).isLight() ? "#000000" : "#FFFFFF";
+				const primary_text = Color(data.primary_color).isLight() ? "rgb(75,75,100)" : "#FFFFFF";
+				const accent_text = Color(data.accent_color).isLight() ? "rgb(75,75,100)" : "#FFFFFF";
+				const background_text = Color(data.background_color).isLight() ? "rgb(75,75,100)" : "#FFFFFF";
 
 				set({ branding: {
 					...data,
