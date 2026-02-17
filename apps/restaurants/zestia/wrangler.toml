@@ -15,3 +15,11 @@ enabled = true
 [build]
 command = "npx opennextjs-cloudflare@latest build"
 cwd = "apps/restaurants/zestia"
+
+[[routes]]
+pattern = "gozestia.com"
+custom_domain = true
+
+[[routes]]
+pattern = "goestia.com"
+custom_domain = true
