@@ -3,10 +3,18 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev",
+   "prepare": "exit 0",
+    "dev": "next dev -p 3002",
     "build": "next build",
+    "build:worker": "next build",
+    "build:worker-zestia": "wrangler deploy",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "next lint",
+    "check-types": "tsc --noEmit",
+    "preview": "opennextjs-cloudflare build && wrangler dev",
+    "deploy": "opennextjs-cloudflare build && wrangler deploy",
+    "upload": "opennextjs-cloudflare build && wrangler publish",
+    "dev:worker": "wrangler dev"
   },
   "dependencies": {
     "next": "15.5.9",
