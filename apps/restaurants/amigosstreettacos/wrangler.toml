@@ -14,6 +14,7 @@ NEXT_PUBLIC_BASE_URL = "https://amigos-street-tacos.clawsorgo.workers.dev"
 NEXT_PUBLIC_API_BASE_URL = "https://api.zorgotech.com"
 NEXT_PUBLIC_ZORGO_API_URL = "https://api.zorgotech.com"
 NEXT_PUBLIC_FRANCHISE_ID = "1"
+NEXT_PUBLIC_SITE_URL = "https://amigosstreettacos.net"
 
 [observability]
 enabled = true

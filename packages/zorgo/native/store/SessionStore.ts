@@ -49,31 +49,31 @@ export const useSessionStore = create<SessionState>()(
 			// init
 			start: async () => {
 				const timestamp = new Date().toISOString();
-				
+
 				// Checks for a session on initialization
 				try {
 					const { data, error } = await supabase.auth.getSession();
-					
-				if (error) {
-					console.error(`[SessionStore] Session recovery failed at ${timestamp}:`, error.message);
-					LogStore.getState().reportError(error);
-					set({ user: null });
-				} else {
+
+					if (error) {
+						console.error(`[SessionStore] Session recovery failed at ${timestamp}:`, error.message);
+						LogStore.getState().reportError(error);
+						set({ user: null });
+					} else {
 						const user = data.session?.user ?? null;
 						set({ user });
-						
+
 						if (user) {
 							console.log(`[SessionStore] Session recovered for ${user.email} at ${timestamp}`);
 						} else {
 							console.warn(`[SessionStore] No active session found at ${timestamp}`);
 						}
 					}
-			} catch (error) {
-				console.error(`[SessionStore] Unhandled error in getSession at ${timestamp}:`, error);
-				if (error instanceof Error) LogStore.getState().reportError(error);
-				set({ user: null });
-			}
-				
+				} catch (error) {
+					console.error(`[SessionStore] Unhandled error in getSession at ${timestamp}:`, error);
+					if (error instanceof Error) LogStore.getState().reportError(error);
+					set({ user: null });
+				}
+
 				// Listens to any changes in state
 				get().authStateChangeHandler();
 			},
@@ -183,11 +183,11 @@ export const useSessionStore = create<SessionState>()(
 				// Ensure any locally cached auth is wiped and app state reset
 				try {
 					await supabase.auth.signOut({ scope: "local" });
-				} catch {}
+				} catch { }
 
 				try {
 					await AsyncStorage.removeItem("session");
-				} catch {}
+				} catch { }
 
 				set({
 					user: null,
@@ -211,12 +211,13 @@ export const useSessionStore = create<SessionState>()(
 
 			// no dependencies
 			authStateChangeHandler: async () => {
+
 				const {
 					data: { subscription },
 				} = supabase.auth.onAuthStateChange(async (event, nextSession) => {
 					const timestamp = new Date().toISOString();
 					const userEmail = nextSession?.user?.email ?? "unknown";
-					
+
 					switch (event) {
 						case "INITIAL_SESSION": {
 							console.log(`[SessionStore] INITIAL_SESSION at ${timestamp} - user: ${userEmail}`);
@@ -254,7 +255,7 @@ export const useSessionStore = create<SessionState>()(
 			getTimeInitialized: () => get().timeInitialized,
 		}),
 		{
-			name: "session",
+			name: "session-2",
 			storage: createJSONStorage(() => AsyncStorage),
 		}
 	)
