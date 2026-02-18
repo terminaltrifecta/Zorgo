@@ -21,5 +21,10 @@ pattern = "gozestia.com"
 custom_domain = true
 
 [[routes]]
-pattern = "goestia.com"
+pattern = "www.gozestia.com"
 custom_domain = true
+
+[observability]
+[observability.logs]
+enabled = true
+invocation_logs = true
