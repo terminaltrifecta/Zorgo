@@ -21,6 +21,7 @@ import {
 	BrandingStore,
 	calculateOrderTotal,
 	MenuStore,
+	MenuItem as MenuItemType,
 } from "@zorgo/universal";
 import { CartStore, Category } from "@zorgo/universal";
 import type { RuleSelection } from "@zorgo/universal";
@@ -28,7 +29,6 @@ import useOrderStore from "@zorgo/universal/store/OrderStore";
 import AnimatedButton from "@zorgo/native/components/AnimatedButton";
 
 import {
-	openEditItemModal,
 	openVariantSelectionModal,
 	openPhoneInputModal,
 } from "../components/ModalMounter";
@@ -148,7 +148,11 @@ export default function Index() {
 	const [currentCategory, setCurrentCategory] = useState(0);
 
 	const categoryTabs = useMemo<Category[]>(() => {
-		const everything: Category = { category_id: -1, name: "Everything", rules: [] };
+		const everything: Category = {
+			category_id: -1,
+			name: "Everything",
+			rules: [],
+		};
 		return [everything, ...(categories ?? [])];
 	}, [categories]);
 
@@ -201,14 +205,16 @@ export default function Index() {
 	};
 
 	return (
-		<SafeAreaProvider className="bg-white flex-row" style={{backgroundColor:"white"}}>
+		<SafeAreaProvider
+			className="bg-white flex-row"
+			style={{ backgroundColor: "white" }}>
 			<View className="flex-1 flex flex-row">
 				<View className="flex-1 border-r-2 border-r-[rgba(75,75,100,.15)]">
 					{/* top section */}
 					<View className="p-8 border-b-0 border-b-[rgba(75,75,100,.15)]">
 						<View className="flex flex-row gap-4 items-center mb-4">
 							{/* Back button */}
-							<BackButton onPress={() => router.dismissTo("/")}/>
+							<BackButton onPress={() => router.dismissTo("/")} />
 
 							{/* Search bar */}
 							<View className="flex-1 px-2.5 border-2 rounded-2xl border-[rgba(75,75,100,0.15)]">
@@ -224,7 +230,6 @@ export default function Index() {
 
 						{/* Categories */}
 						<View className="">
-
 							<FlatList
 								ref={categoryScrollRef}
 								className="overflow-hidden rounded-2xl"
@@ -241,7 +246,9 @@ export default function Index() {
 										}}
 										className={twMerge(
 											"p-4 px-6 mr-2 rounded-2xl",
-											index == currentCategory ? "bg-primary" : "bg-secondaryBg",
+											index == currentCategory
+												? "bg-primary"
+												: "bg-secondaryBg",
 										)}>
 										<Text
 											className={twMerge(
@@ -256,7 +263,6 @@ export default function Index() {
 								)}
 							/>
 						</View>
-
 					</View>
 
 					{/* Items */}
@@ -264,66 +270,35 @@ export default function Index() {
 						ref={flatListRef}
 						className="flex-1 p-8 bg-white"
 						data={menu}
-						renderItem={({ item: menuItem, index }) => {
-							// break items into rows of 3 while filtering by search
-							const menuItems = [];
-							let curRow = [];
-							for (let i = 0; i < menuItem.items.length; i++) {
-								const itemNameLower = (menuItem.items as any)[
-									i
-								].name.toLowerCase();
-								if (itemNameLower.includes(searchText.toLowerCase())) {
-									curRow.push((menuItem.items as any)[i]);
-								}
-
-								if (
-									curRow.length === 3 ||
-									i === (menuItem.items as any).length - 1
-								) {
-									if (curRow.length > 0) menuItems.push(curRow);
-									curRow = [];
-								}
-							}
-
-							if ((currentCategory != 0 && currentCategory-1 != index) || menuItems.length == 0) return <></>
-
+						renderItem={({
+							item: category,
+							index,
+						}) => {
 							return (
 								<View key={index} className="mb-10">
 									<Text className="text-4xl font-bold mb-4 ml-4 text-[rgba(75,75,100,1)]">
-										{menuItem.name}
+										{category.name}
 									</Text>
-									{menuItems.map((row, rIndex) => (
-										<View
-											key={rIndex}
-											className="flex-row justify-center gap-4 mb-4">
-											<MenuItem
-												itemVariant={row[0]}
-												onPress={() =>
-													router.push("/customization" as Href)
-												}
-											/>
-											{row.length > 1 ? (
+									<View className="flex-row flex-wrap gap-y-4">
+										{category.items.map((item: MenuItemType, index: number) => (
+											<View
+												key={index}
+												className={twMerge( // hack for 3 column layout
+													"w-1/3 px-2",
+													index % 3 === 0 && "pl-0",
+													index % 3 === 2 && "pr-0",
+												)}>
 												<MenuItem
-													itemVariant={row[1]}
+													item={item}
 													onPress={() =>
-														router.push("/customization" as Href)
+														router.push(
+															`/customization?base_item_id=${item.base_item_id}` as Href,
+														)
 													}
 												/>
-											) : (
-												<View className="flex-1" />
-											)}
-											{row.length > 2 ? (
-												<MenuItem
-													itemVariant={row[2]}
-													onPress={() =>
-														router.push("/customization" as Href)
-													}
-												/>
-											) : (
-												<View className="flex-1 p-[15px]" />
-											)}
-										</View>
-									))}
+											</View>
+										))}
+									</View>
 								</View>
 							);
 						}}
@@ -332,82 +307,54 @@ export default function Index() {
 
 				{/* Cart */}
 				<View className="p-4 w-1/4 pt-9">
-					
-						<FlatList
-							data={cart.items}
-							renderItem={({ item, index }) => (
-
-								<>
-									<TouchableOpacity
-										onPress={() => {
-											const base = (items as any[]).find((m) =>
-												(m?.variants ?? []).some(
-													(v: any) => v?.item_id === item.item_id,
-												),
-											);
-											const variant = (base?.variants ?? []).find(
-												(v: any) => v?.item_id === item.item_id,
-											);
-
-											if (base?.base_item_id && variant) {
-												openEditItemModal(
-													variant,
-													base.base_item_id,
-													item,
-													index,
-												);
-												return;
-											}
-											console.warn(
-												"[POS] Could not resolve variant/baseItemId for cart item",
-												{ item_id: item.item_id },
-											);
-										}}>
-									
-										<View
-											key={index}
-											className="flex-row items-center justify-between w-full">
-
-												{/* item information */}
-												<View
-													className="flex-1 gap-2 pr-3"
-													style={{ minWidth: 0 }}>
-													<View className="flex-row flex-wrap items-center gap-4">
-														<Text
-															className="text-xl text-fontColor font-semibold"
-															style={{ flexShrink: 1 }}>
-															{item.quantity} {item.name}
-														</Text>
-														<Text className="text-lg text-fontColor opacity-75 font-semibold">
-															${((item.price * item.quantity) / 100).toFixed(2)}
-														</Text>
-													</View>
-													{item.selections && item.selections.length > 0 && (
-														<Text
-															className="text-fontColor text-lg opacity-50"
-															style={{ flexShrink: 1 }}>
-															{selectionsToString(item.selections)}
-														</Text>
-													)}
-												</View>
-
-												<View className="shrink-0 pt-1">
-													<EditPencil
-														width={25}
-														height={25}
-														color={"rgb(75,75,100)"}
-														strokeWidth={2}
-													/>
-												</View>
-												
-
+					<FlatList
+						data={cart.items}
+						renderItem={({ item, index }) => (
+							<>
+								<TouchableOpacity
+									onPress={() => {
+										router.push(
+											`/customization?item_id=${item.item_id}&edit=true&item_index=${index}` as Href,
+										);
+									}}>
+									<View
+										key={index}
+										className="flex-row items-center justify-between w-full">
+										{/* item information */}
+										<View className="flex-1 gap-2 pr-3" style={{ minWidth: 0 }}>
+											<View className="flex-row flex-wrap items-center gap-4">
+												<Text
+													className="text-xl text-fontColor font-semibold"
+													style={{ flexShrink: 1 }}>
+													{item.quantity} {item.name}
+												</Text>
+												<Text className="text-lg text-fontColor opacity-75 font-semibold">
+													${((item.price * item.quantity) / 100).toFixed(2)}
+												</Text>
+											</View>
+											{item.selections && item.selections.length > 0 && (
+												<Text
+													className="text-fontColor text-lg opacity-50"
+													style={{ flexShrink: 1 }}>
+													{selectionsToString(item.selections)}
+												</Text>
+											)}
 										</View>
-									</TouchableOpacity>
-									<View className="my-5 h-[2px] bg-[rgba(75,75,100,0.15)]"/>
-								</>
-							)}
-						/>
-					
+
+										<View className="shrink-0 pt-1">
+											<EditPencil
+												width={25}
+												height={25}
+												color={"rgb(75,75,100)"}
+												strokeWidth={2}
+											/>
+										</View>
+									</View>
+								</TouchableOpacity>
+								<View className="my-5 h-[2px] bg-[rgba(75,75,100,0.15)]" />
+							</>
+						)}
+					/>
 
 					<View className="gap-2">
 						{/* Customer button */}
@@ -425,17 +372,20 @@ export default function Index() {
 						<TouchableOpacity
 							className={twMerge(
 								" bg-accent flex-row justify-center items-center p-5 rounded-[18px] shadow-md",
-								(cart.items.length === 0) && "opacity-50",
+								cart.items.length === 0 && "opacity-50",
 							)}
-							onPress={()=>{router.push("/destination" as Href); //handleAddOrderAndPay()
+							onPress={() => {
+								router.push("/destination" as Href); //handleAddOrderAndPay()
 							}}
 							//disabled={cart.items.length === 0 || isCreatingOrder}
-							>
+						>
 							{isCreatingOrder ? (
 								<ActivityIndicator color="white" />
 							) : (
 								<>
-									<Text className="text-xl text-accentText font-semibold">Pay</Text>
+									<Text className="text-xl text-accentText font-semibold">
+										Pay
+									</Text>
 									<Text className="text-xl text-accentText font-semibold ml-2.5">
 										${(subtotal / 100).toFixed(2)}
 									</Text>
@@ -447,12 +397,13 @@ export default function Index() {
 						<TouchableOpacity
 							className={twMerge(
 								"bg-primary flex-row justify-center items-center p-5 rounded-[18px] shadow-md",
-								(cart.items.length === 0) && "opacity-50",
+								cart.items.length === 0 && "opacity-50",
 							)}
-							onPress={()=>{router.push("/destination" as Href); //handleAddOrder()
+							onPress={() => {
+								router.push("/destination" as Href); //handleAddOrder()
 							}}
 							//disabled={cart.items.length === 0 || isCreatingOrder}
-							>
+						>
 							{isCreatingOrder ? (
 								<ActivityIndicator color="white" />
 							) : (
