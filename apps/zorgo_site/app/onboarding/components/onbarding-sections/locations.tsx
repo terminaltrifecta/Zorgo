@@ -1,47 +1,57 @@
 "use client"
-import React, { useState, useEffect} from "react";
+import React, { useState, useEffect } from "react";
 import HorBar from "@/components/ui/hor-bar";
 import TextInput from "@/components/ui/text-input";
-import FileUpload from "@/components/ui/file-upload";
-import { useRouter, usePathname } from "next/navigation";
 import Image from 'next/image';
+import { LocationStore } from "@zorgo";
 
-export default function LocationSection({setCanProceed}:{setCanProceed:any}){
+interface Props {
+    setCanProceed: (v: boolean) => void;
+    setSaveHandler: (handler: (() => Promise<void>) | null) => void;
+}
 
-    const router = useRouter(); 
+export default function LocationSection({ setCanProceed, setSaveHandler }: Props){
+    const franchiseId = LocationStore((state) => state.franchiseId);
 
-
-    
-
-    const [locations,setLocations] = useState([{"name":"", "address":"", "phone":""}]);
+    const [locations, setLocations] = useState([{ name: "", address: "", phone: "" }]);
 
     const addLocation = () => {
-        let temp = [...locations];
-        temp.push({"name":"", "address":"", "phone":""});
-        setLocations(temp);
+        setLocations([...locations, { name: "", address: "", phone: "" }]);
     }
 
-    const removeLocation = (ind:number) => {
-        let temp = [...locations];
+    const removeLocation = (ind: number) => {
+        const temp = [...locations];
         temp.splice(ind, 1);
         setLocations(temp);
     }
 
-    const editLocation = (ind:number, data:any) => {
-        let temp = [...locations];
+    const editLocation = (ind: number, data: any) => {
+        const temp = [...locations];
         temp[ind] = data;
         setLocations(temp);
     }
 
     // proceed conditions
-    let done = true;
-    for(let i of locations){
-        if([i["name"],i["address"],i["phone"]].includes("")){
-            done = false;
-            break;
-        }
-    }
-    setCanProceed(done);
+    useEffect(() => {
+        const done = locations.every(
+            (loc) => loc.name !== "" && loc.address !== "" && loc.phone !== ""
+        );
+        setCanProceed(done);
+    }, [locations, setCanProceed]);
+
+    // register save handler
+    useEffect(() => {
+        setSaveHandler(async () => {
+            if (!franchiseId) return;
+            for (const loc of locations) {
+                await LocationStore.getState().createLocation(franchiseId, {
+                    name: loc.name,
+                    address: loc.address,
+                });
+            }
+        });
+        return () => setSaveHandler(null);
+    }, [locations, franchiseId, setSaveHandler]);
 
     return (
         <div className="w-[80%] max-w-[750px] m-auto gap-8 flex flex-col mt-8">
@@ -51,18 +61,17 @@ export default function LocationSection({setCanProceed}:{setCanProceed:any}){
             
             <HorBar/>
 
-            {locations.map((location,index) => 
-                <>
+            {locations.map((location, index) => 
+                <React.Fragment key={index}>
                     <LocationForm
-                        key={index}
                         ind={index}
                         data={location}
                         removeLocation={removeLocation}
                         editLocation={editLocation}
                         canDelete={locations.length != 1}
                     />
-                <HorBar/>
-                </>
+                    <HorBar/>
+                </React.Fragment>
             )}
 
             <button
@@ -76,18 +85,17 @@ export default function LocationSection({setCanProceed}:{setCanProceed:any}){
 }
 
 interface LocationFormProps {
-    ind:number,
-    data:any,
-    removeLocation: (ind:number) => void,
-    editLocation: (ind:number, data:any) => void,
+    ind: number,
+    data: any,
+    removeLocation: (ind: number) => void,
+    editLocation: (ind: number, data: any) => void,
     canDelete: boolean
 }
 
-const LocationForm = ({ind, data, removeLocation, editLocation, canDelete}:LocationFormProps) => {
+const LocationForm = ({ ind, data, removeLocation, editLocation, canDelete }: LocationFormProps) => {
     const handleChange = (field: string, value: string) => {
         editLocation(ind, { ...data, [field]: value });
     };
-
 
     return (
         <div className="flex flex-col gap-8">
@@ -102,19 +110,19 @@ const LocationForm = ({ind, data, removeLocation, editLocation, canDelete}:Locat
             </div>
             <TextInput 
                 value={data.name}
-                onChange={val => handleChange("name", val)}
+                onChange={(val: string) => handleChange("name", val)}
                 name="Name" 
                 placeholder="ex: Memorial Drive"
             />
             <TextInput
                 value={data.address}
-                onChange={val => handleChange("address", val)}
+                onChange={(val: string) => handleChange("address", val)}
                 name="Address"
                 placeholder="Ex: 000 Street Name, City, State, Postal Code"
             />
             <TextInput
                 value={data.phone}
-                onChange={val => handleChange("phone", val)}
+                onChange={(val: string) => handleChange("phone", val)}
                 name="Phone"
                 placeholder="ex: (555) 555-5555"
             />

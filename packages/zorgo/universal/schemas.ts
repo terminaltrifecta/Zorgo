@@ -141,3 +141,32 @@ export const OrderSchema = z.object({
 });
 
 export type OrderConfig = z.infer<typeof OrderSchema>;
+
+// =================================================================
+// Onboarding / Franchise Status
+// =================================================================
+export const FranchiseStatusSchema = z
+	.enum([
+		"guest",
+		"requested_access",
+		"action_required",
+		"pending_approval",
+		"healthy",
+	])
+	.default("guest");
+
+export type FranchiseStatus = z.infer<typeof FranchiseStatusSchema>;
+
+export const OnboardingRequestSchema = z.object({
+	id: z.string(),
+	user_id: z.string(),
+	franchise_name: z.string(),
+	number_of_locations: z.number(),
+	phone: z.string(),
+	email: z.string(),
+	status: FranchiseStatusSchema,
+	metadata: z.record(z.string(), z.unknown()).default({}),
+	created_at: z.coerce.date(),
+});
+
+export type OnboardingRequest = z.infer<typeof OnboardingRequestSchema>;

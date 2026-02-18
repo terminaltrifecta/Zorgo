@@ -2,25 +2,29 @@
 import React, { useState } from "react";
 import HorBar from "@/components/ui/hor-bar";
 import TextInput from "@/components/ui/text-input";
-import { useRouter, usePathname } from "next/navigation";
+import { OnboardingStore } from "@zorgo";
 
 export default function GuestStatePage(){
-    const [franchsieName, setFranchiseName] = useState("");
-    const [description, setDescription] = useState("");
+    const [franchiseName, setFranchiseName] = useState("");
     const [locations, setLocations] = useState(1);
     const [email, setEmail] = useState("");
     const [phone, setPhone] = useState("");
-    const [warning,setWarning] = useState(false);
+    const [warning, setWarning] = useState(false);
+    const isLoading = OnboardingStore((state) => state.isLoading);
+    const error = OnboardingStore((state) => state.error);
     
-    
-    const submit = () => {
-        if ([franchsieName, description, email, phone].includes("")){
+    const submit = async () => {
+        if ([franchiseName, email, phone].includes("") || locations < 1){
             setWarning(true);
             return;
         }
 
-        // insert submit logic here
-        
+        await OnboardingStore.getState().submitRequest({
+            franchise_name: franchiseName,
+            number_of_locations: locations,
+            phone,
+            email,
+        });
     }
 
     return (
@@ -33,20 +37,11 @@ export default function GuestStatePage(){
 
 
                 <TextInput 
-                    value={franchsieName}
+                    value={franchiseName}
                     onChange={setFranchiseName}
                     name="Franchise name" 
                     placeholder="ex: Shiloh's Shake Shack"
                 />
-
-                <TextInput 
-                    value={description}
-                    onChange={setDescription}
-                    name="Description" 
-                    placeholder="Ex: A saloon-style, old-fashioned restaurant for burgers, shakes, and other tasty items."
-                    multi
-                />
-
 
                 <div>
                     <p className="text-xl text-fontColor opacity-75 font-semibold mb-3">Number of locations</p>
@@ -74,11 +69,13 @@ export default function GuestStatePage(){
 
                 <div className="my-16">
                     {warning && (<p className="text-center text-[rgb(255,67,67)] text-lg font-semibold mb-2">Fill out all fields before sending</p>)}
+                    {error && (<p className="text-center text-[rgb(255,67,67)] text-lg font-semibold mb-2">{error}</p>)}
                     <button
-                        className="bg-zirple-200 p-4 rounded-2xl shadow-md w-full"
+                        className={"bg-zirple-200 p-4 rounded-2xl shadow-md w-full " + (isLoading ? "opacity-50" : "")}
                         onClick={submit}
+                        disabled={isLoading}
                     >
-                        <p className="text-xl text-white font-semibold">Send information</p>
+                        <p className="text-xl text-white font-semibold">{isLoading ? "Sending..." : "Send information"}</p>
                     </button>
                 </div>
             </div>

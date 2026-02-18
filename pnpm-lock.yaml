@@ -1269,6 +1269,9 @@ importers:
       '@stripe/stripe-terminal-react-native':
         specifier: '*'
         version: 0.0.1-beta.28(react-native@0.81.4(@babel/core@7.27.1)(@react-native-community/cli@20.0.2(typescript@5.9.3))(@types/react@19.1.17)(react@19.1.0))(react@19.1.0)
+      '@supabase/ssr':
+        specifier: ^0.5.2
+        version: 0.5.2(@supabase/supabase-js@2.81.0)
       '@supabase/supabase-js':
         specifier: ^2.x.x
         version: 2.81.0

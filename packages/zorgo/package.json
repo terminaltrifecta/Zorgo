@@ -11,6 +11,7 @@
 		"clean": "rm -rf dist"
 	},
 	"dependencies": {
+		"@supabase/ssr": "^0.5.2",
 		"@supabase/supabase-js": "^2.x.x",
 		"date-fns": "^4.1.0",
 		"diff": "^8.0.2",

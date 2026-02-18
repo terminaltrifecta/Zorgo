@@ -60,6 +60,9 @@ export interface MenuState {
 	menuChangeListener: () => void;
 
 	setLastUpdatedAt: (lastUpdatedAt: Date) => void;
+
+	// onboarding
+	uploadMenuImage: (file: File, franchiseId: number) => Promise<string>;
 }
 
 const MenuStore = create<MenuState>()(
@@ -540,6 +543,15 @@ const MenuStore = create<MenuState>()(
 			},
 
 			setLastUpdatedAt: (lastUpdatedAt: Date) => set({ lastUpdatedAt }),
+
+			uploadMenuImage: async (file: File, franchiseId: number): Promise<string> => {
+				const path = `${franchiseId}/menu-${Date.now()}`;
+				const { error } = await supabase.storage
+					.from("menu-images")
+					.upload(path, file);
+				if (error) throw error;
+				return path;
+			},
 		}),
 		{ name: "MenuStore" }
 	), {
