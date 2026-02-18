@@ -47,5 +47,6 @@ Disallow: /
 User-agent: sentibot
 Disallow: /
 
-Sitemap: /sitemap.xml
-Sitemap: /sitemap.rss
+# Use Absolute URLs for Sitemaps
+Sitemap: https://gozestia.com/sitemap.xml
+Sitemap: https://gozestia.com/sitemap.rss
