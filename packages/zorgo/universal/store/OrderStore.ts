@@ -60,9 +60,9 @@ const ORDER_SELECT = `
 	order_id, customer_id, location_id, order_method, order_type_id,
 	time_placed, time_requested, order_status,
 
-	charges (
-	id, order_id, tip
-	),
+charges (
+    id, order_id, tip, subtotal, tax, total, service_fee, discount, charge_status
+),
 
 	customers
 	 (customer_id, first_name, last_name, phone_number, email),
