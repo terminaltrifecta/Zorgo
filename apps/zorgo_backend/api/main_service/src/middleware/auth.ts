@@ -79,7 +79,7 @@ export async function authMiddleware(
 			(req as any).auth = authContext.parse({
 				type: "jwt",
 				userId: user.id,
-				franchiseIds,
+				franchisesWithFullAccess,
 				locationIds: [...new Set(allLocationIds)],
 			});
 			return next();

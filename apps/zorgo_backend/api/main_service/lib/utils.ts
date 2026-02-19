@@ -197,7 +197,7 @@ export async function processOrderToDatabase(
 
 		// 1. Create or find customer
 		let customerId = order.customer.customer_id;
-	const shouldOptInMarketing = order.customer.allow_marketing === true;
+		const shouldOptInMarketing = order.customer.allow_marketing === true;
 
 		if (!customerId) {
 			// if they didn't provide an id
@@ -210,26 +210,26 @@ export async function processOrderToDatabase(
 
 			if (existingCustomer) {
 				customerId = existingCustomer.customer_id;
-			if (shouldOptInMarketing) {
-				await supabase
-					.from("customers")
-					.update({ allow_marketing: true })
-					.eq("customer_id", customerId);
-			}
+				if (shouldOptInMarketing) {
+					await supabase
+						.from("customers")
+						.update({ allow_marketing: true })
+						.eq("customer_id", customerId);
+				}
 			} else {
 				// Create new customer
-			const newCustomerData: Record<string, any> = {
-				first_name: order.customer.first_name,
-				last_name: order.customer.last_name,
-				phone_number: order.customer.phone,
-				email: order.customer.email,
-			};
-			if (shouldOptInMarketing) {
-				newCustomerData.allow_marketing = true;
-			}
+				const newCustomerData: Record<string, any> = {
+					first_name: order.customer.first_name,
+					last_name: order.customer.last_name,
+					phone_number: order.customer.phone,
+					email: order.customer.email,
+				};
+				if (shouldOptInMarketing) {
+					newCustomerData.allow_marketing = true;
+				}
 				const { data: newCustomer, error: customerError } = await supabase
 					.from("customers")
-				.insert([newCustomerData])
+					.insert([newCustomerData])
 					.select("customer_id")
 					.single();
 
@@ -237,13 +237,13 @@ export async function processOrderToDatabase(
 				customerId = newCustomer.customer_id;
 			}
 		} else {
-		// they provided an id, so we can use it. update marketing consent if provided
-		if (shouldOptInMarketing) {
-			await supabase
-				.from("customers")
-				.update({ allow_marketing: true })
-				.eq("customer_id", customerId);
-		}
+			// they provided an id, so we can use it. update marketing consent if provided
+			if (shouldOptInMarketing) {
+				await supabase
+					.from("customers")
+					.update({ allow_marketing: true })
+					.eq("customer_id", customerId);
+			}
 		}
 
 		// 2. Create main order
@@ -417,6 +417,72 @@ export async function updateOrderPaymentStatus(
 	} catch (error: any) {
 		console.error(`[WEBHOOK] Error updating payment status:`, error.message);
 		throw error;
+	}
+}
+
+/**
+ * Handles the refund cases
+ * @param orderId - The order ID to update the payment status for
+ * @param chargeId - An optional parameter in the case that a specific charge is being refunded
+ * @returns The order status
+ */
+export async function updateOrderStatusRefund(
+	orderId: number,
+	chargeId?: number,
+): Promise<void> {
+	if (orderId && !chargeId) {
+		// full order refund
+		// set the order status to refunded and all charges associated with it
+		const { error } = await supabase
+			.from("orders")
+			.update({
+				order_status: 5, // 5 = refunded for order
+			})
+			.eq("order_id", orderId);
+
+		if (error) {
+			console.error(`[WEBHOOK] Failed to update order status:`, error);
+			throw error;
+		}
+
+		const { error: chargesError } = await supabase
+			.from("charges")
+			.update({
+				charge_status: 3, // 3 = refunded for charge
+			})
+			.eq("order_id", orderId);
+		if (chargesError) {
+			console.error(`[WEBHOOK] Failed to update charges:`, chargesError);
+			throw chargesError;
+		}
+	} else if (orderId && chargeId) {
+		// partial charge refund
+		// set the charge status to refunded and the order status to partially_refunded
+		const { error: orderError } = await supabase
+			.from("orders")
+			.update({
+				order_status: 8, // 8 = partially_refunded for order
+			})
+			.eq("order_id", orderId);
+		if (orderError) {
+			console.error(`[WEBHOOK] Failed to update order status:`, orderError);
+			throw orderError;
+		}
+		
+		const { error: chargeError } = await supabase
+			.from("charges")
+			.update({
+				charge_status: 3, // 3 = refunded for charge
+			})
+			.eq("id", chargeId);
+
+		if (chargeError) {
+			console.error(`[WEBHOOK] Failed to update charge status:`, chargeError);
+			throw chargeError;
+		}
+			
+	} else {
+		throw new Error("Invalid request");
 	}
 }
 
@@ -933,10 +999,9 @@ export async function calculateCharges(
 	paymentAmount?: number,
 ): Promise<Charge> {
 	// get the order's subtotal
-	const orderSubtotal = order.subtotal || (await calculateOrderTotal(order))
-	
-	let subtotal =
-		paymentAmount || orderSubtotal;
+	const orderSubtotal = order.subtotal || (await calculateOrderTotal(order));
+
+	let subtotal = paymentAmount || orderSubtotal;
 
 	// calculate any discounts
 	const { discount } = await getPromoDiscount(subtotal, order);
