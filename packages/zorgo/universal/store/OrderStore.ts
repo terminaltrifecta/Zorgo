@@ -293,9 +293,9 @@ const getReadyTimestamp = (order: Order): number => {
 		toDate(order.meta?.ready_at) ??
 		(order.time_requested
 			? addMinutes(
-					toDate(order.time_placed) ?? new Date(),
-					order.time_requested,
-				)
+				toDate(order.time_placed) ?? new Date(),
+				order.time_requested,
+			)
 			: undefined);
 	if (readyDate) return readyDate.getTime();
 	const placed = toDate(order.time_placed);
@@ -392,23 +392,13 @@ const useOrderStore = create<OrderState>()(
 				clearOrders: () => set({ orders: [] }),
 
 				start: async () => {
-					// starts based upon log level and location id
-					if (get().logLevel <= 1) {
-						console.debug("starting order store");
-					}
-
-					const locationId =
-						LocationStore.getState().selectedLocation?.location_id;
-					if (!locationId) {
-						if (get().logLevel <= 2) {
-							console.warn("location id is not set, cannot start order store");
-						}
-						return;
-					}
+					const locationId = LocationStore.getState().selectedLocation?.location_id;
+					console.log("[OrderStore.start] locationId:", locationId);
 
 					get().clearOrders();
-					await get().fetchOrders(locationId);
-					get().orderListener(locationId);
+					await get().fetchOrders(locationId!);
+					console.log("[OrderStore.start] orders after fetch:", get().orders.length);
+					get().orderListener(locationId!);
 				},
 
 				buildOrderObjects: async (order_ids: number[]) => {
@@ -428,19 +418,19 @@ const useOrderStore = create<OrderState>()(
 					// got rid of the function and just inserted ternary logic instead here
 					const { startIso, endIso } = selectedDate
 						? {
-								startIso: startOfDay(selectedDate).toISOString(),
-								endIso: endOfDay(selectedDate).toISOString(),
-							}
+							startIso: startOfDay(selectedDate).toISOString(),
+							endIso: endOfDay(selectedDate).toISOString(),
+						}
 						: {
-								startIso: subHours(
-									new Date(),
-									DEFAULTS.PAST_HOURS,
-								).toISOString(),
-								endIso: addHours(
-									new Date(),
-									DEFAULTS.FUTURE_HOURS,
-								).toISOString(),
-							};
+							startIso: subHours(
+								new Date(),
+								DEFAULTS.PAST_HOURS,
+							).toISOString(),
+							endIso: addHours(
+								new Date(),
+								DEFAULTS.FUTURE_HOURS,
+							).toISOString(),
+						};
 					try {
 						const orders = await fetchOrdersForRange(
 							location_id,
@@ -451,13 +441,13 @@ const useOrderStore = create<OrderState>()(
 
 						get().logLevel <= 1 &&
 							console.log("orders", JSON.stringify(orders, null, 2));
-				} catch (error) {
-					if (get().logLevel <= 3) {
-						console.error(error, "error fetching orders");
+					} catch (error) {
+						if (get().logLevel <= 3) {
+							console.error(error, "error fetching orders");
+						}
+						if (error instanceof Error) LogStore.getState().reportError(error);
+						set({ orders: [] });
 					}
-					if (error instanceof Error) LogStore.getState().reportError(error);
-					set({ orders: [] });
-				}
 				},
 
 				orderListener: (location_id: number) => {
@@ -485,10 +475,10 @@ const useOrderStore = create<OrderState>()(
 							await new Promise((resolve) => setTimeout(resolve, 5000));
 							const orderRow = (payload as any).new as
 								| {
-										order_id?: number;
-										order_method?: number;
-										order_status?: number;
-								  }
+									order_id?: number;
+									order_method?: number;
+									order_status?: number;
+								}
 								| undefined;
 							if (!orderRow?.order_id) return;
 
@@ -567,12 +557,12 @@ const useOrderStore = create<OrderState>()(
 							.from("orders")
 							.update({ order_status: 2 })
 							.eq("order_id", order_id);
-				} catch (error) {
-					if (get().logLevel <= 3) {
-						console.error(error, "error completing order");
+					} catch (error) {
+						if (get().logLevel <= 3) {
+							console.error(error, "error completing order");
+						}
+						if (error instanceof Error) LogStore.getState().reportError(error);
 					}
-					if (error instanceof Error) LogStore.getState().reportError(error);
-				}
 				},
 
 				createPosOrder: async () => {
@@ -643,13 +633,13 @@ const useOrderStore = create<OrderState>()(
 						get().addOrders([newOrder]);
 
 						return orderId;
-				} catch (error) {
-					if (get().logLevel <= 3) {
-						console.error("Error creating POS order:", error);
+					} catch (error) {
+						if (get().logLevel <= 3) {
+							console.error("Error creating POS order:", error);
+						}
+						if (error instanceof Error) LogStore.getState().reportError(error);
+						throw error;
 					}
-					if (error instanceof Error) LogStore.getState().reportError(error);
-					throw error;
-				}
 				},
 
 				setSelectedDate: (date: Date | null) => {

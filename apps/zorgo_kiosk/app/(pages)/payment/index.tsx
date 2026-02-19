@@ -31,8 +31,8 @@ export default function Payment() {
 	const simulated = StripeStore((state) => state.simulated);
 	const simulatedCard = StripeStore((state) => state.simulatedCard);
 	const setSimulatedCard = StripeStore((state) => state.setSimulatedCard);
-	const legacyCollectPayment = StripeStore(
-		(state) => state.legacyCollectPayment,
+	const collectPayment = StripeStore(
+		(state) => state.collectPayment,
 	);
 	const simulatePayment = StripeStore((state) => state.simulatePayment);
 
@@ -104,7 +104,7 @@ export default function Payment() {
 		hasStartedPaymentRef.current = true;
 
 		logLevel <= 1 && console.log("Collecting payment");
-		legacyCollectPayment(terminal);
+		collectPayment(terminal);
 
 		if (simulated) {
 			logLevel <= 1 && console.log("Resetting simulated card");

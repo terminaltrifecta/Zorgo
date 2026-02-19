@@ -95,10 +95,12 @@ export const useLocationStore = create<LocationState>()(
 				// device takes priority (hardware path)
 				if (device) {
 					if (logLevel <= 1) console.log("[LocationStore.fetchLocations] resolving locations by device", JSON.stringify(device));
-
 					const loc = await get().getLocationsById();
-
-					set({ locations: [loc], selectedLocation: loc });
+					set({
+						locations: [loc],
+						selectedLocation: loc,
+						franchiseId: loc.franchise_id,
+					});
 					return [loc];
 				}
 
@@ -121,8 +123,9 @@ export const useLocationStore = create<LocationState>()(
 					return locations;
 				}
 
-				// in the unusual case that there was no matching conditions
-				set({ locations: [], user: undefined });
+
+				console.warn("[LocationStore.fetchLocations] no context available, skipping");
+				set({ locations: [] });
 				return [];
 			},
 
@@ -263,27 +266,15 @@ export const useLocationStore = create<LocationState>()(
 
 			// setter
 			setSelectedLocation: (location: Location) => {
-				const currentFranchiseId = get().franchiseId;
-				// Validate location belongs to current franchise
-				if (location.franchise_id !== currentFranchiseId) {
-					console.warn(`[LocationStore] Attempted to select location ${location.location_id} from franchise ${location.franchise_id}, but current franchise is ${currentFranchiseId}. Clearing selection.`);
-				}
-
-				// Try to find a fresh version of this location from the locations array
-				// This ensures we always use the most up-to-date location data with all fields
 				const freshLocation = get().locations.find(
 					loc => loc.location_id === location.location_id
-				);
+				) || location;
 
-				// Use the fresh location data if available, otherwise fall back to the passed location
-				const locationToSet = freshLocation || location;
-
-				get().setFranchiseId(locationToSet.franchise_id);
-				set({ selectedLocation: locationToSet });
-
-				console.log("selectedLocation", get().selectedLocation);
+				set({
+					selectedLocation: freshLocation,
+					franchiseId: freshLocation.franchise_id
+				});
 			},
-
 			// Update a location's details
 			updateLocation: async (
 				locationId: number,
@@ -612,9 +603,6 @@ export const useLocationStore = create<LocationState>()(
 			partialize: (state) => {
 				return {
 					selectedLocation: state.selectedLocation,
-					locations: state.locations,
-					user: state.user,
-					franchiseId: state.franchiseId,
 					forceClose: state.forceClose,
 				};
 			},

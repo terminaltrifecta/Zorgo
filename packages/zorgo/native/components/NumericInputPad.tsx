@@ -52,11 +52,12 @@ export default function NumericInputPad({
 		await onSuccess(value);
 	};
 
+
 	return (
 		<View className="items-center">
 			{/* Display */}
 
-			<View className="p-4 rounded-xl mb-4 h-16">
+			<View className="p-4 rounded-xl mb-4 py-10">
 				<Text className="w-full text-5xl text-center text-backgroundText opacity-75 font-bold">
 					{formattedValue}
 				</Text>

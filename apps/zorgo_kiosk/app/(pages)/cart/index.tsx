@@ -83,7 +83,6 @@ export default function Cart() {
 					className="w-12 h-12 rounded-xl"
 					onPress={() => {
 						router.back();
-						CartStore.getState().resetOrder();
 					}}>
 					<NavArrowLeft width={30} height={30} color="black" strokeWidth={3} />
 				</Pressable>
@@ -99,7 +98,7 @@ export default function Cart() {
 				)}
 
 				<FlatList
-					className="border-0 border-[rgba(75,75,100,0.15)] rounded-2xl bg-background"
+					className="border-0 border-[rgba(75,75,100,0.15)] rounded-2xl"
 					data={cartItems}
 					renderItem={({ item, index }) => {
 						return (
