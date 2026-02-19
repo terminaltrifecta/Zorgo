@@ -6,7 +6,7 @@ export const ReceiptConfigSchema = z.object({
 			font_family: z
 				.enum(["sans-serif", "serif", "monospace"])
 				.default("sans-serif"),
-			base_font_size: z.enum(["small", "medium", "large"]).default("medium"),
+			base_font_size: z.enum(["small", "medium", "large"]).default("large"),
 			text_alignment: z.enum(["left", "center"]).default("left"),
 		})
 		.prefault({}),

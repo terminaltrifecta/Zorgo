@@ -69,7 +69,12 @@ const PrinterSettingsPage = () => {
 	};
 
 	const togglePrinter = (printer: any) => {
-		PrinterStore.setState({ selectedPrinters: [printer] });
+		const isCurrentlySelected = PrinterStore.getState().selectedPrinters.some(
+			(p: any) => p?.connectionSettings?.identifier === printer?.connectionSettings?.identifier
+		);
+		PrinterStore.setState({
+			selectedPrinters: isCurrentlySelected ? [] : [printer]
+		});
 	};
 
 	return (

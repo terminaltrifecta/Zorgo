@@ -26,7 +26,7 @@ const useReceiptStore = create<ReceiptStore>()(
 	devtools(
 		persist(
 			(set, get) => ({
-				logLevel: 3, // 1 for information, 2 for warnings, 3 for errors
+				logLevel: 1, // 1 for information, 2 for warnings, 3 for errors
 
 				receipts: [],
 				receiptType: "kitchen",
@@ -90,7 +90,7 @@ const useReceiptStore = create<ReceiptStore>()(
 							"[RECEIPT STORE] RAW receipts:",
 							JSON.stringify(rawReceipts, null, 2),
 						);
-					
+
 					// stash the receipts in the store
 					const receipts = z.array(ReceiptSchema).parse(rawReceipts || []);
 

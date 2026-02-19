@@ -39,8 +39,21 @@ export default function Receipt({ order, config, logo }: ReceiptProps) {
 
 	// reset readiness on order change
 	useEffect(() => {
+		if (!order?.order_id) return;
+
 		usePrinterStore.setState({ receiptRef });
 		setReceiptReady(false);
+
+		// wait for layout to settle then signal ready
+		const timer = setTimeout(() => {
+			requestAnimationFrame(() => {
+				InteractionManager.runAfterInteractions(() => {
+					setReceiptReady(true);
+				});
+			});
+		}, 300);
+
+		return () => clearTimeout(timer);
 	}, [order?.order_id]);
 
 	const handleLayout = () => {
