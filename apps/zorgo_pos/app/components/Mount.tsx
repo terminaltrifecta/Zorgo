@@ -15,7 +15,7 @@ import {
 } from "@zorgo/native/store/PrinterStore";
 import useGetSelectedLocation from "@zorgo/native/store/SessionStore";
 import { useGetTimeInitialized } from "@zorgo/native/store/SessionStore";
-import { useGetOrders } from "@zorgo/universal/store/OrderStore";
+import useOrderStore, { useGetOrders } from "@zorgo/universal/store/OrderStore";
 import {
 	BrandingStore,
 	CartStore,
@@ -42,6 +42,7 @@ export function Mount() {
 	// Track which orders have been auto-queued for printing
 	const autoPrintedOrderIds = useRef<Set<number>>(new Set());
 
+	console.log("[Mount] render, orders:", orders?.length);
 
 	/*
 	non-conditionals:
@@ -125,7 +126,6 @@ export function Mount() {
 
 		MenuStore.getState().setFranchiseId(franchiseId);
 		MenuStore.getState().start();
-		OrderStore.getState().start();
 		BrandingStore.getState().initialize();
 		ReceiptStore.getState().setSupabaseClient(supabase);
 		ReceiptStore.getState().initialize().catch(console.error);
@@ -154,28 +154,23 @@ export function Mount() {
 	useEffect(() => {
 		if (!orders || orders.length === 0) return;
 
-		const appStartMs = new Date(timeInitialized() as any).getTime();
+		const initializedAt = timeInitialized();
+		if (!initializedAt) return;
+		const appStartMs = new Date(initializedAt as any).getTime();
+		if (isNaN(appStartMs)) return;
+
 		const newOrders = orders.filter(
 			(o) =>
-				o.order_status === 1 &&
-				new Date(o.time_placed as any).getTime() > appStartMs,
+				(o.order_status === 1 || o.order_status === 6) &&
+				new Date(o.time_placed as any).getTime() > appStartMs &&
+				!autoPrintedOrderIds.current.has(o.order_id)
 		);
 
-		// Only auto-print orders that haven't been auto-printed yet
-		const ordersToAutoPrint = newOrders.filter(
-			(order) => !autoPrintedOrderIds.current.has(order.order_id),
-		);
+		if (newOrders.length === 0) return;
 
-		if (ordersToAutoPrint.length === 0) return;
-
-		// Add all new orders to the print queue
-		ordersToAutoPrint.forEach((order) => {
-			console.log("🖨️ Auto-queueing new order for printing:", order.order_id);
-			console.log("   Order time placed:", order.time_placed);
-			console.log("   App initialized:", timeInitialized());
-
+		newOrders.forEach((order) => {
+			console.log("🖨️ Auto-queueing order:", order.order_id, "status:", order.order_status);
 			addToPrintQueue(order);
-			// Mark this order as auto-printed so we don't queue it again
 			autoPrintedOrderIds.current.add(order.order_id);
 		});
 	}, [orders, timeInitialized]);

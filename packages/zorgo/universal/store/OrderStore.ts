@@ -361,9 +361,10 @@ const useOrderStore = create<OrderState>()(
 				channel: null,
 				selectedDate: null,
 				orders: [],
-
 				addOrders: (orders: Order[]) =>
 					set((state) => {
+						console.log("[OrderStore.addOrders] incoming:", orders.map(o => o.order_id));
+						console.log("[OrderStore.addOrders] existing:", state.orders.map(o => o.order_id));
 						const existingIds = new Set(state.orders.map((o) => o.order_id));
 						state.orders = sortOrders([
 							...state.orders,
@@ -391,14 +392,18 @@ const useOrderStore = create<OrderState>()(
 
 				clearOrders: () => set({ orders: [] }),
 
+				// in start()
 				start: async () => {
 					const locationId = LocationStore.getState().selectedLocation?.location_id;
-					console.log("[OrderStore.start] locationId:", locationId);
+					if (!locationId) return;
 
+					// prevent duplicate starts for same location
+					if ((get() as any).location_id === locationId) return;
+
+					set({ location_id: locationId } as any);
 					get().clearOrders();
-					await get().fetchOrders(locationId!);
-					console.log("[OrderStore.start] orders after fetch:", get().orders.length);
-					get().orderListener(locationId!);
+					await get().fetchOrders(locationId);
+					get().orderListener(locationId);
 				},
 
 				buildOrderObjects: async (order_ids: number[]) => {
@@ -451,6 +456,7 @@ const useOrderStore = create<OrderState>()(
 				},
 
 				orderListener: (location_id: number) => {
+					console.log("[OrderStore] creating listener for location", location_id, "existing channel:", !!get().channel);
 					const prevChannel = get().channel;
 					if (prevChannel) {
 						try {
@@ -494,13 +500,17 @@ const useOrderStore = create<OrderState>()(
 								return;
 
 							try {
-								const [newOrder] = await get().buildOrderObjects([
-									orderRow.order_id,
-								]);
-								if (newOrder)
-									set((state) => {
-										state.orders = sortOrders([...state.orders, newOrder]);
-									});
+								const [newOrder] = await get().buildOrderObjects([orderRow.order_id]);
+								if (newOrder) {
+									const exists = get().orders.some(o => o.order_id === newOrder.order_id);
+									if (exists) {
+										get().updateOrder(newOrder); // refresh existing
+									} else {
+										set((state) => {
+											state.orders = sortOrders([...state.orders, newOrder]);
+										});
+									}
+								}
 							} catch (error) {
 								if (get().logLevel <= 3) {
 									console.error(
