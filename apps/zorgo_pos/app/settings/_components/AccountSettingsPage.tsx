@@ -1,5 +1,5 @@
 import React from "react";
-import { View, Text, Pressable, StyleSheet, ScrollView} from "react-native";
+import { View, Text, Pressable, StyleSheet, ScrollView } from "react-native";
 import { Href, Link } from "expo-router";
 import {
 	useSignIn,
@@ -29,24 +29,18 @@ const AccountSettingsPage = () => {
 			{user ? (
 
 				<View>
-					
-					<Text className="text-xl mb-2" style={{color:BLACK_75}}>
-						Email: {user.email ?? "Logged in"}
+
+					<Text className="text-xl mb-2" style={{ color: BLACK_75 }}>
+						Internal Email: {user.email ?? "Logged in"}
 					</Text>
-					<Pressable
-						onPress={() => signOut()}
-						className={twMerge("p-2 rounded-2xl w-[120px] bg-primary")}
-					>
-						<Text className="text-white text-xl font-bold text-center">Sign Out</Text>
-					</Pressable>
-					
+
 				</View>
 
 
 			) : (
 				<View>
 
-					<Text className="text-xl mb-2" style={{color:BLACK_75}}>
+					<Text className="text-xl mb-2" style={{ color: BLACK_75 }}>
 						Sign in with Google to begin using the POS.
 					</Text>
 					<Pressable
@@ -55,7 +49,7 @@ const AccountSettingsPage = () => {
 					>
 						<Text className="text-white text-xl font-bold text-center">Sign In</Text>
 					</Pressable>
-					
+
 				</View>
 			)}
 
@@ -77,21 +71,21 @@ const AccountSettingsPage = () => {
 };
 
 const styles = StyleSheet.create({
-  shadow: {
-	shadowColor: BLACK_50,
-	shadowOffset: { width: 0, height: 4 },
-	shadowOpacity: 0,
-	shadowRadius: 10,
-	elevation: 10,
-  },
+	shadow: {
+		shadowColor: BLACK_50,
+		shadowOffset: { width: 0, height: 4 },
+		shadowOpacity: 0,
+		shadowRadius: 10,
+		elevation: 10,
+	},
 
-  darkShadow: {
-	shadowColor: "rgb(0,0,0)",
-	shadowOffset: { width: 0, height: 4 },
-	shadowOpacity: 0,
-	shadowRadius: 10,
-	elevation: 10,
-  },
+	darkShadow: {
+		shadowColor: "rgb(0,0,0)",
+		shadowOffset: { width: 0, height: 4 },
+		shadowOpacity: 0,
+		shadowRadius: 10,
+		elevation: 10,
+	},
 });
 
 export default AccountSettingsPage;

@@ -34,84 +34,26 @@ export function Mount() {
 	const locationId = LocationStore(
 		(state) => state.selectedLocation?.location_id,
 	);
-
-	// these start right away so user can select a location
-	useEffect(() => {
-		LocationStore.getState().setSupabaseClient(supabase);
-		LogStore.getState().setSupabaseClient(supabase);
-		SessionStore.getState().start();
-		console.log("Mount.useEffect1: Initializing DeviceStore for object POS")
-		DeviceStore.getState().initialize("pos");
-		console.log("Mount.useEffect1: outputted device object:", device)
-	}, []);
-
-	// set LogStore context + start heartbeat once device is verified
-	useEffect(() => {
-		if (!device) return;
-
-		const { appSource, appVersion } = DeviceStore.getState();
-
-		LogStore.getState().setContext({
-			deviceId: device.device_id,
-			locationId: device.location_id,
-			appSource: appSource!,
-			appVersion,
-		});
-		LogStore.getState().startHeartbeat();
-
-
-
-		return () => LogStore.getState().stopHeartbeat();
-	}, [device]);
-
-	// no need to pass parameters for franchiseId or user because these are no longer relevant to the POS/kiosk
-	useEffect(() => {
-		LocationStore.getState().initialize({
-			device: deviceStatus === "verified" ? device : undefined, // only pass device if it is verified
-			user: device ? undefined : user, // only pass user if device is not verified
-		});
-	}, [device]);
-
-	// menu store locked behind selected franchise id
-	useEffect(() => {
-		if (!franchiseId) {
-			return;
-		}
-
-		MenuStore.getState().setFranchiseId(franchiseId);
-		MenuStore.getState().start();
-		OrderStore.getState().start();
-		BrandingStore.getState().initialize();
-		ReceiptStore.getState().setSupabaseClient(supabase);
-		ReceiptStore.getState().initialize().catch(console.error);
-	}, [franchiseId]);
-
-	useEffect(() => {
-		if (locationId) {
-			const orderStoreLocationId =
-				(OrderStore.getState() as any)?.location_id ?? null;
-
-			if (orderStoreLocationId !== locationId) {
-				OrderStore.getState().start();
-			}
-
-			CartStore.getState().setLocationId(locationId);
-		}
-	}, [locationId]);
-
 	const orders = useGetOrders();
-	const location = useGetSelectedLocation();
 	const orderInQuestion = useGetOrderInQuestion();
-	const hasOrderInQuestion =
-		orderInQuestion && Object.keys(orderInQuestion).length > 0;
 	const timeInitialized = useGetTimeInitialized();
 	const receiptConfig = ReceiptStore((state) => state.activeReceipt.config);
 
 	// Track which orders have been auto-queued for printing
 	const autoPrintedOrderIds = useRef<Set<number>>(new Set());
 
+
+	/*
+	non-conditionals:
+	start session store, start logStore
+	*/
 	useEffect(() => {
-		// request bluetooth before initializing manager
+		LocationStore.getState().setSupabaseClient(supabase);
+		LogStore.getState().setSupabaseClient(supabase);
+		DeviceStore.getState().initialize("pos");
+		SessionStore.setState({ timeInitialized: new Date() });
+
+
 		const requestPermissions = async () => {
 			try {
 				const permissions = await PermissionsAndroid.requestMultiple([
@@ -131,7 +73,6 @@ export function Mount() {
 
 				// Initialize after permissions are requested (whether granted or not)
 				PrinterStore.getState().initializeStarManager();
-				SessionStore.getState().start();
 			} catch (error) {
 				console.error("Permission request error:", error);
 			}
@@ -140,7 +81,76 @@ export function Mount() {
 		requestPermissions();
 	}, []);
 
-	// print new orders as they come in
+	/*
+	conditionals based on having a device object:
+	start session store, start logStore
+	*/
+	useEffect(() => {
+		if (!device) return;
+		const { appSource, appVersion } = DeviceStore.getState();
+
+		SessionStore.getState().start(device);
+
+		LogStore.getState().setContext({
+			deviceId: device.device_id,
+			locationId: device.location_id,
+			appSource: appSource!,
+			appVersion,
+		});
+		LogStore.getState().startHeartbeat();
+
+
+		return () => LogStore.getState().stopHeartbeat();
+	}, [device]);
+
+	/*
+	conditionals based on having a VALID device object:
+	initialize locationStore
+	*/
+	useEffect(() => {
+		LocationStore.getState().initialize({
+			device: deviceStatus === "verified" ? device : undefined, // only pass device if it is verified
+			user: device ? undefined : user, // only pass user if device is not verified
+		});
+	}, [device, deviceStatus]);
+
+	/*
+	conditionals based on having a based on having a franchiseId:
+	initialize MenuStore, OrderStore, BrandingStore, ReceiptStore
+	*/
+	useEffect(() => {
+		if (!franchiseId) {
+			return;
+		}
+
+		MenuStore.getState().setFranchiseId(franchiseId);
+		MenuStore.getState().start();
+		OrderStore.getState().start();
+		BrandingStore.getState().initialize();
+		ReceiptStore.getState().setSupabaseClient(supabase);
+		ReceiptStore.getState().initialize().catch(console.error);
+	}, [franchiseId]);
+
+	/*
+	conditionals based on having a based on having a locationId:
+	re-start orderstore if locationId changes to get fresh order data
+	change locationId in cartStore to ensure carts are sent to the right location
+	*/
+	useEffect(() => {
+		if (locationId) {
+			const orderStoreLocationId =
+				(OrderStore.getState() as any)?.location_id ?? null;
+
+			if (orderStoreLocationId !== locationId) {
+				OrderStore.getState().start();
+			}
+
+			CartStore.getState().setLocationId(locationId);
+		}
+	}, [locationId]);
+
+
+	// ensure orders print as they come in (BROKEN)
 	useEffect(() => {
 		if (!orders || orders.length === 0) return;
 
