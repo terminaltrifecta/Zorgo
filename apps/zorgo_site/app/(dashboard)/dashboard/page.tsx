@@ -126,10 +126,6 @@ export default function DashboardPage() {
 	const selectedLocation = useGetSelectedLocation();
 	const setSelectedLocation = useSetSelectedLocation();
 
-	useEffect(() => {
-		useLocationStore.getState().initialize();
-	}, []);
-
 	// === selected date n time ===
 	const [startDate, setStartDate] = useState<Date>(new Date("2025-01-01"));
 	const [endDate, setEndDate] = useState<Date>(new Date("2025-12-31"));
