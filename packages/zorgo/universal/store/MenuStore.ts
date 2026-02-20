@@ -9,6 +9,7 @@ import {
 import { supabase } from "../utils/supabase";
 import { createJSONStorage, devtools, persist } from "zustand/middleware";
 import { AuthStore } from "./AuthStore";
+import useLocationStore from "./LocationStore";
 
 let __zorgoMenuChannel: any | null = null;
 let __zorgoMenuRetryTimeout: any | null = null;
@@ -544,8 +545,18 @@ const MenuStore = create<MenuState>()(
 
 			setLastUpdatedAt: (lastUpdatedAt: Date) => set({ lastUpdatedAt }),
 
-			uploadMenuImage: async (file: File, franchiseId: number): Promise<string> => {
-				const path = `${franchiseId}/menu-${Date.now()}`;
+			uploadMenuImage: async (file: File): Promise<string> => {
+				
+				const franchiseId = useLocationStore.getState().franchiseId;
+				
+				if (!franchiseId) {
+					if (get().logLevel <= 2) {
+						console.warn("[MenuStore] Cannot upload menu image without franchiseId");
+					}
+					throw new Error("franchise id is not set");
+				}
+
+				const path = `franchise_id_${franchiseId}/menu-${Date.now()}`;
 				const { error } = await supabase.storage
 					.from("menu-images")
 					.upload(path, file);
