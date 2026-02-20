@@ -21,7 +21,7 @@ if (Platform.OS !== "web") {
 
 export default function Index() {
 	const orders = useOrderStore((state) => state.orders);
-	const selectedDate = useOrderStore((state) => state.selectedDate);
+	const selectedDate = useOrderStore((state) => state.startDate);
 	const user = LocationStore((state) => state.user);
 	const selectedLocation = LocationStore((state) => state.selectedLocation);
 	const hasSelectedLocation = (selectedLocation?.location_id ?? 0) > 0;

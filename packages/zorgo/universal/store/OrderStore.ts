@@ -1,14 +1,11 @@
 import { create } from "zustand";
 import { RealtimeChannel } from "@supabase/supabase-js";
-import { persist, createJSONStorage } from "zustand/middleware";
+import { persist, createJSONStorage, devtools } from "zustand/middleware";
 import {
 	addHours,
 	addMinutes,
 	subHours,
-	startOfDay,
-	endOfDay,
 	differenceInMinutes,
-	isSameDay,
 	isValid,
 	parseISO,
 } from "date-fns";
@@ -33,12 +30,13 @@ interface OrderState {
 
 	orders: Order[];
 	channel: RealtimeChannel | null;
-	selectedDate: Date | null;
+	startDate: Date | null;
+	endDate: Date | null;
 	addOrders: (orders: Order[]) => void;
 	updateOrder: (order: Order) => void;
 	updateOrderStatus: (order_id: number, status: number) => void;
 	clearOrders: () => void;
-	setSelectedDate: (date: Date | null) => void;
+	setDateRange: (start: Date | null, end: Date | null) => void;
 	start: () => Promise<void>;
 	buildOrderObjects: (order_ids: number[]) => Promise<Order[]>;
 	fetchOrders: (location_id: number) => Promise<void>;
@@ -51,6 +49,7 @@ interface OrderState {
 const DEFAULTS = { PREP_MINUTES: 20, PAST_HOURS: 24, FUTURE_HOURS: 72 };
 const ORDER_STATUS = {
 	PREPARING: 1,
+	COMPLETED: 2,
 	PAID: 6,
 	PARTIALLY_PAID: 7,
 };
@@ -61,7 +60,7 @@ const ORDER_SELECT = `
 	time_placed, time_requested, order_status,
 
 	charges (
-	id, order_id, tip
+		*
 	),
 
 	customers
@@ -329,11 +328,12 @@ const fetchOrdersForRange = async (
 		)
 		.order("time_placed", { ascending: false });
 	if (error) throw error;
-	// filter to only show POS orders or paid orders
+	// filter to only show POS orders, completed orders, or paid orders
 	const visibleOrders = (orderRows || []).filter((orderRow: any) => {
 		if (!orderRow.order_method || !orderRow.order_status) return false;
 		return (
 			orderRow.order_method === POS_METHOD_ID ||
+			orderRow.order_status === ORDER_STATUS.COMPLETED ||
 			orderRow.order_status === ORDER_STATUS.PAID
 		);
 	});
@@ -353,13 +353,15 @@ const fetchOrdersByIds = async (order_ids: number[]) => {
 // Store
 const useOrderStore = create<OrderState>()(
 	immer(
+		devtools(
 		persist(
 			(set, get) => ({
 				logLevel: 1, // 1 for information, 2 for warnings, 3 for errors
 
 				location_id: undefined,
 				channel: null,
-				selectedDate: null,
+				startDate: null,
+				endDate: null,
 				orders: [],
 
 				addOrders: (orders: Order[]) =>
@@ -423,24 +425,14 @@ const useOrderStore = create<OrderState>()(
 				},
 
 				fetchOrders: async (location_id: number) => {
-					const selectedDate = get().selectedDate;
-					// build query window from selected date or default time range
-					// got rid of the function and just inserted ternary logic instead here
-					const { startIso, endIso } = selectedDate
-						? {
-								startIso: startOfDay(selectedDate).toISOString(),
-								endIso: endOfDay(selectedDate).toISOString(),
-							}
-						: {
-								startIso: subHours(
-									new Date(),
-									DEFAULTS.PAST_HOURS,
-								).toISOString(),
-								endIso: addHours(
-									new Date(),
-									DEFAULTS.FUTURE_HOURS,
-								).toISOString(),
-							};
+					const { startDate, endDate } = get();
+					const { startIso, endIso } =
+						startDate && endDate
+							? { startIso: startDate.toISOString(), endIso: endDate.toISOString() }
+							: {
+									startIso: subHours(new Date(), DEFAULTS.PAST_HOURS).toISOString(),
+									endIso: addHours(new Date(), DEFAULTS.FUTURE_HOURS).toISOString(),
+								};
 					try {
 						const orders = await fetchOrdersForRange(
 							location_id,
@@ -652,16 +644,11 @@ const useOrderStore = create<OrderState>()(
 				}
 				},
 
-				setSelectedDate: (date: Date | null) => {
-					set({ selectedDate: date });
+				setDateRange: (start: Date | null, end: Date | null) => {
+					set({ startDate: start, endDate: end });
 					const locationId =
 						LocationStore.getState().selectedLocation?.location_id;
-					if (locationId) get().fetchOrders(locationId);
-					else {
-						if (get().logLevel <= 3) {
-							console.error("no location_id, cannot fetch orders");
-						}
-					}
+					if (locationId != null) get().fetchOrders(locationId);
 				},
 			}),
 			{
@@ -689,19 +676,20 @@ const useOrderStore = create<OrderState>()(
 				}),
 				partialize: (state) => ({ orders: state.orders }),
 			},
-		),
+		), {
+			name: "OrderStore"
+		}
+	),
 	),
 );
 
 export const useGetOrders = () =>
 	useOrderStore((state) => {
-		const { orders, selectedDate } = state;
-		if (!selectedDate) return orders;
-		const selected = new Date(selectedDate);
+		const { orders, startDate, endDate } = state;
+		if (!startDate || !endDate) return orders;
 		return orders.filter((order) => {
-			const candidateDate =
-				toDate(order.meta?.ready_at) || toDate(order.time_placed);
-			return candidateDate && isSameDay(candidateDate, selected);
+			const d = toDate(order.meta?.ready_at) || toDate(order.time_placed);
+			return d && d >= startDate && d <= endDate;
 		});
 	});
 

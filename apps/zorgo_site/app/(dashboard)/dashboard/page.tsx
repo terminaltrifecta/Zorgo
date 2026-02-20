@@ -1,13 +1,18 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { startOfDay, endOfDay } from "date-fns";
 import PerformanceDataStore, {
 	fetchData,
 	useGetCardConfigs,
 } from "@/stores/MetricStore";
 import { useGetAvailableMetrics } from "@/stores/MetricStore";
 import { useGetSelectedLocation } from "@zorgo/universal/store/LocationStore";
-import { MetricRequest, MetricUIData, CardConfig } from "@zorgo/universal/interfaces";
+import {
+	MetricRequest,
+	MetricUIData,
+	CardConfig,
+} from "@zorgo/universal/interfaces";
 import {
 	Dialog,
 	DialogContent,
@@ -22,6 +27,8 @@ import MetricGraphSummary from "./components/MetricGraphSummary";
 import MetricListSummary from "./components/MetricListSummary";
 import Chart from "./components/MetricGraph";
 import List from "./components/MetricList";
+import { OrderStore } from "@zorgo/universal";
+import PastOrders from "./components/PastOrders";
 
 type GraphCardConfig = Extract<CardConfig, { type: "graph" }>;
 
@@ -30,8 +37,8 @@ export default function DashboardPage() {
 	const selectedLocation = useGetSelectedLocation();
 	const isMobile = useIsMobile();
 
-	const [startDate, setStartDate] = useState<Date>(new Date("2025-01-01"));
-	const [endDate, setEndDate] = useState<Date>(new Date("2025-12-31"));
+	const [startDate, setStartDate] = useState<Date>(() => startOfDay(new Date()));
+	const [endDate, setEndDate] = useState<Date>(() => endOfDay(new Date()));
 	const [selectedCard, setSelectedCard] = useState<number>(1);
 	const [isModalOpen, setIsModalOpen] = useState(false);
 
@@ -71,6 +78,24 @@ export default function DashboardPage() {
 		fetchData(requests);
 	}, [availableMetrics, selectedLocation, startDate, endDate]);
 
+
+	// orders to display
+	const orders = OrderStore((state) => state.orders);
+	const fetchOrders = OrderStore((state) => state.fetchOrders);
+
+	useEffect(() => {
+		if (selectedLocation?.location_id === 0) {
+			console.log("Fetching past orders is not yet implemented for all locations. Stay tuned!")
+		}
+
+		if (!selectedLocation?.location_id) {
+			console.log("Cannot fetch past orders: No location id.")
+			return;
+		}
+		
+		fetchOrders(selectedLocation.location_id);
+	}, [selectedLocation]);
+
 	useEffect(() => {
 		if (!isMobile) setIsModalOpen(false);
 	}, [isMobile]);
@@ -82,14 +107,12 @@ export default function DashboardPage() {
 
 	return (
 		<>
-			<div className="flex flex-col min-h-screen bg-background">
-				<header className="bg-card/50 backdrop-blur-sm">
-					<div className="p-6">
-						<h1 className="text-4xl font-bold text-gray-900">What's new?</h1>
-					</div>
+			<div className="max-w-[1920px] mx-auto p-4 flex flex-col min-h-screen bg-background">
+				<header className="bg-card/50 backdrop-blur-sm mb-4">
+					<h1 className="text-4xl font-bold text-gray-900">What&apos;s new?</h1>
 				</header>
 
-				<main className="flex-1 p-6">
+				<main className="flex-1 flex flex-col gap-4">
 					<DashboardFilters
 						initialStartDate={startDate}
 						initialEndDate={endDate}
@@ -99,6 +122,7 @@ export default function DashboardPage() {
 						}}
 					/>
 
+					{/* metric cards */}
 					<div className="gap-4 flex flex-col">
 						<div className="flex gap-4 flex-col md:flex-row">
 							<div
@@ -108,8 +132,7 @@ export default function DashboardPage() {
 										"linear-gradient(to bottom, black 0%, black calc(100% - 32px), transparent 100%)",
 									WebkitMaskImage:
 										"linear-gradient(to bottom, black 0%, black calc(100% - 32px), transparent 100%)",
-								}}
-							>
+								}}>
 								<div className="bg-card rounded-lg p-6">
 									<div className="grid grid-cols-2 gap-2">
 										{cardConfigs.map((card) =>
@@ -128,16 +151,18 @@ export default function DashboardPage() {
 														onClick={() => handleCardSelect(card.id)}
 													/>
 												</div>
-											)
+											),
 										)}
 									</div>
 								</div>
 							</div>
 							{!isMobile && (
-								<div className="w-3/5 flex-shrink-0" ref={chartContainerRef as any}>
+								<div
+									className="w-3/5 flex-shrink-0"
+									ref={chartContainerRef as any}>
 									<div className="bg-card rounded-lg border p-12">
 										{availableMetrics.find(
-											(m) => m.metricId === selectedMetricId
+											(m) => m.metricId === selectedMetricId,
 										)?.metricTypeId === 1 ? (
 											<List data={metricData} />
 										) : (
@@ -148,6 +173,11 @@ export default function DashboardPage() {
 							)}
 						</div>
 					</div>
+
+					{/* past orders */}
+					<h1 className="text-2xl font-bold text-gray-900">Past orders</h1>
+					<PastOrders orders={orders} />
+
 				</main>
 			</div>
 
@@ -162,7 +192,6 @@ export default function DashboardPage() {
 						{availableMetrics.find((m) => m.metricId === selectedMetricId)
 							?.metricTypeId === 1 ? (
 							<List data={metricData} />
-
 						) : (
 							<Chart data={metricData} />
 						)}

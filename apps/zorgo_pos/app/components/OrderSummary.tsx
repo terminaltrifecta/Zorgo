@@ -16,7 +16,7 @@ const OrderSummary = ({ order }: { order: Order }) => {
 	const router = useRouter();
 	const branding = BrandingStore((state) => state.branding);
 
-	const selectedDate = useOrderStore((state) => state.selectedDate);
+	const selectedDate = useOrderStore((state) => state.startDate);
 	
 	const isActiveOrder = (order.order_status !== 2 && !selectedDate)
 	const isPastOrder = order.order_status === 2

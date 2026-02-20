@@ -30,6 +30,7 @@ import {
 	addYears,
 	isEqual,
 } from "date-fns";
+import { OrderStore } from "@zorgo/universal";
 
 const TIME_PRESETS = [
 	{ key: "today", label: "Today" },
@@ -112,6 +113,8 @@ export default function DashboardFilters({
 	useEffect(() => {
 		setCustomStart(toDateInputValue(startDate));
 		setCustomEnd(toDateInputValue(endDate));
+
+		OrderStore.getState().setDateRange(startDate, endDate);
 		setCustomError("");
 	}, [startDate, endDate]);
 
@@ -137,7 +140,7 @@ export default function DashboardFilters({
 			<div className="flex items-center gap-3 mb-4">
 				{/* Location dropdown */}
 				<Listbox
-					value={selectedLocation?.location_id ?? 0}
+					defaultValue={selectedLocation?.location_id ?? 0}
 					onChange={(id: number) => {
 						if (id === 0) {
 							setSelectedLocation({
@@ -206,7 +209,7 @@ export default function DashboardFilters({
 
 				{/* Time preset dropdown */}
 				<Listbox
-					value={activePresetKey === "custom" ? undefined : activePresetKey}
+					defaultValue={activePresetKey === "custom" ? undefined : activePresetKey}
 					onChange={(key: PresetKey) => {
 						const range = presetRanges[key];
 						setStartDate(range.start);
