@@ -16,6 +16,14 @@ import { CategoryModal } from "@/app/(dashboard)/menu/components/categoryModal";
 import { PromotionModal } from "@/app/(dashboard)/promotions/components/PromotionModal";
 import { ComponentModal } from "@/app/(dashboard)/components/components/ComponentModal";
 import { LocationModal } from "@/app/(dashboard)/franchise/components/LocationModal";
+import ConfirmationModal from "@/components/ConfirmationModal";
+
+interface ConfirmationModalProps {
+	title: string;
+	description: string;
+	confirmLabel: string;
+	onConfirm: () => void | Promise<void>;
+}
 
 interface RuleModalProps {
 	modificationType?: "item" | "variant" | "category";
@@ -32,6 +40,7 @@ const MODAL_COMPONENTS: Record<string, React.ComponentType<any>> = {
 	PROMOTION_MODAL: PromotionModal,
 	COMPONENT_MODAL: ComponentModal,
 	LOCATION_MODAL: LocationModal,
+	CONFIRMATION_MODAL: ConfirmationModal,
 };
 
 export function openItemModal(
@@ -101,6 +110,13 @@ export function openNewLocationModal(franchiseId: number) {
 	useModalStore.getState().openModal({
 		type: "LOCATION_MODAL",
 		props: { franchiseId, isNew: true },
+	});
+}
+
+export function openConfirmationModal(props: ConfirmationModalProps) {
+	useModalStore.getState().openModal({
+		type: "CONFIRMATION_MODAL",
+		props,
 	});
 }
 
