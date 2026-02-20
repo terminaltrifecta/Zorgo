@@ -1,12 +1,19 @@
-import React from "react";
+import React, { useState, useMemo } from "react";
 import { Order, API_BASE_URL } from "@zorgo";
 import { cn } from "@/lib/utils";
 import { formatRelative } from "date-fns";
 import { Menu, MenuButton, MenuItem, MenuItems } from "@headlessui/react";
-import { EditPencil } from "iconoir-react";
-import { openConfirmationModal } from "@/components/ModalMounter";
+import { EditPencil, NavArrowDown } from "iconoir-react";
+import {
+	openConfirmationModal,
+	openOrderPreviewModal,
+} from "@/components/ModalMounter";
 import { getAuthHeaders } from "@zorgo/universal/utils/misc";
 import { useModalStore } from "@zorgo";
+
+const PAGE_SIZE = 10;
+
+const orderTotal = (o: Order) => o.charges.reduce((acc, c) => acc + c.total, 0);
 
 function handleRefund(orderId: number) {
 	openConfirmationModal({
@@ -30,55 +37,150 @@ function handleRefund(orderId: number) {
 	});
 }
 
+type SortDir = "asc" | "desc" | null;
+const nextSort = (d: SortDir): SortDir =>
+	d === null ? "asc" : d === "asc" ? "desc" : null;
+
 export default function PastOrders({ orders }: { orders: Order[] }) {
+	const [search, setSearch] = useState("");
+	const [sortDir, setSortDir] = useState<SortDir>(null);
+	const [page, setPage] = useState(0);
+
+	const filtered = useMemo(() => {
+		let result = orders;
+		if (search) {
+			const q = search.toLowerCase();
+			result = result.filter((o) =>
+				`${o.customer.first_name} ${o.customer.last_name}`
+					.toLowerCase()
+					.includes(q),
+			);
+		}
+		if (sortDir) {
+			const dir = sortDir === "asc" ? 1 : -1;
+			result = [...result].sort(
+				(a, b) => dir * (orderTotal(a) - orderTotal(b)),
+			);
+		}
+		return result;
+	}, [orders, search, sortDir]);
+
+	const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+	const safePage = Math.min(page, totalPages - 1);
+	const paged = filtered.slice(
+		safePage * PAGE_SIZE,
+		(safePage + 1) * PAGE_SIZE,
+	);
+
+	const updateSearch = (v: string) => {
+		setSearch(v);
+		setPage(0);
+	};
+	const toggleSort = () => {
+		setSortDir(nextSort(sortDir));
+		setPage(0);
+	};
+
 	return (
-		<div className="rounded-xl grid grid-cols-1">
-			{orders.map((order, index) => (
-				<div
-					key={order.order_id}
+		<div className="flex flex-col gap-3">
+			{/* toolbar */}
+			<div className="flex items-center gap-3">
+				<input
+					type="text"
+					value={search}
+					onChange={(e) => updateSearch(e.target.value)}
+					placeholder="Search by name..."
+					className="flex-1 rounded-lg border border-gray-200 px-3 py-2 text-sm outline-none focus:border-gray-400 transition-colors"
+				/>
+				<button
+					onClick={toggleSort}
 					className={cn(
-						"p-4 bg-card flex flex-row justify-between items-center capitalize lg:px-12",
-						index % 2 === 0 ? "bg-gray-100" : "bg-gray-50",
-						index === 0 && "rounded-t-xl",
-						index === orders.length - 1 && "rounded-b-xl",
+						"flex items-center gap-1 rounded-lg border px-3 py-2 text-sm transition-colors",
+						sortDir ? "border-gray-400 bg-gray-100" : "border-gray-200",
 					)}>
-					<h2 className="font-bold">
-						$
-						{(
-							order.charges.reduce((acc, charge) => acc + charge.total, 0) / 100
-						).toFixed(2)}
-					</h2>
+					Price
+					<NavArrowDown
+						className={cn(
+							"w-4 h-4 transition-transform",
+							sortDir === "asc" && "rotate-180",
+							!sortDir && "opacity-30",
+						)}
+						strokeWidth={2}
+					/>
+				</button>
+			</div>
 
-					<h2 className="">
-						{order.customer.first_name} {order.customer.last_name}
-					</h2>
+			{/* order list */}
+			<div className="rounded-xl grid grid-cols-1">
+				{paged.map((order, index) => (
+					<div
+						key={order.order_id}
+						className={cn(
+							"p-4 bg-card flex flex-row justify-between items-center capitalize lg:px-12",
+							index % 2 === 0 ? "bg-gray-100" : "bg-gray-50",
+							index === 0 && "rounded-t-xl",
+							index === paged.length - 1 && "rounded-b-xl",
+						)}>
+						<h2 className="w-1/4 text-left font-bold">
+							${(orderTotal(order) / 100).toFixed(2)}
+						</h2>
 
-					<h2 className="">{formatRelative(order.time_placed, new Date())}</h2>
+						<h2 className="w-1/4 text-left">
+							{order.customer.first_name} {order.customer.last_name}
+						</h2>
 
-					<Menu>
-						<MenuButton className="relative right-4 p-1 rounded-lg hover:bg-black/5 transition-colors">
-							<EditPencil className="w-6 h-6" strokeWidth={2} />
-						</MenuButton>
-						<MenuItems
-							anchor="bottom end"
-							transition
-							className="z-50 mt-1 w-48 rounded-xl bg-white shadow-lg border border-gray-200 overflow-hidden transition duration-100 ease-out data-[closed]:opacity-0 data-[closed]:scale-95">
-							<MenuItem>
-								<button className="w-full text-left px-4 py-2.5 text-sm text-gray-700 data-[focus]:bg-gray-100 transition-colors">
-									View Order Details
-								</button>
-							</MenuItem>
-							<MenuItem>
-								<button
-									onClick={() => handleRefund(order.order_id)}
-									className="w-full text-left px-4 py-2.5 text-sm text-red-600 data-[focus]:bg-red-50 transition-colors">
-									Refund Order
-								</button>
-							</MenuItem>
-						</MenuItems>
-					</Menu>
+						<h2 className="w-1/4 text-left">
+							{formatRelative(order.time_placed, new Date())}
+						</h2>
+
+						<Menu>
+							<MenuButton className="relative right-4 p-1 rounded-lg hover:bg-black/5 transition-colors">
+								<EditPencil className="w-6 h-6" strokeWidth={2} />
+							</MenuButton>
+							<MenuItems
+								anchor="bottom end"
+								transition
+								className="z-50 mt-1 w-48 rounded-xl bg-white shadow-lg border border-gray-200 overflow-hidden transition duration-100 ease-out data-[closed]:opacity-0 data-[closed]:scale-95">
+								<MenuItem>
+									<button
+										onClick={() => openOrderPreviewModal(order)}
+										className="w-full text-left px-4 py-2.5 text-sm text-gray-700 data-[focus]:bg-gray-100 transition-colors">
+										View Order Details
+									</button>
+								</MenuItem>
+								<MenuItem>
+									<button
+										onClick={() => handleRefund(order.order_id)}
+										className="w-full text-left px-4 py-2.5 text-sm text-red-600 data-[focus]:bg-red-50 transition-colors">
+										Refund Order
+									</button>
+								</MenuItem>
+							</MenuItems>
+						</Menu>
+					</div>
+				))}
+			</div>
+
+			{/* pagination */}
+			{totalPages > 1 && (
+				<div className="flex items-center justify-center gap-4 text-sm text-gray-600">
+					<button
+						onClick={() => setPage(safePage - 1)}
+						disabled={safePage === 0}
+						className="px-3 py-1 rounded-lg hover:bg-gray-100 disabled:opacity-30 transition-colors">
+						Previous
+					</button>
+					<span>
+						Page {safePage + 1} of {totalPages}
+					</span>
+					<button
+						onClick={() => setPage(safePage + 1)}
+						disabled={safePage >= totalPages - 1}
+						className="px-3 py-1 rounded-lg hover:bg-gray-100 disabled:opacity-30 transition-colors">
+						Next
+					</button>
 				</div>
-			))}
+			)}
 		</div>
 	);
 }

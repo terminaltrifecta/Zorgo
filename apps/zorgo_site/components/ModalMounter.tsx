@@ -1,6 +1,6 @@
 "use client";
 
-import { Rule, useModalStore, ComponentType, Component } from "@zorgo";
+import { Rule, useModalStore, ComponentType, Component, Order } from "@zorgo";
 import {
 	Dialog,
 	DialogPanel,
@@ -16,6 +16,7 @@ import { CategoryModal } from "@/app/(dashboard)/menu/components/categoryModal";
 import { PromotionModal } from "@/app/(dashboard)/promotions/components/PromotionModal";
 import { ComponentModal } from "@/app/(dashboard)/components/components/ComponentModal";
 import { LocationModal } from "@/app/(dashboard)/franchise/components/LocationModal";
+import { OrderPreviewModal } from "@/app/(dashboard)/dashboard/components/OrderPreviewModal";
 import ConfirmationModal from "@/components/ConfirmationModal";
 
 interface ConfirmationModalProps {
@@ -41,6 +42,7 @@ const MODAL_COMPONENTS: Record<string, React.ComponentType<any>> = {
 	COMPONENT_MODAL: ComponentModal,
 	LOCATION_MODAL: LocationModal,
 	CONFIRMATION_MODAL: ConfirmationModal,
+	ORDER_PREVIEW_MODAL: OrderPreviewModal,
 };
 
 export function openItemModal(
@@ -117,6 +119,13 @@ export function openConfirmationModal(props: ConfirmationModalProps) {
 	useModalStore.getState().openModal({
 		type: "CONFIRMATION_MODAL",
 		props,
+	});
+}
+
+export function openOrderPreviewModal(order: Order) {
+	useModalStore.getState().openModal({
+		type: "ORDER_PREVIEW_MODAL",
+		props: { order },
 	});
 }
 
