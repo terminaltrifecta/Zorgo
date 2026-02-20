@@ -13,22 +13,29 @@ interface LocationState {
 	supabaseClient: SupabaseClient;
 	logLevel: number;
 
-	device: DeviceRecord | null
+	device: DeviceRecord | null;
 	user: User | undefined;
 	franchiseId?: number;
-
 
 	fetchLocations: () => Promise<Location[]>;
 
 	setSupabaseClient: (client: SupabaseClient) => void;
-	initialize: ({ device, user, franchiseId }: { device?: DeviceRecord, user?: User, franchiseId?: number }) => Promise<void>;
+	initialize: ({
+		device,
+		user,
+		franchiseId,
+	}: {
+		device?: DeviceRecord;
+		user?: User;
+		franchiseId?: number;
+	}) => Promise<void>;
 	setSelectedLocation: (location: Location) => void;
 	fetchForceClose: () => Promise<void>;
 	setForceClose: (value: boolean) => Promise<void>;
 	setFranchiseId: (franchiseId: number) => void;
 	updateLocation: (
 		locationId: number,
-		updates: Partial<Location>
+		updates: Partial<Location>,
 	) => Promise<void>;
 
 	getLocationsByFranchise: (franchiseId: number) => Promise<Location[]>;
@@ -37,19 +44,22 @@ interface LocationState {
 
 	createLocation: (
 		franchiseId: number,
-		locationData: Partial<Location>
+		locationData: Partial<Location>,
 	) => Promise<Location>;
 	deleteLocation: (locationId: number) => Promise<void>;
 	grantPermission: (
 		targetUserId: string,
 		role: string,
-		locationId: number | null
+		locationId: number | null,
 	) => Promise<void>;
 	syncSelectedLocation: () => Promise<void>;
 
 	getFranchises: () => Promise<void>;
 
-	updateFranchise: (franchiseId: number, updates: Partial<Franchise>) => Promise<void>;
+	updateFranchise: (
+		franchiseId: number,
+		updates: Partial<Franchise>,
+	) => Promise<void>;
 }
 
 export const useLocationStore = create<LocationState>()(
@@ -64,7 +74,6 @@ export const useLocationStore = create<LocationState>()(
 			franchiseId: undefined,
 			device: null,
 
-
 			forceClose: null,
 			locations: [],
 			supabaseClient: universalSupabase,
@@ -73,12 +82,25 @@ export const useLocationStore = create<LocationState>()(
 				set({ supabaseClient: client });
 			},
 
-			initialize: async ({ device, user, franchiseId }: { device?: DeviceRecord, user?: User, franchiseId?: number }) => {
+			initialize: async ({
+				device,
+				user,
+				franchiseId,
+			}: {
+				device?: DeviceRecord;
+				user?: User;
+				franchiseId?: number;
+			}) => {
 				user && set({ user });
 				franchiseId && set({ franchiseId });
 				device && set({ device });
 
-				console.log("[LocationStore.Initialize: device, user, and franchise id: ]", device, user, franchiseId)
+				console.log(
+					"[LocationStore.Initialize: device, user, and franchise id: ]",
+					device,
+					user,
+					franchiseId,
+				);
 
 				await get().fetchLocations();
 				await get().syncSelectedLocation();
@@ -91,10 +113,13 @@ export const useLocationStore = create<LocationState>()(
 				const franchiseId = get().franchiseId;
 				const user = get().user;
 
-
 				// device takes priority (hardware path)
 				if (device) {
-					if (logLevel <= 1) console.log("[LocationStore.fetchLocations] resolving locations by device", JSON.stringify(device));
+					if (logLevel <= 1)
+						console.log(
+							"[LocationStore.fetchLocations] resolving locations by device",
+							JSON.stringify(device),
+						);
 
 					const loc = await get().getLocationsById();
 
@@ -104,7 +129,11 @@ export const useLocationStore = create<LocationState>()(
 
 				// then logged in (Ztech)
 				else if (user) {
-					if (logLevel <= 1) console.log("[LocationStore.fetchLocations] resolving locations by current user:", user);
+					if (logLevel <= 1)
+						console.log(
+							"[LocationStore.fetchLocations] resolving locations by current user:",
+							user,
+						);
 
 					const locations = await get().getLocationsByUser();
 					await get().getFranchises();
@@ -114,7 +143,11 @@ export const useLocationStore = create<LocationState>()(
 
 				// then franchiseId for websites
 				else if (franchiseId) {
-					if (logLevel <= 1) console.log("[LocationStore.fetchLocations] resolving locations by franchise id:", franchiseId);
+					if (logLevel <= 1)
+						console.log(
+							"[LocationStore.fetchLocations] resolving locations by franchise id:",
+							franchiseId,
+						);
 
 					const locations = await get().getLocationsByFranchise(franchiseId);
 					set({ locations });
@@ -133,7 +166,7 @@ export const useLocationStore = create<LocationState>()(
 
 				if (currentSelectedLocation && locations.length > 0) {
 					const freshLocation = locations.find(
-						loc => loc.location_id === currentSelectedLocation.location_id
+						(loc) => loc.location_id === currentSelectedLocation.location_id,
 					);
 					if (freshLocation) {
 						// Update selectedLocation with fresh data to ensure all fields are present
@@ -200,7 +233,7 @@ export const useLocationStore = create<LocationState>()(
 				}
 				if (specificLocationIds.length > 0) {
 					queryConditions.push(
-						`location_id.in.(${specificLocationIds.join(",")})`
+						`location_id.in.(${specificLocationIds.join(",")})`,
 					);
 				}
 
@@ -217,8 +250,8 @@ export const useLocationStore = create<LocationState>()(
 			},
 
 			getLocationsById: async () => {
-				const { logLevel } = get()
-				const deviceLocationId = get().device?.location_id
+				const { logLevel } = get();
+				const deviceLocationId = get().device?.location_id;
 				const client = get().supabaseClient;
 
 				const { data: location, error: locationIdError } = await client
@@ -228,12 +261,15 @@ export const useLocationStore = create<LocationState>()(
 					.single();
 
 				if (locationIdError || !location) {
-					logLevel <= 3 && console.log("[LocationStore] Error in getLocationsById", locationIdError);
+					logLevel <= 3 &&
+						console.log(
+							"[LocationStore] Error in getLocationsById",
+							locationIdError,
+						);
 				}
 
 				set({ locations: [location] });
 				return location;
-
 			},
 
 			// Get locations by franchise ID
@@ -253,8 +289,13 @@ export const useLocationStore = create<LocationState>()(
 			setFranchiseId: (franchiseId: number) => {
 				const currentSelectedLocation = get().selectedLocation;
 				// Clear selectedLocation if it belongs to a different franchise
-				if (currentSelectedLocation && currentSelectedLocation.franchise_id !== franchiseId) {
-					console.log(`[LocationStore] Franchise changed from ${currentSelectedLocation.franchise_id} to ${franchiseId}. Clearing selected location.`);
+				if (
+					currentSelectedLocation &&
+					currentSelectedLocation.franchise_id !== franchiseId
+				) {
+					console.log(
+						`[LocationStore] Franchise changed from ${currentSelectedLocation.franchise_id} to ${franchiseId}. Clearing selected location.`,
+					);
 					set({ franchiseId: franchiseId, selectedLocation: null });
 				} else {
 					set({ franchiseId: franchiseId });
@@ -266,13 +307,15 @@ export const useLocationStore = create<LocationState>()(
 				const currentFranchiseId = get().franchiseId;
 				// Validate location belongs to current franchise
 				if (location.franchise_id !== currentFranchiseId) {
-					console.warn(`[LocationStore] Attempted to select location ${location.location_id} from franchise ${location.franchise_id}, but current franchise is ${currentFranchiseId}. Clearing selection.`);
+					console.warn(
+						`[LocationStore] Attempted to select location ${location.location_id} from franchise ${location.franchise_id}, but current franchise is ${currentFranchiseId}. Clearing selection.`,
+					);
 				}
 
 				// Try to find a fresh version of this location from the locations array
 				// This ensures we always use the most up-to-date location data with all fields
 				const freshLocation = get().locations.find(
-					loc => loc.location_id === location.location_id
+					(loc) => loc.location_id === location.location_id,
 				);
 
 				// Use the fresh location data if available, otherwise fall back to the passed location
@@ -287,7 +330,7 @@ export const useLocationStore = create<LocationState>()(
 			// Update a location's details
 			updateLocation: async (
 				locationId: number,
-				updates: Partial<Location>
+				updates: Partial<Location>,
 			) => {
 				const client = get().supabaseClient;
 
@@ -311,7 +354,7 @@ export const useLocationStore = create<LocationState>()(
 
 				// Update local state
 				const locations = get().locations.map((loc) =>
-					loc.location_id === locationId ? { ...loc, ...data } : loc
+					loc.location_id === locationId ? { ...loc, ...data } : loc,
 				);
 				set({ locations });
 
@@ -326,7 +369,7 @@ export const useLocationStore = create<LocationState>()(
 
 			createLocation: async (
 				franchiseId: number,
-				locationData: Partial<Location>
+				locationData: Partial<Location>,
 			) => {
 				const client = get().supabaseClient;
 				let userId = get().user?.id;
@@ -337,7 +380,7 @@ export const useLocationStore = create<LocationState>()(
 						await client.auth.getUser();
 					if (userError || !userData.user)
 						throw new Error(
-							"Cannot create location without authenticated user"
+							"Cannot create location without authenticated user",
 						);
 					userId = userData.user.id;
 					set({ user: userData.user });
@@ -359,7 +402,7 @@ export const useLocationStore = create<LocationState>()(
 
 				if (!ownerPerms) {
 					throw new Error(
-						"Unauthorized: Only Franchise Owners can create new locations."
+						"Unauthorized: Only Franchise Owners can create new locations.",
 					);
 				}
 
@@ -379,7 +422,7 @@ export const useLocationStore = create<LocationState>()(
 					console.error(
 						"Error creating location:",
 						locError.message,
-						locError.code
+						locError.code,
 					);
 					throw new Error(locError.message || "Failed to create location");
 				}
@@ -399,7 +442,7 @@ export const useLocationStore = create<LocationState>()(
 				} = await client.auth.getUser();
 				if (!user) {
 					throw new Error(
-						"Cannot delete location without an authenticated user."
+						"Cannot delete location without an authenticated user.",
 					);
 				}
 
@@ -413,23 +456,23 @@ export const useLocationStore = create<LocationState>()(
 					console.error("Error deleting location:", error.message);
 					// This will catch DB errors, network issues, etc.
 					throw new Error(
-						"An error occurred while trying to delete the location."
+						"An error occurred while trying to delete the location.",
 					);
 				}
 
 				// If RLS prevents deletion, `data` will be an empty array.
 				if (!data || data.length === 0) {
 					console.warn(
-						`Deletion blocked for location ${locationId}, likely due to RLS policy.`
+						`Deletion blocked for location ${locationId}, likely due to RLS policy.`,
 					);
 					throw new Error(
-						"You do not have permission to delete this location, or it does not exist."
+						"You do not have permission to delete this location, or it does not exist.",
 					);
 				}
 
 				// Remove from local state
 				const locations = get().locations.filter(
-					(loc) => loc.location_id !== locationId
+					(loc) => loc.location_id !== locationId,
 				);
 				set({ locations });
 
@@ -445,7 +488,7 @@ export const useLocationStore = create<LocationState>()(
 			grantPermission: async (
 				targetUserId: string,
 				role: string,
-				locationId: number | null
+				locationId: number | null,
 			) => {
 				const client = get().supabaseClient;
 				const franchiseId = get().franchiseId;
@@ -453,7 +496,7 @@ export const useLocationStore = create<LocationState>()(
 
 				if (!currentUserId || !franchiseId) {
 					throw new Error(
-						"Cannot grant permissions: Missing user or franchise context."
+						"Cannot grant permissions: Missing user or franchise context.",
 					);
 				}
 
@@ -468,7 +511,7 @@ export const useLocationStore = create<LocationState>()(
 
 				if (checkError || !isOwner) {
 					throw new Error(
-						"Unauthorized: Only Franchise Owners can grant permissions."
+						"Unauthorized: Only Franchise Owners can grant permissions.",
 					);
 				}
 
@@ -488,6 +531,10 @@ export const useLocationStore = create<LocationState>()(
 				console.log(`Successfully granted '${role}' to user ${targetUserId}`);
 			},
 
+			/**
+			 * Fetches the franchises for the current user.
+			 * Should only be called if a user exists
+			 */
 			getFranchises: async () => {
 				get().logLevel <= 1 &&
 					console.log("[GET FRANCHISES] Fetching franchises...");
@@ -498,86 +545,68 @@ export const useLocationStore = create<LocationState>()(
 				// If we don't have a user yet, try to hydrate from Supabase auth.
 				if (!userId) {
 					const { data, error } = await client.auth.getUser();
-					if (!error && data?.user) {
-						// can successfully get user info
-						set({ user: data.user });
-						userId = data.user.id;
 
-						try {
-							const { data: permissions, error } = await client
-								.from("permissions")
-								.select("*")
-								.eq("user_id", userId);
-
-							if (error) {
-								get().logLevel <= 3 &&
-									console.error("Error fetching permissions:", error);
-								return;
-							}
-
-							get().logLevel <= 1 &&
-								console.log("[GET FRANCHISES] Permissions:", permissions);
-							console.log(
-								"[GET FRANCHISES] First franchise_id:",
-								permissions[0].franchise_id
-							);
-
-							// If we find permissions, set the first franchise_id we see.
-							// TODO: store 'permissions' in state and show a selector UI.
-							if (permissions && permissions.length > 0) {
-
-								const franchises = permissions.map((p) => ({
-									franchise_id: p.franchise_id,
-									name: p.name,
-								}));
-
-								const franchiseId = get().selectedLocation?.franchise_id || franchises[0].franchise_id;
-								set({
-									franchiseId: franchiseId,
-									franchises: franchises,
-								});
-								console.log(
-									"Auto-selected franchise:",
-									permissions[0].franchise_id
-								);
-							} else {
-								// User is logged in but has no franchises assigned yet
-								set({ franchiseId: undefined });
-							}
-						} catch (err) {
-							console.error("Error fetching franchiseId:", err);
-							set({ franchiseId: undefined });
-						}
+					if (error || !data?.user) {
+						console.error("Error fetching user:", error?.message);
+						return;
 					}
-					else {
-						get().logLevel <= 2 &&
-							console.warn("[GET FRANCHISES] No user id found.");
-						// no user session, fetch franchise based off of location id
 
-						try {
-							const { data: franchise, error } = await client
-								.from("franchises")
-								.select("*")
-								.eq("location_id", get().locations[0])
-								.single()
+					// flow can proceed
+					set({ user: data.user });
+					userId = data.user.id;
+				}
 
-							if (franchise && !error) set({ franchiseId: franchise })
+				try {
+					const { data: permissions, error } = await client
+						.from("permissions")
+						.select("*")
+						.eq("user_id", userId);
 
-						} catch (err) {
-							console.error("Error fetching franchiseId:", err);
-							set({ franchiseId: undefined });
-						}
+					if (!permissions || error) {
+						get().logLevel <= 3 &&
+							console.error("Error fetching permissions:", error);
+						return;
 					}
+
+					get().logLevel <= 1 &&
+						console.log("[GET FRANCHISES] Permissions:", permissions);
+
+					// get information about the franchises
+					const { data: franchises, error: franchiseError } = await client
+						.from("franchises")
+						.select("*")
+						.in(
+							"franchise_id",
+							permissions // grabs all franchises user has full access to
+								?.filter((p) => p.location_id === null)
+								.map((p) => p.franchise_id) || [],
+						);
+
+					if (franchiseError || !franchises) {
+						console.error("Error fetching franchises:", franchiseError);
+						return;
+					}
+
+					const franchiseId =
+						get().selectedLocation?.franchise_id || franchises[0].franchise_id;
+						
+					set({
+						franchiseId: franchiseId,
+						franchises: franchises,
+					});
+					console.log("Auto-selected franchise:", permissions[0].franchise_id);
+				} catch (err) {
+					console.error("Error fetching franchiseId:", err);
+					set({ franchiseId: undefined });
 				}
 
 				get().logLevel <= 1 && console.log("[GET FRANCHISES] User ID:", userId);
-
-
-				// should only be called if a user exists
-
 			},
 
-			updateFranchise: async (franchiseId: number, updates: Partial<Franchise>) => {
+			updateFranchise: async (
+				franchiseId: number,
+				updates: Partial<Franchise>,
+			) => {
 				const client = get().supabaseClient;
 
 				// Only send fields that exist in the database
@@ -592,16 +621,19 @@ export const useLocationStore = create<LocationState>()(
 					.single();
 
 				if (error) {
-					console.error("Error updating franchise:", error.message, error.code, error.details);
+					console.error(
+						"Error updating franchise:",
+						error.message,
+						error.code,
+						error.details,
+					);
 					throw new Error(error.message || "Failed to update franchise");
 				}
 
 				// Update the franchises array
 				set((state) => ({
 					franchises: state.franchises.map((entry) =>
-						entry.franchise_id === franchiseId
-							? { ...entry, ...data }
-							: entry
+						entry.franchise_id === franchiseId ? { ...entry, ...data } : entry,
 					),
 				}));
 			},
@@ -618,8 +650,8 @@ export const useLocationStore = create<LocationState>()(
 					forceClose: state.forceClose,
 				};
 			},
-		}
-	)
+		},
+	),
 );
 
 function getStorage() {
