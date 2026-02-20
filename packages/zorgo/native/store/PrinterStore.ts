@@ -405,7 +405,6 @@ const usePrintStore = create<PrintState>()(
 
 						await new Promise((resolve) => setTimeout(resolve, 500));
 
-						await get().printReceipt();
 						try {
 							await get().printReceipt();
 							// remove item being printed
@@ -519,20 +518,18 @@ const setReceiptReady = (ready: boolean) => {
 	usePrintStore.getState().setReceiptReady(ready);
 };
 const addToPrintQueue = (order: Order) => {
-	const store = usePrintStore.getState();
-	const isDuplicate = store.printJobQueue.some(
+	const isDuplicate = usePrintStore.getState().printJobQueue.some(
 		(o) => o.order_id === order.order_id,
 	);
-	if (isDuplicate) {
-		return;
-	}
+	if (isDuplicate) return;
 
 	usePrintStore.setState((state) => ({
 		printJobQueue: [...state.printJobQueue, order],
 	}));
 
-	if (!store.isProcessing) {
-		void store.processPrintQueue();
+	// read isProcessing fresh after setState
+	if (!usePrintStore.getState().isProcessing) {
+		void usePrintStore.getState().processPrintQueue();
 	}
 };
 
