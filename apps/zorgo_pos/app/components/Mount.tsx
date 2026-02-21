@@ -53,6 +53,8 @@ export function Mount() {
 		LogStore.getState().setSupabaseClient(supabase);
 		DeviceStore.getState().initialize("pos");
 		SessionStore.setState({ timeInitialized: new Date() });
+		SessionStore.getState().authStateChangeHandler();
+
 
 
 		const requestPermissions = async () => {
@@ -90,8 +92,6 @@ export function Mount() {
 		if (!device) return;
 		const { appSource, appVersion } = DeviceStore.getState();
 
-		SessionStore.getState().start(device);
-
 		LogStore.getState().setContext({
 			deviceId: device.device_id,
 			locationId: device.location_id,
@@ -109,11 +109,13 @@ export function Mount() {
 	initialize locationStore
 	*/
 	useEffect(() => {
+		console.log("NJDFSHJDFSNJDFSNJDFS USER!!!", user)
+		console.log("[DEBUG] calling LocationStore.initialize with:", { device, user });
 		LocationStore.getState().initialize({
-			device: deviceStatus === "verified" ? device : undefined, // only pass device if it is verified
-			user: device ? undefined : user, // only pass user if device is not verified
+			device: deviceStatus === "verified" ? device : undefined,
+			user: device ? undefined : user,
 		});
-	}, [device, deviceStatus, user]);
+	}, [user]);
 
 	/*
 	conditionals based on having a based on having a franchiseId:
