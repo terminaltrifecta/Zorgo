@@ -98,22 +98,21 @@ export async function authMiddleware(
 
 
 			// Collect all franchise/location IDs
-			const franchiseIds = [...new Set(perms.map((p) => p.franchise_id))];
 			const specificLocIds = perms
 				.filter((p) => p.location_id !== null)
 				.map((p) => p.location_id);
 
 			// For franchise-wide access (location_id = null), fetch all locations
-			const franchisesWithFullAccess = perms
+			const franchiseIds = perms
 				.filter((p) => p.location_id === null)
 				.map((p) => p.franchise_id);
 
 			let allLocationIds = [...specificLocIds];
-			if (franchisesWithFullAccess.length > 0) {
+			if (franchiseIds.length > 0) {
 				const { data: locs } = await supabase
 					.from("locations")
 					.select("location_id")
-					.in("franchise_id", franchisesWithFullAccess);
+					.in("franchise_id", franchiseIds);
 				if (locs) {
 					allLocationIds.push(...locs.map((l) => l.location_id));
 				}
@@ -122,7 +121,7 @@ export async function authMiddleware(
 			(req as any).auth = authContext.parse({
 				type: "jwt",
 				userId: user.id,
-				franchisesWithFullAccess,
+				franchiseIds,
 				locationIds: [...new Set(allLocationIds)],
 			});
 			return next();

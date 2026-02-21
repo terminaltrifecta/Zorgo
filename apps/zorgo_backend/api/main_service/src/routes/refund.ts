@@ -23,8 +23,10 @@ async function refundCharge(
 	accountId: string,
 ): Promise<Stripe.Refund> {
 	// call refund endpoint for the charge
-
-	const charge = await stripe.charges.retrieve(chargeId);
+	const charge = await stripe.charges.retrieve(chargeId, {
+		stripeAccount: accountId,
+	});
+	
 	const paymentIntent = charge.payment_intent;
 
 	if (!paymentIntent) {
@@ -33,7 +35,7 @@ async function refundCharge(
 	try {
 		const refund = await stripe.refunds.create(
 			{
-				payment_intent: paymentIntent.toString(),
+				charge: chargeId,
 				// refund_application_fee: false,
 			},
 			{
@@ -60,7 +62,7 @@ router.post("/", async (req: any, res: any) => {
 
 		const { locationIds, franchiseIds } = (req as any).auth as authType;
 
-		const order = await getOrderRow(orderId);
+		const order = await getOrderRow(orderId, supabase);
 
 		if (!order) {
 			return res.status(404).json({ error: "Order not found" });
