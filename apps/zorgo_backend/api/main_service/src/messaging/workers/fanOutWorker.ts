@@ -24,8 +24,8 @@ const DEFAULT_TIMEZONE = "America/Detroit";
  * - filters allow_marketing + cooldown
  * - enqueues one individual SMS job per customer (batched)
  */
-export function registerFanOutWorker() {
-	const boss = getBoss();
+export async function registerFanOutWorker() {
+	const boss = await getBoss();
 
 	boss.work<MessageBlastJob>(QUEUE_BIG_BLASTS, async (jobs: Job[]) => {
 		for (const job of jobs) {
@@ -104,7 +104,7 @@ async function handleBigBlast(payload: MessageBlastJob) {
 		`[FAN-OUT] Scheduling ${eligible.length} messages for: ${nextSendAt.toISOString()}`,
 	);
 
-	const boss = getBoss();
+	const boss = await getBoss();
 	let enqueuedCount = 0;
 
 	for (let i = 0; i < eligible.length; i += BOSS_BATCH_SIZE) {
@@ -113,7 +113,7 @@ async function handleBigBlast(payload: MessageBlastJob) {
 		for (const recipient of batch) {
 			const sendAfterUTC = fromZonedTime(nextSendAt, DEFAULT_TIMEZONE);
 
-			await boss.send(
+			boss.send(
 				QUEUE_INDIVIDUAL_SMS,
 				{
 					blastId,

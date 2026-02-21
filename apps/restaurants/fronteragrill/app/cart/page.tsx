@@ -165,10 +165,13 @@ export default function Cart() {
           <div className="text-lg font-semibold">Customer Information</div>
           <div className="grid grid-cols-2 gap-2">
             <input
+              type="text"
+              autoComplete="given-name"
               value={firstName}
               onChange={(e) => {
-                setFirstName(e.target.value);
-                setCustomer({ ...customer, first_name: e.target.value });
+                const newValue = e.target.value;
+                setFirstName(newValue);
+                setCustomer({ ...customer, first_name: newValue });
                 if (errors.firstName)
                   setErrors((prev) => ({ ...prev, firstName: false }));
               }}
@@ -185,10 +188,13 @@ export default function Cart() {
               placeholder="First Name"
             />
             <input
+              type="text"
+              autoComplete="family-name"
               value={lastName}
               onChange={(e) => {
-                setLastName(e.target.value);
-                setCustomer({ ...customer, last_name: e.target.value });
+                const newValue = e.target.value;
+                setLastName(newValue);
+                setCustomer({ ...customer, last_name: newValue });
                 if (errors.lastName)
                   setErrors((prev) => ({ ...prev, lastName: false }));
               }}
@@ -306,7 +312,10 @@ export default function Cart() {
               htmlFor="sms-consent"
               className="text-sm text-slate-600 leading-tight"
             >
-              <em>(Optional)</em> I provide my express written consent to receive recurring automated marketing messages from Frontera Grill at the phone number provided, including promotions, coupons, and cart reminders. Consent is not a condition of purchase. Msg &amp; data rates may apply. Reply STOP to cancel.
+              <em>(Optional)</em> Check this to receive promotions and special offers via text message.{" "}
+              <a href="/terms#sms-consent" target="_blank" rel="noopener noreferrer" className="underline text-xs">
+                View details
+              </a>
             </label>
           </div>
 

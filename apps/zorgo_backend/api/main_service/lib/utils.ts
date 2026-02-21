@@ -665,11 +665,11 @@ async function processOrderItem(
 	// insert order item components
 	const components = orderItem.components
 		? orderItem.components.map((component) => ({
-				order_item_id: orderItemId,
-				component_id: component.id,
-				quantity_servings: component.quantity_servings,
-				is_base: component.is_base,
-			}))
+			order_item_id: orderItemId,
+			component_id: component.id,
+			quantity_servings: component.quantity_servings,
+			is_base: component.is_base,
+		}))
 		: [];
 
 	const { data: orderItemComponentsData, error: orderItemComponentsError } =
@@ -686,34 +686,34 @@ async function processOrderItem(
 
 	orderItem.selections
 		? orderItem.selections.map((rule) =>
-				rule.selections.map((selection) => {
-					if (selection.type === "item") {
-						selectedItems.push({
-							order_item_id: orderItemId,
-							rule_id: rule.rule_id || 0,
-							quantity: selection.quantity,
-							upcharge: selection.upcharge,
-							item: {
-								item_id: selection.id,
-								name: selection.name,
-								price: selection.upcharge,
-							},
-						});
-					} else if (selection.type === "component") {
-						selectedComponents.push({
-							order_item_id: orderItemId,
-							rule_id: rule.rule_id || 0,
-							quantity: selection.quantity,
-							upcharge: selection.upcharge,
-							component: {
-								//maybe get rid of entire component object here
-								component_id: selection.id,
-								name: selection.name,
-							},
-						});
-					}
-				}),
-			)
+			rule.selections.map((selection) => {
+				if (selection.type === "item") {
+					selectedItems.push({
+						order_item_id: orderItemId,
+						rule_id: rule.rule_id || 0,
+						quantity: selection.quantity,
+						upcharge: selection.upcharge,
+						item: {
+							item_id: selection.id,
+							name: selection.name,
+							price: selection.upcharge,
+						},
+					});
+				} else if (selection.type === "component") {
+					selectedComponents.push({
+						order_item_id: orderItemId,
+						rule_id: rule.rule_id || 0,
+						quantity: selection.quantity,
+						upcharge: selection.upcharge,
+						component: {
+							//maybe get rid of entire component object here
+							component_id: selection.id,
+							name: selection.name,
+						},
+					});
+				}
+			}),
+		)
 		: [];
 
 	// push selected items and components to the database
@@ -1020,13 +1020,13 @@ export async function calculateCharges(
 	// account for website 2% markup in service fee
 	if (order.method_id == 2) {
 		// order is on website
-		subtotal *= 1.02; // add 2 percent customer facing so that only 2% comes from jose
+		subtotal = Math.floor(subtotal * 1.02);
 	}
 
 	// calculate the tax on the order
-	const tax = Math.floor(subtotal * 0.06);
+	const tax = Math.round(subtotal * 0.06);
 
-	const total = subtotal + tax + tip - discount;
+	const total = Math.round(subtotal + tax + tip - discount);
 
 	console.log(
 		`[PAYMENT] Final breakdown: subtotal=$${subtotal / 100}, tax=$${tax / 100}, tip=$${tip / 100}, serviceFee=$${serviceFee / 100}, total=$${total / 100}`,
@@ -1041,6 +1041,7 @@ export async function calculateCharges(
 		tip,
 	};
 }
+
 
 export function calculateApplicationFee(
 	amount: number,

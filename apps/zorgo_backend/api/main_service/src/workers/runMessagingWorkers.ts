@@ -14,8 +14,8 @@ async function main() {
 	console.log("[MESSAGING] Starting messaging workers...");
 
 	await startBoss();
-	registerFanOutWorker();
-	registerSmsExecutorWorker();
+	await registerFanOutWorker();
+	await registerSmsExecutorWorker();
 	await registerPersonalMarketerScheduler();
 
 	console.log("[MESSAGING] Workers registered and running.");

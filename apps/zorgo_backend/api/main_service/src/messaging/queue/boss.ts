@@ -1,4 +1,3 @@
-import { PgBoss } from "pg-boss";
 import {
 	PGBOSS_SCHEMA,
 	QUEUE_BIG_BLASTS,
@@ -6,19 +5,26 @@ import {
 	QUEUE_PERSONAL_MARKETER,
 } from "../config";
 import { getMessagingPool } from "./postgres";
+import type { PgBoss } from "pg-boss";
 
 let boss: PgBoss | null = null;
+let PgBossClass: typeof import("pg-boss").PgBoss;
 
-export function getBoss(): PgBoss {
+async function loadPgBoss() {
+	if (!PgBossClass) {
+		const mod = await import("pg-boss");
+		PgBossClass = mod.PgBoss;
+	}
+	return PgBossClass;
+}
+
+export async function getBoss(): Promise<PgBoss> {
 	if (!boss) {
-		const pool = getMessagingPool();
-
-		boss = new PgBoss({
+		const Boss = await loadPgBoss();
+		boss = new Boss({
 			connectionString: process.env.DATABASE_URL,
 			schema: PGBOSS_SCHEMA,
 		});
-
-		// Required: attach error handlers to prevent process crashes
 		boss.on("error", (err: Error) => {
 			console.error("[PGBOSS] Error:", err);
 		});
@@ -30,9 +36,8 @@ export function getBoss(): PgBoss {
 }
 
 export async function startBoss(): Promise<void> {
-	const b = getBoss();
+	const b = await getBoss();
 	await b.start();
-
 	// pg-boss v10+ requires explicit queue creation before workers can subscribe
 	const queues = [QUEUE_BIG_BLASTS, QUEUE_INDIVIDUAL_SMS, QUEUE_PERSONAL_MARKETER];
 	for (const queue of queues) {
@@ -54,24 +59,21 @@ export async function stopBoss(): Promise<void> {
 export async function cancelQueuedMessages(
 	customerId: number
 ): Promise<number> {
-
 	const pool = getMessagingPool();
 	const res = await pool.query<{
 		id: string;
 	}>(
 		`
-      select id
-      from ${PGBOSS_SCHEMA}.job
-      where name = $1
-        and state in ('created', 'retry')
-        and (data->>'customerId')::int = $2
-    `,
+        select id
+        from ${PGBOSS_SCHEMA}.job
+        where name = $1
+          and state in ('created', 'retry')
+          and (data->>'customerId')::int = $2
+        `,
 		[QUEUE_INDIVIDUAL_SMS, customerId],
 	);
-
 	const ids = res.rows.map((r) => r.id).filter(Boolean);
 	if (!ids.length) return 0;
-
-	await getBoss().cancel(QUEUE_INDIVIDUAL_SMS, ids);
+	await (await getBoss()).cancel(QUEUE_INDIVIDUAL_SMS, ids);
 	return ids.length;
 }

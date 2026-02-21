@@ -1,3 +1,4 @@
+"use client";
 import { LocationStore } from "@zorgo/universal/store";
 
 export function useLocation() {
@@ -7,9 +8,9 @@ export function useLocation() {
 	const store = LocationStore.getState();
 
 	// Validate that selectedLocation belongs to current franchise
-	const validatedSelectedLocation = selectedLocation?.location_id && 
-		selectedLocation.franchise_id === franchiseId 
-		? selectedLocation 
+	const validatedSelectedLocation = selectedLocation?.location_id &&
+		selectedLocation.franchise_id === franchiseId
+		? selectedLocation
 		: null;
 
 	return {

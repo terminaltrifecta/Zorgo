@@ -39,8 +39,21 @@ export default function Receipt({ order, config, logo }: ReceiptProps) {
 
 	// reset readiness on order change
 	useEffect(() => {
+		if (!order?.order_id) return;
+
 		usePrinterStore.setState({ receiptRef });
 		setReceiptReady(false);
+
+		// wait for layout to settle then signal ready
+		const timer = setTimeout(() => {
+			requestAnimationFrame(() => {
+				InteractionManager.runAfterInteractions(() => {
+					setReceiptReady(true);
+				});
+			});
+		}, 300);
+
+		return () => clearTimeout(timer);
 	}, [order?.order_id]);
 
 	const handleLayout = () => {
@@ -90,16 +103,22 @@ export default function Receipt({ order, config, logo }: ReceiptProps) {
 
 	// Calculate totals from charges
 	const hasCharges = Array.isArray(order.charges) && order.charges.length > 0;
+	const fallbackSubtotal = order.subtotal ??
+		order.items.reduce((sum, item) => sum + (item.price * item.quantity), 0);
+
+	console.log("[Receipt] fallbackSubtotal:", fallbackSubtotal, "items:", order.items.map(i => ({ price: i.price, qty: i.quantity })));
 	const charge = hasCharges
 		? aggergateCharges(order.charges)
-		: ChargeSchema.parse({
-				id: -1,
-				total: order.subtotal + Math.floor(order.subtotal * 0.06),
-				subtotal: order.subtotal,
-				tax: Math.floor(order.subtotal * 0.06),
-				charge_status: 1,
-			});
-
+		: {
+			id: -1,
+			subtotal: fallbackSubtotal,
+			tax: Math.floor(fallbackSubtotal * 0.06),
+			total: fallbackSubtotal + Math.floor(fallbackSubtotal * 0.06),
+			tip: 0,
+			discount: 0,
+			service_fee: 0,
+			charge_status: 1,
+		};
 	return (
 		<ViewShot
 			ref={receiptRef}
@@ -177,7 +196,7 @@ export default function Receipt({ order, config, logo }: ReceiptProps) {
 					)}
 				</View>
 
-				<View className="border-t border-gray-300" />
+				<View className="border-t" />
 
 				{/* Body Section - Items */}
 				<View className="flex flex-col gap-3">
@@ -238,12 +257,12 @@ export default function Receipt({ order, config, logo }: ReceiptProps) {
 													</Text>{" "}
 													{body.compact_view
 														? activeSelections
-																.map((s: any) =>
-																	s.quantity > 1
-																		? `${s.quantity}x ${s.name}`
-																		: s.name,
-																)
-																.join(", ")
+															.map((s: any) =>
+																s.quantity > 1
+																	? `${s.quantity}x ${s.name}`
+																	: s.name,
+															)
+															.join(", ")
 														: ""}
 												</Text>
 
@@ -270,7 +289,9 @@ export default function Receipt({ order, config, logo }: ReceiptProps) {
 										<Text
 											className={[sizes.modifier, "text-gray-600"].join(" ")}>
 											<Text className="font-medium">Remove:</Text>{" "}
-											{removals.join(", ")}
+											<Text className="font-bold">
+												{removals.join(", ")}
+											</Text>
 										</Text>
 									</View>
 								)}
@@ -278,9 +299,11 @@ export default function Receipt({ order, config, logo }: ReceiptProps) {
 								{/* Item Notes/Comments */}
 								{body.show_item_notes && !!item.comments && (
 									<View className="ml-6">
-										<Text className={[sizes.notes, "text-gray-500"].join(" ")}>
+										<Text className={[sizes.notes, "text-black font-medium"].join(" ")}>
 											<Text className="font-medium not-italic">Comments:</Text>{" "}
-											{item.comments}
+											<Text className="font-bold">
+												{item.comments}
+											</Text>
 										</Text>
 									</View>
 								)}
@@ -289,7 +312,7 @@ export default function Receipt({ order, config, logo }: ReceiptProps) {
 					})}
 				</View>
 
-				<View className="border-t border-gray-300" />
+				<View className="border-t" />
 
 				{/* Footer Section - Totals */}
 				<View className="flex flex-col gap-1">

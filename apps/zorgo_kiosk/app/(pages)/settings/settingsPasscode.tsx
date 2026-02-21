@@ -2,11 +2,11 @@ import { useRouter } from "expo-router";
 import { Image } from "@zorgo/native/components/Image";
 import { Text, View, TouchableOpacity, StyleSheet } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import NumericInputPad from "../../../components/NumericInputPad";
+import { NumericInputPad } from "@zorgo/native/components";
 import { NavArrowLeft } from "iconoir-react-native";
 
 // dummy data
-const passcode = [1, 2, 3, 4];
+const passcode = "1234";
 
 export default function Index() {
 	const router = useRouter();
@@ -36,7 +36,7 @@ export default function Index() {
 						Enter passcode to view settings.
 					</Text>
 					<NumericInputPad
-						numberOfInputs={4}
+						maxLength={4}
 						correctSequence={passcode}
 						onSuccess={handleSuccess}
 					/>

@@ -122,8 +122,11 @@ export const useLocationStore = create<LocationState>()(
 						);
 
 					const loc = await get().getLocationsById();
-
-					set({ locations: [loc], selectedLocation: loc });
+					set({
+						locations: [loc],
+						selectedLocation: loc,
+						franchiseId: loc.franchise_id,
+					});
 					return [loc];
 				}
 
@@ -154,8 +157,9 @@ export const useLocationStore = create<LocationState>()(
 					return locations;
 				}
 
-				// in the unusual case that there was no matching conditions
-				set({ locations: [], user: undefined });
+
+				console.warn("[LocationStore.fetchLocations] no context available, skipping");
+				set({ locations: [] });
 				return [];
 			},
 
@@ -318,15 +322,16 @@ export const useLocationStore = create<LocationState>()(
 					(loc) => loc.location_id === location.location_id,
 				);
 
-				// Use the fresh location data if available, otherwise fall back to the passed location
-				const locationToSet = freshLocation || location;
+				if (!freshLocation) {
+					console.error(`Location ${location.location_id} not found in locations array`);
+					return;
+				}
 
-				get().setFranchiseId(locationToSet.franchise_id);
-				set({ selectedLocation: locationToSet });
-
-				console.log("selectedLocation", get().selectedLocation);
+				set({
+					selectedLocation: freshLocation,
+					franchiseId: freshLocation.franchise_id
+				});
 			},
-
 			// Update a location's details
 			updateLocation: async (
 				locationId: number,
@@ -644,9 +649,6 @@ export const useLocationStore = create<LocationState>()(
 			partialize: (state) => {
 				return {
 					selectedLocation: state.selectedLocation,
-					locations: state.locations,
-					user: state.user,
-					franchiseId: state.franchiseId,
 					forceClose: state.forceClose,
 				};
 			},

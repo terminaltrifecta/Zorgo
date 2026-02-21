@@ -1,3 +1,4 @@
+"use client";
 import { CartStore } from "@zorgo/universal/store";
 import { createCartService } from "../services/cartService";
 import { useZorgo } from "../components/ZorgoProvider";

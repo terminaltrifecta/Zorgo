@@ -6,7 +6,7 @@ export const ReceiptConfigSchema = z.object({
 			font_family: z
 				.enum(["sans-serif", "serif", "monospace"])
 				.default("sans-serif"),
-			base_font_size: z.enum(["small", "medium", "large"]).default("medium"),
+			base_font_size: z.enum(["small", "medium", "large"]).default("large"),
 			text_alignment: z.enum(["left", "center"]).default("left"),
 		})
 		.prefault({}),
@@ -70,17 +70,17 @@ export const RuleSelectionSchema = z.object({
 
 export const OrderComponentSchema = z.object({
 	id: z.number(),
-	servings_per_item: z.number().optional(),
-	is_base: z.boolean().optional(),
-	price_per_serving: z.number().optional(),
-	franchise_id: z.number().optional(),
+	servings_per_item: z.number().nullish(),
+	is_base: z.boolean().nullish(),
+	price_per_serving: z.number().nullish(),
+	franchise_id: z.number().nullish(),
 	component_type_id: z.number(),
-	serving_weight: z.number().optional(),
+	serving_weight: z.number().nullish(),
 	name: z.string().default(""),
-	item_id: z.number().optional(),
+	item_id: z.number().nullish(),
 	quantity_servings: z.number(),
-	upcharge: z.number().optional(),
-	rule_id: z.number().optional(),
+	upcharge: z.number().nullish(),
+	rule_id: z.number().nullish(),
 });
 
 export const OrderItemSchema = z.object({
@@ -88,22 +88,22 @@ export const OrderItemSchema = z.object({
 	name: z.string(),
 	quantity: z.number(),
 	price: z.number(),
-	order_item_id: z.number().optional(),
-	category_id: z.number().optional(),
-	category_name: z.string().optional(),
-	is_catering: z.boolean().optional(),
-	components: z.array(OrderComponentSchema).optional(),
-	selections: z.array(RuleSelectionSchema).optional(),
-	comments: z.string().optional(),
+	order_item_id: z.number().nullish(),
+	category_id: z.number().nullish(),
+	category_name: z.string().nullish(),
+	is_catering: z.boolean().nullish(),
+	components: z.array(OrderComponentSchema).nullish(),
+	selections: z.array(RuleSelectionSchema).nullish(),
+	comments: z.string().nullish(),
 });
 
 export const CustomerSchema = z.object({
-	customer_id: z.number().optional(),
-	first_name: z.string(),
-	last_name: z.string(),
-	phone: z.string(),
-	email: z.string().optional(),
-	allow_marketing: z.boolean().optional(),
+	customer_id: z.number().nullish(),
+	first_name: z.string().nullish(),
+	last_name: z.string().nullish(),
+	phone: z.string().nullish(),
+	email: z.string().nullish(),
+	allow_marketing: z.boolean().nullish(),
 });
 
 export enum ChargeStatus {
@@ -113,31 +113,31 @@ export enum ChargeStatus {
 
 export const ChargeSchema = z.object({
 	id: z.number(),
-	order_id: z.number().optional(), // not necessary on the client side
+	order_id: z.number().nullish(), // not necessary on the client side
 	total: z.number(),
 	subtotal: z.number(),
 	tax: z.number(),
-	tip: z.number().optional(),
-	discount: z.number().optional(),
-	service_fee: z.number().optional(),
-	charge_id: z.string().optional(),
-	charge_status: z.nativeEnum(ChargeStatus),
-	created_at: z.coerce.date().optional(),
+	tip: z.number().nullish(),
+	discount: z.number().nullish(),
+	service_fee: z.number().nullish(),
+	charge_id: z.string().nullish(),
+	charge_status: z.number().nullish(),
+	created_at: z.coerce.date().nullish(),
 });
 
 export const OrderSchema = z.object({
 	order_id: z.number(),
 	customer: CustomerSchema,
 	location_id: z.number(),
-	method_id: z.number(),
-	type_id: z.number(),
+	method_id: z.number().nullish(),
+	type_id: z.number().nullish(),
 	time_placed: z.coerce.date(),
-	time_requested: z.coerce.date().optional(),
+	time_requested: z.coerce.date().nullish(),
 	items: z.array(OrderItemSchema),
-	order_status: z.number(),
-	promo_code: z.string().optional(),
+	order_status: z.number().nullish(),
+	promo_code: z.string().nullish(),
 	charges: z.array(ChargeSchema),
-	subtotal: z.number(),
+	subtotal: z.number().nullish(),
 });
 
 export type OrderConfig = z.infer<typeof OrderSchema>;

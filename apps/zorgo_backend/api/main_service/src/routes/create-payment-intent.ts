@@ -19,6 +19,7 @@ router.post("/", async (req: any, res: any) => {
 
 	try {
 		const { orderId, amount, tipAmount } = req.body;
+		console.log("[CREATE-PAYMENT-INTENT] raw inputs:", { orderId, amount, tipAmount });
 
 		if (!orderId) {
 			return res.status(400).json({ error: "Missing orderId" });
@@ -60,7 +61,9 @@ router.post("/", async (req: any, res: any) => {
 		}
 
 		// 3. Calculate & create charge using the shared logic (handles discount, tax, service fee)
-		let charge = await calculateCharges(order, tipAmount, chargeAmount);
+		const sanitizedTip = tipAmount ? Math.floor(tipAmount) : 0; // amigos is sending decimal tips for whatever reason and i dont want to fix that logic right now
+
+		let charge = await calculateCharges(order, sanitizedTip, chargeAmount);
 
 		console.log("[CREATE-PAYMENT-INTENT] charge", charge);
 		const chargeId = await createCharge(orderId, charge);

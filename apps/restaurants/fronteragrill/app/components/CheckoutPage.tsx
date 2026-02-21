@@ -24,9 +24,7 @@ export default function CheckoutPage({
     useCheckout({ stripe, elements });
   const { selectedLocation } = useLocation();
 
-  const baseUrl = process.env.NEXT_PUBLIC_BASE_URL
-    ? process.env.NEXT_PUBLIC_BASE_URL.replace(/\/$/, "") // Remove trailing slash
-    : "https://frontera-grill.com";
+  const baseUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "https://frontera-grill.com";
 
   const onSubmit = (event: React.FormEvent<HTMLFormElement>) => {
     handleSubmit(

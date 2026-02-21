@@ -335,7 +335,7 @@ const MenuStore = create<MenuState>()(
 					return;
 				}
 
-				// flattern component data
+				// flatten component data
 				const components = componentData.map((component: any) => ({
 					servings_per_item: component.servings_per_item,
 					is_base: component.components?.is_base,

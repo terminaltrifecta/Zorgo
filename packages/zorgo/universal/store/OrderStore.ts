@@ -37,13 +37,14 @@ interface OrderState {
 	updateOrderStatus: (order_id: number, status: number) => void;
 	clearOrders: () => void;
 	setDateRange: (start: Date | null, end: Date | null) => void;
-	start: () => Promise<void>;
+	start: (location_id: number) => Promise<void>;
 	buildOrderObjects: (order_ids: number[]) => Promise<Order[]>;
 	fetchOrders: (location_id: number) => Promise<void>;
 	orderListener: (location_id: number) => void;
 	cleanup: () => void;
 	completeOrder: (order_id: number) => Promise<void>;
 	createPosOrder: () => Promise<number>;
+	location_id: number | null;
 }
 
 const DEFAULTS = { PREP_MINUTES: 20, PAST_HOURS: 24, FUTURE_HOURS: 72 };
@@ -292,9 +293,9 @@ const getReadyTimestamp = (order: Order): number => {
 		toDate(order.meta?.ready_at) ??
 		(order.time_requested
 			? addMinutes(
-					toDate(order.time_placed) ?? new Date(),
-					order.time_requested,
-				)
+				toDate(order.time_placed) ?? new Date(),
+				order.time_requested,
+			)
 			: undefined);
 	if (readyDate) return readyDate.getTime();
 	const placed = toDate(order.time_placed);
@@ -358,14 +359,15 @@ const useOrderStore = create<OrderState>()(
 			(set, get) => ({
 				logLevel: 1, // 1 for information, 2 for warnings, 3 for errors
 
-				location_id: undefined,
+				location_id: null,
 				channel: null,
 				startDate: null,
 				endDate: null,
 				orders: [],
-
 				addOrders: (orders: Order[]) =>
 					set((state) => {
+						console.log("[OrderStore.addOrders] incoming:", orders.map(o => o.order_id));
+						console.log("[OrderStore.addOrders] existing:", state.orders.map(o => o.order_id));
 						const existingIds = new Set(state.orders.map((o) => o.order_id));
 						state.orders = sortOrders([
 							...state.orders,
@@ -393,21 +395,12 @@ const useOrderStore = create<OrderState>()(
 
 				clearOrders: () => set({ orders: [] }),
 
-				start: async () => {
-					// starts based upon log level and location id
-					if (get().logLevel <= 1) {
-						console.debug("starting order store");
-					}
+				// in start()
+				start: async (locationId: number) => {
+					set({ location_id: locationId }); // store it
+					if (!locationId) return;
 
-					const locationId =
-						LocationStore.getState().selectedLocation?.location_id;
-					if (!locationId) {
-						if (get().logLevel <= 2) {
-							console.warn("location id is not set, cannot start order store");
-						}
-						return;
-					}
-
+					set({ location_id: locationId } as any);
 					get().clearOrders();
 					await get().fetchOrders(locationId);
 					get().orderListener(locationId);
@@ -443,16 +436,17 @@ const useOrderStore = create<OrderState>()(
 
 						get().logLevel <= 1 &&
 							console.log("orders", JSON.stringify(orders, null, 2));
-				} catch (error) {
-					if (get().logLevel <= 3) {
-						console.error(error, "error fetching orders");
+					} catch (error) {
+						if (get().logLevel <= 3) {
+							console.error(error, "error fetching orders");
+						}
+						if (error instanceof Error) LogStore.getState().reportError(error);
+						set({ orders: [] });
 					}
-					if (error instanceof Error) LogStore.getState().reportError(error);
-					set({ orders: [] });
-				}
 				},
 
 				orderListener: (location_id: number) => {
+					console.log("[OrderStore] creating listener for location", location_id, "existing channel:", !!get().channel);
 					const prevChannel = get().channel;
 					if (prevChannel) {
 						try {
@@ -477,10 +471,10 @@ const useOrderStore = create<OrderState>()(
 							await new Promise((resolve) => setTimeout(resolve, 5000));
 							const orderRow = (payload as any).new as
 								| {
-										order_id?: number;
-										order_method?: number;
-										order_status?: number;
-								  }
+									order_id?: number;
+									order_method?: number;
+									order_status?: number;
+								}
 								| undefined;
 							if (!orderRow?.order_id) return;
 
@@ -496,13 +490,17 @@ const useOrderStore = create<OrderState>()(
 								return;
 
 							try {
-								const [newOrder] = await get().buildOrderObjects([
-									orderRow.order_id,
-								]);
-								if (newOrder)
-									set((state) => {
-										state.orders = sortOrders([...state.orders, newOrder]);
-									});
+								const [newOrder] = await get().buildOrderObjects([orderRow.order_id]);
+								if (newOrder) {
+									const exists = get().orders.some(o => o.order_id === newOrder.order_id);
+									if (exists) {
+										get().updateOrder(newOrder); // refresh existing
+									} else {
+										set((state) => {
+											state.orders = sortOrders([...state.orders, newOrder]);
+										});
+									}
+								}
 							} catch (error) {
 								if (get().logLevel <= 3) {
 									console.error(
@@ -559,12 +557,12 @@ const useOrderStore = create<OrderState>()(
 							.from("orders")
 							.update({ order_status: 2 })
 							.eq("order_id", order_id);
-				} catch (error) {
-					if (get().logLevel <= 3) {
-						console.error(error, "error completing order");
+					} catch (error) {
+						if (get().logLevel <= 3) {
+							console.error(error, "error completing order");
+						}
+						if (error instanceof Error) LogStore.getState().reportError(error);
 					}
-					if (error instanceof Error) LogStore.getState().reportError(error);
-				}
 				},
 
 				createPosOrder: async () => {
@@ -635,13 +633,13 @@ const useOrderStore = create<OrderState>()(
 						get().addOrders([newOrder]);
 
 						return orderId;
-				} catch (error) {
-					if (get().logLevel <= 3) {
-						console.error("Error creating POS order:", error);
+					} catch (error) {
+						if (get().logLevel <= 3) {
+							console.error("Error creating POS order:", error);
+						}
+						if (error instanceof Error) LogStore.getState().reportError(error);
+						throw error;
 					}
-					if (error instanceof Error) LogStore.getState().reportError(error);
-					throw error;
-				}
 				},
 
 				setDateRange: (start: Date | null, end: Date | null) => {

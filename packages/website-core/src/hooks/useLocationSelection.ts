@@ -1,3 +1,4 @@
+"use client";
 import { useEffect } from "react";
 import { LocationStore } from "@zorgo";
 import type { Location } from "@zorgo/universal/interfaces";
@@ -18,9 +19,9 @@ export function useLocationSelection(requireLocation: boolean = true): UseLocati
 
   // Filter locations by current franchise and validate selectedLocation
   const filteredLocations = locations.filter(loc => loc.franchise_id === franchiseId);
-  const validatedSelectedLocation = selectedLocation?.location_id && 
-    selectedLocation.franchise_id === franchiseId 
-    ? selectedLocation 
+  const validatedSelectedLocation = selectedLocation?.location_id &&
+    selectedLocation.franchise_id === franchiseId
+    ? selectedLocation
     : null;
 
   const shouldShowModal = requireLocation && (!validatedSelectedLocation || validatedSelectedLocation.location_id === 0);

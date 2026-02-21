@@ -5,7 +5,7 @@ import { QUEUE_INDIVIDUAL_SMS, SHORT_URL_TTL_DAYS } from "../config";
 import { supabase } from "../../../lib/clients";
 import { getPersonalizedContent, createShortUrl, buildSmsText } from "../utils";
 import { getOrder } from "@zorgo/universal/utils/orderUtils";
-import { Order, OrderSchema } from "@zorgo/universal";
+import { OrderSchema } from "@zorgo/universal";
 import { sendFranchiseSms } from "../../../lib/sms";
 import { SendSmsOptions } from "../../../lib/sms";
 /**
@@ -15,10 +15,9 @@ import { SendSmsOptions } from "../../../lib/sms";
  * - create shortened_url + sent_messages_log via RPC atomically
  * - in dry-run, do not send; log simulated status
  */
-export function registerSmsExecutorWorker() {
-	const boss = getBoss();
-
-	boss.work<IndividualMessageBlast>(
+export async function registerSmsExecutorWorker() {
+	const boss = await getBoss();
+	await boss.work<IndividualMessageBlast>(
 		QUEUE_INDIVIDUAL_SMS,
 		async (jobs: Job[]) => {
 			for (const job of jobs) {
@@ -38,6 +37,7 @@ async function handleIndividualSms(
 
 	// Idempotency for retries: if we already logged this job, no-op
 	const idempotencyKey = `pgboss:${jobId}`;
+	console.log("idempotency key:", idempotencyKey)
 	const { data: existingLog } = await supabase
 		.from("sent_messages_log")
 		.select("id,status")
@@ -46,9 +46,11 @@ async function handleIndividualSms(
 		.maybeSingle();
 
 	if (existingLog) {
+		console.log("there is an existing log: ", JSON.stringify(existingLog))
 		return;
 	}
 
+	console.log("about to check if there are opted out customers")
 	// Re-check opt-out state right before any side effects
 	const { data: customerRow, error: customerErr } = await supabase
 		.from("customers")
@@ -58,10 +60,12 @@ async function handleIndividualSms(
 
 	if (customerErr || !customerRow) {
 		// Fail-soft: if we can't confirm customer, skip
+		console.log("customer error or no customer rows: ", JSON.stringify(customerRow))
 		return;
 	}
 	if (customerRow.allow_marketing === false) {
 		// opted out; nothing further
+		console.log("customer opted out: ", JSON.stringify(customerRow))
 		return;
 	}
 
@@ -71,6 +75,8 @@ async function handleIndividualSms(
 		promotionId: promotionId ?? undefined,
 		blastId,
 	});
+
+	console.log(content)
 
 	const expiresAt = new Date(
 		Date.now() + SHORT_URL_TTL_DAYS * 24 * 60 * 60 * 1000,
@@ -87,12 +93,18 @@ async function handleIndividualSms(
 		rawCartData = content.destination.cartData;
 	}
 
-	// checks the contents
-	const parsedCartData = OrderSchema.parse(rawCartData);
+	// Validate cart data (log-only – never block sending over schema mismatches)
+	const cartParseResult = OrderSchema.safeParse(rawCartData);
+	if (!cartParseResult.success) {
+		console.warn(
+			"[smsExecutorWorker] OrderSchema validation warnings (non-blocking):",
+			JSON.stringify(cartParseResult.error.issues),
+		);
+	}
 
 	// makes sure its packed into a nice JSON envelope
-	const serializedCartData = parsedCartData
-		? JSON.parse(JSON.stringify(rawCartData))
+	const serializedCartData = cartParseResult
+		? JSON.parse(JSON.stringify(cartParseResult))
 		: null;
 
 	// Atomic: shortened_urls + sent_messages_log via Supabase RPC

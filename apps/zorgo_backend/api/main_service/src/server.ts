@@ -9,7 +9,7 @@ console.log(
 	"[BOOT] Loaded env vars. WEBHOOK_SECRET prefix:",
 	process.env.WEBHOOK_SECRET
 		? process.env.WEBHOOK_SECRET.slice(0, 20) + "…"
-		: "(missing)"
+		: "(missing)",
 );
 
 // The server instance should be aware of the boss instance locally.
@@ -28,8 +28,9 @@ import metricsRoute from "./routes/metrics";
 import stripeConfigRoute from "./routes/stripe-config";
 import sendSmsRoute from "./routes/send-sms";
 import resolveSlugRoute from "./routes/resolve-slug";
-import twilioOptOutRoute from "./routes/twilio-opt-out"
-import messageBlastsRoute from "./routes/message-blasts"
+import twilioOptOutRoute from "./routes/twilio-opt-out";
+import messageBlastsRoute from "./routes/message-blasts";
+import testBlastRoute from "./routes/test-blast";
 import { authMiddleware } from "./middleware/auth";
 import refundRoute from "./routes/refund";
 
@@ -45,7 +46,7 @@ app.use(express.json());
 app.use(
 	"/twilio/opt-out",
 	express.urlencoded({ extended: false }),
-	twilioOptOutRoute
+	twilioOptOutRoute,
 );
 
 // Health check endpoint
@@ -96,10 +97,12 @@ app.use("/s", authMiddleware, resolveSlugRoute);
 app.use("/refund", authMiddleware, refundRoute);
 
 // Public API Routes
+app.use("/dev/test-blast", testBlastRoute);
 app.use("/test-service", testServiceRoute);
 app.use("/stripe-config", stripeConfigRoute);
 app.use("/metrics", metricsRoute);
 app.use("/send-sms", sendSmsRoute);
+// app.use("/credentials", credentials)
 // Handle 404 - use proper Express syntax without problematic wildcard
 app.use((req, res) => {
 	res.status(404).json({
@@ -123,6 +126,7 @@ app.use((req, res) => {
 			"/message-blasts",
 			"/twilio/opt-out",
 			"/s/:slug",
+			"/credentials"
 		],
 	});
 });
@@ -133,7 +137,7 @@ app.use(
 		error: any,
 		req: express.Request,
 		res: express.Response,
-		next: express.NextFunction
+		next: express.NextFunction,
 	) => {
 		console.error("❌ Server error:", error);
 		res.status(500).json({
@@ -143,7 +147,7 @@ app.use(
 					? error.message
 					: "Something went wrong",
 		});
-	}
+	},
 );
 
 // Start server

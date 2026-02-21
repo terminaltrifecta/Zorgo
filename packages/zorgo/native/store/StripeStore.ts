@@ -782,15 +782,15 @@ const useStripeStore = create<StripeStore>()(
 					}
 
 					set({ paymentStatus: confirmResult.paymentIntent?.status });
-			} catch (error) {
-				if (get().logLevel <= 3) {
-					console.error("Payment processing error:", error);
+				} catch (error) {
+					if (get().logLevel <= 3) {
+						console.error("Payment processing error:", error);
+					}
+					if (error instanceof Error) LogStore.getState().reportError(error);
 				}
-				if (error instanceof Error) LogStore.getState().reportError(error);
-			}
-		},
+			},
 
-		legacyGetOrderPaymentIntent: async (order: Order) => {
+			legacyGetOrderPaymentIntent: async (order: Order) => {
 				set({ lastEvent: "getOrderPaymentIntent" });
 
 				try {
@@ -993,17 +993,17 @@ const useStripeStore = create<StripeStore>()(
 						return;
 					}
 
-				set({ paymentStatus: confirmResult.paymentIntent?.status });
-			} catch (error) {
-				if (get().logLevel <= 3) {
-					console.error("Payment processing error:", error);
+					set({ paymentStatus: confirmResult.paymentIntent?.status });
+				} catch (error) {
+					if (get().logLevel <= 3) {
+						console.error("Payment processing error:", error);
+					}
+					if (error instanceof Error) LogStore.getState().reportError(error);
+					set({ paymentStatus: "failed" });
 				}
-				if (error instanceof Error) LogStore.getState().reportError(error);
-				set({ paymentStatus: "failed" });
-			}
-		},
+			},
 
-		collectPaymentForOrder: async (
+			collectPaymentForOrder: async (
 				terminal: TerminalInstance,
 				orderId: number,
 				tipAmount?: number,
@@ -1124,17 +1124,17 @@ const useStripeStore = create<StripeStore>()(
 						return;
 					}
 
-				set({ paymentStatus: confirmResult.paymentIntent?.status });
-			} catch (error) {
-				if (get().logLevel <= 3) {
-					console.error("Payment processing error:", error);
+					set({ paymentStatus: confirmResult.paymentIntent?.status });
+				} catch (error) {
+					if (get().logLevel <= 3) {
+						console.error("Payment processing error:", error);
+					}
+					if (error instanceof Error) LogStore.getState().reportError(error);
+					set({ paymentStatus: "failed" });
 				}
-				if (error instanceof Error) LogStore.getState().reportError(error);
-				set({ paymentStatus: "failed" });
-			}
-		},
+			},
 
-		setPaymentStatus: (status: PaymentIntent.Status | null) => {
+			setPaymentStatus: (status: PaymentIntent.Status | null) => {
 				set({ paymentStatus: status });
 			},
 
