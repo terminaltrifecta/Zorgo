@@ -61,8 +61,9 @@ export const useSessionStore = create<SessionState>()(
 			start: async (passedDevice?: DeviceRecord) => {
 				const timestamp = new Date().toISOString();
 
-				console.log("getting authenticated device. passed device:", passedDevice)
-				if (passedDevice) await get().authenticateDevice(passedDevice)
+				// uncomment this after we get device bs working
+				// console.log("getting authenticated device. passed device:", passedDevice)
+				//if (passedDevice) await get().authenticateDevice(passedDevice)
 
 
 				// Checks for a session on initialization

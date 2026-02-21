@@ -113,7 +113,7 @@ export function Mount() {
 			device: deviceStatus === "verified" ? device : undefined, // only pass device if it is verified
 			user: device ? undefined : user, // only pass user if device is not verified
 		});
-	}, [device, deviceStatus]);
+	}, [device, deviceStatus, user]);
 
 	/*
 	conditionals based on having a based on having a franchiseId:
@@ -138,13 +138,7 @@ export function Mount() {
 	*/
 	useEffect(() => {
 		if (locationId) {
-			const orderStoreLocationId =
-				(OrderStore.getState() as any)?.location_id ?? null;
-
-			if (orderStoreLocationId !== locationId) {
-				OrderStore.getState().start();
-			}
-
+			OrderStore.getState().start(locationId); // pass locationId explicitly
 			CartStore.getState().setLocationId(locationId);
 		}
 	}, [locationId]);

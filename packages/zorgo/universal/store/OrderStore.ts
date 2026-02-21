@@ -39,13 +39,14 @@ interface OrderState {
 	updateOrderStatus: (order_id: number, status: number) => void;
 	clearOrders: () => void;
 	setSelectedDate: (date: Date | null) => void;
-	start: () => Promise<void>;
+	start: (location_id: number) => Promise<void>;
 	buildOrderObjects: (order_ids: number[]) => Promise<Order[]>;
 	fetchOrders: (location_id: number) => Promise<void>;
 	orderListener: (location_id: number) => void;
 	cleanup: () => void;
 	completeOrder: (order_id: number) => Promise<void>;
 	createPosOrder: () => Promise<number>;
+	location_id: number | null;
 }
 
 const DEFAULTS = { PREP_MINUTES: 20, PAST_HOURS: 24, FUTURE_HOURS: 72 };
@@ -357,7 +358,7 @@ const useOrderStore = create<OrderState>()(
 			(set, get) => ({
 				logLevel: 1, // 1 for information, 2 for warnings, 3 for errors
 
-				location_id: undefined,
+				location_id: null,
 				channel: null,
 				selectedDate: null,
 				orders: [],
@@ -393,8 +394,8 @@ const useOrderStore = create<OrderState>()(
 				clearOrders: () => set({ orders: [] }),
 
 				// in start()
-				start: async () => {
-					const locationId = LocationStore.getState().selectedLocation?.location_id;
+				start: async (locationId: number) => {
+					set({ location_id: locationId }); // store it
 					if (!locationId) return;
 
 					// prevent duplicate starts for same location
