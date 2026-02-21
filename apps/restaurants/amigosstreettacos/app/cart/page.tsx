@@ -74,7 +74,8 @@ export default function Cart() {
 		return digitsOnly.length === 10 || digitsOnly.length === 11;
 	};
 
-	const [isAgreed, setIsAgreed] = useState(false);
+	const [isTosAgreed, setIsTosAgreed] = useState(false);
+	const [allowMarketing, setAllowMarketing] = useState(false);
 
 	const isFormValid = useMemo(() => {
 		return (
@@ -84,9 +85,9 @@ export default function Cart() {
 			phone.trim() !== "" &&
 			validateEmail(email) &&
 			validatePhone(phone) &&
-			isAgreed
+			isTosAgreed
 		);
-	}, [firstName, lastName, email, phone, isAgreed]);
+	}, [firstName, lastName, email, phone, isTosAgreed]);
 
 	const getValidationErrors = useMemo(() => {
 		const errors: string[] = [];
@@ -133,6 +134,9 @@ export default function Cart() {
 		if (customer.phone) {
 			const formatted = formatPhoneNumber(customer.phone);
 			setPhone(formatted);
+		}
+		if (customer.allow_marketing === true) {
+			setAllowMarketing(true);
 		}
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, []); // Only run once on mount
@@ -197,10 +201,13 @@ export default function Cart() {
 					<div className="text-lg font-semibold">Customer Information</div>
 					<div className="grid grid-cols-2 gap-2">
 						<input
+							type="text"
+							autoComplete="given-name"
 							value={firstName}
 							onChange={(e) => {
-								setFirstName(e.target.value);
-								setCustomer({ ...customer, first_name: e.target.value });
+								const newValue = e.target.value;
+								setFirstName(newValue);
+								setCustomer({ ...customer, first_name: newValue });
 								if (errors.firstName)
 									setErrors((prev) => ({ ...prev, firstName: false }));
 							}}
@@ -217,10 +224,13 @@ export default function Cart() {
 							placeholder="First Name"
 						/>
 						<input
+							type="text"
+							autoComplete="family-name"
 							value={lastName}
 							onChange={(e) => {
-								setLastName(e.target.value);
-								setCustomer({ ...customer, last_name: e.target.value });
+								const newValue = e.target.value;
+								setLastName(newValue);
+								setCustomer({ ...customer, last_name: newValue });
 								if (errors.lastName)
 									setErrors((prev) => ({ ...prev, lastName: false }));
 							}}
@@ -295,19 +305,54 @@ export default function Cart() {
 					{/* adds support for tips via the website-core package */}
 					<Tips />
 
+					{/* Required Terms of Service Checkbox */}
 					<div className="flex items-start space-x-2 px-1">
 						<input
 							type="checkbox"
-							id="agreement"
-							checked={isAgreed}
-							onChange={(e) => setIsAgreed(e.target.checked)}
+							id="tos-agreement"
+							checked={isTosAgreed}
+							onChange={(e) => {
+								const checked = e.target.checked;
+								setIsTosAgreed(checked);
+							}}
+							className="mt-1 w-4 h-4 rounded border-slate-300 text-amigosred focus:ring-amigosred"
+							required
+						/>
+						<label
+							htmlFor="tos-agreement"
+							className="text-sm text-slate-600 leading-tight">
+							<strong>I agree to the{" "}
+							<a href="/terms" target="_blank" rel="noopener noreferrer" className="underline">
+								Terms of Service
+							</a>{" "}
+							and{" "}
+							<a href="/privacy" target="_blank" rel="noopener noreferrer" className="underline">
+								Privacy Policy
+							</a>
+							</strong> (required to place an order)
+						</label>
+					</div>
+
+					{/* Optional SMS Marketing Checkbox */}
+					<div className="flex items-start space-x-2 px-1">
+						<input
+							type="checkbox"
+							id="sms-consent"
+							checked={allowMarketing}
+							onChange={(e) => {
+								const checked = e.target.checked;
+								setAllowMarketing(checked);
+								setCustomer({ ...customer, allow_marketing: checked });
+							}}
 							className="mt-1 w-4 h-4 rounded border-slate-300 text-amigosred focus:ring-amigosred"
 						/>
 						<label
-							htmlFor="agreement"
+							htmlFor="sms-consent"
 							className="text-sm text-slate-600 leading-tight">
-							By proceeding, you agree to our Terms of Service and Privacy
-							Policy.
+							<em>(Optional)</em> Check this to receive promotions and special offers via text message.{" "}
+							<a href="/terms#sms-consent" target="_blank" rel="noopener noreferrer" className="underline text-xs">
+								View details
+							</a>
 						</label>
 					</div>
 

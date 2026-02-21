@@ -1,38 +1,124 @@
-import { useEffect, useRef } from "react"
-import { SessionStore, OrderStore, PrinterStore } from "@zorgo/native/store"
-import { View, Text, PermissionsAndroid } from "react-native"
+import { useEffect, useRef } from "react";
+import {
+	SessionStore,
+	OrderStore,
+	PrinterStore,
+	DeviceStore,
+} from "@zorgo/native/store";
+import { View, Text, PermissionsAndroid } from "react-native";
 import { supabase } from "@zorgo/native/utils/supabase";
 import MenuStore from "@zorgo/universal/store/MenuStore";
-import Receipt from "@zorgo/native/components/Receipt"
-import { useGetReceiptTemplates, useGetOrderInQuestion, setOrderInQuestion, printReceipt, addToPrintQueue } from "@zorgo/native/store/PrinterStore"
+import Receipt from "@zorgo/native/components/Receipt";
+import {
+	useGetOrderInQuestion,
+	addToPrintQueue,
+} from "@zorgo/native/store/PrinterStore";
 import useGetSelectedLocation from "@zorgo/native/store/SessionStore";
 import { useGetTimeInitialized } from "@zorgo/native/store/SessionStore";
-import { useGetOrders } from "@zorgo/universal/store/OrderStore";
-import { BrandingStore, CartStore, LocationStore } from "@zorgo/universal/store";
+import useOrderStore, { useGetOrders } from "@zorgo/universal/store/OrderStore";
+import {
+	BrandingStore,
+	CartStore,
+	LocationStore,
+	LogStore,
+	ReceiptStore,
+} from "@zorgo/universal/store";
 import { vars } from "nativewind";
 
 export function Mount() {
+	const user = SessionStore((state) => state.user) || undefined;
+	const deviceStatus = DeviceStore((state) => state.status);
+	const device = DeviceStore((state) => state.device) || undefined;
 
-    const user = SessionStore((state) => state.user);
-	const franchiseId = LocationStore((state) => state.franchiseId);
+	const franchiseId = LocationStore((state) => state.franchiseId); // based off locationStore
 	const locationId = LocationStore(
-		(state) => state.selectedLocation?.location_id
+		(state) => state.selectedLocation?.location_id,
 	);
+	const orders = useGetOrders();
+	const orderInQuestion = useGetOrderInQuestion();
+	const timeInitialized = useGetTimeInitialized();
+	const receiptConfig = ReceiptStore((state) => state.activeReceipt.config);
 
-	// these start right away so user can select a location
+	// Track which orders have been auto-queued for printing
+	const autoPrintedOrderIds = useRef<Set<number>>(new Set());
+
+	console.log("[Mount] render, orders:", orders?.length);
+
+	/*
+	non-conditionals:
+	start session store, start logStore
+	*/
 	useEffect(() => {
 		LocationStore.getState().setSupabaseClient(supabase);
-		SessionStore.getState().start();
+		LogStore.getState().setSupabaseClient(supabase);
+		DeviceStore.getState().initialize("pos");
+		SessionStore.setState({ timeInitialized: new Date() });
+
+
+		const requestPermissions = async () => {
+			try {
+				const permissions = await PermissionsAndroid.requestMultiple([
+					PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION,
+					PermissionsAndroid.PERMISSIONS.BLUETOOTH_SCAN,
+					PermissionsAndroid.PERMISSIONS.BLUETOOTH_CONNECT,
+					PermissionsAndroid.PERMISSIONS.BLUETOOTH_ADVERTISE,
+				]);
+
+				const allGranted = Object.values(permissions).every(
+					(status) => status === PermissionsAndroid.RESULTS.GRANTED,
+				);
+
+				if (!allGranted) {
+					console.warn("Not all Bluetooth permissions granted:", permissions);
+				}
+
+				// Initialize after permissions are requested (whether granted or not)
+				PrinterStore.getState().initializeStarManager();
+			} catch (error) {
+				console.error("Permission request error:", error);
+			}
+		};
+
+		requestPermissions();
 	}, []);
 
-	// get locations + franchises once logged in
+	/*
+	conditionals based on having a device object:
+	start session store, start logStore
+	*/
 	useEffect(() => {
-		if (user) {
-			LocationStore.getState().initialize(user);
-		}
-	}, [user]);
+		if (!device) return;
+		const { appSource, appVersion } = DeviceStore.getState();
 
-	// menu store locked behind selected franchise id
+		SessionStore.getState().start(device);
+
+		LogStore.getState().setContext({
+			deviceId: device.device_id,
+			locationId: device.location_id,
+			appSource: appSource!,
+			appVersion,
+		});
+		LogStore.getState().startHeartbeat();
+
+
+		return () => LogStore.getState().stopHeartbeat();
+	}, [device]);
+
+	/*
+	conditionals based on having a VALID device object:
+	initialize locationStore
+	*/
+	useEffect(() => {
+		LocationStore.getState().initialize({
+			device: deviceStatus === "verified" ? device : undefined, // only pass device if it is verified
+			user: device ? undefined : user, // only pass user if device is not verified
+		});
+	}, [device, deviceStatus, user]);
+
+	/*
+	conditionals based on having a based on having a franchiseId:
+	initialize MenuStore, OrderStore, BrandingStore, ReceiptStore
+	*/
 	useEffect(() => {
 		if (!franchiseId) {
 			return;
@@ -40,114 +126,59 @@ export function Mount() {
 
 		MenuStore.getState().setFranchiseId(franchiseId);
 		MenuStore.getState().start();
-        OrderStore.getState().start();
-        BrandingStore.getState().initialize();
+		BrandingStore.getState().initialize();
+		ReceiptStore.getState().setSupabaseClient(supabase);
+		ReceiptStore.getState().initialize().catch(console.error);
 	}, [franchiseId]);
 
+	/*
+	conditionals based on having a based on having a locationId:
+	re-start orderstore if locationId changes to get fresh order data
+	change locationId in cartStore to ensure carts are sent to the right location
+	*/
 	useEffect(() => {
 		if (locationId) {
-			const orderStoreLocationId = (OrderStore.getState() as any)?.location_id ?? null;
-
-			if (orderStoreLocationId !== locationId) {
-				OrderStore.getState().start();
-			}
-
+			OrderStore.getState().start(locationId); // pass locationId explicitly
 			CartStore.getState().setLocationId(locationId);
 		}
 	}, [locationId]);
 
-    
-    const orders = useGetOrders();
-    const location = useGetSelectedLocation();
-    const receiptTemplates = useGetReceiptTemplates();
-    const orderInQuestion = useGetOrderInQuestion();
-    const hasReceiptTemplates = receiptTemplates && receiptTemplates.length > 0;
-    const hasOrderInQuestion = orderInQuestion && Object.keys(orderInQuestion).length > 0;
-    const timeInitialized = useGetTimeInitialized();
 
-    // Track which orders have been auto-queued for printing
-    const autoPrintedOrderIds = useRef<Set<number>>(new Set());
+	// ensure orders print as they come in (BROKEN)
+	useEffect(() => {
+		if (!orders || orders.length === 0) return;
 
+		const initializedAt = timeInitialized();
+		if (!initializedAt) return;
+		const appStartMs = new Date(initializedAt as any).getTime();
+		if (isNaN(appStartMs)) return;
 
-    useEffect(() => {
-        // request bluetooth before initializing manager
-        const requestPermissions = async () => {
-            try {
-                const permissions = await PermissionsAndroid.requestMultiple([
-                    PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION,
-                    PermissionsAndroid.PERMISSIONS.BLUETOOTH_SCAN,
-                    PermissionsAndroid.PERMISSIONS.BLUETOOTH_CONNECT,
-                    PermissionsAndroid.PERMISSIONS.BLUETOOTH_ADVERTISE,
-                ]);
+		const newOrders = orders.filter(
+			(o) =>
+				(o.order_status === 1 || o.order_status === 6) &&
+				new Date(o.time_placed as any).getTime() > appStartMs &&
+				!autoPrintedOrderIds.current.has(o.order_id)
+		);
 
-                const allGranted = Object.values(permissions).every(
-                    status => status === PermissionsAndroid.RESULTS.GRANTED
-                );
+		if (newOrders.length === 0) return;
 
-                if (!allGranted) {
-                    console.warn('Not all Bluetooth permissions granted:', permissions);
-                }
+		newOrders.forEach((order) => {
+			console.log("🖨️ Auto-queueing order:", order.order_id, "status:", order.order_status);
+			addToPrintQueue(order);
+			autoPrintedOrderIds.current.add(order.order_id);
+		});
+	}, [orders, timeInitialized]);
 
-                // Initialize after permissions are requested (whether granted or not)
-                PrinterStore.getState().initializeStarManager();
-                SessionStore.getState().start();
-                PrinterStore.getState().fetchReceiptComponents();
-            } catch (error) {
-                console.error('Permission request error:', error);
-            }
-        };
-
-        requestPermissions();
-    }, []);
-
-    // print new orders as they come in
-    useEffect(() => {
-        if (!orders || orders.length === 0) return;
-        if (!hasReceiptTemplates) return;
-
-        const appStartMs = new Date(timeInitialized() as any).getTime();
-        const newOrders = orders.filter(o =>
-            o.order_status === 1 && new Date(o.time_placed as any).getTime() > appStartMs
-        );
-
-        // Only auto-print orders that haven't been auto-printed yet
-        const ordersToAutoPrint = newOrders.filter(
-            order => !autoPrintedOrderIds.current.has(order.order_id)
-        );
-
-        if (ordersToAutoPrint.length === 0) return;
-
-        // Add all new orders to the print queue
-        ordersToAutoPrint.forEach(order => {
-            console.log("🖨️ Auto-queueing new order for printing:", order.order_id);
-            console.log("   Order time placed:", order.time_placed);
-            console.log("   App initialized:", timeInitialized());
-
-            addToPrintQueue(order);
-            // Mark this order as auto-printed so we don't queue it again
-            autoPrintedOrderIds.current.add(order.order_id);
-        });
-
-    }, [orders, hasReceiptTemplates, timeInitialized]);
-
-    return (
-        <>
-            {hasReceiptTemplates ? (
-                <View style={{ position: "absolute", left: -3000 }}>
-                    <Receipt receiptTemplate={receiptTemplates[0]} order={(orderInQuestion as any) ?? null} />
-                </View>
-
-            ) : (
-                <View style={{ padding: 20, position: "absolute", top: 0, left: 0, right: 0, bottom: 0, backgroundColor: "white", zIndex: -1 }}>
-                    {receiptTemplates && receiptTemplates.length === 0 && (
-                        <Text>No receipt templates found - check database</Text>
-                    )}
-                </View>
-            )}
-        </>
-
-    )
+	return (
+		<>
+			<View style={{ position: "absolute", left: -3000 }}>
+				<Receipt
+					order={(orderInQuestion as any) ?? null}
+					config={receiptConfig as any}
+				/>
+			</View>
+		</>
+	);
 }
-
 
 export default Mount;

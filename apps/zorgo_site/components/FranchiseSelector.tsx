@@ -129,7 +129,11 @@ export function FranchiseSelector({ isExpanded }: FranchiseSelectorProps) {
 	}, [franchisesFromStore]);
 
 	// Don't render if no franchises or loading
+
 	if (!franchisesFromStore || franchisesFromStore.length === 0 || loading) {
+		console.log("[ERROR] franchisesFromStore", franchisesFromStore);
+		console.log("[ERROR] loading", loading);	
+		console.log("[ERROR] franchises", franchises);
 		return null;
 	}
 
@@ -148,7 +152,7 @@ export function FranchiseSelector({ isExpanded }: FranchiseSelectorProps) {
 		: "All Franchises";
 
 	return (
-		<div className="px-3 pb-4 border-t border-gray-100 pt-4">
+		<div className="mt-auto px-3 pb-4 border-t border-gray-100 pt-4">
 			<Select
 				value={selectValue}
 				onValueChange={async (value) => {

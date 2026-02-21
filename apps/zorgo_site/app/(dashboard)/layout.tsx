@@ -1,6 +1,7 @@
 "use client";
 
 import Sidebar from "@/components/sidebar";
+import Footer from "../footer";
 import React from "react";
 
 export default function DashboardLayout({
@@ -10,7 +11,12 @@ export default function DashboardLayout({
 }) {
 	return (
 		<Sidebar>
-			<div className="p-8">{children}</div>
+			<div className="flex min-h-screen flex-col">
+				<div className="flex-1 p-4 sm:p-6 lg:p-8">{children}</div>
+				<div className="mt-auto px-4 sm:px-6 lg:px-8">
+					<Footer />
+				</div>
+			</div>
 		</Sidebar>
 	);
 }

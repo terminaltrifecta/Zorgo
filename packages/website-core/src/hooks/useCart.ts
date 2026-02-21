@@ -1,9 +1,11 @@
 import { CartStore } from "@zorgo/universal/store";
 import { createCartService } from "../services/cartService";
+import { useZorgo } from "../components/ZorgoProvider";
 import { useMemo } from "react";
 import { calculateOrderTotal } from "../utils/priceUtils";
 
 export function useCart() {
+	const zorgo = useZorgo();
 	const workingOrder = CartStore((state) => state.workingOrder);
 	const cart = useMemo(() => createCartService(), []);
 
@@ -28,8 +30,10 @@ export function useCart() {
 		setOrderType: cart.setOrderType,
 		setTimeRequested: cart.setTimeRequested,
 		getOrder: cart.getOrder,
-        setPromoCode: cart.setPromoCode,
+		setPromoCode: cart.setPromoCode,
 		setTip: cart.setTip,
-        promoCode: workingOrder.promo_code,
+		promoCode: workingOrder.promo_code,
+		// resolveShortUrl needs the apiKey, so pull from the initialized Zorgo instance
+		resolveShortUrl: zorgo.cart.resolveShortUrl,
 	};
 }

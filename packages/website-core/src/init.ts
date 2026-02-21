@@ -38,6 +38,10 @@ export class Zorgo {
 		// Validate API key - MUST succeed or throw error
 		await this.validateApiKey(apiKey, this.franchiseId);
 
+		// Re-create services with API key for authenticated backend calls
+		this.cart = createCartService({ apiKey });
+		this.payment = createPaymentService({ apiKey });
+
 		this._initialized = true;
 	}
 

@@ -1,11 +1,5 @@
 import "../global.css";
-import {
-	Text,
-	TouchableOpacity,
-	FlatList,
-	View,
-	Image,
-} from "react-native";
+import { Text, TouchableOpacity, FlatList, View, Image } from "react-native";
 import { useState } from "react";
 import OrderSummary from "./components/OrderSummary";
 import * as ScreenOrientation from "expo-screen-orientation";
@@ -16,8 +10,10 @@ import CalendarModal from "./components/CalendarModal";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { format, isToday } from "date-fns";
 import useOrderStore from "@zorgo/universal/store/OrderStore";
-import { LocationStore } from "@zorgo/universal";
+import { BrandingStore, LocationStore } from "@zorgo/universal";
 import { twMerge } from "tailwind-merge";
+import { Plus } from "iconoir-react-native";
+import Color from "color";
 
 if (Platform.OS !== "web") {
 	ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.LANDSCAPE);
@@ -32,8 +28,10 @@ export default function Index() {
 
 	const [calendarOpen, setCalendarOpen] = useState(false);
 
+	const branding = BrandingStore((state) => state.branding);
+
 	// If user is logged out OR no location is selected, show an explicit empty state on the Orders screen.
-	if (!user || !hasSelectedLocation) {
+	if (!hasSelectedLocation) {
 		return (
 			<View className="flex-1 justify-center items-center bg-white">
 				<Text className="text-[60px] font-extrabold text-[rgb(75,75,100)]">
@@ -104,6 +102,13 @@ export default function Index() {
 						setCalendarOpen={setCalendarOpen}
 					/>
 				</View>
+
+				<Link href={"/menu"}>
+					<View className="w-48 gap-4 flex h-12 bg-primary rounded-xl items-center justify-center flex-row">
+						<Plus color={branding.primary_text} strokeWidth={2.5} width={20} height={20} />
+						<Text className="text-primaryText font-bold text-center text-lg">New Order</Text>
+					</View>
+				</Link>
 			</View>
 
 			<View className="flex-1">

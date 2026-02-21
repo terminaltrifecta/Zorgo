@@ -12,21 +12,12 @@ import { Order } from "../../universal/interfaces";
 import { router } from "expo-router";
 import useCartStore from "../../universal/store/CartStore";
 import { Platform, PermissionsAndroid, Alert, Linking } from "react-native";
-import { TerminalInstance } from "native/utils";
+import { TerminalInstance } from "../utils";
 import LocationStore from "../../universal/store/LocationStore";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { supabase } from "../../universal/utils/supabase";
-
-/** Get auth headers with JWT token for API calls */
-async function getAuthHeaders(): Promise<Record<string, string>> {
-	const { data } = await supabase.auth.getSession();
-	return {
-		"Content-Type": "application/json",
-		...(data.session && {
-			Authorization: `Bearer ${data.session.access_token}`,
-		}),
-	};
-}
+import { getAuthHeaders } from "../../universal/utils/misc";
+import { supabase } from "../utils/supabase";
+import LogStore from "../../universal/store/LogStore";
 
 let CommonError: any = { Canceled: "Canceled" };
 let PaymentMethod: any;
@@ -91,6 +82,11 @@ interface StripeStore {
 	legacyGetOrderPaymentIntent: (order: Order) => Promise<string>;
 
 	collectPayment: (terminal: TerminalInstance) => Promise<void>;
+	collectPaymentForOrder: (
+		terminal: TerminalInstance,
+		orderId: number,
+		tipAmount?: number,
+	) => Promise<void>;
 	simulatePayment: (
 		result: "fail" | "success",
 		terminal: TerminalInstance,
@@ -666,13 +662,6 @@ const useStripeStore = create<StripeStore>()(
 					return;
 				}
 
-				// Cancel any stale pending operations from previous attempts before starting
-				try {
-					await terminal.cancelCollectPaymentMethod();
-				} catch {
-					// Ignore - no operation may be in progress
-				}
-
 				// Set processing status immediately to prevent duplicate calls
 				set({ paymentStatus: "processing" });
 
@@ -707,19 +696,15 @@ const useStripeStore = create<StripeStore>()(
 					if (!backendPaymentIntent) {
 						if (get().logLevel <= 3) {
 							console.error(
-								"Payment intent not received from backend.",
-
-								currentOrder,
+								"Payment intent not received from backend for order:",
+								currentOrder.order_id,
 							);
 						}
 
 						return;
 					}
 
-					// Step 2: Retrieve the PaymentIntent through the Terminal SDK
-
-					// This adds the sdkUuid field that Stripe Terminal requires
-
+					// Retrieve the PaymentIntent through the Terminal SDK
 					if (get().logLevel <= 1) {
 						console.log("Retrieving payment intent from Stripe SDK...");
 					}
@@ -730,7 +715,6 @@ const useStripeStore = create<StripeStore>()(
 					if (get().logLevel <= 1) {
 						console.log(
 							"Retrieved payment intent:",
-
 							paymentIntent ? paymentIntent.id : "failed",
 						);
 					}
@@ -743,12 +727,10 @@ const useStripeStore = create<StripeStore>()(
 						return;
 					}
 
-					// Step 3: Collect payment method on the connected reader. Stays here until user pays or for 30 seconds, wherein itll reset the payment.
-
+					// Collect payment method on the connected reader
 					const timeout = setTimeout(() => {
 						terminal.cancelCollectPaymentMethod();
-
-						router.push("/cart"); // redirect to cart screen
+						router.push("/"); // redirect to home screen for POS
 					}, 30000);
 
 					const collectResult = await terminal.collectPaymentMethod({
@@ -804,6 +786,7 @@ const useStripeStore = create<StripeStore>()(
 					if (get().logLevel <= 3) {
 						console.error("Payment processing error:", error);
 					}
+					if (error instanceof Error) LogStore.getState().reportError(error);
 				}
 			},
 
@@ -870,12 +853,7 @@ const useStripeStore = create<StripeStore>()(
 					return;
 				}
 
-				// Cancel any stale pending operations from previous attempts before starting
-				try {
-					await terminal.cancelCollectPaymentMethod();
-				} catch {
-					// Ignore - no operation may be in progress
-				}
+				// Step 1: Get payment intent for the working order from backend
 
 				// Set processing status immediately to prevent duplicate calls
 				set({ paymentStatus: "processing" });
@@ -971,7 +949,7 @@ const useStripeStore = create<StripeStore>()(
 					}, 30000);
 
 					const collectResult = await terminal.collectPaymentMethod({
-						paymentIntent: paymentIntent, // Now using Terminal SDK PaymentIntent with sdkUuid
+						paymentIntent: paymentIntent,
 					});
 
 					clearTimeout(timeout);
@@ -988,7 +966,6 @@ const useStripeStore = create<StripeStore>()(
 						if (get().logLevel <= 3) {
 							console.error(
 								"Error collecting payment method:",
-
 								collectResult.error,
 							);
 						}
@@ -998,17 +975,15 @@ const useStripeStore = create<StripeStore>()(
 						return;
 					}
 
-					// Step 4: Confirm the payment
-
+					// Confirm the payment
 					const confirmResult = await terminal.confirmPaymentIntent({
-						paymentIntent: collectResult.paymentIntent, // Use the PaymentIntent from collectResult
+						paymentIntent: collectResult.paymentIntent,
 					});
 
 					if (confirmResult.error) {
 						if (get().logLevel <= 1) {
 							console.log(
 								"Error confirming payment intent:",
-
 								confirmResult.error,
 							);
 						}
@@ -1023,6 +998,138 @@ const useStripeStore = create<StripeStore>()(
 					if (get().logLevel <= 3) {
 						console.error("Payment processing error:", error);
 					}
+					if (error instanceof Error) LogStore.getState().reportError(error);
+					set({ paymentStatus: "failed" });
+				}
+			},
+
+			collectPaymentForOrder: async (
+				terminal: TerminalInstance,
+				orderId: number,
+				tipAmount?: number,
+			) => {
+				set({ lastEvent: "collectPaymentForOrder" });
+
+				if (!get().connectedReader) {
+					if (get().logLevel <= 3) {
+						console.error("Cannot collect payment: No reader connected.");
+					}
+
+					get().setError(
+						"No reader connected. Please connect to a reader in settings.",
+					);
+
+					return;
+				}
+
+				try {
+					if (get().logLevel <= 1) {
+						console.log("Collecting payment for existing order:", orderId);
+					}
+
+					// Get payment intent for the existing order
+					const backendPaymentIntent = await get().getOrderPaymentIntent(
+						orderId,
+						tipAmount || 0,
+					);
+
+					if (get().logLevel <= 1) {
+						console.log("backendPaymentIntent", backendPaymentIntent);
+					}
+
+					if (!backendPaymentIntent) {
+						if (get().logLevel <= 3) {
+							console.error(
+								"Payment intent not received from backend for order:",
+								orderId,
+							);
+						}
+
+						return;
+					}
+
+					// Retrieve the PaymentIntent through the Terminal SDK
+					if (get().logLevel <= 1) {
+						console.log("Retrieving payment intent from Stripe SDK...");
+					}
+
+					const { paymentIntent, error: retrieveError } =
+						await terminal.retrievePaymentIntent(backendPaymentIntent);
+
+					if (get().logLevel <= 1) {
+						console.log(
+							"Retrieved payment intent:",
+							paymentIntent ? paymentIntent.id : "failed",
+						);
+					}
+
+					if (retrieveError || !paymentIntent) {
+						if (get().logLevel <= 3) {
+							console.error("Error retrieving payment intent:", retrieveError);
+						}
+
+						return;
+					}
+
+					// Collect payment method on the connected reader
+					const timeout = setTimeout(() => {
+						terminal.cancelCollectPaymentMethod();
+						router.push("/"); // redirect to home screen for POS
+					}, 30000);
+
+					set({ paymentStatus: "processing" });
+
+					const collectResult = await terminal.collectPaymentMethod({
+						paymentIntent: paymentIntent,
+					});
+
+					clearTimeout(timeout);
+
+					if (collectResult.error) {
+						if (collectResult.error.code === CommonError.Canceled) {
+							if (get().logLevel <= 1) {
+								console.log("Payment collection cancelled.");
+							}
+
+							return;
+						}
+
+						if (get().logLevel <= 3) {
+							console.error(
+								"Error collecting payment method:",
+								collectResult.error,
+							);
+						}
+
+						set({ paymentStatus: "failed" });
+
+						return;
+					}
+
+					// Confirm the payment
+					const confirmResult = await terminal.confirmPaymentIntent({
+						paymentIntent: collectResult.paymentIntent,
+					});
+
+					if (confirmResult.error) {
+						if (get().logLevel <= 1) {
+							console.log(
+								"Error confirming payment intent:",
+								confirmResult.error,
+							);
+						}
+
+						set({ paymentStatus: "failed" });
+
+						return;
+					}
+
+					set({ paymentStatus: confirmResult.paymentIntent?.status });
+				} catch (error) {
+					if (get().logLevel <= 3) {
+						console.error("Payment processing error:", error);
+					}
+					if (error instanceof Error) LogStore.getState().reportError(error);
 					set({ paymentStatus: "failed" });
 				}
 			},
@@ -1097,6 +1204,15 @@ const useStripeStore = create<StripeStore>()(
 					return;
 				}
 
+				const { data } = await supabase.auth.getSession();
+				if (!data.session) {
+					get().logLevel <= 2 &&
+						console.warn("[StripeStore] Cannot connect to stripe unless user is signed in..");
+					return;
+				}
+
+				get().logLevel <= 1 && console.log("[StripeStore] User is signed in", data.session.access_token, "fetching connection token...");
+
 				try {
 					if (get().logLevel <= 1) {
 						console.log(
@@ -1106,6 +1222,7 @@ const useStripeStore = create<StripeStore>()(
 
 					// make the request with location id
 					const headers = await getAuthHeaders();
+					console.log("headers", headers);
 					const response = await fetch(`${API_BASE_URL}/connection-token`, {
 						method: "POST",
 						headers,

@@ -25,15 +25,29 @@ const TermsPage: React.FC = () => {
                         non-commercial use to browse our menu, place online orders for food and beverages offered by Frontera Grill,
                         and access related information.
                     </p>
-                    <h4 className="terms-subsection-heading">Data Storage for Order Fulfillment</h4>
-                    <p className="terms-paragraph">
-                        To facilitate online ordering and fulfill your orders, Zorgo LLC, our third-party service provider, will store and process
-                        certain user data. This data may include your name, email address, phone number, order history, and delivery information
-                        as necessary to process and manage your orders effectively. By using this Website and placing orders, you consent to the
-                        storage and processing of your data by Zorgo LLC for the purpose of order fulfillment and related customer service.
-                        Details about data handling practices are further described in our Privacy Policy.
-                    </p>
-                    <h4 className="terms-subsection-heading">Prohibited Uses</h4>
+                    <h4 className="terms-subsection-heading">Data Storage for Order Fulfillment</h4>
+                    <p className="terms-paragraph">
+                        To facilitate online ordering and fulfill your orders, Zorgo LLC, our third-party service provider, will store and process
+                        certain user data. This data may include your name, email address, phone number, order history, and delivery information
+                        as necessary to process and manage your orders effectively. By using this Website and placing orders, you consent to the
+                        storage and processing of your data by Zorgo LLC for the purpose of order fulfillment and related customer service.
+                        Details about data handling practices are further described in our Privacy Policy.
+                    </p>
+                    <h4 className="terms-subsection-heading">Required Consent for Order Processing</h4>
+                    <p className="terms-paragraph">
+                        By placing an order through our Website, you are required to agree to our Terms of Service and Privacy Policy.
+                        This consent is necessary for us to process your order, handle your payment, and fulfill your request.
+                        You cannot place an order without accepting these terms.
+                    </p>
+                    <h4 id="sms-consent" className="terms-subsection-heading">Optional Text Message Consent (Marketing)</h4>
+                    <p className="terms-paragraph">
+                        <b>This consent is completely optional and is not required to place an order.</b> If you choose to check the optional
+                        SMS marketing consent box during checkout, you are providing your <b>express written consent</b> to receive
+                        <b> recurring automated marketing messages</b> from Frontera Grill LLC at the phone number provided,
+                        including promotions, coupons, and cart reminders. <b>Consent is not a condition of purchase.</b>
+                        <b> Msg &amp; data rates may apply.</b> You may opt out at any time by replying <b>STOP</b>. For help, reply <b>HELP</b>.
+                    </p>
+                    <h4 className="terms-subsection-heading">Prohibited Uses</h4>
                     <ul className="terms-list">
                         <li className="terms-list-item">Use the Website for any unlawful purpose.</li>
                         <li className="terms-list-item">Attempt to gain unauthorized access to any portion of the Website, server, or related systems or networks.</li>

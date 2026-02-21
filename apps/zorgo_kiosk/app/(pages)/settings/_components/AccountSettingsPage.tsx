@@ -19,9 +19,7 @@ const AccountSettingsPage = () => {
 					<Text className="text-fontColor text-3xl font-bold">
 						Email: {user.email ?? "Logged in"}
 					</Text>
-					<Pressable className="p-4 bg-primary rounded-lg" onPress={signOut}>
-						<Text className="text-white text-2xl font-bold">Sign Out</Text>
-					</Pressable>
+
 				</View>
 			) : (
 				<Pressable className="p-4 bg-zirple-200 rounded-lg" onPress={() => signIn()}>

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useEffect, useState } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import {
   BarChart3,
@@ -51,10 +51,17 @@ export const menuItems = [
     icon: Building2,
     route: "/franchise",
   },
+  {
+    title: "Receipts",
+    icon: Receipt,
+    route: "/receipts"
+  }
 ];
 
 export default function Sidebar({ children }: SidebarProps) {
   const [isHovered, setIsHovered] = useState(false);
+  const [isPinned, setIsPinned] = useState(false);
+  const [isMobile, setIsMobile] = useState(false);
   const router = useRouter();
   const pathname = usePathname();
 
@@ -73,31 +80,46 @@ export default function Sidebar({ children }: SidebarProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- setSelectedTab is stable (router.push)
   }, [pathname]);
 
+  useEffect(() => {
+    const mediaQuery = window.matchMedia("(max-width: 768px)");
+    const handler = (event: MediaQueryListEvent) => setIsMobile(event.matches);
+    setIsMobile(mediaQuery.matches);
+    mediaQuery.addEventListener("change", handler);
+    return () => mediaQuery.removeEventListener("change", handler);
+  }, []);
+
+  const isExpanded = isPinned || (isHovered && !isMobile);
+  const activeItem = menuItems.find((item) =>
+    pathname ? pathname.startsWith(item.route) : false
+  );
+
   return (
-    <div className="flex">
-      {/* Persistent Sidebar */}
+    <div className="flex min-h-screen">
+      {/* Sidebar */}
       <div
-        className={`fixed bg-white left-0 shadow-lg transition-all duration-75 z-50 flex flex-col h-screen`}
+        className="fixed bg-white left-0 top-0 shadow-lg transition-all duration-200 z-50 flex flex-col h-screen"
         style={{
-          width: isHovered ? EXPANDED_WIDTH : COLLAPSED_WIDTH,
+          width: isExpanded ? EXPANDED_WIDTH : COLLAPSED_WIDTH,
         }}
         onMouseEnter={() => setIsHovered(true)}
         onMouseLeave={() => setIsHovered(false)}
       >
         {/* Menu Items */}
         <div className="flex flex-col pt-4 gap-12">
-          <Button
-            onClick={() => router.push("/")}
-            className="w-full justify-center flex"
-          >
-            <Image
-              src="/branding/zorgoLogoWhite.png"
-              alt="Zorgo"
-              width={128}
-              height={128}
-              className="w-12 h-12"
-            />
-          </Button>
+          <div className="flex items-center justify-between px-3">
+            <Button
+              onClick={() => router.push("/")}
+              className="w-full justify-center flex"
+            >
+              <Image
+                src="/branding/zorgoLogoWhite.png"
+                alt="Zorgo"
+                width={128}
+                height={128}
+                className="aspect-square h-10 w-auto"
+              />
+            </Button>
+          </div>
 
           <div className="flex flex-col">
             {menuItems.map((item) => {
@@ -126,7 +148,7 @@ export default function Sidebar({ children }: SidebarProps) {
 									{/* Text appears on hover */}
 									<span
 										className={`ml-3 font-medium text-sm whitespace-nowrap transition-opacity ${
-											isHovered ? "opacity-100" : "opacity-0"
+											isExpanded ? "opacity-100" : "opacity-0"
 										}`}
 									>
 										{item.title}
@@ -137,12 +159,25 @@ export default function Sidebar({ children }: SidebarProps) {
 					</div>
 				</div>
 
+        <div
+          className="flex-1"
+          onClick={() => setIsPinned((prev) => !prev)}
+          aria-label={isPinned ? "Collapse sidebar" : "Expand sidebar"}
+          role="button"
+          tabIndex={0}
+          onKeyDown={(event) => {
+            if (event.key === "Enter" || event.key === " ") {
+              setIsPinned((prev) => !prev);
+            }
+          }}
+        />
+
 				{/* Franchise Selector - Bottom of Sidebar */}
-				<FranchiseSelector isExpanded={isHovered} />
+				<FranchiseSelector isExpanded={isExpanded} />
 			</div>
 
 			{/* Main Content */}
-			<div className="flex-1" style={{ marginLeft: COLLAPSED_WIDTH }}>
+      <div className="flex-1 w-full ml-[60px]">
 				{children}
 			</div>
 		</div>

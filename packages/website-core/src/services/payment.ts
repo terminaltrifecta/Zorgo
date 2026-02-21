@@ -2,15 +2,12 @@ import type { Order, Location, Customer } from "@zorgo/universal/interfaces";
 import type { Stripe, StripeElements } from "@stripe/stripe-js";
 import { formatPhoneForStripe } from "../utils/phoneUtils";
 import { supabase } from "@zorgo/universal/utils/supabase";
+import { API_BASE_URL } from "@zorgo/universal/constants";
 
-export function createPaymentService(config?: { apiBaseUrl?: string }) {
-  // Determine API base URL: use config if provided, otherwise check NODE_ENV
-  const apiBaseUrl =
-  //  "http://localhost:4000"
-    config?.apiBaseUrl ||
-    (process.env.NODE_ENV === "development"
-      ? "https://railway.zorgotech.com"
-      : "https://api.zorgotech.com");
+export function createPaymentService(config?: { apiBaseUrl?: string; apiKey?: string }) {
+  
+  const apiBaseUrl = config?.apiBaseUrl || API_BASE_URL;
+  const apiKey = config?.apiKey;
 
   return {
     getStripeAccountIdForLocation: async (
@@ -46,10 +43,10 @@ export function createPaymentService(config?: { apiBaseUrl?: string }) {
       return process.env.NEXT_PUBLIC_STRIPE_PUBLIC_KEY;
     },
 
-    createPaymentIntent: async (
+    createOrder: async (
       order: Order,
       location: Location
-    ): Promise<{ clientSecret: string; amount: number }> => {
+    ): Promise<number> => {
       if (
         !order?.items?.length ||
         !location?.location_id ||
@@ -61,14 +58,17 @@ export function createPaymentService(config?: { apiBaseUrl?: string }) {
       const orderData = {
         ...order,
         location_id: location.location_id,
-        method_id: 2,
+        method_id: 2, // website
       };
 
-      const response = await fetch(`${apiBaseUrl}/create-payment-intent`, {
+      const response = await fetch(`${apiBaseUrl}/create-order`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          ...(apiKey && { "X-Zorgo-Api-Key": apiKey }),
+        },
         body: JSON.stringify({
-          order: orderData,
+          order: orderData
         }),
       });
 
@@ -78,9 +78,49 @@ export function createPaymentService(config?: { apiBaseUrl?: string }) {
       }
 
       const data = await response.json();
+      return data.orderId;
+    },
+
+    createPaymentIntent: async (
+      order: Order,
+      location: Location,
+      tipAmount?: number
+    ): Promise<{ clientSecret: string; amount: number; orderId: number }> => {
+      // Step 1: Create the order first
+      const paymentService = createPaymentService(config);
+      const orderId = await paymentService.createOrder(order, location);
+
+      // Step 2: Create payment intent with orderId
+      const response = await fetch(`${apiBaseUrl}/create-payment-intent`, {
+        method: "POST",
+        headers: { 
+          "Content-Type": "application/json",
+          ...(apiKey && { "X-Zorgo-Api-Key": apiKey }),
+        },
+        body: JSON.stringify({
+          orderId,
+          tipAmount,
+        }),
+      });
+
+      if (!response.ok) {
+        const err = await response.json();
+        throw new Error(err.error || `Server error: ${response.status}`);
+      }
+
+      const data = await response.json();
+      // Backend returns charges object with total field (amount in cents)
+      // The charge object structure: { subtotal, tax, service_fee, total, discount, tip }
+      const amount = data.charges?.total ?? data.amount ?? 0;
+      
+      if (!amount || amount === 0) {
+        console.warn("[PAYMENT] No amount found in response, using fallback calculation");
+      }
+      
       return {
         clientSecret: data.clientSecret,
-        amount: data.amount,
+        amount: amount, // Amount in cents
+        orderId,
       };
     },
 

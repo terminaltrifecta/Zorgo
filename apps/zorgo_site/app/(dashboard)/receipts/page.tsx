@@ -1,0 +1,310 @@
+"use client";
+
+import { useEffect } from "react";
+import { Button } from "@headlessui/react";
+import { twMerge } from "tailwind-merge";
+import {
+	Receipt,
+	ReceiptStore,
+	LocationStore,
+	ReceiptConfig,
+	OrderSchema,
+} from "@zorgo";
+import { ChevronDown, Save } from "lucide-react";
+import testOrderData from "@zorgo/universal/utils/testOrder.json";
+
+const testOrder = OrderSchema.parse(testOrderData);
+import ToggleRow from "../../../components/ToggleRow";
+import { Receipt as ReceiptComponent } from "@zorgo/universal/components";
+
+export default function ReceiptsPage() {
+	const franchiseId = LocationStore((state) => state.franchiseId);
+	const receiptConfig = ReceiptStore((state) => state.activeReceipt.config);
+	const receiptType = ReceiptStore((state) => state.receiptType);
+	const setReceipt = ReceiptStore((state) => state.setActiveReceipt);
+	const setReceiptType = ReceiptStore((state) => state.setReceiptType);
+	const saveReceipt = ReceiptStore((state) => state.saveReceipt);
+
+	return (
+		<div className="w-full min-h-screen flex flex-col gap-8">
+			{/* Header */}
+			<div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+				<h1 className="text-3xl sm:text-4xl font-black">Customize Your Receipts</h1>
+
+				<div className="flex flex-col sm:flex-row gap-3 sm:items-center">
+					{/* Receipt Type Dropdown */}
+					<div className="relative">
+						<select
+							value={receiptType}
+							onChange={(e) =>
+								setReceiptType(e.target.value as Receipt["type"])
+							}
+							className="w-full sm:w-auto capitalize appearance-none bg-fontColor text-white px-4 py-3 pr-10 rounded-lg font-medium cursor-pointer focus:outline-none focus:ring-2 focus:ring-zirple-300">
+							{["kitchen", "customer"].map((type) => (
+								<option key={type} value={type}>
+									{type}
+								</option>
+							))}
+						</select>
+						<ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-5 h-5 text-white pointer-events-none" />
+					</div>
+
+					{/* Save Button */}
+					<Button
+						onClick={() => saveReceipt()}
+						className="w-full sm:w-auto flex items-center justify-center gap-2 bg-zirple-300 text-white px-4 py-3 rounded-lg font-medium hover:bg-zirple-200 transition">
+						<Save className="w-5 h-5" />
+						Save
+					</Button>
+				</div>
+			</div>
+
+			{/* Two Column Layout */}
+			<div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+				{/* Left Column - Settings */}
+				<div className="flex flex-col gap-6">
+					{/* General Section */}
+					<section className="flex flex-col gap-4">
+						<h2 className="text-xl font-bold">General</h2>
+
+						{/* Font Family */}
+						<div className="flex flex-col gap-2">
+							<label className="text-sm font-medium text-gray-700">
+								Font Family
+							</label>
+							<div className="relative">
+								<select
+									value={receiptConfig.global.font_family}
+									onChange={(e) =>
+										setReceipt({
+											...receiptConfig,
+											global: {
+												...receiptConfig.global,
+												font_family: e.target
+													.value as ReceiptConfig["global"]["font_family"],
+											},
+										})
+									}
+									className="w-full appearance-none bg-white border border-gray-200 rounded-lg px-4 py-2.5 pr-10 focus:outline-none focus:ring-2 focus:ring-zirple-300">
+									<option value="sans-serif">Sans Serif</option>
+									<option value="serif">Serif</option>
+									<option value="monospace">Monospace</option>
+								</select>
+								<ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400 pointer-events-none" />
+							</div>
+						</div>
+
+						{/* Font Size - Horizontal Options */}
+						<div className="flex flex-col gap-2">
+							<label className="text-sm font-medium text-gray-700">
+								Font Size
+							</label>
+							<div className="flex bg-gray-100 rounded-lg p-1">
+								{(["small", "medium", "large"] as const).map((size) => (
+									<button
+										key={size}
+										onClick={() =>
+											setReceipt({
+												...receiptConfig,
+												global: {
+													...receiptConfig.global,
+													base_font_size: size,
+												},
+											})
+										}
+										className={twMerge(
+											"flex-1 px-4 py-2 text-sm font-medium rounded-md transition-all capitalize",
+											receiptConfig.global.base_font_size === size
+												? "bg-zirple-300 text-white shadow-sm"
+												: "text-gray-600 hover:text-gray-900",
+										)}>
+										{size}
+									</button>
+								))}
+							</div>
+						</div>
+
+						{/* Text Alignment - Horizontal Options */}
+						<div className="flex flex-col gap-2">
+							<label className="text-sm font-medium text-gray-700">
+								Text Alignment
+							</label>
+							<div className="flex bg-gray-100 rounded-lg p-1">
+								{(["left", "center"] as const).map((align) => (
+									<button
+										key={align}
+										onClick={() =>
+											setReceipt({
+												...receiptConfig,
+												global: {
+													...receiptConfig.global,
+													text_alignment: align,
+												},
+											})
+										}
+										className={twMerge(
+											"flex-1 px-4 py-2 text-sm font-medium rounded-md transition-all capitalize",
+											receiptConfig.global.text_alignment === align
+												? "bg-zirple-300 text-white shadow-sm"
+												: "text-gray-600 hover:text-gray-900",
+										)}>
+										{align}
+									</button>
+								))}
+							</div>
+						</div>
+					</section>
+
+					{/* Header Section */}
+					<section className="flex flex-col gap-4">
+						<h2 className="text-xl font-bold">Header</h2>
+						<ToggleRow
+							label="Show Logo"
+							checked={receiptConfig.header.show_logo}
+							onChange={(value) =>
+								setReceipt({
+									...receiptConfig,
+									header: { ...receiptConfig.header, show_logo: value },
+								})
+							}
+						/>
+						<ToggleRow
+							label="Show customer info"
+							checked={receiptConfig.header.show_customer_name}
+							onChange={(value) =>
+								setReceipt({
+									...receiptConfig,
+									header: {
+										...receiptConfig.header,
+										show_customer_name: value,
+									},
+								})
+							}
+						/>
+
+						<ToggleRow
+							label="Show time info"
+							checked={receiptConfig.header.show_time_info}
+							onChange={(value) =>
+								setReceipt({
+									...receiptConfig,
+									header: {
+										...receiptConfig.header,
+										show_time_info: value,
+									},
+								})
+							}
+						/>
+						<ToggleRow
+							label="Show Order Number"
+							checked={receiptConfig.header.show_order_number}
+							onChange={(value) =>
+								setReceipt({
+									...receiptConfig,
+									header: { ...receiptConfig.header, show_order_number: value },
+								})
+							}
+						/>
+					</section>
+
+					{/* Body Section */}
+					<section className="flex flex-col gap-4">
+						<h2 className="text-xl font-bold">Body</h2>
+						<ToggleRow
+							label="Show Modifiers"
+							checked={receiptConfig.body.show_modifiers}
+							onChange={(value) =>
+								setReceipt({
+									...receiptConfig,
+									body: { ...receiptConfig.body, show_modifiers: value },
+								})
+							}
+						/>
+						<ToggleRow
+							label="Show Item Notes"
+							checked={receiptConfig.body.show_item_notes}
+							onChange={(value) =>
+								setReceipt({
+									...receiptConfig,
+									body: { ...receiptConfig.body, show_item_notes: value },
+								})
+							}
+						/>
+						<ToggleRow
+							label="Show Prices"
+							checked={receiptConfig.body.show_prices}
+							onChange={(value) =>
+								setReceipt({
+									...receiptConfig,
+									body: { ...receiptConfig.body, show_prices: value },
+								})
+							}
+						/>
+						<ToggleRow
+							label="Compact View"
+							checked={receiptConfig.body.compact_view}
+							onChange={(value) =>
+								setReceipt({
+									...receiptConfig,
+									body: { ...receiptConfig.body, compact_view: value },
+								})
+							}
+						/>
+					</section>
+
+					{/* Footer Section */}
+					<section className="flex flex-col gap-4">
+						<h2 className="text-xl font-bold">Footer</h2>
+						<ToggleRow
+							label="Show Tax Breakdown"
+							checked={receiptConfig.footer.show_tax_breakdown}
+							onChange={(value) =>
+								setReceipt({
+									...receiptConfig,
+									footer: {
+										...receiptConfig.footer,
+										show_tax_breakdown: value,
+									},
+								})
+							}
+						/>
+						<div className="flex flex-col gap-2">
+							<label className="text-sm font-medium text-gray-700">
+								Custom Message
+							</label>
+							<textarea
+								value={receiptConfig.footer.custom_message}
+								onChange={(e) =>
+									setReceipt({
+										...receiptConfig,
+										footer: {
+											...receiptConfig.footer,
+											custom_message: e.target.value,
+										},
+									})
+								}
+								placeholder="Enter a custom message for receipts..."
+								maxLength={200}
+								rows={3}
+								className="w-full bg-white border border-gray-200 rounded-lg px-4 py-2.5 resize-none focus:outline-none focus:ring-2 focus:ring-zirple-300"
+							/>
+							<span className="text-xs text-gray-400">
+								{receiptConfig.footer.custom_message.length}/200
+							</span>
+						</div>
+					</section>
+				</div>
+
+				{/* Right Column - Preview */}
+				<div className="flex flex-col gap-4">
+					<h2 className="text-xl font-bold text-gray-600">Preview</h2>
+					<div className="flex justify-start">
+						<div className="w-full max-w-md flex-1">
+							<ReceiptComponent order={testOrder} config={receiptConfig} />
+						</div>
+					</div>
+				</div>
+			</div>
+		</div>
+	);
+}

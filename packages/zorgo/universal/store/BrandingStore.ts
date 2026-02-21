@@ -3,11 +3,12 @@ import { supabase } from "../utils/supabase";
 import { FranchiseBranding } from "../interfaces";
 import { devtools, persist, createJSONStorage } from "zustand/middleware";
 import useLocationStore from "./LocationStore";
+import Color from "color";
 
 const logLevel = 1; // 1 for information, 2 for warnings, 3 for errors
 
 interface BrandingState {
-	branding?: FranchiseBranding;
+	branding: FranchiseBranding;
 
 	initialize: () => Promise<void>;
 }
@@ -15,6 +16,16 @@ interface BrandingState {
 const useBrandingStore = create<BrandingState>()(
 	persist(
 		devtools((set, get) => ({
+			branding: {
+				design_id: 0,
+				franchise_id: 0,
+				primary_color: "#9943E9",
+				accent_color: "#6636BF",
+				background_color: "#EBEBEB",
+				background_text: "#000000",
+				primary_text: "#000000",
+				accent_text: "#000000",
+			},
 			initialize: async () => {
 				const franchiseId = useLocationStore.getState().franchiseId;
 
@@ -45,7 +56,16 @@ const useBrandingStore = create<BrandingState>()(
 				logLevel <= 1 &&
 					console.log("[BRANDING STORE] Fetched franchise branding:", data);
 
-				set({ branding: data as FranchiseBranding });
+				const primary_text = Color(data.primary_color).isLight() ? "#000000" : "#FFFFFF";
+				const accent_text = Color(data.accent_color).isLight() ? "#000000" : "#FFFFFF";
+				const background_text = Color(data.background_color).isLight() ? "#000000" : "#FFFFFF";
+
+				set({ branding: {
+					...data,
+					primary_text: primary_text,
+					accent_text: accent_text,
+					background_text: background_text,
+				} });
 			},
 		})),
 		{ name: "branding", storage: createJSONStorage(() => getStorage()) }

@@ -9,7 +9,7 @@ const LocationSettingsPage = () => {
 
 	return (
 		<View className="flex flex-col gap-8">
-			<Text className="text-5xl font-bold text-fontColor">Locations</Text>
+			<Text className="text-4xl font-bold text-fontColor">Locations</Text>
 
 			<View className="flex flex-col gap-2">
 				{locations.map((location) => (
