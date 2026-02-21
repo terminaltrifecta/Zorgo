@@ -71,7 +71,7 @@ export default function Navbar() {
 					>
 						<LogOut className="h-4 w-4"/>					</Button>
 					<Button
-						onClick={() => router.push("/menu")}
+						onClick={() => router.push("/dashboard")}
 						variant="outline"
 						className="mr-2"
 					>
