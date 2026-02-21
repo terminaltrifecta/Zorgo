@@ -398,9 +398,6 @@ const useOrderStore = create<OrderState>()(
 					set({ location_id: locationId }); // store it
 					if (!locationId) return;
 
-					// prevent duplicate starts for same location
-					if ((get() as any).location_id === locationId) return;
-
 					set({ location_id: locationId } as any);
 					get().clearOrders();
 					await get().fetchOrders(locationId);

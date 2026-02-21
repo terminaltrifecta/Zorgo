@@ -106,7 +106,7 @@ const initialState: PrintState = {
 	discoveryTimeout: 10000,
 
 	// these settings worked best on amigos 17 mile printer
-	printerDPI: 300,
+	printerDPI: 200,
 
 	receiptRef: null,
 	receiptReady: false,
