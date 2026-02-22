@@ -257,6 +257,7 @@ export async function processOrderToDatabase(
 					order_method: order.method_id,
 					time_placed: new Date().toISOString(),
 					subtotal,
+					promo_code: order.promo_code || null,
 					time_requested: order.time_requested
 						? new Date(order.time_requested * 1000).toISOString()
 						: null,

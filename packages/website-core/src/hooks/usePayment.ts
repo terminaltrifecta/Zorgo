@@ -97,7 +97,7 @@ export function usePayment(config: UsePaymentConfig): UsePaymentReturn {
 					...order,
 					location_id: selectedLocation.location_id,
 					method_id: methodId,
-					promo_code: promoCode,
+					promo_code: promoCode ?? order.promo_code,
 				};
 
 				const { clientSecret, amount } = await zorgo.payment.createPaymentIntent(

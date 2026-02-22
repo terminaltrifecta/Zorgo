@@ -51,15 +51,21 @@ export default function Cart() {
 	const itemCount = items.length;
 
 	// Calculate totals with discount
-	const subtotal = cartTotal / 100;
-	const discount = discountAmount / 100;
-	const discountedSubtotal = subtotal - discount;
-	const tax = discountedSubtotal * 0.06;
-	
-	const tip = (cart.charges[0]?.tip ?? 0) / 100;
-	const total = discountedSubtotal + tax + tip;
-	const serviceFee = total * 0.02
-	const grandTotal = total + serviceFee
+	const subtotalCents = cartTotal;
+	const discountCents = discountAmount;
+	const websiteMarkupCents = Math.floor(subtotalCents * 0.02);
+	const adjustedSubtotalCents = subtotalCents + websiteMarkupCents;
+	const taxCents = Math.round(adjustedSubtotalCents * 0.06);
+	const tipCents = cart.charges[0]?.tip ?? 0;
+	const totalCents = Math.round(
+		adjustedSubtotalCents + taxCents + tipCents - discountCents,
+	);
+
+	const subtotal = subtotalCents / 100;
+	const discount = discountCents / 100;
+	const taxAndFees = (taxCents + websiteMarkupCents) / 100;
+	const tip = tipCents / 100;
+	const grandTotal = totalCents / 100;
 
 	const customer = cart.customer;
 
@@ -182,7 +188,7 @@ export default function Cart() {
 
 					<div className="text-sm text-slate-500 flex justify-between mt-2">
 						<span>Taxes and Fees:</span>
-						<span>${(tax + serviceFee).toFixed(2)}</span>
+						<span>${taxAndFees.toFixed(2)}</span>
 					</div>
 
 					{tip > 0 && <div className="text-sm text-slate-500 flex justify-between mt-2">

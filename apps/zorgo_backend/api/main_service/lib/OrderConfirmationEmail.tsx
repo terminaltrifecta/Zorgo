@@ -41,10 +41,28 @@ export const OrderConfirmationEmail = ({
 	itemNames,
 }: OrderConfirmationEmailProps) => {
 	const customerName = `${order.customer.first_name} ${order.customer.last_name}`;
+	const requested = order.time_requested as unknown;
+	const now = new Date();
+	let safeReadyDate = addMinutes(now, 20);
+
+	if (typeof requested === "number" && Number.isFinite(requested)) {
+		safeReadyDate = addMinutes(now, requested);
+	} else if (typeof requested === "string" && requested.trim().length > 0) {
+		const asMinutes = Number(requested);
+		if (Number.isFinite(asMinutes)) {
+			safeReadyDate = addMinutes(now, asMinutes);
+		} else {
+			const parsedDate = new Date(requested);
+			if (!Number.isNaN(parsedDate.getTime())) {
+				safeReadyDate = parsedDate;
+			}
+		}
+	}
+
 	const readyTime = formatInTimeZone(
-		addMinutes(new Date(), order.time_requested || 20),
+		safeReadyDate,
 		"America/New_York",
-		"hh:mm a"
+		"hh:mm a",
 	);
 	const previewText = `Order at ${restaurant.name} was successful!`;
 

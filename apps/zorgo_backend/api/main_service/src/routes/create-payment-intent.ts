@@ -76,7 +76,7 @@ router.post("/", async (req: any, res: any) => {
 
 		// 5. Create Stripe Payment Intent with charge ID in metadata
 		const paymentIntent = await createPaymentIntent(
-			chargeAmount,
+			charge.total,
 			order.location_id,
 			order.method_id,
 			stripeAccountId,
@@ -88,7 +88,7 @@ router.post("/", async (req: any, res: any) => {
 			clientSecret: paymentIntent.client_secret,
 			id: paymentIntent.id,
 			charges: charge, // Return full breakdown to client
-			remainingBalance: remainingBalance - chargeAmount,
+			remainingBalance: Math.max(0, remainingBalance - chargeAmount),
 		});
 	} catch (error: any) {
 		console.error("Payment intent error:", error.message);
