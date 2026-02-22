@@ -355,329 +355,347 @@ const fetchOrdersByIds = async (order_ids: number[]) => {
 const useOrderStore = create<OrderState>()(
 	immer(
 		devtools(
-		persist(
-			(set, get) => ({
-				logLevel: 1, // 1 for information, 2 for warnings, 3 for errors
+			persist(
+				(set, get) => ({
+					logLevel: 1, // 1 for information, 2 for warnings, 3 for errors
 
-				location_id: null,
-				channel: null,
-				startDate: null,
-				endDate: null,
-				orders: [],
-				addOrders: (orders: Order[]) =>
-					set((state) => {
-						console.log("[OrderStore.addOrders] incoming:", orders.map(o => o.order_id));
-						console.log("[OrderStore.addOrders] existing:", state.orders.map(o => o.order_id));
-						const existingIds = new Set(state.orders.map((o) => o.order_id));
-						state.orders = sortOrders([
-							...state.orders,
-							...orders.filter((o) => !existingIds.has(o.order_id)),
-						]);
-					}),
+					location_id: null,
+					channel: null,
+					startDate: null,
+					endDate: null,
+					orders: [],
+					addOrders: (orders: Order[]) =>
+						set((state) => {
+							console.log("[OrderStore.addOrders] incoming:", orders.map(o => o.order_id));
+							console.log("[OrderStore.addOrders] existing:", state.orders.map(o => o.order_id));
+							const existingIds = new Set(state.orders.map((o) => o.order_id));
+							state.orders = sortOrders([
+								...state.orders,
+								...orders.filter((o) => !existingIds.has(o.order_id)),
+							]);
+						}),
 
-				updateOrder: (order: Order) =>
-					set((state) => {
-						state.orders = sortOrders(
-							state.orders.map((o) =>
-								o.order_id === order.order_id ? order : o,
-							),
-						);
-					}),
+					updateOrder: (order: Order) =>
+						set((state) => {
+							state.orders = sortOrders(
+								state.orders.map((o) =>
+									o.order_id === order.order_id ? order : o,
+								),
+							);
+						}),
 
-				updateOrderStatus: (order_id: number, status: number) =>
-					set((state) => {
-						state.orders = sortOrders(
-							state.orders.map((o) =>
-								o.order_id === order_id ? { ...o, order_status: status } : o,
-							),
-						);
-					}),
+					updateOrderStatus: (order_id: number, status: number) =>
+						set((state) => {
+							state.orders = sortOrders(
+								state.orders.map((o) =>
+									o.order_id === order_id ? { ...o, order_status: status } : o,
+								),
+							);
+						}),
 
-				clearOrders: () => set({ orders: [] }),
+					clearOrders: () => set({ orders: [] }),
 
-				// in start()
-				start: async (locationId: number) => {
-					set({ location_id: locationId }); // store it
-					if (!locationId) return;
+					// in start()
+					start: async (locationId: number) => {
+						set({ location_id: locationId }); // store it
+						if (!locationId) return;
 
-					set({ location_id: locationId } as any);
-					get().clearOrders();
-					await get().fetchOrders(locationId);
-					get().orderListener(locationId);
-				},
+						set({ location_id: locationId } as any);
+						get().clearOrders();
+						await get().fetchOrders(locationId);
+						get().orderListener(locationId);
+					},
 
-				buildOrderObjects: async (order_ids: number[]) => {
-					try {
-						return await fetchOrdersByIds(order_ids);
-					} catch (error) {
-						if (get().logLevel <= 3) {
-							console.error(error, "error getting orders");
+					buildOrderObjects: async (order_ids: number[]) => {
+						try {
+							return await fetchOrdersByIds(order_ids);
+						} catch (error) {
+							if (get().logLevel <= 3) {
+								console.error(error, "error getting orders");
+							}
+							throw error;
 						}
-						throw error;
-					}
-				},
+					},
 
-				fetchOrders: async (location_id: number) => {
-					const { startDate, endDate } = get();
-					const { startIso, endIso } =
-						startDate && endDate
-							? { startIso: startDate.toISOString(), endIso: endDate.toISOString() }
-							: {
+					fetchOrders: async (location_id: number) => {
+						const { startDate, endDate } = get();
+						const { startIso, endIso } =
+							startDate && endDate
+								? { startIso: startDate.toISOString(), endIso: endDate.toISOString() }
+								: {
 									startIso: subHours(new Date(), DEFAULTS.PAST_HOURS).toISOString(),
 									endIso: addHours(new Date(), DEFAULTS.FUTURE_HOURS).toISOString(),
 								};
-					try {
-						const orders = await fetchOrdersForRange(
-							location_id,
-							startIso,
-							endIso,
-						);
-						set({ orders: sortOrders(orders) });
-
-						get().logLevel <= 1 &&
-							console.log("orders", JSON.stringify(orders, null, 2));
-					} catch (error) {
-						if (get().logLevel <= 3) {
-							console.error(error, "error fetching orders");
-						}
-						if (error instanceof Error) LogStore.getState().reportError(error);
-						set({ orders: [] });
-					}
-				},
-
-				orderListener: (location_id: number) => {
-					console.log("[OrderStore] creating listener for location", location_id, "existing channel:", !!get().channel);
-					const prevChannel = get().channel;
-					if (prevChannel) {
 						try {
-							set({ channel: null });
-							prevChannel.unsubscribe();
+
+							const orders = await fetchOrdersForRange(location_id, startIso, endIso);
+
+							set((state) => {
+								const fetchedIds = new Set(orders.map((o: any) => o.order_id));
+								const localOnly = state.orders.filter((o) => !fetchedIds.has(o.order_id));
+								return { orders: sortOrders([...orders, ...localOnly]) };
+							});
+
+							get().logLevel <= 1 &&
+								console.log("orders", JSON.stringify(orders, null, 2));
 						} catch (error) {
-							if (get().logLevel <= 2) {
-								console.warn(error, "error unsubscribing");
+							if (get().logLevel <= 3) {
+								console.error(error, "error fetching orders");
+							}
+							if (error instanceof Error) LogStore.getState().reportError(error);
+							set({ orders: [] });
+						}
+					},
+
+					orderListener: (location_id: number) => {
+						console.log("[OrderStore] creating listener for location", location_id, "existing channel:", !!get().channel);
+						const prevChannel = get().channel;
+						if (prevChannel) {
+							try {
+								set({ channel: null });
+								prevChannel.unsubscribe();
+							} catch (error) {
+								if (get().logLevel <= 2) {
+									console.warn(error, "error unsubscribing");
+								}
 							}
 						}
-					}
 
-					const channel = supabase.channel(`orders-changes-${location_id}`).on(
-						"postgres_changes",
-						{
-							event: "*",
-							schema: "public",
-							table: "orders",
-							filter: `location_id=eq.${location_id}`,
-						},
-						async (payload) => {
-							await new Promise((resolve) => setTimeout(resolve, 5000));
-							const orderRow = (payload as any).new as
-								| {
-									order_id?: number;
-									order_method?: number;
-									order_status?: number;
-								}
-								| undefined;
-							if (!orderRow?.order_id) return;
+						const channel = supabase.channel(`orders-changes-${location_id}`).on(
+							"postgres_changes",
+							{
+								event: "*",
+								schema: "public",
+								table: "orders",
+								filter: `location_id=eq.${location_id}`,
+							},
+							async (payload) => {
+								await new Promise((resolve) => setTimeout(resolve, 5000));
+								const orderRow = (payload as any).new as
+									| {
+										order_id?: number;
+										order_method?: number;
+										order_status?: number;
+									}
+									| undefined;
+								if (!orderRow?.order_id) return;
 
-							// only process POS orders or paid orders
-							if (!orderRow.order_method || !orderRow.order_status) return;
-							if (
-								orderRow.order_method !== POS_METHOD_ID &&
-								orderRow.order_status !== ORDER_STATUS.PAID
-							)
-								return;
+								// only process POS orders or paid orders
+								if (!orderRow.order_method || !orderRow.order_status) return;
+								if (
+									orderRow.order_method !== POS_METHOD_ID &&
+									orderRow.order_status !== ORDER_STATUS.PAID
+								)
+									return;
 
-							if (get().orders.some((o) => o.order_id === orderRow.order_id))
-								return;
-
-							try {
 								const [newOrder] = await get().buildOrderObjects([orderRow.order_id]);
-								if (newOrder) {
-									const exists = get().orders.some(o => o.order_id === newOrder.order_id);
-									if (exists) {
-										get().updateOrder(newOrder); // refresh existing
-									} else {
-										set((state) => {
-											state.orders = sortOrders([...state.orders, newOrder]);
-										});
+								if (!newOrder) return;
+
+								const exists = get().orders.some((o) => o.order_id === newOrder.order_id);
+								if (exists) {
+									get().updateOrder(newOrder);
+								} else {
+									// apply same visibility filter as fetchOrdersForRange
+									if (
+										orderRow.order_method !== POS_METHOD_ID &&
+										orderRow.order_status !== ORDER_STATUS.PAID &&
+										orderRow.order_status !== ORDER_STATUS.COMPLETED
+									) return;
+
+									set((state) => {
+										state.orders = sortOrders([...state.orders, newOrder]);
+									});
+								}
+
+								try {
+									const [newOrder] = await get().buildOrderObjects([orderRow.order_id]);
+									if (newOrder) {
+										const exists = get().orders.some(o => o.order_id === newOrder.order_id);
+										if (exists) {
+											get().updateOrder(newOrder); // refresh existing
+										} else {
+											set((state) => {
+												state.orders = sortOrders([...state.orders, newOrder]);
+											});
+										}
+									}
+								} catch (error) {
+									if (get().logLevel <= 3) {
+										console.error(
+											error,
+											`error processing new order #${orderRow.order_id}`,
+										);
 									}
 								}
-							} catch (error) {
-								if (get().logLevel <= 3) {
-									console.error(
-										error,
-										`error processing new order #${orderRow.order_id}`,
+							},
+						);
+						channel.subscribe((status) => {
+							const state = get();
+
+							if (state.channel !== channel) return;
+
+							if (status === "SUBSCRIBED") {
+								if (get().logLevel <= 1) {
+									console.log(
+										`[OrderStore] Subscribed to orders for location ${location_id}`,
 									);
 								}
+								return;
 							}
-						},
-					);
-					channel.subscribe((status) => {
-						const state = get();
-
-						if (state.channel !== channel) return;
-
-						if (status === "SUBSCRIBED") {
-							if (get().logLevel <= 1) {
-								console.log(
-									`[OrderStore] Subscribed to orders for location ${location_id}`,
+							if (get().logLevel <= 2) {
+								console.warn(
+									`[OrderStore] Subscription status: ${status}. Reconnecting in 5s...`,
 								);
 							}
-							return;
+							setTimeout(() => {
+								get().orderListener(location_id);
+							}, 5000);
+						});
+						set({ channel });
+					},
+
+					cleanup: () => {
+						const channel = get().channel;
+						if (channel) {
+							channel.unsubscribe();
+							set({ channel: null });
 						}
-						if (get().logLevel <= 2) {
-							console.warn(
-								`[OrderStore] Subscription status: ${status}. Reconnecting in 5s...`,
+					},
+
+					completeOrder: async (order_id: number) => {
+						set((state) => {
+							state.orders = sortOrders(
+								state.orders.map((o) =>
+									o.order_id === order_id ? { ...o, order_status: 2 } : o,
+								),
 							);
+						});
+						try {
+							await supabase
+								.from("orders")
+								.update({ order_status: 2 })
+								.eq("order_id", order_id);
+						} catch (error) {
+							if (get().logLevel <= 3) {
+								console.error(error, "error completing order");
+							}
+							if (error instanceof Error) LogStore.getState().reportError(error);
 						}
-						setTimeout(() => {
-							get().orderListener(location_id);
-						}, 5000);
-					});
-					set({ channel });
-				},
+					},
 
-				cleanup: () => {
-					const channel = get().channel;
-					if (channel) {
-						channel.unsubscribe();
-						set({ channel: null });
-					}
-				},
+					createPosOrder: async () => {
+						try {
+							const cartOrder = useCartStore.getState().workingOrder;
+							const locationId =
+								LocationStore.getState().selectedLocation?.location_id;
 
-				completeOrder: async (order_id: number) => {
-					set((state) => {
-						state.orders = sortOrders(
-							state.orders.map((o) =>
-								o.order_id === order_id ? { ...o, order_status: 2 } : o,
-							),
-						);
-					});
-					try {
-						await supabase
-							.from("orders")
-							.update({ order_status: 2 })
-							.eq("order_id", order_id);
-					} catch (error) {
-						if (get().logLevel <= 3) {
-							console.error(error, "error completing order");
+							if (!locationId) {
+								throw new Error("No location selected");
+							}
+
+							if (get().logLevel <= 1) {
+								console.log("Creating POS order");
+								console.log(`${API_BASE_URL}/create-order`);
+							}
+
+							const headers = await getAuthHeaders();
+							const response = await fetch(`${API_BASE_URL}/create-order`, {
+								method: "POST",
+								headers,
+								body: JSON.stringify({
+									order: {
+										...cartOrder,
+										method_id: POS_METHOD_ID, // POS = 3
+										location_id: locationId,
+									},
+								}),
+							});
+
+							if (!response.ok) {
+								const err = await response.json();
+								throw new Error(err.error || `Server error: ${response.status}`);
+							}
+
+							const data = await response.json();
+							const orderId = data.orderId;
+
+							if (get().logLevel <= 1) {
+								console.log("POS Order created with ID:", orderId);
+							}
+
+							// Optimistic update: build order object and add to store immediately
+							const now = new Date();
+							const newOrder: Order = {
+								order_id: orderId,
+								customer: cartOrder.customer,
+								location_id: locationId,
+								method_id: POS_METHOD_ID,
+								type_id: cartOrder.type_id,
+								time_placed: now,
+								time_requested: cartOrder.time_requested,
+								order_status: ORDER_STATUS.PREPARING,
+								items: cartOrder.items,
+								promo_code: cartOrder.promo_code,
+								charges: [],
+								meta: {
+									ready_at: addMinutes(now, cartOrder.time_requested || DEFAULTS.PREP_MINUTES),
+									requested_minutes: cartOrder.time_requested || DEFAULTS.PREP_MINUTES,
+									is_scheduled: false,
+									is_catering: false,
+									is_third_party: false,
+									source: `Method ${POS_METHOD_ID}`,
+									tags: [],
+								},
+							};
+
+							get().addOrders([newOrder]);
+
+							return orderId;
+						} catch (error) {
+							if (get().logLevel <= 3) {
+								console.error("Error creating POS order:", error);
+							}
+							if (error instanceof Error) LogStore.getState().reportError(error);
+							throw error;
 						}
-						if (error instanceof Error) LogStore.getState().reportError(error);
-					}
-				},
+					},
 
-				createPosOrder: async () => {
-					try {
-						const cartOrder = useCartStore.getState().workingOrder;
+					setDateRange: (start: Date | null, end: Date | null) => {
+						set({ startDate: start, endDate: end });
 						const locationId =
 							LocationStore.getState().selectedLocation?.location_id;
-
-						if (!locationId) {
-							throw new Error("No location selected");
-						}
-
-						if (get().logLevel <= 1) {
-							console.log("Creating POS order");
-							console.log(`${API_BASE_URL}/create-order`);
-						}
-
-						const headers = await getAuthHeaders();
-						const response = await fetch(`${API_BASE_URL}/create-order`, {
-							method: "POST",
-							headers,
-							body: JSON.stringify({
-								order: {
-									...cartOrder,
-									method_id: POS_METHOD_ID, // POS = 3
-									location_id: locationId,
-								},
-							}),
-						});
-
-						if (!response.ok) {
-							const err = await response.json();
-							throw new Error(err.error || `Server error: ${response.status}`);
-						}
-
-						const data = await response.json();
-						const orderId = data.orderId;
-
-						if (get().logLevel <= 1) {
-							console.log("POS Order created with ID:", orderId);
-						}
-
-						// Optimistic update: build order object and add to store immediately
-						const now = new Date();
-						const newOrder: Order = {
-							order_id: orderId,
-							customer: cartOrder.customer,
-							location_id: locationId,
-							method_id: POS_METHOD_ID,
-							type_id: cartOrder.type_id,
-							time_placed: now,
-							time_requested: cartOrder.time_requested,
-							order_status: ORDER_STATUS.PREPARING,
-							items: cartOrder.items,
-							promo_code: cartOrder.promo_code,
-							charges: [],
-							meta: {
-								ready_at: addMinutes(now, cartOrder.time_requested || DEFAULTS.PREP_MINUTES),
-								requested_minutes: cartOrder.time_requested || DEFAULTS.PREP_MINUTES,
-								is_scheduled: false,
-								is_catering: false,
-								is_third_party: false,
-								source: `Method ${POS_METHOD_ID}`,
-								tags: [],
-							},
-						};
-
-						get().addOrders([newOrder]);
-
-						return orderId;
-					} catch (error) {
-						if (get().logLevel <= 3) {
-							console.error("Error creating POS order:", error);
-						}
-						if (error instanceof Error) LogStore.getState().reportError(error);
-						throw error;
-					}
-				},
-
-				setDateRange: (start: Date | null, end: Date | null) => {
-					set({ startDate: start, endDate: end });
-					const locationId =
-						LocationStore.getState().selectedLocation?.location_id;
-					if (locationId != null) get().fetchOrders(locationId);
-				},
-			}),
-			{
-				name: "orders",
-				onRehydrateStorage: () => (state, error) => {
-					if (error || !state) return;
-					const orders = (state as any).orders;
-					// If we rehydrated old/bad data (missing `items`), clear it so UI won't crash.
-					if (
-						Array.isArray(orders) &&
-						orders.some((o) => !Array.isArray((o as any)?.items))
-					) {
-						try {
-							(state as any).clearOrders?.();
-						} catch (e) {
-							// no-op: fallback to letting `start()` overwrite state later
-						}
-					}
-				},
-				storage: createJSONStorage(() => {
-					const global = globalThis as any;
-					return typeof global.window?.localStorage !== "undefined"
-						? global.window.localStorage
-						: require("@react-native-async-storage/async-storage").default;
+						if (locationId != null) get().fetchOrders(locationId);
+					},
 				}),
-				partialize: (state) => ({ orders: state.orders }),
-			},
-		), {
+				{
+					name: "orders",
+					onRehydrateStorage: () => (state, error) => {
+						if (error || !state) return;
+						const orders = (state as any).orders;
+						// If we rehydrated old/bad data (missing `items`), clear it so UI won't crash.
+						if (
+							Array.isArray(orders) &&
+							orders.some((o) => !Array.isArray((o as any)?.items))
+						) {
+							try {
+								(state as any).clearOrders?.();
+							} catch (e) {
+								// no-op: fallback to letting `start()` overwrite state later
+							}
+						}
+					},
+					storage: createJSONStorage(() => {
+						const global = globalThis as any;
+						return typeof global.window?.localStorage !== "undefined"
+							? global.window.localStorage
+							: require("@react-native-async-storage/async-storage").default;
+					}),
+					partialize: (state) => ({ orders: state.orders }),
+				},
+			), {
 			name: "OrderStore"
 		}
-	),
+		),
 	),
 );
 

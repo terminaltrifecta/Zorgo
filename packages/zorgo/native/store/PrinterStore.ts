@@ -72,6 +72,8 @@ export interface PrintState {
 	initializeStarManager: () => Promise<void>;
 	processPrintQueue: () => Promise<void>;
 
+	printedOrderIds: Set<number>
+
 	discoverStarPrinters: () => Promise<void>;
 	captureReceipt: () => Promise<string | undefined>;
 	printReceipt: () => Promise<void>;
@@ -105,6 +107,8 @@ const initialState: PrintState = {
 	error: null,
 	discoveryTimeout: 10000,
 
+	printedOrderIds: new Set<number>
+
 	// these settings worked best on amigos 17 mile printer
 	printerDPI: 200,
 
@@ -132,6 +136,8 @@ const initialState: PrintState = {
 	setOrderInQuestion: (order: Order) => { },
 	setReceiptReady: (ready: boolean) => { },
 	setPrinterDPI: (dpi: number) => { },
+
+
 };
 
 const usePrintStore = create<PrintState>()(
@@ -518,6 +524,13 @@ const setReceiptReady = (ready: boolean) => {
 	usePrintStore.getState().setReceiptReady(ready);
 };
 const addToPrintQueue = (order: Order) => {
+	const state = usePrintStore.getState();
+
+
+	// check persistent printed set first
+	if (state.printedOrderIds.has(order.order_id)) return;
+
+
 	const isDuplicate = usePrintStore.getState().printJobQueue.some(
 		(o) => o.order_id === order.order_id,
 	);
@@ -525,6 +538,7 @@ const addToPrintQueue = (order: Order) => {
 
 	usePrintStore.setState((state) => ({
 		printJobQueue: [...state.printJobQueue, order],
+		printedOrderIds: new Set([...state.printedOrderIds, order.order_id]),
 	}));
 
 	// read isProcessing fresh after setState

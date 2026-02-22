@@ -40,7 +40,6 @@ export function Mount() {
 	const receiptConfig = ReceiptStore((state) => state.activeReceipt.config);
 
 	// Track which orders have been auto-queued for printing
-	const autoPrintedOrderIds = useRef<Set<number>>(new Set());
 
 	console.log("[Mount] render, orders:", orders?.length);
 
@@ -158,8 +157,7 @@ export function Mount() {
 		const newOrders = orders.filter(
 			(o) =>
 				(o.order_status === 1 || o.order_status === 6) &&
-				new Date(o.time_placed as any).getTime() > appStartMs &&
-				!autoPrintedOrderIds.current.has(o.order_id)
+				new Date(o.time_placed as any).getTime() > appStartMs
 		);
 
 		if (newOrders.length === 0) return;
@@ -167,7 +165,6 @@ export function Mount() {
 		newOrders.forEach((order) => {
 			console.log("🖨️ Auto-queueing order:", order.order_id, "status:", order.order_status);
 			addToPrintQueue(order);
-			autoPrintedOrderIds.current.add(order.order_id);
 		});
 	}, [orders, timeInitialized]);
 
