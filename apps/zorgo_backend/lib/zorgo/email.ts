@@ -2,7 +2,7 @@ import { Resend } from "resend";
 import { supabase } from "./supabaseClient";
 import { calculateCartPrice } from "./pricing";
 import { formatInTimeZone } from "date-fns-tz";
-import VercelInviteUserEmail from "../../email-templates/OrderConfirmationEmail";
+import OrderConfirmationEmail from "../../api/main_service/lib/OrderConfirmationEmail";
 import type { Order } from "./types";
 import type { OrderedItemData } from "@zorgo";
 import { getOrderDetailsStaging } from "./order";
