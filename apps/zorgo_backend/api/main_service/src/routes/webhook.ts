@@ -8,7 +8,6 @@ import {
 } from "../../lib/utils";
 import { getOrder } from "@zorgo/universal";
 
-
 const router = express.Router();
 
 // Stripe setup
@@ -104,13 +103,13 @@ async function handleChargeSucceeded(event: Stripe.Event) {
 		);
 
 		// check if the charge is already processed
-		const { data: existingCharge } = await supabase
+		const { data: charge } = await supabase
 			.from("charges")
-			.select("charge_status")
+			.select("*")
 			.eq("charge_id", chargeId)
 			.single();
 
-		if (existingCharge?.charge_status === 1) {
+		if (charge?.charge_status === 1) {
 			console.log(
 				`[WEBHOOK] Charge ${chargeId} already processed, skipping duplicate event ${event.id}`,
 			);
@@ -126,7 +125,7 @@ async function handleChargeSucceeded(event: Stripe.Event) {
 		// 3. Send confirmation email
 		const order = await getOrder(orderId, supabase);
 		if (order) {
-			await sendOrderConfirmation(order, orderId);
+			await sendOrderConfirmation({ order, charge, orderId });
 		}
 	} catch (error: any) {
 		console.error(

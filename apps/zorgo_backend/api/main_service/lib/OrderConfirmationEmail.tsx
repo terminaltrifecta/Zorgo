@@ -26,6 +26,8 @@ interface OrderConfirmationEmailProps {
 	};
 	subtotal: number;
 	tax: number;
+	tip?: number;
+	discount?: number;
 	total: number;
 	orderNumber: string;
 	itemNames?: Record<number, string>;
@@ -36,34 +38,22 @@ export const OrderConfirmationEmail = ({
 	restaurant,
 	subtotal,
 	tax,
+	tip,
 	total,
+	discount,
 	orderNumber,
 	itemNames,
 }: OrderConfirmationEmailProps) => {
 	const customerName = `${order.customer.first_name} ${order.customer.last_name}`;
-	const requested = order.time_requested as unknown;
-	const now = new Date();
-	let safeReadyDate = addMinutes(now, 20);
-
-	if (typeof requested === "number" && Number.isFinite(requested)) {
-		safeReadyDate = addMinutes(now, requested);
-	} else if (typeof requested === "string" && requested.trim().length > 0) {
-		const asMinutes = Number(requested);
-		if (Number.isFinite(asMinutes)) {
-			safeReadyDate = addMinutes(now, asMinutes);
-		} else {
-			const parsedDate = new Date(requested);
-			if (!Number.isNaN(parsedDate.getTime())) {
-				safeReadyDate = parsedDate;
-			}
-		}
-	}
+	const timePlaced = order.time_placed;
+	const timeRequested = order.time_requested || 0;
 
 	const readyTime = formatInTimeZone(
-		safeReadyDate,
+		addMinutes(timePlaced, timeRequested),
 		"America/New_York",
 		"hh:mm a",
 	);
+
 	const previewText = `Order at ${restaurant.name} was successful!`;
 
 	return (
@@ -140,7 +130,7 @@ export const OrderConfirmationEmail = ({
 																			(selection.upcharge / 100).toFixed(2)}
 																</Text>
 															</Row>
-														)
+														),
 													)}
 												</Section>
 											))}
@@ -155,6 +145,16 @@ export const OrderConfirmationEmail = ({
 							<Text className="text-lg m-0">
 								Subtotal: ${(subtotal / 100).toFixed(2)}
 							</Text>
+							{discount && discount > 0 && (
+								<Text className="text-lg m-0">
+									Discount: ${(discount / 100).toFixed(2)}
+								</Text>
+							)}
+							{tip && tip > 0 && (
+								<Text className="text-lg m-0">
+									Tip: ${(tip / 100).toFixed(2)}
+								</Text>
+							)}
 							<Text className="text-lg m-0">
 								Tax: ${(tax / 100).toFixed(2)}
 							</Text>

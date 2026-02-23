@@ -469,7 +469,7 @@ export async function updateOrderStatusRefund(
 			console.error(`[WEBHOOK] Failed to update order status:`, orderError);
 			throw orderError;
 		}
-		
+
 		const { error: chargeError } = await supabase
 			.from("charges")
 			.update({
@@ -481,7 +481,6 @@ export async function updateOrderStatusRefund(
 			console.error(`[WEBHOOK] Failed to update charge status:`, chargeError);
 			throw chargeError;
 		}
-			
 	} else {
 		throw new Error("Invalid request");
 	}
@@ -666,11 +665,11 @@ async function processOrderItem(
 	// insert order item components
 	const components = orderItem.components
 		? orderItem.components.map((component) => ({
-			order_item_id: orderItemId,
-			component_id: component.id,
-			quantity_servings: component.quantity_servings,
-			is_base: component.is_base,
-		}))
+				order_item_id: orderItemId,
+				component_id: component.id,
+				quantity_servings: component.quantity_servings,
+				is_base: component.is_base,
+			}))
 		: [];
 
 	const { data: orderItemComponentsData, error: orderItemComponentsError } =
@@ -687,34 +686,34 @@ async function processOrderItem(
 
 	orderItem.selections
 		? orderItem.selections.map((rule) =>
-			rule.selections.map((selection) => {
-				if (selection.type === "item") {
-					selectedItems.push({
-						order_item_id: orderItemId,
-						rule_id: rule.rule_id || 0,
-						quantity: selection.quantity,
-						upcharge: selection.upcharge,
-						item: {
-							item_id: selection.id,
-							name: selection.name,
-							price: selection.upcharge,
-						},
-					});
-				} else if (selection.type === "component") {
-					selectedComponents.push({
-						order_item_id: orderItemId,
-						rule_id: rule.rule_id || 0,
-						quantity: selection.quantity,
-						upcharge: selection.upcharge,
-						component: {
-							//maybe get rid of entire component object here
-							component_id: selection.id,
-							name: selection.name,
-						},
-					});
-				}
-			}),
-		)
+				rule.selections.map((selection) => {
+					if (selection.type === "item") {
+						selectedItems.push({
+							order_item_id: orderItemId,
+							rule_id: rule.rule_id || 0,
+							quantity: selection.quantity,
+							upcharge: selection.upcharge,
+							item: {
+								item_id: selection.id,
+								name: selection.name,
+								price: selection.upcharge,
+							},
+						});
+					} else if (selection.type === "component") {
+						selectedComponents.push({
+							order_item_id: orderItemId,
+							rule_id: rule.rule_id || 0,
+							quantity: selection.quantity,
+							upcharge: selection.upcharge,
+							component: {
+								//maybe get rid of entire component object here
+								component_id: selection.id,
+								name: selection.name,
+							},
+						});
+					}
+				}),
+			)
 		: [];
 
 	// push selected items and components to the database
@@ -765,10 +764,15 @@ async function processOrderItem(
 
 // === EMAIL OPERATIONS ===
 
-export async function sendOrderConfirmation(
-	order: Order,
-	orderId: number,
-): Promise<void> {
+export async function sendOrderConfirmation({
+	order,
+	charge,
+	orderId,
+}: {
+	order: Order;
+	charge: Charge;
+	orderId: number;
+}): Promise<void> {
 	try {
 		// 1. Get order details
 		if (!order.customer || !order.customer.email) {
@@ -791,17 +795,15 @@ export async function sendOrderConfirmation(
 
 		// Calculate totals directly from order data
 
-		const subtotal = await calculateOrderTotal(order);
-		const tax = Math.floor(subtotal * 0.06);
-		const total = subtotal + tax;
-
 		// 2. Prepare data for React template
 		const templateProps = {
 			order,
 			restaurant,
-			subtotal,
-			tax,
-			total,
+			subtotal: charge.subtotal,
+			tax: charge.tax,
+			tip: charge.tip,
+			total: charge.total,
+			discount: charge.discount,
 			orderNumber: orderId.toString(),
 		};
 
@@ -1042,7 +1044,6 @@ export async function calculateCharges(
 		tip,
 	};
 }
-
 
 export function calculateApplicationFee(
 	amount: number,
