@@ -196,6 +196,7 @@ export async function getPromoDiscount(
 	amount: number,
 	order: Order,
 ): Promise<{ promo?: Promotion; discount: number }> {
+	console.log("NEW VERSIONNNNN 3")
 	// 1. Get franchise_id from location_id
 	const { data: locationData, error: locationError } = await supabase
 		.from("locations")
@@ -213,15 +214,7 @@ export async function getPromoDiscount(
 
 	// 2. Collect all promotion candidates
 	const candidates: Promotion[] = [];
-	console.log("promo candidates", JSON.stringify(candidates, null, 2));
 
-	// 2a. Fetch manual promotion if promo_code is provided
-	if (!order.promo_code) {
-		return {
-			promo: undefined,
-			discount: 0,
-		};
-	}
 
 	console.log("there exists a promo code", order.promo_code);
 	const { data: manualPromo, error: manualError } = await supabase
@@ -237,16 +230,6 @@ export async function getPromoDiscount(
 		candidates.push(manualPromo as Promotion);
 	}
 
-	const discount = calculatePromoDiscount(
-		manualPromo,
-		amount,
-		order.location_id,
-	);
-
-	return {
-		promo: manualPromo,
-		discount,
-	};
 
 	// 2b. Fetch automatic promotions
 	const { data: autoPromos, error: autoError } = await supabase
@@ -297,9 +280,13 @@ export async function getPromoDiscount(
 		console.log("candidates", JSON.stringify(candidates, null, 2));
 	}
 
+	console.log("autoPromos result:", autoPromos, "error:", autoError);
+
 	// 3. Evaluate all candidates and find the best discount
 	let bestPromo: Promotion | undefined;
 	let bestDiscount = 0;
+
+	console.log("best promo", bestPromo)
 
 	for (const promo of candidates) {
 		console.log("for loop promo", JSON.stringify(promo, null, 2));

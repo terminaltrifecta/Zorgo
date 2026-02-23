@@ -151,6 +151,7 @@ const useCartStore = create<CartState>()(
 
 				setPromoCode: (code: string | undefined) =>
 					set((state) => {
+						console.log("KJSDFKJSDFJKDFSJDFSKJLDFSKJLDFS SETTING PROMOTION", code)
 						state.workingOrder.promo_code = code;
 					}),
 

@@ -107,7 +107,7 @@ const initialState: PrintState = {
 	error: null,
 	discoveryTimeout: 10000,
 
-	printedOrderIds: new Set<number>
+	printedOrderIds: new Set<number>,
 
 	// these settings worked best on amigos 17 mile printer
 	printerDPI: 200,
