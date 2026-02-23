@@ -12,8 +12,9 @@ console.log(
 		: "(missing)",
 );
 
-// The server instance should be aware of the boss instance locally.
-startBoss();
+startBoss().catch((err) => {
+	console.error("[BOOT] Failed to start pg-boss:", err);
+});
 
 // Import route handlers (after env vars are loaded)
 import connectionTokenRoute from "./routes/connection-token";
