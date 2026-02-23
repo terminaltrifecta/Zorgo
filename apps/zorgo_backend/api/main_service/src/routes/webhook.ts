@@ -103,6 +103,20 @@ async function handleChargeSucceeded(event: Stripe.Event) {
 			`[WEBHOOK] Processing charge for order ${orderId}, charge ${chargeId}`,
 		);
 
+		// check if the charge is already processed
+		const { data: existingCharge } = await supabase
+			.from("charges")
+			.select("charge_status")
+			.eq("charge_id", chargeId)
+			.single();
+
+		if (existingCharge?.charge_status === 1) {
+			console.log(
+				`[WEBHOOK] Charge ${chargeId} already processed, skipping duplicate event ${event.id}`,
+			);
+			return;
+		}
+
 		// 1. Update the pending charge record with Stripe charge_id
 		await updateChargeStatus(chargeId, stripeCharge, 1); // 1 = complete
 
