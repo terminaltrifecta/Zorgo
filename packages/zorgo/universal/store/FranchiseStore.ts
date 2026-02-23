@@ -2,6 +2,7 @@ import { create } from "zustand";
 import { devtools } from "zustand/middleware";
 import { supabase } from "../utils/supabase";
 import type { Franchise } from "../interfaces";
+import LogStore from "./LogStore";
 
 interface FranchiseState {
 	franchise: Franchise | null;
@@ -30,16 +31,19 @@ const FranchiseStore = create<FranchiseState>()(
 					.eq("franchise_id", franchiseId)
 					.single();
 
-				if (error) {
-					console.error("Error fetching franchise:", error.message, error.code, error.details);
-					set({ error: new Error(error.message || "Failed to fetch franchise"), loading: false });
-					return;
-				}
+			if (error) {
+				console.error("Error fetching franchise:", error.message, error.code, error.details);
+				LogStore.getState().error("[Franchise] Fetch failed: " + error.message);
+				LogStore.getState().reportError(new Error(error.message || "Failed to fetch franchise"));
+				set({ error: new Error(error.message || "Failed to fetch franchise"), loading: false });
+				return;
+			}
 
-				set({
-					franchise: data as Franchise,
-					loading: false,
-				});
+			LogStore.getState().info("[Franchise] Loaded: " + (data as Franchise).name);
+			set({
+				franchise: data as Franchise,
+				loading: false,
+			});
 			},
 
 			updateFranchise: async (updates: Partial<Franchise>) => {
@@ -62,11 +66,13 @@ const FranchiseStore = create<FranchiseState>()(
 					.select()
 					.single();
 
-				if (error) {
-					console.error("Error updating franchise:", error.message, error.code, error.details);
-					set({ error: new Error(error.message || "Failed to update franchise"), loading: false });
-					return;
-				}
+			if (error) {
+				console.error("Error updating franchise:", error.message, error.code, error.details);
+				LogStore.getState().error("[Franchise] Update failed: " + error.message);
+				LogStore.getState().reportError(new Error(error.message || "Failed to update franchise"));
+				set({ error: new Error(error.message || "Failed to update franchise"), loading: false });
+				return;
+			}
 
 				set({
 					franchise: { ...franchise, ...data } as Franchise,

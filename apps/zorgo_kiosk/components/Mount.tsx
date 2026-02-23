@@ -1,18 +1,18 @@
-import { useEffect, useRef } from "react"
-import { SessionStore, DeviceStore } from "@zorgo/native/store"
+import { useEffect } from "react";
+import SessionStore from "@zorgo/native/store/SessionStore";
+import DeviceStore from "@zorgo/native/store/DeviceStore";
 import { supabase } from "@zorgo/native/utils/supabase";
 import MenuStore from "@zorgo/universal/store/MenuStore";
 import { BrandingStore, CartStore, LocationStore, LogStore, useLocationStore } from "@zorgo/universal/store";
 import { View } from "react-native";
 
-export function Mount(){
-
-    const franchiseId = useLocationStore((state) => state.franchiseId);
+export function Mount() {
+	const franchiseId = useLocationStore((state) => state.franchiseId);
 	const locationId = useLocationStore((state) => state.selectedLocation?.location_id);
 	const user = SessionStore((state) => state.user);
 	const device = DeviceStore((state) => state.device);
 
-	// these start right away so user can select a location
+	// init on first render
 	useEffect(() => {
 		LocationStore.getState().setSupabaseClient(supabase);
 		LogStore.getState().setSupabaseClient(supabase);
@@ -34,13 +34,6 @@ export function Mount(){
 		});
 		LogStore.getState().startHeartbeat();
 
-		if (device.location_id && !LocationStore.getState().selectedLocation) {
-			const loc = LocationStore.getState().locations.find(
-				(l: any) => l.location_id === device.location_id,
-			);
-			if (loc) LocationStore.getState().setSelectedLocation(loc);
-		}
-
 		return () => LogStore.getState().stopHeartbeat();
 	}, [device]);
 
@@ -53,14 +46,11 @@ export function Mount(){
 
 	// menu store locked behind selected franchise id
 	useEffect(() => {
-		if (!franchiseId) {
-			return;
-		}
-		
-        MenuStore.getState().setFranchiseId(franchiseId);
+		if (!franchiseId) return;
+
+		MenuStore.getState().setFranchiseId(franchiseId);
 		MenuStore.getState().start();
-        BrandingStore.getState().initialize();
-        
+		BrandingStore.getState().initialize();
 	}, [franchiseId]);
 
 	useEffect(() => {
@@ -69,8 +59,7 @@ export function Mount(){
 		}
 	}, [locationId]);
 
-	return <View/>;
+	return <View />;
 }
-
 
 export default Mount;

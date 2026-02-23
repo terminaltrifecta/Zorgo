@@ -406,9 +406,10 @@ const useOrderStore = create<OrderState>()(
 						return;
 					}
 
-					get().clearOrders();
-					await get().fetchOrders(locationId);
-					get().orderListener(locationId);
+				LogStore.getState().info("[Orders] Starting for location " + locationId);
+				get().clearOrders();
+				await get().fetchOrders(locationId);
+				get().orderListener(locationId);
 				},
 
 				buildOrderObjects: async (order_ids: number[]) => {
@@ -447,17 +448,19 @@ const useOrderStore = create<OrderState>()(
 							startIso,
 							endIso,
 						);
-						set({ orders: sortOrders(orders) });
+					LogStore.getState().info("[Orders] Fetched " + orders.length + " orders");
+					set({ orders: sortOrders(orders) });
 
-						get().logLevel <= 1 &&
-							console.log("orders", JSON.stringify(orders, null, 2));
-				} catch (error) {
-					if (get().logLevel <= 3) {
-						console.error(error, "error fetching orders");
-					}
-					if (error instanceof Error) LogStore.getState().reportError(error);
-					set({ orders: [] });
+					get().logLevel <= 1 &&
+						console.log("orders", JSON.stringify(orders, null, 2));
+			} catch (error) {
+				if (get().logLevel <= 3) {
+					console.error(error, "error fetching orders");
 				}
+				LogStore.getState().error("[Orders] Fetch failed: " + (error instanceof Error ? error.message : String(error)));
+				if (error instanceof Error) LogStore.getState().reportError(error);
+				set({ orders: [] });
+			}
 				},
 
 				orderListener: (location_id: number) => {
@@ -526,19 +529,21 @@ const useOrderStore = create<OrderState>()(
 
 						if (state.channel !== channel) return;
 
-						if (status === "SUBSCRIBED") {
-							if (get().logLevel <= 1) {
-								console.log(
-									`[OrderStore] Subscribed to orders for location ${location_id}`,
-								);
-							}
-							return;
-						}
-						if (get().logLevel <= 2) {
-							console.warn(
-								`[OrderStore] Subscription status: ${status}. Reconnecting in 5s...`,
+					if (status === "SUBSCRIBED") {
+						if (get().logLevel <= 1) {
+							console.log(
+								`[OrderStore] Subscribed to orders for location ${location_id}`,
 							);
 						}
+						LogStore.getState().info("[Orders] Listener subscribed for location " + location_id);
+						return;
+					}
+					if (get().logLevel <= 2) {
+						console.warn(
+							`[OrderStore] Subscription status: ${status}. Reconnecting in 5s...`,
+						);
+					}
+					LogStore.getState().warn("[Orders] Listener status: " + status + ", reconnecting");
 						setTimeout(() => {
 							get().orderListener(location_id);
 						}, 5000);
@@ -563,16 +568,18 @@ const useOrderStore = create<OrderState>()(
 						);
 					});
 					try {
-						await supabase
-							.from("orders")
-							.update({ order_status: 2 })
-							.eq("order_id", order_id);
-				} catch (error) {
-					if (get().logLevel <= 3) {
-						console.error(error, "error completing order");
-					}
-					if (error instanceof Error) LogStore.getState().reportError(error);
+					await supabase
+						.from("orders")
+						.update({ order_status: 2 })
+						.eq("order_id", order_id);
+					LogStore.getState().info("[Orders] Completed order #" + order_id);
+			} catch (error) {
+				if (get().logLevel <= 3) {
+					console.error(error, "error completing order");
 				}
+				LogStore.getState().error("[Orders] Complete failed #" + order_id);
+				if (error instanceof Error) LogStore.getState().reportError(error);
+			}
 				},
 
 				createPosOrder: async () => {
@@ -611,9 +618,10 @@ const useOrderStore = create<OrderState>()(
 						const data = await response.json();
 						const orderId = data.orderId;
 
-						if (get().logLevel <= 1) {
-							console.log("POS Order created with ID:", orderId);
-						}
+					LogStore.getState().info("[Orders] POS order created #" + orderId);
+					if (get().logLevel <= 1) {
+						console.log("POS Order created with ID:", orderId);
+					}
 
 						// Optimistic update: build order object and add to store immediately
 						const now = new Date();

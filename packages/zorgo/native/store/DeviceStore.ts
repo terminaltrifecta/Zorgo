@@ -4,6 +4,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import DeviceInfo from "react-native-device-info";
 import { supabase, setDeviceAuth } from "../utils/supabase";
 import type { DeviceRecord, AppSource } from "../../universal/interfaces";
+import LogStore from "../../universal/store/LogStore";
 
 interface DeviceState {
 	device: DeviceRecord | null;
@@ -31,36 +32,41 @@ const useDeviceStore = create<DeviceState>()(
 				set({ status: "loading", appSource, error: null });
 
 				try {
-					const serialNumber = await DeviceInfo.getSerialNumber();
+					// Use Android ID as the device identifier (no permissions needed)
+					let serialNumber = await DeviceInfo.getAndroidId();
 
 					if (!serialNumber || serialNumber === "unknown") {
-						throw new Error("Unable to retrieve device serial number");
+						throw new Error("Unable to retrieve device identifier");
 					}
 
-					set({ serialNumber });
+				console.log("[DeviceStore] Android ID:", serialNumber);
+				LogStore.getState().info("[Device] Android ID: " + serialNumber);
+				set({ serialNumber });
 
 					const verified = await get().verifyDevice();
 
-					if (!verified) {
-						console.warn(
-							"[DeviceStore] Device not registered:",
-							serialNumber,
-						);
-						set({ status: "unverified" });
-					}
-				} catch (err) {
-					const message =
-						err instanceof Error ? err.message : "Unknown error";
-					console.error("[DeviceStore] Init failed:", message);
-					set({ status: "error", error: message });
+				if (!verified) {
+					console.warn(
+						"[DeviceStore] Device not registered:",
+						serialNumber,
+					);
+					LogStore.getState().warn("[Device] Not registered: " + serialNumber);
+					set({ status: "unverified" });
 				}
+			} catch (err) {
+				const message =
+					err instanceof Error ? err.message : "Unknown error";
+				console.error("[DeviceStore] Init failed:", message);
+				LogStore.getState().error("[Device] Init failed: " + message);
+				set({ status: "error", error: message });
+			}
 			},
 
 			verifyDevice: async () => {
 				const serialNumber = get().serialNumber;
 
 				if (!serialNumber) {
-					set({ status: "error", error: "No serial number" });
+					set({ status: "error", error: "No device identifier" });
 					return false;
 				}
 
@@ -82,9 +88,10 @@ const useDeviceStore = create<DeviceState>()(
 					return false;
 				}
 
-				set({ device: data, status: "verified" });
-				setDeviceAuth(data.device_id);
-				console.log("[DeviceStore] Verified:", data.device_id);
+			set({ device: data, status: "verified" });
+			setDeviceAuth(data.device_id);
+			console.log("[DeviceStore] Verified:", data.device_id);
+			LogStore.getState().info("[Device] Verified: " + data.device_id);
 
 				return true;
 			},

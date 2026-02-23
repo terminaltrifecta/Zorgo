@@ -6,6 +6,7 @@ import { createJSONStorage, devtools, persist } from "zustand/middleware";
 import { calculateOrderTotal } from "../utils/priceUtils";
 import LocationStore from "./LocationStore";
 import { getStorage } from "../utils/misc";
+import LogStore from "./LogStore";
 
 interface CartState {
 	workingOrder: Order;
@@ -101,10 +102,11 @@ const useCartStore = create<CartState>()(
 						.limit(1)
 						.single();
 					console.log("customer retrieved", data);
-					if (error) {
-						console.log("Error fetching customer:", error);
-						return null;
-					}
+				if (error) {
+					console.log("Error fetching customer:", error);
+					LogStore.getState().error("[Cart] Customer lookup failed: " + error.message);
+					return null;
+				}
 
 					return data as Customer;
 				},
@@ -123,13 +125,15 @@ const useCartStore = create<CartState>()(
 						})
 						.select("*")
 						.single();
-					if (error) {
-						console.log("Error creating customer:", error);
-						return null;
-					} else {
-						console.log("customer created", data);
-						return data as Customer;
-					}
+				if (error) {
+					console.log("Error creating customer:", error);
+					LogStore.getState().error("[Cart] Customer creation failed: " + error.message);
+					return null;
+				} else {
+					console.log("customer created", data);
+					LogStore.getState().info("[Cart] Customer created: " + data.customer_id);
+					return data as Customer;
+				}
 				},
 
 				// used to maintain this

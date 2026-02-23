@@ -52,32 +52,32 @@ const useLogStore = create<LogState>()(
 
 			setContext: (context) => set({ context }),
 
-			info: (message) => {
-				set((state) => ({
-					buffer: [
-						...state.buffer,
-						{ level: "info", message, timestamp: new Date().toISOString() },
-					].slice(-MAX_BUFFER),
-				}));
-			},
+		info: (message) => {
+			set((state) => ({
+				buffer: [
+					...state.buffer,
+					{ level: "info" as const, message, timestamp: new Date().toISOString() },
+				].slice(-MAX_BUFFER),
+			}));
+		},
 
-			warn: (message) => {
-				set((state) => ({
-					buffer: [
-						...state.buffer,
-						{ level: "warn", message, timestamp: new Date().toISOString() },
-					].slice(-MAX_BUFFER),
-				}));
-			},
+		warn: (message) => {
+			set((state) => ({
+				buffer: [
+					...state.buffer,
+					{ level: "warn" as const, message, timestamp: new Date().toISOString() },
+				].slice(-MAX_BUFFER),
+			}));
+		},
 
-			error: (message) => {
-				set((state) => ({
-					buffer: [
-						...state.buffer,
-						{ level: "error", message, timestamp: new Date().toISOString() },
-					].slice(-MAX_BUFFER),
-				}));
-			},
+		error: (message) => {
+			set((state) => ({
+				buffer: [
+					...state.buffer,
+					{ level: "error" as const, message, timestamp: new Date().toISOString() },
+				].slice(-MAX_BUFFER),
+			}));
+		},
 
 			getLogSnapshot: () => [...get().buffer],
 
@@ -129,10 +129,19 @@ const useLogStore = create<LogState>()(
 					const { context, supabaseClient } = get();
 					if (!context?.deviceId) return;
 
-					await supabaseClient
+					const { data, error } = await supabaseClient
 						.from("devices")
 						.update({ last_seen: new Date().toISOString() })
-						.eq("device_id", context.deviceId);
+						.eq("device_id", context.deviceId)
+						.select("device_id, last_seen");
+
+					if (error) {
+						console.error("[LogStore] Heartbeat failed:", error.message);
+					} else if (!data || data.length === 0) {
+						console.warn("[LogStore] Heartbeat sent but 0 rows updated");
+					} else {
+						console.log("[LogStore] Heartbeat OK:", data[0].last_seen);
+					}
 				};
 
 				sendHeartbeat();

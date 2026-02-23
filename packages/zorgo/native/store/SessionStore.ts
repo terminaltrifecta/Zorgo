@@ -3,12 +3,12 @@ import { User } from "@supabase/supabase-js";
 import { supabase } from "../utils/supabase";
 import { persist, createJSONStorage } from "zustand/middleware";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import LogStore from "../../universal/store/LogStore";
 
 import DeviceInfo from "react-native-device-info";
 import * as Linking from "expo-linking";
 import * as WebBrowser from "expo-web-browser";
 import { Platform } from "react-native";
+import LogStore from "../../universal/store/LogStore";
 
 /* TODO list:
  * make sure this store is also suitable for web?
@@ -49,31 +49,34 @@ export const useSessionStore = create<SessionState>()(
 			// init
 			start: async () => {
 				const timestamp = new Date().toISOString();
-				
+
 				// Checks for a session on initialization
 				try {
 					const { data, error } = await supabase.auth.getSession();
-					
+
 				if (error) {
 					console.error(`[SessionStore] Session recovery failed at ${timestamp}:`, error.message);
-					LogStore.getState().reportError(error);
+					LogStore.getState().error("[Session] Recovery failed: " + error.message);
 					set({ user: null });
 				} else {
-						const user = data.session?.user ?? null;
-						set({ user });
-						
-						if (user) {
-							console.log(`[SessionStore] Session recovered for ${user.email} at ${timestamp}`);
-						} else {
-							console.warn(`[SessionStore] No active session found at ${timestamp}`);
-						}
+					const user = data.session?.user ?? null;
+					set({ user });
+
+					if (user) {
+						console.log(`[SessionStore] Session recovered for ${user.email} at ${timestamp}`);
+						LogStore.getState().info("[Session] Recovered: " + user.email);
+					} else {
+						console.warn(`[SessionStore] No active session found at ${timestamp}`);
+						LogStore.getState().warn("[Session] No active session");
 					}
+				}
 			} catch (error) {
 				console.error(`[SessionStore] Unhandled error in getSession at ${timestamp}:`, error);
-				if (error instanceof Error) LogStore.getState().reportError(error);
+				LogStore.getState().error("[Session] getSession crash: " + (error instanceof Error ? error.message : String(error)));
+				LogStore.getState().reportError(error instanceof Error ? error : new Error(String(error)));
 				set({ user: null });
 			}
-				
+
 				// Listens to any changes in state
 				get().authStateChangeHandler();
 			},
@@ -183,11 +186,11 @@ export const useSessionStore = create<SessionState>()(
 				// Ensure any locally cached auth is wiped and app state reset
 				try {
 					await supabase.auth.signOut({ scope: "local" });
-				} catch {}
+				} catch { }
 
 				try {
 					await AsyncStorage.removeItem("session");
-				} catch {}
+				} catch { }
 
 				set({
 					user: null,
@@ -211,23 +214,25 @@ export const useSessionStore = create<SessionState>()(
 
 			// no dependencies
 			authStateChangeHandler: async () => {
+
 				const {
 					data: { subscription },
 				} = supabase.auth.onAuthStateChange(async (event, nextSession) => {
 					const timestamp = new Date().toISOString();
 					const userEmail = nextSession?.user?.email ?? "unknown";
-					
+
 					switch (event) {
 						case "INITIAL_SESSION": {
 							console.log(`[SessionStore] INITIAL_SESSION at ${timestamp} - user: ${userEmail}`);
 							set({ user: nextSession?.user ?? null });
 							break;
 						}
-						case "SIGNED_IN": {
-							console.log(`[SessionStore] SIGNED_IN at ${timestamp} - user: ${userEmail}`);
-							set({ user: nextSession?.user ?? null });
-							break;
-						}
+					case "SIGNED_IN": {
+						console.log(`[SessionStore] SIGNED_IN at ${timestamp} - user: ${userEmail}`);
+						LogStore.getState().info("[Session] Signed in: " + userEmail);
+						set({ user: nextSession?.user ?? null });
+						break;
+					}
 						case "TOKEN_REFRESHED": {
 							console.log(`[SessionStore] TOKEN_REFRESHED at ${timestamp} - user: ${userEmail}`);
 							break;
@@ -237,11 +242,12 @@ export const useSessionStore = create<SessionState>()(
 							set({ user: nextSession?.user ?? null });
 							break;
 						}
-						case "SIGNED_OUT": {
-							console.warn(`[SessionStore] SIGNED_OUT at ${timestamp} - Session ended unexpectedly or user signed out`);
-							set({ user: null });
-							break;
-						}
+					case "SIGNED_OUT": {
+						console.warn(`[SessionStore] SIGNED_OUT at ${timestamp} - Session ended unexpectedly or user signed out`);
+						LogStore.getState().warn("[Session] Signed out");
+						set({ user: null });
+						break;
+					}
 						default: {
 							console.log(`[SessionStore] ${event} at ${timestamp}`);
 							break;
@@ -254,7 +260,7 @@ export const useSessionStore = create<SessionState>()(
 			getTimeInitialized: () => get().timeInitialized,
 		}),
 		{
-			name: "session",
+			name: "session-2",
 			storage: createJSONStorage(() => AsyncStorage),
 		}
 	)
