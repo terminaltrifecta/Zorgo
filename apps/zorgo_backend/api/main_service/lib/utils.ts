@@ -774,6 +774,10 @@ export async function sendOrderConfirmation({
 	orderId: number;
 }): Promise<void> {
 	try {
+		if (!charge) {
+			console.error("[EMAIL] Cannot send order confirmation: charge is null");
+			throw new Error("Email sending failed: charge record not found");
+		}
 		// 1. Get order details
 		if (!order.customer || !order.customer.email) {
 			console.log("[EMAIL] No customer or email provided, skipping email");

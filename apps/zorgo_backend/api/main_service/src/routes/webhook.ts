@@ -106,7 +106,7 @@ async function handleChargeSucceeded(event: Stripe.Event) {
 		const { data: charge } = await supabase
 			.from("charges")
 			.select("*")
-			.eq("charge_id", chargeId)
+			.eq("id", chargeId)
 			.single();
 
 		if (charge?.charge_status === 1) {
