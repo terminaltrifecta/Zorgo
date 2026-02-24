@@ -13,9 +13,11 @@ import {
 	Text,
 } from "@react-email/components";
 import * as React from "react";
-import { addMinutes } from "date-fns";
+import { addMinutes, isValid } from "date-fns";
 import { formatInTimeZone } from "date-fns-tz";
 import { Order, RuleSelection } from "@zorgo/universal";
+
+const READY_MINUTES = 20;
 
 interface OrderConfirmationEmailProps {
 	order: Order;
@@ -45,14 +47,14 @@ export const OrderConfirmationEmail = ({
 	itemNames,
 }: OrderConfirmationEmailProps) => {
 	const customerName = `${order.customer.first_name} ${order.customer.last_name}`;
-	const timePlaced = order.time_placed;
-	const timeRequested = order.time_requested || 0;
-
-	const readyTime = formatInTimeZone(
-		addMinutes(timePlaced, timeRequested),
-		"America/New_York",
-		"hh:mm a",
-	);
+	const placed = new Date(order.time_placed);
+	const readyTime = isValid(placed)
+		? formatInTimeZone(
+				addMinutes(placed, READY_MINUTES),
+				"America/New_York",
+				"hh:mm a",
+			)
+		: "shortly";
 
 	const previewText = `Order at ${restaurant.name} was successful!`;
 
