@@ -8,7 +8,6 @@ import {
 	MenuStore,
 	OnboardingStore,
 	ReceiptStore,
-	OrderStore,
 } from "@zorgo";
 
 export function StoreMounter() {
@@ -38,7 +37,6 @@ export function StoreMounter() {
 		MenuStore.getState().setFranchiseId(franchiseId);
 		ComponentIngredientStore.getState().start();
 		ReceiptStore.getState().initialize();
-		OrderStore.getState().start();
 	}, [franchiseId, franchiseStatus]);
 
 	return null;
