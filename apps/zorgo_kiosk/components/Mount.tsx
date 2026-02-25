@@ -36,7 +36,7 @@ export function Mount() {
 		LogStore.getState().setSupabaseClient(supabase);
 		DeviceStore.getState().initialize("kiosk");
 		SessionStore.setState({ timeInitialized: new Date() });
-
+		SessionStore.getState().authStateChangeHandler();
 
 		const requestPermissions = async () => {
 			try {
