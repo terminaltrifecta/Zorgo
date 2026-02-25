@@ -13,3 +13,60 @@ export const expoGoGoogleClientId =
 export const API_BASE_URL = process.env.NODE_ENV === "production"
 	? "https://api.zorgotech.com"
 	: "https://railway.zorgotech.com";
+
+export const ORDER_STORE_CONSTANTS = {
+	DEFAULTS: {
+		PREP_MINUTES: 20, // default amount of time for prep
+		PAST_HOURS: 24, // hours into the past orders are fetched for
+		FUTURE_HOURS: 72 // hours into the future orders are fetched for 
+	},
+	ORDER_STATUS: {
+		PREPARING: 1,
+		COMPLETED: 2,
+		PAID: 6,
+		PARTIALLY_PAID: 7,
+	},
+	POS_METHOD_ID: 3,
+	ORDER_SELECT: `
+	order_id, customer_id, location_id, order_method, order_type_id,
+	time_placed, time_requested, order_status,
+
+	charges (
+		*
+	),
+
+	customers
+	 (customer_id, first_name, last_name, phone_number, email),
+
+	order_items
+	 (
+		order_item_id, item_id, quantity, price_at_order, order_id, comments,
+		items (
+			item_id, name, price,
+			base_items (
+				base_item_id, category_id,
+				categories (category_id, name, is_catering)
+			)
+		),
+		order_item_selected_items (
+			order_item_id, rule_id, item_id, quantity, upcharge_price,
+			items (
+				item_id, name, price,
+				base_items (
+					base_item_id, category_id,
+					categories (category_id, name, is_catering)
+				)
+			),
+			item_rules (rule_id, group_name)
+		),
+		order_item_selected_components (
+			order_item_id, rule_id, component_id, quantity, upcharge_price,
+			components (id, name), item_rules (rule_id, group_name)
+		),
+		order_item_components (
+			order_item_id, component_id, quantity_servings, is_base,
+			components (id, name)
+		)
+	)
+`
+}
