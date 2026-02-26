@@ -55,7 +55,6 @@ export function Mount() {
 		SessionStore.getState().authStateChangeHandler();
 
 
-
 		const requestPermissions = async () => {
 			try {
 				const permissions = await PermissionsAndroid.requestMultiple([
