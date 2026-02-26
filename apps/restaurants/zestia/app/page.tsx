@@ -1,3 +1,9 @@
+//page.tsx (currently doesnt render anything)
+
 export default function Page() {
-    return null
+    return (
+        <div>
+            hi
+        </div>
+    )
 }
