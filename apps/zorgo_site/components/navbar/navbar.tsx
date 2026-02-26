@@ -21,20 +21,19 @@ import { Menu, LogOut, UserCircle, LogIn } from "lucide-react";
 import { AuthStore } from "@zorgo";
 import { menuItems } from "@/components/sidebar";
 import Image from "next/image";
+import AuthButtons from "./components/AuthButtons";
 
 export default function Navbar() {
 	const router = useRouter();
 	const path = usePathname();
 
-	const isInitialized = AuthStore((state) => state.isInitialized);
-	const loading = AuthStore((state) => state.loading);
 	const user = AuthStore((state) => state.user);
 	const signOut = AuthStore((state) => state.signOut);
 	const signInWithGoogle = AuthStore((state) => state.signInWithGoogle);
 
 	// Check if current path starts with any dashboard route
 	const isDashboardPage = menuItems.some((item) =>
-		path?.startsWith(item.route)
+		path?.startsWith(item.route),
 	);
 
 	if (isDashboardPage) {
@@ -46,53 +45,7 @@ export default function Navbar() {
 		{ display: "Kiosk", path: "/kiosk" },
 		{ display: "Kitchen Display", path: "kds" },
 		{ display: "Contact", path: "/contact" },
-	];
-
-	function AuthButtons() {
-		if (!isInitialized || loading) {
-			return (
-				<Button variant="secondary" disabled>
-					Loading...
-				</Button>
-			);
-		}
-		if (user) {
-			return (
-				<div className="flex gap-2">
-					{user.email && (
-						<span className="hidden lg:flex items-center text-sm mr-4">
-							<UserCircle className="h-5 w-5 mr-2" /> {user.email}
-						</span>
-					)}
-					<Button
-						variant="outline"
-						onClick={signOut}
-						className="items-center"
-					>
-						<LogOut className="h-4 w-4"/>					</Button>
-					<Button
-						onClick={() => router.push("/dashboard")}
-						variant="outline"
-						className="mr-2"
-					>
-						Dashboard
-					</Button>
-				</div>
-			);
-		}
-		return (
-			<Button
-				variant="secondary"
-				onClick={() => {
-					console.log("[Navbar] Desktop Sign in with Google button clicked");
-					signInWithGoogle();
-				}}
-				className="flex items-center"
-			>
-				<LogIn className="h-4 w-4 mr-2" /> Sign in with Google
-			</Button>
-		);
-	}
+	];	
 
 	return (
 		<NavigationMenu className="bg-white sticky top-0 justify-between w-full flex p-2 md:px-4 md:py-2 z-50">
@@ -100,8 +53,7 @@ export default function Navbar() {
 				<NavigationMenuItem>
 					<ButtonIcon
 						onClick={() => router.push("/")}
-						className="px-2 my-2 hover:shadow-lg rounded-lg "
-					>
+						className="px-2 my-2 hover:shadow-lg rounded-lg ">
 						<Image
 							src="/branding/zorgoLogoWhite.png"
 							alt="Zorgo"
@@ -143,8 +95,7 @@ export default function Navbar() {
 										<Button
 											variant="ghost"
 											className="w-full justify-start"
-											onClick={() => router.push(page.path)}
-										>
+											onClick={() => router.push(page.path)}>
 											{page.display}
 										</Button>
 									</SheetClose>
@@ -155,7 +106,7 @@ export default function Navbar() {
 				</div>
 
 				<div className="ml-2 flex items-center">
-					<AuthButtons />
+					<AuthButtons user={user} signOut={signOut} signInWithGoogle={signInWithGoogle} />
 				</div>
 			</NavigationMenuList>
 		</NavigationMenu>
