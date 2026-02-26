@@ -204,7 +204,7 @@ export default function Receipt({ order, config, logo }: ReceiptProps) {
 						const removals =
 							item.components
 								?.filter(
-									(comp: any) => comp.is_base && comp.quantity_servings === 0,
+									(comp: any) => comp.quantity_servings === 0,
 								)
 								.map((comp: any) => comp.name) || [];
 

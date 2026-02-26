@@ -24,6 +24,7 @@ import {
 	ReceiptStore,
 } from "@zorgo/universal/store";
 import { vars } from "nativewind";
+import { Audio } from "expo-av"
 
 export function Mount() {
 	const user = SessionStore((state) => state.user) || undefined;
@@ -39,6 +40,9 @@ export function Mount() {
 	const timeInitialized = useGetTimeInitialized();
 	const receiptConfig = ReceiptStore((state) => state.activeReceipt.config);
 
+	const soundRef = useRef<Audio.Sound | null>(null);
+
+
 	// Track which orders have been auto-queued for printing
 
 	console.log("[Mount] render, orders:", orders?.length);
@@ -48,6 +52,15 @@ export function Mount() {
 	start session store, start logStore
 	*/
 	useEffect(() => {
+
+		const loadSound = async () => {
+			const { sound } = await Audio.Sound.createAsync(
+				require('../../assets/sounds/chime.mp3') // 👈 your sound file
+			);
+			soundRef.current = sound;
+		};
+
+		loadSound();
 		LocationStore.getState().setSupabaseClient(supabase);
 		LogStore.getState().setSupabaseClient(supabase);
 		DeviceStore.getState().initialize("pos");
@@ -78,8 +91,12 @@ export function Mount() {
 				console.error("Permission request error:", error);
 			}
 		};
-
 		requestPermissions();
+
+
+		return () => {
+			soundRef.current?.unloadAsync();
+		};
 	}, []);
 
 	/*
@@ -159,6 +176,10 @@ export function Mount() {
 		);
 
 		if (newOrders.length === 0) return;
+
+		if (soundRef.current) {
+			soundRef.current.replayAsync(); // replayAsync works even if it already played
+		}
 
 		newOrders.forEach((order) => {
 			console.log("🖨️ Auto-queueing order:", order.order_id, "status:", order.order_status);

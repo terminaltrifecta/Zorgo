@@ -1,7 +1,7 @@
 {
 	"name": "zorgo_pos",
 	"main": "expo-router/entry",
-	"version": "2.5.2",
+	"version": "2.5.3",
 	"scripts": {
 		"start": "expo start",
 		"build": "cd android && ./gradlew bundleRelease",
@@ -23,6 +23,7 @@
 		"color": "^5.0.3",
 		"expo": "~54.0.25",
 		"expo-auth-session": "^7.0.10",
+		"expo-av": "~16.0.8",
 		"expo-blur": "~15.0.7",
 		"expo-build-properties": "^1.0.9",
 		"expo-constants": "~18.0.9",
