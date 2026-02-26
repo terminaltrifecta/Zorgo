@@ -445,3 +445,24 @@ export interface DeviceErrorPayload {
 	stack_trace: string;
 	log_history: LogEntry[];
 }
+
+export interface StateChange {
+	status: DeviceStatus;
+	at: string;
+}
+
+export interface DeviceWithHealth extends DeviceRecord {
+	status: DeviceStatus | "unknown";
+	weekly_log: StateChange[];
+}
+
+export interface DeviceError {
+	id: number;
+	device_id: number;
+	location_id: number | null;
+	app_source: string;
+	app_version: string;
+	error_message: string;
+	payload: DeviceErrorPayload;
+	created_at: string;
+}
