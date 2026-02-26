@@ -3,7 +3,7 @@ import { initOpenNextCloudflareForDev } from "@opennextjs/cloudflare";
 
 const nextConfig = {
   images: {
-    domains: ["picsum.photos"],
+    domains: ["picsum.photos", "lh3.googleusercontent.com"],
   },
   transpilePackages: ["recharts", "react-smooth", "fast-equals"],
 

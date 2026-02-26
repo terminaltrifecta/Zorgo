@@ -19,7 +19,7 @@ interface AuthState {
 	setInitialized: (initialized: boolean) => void;
 	setFranchiseStatus: (status: FranchiseStatus) => void;
 	getFranchiseStatus: () => Promise<FranchiseStatus>;
-	signInWithGoogle: () => Promise<void>;
+	signInWithGoogle: (options?: { forceAccountReselection?: boolean }) => Promise<void>;
 	signOut: () => Promise<void>;
 	initializeAuthListener: () => () => void;
 }
@@ -107,8 +107,9 @@ const AuthStore = create<AuthState>()(
 
 			/**
 			 * Initiates the Google OAuth sign-in process.
+			 * @param options.forceAccountReselection - When true, forces Google to show the account picker.
 			 */
-			signInWithGoogle: async () => {
+			signInWithGoogle: async (options?: { forceAccountReselection?: boolean }) => {
 				const { setLoading, setError } = AuthStore.getState();
 				setLoading(true);
 				setError(null);
@@ -124,11 +125,19 @@ const AuthStore = create<AuthState>()(
 					redirectUrl
 				);
 
+				const oauthOptions: {
+					redirectTo: string;
+					queryParams?: { prompt: string };
+				} = {
+					redirectTo: redirectUrl,
+				};
+				if (options?.forceAccountReselection) {
+					oauthOptions.queryParams = { prompt: "select_account" };
+				}
+
 				const { error } = await supabase.auth.signInWithOAuth({
 					provider: "google",
-					options: {
-						redirectTo: redirectUrl,
-					},
+					options: oauthOptions,
 				});
 
 			if (error) {
