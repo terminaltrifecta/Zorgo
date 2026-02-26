@@ -144,7 +144,6 @@ export function Mount() {
 	}, [locationId]);
 
 
-	// ensure orders print as they come in (BROKEN)
 	useEffect(() => {
 		if (!orders || orders.length === 0) return;
 

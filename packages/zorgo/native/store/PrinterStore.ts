@@ -523,25 +523,25 @@ const useSetPrinterDPI = (dpi: number) => {
 const setReceiptReady = (ready: boolean) => {
 	usePrintStore.getState().setReceiptReady(ready);
 };
-const addToPrintQueue = (order: Order) => {
+const addToPrintQueue = (order: Order, manual = false) => {
 	const state = usePrintStore.getState();
 
+	// Only dedupe auto-prints, not manual reprints
+	if (!manual && state.printedOrderIds.has(order.order_id)) return;
 
-	// check persistent printed set first
-	if (state.printedOrderIds.has(order.order_id)) return;
-
-
-	const isDuplicate = usePrintStore.getState().printJobQueue.some(
+	const isDuplicate = state.printJobQueue.some(
 		(o) => o.order_id === order.order_id,
 	);
 	if (isDuplicate) return;
 
 	usePrintStore.setState((state) => ({
 		printJobQueue: [...state.printJobQueue, order],
-		printedOrderIds: new Set([...state.printedOrderIds, order.order_id]),
+		// Only track in printedOrderIds for auto-print deduplication
+		printedOrderIds: manual
+			? state.printedOrderIds
+			: new Set([...state.printedOrderIds, order.order_id]),
 	}));
 
-	// read isProcessing fresh after setState
 	if (!usePrintStore.getState().isProcessing) {
 		void usePrintStore.getState().processPrintQueue();
 	}
