@@ -458,7 +458,7 @@ const useOrderStore = create<OrderState>()(
 					console.error(error, "error fetching orders");
 				}
 				LogStore.getState().error("[Orders] Fetch failed: " + (error instanceof Error ? error.message : String(error)));
-				if (error instanceof Error) LogStore.getState().reportError(error);
+				if (error instanceof Error) LogStore.getState().reportError(error, true);
 				set({ orders: [] });
 			}
 				},
@@ -655,7 +655,7 @@ const useOrderStore = create<OrderState>()(
 					if (get().logLevel <= 3) {
 						console.error("Error creating POS order:", error);
 					}
-					if (error instanceof Error) LogStore.getState().reportError(error);
+					if (error instanceof Error) LogStore.getState().reportError(error, true);
 					throw error;
 				}
 				},

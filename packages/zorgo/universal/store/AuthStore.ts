@@ -76,7 +76,7 @@ const AuthStore = create<AuthState>()(
 		if (error) {
 			console.error("Error signing in with Google:", error);
 			LogStore.getState().error("[Auth] Google sign-in failed: " + error.message);
-			LogStore.getState().reportError(error);
+			LogStore.getState().reportError(error, true);
 			setError(error);
 			setLoading(false);
 		}
@@ -125,7 +125,7 @@ const AuthStore = create<AuthState>()(
 				if (error) {
 					console.error("Error getting initial session:", error);
 					LogStore.getState().error("[Auth] Initial session error: " + error.message);
-					LogStore.getState().reportError(error);
+					LogStore.getState().reportError(error, true);
 					setError(error);
 				} else if (data.session) {
 					LogStore.getState().info("[Auth] Session restored for " + data.session.user.email);

@@ -73,7 +73,7 @@ export const useSessionStore = create<SessionState>()(
 			} catch (error) {
 				console.error(`[SessionStore] Unhandled error in getSession at ${timestamp}:`, error);
 				LogStore.getState().error("[Session] getSession crash: " + (error instanceof Error ? error.message : String(error)));
-				LogStore.getState().reportError(error instanceof Error ? error : new Error(String(error)));
+				LogStore.getState().reportError(error instanceof Error ? error : new Error(String(error)), true);
 				set({ user: null });
 			}
 

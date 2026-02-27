@@ -28,7 +28,7 @@ interface LogState {
 	error: (message: string) => void;
 	getLogSnapshot: () => LogEntry[];
 
-	reportError: (error: Error) => Promise<void>;
+	reportError: (error: Error, critical?: boolean) => Promise<void>;
 	startHeartbeat: () => void;
 	stopHeartbeat: () => void;
 }
@@ -81,7 +81,7 @@ const useLogStore = create<LogState>()(
 
 			getLogSnapshot: () => [...get().buffer],
 
-			reportError: async (error: Error) => {
+			reportError: async (error: Error, critical = false) => {
 				const { context, lastErrorSent, supabaseClient } = get();
 				const errorMessage = error?.message ?? "Unknown error";
 				const now = Date.now();
@@ -105,6 +105,7 @@ const useLogStore = create<LogState>()(
 						app_source: context.appSource,
 						app_version: context.appVersion,
 						error_message: errorMessage,
+						critical,
 						payload: {
 							stack_trace: error?.stack ?? "",
 							log_history: logSnapshot,

@@ -154,7 +154,7 @@ const useStripeStore = create<StripeStore>()(
 				}
 				LogStore.getState().error("[Stripe] " + message);
 				set({ error: message });
-				LogStore.getState().reportError(new Error(message));
+				LogStore.getState().reportError(new Error(message), true);
 			}
 		},
 

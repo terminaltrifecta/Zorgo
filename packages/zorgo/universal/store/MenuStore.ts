@@ -274,7 +274,7 @@ const MenuStore = create<MenuState>()(
 					console.warn(baseItemError, "error getting base item data");
 				}
 				LogStore.getState().error("[Menu] Failed to fetch base items");
-				LogStore.getState().reportError(new Error("error getting base item data"));
+				LogStore.getState().reportError(new Error("error getting base item data"), true);
 				throw new Error("error getting base item data");
 			}
 
@@ -299,7 +299,7 @@ const MenuStore = create<MenuState>()(
 					console.warn(menuItemError, "error getting menu item data");
 				}
 				LogStore.getState().error("[Menu] Failed to fetch menu items");
-				LogStore.getState().reportError(new Error("error getting menu item data"));
+				LogStore.getState().reportError(new Error("error getting menu item data"), true);
 				throw new Error("error getting menu item data");
 			}
 

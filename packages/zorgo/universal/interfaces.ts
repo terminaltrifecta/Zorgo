@@ -422,7 +422,7 @@ export interface AuthContext {
 }
 
 // Device Health & Error Logging
-export type DeviceStatus = "online" | "offline";
+export type DeviceStatus = "online" | "offline" | "unhealthy";
 export type AppSource = "kiosk" | "pos" | "kitchen_display";
 
 export interface DeviceRecord {
@@ -464,5 +464,6 @@ export interface DeviceError {
 	app_version: string;
 	error_message: string;
 	payload: DeviceErrorPayload;
+	critical: boolean;
 	created_at: string;
 }
