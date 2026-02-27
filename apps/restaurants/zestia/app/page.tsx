@@ -2,8 +2,7 @@
 
 export default function Page() {
     return (
-        <div>
-            hi
+        <div className="h-80 w-full bg-blue-500">
         </div>
     )
 }

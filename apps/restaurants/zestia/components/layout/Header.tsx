@@ -14,12 +14,15 @@ const navLinks = [
     { label: 'Careers', href: '/careers/' },
 ]
 
+const navItemClass = 'inline-block text-md px-2 font-bold tracking-wide'
+const mobileNavItemClass = `block w-full px-[5%] py-5 ${navItemClass}`
+
 export default function Header() {
     const [menuOpen, setMenuOpen] = useState(false)
 
     return (
         <header className="sticky top-0 z-50 bg-white shadow-sm">
-            <div className="max-w-[1000px] mx-auto px-5 flex items-center justify-between min-h-[85px] md:min-h-[75px]">
+            <div className="max-w-[1000px] mx-auto px-5 flex items-center justify-between h-[9vh]">
 
                 {/* Logo */}
                 <Link href="/" className="flex-shrink-0">
@@ -28,14 +31,14 @@ export default function Header() {
                         alt="Zestia Flame Logo"
                         width={300}
                         height={276}
-                        className="h-[62px] w-auto"
+                        className="h-[8vh] w-auto"
                         priority
                     />
                 </Link>
 
                 {/* Desktop nav */}
-                <nav aria-label="Main navigation" className="hidden md:flex items-center gap-6">
-                    <ul className="flex items-center gap-6">
+                <nav aria-label="Main navigation" className="hidden md:flex items-center gap-6 px-8">
+                    <ul className="flex items-center gap-10">
                         {navLinks.map((link) => (
                             <li key={link.href}>
                                 {link.external ? (
@@ -43,15 +46,12 @@ export default function Header() {
                                         href={link.href}
                                         target="_blank"
                                         rel="noopener noreferrer"
-                                        className="text-black text-sm font-bold uppercase tracking-wide hover:text-[#D91418] transition-colors"
+                                        className={navItemClass}
                                     >
                                         {link.label}
                                     </a>
                                 ) : (
-                                    <Link
-                                        href={link.href}
-                                        className="text-black text-sm font-bold uppercase tracking-wide hover:text-[#D91418] transition-colors"
-                                    >
+                                    <Link href={link.href} className={navItemClass}>
                                         {link.label}
                                     </Link>
                                 )}
@@ -59,12 +59,12 @@ export default function Header() {
                         ))}
                     </ul>
 
-                    {/* Order CTA — hidden on mobile per original */}
+                    {/* Order CTA */}
                     <a
                         href="https://zestia.craverapp.com/"
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="ml-2 px-5 py-[10px] rounded-full border-2 border-[#D91418] bg-[#D91418] text-white text-xs font-black uppercase tracking-wide hover:bg-[#A30F12] hover:border-[#A30F12] transition-colors whitespace-nowrap"
+                        className="ml-2 px-5 py-[10px] rounded-full border-2 border-zestia-red-500 bg-zestia-red-500 text-white text-xs font-black uppercase tracking-wide hover:bg-zestia-red-600 hover:border-zestia-red-600 transition-colors whitespace-nowrap"
                     >
                         Order online
                     </a>
@@ -72,35 +72,38 @@ export default function Header() {
 
                 {/* Mobile hamburger */}
                 <button
-                    className="md:hidden text-[#D91418] p-2"
+                    className="md:hidden text-zestia-red-500 p-2"
                     aria-label="Menu Toggle"
                     aria-expanded={menuOpen}
                     onClick={() => setMenuOpen((prev) => !prev)}
                 >
                     {menuOpen ? (
-                        <svg viewBox="0 0 1000 1000" className="w-7 h-7 fill-current" aria-hidden="true">
+                        <svg viewBox="0 0 1000 1000" className="w-7 fill-current" aria-hidden="true">
                             <path d="M742 167L500 408 258 167C246 154 233 150 217 150 196 150 179 158 167 167 154 179 150 196 150 212 150 229 154 242 171 254L408 500 167 742C138 771 138 800 167 829 196 858 225 858 254 829L496 587 738 829C750 842 767 846 783 846 800 846 817 842 829 829 842 817 846 804 846 783 846 767 842 750 829 737L588 500 833 258C863 229 863 200 833 171 804 137 775 137 742 167Z" />
                         </svg>
                     ) : (
-                        <svg viewBox="0 0 448 512" className="w-7 h-7 fill-current" aria-hidden="true">
+                        <svg viewBox="0 0 448 512" className="w-7 fill-current" aria-hidden="true">
                             <path d="M16 132h416c8.837 0 16-7.163 16-16V76c0-8.837-7.163-16-16-16H16C7.163 60 0 67.163 0 76v40c0 8.837 7.163 16 16 16zm0 160h416c8.837 0 16-7.163 16-16v-40c0-8.837-7.163-16-16-16H16c-8.837 0-16 7.163-16 16v40c0 8.837 7.163 16 16 16zm0 160h416c8.837 0 16-7.163 16-16v-40c0-8.837-7.163-16-16-16H16c-8.837 0-16 7.163-16 16v40c0 8.837 7.163 16 16 16z" />
                         </svg>
                     )}
                 </button>
             </div>
 
-            {/* Mobile dropdown */}
+            {/* Mobile dropdown — absolute so it floats over page content */}
             {menuOpen && (
-                <nav aria-label="Mobile navigation" className="md:hidden bg-white border-t border-gray-100">
+                <nav aria-label="Mobile navigation" className="md:hidden absolute top-full left-0 right-0 z-50 border-t border-gray-100 shadow-md">
                     <ul>
                         {navLinks.map((link) => (
-                            <li key={link.href} className="border-b border-[#C6DEF3]">
+                            <li
+                                key={link.href}
+                                className="bg-white flex items-center h-[7.5vh] text-lg text-zestia-red-500 hover:bg-zestia-red-500 hover:text-white transition-colors"
+                            >
                                 {link.external ? (
                                     <a
                                         href={link.href}
                                         target="_blank"
                                         rel="noopener noreferrer"
-                                        className="block px-[5%] py-5 text-black text-sm font-bold uppercase tracking-wide hover:text-[#D91418] transition-colors"
+                                        className={mobileNavItemClass}
                                         onClick={() => setMenuOpen(false)}
                                     >
                                         {link.label}
@@ -108,7 +111,7 @@ export default function Header() {
                                 ) : (
                                     <Link
                                         href={link.href}
-                                        className="block px-[5%] py-5 text-black text-sm font-bold uppercase tracking-wide hover:text-[#D91418] transition-colors"
+                                        className={mobileNavItemClass}
                                         onClick={() => setMenuOpen(false)}
                                     >
                                         {link.label}

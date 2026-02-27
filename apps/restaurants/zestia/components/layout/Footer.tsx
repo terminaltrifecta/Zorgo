@@ -49,26 +49,7 @@ export default function Footer() {
     return (
         <footer className="mt-0">
 
-            {/* App download banner — red */}
-            <div className="bg-[#D91418] rounded-[20px] mx-auto max-w-[1000px] my-[120px] px-[60px] py-[60px] flex flex-col md:flex-row items-center justify-center gap-10 text-center shadow-[0_0_100px_0px_rgba(242,134,182,0.5)]">
-                <h2 className="text-white text-[40px] md:text-[30px] font-black leading-tight max-w-[66%]">
-                    Download the app, claim your free gyro.
-                </h2>
-                <div className="flex flex-col items-center gap-2">
-                    <a
-                        href="https://www.craverapp.com/apps/zestia"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="px-[30px] py-5 rounded-full border-2 border-white bg-[#D91418] text-white text-sm font-black uppercase tracking-wide hover:bg-white hover:text-[#D91418] transition-colors"
-                    >
-                        download now
-                    </a>
-                    <p className="text-white text-xs">
-                        Use code <strong>FIRSTGYROFREE</strong> at checkout.
-                    </p>
-                    <p className="text-white text-xs">Terms and conditions apply.</p>
-                </div>
-            </div>
+
 
             {/* Newsletter banner — dark red */}
             <div className="bg-[#A30F12] rounded-[20px] mx-auto max-w-[1000px] mb-[120px] px-[60px] py-[30px] flex flex-col md:flex-row items-center justify-between gap-10">
