@@ -288,7 +288,8 @@ const useOrderStore = create<OrderState>()(
 								};
 						try {
 							const orders = await fetchOrdersForRange(location_id, startIso, endIso);
-							set({ orders });
+							set({ orders: [] });
+							get().addOrders(orders);
 						} catch (error) {
 							console.error(error, "error fetching orders");
 							if (error instanceof Error) LogStore.getState().reportError(error);

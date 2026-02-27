@@ -18,7 +18,7 @@ const OrderSummary = ({ order }: { order: Order }) => {
 
 	const selectedDate = useOrderStore((state) => state.startDate);
 
-	const isActiveOrder = (order.order_status !== 2 && !selectedDate && order.order_status !== 1)
+	const isActiveOrder = (order.order_status !== 2 && !selectedDate)
 	const isPastOrder = order.order_status === 2
 
 	const completeOrder = useOrderStore((state) => state.completeOrder);
