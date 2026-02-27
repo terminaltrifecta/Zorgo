@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { StripeElementsOptions } from "@stripe/stripe-js";
 import { useZorgo } from "../components/ZorgoProvider";
 import { useCart } from "./useCart";
@@ -48,6 +48,9 @@ export function usePayment(config: UsePaymentConfig): UsePaymentReturn {
 	const estimatedTotal = parseFloat(((subtotal / 100) * (1 + taxRate)).toFixed(2));
 	const total = finalAmount !== null ? finalAmount / 100 : estimatedTotal;
 
+	const createdOrderRef = useRef<number | null>(null);
+	const inFlightRef = useRef(false);
+
 	useEffect(() => {
 		// Guard clause – ensure we have everything we need
 		if (
@@ -59,7 +62,10 @@ export function usePayment(config: UsePaymentConfig): UsePaymentReturn {
 			return;
 		}
 
+		if (createdOrderRef.current || inFlightRef.current) return;
+
 		let isMounted = true;
+		inFlightRef.current = true;
 		setIsLoading(true);
 		setError(null);
 
@@ -100,11 +106,13 @@ export function usePayment(config: UsePaymentConfig): UsePaymentReturn {
 					promo_code: promoCode ?? order.promo_code,
 				};
 
-				const { clientSecret, amount } = await zorgo.payment.createPaymentIntent(
+				const { clientSecret, amount, orderId } = await zorgo.payment.createPaymentIntent(
 					orderData,
 					selectedLocation,
 					tipAmount
 				);
+
+				createdOrderRef.current = orderId;
 
 				if (isMounted) {
 					setClientSecret(clientSecret);
@@ -117,6 +125,8 @@ export function usePayment(config: UsePaymentConfig): UsePaymentReturn {
 					setError(err.message || "Failed to setup payment");
 					setIsLoading(false);
 				}
+			} finally {
+				inFlightRef.current = false;
 			}
 		})();
 
