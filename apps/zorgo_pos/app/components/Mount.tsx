@@ -24,11 +24,10 @@ import {
 	ReceiptStore,
 } from "@zorgo/universal/store";
 import { vars } from "nativewind";
-import { Audio } from "expo-av"
+import { Audio } from "expo-av";
 
 export function Mount() {
 	const user = SessionStore((state) => state.user) || undefined;
-	const deviceStatus = DeviceStore((state) => state.status);
 	const device = DeviceStore((state) => state.device) || undefined;
 
 	const franchiseId = LocationStore((state) => state.franchiseId); // based off locationStore
@@ -42,7 +41,6 @@ export function Mount() {
 
 	const soundRef = useRef<Audio.Sound | null>(null);
 
-
 	// Track which orders have been auto-queued for printing
 
 	console.log("[Mount] render, orders:", orders?.length);
@@ -52,10 +50,9 @@ export function Mount() {
 	start session store, start logStore
 	*/
 	useEffect(() => {
-
 		const loadSound = async () => {
 			const { sound } = await Audio.Sound.createAsync(
-				require('../../assets/sounds/chime.mp3') // 👈 your sound file
+				require("../../assets/sounds/chime.mp3"), // 👈 your sound file
 			);
 			soundRef.current = sound;
 		};
@@ -66,7 +63,6 @@ export function Mount() {
 		DeviceStore.getState().initialize("pos");
 		SessionStore.setState({ timeInitialized: new Date() });
 		SessionStore.getState().authStateChangeHandler();
-
 
 		const requestPermissions = async () => {
 			try {
@@ -93,7 +89,6 @@ export function Mount() {
 		};
 		requestPermissions();
 
-
 		return () => {
 			soundRef.current?.unloadAsync();
 		};
@@ -115,7 +110,6 @@ export function Mount() {
 		});
 		LogStore.getState().startHeartbeat();
 
-
 		return () => LogStore.getState().stopHeartbeat();
 	}, [device]);
 
@@ -124,11 +118,11 @@ export function Mount() {
 	initialize locationStore
 	*/
 	useEffect(() => {
-		console.log("NJDFSHJDFSNJDFSNJDFS USER!!!", user)
-		console.log("[DEBUG] calling LocationStore.initialize with:", { device, user });
+		console.log("[DEBUG] calling LocationStore.initialize with:", {
+			user,
+		});
 		LocationStore.getState().initialize({
-			device: deviceStatus === "verified" ? device : undefined,
-			user: device ? undefined : user,
+			user,
 		});
 	}, [user]);
 
@@ -160,7 +154,6 @@ export function Mount() {
 		}
 	}, [locationId]);
 
-
 	useEffect(() => {
 		if (!orders || orders.length === 0) return;
 
@@ -172,7 +165,7 @@ export function Mount() {
 		const newOrders = orders.filter(
 			(o) =>
 				(o.order_status === 1 || o.order_status === 6) &&
-				new Date(o.time_placed as any).getTime() > appStartMs
+				new Date(o.time_placed as any).getTime() > appStartMs,
 		);
 
 		if (newOrders.length === 0) return;
@@ -182,7 +175,12 @@ export function Mount() {
 		}
 
 		newOrders.forEach((order) => {
-			console.log("🖨️ Auto-queueing order:", order.order_id, "status:", order.order_status);
+			console.log(
+				"🖨️ Auto-queueing order:",
+				order.order_id,
+				"status:",
+				order.order_status,
+			);
 			addToPrintQueue(order);
 		});
 	}, [orders, timeInitialized]);
