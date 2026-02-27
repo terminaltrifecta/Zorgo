@@ -61,6 +61,7 @@ export interface PrintState {
 	| "printing";
 	error: string | null;
 	printerDPI: number; // printer dots per inch
+	receiptWidth: number; // pixel width of the rendered receipt image
 
 	receiptRef: RefObject<ViewShot> | null; // viewshot of receipt component
 	receiptReady: boolean;
@@ -89,6 +90,8 @@ export interface PrintState {
 	getOrderInQuestion: () => Order | null;
 	getPrinterDPI: () => number;
 	setPrinterDPI: (dpi: number) => void;
+	getReceiptWidth: () => number;
+	setReceiptWidth: (width: number) => void;
 
 	selectedInterfaces: InterfaceType[];
 	discoveryTimeout: number;
@@ -111,6 +114,7 @@ const initialState: PrintState = {
 
 	// these settings worked best on amigos 17 mile printer
 	printerDPI: 200,
+	receiptWidth: 300,
 
 	receiptRef: null,
 	receiptReady: false,
@@ -130,12 +134,14 @@ const initialState: PrintState = {
 	getDiscoveredPrinters: () => [],
 	getSelectedPrinters: () => [],
 	getPrinterDPI: () => initialState.printerDPI,
+	getReceiptWidth: () => initialState.receiptWidth,
 	getOrderInQuestion: () => null,
 
 	setReceiptRef: (ref: RefObject<ViewShot>) => { },
 	setOrderInQuestion: (order: Order) => { },
 	setReceiptReady: (ready: boolean) => { },
 	setPrinterDPI: (dpi: number) => { },
+	setReceiptWidth: (width: number) => { },
 
 
 };
@@ -467,18 +473,25 @@ const usePrintStore = create<PrintState>()(
 			getPrinterDPI: () => {
 				return get().printerDPI;
 			},
-			setPrinterDPI: (dpi: number) => {
-				set({ printerDPI: dpi });
-			},
-		}),
+		setPrinterDPI: (dpi: number) => {
+			set({ printerDPI: dpi });
+		},
+		getReceiptWidth: () => {
+			return get().receiptWidth;
+		},
+		setReceiptWidth: (width: number) => {
+			set({ receiptWidth: width });
+		},
+	}),
 		{
 			name: "printer",
 			storage: createJSONStorage(() => AsyncStorage),
-			partialize: (state) => {
-				return {
-					printerDPI: state.printerDPI,
-				};
-			},
+		partialize: (state) => {
+			return {
+				printerDPI: state.printerDPI,
+				receiptWidth: state.receiptWidth,
+			};
+		},
 		},
 	),
 );
@@ -520,6 +533,12 @@ const useGetPrinterDPI = () => {
 const useSetPrinterDPI = (dpi: number) => {
 	usePrintStore.getState().setPrinterDPI(dpi);
 };
+const useGetReceiptWidth = () => {
+	return usePrintStore((state) => state.receiptWidth);
+};
+const useSetReceiptWidth = (width: number) => {
+	usePrintStore.getState().setReceiptWidth(width);
+};
 const setReceiptReady = (ready: boolean) => {
 	usePrintStore.getState().setReceiptReady(ready);
 };
@@ -560,6 +579,8 @@ export {
 	useGetReceiptRef,
 	useGetPrinterDPI,
 	useSetPrinterDPI,
+	useGetReceiptWidth,
+	useSetReceiptWidth,
 	setReceiptReady,
 	addToPrintQueue,
 };
