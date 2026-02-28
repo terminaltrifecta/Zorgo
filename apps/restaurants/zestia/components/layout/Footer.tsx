@@ -53,7 +53,7 @@ const socialLinks = [
 
 export default function Footer() {
     return (
-        <footer className="mt-0   max-w-[80vw] flex mx-auto flex-col">
+        <footer className="mt-0   max-w-[75vw] flex mx-auto flex-col">
 
             {/* Newsletter banner — dark red */}
             <div className="bg-zestia-red-600 p-16 px-15 shadow-lg mx-[3vh] rounded-[30px] mb-[5vh] mt-[5vh] py-[10px] flex flex-col md:flex-row items-center justify-between gap-10">
@@ -80,7 +80,7 @@ export default function Footer() {
                     Start your order
                 </a>
 
-                <nav aria-label="Footer navigation" className="flex flex-row w-full ">
+                <nav aria-label="Footer navigation" className="flex flex-row w-full  ">
                     <ul className="flex-1 flex flex-col gap-2">
                         {navCol1.map((link) => (
                             <li key={link.href} className="w-full">
@@ -101,7 +101,7 @@ export default function Footer() {
                     </ul>
                 </nav>
 
-                <div className="flex flex-row gap-[5vw] items-center justify-center w-full">
+                <div className="flex flex-row gap-[5vw] items-center justify-center w-full ">
                     {socialLinks.map((s) => (
                         <a key={s.href} href={s.href} target="_blank" rel="noopener noreferrer"
                             className="w-[6vh] h-[6vh] rounded bg-[#D91418] flex items-center justify-center hover:bg-[#A30F12] transition-colors"
@@ -114,7 +114,7 @@ export default function Footer() {
             </div>
 
             {/**desktop */}
-            <div className="hidden md:block max-w-[66vw] mx-auto px-5 pb-[5vh] content-start items-start w-full ">
+            <div className=" md:block w-full  px-5 pb-[5vh] flex justify-start align-start content-start items-start ">
                 <div className="flex flex-row items-center justify-between gap-6 content-start green-500">
                     <nav aria-label="Footer navigation">
                         <ul style={{ display: 'flex', flexDirection: 'row', flexWrap: 'wrap', listStyle: 'none', margin: 0, padding: 0 }}>
@@ -143,7 +143,7 @@ export default function Footer() {
                 </div>
             </div>
 
-            <hr className="border-t border-zestia-red-500 mx-5 py-[2vh]" />
+            <hr className="border-t border-zestia-red-500 mx-5 py-[3vh]" />
 
             {/* Divider + copyright */}
             <div className="w-full h-[15vh] mx-auto px-5  flex ">
