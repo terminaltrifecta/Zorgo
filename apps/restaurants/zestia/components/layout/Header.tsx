@@ -13,7 +13,7 @@ const navLinks = [
     { label: 'Gift Cards', href: 'https://squareup.com/gift/VGM9XGMHSFH98/order', external: true },
     { label: 'Careers', href: '/careers/' },
 ]
-const navItemClass = 'inline-block text-md font-bold tracking-wide text-center whitespace-nowrap p-5 hover:text-zestia-red-600'
+const navItemClass = 'inline-block text-md font-bold tracking-wide lg:text-center whitespace-nowrap p-5 lg:hover:text-zestia-red-600'
 const mobileNavItemClass = `block w-full px-[5%] py-5 ${navItemClass}`
 
 export default function Header() {
@@ -102,7 +102,7 @@ export default function Header() {
                             {navLinks.map((link) => (
                                 <li
                                     key={link.href}
-                                    className="bg-white flex items-center h-[7.5vh] text-lg text-zestia-red-500 hover:bg-zestia-red-500 hover:text-white transition-colors"
+                                    className="bg-white flex items-center h-[7.5vh] border-t text-left text-lg text-zestia-red-500 hover:bg-zestia-red-500 hover:text-white transition-colors"
                                 >
                                     {link.external ? (
                                         <a

@@ -19,7 +19,7 @@ const navCol2 = [
 
 const allNavLinks = [...navCol1, ...navCol2]
 
-const desktopLinkClass = "text-zestia-red-500 font-bold tracking-wide hover:text-zestia-red-600 transition-colors px-3 py-2 whitespace-nowrap inline-block"
+const desktopLinkClass = "text-zestia-red-500 font-bold  tracking-wide hover:text-zestia-red-600 transition-colors px-3 py-2 whitespace-nowrap inline-block"
 
 const socialLinks = [
     {
@@ -53,18 +53,18 @@ const socialLinks = [
 
 export default function Footer() {
     return (
-        <footer className="mt-0   max-w-[75vw] flex mx-auto flex-col">
+        <footer className="mt-0   md:max-w-[75vw] flex mx-auto flex-col">
 
             {/* Newsletter banner — dark red */}
-            <div className="bg-zestia-red-600 p-16 px-15 shadow-lg mx-[3vh] rounded-[30px] mb-[5vh] mt-[5vh] py-[10px] flex flex-col md:flex-row items-center justify-between gap-10">
-                <h2 className="text-white text-[22px] text-2xl font-black leading-snug max-w-[60vh]">
+            <div className="bg-zestia-red-600 p-10  shadow-lg mx-[3vh] rounded-[30px] pt-10 mb-[5vh] mt-[5vh]  flex flex-col md:flex-row items-center justify-between gap-4">
+                <h2 className="text-white text-[22px] text-2xl font-black  leading-snug max-w-[60vh]">
                     Can&apos;t get enough? Join our newsletter and gain access to exclusive offers.
                 </h2>
                 <a
                     href="https://squareup.com/customer-programs/enroll/UHeJs6cZPBeK"
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="px-[30px] py-5 w-min m-5 rounded-full border-2 border-white bg-[#A30F12] text-white text-lg font-black uppercase tracking-wide hover:bg-white hover:text-[#A30F12] transition-colors whitespace-nowrap"
+                    className="px-[30px] py-5 w-full  md:w-min sm:w-full rounded-full border-2 border-white bg-[#A30F12] text-white text-lg font-black uppercase tracking-wide hover:bg-white hover:text-[#A30F12] transition-colors whitespace-nowrap"
                 >
                     Sign me up
                 </a>
@@ -114,7 +114,7 @@ export default function Footer() {
             </div>
 
             {/**desktop */}
-            <div className=" md:block w-full  px-5 pb-[5vh] flex justify-start align-start content-start items-start ">
+            <div className=" hidden md:block w-full  px-5 pb-[5vh]  justify-start align-start content-start items-start ">
                 <div className="flex flex-row items-center justify-between gap-6 content-start green-500">
                     <nav aria-label="Footer navigation">
                         <ul style={{ display: 'flex', flexDirection: 'row', flexWrap: 'wrap', listStyle: 'none', margin: 0, padding: 0 }}>
