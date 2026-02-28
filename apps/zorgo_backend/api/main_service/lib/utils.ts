@@ -857,6 +857,11 @@ export async function sendOrderConfirmation({
 
 // === ORDER TOTAL CALCULATION ===
 
+/**
+ * Calculate the subtotal price of an order. Use {@link calculateCharges} for tax, tip, discount, etc.
+ * @param order - The order to calculate the total for.
+ * @returns The total price of the order.
+ */
 export async function calculateOrderTotal(order: Order): Promise<number> {
 	const subtotal = order.items.reduce((total, item) => {
 		// Calculate base item price

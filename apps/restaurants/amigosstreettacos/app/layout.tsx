@@ -5,10 +5,10 @@ import Navbar from "./components/Navbar/Navbar";
 import Footer from "./components/Footer/Footer";
 import React from "react";
 import { Analytics } from "@vercel/analytics/next";
-import ZorgoProvider from "./components/ZorgoProvider";
+import { ZorgoProvider } from "@zorgo-website-core";
 
-const oswald = Oswald({ 
-  subsets: ["latin"], 
+const oswald = Oswald({
+  subsets: ["latin"],
   variable: "--font-oswald" });
 
 export const metadata: Metadata = {
@@ -26,7 +26,7 @@ export default function RootLayout({
     <html className={`${oswald.variable}`} lang="en">
       <head></head>
       <body>
-        <ZorgoProvider>
+        <ZorgoProvider apiKey={process.env.NEXT_PUBLIC_ZORGO_API_KEY!}>
           <Navbar />
           <div className="spacer" />
 

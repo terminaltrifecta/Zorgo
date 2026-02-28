@@ -1,4 +1,4 @@
-import { Location } from "@zorgo";
+import type { Location } from "@zorgo-website-core";
 import { formatInTimeZone } from "date-fns-tz";
 import { isAfter, isEqual, isBefore } from "date-fns";
 

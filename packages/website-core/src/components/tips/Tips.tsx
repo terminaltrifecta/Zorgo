@@ -1,28 +1,25 @@
+"use client";
+
 import { useCart } from "../../hooks/useCart";
-import React, { useMemo, useState } from "react";
-import { setTip } from "@zorgo/universal/store/CartStore";
+import React, { useState } from "react";
+import { CartStore } from "@zorgo/universal/store";
 
 export default function Tips() {
-	const tipValues = [10, 18, 20]; // percentage of tip reccomendations
+	const tipValues = [10, 18, 20];
 
 	const { total } = useCart();
-	const [selectedTip, setSelectedTip] = useState<number | "custom" | null>(
-		null
-	);
+	const setTip = CartStore((s) => s.setTip);
+	const [selectedTip, setSelectedTip] = useState<number | "custom" | null>(null);
 	const [customTipInput, setCustomTipInput] = useState("");
 
 	function handleTipChange(tip: number) {
-		console.log("[UI] handling tip change", tip);
 		setTip(tip);
 	}
 
 	function handleCustomTipChange(text: string) {
-		// Allow only numbers and one decimal point
-		console.log("[UI] handling custom tip change", text);
-
 		if (/^\d*\.?\d{0,2}$/.test(text)) {
 			setCustomTipInput(text);
-			handleTipChange(Math.round(Number(text)*100));
+			handleTipChange(Math.round(Number(text) * 100));
 		}
 	}
 
@@ -30,59 +27,49 @@ export default function Tips() {
 
 	return (
 		<div className="flex flex-col gap-2">
-			<h2 className="text-lg text-fontColor text-bold">Add a tip!</h2>
-			<h3 className="text-lg text-fontColor">
+			<h2 className="text-lg font-bold text-gray-800">Add a tip!</h2>
+			<p className="text-sm text-gray-600">
 				100% of your tip goes towards supporting the staff preparing your order!
-			</h3>
-			<div className="grid grid-cols-2 md:grid-cols-4 gap-2">
+			</p>
+			<div className="grid grid-cols-2 gap-2 md:grid-cols-4">
 				{tipValues.map((tip, index) => (
 					<button
 						key={index}
+						type="button"
 						onClick={() => {
 							setSelectedTip(tip);
 							handleTipChange((total * tip) / 100);
 						}}
-						className={`flex justify-between items-center rounded-xl px-6 py-2 ${
+						className={`flex items-center justify-between rounded-xl px-6 py-2 ${
 							selectedTip === tip
-								? "bg-amigosred text-white"
-								: "bg-gray-100 border-2 border-gray-200 text-gray-700"
-						}`}>
-						<div className="text-lg text-fontColor font-bold">{tip}%</div>
-						<div className="text-sm text-fontColor">
+								? "bg-gray-900 text-white"
+								: "border-2 border-gray-200 bg-gray-100 text-gray-700 hover:border-gray-300"
+						}`}
+					>
+						<span className="font-bold">{tip}%</span>
+						<span className="text-sm">
 							${((total * tip) / 100 / 100).toFixed(2)}
-						</div>
+						</span>
 					</button>
 				))}
 
 				<button
+					type="button"
 					onClick={() => setSelectedTip("custom")}
-					className={`flex justify-between items-center rounded-xl px-4 py-2 ${
+					className={`flex items-center justify-between rounded-xl px-4 py-2 ${
 						selectedTip === "custom"
-							? "bg-amigosred text-white border-none"
-							: "border-2 border-gray-200 text-gray-700"
-					}`}>
-					<div
-						className={`text-lg font-bold ${
-							selectedTip === "custom" ? "text-white" : "text-fontColor"
-						}`}>
-						Custom Tip
-					</div>
-					<div className="flex flex-row items-center justify-center">
-						<span
-							className={`text-sm ${
-								selectedTip === "custom" ? "text-white" : "text-fontColor"
-							}`}>
-							$
-						</span>
+							? "bg-gray-900 text-white"
+							: "border-2 border-gray-200 text-gray-700 hover:border-gray-300"
+					}`}
+				>
+					<span className="font-bold">Custom Tip</span>
+					<div className="flex items-center justify-center">
+						<span className="text-sm">$</span>
 						<input
 							type="text"
 							inputMode="decimal"
 							placeholder="0.00"
-							className={`text-sm text-center bg-transparent outline-none w-16 ${
-								selectedTip === "custom"
-									? "text-white placeholder-white"
-									: "text-fontColor placeholder-gray-400"
-							}`}
+							className="w-16 bg-transparent text-center text-sm outline-none"
 							value={customTipInput}
 							onChange={(e) => handleCustomTipChange(e.target.value)}
 							onFocus={() => setSelectedTip("custom")}

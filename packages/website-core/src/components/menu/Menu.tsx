@@ -1,9 +1,9 @@
 "use client";
 
 import React, { useMemo, useState, useEffect } from "react";
-import { useGetMenu, useGetCategoryData, LocationStore } from "@zorgo";
+import { useMenu } from "../../hooks/useMenu";
 import { useItemCustomization } from "../../hooks/useItemCustomization";
-import { useLocationSelection } from "../../hooks/useLocationSelection";
+import { useLocation } from "../../hooks/useLocation";
 import { getItemDescription, getDefaultVariant } from "../../utils/menuUtils";
 import type {
 	MenuItem,
@@ -43,21 +43,18 @@ export function Menu({
 	requireLocation = true,
 	theme,
 }: MenuProps) {
-	const menu = useGetMenu();
-	const categories = useGetCategoryData();
-	const selectedLocation = LocationStore((state) => state.selectedLocation);
-	const locationSelection = useLocationSelection(requireLocation);
+	const { items: menu, categories } = useMenu();
+	const { selectedLocation, shouldShowLocationModal } = useLocation(requireLocation);
 	const resolvedTheme = useMemo(
 		() => ({ ...DEFAULT_THEME, ...(theme || {}) }),
 		[theme]
 	);
 
 	useEffect(() => {
-		// Trigger location selection callback when location is required but not selected
-		if (locationSelection.shouldShowModal && onLocationSelect) {
+		if (shouldShowLocationModal && onLocationSelect) {
 			onLocationSelect();
 		}
-	}, [locationSelection.shouldShowModal, onLocationSelect]);
+	}, [shouldShowLocationModal, onLocationSelect]);
 
 	const menuContent =
 		menu.length === 0 && categories.length === 0 ? (

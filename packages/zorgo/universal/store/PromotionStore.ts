@@ -18,6 +18,8 @@ import z from "zod";
 export interface PromotionState {
 	// keep in mind all of the "add" functions are only adding to the local state
 	promotions: Promotion[];
+	/** Consumer-facing: active promos for website/kiosk display */
+	activePromotions: Promotion[];
 	logLevel: number;
 
 	// personal marketer
@@ -29,6 +31,11 @@ export interface PromotionState {
 	recentMessageLogs: SentMessageLog[];
 
 	getPromotions: (status: string) => Promise<Promotion[]>;
+
+	/** Fetch active promotions for franchise/location (website/kiosk). Sets activePromotions. */
+	getActivePromotions: (franchiseId: number, locationId?: number) => Promise<Promotion[]>;
+	/** Fetch a single promotion by code. */
+	getPromotionByCode: (code: string, franchiseId: number) => Promise<Promotion | null>;
 
 	addPromotion: (promotion: Promotion) => Promise<void>;
 	updatePromotion: (promotion: Promotion) => Promise<void>;
@@ -49,6 +56,7 @@ const PromotionStore = create<PromotionState>()(
 		immer((set, get) => ({
 			logLevel: 1, // 1 for information, 2 for warnings, 3 for errors
 			promotions: [],
+			activePromotions: [],
 
 			// personal marketer state
 			personalMarketerEnabled: false,
@@ -117,6 +125,65 @@ const PromotionStore = create<PromotionState>()(
 				get().logLevel <= 1 &&
 					console.log("filtering promotions by status", data);
 				return filterByStatus(data as Promotion[]);
+			},
+
+			getActivePromotions: async (
+				franchiseId: number,
+				locationId?: number
+			): Promise<Promotion[]> => {
+				const { data, error } = await supabase
+					.from("promotions")
+					.select("*")
+					.eq("is_active", true)
+					.eq("franchise_id", franchiseId);
+
+				if (error) {
+					console.error("Error fetching promotions:", error);
+					set({ activePromotions: [] }, false, "getActivePromotions");
+					return [];
+				}
+
+				const nowDate = new Date();
+				const filtered = (data || []).filter((promo: Promotion) => {
+					if (promo.start_date) {
+						const startDate = new Date(promo.start_date);
+						if (startDate > nowDate) return false;
+					}
+					if (promo.end_date) {
+						const endDate = new Date(promo.end_date);
+						if (endDate < nowDate) return false;
+					}
+					if (!promo.is_automatic) return false;
+					if (promo.location_id != null && locationId !== undefined) {
+						if (promo.location_id !== locationId) return false;
+					} else if (promo.location_id != null && locationId === undefined) {
+						return false;
+					}
+					return true;
+				});
+
+				set(
+					{ activePromotions: filtered as Promotion[] },
+					false,
+					"getActivePromotions"
+				);
+				return filtered as Promotion[];
+			},
+
+			getPromotionByCode: async (
+				code: string,
+				franchiseId: number
+			): Promise<Promotion | null> => {
+				const { data, error } = await supabase
+					.from("promotions")
+					.select("*")
+					.eq("promo_code", code)
+					.eq("franchise_id", franchiseId)
+					.eq("is_active", true)
+					.single();
+
+				if (error || !data) return null;
+				return data as Promotion;
 			},
 
 			addPromotion: async (promotion: Promotion) => {

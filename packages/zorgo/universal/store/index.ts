@@ -21,6 +21,10 @@ export { AuthStore } from "./AuthStore";
 export { default as ModalStore, useModalStore } from "./ModalStore";
 export * from "./ModalStore";
 
+// Payment (website ordering)
+export { default as PaymentStore } from "./PaymentStore";
+export * from "./PaymentStore";
+
 // Promotion Management
 export * from "./PromotionStore";
 export { default as PromotionStore } from "./PromotionStore";

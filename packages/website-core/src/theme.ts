@@ -12,15 +12,15 @@ export interface MenuTheme {
 }
 
 export const DEFAULT_THEME: Required<MenuTheme> = {
-	background: "#fdf9f4",
-	cardBackground: "#fffaf2",
-	textPrimary: "#1f140e",
-	textSecondary: "#6b5b4d",
-	border: "#e3d7c8",
-	accent: "#c73b26",
+	background: "#f8fafc",
+	cardBackground: "#ffffff",
+	textPrimary: "#0f172a",
+	textSecondary: "#64748b",
+	border: "#e2e8f0",
+	accent: "#475569",
 	accentText: "#ffffff",
-	modalBackground: "#fff8ee",
-	controlBackground: "#fff1e2",
-	controlBorder: "#d3c3ae",
+	modalBackground: "#f1f5f9",
+	controlBackground: "#f8fafc",
+	controlBorder: "#cbd5e1",
 };
 

@@ -1,18 +1,23 @@
 "use client";
-import { CartStore } from "@zorgo/universal/store";
-import { createCartService } from "../services/cartService";
-import { useZorgo } from "../components/ZorgoProvider";
+
 import { useMemo } from "react";
-import { calculateOrderTotal } from "../utils/priceUtils";
+import type { OrderItem } from "@zorgo/universal/interfaces";
+import { CartStore } from "@zorgo/universal/store";
+import { calculateOrderTotal, calculateItemPrice } from "@zorgo/universal/utils/priceUtils";
+import { useZorgoContext } from "../components/ZorgoProvider";
 
 export function useCart() {
-	const zorgo = useZorgo();
+	const { apiKey } = useZorgoContext();
 	const workingOrder = CartStore((state) => state.workingOrder);
-	const cart = useMemo(() => createCartService(), []);
+	const store = CartStore.getState();
 
-	const total = useMemo(() => calculateOrderTotal(workingOrder), [workingOrder]);
+	const total = useMemo(
+		() => calculateOrderTotal(workingOrder),
+		[workingOrder]
+	);
 	const itemCount = useMemo(
-		() => workingOrder.items.reduce((sum, item) => sum + item.quantity, 0),
+		() =>
+			workingOrder.items.reduce((sum, item) => sum + item.quantity, 0),
 		[workingOrder.items]
 	);
 
@@ -21,20 +26,23 @@ export function useCart() {
 		total,
 		itemCount,
 		isEmpty: workingOrder.items.length === 0,
-		addItem: cart.addItem,
-		removeItem: cart.removeItem,
-		updateItem: cart.updateItem,
-		getItemTotal: cart.getItemTotal,
-		resetCart: cart.resetCart,
-		setCustomer: cart.setCustomer,
-		setLocationId: cart.setLocationId,
-		setOrderType: cart.setOrderType,
-		setTimeRequested: cart.setTimeRequested,
-		getOrder: cart.getOrder,
-		setPromoCode: cart.setPromoCode,
-		setTip: cart.setTip,
+		addItem: store.addItem,
+		removeItem: store.removeItem,
+		updateItem: store.updateItem,
+		getItemTotal: (item: OrderItem) => calculateItemPrice(item),
+		resetCart: store.resetOrder,
+		setCustomer: store.setCustomer,
+		customer: workingOrder.customer,
+		setLocationId: store.setLocationId,
+		setOrderType: store.setOrderType,
+		setTimeRequested: (t: number) =>
+			store.setOrder({ ...workingOrder, time_requested: t }),
+		getOrder: () => workingOrder,
+		setPromoCode: store.setPromoCode,
+		setTip: store.setTip,
 		promoCode: workingOrder.promo_code,
-		// resolveShortUrl needs the apiKey, so pull from the initialized Zorgo instance
-		resolveShortUrl: zorgo.cart.resolveShortUrl,
+		tip: CartStore((state) => state.selectedTip),
+		resolveShortUrl: (slug: string) =>
+			store.setCartFromURL(slug, apiKey),
 	};
 }
