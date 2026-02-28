@@ -1,6 +1,6 @@
 import Link from 'next/link'
 
-const navLinkClass = "text-zestia-red-500 h-[5vh] content-center text-md block w-full text-center font-bold tracking-wide hover:text-zestia-red-600 transition-colors"
+const navLinkClass = "text-zestia-red-500 h-[5vh] content-center text-lg block w-full text-center font-bold tracking-wide hover:text-zestia-red-600 transition-colors"
 
 const navCol1 = [
     { label: 'Menu', href: '/menu/' },
@@ -16,6 +16,10 @@ const navCol2 = [
     { label: 'About', href: '/about/' },
     { label: 'Contact', href: '/contact-zestia/' },
 ]
+
+const allNavLinks = [...navCol1, ...navCol2]
+
+const desktopLinkClass = "text-zestia-red-500 font-bold tracking-wide hover:text-zestia-red-600 transition-colors px-3 py-2 whitespace-nowrap inline-block"
 
 const socialLinks = [
     {
@@ -49,109 +53,105 @@ const socialLinks = [
 
 export default function Footer() {
     return (
-        <footer className="mt-0">
-
-
+        <footer className="mt-0   max-w-[80vw] flex mx-auto flex-col">
 
             {/* Newsletter banner — dark red */}
-            <div className="bg-[#A30F12] shadow-lg mx-[3vh] p-5  rounded-[20px] mb-[5vh] mt-[5vh] py-[30px] flex flex-col md:flex-row items-center justify-between gap-10">
-                <h2 className="text-white text-[22px] font-black leading-snug max-w-[60vh]">
+            <div className="bg-zestia-red-600 p-16 px-15 shadow-lg mx-[3vh] rounded-[30px] mb-[5vh] mt-[5vh] py-[10px] flex flex-col md:flex-row items-center justify-between gap-10">
+                <h2 className="text-white text-[22px] text-2xl font-black leading-snug max-w-[60vh]">
                     Can&apos;t get enough? Join our newsletter and gain access to exclusive offers.
                 </h2>
                 <a
                     href="https://squareup.com/customer-programs/enroll/UHeJs6cZPBeK"
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="px-[30px] py-5 w-full rounded-full border-2 border-white bg-[#A30F12] text-white text-sm font-black uppercase tracking-wide hover:bg-white hover:text-[#A30F12] transition-colors whitespace-nowrap"
+                    className="px-[30px] py-5 w-min m-5 rounded-full border-2 border-white bg-[#A30F12] text-white text-lg font-black uppercase tracking-wide hover:bg-white hover:text-[#A30F12] transition-colors whitespace-nowrap"
                 >
                     Sign me up
                 </a>
             </div>
 
-            {/* Nav + social row */}
-            <div className="max-w-[1000px] mx-auto px-5 pb-[120px] flex flex-col md:flex-row items-start gap-10">
+            <div className="md:hidden max-w-[1000px] mx-auto px-5 pb-[120px] flex flex-col gap-10 ">
+                <a
+                    href="https://zestia.craverapp.com/"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="block h-[8vh] content-center shadow-lg text-lg w-full text-center px-[30px] py-5 rounded-full bg-[#D91418] border-2 border-[#D91418] text-white font-black uppercase tracking-wide hover:bg-[#A30F12] hover:border-[#A30F12] transition-colors"
+                >
+                    Start your order
+                </a>
 
-                {/* Mobile: Order CTA */}
-                <div className="md:hidden w-full">
-                    <a
-                        href="https://zestia.craverapp.com/"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="block h-[8vh] content-center shadow-lg text-lg w-full text-center px-[30px] py-5 rounded-full bg-[#D91418] border-2 border-[#D91418] text-white font-black uppercase tracking-wide hover:bg-[#A30F12] hover:border-[#A30F12] transition-colors"
-                    >
-                        Start your order
-                    </a>
-                </div>
-
-                {/* Nav columns */}
-                <nav aria-label="Footer navigation" className="flex-1 flex flex-row flex-wrap w-full ">
-                    <ul className="flex-1 flex flex-col gap-2 ">
+                <nav aria-label="Footer navigation" className="flex flex-row w-full ">
+                    <ul className="flex-1 flex flex-col gap-2">
                         {navCol1.map((link) => (
                             <li key={link.href} className="w-full">
-                                <Link
-                                    href={link.href}
-                                    className={navLinkClass}
-                                >
-                                    {link.label}
-                                </Link>
+                                <Link href={link.href} className={navLinkClass}>{link.label}</Link>
                             </li>
                         ))}
                     </ul>
-                    <ul className="flex-1 flex flex-col gap-2 items-center  justify-center ">
+                    <ul className="flex-1 flex flex-col gap-2">
                         {navCol2.map((link) => (
                             <li key={link.href} className="w-full">
                                 {link.external ? (
-                                    <a
-                                        href={link.href}
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        className={navLinkClass}
-                                    >
-                                        {link.label}
-                                    </a>
+                                    <a href={link.href} target="_blank" rel="noopener noreferrer" className={navLinkClass}>{link.label}</a>
                                 ) : (
-                                    <Link
-                                        href={link.href}
-                                        className={navLinkClass}
-                                    >
-                                        {link.label}
-                                    </Link>
+                                    <Link href={link.href} className={navLinkClass}>{link.label}</Link>
                                 )}
                             </li>
                         ))}
                     </ul>
                 </nav>
 
-                {/* Social icons */}
-                <div className="flex flex-row gap-[6vw] items-center justify-center w-full">
+                <div className="flex flex-row gap-[5vw] items-center justify-center w-full">
                     {socialLinks.map((s) => (
-                        <a
-                            key={s.href}
-                            href={s.href}
-                            target="_blank"
-                            rel="noopener noreferrer"
+                        <a key={s.href} href={s.href} target="_blank" rel="noopener noreferrer"
                             className="w-[6vh] h-[6vh] rounded bg-[#D91418] flex items-center justify-center hover:bg-[#A30F12] transition-colors"
-                            aria-label={s.label}
-                        >
-                            <span className="sr-only ">{s.label}</span>
+                            aria-label={s.label}>
+                            <span className="sr-only">{s.label}</span>
                             {s.svg}
                         </a>
                     ))}
                 </div>
             </div>
 
+            {/**desktop */}
+            <div className="hidden md:block max-w-[66vw] mx-auto px-5 pb-[5vh] content-start items-start w-full ">
+                <div className="flex flex-row items-center justify-between gap-6 content-start green-500">
+                    <nav aria-label="Footer navigation">
+                        <ul style={{ display: 'flex', flexDirection: 'row', flexWrap: 'wrap', listStyle: 'none', margin: 0, padding: 0 }}>
+                            {allNavLinks.map((link) => (
+                                <li key={link.href} style={{ display: 'inline-block' }}>
+                                    {'external' in link && link.external ? (
+                                        <a href={link.href} target="_blank" rel="noopener noreferrer" className={desktopLinkClass}>{link.label}</a>
+                                    ) : (
+                                        <Link href={link.href} className={desktopLinkClass}>{link.label}</Link>
+                                    )}
+                                </li>
+                            ))}
+                        </ul>
+                    </nav>
+
+                    <div className="flex flex-row gap-4 lg:justify-end  ">
+                        {socialLinks.map((s) => (
+                            <a key={s.href} href={s.href} target="_blank" rel="noopener noreferrer"
+                                className="w-[6vh] h-[6vh] rounded bg-[#D91418] flex items-center justify-center hover:bg-[#A30F12] transition-colors"
+                                aria-label={s.label}>
+                                <span className="sr-only">{s.label}</span>
+                                {s.svg}
+                            </a>
+                        ))}
+                    </div>
+                </div>
+            </div>
+
+            <hr className="border-t border-zestia-red-500 mx-5 py-[2vh]" />
+
             {/* Divider + copyright */}
-            <div className="w-full  h-[15vh] mx-auto px-5 " >
-                <p className="text-[#D91418] text-s text-center md:text-left">
+            <div className="w-full h-[15vh] mx-auto px-5  flex ">
+                <p className="text-[#D91418] text-s  md:text-left  w-fit">
                     Copyright &copy; 2026 Zestia. All Rights Reserved.
                     <br />
                     Made with Magic by{' '}
-                    <a
-                        href="https://zorgotech.com"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="underline hover:text-zestia-red-600"
-                    >
+                    <a href="https://zorgotech.com" target="_blank" rel="noopener noreferrer" className="underline hover:text-zestia-red-600">
                         Zorgo LLC.
                     </a>{' '}
                     Design by Modish Creative Co.
