@@ -2,12 +2,11 @@
 
 import { useMemo } from "react";
 import type { OrderItem } from "@zorgo/universal/interfaces";
-import { CartStore } from "@zorgo/universal/store";
+import { CartStore, WebsiteCoreStore } from "@zorgo/universal/store";
 import { calculateOrderTotal, calculateItemPrice } from "@zorgo/universal/utils/priceUtils";
-import { useZorgoContext } from "../components/ZorgoProvider";
 
 export function useCart() {
-	const { apiKey } = useZorgoContext();
+	const apiKey = WebsiteCoreStore((state) => state.apiKey);
 	const workingOrder = CartStore((state) => state.workingOrder);
 	const store = CartStore.getState();
 

@@ -1,149 +1,58 @@
 "use client";
 
-import React, {
-	createContext,
-	useContext,
-	useEffect,
-	useState,
-	type ReactNode,
-} from "react";
-import { MenuStore, LocationStore } from "@zorgo/universal";
-import { supabase } from "@zorgo/universal/utils/supabase";
+import React, { useEffect } from "react";
+import {
+	MenuStore,
+	LocationStore,
+	BrandingStore,
+	PaymentStore,
+	ZorgoConfig,
+	WebsiteCoreStore,
+} from "@zorgo/universal";
 
-export interface ZorgoConfig {
-	shortUrlPath?: string;
-}
-
-const defaultConfig: Required<ZorgoConfig> = {
-	shortUrlPath: "/s",
-};
-
-export interface ZorgoContextValue {
-	apiKey: string;
-	config: Required<ZorgoConfig>;
-}
-
-const ZorgoContext = createContext<ZorgoContextValue | null>(null);
-
-export function useZorgoContext(): ZorgoContextValue {
-	const ctx = useContext(ZorgoContext);
-	if (!ctx) {
-		throw new Error("useZorgoContext must be used within a Zorgo Provider");
-	}
-	return ctx;
-}
-
-export const useZorgo = useZorgoContext;
-
-async function validateApiKeyAndGetFranchiseId(
-	apiKey: string,
-): Promise<number> {
-	if (!apiKey) throw new Error("API key is required");
-
-	const { data, error } = await supabase
-		.from("api_keys")
-		.select("franchise_id, allowed_domains, is_active")
-		.eq("key_value", apiKey)
-		.eq("is_active", true)
-		.single();
-
-	if (error || !data) {
-		throw new Error("Invalid API key");
-	}
-
-	const franchiseId = data.franchise_id as number;
-
-	if (
-		data.allowed_domains &&
-		data.allowed_domains.length > 0 &&
-		typeof window !== "undefined"
-	) {
-		const origin = window.location.hostname;
-		const isAllowed = (data.allowed_domains as string[]).some(
-			(domain: string) => {
-				if (domain.startsWith("*.")) {
-					const baseDomain = domain.slice(2);
-					return origin === baseDomain || origin.endsWith("." + baseDomain);
-				}
-				return origin === domain;
-			},
-		);
-		if (!isAllowed) {
-			throw new Error("API key not allowed for this domain");
-		}
-	}
-
-	return franchiseId;
-}
-
-/** Top-level init: validate API key, set franchise on stores, load menu and locations. */
-async function mountWithApiKey(apiKey: string): Promise<void> {
-	const franchiseId = await validateApiKeyAndGetFranchiseId(apiKey);
-	LocationStore.getState().setFranchiseId(franchiseId);
-	MenuStore.setState({ franchiseId });
-
-	await Promise.all([
-		MenuStore.getState().start(),
-		LocationStore.getState().fetchLocations(),
-	]);
-}
-
+/**
+ * Initializes zustand store for website core. Sets up the stores and initializes all necessary data.
+ * @param apiKey - The Zorgo API key for the franchise
+ * @param configProp - Special configurations & overrides for universal customization
+ * @param children - The children to render
+ * @returns
+ */
 export function ZorgoProvider({
-	children,
 	apiKey,
-	config: configProp,
+	configProp,
+	children,
 }: {
-	children: ReactNode;
-	apiKey: string;
-	config?: ZorgoConfig;
+	apiKey?: string;
+	configProp?: ZorgoConfig;
+	children: React.ReactNode;
 }) {
-	const [ready, setReady] = useState(false);
-	const [error, setError] = useState<string | null>(null);
+	apiKey = apiKey || process.env.NEXT_PUBLIC_ZORGO_API_KEY;
 
-	const config: Required<ZorgoConfig> = {
-		...defaultConfig,
-		...configProp,
-	};
+	if (!apiKey) {
+		throw new Error("NEXT_PUBLIC_ZORGO_API_KEY is not set");
+	}
+
+	// pulls franchise id
+	const franchiseId = LocationStore((state) => state.franchiseId);
+	useEffect(() => {
+		LocationStore.getState().initialize({ apiKey });
+		WebsiteCoreStore.getState().initialize({ apiKey, config: configProp });
+	}, [apiKey]);
 
 	// keeps important stores rendered
 	useEffect(() => {
-		let cancelled = false;
-		mountWithApiKey(apiKey)
-			.then(() => {
-				if (!cancelled) setReady(true);
-			})
-			.catch((err) => {
-				if (!cancelled) {
-					setError(
-						err instanceof Error ? err.message : "Failed to initialize",
-					);
-					setReady(true);
-				}
-			});
-		return () => {
-			cancelled = true;
-		};
-	}, [apiKey]);
+		if (!franchiseId) return;
+		console.log("franchiseId", franchiseId);
+		MenuStore.getState().start();
+		BrandingStore.getState().initialize();
+	}, [franchiseId]);
 
-	if (error) {
-		return (
-			<div className="flex min-h-[200px] items-center justify-center p-4 text-red-600">
-				{error}
-			</div>
-		);
-	}
+	// keeps stripe initialized based off selected location
+	const selectedLocation = LocationStore((state) => state.selectedLocation);
+	useEffect(() => {
+		if (!selectedLocation) return;
+		PaymentStore.getState().start(apiKey);
+	}, [selectedLocation]);
 
-	if (!ready) {
-		return (
-			<div className="flex min-h-[200px] items-center justify-center p-4">
-				<div className="h-8 w-8 animate-spin rounded-full border-2 border-gray-300 border-t-gray-600" />
-			</div>
-		);
-	}
-
-	return (
-		<ZorgoContext.Provider value={{ apiKey, config }}>
-			{children}
-		</ZorgoContext.Provider>
-	);
+	return <>{children}</>;
 }

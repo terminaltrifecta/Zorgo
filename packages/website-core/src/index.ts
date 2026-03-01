@@ -1,9 +1,4 @@
-export {
-	ZorgoProvider,
-	useZorgoContext,
-	useZorgo,
-} from "./components/ZorgoProvider";
-export type { ZorgoConfig, ZorgoContextValue } from "./components/ZorgoProvider";
+export { ZorgoProvider } from "./components/ZorgoProvider";
 
 export {
 	Menu,
@@ -26,18 +21,17 @@ export { PaymentPage, type PaymentPageProps } from "./components/payment";
 export { useCart } from "./hooks/useCart";
 export { useMenu } from "./hooks/useMenu";
 export { useLocation } from "./hooks/useLocation";
-export {
-	usePayment,
-	type UsePaymentReturn,
-	type UsePaymentConfig,
-} from "./hooks/usePayment";
+export { usePayment } from "./hooks/usePayment";
 export { usePromotions } from "./hooks/usePromotions";
 export {
 	useItemCustomization,
 	type UseItemCustomizationReturn,
 } from "./hooks/useItemCustomization";
 
-export { calculateItemPrice, calculateOrderTotal } from "@zorgo/universal/utils/priceUtils";
+export {
+	calculateItemPrice,
+	calculateOrderTotal,
+} from "@zorgo/universal/utils/priceUtils";
 export {
 	calculatePromoDiscount,
 	getPromotionDescription,

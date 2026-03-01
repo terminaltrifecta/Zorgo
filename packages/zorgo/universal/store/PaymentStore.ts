@@ -1,25 +1,29 @@
+import { loadStripe, Stripe } from "@stripe/stripe-js";
 import { create } from "zustand";
 import { devtools } from "zustand/middleware";
 import type { Order, Location, Customer } from "../interfaces";
 import { API_BASE_URL } from "../constants";
 import { formatPhoneForStripe } from "../utils/misc";
+import { CartStore, LocationStore } from "./";
+import websiteCoreStore from "./WebsiteCoreStore";
 
 export interface PaymentState {
+	logLevel: number;
+	stripe?: Stripe;
 	clientSecret: string | null;
 	isLoading: boolean;
 	error: string | null;
 	orderId: number | null;
 	finalAmount: number | null;
 
+	start: (apiKey: string) => void;
 	createOrder: (
 		order: Order,
 		location: Location,
-		apiKey: string,
 	) => Promise<number>;
 	createPaymentIntentForOrder: (
 		orderId: number,
 		tipAmount: number | undefined,
-		apiKey: string,
 	) => Promise<{ clientSecret: string; amount: number }>;
 	confirmPayment: (
 		stripe: unknown,
@@ -28,22 +32,18 @@ export interface PaymentState {
 		returnUrl: string,
 		customer: Customer,
 	) => Promise<{ success: boolean; error?: string; paymentIntentId?: string }>;
-	verifyPaymentStatus: (url: string | URL) => {
+	getReturnStatus: (url: string | URL) => {
 		succeeded: boolean;
 		amount?: number;
 		paymentIntentId?: string;
 		error?: string;
 	};
-	handlePayment: (
-		order: Order,
-		location: Location,
-		tipAmount: number | undefined,
-		apiKey: string,
-	) => Promise<void>;
+	beginCheckout: () => Promise<void>;
 	reset: () => void;
 }
 
 const initialState = {
+	logLevel: 1,
 	clientSecret: null as string | null,
 	isLoading: false,
 	error: null as string | null,
@@ -56,7 +56,25 @@ const PaymentStore = create<PaymentState>()(
 		(set, get) => ({
 			...initialState,
 
-			createOrder: async (order: Order, location: Location, apiKey: string) => {
+			start: async (apiKey: string) => {
+				const selectedLocation = LocationStore.getState().selectedLocation;
+				const key = process.env.NEXT_PUBLIC_STRIPE_PUBLIC_KEY;
+
+				if (!key || !selectedLocation?.stripe_account_id) return null;
+
+				const stripe = await loadStripe(key, {
+					stripeAccount: selectedLocation.stripe_account_id,
+				});
+
+				if (!stripe) {
+					if (get().logLevel <= 3) console.error("Failed to load Stripe");
+					return;
+				}
+
+				set({ stripe });
+			},
+
+			createOrder: async (order: Order, location: Location) => {
 				if (
 					!order?.items?.length ||
 					!location?.location_id ||
@@ -73,10 +91,7 @@ const PaymentStore = create<PaymentState>()(
 
 				const response = await fetch(`${API_BASE_URL}/create-order`, {
 					method: "POST",
-					headers: {
-						"Content-Type": "application/json",
-						"X-Zorgo-Api-Key": apiKey,
-					},
+					headers: websiteCoreStore.getState().getAuthHeaders(),
 					body: JSON.stringify({ order: orderData }),
 				});
 
@@ -92,14 +107,10 @@ const PaymentStore = create<PaymentState>()(
 			createPaymentIntentForOrder: async (
 				orderId: number,
 				tipAmount: number | undefined,
-				apiKey: string,
 			) => {
 				const response = await fetch(`${API_BASE_URL}/create-payment-intent`, {
 					method: "POST",
-					headers: {
-						"Content-Type": "application/json",
-						"X-Zorgo-Api-Key": apiKey,
-					},
+					headers: websiteCoreStore.getState().getAuthHeaders(),
 					body: JSON.stringify({ orderId, tipAmount }),
 				});
 
@@ -164,16 +175,15 @@ const PaymentStore = create<PaymentState>()(
 					return { success: false, error: error.message };
 				}
 
-				const paymentIntent = await stripeInstance.retrievePaymentIntent(
-					clientSecret,
-				);
+				const paymentIntent =
+					await stripeInstance.retrievePaymentIntent(clientSecret);
 				return {
 					success: true,
 					paymentIntentId: paymentIntent.paymentIntent?.id,
 				};
 			},
 
-			verifyPaymentStatus: (url: string | URL) => {
+			getReturnStatus: (url: string | URL) => {
 				const urlObj = typeof url === "string" ? new URL(url) : url;
 				const redirectStatus = urlObj.searchParams.get("redirect_status");
 				const paymentIntent = urlObj.searchParams.get("payment_intent");
@@ -201,22 +211,34 @@ const PaymentStore = create<PaymentState>()(
 				};
 			},
 
-			handlePayment: async (
-				order: Order,
-				location: Location,
-				tipAmount: number | undefined,
-				apiKey: string,
+			beginCheckout: async (
 			) => {
 				set({
 					isLoading: true,
 					error: null,
 				});
 
+				const order = CartStore.getState().workingOrder;
+				const location = LocationStore.getState().selectedLocation;
+				const tipAmount = CartStore.getState().selectedTip;
+
+				if (!location) {
+					throw new Error("Cannot start checkout without a selected location");
+				}
+				
+				if (!order) {
+					throw new Error("Cannot start checkout without a working order");
+				}
+				
+				if (!tipAmount) {
+					throw new Error("Cannot start checkout without a selected tip");
+				}
+
 				try {
-					const orderId = await get().createOrder(order, location, apiKey);
+					const orderId = await get().createOrder(order, location);
 
 					const { clientSecret, amount } =
-						await get().createPaymentIntentForOrder(orderId, tipAmount, apiKey);
+						await get().createPaymentIntentForOrder(orderId, tipAmount);
 
 					set({
 						clientSecret,

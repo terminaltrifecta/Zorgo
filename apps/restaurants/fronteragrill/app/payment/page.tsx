@@ -5,7 +5,7 @@ import { PaymentPage } from "@zorgo-website-core";
 
 export default function Payment() {
 	return (
-		<PaymentPage taxRate={0.06} methodId={2}>
+		<PaymentPage>
 			<Image
 				src="/static/assets/home/tacosdeal.jpeg"
 				alt=""

@@ -1,7 +1,7 @@
 "use client";
 
 import { Listbox, ListboxButton, ListboxOption, ListboxOptions } from "@headlessui/react";
-import { ArrowDown } from "iconoir-react";
+import { ArrowDown, NavArrowDown } from "iconoir-react";
 import { useCart } from "../../hooks/useCart";
 import React from "react";
 
@@ -18,15 +18,15 @@ export function TimeSelector() {
 			<Listbox value={time} onChange={setTimeRequested}>
 				<ListboxButton className="flex justify-between items-center w-full cursor-pointer bg-white p-3 rounded-xl border border-slate-300 text-left focus:outline-none focus:ring-2 focus:ring-slate-400">
 					<span>{time} minutes</span>
-					<ArrowDown
-						className="data-[headlessui-state=open]:rotate-180 transition-transform"
+					<NavArrowDown
+						className="data-[state=open]:rotate-180 transition-transform"
 						width={24}
 						height={24}
 					/>
 				</ListboxButton>
 				<ListboxOptions
-					anchor="bottom"
-					className="mt-2 bg-white border border-slate-300 rounded-xl shadow-lg z-10 w-full overflow-hidden"
+					anchor="bottom start"
+					className="mt-2 lg:w-48 bg-white border border-slate-300 rounded-xl shadow-lg z-10 overflow-hidden"
 				>
 					{PICKUP_TIME_OPTIONS.map((option, i) => (
 						<ListboxOption

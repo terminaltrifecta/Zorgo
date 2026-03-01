@@ -6,10 +6,9 @@ import "bootstrap/dist/css/bootstrap.css";
 import Link from "next/link";
 import { Menu, Xmark, CartAlt, MapPin } from "iconoir-react";
 import Buttons from "../ButtonGroup/Buttons";
-import LocationSelector from "./LocationSelector/LocationSelector";
 import Image from "next/image";
 import Button from "../Button";
-import { useCart } from "@zorgo-website-core";
+import { LocationSelector, useCart } from "@zorgo-website-core";
 
 export default function Navbar() {
 	const [clicked, setClicked] = useState(false);

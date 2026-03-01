@@ -50,3 +50,7 @@ export { default as LogStore } from "./LogStore";
 // Onboarding Management
 export { default as OnboardingStore } from "./OnboardingStore";
 export * from "./OnboardingStore";
+
+// Website Core Management
+export { default as WebsiteCoreStore } from "./WebsiteCoreStore";
+export * from "./WebsiteCoreStore";

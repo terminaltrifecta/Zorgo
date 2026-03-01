@@ -77,7 +77,7 @@ export function CartPage() {
 	};
 
 	return (
-		<div className="p-4">
+		<div className="p-4 bg-none max-w-4xl mx-auto">
 			<h1 className="text-3xl font-bold text-slate-900">Shopping Cart</h1>
 			<p className="text-xl font-light text-slate-600">
 				Total Items: {items.length}
