@@ -19,7 +19,7 @@ const navCol2 = [
 
 const allNavLinks = [...navCol1, ...navCol2]
 
-const desktopLinkClass = "text-zestia-red-500 font-bold  tracking-wide hover:text-zestia-red-600 transition-colors px-3 py-2 whitespace-nowrap inline-block"
+const desktopLinkClass = "text-zestia-red-500 font-bold tracking-wide hover:text-zestia-red-600 transition-colors px-3 py-2 whitespace-nowrap inline-block"
 
 const socialLinks = [
     {
