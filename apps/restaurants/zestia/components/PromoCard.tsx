@@ -1,0 +1,34 @@
+import Button from "./Button"
+import Image from "next/image"
+
+type PromoCardProps = {
+    image: string
+    title: string
+    description: string
+}
+
+export default function PromoCard({ image, title, description }: PromoCardProps) {
+    return (
+        <div className=" h-full flex flex-col overflow-hidden rounded-md">
+            {/* Image container - takes 5 parts */}
+            <div className="relative bg-green-500 flex-[4] min-h-0">
+                <Image src={image} alt={title} fill className="object-cover" />
+            </div>
+
+            {/* Text container - takes 3 parts */}
+            <div className="bg-zestia-red-500 flex-[3] p-5 flex flex-col min-h-0 overflow-auto">
+                <div className="flex-[1] min-h-0 text-white  font-extrabold text-[4vh] leading-[4vh] overflow-hidden">
+                    {title}
+                </div>
+                <div className="flex-[2] min-h-0  text-white overflow-hidden">
+                    <p>
+                        {description}
+                    </p>
+                </div>
+                <div className="flex-[1] min-h-0 w-full flex items-end">
+                    <Button text="Order Now" url="" variant="ghost" />
+                </div>
+            </div>
+        </div>
+    )
+}

@@ -1,6 +1,7 @@
 //page.tsx (currently doesnt render anything)
-import OrderCTACard from "@/components/OrderCTACard"
+import PromoCard from "@/components/PromoCard"
 import Button from "@/components/Button"
+import PromoCarousel from "@/components/PromoCarousel"
 
 export default function Page() {
     return (
@@ -34,7 +35,9 @@ export default function Page() {
             </div>
 
 
-            <div className="h-[100vh] w-full bg-green-500" aria-label="carousel">
+            <div className="h-[90vh] w-full bg-white p-10" aria-label="carousel">
+                <PromoCarousel />
+
             </div>
 
             <div className="h-[30vh] w-full bg-blue-500" aria-label="feeling a lil hungy?">
