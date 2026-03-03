@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import Button from "../Button"
 
 const navLinkClass = "text-zestia-red-500 h-[5vh] content-center text-lg block w-full text-center font-bold tracking-wide hover:text-zestia-red-600 transition-colors"
 
@@ -60,25 +61,20 @@ export default function Footer() {
                 <h2 className="text-white text-[22px] text-2xl font-black  leading-snug max-w-[60vh]">
                     Can&apos;t get enough? Join our newsletter and gain access to exclusive offers.
                 </h2>
-                <a
-                    href="https://squareup.com/customer-programs/enroll/UHeJs6cZPBeK"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="px-[30px] py-5 w-full  md:w-min sm:w-full rounded-full border-2 border-white bg-[#A30F12] text-white text-lg font-black uppercase tracking-wide hover:bg-white hover:text-[#A30F12] transition-colors whitespace-nowrap"
-                >
-                    Sign me up
-                </a>
+
+                <Button
+                    text="Sign me up"
+                    url="https://squareup.com/customer-programs/enroll/UHeJs6cZPBeK"
+                    variant='ghost'
+                />
             </div>
 
             <div className="md:hidden max-w-[1000px] mx-auto px-5 pb-[120px] flex flex-col gap-10 ">
-                <a
-                    href="https://zestia.craverapp.com/"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="block h-[8vh] content-center shadow-lg text-lg w-full text-center px-[30px] py-5 rounded-full bg-[#D91418] border-2 border-[#D91418] text-white font-black uppercase tracking-wide hover:bg-[#A30F12] hover:border-[#A30F12] transition-colors"
-                >
-                    Start your order
-                </a>
+
+                <Button
+                    text="Start your order"
+                    url="https://zestia.craverapp.com/"
+                />
 
                 <nav aria-label="Footer navigation" className="flex flex-row w-full  ">
                     <ul className="flex-1 flex flex-col gap-2">

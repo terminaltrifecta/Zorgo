@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
+import Button from '../Button'
 
 const navLinks = [
     { label: 'Menu', href: '/menu/' },
@@ -62,17 +63,12 @@ export default function Header() {
 
                 </nav>
 
-                <div className="w-[160px] hidden md:flex justify-end flex-shrink-0">
+                <div className=" hidden md:flex justify-end flex-shrink-0 md:w-[25vw] lg:w-[16vw]">
 
-                    {/* Order CTA */}
-                    <a
-                        href="https://zestia.craverapp.com/"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="ml-2 px-5 py-[10px] rounded-full border-2 border-zestia-red-500 bg-zestia-red-500 text-white text-m font-black uppercase tracking-wide hover:bg-zestia-red-600 hover:border-zestia-red-600 transition-colors whitespace-nowrap"
-                    >
-                        Order online
-                    </a>
+                    <Button
+                        text="Order online"
+                        url="https://zestia.craverapp.com/"
+                    />
                 </div>
 
                 {/* Mobile hamburger */}

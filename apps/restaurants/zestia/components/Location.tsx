@@ -9,7 +9,7 @@ export default function LocationCard({ image, locationName, address, url }) {
 
         >
 
-            <div className="relative m-4 aspect-square rounded-xl overflow-clip md:h-[30vh]">
+            <div className="relative m-4 aspect-square rounded-xl overflow-clip md:h-[20vw]">
                 <Image
                     src={image}
                     alt={locationName}

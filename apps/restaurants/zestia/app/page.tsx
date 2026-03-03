@@ -4,6 +4,7 @@ import Button from "@/components/Button"
 import PromoCarousel from "@/components/PromoCarousel"
 import Informational from "@/components/Informational"
 import LocationCard from "@/components/Location"
+import Mission from "@/components/Mission"
 
 const informationalDetails = [
     {
@@ -90,14 +91,18 @@ export default function Page() {
                 ))}
             </div>
 
-            <div className="h-[10vh] w-full flex flex-col p-10 text-center lg:px-24 flex-[3] leading-snug text-zestia-red-500 font-extrabold text-[5vh] lg:text-[8vh]">
+            <div className=" w-full flex flex-col py-8 text-center lg:px-24 flex-[3] leading-snug text-zestia-red-500 font-extrabold text-[5vh] md:py-8 lg:text-[8vh]">
                 Locations
             </div>
 
-            <div className="w-full md:flex flex-row place-content-around ">
+            <div className="w-full md:flex flex-row place-content-around py-8 ">
                 {locationDetails.map((item, i) => (
                     <LocationCard key={i} {...item} />
                 ))}
+            </div>
+
+            <div className="w-full h-[80vh]">
+                <Mission />
             </div>
 
 
