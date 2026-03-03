@@ -14,6 +14,9 @@ const config: Config = {
             500: '#D91418', // primary brand red
             600: '#A30F12', // dark red (hover / active)
           },
+          gray: {
+            500: "#595959"
+          }
         },
       },
     },

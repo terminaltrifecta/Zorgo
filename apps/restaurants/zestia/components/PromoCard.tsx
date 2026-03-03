@@ -16,11 +16,11 @@ export default function PromoCard({ image, title, description }: PromoCardProps)
             </div>
 
             {/* Text container - takes 3 parts */}
-            <div className="bg-zestia-red-500 flex-[3] p-5 flex flex-col min-h-0 overflow-auto">
-                <div className="flex-[1] min-h-0 text-white  font-extrabold text-[4vh] leading-[4vh] overflow-hidden">
+            <div className="bg-zestia-red-500 flex-[3] p-5 flex flex-col min-h-0 overflow-auto space-y-2">
+                <div className="flex-[1] min-h-0 text-white  font-extrabold text-[4vh] leading-[4vh] content-center">
                     {title}
                 </div>
-                <div className="flex-[2] min-h-0  text-white overflow-hidden">
+                <div className="flex-[2] min-h-0  text-white overflow-hidden text-[2vh]">
                     <p>
                         {description}
                     </p>
