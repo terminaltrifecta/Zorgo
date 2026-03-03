@@ -3,6 +3,7 @@ import PromoCard from "@/components/PromoCard"
 import Button from "@/components/Button"
 import PromoCarousel from "@/components/PromoCarousel"
 import Informational from "@/components/Informational"
+import LocationCard from "@/components/Location"
 
 const informationalDetails = [
     {
@@ -19,6 +20,27 @@ const informationalDetails = [
         buttonText: "Explore Catering",
         buttonUrl: "/catering"
     }
+]
+
+const locationDetails = [
+    {
+        image: "/images/locationWarren.png",
+        locationName: "Warren, MI",
+        address: `5753 Twelve Mile Rd\n Warren, MI 48092`,
+        url: "https://www.google.com/maps/place/Zestia+Greek+Street+Food/@42.5067452,-83.0513832,17z/data=!3m1!4b1!4m6!3m5!1s0x8824db96556ef49d:0xd337157c4ffc2599!8m2!3d42.5067452!4d-83.0488029!16s%2Fg%2F11fd4lwysp?entry=tts"
+    },
+    {
+        image: "/images/locationGP.png",
+        locationName: "Grosse Pointe, MI",
+        address: `20871 Mack Ave\nGrosse Pointe Woods, MI 48236`,
+        url: "https://www.google.com/maps/place/Zestia+Greek+Street+Food/@42.4466629,-82.9093033,17z/data=!3m1!4b1!4m6!3m5!1s0x8825297b0db1fca9:0x3a00e7392e9557c3!8m2!3d42.4466629!4d-82.906723!16s%2Fg%2F11pf7s36rw?entry=tts"
+    },
+    {
+        image: "/images/locationCT.png",
+        locationName: "Clinton Township, MI",
+        address: `16656 19 Mile Rd\nClinton Township, 48038`,
+        url: "https://www.google.com/maps/place/Zestia+Greek+Street+Food/@42.6124488,-82.9569346,17z/data=!3m1!4b1!4m6!3m5!1s0x8824dfe3c09c8559:0x818da88d9c3a74e5!8m2!3d42.6124488!4d-82.9543597!16s%2Fg%2F11y410p3pv?entry=tts&g_ep=EgoyMDI0MDUxMi4wKgBIAVAD"
+    },
 ]
 
 
@@ -58,18 +80,27 @@ export default function Page() {
                 <PromoCarousel />
             </div>
 
-            <div className="h-[30vh] w-full flex flex-col p-10 text-center lg:px-24 flex-[3] leading-snug text-zestia-red-500 font-extrabold text-[5vh] lg:text-[8vh]">
+            <div className="h-[20vh] w-full flex flex-col p-10 text-center lg:px-24 flex-[3] leading-snug text-zestia-red-500 font-extrabold text-[5vh] lg:text-[8vh]">
                 Feeling Hungry?
             </div>
 
-            <div className="h-[60vh] w-full bg-red-500" aria-label="expereience authgentic gsf">
+            <div className="w-full" aria-label="expereience authgentic gsf">
                 {informationalDetails.map((item, i) => (
                     <Informational key={i} {...item} align={i % 2 === 0 ? "left" : "right"} />
                 ))}
             </div>
 
-            <div className="h-[60vh] w-full bg-green-500" aria-label="fast ez cater">
+            <div className="h-[10vh] w-full flex flex-col p-10 text-center lg:px-24 flex-[3] leading-snug text-zestia-red-500 font-extrabold text-[5vh] lg:text-[8vh]">
+                Locations
             </div>
+
+            <div className="w-full md:flex flex-row place-content-around ">
+                {locationDetails.map((item, i) => (
+                    <LocationCard key={i} {...item} />
+                ))}
+            </div>
+
+
         </>
     )
 }

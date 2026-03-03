@@ -12,7 +12,7 @@ type PromoCardProps = {
 
 export default function Informational({ image, title, description, buttonText, buttonUrl, align = "left" }: PromoCardProps) {
     return (
-        <div className="relative h-full w-full">
+        <div className="relative h-[60vh] w-full">
             <Image src={image} alt={title} fill className="object-cover" />
             <div className={`absolute inset-0 flex items-center p-6 ${align === "right" ? "justify-end" : "justify-start"}`}>
                 <div className="z-10 bg-white w-full lg:w-1/2 rounded-2xl flex flex-col p-6 space-y-4">
