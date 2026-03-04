@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import { devtools } from "zustand/middleware";
 import { supabase } from "@zorgo";
-import type { DeviceWithHealth, DeviceError, StateChange } from "@zorgo/universal/interfaces";
+import type { DeviceWithHealth, DeviceError, DeviceHealthRow } from "@zorgo/universal/interfaces";
 
 const logLevel = 1;
 
@@ -9,12 +9,14 @@ interface DeviceHealthState {
 	devices: DeviceWithHealth[];
 	errors: DeviceError[];
 	criticalErrors: DeviceError[];
+	healthHistory: DeviceHealthRow[];
 	loading: boolean;
 
 	fetchDevices: (locationId: number) => Promise<void>;
 	fetchErrors: (deviceId: number, limit?: number) => Promise<void>;
 	fetchAllErrors: (locationId: number, limit?: number) => Promise<void>;
 	fetchCriticalErrors: (deviceId: number, limit?: number) => Promise<void>;
+	fetchHealthHistory: (deviceId: number, limit?: number) => Promise<void>;
 }
 
 const useDeviceHealthStore = create<DeviceHealthState>()(
@@ -23,6 +25,7 @@ const useDeviceHealthStore = create<DeviceHealthState>()(
 			devices: [],
 			errors: [],
 			criticalErrors: [],
+			healthHistory: [],
 			loading: false,
 
 			fetchDevices: async (locationId) => {
@@ -44,17 +47,21 @@ const useDeviceHealthStore = create<DeviceHealthState>()(
 				const { data: health } = await supabase
 					.from("device_health")
 					.select("*")
-					.in("device_id", ids);
+					.in("device_id", ids)
+					.order("created_at", { ascending: false });
 
-				const healthMap = new Map(
-					(health ?? []).map((h: any) => [h.device_id, h])
-				);
+				const latestPerDevice = new Map<number, any>();
+				for (const row of health ?? []) {
+					if (!latestPerDevice.has(row.device_id)) {
+						latestPerDevice.set(row.device_id, row);
+					}
+				}
 
 				set({
 					devices: devices.map((d: any) => ({
 						...d,
-						status: healthMap.get(d.device_id)?.status ?? "unknown",
-						weekly_log: healthMap.get(d.device_id)?.weekly_log ?? [],
+						status: latestPerDevice.get(d.device_id)?.status ?? "unknown",
+						failure_reason: latestPerDevice.get(d.device_id)?.failure_reason ?? null,
 					})),
 					loading: false,
 				});
@@ -113,6 +120,23 @@ const useDeviceHealthStore = create<DeviceHealthState>()(
 				set({ criticalErrors: data as DeviceError[] });
 				logLevel <= 1 && console.log("[DEVICE HEALTH] Fetched", data.length, "critical errors for device", deviceId);
 			},
+
+			fetchHealthHistory: async (deviceId, limit = 200) => {
+				const { data, error } = await supabase
+					.from("device_health")
+					.select("*")
+					.eq("device_id", deviceId)
+					.order("created_at", { ascending: false })
+					.limit(limit);
+
+				if (error || !data) {
+					logLevel <= 3 && console.error("[DEVICE HEALTH] Failed to fetch health history:", error);
+					return;
+				}
+
+				set({ healthHistory: data as DeviceHealthRow[] });
+				logLevel <= 1 && console.log("[DEVICE HEALTH] Fetched", data.length, "health rows for device", deviceId);
+			},
 		}),
 		{ name: "DeviceHealthStore" },
 	),
@@ -123,7 +147,6 @@ export default useDeviceHealthStore;
 export const useDevices = () => useDeviceHealthStore((s) => s.devices);
 export const useErrors = () => useDeviceHealthStore((s) => s.errors);
 export const useCriticalErrors = () => useDeviceHealthStore((s) => s.criticalErrors);
+export const useHealthHistory = () => useDeviceHealthStore((s) => s.healthHistory);
 export const useUnhealthyDevices = () =>
 	useDeviceHealthStore((s) => s.devices.filter((d) => d.status === "unhealthy"));
-export const useDeviceWeeklyLog = (deviceId: number): StateChange[] =>
-	useDeviceHealthStore((s) => s.devices.find((d) => d.device_id === deviceId)?.weekly_log ?? []);

@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import { SessionStore, OrderStore, PrinterStore, DeviceStore } from "@zorgo/native/store";
 import { View, Text, PermissionsAndroid } from "react-native";
 import { supabase } from "@zorgo/native/utils/supabase";
+import { getHealthChecker } from "@zorgo/native/utils/checkHealth";
 import MenuStore from "@zorgo/universal/store/MenuStore";
 import Receipt from "@zorgo/native/components/Receipt";
 import {
@@ -42,13 +43,10 @@ export function Mount() {
 
 		const { appSource, appVersion } = DeviceStore.getState();
 
-		LogStore.getState().setContext({
-			deviceId: device.device_id,
-			locationId: device.location_id,
-			appSource: appSource!,
-			appVersion,
-		});
-		LogStore.getState().startHeartbeat();
+		LogStore.getState().setContext(
+			{ deviceId: device.device_id, locationId: device.location_id, appSource: appSource!, appVersion },
+			getHealthChecker(appSource!),
+		);
 
 		// auto-select location from device if not already selected
 		if (device.location_id && !LocationStore.getState().selectedLocation) {

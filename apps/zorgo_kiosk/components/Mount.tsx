@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import SessionStore from "@zorgo/native/store/SessionStore";
 import DeviceStore from "@zorgo/native/store/DeviceStore";
 import { supabase } from "@zorgo/native/utils/supabase";
+import { getHealthChecker } from "@zorgo/native/utils/checkHealth";
 import MenuStore from "@zorgo/universal/store/MenuStore";
 import { BrandingStore, CartStore, LocationStore, LogStore, useLocationStore } from "@zorgo/universal/store";
 import { View } from "react-native";
@@ -26,13 +27,10 @@ export function Mount() {
 
 		const { appSource, appVersion } = DeviceStore.getState();
 
-		LogStore.getState().setContext({
-			deviceId: device.device_id,
-			locationId: device.location_id,
-			appSource: appSource!,
-			appVersion,
-		});
-		LogStore.getState().startHeartbeat();
+		LogStore.getState().setContext(
+			{ deviceId: device.device_id, locationId: device.location_id, appSource: appSource!, appVersion },
+			getHealthChecker(appSource!),
+		);
 
 		return () => LogStore.getState().stopHeartbeat();
 	}, [device]);

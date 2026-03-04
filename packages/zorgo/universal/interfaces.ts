@@ -446,14 +446,18 @@ export interface DeviceErrorPayload {
 	log_history: LogEntry[];
 }
 
-export interface StateChange {
-	status: DeviceStatus;
-	at: string;
-}
-
 export interface DeviceWithHealth extends DeviceRecord {
 	status: DeviceStatus | "unknown";
-	weekly_log: StateChange[];
+	failure_reason: string | null;
+}
+
+export interface DeviceHealthRow {
+	id: number;
+	device_id: number;
+	location_id: number | null;
+	status: DeviceStatus;
+	failure_reason: string | null;
+	created_at: string;
 }
 
 export interface DeviceError {

@@ -21,7 +21,7 @@ interface LogState {
 	heartbeatInterval: ReturnType<typeof setInterval> | null;
 
 	setSupabaseClient: (client: SupabaseClient) => void;
-	setContext: (context: LogContext) => void;
+	setContext: (context: LogContext, checkHealth?: () => string) => void;
 
 	info: (message: string) => void;
 	warn: (message: string) => void;
@@ -29,13 +29,18 @@ interface LogState {
 	getLogSnapshot: () => LogEntry[];
 
 	reportError: (error: Error, critical?: boolean) => Promise<void>;
-	startHeartbeat: () => void;
+	startHeartbeat: (checkHealth: () => string) => void;
 	stopHeartbeat: () => void;
 }
 
 const MAX_BUFFER = 30;
 const DEDUPE_WINDOW_MS = 60_000;
 const HEARTBEAT_MS = 120_000;
+
+const push = (set: any, level: LogEntry["level"], message: string) =>
+	set((state: any) => ({
+		buffer: [...state.buffer, { level, message, timestamp: new Date().toISOString() }].slice(-MAX_BUFFER),
+	}));
 
 const useLogStore = create<LogState>()(
 	devtools(
@@ -50,34 +55,16 @@ const useLogStore = create<LogState>()(
 
 			setSupabaseClient: (client) => set({ supabaseClient: client }),
 
-			setContext: (context) => set({ context }),
-
-		info: (message) => {
-			set((state) => ({
-				buffer: [
-					...state.buffer,
-					{ level: "info" as const, message, timestamp: new Date().toISOString() },
-				].slice(-MAX_BUFFER),
-			}));
+			setContext: (context, checkHealth?) => {
+			set({ context });
+			if (checkHealth) {
+				get().startHeartbeat(checkHealth);
+			}
 		},
 
-		warn: (message) => {
-			set((state) => ({
-				buffer: [
-					...state.buffer,
-					{ level: "warn" as const, message, timestamp: new Date().toISOString() },
-				].slice(-MAX_BUFFER),
-			}));
-		},
-
-		error: (message) => {
-			set((state) => ({
-				buffer: [
-					...state.buffer,
-					{ level: "error" as const, message, timestamp: new Date().toISOString() },
-				].slice(-MAX_BUFFER),
-			}));
-		},
+		info: (message) => push(set, "info", message),
+		warn: (message) => push(set, "warn", message),
+		error: (message) => push(set, "error", message),
 
 			getLogSnapshot: () => [...get().buffer],
 
@@ -123,25 +110,40 @@ const useLogStore = create<LogState>()(
 				set({ lastErrorSent: { message: errorMessage, timestamp: now } });
 			},
 
-			startHeartbeat: () => {
+			startHeartbeat: (checkHealth: () => string) => {
 				if (get().heartbeatInterval) return;
 
 				const sendHeartbeat = async () => {
 					const { context, supabaseClient } = get();
 					if (!context?.deviceId) return;
 
-					const { data, error } = await supabaseClient
+					const result = checkHealth();
+					const isHealthy = result === "healthy";
+
+					const { error: healthErr } = await supabaseClient
+						.from("device_health")
+						.insert({
+							device_id: context.deviceId,
+							location_id: context.locationId,
+							status: isHealthy ? "online" : "unhealthy",
+							failure_reason: isHealthy ? null : result,
+						});
+
+					if (healthErr) {
+						console.error("[LogStore] Health poll failed:", healthErr.message);
+					}
+
+					const { error: lastSeenErr } = await supabaseClient
 						.from("devices")
 						.update({ last_seen: new Date().toISOString() })
-						.eq("device_id", context.deviceId)
-						.select("device_id, last_seen");
+						.eq("device_id", context.deviceId);
 
-					if (error) {
-						console.error("[LogStore] Heartbeat failed:", error.message);
-					} else if (!data || data.length === 0) {
-						console.warn("[LogStore] Heartbeat sent but 0 rows updated");
-					} else {
-						console.log("[LogStore] Heartbeat OK:", data[0].last_seen);
+					if (lastSeenErr) {
+						console.error("[LogStore] last_seen update failed:", lastSeenErr.message);
+					}
+
+					if (!healthErr && !lastSeenErr) {
+						console.log("[LogStore] Heartbeat OK:", isHealthy ? "healthy" : result);
 					}
 				};
 
