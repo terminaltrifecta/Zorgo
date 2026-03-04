@@ -124,6 +124,29 @@ export function createPaymentService(config?: { apiBaseUrl?: string; apiKey?: st
       };
     },
 
+    createPaymentIntentForOrder: async (
+      orderId: number,
+      tipAmount?: number
+    ): Promise<{ clientSecret: string; amount: number }> => {
+      const response = await fetch(`${apiBaseUrl}/create-payment-intent`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(apiKey && { "X-Zorgo-Api-Key": apiKey }),
+        },
+        body: JSON.stringify({ orderId, tipAmount }),
+      });
+
+      if (!response.ok) {
+        const err = await response.json();
+        throw new Error(err.error || `Server error: ${response.status}`);
+      }
+
+      const data = await response.json();
+      const amount = data.charges?.total ?? data.amount ?? 0;
+      return { clientSecret: data.clientSecret, amount };
+    },
+
     loadStripePromise: (
       stripePublishableKey: string,
       stripeAccountId: string

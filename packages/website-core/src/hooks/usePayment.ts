@@ -62,7 +62,7 @@ export function usePayment(config: UsePaymentConfig): UsePaymentReturn {
 			return;
 		}
 
-		if (createdOrderRef.current || inFlightRef.current) return;
+		if (inFlightRef.current) return;
 
 		let isMounted = true;
 		inFlightRef.current = true;
@@ -83,12 +83,10 @@ export function usePayment(config: UsePaymentConfig): UsePaymentReturn {
 					throw new Error(`Location ${selectedLocation.location_id} has no Stripe account configured`);
 				}
 
-				// Get Stripe publishable key (hardcoded in package)
 				const stripePublishableKey = zorgo.payment.getStripePublishableKey();
 
 				if (!isMounted) return;
 
-				// Load Stripe Promise (not awaited - Elements handles Promise)
 				const stripe = zorgo.payment.loadStripePromise(
 					stripePublishableKey,
 					stripeAccountId
@@ -98,21 +96,26 @@ export function usePayment(config: UsePaymentConfig): UsePaymentReturn {
 					setStripePromise(stripe);
 				}
 
-				// Create the payment intent on the backend
-				const orderData = {
-					...order,
-					location_id: selectedLocation.location_id,
-					method_id: methodId,
-					promo_code: promoCode ?? order.promo_code,
-				};
+				// Step 1: Create order only once (guarded by createdOrderRef)
+				let orderId = createdOrderRef.current;
+				if (!orderId) {
+					const orderData = {
+						...order,
+						location_id: selectedLocation.location_id,
+						method_id: methodId,
+						promo_code: promoCode ?? order.promo_code,
+					};
+					orderId = await zorgo.payment.createOrder(orderData, selectedLocation);
+					createdOrderRef.current = orderId;
+				}
 
-				const { clientSecret, amount, orderId } = await zorgo.payment.createPaymentIntent(
-					orderData,
-					selectedLocation,
+				if (!isMounted) return;
+
+				// Step 2: Create payment intent (safe to retry with the same orderId)
+				const { clientSecret, amount } = await zorgo.payment.createPaymentIntentForOrder(
+					orderId,
 					tipAmount
 				);
-
-				createdOrderRef.current = orderId;
 
 				if (isMounted) {
 					setClientSecret(clientSecret);
