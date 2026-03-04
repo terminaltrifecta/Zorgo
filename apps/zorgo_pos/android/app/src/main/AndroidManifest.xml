@@ -14,6 +14,8 @@
   <uses-permission android:name="android.permission.USB_PERMISSION"/>
   <uses-permission android:name="android.permission.VIBRATE"/>
   <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE"/>
+  <uses-permission android:name="android.permission.READ_PRIVILEGED_PHONE_STATE" />
+  <uses-permission android:name="android.permission.READ_PHONE_STATE" />
   <queries>
     <intent>
       <action android:name="android.intent.action.VIEW"/>

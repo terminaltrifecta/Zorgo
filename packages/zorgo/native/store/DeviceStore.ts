@@ -6,6 +6,9 @@ import { supabase, setDeviceAuth } from "../utils/supabase";
 import type { DeviceRecord, AppSource } from "../../universal/interfaces";
 import LogStore from "../../universal/store/LogStore";
 
+import { Platform, NativeModules } from 'react-native';
+
+
 interface DeviceState {
 	device: DeviceRecord | null;
 	serialNumber: string | null;
@@ -16,6 +19,24 @@ interface DeviceState {
 
 	initialize: (appSource: AppSource) => Promise<void>;
 	verifyDevice: () => Promise<boolean>;
+}
+
+
+export async function getDeviceSerial(): Promise<string> {
+	const serial = await DeviceInfo.getSerialNumber();
+
+	if (serial && serial !== "unknown") {
+		return serial;
+	}
+
+	// Emulator fallback — use Android ID as a stable substitute
+	if (__DEV__) {
+		const androidId = await DeviceInfo.getAndroidId();
+		console.warn("[DeviceStore] Serial unavailable, using Android ID as fallback (dev only)");
+		return `DEV-${androidId}`;
+	}
+
+	throw new Error("Unable to retrieve device serial number");
 }
 
 const useDeviceStore = create<DeviceState>()(
@@ -32,9 +53,10 @@ const useDeviceStore = create<DeviceState>()(
 				set({ status: "loading", appSource, error: null });
 
 				try {
-					// Use Android ID as the device identifier (no permissions needed)
-					let serialNumber = await DeviceInfo.getAndroidId();
+					console.log("DeviceStore.initialize.try: about to get serial number...")
+					const serialNumber = await getDeviceSerial();
 
+					console.log("fetched serial numba", serialNumber)
 					if (!serialNumber || serialNumber === "unknown") {
 						throw new Error("Unable to retrieve device identifier");
 					}

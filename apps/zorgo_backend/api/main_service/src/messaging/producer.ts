@@ -41,7 +41,8 @@ export async function createMessageBlastJob(
 
 	console.log("PAYLOAD: 💰", payload)
 
-	const jobId = await getBoss().send(QUEUE_BIG_BLASTS, payload, {
+	const boss = await getBoss();
+	const jobId = await boss.send(QUEUE_BIG_BLASTS, payload, {
 		singletonKey: String(inserted.id),
 		singletonSeconds: 60,
 	});

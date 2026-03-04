@@ -3,18 +3,22 @@ import { devtools } from "zustand/middleware";
 import type { Session, User } from "@supabase/supabase-js";
 import { supabase } from "../utils/supabase";
 import LogStore from "./LogStore";
+import { FranchiseStatus, FranchiseStatusSchema } from "../schemas";
 
 interface AuthState {
 	session: Session | null;
 	user: User | null;
 	loading: boolean;
 	error: Error | null;
-	isInitialized: boolean; // To track if the auth listener has been initialized
+	isInitialized: boolean;
+	franchiseStatus: FranchiseStatus;
 	setSession: (session: Session | null) => Promise<void>;
 	setLoading: (loading: boolean) => void;
 	setError: (error: Error | null) => void;
 	clearAuth: () => void;
 	setInitialized: (initialized: boolean) => void;
+	setFranchiseStatus: (status: FranchiseStatus) => void;
+	getFranchiseStatus: () => Promise<FranchiseStatus>;
 	signInWithGoogle: () => Promise<void>;
 	signOut: () => Promise<void>;
 	initializeAuthListener: () => () => void;
@@ -28,6 +32,52 @@ const AuthStore = create<AuthState>()(
 			loading: false,
 			error: null,
 			isInitialized: false,
+			franchiseStatus: "guest",
+
+			setFranchiseStatus: (status: FranchiseStatus) => set({ franchiseStatus: status }),
+
+			getFranchiseStatus: async (): Promise<FranchiseStatus> => {
+				const userId = get().user?.id;
+				if (!userId) {
+					set({ franchiseStatus: "guest" });
+					return "guest";
+				}
+
+				try {
+					// 1. Check permissions — if any exist, user is healthy
+					const { data: perms, error: permErr } = await supabase
+						.from("permissions")
+						.select("id")
+						.eq("user_id", userId)
+						.limit(1);
+
+					if (!permErr && perms && perms.length > 0) {
+						set({ franchiseStatus: "healthy" });
+						return "healthy";
+					}
+
+					// 2. Check requests table
+					const { data: request, error: reqErr } = await supabase
+						.from("requests")
+						.select("status")
+						.eq("user_id", userId)
+						.maybeSingle();
+
+					if (reqErr || !request) {
+						set({ franchiseStatus: "guest" });
+						return "guest";
+					}
+
+					const status = FranchiseStatusSchema.parse(request.status);
+					set({ franchiseStatus: status });
+					return status;
+				} catch (err) {
+					console.error("[AuthStore] Error determining franchise status:", err);
+					set({ franchiseStatus: "guest" });
+					return "guest";
+				}
+			},
+
 			setSession: async (session) => {
 				set({
 					session,
@@ -35,6 +85,13 @@ const AuthStore = create<AuthState>()(
 					loading: false,
 					error: null,
 				});
+
+				// Determine franchise status whenever session changes
+				if (session?.user) {
+					await get().getFranchiseStatus();
+				} else {
+					set({ franchiseStatus: "guest" });
+				}
 			},
 			setLoading: (loading) => set({ loading }),
 			setError: (error) => set({ error, loading: false }),
@@ -43,7 +100,8 @@ const AuthStore = create<AuthState>()(
 					session: null,
 					user: null,
 					loading: false,
-					error: null
+					error: null,
+					franchiseStatus: "guest",
 				}),
 			setInitialized: (initialized) => set({ isInitialized: initialized }),
 

@@ -7,6 +7,7 @@ import { calculateOrderTotal } from "../utils/priceUtils";
 import LocationStore from "./LocationStore";
 import { getStorage } from "../utils/misc";
 import LogStore from "./LogStore";
+import { API_BASE_URL } from "../constants";
 
 interface CartState {
 	workingOrder: Order;
@@ -35,6 +36,9 @@ interface CartState {
 	setPromoCode: (code: string | undefined) => void;
 
 	setTip: (tip: number) => void;
+
+	// short URL cart hydration
+	setCartFromURL: (slug: string, apiKey?: string) => Promise<boolean>;
 }
 
 const useCartStore = create<CartState>()(
@@ -49,6 +53,7 @@ const useCartStore = create<CartState>()(
 						last_name: "",
 						phone: "",
 						email: "",
+						allow_marketing: false,
 					},
 					location_id:
 						LocationStore.getState().selectedLocation?.location_id || 0, // this should be overridden by the set values
@@ -150,6 +155,7 @@ const useCartStore = create<CartState>()(
 
 				setPromoCode: (code: string | undefined) =>
 					set((state) => {
+						console.log("KJSDFKJSDFJKDFSJDFSKJLDFSKJLDFS SETTING PROMOTION", code)
 						state.workingOrder.promo_code = code;
 					}),
 
@@ -160,7 +166,13 @@ const useCartStore = create<CartState>()(
 							...state.workingOrder,
 							location_id:
 								LocationStore.getState().selectedLocation?.location_id,
-							customer: { first_name: "", last_name: "", phone: "", email: "" },
+							customer: {
+								first_name: "",
+								last_name: "",
+								phone: "",
+								email: "",
+								allow_marketing: false,
+							},
 							items: [],
 							promo_code: undefined,
 						},
@@ -174,6 +186,39 @@ const useCartStore = create<CartState>()(
 
 				getOrderTotal: () => {
 					return calculateOrderTotal(get().workingOrder);
+				},
+
+				setCartFromURL: async (slug: string, apiKey?: string): Promise<boolean> => {
+					try {
+						const headers: Record<string, string> = {
+							"Content-Type": "application/json",
+						};
+						if (apiKey) {
+							headers["X-Zorgo-Api-Key"] = apiKey;
+						}
+
+						const res = await fetch(`${API_BASE_URL}/s/${slug}`, { headers });
+						if (!res.ok) return false;
+
+						const { cart_data, promotion_id } = await res.json();
+						if (!cart_data) return false;
+
+						set((state) => {
+							state.workingOrder = {
+								...state.workingOrder,
+								...cart_data,
+								order_id: 0, // reset -- this will be a new order
+								order_status: 1, // preparing
+							};
+							if (promotion_id) {
+								state.workingOrder.promo_code = String(promotion_id);
+							}
+						});
+						return true;
+					} catch (err) {
+						console.error("[CartStore] setCartFromURL failed:", err);
+						return false;
+					}
 				},
 			})),
 		),

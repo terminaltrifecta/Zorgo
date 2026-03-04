@@ -45,7 +45,6 @@ export default function Navbar() {
 		{ display: "POS", path: "/pos" },
 		{ display: "Kiosk", path: "/kiosk" },
 		{ display: "Kitchen Display", path: "kds" },
-		{ display: "Onboarding (temp)", path: "onboarding"},
 		{ display: "Contact", path: "/contact" },
 	];
 
@@ -72,7 +71,7 @@ export default function Navbar() {
 					>
 						<LogOut className="h-4 w-4"/>					</Button>
 					<Button
-						onClick={() => router.push("/menu")}
+						onClick={() => router.push("/dashboard")}
 						variant="outline"
 						className="mr-2"
 					>

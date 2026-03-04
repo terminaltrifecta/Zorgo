@@ -1,0 +1,30 @@
+name = "zestia"
+main = ".open-next/worker.js"
+compatibility_date = "2024-09-23"
+compatibility_flags = ["nodejs_compat"]
+
+[assets]
+directory = ".open-next/assets"
+binding = "ASSETS"
+
+[vars]
+
+[observability]
+enabled = true
+
+[build]
+command = "npx opennextjs-cloudflare@latest build"
+cwd = "apps/restaurants/zestia"
+
+[[routes]]
+pattern = "gozestia.com"
+custom_domain = true
+
+[[routes]]
+pattern = "www.gozestia.com"
+custom_domain = true
+
+[observability]
+[observability.logs]
+enabled = true
+invocation_logs = true

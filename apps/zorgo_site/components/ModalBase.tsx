@@ -30,20 +30,24 @@ export default function ModalBase({
 	return (
 		<>
 			{/* Header */}
-			<div className="flex justify-between">
-				<div className="flex flex-col gap-4 pb-4 shrink-0">
-					<DialogTitle className="text-4xl font-bold">{title}</DialogTitle>
-					<div className="text-lg">{description}</div>
+		<div className="relative flex flex-col gap-4 sm:flex-row sm:justify-between sm:items-start">
+			<div className="flex flex-col gap-2 sm:gap-4 pb-4 min-w-0 pr-14">
+				<DialogTitle className="text-2xl sm:text-4xl font-bold break-words">
+					{title}
+				</DialogTitle>
+				<div className="text-sm sm:text-lg text-gray-600 break-words">
+					{description}
+				</div>
 				</div>
 
-				{onDelete && (
-					<Button
-						className="p-4 h-min w-min aspect-square bg-red-500 text-white rounded-xl"
-						onClick={onDelete}
-					>
-						<Trash className="w-4 h-4" />
-					</Button>
-				)}
+			{onDelete && (
+				<Button
+					className="absolute right-0 top-0 p-4 h-min w-min aspect-square bg-red-500 text-white rounded-xl"
+					onClick={onDelete}
+				>
+					<Trash className="w-4 h-4" />
+				</Button>
+			)}
 			</div>
 
 			{/* Body */}

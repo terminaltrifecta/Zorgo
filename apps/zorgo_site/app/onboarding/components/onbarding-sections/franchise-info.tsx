@@ -1,21 +1,23 @@
 "use client"
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import HorBar from "@/components/ui/hor-bar";
 import TextInput from "@/components/ui/text-input";
 import FileUpload from "@/components/ui/file-upload";
-import { useRouter, usePathname } from "next/navigation";
 import Image from 'next/image';
-import Color from "colorjs.io";
+import { LocationStore, FranchiseDesignStore } from "@zorgo";
 
-export default function FranchiseInfoSection({setCanProceed}:{setCanProceed:any}){
+interface Props {
+    setCanProceed: (v: boolean) => void;
+    setSaveHandler: (handler: (() => Promise<void>) | null) => void;
+}
 
-    const router = useRouter(); 
+export default function FranchiseInfoSection({ setCanProceed, setSaveHandler }: Props){
+    const franchiseId = LocationStore((state) => state.franchiseId);
 
-    const [franchsieName, setFranchiseName] = useState("");
+    const [franchiseName, setFranchiseName] = useState("");
     const [description, setDescription] = useState("");
-    const [logoFile, setLogoFile] = useState(null);
+    const [logoFile, setLogoFile] = useState<File | null>(null);
 
-   
     const colors = [
         "#FF4343",
         "#FFB143",
@@ -31,11 +33,24 @@ export default function FranchiseInfoSection({setCanProceed}:{setCanProceed:any}
     const [customSecondaryColor, setCustomSecondaryColor] = useState("#EBEBEB");
     const [secondaryColor, setSecondaryColor] = useState(colors[0]);
 
-
     // proceed conditions
-    let done = true;
-    if ([franchsieName,description].includes("") || logoFile == null) done = false;
-    setCanProceed(done);
+    useEffect(() => {
+        const done = franchiseName !== "" && description !== "" && logoFile !== null;
+        setCanProceed(done);
+    }, [franchiseName, description, logoFile, setCanProceed]);
+
+    // register save handler
+    useEffect(() => {
+        setSaveHandler(async () => {
+            if (!franchiseId) return;
+            await LocationStore.getState().updateFranchise(franchiseId, { name: franchiseName });
+            await FranchiseDesignStore.getState().updateDesign(franchiseId, {
+                primary_color: primaryColor,
+                accent_color: secondaryColor,
+            });
+        });
+        return () => setSaveHandler(null);
+    }, [franchiseName, primaryColor, secondaryColor, franchiseId, setSaveHandler]);
 
     return (
         <div className="w-[80%] max-w-[750px] m-auto gap-8 flex flex-col mt-8">
@@ -44,9 +59,8 @@ export default function FranchiseInfoSection({setCanProceed}:{setCanProceed:any}
             
             <HorBar/>
 
-
             <TextInput 
-                value={franchsieName}
+                value={franchiseName}
                 onChange={setFranchiseName}
                 name="Franchise name" 
                 placeholder="ex: Shiloh's Shake Shack"

@@ -42,35 +42,77 @@ export async function authMiddleware(
 				res.status(401).json({ error: "Invalid or expired token" });
 				return;
 			}
+			const deviceId = user.user_metadata?.device_id;
+			let perms;
 
-			// Get user permissions
-			const { data: perms } = await supabase
-				.from("permissions")
-				.select("franchise_id, location_id")
-				.eq("user_id", user.id);
+			/**
+			 because we're also using devices to authenticate, prioritize
+			 device-level permissions over account-level.
+			 */
+			if (deviceId) {
+				const { data: device, error: deviceError } = await supabase
+					.from("devices")
+					.select("device_id, location_id")
+					.eq("device_id", deviceId)
+					.eq("active", true) // only active devices get through
+					.maybeSingle();
 
-			if (!perms?.length) {
-				res.status(403).json({ error: "No permissions found" });
-				return;
+				if (deviceError || !device) {
+					res.status(403).json({ error: "Device not active or not found" });
+					return;
+				}
+
+
+				// Get the franchise_id from the location
+				const { data: location } = await supabase
+					.from("locations")
+					.select("franchise_id")
+					.eq("location_id", device.location_id)
+					.maybeSingle();
+
+				(req as any).auth = authContext.parse({
+					type: "jwt",
+					userId: user.id,
+					franchiseIds: location ? [location.franchise_id] : [],
+					locationIds: [device.location_id],
+				});
+				return next();
+			} else {
+
+				// i dont really think this block will ever be called... 
+				// im keeping it to support devices that dont update i guess
+
+				const { data } = await supabase
+					.from("permissions")
+					.select("franchise_id, location_id")
+					.eq("user_id", user.id);
+				perms = data
+
+				if (!perms?.length) {
+					res.status(403).json({ error: "No permissions found" });
+					return;
+				}
 			}
 
+			// Get user permissions
+
+
 			// Collect all franchise/location IDs
-			const franchiseIds = [...new Set(perms.map((p) => p.franchise_id))];
 			const specificLocIds = perms
 				.filter((p) => p.location_id !== null)
 				.map((p) => p.location_id);
 
 			// For franchise-wide access (location_id = null), fetch all locations
-			const franchisesWithFullAccess = perms
+			const franchiseIds = perms
 				.filter((p) => p.location_id === null)
 				.map((p) => p.franchise_id);
 
 			let allLocationIds = [...specificLocIds];
-			if (franchisesWithFullAccess.length > 0) {
+			if (franchiseIds.length > 0) {
 				const { data: locs } = await supabase
 					.from("locations")
 					.select("location_id")
-					.in("franchise_id", franchisesWithFullAccess);
+					.in("franchise_id", franchiseIds);
 				if (locs) {
 					allLocationIds.push(...locs.map((l) => l.location_id));
 				}

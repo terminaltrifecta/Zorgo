@@ -90,7 +90,7 @@ const useReceiptStore = create<ReceiptStore>()(
 							"[RECEIPT STORE] RAW receipts:",
 							JSON.stringify(rawReceipts, null, 2),
 						);
-					
+
 					// stash the receipts in the store
 					const receipts = z.array(ReceiptSchema).parse(rawReceipts || []);
 

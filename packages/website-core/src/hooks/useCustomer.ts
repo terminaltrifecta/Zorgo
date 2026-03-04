@@ -1,3 +1,4 @@
+"use client";
 import { CartStore } from "@zorgo/universal/store";
 
 export function useCustomer() {

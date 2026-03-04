@@ -8,6 +8,7 @@ import {
 } from "../schemas";
 import { z } from "zod";
 import { addMinutes, format } from "date-fns";
+import type { Charge as ChargeInterface, OrderItem as OrderItemInterface } from "../interfaces";
 import { aggergateCharges, calculateItemPrice } from "../utils/priceUtils";
 import { getOrderMethod } from "../utils/orderUtils";
 import {
@@ -39,13 +40,14 @@ export default function Receipt({ order, config, logo }: ReceiptProps) {
 	// Calculate totals from charges
 	// TODO: Before we move into different states, pull the tax from a shared source
 	const hasCharges = Array.isArray(order.charges) && order.charges.length > 0;
+	const subtotal = order.subtotal ?? 0;
 	const charge = hasCharges
-		? aggergateCharges(order.charges)
+		? aggergateCharges(order.charges as ChargeInterface[])
 		: ChargeSchema.parse({
 				id: -1,
-				total: order.subtotal + Math.floor(order.subtotal * 0.06),
-				subtotal: order.subtotal,
-				tax: Math.floor(order.subtotal * 0.06),
+				total: subtotal + Math.floor(subtotal * 0.06),
+				subtotal,
+				tax: Math.floor(subtotal * 0.06),
 				charge_status: 1,
 			});
 
@@ -87,7 +89,7 @@ export default function Receipt({ order, config, logo }: ReceiptProps) {
 						<div className="font-medium">
 							{order.customer.first_name} {order.customer.last_name}{" "}
 							<span className="text-gray-500">
-								- {getOrderMethod(order.method_id)}
+								- {getOrderMethod(order.method_id ?? 0)}
 							</span>
 						</div>
 						{!!order.customer.phone && (
@@ -211,7 +213,7 @@ function ReceiptItem({
 			.map((comp) => comp.name) || [];
 
 	// adds up all the prices of the item and its selections
-	const price = calculateItemPrice(item);
+	const price = calculateItemPrice(item as OrderItemInterface);
 
 	return (
 		<div className="flex flex-col gap-0.5">

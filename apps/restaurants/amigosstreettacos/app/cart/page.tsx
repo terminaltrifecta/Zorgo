@@ -51,15 +51,21 @@ export default function Cart() {
 	const itemCount = items.length;
 
 	// Calculate totals with discount
-	const subtotal = cartTotal / 100;
-	const discount = discountAmount / 100;
-	const discountedSubtotal = subtotal - discount;
-	const tax = discountedSubtotal * 0.06;
-	
-	const tip = (cart.charges[0]?.tip ?? 0) / 100;
-	const total = discountedSubtotal + tax + tip;
-	const serviceFee = total * 0.02
-	const grandTotal = total + serviceFee
+	const subtotalCents = cartTotal;
+	const discountCents = discountAmount;
+	const websiteMarkupCents = Math.floor(subtotalCents * 0.02);
+	const adjustedSubtotalCents = subtotalCents + websiteMarkupCents;
+	const taxCents = Math.round(adjustedSubtotalCents * 0.06);
+	const tipCents = cart.charges[0]?.tip ?? 0;
+	const totalCents = Math.round(
+		adjustedSubtotalCents + taxCents + tipCents - discountCents,
+	);
+
+	const subtotal = subtotalCents / 100;
+	const discount = discountCents / 100;
+	const taxAndFees = (taxCents + websiteMarkupCents) / 100;
+	const tip = tipCents / 100;
+	const grandTotal = totalCents / 100;
 
 	const customer = cart.customer;
 
@@ -74,7 +80,8 @@ export default function Cart() {
 		return digitsOnly.length === 10 || digitsOnly.length === 11;
 	};
 
-	const [isAgreed, setIsAgreed] = useState(false);
+	const [isTosAgreed, setIsTosAgreed] = useState(false);
+	const [allowMarketing, setAllowMarketing] = useState(false);
 
 	const isFormValid = useMemo(() => {
 		return (
@@ -84,9 +91,9 @@ export default function Cart() {
 			phone.trim() !== "" &&
 			validateEmail(email) &&
 			validatePhone(phone) &&
-			isAgreed
+			isTosAgreed
 		);
-	}, [firstName, lastName, email, phone, isAgreed]);
+	}, [firstName, lastName, email, phone, isTosAgreed]);
 
 	const getValidationErrors = useMemo(() => {
 		const errors: string[] = [];
@@ -134,6 +141,9 @@ export default function Cart() {
 			const formatted = formatPhoneNumber(customer.phone);
 			setPhone(formatted);
 		}
+		if (customer.allow_marketing === true) {
+			setAllowMarketing(true);
+		}
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, []); // Only run once on mount
 
@@ -178,7 +188,7 @@ export default function Cart() {
 
 					<div className="text-sm text-slate-500 flex justify-between mt-2">
 						<span>Taxes and Fees:</span>
-						<span>${(tax + serviceFee).toFixed(2)}</span>
+						<span>${taxAndFees.toFixed(2)}</span>
 					</div>
 
 					{tip > 0 && <div className="text-sm text-slate-500 flex justify-between mt-2">
@@ -197,10 +207,13 @@ export default function Cart() {
 					<div className="text-lg font-semibold">Customer Information</div>
 					<div className="grid grid-cols-2 gap-2">
 						<input
+							type="text"
+							autoComplete="given-name"
 							value={firstName}
 							onChange={(e) => {
-								setFirstName(e.target.value);
-								setCustomer({ ...customer, first_name: e.target.value });
+								const newValue = e.target.value;
+								setFirstName(newValue);
+								setCustomer({ ...customer, first_name: newValue });
 								if (errors.firstName)
 									setErrors((prev) => ({ ...prev, firstName: false }));
 							}}
@@ -217,10 +230,13 @@ export default function Cart() {
 							placeholder="First Name"
 						/>
 						<input
+							type="text"
+							autoComplete="family-name"
 							value={lastName}
 							onChange={(e) => {
-								setLastName(e.target.value);
-								setCustomer({ ...customer, last_name: e.target.value });
+								const newValue = e.target.value;
+								setLastName(newValue);
+								setCustomer({ ...customer, last_name: newValue });
 								if (errors.lastName)
 									setErrors((prev) => ({ ...prev, lastName: false }));
 							}}
@@ -295,19 +311,54 @@ export default function Cart() {
 					{/* adds support for tips via the website-core package */}
 					<Tips />
 
+					{/* Required Terms of Service Checkbox */}
 					<div className="flex items-start space-x-2 px-1">
 						<input
 							type="checkbox"
-							id="agreement"
-							checked={isAgreed}
-							onChange={(e) => setIsAgreed(e.target.checked)}
+							id="tos-agreement"
+							checked={isTosAgreed}
+							onChange={(e) => {
+								const checked = e.target.checked;
+								setIsTosAgreed(checked);
+							}}
+							className="mt-1 w-4 h-4 rounded border-slate-300 text-amigosred focus:ring-amigosred"
+							required
+						/>
+						<label
+							htmlFor="tos-agreement"
+							className="text-sm text-slate-600 leading-tight">
+							<strong>I agree to the{" "}
+							<a href="/terms" target="_blank" rel="noopener noreferrer" className="underline">
+								Terms of Service
+							</a>{" "}
+							and{" "}
+							<a href="/privacy" target="_blank" rel="noopener noreferrer" className="underline">
+								Privacy Policy
+							</a>
+							</strong> (required to place an order)
+						</label>
+					</div>
+
+					{/* Optional SMS Marketing Checkbox */}
+					<div className="flex items-start space-x-2 px-1">
+						<input
+							type="checkbox"
+							id="sms-consent"
+							checked={allowMarketing}
+							onChange={(e) => {
+								const checked = e.target.checked;
+								setAllowMarketing(checked);
+								setCustomer({ ...customer, allow_marketing: checked });
+							}}
 							className="mt-1 w-4 h-4 rounded border-slate-300 text-amigosred focus:ring-amigosred"
 						/>
 						<label
-							htmlFor="agreement"
+							htmlFor="sms-consent"
 							className="text-sm text-slate-600 leading-tight">
-							By proceeding, you agree to our Terms of Service and Privacy
-							Policy.
+							<em>(Optional)</em> Check this to receive promotions and special offers via text message.{" "}
+							<a href="/terms#sms-consent" target="_blank" rel="noopener noreferrer" className="underline text-xs">
+								View details
+							</a>
 						</label>
 					</div>
 

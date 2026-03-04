@@ -22,114 +22,16 @@ interface FranchiseWithName {
 }
 
 export function FranchiseSelector({ isExpanded }: FranchiseSelectorProps) {
-	const franchisesFromStore = LocationStore((state) => state.franchises);
+	const franchises = LocationStore((state) => state.franchises);
 	const franchiseId = LocationStore((state) => state.franchiseId);
 	const locations = LocationStore((state) => state.locations);
 	const setFranchiseId = LocationStore((state) => state.setFranchiseId);
 	const getLocationsByFranchise = LocationStore((state) => state.getLocationsByFranchise);
 	const fetchLocations = LocationStore((state) => state.fetchLocations);
-	const [franchises, setFranchises] = useState<FranchiseWithName[]>([]);
-	const [loading, setLoading] = useState(true);
-
-	// Fetch franchise names from the franchises table
-	useEffect(() => {
-		async function fetchFranchiseNames() {
-			if (!franchisesFromStore || franchisesFromStore.length === 0) {
-				setLoading(false);
-				return;
-			}
-
-			// Get unique franchise IDs
-			const franchiseIds = Array.from(new Set(franchisesFromStore.map((f) => f.franchise_id)));
-
-			// #region agent log (debug-session)
-			fetch("http://127.0.0.1:7242/ingest/b1e4efb9-6dfb-45b4-ba47-7002b16a06b5", {
-				method: "POST",
-				headers: { "Content-Type": "application/json" },
-				body: JSON.stringify({
-					sessionId: "debug-session",
-					runId: "pre-fix",
-					hypothesisId: "H2",
-					location: "FranchiseSelector.tsx:fetchFranchiseNames:ids",
-					message: "Computed franchiseIds for name lookup",
-					data: { franchiseIds, franchiseIdsCount: franchiseIds.length },
-					timestamp: Date.now(),
-				}),
-			}).catch(() => {});
-			// #endregion
-
-			if (franchiseIds.length === 0) {
-				setLoading(false);
-				return;
-			}
-
-			try {
-				const { data: authUserData, error: authUserError } = await supabase.auth.getUser();
-				// #region agent log (debug-session)
-				fetch("http://127.0.0.1:7242/ingest/b1e4efb9-6dfb-45b4-ba47-7002b16a06b5", {
-					method: "POST",
-					headers: { "Content-Type": "application/json" },
-					body: JSON.stringify({
-						sessionId: "debug-session",
-						runId: "pre-fix",
-						hypothesisId: "H2",
-						location: "FranchiseSelector.tsx:fetchFranchiseNames:auth",
-						message: "supabase(auth) getUser() result for sidebar client",
-						data: {
-							hasUser: Boolean(authUserData?.user),
-							authUserError: authUserError?.message ?? null,
-						},
-						timestamp: Date.now(),
-					}),
-				}).catch(() => {});
-				// #endregion
-
-				const { data, error } = await supabase
-					.from("franchises")
-					.select("franchise_id, name")
-					.in("franchise_id", franchiseIds);
-
-				// #region agent log (debug-session)
-				fetch("http://127.0.0.1:7242/ingest/b1e4efb9-6dfb-45b4-ba47-7002b16a06b5", {
-					method: "POST",
-					headers: { "Content-Type": "application/json" },
-					body: JSON.stringify({
-						sessionId: "debug-session",
-						runId: "pre-fix",
-						hypothesisId: "H2",
-						location: "FranchiseSelector.tsx:fetchFranchiseNames:queryResult",
-						message: "Franchise name query result",
-						data: {
-							errorCode: (error as any)?.code ?? null,
-							errorMessage: (error as any)?.message ?? null,
-							dataCount: Array.isArray(data) ? data.length : null,
-						},
-						timestamp: Date.now(),
-					}),
-				}).catch(() => {});
-				// #endregion
-
-				if (error) {
-					console.error("Error fetching franchise names:", error);
-					setLoading(false);
-					return;
-				}
-
-				if (data) {
-					setFranchises(data as FranchiseWithName[]);
-				}
-			} catch (err) {
-				console.error("Error fetching franchise names:", err);
-			} finally {
-				setLoading(false);
-			}
-		}
-
-		fetchFranchiseNames();
-	}, [franchisesFromStore]);
-
 	// Don't render if no franchises or loading
-	if (!franchisesFromStore || franchisesFromStore.length === 0 || loading) {
+
+	if (!franchises || franchises.length === 0) {
+		console.log("[ERROR] franchisesFromStore", franchises);
 		return null;
 	}
 

@@ -1,3 +1,4 @@
+"use client";
 import { useState, useEffect, useMemo } from "react";
 import type {
 	ItemVariant,
@@ -99,7 +100,7 @@ export function useItemCustomization(
 			(selection) =>
 				component
 					? selection.id === component.component_id &&
-						selection.type === "component"
+					selection.type === "component"
 					: selection.id === ruleItem?.item_id && selection.type === "item"
 		);
 
@@ -108,16 +109,16 @@ export function useItemCustomization(
 				.map((ruleSelection) =>
 					ruleSelection.rule_id === ruleId
 						? {
-								...ruleSelection,
-								selections: ruleSelection.selections.filter((entry) =>
-									component
-										? !(
-												entry.id === component.component_id &&
-												entry.type === "component"
-											)
-										: !(entry.id === ruleItem?.item_id && entry.type === "item")
-								),
-							}
+							...ruleSelection,
+							selections: ruleSelection.selections.filter((entry) =>
+								component
+									? !(
+										entry.id === component.component_id &&
+										entry.type === "component"
+									)
+									: !(entry.id === ruleItem?.item_id && entry.type === "item")
+							),
+						}
 						: ruleSelection
 				)
 				.filter((ruleSelection) => ruleSelection.selections.length > 0);
@@ -139,14 +140,14 @@ export function useItemCustomization(
 			if (maxSelection === 1) {
 				const replacementSelections = existingRuleSelection
 					? currentSelections.map((ruleSelection) =>
-							ruleSelection.rule_id === ruleId
-								? { ...ruleSelection, selections: [selectionEntry] }
-								: ruleSelection
-						)
+						ruleSelection.rule_id === ruleId
+							? { ...ruleSelection, selections: [selectionEntry] }
+							: ruleSelection
+					)
 					: [
-							...currentSelections,
-							{ rule_id: ruleId, selections: [selectionEntry] },
-						];
+						...currentSelections,
+						{ rule_id: ruleId, selections: [selectionEntry] },
+					];
 
 				setWorkingItem({
 					...workingItem,
@@ -158,17 +159,17 @@ export function useItemCustomization(
 
 		const appendedSelections = existingRuleSelection
 			? currentSelections.map((ruleSelection) =>
-					ruleSelection.rule_id === ruleId
-						? {
-								...ruleSelection,
-								selections: [...ruleSelection.selections, selectionEntry],
-							}
-						: ruleSelection
-				)
+				ruleSelection.rule_id === ruleId
+					? {
+						...ruleSelection,
+						selections: [...ruleSelection.selections, selectionEntry],
+					}
+					: ruleSelection
+			)
 			: [
-					...currentSelections,
-					{ rule_id: ruleId, selections: [selectionEntry] },
-				];
+				...currentSelections,
+				{ rule_id: ruleId, selections: [selectionEntry] },
+			];
 
 		setWorkingItem({
 			...workingItem,

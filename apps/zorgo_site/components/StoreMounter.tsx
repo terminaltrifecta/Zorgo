@@ -6,32 +6,38 @@ import {
 	ComponentIngredientStore,
 	LocationStore,
 	MenuStore,
+	OnboardingStore,
 	ReceiptStore,
 } from "@zorgo";
 
 export function StoreMounter() {
 	const franchiseId = LocationStore((state) => state.franchiseId);
 	const user = AuthStore((state) => state.user);
+	const franchiseStatus = AuthStore((state) => state.franchiseStatus);
 
 	// first, start the auth listener
 	useEffect(() => {
 		AuthStore.getState().initializeAuthListener();
 	}, []);
 
-	// if somebody is signed in, get their locations and franchises
+	// when user exists, branch on franchise status
 	useEffect(() => {
-		if (user) {
-			LocationStore.getState().initialize(user);
-		}
-	}, [user]);
+		if (!user) return;
 
-	// if a franchise is selected, start all the specific stores
+		if (franchiseStatus === "healthy") {
+			LocationStore.getState().initialize({ user });
+		} else if (franchiseStatus !== "guest") {
+			OnboardingStore.getState().initialize();
+		}
+	}, [user, franchiseStatus]);
+
+	// if a franchise is selected and user is healthy, start all the specific stores
 	useEffect(() => {
-		if (!franchiseId) return;
+		if (!franchiseId || franchiseStatus !== "healthy") return;
 		MenuStore.getState().setFranchiseId(franchiseId);
 		ComponentIngredientStore.getState().start();
 		ReceiptStore.getState().initialize();
-	}, [franchiseId]);
+	}, [franchiseId, franchiseStatus]);
 
 	return null;
 }

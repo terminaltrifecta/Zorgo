@@ -229,14 +229,10 @@ const useOrderStore = create<OrderState>()(
 
 					addOrders: (orders: Order[]) =>
 						set((state) => {
-							// only allow pos orders of any type OR paid/completed orders of !pos types
-							const filteredOrders = orders.filter(
-								(o) => o.method_id === 3 || o.order_status === 6 || o.order_status === 2
-							);
-							const incomingIds = new Set(filteredOrders.map((o) => o.order_id));
+							const incomingIds = new Set(orders.map((o) => o.order_id));
 							state.orders = [
 								...state.orders.filter((o) => !incomingIds.has(o.order_id)),
-								...filteredOrders,
+								...orders,
 							];
 						}),
 
@@ -514,7 +510,15 @@ export const useGetOrders = () =>
 			})
 			: orders;
 
-		return [...filtered].sort((a, b) => b.order_id - a.order_id);
+		return [...filtered].sort((a, b) => {
+			const getTime = (o: Order) => {
+				const placed = toDate(o.time_placed) ?? new Date(0);
+				return o.time_requested
+					? addMinutes(placed, o.time_requested).getTime()
+					: placed.getTime();
+			};
+			return getTime(a) - getTime(b);
+		});
 	});
 // -----------------------------------------------------------------
 // Selectors / hooks

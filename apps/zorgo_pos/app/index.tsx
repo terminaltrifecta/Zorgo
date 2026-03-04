@@ -21,7 +21,7 @@ if (Platform.OS !== "web") {
 
 export default function Index() {
 	const orders = useOrderStore((state) => state.orders);
-	const selectedDate = useOrderStore((state) => state.selectedDate);
+	const selectedDate = useOrderStore((state) => state.startDate);
 	const user = LocationStore((state) => state.user);
 	const selectedLocation = LocationStore((state) => state.selectedLocation);
 	const hasSelectedLocation = (selectedLocation?.location_id ?? 0) > 0;
@@ -31,7 +31,7 @@ export default function Index() {
 	const branding = BrandingStore((state) => state.branding);
 
 	// If user is logged out OR no location is selected, show an explicit empty state on the Orders screen.
-	if (!user || !hasSelectedLocation) {
+	if (!hasSelectedLocation) {
 		return (
 			<View className="flex-1 justify-center items-center bg-white">
 				<Text className="text-[60px] font-extrabold text-[rgb(75,75,100)]">
@@ -105,7 +105,7 @@ export default function Index() {
 
 				<Link href={"/menu"}>
 					<View className="w-48 gap-4 flex h-12 bg-primary rounded-xl items-center justify-center flex-row">
-						<Plus color={branding.primary_text} strokeWidth={2.5} width={20} height={20}/>
+						<Plus color={branding.primary_text} strokeWidth={2.5} width={20} height={20} />
 						<Text className="text-primaryText font-bold text-center text-lg">New Order</Text>
 					</View>
 				</Link>

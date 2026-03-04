@@ -10,6 +10,7 @@ import { supabase } from "../utils/supabase";
 import { createJSONStorage, devtools, persist } from "zustand/middleware";
 import { AuthStore } from "./AuthStore";
 import LogStore from "./LogStore";
+import useLocationStore from "./LocationStore";
 
 let __zorgoMenuChannel: any | null = null;
 let __zorgoMenuRetryTimeout: any | null = null;
@@ -61,6 +62,9 @@ export interface MenuState {
 	menuChangeListener: () => void;
 
 	setLastUpdatedAt: (lastUpdatedAt: Date) => void;
+
+	// onboarding
+	uploadMenuImage: (file: File, franchiseId: number) => Promise<string>;
 }
 
 const MenuStore = create<MenuState>()(
@@ -337,7 +341,7 @@ const MenuStore = create<MenuState>()(
 					return;
 				}
 
-				// flattern component data
+				// flatten component data
 				const components = componentData.map((component: any) => ({
 					servings_per_item: component.servings_per_item,
 					is_base: component.components?.is_base,
@@ -549,6 +553,25 @@ const MenuStore = create<MenuState>()(
 			},
 
 			setLastUpdatedAt: (lastUpdatedAt: Date) => set({ lastUpdatedAt }),
+
+			uploadMenuImage: async (file: File): Promise<string> => {
+				
+				const franchiseId = useLocationStore.getState().franchiseId;
+				
+				if (!franchiseId) {
+					if (get().logLevel <= 2) {
+						console.warn("[MenuStore] Cannot upload menu image without franchiseId");
+					}
+					throw new Error("franchise id is not set");
+				}
+
+				const path = `franchise_id_${franchiseId}/menu-${Date.now()}`;
+				const { error } = await supabase.storage
+					.from("menu-images")
+					.upload(path, file);
+				if (error) throw error;
+				return path;
+			},
 		}),
 		{ name: "MenuStore" }
 	), {

@@ -58,9 +58,41 @@ router.post("/", async (req, res) => {
 });
 
 /**
+ * GET /message-blasts/logs → last N sent_messages_log rows (franchise-scoped)
  * GET /message-blasts/:blastId → blast row
- * GET /message-blasts/:blastId/logs → last N sent_messages_log rows
+ *
+ * Note: /logs must be registered before /:blastId so Express doesn't
+ * match "logs" as a dynamic blastId parameter.
  */
+router.get("/logs", async (req, res) => {
+	try {
+		const auth = authContext.parse((req as any).auth);
+		const franchiseId = auth.franchiseIds?.[0];
+		if (!franchiseId) {
+			res.status(403).json({ error: "No franchise permission found" });
+			return;
+		}
+
+		const limit = Math.min(200, Math.max(1, Number(req.query.limit ?? 50)));
+
+		const { data, error } = await supabase
+			.from("sent_messages_log")
+			.select("*")
+			.eq("franchise_id", franchiseId)
+			.order("sent_at", { ascending: false })
+			.limit(limit);
+
+		if (error) {
+			res.status(500).json({ ok: false, error: error.message });
+			return;
+		}
+
+		res.json({ ok: true, logs: data ?? [] });
+	} catch (err: any) {
+		res.status(500).json({ ok: false, error: err?.message ?? String(err) });
+	}
+});
+
 router.get("/:blastId", async (req, res) => {
 	try {
 		const auth = authContext.parse((req as any).auth);
@@ -86,35 +118,6 @@ router.get("/:blastId", async (req, res) => {
 		}
 
 		res.json({ ok: true, blast: data });
-	} catch (err: any) {
-		res.status(500).json({ ok: false, error: err?.message ?? String(err) });
-	}
-});
-
-router.get("/:blastId/logs", async (req, res) => {
-	try {
-		const auth = authContext.parse((req as any).auth);
-		const franchiseId = auth.franchiseIds?.[0];
-		if (!franchiseId) {
-			res.status(403).json({ error: "No franchise permission found" });
-			return;
-		}
-
-		const limit = Math.min(200, Math.max(1, Number(req.query.limit ?? 50)));
-
-		const { data, error } = await supabase
-			.from("sent_messages_log")
-			.select("*")
-			.eq("franchise_id", franchiseId)
-			.order("sent_at", { ascending: false })
-			.limit(limit);
-
-		if (error) {
-			res.status(500).json({ ok: false, error: error.message });
-			return;
-		}
-
-		res.json({ ok: true, logs: data ?? [] });
 	} catch (err: any) {
 		res.status(500).json({ ok: false, error: err?.message ?? String(err) });
 	}

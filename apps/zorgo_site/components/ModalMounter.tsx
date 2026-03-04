@@ -1,6 +1,6 @@
 "use client";
 
-import { Rule, useModalStore, ComponentType, Component } from "@zorgo";
+import { Rule, useModalStore, ComponentType, Component, Order } from "@zorgo";
 import {
 	Dialog,
 	DialogPanel,
@@ -16,6 +16,15 @@ import { CategoryModal } from "@/app/(dashboard)/menu/components/categoryModal";
 import { PromotionModal } from "@/app/(dashboard)/promotions/components/PromotionModal";
 import { ComponentModal } from "@/app/(dashboard)/components/components/ComponentModal";
 import { LocationModal } from "@/app/(dashboard)/franchise/components/LocationModal";
+import { OrderPreviewModal } from "@/app/(dashboard)/dashboard/components/OrderPreviewModal";
+import ConfirmationModal from "@/components/ConfirmationModal";
+
+interface ConfirmationModalProps {
+	title: string;
+	description: string;
+	confirmLabel: string;
+	onConfirm: () => void | Promise<void>;
+}
 
 interface RuleModalProps {
 	modificationType?: "item" | "variant" | "category";
@@ -32,6 +41,8 @@ const MODAL_COMPONENTS: Record<string, React.ComponentType<any>> = {
 	PROMOTION_MODAL: PromotionModal,
 	COMPONENT_MODAL: ComponentModal,
 	LOCATION_MODAL: LocationModal,
+	CONFIRMATION_MODAL: ConfirmationModal,
+	ORDER_PREVIEW_MODAL: OrderPreviewModal,
 };
 
 export function openItemModal(
@@ -104,6 +115,20 @@ export function openNewLocationModal(franchiseId: number) {
 	});
 }
 
+export function openConfirmationModal(props: ConfirmationModalProps) {
+	useModalStore.getState().openModal({
+		type: "CONFIRMATION_MODAL",
+		props,
+	});
+}
+
+export function openOrderPreviewModal(order: Order) {
+	useModalStore.getState().openModal({
+		type: "ORDER_PREVIEW_MODAL",
+		props: { order },
+	});
+}
+
 export function ModalMounter() {
 	const stack = useModalStore((state) => state.stack);
 	const close = useModalStore((state) => state.close);
@@ -129,7 +154,7 @@ export function ModalMounter() {
 					<div className="fixed inset-0 bg-black/25" />
 				</TransitionChild>
 
-				<div className="fixed flex inset-0 p-8 justify-center items-center">
+				<div className="fixed flex inset-0 p-4 sm:p-8 justify-center items-center">
 					<TransitionChild
 						as={Fragment}
 						enter="ease-out duration-200"
@@ -139,7 +164,7 @@ export function ModalMounter() {
 						leaveFrom="opacity-100 scale-100"
 						leaveTo="opacity-0 scale-95"
 					>
-						<DialogPanel className="max-h-[90%] flex flex-col w-full max-w-3xl transform rounded-2xl bg-white pt-16 p-8 lg:px-12 text-left shadow-lg transition-all overflow-hidden">
+						<DialogPanel className="max-h-[90vh] flex flex-col w-full max-w-[calc(100vw-2rem)] sm:max-w-3xl transform rounded-2xl bg-white pt-12 sm:pt-16 p-4 sm:p-8 lg:px-12 text-left shadow-lg transition-all overflow-hidden">
 							{/* Close Button */}
 							<div className="absolute right-4 top-4">
 								<button

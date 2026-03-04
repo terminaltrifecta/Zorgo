@@ -4,7 +4,10 @@ import { getBoss } from "../queue/boss";
 import { QUEUE_INDIVIDUAL_SMS, SHORT_URL_TTL_DAYS } from "../config";
 import { supabase } from "../../../lib/clients";
 import { getPersonalizedContent, createShortUrl, buildSmsText } from "../utils";
-
+import { getOrder } from "@zorgo/universal/utils/orderUtils";
+import { OrderSchema } from "@zorgo/universal";
+import { sendFranchiseSms } from "../../../lib/sms";
+import { SendSmsOptions } from "../../../lib/sms";
 /**
  * Individual SMS executor:
  * - re-check allow_marketing (STOP race)
@@ -12,10 +15,9 @@ import { getPersonalizedContent, createShortUrl, buildSmsText } from "../utils";
  * - create shortened_url + sent_messages_log via RPC atomically
  * - in dry-run, do not send; log simulated status
  */
-export function registerSmsExecutorWorker() {
-	const boss = getBoss();
-
-	boss.work<IndividualMessageBlast>(
+export async function registerSmsExecutorWorker() {
+	const boss = await getBoss();
+	await boss.work<IndividualMessageBlast>(
 		QUEUE_INDIVIDUAL_SMS,
 		async (jobs: Job[]) => {
 			for (const job of jobs) {
@@ -35,6 +37,7 @@ async function handleIndividualSms(
 
 	// Idempotency for retries: if we already logged this job, no-op
 	const idempotencyKey = `pgboss:${jobId}`;
+	console.log("idempotency key:", idempotencyKey)
 	const { data: existingLog } = await supabase
 		.from("sent_messages_log")
 		.select("id,status")
@@ -43,9 +46,11 @@ async function handleIndividualSms(
 		.maybeSingle();
 
 	if (existingLog) {
+		console.log("there is an existing log: ", JSON.stringify(existingLog))
 		return;
 	}
 
+	console.log("about to check if there are opted out customers")
 	// Re-check opt-out state right before any side effects
 	const { data: customerRow, error: customerErr } = await supabase
 		.from("customers")
@@ -55,10 +60,12 @@ async function handleIndividualSms(
 
 	if (customerErr || !customerRow) {
 		// Fail-soft: if we can't confirm customer, skip
+		console.log("customer error or no customer rows: ", JSON.stringify(customerRow))
 		return;
 	}
 	if (customerRow.allow_marketing === false) {
 		// opted out; nothing further
+		console.log("customer opted out: ", JSON.stringify(customerRow))
 		return;
 	}
 
@@ -69,10 +76,36 @@ async function handleIndividualSms(
 		blastId,
 	});
 
+	console.log(content)
+
 	const expiresAt = new Date(
 		Date.now() + SHORT_URL_TTL_DAYS * 24 * 60 * 60 * 1000,
 	);
 	const sentAt = new Date();
+
+	// Resolve the raw cart/order data, then run it through JSON round-trip
+	// once so Dates become ISO strings and the result is a clean jsonb value.
+	let rawCartData;
+
+	if (content.destination.kind === "order") {
+		rawCartData = await getOrder(content.destination.orderId, supabase);
+	} else if (content.destination.kind === "cart") {
+		rawCartData = content.destination.cartData;
+	}
+
+	// Validate cart data (log-only – never block sending over schema mismatches)
+	const cartParseResult = OrderSchema.safeParse(rawCartData);
+	if (!cartParseResult.success) {
+		console.warn(
+			"[smsExecutorWorker] OrderSchema validation warnings (non-blocking):",
+			JSON.stringify(cartParseResult.error.issues),
+		);
+	}
+
+	// makes sure its packed into a nice JSON envelope
+	const serializedCartData = cartParseResult
+		? JSON.parse(JSON.stringify(cartParseResult))
+		: null;
 
 	// Atomic: shortened_urls + sent_messages_log via Supabase RPC
 	const created = await createShortUrl({
@@ -83,10 +116,7 @@ async function handleIndividualSms(
 		promotionId: promotionId ?? null,
 		orderId:
 			content.destination.kind === "order" ? content.destination.orderId : null,
-		cartData:
-			content.destination.kind === "cart"
-				? (content.destination.cartData as any)
-				: null,
+		cartData: serializedCartData,
 		expiresAt,
 		sentAt,
 		dryRun,
@@ -109,14 +139,20 @@ async function handleIndividualSms(
 	console.log("=".repeat(60) + "\n");
 
 	if (!dryRun) {
-		// TODO: Twilio integration from other branch
-		// await sendSms(phoneNumber, smsText)
-		console.log("[SMS] Would send via Twilio (not yet integrated)");
+		const args: SendSmsOptions = {
+			franchiseId: payload.franchiseId,
+			to: phoneNumber,
+			body: smsText
+		}
+
+		console.log("[smsExecutorWorker.handleIndividualSMS]: about to call aiden's send sms function with this object: ", JSON.stringify(args))
+		const result = await sendFranchiseSms(args)
+		console.log("[smsExecutorWorker.handleIndividualSMS] result of calling his function: ", result)
 	}
 
 	// Link this job attempt to the log for idempotency on retries
 	await supabase
 		.from("sent_messages_log")
-		.update({ provider_message_id: idempotencyKey })
+		.update({ provider_message_id: idempotencyKey, message: smsText })
 		.eq("id", created.sentMessageLogId);
 }

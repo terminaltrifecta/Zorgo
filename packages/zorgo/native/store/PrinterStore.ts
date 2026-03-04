@@ -52,13 +52,13 @@ export interface PrintState {
 	selectedPrinters: StarPrinter[];
 	manager: StarDeviceDiscoveryManager | null;
 	status:
-		| "uninitialized" // manager is not initialized
-		| "initialized"
-		| "discovering"
-		| "discovered" // printers found but not selected
-		| "connected" // ready to print
-		| "error" // check error message
-		| "printing";
+	| "uninitialized" // manager is not initialized
+	| "initialized"
+	| "discovering"
+	| "discovered" // printers found but not selected
+	| "connected" // ready to print
+	| "error" // check error message
+	| "printing";
 	error: string | null;
 	printerDPI: number; // printer dots per inch
 
@@ -71,6 +71,8 @@ export interface PrintState {
 	initializePrinters: () => Promise<void>;
 	initializeStarManager: () => Promise<void>;
 	processPrintQueue: () => Promise<void>;
+
+	printedOrderIds: Set<number>
 
 	discoverStarPrinters: () => Promise<void>;
 	captureReceipt: () => Promise<string | undefined>;
@@ -105,8 +107,10 @@ const initialState: PrintState = {
 	error: null,
 	discoveryTimeout: 10000,
 
+	printedOrderIds: new Set<number>,
+
 	// these settings worked best on amigos 17 mile printer
-	printerDPI: 300,
+	printerDPI: 200,
 
 	receiptRef: null,
 	receiptReady: false,
@@ -115,23 +119,25 @@ const initialState: PrintState = {
 	currentJobId: null,
 	isProcessing: false,
 
-	initializePrinters: async () => {},
-	initializeStarManager: async () => {},
-	processPrintQueue: async () => {},
+	initializePrinters: async () => { },
+	initializeStarManager: async () => { },
+	processPrintQueue: async () => { },
 
-	discoverStarPrinters: async () => {},
+	discoverStarPrinters: async () => { },
 	captureReceipt: async () => "",
-	printReceipt: async () => {},
+	printReceipt: async () => { },
 
 	getDiscoveredPrinters: () => [],
 	getSelectedPrinters: () => [],
 	getPrinterDPI: () => initialState.printerDPI,
 	getOrderInQuestion: () => null,
 
-	setReceiptRef: (ref: RefObject<ViewShot>) => {},
-	setOrderInQuestion: (order: Order) => {},
-	setReceiptReady: (ready: boolean) => {},
-	setPrinterDPI: (dpi: number) => {},
+	setReceiptRef: (ref: RefObject<ViewShot>) => { },
+	setOrderInQuestion: (order: Order) => { },
+	setReceiptReady: (ready: boolean) => { },
+	setPrinterDPI: (dpi: number) => { },
+
+
 };
 
 const usePrintStore = create<PrintState>()(
@@ -157,7 +163,13 @@ const usePrintStore = create<PrintState>()(
 
 					newManager.discoveryTime = get().discoveryTimeout;
 					newManager.onPrinterFound = (printer: StarPrinter) => {
-						set({ discoveredPrinters: [...get().discoveredPrinters, printer] });
+						const existing = get().discoveredPrinters;
+						const isDuplicate = existing.some(
+							(p) => p?.connectionSettings?.identifier === printer?.connectionSettings?.identifier
+						);
+						if (!isDuplicate) {
+							set({ discoveredPrinters: [...existing, printer] });
+						}
 						set({ status: "discovered" });
 					};
 
@@ -170,6 +182,8 @@ const usePrintStore = create<PrintState>()(
 
 			// condition: access to all permissions is OK
 			discoverStarPrinters: async () => {
+
+				set({ discoveredPrinters: [] });
 				try {
 					const manager = get().manager;
 
@@ -186,7 +200,10 @@ const usePrintStore = create<PrintState>()(
 						await manager.stopDiscovery();
 						if (get().discoveredPrinters.length > 0) {
 							set({ status: "discovered" });
-							set({ selectedPrinters: get().discoveredPrinters });
+							// only auto-select first printer, not all of them
+							if (get().selectedPrinters.length === 0) {
+								set({ selectedPrinters: [get().discoveredPrinters[0]] });
+							}
 						} else {
 							set({ status: "error", error: "No printers found" });
 						}
@@ -392,6 +409,8 @@ const usePrintStore = create<PrintState>()(
 							status: "printing",
 						});
 
+						await new Promise((resolve) => setTimeout(resolve, 500));
+
 						try {
 							await get().printReceipt();
 							// remove item being printed
@@ -505,20 +524,26 @@ const setReceiptReady = (ready: boolean) => {
 	usePrintStore.getState().setReceiptReady(ready);
 };
 const addToPrintQueue = (order: Order) => {
-	const store = usePrintStore.getState();
-	const isDuplicate = store.printJobQueue.some(
+	const state = usePrintStore.getState();
+
+
+	// check persistent printed set first
+	if (state.printedOrderIds.has(order.order_id)) return;
+
+
+	const isDuplicate = usePrintStore.getState().printJobQueue.some(
 		(o) => o.order_id === order.order_id,
 	);
-	if (isDuplicate) {
-		return;
-	}
+	if (isDuplicate) return;
 
 	usePrintStore.setState((state) => ({
 		printJobQueue: [...state.printJobQueue, order],
+		printedOrderIds: new Set([...state.printedOrderIds, order.order_id]),
 	}));
 
-	if (!store.isProcessing) {
-		void store.processPrintQueue();
+	// read isProcessing fresh after setState
+	if (!usePrintStore.getState().isProcessing) {
+		void usePrintStore.getState().processPrintQueue();
 	}
 };
 

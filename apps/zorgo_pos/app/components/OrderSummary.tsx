@@ -16,23 +16,24 @@ const OrderSummary = ({ order }: { order: Order }) => {
 	const router = useRouter();
 	const branding = BrandingStore((state) => state.branding);
 
-	const selectedDate = useOrderStore((state) => state.selectedDate);
+	const selectedDate = useOrderStore((state) => state.startDate);
 	
 	const isActiveOrder = (order.order_status !== 2 && !selectedDate)
 	const isPastOrder = order.order_status === 2
-	
+
 	const completeOrder = useOrderStore((state) => state.completeOrder);
 
 	// Be defensive: persisted/partial orders may not have these arrays yet.
 	const items = order?.items ?? [];
-	const charges = order?.charges ?? [];
 
-	const subTotal = calculateOrderTotal(order);
-	const total = (subTotal * 1.06).toFixed(2);
 
 	// Determine if this is an unpaid POS order
 	const isPosOrder = order.method_id === POS_METHOD_ID;
 	const isUnpaid = order.order_status === 1;
+
+	const charges = order?.charges ?? [];
+
+	const total = charges.reduce((sum, c) => sum + (c.total || 0), 0);
 
 	const handlePayOrder = () => {
 		router.push(`/payment?orderId=${order.order_id}` as Href);
@@ -80,7 +81,7 @@ const OrderSummary = ({ order }: { order: Order }) => {
 									Due at {format(addMinutes(order.time_placed, 20), "h:mm a")}
 								</Text>
 							)}
-							
+
 							{isPastOrder && (
 								<View className="flex flex-row justify-between">
 									<Text
@@ -100,7 +101,7 @@ const OrderSummary = ({ order }: { order: Order }) => {
 									</Text>
 								</View>
 							)}
-							
+
 
 
 							<Text
@@ -222,16 +223,16 @@ const OrderSummary = ({ order }: { order: Order }) => {
 						(sum: number, charge: any) => sum + (charge.tip || 0),
 						0,
 					) > 0 && (
-						<Text className="text-xl font-semibold text-gray-800 mt-2 mb-1 ml-4">
-							{"Tip: $" +
-								(
-									charges.reduce(
-										(sum: number, charge: any) => sum + (charge.tip || 0),
-										0,
-									) / 100
-								).toFixed(2)}
-						</Text>
-					)}
+							<Text className="text-xl font-semibold text-gray-800 mt-2 mb-1 ml-4">
+								{"Tip: $" +
+									(
+										charges.reduce(
+											(sum: number, charge: any) => sum + (charge.tip || 0),
+											0,
+										) / 100
+									).toFixed(2)}
+							</Text>
+						)}
 				</View>
 
 				<View>

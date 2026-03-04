@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { User } from "@supabase/supabase-js";
+import { Subscription, User } from "@supabase/supabase-js";
 import { supabase } from "../utils/supabase";
 import { persist, createJSONStorage } from "zustand/middleware";
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -9,6 +9,9 @@ import * as Linking from "expo-linking";
 import * as WebBrowser from "expo-web-browser";
 import { Platform } from "react-native";
 import LogStore from "../../universal/store/LogStore";
+
+import { API_BASE_URL } from "../../universal/constants";
+import { DeviceRecord } from "../../universal/interfaces"
 
 /* TODO list:
  * make sure this store is also suitable for web?
@@ -20,7 +23,7 @@ interface SessionState {
 	REDIRECT_URL: string;
 	logLevel: number;
 
-	start: () => Promise<void>;
+	start: (device?: DeviceRecord) => Promise<void>;
 	signIn: () => Promise<void>;
 	signOut: () => Promise<void>;
 	clearLocalAuthState: () => Promise<void>;
@@ -28,13 +31,20 @@ interface SessionState {
 		accessToken: string | null;
 		refreshToken: string | null;
 	};
-	authStateChangeHandler: () => Promise<void>;
 
 	getUser: () => User | null;
 
 	timeInitialized: Date;
 
 	getTimeInitialized: () => Date;
+
+	authenticateDevice: (device: DeviceRecord) => Promise<void>
+
+	authSubscription: Subscription | null;
+	authStateChangeHandler: () => void;
+	cleanup: () => void;
+
+
 }
 
 export const useSessionStore = create<SessionState>()(
@@ -45,10 +55,16 @@ export const useSessionStore = create<SessionState>()(
 			deviceId: 0,
 			timeInitialized: new Date(),
 			logLevel: 1, // 1 for information, 2 for warnings, 3 for errors
-
+			device: null,
+			authSubscription: null,
 			// init
-			start: async () => {
+			start: async (passedDevice?: DeviceRecord) => {
 				const timestamp = new Date().toISOString();
+
+				// uncomment this after we get device bs working
+				// console.log("getting authenticated device. passed device:", passedDevice)
+				//if (passedDevice) await get().authenticateDevice(passedDevice)
+
 
 				// Checks for a session on initialization
 				try {
@@ -79,6 +95,54 @@ export const useSessionStore = create<SessionState>()(
 
 				// Listens to any changes in state
 				get().authStateChangeHandler();
+			},
+
+			authenticateDevice: async (device) => {
+				const serialNumber = device.serial_number;
+
+				if (!serialNumber) {
+					console.error("[SessionStore] authenticateDevice: no serial number on device record");
+					return;
+				}
+
+				console.log("[SessionStore] authenticateDevice: requesting credentials for serial:", serialNumber);
+
+				let body: { email?: string; password?: string; error?: string };
+
+				try {
+					const res = await fetch(`${API_BASE_URL}/credentials`, {
+						method: "POST",
+						headers: { "Content-Type": "application/json" },
+						body: JSON.stringify({ serialNumber }),
+					});
+
+					body = await res.json();
+
+					if (!res.ok) {
+						console.error("[SessionStore] authenticateDevice: backend rejected request:", body);
+						return;
+					}
+				} catch (err) {
+					console.error("[SessionStore] authenticateDevice: fetch failed:", err);
+					return;
+				}
+
+				const { email, password } = body;
+
+				if (!email || !password) {
+					console.error("[SessionStore] authenticateDevice: backend response missing credentials:", body);
+					return;
+				}
+
+				const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+
+				if (error) {
+					console.error("[SessionStore] authenticateDevice: signInWithPassword failed:", error.message);
+					return;
+				}
+
+				console.log("[SessionStore] authenticateDevice: success for", data.user?.email);
+				set({ user: data.user });
 			},
 
 			// no dependencies
@@ -212,12 +276,13 @@ export const useSessionStore = create<SessionState>()(
 				};
 			},
 
-			// no dependencies
-			authStateChangeHandler: async () => {
+			authStateChangeHandler: () => {
+				const existing = get().authSubscription;
+				if (existing && typeof existing.unsubscribe === "function") {
+					existing.unsubscribe();
+				}
 
-				const {
-					data: { subscription },
-				} = supabase.auth.onAuthStateChange(async (event, nextSession) => {
+				const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, nextSession) => {
 					const timestamp = new Date().toISOString();
 					const userEmail = nextSession?.user?.email ?? "unknown";
 
@@ -254,6 +319,13 @@ export const useSessionStore = create<SessionState>()(
 						}
 					}
 				});
+
+				set({ authSubscription: subscription });
+			},
+
+			cleanup: () => {
+				get().authSubscription?.unsubscribe();
+				set({ authSubscription: null });
 			},
 
 			// getter
@@ -262,6 +334,12 @@ export const useSessionStore = create<SessionState>()(
 		{
 			name: "session-2",
 			storage: createJSONStorage(() => AsyncStorage),
+			partialize: (state) => ({
+				user: state.user,
+				REDIRECT_URL: state.REDIRECT_URL,
+				timeInitialized: state.timeInitialized,
+				logLevel: state.logLevel,
+			}),
 		}
 	)
 );

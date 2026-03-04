@@ -1,28 +1,16 @@
 "use client";
 
-import { useEffect } from "react";
-import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { AuthStore } from "@zorgo/universal";
 import { Loader2 } from "lucide-react";
 
-// Type assertion wrapper to fix React 19 compatibility
 const IconWrapper = ({ icon: Icon, ...props }: { icon: any; [key: string]: any }) => {
   return <Icon {...props} />
 }
 
 export default function LoginPage() {
-  const router = useRouter();
-  const user = AuthStore((state) => state.user);
   const loading = AuthStore((state) => state.loading);
-
-  useEffect(() => {
-    // Redirect to dashboard if already authenticated
-    if (user) {
-      router.push('/dashboard');
-    }
-  }, [user, router]);
 
   const handleGoogleSignIn = async () => {
     try {
@@ -38,10 +26,6 @@ export default function LoginPage() {
         <IconWrapper icon={Loader2} className="h-8 w-8 animate-spin" />
       </div>
     );
-  }
-
-  if (user) {
-    return null; // Will redirect via useEffect
   }
 
   return (
@@ -83,4 +67,4 @@ export default function LoginPage() {
       </Card>
     </div>
   );
-} 
+}

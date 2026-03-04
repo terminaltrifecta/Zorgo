@@ -1,3 +1,4 @@
+"use client";
 import { useState } from "react";
 import { useCart } from "./useCart";
 import { useLocation } from "./useLocation";
@@ -12,8 +13,8 @@ export interface UseCheckoutReturn {
 			billingDetails: {
 				name: "never" | "auto";
 				email: "never" | "auto";
-                phone?: "never" | "auto";
-                address?: "never" | "auto";
+				phone?: "never" | "auto";
+				address?: "never" | "auto";
 			};
 		};
 	};
@@ -48,8 +49,8 @@ export function useCheckout({ stripe, elements }: UseCheckoutParams): UseCheckou
 			billingDetails: {
 				name: "never" as const,
 				email: "never" as const,
-                phone: "never" as const,
-                address: "auto" as const
+				phone: "never" as const,
+				address: "auto" as const
 			},
 		},
 	};

@@ -28,10 +28,10 @@ export default function ReceiptsPage() {
 	return (
 		<div className="w-full min-h-screen flex flex-col gap-8">
 			{/* Header */}
-			<div className="flex justify-between items-center flex-wrap gap-4">
-				<h1 className="text-4xl font-black">Customize Your Receipts</h1>
+			<div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+				<h1 className="text-3xl sm:text-4xl font-black">Customize Your Receipts</h1>
 
-				<div className="flex gap-3 items-center">
+				<div className="flex flex-col sm:flex-row gap-3 sm:items-center">
 					{/* Receipt Type Dropdown */}
 					<div className="relative">
 						<select
@@ -39,7 +39,7 @@ export default function ReceiptsPage() {
 							onChange={(e) =>
 								setReceiptType(e.target.value as Receipt["type"])
 							}
-							className="capitalize appearance-none bg-fontColor text-white px-4 py-3 pr-10 rounded-lg font-medium cursor-pointer focus:outline-none focus:ring-2 focus:ring-zirple-300">
+							className="w-full sm:w-auto capitalize appearance-none bg-fontColor text-white px-4 py-3 pr-10 rounded-lg font-medium cursor-pointer focus:outline-none focus:ring-2 focus:ring-zirple-300">
 							{["kitchen", "customer"].map((type) => (
 								<option key={type} value={type}>
 									{type}
@@ -52,7 +52,7 @@ export default function ReceiptsPage() {
 					{/* Save Button */}
 					<Button
 						onClick={() => saveReceipt()}
-						className="flex items-center gap-2 bg-zirple-300 text-white px-4 py-3 rounded-lg font-medium hover:bg-zirple-200 transition">
+						className="w-full sm:w-auto flex items-center justify-center gap-2 bg-zirple-300 text-white px-4 py-3 rounded-lg font-medium hover:bg-zirple-200 transition">
 						<Save className="w-5 h-5" />
 						Save
 					</Button>
@@ -60,7 +60,7 @@ export default function ReceiptsPage() {
 			</div>
 
 			{/* Two Column Layout */}
-			<div className="px-12 grid grid-cols-1 lg:grid-cols-2 gap-8">
+			<div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
 				{/* Left Column - Settings */}
 				<div className="flex flex-col gap-6">
 					{/* General Section */}

@@ -8,6 +8,8 @@ import {
 	format,
 	isSameDay,
 	isToday,
+	startOfDay,
+	endOfDay,
 	startOfMonth,
 	getDaysInMonth,
 	getDay,
@@ -25,10 +27,10 @@ interface CalendarModalProps {
 
 export default function CalendarModal(props: CalendarModalProps) {
 	const [pageState, setPageState] = useState(0);
-	const setSelectedDate = useOrderStore((state) => state.setSelectedDate);
+	const setDateRange = useOrderStore((state) => state.setDateRange);
 
 	const today = new Date();
-	const selectedDate = useOrderStore((state) => state.selectedDate);
+	const selectedDate = useOrderStore((state) => state.startDate);
 
 	// Track which month/year we're viewing in the calendar
 	const [viewingDate, setViewingDate] = useState(
@@ -37,7 +39,7 @@ export default function CalendarModal(props: CalendarModalProps) {
 
 	const setNewDay = (day: number | null) => {
 		if (day === null) {
-			setSelectedDate(null);
+			setDateRange(null, null);
 			setViewingDate(today);
 			props.setCalendarOpen(false);
 			return;
@@ -47,11 +49,10 @@ export default function CalendarModal(props: CalendarModalProps) {
 
 		const date = setDate(viewingDate, day);
 
-		// if they click today, remove the date check
 		if (isSameDay(date, today)) {
-			setSelectedDate(null);
+			setDateRange(null, null);
 		} else {
-			setSelectedDate(date);
+			setDateRange(startOfDay(date), endOfDay(date));
 		}
 	};
 
