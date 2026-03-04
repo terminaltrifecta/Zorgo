@@ -40,7 +40,7 @@ export default function Mission() {
 
                     <Button
                         text={"Find Careers"}
-                        url={""}
+                        url={"/careers"}
                         variant={"ghost"}
                     />
 

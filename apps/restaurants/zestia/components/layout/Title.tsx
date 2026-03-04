@@ -1,13 +1,15 @@
 
-export default function Title({ titleText, img }: { titleText: string, img: string }) {
+import Image from "next/image"
+
+export default function Title({ title, image }) {
     return (
-        <div>
-            <div className="bg-red-500 w-full h-[20vh] ">
-                <h1>{titleText}</h1>
+        <div className="w-full flex flex-row h-[20vh] md:h-[40vh]">
+            <div className="bg-zestia-red-500 p-4 h-full text-white font-extrabold content-center text-[6vh] flex-[1] leading-tight">
+                {title}
             </div>
 
-            <div className="bg-green-600 w-full h-[50vh]">
-                <img src={img} height="h-full" />
+            <div className="flex-[1.5] relative  hidden md:flex">
+                <Image src={image} alt={title} fill className="object-cover object-top" />
             </div>
         </div>
     )
