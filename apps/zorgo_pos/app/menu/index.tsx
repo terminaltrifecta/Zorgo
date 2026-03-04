@@ -23,6 +23,7 @@ import {
 	MenuStore,
 } from "@zorgo/universal";
 import { CartStore, Category } from "@zorgo/universal";
+import { SessionStore } from "@zorgo/native/store";
 import useOrderStore from "@zorgo/universal/store/OrderStore";
 import AnimatedButton from "@zorgo/native/components/AnimatedButton";
 
@@ -60,6 +61,7 @@ export default function Index() {
 		try {
 			await createPosOrder();
 			CartStore.getState().resetOrder();
+			SessionStore.getState().resetSession();
 			router.push("/");
 		} catch (error) {
 			console.error("Failed to create order:", error);
@@ -98,6 +100,7 @@ export default function Index() {
 		try {
 			const orderId = await createPosOrder();
 			CartStore.getState().resetOrder();
+			SessionStore.getState().resetSession();
 			router.push(`/payment?orderId=${orderId}` as Href);
 		} catch (error) {
 			console.error("Failed to create order:", error);

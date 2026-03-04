@@ -13,13 +13,13 @@ import { Platform } from "react-native";
 import { API_BASE_URL } from "../../universal/constants";
 import { DeviceRecord } from "../../universal/interfaces"
 
-/* TODO list:
- * make sure this store is also suitable for web?
- *
- *
- */
+function generateSessionId(): string {
+	return `session_${Date.now()}_${Math.random().toString(36).slice(2, 11)}`;
+}
+
 interface SessionState {
 	user: User | null;
+	sessionId: string;
 	REDIRECT_URL: string;
 	logLevel: number;
 
@@ -44,7 +44,7 @@ interface SessionState {
 	authStateChangeHandler: () => void;
 	cleanup: () => void;
 
-
+	resetSession: () => void;
 }
 
 export const useSessionStore = create<SessionState>()(
@@ -52,6 +52,7 @@ export const useSessionStore = create<SessionState>()(
 		(set, get) => ({
 			REDIRECT_URL: Linking.createURL("/"),
 			user: null,
+			sessionId: generateSessionId(),
 			deviceId: 0,
 			timeInitialized: new Date(),
 			logLevel: 1, // 1 for information, 2 for warnings, 3 for errors
@@ -327,6 +328,8 @@ export const useSessionStore = create<SessionState>()(
 
 			// getter
 			getTimeInitialized: () => get().timeInitialized,
+
+			resetSession: () => set({ sessionId: generateSessionId() }),
 		}),
 		{
 			name: "session-2",

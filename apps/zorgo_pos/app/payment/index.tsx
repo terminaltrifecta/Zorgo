@@ -9,6 +9,7 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import useCartStore from "@zorgo/universal/store/CartStore";
 import useOrderStore from "@zorgo/universal/store/OrderStore";
+import { SessionStore } from "@zorgo/native/store";
 import { calculateOrderTotal } from "@zorgo/universal/utils/priceUtils";
 import TipSelection from "./_components/TipSelection";
 import PaymentCollection from "./_components/PaymentCollection";
@@ -75,6 +76,7 @@ export default function Payment() {
 	const handleCashPayment = () => {
 		// For cash payments, just reset the cart and go back to orders
 		useCartStore.getState().resetOrder();
+		SessionStore.getState().resetSession();
 		router.push("/");
 	};
 

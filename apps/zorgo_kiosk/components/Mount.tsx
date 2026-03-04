@@ -1,9 +1,6 @@
 import { useEffect, useRef } from "react";
-import {
-	SessionStore,
-	DeviceStore,
-} from "@zorgo/native/store";
-import { View, Text, PermissionsAndroid } from "react-native";
+import { View, Text, PermissionsAndroid, Platform } from "react-native";
+import { SessionStore, DeviceStore, StripeStore } from "@zorgo/native/store";
 import { supabase } from "@zorgo/native/utils/supabase";
 import MenuStore from "@zorgo/universal/store/MenuStore";
 
@@ -17,6 +14,7 @@ import {
 
 export function Mount() {
 	const user = SessionStore((state) => state.user) || undefined;
+	const sessionId = SessionStore((state) => state.sessionId);
 	const deviceStatus = DeviceStore((state) => state.status);
 	const device = DeviceStore((state) => state.device) || undefined;
 
@@ -65,25 +63,50 @@ export function Mount() {
 
 	/*
 	conditionals based on having a device object:
-	start session store, start logStore
+	start session store, set interaction metadata/signature, start heartbeat
 	*/
 	useEffect(() => {
 		if (!device) return;
-		const { appSource, appVersion } = DeviceStore.getState();
-
 		SessionStore.getState().start(device);
-
-		LogStore.getState().setContext({
-			deviceId: device.device_id,
-			locationId: device.location_id,
-			appSource: appSource!,
-			appVersion,
-		});
-		LogStore.getState().startHeartbeat();
-
-
-		return () => LogStore.getState().stopHeartbeat();
 	}, [device]);
+
+	useEffect(() => {
+		if (!device || deviceStatus !== "verified") return;
+		LogStore.getState().setMetadata({
+			app_version: DeviceStore.getState().appVersion,
+			device_model: device.device_name || undefined,
+			os: Platform.OS,
+		});
+	}, [device, deviceStatus]);
+
+	useEffect(() => {
+		if (!device) return;
+		LogStore.getState().setSignature({
+			project_id: "kiosk",
+			device_id: String(device.device_id),
+			session_id: sessionId,
+		});
+	}, [device, sessionId]);
+
+	useEffect(() => {
+		if (!device) return;
+
+		const healthCheck = (): { healthy: boolean; error?: string } => {
+			if (StripeStore.getState().connectedReader == null)
+				return { healthy: false, error: "Reader not connected" };
+			else if (!SessionStore.getState().user) {
+				return { healthy: false, error: "User not logged in" };
+			} else if (!MenuStore.getState().items) {
+				return { healthy: false, error: "No menu" };
+			} else if (!LocationStore.getState().selectedLocation)
+				return { healthy: false, error: "No location" };
+
+			return { healthy: true };
+		};
+
+		LogStore.getState().startHeartbeat(healthCheck);
+		return () => LogStore.getState().stopHeartbeat();
+	}, [device, locationId]);
 
 	/*
 	conditionals based on having a VALID device object:
@@ -123,9 +146,7 @@ export function Mount() {
 		}
 	}, [locationId]);
 
-
-
-	return <View />
+	return <View />;
 }
 
 export default Mount;

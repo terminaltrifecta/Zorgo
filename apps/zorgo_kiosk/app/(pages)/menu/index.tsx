@@ -12,6 +12,7 @@ import {
 import { useState, useRef, useMemo } from "react";
 import React from "react";
 import { MenuItem, Category, CartStore, MenuStore } from "@zorgo";
+import { SessionStore } from "@zorgo/native/store";
 import CategorySection from "../../../components/menu/category";
 import { twMerge } from "tailwind-merge";
 import { NavArrowLeft } from "iconoir-react-native";
@@ -95,6 +96,7 @@ export default function Name() {
 						onPress={() => {
 							router.dismissTo("/");
 							CartStore.getState().resetOrder();
+							SessionStore.getState().resetSession();
 						}}
 					>
 						<NavArrowLeft width={30} height={30} color="black" strokeWidth={3} />
