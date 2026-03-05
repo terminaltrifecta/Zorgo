@@ -119,7 +119,11 @@ export function Mount() {
 		}
 	}, [locationId]);
 
-
+	useEffect(() => {
+		if (deviceStatus === "unverified" && locationId) {
+			DeviceStore.getState().registerDevice(locationId);
+		}
+	}, [deviceStatus, locationId]);
 
 	return <View />
 }

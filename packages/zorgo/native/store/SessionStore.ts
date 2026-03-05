@@ -98,7 +98,7 @@ export const useSessionStore = create<SessionState>()(
 			},
 
 			authenticateDevice: async (device) => {
-				const serialNumber = device.serial_number;
+				const serialNumber = device.android_id;
 
 				if (!serialNumber) {
 					console.error("[SessionStore] authenticateDevice: no serial number on device record");

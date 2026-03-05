@@ -143,6 +143,11 @@ export function Mount() {
 		}
 	}, [locationId]);
 
+	useEffect(() => {
+		if (deviceStatus === "unverified" && locationId) {
+			DeviceStore.getState().registerDevice(locationId);
+		}
+	}, [deviceStatus, locationId]);
 
 	// ensure orders print as they come in (BROKEN)
 	useEffect(() => {

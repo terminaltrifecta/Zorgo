@@ -432,7 +432,7 @@ export interface DeviceRecord {
 	location_id: number;
 	device_name: string | null;
 	active: boolean;
-	serial_number: string | null;
+	android_id: string | null;
 	last_seen: string | null;
 }
 
