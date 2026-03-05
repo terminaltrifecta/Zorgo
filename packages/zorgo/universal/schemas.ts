@@ -216,3 +216,26 @@ export const InteractionSchema = z
 
 // Export the type for your Zustand stores and Express routes to use
 export type Interaction = z.infer<typeof InteractionSchema>;
+
+// =================================================================
+// Metrics (interactions-based)
+// =================================================================
+
+export const MetricIdSchema = z.enum(["system_errors_count"]);
+export type MetricId = z.infer<typeof MetricIdSchema>;
+
+export const GroupSizeSchema = z
+	.enum(["hour", "day", "week", "month"])
+	.default("day");
+export type GroupSize = z.infer<typeof GroupSizeSchema>;
+
+export const MetricRequestSchema = z.object({
+	metricId: MetricIdSchema,
+	franchiseId: z.union([z.string(), z.number()]),
+	locationId: z.array(z.union([z.string(), z.number()])).optional(),
+	startDate: z.iso.datetime(),
+	endDate: z.iso.datetime(),
+	windowWidth: z.number().default(1920),
+	groupSize: GroupSizeSchema,
+});
+export type InteractionsMetricRequest = z.infer<typeof MetricRequestSchema>;
