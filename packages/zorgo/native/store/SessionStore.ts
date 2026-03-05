@@ -4,7 +4,6 @@ import { supabase } from "../utils/supabase";
 import { persist, createJSONStorage } from "zustand/middleware";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
-import DeviceInfo from "react-native-device-info";
 import * as Linking from "expo-linking";
 import * as WebBrowser from "expo-web-browser";
 import { Platform } from "react-native";
@@ -14,8 +13,8 @@ import { API_BASE_URL } from "../../universal/constants";
 import { DeviceRecord } from "../../universal/interfaces"
 
 function generateSessionId(): string {
-	return `session_${Date.now()}_${Math.random().toString(36).slice(2, 11)}`;
-}
+	return `ses_${crypto.randomUUID()}`;
+} 
 
 interface SessionState {
 	user: User | null;
