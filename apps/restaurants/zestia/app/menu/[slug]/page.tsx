@@ -5,6 +5,49 @@ import type { Metadata } from "next"
 import { nameToSlug } from "@/app/utils/nameToSlug"
 import Image from "next/image"
 import Button from "@/components/Button"
+import sharp from "sharp"
+import path from "path"
+import fs from "fs"
+
+
+export async function getDominantColor(imagePath: string): Promise<string> {
+    try {
+        const fullPath = path.join(process.cwd(), "public", imagePath)
+        if (!fs.existsSync(fullPath)) return "#ffffff"
+
+        const borderSize = 1 // px to sample from each edge
+
+        const { data, info } = await sharp(fullPath)
+            .resize(100, 100)
+            .raw()
+            .toBuffer({ resolveWithObject: true })
+
+        const { width, height, channels } = info
+        const pixels: [number, number, number][] = []
+
+        for (let y = 0; y < height; y++) {
+            for (let x = 0; x < width; x++) {
+                const isBorder =
+                    x < borderSize || x >= width - borderSize ||
+                    y < borderSize || y >= height - borderSize
+
+                if (isBorder) {
+                    const idx = (y * width + x) * channels
+                    pixels.push([data[idx]!, data[idx + 1]!, data[idx + 2]!])
+                }
+            }
+        }
+
+        const avg = pixels.reduce(
+            (acc, [r, g, b]) => [acc[0] + r, acc[1] + g, acc[2] + b],
+            [0, 0, 0]
+        ).map(v => Math.round(v / pixels.length))
+
+        return `rgb(${avg[0]}, ${avg[1]}, ${avg[2]})`
+    } catch {
+        return "#ffffff"
+    }
+}
 
 type MenuItem = {
     name: string
@@ -57,100 +100,48 @@ export default async function MenuItemPage({
     const item = getAllItems().find((i) => nameToSlug(i.name) === slug)
     if (!item) notFound()
 
-    const formattedPrice = `$${(item!.price / 100).toFixed(2)} + tax`
-    const aboutIndex = (seededRandom(slug) % 6) + 1
-    const aboutImage = `/images/about${aboutIndex}.jpg`
+    const bgColor = await getDominantColor(item.image)
 
     return (
         <main>
-            <div className="relative w-full md:min-h-screen md:flex md:items-center md:justify-center">
-                {/* Background image (desktop only) */}
-                <div className="hidden md:block absolute inset-0 z-0">
-                    <Image
-                        src={aboutImage}
-                        alt="background"
-                        fill
-                        className="object-cover pointer-events-none"
-                    />
-                    <div className="absolute inset-0 bg-black/30" />
-                </div>
 
-                {/* Card */}
-                <div
-                    className="
-            relative z-10
-            md:rounded-3xl md:overflow-hidden
-            md:max-w-2xl md:w-full md:mx-8
-            flex flex-col
-            md:m-8
-          "
-                    style={{
-                        boxShadow: `
-              0 2px 4px rgba(0,0,0,0.08),
-              0 8px 16px rgba(0,0,0,0.12),
-              0 24px 48px rgba(0,0,0,0.20),
-              0 48px 80px rgba(0,0,0,0.15),
-              inset 0 1px 0 rgba(255,255,255,0.8)
-            `,
-                    }}
-                >
-                    {/* Item name */}
-                    <div
-                        className="bg-white p-4 text-zestia-red-500 font-light text-[6vh] leading-tight"
-                        style={{
-                            borderBottom: "1px solid rgba(0,0,0,0.06)",
-                            boxShadow: "inset 0 -1px 0 rgba(255,255,255,0.9)",
-                        }}
-                    >
-                        {item.name}
-                    </div>
+            <div className="relative w-full bg-white">
 
-                    {/* Item image */}
-                    <div
-                        className="relative h-[60vh] overflow-hidden"
-                        style={{
-                            boxShadow:
-                                "inset 0 4px 12px rgba(0,0,0,0.25), inset 0 -4px 12px rgba(0,0,0,0.15)",
-                        }}
-                    >
+                <div className="grid grid-cols-1 h-[80vh] md:grid-cols-2 md:h-[50vh]" style={{ backgroundColor: bgColor }}>
+
+                    <div className="relative w-full h-[45vh] md:h-full">
                         <Image
                             src={item.image}
                             alt={item.name}
                             fill
-                            className="object-cover object-top pointer-events-none"
-                        />
-                        {/* Inset vignette overlay for depth */}
-                        <div
-                            className="absolute inset-0 pointer-events-none"
-                            style={{
-                                background:
-                                    "radial-gradient(ellipse at center, transparent 60%, rgba(0,0,0,0.18) 100%)",
-                            }}
+                            className="object-contain object-center md:object-top"
                         />
                     </div>
 
-                    {/* Ingredients */}
-                    <div
-                        className="bg-white text-zestia-red-500 font-bold text-[4vh] leading-tight p-5"
-                        style={{
-                            borderTop: "1px solid rgba(0,0,0,0.06)",
-                            boxShadow: "inset 0 1px 0 rgba(255,255,255,0.9)",
-                        }}
-                    >
-                        {item.ingredients}
+                    <div className="grid grid-rows-3 p-4 space-y-4 ">
+                        <div className="row-start-1 row-span-2 flex items-center ">
+                            <div className="space-y-4">
+                                <div className="text-white font-extrabold text-[5vh] leading-normal">
+                                    {item.name}
+                                </div>
+                                <div className="text-white text-[2vh] md:w-[60%] text-justify">
+                                    {item.ingredients}
+                                </div>
+                            </div>
+                        </div>
+                        <div className="row-start-3 w-full flex md:items-start">
+                            <div className="w-full md:w-[60%]">
+                                <Button text={"Add to Cart"} url={"https://zestia.craverapp.com/"} variant="ghost" />
+                            </div>
+                        </div>
                     </div>
 
-                    {/* Price */}
-                    <div className="bg-white text-end px-16 text-zestia-gray-500 text-[3vh]">
-                        {formattedPrice}
-                    </div>
+                </div>
 
-                    {/* Button */}
-                    <div className="bg-white p-6">
-                        <Button text={"Add to Cart"} url={"https://zestia.craverapp.com/"} />
-                    </div>
+
+                <div className="bg-white p-6">
                 </div>
             </div>
-        </main>
+        </main >
     )
 }
