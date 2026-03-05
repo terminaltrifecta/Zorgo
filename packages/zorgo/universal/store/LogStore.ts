@@ -21,21 +21,26 @@ interface LogState {
 	heartbeatInterval: ReturnType<typeof setInterval> | null;
 
 	setSupabaseClient: (client: SupabaseClient) => void;
-	setContext: (context: LogContext) => void;
+	setContext: (context: LogContext, checkHealth?: () => string) => void;
 
 	info: (message: string) => void;
 	warn: (message: string) => void;
 	error: (message: string) => void;
 	getLogSnapshot: () => LogEntry[];
 
-	reportError: (error: Error) => Promise<void>;
-	startHeartbeat: () => void;
+	reportError: (error: Error, critical?: boolean) => Promise<void>;
+	startHeartbeat: (checkHealth: () => string) => void;
 	stopHeartbeat: () => void;
 }
 
 const MAX_BUFFER = 30;
 const DEDUPE_WINDOW_MS = 60_000;
 const HEARTBEAT_MS = 120_000;
+
+const push = (set: any, level: LogEntry["level"], message: string) =>
+	set((state: any) => ({
+		buffer: [...state.buffer, { level, message, timestamp: new Date().toISOString() }].slice(-MAX_BUFFER),
+	}));
 
 const useLogStore = create<LogState>()(
 	devtools(
@@ -50,38 +55,20 @@ const useLogStore = create<LogState>()(
 
 			setSupabaseClient: (client) => set({ supabaseClient: client }),
 
-			setContext: (context) => set({ context }),
+			setContext: (context, checkHealth?) => {
+			set({ context });
+			if (checkHealth) {
+				get().startHeartbeat(checkHealth);
+			}
+		},
 
-			info: (message) => {
-				set((state) => ({
-					buffer: [
-						...state.buffer,
-						{ level: "info", message, timestamp: new Date().toISOString() },
-					].slice(-MAX_BUFFER) as LogEntry[],
-				}));
-			},
-
-			warn: (message) => {
-				set((state) => ({
-					buffer: [
-						...state.buffer,
-						{ level: "warn", message, timestamp: new Date().toISOString() },
-					].slice(-MAX_BUFFER) as LogEntry[],
-				}));
-			},
-
-			error: (message) => {
-				set((state) => ({
-					buffer: [
-						...state.buffer,
-						{ level: "error", message, timestamp: new Date().toISOString() },
-					].slice(-MAX_BUFFER) as LogEntry[],
-				}));
-			},
+		info: (message) => push(set, "info", message),
+		warn: (message) => push(set, "warn", message),
+		error: (message) => push(set, "error", message),
 
 			getLogSnapshot: () => [...get().buffer],
 
-			reportError: async (error: Error) => {
+			reportError: async (error: Error, critical = false) => {
 				const { context, lastErrorSent, supabaseClient } = get();
 				const errorMessage = error?.message ?? "Unknown error";
 				const now = Date.now();
@@ -105,6 +92,7 @@ const useLogStore = create<LogState>()(
 						app_source: context.appSource,
 						app_version: context.appVersion,
 						error_message: errorMessage,
+						critical,
 						payload: {
 							stack_trace: error?.stack ?? "",
 							log_history: logSnapshot,
@@ -122,17 +110,41 @@ const useLogStore = create<LogState>()(
 				set({ lastErrorSent: { message: errorMessage, timestamp: now } });
 			},
 
-			startHeartbeat: () => {
+			startHeartbeat: (checkHealth: () => string) => {
 				if (get().heartbeatInterval) return;
 
 				const sendHeartbeat = async () => {
 					const { context, supabaseClient } = get();
 					if (!context?.deviceId) return;
 
-					await supabaseClient
+					const result = checkHealth();
+					const isHealthy = result === "healthy";
+
+					const { error: healthErr } = await supabaseClient
+						.from("device_health")
+						.insert({
+							device_id: context.deviceId,
+							location_id: context.locationId,
+							status: isHealthy ? "online" : "unhealthy",
+							failure_reason: isHealthy ? null : result,
+						});
+
+					if (healthErr) {
+						console.error("[LogStore] Health poll failed:", healthErr.message);
+					}
+
+					const { error: lastSeenErr } = await supabaseClient
 						.from("devices")
 						.update({ last_seen: new Date().toISOString() })
 						.eq("device_id", context.deviceId);
+
+					if (lastSeenErr) {
+						console.error("[LogStore] last_seen update failed:", lastSeenErr.message);
+					}
+
+					if (!healthErr && !lastSeenErr) {
+						console.log("[LogStore] Heartbeat OK:", isHealthy ? "healthy" : result);
+					}
 				};
 
 				sendHeartbeat();

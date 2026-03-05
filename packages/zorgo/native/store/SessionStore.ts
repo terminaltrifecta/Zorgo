@@ -3,12 +3,12 @@ import { Subscription, User } from "@supabase/supabase-js";
 import { supabase } from "../utils/supabase";
 import { persist, createJSONStorage } from "zustand/middleware";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import LogStore from "../../universal/store/LogStore";
 
 import DeviceInfo from "react-native-device-info";
 import * as Linking from "expo-linking";
 import * as WebBrowser from "expo-web-browser";
 import { Platform } from "react-native";
+import LogStore from "../../universal/store/LogStore";
 
 import { API_BASE_URL } from "../../universal/constants";
 import { DeviceRecord } from "../../universal/interfaces"
@@ -70,34 +70,35 @@ export const useSessionStore = create<SessionState>()(
 				try {
 					const { data, error } = await supabase.auth.getSession();
 
-					if (error) {
-						console.error(`[SessionStore] Session recovery failed at ${timestamp}:`, error.message);
-						LogStore.getState().reportError(error);
-						set({ user: null });
-					} else {
-						const user = data.session?.user ?? null;
-						set({ user });
-
-						if (user) {
-							console.log(`[SessionStore] Session recovered for ${user.email} at ${timestamp}`);
-						} else {
-							console.warn(`[SessionStore] No active session found at ${timestamp}`);
-							// attempt to log in thru device...
-
-						}
-					}
-				} catch (error) {
-					console.error(`[SessionStore] Unhandled error in getSession at ${timestamp}:`, error);
-					if (error instanceof Error) LogStore.getState().reportError(error);
+				if (error) {
+					console.error(`[SessionStore] Session recovery failed at ${timestamp}:`, error.message);
+					LogStore.getState().error("[Session] Recovery failed: " + error.message);
 					set({ user: null });
+				} else {
+					const user = data.session?.user ?? null;
+					set({ user });
+
+					if (user) {
+						console.log(`[SessionStore] Session recovered for ${user.email} at ${timestamp}`);
+						LogStore.getState().info("[Session] Recovered: " + user.email);
+					} else {
+						console.warn(`[SessionStore] No active session found at ${timestamp}`);
+						LogStore.getState().warn("[Session] No active session");
+					}
 				}
+			} catch (error) {
+				console.error(`[SessionStore] Unhandled error in getSession at ${timestamp}:`, error);
+				LogStore.getState().error("[Session] getSession crash: " + (error instanceof Error ? error.message : String(error)));
+				LogStore.getState().reportError(error instanceof Error ? error : new Error(String(error)), true);
+				set({ user: null });
+			}
 
 				// Listens to any changes in state
 				get().authStateChangeHandler();
 			},
 
 			authenticateDevice: async (device) => {
-				const serialNumber = device.serial_number;
+				const serialNumber = device.android_id;
 
 				if (!serialNumber) {
 					console.error("[SessionStore] authenticateDevice: no serial number on device record");
@@ -291,11 +292,12 @@ export const useSessionStore = create<SessionState>()(
 							set({ user: nextSession?.user ?? null });
 							break;
 						}
-						case "SIGNED_IN": {
-							console.log(`[SessionStore] SIGNED_IN at ${timestamp} - user: ${userEmail}`);
-							set({ user: nextSession?.user ?? null });
-							break;
-						}
+					case "SIGNED_IN": {
+						console.log(`[SessionStore] SIGNED_IN at ${timestamp} - user: ${userEmail}`);
+						LogStore.getState().info("[Session] Signed in: " + userEmail);
+						set({ user: nextSession?.user ?? null });
+						break;
+					}
 						case "TOKEN_REFRESHED": {
 							console.log(`[SessionStore] TOKEN_REFRESHED at ${timestamp} - user: ${userEmail}`);
 							break;
@@ -305,11 +307,12 @@ export const useSessionStore = create<SessionState>()(
 							set({ user: nextSession?.user ?? null });
 							break;
 						}
-						case "SIGNED_OUT": {
-							console.warn(`[SessionStore] SIGNED_OUT at ${timestamp} - Session ended unexpectedly or user signed out`);
-							set({ user: null });
-							break;
-						}
+					case "SIGNED_OUT": {
+						console.warn(`[SessionStore] SIGNED_OUT at ${timestamp} - Session ended unexpectedly or user signed out`);
+						LogStore.getState().warn("[Session] Signed out");
+						set({ user: null });
+						break;
+					}
 						default: {
 							console.log(`[SessionStore] ${event} at ${timestamp}`);
 							break;

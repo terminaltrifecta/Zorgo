@@ -7,6 +7,7 @@ import {
 } from "@zorgo/native/store";
 import { View, Text, PermissionsAndroid } from "react-native";
 import { supabase } from "@zorgo/native/utils/supabase";
+import { getHealthChecker } from "@zorgo/native/utils/checkHealth";
 import MenuStore from "@zorgo/universal/store/MenuStore";
 import Receipt from "@zorgo/native/components/Receipt";
 import {
@@ -34,6 +35,7 @@ export function Mount() {
 	const locationId = LocationStore(
 		(state) => state.selectedLocation?.location_id,
 	);
+
 	const orders = useGetOrders();
 	const orderInQuestion = useGetOrderInQuestion();
 	const timeInitialized = useGetTimeInitialized();
@@ -91,13 +93,10 @@ export function Mount() {
 		if (!device) return;
 		const { appSource, appVersion } = DeviceStore.getState();
 
-		LogStore.getState().setContext({
-			deviceId: device.device_id,
-			locationId: device.location_id,
-			appSource: appSource!,
-			appVersion,
-		});
-		LogStore.getState().startHeartbeat();
+		LogStore.getState().setContext(
+			{ deviceId: device.device_id, locationId: device.location_id, appSource: appSource!, appVersion },
+			getHealthChecker(appSource!),
+		);
 
 
 		return () => LogStore.getState().stopHeartbeat();
@@ -144,6 +143,11 @@ export function Mount() {
 		}
 	}, [locationId]);
 
+	useEffect(() => {
+		if (deviceStatus === "unverified" && locationId) {
+			DeviceStore.getState().registerDevice(locationId);
+		}
+	}, [deviceStatus, locationId]);
 
 	// ensure orders print as they come in (BROKEN)
 	useEffect(() => {

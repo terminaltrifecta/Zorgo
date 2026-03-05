@@ -5,6 +5,7 @@ import {
 } from "@zorgo/native/store";
 import { View, Text, PermissionsAndroid } from "react-native";
 import { supabase } from "@zorgo/native/utils/supabase";
+import { getHealthChecker } from "@zorgo/native/utils/checkHealth";
 import MenuStore from "@zorgo/universal/store/MenuStore";
 
 import {
@@ -73,13 +74,10 @@ export function Mount() {
 
 		SessionStore.getState().start(device);
 
-		LogStore.getState().setContext({
-			deviceId: device.device_id,
-			locationId: device.location_id,
-			appSource: appSource!,
-			appVersion,
-		});
-		LogStore.getState().startHeartbeat();
+		LogStore.getState().setContext(
+			{ deviceId: device.device_id, locationId: device.location_id, appSource: appSource!, appVersion },
+			getHealthChecker(appSource!),
+		);
 
 
 		return () => LogStore.getState().stopHeartbeat();
@@ -101,9 +99,7 @@ export function Mount() {
 	initialize MenuStore, OrderStore, BrandingStore, ReceiptStore
 	*/
 	useEffect(() => {
-		if (!franchiseId) {
-			return;
-		}
+		if (!franchiseId) return;
 
 		MenuStore.getState().setFranchiseId(franchiseId);
 		MenuStore.getState().start();
@@ -123,7 +119,11 @@ export function Mount() {
 		}
 	}, [locationId]);
 
-
+	useEffect(() => {
+		if (deviceStatus === "unverified" && locationId) {
+			DeviceStore.getState().registerDevice(locationId);
+		}
+	}, [deviceStatus, locationId]);
 
 	return <View />
 }

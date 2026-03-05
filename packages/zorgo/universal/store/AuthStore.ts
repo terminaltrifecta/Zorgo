@@ -131,12 +131,13 @@ const AuthStore = create<AuthState>()(
 					},
 				});
 
-			if (error) {
-				console.error("Error signing in with Google:", error);
-				LogStore.getState().reportError(error);
-				setError(error);
-				setLoading(false);
-			}
+		if (error) {
+			console.error("Error signing in with Google:", error);
+			LogStore.getState().error("[Auth] Google sign-in failed: " + error.message);
+			LogStore.getState().reportError(error, true);
+			setError(error);
+			setLoading(false);
+		}
 				// setLoading(false) will be handled by the auth listener on success/failure of OAuth
 			},
 
@@ -144,18 +145,20 @@ const AuthStore = create<AuthState>()(
 			 * Signs the user out.
 			 */
 			signOut: async () => {
-				const { setLoading, setError, clearAuth } = AuthStore.getState();
-				setLoading(true);
-				setError(null);
-				const { error } = await supabase.auth.signOut();
-				if (error) {
-					console.error("Error signing out:", error);
-					setError(error);
-				} else {
-					clearAuth(); // Clear auth state in Zustand store
-				}
-				setLoading(false);
-			},
+			const { setLoading, setError, clearAuth } = AuthStore.getState();
+			setLoading(true);
+			setError(null);
+			const { error } = await supabase.auth.signOut();
+			if (error) {
+				console.error("Error signing out:", error);
+				LogStore.getState().error("[Auth] Sign-out failed: " + error.message);
+				setError(error);
+			} else {
+				LogStore.getState().info("[Auth] Signed out");
+				clearAuth(); // Clear auth state in Zustand store
+			}
+			setLoading(false);
+		},
 
 			initializeAuthListener: () => {
 				const {
@@ -177,12 +180,15 @@ const AuthStore = create<AuthState>()(
 				supabase.auth
 					.getSession()
 					.then(({ data, error }) => {
-					if (error) {
-						console.error("Error getting initial session:", error);
-						LogStore.getState().reportError(error);
-						setError(error);
-					}
-						setSession(data.session);
+				if (error) {
+					console.error("Error getting initial session:", error);
+					LogStore.getState().error("[Auth] Initial session error: " + error.message);
+					LogStore.getState().reportError(error, true);
+					setError(error);
+				} else if (data.session) {
+					LogStore.getState().info("[Auth] Session restored for " + data.session.user.email);
+				}
+					setSession(data.session);
 						setLoading(false);
 					})
 					.catch((error) => {
