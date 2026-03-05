@@ -29,7 +29,7 @@ export default function Mission({
     return (
         <div className={`h-full ${backgroundColor} flex flex-col md:m-12 md:rounded-3xl md:overflow-clip md:flex-row-reverse`}>
             <div className="flex-[2] relative">
-                <Image src={imageSrc} alt={imageAlt} fill className="object-cover" />
+                <Image src={imageSrc} alt={imageAlt} draggable="false" fill className="object-cover" />
             </div>
             <div className="md:flex-[1]">
                 <div className="p-6 space-y-1">
