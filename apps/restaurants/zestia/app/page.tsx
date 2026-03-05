@@ -111,7 +111,7 @@ export default function Page() {
                     backgroundColor="bg-zestia-red-500"
                     buttons={[
                         { text: "Learn More", url: "", variant: "ghost" },
-                        { text: "Find Careers", url: "/careers", variant: "ghost" },
+                        // { text: "Find Careers", url: "", variant: "ghost" },
                     ]}
                 />
             </div>

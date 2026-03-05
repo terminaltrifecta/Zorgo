@@ -27,7 +27,7 @@ const items: PromoItem[] = [
     {
         title: "Chicken Lemon Rice Soup",
         description: "Our home-made chicken lemon rice soup is back just in time for soup season!",
-        image: "/images/Soup.jpg"
+        image: "/images/soup.jpg"
     },
     {
         title: "Late Night Munchies",
