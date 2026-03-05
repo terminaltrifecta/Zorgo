@@ -13,7 +13,5 @@ export const items = {
             name: "The Classic Gyro Bar", ingredients: `\n-Gyro bar with choice of golden rice pilaf or our Greek salad\n\n$14.95 per person`, notes: "", image: "/images/package1.png"
         },
 
-
-
     ],
 }

@@ -44,8 +44,13 @@ export async function generateMetadata({
     const item = getAllItems().find((i) => nameToSlug(i.name) === slug)
     if (!item) return {}
     return {
-        title: item.name,
-        description: `Ingredients: ${item.ingredients}`,
+        title: `${item.name} | Zestia Greek Street Food`,
+        description: item.ingredients.slice(0, 155),
+        openGraph: {
+            title: item.name,
+            description: item.ingredients.slice(0, 155),
+            images: item.image ? [{ url: item.image }] : [],
+        },
     }
 }
 
@@ -69,16 +74,8 @@ export default async function MenuItemPage({
             <div className="relative w-full md:min-h-screen md:flex md:items-center md:justify-center flex">
 
                 <div
-                    className="
-              relative z-10
-               md:overflow-hidden
-               md:w-full
-              flex flex-col
-              
-            "
+                    className="relative z-10 md:overflow-hidden md:w-full flex flex-col"
                 >
-
-
                     {/* Item image */}
                     <div className="relative h-[60vh] overflow-hidden">
                         <Image
@@ -88,8 +85,6 @@ export default async function MenuItemPage({
                             className="object-cover object-top pointer-events-none"
                         />
                     </div>
-
-
 
                     {/* Ingredients */}
                     <div className="m-8 flex flex-col">

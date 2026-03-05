@@ -5,16 +5,20 @@ import Link from 'next/link'
 import Image from 'next/image'
 import Button from '../Button'
 
+/*
+    { label: 'Food Truck', href: '/food-truck/' },
+    { label: 'Delivery', href: '/delivery/' },
+    { label: 'Careers', href: '/careers/' },
+
+*/
+
 const navLinks = [
     { label: 'Menu', href: '/menu/' },
     { label: 'Locations', href: '/locations/' },
     { label: 'Catering', href: '/catering/' },
-    { label: 'Food Truck', href: '/food-truck/' },
-    { label: 'Delivery', href: '/delivery/' },
     { label: 'Gift Cards', href: 'https://squareup.com/gift/VGM9XGMHSFH98/order', external: true },
-    { label: 'Careers', href: '/careers/' },
 ]
-const navItemClass = 'inline-block text-md font-bold tracking-wide lg:text-center whitespace-nowrap p-5 lg:hover:text-zestia-red-600'
+const navItemClass = 'inline-block text-[2vh] font-bold tracking-wide lg:text-center whitespace-nowrap p-5 lg:hover:text-zestia-red-600'
 const mobileNavItemClass = `block w-full px-[5%] py-5 ${navItemClass}`
 
 export default function Header() {
@@ -63,11 +67,11 @@ export default function Header() {
 
                 </nav>
 
-                <div className=" hidden md:flex justify-end flex-shrink-0 md:w-[25vw] lg:w-[16vw]">
-
+                <div className="hidden md:flex justify-end flex-shrink-0 md:w-[25vw] lg:w-[16vw] min-w-[140px] [&>*]:whitespace-nowrap">
                     <Button
                         text="Order online"
                         url="https://zestia.craverapp.com/"
+                        size="sm"
                     />
                 </div>
 

@@ -3,19 +3,25 @@ import Button from "../Button"
 
 const navLinkClass = "text-zestia-red-500 h-[5vh] content-center text-lg block w-full text-center font-bold tracking-wide hover:text-zestia-red-600 transition-colors"
 
+/*
+    { label: 'Food Truck', href: '/food-truck/' },
+    { label: 'Delivery', href: '/delivery/' },
+    { label: 'Careers', href: '/careers/' },
+    { label: 'About', href: '/about/' },
+    { label: 'Contact', href: '/contact-zestia/' },
+*/
+
 const navCol1 = [
     { label: 'Menu', href: '/menu/' },
     { label: 'Locations', href: '/locations/' },
-    { label: 'Catering', href: '/catering/' },
-    { label: 'Food Truck', href: '/food-truck/' },
-    { label: 'Delivery', href: '/delivery/' },
+
 ]
 
 const navCol2 = [
     { label: 'Gift Cards', href: 'https://squareup.com/gift/VGM9XGMHSFH98/order', external: true },
-    { label: 'Careers', href: '/careers/' },
-    { label: 'About', href: '/about/' },
-    { label: 'Contact', href: '/contact-zestia/' },
+    { label: 'Catering', href: '/catering/' },
+
+
 ]
 
 const allNavLinks = [...navCol1, ...navCol2]
