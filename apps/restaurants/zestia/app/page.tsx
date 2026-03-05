@@ -54,7 +54,7 @@ export default function Page() {
                     muted
                     loop
                     playsInline
-                    poster="/hero-poster.jpg"
+                    poster="/images/photowarren.png"
                     className="absolute inset-0 h-full w-full object-cover"
                 >
                     <source src="/videos/hero.webm" type="video/webm" />

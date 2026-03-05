@@ -189,14 +189,24 @@ const jsonLd = {
 }
 
 
+
+
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" dir="ltr">
+    <html lang="en">
+      <head>
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        />
+      </head>
+
       <body>
         <Header />
         {children}
         <Footer />
       </body>
+
     </html>
   )
 }
