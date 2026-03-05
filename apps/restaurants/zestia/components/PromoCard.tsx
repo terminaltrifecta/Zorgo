@@ -26,7 +26,7 @@ export default function PromoCard({ image, title, description }: PromoCardProps)
                     </p>
                 </div>
                 <div className="flex-[1] min-h-0 w-full flex items-end">
-                    <Button text="Order Now" url="" variant="ghost" />
+                    <Button text="Order Now" url="https://zestia.craverapp.com/" variant="ghost" />
                 </div>
             </div>
         </div>

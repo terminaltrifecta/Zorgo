@@ -3,7 +3,7 @@ import Image from "next/image"
 
 export default function Title({ title, image }) {
     return (
-        <div className="w-full flex flex-row h-[20vh] md:h-[40vh]">
+        <div className="w-full flex flex-row h-[20vh] md:h-[50vh]">
             <div className="bg-zestia-red-500 p-4 h-full text-white font-extrabold content-center text-[6vh] flex-[1] leading-tight">
                 {title}
             </div>

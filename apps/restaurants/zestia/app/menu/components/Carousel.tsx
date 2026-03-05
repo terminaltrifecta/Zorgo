@@ -49,7 +49,7 @@ export default function CategoryCarousel({ category, itemList }) {
 
     return (
         <div>
-            <div className="text-zestia-red-500 font-extrabold text-[4vh] leading-tight p-8">
+            <div className="text-zestia-red-500 font-extrabold text-[4vh] leading-tight p-12">
                 {category}
             </div>
             <div
@@ -59,7 +59,7 @@ export default function CategoryCarousel({ category, itemList }) {
                 onMouseUp={onMouseUp}
                 onMouseLeave={onMouseLeave}
                 onClickCapture={onClickCapture}
-                className="flex flex-row gap-4 overflow-x-auto pb-16 scrollbar-hide select-none cursor-grab"
+                className="flex flex-row gap-8 overflow-x-auto pb-16 scrollbar-hide select-none cursor-grab"
             >
                 <div className="pl-4 flex-shrink-0" />
                 {validItems.length > 0 ? (
