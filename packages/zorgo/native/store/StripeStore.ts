@@ -145,23 +145,26 @@ const useStripeStore = create<StripeStore>()(
 			 * - Pass string: sets error and state to "error"
 			 * - Pass null: clears error and re-initializes if terminal provided
 			 */
-			setError: (message: string | null, terminal?: TerminalInstance, StripeError?: StripeError) => {
-				if (message === null) {
-					set({ error: null });
-				} else {
-					if (get().logLevel <= 3) {
-						console.error("Stripe error:", message);
-					}
-					set({ error: message });
+		setError: (message: string | null, terminal?: TerminalInstance, StripeError?: StripeError) => {
+			if (message === null) {
+				set({ error: null });
+			} else {
+				if (get().logLevel <= 3) {
+					console.error("Stripe error:", message);
 				}
-			},
+				LogStore.getState().error("[Stripe] " + message);
+				set({ error: message });
+				LogStore.getState().reportError(new Error(message), true);
+			}
+		},
 
 			/**
 			 * This function will initialize the readers and store them in the readers array.
 			 * It will also serve as the sole determiner of the the "healthy" state. Think of this as an "everything" check.
 			 */
-			initialize: async (terminal: TerminalInstance) => {
-				set({ lastEvent: "initialize", state: "initializing" });
+		initialize: async (terminal: TerminalInstance) => {
+			LogStore.getState().info("[Stripe] Initializing");
+			set({ lastEvent: "initialize", state: "initializing" });
 
 				if (terminal.getIsInitialized() === false) {
 					await terminal.initialize();
@@ -280,8 +283,9 @@ const useStripeStore = create<StripeStore>()(
 			/**
 			 * This function will run the discover readers function
 			 */
-			discoverReaders: async (terminal: TerminalInstance) => {
-				set({ lastEvent: "discoverReaders", state: "discovering" });
+		discoverReaders: async (terminal: TerminalInstance) => {
+			LogStore.getState().info("[Stripe] Discovering readers");
+			set({ lastEvent: "discoverReaders", state: "discovering" });
 
 				// make sure its initialized
 				if (terminal.getIsInitialized() === false) {
@@ -531,13 +535,14 @@ const useStripeStore = create<StripeStore>()(
 						set({ updateRequired: false }); // do nothing if its optional. the user will be able to continue
 					}
 
-					set({ state: "healthy", isConnecting: false });
-					get().fixStaleConnections(terminal);
-				} catch (error) {
-					get().setError(error as string);
-					set({ isConnecting: false });
-				}
-			},
+				LogStore.getState().info("[Stripe] Reader connected: " + reader.serialNumber);
+				set({ state: "healthy", isConnecting: false });
+				get().fixStaleConnections(terminal);
+			} catch (error) {
+				get().setError(error as string);
+				set({ isConnecting: false });
+			}
+		},
 
 			updateReader: async (terminal: TerminalInstance) => {
 				set({ lastEvent: "updateReader" });
@@ -639,8 +644,9 @@ const useStripeStore = create<StripeStore>()(
 				}
 			},
 
-			legacyCollectPayment: async (terminal: TerminalInstance) => {
-				set({ lastEvent: "collectPayment" });
+		legacyCollectPayment: async (terminal: TerminalInstance) => {
+			LogStore.getState().info("[Stripe] legacyCollectPayment started");
+			set({ lastEvent: "collectPayment" });
 
 				// Guard against duplicate calls
 				if (get().paymentStatus === "processing") {
@@ -781,16 +787,17 @@ const useStripeStore = create<StripeStore>()(
 						return;
 					}
 
-					set({ paymentStatus: confirmResult.paymentIntent?.status });
-				} catch (error) {
-					if (get().logLevel <= 3) {
-						console.error("Payment processing error:", error);
-					}
-					if (error instanceof Error) LogStore.getState().reportError(error);
-				}
-			},
+				LogStore.getState().info("[Stripe] legacyPayment confirmed: " + confirmResult.paymentIntent?.status);
+				set({ paymentStatus: confirmResult.paymentIntent?.status });
+		} catch (error) {
+			if (get().logLevel <= 3) {
+				console.error("Payment processing error:", error);
+			}
+			if (error instanceof Error) LogStore.getState().reportError(error);
+		}
+	},
 
-			legacyGetOrderPaymentIntent: async (order: Order) => {
+	legacyGetOrderPaymentIntent: async (order: Order) => {
 				set({ lastEvent: "getOrderPaymentIntent" });
 
 				try {
@@ -830,8 +837,9 @@ const useStripeStore = create<StripeStore>()(
 				}
 			},
 
-			collectPayment: async (terminal: TerminalInstance) => {
-				set({ lastEvent: "collectPayment" });
+		collectPayment: async (terminal: TerminalInstance) => {
+			LogStore.getState().info("[Stripe] collectPayment started");
+			set({ lastEvent: "collectPayment" });
 
 				// Guard against duplicate calls
 				if (get().paymentStatus === "processing") {
@@ -993,17 +1001,18 @@ const useStripeStore = create<StripeStore>()(
 						return;
 					}
 
-					set({ paymentStatus: confirmResult.paymentIntent?.status });
-				} catch (error) {
-					if (get().logLevel <= 3) {
-						console.error("Payment processing error:", error);
-					}
-					if (error instanceof Error) LogStore.getState().reportError(error);
-					set({ paymentStatus: "failed" });
-				}
-			},
+			LogStore.getState().info("[Stripe] Payment confirmed: " + confirmResult.paymentIntent?.status);
+			set({ paymentStatus: confirmResult.paymentIntent?.status });
+		} catch (error) {
+			if (get().logLevel <= 3) {
+				console.error("Payment processing error:", error);
+			}
+			if (error instanceof Error) LogStore.getState().reportError(error);
+			set({ paymentStatus: "failed" });
+		}
+	},
 
-			collectPaymentForOrder: async (
+	collectPaymentForOrder: async (
 				terminal: TerminalInstance,
 				orderId: number,
 				tipAmount?: number,
@@ -1124,17 +1133,18 @@ const useStripeStore = create<StripeStore>()(
 						return;
 					}
 
-					set({ paymentStatus: confirmResult.paymentIntent?.status });
-				} catch (error) {
-					if (get().logLevel <= 3) {
-						console.error("Payment processing error:", error);
-					}
-					if (error instanceof Error) LogStore.getState().reportError(error);
-					set({ paymentStatus: "failed" });
-				}
-			},
+			LogStore.getState().info("[Stripe] OrderPayment confirmed: " + confirmResult.paymentIntent?.status);
+			set({ paymentStatus: confirmResult.paymentIntent?.status });
+		} catch (error) {
+			if (get().logLevel <= 3) {
+				console.error("Payment processing error:", error);
+			}
+			if (error instanceof Error) LogStore.getState().reportError(error);
+			set({ paymentStatus: "failed" });
+		}
+	},
 
-			setPaymentStatus: (status: PaymentIntent.Status | null) => {
+	setPaymentStatus: (status: PaymentIntent.Status | null) => {
 				set({ paymentStatus: status });
 			},
 
@@ -1321,12 +1331,13 @@ const useStripeStore = create<StripeStore>()(
 				set({ updateProgress: 0 });
 			},
 
-			onDidDisconnect: (reason?: Reader.DisconnectReason) => {
-				if (get().logLevel <= 1) {
-					console.log("onDidDisconnect", reason);
-				}
-				set({ lastEvent: "onDidDisconnect" });
-				set({ readers: [] });
+		onDidDisconnect: (reason?: Reader.DisconnectReason) => {
+			LogStore.getState().warn("[Stripe] Reader disconnected: " + (reason ?? "unknown"));
+			if (get().logLevel <= 1) {
+				console.log("onDidDisconnect", reason);
+			}
+			set({ lastEvent: "onDidDisconnect" });
+			set({ readers: [] });
 				// fixStaleConnectionsonDidDisconn will be called by the interval or next payment attempt
 			},
 

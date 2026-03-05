@@ -8,6 +8,7 @@ import {
 	StripeStore,
 } from "@zorgo/native/store";
 import { supabase } from "@zorgo/native/utils/supabase";
+import { checkPosHealth } from "@zorgo/native/utils/checkHealth";
 import MenuStore from "@zorgo/universal/store/MenuStore";
 import Receipt from "@zorgo/native/components/Receipt";
 import {
@@ -31,11 +32,13 @@ export function Mount() {
 	const user = SessionStore((state) => state.user) || undefined;
 	const sessionId = SessionStore((state) => state.sessionId);
 	const device = DeviceStore((state) => state.device) || undefined;
+	const deviceStatus = DeviceStore((state) => state.status);
 
 	const franchiseId = LocationStore((state) => state.franchiseId); // based off locationStore
 	const locationId = LocationStore(
 		(state) => state.selectedLocation?.location_id,
 	);
+
 	const orders = useGetOrders();
 	const orderInQuestion = useGetOrderInQuestion();
 	const timeInitialized = useGetTimeInitialized();
@@ -107,6 +110,8 @@ export function Mount() {
 			device_model: device.device_name || undefined,
 			os: Platform.OS,
 		});
+
+		return () => LogStore.getState().stopHeartbeat();
 	}, [device]);
 
 	useEffect(() => {
@@ -120,17 +125,7 @@ export function Mount() {
 
 	useEffect(() => {
 		if (!device) return;
-
-		const healthCheck = (): { healthy: boolean; error?: string } => {
-			if (!SessionStore.getState().user) {
-				return { healthy: false, error: "User not logged in" };
-			} else if (!LocationStore.getState().selectedLocation)
-				return { healthy: false, error: "No location" };
-			
-				return { healthy: true };
-		};
-
-		LogStore.getState().startHeartbeat(healthCheck);
+		LogStore.getState().startHeartbeat(checkPosHealth);
 		return () => LogStore.getState().stopHeartbeat();
 	}, [device, locationId]);
 
@@ -174,6 +169,12 @@ export function Mount() {
 			CartStore.getState().setLocationId(locationId);
 		}
 	}, [locationId]);
+
+	useEffect(() => {
+		if (deviceStatus === "unverified" && locationId) {
+			DeviceStore.getState().registerDevice(locationId);
+		}
+	}, [deviceStatus, locationId]);
 
 	useEffect(() => {
 		if (!orders || orders.length === 0) return;

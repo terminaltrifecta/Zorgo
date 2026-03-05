@@ -292,7 +292,8 @@ const useOrderStore = create<OrderState>()(
 							get().addOrders(orders);
 						} catch (error) {
 							console.error(error, "error fetching orders");
-							if (error instanceof Error) LogStore.getState().reportError(error);
+							LogStore.getState().error(`[Orders] Fetch failed`);
+							if (error instanceof Error) LogStore.getState().reportError(error, true);
 							set({ orders: [] });
 						}
 					},
@@ -343,6 +344,7 @@ const useOrderStore = create<OrderState>()(
 							if (get().channel !== channel) return;
 
 							if (status === "SUBSCRIBED") {
+								LogStore.getState().info(`[Orders] Listener subscribed for location ${location_id}`);
 								console.log(`[OrderStore] Subscribed to orders for location ${location_id}`);
 								// safety net: refetch every 60s in case realtime silently drops
 								if (safetyRefetchTimer) clearTimeout(safetyRefetchTimer);
@@ -449,13 +451,15 @@ const useOrderStore = create<OrderState>()(
 							};
 
 							get().addOrders([newOrder]);
+							LogStore.getState().info(`[Orders] POS order created: ${orderId}`);
 
 							return orderId;
 						} catch (error) {
 							if (get().logLevel <= 3) {
 								console.error("Error creating POS order:", error);
 							}
-							if (error instanceof Error) LogStore.getState().reportError(error);
+							LogStore.getState().error(`[Orders] POS order creation failed`);
+							if (error instanceof Error) LogStore.getState().reportError(error, true);
 							throw error;
 						}
 					},

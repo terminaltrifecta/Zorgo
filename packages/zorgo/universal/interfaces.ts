@@ -423,7 +423,7 @@ export interface AuthContext {
 }
 
 // Device Health & Error Logging
-export type DeviceStatus = "online" | "offline";
+export type DeviceStatus = "online" | "offline" | "unhealthy";
 export type AppSource = "kiosk" | "pos" | "kitchen_display";
 
 export interface DeviceRecord {
@@ -432,7 +432,7 @@ export interface DeviceRecord {
 	location_id: number;
 	device_name: string | null;
 	active: boolean;
-	serial_number: string | null;
+	android_id: string | null;
 	last_seen: string | null;
 }
 
@@ -445,4 +445,30 @@ export interface LogEntry {
 export interface DeviceErrorPayload {
 	stack_trace: string;
 	log_history: LogEntry[];
+}
+
+export interface DeviceWithHealth extends DeviceRecord {
+	status: DeviceStatus | "unknown";
+	failure_reason: string | null;
+}
+
+export interface DeviceHealthRow {
+	id: number;
+	device_id: number;
+	location_id: number | null;
+	status: DeviceStatus;
+	failure_reason: string | null;
+	created_at: string;
+}
+
+export interface DeviceError {
+	id: number;
+	device_id: number;
+	location_id: number | null;
+	app_source: string;
+	app_version: string;
+	error_message: string;
+	payload: DeviceErrorPayload;
+	critical: boolean;
+	created_at: string;
 }

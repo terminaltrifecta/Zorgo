@@ -43,19 +43,23 @@ interface LogState {
 	/**
 	 * Reports an error to the server for diagnostic information.
 	 * @param error
+	 * @param critical - whether the error is detrimental to the operation of the device.
 	 * @returns
 	 */
-	reportError: (error: Error) => Promise<void>;
+	reportError: (error: Error, critical?: boolean) => Promise<void>;
 
-	startHeartbeat: (
-		healthCheck: () => { healthy: boolean; error?: string },
-	) => void;
+	startHeartbeat: (checkHealth: () => string) => void;
 	stopHeartbeat: () => void;
 }
 
 const MAX_BUFFER = 30;
 const DEDUPE_WINDOW_MS = 60_000;
 const HEARTBEAT_MS = 120_000;
+
+const push = (set: any, level: LogEntry["level"], message: string) =>
+	set((state: any) => ({
+		buffer: [...state.buffer, { level, message, timestamp: new Date().toISOString() }].slice(-MAX_BUFFER),
+	}));
 
 const useLogStore = create<LogState>()(
 	devtools(
@@ -75,36 +79,13 @@ const useLogStore = create<LogState>()(
 			setSignature: (signature: InteractionSignature) =>
 				set({ interactionSignature: signature }),
 
-			info: (message) => {
-				set((state) => ({
-					buffer: [
-						...state.buffer,
-						{ level: "info", message, timestamp: new Date().toISOString() },
-					].slice(-MAX_BUFFER) as LogEntry[],
-				}));
-			},
-
-			warn: (message) => {
-				set((state) => ({
-					buffer: [
-						...state.buffer,
-						{ level: "warn", message, timestamp: new Date().toISOString() },
-					].slice(-MAX_BUFFER) as LogEntry[],
-				}));
-			},
-
-			error: (message) => {
-				set((state) => ({
-					buffer: [
-						...state.buffer,
-						{ level: "error", message, timestamp: new Date().toISOString() },
-					].slice(-MAX_BUFFER) as LogEntry[],
-				}));
-			},
+		info: (message) => push(set, "info", message),
+		warn: (message) => push(set, "warn", message),
+		error: (message) => push(set, "error", message),
 
 			getLogSnapshot: () => [...get().buffer],
 
-			reportError: async (error: Error) => {
+			reportError: async (error: Error, critical?: boolean) => {
 				const { lastErrorSent } = get();
 
 				const errorMessage = error?.message ?? "Unknown error";
@@ -123,7 +104,7 @@ const useLogStore = create<LogState>()(
 					message: errorMessage,
 					stack_trace: error.stack || null,
 					log_history: logSnapshot,
-					critical: true,
+					critical: critical || false || true,
 				});
 
 				set({ lastErrorSent: { message: errorMessage, timestamp: now } });
@@ -169,7 +150,7 @@ const useLogStore = create<LogState>()(
 			},
 
 			startHeartbeat: (
-				healthCheck: () => { healthy: boolean; error?: string },
+				checkHealth: () => string
 			) => {
 				if (get().heartbeatInterval) return;
 
@@ -177,16 +158,34 @@ const useLogStore = create<LogState>()(
 					const { interactionSignature, supabaseClient } = get();
 					if (!interactionSignature?.device_id) return;
 
-					const { healthy, error } = healthCheck();
+					const result = checkHealth();
+					const isHealthy = result === "healthy";
 
-					await supabaseClient.from("device_health").insert({
-						device_id: interactionSignature.device_id,
-						last_seen: new Date().toISOString(),
-						location_id:
-							LocationStore.getState().selectedLocation?.location_id || null,
-						failure_reason: error || null,
-						status: healthy ? "healthy" : "unhealthy",
-					});
+					const { error: healthErr } = await supabaseClient
+						.from("device_health")
+						.insert({
+							device_id: interactionSignature.device_id,
+							location_id: LocationStore.getState().selectedLocation?.location_id || null,
+							status: isHealthy ? "online" : "unhealthy",
+							failure_reason: isHealthy ? null : result,
+						});
+
+					if (healthErr) {
+						console.error("[LogStore] Health poll failed:", healthErr.message);
+					}
+
+					const { error: lastSeenErr } = await supabaseClient
+						.from("devices")
+						.update({ last_seen: new Date().toISOString() })
+						.eq("device_id", interactionSignature.device_id);
+
+					if (lastSeenErr) {
+						console.error("[LogStore] last_seen update failed:", lastSeenErr.message);
+					}
+
+					if (!healthErr && !lastSeenErr) {
+						console.log("[LogStore] Heartbeat OK:", isHealthy ? "healthy" : result);
+					}
 				};
 
 				sendHeartbeat();

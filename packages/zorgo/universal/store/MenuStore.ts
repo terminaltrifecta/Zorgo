@@ -9,6 +9,7 @@ import {
 import { supabase } from "../utils/supabase";
 import { createJSONStorage, devtools, persist } from "zustand/middleware";
 import { AuthStore } from "./AuthStore";
+import LogStore from "./LogStore";
 import useLocationStore from "./LocationStore";
 
 let __zorgoMenuChannel: any | null = null;
@@ -97,21 +98,22 @@ const MenuStore = create<MenuState>()(
 			},
 
 			start: async () => {
-				if (get().logLevel <= 1) {
-					console.debug("starting menu manager");
-				}
+			if (get().logLevel <= 1) {
+				console.debug("starting menu manager");
+			}
 
-				if (!get().franchiseId) {
-					if (get().logLevel <= 2) {
-						console.warn("franchise id is not set, cannot start menu manager");
-					}
-					return;
+			if (!get().franchiseId) {
+				if (get().logLevel <= 2) {
+					console.warn("franchise id is not set, cannot start menu manager");
 				}
-				// get menu
-				get().refreshLocalMenu();
+				return;
+			}
+			LogStore.getState().info("[Menu] Starting for franchise " + get().franchiseId);
+			// get menu
+			get().refreshLocalMenu();
 
-				// starts the menu change listener
-				get().menuChangeListener();
+			// starts the menu change listener
+			get().menuChangeListener();
 			},
 
 			items: [],
@@ -271,12 +273,14 @@ const MenuStore = create<MenuState>()(
 					console.info("[MENU STORE] franchise_id: ", get().franchiseId);
 				}
 
-				if (baseItemError) {
-					if (get().logLevel <= 2) {
-						console.warn(baseItemError, "error getting base item data");
-					}
-					throw new Error("error getting base item data");
+			if (baseItemError) {
+				if (get().logLevel <= 2) {
+					console.warn(baseItemError, "error getting base item data");
 				}
+				LogStore.getState().error("[Menu] Failed to fetch base items");
+				LogStore.getState().reportError(new Error("error getting base item data"), true);
+				throw new Error("error getting base item data");
+			}
 
 				// get the menu items associated with the base items
 
@@ -294,12 +298,14 @@ const MenuStore = create<MenuState>()(
 					.select("*")
 					.in("base_item_id", baseItemIds);
 
-				if (menuItemError || !menuItemData) {
-					if (get().logLevel <= 2) {
-						console.warn(menuItemError, "error getting menu item data");
-					}
-					throw new Error("error getting menu item data");
+			if (menuItemError || !menuItemData) {
+				if (get().logLevel <= 2) {
+					console.warn(menuItemError, "error getting menu item data");
 				}
+				LogStore.getState().error("[Menu] Failed to fetch menu items");
+				LogStore.getState().reportError(new Error("error getting menu item data"), true);
+				throw new Error("error getting menu item data");
+			}
 
 				// get cateogry data
 				const { data: categoryData, error: categoryError } = await supabase
@@ -462,8 +468,9 @@ const MenuStore = create<MenuState>()(
 					"refreshLocalMenu"
 				);
 
-				set({ lastUpdatedAt: new Date() });
-			},
+			LogStore.getState().info("[Menu] Refreshed: " + menu.length + " items, " + categories.length + " categories");
+			set({ lastUpdatedAt: new Date() });
+		},
 
 			menuChangeListener: async () => {
 				const franchiseId = get().franchiseId;
@@ -502,10 +509,11 @@ const MenuStore = create<MenuState>()(
 				);
 				__zorgoMenuChannel = channel;
 				channel.subscribe((status) => {
-					if (status === "SUBSCRIBED") {
-						if (get().logLevel <= 1) console.log(`[MenuStore] Subscribed to menu changes`);
-						return;
-					}
+				if (status === "SUBSCRIBED") {
+					if (get().logLevel <= 1) console.log(`[MenuStore] Subscribed to menu changes`);
+					LogStore.getState().info("[Menu] Listener subscribed");
+					return;
+				}
 
 					// CLOSED is expected when we intentionally unsubscribe (e.g., refresh/restart)
 					if (status === "CLOSED") {
@@ -524,6 +532,7 @@ const MenuStore = create<MenuState>()(
 					}
 
 					console.warn(`[MenuStore] Subscription status: ${status}. Reconnecting in 5s...`);
+				LogStore.getState().warn("[Menu] Listener status: " + status + ", reconnecting");
 					// Always cleanup the old channel before retrying
 					try {
 						__zorgoMenuChannel?.unsubscribe?.();
