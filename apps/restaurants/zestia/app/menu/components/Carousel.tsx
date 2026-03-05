@@ -5,7 +5,7 @@ import ItemCard from "./ItemCard"
 import { nameToSlug } from "@/app/utils/nameToSlug"
 
 
-export default function CategoryCarousel({ category, itemList }) {
+export default function CategoryCarousel({ category, itemList, basePath = "/menu" }) {
     const router = useRouter()
     const validItems = Array.isArray(itemList)
         ? itemList.filter(item => item.name)
@@ -75,8 +75,8 @@ export default function CategoryCarousel({ category, itemList }) {
                                 ingredients={item.ingredients}
                                 onClick={() => {
                                     if (!didDrag.current) {
-                                        console.log("navigating to:", `/menu/${nameToSlug(item.name)}`)
-                                        router.push(`/menu/${nameToSlug(item.name)}`)
+                                        console.log("navigating to:", `${basePath}/${nameToSlug(item.name)}`)
+                                        router.push(`${basePath}/${nameToSlug(item.name)}`)
                                     } else {
                                         console.log("blocked by drag")
                                     }

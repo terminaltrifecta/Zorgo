@@ -102,7 +102,18 @@ export default function Page() {
             </div>
 
             <div className="w-full h-[80vh]">
-                <Mission />
+                <Mission
+                    eyebrow="Our Mission"
+                    heading="Bringing healthy Greek street food to everyone"
+                    body={`At Zestia, we're on a mission to share the joy of healthy, authentic Greek street food with everyone.\n\nWhether you're following a keto, vegan, vegetarian, or gluten-free lifestyle, our restaurants serve flavorful options that meet your needs.`}
+                    imageSrc="/images/mission.png"
+                    imageAlt="Our Mission"
+                    backgroundColor="bg-zestia-red-500"
+                    buttons={[
+                        { text: "Learn More", url: "", variant: "ghost" },
+                        { text: "Find Careers", url: "/careers", variant: "ghost" },
+                    ]}
+                />
             </div>
 
 

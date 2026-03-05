@@ -14,7 +14,6 @@ export default function MenuPage() {
                 <Title title="Our Menu" image="/images/menu.png" />
             </div>
 
-            {/* Render one carousel per category */}
             <div className="w-full">
                 {Object.entries(items).map(([category, itemList]) => (
                     <CategoryCarousel

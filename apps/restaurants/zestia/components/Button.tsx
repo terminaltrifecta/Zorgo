@@ -11,7 +11,7 @@ export default function Button({ text, url, size = 'default', variant = 'primary
     };
 
     const variants = {
-        primary: 'bg-[#D91418] text-white border-[#D91418] hover:bg-[#A30F12] hover:border-[#A30F12]',
+        primary: 'bg-[#D91418] text-white border-[#D91418] hover:bg-[#A30F12] hover:border-[#A30F12] drop-shadow-xl',
         outline: 'bg-transparent text-[#D91418] border-[#D91418] hover:bg-[#D91418] hover:text-white',
         // white outline — used in red-background sections
         ghost: 'bg-transparent text-white border-white hover:bg-white hover:text-[#D91418]',
