@@ -16,8 +16,8 @@ export default function ZorgoProvider({
 
   return (
     <ZorgoProviderPackage
-      franchiseId={11}
-      apiKey={"poopoo"}
+      franchiseId={2}
+      apiKey={apiKey}
       loadingComponent={<LoadingSpinner />}
     >
       <HeroUIProvider>{children}</HeroUIProvider>
