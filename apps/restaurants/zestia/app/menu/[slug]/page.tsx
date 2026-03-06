@@ -67,14 +67,14 @@ export default async function MenuItemPage({
 
             <div className="relative w-full bg-white">
 
-                <div className="grid grid-cols-1 h-[80vh] md:grid-cols-2 md:h-[50vh]" style={{ backgroundColor: bgColor }}>
-
-                    <div className="relative w-full h-[45vh] md:h-full">
+                <div className="grid grid-cols-1 h-[80vh] md:grid-cols-2 md:h-[50vh] bg-zestia-red-500 overflow-visible">
+                    <div className="relative w-full h-[45vh] md:h-full overflow-visible">
                         <Image
                             src={item.image}
                             alt={item.name}
                             fill
-                            className="object-contain object-center md:object-top"
+                            draggable="false"
+                            className="object-contain object-center md:object-top [filter:drop-shadow(0_0_20px_rgba(255,255,255,0.5))]"
                         />
                     </div>
 
