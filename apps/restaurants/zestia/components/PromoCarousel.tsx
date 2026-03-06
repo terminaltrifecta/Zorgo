@@ -9,11 +9,7 @@ type PromoItem = {
 }
 
 const items: PromoItem[] = [
-    {
-        title: "Greek Hot Honey Chicken",
-        description: "Grilled dark chicken, glazed in Greek hot honey. Sweet heat, simple and bold. Add it to any entrée!",
-        image: "/images/hotHoneyPromo.png"
-    },
+
     {
         title: "Signature Bowls",
         description: "Fresh and packed with flavor.",
