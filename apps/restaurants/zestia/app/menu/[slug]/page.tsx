@@ -23,13 +23,7 @@ function getAllItems(): MenuItem[] {
     )
 }
 
-function seededRandom(seed: string): number {
-    let hash = 0
-    for (let i = 0; i < seed.length; i++) {
-        hash = (hash * 31 + seed.charCodeAt(i)) >>> 0
-    }
-    return hash
-}
+
 
 export function generateStaticParams() {
     return getAllItems().map((item) => ({
@@ -59,8 +53,6 @@ export default async function MenuItemPage({
     const { slug } = await params
     const item = getAllItems().find((i) => nameToSlug(i.name) === slug)
     if (!item) notFound()
-
-    const bgColor = await getDominantColor(item.image)
 
     return (
         <main>
