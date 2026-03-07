@@ -4,6 +4,7 @@ import {
 	OrderStore,
 	PrinterStore,
 	DeviceStore,
+	StripeStore,
 } from "@zorgo/native/store";
 import { View, Text, PermissionsAndroid } from "react-native";
 import { supabase } from "@zorgo/native/utils/supabase";
@@ -49,22 +50,11 @@ export function Mount() {
 	non-conditionals:
 	start session store, start logStore
 	*/
+	const permissionsGranted = useRef(false);
+
 	useEffect(() => {
-		const loadSound = async () => {
-			const { sound } = await Audio.Sound.createAsync(
-				require("../../assets/sounds/chime.mp3"), // 👈 your sound file
-			);
-			soundRef.current = sound;
-		};
-
-		loadSound();
-		LocationStore.getState().setSupabaseClient(supabase);
-		LogStore.getState().setSupabaseClient(supabase);
-		DeviceStore.getState().initialize("pos");
-		SessionStore.setState({ timeInitialized: new Date() });
-		SessionStore.getState().authStateChangeHandler();
-
-		const requestPermissions = async () => {
+		const init = async () => {
+			// Request permissions FIRST, await them fully
 			try {
 				const permissions = await PermissionsAndroid.requestMultiple([
 					PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION,
@@ -73,21 +63,30 @@ export function Mount() {
 					PermissionsAndroid.PERMISSIONS.BLUETOOTH_ADVERTISE,
 				]);
 
+				console.log("Permission results:", JSON.stringify(permissions, null, 2));
+
 				const allGranted = Object.values(permissions).every(
 					(status) => status === PermissionsAndroid.RESULTS.GRANTED,
 				);
 
+				permissionsGranted.current = allGranted;
 				if (!allGranted) {
 					console.warn("Not all Bluetooth permissions granted:", permissions);
 				}
-
-				// Initialize after permissions are requested (whether granted or not)
-				PrinterStore.getState().initializeStarManager();
 			} catch (error) {
 				console.error("Permission request error:", error);
 			}
+
+			// Only initialize after permissions are resolved
+			LocationStore.getState().setSupabaseClient(supabase);
+			LogStore.getState().setSupabaseClient(supabase);
+			DeviceStore.getState().initialize("pos");
+			SessionStore.setState({ timeInitialized: new Date() });
+			SessionStore.getState().authStateChangeHandler();
+			PrinterStore.getState().initializeStarManager();
 		};
-		requestPermissions();
+
+		init();
 
 		return () => {
 			soundRef.current?.unloadAsync();

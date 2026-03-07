@@ -1359,7 +1359,8 @@ async function checkBluetoothPermissions(): Promise<boolean> {
 	}
 
 	// Android requires runtime permissions for Bluetooth
-	if (Platform.OS === "android") {
+	/**
+	 if (Platform.OS === "android") {
 		try {
 			// Check if permissions are already granted
 			const scanGranted = await PermissionsAndroid.check(
@@ -1413,6 +1414,8 @@ async function checkBluetoothPermissions(): Promise<boolean> {
 			return false;
 		}
 	}
+	 */
+
 
 	// Default to true for other platforms (web, etc.)
 	return true;
