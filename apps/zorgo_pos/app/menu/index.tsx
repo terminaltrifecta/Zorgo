@@ -1,3 +1,5 @@
+// pos cart
+
 import { SafeAreaView } from "react-native-safe-area-context";
 import "../../global.css";
 import {
@@ -98,7 +100,6 @@ export default function Index() {
         setIsCreatingOrder(true);
         try {
             const orderId = await createPosOrder();
-            CartStore.getState().resetOrder();
             router.push(`/payment?orderId=${orderId}` as Href);
         } catch (error) {
             console.error("Failed to create order:", error);
@@ -109,6 +110,7 @@ export default function Index() {
 
     // Create order and immediately go to payment
     const handleAddOrderAndPay = async () => {
+        console.log("handling order and getting ready to pay")
         if (cart.items.length === 0) return;
 
         const currentCustomer = CartStore.getState().workingOrder.customer;
@@ -116,6 +118,7 @@ export default function Index() {
             // Force phone modal - on close, proceed to payment anyway
             openPhoneInputModal(
                 (c) => {
+                    console.log("setting customer", c)
                     CartStore.getState().setCustomer(c);
                     closeModal();
                     proceedToPayment();
@@ -131,16 +134,6 @@ export default function Index() {
         proceedToPayment();
     };
 
-    const menu = useMemo(() => {
-        return categories.map((category: Category) => {
-            return {
-                ...category,
-                items: items.filter(
-                    (item) => item.category_id === category.category_id,
-                ),
-            };
-        });
-    }, [items, categories]);
 
     // ui states
     const [currentCategory, setCurrentCategory] = useState(0);
@@ -179,7 +172,7 @@ export default function Index() {
         (state) => state.branding.background_text,
     );
     return (
-        <View className="bg-blue-500 h-screen w-screen flex-1 flex-col">
+        <View className=" h-screen w-screen flex-1 flex-col">
 
             {/* One at start, one in middle, one at end */}
             <View className="bg-green-500 flex-row justify-between items-center" style={{ flex: 1 }}>
@@ -203,22 +196,30 @@ export default function Index() {
             <View className=" flex-row" style={{ flex: 16 }}>
 
 
-                <View className="bg-white" style={{ flex: 3 }}>
-                    <SearchBar
-                        searchText={searchText}
-                        setSearchText={setSearchText}
-                        backgroundText={backgroundText}
-                    />
+                <View className="bg-white flex flex-col" style={{ flex: 3 }}>
+                    <View className="p-2" style={{ flex: 1 }}> {/*search bar container */}
+                        <SearchBar
+                            searchText={searchText}
+                            setSearchText={setSearchText}
+                            backgroundText={backgroundText}
+                        />
 
-                    <Items
-                        searchText={searchText}
-                        flatListRef={flatListRef}
-                        onViewableItemsChanged={onViewableItemsChanged}
-                    />
+                    </View>
+
+                    <View className="p-6" style={{ flex: 10 }}>
+                        <Items
+                            searchText={searchText}
+                            flatListRef={flatListRef}
+                            onViewableItemsChanged={onViewableItemsChanged}
+                        />
+
+                    </View>
+
+
 
                 </View>
 
-                <View className="bg-green-500" style={{ flex: 1 }}>
+                <View className="p-3" style={{ flex: 1 }}>
                     <Cart
                         isCreatingOrder={isCreatingOrder}
                         handleAddOrder={handleAddOrder}

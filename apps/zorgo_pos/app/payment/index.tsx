@@ -1,3 +1,5 @@
+//payment/index.ts for the pos
+
 import "../../global.css";
 import { Text, TouchableOpacity, View, Image, Pressable } from "react-native";
 
@@ -31,6 +33,8 @@ export default function Payment() {
 
 	// Get tip from CartStore (can be set before navigating here)
 	const selectedTip = useCartStore((state) => state.selectedTip) || 0;
+
+	console.log("current cart", JSON.stringify(useCartStore().workingOrder), null, 2)
 
 	// For POS, we need to get the order from OrderStore since the cart was reset
 	const orders = useOrderStore((state) => state.orders);

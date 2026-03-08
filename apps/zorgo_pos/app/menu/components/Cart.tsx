@@ -113,11 +113,11 @@ export default function Cart({
             <View className="gap-2">
                 {/* Customer button */}
                 <TouchableOpacity
-                    className="bg-[#EBEBEB] p-5 rounded-[18px]"
+                    className="bg-green-500 p-5 rounded-[18px]"
                     onPress={() =>
                         openPhoneInputModal((c) => CartStore.getState().setCustomer(c))
                     }>
-                    <Text className="text-xl text-[rgb(75,75,100)] font-semibold text-center">
+                    <Text className="text-xl  text-[rgb(75,75,100)] font-semibold text-center">
                         {hasCustomer ? customer.first_name : "Add Customer"}
                     </Text>
                 </TouchableOpacity>
@@ -125,7 +125,7 @@ export default function Cart({
                 {/* Add Order & Pay button - creates order and navigates to payment */}
                 <TouchableOpacity
                     className={twMerge(
-                        " bg-accent flex-row justify-center items-center p-5 rounded-[18px] shadow-md",
+                        " bg-red-500 flex-row justify-center items-center p-5 rounded-[18px] shadow-md",
                         (cart.items.length === 0) && "opacity-50",
                     )}
                     onPress={handleAddOrderAndPay}
