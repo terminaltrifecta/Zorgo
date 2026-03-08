@@ -10,19 +10,17 @@ module.exports = {
         extend: {
             colors: {
                 zirple: {
-                    "100": "#9B7BD5",
-                    "200": "#9943E9",
-                    "300": "#6636BF",
-                  },
-                fontColor: "rgb(75,75,100)",
-                secondaryBg: "#EBEBEB",
+                    100: "#9B7BD5",
+                    200: "#9943E9",
+                    300: "#6636BF",
+                },
+                faintWhite: "rgba(255,255,255,0.15)",
+                primaryBg: "#32323C",
+                darkerBg: "#292932",
+                lighterBg: "#44444E",
                 primary: "var(--primary)",
-                accent: "var(--accent)",
-                background: "var(--background)",
-                backgroundText: "var(--background-text)",
                 primaryText: "var(--primary-text)",
-                accentText: "var(--accent-text)",
-            }
+            },
         },
     },
     plugins: [],
