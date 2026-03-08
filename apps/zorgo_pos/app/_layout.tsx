@@ -46,12 +46,11 @@ export default function RootLayout() {
 		<View style={[theme, { flex: 1 }]}>
 			<StatusBar hidden={true} />
 			<StripeContext>
-				<Stack screenOptions={{ headerShown: false }}>
+				<Stack screenOptions={{ headerShown: false, animation: "none", gestureEnabled: false, navigationBarHidden: true }}>
 					<Stack.Screen name="index" />
 				</Stack>
 				<Mount />
 			</StripeContext>
-			{/* Global modal host (reads ModalStore.stack and renders top modal) */}
 			<ModalMounter />
 		</View>
 	);

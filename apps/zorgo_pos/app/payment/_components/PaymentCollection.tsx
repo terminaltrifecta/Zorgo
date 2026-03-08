@@ -1,4 +1,5 @@
-import { useEffect, useRef } from "react";
+// /payment/_components/PaymentCollection.tsx
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
 	View,
 	Text,
@@ -8,14 +9,20 @@ import {
 	StyleSheet,
 } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
-import { useRouter } from "expo-router";
+import { useFocusEffect, useRouter } from "expo-router";
 import { useTerminal } from "@zorgo/native/utils/stripeContext";
 import StripeStore, {
 	useGetPaymentStatus,
 	useSetPaymentStatus,
 } from "@zorgo/native/store/StripeStore";
-import useCartStore from "@zorgo/universal/store/CartStore";
 import useOrderStore from "@zorgo/universal/store/OrderStore";
+
+import { SafeAreaView } from "react-native-safe-area-context";
+
+import CartStore from "@zorgo/universal/store/CartStore";
+import { calculateItemPrice } from "@zorgo/universal/utils/priceUtils";
+import { NavArrowLeft } from "iconoir-react-native";
+
 
 interface PaymentCollectionProps {
 	orderId: number;
@@ -32,66 +39,94 @@ export default function PaymentCollection({
 	const terminal = useTerminal();
 	const paymentStatus = useGetPaymentStatus();
 	const setPaymentStatus = useSetPaymentStatus();
-	const collectionStarted = useRef(false);
+	const logLevel = StripeStore((state) => state.logLevel);
+	const [isFocused, setIsFocused] = useState(false);
+	const hasStartedPaymentRef = useRef(false);
 
 	const simulated = StripeStore((state) => state.simulated);
 	const simulatedCard = StripeStore((state) => state.simulatedCard);
 	const setSimulatedCard = StripeStore((state) => state.setSimulatedCard);
-	const collectPaymentForOrder = StripeStore(
-		(state) => state.collectPaymentForOrder,
+	const collectPayment = StripeStore(
+		(state) => state.collectPayment,
 	);
 	const simulatePayment = StripeStore((state) => state.simulatePayment);
-	const updateOrderStatus = useOrderStore((state) => state.updateOrderStatus);
 
-	const tipAmount = useCartStore((state) => state.selectedTip) || 0;
+	const cartItems = CartStore((state) => state.workingOrder.items);
+	const total = useMemo(() => {
+		return cartItems.reduce(
+			(total, item) => total + calculateItemPrice(item),
+			0,
+		);
+	}, [cartItems]);
 
-	// Handle payment status changes
+	// Navigate based on payment result
+	// Note: We don't reset paymentStatus here - the destination pages handle that
 	useEffect(() => {
 		if (paymentStatus === "succeeded") {
-			useCartStore.getState().resetOrder();
-			setPaymentStatus(null);
-			router.push("/payment/success");
+			// Payment success page already resets the order; doing it here can race with
+			// any other in-flight payment attempt and cause "Order must contain items".
+			router.replace("/payment/success");
 		} else if (
 			paymentStatus === "failed" ||
 			paymentStatus === "requiresAction"
 		) {
-			setPaymentStatus(null);
-			router.push(`/payment/failure?orderId=${orderId}`);
+			router.replace("/payment/failure");
 		}
 	}, [paymentStatus]);
 
-	// Start payment collection when terminal is ready
+	// Reset payment status when entering the payment page to clear any stale state
+	// useFocusEffect runs every time the screen comes into focus, not just on mount
+	useFocusEffect(
+		useCallback(() => {
+			setIsFocused(true);
+			hasStartedPaymentRef.current = false;
+
+			// CRITICAL: never clear status while a payment attempt is in-flight
+			if (StripeStore.getState().paymentStatus !== "processing") {
+				setPaymentStatus(null);
+			}
+
+			return () => {
+				setIsFocused(false);
+				hasStartedPaymentRef.current = false;
+			};
+		}, []),
+	);
+
+	// calls the collect payment function when payment screen opens
 	useEffect(() => {
-		if (!terminal || collectionStarted.current) {
+		// Only allow automatic payment start while this screen is focused.
+		// NOTE: useEffect can run before useFocusEffect; using state makes this reliable.
+		if (!isFocused) {
+			return;
+		}
+
+		if (!terminal) {
+			logLevel <= 3 && console.log("Terminal not found");
 			return;
 		}
 
 		if (simulated && !simulatedCard) {
+			logLevel <= 3 && console.log("Simulated card not found");
 			return;
 		}
 
-		// All conditions met - start collecting payment
-		collectionStarted.current = true;
-		collectPaymentForOrder(terminal, orderId, tipAmount).then(() => {
-			if (paymentStatus == "succeeded") {
-				updateOrderStatus(orderId, 6); // set the order to paid after successful payment
-			}
-		});
+		// Only start once per focus session.
+		if (hasStartedPaymentRef.current) {
+			return;
+		}
+
+		hasStartedPaymentRef.current = true;
+
+		logLevel <= 1 && console.log("Collecting payment");
+		collectPayment(terminal);
 
 		if (simulated) {
+			logLevel <= 1 && console.log("Resetting simulated card");
 			setSimulatedCard(undefined);
 		}
-	}, [terminal, simulated, simulatedCard, orderId, tipAmount]);
+	}, [isFocused, terminal, simulated, simulatedCard]);
 
-	if (!terminal) {
-		return (
-			<SafeAreaProvider className="flex-1 bg-white justify-center items-center">
-				<Text className="text-xl text-[rgb(75,75,100)]">
-					Loading Payment System...
-				</Text>
-			</SafeAreaProvider>
-		);
-	}
 
 	return (
 		<SafeAreaProvider className="flex-1 bg-white p-[30px]">
@@ -124,21 +159,23 @@ export default function PaymentCollection({
 					<Pressable
 						className="p-4 bg-green-400 rounded-[15px]"
 						onPress={async () => {
-							await simulatePayment("success", terminal);
+							await simulatePayment("success", terminal!);
 						}}>
 						<Text className="text-white font-bold text-center">
 							Simulate Success
 						</Text>
 					</Pressable>
-					<Pressable
-						className="p-4 bg-red-400 rounded-[15px]"
-						onPress={async () => {
-							await simulatePayment("fail", terminal);
-						}}>
-						<Text className="text-white font-bold text-center">
-							Simulate Failure
-						</Text>
-					</Pressable>
+					{simulated && (
+						<Pressable
+							onPress={async () => {
+								await simulatePayment("fail", terminal!);
+							}}
+							className="absolute left-12 bottom-8  w-24 h-16 rounded-[15px] bg-red-400">
+							<Text className="font-bold  text-white text-center align-middle h-full">
+								Fail
+							</Text>
+						</Pressable>
+					)}
 				</View>
 			)}
 		</SafeAreaProvider>
