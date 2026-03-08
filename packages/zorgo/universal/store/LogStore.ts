@@ -104,7 +104,7 @@ const useLogStore = create<LogState>()(
 					message: errorMessage,
 					stack_trace: error.stack || null,
 					log_history: logSnapshot,
-					critical: critical || false || true,
+					critical: critical ?? false,
 				});
 
 				set({ lastErrorSent: { message: errorMessage, timestamp: now } });

@@ -13,7 +13,8 @@ import { API_BASE_URL } from "../../universal/constants";
 import { DeviceRecord } from "../../universal/interfaces"
 
 function generateSessionId(): string {
-	return `ses_${crypto.randomUUID()}`;
+	const hex = () => Math.random().toString(16).slice(2);
+	return `ses_${hex()}${hex()}`;
 } 
 
 interface SessionState {
