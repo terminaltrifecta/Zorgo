@@ -1,35 +1,38 @@
 import { LocationStore } from "@zorgo/universal";
 import React from "react";
 import { View, Text, Pressable } from "react-native";
+import ListSelect from "./ListSelect";
 
 const LocationSettingsPage = () => {
-	const locations = LocationStore((state) => state.locations);
-	const selectedLocation = LocationStore((state) => state.selectedLocation);
-	const setSelectedLocation = LocationStore((state) => state.setSelectedLocation);
+    const locations = LocationStore((state) => state.locations);
+    const selectedLocation = LocationStore((state) => state.selectedLocation);
+    const setSelectedLocation = LocationStore(
+        (state) => state.setSelectedLocation,
+    );
 
-	return (
-		<View className="flex flex-col gap-8">
-			<Text className="text-4xl font-bold text-fontColor">Locations</Text>
+    // format data for ListSelect
+    const itemNames = locations.map((location) => location.name);
+    const itemFunctions = locations.map(
+        (location) => () => setSelectedLocation(location),
+    );
+    const selectedIndex = locations.findIndex(
+        (location) => location.location_id === selectedLocation?.location_id,
+    );
 
-			<View className="flex flex-col gap-2">
-				{locations.map((location) => (
-					<Pressable
-						key={location.location_id}
-						className={`flex flex-row items-center justify-between p-4 rounded-lg ${
-							selectedLocation?.location_id === location.location_id
-								? "bg-primary"
-								: "bg-gray-400"
-						}`}
-						onPress={() => setSelectedLocation(location)}
-					>
-						<Text className="text-primaryText text-2xl font-bold">
-							{location.name}
-						</Text>
-					</Pressable>
-				))}
-			</View>
-		</View>
-	);
+    return (
+        <View className="flex flex-col gap-4">
+            <Text className="text-4xl font-bold text-white">Locations</Text>
+            <Text className="text-white text-xl font-semibold opacity-75 mt-4">
+                Select location
+            </Text>
+            <ListSelect
+                itemNames={itemNames}
+                itemFunctions={itemFunctions}
+                selectedItem={selectedIndex}
+                selectedTerm="Selected"
+            />
+        </View>
+    );
 };
 
 export default LocationSettingsPage;

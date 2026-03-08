@@ -9,6 +9,7 @@ import {
     StyleSheet,
     ScrollView,
 } from "react-native";
+import BackButton from "../components/BackButton";
 import AccountSettingsPage from "./_components/AccountSettingsPage";
 import LocationSettingsPage from "./_components/LocationSettingsPage";
 import PrinterSettingsPage from "./_components/PrinterSettingsPage";
@@ -68,7 +69,7 @@ const SETTINGS_PAGES: Array<{
             />
         ),
         component: ReaderSettingsPage,
-    },
+    } /*
     {
         id: "revenue",
         label: "Daily Revenue",
@@ -81,7 +82,7 @@ const SETTINGS_PAGES: Array<{
             />
         ),
         component: RevenueReportPage,
-    },
+    },*/,
 ];
 
 export default function Settings() {
@@ -107,30 +108,18 @@ export default function Settings() {
 
     return (
         <View className="flex flex-row h-full bg-primaryBg">
+            <BackButton onPress={() => router.dismissTo("/")} />
             <View className="w-1/4 h-full flex flex-col gap-4 p-4 border-r border-faintWhite bg-darkerBg">
-                <Pressable
-                    className="w-11 h-11 p-2 ml-[-8px]"
-                    onPress={() => {
-                        router.dismissTo("/");
-                    }}
-                >
-                    {/* Using standard Image with require for local asset */}
-                    <Image
-                        className="w-full h-full"
-                        source={require("../../assets/images/back-icon.png")}
-                    />
-                </Pressable>
-
                 {SETTINGS_PAGES.map((page) => {
                     return (
                         <Pressable
                             key={page.id}
-                            className={twMerge(
-                                `w-full p-3 rounded-xl flex-row items-center gap-2`,
+                            className="w-full p-3 rounded-xl flex-row items-center gap-2"
+                            style={
                                 selectedId === page.id
-                                    ? "bg-primaryBg"
-                                    : "bg-darkerBg",
-                            )}
+                                    ? { backgroundColor: "#373740" }
+                                    : {}
+                            }
                             onPress={() => {
                                 setSelectedId(page.id);
                             }}

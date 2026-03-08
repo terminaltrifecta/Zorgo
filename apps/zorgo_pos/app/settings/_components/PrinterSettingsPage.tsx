@@ -1,192 +1,209 @@
-import React, { useState } from "react";
+import React, { useEffect } from "react";
 import {
-	View,
-	Text,
-	Pressable,
-	TextInput,
-	ScrollView,
-	Button,
-	TouchableOpacity,
+    View,
+    Text,
+    Pressable,
+    TextInput,
+    ScrollView,
+    TouchableOpacity,
 } from "react-native";
 import { PrinterStore } from "@zorgo/native/store";
 import usePrintStore, {
-	useGetPrinters,
-	useGetSelectedPrinters,
-	useGetStatus,
-	useGetError,
-	useGetPrinterDPI,
-	useSetPrinterDPI,
-	useGetReceiptWidth,
-	useSetReceiptWidth,
+    useGetPrinters,
+    useGetSelectedPrinters,
+    useGetStatus,
+    useGetError,
+    useGetPrinterDPI,
+    useSetPrinterDPI,
+    useGetReceiptWidth,
+    useSetReceiptWidth,
 } from "@zorgo/native/store/PrinterStore";
 import { openReceiptPreviewModal } from "../../components/ModalMounter";
-import ReceiptWidthPicker from "./ReceiptWidthPicker";
+import ListSelect from "./ListSelect";
+import { Refresh, Xmark } from "iconoir-react-native";
 
-const WHITE = "rgb(255,255,255)";
-const BLACK = "rgb(75,75,100)";
-const BLACK_75 = "rgba(75,75,100,.75)";
-const BLACK_50 = "rgba(75,75,100,.5)";
-const BLACK_15 = "rgba(75,75,100,.15)";
-const SECONDARY_BG = "rgb(235,235,235)";
-
-const PrinterSummary = ({
-	name,
-	connected,
-}: {
-	name: string;
-	connected: boolean;
-}) => {
-
-	return (
-		<View
-			className={`flex flex-row items-center justify-between p-4 rounded-lg mb-2 ${connected ? "bg-primary" : "bg-gray-200"}`}>
-			<Text
-				className={`text-xl font-bold ${connected ? "text-primaryText" : "text-gray-700"}`}>
-				{name}
-			</Text>
-			<Text className={`${connected ? "text-primaryText" : "text-gray-500"}`}>
-				{connected ? "Connected" : "Disconnected"}
-			</Text>
-		</View>
-	);
-};
+const RECEIPT_WIDTH_PRESETS = [
+    { label: "Narrow", value: 200 },
+    { label: "Normal", value: 300 },
+    { label: "Wide", value: 400 },
+] as const;
 
 const PrinterSettingsPage = () => {
-	const discoveredPrinters = useGetPrinters();
-	const selectedPrinters = useGetSelectedPrinters();
-	const status = useGetStatus();
-	const error = useGetError();
+    const discoveredPrinters = useGetPrinters();
+    const selectedPrinters = useGetSelectedPrinters();
+    const status = useGetStatus();
+    const error = useGetError();
 
-	const printerDPI = useGetPrinterDPI();
-	const setPrinterDPI = useSetPrinterDPI;
-	const receiptWidth = useGetReceiptWidth();
-	const setReceiptWidth = useSetReceiptWidth;
-	const discoverPrinters = usePrintStore((state) => state.discoverStarPrinters);
+    const printerDPI = useGetPrinterDPI();
+    const setPrinterDPI = useSetPrinterDPI;
+    const receiptWidth = useGetReceiptWidth();
+    const setReceiptWidth = useSetReceiptWidth;
 
-	const onRescan = () => {
-		try {
-			discoverPrinters();
-		} catch (e) {
-			console.error("Failed to discover printers", e);
-		}
-	};
+    useEffect(() => {
+        const matchesPreset = RECEIPT_WIDTH_PRESETS.some(
+            (p) => p.value === receiptWidth,
+        );
+        if (matchesPreset) return;
 
-	const togglePrinter = (printer: any) => {
-		const isCurrentlySelected = PrinterStore.getState().selectedPrinters.some(
-			(p: any) =>
-				p?.connectionSettings?.identifier ===
-				printer?.connectionSettings?.identifier,
-		);
-		PrinterStore.setState({
-			selectedPrinters: isCurrentlySelected ? [] : [printer],
-		});
-	};
+        // If a previously-saved custom value exists, normalize to nearest preset.
+        const nearest = RECEIPT_WIDTH_PRESETS.reduce((best, cur) => {
+            const bestDiff = Math.abs(best.value - receiptWidth);
+            const curDiff = Math.abs(cur.value - receiptWidth);
+            return curDiff < bestDiff ? cur : best;
+        }, RECEIPT_WIDTH_PRESETS[1]); // default "Normal"
 
-	return (
-		<ScrollView className="flex flex-col gap-8 pb-20">
-			{/* Printers Section */}
-			<View>
-				<Text className="text-5xl font-bold text-primaryText mb-4">
-					Printers
-				</Text>
-				<View className="flex flex-row gap-4 mb-4">
-					<Pressable
-						onPress={onRescan}
-						className="bg-gray-400 p-4 rounded-xl self-start">
-						<Text className="text-primaryText text-xl font-bold">
-							Rescan Printers
-						</Text>
-					</Pressable>
-				</View>
+        setReceiptWidth(nearest.value);
+    }, [receiptWidth, setReceiptWidth]);
 
-				{discoveredPrinters.length === 0 ? (
-					<Text className="text-xl" style={{ color: BLACK_75 }}>
-						No printers found.
-					</Text>
-				) : (
-					discoveredPrinters.map((item: any, idx: number) => {
-						const isSelected = selectedPrinters?.some(
-							(p: any) =>
-								p?.connectionSettings?.identifier ===
-								item?.connectionSettings?.identifier,
-						);
-						const name =
-							item?.information?.model ||
-							item?.connectionSettings?.identifier ||
-							"Unknown Printer";
-						return (
-							<Pressable key={idx} onPress={() => togglePrinter(item)}>
-								<PrinterSummary name={name} connected={!!isSelected} />
-								<Text className="text-gray-500 ml-4 mb-2">
-									Type: {item?.connectionSettings?.type} | ID:{" "}
-									{item?.connectionSettings?.identifier}
-								</Text>
-							</Pressable>
-						);
-					})
-				)}
+    const discoverPrinters = usePrintStore(
+        (state) => state.discoverStarPrinters,
+    );
 
-				<View className="mt-4">
-					<Text className="text-xl" style={{ color: BLACK_75 }}>
-						Status: {status}
-					</Text>
-					{error && (
-						<Text className="text-xl text-red-500">Error: {error}</Text>
-					)}
-				</View>
-			</View>
+    const onRescan = () => {
+        try {
+            discoverPrinters();
+        } catch (e) {
+            console.error("Failed to discover printers", e);
+        }
+    };
 
-			{/* Receipt Settings Section */}
-			<View className="mt-8 border-t border-gray-300 pt-8">
-				<Text className="text-4xl font-bold text-fontColor mb-4">
-					Receipt Settings
-				</Text>
+    const togglePrinter = (printer: any) => {
+        const isCurrentlySelected =
+            PrinterStore.getState().selectedPrinters.some(
+                (p: any) =>
+                    p?.connectionSettings?.identifier ===
+                    printer?.connectionSettings?.identifier,
+            );
+        PrinterStore.setState({
+            selectedPrinters: isCurrentlySelected ? [] : [printer],
+        });
+    };
 
-				<View className="mb-8">
-					<Text className="text-xl font-semibold text-fontColor mb-2">
-						Receipt DPI
-					</Text>
-					<TextInput
-						className="p-3 px-6 rounded-xl text-xl text-fontColor w-32"
-						style={{ backgroundColor: SECONDARY_BG }}
-						keyboardType="numeric"
-						defaultValue={printerDPI.toString()}
-						onChangeText={(v) => {
-							const dpi = Number(v);
-							if (!isNaN(dpi)) setPrinterDPI(dpi);
-						}}
-					/>
-				</View>
+    return (
+        <ScrollView contentContainerClassName="flex flex-col gap-12 pb-20">
+            <View>
+                <Text className="text-4xl font-bold text-white mb-8">
+                    Printers
+                </Text>
 
-				<ReceiptWidthPicker value={receiptWidth} onChange={setReceiptWidth} />
+                {discoveredPrinters.length != 0 && (
+                    <ListSelect
+                        itemNames={discoveredPrinters.map((p: any) => {
+                            const name =
+                                p?.information?.model ||
+                                p?.connectionSettings?.identifier ||
+                                "Unknown Printer";
+                            const type =
+                                p?.connectionSettings?.type || "Unknown";
+                            const id =
+                                p?.connectionSettings?.identifier || "N/A";
+                            return `${name} (${type} • ${id})`;
+                        })}
+                        itemFunctions={discoveredPrinters.map(
+                            (p: any) => () => togglePrinter(p),
+                        )}
+                        selectedItem={Math.max(
+                            -1,
+                            discoveredPrinters.findIndex((p: any) =>
+                                selectedPrinters?.some(
+                                    (sp: any) =>
+                                        sp?.connectionSettings?.identifier ===
+                                        p?.connectionSettings?.identifier,
+                                ),
+                            ),
+                        )}
+                        selectedTerm="Selected"
+                    />
+                )}
 
-				<View>
-					<Text className="text-xl font-semibold text-fontColor mb-2">
-						Receipt Preview
-					</Text>
-					<Text className="text-lg mb-4" style={{ color: BLACK_75 }}>
-						After printing your first receipt of the day, an example receipt
-						will be displayed here.
-					</Text>
-					<View className="flex flex-row justify-between items-center border border-gray-300 p-4 bg-white rounded-2xl">
-						<Text className="text-xl font-bold text-fontColor">
-							Active receipt preview
-						</Text>
-						<TouchableOpacity
-							onPress={() => {
-								openReceiptPreviewModal();
-							}}>
-							<View className="bg-primary p-2 rounded-lg">
-								<Text className="text-primaryText text-xl font-bold">
-									Preview
-								</Text>
-							</View>
-						</TouchableOpacity>
-					</View>
-				</View>
-			</View>
-		</ScrollView>
-	);
+                {/*
+                <View className="mt-4">
+                    <Text className="text-xl" style={{ color: BLACK_75 }}>
+                        Status: {status}
+                    </Text>
+                    {error && (
+                        <Text className="text-xl text-red-500">
+                            Error: {error}
+                        </Text>
+                    )}
+                </View>*/}
+                <Pressable
+                    onPress={onRescan}
+                    className="self-start flex flex-row items-center gap-2 opacity-75 py-2"
+                >
+                    <Refresh
+                        color={"white"}
+                        strokeWidth={2}
+                        width={20}
+                        height={20}
+                    />
+                    <Text className="text-white text-xl">
+                        {discoveredPrinters.length === 0
+                            ? "Click to rescan. No printers found."
+                            : "Click to rescan."}
+                    </Text>
+                </Pressable>
+            </View>
+
+            <View>
+                <Text className="text-xl font-semibold text-white opacity-75 mb-2">
+                    Receipt DPI
+                </Text>
+                <TextInput
+                    className="p-3 px-6 rounded-xl text-xl text-white w-32 border-2 border-faintWhite"
+                    keyboardType="numeric"
+                    defaultValue={printerDPI.toString()}
+                    onChangeText={(v) => {
+                        const dpi = Number(v);
+                        if (!isNaN(dpi)) setPrinterDPI(dpi);
+                    }}
+                />
+            </View>
+
+            <View>
+                <Text className="text-xl font-semibold text-white mb-4 opacity-75">
+                    Receipt Width
+                </Text>
+
+                <ListSelect
+                    itemNames={RECEIPT_WIDTH_PRESETS.map(
+                        (p) => `${p.label} (${p.value}px)`,
+                    )}
+                    itemFunctions={RECEIPT_WIDTH_PRESETS.map(
+                        (preset) => () => setReceiptWidth(preset.value),
+                    )}
+                    selectedItem={Math.max(
+                        0,
+                        RECEIPT_WIDTH_PRESETS.findIndex(
+                            (p) => p.value === receiptWidth,
+                        ),
+                    )}
+                    selectedTerm="Selected"
+                />
+            </View>
+
+            <View>
+                <Text className="text-xl font-semibold text-white opacity-75 mb-4">
+                    Receipt Preview
+                </Text>
+
+                <TouchableOpacity
+                    onPress={() => {
+                        openReceiptPreviewModal();
+                    }}
+                >
+                    <View
+                        className="bg-primary p-2 rounded-xl border-2 border-faintWhite w-[160px]"
+                        style={{ elevation: 10 }}
+                    >
+                        <Text className="text-primaryText text-xl font-bold text-center">
+                            Preview Receipt
+                        </Text>
+                    </View>
+                </TouchableOpacity>
+            </View>
+        </ScrollView>
+    );
 };
 
 export default PrinterSettingsPage;

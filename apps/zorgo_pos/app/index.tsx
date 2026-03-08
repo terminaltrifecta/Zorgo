@@ -1,5 +1,5 @@
 import "../global.css";
-import { Text, TouchableOpacity, FlatList, View, Image } from "react-native";
+import { Text, TouchableOpacity, FlatList, View } from "react-native";
 import { useState } from "react";
 import OrderSummary from "./components/OrderSummary";
 import * as ScreenOrientation from "expo-screen-orientation";
@@ -7,13 +7,17 @@ import { Link } from "expo-router";
 import { Platform } from "react-native";
 
 import CalendarModal from "./components/CalendarModal";
-import { SafeAreaProvider } from "react-native-safe-area-context";
-import { format, isToday } from "date-fns";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { format } from "date-fns";
 import useOrderStore from "@zorgo/universal/store/OrderStore";
-import { BrandingStore, LocationStore } from "@zorgo/universal";
-import { twMerge } from "tailwind-merge";
-import { Plus, GoogleCircleSolid, MapPin } from "iconoir-react-native";
-import Color from "color";
+import { LocationStore } from "@zorgo/universal";
+import {
+    Plus,
+    GoogleCircleSolid,
+    MapPin,
+    Filter,
+    Menu,
+} from "iconoir-react-native";
 
 import { useGetOrders } from "@zorgo/universal/store/OrderStore";
 
@@ -29,8 +33,6 @@ export default function Index() {
     const hasSelectedLocation = (selectedLocation?.location_id ?? 0) > 0;
 
     const [calendarOpen, setCalendarOpen] = useState(false);
-
-    const branding = BrandingStore((state) => state.branding);
 
     // If user is logged out OR no location is selected, show an explicit empty state on the Orders screen.
     if (!hasSelectedLocation) {
@@ -88,68 +90,15 @@ export default function Index() {
     }
 
     return (
-        <SafeAreaProvider className="flex-1 bg-white">
-            {/* Navbar */}
-            <View className="p-5 pt-10 px-[50px] flex-row items-center border-b-2 border-[rgba(75,75,100,0.15)]">
-                <Link href={"/settings"}>
-                    <View className="p-[5px] px-5 bg-[#EBEBEB] rounded-xl h-12 justify-center">
-                        <Image
-                            style={{ width: 30, height: 30 }}
-                            source={require("../assets/images/settings-cog-icon.png")}
-                        />
-                    </View>
-                </Link>
-
-                <View className="flex-row items-center justify-around flex-1 mx-2.5 bg-gray-200 h-12 rounded-xl">
-                    <TouchableOpacity
-                        className="flex-row items-center h-full"
-                        onPress={() => setCalendarOpen(!calendarOpen)}
-                    >
-                        <Image
-                            style={{ width: 30, height: 30, marginRight: 10 }}
-                            source={require("../assets/images/calendar-icon.png")}
-                        />
-
-                        <Text
-                            className={twMerge(
-                                "text-lg mr-2.5 font-semibold",
-                                selectedDate && !isToday(selectedDate)
-                                    ? "text-primary"
-                                    : "text-black",
-                            )}
-                        >
-                            {selectedDate
-                                ? format(selectedDate, "MM/dd/yyyy")
-                                : format(new Date(), "MM/dd/yyyy")}
-                        </Text>
-                    </TouchableOpacity>
-
-                    <CalendarModal
-                        calendarOpen={calendarOpen}
-                        setCalendarOpen={setCalendarOpen}
-                    />
-                </View>
-
-                <Link href={"/menu"}>
-                    <View className="w-48 gap-4 flex h-12 bg-primary rounded-xl items-center justify-center flex-row">
-                        <Plus
-                            color={branding.primary_text}
-                            strokeWidth={2.5}
-                            width={20}
-                            height={20}
-                        />
-                        <Text className="text-primaryText font-bold text-center text-lg">
-                            New Order
-                        </Text>
-                    </View>
-                </Link>
-            </View>
+        <View className="flex-1 bg-primaryBg">
+            {/* Top safe area: match the main content background */}
+            <SafeAreaView edges={["top"]} className="bg-primaryBg" />
 
             <View className="flex-1">
-                <View className="p-[30px] pt-0 pb-0 flex-1 rounded-[50px]">
+                <View className="p-[30px] pt-5 pb-0 flex-1 bg-primaryBg">
                     <FlatList
                         style={{ flex: 1 }}
-                        numColumns={2}
+                        numColumns={3}
                         data={orders}
                         keyExtractor={(item) => item.order_id.toString()}
                         renderItem={({ item }) => {
@@ -158,6 +107,63 @@ export default function Index() {
                     />
                 </View>
             </View>
-        </SafeAreaProvider>
+
+            {/* Bottom safe area: match the navbar background */}
+            <SafeAreaView edges={["bottom"]} className="bg-darkerBg">
+                {/* Navbar */}
+                <View className="p-4 flex-row items-center gap-4 bg-darkerBg border-t-2 border-faintWhite">
+                    <Link href={"/settings"}>
+                        <Menu
+                            color={"white"}
+                            strokeWidth={2}
+                            width={30}
+                            height={30}
+                        />
+                    </Link>
+
+                    <View className="flex-row items-center gap-2 bg-primaryBg h-14 rounded-xl border-2 border-faintWhite px-4 ml-auto">
+                        <TouchableOpacity
+                            className="flex-row items-center h-full gap-2"
+                            onPress={() => setCalendarOpen(!calendarOpen)}
+                        >
+                            <Filter
+                                color="white"
+                                strokeWidth={2}
+                                width={24}
+                                height={24}
+                            />
+
+                            <Text className="text-xl font-semibold text-white">
+                                {selectedDate
+                                    ? format(selectedDate, "MM/dd/yyyy")
+                                    : format(new Date(), "MM/dd/yyyy")}
+                            </Text>
+                        </TouchableOpacity>
+
+                        <CalendarModal
+                            calendarOpen={calendarOpen}
+                            setCalendarOpen={setCalendarOpen}
+                        />
+                    </View>
+
+                    <Link href={"/menu"}>
+                        <View
+                            className="w-[150px] gap-2 flex h-14 bg-primary rounded-xl items-center justify-center flex-row border-2 border-faintWhite"
+                            style={{ elevation: 10 }}
+                        >
+                            <Plus
+                                color={"white"}
+                                strokeWidth={3}
+                                width={24}
+                                height={24}
+                            />
+                            <Text className="text-primaryText font-bold text-center text-xl">
+                                New Order
+                            </Text>
+                        </View>
+                    </Link>
+                </View>
+            </SafeAreaView>
+        </View>
     );
 }
