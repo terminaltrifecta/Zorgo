@@ -2,7 +2,7 @@
 import { MetadataRoute } from 'next'
 import { nameToSlug } from '@/app/utils/nameToSlug'
 import { items as menuItems } from '@/lib/menu'  // adjust path as needed
-import { items as cateringItems } from '@/lib/catering'
+import { cateringInfo as cateringItems } from '@/lib/catering'
 
 const BASE_URL = 'https://gozestia.com'
 
