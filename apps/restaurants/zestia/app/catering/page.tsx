@@ -1,23 +1,15 @@
-"use client"
 import Title from "@/components/layout/Title"
 import Mission from "@/components/Mission"
 import ItemCard from "@/app/menu/components/ItemCard"
-import { nameToSlug } from "../utils/nameToSlug"
-import { useRouter } from "next/navigation"
 import { cateringInfo, CateringInfo } from "@/lib/catering"
-import { Metadata } from "next"
 
-export async function generateMetadata({ params }): Promise<Metadata> {
-    return {
-        alternates: {
-            canonical: `/catering/${params.slug}`,
-        },
-    };
-}
+import CateringGrid from "./components/CateringGrid"
 
-function formatPrice(cents: number): string {
-    return `$${(cents / 100).toFixed(2)}`
-}
+export const metadata = {
+    alternates: { canonical: '/catering' },
+};
+
+
 
 function SectionHeader({ title }: { title: string }) {
     return (
@@ -31,25 +23,6 @@ function SectionHeader({ title }: { title: string }) {
 }
 
 
-function CateringGrid({ items }: { items: CateringInfo[] }) {
-    const router = useRouter()
-    return (
-        <div className="grid grid-cols-2 gap-4 px-6 md:grid-cols-3 md:gap-4 md:px-12 lg:grid-cols-4">
-            {items.map((item) => (
-                <ItemCard
-                    key={item.name}
-                    name={item.name}
-                    img={item.imageUrl}
-                    ingredients={item.isPackage
-                        ? `from ${formatPrice(item.pricePerPersonNative)} per person`
-                        : `starting at ${formatPrice(item.pricePerPersonNative)}`
-                    }
-                    onClick={() => router.push(`catering/${nameToSlug(item.name)}`)}
-                />
-            ))}
-        </div>
-    )
-}
 
 export default function Catering() {
     const packages = cateringInfo.filter(item => item.isPackage)

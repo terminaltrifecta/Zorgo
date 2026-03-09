@@ -11,11 +11,6 @@ function getAllItems(): CateringInfo[] {
     )
 }
 
-export function generateStaticParams() {
-    return getAllItems().map((item) => ({
-        slug: nameToSlug(item.name),
-    }))
-}
 
 export async function generateMetadata({
     params,
@@ -33,6 +28,7 @@ export async function generateMetadata({
             description: item.description.slice(0, 155),
             images: item.imageUrl ? [{ url: item.imageUrl }] : [],
         },
+        alternates: { canonical: `/catering/${slug}` },
     }
 }
 
