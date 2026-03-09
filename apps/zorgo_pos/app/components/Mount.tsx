@@ -1,12 +1,14 @@
 import { useEffect, useRef } from "react";
+import { View, Text, PermissionsAndroid, Platform } from "react-native";
 import {
 	SessionStore,
 	OrderStore,
 	PrinterStore,
 	DeviceStore,
+	StripeStore,
 } from "@zorgo/native/store";
-import { View, Text, PermissionsAndroid } from "react-native";
 import { supabase } from "@zorgo/native/utils/supabase";
+import { checkPosHealth } from "@zorgo/native/utils/checkHealth";
 import MenuStore from "@zorgo/universal/store/MenuStore";
 import Receipt from "@zorgo/native/components/Receipt";
 import {
@@ -28,12 +30,15 @@ import { Audio } from "expo-av";
 
 export function Mount() {
 	const user = SessionStore((state) => state.user) || undefined;
+	const sessionId = SessionStore((state) => state.sessionId);
 	const device = DeviceStore((state) => state.device) || undefined;
+	const deviceStatus = DeviceStore((state) => state.status);
 
 	const franchiseId = LocationStore((state) => state.franchiseId); // based off locationStore
 	const locationId = LocationStore(
 		(state) => state.selectedLocation?.location_id,
 	);
+
 	const orders = useGetOrders();
 	const orderInQuestion = useGetOrderInQuestion();
 	const timeInitialized = useGetTimeInitialized();
@@ -96,22 +101,33 @@ export function Mount() {
 
 	/*
 	conditionals based on having a device object:
-	start session store, start logStore
+	set interaction metadata/signature, start heartbeat
 	*/
 	useEffect(() => {
 		if (!device) return;
-		const { appSource, appVersion } = DeviceStore.getState();
-
-		LogStore.getState().setContext({
-			deviceId: device.device_id,
-			locationId: device.location_id,
-			appSource: appSource!,
-			appVersion,
+		LogStore.getState().setMetadata({
+			app_version: DeviceStore.getState().appVersion,
+			device_model: device.device_name || undefined,
+			os: Platform.OS,
 		});
-		LogStore.getState().startHeartbeat();
 
 		return () => LogStore.getState().stopHeartbeat();
 	}, [device]);
+
+	useEffect(() => {
+		if (!device) return;
+		LogStore.getState().setSignature({
+			project_id: "pos",
+			device_id: String(device.device_id),
+			session_id: sessionId,
+		});
+	}, [device, sessionId]);
+
+	useEffect(() => {
+		if (!device) return;
+		LogStore.getState().startHeartbeat(checkPosHealth);
+		return () => LogStore.getState().stopHeartbeat();
+	}, [device, locationId]);
 
 	/*
 	conditionals based on having a VALID device object:
@@ -153,6 +169,12 @@ export function Mount() {
 			CartStore.getState().setLocationId(locationId);
 		}
 	}, [locationId]);
+
+	useEffect(() => {
+		if (deviceStatus === "unverified" && locationId) {
+			DeviceStore.getState().registerDevice(locationId);
+		}
+	}, [deviceStatus, locationId]);
 
 	useEffect(() => {
 		if (!orders || orders.length === 0) return;

@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { Text, View, TouchableOpacity } from "react-native";
 import { useRouter, usePathname } from "expo-router";
 import { CartStore } from "@zorgo";
+import { SessionStore } from "@zorgo/native/store";
 
 export default function InactivityModal({
 	lastInteraction,
@@ -50,6 +51,7 @@ export default function InactivityModal({
 		setIsVisible(false);
 		lastInteraction.current = Date.now();
 		CartStore.getState().resetOrder();
+		SessionStore.getState().resetSession();
 		router.replace("/");
 	};
 

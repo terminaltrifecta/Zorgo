@@ -14,6 +14,7 @@ import StripeStore, {
 	useGetPaymentStatus,
 	useSetPaymentStatus,
 } from "@zorgo/native/store/StripeStore";
+import { SessionStore } from "@zorgo/native/store";
 import useCartStore from "@zorgo/universal/store/CartStore";
 import useOrderStore from "@zorgo/universal/store/OrderStore";
 
@@ -49,6 +50,7 @@ export default function PaymentCollection({
 	useEffect(() => {
 		if (paymentStatus === "succeeded") {
 			useCartStore.getState().resetOrder();
+			SessionStore.getState().resetSession();
 			setPaymentStatus(null);
 			router.push("/payment/success");
 		} else if (

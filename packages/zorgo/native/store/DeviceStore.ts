@@ -2,15 +2,13 @@ import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import DeviceInfo from "react-native-device-info";
-import { supabase, setDeviceAuth } from "../utils/supabase";
+import { supabase } from "../utils/supabase";
 import type { DeviceRecord, AppSource } from "../../universal/interfaces";
-
-import { Platform, NativeModules } from 'react-native';
-
+import LogStore from "../../universal/store/LogStore";
 
 interface DeviceState {
 	device: DeviceRecord | null;
-	serialNumber: string | null;
+	androidId: string | null;
 	appSource: AppSource | null;
 	appVersion: string;
 	status: "idle" | "loading" | "verified" | "unverified" | "error";
@@ -18,31 +16,14 @@ interface DeviceState {
 
 	initialize: (appSource: AppSource) => Promise<void>;
 	verifyDevice: () => Promise<boolean>;
-}
-
-
-export async function getDeviceSerial(): Promise<string> {
-	const serial = await DeviceInfo.getSerialNumber();
-
-	if (serial && serial !== "unknown") {
-		return serial;
-	}
-
-	// Emulator fallback — use Android ID as a stable substitute
-	if (__DEV__) {
-		const androidId = await DeviceInfo.getAndroidId();
-		console.warn("[DeviceStore] Serial unavailable, using Android ID as fallback (dev only)");
-		return `DEV-${androidId}`;
-	}
-
-	throw new Error("Unable to retrieve device serial number");
+	registerDevice: (locationId: number) => Promise<void>;
 }
 
 const useDeviceStore = create<DeviceState>()(
 	persist(
 		(set, get) => ({
 			device: null,
-			serialNumber: null,
+			androidId: null,
 			appSource: null,
 			appVersion: DeviceInfo.getVersion(),
 			status: "idle",
@@ -52,45 +33,42 @@ const useDeviceStore = create<DeviceState>()(
 				set({ status: "loading", appSource, error: null });
 
 				try {
-					console.log("DeviceStore.initialize.try: about to get serial number...")
-					const serialNumber = await getDeviceSerial();
+					const androidId = await DeviceInfo.getAndroidId();
 
-					console.log("fetched serial numba", serialNumber)
-					if (!serialNumber || serialNumber === "unknown") {
-						throw new Error("Unable to retrieve device serial number");
+					if (!androidId || androidId === "unknown") {
+						throw new Error("Unable to retrieve Android ID");
 					}
 
-					set({ serialNumber });
+					LogStore.getState().info("[Device] Android ID: " + androidId);
+					set({ androidId });
 
 					const verified = await get().verifyDevice();
 
 					if (!verified) {
-						console.warn(
-							"[DeviceStore] Device not registered:",
-							serialNumber,
-						);
+						console.warn("[DeviceStore] Device not registered:", androidId);
+						LogStore.getState().warn("[Device] Not registered: " + androidId);
 						set({ status: "unverified" });
 					}
 				} catch (err) {
-					const message =
-						err instanceof Error ? err.message : "Unknown error";
+					const message = err instanceof Error ? err.message : "Unknown error";
 					console.error("[DeviceStore] Init failed:", message);
+					LogStore.getState().error("[Device] Init failed: " + message);
 					set({ status: "error", error: message });
 				}
 			},
 
 			verifyDevice: async () => {
-				const serialNumber = get().serialNumber;
+				const androidId = get().androidId;
 
-				if (!serialNumber) {
-					set({ status: "error", error: "No serial number" });
+				if (!androidId) {
+					set({ status: "error", error: "No Android ID" });
 					return false;
 				}
 
 				const { data, error } = await supabase
 					.from("devices")
 					.select("*")
-					.eq("serial_number", serialNumber)
+					.eq("android_id", androidId)
 					.maybeSingle();
 
 				if (error) {
@@ -101,15 +79,46 @@ const useDeviceStore = create<DeviceState>()(
 
 				if (!data) {
 					set({ device: null, status: "unverified" });
-					setDeviceAuth(null);
 					return false;
 				}
 
 				set({ device: data, status: "verified" });
-				setDeviceAuth(data.device_id);
 				console.log("[DeviceStore] Verified:", data.device_id);
-
+				LogStore.getState().info("[Device] Verified: " + data.device_id);
 				return true;
+			},
+
+			registerDevice: async (locationId: number) => {
+				const { androidId, appSource, status } = get();
+				if (!androidId || !appSource || status === "verified") return;
+
+				const { data: typeData } = await supabase
+					.from("device_types")
+					.select("device_type_id")
+					.ilike("device_type_name", appSource)
+					.maybeSingle();
+
+				if (!typeData) {
+					console.error("[DeviceStore] No matching device_type for:", appSource);
+					return;
+				}
+
+				const { error } = await supabase.from("devices").insert({
+					android_id: androidId,
+					device_type: typeData.device_type_id,
+					location_id: locationId,
+					active: true,
+					device_name: null,
+				});
+
+				if (error) {
+					console.error("[DeviceStore] Auto-registration failed:", error.message);
+					LogStore.getState().error("[Device] Auto-registration failed: " + error.message);
+					return;
+				}
+
+				LogStore.getState().info("[Device] Auto-registered at location " + locationId);
+				await get().verifyDevice();
 			},
 		}),
 		{
@@ -117,7 +126,7 @@ const useDeviceStore = create<DeviceState>()(
 			storage: createJSONStorage(() => AsyncStorage),
 			partialize: (state) => ({
 				device: state.device,
-				serialNumber: state.serialNumber,
+				androidId: state.androidId,
 				appSource: state.appSource,
 			}),
 		},
