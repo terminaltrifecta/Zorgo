@@ -4,6 +4,7 @@ import Footer from '@/components/layout/Footer'
 import './globals.css'
 
 export const metadata: Metadata = {
+  metadataBase: new URL('https://gozestia.com'),
   title: 'Best Greek Food in Metro Detroit | Zestia Greek Street Food',
   description:
     "Experience Metro Detroit's premier Greek street food. From our fresh, hand-crafted gyros to our vibrant atmosphere, Zestia blends authentic Mediterranean flavors with a modern, healthy twist. Halal, Keto & Vegan-friendly.",
@@ -17,7 +18,7 @@ export const metadata: Metadata = {
     },
   },
   alternates: {
-    canonical: 'https://gozestia.com/',
+    canonical: '/',
   },
   openGraph: {
     type: 'website', // note: 'restaurant' isn't an official OGP type — 'website' is the safe fallback
@@ -65,7 +66,6 @@ export const metadata: Metadata = {
   },
 }
 
-// JSON-LD goes in the layout JSX itself, not in the metadata object
 const jsonLd = {
   '@context': 'https://schema.org',
   '@graph': [

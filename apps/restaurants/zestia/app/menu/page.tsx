@@ -3,6 +3,15 @@
 import Title from "../../components/layout/Title"
 import CategoryCarousel from "./components/Carousel"
 import { items } from "@/lib/menu"
+import { Metadata } from "next";
+
+export async function generateMetadata({ params }): Promise<Metadata> {
+    return {
+        alternates: {
+            canonical: `/catering/${params.slug}`,
+        },
+    };
+}
 
 
 export default function MenuPage() {

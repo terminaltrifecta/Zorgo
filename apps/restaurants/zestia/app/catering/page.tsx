@@ -5,6 +5,15 @@ import ItemCard from "@/app/menu/components/ItemCard"
 import { nameToSlug } from "../utils/nameToSlug"
 import { useRouter } from "next/navigation"
 import { cateringInfo, CateringInfo } from "@/lib/catering"
+import { Metadata } from "next"
+
+export async function generateMetadata({ params }): Promise<Metadata> {
+    return {
+        alternates: {
+            canonical: `/catering/${params.slug}`,
+        },
+    };
+}
 
 function formatPrice(cents: number): string {
     return `$${(cents / 100).toFixed(2)}`
@@ -20,6 +29,7 @@ function SectionHeader({ title }: { title: string }) {
         </div>
     )
 }
+
 
 function CateringGrid({ items }: { items: CateringInfo[] }) {
     const router = useRouter()
