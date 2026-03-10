@@ -1,3 +1,5 @@
+// website-core/src/hooks/useLocation.ts
+
 "use client";
 
 import { LocationStore } from "@zorgo/universal/store";
@@ -11,7 +13,7 @@ export function useLocation(requireLocation: boolean = true) {
 
 	const validatedSelectedLocation =
 		selectedLocation?.location_id &&
-		selectedLocation.franchise_id === franchiseId
+			selectedLocation.franchise_id === franchiseId
 			? selectedLocation
 			: null;
 

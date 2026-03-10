@@ -1,3 +1,5 @@
+// zorgo/universal/store/MenuStore.ts
+
 import { create } from "zustand";
 import {
 	Category,
@@ -22,7 +24,7 @@ export interface MenuState {
 	remoteMenuLastUpdated: () => Promise<Date>;
 
 	// functions
-	start: () => Promise<void>;
+	start: (franchiseId?: number) => Promise<void>;
 	setFranchiseId: (franchiseId: number) => void;
 
 	// keep in mind all of the "add" functions are only adding to the locl state
@@ -97,9 +99,8 @@ const MenuStore = create<MenuState>()(
 					return new Date(data.updated_at as unknown as string);
 				},
 
-				start: async () => {
-					const franchiseId =
-						get().franchiseId || useLocationStore.getState().franchiseId;
+				start: async (passedFranchiseId) => {
+					const franchiseId = passedFranchiseId ?? (get().franchiseId || useLocationStore.getState().franchiseId);
 
 					if (get().logLevel <= 1) {
 						console.debug("starting menu manager");
@@ -113,7 +114,9 @@ const MenuStore = create<MenuState>()(
 						}
 						return;
 					}
-					
+
+					set({ franchiseId });
+
 					// get menu
 					get().refreshLocalMenu();
 
@@ -159,11 +162,11 @@ const MenuStore = create<MenuState>()(
 						items: get().items.map((i) =>
 							i.base_item_id === baseId
 								? {
-										...i,
-										variants: i.variants.map((v) =>
-											v.item_id === variant.item_id ? variant : v,
-										),
-									}
+									...i,
+									variants: i.variants.map((v) =>
+										v.item_id === variant.item_id ? variant : v,
+									),
+								}
 								: i,
 						),
 					});
@@ -175,9 +178,9 @@ const MenuStore = create<MenuState>()(
 						items: get().items.map((i) =>
 							i.base_item_id === baseId
 								? {
-										...i,
-										variants: i.variants.filter((v) => v.item_id !== variantId),
-									}
+									...i,
+									variants: i.variants.filter((v) => v.item_id !== variantId),
+								}
 								: i,
 						),
 					});
@@ -490,10 +493,10 @@ const MenuStore = create<MenuState>()(
 					if (__zorgoMenuChannel) {
 						try {
 							__zorgoMenuChannel.unsubscribe?.();
-						} catch {}
+						} catch { }
 						try {
 							(supabase as any).removeChannel?.(__zorgoMenuChannel);
-						} catch {}
+						} catch { }
 						__zorgoMenuChannel = null;
 					}
 
@@ -539,10 +542,10 @@ const MenuStore = create<MenuState>()(
 						// Always cleanup the old channel before retrying
 						try {
 							__zorgoMenuChannel?.unsubscribe?.();
-						} catch {}
+						} catch { }
 						try {
 							(supabase as any).removeChannel?.(__zorgoMenuChannel);
-						} catch {}
+						} catch { }
 						__zorgoMenuChannel = null;
 
 						if (__zorgoMenuRetryTimeout) {

@@ -1,3 +1,5 @@
+// website-core/src/components/ZorgoProvider.tsx
+
 "use client";
 
 import React, { useEffect } from "react";
@@ -43,7 +45,7 @@ export function ZorgoProvider({
 	useEffect(() => {
 		if (!franchiseId) return;
 		console.log("franchiseId", franchiseId);
-		MenuStore.getState().start();
+		MenuStore.getState().start(franchiseId);
 		BrandingStore.getState().initialize();
 	}, [franchiseId]);
 
