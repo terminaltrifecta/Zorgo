@@ -1,3 +1,4 @@
+// src/hooks/usePayment.ts
 "use client";
 
 import { useMemo } from "react";
@@ -16,19 +17,19 @@ export function usePayment() {
 
 	const elementOptions: StripeElementsOptions | null = clientSecret
 		? ({
-				clientSecret,
-				appearance: { theme: "flat" },
-				defaultValues: {
-					billingDetails: {
-						name:
-							(order.customer.first_name ?? "") +
-							" " +
-							(order.customer.last_name ?? ""),
-						email: order.customer.email,
-						phone: order.customer.phone,
-					},
+			clientSecret,
+			appearance: { theme: "flat" },
+			defaultValues: {
+				billingDetails: {
+					name:
+						(order.customer.first_name ?? "") +
+						" " +
+						(order.customer.last_name ?? ""),
+					email: order.customer.email,
+					phone: order.customer.phone,
 				},
-			} as StripeElementsOptions)
+			},
+		} as StripeElementsOptions)
 		: null;
 
 	return {

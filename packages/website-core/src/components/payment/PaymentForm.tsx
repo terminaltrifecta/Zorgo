@@ -1,3 +1,5 @@
+// src/components/payment/PaymentForm.tsx
+
 "use client";
 
 import {
@@ -28,12 +30,13 @@ export function PaymentForm() {
 		e.preventDefault();
 		if (!stripe || !elements || !clientSecret) return;
 
+		const { error: submitError } = await elements.submit();
+		if (submitError) return;
+
 		const returnUrl = `${getReturnUrl()}/payment-processed?amount=${total ?? 0}`;
 		const customer = CartStore.getState().workingOrder.customer;
-
 		await submitPayment(stripe, elements, clientSecret, returnUrl, customer);
 	};
-
 	return (
 		<form
 			onSubmit={handlePaymentSubmit}
@@ -43,7 +46,7 @@ export function PaymentForm() {
 			</div>
 
 			<PaymentElement options={paymentElementOptions} />
-			
+
 			{error && (
 				<div className="text-red-500 text-sm">
 					{error.split(" • ").map((message, index) => (
