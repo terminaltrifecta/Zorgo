@@ -30,7 +30,10 @@ export default function BackButton(props: BackButtonProps) {
             hitSlop={12}
             style={[
                 styles.button,
-                { top: topOffset, right: rightOffset },
+                {
+                    top: topOffset,
+                    right: rightOffset,
+                },
                 props.style,
             ]}
         >

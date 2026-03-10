@@ -1,17 +1,59 @@
-import { View, TextInput } from "react-native"
+import { View, TextInput, FlatList, Text, Pressable } from "react-native";
+import { Search } from "iconoir-react-native";
+import MenuStore from "@zorgo/universal/store/MenuStore";
+import { twMerge } from "tailwind-merge";
 
-export default function SearchBar({ searchText, setSearchText, backgroundText }: { searchText: string, setSearchText: (text: string) => void, backgroundText: string }) {
+interface SearchBarProps {
+    searchText: string;
+    setSearchText: (text: string) => void;
+    categories: string[];
+    setCurrentCategory: (category: number) => void;
+    currentCategory: number;
+}
+
+export default function SearchBar({
+    searchText,
+    setSearchText,
+    categories,
+    setCurrentCategory,
+    currentCategory,
+}: SearchBarProps) {
     return (
-        <View className="flex-1 px-2.5 border-2 rounded-[18px] border-[rgba(75,75,100,0.15)]">
-            <TextInput
-                className="text-backgroundText text-xl p-4"
-                onChangeText={setSearchText}
-                value={searchText}
-                placeholder="Search items..."
-                placeholderTextColor={backgroundText}
+        <>
+            <View className="px-4 border-3 border-faintWhite rounded-2xl bg-lighterBg flex-row items-center gap-2 mt-8 mb-2">
+                <Search width={24} height={24} color="rgba(255,255,255,0.5)" />
+                <TextInput
+                    className="text-white text-xl p-3 pl-0"
+                    onChangeText={setSearchText}
+                    value={searchText}
+                    placeholder="Search items..."
+                    placeholderTextColor={"rgba(255,255,255,0.5)"}
+                />
+            </View>
+            <FlatList
+                data={categories}
+                horizontal={true}
+                renderItem={({ item, index }) => (
+                    <Pressable
+                        onPress={() => setCurrentCategory(index)}
+                        className={twMerge(
+                            "shrink-0 mr-2",
+                            currentCategory === index ? "" : "opacity-50",
+                        )}
+                    >
+                        <Text
+                            className="text-white text-xl font-semibold px-5 py-3"
+                            numberOfLines={1}
+                            ellipsizeMode="tail"
+                        >
+                            {item}
+                        </Text>
+                        {currentCategory === index && (
+                            <View className="h-[3px] rounded-full bg-primary"></View>
+                        )}
+                    </Pressable>
+                )}
             />
-        </View>
-    )
-
-
+        </>
+    );
 }

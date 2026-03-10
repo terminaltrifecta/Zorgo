@@ -9,12 +9,19 @@ import {
 import { addToPrintQueue } from "@zorgo/native/store/PrinterStore";
 import { Ionicons } from "@expo/vector-icons";
 import useOrderStore from "@zorgo/universal/store/OrderStore";
-import { format } from "date-fns";
-import { addMinutes } from "date-fns";
+import { format, addMinutes, differenceInMinutes } from "date-fns";
 import { useGetMenu } from "@zorgo";
 import { twMerge } from "tailwind-merge";
 import { useRouter, Href } from "expo-router";
-import { CreditCard, Check, MoreHoriz, Printer } from "iconoir-react-native";
+import OrderInfoModal from "./modals/OrderInfoModal";
+import {
+    CreditCard,
+    Check,
+    MoreHoriz,
+    Printer,
+    MoreVert,
+} from "iconoir-react-native";
+import { useState } from "react";
 
 const POS_METHOD_ID = 3;
 
@@ -35,6 +42,9 @@ const OrderSummary = ({ order }: { order: Order }) => {
     // Determine if this is an unpaid POS order
     const isPosOrder = order.method_id === POS_METHOD_ID;
     const isUnpaid = order.order_status === 1;
+    const isLate =
+        isActiveOrder &&
+        differenceInMinutes(new Date(), order.time_placed) > 20;
 
     const charges = order?.charges ?? [];
 
@@ -44,6 +54,8 @@ const OrderSummary = ({ order }: { order: Order }) => {
         router.push(`/payment?orderId=${order.order_id}` as Href);
     };
 
+    const [orderInfoModalOpen, setOrderInfoModalOpen] = useState(false);
+
     return (
         <View
             className={twMerge(
@@ -52,6 +64,11 @@ const OrderSummary = ({ order }: { order: Order }) => {
             )}
             style={{ elevation: 10 }}
         >
+            <OrderInfoModal
+                order={order}
+                open={orderInfoModalOpen}
+                setOpen={setOrderInfoModalOpen}
+            />
             <View className="p-5 bg-lighterBg">
                 {/* name and buttons */}
                 <View className="flex-row justify-between items-center">
@@ -90,14 +107,24 @@ const OrderSummary = ({ order }: { order: Order }) => {
                     </View>
 
                     {/* right side: order type and id */}
-                    <View>
-                        <Text className="text-white font-semibold text-xl opacity-75">
-                            {order.type_id === 1 ? "Dine In" : "To Go"}
-                        </Text>
-                        <Text className="font-semibold text-white text-xl opacity-75">
-                            #{order.order_id}
-                        </Text>
+                    <View className="flex-row items-center gap-4">
+                        <View>
+                            <Text className="text-white text-xl opacity-50">
+                                {order.type_id === 1 ? "Dine In" : "To Go"}
+                            </Text>
+                            <Text className="text-white text-xl opacity-50">
+                                #{order.order_id}
+                            </Text>
+                        </View>
                     </View>
+                    <Pressable onPress={() => setOrderInfoModalOpen(true)}>
+                        <MoreVert
+                            width={24}
+                            height={24}
+                            strokeWidth={2}
+                            color="white"
+                        />
+                    </Pressable>
                 </View>
             </View>
 
@@ -203,70 +230,27 @@ const OrderSummary = ({ order }: { order: Order }) => {
                     )}
                 </View>
 
-                {/* bottom of card, total and buttons */}
+                {/* bottom of card, total and complete button */}
 
                 <View className="flex-row justify-between flex-1 items-center p-5">
                     <Text className="text-3xl font-bold text-white opacity-50">
                         {"$" + (Number(total) / 100).toFixed(2)}
                     </Text>
 
-                    <View className="flex-row items-center gap-2 flex-1">
-                        {/*
-						<Pressable
-							className="bg-primaryBg p-2 px-4 rounded-xl"
-							onPress={() => addToPrintQueue(order, true)}
-						>
-							<Ionicons
-								name="print-outline"
-								size={24}
-								color={branding?.primary_text}
-							/>
-						</Pressable>*/}
-
+                    {isActiveOrder && (
                         <Pressable
-                            className="bg-darkerBg p-3 rounded-full border-2 border-faintWhite ml-auto"
+                            className="bg-lighterBg p-3 rounded-full border-0 border-faintWhite"
                             style={{ elevation: 5 }}
-                            onPress={() => addToPrintQueue(order, true)}
+                            onPress={() => completeOrder(order.order_id)}
                         >
-                            <Printer
+                            <Check
                                 width={20}
                                 height={20}
                                 strokeWidth={2}
                                 color="white"
                             />
                         </Pressable>
-
-                        {/* Pay button for unpaid POS orders */}
-                        {isPosOrder && isUnpaid && (
-                            <Pressable
-                                className="bg-darkerBg p-3 rounded-full border-2 border-faintWhite"
-                                style={{ elevation: 5 }}
-                                onPress={handlePayOrder}
-                            >
-                                <CreditCard
-                                    width={20}
-                                    height={20}
-                                    strokeWidth={2}
-                                    color="white"
-                                />
-                            </Pressable>
-                        )}
-
-                        {isActiveOrder && (
-                            <Pressable
-                                className="bg-darkerBg p-3 rounded-full border-2 border-faintWhite"
-                                style={{ elevation: 5 }}
-                                onPress={() => completeOrder(order.order_id)}
-                            >
-                                <Check
-                                    width={20}
-                                    height={20}
-                                    strokeWidth={2}
-                                    color="white"
-                                />
-                            </Pressable>
-                        )}
-                    </View>
+                    )}
                 </View>
             </View>
         </View>

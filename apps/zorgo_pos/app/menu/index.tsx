@@ -12,6 +12,7 @@ import {
     ActivityIndicator,
 } from "react-native";
 
+import BackButton from "../components/BackButton";
 import MenuItem from "../components/MenuItem";
 
 import { useState, useEffect, useRef, useCallback, useMemo } from "react";
@@ -38,9 +39,9 @@ import { useModalStore } from "@zorgo/universal/store/ModalStore";
 import { twMerge } from "tailwind-merge";
 import { NavArrowLeft } from "iconoir-react-native";
 
-import SearchBar from "./components/Search"
+import SearchBar from "./components/Search";
 import Cart from "./components/Cart";
-import Items from "./components/Items"
+import Items from "./components/Items";
 
 export default function Index() {
     // data n stuff
@@ -110,7 +111,7 @@ export default function Index() {
 
     // Create order and immediately go to payment
     const handleAddOrderAndPay = async () => {
-        console.log("handling order and getting ready to pay")
+        console.log("handling order and getting ready to pay");
         if (cart.items.length === 0) return;
 
         const currentCustomer = CartStore.getState().workingOrder.customer;
@@ -118,7 +119,7 @@ export default function Index() {
             // Force phone modal - on close, proceed to payment anyway
             openPhoneInputModal(
                 (c) => {
-                    console.log("setting customer", c)
+                    console.log("setting customer", c);
                     CartStore.getState().setCustomer(c);
                     closeModal();
                     proceedToPayment();
@@ -134,7 +135,6 @@ export default function Index() {
         proceedToPayment();
     };
 
-
     // ui states
     const [currentCategory, setCurrentCategory] = useState(0);
 
@@ -144,96 +144,67 @@ export default function Index() {
         }
     }, []);
 
-    const flatListRef = useRef<FlatList>(null);
-    const scrollToIndex = (index: number) => {
-        flatListRef.current?.scrollToIndex({
-            animated: true,
-            index: index,
-            viewOffset: 0,
-            viewPosition: 0,
-        });
-    };
-
-    const categoryScrollRef = useRef<FlatList>(null);
-
-    useEffect(() => {
-        setTimeout(function () {
-            categoryScrollRef.current?.scrollToIndex({
-                animated: true,
-                index: currentCategory,
-                viewPosition: 0, // Position at the left edge
-            });
-        }, 100);
-    }, [currentCategory]);
-
     const [searchText, setSearchText] = useState("");
 
     const backgroundText = BrandingStore(
         (state) => state.branding.background_text,
     );
     return (
-        <View className=" h-screen w-screen flex-1 flex-col">
+        <SafeAreaView className="flex-1 flex-col bg-primaryBg">
+            <BackButton onPress={() => router.back()} />
 
-            {/* One at start, one in middle, one at end */}
-            <View className="bg-green-500 flex-row justify-between items-center" style={{ flex: 1 }}>
-                <View className="w-[20%] bg-pink-500 h-full" >
-                    <Text className="text-center">
-                        zorgo status icons
-                    </Text>
+            {/* One at start, one in middle, one at end
+            <View
+                className="bg-green-500 flex-row justify-between items-center"
+                style={{ flex: 1 }}
+            >
+                <View className="w-[20%] bg-pink-500 h-full">
+                    <Text className="text-center">zorgo status icons</Text>
                 </View>
                 <View className="w-[20%] bg-yellow-500 h-full">
-                    <Text className="text-center">
-                        The time
-                    </Text>
+                    <Text className="text-center">The time</Text>
                 </View>
-                <View className="w-[20%] bg-blue-500 h-full" >
+                <View className="w-[20%] bg-blue-500 h-full">
                     <Text className="text-center">
                         wifi, bluetooth, device icons
                     </Text>
                 </View>
-            </View>
+            </View>*/}
 
             <View className=" flex-row" style={{ flex: 16 }}>
-
-
-                <View className="bg-white flex flex-col" style={{ flex: 3 }}>
-                    <View className="p-2" style={{ flex: 1 }}> {/*search bar container */}
+                <View className="flex flex-col" style={{ flex: 3 }}>
+                    <View className="px-8 bg-primaryBg border-b-0 border-faintWhite">
+                        {" "}
+                        {/*search bar container */}
                         <SearchBar
                             searchText={searchText}
                             setSearchText={setSearchText}
-                            backgroundText={backgroundText}
+                            categories={[
+                                "All",
+                                ...categories.map((category) => category.name),
+                            ]}
+                            setCurrentCategory={setCurrentCategory}
+                            currentCategory={currentCategory}
                         />
-
                     </View>
 
-                    <View className="p-6" style={{ flex: 10 }}>
+                    <View className="" style={{ flex: 1 }}>
                         <Items
                             searchText={searchText}
-                            flatListRef={flatListRef}
+                            currentCategory={currentCategory}
                             onViewableItemsChanged={onViewableItemsChanged}
                         />
-
                     </View>
-
-
-
                 </View>
 
-                <View className="p-3" style={{ flex: 1 }}>
+                <View className="p-8 bg-darkerBg" style={{ flex: 1 }}>
                     <Cart
                         isCreatingOrder={isCreatingOrder}
                         handleAddOrder={handleAddOrder}
                         handleAddOrderAndPay={handleAddOrderAndPay}
                     />
-
                 </View>
-
-
-
-
-
             </View>
-
-        </View>
-    )
+        </SafeAreaView>
+    );
 }

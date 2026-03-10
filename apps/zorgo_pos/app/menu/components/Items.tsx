@@ -35,102 +35,92 @@ import { useModalStore } from "@zorgo/universal/store/ModalStore";
 import { twMerge } from "tailwind-merge";
 import { NavArrowLeft } from "iconoir-react-native";
 
-
 interface ItemsListProps {
     searchText: string;
-    flatListRef: React.RefObject<FlatList | null>;
     onViewableItemsChanged: (info: any) => void;
+    currentCategory: number;
 }
 
-export default function ItemsList({ searchText, flatListRef, onViewableItemsChanged }: ItemsListProps) {
+export default function ItemsList({
+    searchText,
+    onViewableItemsChanged,
+    currentCategory,
+}: ItemsListProps) {
     const categories = MenuStore((state) => state.categories);
     const items = MenuStore((state) => state.items);
 
     const menu = useMemo(() => {
         return categories.map((category: Category) => ({
             ...category,
-            items: items.filter((item) => item.category_id === category.category_id),
+            items: items.filter(
+                (item) => item.category_id === category.category_id,
+            ),
         }));
     }, [items, categories]);
 
     return (
-        <View className="flex-1">
+        <View className="flex-1 bg-primaryBg">
             <FlatList
-                ref={flatListRef}
-                className="flex-1"
+                className="flex-1 overflow-x-visible px-8 pt-8"
                 data={menu}
-                viewabilityConfig={{ itemVisiblePercentThreshold: 50 }}
-                onViewableItemsChanged={onViewableItemsChanged}
-                onScrollToIndexFailed={(info) => {
-                    setTimeout(() => {
-                        flatListRef.current?.scrollToIndex({
-                            index: info.index,
-                            animated: true,
-                        });
-                    }, 50);
-                }}
-                renderItem={({ item: menuItem, index }) => {
-                    // break items into rows of 3 while filtering by search
-                    const menuItems = [];
+                renderItem={({ item: menuCategory, index }) => {
+                    const rows = [];
                     let curRow = [];
-                    for (let i = 0; i < menuItem.items.length; i++) {
-                        const itemNameLower = (menuItem.items as any)[
-                            i
-                        ].name.toLowerCase();
-                        if (itemNameLower.includes(searchText.toLowerCase())) {
-                            curRow.push((menuItem.items as any)[i]);
-                        }
-
+                    for (let i of menuCategory.items) {
                         if (
-                            curRow.length === 3 ||
-                            i === (menuItem.items as any).length - 1
-                        ) {
-                            if (curRow.length > 0) menuItems.push(curRow);
+                            !i.name
+                                .toLowerCase()
+                                .includes(searchText.toLowerCase())
+                        )
+                            continue;
+                        curRow.push(
+                            <MenuItem
+                                key={i.base_item_id}
+                                menuItem={i}
+                                onPress={() =>
+                                    openVariantSelectionModal(i.base_item_id)
+                                }
+                            />,
+                        );
+                        if (curRow.length === 3) {
+                            rows.push(curRow);
                             curRow = [];
                         }
                     }
+                    if (curRow.length > 0) {
+                        while (curRow.length < 3) {
+                            const placeholderKey = `${menuCategory.category_id ?? index}-placeholder-${curRow.length}`;
+                            curRow.push(
+                                <MenuItem
+                                    key={placeholderKey}
+                                    menuItem={undefined}
+                                    onPress={() => {}}
+                                    placeholder={true}
+                                />,
+                            );
+                        }
+                        rows.push(curRow);
+                    }
+                    if (
+                        rows.length === 0 ||
+                        (currentCategory !== 0 && currentCategory - 1 !== index)
+                    )
+                        return <></>;
 
                     return (
-                        <View key={index}>
-                            <Text className="text-4xl font-bold mt-2 mb-6 text-[rgb(75,75,100)]">
-                                {menuItem.name}
+                        <View key={index} className="mb-12">
+                            <Text className="text-2xl mb-4 ml-2 text-white">
+                                {menuCategory.name}
                             </Text>
-                            {menuItems.map((row, rIndex) => (
+
+                            {rows.map((row, rowIndex) => (
                                 <View
-                                    key={rIndex}
-                                    className="flex-row justify-center ml-[-10px]">
-                                    <MenuItem
-                                        itemVariant={row[0]}
-                                        onPress={() =>
-                                            openVariantSelectionModal(
-                                                (row[0] as any).base_item_id,
-                                            )
-                                        }
-                                    />
-                                    {row.length > 1 ? (
-                                        <MenuItem
-                                            itemVariant={row[1]}
-                                            onPress={() =>
-                                                openVariantSelectionModal(
-                                                    (row[1] as any).base_item_id,
-                                                )
-                                            }
-                                        />
-                                    ) : (
-                                        <View className="flex-1 m-[10px]" />
-                                    )}
-                                    {row.length > 2 ? (
-                                        <MenuItem
-                                            itemVariant={row[2]}
-                                            onPress={() =>
-                                                openVariantSelectionModal(
-                                                    (row[2] as any).base_item_id,
-                                                )
-                                            }
-                                        />
-                                    ) : (
-                                        <View className="flex-1 m-[10px]" />
-                                    )}
+                                    key={rowIndex}
+                                    className="flex-row gap-4 mb-4"
+                                >
+                                    {row[0]}
+                                    {row[1]}
+                                    {row[2]}
                                 </View>
                             ))}
                         </View>

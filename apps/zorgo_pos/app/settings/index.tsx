@@ -45,7 +45,7 @@ const SETTINGS_PAGES: Array<{
         id: "location",
         label: "Location",
         icon: () => (
-            <MapPin color={"white"} strokeWidth={2} width={24} height={24} />
+            <MapPin color={"white"} strokeWidth={3} width={24} height={24} />
         ),
         component: LocationSettingsPage,
     },

@@ -315,7 +315,7 @@ export default function Index() {
 												key={rIndex}
 												className="flex-row justify-center ml-[-10px]">
 												<MenuItem
-													itemVariant={row[0]}
+													menuItem={row[0]}
 													onPress={() =>
 														openVariantSelectionModal(
 															(row[0] as any).base_item_id,
@@ -324,7 +324,7 @@ export default function Index() {
 												/>
 												{row.length > 1 ? (
 													<MenuItem
-														itemVariant={row[1]}
+														menuItem={row[1]}
 														onPress={() =>
 															openVariantSelectionModal(
 																(row[1] as any).base_item_id,
@@ -336,7 +336,7 @@ export default function Index() {
 												)}
 												{row.length > 2 ? (
 													<MenuItem
-														itemVariant={row[2]}
+														menuItem={row[2]}
 														onPress={() =>
 															openVariantSelectionModal(
 																(row[2] as any).base_item_id,

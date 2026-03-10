@@ -17,6 +17,7 @@ import {
     MapPin,
     Filter,
     Menu,
+    Calendar,
 } from "iconoir-react-native";
 
 import { useGetOrders } from "@zorgo/universal/store/OrderStore";
@@ -126,7 +127,7 @@ export default function Index() {
                             className="flex-row items-center h-full gap-2"
                             onPress={() => setCalendarOpen(!calendarOpen)}
                         >
-                            <Filter
+                            <Calendar
                                 color="white"
                                 strokeWidth={2}
                                 width={24}

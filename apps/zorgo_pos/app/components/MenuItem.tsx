@@ -1,53 +1,46 @@
-import { ItemVariant } from "@zorgo/universal";
-import { useState, useRef } from "react";
-import { Pressable, Text, Animated, StyleSheet } from "react-native";
-import AnimatedButton from "@zorgo/native/components/AnimatedButton";
+import type { MenuItem as MenuItemType } from "@zorgo/universal";
+import { Pressable, Text, View } from "react-native";
 
 export interface MenuItemProps {
-    itemVariant: ItemVariant;
+    menuItem?: MenuItemType;
     onPress: () => void;
+    placeholder?: boolean;
 }
 
+export default function MenuItem({
+    menuItem,
+    onPress,
+    placeholder,
+}: MenuItemProps) {
+    if (placeholder) {
+        return (
+            <Pressable
+                onPress={onPress}
+                disabled
+                className="flex-1 bg-lighterBg rounded-xl p-8 border-2 border-faintWhite opacity-0"
+                style={{ elevation: 10 }}
+            />
+        );
+    }
 
-export default function MenuItem({ itemVariant, onPress }: MenuItemProps) {
+    if (!menuItem) return null;
 
+    const displayPriceCents =
+        menuItem.variants?.length > 0
+            ? Math.min(...menuItem.variants.map((v) => v.price))
+            : null;
     return (
-        <AnimatedButton
+        <Pressable
             onPress={onPress}
-            style={[
-                styles.menuItem,
-                styles.shadow,
-            ]}
+            className="flex-1 bg-lighterBg rounded-xl p-8 border-2 border-faintWhite"
+            style={{ elevation: 10 }}
         >
-            <Text style={{ fontSize: 20, color: "rgb(75,75,100)", fontWeight: 600 }}>{itemVariant.name}</Text>
-        </AnimatedButton>
-    )
+            <Text className="text-white text-xl">{menuItem.name}</Text>
+            {displayPriceCents != null ? (
+                <Text className="text-white text-xl opacity-50">
+                    ${(displayPriceCents / 100).toFixed(2)}
+                </Text>
+            ) : null}
+        </Pressable>
+    );
 }
-
-
-const styles = StyleSheet.create({
-
-    menuItem: {
-        flex: 1,
-        margin: 10,
-        padding: 15,
-        borderColor: "rgba(75,75,100,.1)",
-        borderWidth: 2,
-        borderRadius: 18,
-        backgroundColor: "white"
-    },
-
-    menuItemPressed: {
-        elevation: 2,
-        shadowOffset: { width: 0, height: 1 },
-        shadowRadius: 3,
-    },
-
-    shadow: {
-        shadowColor: "rgba(75,75,100,.5)",
-        shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0,
-        shadowRadius: 10,
-        elevation: 10,
-    },
-})
