@@ -7,7 +7,7 @@ function LocationCard({ name, address, phone, iframe, alignment, image }) {
         <div className={`w-full flex h-[80vh] flex-col ${alignment === "left" ? "md:flex-row-reverse" : "md:flex-row"}`}>
 
             {/* Image */}
-            <div className="relative h-64 md:h-auto md:w-[40vw] flex-shrink-0">
+            <div className="hidden md:flex relative h-64 md:h-auto md:w-[40vw] flex-shrink-0">
                 <Image src={image} alt={name} fill className="object-cover" />
             </div>
 
@@ -58,7 +58,7 @@ const locations = [
     },
     {
         name: "Clinton Township",
-        address: `5753 12 Mile Rd\nWarren, MI 48092`,
+        address: `16656 19 Mile Rd\nClinton Township, MI 48038`,
         phone: 5863153090,
         iframe: "https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3043.3596592372555!2d-82.95693462375827!3d42.6124487711705!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x8824dfe3c09c8559%3A0x818da88d9c3a74e5!2sZestia%20Greek%20Street%20Food!5e1!3m2!1sen!2sus!4v1772673165963!5m2!1sen!2sus",
         alignment: "right",
@@ -71,7 +71,7 @@ export default function LocationPage() {
         <>
             <div className="space-y-12">
                 <Title title="Locations" image={"/images/locationpin.png"} />
-                <div className="space-y-8 md:space-y-12">
+                <div className="space-y-64 md:space-y-12">
                     {locations
                         .filter(location => location.name)  // filters out the empty {} objects
                         .map((location) => (

@@ -14,12 +14,15 @@ const navLinkClass = "text-zestia-red-500 h-[5vh] content-center text-lg block w
 const navCol1 = [
     { label: 'Menu', href: '/menu/' },
     { label: 'Locations', href: '/locations/' },
+    { label: 'About', href: '/about/' },
 
 ]
 
 const navCol2 = [
     { label: 'Gift Cards', href: 'https://squareup.com/gift/VGM9XGMHSFH98/order', external: true },
     { label: 'Catering', href: '/catering/' },
+    { label: 'Food Truck', href: '/food-truck/' },
+
 
 
 ]

@@ -14,9 +14,14 @@ import Button from '../Button'
 
 const navLinks = [
     { label: 'Menu', href: '/menu/' },
-    { label: 'Locations', href: '/locations/' },
     { label: 'Catering', href: '/catering/' },
+    { label: 'Food Truck', href: '/food-truck/' },
+    { label: 'Locations', href: '/locations/' },
+    { label: 'About', href: '/about/' },
+
     { label: 'Gift Cards', href: 'https://squareup.com/gift/VGM9XGMHSFH98/order', external: true },
+    { label: 'Careers', href: '/careers/' },
+
 ]
 const navItemClass = 'inline-block text-[2vh] font-bold tracking-wide lg:text-center whitespace-nowrap p-5 lg:hover:text-zestia-red-600'
 const mobileNavItemClass = `block w-full px-[5%] py-5 ${navItemClass}`
