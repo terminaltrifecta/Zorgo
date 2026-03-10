@@ -77,25 +77,13 @@ export default async function CateringItemPage({
                 {/* Pricing row */}
                 <div className="flex flex-col sm:flex-row gap-4">
                     <div className="flex-1 bg-white rounded-2xl border border-stone-200 shadow-sm p-6 flex flex-col gap-1">
-                        <span className="text-stone-400 text-xs font-semibold uppercase tracking-widest">
-                            Website Order
-                        </span>
+
                         <span className="text-zestia-red-500 font-extrabold text-3xl">
                             {formatPrice(item.pricePerPersonNative)}
                         </span>
                         <span className="text-stone-400 text-sm">per person</span>
                     </div>
-                    {item.pricePerPersonExt !== 0 && (
-                        <div className="flex-1 bg-white rounded-2xl border border-stone-200 shadow-sm p-6 flex flex-col gap-1 opacity-70">
-                            <span className="text-stone-400 text-xs font-semibold uppercase tracking-widest">
-                                Via EzCater
-                            </span>
-                            <span className="text-stone-600 font-extrabold text-3xl">
-                                {formatPrice(item.pricePerPersonExt)}
-                            </span>
-                            <span className="text-stone-400 text-sm">per person</span>
-                        </div>
-                    )}
+
                 </div>
 
                 {item.description && (
