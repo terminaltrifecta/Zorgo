@@ -32,6 +32,8 @@ const useDeviceStore = create<DeviceState>()(
 			initialize: async (appSource) => {
 				set({ status: "loading", appSource, error: null });
 
+				console.log("[devicestore.ts] app source: ", appSource)
+
 				try {
 					const androidId = await DeviceInfo.getAndroidId();
 

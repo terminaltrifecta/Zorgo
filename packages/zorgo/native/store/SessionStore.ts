@@ -15,7 +15,7 @@ import { DeviceRecord } from "../../universal/interfaces"
 function generateSessionId(): string {
 	const hex = () => Math.random().toString(16).slice(2);
 	return `ses_${hex()}${hex()}`;
-} 
+}
 
 interface SessionState {
 	user: User | null;
@@ -71,28 +71,28 @@ export const useSessionStore = create<SessionState>()(
 				try {
 					const { data, error } = await supabase.auth.getSession();
 
-				if (error) {
-					console.error(`[SessionStore] Session recovery failed at ${timestamp}:`, error.message);
-					LogStore.getState().error("[Session] Recovery failed: " + error.message);
-					set({ user: null });
-				} else {
-					const user = data.session?.user ?? null;
-					set({ user });
-
-					if (user) {
-						console.log(`[SessionStore] Session recovered for ${user.email} at ${timestamp}`);
-						LogStore.getState().info("[Session] Recovered: " + user.email);
+					if (error) {
+						console.error(`[SessionStore] Session recovery failed at ${timestamp}:`, error.message);
+						LogStore.getState().error("[Session] Recovery failed: " + error.message);
+						set({ user: null });
 					} else {
-						console.warn(`[SessionStore] No active session found at ${timestamp}`);
-						LogStore.getState().warn("[Session] No active session");
+						const user = data.session?.user ?? null;
+						set({ user });
+
+						if (user) {
+							console.log(`[SessionStore] Session recovered for ${user.email} at ${timestamp}`);
+							LogStore.getState().info("[Session] Recovered: " + user.email);
+						} else {
+							console.warn(`[SessionStore] No active session found at ${timestamp}`);
+							LogStore.getState().warn("[Session] No active session");
+						}
 					}
+				} catch (error) {
+					console.error(`[SessionStore] Unhandled error in getSession at ${timestamp}:`, error);
+					LogStore.getState().error("[Session] getSession crash: " + (error instanceof Error ? error.message : String(error)));
+					LogStore.getState().reportError(error instanceof Error ? error : new Error(String(error)), true);
+					set({ user: null });
 				}
-			} catch (error) {
-				console.error(`[SessionStore] Unhandled error in getSession at ${timestamp}:`, error);
-				LogStore.getState().error("[Session] getSession crash: " + (error instanceof Error ? error.message : String(error)));
-				LogStore.getState().reportError(error instanceof Error ? error : new Error(String(error)), true);
-				set({ user: null });
-			}
 
 				// Listens to any changes in state
 				get().authStateChangeHandler();
@@ -278,10 +278,8 @@ export const useSessionStore = create<SessionState>()(
 			},
 
 			authStateChangeHandler: () => {
-				const existing = get().authSubscription;
-				if (existing && typeof existing.unsubscribe === "function") {
-					existing.unsubscribe();
-				}
+
+				if (get().authSubscription) return;
 
 				const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, nextSession) => {
 					const timestamp = new Date().toISOString();
@@ -293,14 +291,16 @@ export const useSessionStore = create<SessionState>()(
 							set({ user: nextSession?.user ?? null });
 							break;
 						}
-					case "SIGNED_IN": {
-						console.log(`[SessionStore] SIGNED_IN at ${timestamp} - user: ${userEmail}`);
-						LogStore.getState().info("[Session] Signed in: " + userEmail);
-						set({ user: nextSession?.user ?? null });
-						break;
-					}
+						case "SIGNED_IN": {
+							console.log(`[SessionStore] SIGNED_IN at ${timestamp} - user: ${userEmail}`);
+							LogStore.getState().info("[Session] Signed in: " + userEmail);
+							set({ user: nextSession?.user ?? null });
+							break;
+						}
 						case "TOKEN_REFRESHED": {
-							console.log(`[SessionStore] TOKEN_REFRESHED at ${timestamp} - user: ${userEmail}`);
+							console.log(`[SessionStore] TOKEN_REFRESHED at ${timestamp} - new expiry: ${nextSession?.expires_at}`);
+							LogStore.getState().info(`[Session] Token refreshed, expires: ${nextSession?.expires_at}`);
+							set({ user: nextSession?.user ?? null }); // ← this is the actual fix
 							break;
 						}
 						case "USER_UPDATED": {
@@ -308,12 +308,12 @@ export const useSessionStore = create<SessionState>()(
 							set({ user: nextSession?.user ?? null });
 							break;
 						}
-					case "SIGNED_OUT": {
-						console.warn(`[SessionStore] SIGNED_OUT at ${timestamp} - Session ended unexpectedly or user signed out`);
-						LogStore.getState().warn("[Session] Signed out");
-						set({ user: null });
-						break;
-					}
+						case "SIGNED_OUT": {
+							console.warn(`[SessionStore] SIGNED_OUT at ${timestamp} - Session ended unexpectedly or user signed out`);
+							LogStore.getState().warn("[Session] Signed out");
+							set({ user: null });
+							break;
+						}
 						default: {
 							console.log(`[SessionStore] ${event} at ${timestamp}`);
 							break;

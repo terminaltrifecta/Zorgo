@@ -12,6 +12,7 @@ import useSessionStore from "@zorgo/native/store/SessionStore";
 import useLocationStore from "@zorgo/universal/store/LocationStore";
 import PulsingIcon from "../components/PulsingIcon";
 import { useIsFocused } from "@react-navigation/native";
+import { supabase } from "@zorgo/native/utils";
 
 export default function Index() {
 	const router = useRouter();
@@ -94,6 +95,7 @@ export default function Index() {
 					your order.
 				</Text>
 			</Pressable>
+
 
 			<View className="w-3/4 mx-auto bg-background p-4 px-8 rounded-2xl">
 				<Text className="text-3xl font-semibold text-fontColor opacity-50">Pssssst...</Text>
