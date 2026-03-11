@@ -37,6 +37,9 @@ export default function sitemap(): MetadataRoute.Sitemap {
         { url: `${BASE_URL}/menu`, lastModified: new Date() },
         { url: `${BASE_URL}/catering`, lastModified: new Date() },
         { url: `${BASE_URL}/careers`, lastModified: new Date() },
+        { url: `${BASE_URL}/food-truck`, lastModified: new Date() },
+        { url: `${BASE_URL}/about`, lastModified: new Date() },
+        { url: `${BASE_URL}/locations`, lastModified: new Date() },
         ...menuRoutes,
         ...cateringRoutes,
         ...foodTruckRoutes
