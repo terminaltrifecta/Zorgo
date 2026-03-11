@@ -83,7 +83,7 @@ app.get("/", (req, res) => {
 			"/twilio/opt-out",
 			"/s/:slug",
 			"/refund",
-			"/contactRoute"
+			"/contact"
 		],
 	});
 });
@@ -131,7 +131,7 @@ app.use((req, res) => {
 			"/twilio/opt-out",
 			"/s/:slug",
 			"/credentials",
-			"/contactRoute"
+			"/contact"
 		],
 	});
 });

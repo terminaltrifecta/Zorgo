@@ -60,7 +60,7 @@
 		"@types/react": "~19.0.0",
 		"@types/react-dom": "19.0.0",
 		"react-test-renderer": "18.3.1",
-		"@aws-sdk/util-endpoints": "latest",
+		"@aws-sdk/util-endpoints": "3.3990.0",
 		"@aws-sdk/credential-provider-ini": "^3.540.0",
 		"@aws-sdk/credential-provider-web-identity": "^3.540.0",
 		"@aws-sdk/token-providers": "^3.540.0"
