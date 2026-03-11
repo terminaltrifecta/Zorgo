@@ -1,6 +1,7 @@
 import Title from "@/components/layout/Title"
 import Image from "next/image"
 import Button from "@/components/Button"
+import Form from "../../components/Form"
 
 function LocationCard({ name, address, phone, iframe, alignment, image }) {
     return (
@@ -83,13 +84,10 @@ export default function LocationPage() {
                     }
                 </div>
 
-                <div className="font-extrabold text-zestia-red-500 text-[5vh] text-center leading-tight">
-                    Questions about our Warren, Grosse Pointe, and Clinton Township, MI locations?
-                </div>
 
-                <div className="w-[60vw] flex content-center justify-center items-center mx-auto m:w-fit">
-                    <Button text="Get in touch" url="/contact" />
-                </div>
+
+                < Form category="General Inquiry" title={"Got any questions?"} subtitle="Reach out to us! We'll get back to you as soon as possible." allowAttachments={true} />
+
 
             </div>
 

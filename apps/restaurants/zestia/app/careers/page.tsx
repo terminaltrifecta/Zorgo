@@ -4,9 +4,11 @@ import Mission from "@/components/Mission"
 
 import Image from "next/image"
 
+import Form from "@/components/Form"
+
 export default function Careers() {
     return (
-        <div className="py-12">
+        <div className="py-12 space-y-24">
             <Title title={"Careers"}
                 image={"/images/careers.jpg"}
             />
@@ -47,6 +49,8 @@ export default function Careers() {
 
 
             </div>
+
+            < Form category="Job Applicant" title={"Interested in working with us?"} subtitle="Submit your application here! We'll get back to you as soon as possible." allowAttachments={true} />
 
         </div>
     )

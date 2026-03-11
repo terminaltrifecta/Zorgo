@@ -1,6 +1,9 @@
 "use client"
 import { useState } from "react"
-import Button from "./Button"
+
+// Usage:
+// <Form title="Book our food truck" subtitle="..." />
+// <Form title="Book our food truck" subtitle="..." allowAttachments />
 
 type FormData = {
     firstName: string
@@ -11,11 +14,37 @@ type FormData = {
     message: string
 }
 
-async function sendEmail(data: FormData): Promise<void> {
-    // TODO: replace with real email sending logic (e.g. Resend, SendGrid, etc.)
-    console.log("Sending email with data:", data)
+// --- Sanitizers ---
+function sanitizePhone(raw: string): string {
+    // Strip everything except digits, +, (, ), spaces, hyphens
+    const stripped = raw.replace(/[^\d+() -]/g, "")
+    // Auto-format US numbers as (555) 000-0000
+    const digits = stripped.replace(/\D/g, "")
+    if (digits.length <= 3) return digits
+    if (digits.length <= 6) return `(${digits.slice(0, 3)}) ${digits.slice(3)}`
+    if (digits.length <= 10) return `(${digits.slice(0, 3)}) ${digits.slice(3, 6)}-${digits.slice(6)}`
+    return `(${digits.slice(0, 3)}) ${digits.slice(3, 6)}-${digits.slice(6, 10)}` // cap at 10 digits
 }
 
+function sanitizeEmail(raw: string): string {
+    // Lowercase, strip whitespace and any characters illegal in emails
+    return raw.toLowerCase().trim().replace(/[^a-z0-9@._+\-]/g, "")
+}
+
+function sanitizeText(raw: string): string {
+    // Strip HTML tags and leading/trailing whitespace
+    return raw.replace(/<[^>]*>/g, "").trimStart()
+}
+
+function validateEmail(email: string): boolean {
+    return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
+}
+
+function validatePhone(phone: string): boolean {
+    return phone.replace(/\D/g, "").length >= 10
+}
+
+// --- Styles ---
 const inputClass = `
     w-full rounded-xl border border-stone-200 bg-white px-4 py-3
     text-stone-800 placeholder:text-stone-300
@@ -23,7 +52,16 @@ const inputClass = `
     transition
 `
 
-export default function Form({ title, subtitle }: { title: string; subtitle: string }) {
+const errorClass = "text-xs text-zestia-red-500 mt-1 font-medium"
+
+type Props = {
+    title: string
+    subtitle: string
+    allowAttachments?: boolean
+    category: string  // e.g. "Food Truck Inquiry", "Resume", "General"
+}
+
+export default function Form({ title, subtitle, allowAttachments = false, category }: Props) {
     const [form, setForm] = useState<FormData>({
         firstName: "",
         lastName: "",
@@ -32,19 +70,56 @@ export default function Form({ title, subtitle }: { title: string; subtitle: str
         subject: "",
         message: "",
     })
+    const [files, setFiles] = useState<FileList | null>(null)
+    const [fieldErrors, setFieldErrors] = useState<Partial<Record<keyof FormData, string>>>({})
     const [status, setStatus] = useState<"idle" | "sending" | "sent" | "error">("idle")
 
     function handleChange(e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) {
-        setForm((prev) => ({ ...prev, [e.target.name]: e.target.value }))
+        const { name, value } = e.target
+
+        let sanitized = value
+        if (name === "phone") sanitized = sanitizePhone(value)
+        else if (name === "email") sanitized = sanitizeEmail(value)
+        else sanitized = sanitizeText(value)
+
+        setForm((prev) => ({ ...prev, [name]: sanitized }))
+
+        // Clear field error on change
+        if (fieldErrors[name as keyof FormData]) {
+            setFieldErrors((prev) => ({ ...prev, [name]: undefined }))
+        }
+    }
+
+    function validate(): boolean {
+        const errors: Partial<Record<keyof FormData, string>> = {}
+        if (!validateEmail(form.email)) errors.email = "Please enter a valid email address."
+        if (!validatePhone(form.phone)) errors.phone = "Please enter a valid 10-digit phone number."
+        setFieldErrors(errors)
+        return Object.keys(errors).length === 0
     }
 
     async function handleSubmit(e: React.FormEvent) {
         e.preventDefault()
+        if (!validate()) return
+
         setStatus("sending")
         try {
-            await sendEmail(form)
+            const body = new FormData()
+            Object.entries(form).forEach(([k, v]) => body.append(k, v))
+            if (allowAttachments && files) {
+                Array.from(files).forEach((f) => body.append("files", f))
+            }
+            body.append("category", category)
+
+            const res = await fetch("http://localhost:3000/contact", {
+                method: "POST",
+                body,
+            })
+            if (!res.ok) throw new Error("Failed to send")
+
             setStatus("sent")
             setForm({ firstName: "", lastName: "", email: "", phone: "", subject: "", message: "" })
+            setFiles(null)
         } catch {
             setStatus("error")
         }
@@ -70,7 +145,7 @@ export default function Form({ title, subtitle }: { title: string; subtitle: str
                             name="firstName"
                             value={form.firstName}
                             onChange={handleChange}
-                            placeholder="Kratos"
+                            placeholder="Yiannis"
                             required
                             className={inputClass}
                         />
@@ -84,7 +159,7 @@ export default function Form({ title, subtitle }: { title: string; subtitle: str
                             name="lastName"
                             value={form.lastName}
                             onChange={handleChange}
-                            placeholder="Smith"
+                            placeholder="Papadopoulos"
                             required
                             className={inputClass}
                         />
@@ -104,8 +179,9 @@ export default function Form({ title, subtitle }: { title: string; subtitle: str
                             onChange={handleChange}
                             placeholder="jane@example.com"
                             required
-                            className={inputClass}
+                            className={`${inputClass} ${fieldErrors.email ? "border-zestia-red-500" : ""}`}
                         />
+                        {fieldErrors.email && <p className={errorClass}>{fieldErrors.email}</p>}
                     </div>
                     <div className="space-y-1">
                         <label className="text-sm font-semibold text-stone-500 uppercase tracking-widest">
@@ -116,10 +192,11 @@ export default function Form({ title, subtitle }: { title: string; subtitle: str
                             name="phone"
                             value={form.phone}
                             onChange={handleChange}
-                            placeholder="(555) 000-0000"
+                            placeholder="(586) 313-2480"
                             required
-                            className={inputClass}
+                            className={`${inputClass} ${fieldErrors.phone ? "border-zestia-red-500" : ""}`}
                         />
+                        {fieldErrors.phone && <p className={errorClass}>{fieldErrors.phone}</p>}
                     </div>
                 </div>
 
@@ -133,7 +210,7 @@ export default function Form({ title, subtitle }: { title: string; subtitle: str
                         name="subject"
                         value={form.subject}
                         onChange={handleChange}
-                        placeholder="Food truck booking inquiry"
+                        placeholder="I have a question"
                         required
                         className={inputClass}
                     />
@@ -148,24 +225,34 @@ export default function Form({ title, subtitle }: { title: string; subtitle: str
                         name="message"
                         value={form.message}
                         onChange={handleChange}
-                        placeholder="Tell us about your event, date, number of guests..."
+                        placeholder="Dear Zestia..."
                         required
                         rows={5}
                         className={`${inputClass} resize-none`}
                     />
                 </div>
 
-                {/* Status messages */}
-                {status === "sent" && (
-                    <p className="text-green-600 font-medium">
-                        Message sent! We'll be in touch soon.
-                    </p>
+                {/* Attachments — only rendered when allowAttachments prop is set */}
+                {allowAttachments && (
+                    <div className="space-y-1">
+                        <label className="text-sm font-semibold text-stone-500 uppercase tracking-widest">
+                            Attachments <span className="text-stone-300">(optional)</span>
+                        </label>
+                        <input
+                            type="file"
+                            multiple
+                            accept="image/jpeg,image/png,image/webp,application/pdf"
+                            onChange={(e) => setFiles(e.target.files)}
+                            className="w-full text-sm text-stone-500
+                                       file:mr-4 file:py-2 file:px-4 file:rounded-lg
+                                       file:border-0 file:font-semibold
+                                       file:bg-zestia-red-500 file:text-white
+                                       hover:file:bg-zestia-red-600 file:transition"
+                        />
+                        <p className="text-xs text-stone-400">PDF or images · up to 5 files · up to 10MB each</p>
+                    </div>
                 )}
-                {status === "error" && (
-                    <p className="text-zestia-red-500 font-medium">
-                        Something went wrong. Please try again or call us directly.
-                    </p>
-                )}
+
 
                 {/* Submit */}
                 <div className="pt-2">
@@ -183,6 +270,18 @@ export default function Form({ title, subtitle }: { title: string; subtitle: str
                         {status === "sending" ? "Sending…" : "Send your message"}
                     </button>
                 </div>
+
+                {status === "sent" && (
+                    <p className="text-green-600 font-medium">
+                        Message sent! We'll be in touch soon.
+                    </p>
+                )}
+                {status === "error" && (
+                    <p className="text-zestia-red-500 font-medium">
+                        Something went wrong. Please try again later, or call us directly.
+                    </p>
+                )}
+
 
             </form>
         </div>

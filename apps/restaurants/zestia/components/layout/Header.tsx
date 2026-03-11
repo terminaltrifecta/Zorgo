@@ -18,7 +18,6 @@ const navLinks = [
     { label: 'Food Truck', href: '/food-truck/' },
     { label: 'Locations', href: '/locations/' },
     { label: 'About', href: '/about/' },
-
     { label: 'Gift Cards', href: 'https://squareup.com/gift/VGM9XGMHSFH98/order', external: true },
     { label: 'Careers', href: '/careers/' },
 

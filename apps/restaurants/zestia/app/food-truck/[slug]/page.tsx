@@ -4,6 +4,7 @@ import type { Metadata } from "next"
 import { nameToSlug } from "@/app/utils/nameToSlug"
 import Image from "next/image"
 import Button from "@/components/Button"
+import Form from "../../../components/Form"
 
 export async function generateStaticParams() {
     return packages.map((pkg) => ({ slug: nameToSlug(pkg.name) }))
@@ -149,9 +150,12 @@ export default async function FoodTruckPackagePage({
                     </p>
                 </div>
 
+                < Form category="Food Truck" title={"Ready to book our food truck?"} subtitle="Give us some details! We'll get back to you as soon as possible." allowAttachments={false} />
 
 
             </div>
+
+
         </main>
     )
 }

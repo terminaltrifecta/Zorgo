@@ -2,6 +2,7 @@ import Title from "@/components/layout/Title"
 import Mission from "@/components/Mission"
 import ItemCard from "@/app/menu/components/ItemCard"
 import { cateringInfo, CateringInfo } from "@/lib/catering"
+import Form from "@/components/Form"
 
 import CateringGrid from "./components/CateringGrid"
 
@@ -51,6 +52,10 @@ export default function Catering() {
                     { text: "Order for Pick up", url: "https://www.ezcater.com/brand/zestia-greek-street-food", variant: "ghost" },
                 ]}
             />
+
+
+            < Form category="Catering Inquiry" title={"Got a special request?"} subtitle="Tell us more! We'll get back to you as soon as possible." allowAttachments={true} />
+
         </div>
     )
 }

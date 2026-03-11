@@ -58,6 +58,9 @@ export default function FoodTruck() {
                 />
             </div>
 
+            < Form category="Food Truck" title={"Ready to book our food truck?"} subtitle="Give us some details! We'll get back to you as soon as possible." allowAttachments={false} />
+
+
         </div>
 
     )
