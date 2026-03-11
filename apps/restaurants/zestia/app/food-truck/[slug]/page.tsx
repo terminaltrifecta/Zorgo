@@ -150,7 +150,7 @@ export default async function FoodTruckPackagePage({
                     </p>
                 </div>
 
-                < Form category="Food Truck" title={"Ready to book our food truck?"} subtitle="Give us some details! We'll get back to you as soon as possible." allowAttachments={false} />
+                < Form category="Food Truck Inquiry" title={"Ready to book our food truck?"} subtitle="Give us some details! We'll get back to you as soon as possible." allowAttachments={false} />
 
 
             </div>

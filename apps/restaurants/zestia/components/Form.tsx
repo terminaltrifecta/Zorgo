@@ -111,7 +111,7 @@ export default function Form({ title, subtitle, allowAttachments = false, catego
             }
             body.append("category", category)
 
-            const res = await fetch("http://localhost:3000/contact", {
+            const res = await fetch("https://api.zorgotech.com/contact", {
                 method: "POST",
                 body,
             })

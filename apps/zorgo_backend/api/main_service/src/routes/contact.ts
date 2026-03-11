@@ -27,7 +27,7 @@ router.get("/health", (req, res) => {
     res.json({ status: "healthy", service: "contact", timestamp: new Date().toISOString() })
 })
 
-router.post("https://api.zorgotech.com/contact", (upload.array("files", 5) as any), async (req: any, res: any) => {
+router.post("/", (upload.array("files", 5) as any), async (req: any, res: any) => {
     Object.entries(CORS_HEADERS).forEach(([k, v]) => res.setHeader(k, v))
 
     const { firstName, lastName, email, phone, subject, message, category } = req.body
