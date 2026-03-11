@@ -1,8 +1,9 @@
 "use client";
 
-import React, { useState, useEffect, useMemo } from "react";
-import { CheckCircle } from "react-bootstrap-icons";
-import { useItemCustomization } from "@zorgo-website-core";
+import React, { useState, useEffect } from "react";
+import { Dialog, Transition } from "@headlessui/react";
+import { Fragment } from "react";
+import { useItemCustomization } from "../../hooks/useItemCustomization";
 import { getDefaultVariant } from "../../utils/menuUtils";
 import { VariantSelector } from "./VariantSelector";
 import type {
@@ -19,37 +20,77 @@ interface Popup {
 	message: string;
 }
 
-// Default Modal component - try to import from Amigos as fallback
-let DefaultModal: any;
-let DefaultNumberInput: any;
-
-try {
-	DefaultModal = require("../../../../../apps/restaurants/amigosstreettacos/app/components/Modal").default;
-	DefaultNumberInput = require("../../../../../apps/restaurants/amigosstreettacos/app/components/numberInput/numberInput").default;
-} catch {
-	// Fallback if imports fail
-	DefaultModal = ({ open, onClose, children }: any) => (
-		<div
-			onClick={onClose}
-			className={`fixed inset-0 flex justify-center items-center transition-colors ${
-				open ? "visible bg-black/20" : "invisible"
-			}`}
-			style={{ zIndex: 9999 }}>
-			<div
-				onClick={(e: any) => e.stopPropagation()}
-				className={`bg-white rounded-xl shadow p-8 transition-all ${
-					open ? "scale-100 opacity-100" : "scale-125 opacity-0"
-				}`}
-				style={{ zIndex: 10000 }}>
-				{children}
-			</div>
-		</div>
+function DefaultModal({
+	open,
+	onClose,
+	children,
+}: {
+	open: boolean;
+	onClose: () => void;
+	children: React.ReactNode;
+}) {
+	return (
+		<Transition show={open} as={Fragment}>
+			<Dialog onClose={onClose} className="relative z-[9999]">
+				<Transition.Child
+					as={Fragment}
+					enter="ease-out duration-200"
+					enterFrom="opacity-0"
+					enterTo="opacity-100"
+					leave="ease-in duration-150"
+					leaveFrom="opacity-100"
+					leaveTo="opacity-0"
+				>
+					<div className="fixed inset-0 bg-black/30" aria-hidden="true" />
+				</Transition.Child>
+				<div className="fixed inset-0 flex items-center justify-center p-4">
+					<Transition.Child
+						as={Fragment}
+						enter="ease-out duration-200"
+						enterFrom="opacity-0 scale-95"
+						enterTo="opacity-100 scale-100"
+						leave="ease-in duration-150"
+						leaveFrom="opacity-100 scale-100"
+						leaveTo="opacity-0 scale-95"
+					>
+						<Dialog.Panel className="mx-auto w-full max-w-md rounded-xl bg-white p-6 shadow-xl">
+							{children}
+						</Dialog.Panel>
+					</Transition.Child>
+				</div>
+			</Dialog>
+		</Transition>
 	);
-	DefaultNumberInput = ({ value, decrease, increase }: any) => (
-		<div className="flex items-center border-2 rounded-full w-full max-w-96 h-16">
-			<button className="bg-white text-red-500 px-4 py-2 rounded-l-full h-full w-full" onClick={decrease}>-</button>
-			<div className="text-center text-md font-bold bg-white text-black py-2 w-full h-full flex items-center justify-center">{value}</div>
-			<button className="bg-white text-red-500 px-4 py-2 rounded-r-full h-full w-full" onClick={increase}>+</button>
+}
+
+function DefaultNumberInput({
+	value,
+	decrease,
+	increase,
+}: {
+	value: number;
+	decrease: () => void;
+	increase: () => void;
+}) {
+	return (
+		<div className="flex items-center rounded-full border-2 border-gray-200 overflow-hidden w-full max-w-xs">
+			<button
+				type="button"
+				onClick={decrease}
+				className="flex-1 py-3 text-gray-600 hover:bg-gray-100 font-medium"
+			>
+				−
+			</button>
+			<span className="flex-1 text-center py-3 font-semibold text-gray-800">
+				{value}
+			</span>
+			<button
+				type="button"
+				onClick={increase}
+				className="flex-1 py-3 text-gray-600 hover:bg-gray-100 font-medium"
+			>
+				+
+			</button>
 		</div>
 	);
 }
@@ -162,9 +203,13 @@ export function ItemCustomizationModal({
 						itemName={item.name}
 					/>
 					<div className="flex gap-4 w-full mt-6">
-						<div className="btn btn-light w-full" onClick={() => onClose()}>
-							<div className="uppercase w-full">Cancel</div>
-						</div>
+						<button
+							type="button"
+							onClick={() => onClose()}
+							className="w-full rounded-lg border border-gray-300 bg-white px-4 py-2 text-gray-700 hover:bg-gray-50"
+						>
+							Cancel
+						</button>
 					</div>
 				</div>
 			</Modal>
@@ -361,75 +406,61 @@ export function ItemCustomizationModal({
 							}}
 						/>
 						<input
-							placeholder={"Custom Instructions"}
+							placeholder="Custom Instructions"
 							value={workingItem?.comments || ""}
-							className="input p-2 border-2 rounded-md w-full"
+							className="w-full rounded-md border-2 border-gray-200 p-2 text-gray-800"
 							type="text"
-							onChange={(event: any) => {
+							onChange={(e) => {
 								if (workingItem) {
 									setWorkingItem({
 										...workingItem,
-										comments: event.target.value,
+										comments: e.target.value,
 									});
 								}
 							}}
 						/>
 					</div>
 					<div className="flex gap-4 w-full">
-						<div
-							className={`btn w-full ${areAllRulesValid() ? "btn-danger" : "btn-secondary"}`}
-							onClick={() => {
-								if (areAllRulesValid()) {
-									handleAddToCart();
-								}
-							}}>
-							<div className="uppercase">
-								{areAllRulesValid() ? "Add" : "Complete Selection"}
-							</div>
-						</div>
+						<button
+							type="button"
+							onClick={() => areAllRulesValid() && handleAddToCart()}
+							className={`w-full rounded-lg px-4 py-2 font-medium uppercase ${
+								areAllRulesValid()
+									? "bg-gray-900 text-white hover:bg-gray-800"
+									: "bg-gray-200 text-gray-500 cursor-not-allowed"
+							}`}
+						>
+							{areAllRulesValid() ? "Add" : "Complete Selection"}
+						</button>
 
-						<div
-							className="btn btn-light w-full"
+						<button
+							type="button"
 							onClick={() => {
 								if (item.variants && item.variants.length > 1) {
-									// Go back to variant selection
 									setSelectedVariant(null);
 								} else {
 									onClose();
 								}
-							}}>
-							<div className="uppercase">Cancel</div>
-						</div>
+							}}
+							className="w-full rounded-lg border border-gray-300 bg-white px-4 py-2 font-medium uppercase text-gray-700 hover:bg-gray-50"
+						>
+							Cancel
+						</button>
 					</div>
 				</div>
 			</Modal>
 
 			{/* Centered Stackable Popups at the Bottom */}
-			<div
-				className="position-fixed bottom-0 start-50 translate-middle-x p-3"
-				style={{ zIndex: 1051, maxWidth: "300px", width: "100%" }}>
+			<div className="fixed bottom-4 left-1/2 z-[1051] w-full max-w-[300px] -translate-x-1/2 p-3">
 				{popups.map((popup) => (
 					<div
 						key={popup.id}
-						className="toast show mb-2"
-						style={{
-							backgroundColor: "#140a02",
-							color: "#fff6eb",
-							animation: "fade-in-out 3s",
-							borderRadius: "8px",
-						}}>
-						<div className="toast-body d-flex align-items-center">
-							<CheckCircle className="me-2" size={24} />
-							{popup.message}
-							<div
-								className="progress ms-2"
-								style={{ height: "4px", flexGrow: 1 }}>
-								<div
-									className="progress-bar"
-									style={{ width: "100%", animation: "progress 3s linear" }}
-								/>
-							</div>
-						</div>
+						className="mb-2 flex items-center gap-2 rounded-lg bg-gray-900 px-3 py-2 text-white text-sm"
+					>
+						<svg className="h-5 w-5 shrink-0 text-green-400" fill="currentColor" viewBox="0 0 20 20">
+							<path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
+						</svg>
+						{popup.message}
 					</div>
 				))}
 			</div>

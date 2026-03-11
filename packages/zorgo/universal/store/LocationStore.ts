@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import { User, SupabaseClient } from "@supabase/supabase-js";
-import { supabase as universalSupabase } from "../utils/supabase";
+import { supabase, supabase as universalSupabase } from "../utils/supabase";
 import { DeviceRecord, Franchise, Location } from "../interfaces";
 import { devtools, persist, createJSONStorage } from "zustand/middleware";
 import { AuthStore } from "./AuthStore";
@@ -24,10 +24,12 @@ interface LocationState {
 		device,
 		user,
 		franchiseId,
+		apiKey,
 	}: {
 		device?: DeviceRecord;
 		user?: User;
 		franchiseId?: number;
+		apiKey?: string;
 	}) => Promise<void>;
 	setSelectedLocation: (location: Location) => void;
 	fetchForceClose: () => Promise<void>;
@@ -55,6 +57,7 @@ interface LocationState {
 	syncSelectedLocation: () => Promise<void>;
 
 	getFranchises: () => Promise<void>;
+	getFranchiseFromApiKey: (apiKey: string) => Promise<void>; // used for websites
 
 	updateFranchise: (
 		franchiseId: number,
@@ -86,10 +89,12 @@ export const useLocationStore = create<LocationState>()(
 				device,
 				user,
 				franchiseId,
+				apiKey,
 			}: {
 				device?: DeviceRecord;
 				user?: User;
 				franchiseId?: number;
+				apiKey?: string;
 			}) => {
 				user && set({ user });
 				franchiseId && set({ franchiseId });
@@ -101,6 +106,10 @@ export const useLocationStore = create<LocationState>()(
 					user,
 					franchiseId,
 				);
+
+				if (apiKey) {
+					await get().getFranchiseFromApiKey(apiKey);	
+				}
 
 				await get().fetchLocations();
 				await get().syncSelectedLocation();
@@ -606,6 +615,24 @@ export const useLocationStore = create<LocationState>()(
 				}
 
 				get().logLevel <= 1 && console.log("[GET FRANCHISES] User ID:", userId);
+			},
+
+			getFranchiseFromApiKey: async (apiKey: string) => {
+				
+					if (!apiKey) throw new Error("API key is required");
+				
+					const { data, error } = await supabase
+						.from("api_keys")
+						.select("franchise_id, allowed_domains, is_active")
+						.eq("key_value", apiKey)
+						.eq("is_active", true)
+						.single();
+				
+					if (error || !data || !data.franchise_id) {
+						throw new Error("Trouble finding franchise for API key");
+					}
+
+					set({ franchiseId: data.franchise_id});
 			},
 
 			updateFranchise: async (

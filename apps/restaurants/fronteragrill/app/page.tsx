@@ -5,8 +5,6 @@ import styles from "./page.module.css";
 import HeroCarousel from "./components/HeroCarousel/HeroCarousel";
 import Tab from "./components/Tab/Tab";
 import CardTab from "./components/CardTab/CardTab";
-import { useEffect } from "react";
-import { MenuStore, LocationStore } from "@zorgo";
 
 export default function Home() {
 	

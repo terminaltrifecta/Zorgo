@@ -7,6 +7,7 @@ import {
 	Selection,
 	RuleSelection,
 	Charge,
+	Promotion,
 } from "../interfaces";
 import { supabase as defaultSupabase } from "./supabase";
 
@@ -300,4 +301,117 @@ export async function getOrderRow(orderId: number, supabaseOverride?: SupabaseCl
 		console.error("[ORDER] Failed to get order row:", error);
 		throw new Error(`Failed to retrieve order row: ${error}`);
 	}
+}
+
+// ---------------------------------------------------------------------------
+// Promotion helpers (client-side preview; backend verifies)
+// ---------------------------------------------------------------------------
+
+/**
+ * Validates if a promotion is active based on its schedule details.
+ */
+export function isPromotionScheduleActive(
+	promo: Promotion,
+	now: Date = new Date()
+): boolean {
+	const schedule = promo.schedule_details_json;
+	if (!schedule) return true;
+
+	if (
+		schedule.interval === "weekly" &&
+		schedule.days &&
+		schedule.days.length > 0
+	) {
+		const currentDay = now.getDay();
+		if (!schedule.days.includes(currentDay)) return false;
+	}
+
+	if (schedule.start_time || schedule.end_time) {
+		const currentTime = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+		if (schedule.start_time && currentTime < schedule.start_time) return false;
+		if (schedule.end_time && currentTime >= schedule.end_time) return false;
+	}
+
+	return true;
+}
+
+/**
+ * Calculates discount amount (cents) for a promotion. Used for client-side preview; backend verifies.
+ */
+export function calculatePromoDiscount(
+	promo: Promotion,
+	amount: number,
+	locationId?: number
+): number {
+	const now = new Date();
+
+	if (promo.start_date) {
+		const start = new Date(promo.start_date);
+		if (start > now) return 0;
+	}
+	if (promo.end_date) {
+		const end = new Date(promo.end_date);
+		if (end < now) return 0;
+	}
+	if (promo.location_id && promo.location_id !== locationId) return 0;
+	if (!isPromotionScheduleActive(promo, now)) return 0;
+	if (promo.min_purchase_amount && amount < promo.min_purchase_amount) return 0;
+
+	let discount = 0;
+	if (promo.promotion_type_id === 1) {
+		discount = Math.floor(amount * (promo.discount_value / 100));
+	} else if (promo.promotion_type_id === 2) {
+		discount = promo.discount_value;
+		if (discount > amount) discount = amount;
+	}
+	return discount;
+}
+
+/**
+ * Returns a human-readable description of a promotion.
+ */
+export function getPromotionDescription(promo: Promotion): string {
+	let description = "";
+	if (promo.promotion_type_id === 1) {
+		description = `${promo.discount_value}% off`;
+	} else if (promo.promotion_type_id === 2) {
+		const dollars = (promo.discount_value / 100).toFixed(2);
+		const formattedDollars = dollars.endsWith(".00") ? dollars.slice(0, -3) : dollars;
+		description = `$${formattedDollars} off`;
+	}
+	if (promo.min_purchase_amount && promo.min_purchase_amount > 0) {
+		const minDollars = (promo.min_purchase_amount / 100).toFixed(2);
+		const formattedMin = minDollars.endsWith(".00") ? minDollars.slice(0, -3) : minDollars;
+		description += ` on orders above $${formattedMin}`;
+	}
+	if (promo.schedule_details_json) {
+		const { days, start_time, end_time, interval } = promo.schedule_details_json;
+		const parts: string[] = [];
+		if (interval === "weekly" && days && days.length > 0) {
+			const dayNames = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+			const validDays = days.filter((d) => d >= 0 && d <= 6).sort();
+			if (validDays.length === 7) parts.push("Daily");
+			else if (validDays.length > 0) parts.push(validDays.map((d) => dayNames[d]).join(", "));
+		}
+		if (start_time && end_time) {
+			const formatTime = (t: string) => {
+				const timeParts = t.split(":").map(Number);
+				const h = timeParts[0] ?? 0;
+				const m = timeParts[1] ?? 0;
+				const ampm = h >= 12 ? "PM" : "AM";
+				const h12 = h % 12 || 12;
+				return `${h12}:${m.toString().padStart(2, "0")} ${ampm}`;
+			};
+			parts.push(`${formatTime(start_time)} - ${formatTime(end_time)}`);
+		} else if (start_time) {
+			const timeParts = start_time.split(":").map(Number);
+			const h = timeParts[0] ?? 0;
+			const m = timeParts[1] ?? 0;
+			const ampm = h >= 12 ? "PM" : "AM";
+			const h12 = h % 12 || 12;
+			parts.push(`after ${h12}:${m.toString().padStart(2, "0")} ${ampm}`);
+		}
+		if (parts.length > 0) description += ` (${parts.join(" ")})`;
+	}
+	return description;
 }
