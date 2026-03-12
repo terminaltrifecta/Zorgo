@@ -1,5 +1,6 @@
 import type { MenuItem as MenuItemType } from "@zorgo/universal";
 import { Pressable, Text, View } from "react-native";
+import AnimatedButton from "@zorgo/native/components/AnimatedButton";
 
 export interface MenuItemProps {
     menuItem?: MenuItemType;

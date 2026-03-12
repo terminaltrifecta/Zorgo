@@ -94,30 +94,26 @@ export default function OrderInfoModal(props: OrderInfoModalProps) {
 
     // UI stuff
     const icons = {
-        person: <User width={24} height={24} strokeWidth={2} color="white" />,
-        phone: <Phone width={24} height={24} strokeWidth={2} color="white" />,
+        person: <User width={24} height={24} strokeWidth={2.5} color="white" />,
+        phone: <Phone width={24} height={24} strokeWidth={2.5} color="white" />,
         device: (
             <SmartphoneDevice
                 width={24}
                 height={24}
-                strokeWidth={2}
+                strokeWidth={3}
                 color="white"
             />
         ),
         cultery: (
             <Cutlery width={24} height={24} strokeWidth={2} color="white" />
         ),
-        clock: <Clock width={24} height={24} strokeWidth={2} color="white" />,
+        clock: <Clock width={24} height={24} strokeWidth={2.5} color="white" />,
     };
 
     const page = (
         <>
-            <Text className="text-4xl font-bold text-white">
-                Order #{props.order.order_id}
-            </Text>
-
             {/* Order details */}
-            <View className="bg-lighterBg rounded-xl px-6">
+            <View className="bg-primaryBg rounded-xl px-6">
                 <OrderDetail
                     label={isActiveOrder ? "Due Time" : "Ordered Time"}
                     icon={icons.clock}
@@ -145,7 +141,7 @@ export default function OrderInfoModal(props: OrderInfoModalProps) {
                         " " +
                         props.order.customer?.last_name +
                         " - " +
-                        props.order.customer?.phone.replace(
+                        props.order.customer?.phone?.replace(
                             /(\d{3})(\d{3})(\d{4})/,
                             "($1) $2-$3",
                         )
@@ -167,9 +163,9 @@ export default function OrderInfoModal(props: OrderInfoModalProps) {
             </View>
 
             {/* Buttons */}
-            <View className="flex-row gap-4">
+            <View className="flex-row gap-4 justify-end">
                 <TouchableOpacity
-                    className="bg-lighterBg rounded-xl p-4 border-0 border-faintWhite flex-row items-center gap-2 ml-auto"
+                    className="bg-primaryBg rounded-xl p-4 py-2 border-2 border-faintWhite flex-row items-center gap-2"
                     onPress={() => addToPrintQueue(props.order, true)}
                 >
                     <Printer
@@ -183,35 +179,39 @@ export default function OrderInfoModal(props: OrderInfoModalProps) {
                     </Text>
                 </TouchableOpacity>
 
-                <TouchableOpacity
-                    className="bg-lighterBg rounded-xl p-4 border-0 border-faintWhite flex-row items-center gap-2"
-                    onPress={handlePayOrder}
-                >
-                    <CreditCard
-                        width={24}
-                        height={24}
-                        strokeWidth={2}
-                        color="white"
-                    />
-                    <Text className="text-white text-xl font-semibold">
-                        Pay
-                    </Text>
-                </TouchableOpacity>
+                {isPosOrder && isUnpaid && (
+                    <TouchableOpacity
+                        className="bg-primaryBg rounded-xl p-4 py-2 border-2 border-faintWhite flex-row items-center gap-2"
+                        onPress={handlePayOrder}
+                    >
+                        <CreditCard
+                            width={24}
+                            height={24}
+                            strokeWidth={2}
+                            color="white"
+                        />
+                        <Text className="text-white text-xl font-semibold">
+                            Pay
+                        </Text>
+                    </TouchableOpacity>
+                )}
 
-                <TouchableOpacity
-                    className="bg-lighterBg rounded-xl p-4 border-0 border-faintWhite flex-row items-center gap-2"
-                    onPress={() => completeOrder(props.order.order_id)}
-                >
-                    <Check
-                        width={24}
-                        height={24}
-                        strokeWidth={2}
-                        color="white"
-                    />
-                    <Text className="text-white text-xl font-semibold">
-                        Complete
-                    </Text>
-                </TouchableOpacity>
+                {isActiveOrder && (
+                    <TouchableOpacity
+                        className="bg-lighterBg rounded-xl p-4 py-2 border-2 border-faintWhite flex-row items-center gap-2"
+                        onPress={() => completeOrder(props.order.order_id)}
+                    >
+                        <Check
+                            width={24}
+                            height={24}
+                            strokeWidth={2}
+                            color="white"
+                        />
+                        <Text className="text-white text-xl font-semibold">
+                            Complete
+                        </Text>
+                    </TouchableOpacity>
+                )}
             </View>
         </>
     );
@@ -229,10 +229,15 @@ export default function OrderInfoModal(props: OrderInfoModalProps) {
                 onPress={() => props.setOpen(false)}
             >
                 <View
-                    className="bg-primaryBg rounded-2xl p-8 border-2 border-faintWhite w-1/2 gap-8"
+                    className="bg-primaryBg rounded-3xl border-2 border-faintWhite w-1/2 overflow-hidden"
                     style={{ elevation: 10 }}
                 >
-                    {page}
+                    <View className="bg-darkerBg p-6 px-8">
+                        <Text className="text-2xl font-bold text-white">
+                            Order #{props.order.order_id}
+                        </Text>
+                    </View>
+                    <View className="p-4 gap-4">{page}</View>
                 </View>
             </TouchableOpacity>
         </Modal>

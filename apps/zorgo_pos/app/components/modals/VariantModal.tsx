@@ -32,6 +32,10 @@ export default function VariantModal({ baseItemId }: VariantModalProps) {
     // Restore prior selection (if user navigates away and comes back)
     const savedData = getWorkingData() as VariantModalWorkingData | undefined;
 
+    const variants = useGetMenu()
+        .filter((item) => item.base_item_id === baseItemId)
+        .flatMap((item) => item.variants);
+
     const [selectedVariant, setSelectedVariant] = useState<ItemVariant | null>(
         savedData?.baseItemId === baseItemId ? savedData.selectedVariant : null
     );
@@ -43,18 +47,15 @@ export default function VariantModal({ baseItemId }: VariantModalProps) {
         } satisfies VariantModalWorkingData);
     }, [baseItemId, selectedVariant, setWorkingData]);
 
-    useEffect(() => { // proceed to rule selection if there exists only one variant
+    useEffect(() => {
+        // Proceed to rule selection if there exists only one variant.
         if (variants.length === 1) {
             openModal({
                 type: "RULE_SELECTION_MODAL",
                 props: { baseItemId, variant: variants[0] },
             });
         }
-    }, [baseItemId, openModal]);
-
-    const variants = useGetMenu()
-        .filter((item) => item.base_item_id === baseItemId)
-        .flatMap((item) => item.variants);
+    }, [baseItemId, openModal, variants]);
 
     const handleVariantSelect = (variant: ItemVariant) => {
         setSelectedVariant(variant);

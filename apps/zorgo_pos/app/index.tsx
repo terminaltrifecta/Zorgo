@@ -18,6 +18,9 @@ import {
     Filter,
     Menu,
     Calendar,
+    NavArrowDownSolid,
+    NavArrowLeftSolid,
+    NavArrowRightSolid,
 } from "iconoir-react-native";
 
 import { useGetOrders } from "@zorgo/universal/store/OrderStore";
@@ -34,6 +37,7 @@ export default function Index() {
     const hasSelectedLocation = (selectedLocation?.location_id ?? 0) > 0;
 
     const [calendarOpen, setCalendarOpen] = useState(false);
+    const [ordersListWidth, setOrdersListWidth] = useState(0);
 
     // If user is logged out OR no location is selected, show an explicit empty state on the Orders screen.
     if (!hasSelectedLocation) {
@@ -90,24 +94,75 @@ export default function Index() {
         );
     }
 
+    const orderColumns = [];
+    for (let i = 0; i < orders.length; i+=2) {
+        if(i == orders.length - 1) {
+            orderColumns.push([orders[i]]);
+        } else {
+            orderColumns.push([orders[i], orders[i+1]]);
+        }
+    }
+
+    const columnWidth = ordersListWidth > 0 ? ordersListWidth / 3 : undefined;
+
     return (
         <View className="flex-1 bg-primaryBg">
             {/* Top safe area: match the main content background */}
             <SafeAreaView edges={["top"]} className="bg-primaryBg" />
+                    <View className="flex-row items-center justify-between px-5 pt-10 opacity-25">
+                        
+                        <View className="flex-row items-center gap-2">
+                            <NavArrowLeftSolid
+                                color={"white"}
+                                width={24}
+                                height={24}
+                            />
+                            <Text className="text-white text-xl font-semibold">Newer Orders</Text>
+                        </View>
 
-            <View className="flex-1">
-                <View className="p-[30px] pt-5 pb-0 flex-1 bg-primaryBg">
+                        <View className="flex-row items-center gap-2">
+                            <Text className="text-white text-xl font-semibold">Older Orders</Text>
+                             <NavArrowRightSolid
+                                color={"white"}
+                                width={24}
+                                height={24}
+                            />
+                        </View>
+                        
+                    </View>
+
                     <FlatList
-                        style={{ flex: 1 }}
-                        numColumns={3}
-                        data={orders}
-                        keyExtractor={(item) => item.order_id.toString()}
-                        renderItem={({ item }) => {
-                            return <OrderSummary order={item} />;
-                        }}
+                        className="flex-1 m-5 mt-0"
+                        horizontal={true}
+                        data={orderColumns}
+                        onLayout={(e) =>
+                            setOrdersListWidth(e.nativeEvent.layout.width)
+                        }
+                        keyExtractor={(_, index) => String(index)}
+                        renderItem={({ item }) => (
+                            <View style={{ width: columnWidth }}>
+                                <View className="flex-1">
+                                
+                                    <OrderSummary
+                                        key={item[0].order_id}
+                                        order={item[0]}
+                                    />
+                                
+                                </View>
+
+                                <View className="flex-1">
+                                
+                                    {item[1] && <OrderSummary
+                                        key={item[1].order_id}
+                                        order={item[1]}
+                                    />}
+                                
+                                </View>
+                                
+                            </View>
+                        )}
                     />
-                </View>
-            </View>
+ 
 
             {/* Bottom safe area: match the navbar background */}
             <SafeAreaView edges={["bottom"]} className="bg-darkerBg">
