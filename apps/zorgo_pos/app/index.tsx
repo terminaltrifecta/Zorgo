@@ -120,6 +120,8 @@ export default function Index() {
                             <Text className="text-white text-xl font-semibold">Newer Orders</Text>
                         </View>
 
+                        <Text className="text-white text-2xl font-semibold">{orders.length} Order{orders.length === 1 ? "" : "s"}</Text>
+
                         <View className="flex-row items-center gap-2">
                             <Text className="text-white text-xl font-semibold">Older Orders</Text>
                              <NavArrowRightSolid
@@ -168,14 +170,16 @@ export default function Index() {
             <SafeAreaView edges={["bottom"]} className="bg-darkerBg">
                 {/* Navbar */}
                 <View className="p-4 flex-row items-center gap-4 bg-darkerBg border-t-2 border-faintWhite">
-                    <Link href={"/settings"}>
-                        <Menu
-                            color={"white"}
-                            strokeWidth={2}
-                            width={30}
-                            height={30}
-                        />
-                    </Link>
+                    {/* page links */}
+                    <View className="flex-row items-center gap-8 ml-4">
+                        <Link href={"/"} disabled>
+                            <Text className="text-white text-2xl font-semibold">Orders</Text>
+                        </Link>
+                        <Link href={"/settings"}>
+                            <Text className="text-[rgba(255,255,255,0.5)] text-2xl">Settings</Text>
+                        </Link>
+                    </View>
+
 
                     <View className="flex-row items-center gap-2 bg-primaryBg h-14 rounded-xl border-2 border-faintWhite px-4 ml-auto">
                         <TouchableOpacity
