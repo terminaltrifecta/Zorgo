@@ -4,6 +4,24 @@ import { calculatePromoDiscount } from "./orderUtils";
 
 export { isPromotionScheduleActive, calculatePromoDiscount, getPromotionDescription } from "./orderUtils";
 
+/** Same as CartPage: tax and service fee rates for display total. */
+export const TAX_RATE = 0.06;
+export const SERVICE_FEE_RATE = 0.02;
+
+/**
+ * Total the customer sees before tip (subtotal + service fee + tax - discount).
+ * Use for cart display and SMS message so the number matches.
+ */
+export function calculateDisplayTotalBeforeTip(
+	subtotalCents: number,
+	discountCents: number,
+): number {
+	const websiteMarkupCents = Math.floor(subtotalCents * SERVICE_FEE_RATE);
+	const adjustedSubtotalCents = subtotalCents + websiteMarkupCents;
+	const taxCents = Math.round(adjustedSubtotalCents * TAX_RATE);
+	return adjustedSubtotalCents + taxCents - discountCents;
+}
+
 export function calculateOrderTotal(order: Order) {
 	const subtotal = order.items.reduce((total, item) => {
 		// Calculate base item price

@@ -9,7 +9,12 @@ import type {
 	Order,
 } from "@zorgo/universal";
 import { TargetGroupSchema } from "@zorgo/universal";
-import { calculatePromoDiscount } from "@zorgo/universal/utils/priceUtils";
+import {
+	calculatePromoDiscount,
+	calculateOrderTotal,
+	calculateDisplayTotalBeforeTip,
+} from "@zorgo/universal/utils/priceUtils";
+import { getOrder } from "@zorgo/universal/utils/orderUtils";
 import { supabase } from "../../lib/clients";
 import {
 	SMS_CHAR_LIMIT,
@@ -284,10 +289,7 @@ async function bigBuyers(params: {
 		if (avgCents > BIG_BUYERS_MIN_AOV_CENTS) eligibleIds.push(cid);
 	}
 
-	const caseyId = 85;
-	const gioId = 93;
-
-	return fetchCustomerDetails([...eligibleIds, caseyId, gioId]);
+	return fetchCustomerDetails(eligibleIds);
 }
 
 /**
@@ -377,26 +379,36 @@ export async function getPersonalizedContent(params: {
 		let destination: ShortUrlDestination;
 
 		if (promo && lastOrder) {
-			// SCENARIO A: Personal Deal (Order + Promo)
-			// Calculate savings to make it compelling
-			// e.g. "AMIGOS: We miss you! Take 20% off your usual order. $50.00 $40.00"
+			// SCENARIO A: Personal Deal (Order + Promo) – need full order (items) for price calculation
+			const fullOrder = await getOrder(lastOrder.order_id, supabase);
+			if (fullOrder) {
+				const subtotalCents = calculateOrderTotal(fullOrder);
+				const discountCents = calculatePromoDiscount(
+					promo,
+					subtotalCents,
+					fullOrder.location_id,
+				);
+				const totalCents = calculateDisplayTotalBeforeTip(
+					subtotalCents,
+					discountCents,
+				);
+				const totalStr = `$${(totalCents / 100).toFixed(2)}`;
 
-			const originalPrice = lastOrder.subtotal ?? 0;
-			const discountAmount = calculatePromoDiscount(
-				promo,
-				originalPrice,
-				lastOrder.location_id,
-			);
-			const newPrice = Math.max(0, originalPrice - discountAmount);
+				text = `${franchiseName}: We miss you! Use this link to get your typical order for only ${totalStr}!`;
 
-			const newPriceStr = `$${(newPrice / 100).toFixed(2)}`;
-
-			text = `${franchiseName}: We miss you! Use this link to get your typical order for only ${newPriceStr}!`;
-
-			destination = {
-				kind: "order",
-				orderId: lastOrder.order_id,
-			};
+				destination = {
+					kind: "order",
+					orderId: fullOrder.order_id,
+				};
+			} else {
+				// Full order failed to load – fall through to promo-only message
+				text = `${franchiseName}: Here is a special offer just for you! Tap to redeem:`;
+				destination = {
+					kind: "generic",
+					franchiseId,
+					promotionId: promo.id,
+				};
+			}
 		} else if (promo) {
 			// SCENARIO B: Generic Deal (Promo only, no suitable order history)
 			text = `${franchiseName}: Here is a special offer just for you! Tap to redeem:`;

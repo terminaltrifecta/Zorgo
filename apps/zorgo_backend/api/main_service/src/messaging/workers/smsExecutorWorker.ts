@@ -102,10 +102,11 @@ async function handleIndividualSms(
 		);
 	}
 
-	// makes sure its packed into a nice JSON envelope
-	const serializedCartData = cartParseResult
-		? JSON.parse(JSON.stringify(cartParseResult))
-		: null;
+	// Use parsed order for short URL cart_data so the link prepopulates correctly
+	const serializedCartData =
+		cartParseResult.success && cartParseResult.data
+			? JSON.parse(JSON.stringify(cartParseResult.data))
+			: null;
 
 	// Atomic: shortened_urls + sent_messages_log via Supabase RPC
 	const created = await createShortUrl({

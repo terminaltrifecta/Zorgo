@@ -32,6 +32,7 @@ import resolveSlugRoute from "./routes/resolve-slug";
 import twilioOptOutRoute from "./routes/twilio-opt-out";
 import messageBlastsRoute from "./routes/message-blasts";
 import testBlastRoute from "./routes/test-blast";
+import sendTestSmsRoute from "./routes/send-test-sms";
 import { authMiddleware } from "./middleware/auth";
 import refundRoute from "./routes/refund";
 import contactRoute from "./routes/contact"
@@ -101,6 +102,7 @@ app.use("/refund", authMiddleware, refundRoute);
 
 // Public API Routes
 app.use("/dev/test-blast", testBlastRoute);
+app.use("/dev/send-test-sms", sendTestSmsRoute);
 app.use("/test-service", testServiceRoute);
 app.use("/stripe-config", stripeConfigRoute);
 app.use("/metrics", metricsRoute);

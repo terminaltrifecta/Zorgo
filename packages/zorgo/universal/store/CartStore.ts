@@ -210,6 +210,8 @@ const useCartStore = create<CartState>()(
 								order_id: 0, // reset -- this will be a new order
 								order_status: 1, // preparing
 							};
+							// Ignore order's time_requested from DB; use sensible default for link flow
+							state.workingOrder.time_requested = 20;
 							if (promotion_id) {
 								state.workingOrder.promo_code = String(promotion_id);
 							}
