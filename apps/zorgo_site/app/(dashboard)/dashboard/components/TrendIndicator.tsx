@@ -39,8 +39,8 @@ export function TrendIndicator({
 		<div
 			className={cn(
 				"flex items-center gap-1 text-xs font-medium",
-				isUp && "text-emerald-600",
-				isDown && "text-rose-600",
+				isUp && "text-emerald-600 dark:text-emerald-400",
+				isDown && "text-rose-600 dark:text-rose-400",
 				isNeutral && "text-muted-foreground",
 				className
 			)}

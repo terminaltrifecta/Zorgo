@@ -156,7 +156,7 @@ export default function DashboardFilters({
 				>
 					<div className="relative">
 						<ListboxButton className="flex items-center gap-2 rounded-lg border border-border bg-card px-3 py-2 text-sm text-foreground hover:bg-muted/80 focus:outline-none focus:ring-2 focus:ring-primary/30 shadow-sm">
-							<span className="truncate max-w-[140px]">
+							<span className="truncate max-w-[120px] sm:max-w-[180px] md:max-w-[220px]">
 								{locationDisplayName}
 							</span>
 							<NavArrowDown className="h-4 w-4 text-muted-foreground shrink-0" />
@@ -251,7 +251,7 @@ export default function DashboardFilters({
 				{/* Calendar icon for custom date range */}
 				<button
 					onClick={() => setCalendarOpen(true)}
-					className="flex items-center justify-center h-9 w-9 rounded-lg border border-border bg-card text-muted-foreground hover:bg-muted/80 focus:outline-none focus:ring-2 focus:ring-primary/30 shadow-sm"
+					className="flex items-center justify-center h-11 w-11 rounded-lg border border-border bg-card text-muted-foreground hover:bg-muted/80 focus:outline-none focus:ring-2 focus:ring-primary/30 shadow-sm"
 					aria-label="Custom date range"
 				>
 					<Calendar className="h-[18px] w-[18px]" />

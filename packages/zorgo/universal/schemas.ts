@@ -275,7 +275,9 @@ export type MetricTimeseriesPoint = z.infer<typeof MetricTimeseriesPointSchema>;
 export const MetricTableColumnSchema = z.object({
 	key: z.string(),
 	label: z.string(),
-	dataType: z.enum(["string", "number", "integer", "currency", "date", "time"]).optional(),
+	dataType: z
+		.enum(["string", "number", "integer", "currency", "date", "time"])
+		.optional(),
 });
 export type MetricTableColumn = z.infer<typeof MetricTableColumnSchema>;
 

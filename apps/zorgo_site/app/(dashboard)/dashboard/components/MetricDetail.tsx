@@ -33,6 +33,20 @@ interface MetricDetailProps {
 	format?: "currency" | "integer" | "number";
 }
 
+function summarizeTimeseries(
+	metricLabel: string,
+	points: { bucket: string; value: number }[],
+	fmt: "currency" | "integer" | "number",
+): string {
+	if (!points.length) return `${metricLabel}: no data`;
+	const vals = points.map((p) => (fmt === "currency" ? p.value / 100 : p.value));
+	const min = Math.min(...vals);
+	const max = Math.max(...vals);
+	const fmtVal = (v: number) =>
+		fmt === "currency" ? `$${v.toFixed(2)}` : fmt === "integer" ? Math.round(v).toLocaleString() : v.toFixed(1);
+	return `${metricLabel} over time, ranging from ${fmtVal(min)} to ${fmtVal(max)} across ${points.length} data points`;
+}
+
 export function MetricDetail({ data, label, format = "number" }: MetricDetailProps) {
 	if (!data) {
 		return (
@@ -53,18 +67,26 @@ export function MetricDetail({ data, label, format = "number" }: MetricDetailPro
 			? Math.max(...chartData.map((d) => d.value))
 			: 100;
 
+		const chartSummary = summarizeTimeseries(label, points, format);
+
 		return (
-			<div className="w-full min-h-[320px] h-[360px] min-w-0">
+			<div
+				className="w-full min-w-0 h-[260px] sm:h-[320px] md:h-[360px]"
+				role="img"
+				aria-label={chartSummary}
+			>
 				<ResponsiveContainer width="100%" height="100%">
 					<LineChart data={chartData}>
 						<CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
 						<XAxis
 							dataKey="bucket"
 							tickMargin={8}
+							tick={{ fontSize: 12 }}
 							tickFormatter={(v) => {
 								try {
 									const d = new Date(v);
-									return Number.isNaN(d.getTime()) ? v : d.toLocaleDateString();
+									if (Number.isNaN(d.getTime())) return v;
+									return d.toLocaleDateString(undefined, { month: "numeric", day: "numeric" });
 								} catch {
 									return String(v);
 								}
@@ -74,10 +96,11 @@ export function MetricDetail({ data, label, format = "number" }: MetricDetailPro
 						<YAxis
 							dataKey="value"
 							domain={[0, maxVal * 1.1]}
-							width={60}
-							tickMargin={8}
+							width={56}
+							tickMargin={4}
+							tick={{ fontSize: 12 }}
 							tickFormatter={(v) =>
-								format === "currency" ? `$${Number(v).toFixed(2)}` : String(v)
+								format === "currency" ? `$${Number(v).toFixed(0)}` : String(v)
 							}
 							className="text-muted-foreground"
 						/>
@@ -112,8 +135,8 @@ export function MetricDetail({ data, label, format = "number" }: MetricDetailPro
 		const { columns, rows } = data.result;
 
 		return (
-			<div className="min-w-0 max-w-full overflow-x-auto">
-				<table className="w-full text-sm min-w-[280px]">
+			<div className="min-w-0 max-w-full max-h-[calc(100vh-14rem)] overflow-auto -mx-1 px-1">
+				<table className="w-full text-sm">
 					<thead>
 						<tr className="border-b border-border">
 							{columns.map((col) => (

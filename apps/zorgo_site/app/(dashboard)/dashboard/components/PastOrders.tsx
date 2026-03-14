@@ -90,10 +90,12 @@ export default function PastOrders({ orders }: { orders: Order[] }) {
 					value={search}
 					onChange={(e) => updateSearch(e.target.value)}
 					placeholder="Search by name..."
-					className="flex-1 rounded-lg border border-border bg-card px-3 py-2 text-sm text-foreground outline-none focus:border-primary transition-colors"
+					aria-label="Search orders by customer name"
+					className="flex-1 rounded-lg border border-border bg-card px-3 py-2 text-sm text-foreground outline-none focus:border-primary focus:ring-2 focus:ring-primary/30 transition-colors"
 				/>
 				<button
 					onClick={toggleSort}
+					aria-label={`Sort by price${sortDir === "asc" ? ", ascending" : sortDir === "desc" ? ", descending" : ""}`}
 					className={cn(
 						"flex items-center gap-1 rounded-lg border px-3 py-2 text-sm text-foreground transition-colors shadow-sm",
 						sortDir ? "border-primary/50 bg-primary/5" : "border-border bg-card hover:bg-muted/80",
@@ -111,16 +113,23 @@ export default function PastOrders({ orders }: { orders: Order[] }) {
 			</div>
 
 			{/* order list */}
+			{paged.length === 0 ? (
+				<div className="flex items-center justify-center rounded-lg border border-border bg-card py-12 text-sm text-muted-foreground">
+					{search
+						? `No orders matching "${search}"`
+						: "No orders yet for this period."}
+				</div>
+			) : (
 			<div className="max-w-full overflow-x-auto rounded-lg border border-border">
 				<div className="grid grid-cols-1 min-w-0">
 					{paged.map((order, index) => (
 						<div
 							key={order.order_id}
 							className={cn(
-								"p-4 flex flex-row justify-between items-center gap-3 capitalize lg:px-12 text-foreground min-w-0",
+								"px-4 py-3 sm:py-4 flex flex-row items-center gap-2 sm:gap-3 capitalize lg:px-12 text-foreground min-w-0",
 								index % 2 === 0 ? "bg-card" : "bg-muted/30",
 							)}>
-							<span className="min-w-0 flex-shrink-0 text-left font-semibold">
+							<span className="min-w-0 flex-shrink-0 text-left font-semibold tabular-nums">
 								${(orderTotal(order) / 100).toFixed(2)}
 							</span>
 
@@ -128,14 +137,17 @@ export default function PastOrders({ orders }: { orders: Order[] }) {
 								{order.customer.first_name} {order.customer.last_name}
 							</span>
 
-							<span className="min-w-0 flex-shrink-0 text-left text-muted-foreground">
+							<span className="hidden sm:inline min-w-0 flex-shrink-0 text-left text-muted-foreground text-sm">
 								{formatRelative(order.time_placed, new Date())}
 							</span>
 
-							<Menu>
-							<MenuButton className="p-1 rounded-lg hover:bg-muted transition-colors">
-								<EditPencil className="w-6 h-6" strokeWidth={2} />
-							</MenuButton>
+						<Menu>
+						<MenuButton
+							aria-label={`Actions for order by ${order.customer.first_name} ${order.customer.last_name}`}
+							className="p-2 rounded-lg hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 transition-colors"
+						>
+							<EditPencil className="w-5 h-5" strokeWidth={2} />
+						</MenuButton>
 							<MenuItems
 								anchor="bottom end"
 								transition
@@ -160,6 +172,7 @@ export default function PastOrders({ orders }: { orders: Order[] }) {
 					))}
 				</div>
 			</div>
+			)}
 
 			{/* pagination */}
 			{totalPages > 1 && (

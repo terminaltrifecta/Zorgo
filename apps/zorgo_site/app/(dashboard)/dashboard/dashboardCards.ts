@@ -7,12 +7,14 @@ export type DashboardCardConfig =
 			kind: "timeseries";
 			aggregate: "sum" | "mean" | "count";
 			format: "currency" | "integer" | "number";
+			comparison?: boolean;
 	  }
 	| {
 			metricId: MetricId;
 			label: string;
 			kind: "table";
 			previewRows: number;
+			comparison?: boolean;
 	  };
 
 export const DASHBOARD_CARDS: DashboardCardConfig[] = [
@@ -37,6 +39,12 @@ export const DASHBOARD_CARDS: DashboardCardConfig[] = [
 		aggregate: "mean",
 		format: "currency",
 	},
-	{ metricId: "items_sold", label: "Top Items", kind: "table", previewRows: 3 },
-	{ metricId: "top_customers", label: "Top Customers", kind: "table", previewRows: 3 },
+	{ metricId: "items_sold", label: "Top Items", kind: "table", previewRows: 3, comparison: false },
+	{
+		metricId: "top_customers",
+		label: "Top Customers",
+		kind: "table",
+		previewRows: 3,
+		comparison: false,
+	},
 ];

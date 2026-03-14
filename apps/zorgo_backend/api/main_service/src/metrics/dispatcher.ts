@@ -1,5 +1,8 @@
 import type { Pool } from "pg";
-import type { MetricId, InteractionsMetricRequest } from "@zorgo/universal/schemas";
+import type {
+	MetricId,
+	InteractionsMetricRequest,
+} from "@zorgo/universal/schemas";
 import type { MetricHandler } from "./queries/types";
 import { getSystemErrorsCount } from "./queries/systemErrorsCount";
 import { getRevenue } from "./queries/orders/revenue";

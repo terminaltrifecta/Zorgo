@@ -6,7 +6,7 @@ import { TrendIndicator } from "./TrendIndicator";
 
 function formatCell(
 	value: string | number | boolean | null | undefined,
-	dataType?: string
+	dataType?: string,
 ): string {
 	if (value === null || value === undefined) return "—";
 	if (dataType === "currency") {
@@ -48,16 +48,16 @@ export function TableCard({
 		<button
 			type="button"
 			onClick={onClick}
+			aria-label={label}
 			className={cn(
 				"rounded-lg border border-border bg-card text-card-foreground text-left w-full transition-[box-shadow,border-color]",
 				"shadow-sm",
-				selected &&
-					"ring-2 ring-primary/50 border-primary/60 bg-primary/5",
+				"focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50",
+				selected && "ring-2 ring-primary/50 border-primary/60 bg-primary/5",
 				onClick &&
 					"cursor-pointer hover:border-muted-foreground/25 hover:shadow",
-				className
-			)}
-		>
+				className,
+			)}>
 			<div className="flex flex-col px-4 py-3 sm:px-5 sm:py-4">
 				{error && (
 					<p className="text-sm text-destructive">
@@ -77,19 +77,45 @@ export function TableCard({
 								<TrendIndicator comparison={data.comparison} />
 							</div>
 						)}
-						<div className="mt-3 space-y-2 text-sm text-muted-foreground">
-							{preview.map((row, i) => (
-								<div
-									key={i}
-									className="flex justify-between gap-2"
-								>
-									{table!.columns.map((col, j) => (
-										<span key={col.key}>
-											{formatCell(row[j], col.dataType)}
-										</span>
-									))}
-								</div>
-							))}
+						<div className="mt-3 text-sm">
+							{table &&
+								table.columns.length > 0 &&
+								(() => {
+									const col0 = table.columns[0];
+									const col1 = table.columns[1];
+									return (
+										<div className="min-w-0">
+											<div className="grid grid-cols-[1.5rem_1fr_auto] gap-x-2 items-center text-xs font-medium text-muted-foreground border-b border-border pb-1.5 mb-1.5">
+												<span className="text-left">#</span>
+												<span className="min-w-0 truncate text-left">
+													{col0?.label}
+												</span>
+												{col1 && (
+													<span className="text-right tabular-nums">
+														{col1.label}
+													</span>
+												)}
+											</div>
+											{preview.map((row, i) => (
+												<div
+													key={i}
+													className="grid grid-cols-[1.5rem_1fr_auto] gap-x-2 items-center py-1 text-muted-foreground">
+													<span className="text-left tabular-nums text-foreground/90">
+														{i + 1}.
+													</span>
+													<span className="min-w-0 truncate text-left text-foreground">
+														{formatCell(row[0], col0?.dataType)}
+													</span>
+													{col1 && (
+														<span className="text-right tabular-nums shrink-0">
+															{formatCell(row[1], col1.dataType)}
+														</span>
+													)}
+												</div>
+											))}
+										</div>
+									);
+								})()}
 						</div>
 					</>
 				)}

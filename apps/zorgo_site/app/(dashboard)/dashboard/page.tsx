@@ -27,6 +27,7 @@ function buildRequestParams(
 	endDate: Date,
 	franchiseId: number,
 	locationId: number[],
+	comparison = true,
 ): MetricRequestParams {
 	return {
 		metricId,
@@ -35,7 +36,7 @@ function buildRequestParams(
 		startDate: startDate.toISOString(),
 		endDate: endDate.toISOString(),
 		groupSize: "day",
-		comparison: "previous_period",
+		comparison: comparison ? "previous_period" : "none",
 		timezone: "UTC",
 	};
 }
@@ -104,10 +105,10 @@ export default function DashboardPage() {
 
 	return (
 		<>
-			<div className="max-w-[1920px] mx-auto px-4 py-5 flex flex-col min-h-screen bg-background">
+			<div className="max-w-[1920px] mx-auto px-4 sm:px-6 lg:px-8 py-5 flex flex-col min-h-screen bg-background">
 				<header className="mb-5">
 					<h1 className="text-2xl font-semibold text-foreground tracking-tight">
-						What&apos;s new?
+						Overview
 					</h1>
 				</header>
 
@@ -124,27 +125,46 @@ export default function DashboardPage() {
 					</div>
 
 					<div className="flex flex-col md:flex-row gap-4 md:gap-5">
-						<div className="flex-1 min-h-0">
+						{!isMobile && (
+							<div className="w-full md:basis-[55%] md:min-w-0 md:flex-shrink-0 order-2 md:order-1 md:sticky md:top-20 self-start">
+								<div className="rounded-lg border border-border bg-card p-4 sm:p-5 min-h-[380px] max-h-[calc(100vh-10rem)] overflow-hidden flex flex-col">
+									<div className="min-h-[320px] flex-1 overflow-y-auto overflow-x-hidden">
+										<MetricDetail
+											data={selectedData}
+											label={selectedCardConfig?.label ?? "Details"}
+											format={detailFormat}
+										/>
+									</div>
+								</div>
+							</div>
+						)}
+						<div className="flex-1 min-h-0 order-1 md:order-2">
 							<div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-								{DASHBOARD_CARDS.map((card) => {
-									const requestParams = buildRequestParams(
-										card.metricId,
-										startDate,
-										endDate,
-										franchiseId,
-										locationId,
-									);
+							{DASHBOARD_CARDS.map((card) => {
+								const requestParams = buildRequestParams(
+									card.metricId,
+									startDate,
+									endDate,
+									franchiseId,
+									locationId,
+									card.comparison !== false,
+								);
 									if (card.kind === "timeseries") {
+										const isRevenue = card.metricId === "revenue";
 										return (
-											<TimeseriesCard
+											<div
 												key={card.metricId}
-												label={card.label}
-												requestParams={requestParams}
-												aggregate={card.aggregate}
-												format={card.format}
-												selected={selectedMetricId === card.metricId}
-												onClick={() => handleCardSelect(card.metricId)}
-											/>
+												className={isRevenue ? "sm:col-span-2" : undefined}>
+												<TimeseriesCard
+													label={card.label}
+													requestParams={requestParams}
+													aggregate={card.aggregate}
+													format={card.format}
+													size={isRevenue ? "large" : "default"}
+													selected={selectedMetricId === card.metricId}
+													onClick={() => handleCardSelect(card.metricId)}
+												/>
+											</div>
 										);
 									}
 									return (
@@ -161,23 +181,9 @@ export default function DashboardPage() {
 								})}
 							</div>
 						</div>
-
-						{!isMobile && (
-							<div className="w-full md:w-[min(48%,420px)] md:max-w-[420px] flex-shrink-0">
-								<div className="rounded-lg border border-border bg-card p-4 sm:p-5 min-h-[320px] overflow-hidden flex flex-col">
-									<div className="min-h-0 flex-1 overflow-auto">
-										<MetricDetail
-											data={selectedData}
-											label={selectedCardConfig?.label ?? "Details"}
-											format={detailFormat}
-										/>
-									</div>
-								</div>
-							</div>
-						)}
 					</div>
 
-					<section className="pt-2">
+					<section className="border-t border-border pt-6 mt-2">
 						<h2 className="text-lg font-semibold text-foreground mb-3 tracking-tight">
 							Past orders
 						</h2>
