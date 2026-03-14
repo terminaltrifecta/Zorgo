@@ -232,7 +232,7 @@ export default function OrderInfoModal(props: OrderInfoModalProps) {
                     className="bg-primaryBg rounded-3xl border-2 border-faintWhite w-1/2 overflow-hidden"
                     style={{ elevation: 10 }}
                 >
-                    <View className="bg-darkerBg p-6 px-8">
+                    <View className="bg-lighterBg p-6 px-8">
                         <Text className="text-2xl font-bold text-white">
                             Order #{props.order.order_id}
                         </Text>

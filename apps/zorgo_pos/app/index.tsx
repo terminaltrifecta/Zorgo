@@ -38,6 +38,7 @@ export default function Index() {
 
     const [calendarOpen, setCalendarOpen] = useState(false);
     const [ordersListWidth, setOrdersListWidth] = useState(0);
+    const [orderCardMaxHeight, setOrderCardMaxHeight] = useState(0);
 
     // If user is logged out OR no location is selected, show an explicit empty state on the Orders screen.
     if (!hasSelectedLocation) {
@@ -95,76 +96,74 @@ export default function Index() {
     }
 
     const orderColumns = [];
-    for (let i = 0; i < orders.length; i+=2) {
-        if(i == orders.length - 1) {
+    for (let i = 0; i < orders.length; i += 2) {
+        if (i == orders.length - 1) {
             orderColumns.push([orders[i]]);
         } else {
-            orderColumns.push([orders[i], orders[i+1]]);
+            orderColumns.push([orders[i], orders[i + 1]]);
         }
     }
 
-    const columnWidth = ordersListWidth > 0 ? ordersListWidth / 3 : undefined;
+    const columnWidth = ordersListWidth > 0 ? ordersListWidth / 3.5 : undefined;
 
     return (
         <View className="flex-1 bg-primaryBg">
             {/* Top safe area: match the main content background */}
             <SafeAreaView edges={["top"]} className="bg-primaryBg" />
-                    <View className="flex-row items-center justify-between px-5 pt-10 opacity-25">
-                        
-                        <View className="flex-row items-center gap-2">
-                            <NavArrowLeftSolid
-                                color={"white"}
-                                width={24}
-                                height={24}
-                            />
-                            <Text className="text-white text-xl font-semibold">Newer Orders</Text>
-                        </View>
+            <View className="flex-row items-center justify-between px-5 pt-10 opacity-25">
+                <View className="flex-row items-center gap-2">
+                    <NavArrowLeftSolid color={"white"} width={24} height={24} />
+                    <Text className="text-white text-xl font-semibold">
+                        Newer Orders
+                    </Text>
+                </View>
 
-                        <Text className="text-white text-2xl font-semibold">{orders.length} Order{orders.length === 1 ? "" : "s"}</Text>
+                <Text className="text-white text-2xl font-semibold">
+                    {orders.length} Order{orders.length === 1 ? "" : "s"}
+                </Text>
 
-                        <View className="flex-row items-center gap-2">
-                            <Text className="text-white text-xl font-semibold">Older Orders</Text>
-                             <NavArrowRightSolid
-                                color={"white"}
-                                width={24}
-                                height={24}
-                            />
-                        </View>
-                        
-                    </View>
-
-                    <FlatList
-                        className="flex-1 m-5 mt-0"
-                        horizontal={true}
-                        data={orderColumns}
-                        onLayout={(e) =>
-                            setOrdersListWidth(e.nativeEvent.layout.width)
-                        }
-                        keyExtractor={(_, index) => String(index)}
-                        renderItem={({ item }) => (
-                            <View style={{ width: columnWidth }}>
-                                <View className="flex-1">
-                                
-                                    <OrderSummary
-                                        key={item[0].order_id}
-                                        order={item[0]}
-                                    />
-                                
-                                </View>
-
-                                <View className="flex-1">
-                                
-                                    {item[1] && <OrderSummary
-                                        key={item[1].order_id}
-                                        order={item[1]}
-                                    />}
-                                
-                                </View>
-                                
-                            </View>
-                        )}
+                <View className="flex-row items-center gap-2">
+                    <Text className="text-white text-xl font-semibold">
+                        Older Orders
+                    </Text>
+                    <NavArrowRightSolid
+                        color={"white"}
+                        width={24}
+                        height={24}
                     />
- 
+                </View>
+            </View>
+
+            <FlatList
+                className="flex-1 m-5 mt-0"
+                horizontal={true}
+                data={orders}
+                onLayout={(e) => setOrdersListWidth(e.nativeEvent.layout.width)}
+                keyExtractor={(_, index) => String(index)}
+                renderItem={({ item }) => (
+                    <View style={{ width: columnWidth }}>
+                        <View
+                            className="flex-1"
+                            onLayout={(e) => {
+                                const h = e.nativeEvent.layout.height;
+                                setOrderCardMaxHeight((prev) =>
+                                    prev === h ? prev : h,
+                                );
+                            }}
+                        >
+                            <OrderSummary
+                                key={item.order_id}
+                                order={item}
+                                containerMaxHeight={
+                                    orderCardMaxHeight > 0
+                                        ? orderCardMaxHeight
+                                        : undefined
+                                }
+                            />
+                        </View>
+                    </View>
+                )}
+            />
 
             {/* Bottom safe area: match the navbar background */}
             <SafeAreaView edges={["bottom"]} className="bg-darkerBg">
@@ -173,13 +172,16 @@ export default function Index() {
                     {/* page links */}
                     <View className="flex-row items-center gap-8 ml-4">
                         <Link href={"/"} disabled>
-                            <Text className="text-white text-2xl font-semibold">Orders</Text>
+                            <Text className="text-white text-2xl font-semibold">
+                                Orders
+                            </Text>
                         </Link>
                         <Link href={"/settings"}>
-                            <Text className="text-[rgba(255,255,255,0.5)] text-2xl">Settings</Text>
+                            <Text className="text-[rgba(255,255,255,0.5)] text-2xl">
+                                Settings
+                            </Text>
                         </Link>
                     </View>
-
 
                     <View className="flex-row items-center gap-2 bg-primaryBg h-14 rounded-xl border-2 border-faintWhite px-4 ml-auto">
                         <TouchableOpacity

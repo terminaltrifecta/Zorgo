@@ -28,7 +28,13 @@ import { useCallback, useEffect, useRef, useState } from "react";
 const POS_METHOD_ID = 3;
 const SCROLL_BOTTOM_THRESHOLD_PX = 24;
 
-const OrderSummary = ({ order }: { order: Order }) => {
+const OrderSummary = ({
+    order,
+    containerMaxHeight,
+}: {
+    order: Order;
+    containerMaxHeight?: number;
+}) => {
     const router = useRouter();
     const branding = BrandingStore((state) => state.branding);
 
@@ -61,7 +67,13 @@ const OrderSummary = ({ order }: { order: Order }) => {
     const [scrollViewportHeight, setScrollViewportHeight] = useState(0);
     const [scrollContentHeight, setScrollContentHeight] = useState(0);
     const [showScrollDownHint, setShowScrollDownHint] = useState(false);
+    const [headerHeight, setHeaderHeight] = useState(0);
     const lastScrollYRef = useRef(0);
+
+    const scrollMaxHeight =
+        containerMaxHeight && headerHeight
+            ? Math.max(containerMaxHeight - headerHeight, 0)
+            : undefined;
 
     const updateScrollHintVisibility = useCallback(
         (offsetY: number, viewportHeight: number, contentHeight: number) => {
@@ -89,17 +101,25 @@ const OrderSummary = ({ order }: { order: Order }) => {
     return (
         <View
             className={twMerge(
-                "bg-darkerBg rounded-2xl m-5 overflow-hidden flex-1 border-2 border-[rgba(255,255,255,0.25)]",
+                "bg-darkerBg rounded-2xl m-5 overflow-hidden border-2 border-[rgba(255,255,255,0.25)]",
                 isPastOrder && "opacity-75",
             )}
-            style={{ elevation: 10 }}
+            style={{
+                elevation: 10,
+                flexGrow: 0,
+                flexShrink: 1,
+                ...(containerMaxHeight ? { maxHeight: containerMaxHeight } : {}),
+            }}
         >
             <OrderInfoModal
                 order={order}
                 open={orderInfoModalOpen}
                 setOpen={setOrderInfoModalOpen}
             />
-            <View className="p-5 bg-lighterBg">
+            <View
+                className="p-5 bg-lighterBg"
+                onLayout={(e) => setHeaderHeight(e.nativeEvent.layout.height)}
+            >
                 {/* name and buttons */}
                 <View className="flex-row justify-between items-center">
                     {/* left side: name and due time */}
@@ -111,7 +131,8 @@ const OrderSummary = ({ order }: { order: Order }) => {
                         </Text>
 
                         <Text className="text-white text-xl opacity-75">
-                            #{order.order_id} {order.type_id === 1 ? "Dine In" : "To Go"}
+                            #{order.order_id}{" "}
+                            {order.type_id === 1 ? "Dine In" : "To Go"}
                         </Text>
 
                         {isActiveOrder && (
@@ -127,7 +148,7 @@ const OrderSummary = ({ order }: { order: Order }) => {
                         {isPastOrder && (
                             <>
                                 <Text className="text-white text-xl opacity-75 text-wrap">
-                                    Ordered at {" "}
+                                    Ordered at{" "}
                                     {format(
                                         order.time_placed as Date,
                                         "MM/d/yy h:mm a",
@@ -150,7 +171,7 @@ const OrderSummary = ({ order }: { order: Order }) => {
             </View>
 
             <ScrollView
-                className="flex-1"
+                style={scrollMaxHeight ? { maxHeight: scrollMaxHeight } : undefined}
                 contentContainerStyle={{ padding: 20 }}
                 nestedScrollEnabled
                 scrollEventThrottle={16}
@@ -199,14 +220,28 @@ const OrderSummary = ({ order }: { order: Order }) => {
                             <View>
                                 {/* Render rules selections */}
                                 {item.selections?.map((ruleSelection: any) => {
-                                    const ruleString =  ruleSelection.selections.map((selection: any) => selection.name).join(", ");
+                                    const ruleString = ruleSelection.selections
+                                        .map((selection: any) => selection.name)
+                                        .join(", ");
                                     return (
                                         <View key={ruleSelection.rule_id}>
                                             <Text className="text-lg font-semibold text-white">
-                                                <Text style={{color:"rgba(255,255,255,0.5)"}}>{ruleSelection.group_name}: </Text>
-                                                <Text style={{color:"rgba(255,255,255,.75)"}}>{ruleString}</Text>
+                                                <Text
+                                                    style={{
+                                                        color: "rgba(255,255,255,0.5)",
+                                                    }}
+                                                >
+                                                    {ruleSelection.group_name}
+                                                    :{" "}
+                                                </Text>
+                                                <Text
+                                                    style={{
+                                                        color: "rgba(255,255,255,.75)",
+                                                    }}
+                                                >
+                                                    {ruleString}
+                                                </Text>
                                             </Text>
-                                            
                                         </View>
                                     );
                                 })}
@@ -215,17 +250,50 @@ const OrderSummary = ({ order }: { order: Order }) => {
                                     item.components.length > 0 && (
                                         <View>
                                             <Text className="text-lg font-semibold text-white">
-                                                <Text style={{color:"rgba(255,255,255,0.5)"}}>Removed Ingredients: </Text>
-                                                <Text style={{color:"rgba(255,255,255,.75)"}}>{item.components.filter((component: any) => component.quantity_servings === 0).map((component: any) => component.name).join(", ")}</Text>
+                                                <Text
+                                                    style={{
+                                                        color: "rgba(255,255,255,0.5)",
+                                                    }}
+                                                >
+                                                    Removed Ingredients:{" "}
+                                                </Text>
+                                                <Text
+                                                    style={{
+                                                        color: "rgba(255,255,255,.75)",
+                                                    }}
+                                                >
+                                                    {item.components
+                                                        .filter(
+                                                            (component: any) =>
+                                                                component.quantity_servings ===
+                                                                0,
+                                                        )
+                                                        .map(
+                                                            (component: any) =>
+                                                                component.name,
+                                                        )
+                                                        .join(", ")}
+                                                </Text>
                                             </Text>
-                                            
                                         </View>
                                     )}
 
                                 {item.comments && (
                                     <Text className="text-lg font-semibold text-white">
-                                        <Text style={{color:"rgba(255,255,255,0.5)"}}>Comments from customer: </Text>
-                                        <Text style={{color:"rgba(255,255,255,.75)"}}>{item.comments}</Text>
+                                        <Text
+                                            style={{
+                                                color: "rgba(255,255,255,0.5)",
+                                            }}
+                                        >
+                                            Comments from customer:{" "}
+                                        </Text>
+                                        <Text
+                                            style={{
+                                                color: "rgba(255,255,255,.75)",
+                                            }}
+                                        >
+                                            {item.comments}
+                                        </Text>
                                     </Text>
                                 )}
                             </View>
@@ -252,10 +320,13 @@ const OrderSummary = ({ order }: { order: Order }) => {
                     {"$" + (Number(total) / 100).toFixed(2)}
                 </Text>
             </ScrollView>
-            
-            
+
             {showScrollDownHint ? (
-                <View pointerEvents="none" className="bg-darkerBg p-2 border-2 border-transparent rounded-full opacity-75" style={[styles.scrollDownHint,{elevation:0}]}>
+                <View
+                    pointerEvents="none"
+                    className="bg-darkerBg p-2 border-2 border-transparent rounded-full opacity-75"
+                    style={[styles.scrollDownHint, { elevation: 0 }]}
+                >
                     <NavArrowDown
                         width={25}
                         height={25}
@@ -263,17 +334,22 @@ const OrderSummary = ({ order }: { order: Order }) => {
                         color="white"
                     />
                 </View>
-            ): (isActiveOrder && (
-                <Pressable style={styles.scrollDownHint} className="bg-darkerBg p-2 border-2 border-faintWhite rounded-full" onPress={()=> completeOrder(order.order_id)}>
-                    <Check
-                        width={25}
-                        height={25}
-                        strokeWidth={3}
-                        color="white"
-                    />
-                </Pressable>
-            ))}
-            
+            ) : (
+                isActiveOrder && (
+                    <Pressable
+                        style={styles.scrollDownHint}
+                        className="bg-darkerBg p-2 border-2 border-faintWhite rounded-full"
+                        onPress={() => completeOrder(order.order_id)}
+                    >
+                        <Check
+                            width={25}
+                            height={25}
+                            strokeWidth={3}
+                            color="white"
+                        />
+                    </Pressable>
+                )
+            )}
         </View>
     );
 };
