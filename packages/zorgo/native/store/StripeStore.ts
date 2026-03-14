@@ -488,7 +488,7 @@ const useStripeStore = create<StripeStore>()(
 								autoReconnectOnUnexpectedDisconnect: true,
 								locationId: effectiveLocationId,
 							},
-							"bluetoothScan",
+							"bluetoothScan"
 						);
 
 					// Check SDK error response

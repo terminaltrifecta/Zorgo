@@ -35,9 +35,8 @@ const ReaderSettingsPage = () => {
             {/* Connection Status */}
             <View className="flex flex-row items-center gap-2 mb-4">
                 <View
-                    className={`w-3 h-3 rounded-full ${
-                        connectedReader ? "bg-green-500" : "bg-red-500"
-                    }`}
+                    className={`w-3 h-3 rounded-full ${connectedReader ? "bg-green-500" : "bg-red-500"
+                        }`}
                 />
                 <Text className="text-[rgb(75,75,100)] text-lg">
                     {connectedReader ? "Connected" : "Not Connected"}
@@ -48,9 +47,8 @@ const ReaderSettingsPage = () => {
             <View className="w-full flex flex-row items-center gap-4 mb-6">
                 <TouchableOpacity
                     onPress={() => discoverReaders(terminal)}
-                    className={`flex-1 p-4 rounded-xl ${
-                        isDiscovering ? "bg-gray-300" : "bg-primary"
-                    }`}
+                    className={`flex-1 p-4 rounded-xl ${isDiscovering ? "bg-gray-300" : "bg-primary"
+                        }`}
                     activeOpacity={0.85}
                     disabled={isDiscovering}
                 >
@@ -69,7 +67,7 @@ const ReaderSettingsPage = () => {
                     {readers.length > 0 ? (
                         readers.map((item, index) =>
                             connectedReader?.serialNumber ===
-                            item.serialNumber ? (
+                                item.serialNumber ? (
                                 <SelectedReader
                                     key={"selected-" + index}
                                     reader={item}
@@ -139,6 +137,8 @@ const SelectedReader = ({
     onDisconnect: () => void;
     onReboot: () => void;
 }) => {
+    const updateProgress = useStripeStore((state) => state.updateProgress)
+
     return (
         <View className="rounded-xl p-4 bg-primary w-full flex flex-row items-center justify-between">
             <View>
@@ -154,6 +154,11 @@ const SelectedReader = ({
                 {reader.serialNumber && (
                     <Text className="text-primaryText opacity-75 text-sm">
                         SN: {reader.serialNumber}
+                    </Text>
+                )}
+                {updateProgress! > 0 && (
+                    <Text className="text-primaryText opacity-75 text-sm">
+                        Update Progress: {(updateProgress! * 100).toFixed(0) + "% Complete..."}
                     </Text>
                 )}
             </View>

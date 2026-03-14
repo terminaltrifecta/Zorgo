@@ -63,7 +63,8 @@
 		"@aws-sdk/util-endpoints": "latest",
 		"@aws-sdk/credential-provider-ini": "^3.540.0",
 		"@aws-sdk/credential-provider-web-identity": "^3.540.0",
-		"@aws-sdk/token-providers": "^3.540.0"
+		"@aws-sdk/token-providers": "^3.540.0",
+		"stripe-terminal-react-native": "@stripe/stripe-terminal-react-native@0.0.1-beta.28"
 	},
 	"pnpm": {
 		"overrides": {
