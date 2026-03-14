@@ -221,13 +221,25 @@ export type Interaction = z.infer<typeof InteractionSchema>;
 // Metrics (interactions-based)
 // =================================================================
 
-export const MetricIdSchema = z.enum(["system_errors_count"]);
+export const MetricIdSchema = z.enum([
+	"system_errors_count",
+	"revenue",
+	"order_count",
+	"average_order_value",
+	"items_sold",
+	"top_customers",
+]);
 export type MetricId = z.infer<typeof MetricIdSchema>;
 
 export const GroupSizeSchema = z
 	.enum(["hour", "day", "week", "month"])
 	.default("day");
 export type GroupSize = z.infer<typeof GroupSizeSchema>;
+
+export const MetricComparisonModeSchema = z
+	.enum(["none", "previous_period"])
+	.default("none");
+export type MetricComparisonMode = z.infer<typeof MetricComparisonModeSchema>;
 
 export const MetricRequestSchema = z.object({
 	metricId: MetricIdSchema,
@@ -237,5 +249,78 @@ export const MetricRequestSchema = z.object({
 	endDate: z.iso.datetime(),
 	windowWidth: z.number().default(1920),
 	groupSize: GroupSizeSchema,
+	comparison: MetricComparisonModeSchema,
+	timezone: z.string().default("UTC"),
 });
 export type InteractionsMetricRequest = z.infer<typeof MetricRequestSchema>;
+
+// =================================================================
+// Metrics response (normalized envelope)
+// =================================================================
+
+export const MetricValueSchema = z.union([
+	z.number(),
+	z.string(),
+	z.boolean(),
+	z.null(),
+]);
+export type MetricValue = z.infer<typeof MetricValueSchema>;
+
+export const MetricTimeseriesPointSchema = z.object({
+	bucket: z.string(),
+	value: z.number(),
+});
+export type MetricTimeseriesPoint = z.infer<typeof MetricTimeseriesPointSchema>;
+
+export const MetricTableColumnSchema = z.object({
+	key: z.string(),
+	label: z.string(),
+	dataType: z.enum(["string", "number", "integer", "currency", "date", "time"]).optional(),
+});
+export type MetricTableColumn = z.infer<typeof MetricTableColumnSchema>;
+
+export const MetricTableRowSchema = z.array(MetricValueSchema);
+export type MetricTableRow = z.infer<typeof MetricTableRowSchema>;
+
+export const MetricResultSchema = z.discriminatedUnion("kind", [
+	z.object({
+		kind: z.literal("timeseries"),
+		points: z.array(MetricTimeseriesPointSchema),
+	}),
+	z.object({
+		kind: z.literal("table"),
+		columns: z.array(MetricTableColumnSchema),
+		rows: z.array(MetricTableRowSchema),
+	}),
+	z.object({
+		kind: z.literal("scalar"),
+		value: MetricValueSchema,
+		unit: z.string().optional(),
+	}),
+]);
+export type MetricResult = z.infer<typeof MetricResultSchema>;
+
+export const MetricResponseMetaSchema = z.object({
+	startDate: z.string(),
+	endDate: z.string(),
+	groupSize: GroupSizeSchema,
+});
+export type MetricResponseMeta = z.infer<typeof MetricResponseMetaSchema>;
+
+export const MetricComparisonSchema = z.object({
+	mode: z.literal("previous_period"),
+	previous: z.record(z.string(), z.unknown()),
+	delta: z.object({
+		absolute: z.number(),
+		percent: z.number(),
+	}),
+});
+export type MetricComparison = z.infer<typeof MetricComparisonSchema>;
+
+export const MetricResponseSchema = z.object({
+	metricId: MetricIdSchema,
+	meta: MetricResponseMetaSchema,
+	result: MetricResultSchema,
+	comparison: MetricComparisonSchema.optional(),
+});
+export type MetricResponse = z.infer<typeof MetricResponseSchema>;

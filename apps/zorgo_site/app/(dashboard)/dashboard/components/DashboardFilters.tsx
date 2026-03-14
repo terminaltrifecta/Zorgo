@@ -155,17 +155,17 @@ export default function DashboardFilters({
 					}}
 				>
 					<div className="relative">
-						<ListboxButton className="flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-[#6636bf]/30">
+						<ListboxButton className="flex items-center gap-2 rounded-lg border border-border bg-card px-3 py-2 text-sm text-foreground hover:bg-muted/80 focus:outline-none focus:ring-2 focus:ring-primary/30 shadow-sm">
 							<span className="truncate max-w-[140px]">
 								{locationDisplayName}
 							</span>
-							<NavArrowDown className="h-4 w-4 text-gray-400 shrink-0" />
+							<NavArrowDown className="h-4 w-4 text-muted-foreground shrink-0" />
 						</ListboxButton>
-						<ListboxOptions className="absolute z-10 mt-1 max-h-60 min-w-[180px] overflow-auto rounded-xl bg-white py-1 shadow-lg ring-1 ring-black/5 focus:outline-none">
+						<ListboxOptions className="absolute z-10 mt-1 max-h-60 min-w-[180px] overflow-auto rounded-lg bg-card border border-border py-1 shadow focus:outline-none">
 							<ListboxOption
 								value={0}
 								className={({ active }) =>
-									`relative cursor-pointer select-none py-2 pl-9 pr-4 text-sm ${active ? "bg-gray-50 text-gray-900" : "text-gray-700"}`
+									`relative cursor-pointer select-none py-2 pl-9 pr-4 text-sm ${active ? "bg-muted text-foreground" : "text-foreground"}`
 								}
 							>
 								{({ selected }) => (
@@ -174,7 +174,7 @@ export default function DashboardFilters({
 											All Locations
 										</span>
 										{selected && (
-											<span className="absolute inset-y-0 left-0 flex items-center pl-2 text-[#6636bf]">
+											<span className="absolute inset-y-0 left-0 flex items-center pl-2 text-primary">
 												<Check className="h-4 w-4" />
 											</span>
 										)}
@@ -186,7 +186,7 @@ export default function DashboardFilters({
 									key={loc.location_id}
 									value={loc.location_id}
 									className={({ active }) =>
-										`relative cursor-pointer select-none py-2 pl-9 pr-4 text-sm ${active ? "bg-gray-50 text-gray-900" : "text-gray-700"}`
+										`relative cursor-pointer select-none py-2 pl-9 pr-4 text-sm ${active ? "bg-muted text-foreground" : "text-foreground"}`
 									}
 								>
 									{({ selected }) => (
@@ -195,7 +195,7 @@ export default function DashboardFilters({
 												{loc.name}
 											</span>
 											{selected && (
-												<span className="absolute inset-y-0 left-0 flex items-center pl-2 text-[#6636bf]">
+												<span className="absolute inset-y-0 left-0 flex items-center pl-2 text-primary">
 													<Check className="h-4 w-4" />
 												</span>
 											)}
@@ -217,17 +217,17 @@ export default function DashboardFilters({
 					}}
 				>
 					<div className="relative">
-						<ListboxButton className="flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-[#6636bf]/30">
+						<ListboxButton className="flex items-center gap-2 rounded-lg border border-border bg-card px-3 py-2 text-sm text-foreground hover:bg-muted/80 focus:outline-none focus:ring-2 focus:ring-primary/30 shadow-sm">
 							<span>{activePresetLabel}</span>
-							<NavArrowDown className="h-4 w-4 text-gray-400 shrink-0" />
+							<NavArrowDown className="h-4 w-4 text-muted-foreground shrink-0" />
 						</ListboxButton>
-						<ListboxOptions className="absolute z-10 mt-1 min-w-[150px] overflow-auto rounded-xl bg-white py-1 shadow-lg ring-1 ring-black/5 focus:outline-none">
+						<ListboxOptions className="absolute z-10 mt-1 min-w-[150px] overflow-auto rounded-lg bg-card border border-border py-1 shadow focus:outline-none">
 							{TIME_PRESETS.map((preset) => (
 								<ListboxOption
 									key={preset.key}
 									value={preset.key}
 									className={({ active }) =>
-										`relative cursor-pointer select-none py-2 pl-9 pr-4 text-sm ${active ? "bg-gray-50 text-gray-900" : "text-gray-700"}`
+										`relative cursor-pointer select-none py-2 pl-9 pr-4 text-sm ${active ? "bg-muted text-foreground" : "text-foreground"}`
 									}
 								>
 									{({ selected }) => (
@@ -236,7 +236,7 @@ export default function DashboardFilters({
 												{preset.label}
 											</span>
 											{selected && (
-												<span className="absolute inset-y-0 left-0 flex items-center pl-2 text-[#6636bf]">
+												<span className="absolute inset-y-0 left-0 flex items-center pl-2 text-primary">
 													<Check className="h-4 w-4" />
 												</span>
 											)}
@@ -251,7 +251,7 @@ export default function DashboardFilters({
 				{/* Calendar icon for custom date range */}
 				<button
 					onClick={() => setCalendarOpen(true)}
-					className="flex items-center justify-center h-9 w-9 rounded-lg border border-gray-200 bg-white text-gray-500 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-[#6636bf]/30"
+					className="flex items-center justify-center h-9 w-9 rounded-lg border border-border bg-card text-muted-foreground hover:bg-muted/80 focus:outline-none focus:ring-2 focus:ring-primary/30 shadow-sm"
 					aria-label="Custom date range"
 				>
 					<Calendar className="h-[18px] w-[18px]" />
@@ -264,16 +264,16 @@ export default function DashboardFilters({
 				onClose={() => setCalendarOpen(false)}
 				className="relative z-50"
 			>
-				<DialogBackdrop className="fixed inset-0 bg-black/30" />
+				<DialogBackdrop className="fixed inset-0 bg-black/40" />
 				<div className="fixed inset-0 flex items-center justify-center p-4">
-					<DialogPanel className="mx-auto w-full max-w-sm rounded-2xl bg-white p-6 shadow-xl">
-						<HDialogTitle className="text-lg font-semibold text-gray-900 mb-4">
-							Custom Date Range
+					<DialogPanel className="mx-auto w-full max-w-sm rounded-lg bg-card border border-border p-5 shadow-md">
+						<HDialogTitle className="text-base font-semibold text-foreground mb-3">
+							Custom date range
 						</HDialogTitle>
-						<div className="space-y-4">
+						<div className="space-y-3">
 							<div>
-								<label className="block text-sm font-medium text-gray-700 mb-1">
-									Start Date
+								<label className="block text-sm font-medium text-foreground mb-1">
+									Start date
 								</label>
 								<input
 									type="date"
@@ -282,13 +282,13 @@ export default function DashboardFilters({
 										setCustomStart(e.target.value);
 										setCustomError("");
 									}}
-									className="w-full h-10 rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#6636bf]/30"
+									className="w-full h-9 rounded-lg border border-border bg-background px-3 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/30"
 									aria-label="Custom start date"
 								/>
 							</div>
 							<div>
-								<label className="block text-sm font-medium text-gray-700 mb-1">
-									End Date
+								<label className="block text-sm font-medium text-foreground mb-1">
+									End date
 								</label>
 								<input
 									type="date"
@@ -297,16 +297,16 @@ export default function DashboardFilters({
 										setCustomEnd(e.target.value);
 										setCustomError("");
 									}}
-									className="w-full h-10 rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#6636bf]/30"
+									className="w-full h-9 rounded-lg border border-border bg-background px-3 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/30"
 									aria-label="Custom end date"
 								/>
 							</div>
 							{customError && (
-								<p className="text-sm text-red-500">{customError}</p>
+								<p className="text-sm text-destructive">{customError}</p>
 							)}
 							<button
 								onClick={handleApplyCustomRange}
-								className="w-full rounded-lg bg-[#6636bf] px-4 py-2.5 text-sm font-medium text-white hover:bg-[#5529a6] focus:outline-none focus:ring-2 focus:ring-[#6636bf]/50"
+								className="w-full rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90 focus:outline-none focus:ring-2 focus:ring-primary/50"
 							>
 								Apply
 							</button>

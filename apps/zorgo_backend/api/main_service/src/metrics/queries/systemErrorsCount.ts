@@ -1,10 +1,11 @@
 import type { Pool } from "pg";
-import type { InteractionsMetricRequest } from "@zorgo/universal/schemas";
+import type {
+	InteractionsMetricRequest,
+	MetricResponse,
+} from "@zorgo/universal/schemas";
+import type { MetricHandler } from "./types";
 
-export type MetricHandler = (
-	params: InteractionsMetricRequest,
-	pool: Pool,
-) => Promise<unknown>;
+export type { MetricHandler };
 
 export const getSystemErrorsCount: MetricHandler = async (params, pool) => {
 	const query = `
@@ -23,6 +24,18 @@ export const getSystemErrorsCount: MetricHandler = async (params, pool) => {
 		params.startDate,
 		params.endDate,
 	];
-	const result = await pool.query(query, values);
-	return result.rows;
+	const result = await pool.query<{ bucket: Date; count: number }>(query, values);
+	const points = result.rows.map((row) => ({
+		bucket: typeof row.bucket === "string" ? row.bucket : row.bucket.toISOString(),
+		value: row.count,
+	}));
+	return {
+		metricId: "system_errors_count",
+		meta: {
+			startDate: params.startDate,
+			endDate: params.endDate,
+			groupSize: params.groupSize,
+		},
+		result: { kind: "timeseries", points },
+	};
 };

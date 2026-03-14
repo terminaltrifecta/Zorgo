@@ -1,6 +1,6 @@
 import express from "express";
 import { Pool } from "pg";
-import { MetricRequestSchema } from "@zorgo/universal";
+import { MetricRequestSchema, MetricResponseSchema } from "@zorgo/universal";
 import { metricsDispatcher } from "../metrics/dispatcher";
 
 const router = express.Router();
@@ -55,8 +55,14 @@ router.post("/", async (req, res) => {
 
     const params = parsed.data;
     const handler = metricsDispatcher[params.metricId];
-    const dataPoints = await handler(params, getPool());
-    res.json(dataPoints);
+    const raw = await handler(params, getPool());
+    const responseParse = MetricResponseSchema.safeParse(raw);
+    if (!responseParse.success) {
+      console.error("Metrics response validation failed", responseParse.error.flatten());
+      res.status(500).json({ error: "Failed to fetch metrics" });
+      return;
+    }
+    res.json(responseParse.data);
   } catch (error) {
     console.error("Internal metrics error. Try again later.", error);
     res.status(500).json({ error: "Failed to fetch metrics" });
