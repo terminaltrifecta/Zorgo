@@ -25,7 +25,7 @@ import {
     DollarCircle,
 } from "iconoir-react-native";
 
-type SettingsPageId = "account" | "location" | "printer" | "reader" | "revenue";
+type SettingsPageId = string;
 
 const SETTINGS_PAGES: Array<{
     id: SettingsPageId;
@@ -33,43 +33,57 @@ const SETTINGS_PAGES: Array<{
     icon: () => React.ReactElement;
     component: React.FC;
 }> = [
-    {
-        id: "account",
-        label: "Account",
-        icon: () => (
-            <User color={"white"} strokeWidth={2} width={24} height={24} />
-        ),
-        component: AccountSettingsPage,
-    },
-    {
-        id: "location",
-        label: "Location",
-        icon: () => (
-            <MapPin color={"white"} strokeWidth={3} width={24} height={24} />
-        ),
-        component: LocationSettingsPage,
-    },
-    {
-        id: "printer",
-        label: "Printers",
-        icon: () => (
-            <Printer color={"white"} strokeWidth={2} width={24} height={24} />
-        ),
-        component: PrinterSettingsPage,
-    },
-    {
-        id: "reader",
-        label: "Card Reader",
-        icon: () => (
-            <CreditCard
-                color={"white"}
-                strokeWidth={2}
-                width={24}
-                height={24}
-            />
-        ),
-        component: ReaderSettingsPage,
-    } /*
+        {
+            id: "account",
+            label: "Account",
+            icon: () => (
+                <User color={"white"} strokeWidth={2} width={24} height={24} />
+            ),
+            component: AccountSettingsPage,
+        },
+        {
+            id: "location",
+            label: "Location",
+            icon: () => (
+                <MapPin color={"white"} strokeWidth={3} width={24} height={24} />
+            ),
+            component: LocationSettingsPage,
+        },
+        {
+            id: "printer",
+            label: "Printers",
+            icon: () => (
+                <Printer color={"white"} strokeWidth={2} width={24} height={24} />
+            ),
+            component: PrinterSettingsPage,
+        },
+        {
+            id: "reader",
+            label: "Card Reader",
+            icon: () => (
+                <CreditCard
+                    color={"white"}
+                    strokeWidth={2}
+                    width={24}
+                    height={24}
+                />
+            ),
+            component: ReaderSettingsPage,
+        },
+        {
+            id: "cash",
+            label: "Cash Management",
+            icon: () => (
+                <CreditCard
+                    color={"white"}
+                    strokeWidth={2}
+                    width={24}
+                    height={24}
+                />
+            ),
+            component: ReaderSettingsPage,
+        }
+    /*
     {
         id: "revenue",
         label: "Daily Revenue",
@@ -83,7 +97,7 @@ const SETTINGS_PAGES: Array<{
         ),
         component: RevenueReportPage,
     },*/,
-];
+    ];
 
 export default function Settings() {
     const router = useRouter();

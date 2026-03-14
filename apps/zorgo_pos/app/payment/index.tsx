@@ -23,6 +23,27 @@ if (Platform.OS !== "web") {
 
 type PaymentState = "tip_selection" | "collecting_payment";
 
+function cashPaymentOptions(total: number): number[] {
+	const bills = [100, 500, 1000, 2000, 5000, 10000]; // cents
+	const roundings = [20, 50]; // round up to nearest 20¢, 50¢
+	const options = new Set<number>();
+
+	options.add(total); // exact change
+
+	for (const r of roundings) {
+		const rounded = Math.ceil(total / r) * r;
+		if (rounded !== total) options.add(rounded);
+	}
+
+	for (const bill of bills) {
+		const multiple = Math.ceil(total / bill) * bill;
+		options.add(multiple);
+	}
+
+	return Array.from(options).sort((a, b) => a - b);
+}
+
+
 export default function Payment() {
 	const branding = useBrandingStore((state) => state.branding);
 	const router = useRouter();
@@ -53,6 +74,7 @@ export default function Payment() {
 	const tax = Math.round(subtotal * taxRate);
 	const totalWithTax = subtotal + tax;
 	const totalWithTip = totalWithTax + selectedTip;
+	const cashOptions = cashPaymentOptions(totalWithTax).slice(0, 5);
 
 	// Payment flow state
 	const [pageState, setPageState] = useState<PaymentState>("tip_selection");
@@ -111,7 +133,7 @@ export default function Payment() {
 		);
 	}
 
-	// Tip selection state (default)
+	// ui
 	return (
 		<SafeAreaProvider className="flex-1 bg-white p-8">
 			<View className="flex-row items-center mt-2.5 w-1/4">
@@ -126,22 +148,31 @@ export default function Payment() {
 				</TouchableOpacity>
 			</View>
 
-			<View className="justify-around flex-1">
+			<View className="justify-around flex-1 bg">
 				<View>
 					{/* Display the total */}
-					<Text className="text-[128px] font-semibold text-[rgb(75,75,100)] text-center">
+					<Text className="text-[128px]  font-semibold text-[rgb(75,75,100)] text-center">
 						${(totalWithTax / 100).toFixed(2)}
 					</Text>
 
-					{/* Tip selection */}
-					<TipSelection subtotal={subtotal} />
+					<View className="flex-row flex-wrap justify-center gap-3 mt-4">
+						{cashOptions.map((amount) => (
+							<Pressable
+								key={amount}
+								className="px-5 py-3 rounded-2xl border-2 border-[rgb(75,75,100)] opacity-60"
+							>
+								<Text className="text-2xl font-semibold text-[rgb(75,75,100)]">
+									{`$${(amount / 100).toFixed(2)}`}
+								</Text>
+							</Pressable>
+						))}
+					</View>
 
-					{/* Show total with tip if tip is selected */}
-					{selectedTip > 0 && (
-						<Text className="text-2xl text-center mt-4 text-[rgb(75,75,100)]">
-							Total with tip: ${(totalWithTip / 100).toFixed(2)}
-						</Text>
-					)}
+					{/*
+					<TipSelection subtotal={subtotal} />
+					*/}
+
+
 				</View>
 
 				<View className="w-1/3 mx-auto">
