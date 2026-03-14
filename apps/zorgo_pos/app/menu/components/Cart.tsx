@@ -220,7 +220,7 @@ export default function Cart({
                 {/* Customer button and dining destination */}
                 <View className="flex-row gap-2">
                     <Pressable
-                        className="p-2 flex-row flex-1 items-center gap-4 justify-center border-2 border-faintWhite rounded-xl"
+                        className="p-2 flex-row flex-1 items-center gap-2 justify-center border-2 border-faintWhite rounded-xl"
                         onPress={() =>
                             openPhoneInputModal((c) =>
                                 CartStore.getState().setCustomer(c),
@@ -234,12 +234,12 @@ export default function Cart({
                             strokeWidth={2}
                         />
                         <Text className="text-xl  text-white opacity-75">
-                            {hasCustomer ? customer.first_name : "Add Customer"}
+                            {hasCustomer ? customer.first_name : "Enter phone"}
                         </Text>
                     </Pressable>
 
                     <Pressable
-                        className="p-2 flex-row flex-1 items-center gap-4 justify-center border-2 border-faintWhite rounded-xl"
+                        className="p-2 flex-row flex-1 items-center gap-2 justify-center border-2 border-faintWhite rounded-xl"
                         onPress={() => {
                             const nextTypeId = orderTypeId === 1 ? 2 : 1;
                             CartStore.getState().setOrderType(nextTypeId);

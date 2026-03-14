@@ -31,8 +31,8 @@ export default function BackButton(props: BackButtonProps) {
             style={[
                 styles.button,
                 {
-                    top: topOffset,
-                    right: rightOffset,
+                    top: topOffset + insets.top,
+                    right: rightOffset + insets.right,
                 },
                 props.style,
             ]}

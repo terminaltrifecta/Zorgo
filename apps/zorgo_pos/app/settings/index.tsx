@@ -33,56 +33,56 @@ const SETTINGS_PAGES: Array<{
     icon: () => React.ReactElement;
     component: React.FC;
 }> = [
-        {
-            id: "account",
-            label: "Account",
-            icon: () => (
-                <User color={"white"} strokeWidth={2} width={24} height={24} />
-            ),
-            component: AccountSettingsPage,
-        },
-        {
-            id: "location",
-            label: "Location",
-            icon: () => (
-                <MapPin color={"white"} strokeWidth={3} width={24} height={24} />
-            ),
-            component: LocationSettingsPage,
-        },
-        {
-            id: "printer",
-            label: "Printers",
-            icon: () => (
-                <Printer color={"white"} strokeWidth={2} width={24} height={24} />
-            ),
-            component: PrinterSettingsPage,
-        },
-        {
-            id: "reader",
-            label: "Card Reader",
-            icon: () => (
-                <CreditCard
-                    color={"white"}
-                    strokeWidth={2}
-                    width={24}
-                    height={24}
-                />
-            ),
-            component: ReaderSettingsPage,
-        },
-        {
-            id: "cash",
-            label: "Cash Management",
-            icon: () => (
-                <CreditCard
-                    color={"white"}
-                    strokeWidth={2}
-                    width={24}
-                    height={24}
-                />
-            ),
-            component: ReaderSettingsPage,
-        }
+    {
+        id: "account",
+        label: "Account",
+        icon: () => (
+            <User color={"white"} strokeWidth={2} width={24} height={24} />
+        ),
+        component: AccountSettingsPage,
+    },
+    {
+        id: "location",
+        label: "Location",
+        icon: () => (
+            <MapPin color={"white"} strokeWidth={3} width={24} height={24} />
+        ),
+        component: LocationSettingsPage,
+    },
+    {
+        id: "printer",
+        label: "Printers",
+        icon: () => (
+            <Printer color={"white"} strokeWidth={2} width={24} height={24} />
+        ),
+        component: PrinterSettingsPage,
+    },
+    {
+        id: "reader",
+        label: "Card Reader",
+        icon: () => (
+            <CreditCard
+                color={"white"}
+                strokeWidth={2}
+                width={24}
+                height={24}
+            />
+        ),
+        component: ReaderSettingsPage,
+    },
+    {
+        id: "cash",
+        label: "Cash Management",
+        icon: () => (
+            <CreditCard
+                color={"white"}
+                strokeWidth={2}
+                width={24}
+                height={24}
+            />
+        ),
+        component: ReaderSettingsPage,
+    },
     /*
     {
         id: "revenue",
@@ -96,8 +96,8 @@ const SETTINGS_PAGES: Array<{
             />
         ),
         component: RevenueReportPage,
-    },*/,
-    ];
+    },*/
+];
 
 export default function Settings() {
     const router = useRouter();
@@ -121,7 +121,7 @@ export default function Settings() {
         AccountSettingsPage;
 
     return (
-        <View className="flex flex-row h-full bg-primaryBg">
+        <SafeAreaView className="flex flex-row h-full bg-primaryBg">
             <BackButton onPress={() => router.dismissTo("/")} />
             <View className="w-1/4 h-full flex flex-col gap-4 p-4 border-r border-faintWhite bg-darkerBg">
                 {SETTINGS_PAGES.map((page) => {
@@ -150,6 +150,6 @@ export default function Settings() {
             <ScrollView className="flex-1 h-full p-7">
                 <ActivePage />
             </ScrollView>
-        </View>
+        </SafeAreaView>
     );
 }

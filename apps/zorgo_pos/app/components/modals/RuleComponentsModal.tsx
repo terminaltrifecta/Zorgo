@@ -12,7 +12,11 @@ import { useModalStore } from "@zorgo/universal/store/ModalStore";
 import { CartStore, useGetMenu } from "@zorgo/universal";
 import { calculateItemPrice } from "@zorgo/universal/utils/priceUtils";
 import OptionButton from "./_components/OptionButton";
-import { NavArrowDownSolid, NavArrowUpSolid } from "iconoir-react-native";
+import {
+    NavArrowDownSolid,
+    NavArrowUpSolid,
+    TrashSolid,
+} from "iconoir-react-native";
 import {
     ItemVariant,
     OrderItem,
@@ -63,6 +67,7 @@ export default function RuleSelectionModal({
     const { goBack, close, getWorkingData, setWorkingData } = useModalStore();
     const addItem = CartStore((s) => s.addItem);
     const updateItem = CartStore((s) => s.updateItem);
+    const removeItem = CartStore((s) => s.removeItem);
 
     const menu = useGetMenu();
 
@@ -295,6 +300,13 @@ export default function RuleSelectionModal({
         close();
     };
 
+    const handleDeleteFromCart = useCallback(() => {
+        if (!editMode) return;
+        if (editIndex == null) return;
+        removeItem(editIndex);
+        close();
+    }, [close, editIndex, editMode, removeItem]);
+
     // If we don't yet have a variant selected, render variant selection as the first "rule".
     if (!variant) {
         if (variants.length === 0) {
@@ -347,31 +359,6 @@ export default function RuleSelectionModal({
 
     return (
         <View style={styles.container}>
-            {/* Header
-            <View style={styles.header}>
-                <View style={styles.headerRow}>
-                    <Text style={styles.variantName}>{variant.name}</Text>
-                    <Text style={styles.variantName}>
-                        ${(price / 100).toFixed(2)}
-                    </Text>
-                </View>
-                <Text style={styles.summary}>
-                    {allComponents.map((c, i) => (
-                        <Text
-                            key={`${c.id}-${c.isDefault}`}
-                            style={
-                                c.isDefault
-                                    ? styles.defaultText
-                                    : styles.selectedText
-                            }
-                        >
-                            {c.name}
-                            {i < allComponents.length - 1 ? ", " : ""}
-                        </Text>
-                    ))}
-                </Text>
-            </View>*/}
-
             {/* Content */}
             <ScrollView
                 style={styles.scroll}
@@ -432,7 +419,8 @@ export default function RuleSelectionModal({
 
                     let message = "";
                     if (maxSel != Infinity) {
-                        message = `Choose ${minSel} to ${maxSel}`;
+                        if (minSel == maxSel) message = `Choose ${minSel}`;
+                        else message = `Choose ${minSel} to ${maxSel}`;
                     } else if (minSel > 0) {
                         message = `Choose at least ${minSel}`;
                     } else {
@@ -586,49 +574,15 @@ export default function RuleSelectionModal({
                 </Text>
 
                 {/* count control */}
-                <View
-                    className="flex-row items-center gap-4 border-2 border-faintWhite rounded-xl p-4 py-2 bg-darkerBg"
-                    style={{ elevation: 10 }}
-                >
-                    {/* decrement button */}
-                    <Pressable
-                        className="px-2"
-                        onPress={() =>
-                            setWorkingItem({
-                                ...workingItem,
-                                quantity: Math.max(1, workingItem.quantity - 1),
-                            })
-                        }
-                    >
-                        <NavArrowDownSolid
-                            color="rgba(255,255,255,0.75)"
-                            width={30}
-                            height={30}
-                        />
-                    </Pressable>
-
-                    {/* count text */}
-                    <Text className="text-white text-xl font-semibold">
-                        {workingItem?.quantity}
-                    </Text>
-
-                    {/* increment button */}
-                    <Pressable
-                        className="px-2"
-                        onPress={() =>
-                            setWorkingItem({
-                                ...workingItem,
-                                quantity: workingItem?.quantity + 1,
-                            })
-                        }
-                    >
-                        <NavArrowUpSolid
-                            color="rgba(255,255,255,0.75)"
-                            width={30}
-                            height={30}
-                        />
-                    </Pressable>
-                </View>
+                <Incrementer
+                    workingItem={workingItem}
+                    setWorkingItem={(item) => setWorkingItem(item)}
+                    onDelete={
+                        editMode && editIndex != null
+                            ? handleDeleteFromCart
+                            : undefined
+                    }
+                />
                 <Pressable
                     className={`bg-primary rounded-xl p-4 py-3 border-2 border-faintWhite flex-row items-center gap-2 ${!isValid && "opacity-50 cursor-not-allowed"}`}
                     onPress={handleAddToCart}
@@ -643,6 +597,83 @@ export default function RuleSelectionModal({
         </View>
     );
 }
+
+const Incrementer = ({
+    workingItem,
+    setWorkingItem,
+    onDelete,
+}: {
+    workingItem: OrderItem;
+    setWorkingItem: (item: OrderItem) => void;
+    onDelete?: () => void;
+}) => {
+    return (
+        <View
+            className="flex-row items-center gap-4 border-2 border-faintWhite rounded-xl p-4 py-2 bg-darkerBg"
+            style={{ elevation: 10 }}
+        >
+            {/* decrement button */}
+            <Pressable
+                className="px-2"
+                onPress={() => {
+                    const next = workingItem.quantity - 1;
+
+                    if (next <= 0) {
+                        if (onDelete) {
+                            onDelete();
+                            return;
+                        }
+                        // If no delete action is supplied, clamp at 1 (e.g. add-to-cart flow).
+                        setWorkingItem({ ...workingItem, quantity: 1 });
+                        return;
+                    }
+
+                    setWorkingItem({ ...workingItem, quantity: next });
+                }}
+            >
+                {workingItem.quantity <= 1 && onDelete ? (
+                    <TrashSolid
+                        color="rgba(255,255,255,0.75)"
+                        width={20}
+                        height={20}
+                    />
+                ) : (
+                    <NavArrowDownSolid
+                        color={
+                            workingItem.quantity == 1
+                                ? "rgba(255,255,255,0)"
+                                : "rgba(255,255,255,0.75)"
+                        }
+                        width={30}
+                        height={30}
+                    />
+                )}
+            </Pressable>
+
+            {/* count text */}
+            <Text className="text-white text-xl font-semibold">
+                {workingItem?.quantity}
+            </Text>
+
+            {/* increment button */}
+            <Pressable
+                className="px-2"
+                onPress={() =>
+                    setWorkingItem({
+                        ...workingItem,
+                        quantity: workingItem?.quantity + 1,
+                    })
+                }
+            >
+                <NavArrowUpSolid
+                    color="rgba(255,255,255,0.75)"
+                    width={30}
+                    height={30}
+                />
+            </Pressable>
+        </View>
+    );
+};
 
 const shadow = { shadowColor: "rgb(0,0,0)", elevation: 12, shadowRadius: 5 };
 
