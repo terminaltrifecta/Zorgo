@@ -17,7 +17,7 @@ const OrderSummary = ({ order }: { order: Order }) => {
 	const branding = BrandingStore((state) => state.branding);
 
 	const selectedDate = useOrderStore((state) => state.startDate);
-	
+
 	const isActiveOrder = (order.order_status !== 2 && !selectedDate)
 	const isPastOrder = order.order_status === 2
 
@@ -120,7 +120,7 @@ const OrderSummary = ({ order }: { order: Order }) => {
 					<View className="flex-row items-center">
 						<Pressable
 							className="bg-primary p-2 px-4 rounded-xl"
-							onPress={() => addToPrintQueue(order)}>
+							onPress={() => addToPrintQueue(order, true)}>
 							<Ionicons
 								name="print-outline"
 								size={24}

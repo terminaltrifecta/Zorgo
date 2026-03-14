@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState } from "react";
 import {
 	View,
 	Text,
@@ -16,8 +16,11 @@ import usePrintStore, {
 	useGetError,
 	useGetPrinterDPI,
 	useSetPrinterDPI,
+	useGetReceiptWidth,
+	useSetReceiptWidth,
 } from "@zorgo/native/store/PrinterStore";
 import { openReceiptPreviewModal } from "../../components/ModalMounter";
+import ReceiptWidthPicker from "./ReceiptWidthPicker";
 
 const WHITE = "rgb(255,255,255)";
 const BLACK = "rgb(75,75,100)";
@@ -33,8 +36,6 @@ const PrinterSummary = ({
 	name: string;
 	connected: boolean;
 }) => {
-	const PRIMARY = "rgb(157,67,255)";
-	const ON_PRIMARY = "white";
 
 	return (
 		<View
@@ -58,6 +59,8 @@ const PrinterSettingsPage = () => {
 
 	const printerDPI = useGetPrinterDPI();
 	const setPrinterDPI = useSetPrinterDPI;
+	const receiptWidth = useGetReceiptWidth();
+	const setReceiptWidth = useSetReceiptWidth;
 	const discoverPrinters = usePrintStore((state) => state.discoverStarPrinters);
 
 	const onRescan = () => {
@@ -70,10 +73,12 @@ const PrinterSettingsPage = () => {
 
 	const togglePrinter = (printer: any) => {
 		const isCurrentlySelected = PrinterStore.getState().selectedPrinters.some(
-			(p: any) => p?.connectionSettings?.identifier === printer?.connectionSettings?.identifier
+			(p: any) =>
+				p?.connectionSettings?.identifier ===
+				printer?.connectionSettings?.identifier,
 		);
 		PrinterStore.setState({
-			selectedPrinters: isCurrentlySelected ? [] : [printer]
+			selectedPrinters: isCurrentlySelected ? [] : [printer],
 		});
 	};
 
@@ -152,6 +157,8 @@ const PrinterSettingsPage = () => {
 						}}
 					/>
 				</View>
+
+				<ReceiptWidthPicker value={receiptWidth} onChange={setReceiptWidth} />
 
 				<View>
 					<Text className="text-xl font-semibold text-fontColor mb-2">

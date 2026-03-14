@@ -1,3 +1,5 @@
+"use client";
+
 import type { Metadata } from "next";
 import { Oswald } from "next/font/google";
 import "./globals.css";
@@ -5,36 +7,37 @@ import Navbar from "./components/Navbar/Navbar";
 import Footer from "./components/Footer/Footer";
 import React from "react";
 import { Analytics } from "@vercel/analytics/next";
-import ZorgoProvider from "./components/ZorgoProvider";
+import { useZorgo } from "@zorgo-website-core";
 
-const oswald = Oswald({ 
-  subsets: ["latin"], 
-  variable: "--font-oswald" });
+const oswald = Oswald({
+	subsets: ["latin"],
+	variable: "--font-oswald",
+});
 
 export const metadata: Metadata = {
-  title: "Frontera Grill",
-  description:
-    "The best, most authentic Mexican food in the metro Detroit area!",
+	title: "Frontera Grill",
+	description:
+		"The best, most authentic Mexican food in the metro Detroit area!",
 };
 
-export default function RootLayout({
-  children,
-}: Readonly<{
-  children: React.ReactNode;
-}>) {
-  return (
-    <html className={`${oswald.variable}`} lang="en">
-      <head></head>
-      <body>
-        <ZorgoProvider>
-          <Navbar />
-          <div className="spacer" />
+const zorgo = useZorgo();
 
-          {children}
-          <Analytics />
-          <Footer />
-        </ZorgoProvider>
-      </body>
-    </html>
-  );
+export default function RootLayout({
+	children,
+}: Readonly<{
+	children: React.ReactNode;
+}>) {
+	return (
+		<html className={`${oswald.variable}`} lang="en">
+			<head></head>
+			<body>
+				<Navbar />
+				<div className="spacer" />
+
+				{children}
+				<Analytics />
+				<Footer />
+			</body>
+		</html>
+	);
 }

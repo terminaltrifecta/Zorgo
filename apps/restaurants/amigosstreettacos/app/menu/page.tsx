@@ -6,19 +6,19 @@ import LocationPopup from "../components/LocationPopup/LocationPopup";
 import {
 	Menu,
 	useCart,
-	useLocationSelection,
+	useLocation,
 	usePromotions,
 	ItemCustomizationModal,
+	getPromotionDescription,
+	type MenuItem,
 } from "@zorgo-website-core";
 import Modal from "../components/Modal";
 import NumberInput from "../components/numberInput/numberInput";
-import type { MenuItem } from "@zorgo/universal/interfaces";
-import { getPromotionDescription } from "@zorgo/universal/utils/priceUtils";
 
 export default function MenuPage() {
 	const { addItem } = useCart();
 	const { activePromotions, appliedPromo, discountAmount } = usePromotions();
-	const locationSelection = useLocationSelection(true);
+	const locationSelection = useLocation(true);
 	const [showLocationPopup, setShowLocationPopup] = useState(false);
 	const [selectedItem, setSelectedItem] = useState<MenuItem | null>(null);
 	const [isCustomizationModalOpen, setIsCustomizationModalOpen] =
@@ -29,12 +29,11 @@ export default function MenuPage() {
 		(promo) => promo.is_automatic
 	);
 
-	// Show location popup when location is required but not selected
 	useEffect(() => {
-		if (locationSelection.shouldShowModal) {
+		if (locationSelection.shouldShowLocationModal) {
 			setShowLocationPopup(true);
 		}
-	}, [locationSelection.shouldShowModal]);
+	}, [locationSelection.shouldShowLocationModal]);
 
 	const handleItemCustomize = (item: MenuItem) => {
 		setSelectedItem(item);

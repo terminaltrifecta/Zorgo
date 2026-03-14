@@ -14,10 +14,13 @@ export const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
 });
 
 if (Platform.OS !== "web") {
-	AppState.addEventListener("change", async (state) => {
-		supabase.auth.startAutoRefresh();
-		await supabase.auth.getSession();
+	supabase.auth.startAutoRefresh();
 
-
+	AppState.addEventListener("change", (state) => {
+		if (state === "active") {
+			supabase.auth.startAutoRefresh();
+		} else {
+			supabase.auth.stopAutoRefresh();
+		}
 	});
 }

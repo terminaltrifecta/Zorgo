@@ -1,13 +1,14 @@
 import { useEffect, useRef } from "react";
+import { View, Text, PermissionsAndroid, Platform } from "react-native";
 import {
 	SessionStore,
 	OrderStore,
 	PrinterStore,
 	DeviceStore,
+	StripeStore,
 } from "@zorgo/native/store";
-import { View, Text, PermissionsAndroid } from "react-native";
 import { supabase } from "@zorgo/native/utils/supabase";
-import { getHealthChecker } from "@zorgo/native/utils/checkHealth";
+import { checkPosHealth } from "@zorgo/native/utils/checkHealth";
 import MenuStore from "@zorgo/universal/store/MenuStore";
 import Receipt from "@zorgo/native/components/Receipt";
 import {
@@ -25,11 +26,13 @@ import {
 	ReceiptStore,
 } from "@zorgo/universal/store";
 import { vars } from "nativewind";
+import { Audio } from "expo-av";
 
 export function Mount() {
 	const user = SessionStore((state) => state.user) || undefined;
-	const deviceStatus = DeviceStore((state) => state.status);
+	const sessionId = SessionStore((state) => state.sessionId);
 	const device = DeviceStore((state) => state.device) || undefined;
+	const deviceStatus = DeviceStore((state) => state.status);
 
 	const franchiseId = LocationStore((state) => state.franchiseId); // based off locationStore
 	const locationId = LocationStore(
@@ -41,6 +44,8 @@ export function Mount() {
 	const timeInitialized = useGetTimeInitialized();
 	const receiptConfig = ReceiptStore((state) => state.activeReceipt.config);
 
+	const soundRef = useRef<Audio.Sound | null>(null);
+
 	// Track which orders have been auto-queued for printing
 
 	console.log("[Mount] render, orders:", orders?.length);
@@ -50,13 +55,19 @@ export function Mount() {
 	start session store, start logStore
 	*/
 	useEffect(() => {
+		const loadSound = async () => {
+			const { sound } = await Audio.Sound.createAsync(
+				require("../../assets/sounds/chime.mp3"), // 👈 your sound file
+			);
+			soundRef.current = sound;
+		};
+
+		loadSound();
 		LocationStore.getState().setSupabaseClient(supabase);
 		LogStore.getState().setSupabaseClient(supabase);
 		DeviceStore.getState().initialize("pos");
 		SessionStore.setState({ timeInitialized: new Date() });
 		SessionStore.getState().authStateChangeHandler();
-
-
 
 		const requestPermissions = async () => {
 			try {
@@ -81,37 +92,53 @@ export function Mount() {
 				console.error("Permission request error:", error);
 			}
 		};
-
 		requestPermissions();
+
+		return () => {
+			soundRef.current?.unloadAsync();
+		};
 	}, []);
 
 	/*
 	conditionals based on having a device object:
-	start session store, start logStore
+	set interaction metadata/signature, start heartbeat
 	*/
 	useEffect(() => {
 		if (!device) return;
-		const { appSource, appVersion } = DeviceStore.getState();
-
-		LogStore.getState().setContext(
-			{ deviceId: device.device_id, locationId: device.location_id, appSource: appSource!, appVersion },
-			getHealthChecker(appSource!),
-		);
-
+		LogStore.getState().setMetadata({
+			app_version: DeviceStore.getState().appVersion,
+			device_model: device.device_name || undefined,
+			os: Platform.OS,
+		});
 
 		return () => LogStore.getState().stopHeartbeat();
 	}, [device]);
+
+	useEffect(() => {
+		if (!device) return;
+		LogStore.getState().setSignature({
+			project_id: "pos",
+			device_id: String(device.device_id),
+			session_id: sessionId,
+		});
+	}, [device, sessionId]);
+
+	useEffect(() => {
+		if (!device) return;
+		LogStore.getState().startHeartbeat(checkPosHealth);
+		return () => LogStore.getState().stopHeartbeat();
+	}, [device, locationId]);
 
 	/*
 	conditionals based on having a VALID device object:
 	initialize locationStore
 	*/
 	useEffect(() => {
-		console.log("NJDFSHJDFSNJDFSNJDFS USER!!!", user)
-		console.log("[DEBUG] calling LocationStore.initialize with:", { device, user });
+		console.log("[DEBUG] calling LocationStore.initialize with:", {
+			user,
+		});
 		LocationStore.getState().initialize({
-			device: deviceStatus === "verified" ? device : undefined,
-			user: device ? undefined : user,
+			user,
 		});
 	}, [user]);
 
@@ -149,7 +176,6 @@ export function Mount() {
 		}
 	}, [deviceStatus, locationId]);
 
-	// ensure orders print as they come in (BROKEN)
 	useEffect(() => {
 		if (!orders || orders.length === 0) return;
 
@@ -161,13 +187,22 @@ export function Mount() {
 		const newOrders = orders.filter(
 			(o) =>
 				(o.order_status === 1 || o.order_status === 6) &&
-				new Date(o.time_placed as any).getTime() > appStartMs
+				new Date(o.time_placed as any).getTime() > appStartMs,
 		);
 
 		if (newOrders.length === 0) return;
 
+		if (soundRef.current) {
+			soundRef.current.replayAsync(); // replayAsync works even if it already played
+		}
+
 		newOrders.forEach((order) => {
-			console.log("🖨️ Auto-queueing order:", order.order_id, "status:", order.order_status);
+			console.log(
+				"🖨️ Auto-queueing order:",
+				order.order_id,
+				"status:",
+				order.order_status,
+			);
 			addToPrintQueue(order);
 		});
 	}, [orders, timeInitialized]);

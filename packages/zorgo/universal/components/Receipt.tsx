@@ -8,7 +8,10 @@ import {
 } from "../schemas";
 import { z } from "zod";
 import { addMinutes, format } from "date-fns";
-import type { Charge as ChargeInterface, OrderItem as OrderItemInterface } from "../interfaces";
+import type {
+	Charge as ChargeInterface,
+	OrderItem as OrderItemInterface,
+} from "../interfaces";
 import { aggergateCharges, calculateItemPrice } from "../utils/priceUtils";
 import { getOrderMethod } from "../utils/orderUtils";
 import {
@@ -117,21 +120,21 @@ export default function Receipt({ order, config, logo }: ReceiptProps) {
 			{/* Body Section - Items */}
 			<div className="flex flex-col gap-3">
 				{order.items.map((item, idx) => (
-					<ReceiptItem
-						key={idx}
-						item={item}
-						sizes={sizes}
-						showModifiers={body.show_modifiers}
-						showNotes={body.show_item_notes}
-						showPrices={body.show_prices}
-						compactView={body.compact_view}
-						alignment={global.text_alignment}
-					/>
+					<>
+						<ReceiptItem
+							key={idx}
+							item={item}
+							sizes={sizes}
+							showModifiers={body.show_modifiers}
+							showNotes={body.show_item_notes}
+							showPrices={body.show_prices}
+							compactView={body.compact_view}
+							alignment={global.text_alignment}
+						/>
+						<div className="border-t border-gray-300" />
+					</>
 				))}
 			</div>
-
-			{/* Divider */}
-			<div className="border-t border-gray-300" />
 
 			{/* Footer Section - Totals */}
 			<div className="flex flex-col gap-1">
@@ -223,8 +226,8 @@ function ReceiptItem({
 					"flex flex-row",
 					alignment === "center" ? "justify-center gap-4" : "justify-between",
 				)}>
-				<div className="flex gap-2 items-baseline">
-					<span className={sizes.itemQuantity}>{item.quantity}</span>
+				<div className="flex gap-2 items-baseline font-bold">
+					<span className={sizes.itemQuantity}>{item.quantity} x</span>
 					<span className={sizes.itemName}>{item.name}</span>
 				</div>
 				{showPrices && (

@@ -19,6 +19,7 @@ import {
 import { Image } from "./Image";
 
 import usePrinterStore, { setReceiptReady } from "../store/PrinterStore";
+import { Charge } from "@shared";
 
 interface ReceiptProps {
 	order?: OrderConfig | null;
@@ -64,6 +65,7 @@ export default function Receipt({ order, config, logo }: ReceiptProps) {
 		});
 	};
 
+	const receiptWidth = usePrinterStore((state) => state.receiptWidth);
 	const { global, header, body, footer } = config;
 	const sizes = sizeStyles[global.base_font_size];
 	const fontFamily = fontFamilyMap[global.font_family];
@@ -83,9 +85,8 @@ export default function Receipt({ order, config, logo }: ReceiptProps) {
 				<View
 					collapsable={false}
 					onLayout={handleLayout}
-					className={["bg-white w-[300px] flex flex-col", sizes.container].join(
-						" ",
-					)}>
+					style={{ width: receiptWidth }}
+					className={["bg-white flex flex-col", sizes.container].join(" ")}>
 					<Text className="text-black">No order selected</Text>
 				</View>
 			</ViewShot>
@@ -93,7 +94,8 @@ export default function Receipt({ order, config, logo }: ReceiptProps) {
 	}
 
 	const source =
-		getOrderMethod(order.method_id) || `Method ${order.method_id ?? "-"}`;
+		getOrderMethod(order.method_id as number) ||
+		`Method ${order.method_id ?? "-"}`;
 
 	const dueAt = (() => {
 		if (!order.time_requested) return addMinutes(order.time_placed, 20);
@@ -103,22 +105,28 @@ export default function Receipt({ order, config, logo }: ReceiptProps) {
 
 	// Calculate totals from charges
 	const hasCharges = Array.isArray(order.charges) && order.charges.length > 0;
-	const fallbackSubtotal = order.subtotal ??
-		order.items.reduce((sum, item) => sum + (item.price * item.quantity), 0);
+	const fallbackSubtotal =
+		order.subtotal ??
+		order.items.reduce((sum, item) => sum + item.price * item.quantity, 0);
 
-	console.log("[Receipt] fallbackSubtotal:", fallbackSubtotal, "items:", order.items.map(i => ({ price: i.price, qty: i.quantity })));
+	console.log(
+		"[Receipt] fallbackSubtotal:",
+		fallbackSubtotal,
+		"items:",
+		order.items.map((i) => ({ price: i.price, qty: i.quantity })),
+	);
 	const charge = hasCharges
-		? aggergateCharges(order.charges)
+		? aggergateCharges(order.charges as Charge[])
 		: {
-			id: -1,
-			subtotal: fallbackSubtotal,
-			tax: Math.floor(fallbackSubtotal * 0.06),
-			total: fallbackSubtotal + Math.floor(fallbackSubtotal * 0.06),
-			tip: 0,
-			discount: 0,
-			service_fee: 0,
-			charge_status: 1,
-		};
+				id: -1,
+				subtotal: fallbackSubtotal,
+				tax: Math.floor(fallbackSubtotal * 0.06),
+				total: fallbackSubtotal + Math.floor(fallbackSubtotal * 0.06),
+				tip: 0,
+				discount: 0,
+				service_fee: 0,
+				charge_status: 1,
+			};
 	return (
 		<ViewShot
 			ref={receiptRef}
@@ -131,11 +139,10 @@ export default function Receipt({ order, config, logo }: ReceiptProps) {
 			<View
 				collapsable={false}
 				onLayout={handleLayout}
-				className={[
-					"bg-white w-[300px] flex flex-col",
-					fontFamily,
-					sizes.container,
-				].join(" ")}>
+				style={{ width: receiptWidth }}
+				className={["bg-white flex flex-col", fontFamily, sizes.container].join(
+					" ",
+				)}>
 				{/* Header Section */}
 				<View className="flex flex-col gap-1">
 					{/* Order Number & Logo Row */}
@@ -203,116 +210,119 @@ export default function Receipt({ order, config, logo }: ReceiptProps) {
 					{order.items.map((item, idx) => {
 						const removals =
 							item.components
-								?.filter(
-									(comp: any) => comp.is_base && comp.quantity_servings === 0,
-								)
+								?.filter((comp: any) => comp.quantity_servings === 0)
 								.map((comp: any) => comp.name) || [];
 
 						const price = calculateItemPrice(item as any);
 
 						return (
-							<View
-								key={`${item.item_id}-${idx}`}
-								className="flex flex-col gap-0.5">
-								{/* Item name with quantity */}
-								<View
-									className={[
-										"flex flex-row",
-										global.text_alignment === "center"
-											? "justify-center gap-4"
-											: "justify-between",
-									].join(" ")}>
-									<View className="flex flex-row gap-2 items-baseline">
-										<Text
-											className={[sizes.itemQuantity, "text-black"].join(" ")}>
-											{item.quantity}
-										</Text>
-										<Text className={[sizes.itemName, "text-black"].join(" ")}>
-											{item.name}
-										</Text>
+							<React.Fragment key={`${item.item_id}-${idx}`}>
+								<View className="flex flex-col gap-0.5">
+									{/* Item name with quantity */}
+									<View
+										className={[
+											"flex flex-row",
+											global.text_alignment === "center"
+												? "justify-center gap-4"
+												: "justify-between",
+										].join(" ")}>
+										<View className="flex flex-row gap-2 items-baseline font-bold">
+											<Text
+												className={[sizes.itemQuantity, "text-black"].join(
+													" ",
+												)}>
+												{item.quantity} x
+											</Text>
+											<Text
+												className={[sizes.itemName, "text-black"].join(" ")}>
+												{item.name}
+											</Text>
+										</View>
+										{body.show_prices && (
+											<Text className={[sizes.price, "text-black"].join(" ")}>
+												{formatPrice(price)}
+											</Text>
+										)}
 									</View>
-									{body.show_prices && (
-										<Text className={[sizes.price, "text-black"].join(" ")}>
-											{formatPrice(price)}
-										</Text>
+
+									{/* Selections/Modifiers grouped by rule */}
+									{body.show_modifiers &&
+										item.selections?.map(
+											(ruleSelection: any, rsIdx: number) => {
+												const activeSelections = (
+													ruleSelection.selections || []
+												).filter((s: any) => (s.quantity ?? 0) > 0);
+												if (activeSelections.length === 0) return null;
+
+												return (
+													<View key={rsIdx} className="ml-6">
+														<Text
+															className={[sizes.modifier, "text-gray-600"].join(
+																" ",
+															)}>
+															<Text className="font-medium">
+																{ruleSelection.group_name}:
+															</Text>{" "}
+															{body.compact_view
+																? activeSelections
+																		.map((s: any) =>
+																			s.quantity > 1
+																				? `${s.quantity}x ${s.name}`
+																				: s.name,
+																		)
+																		.join(", ")
+																: ""}
+														</Text>
+
+														{!body.compact_view &&
+															activeSelections.map((s: any) => (
+																<Text
+																	key={s.id}
+																	className={[
+																		sizes.modifier,
+																		"text-gray-600 ml-2",
+																	].join(" ")}>
+																	{s.quantity > 1
+																		? `• ${s.quantity}x ${s.name}`
+																		: `• ${s.name}`}
+																</Text>
+															))}
+													</View>
+												);
+											},
+										)}
+
+									{/* Removals */}
+									{body.show_modifiers && removals.length > 0 && (
+										<View className="ml-6">
+											<Text
+												className={[sizes.modifier, "text-gray-600"].join(" ")}>
+												<Text className="font-medium">Remove:</Text>{" "}
+												<Text className="font-bold">{removals.join(", ")}</Text>
+											</Text>
+										</View>
+									)}
+
+									{/* Item Notes/Comments */}
+									{body.show_item_notes && !!item.comments && (
+										<View className="ml-6">
+											<Text
+												className={[sizes.notes, "text-black font-medium"].join(
+													" ",
+												)}>
+												<Text className="font-medium not-italic">
+													Comments:
+												</Text>{" "}
+												<Text className="font-bold">{item.comments}</Text>
+											</Text>
+										</View>
 									)}
 								</View>
-
-								{/* Selections/Modifiers grouped by rule */}
-								{body.show_modifiers &&
-									item.selections?.map((ruleSelection: any, rsIdx: number) => {
-										const activeSelections = (
-											ruleSelection.selections || []
-										).filter((s: any) => (s.quantity ?? 0) > 0);
-										if (activeSelections.length === 0) return null;
-
-										return (
-											<View key={rsIdx} className="ml-6">
-												<Text
-													className={[sizes.modifier, "text-gray-600"].join(
-														" ",
-													)}>
-													<Text className="font-medium">
-														{ruleSelection.group_name}:
-													</Text>{" "}
-													{body.compact_view
-														? activeSelections
-															.map((s: any) =>
-																s.quantity > 1
-																	? `${s.quantity}x ${s.name}`
-																	: s.name,
-															)
-															.join(", ")
-														: ""}
-												</Text>
-
-												{!body.compact_view &&
-													activeSelections.map((s: any) => (
-														<Text
-															key={s.id}
-															className={[
-																sizes.modifier,
-																"text-gray-600 ml-2",
-															].join(" ")}>
-															{s.quantity > 1
-																? `• ${s.quantity}x ${s.name}`
-																: `• ${s.name}`}
-														</Text>
-													))}
-											</View>
-										);
-									})}
-
-								{/* Removals */}
-								{body.show_modifiers && removals.length > 0 && (
-									<View className="ml-6">
-										<Text
-											className={[sizes.modifier, "text-gray-600"].join(" ")}>
-											<Text className="font-medium">Remove:</Text>{" "}
-											<Text className="font-bold">
-												{removals.join(", ")}
-											</Text>
-										</Text>
-									</View>
-								)}
-
-								{/* Item Notes/Comments */}
-								{body.show_item_notes && !!item.comments && (
-									<View className="ml-6">
-										<Text className={[sizes.notes, "text-black font-medium"].join(" ")}>
-											<Text className="font-medium not-italic">Comments:</Text>{" "}
-											<Text className="font-bold">
-												{item.comments}
-											</Text>
-										</Text>
-									</View>
-								)}
-							</View>
+								<View className="border-t" />
+							</React.Fragment>
 						);
 					})}
 				</View>
-
-				<View className="border-t" />
 
 				{/* Footer Section - Totals */}
 				<View className="flex flex-col gap-1">

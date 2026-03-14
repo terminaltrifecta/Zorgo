@@ -15,12 +15,14 @@ import { twMerge } from "tailwind-merge";
 import { Plus } from "iconoir-react-native";
 import Color from "color";
 
+import { useGetOrders } from "@zorgo/universal/store/OrderStore";
+
 if (Platform.OS !== "web") {
 	ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.LANDSCAPE);
 }
 
 export default function Index() {
-	const orders = useOrderStore((state) => state.orders);
+	const orders = useGetOrders()
 	const selectedDate = useOrderStore((state) => state.startDate);
 	const user = LocationStore((state) => state.user);
 	const selectedLocation = LocationStore((state) => state.selectedLocation);

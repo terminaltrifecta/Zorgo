@@ -1,11 +1,8 @@
 import { useEffect, useRef } from "react";
-import {
-	SessionStore,
-	DeviceStore,
-} from "@zorgo/native/store";
-import { View, Text, PermissionsAndroid } from "react-native";
+import { View, Text, PermissionsAndroid, Platform } from "react-native";
+import { SessionStore, DeviceStore, StripeStore } from "@zorgo/native/store";
 import { supabase } from "@zorgo/native/utils/supabase";
-import { getHealthChecker } from "@zorgo/native/utils/checkHealth";
+import { checkKioskHealth } from "@zorgo/native/utils/checkHealth";
 import MenuStore from "@zorgo/universal/store/MenuStore";
 
 import {
@@ -18,6 +15,7 @@ import {
 
 export function Mount() {
 	const user = SessionStore((state) => state.user) || undefined;
+	const sessionId = SessionStore((state) => state.sessionId);
 	const deviceStatus = DeviceStore((state) => state.status);
 	const device = DeviceStore((state) => state.device) || undefined;
 
@@ -66,22 +64,33 @@ export function Mount() {
 
 	/*
 	conditionals based on having a device object:
-	start session store, start logStore
+	set interaction metadata/signature, start heartbeat
 	*/
 	useEffect(() => {
 		if (!device) return;
-		const { appSource, appVersion } = DeviceStore.getState();
-
-		SessionStore.getState().start(device);
-
-		LogStore.getState().setContext(
-			{ deviceId: device.device_id, locationId: device.location_id, appSource: appSource!, appVersion },
-			getHealthChecker(appSource!),
-		);
-
+		LogStore.getState().setMetadata({
+			app_version: DeviceStore.getState().appVersion,
+			device_model: device.device_name || undefined,
+			os: Platform.OS,
+		});
 
 		return () => LogStore.getState().stopHeartbeat();
 	}, [device]);
+
+	useEffect(() => {
+		if (!device) return;
+		LogStore.getState().setSignature({
+			project_id: "pos",
+			device_id: String(device.device_id),
+			session_id: sessionId,
+		});
+	}, [device, sessionId]);
+
+	useEffect(() => {
+		if (!device) return;
+		LogStore.getState().startHeartbeat(checkKioskHealth);
+		return () => LogStore.getState().stopHeartbeat();
+	}, [device, locationId]);
 
 	/*
 	conditionals based on having a VALID device object:

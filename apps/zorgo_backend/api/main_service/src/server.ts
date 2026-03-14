@@ -34,6 +34,7 @@ import messageBlastsRoute from "./routes/message-blasts";
 import testBlastRoute from "./routes/test-blast";
 import { authMiddleware } from "./middleware/auth";
 import refundRoute from "./routes/refund";
+import contactRoute from "./routes/contact"
 
 const app = express();
 const PORT = parseInt(process.env.PORT || "3000", 10);
@@ -82,6 +83,7 @@ app.get("/", (req, res) => {
 			"/twilio/opt-out",
 			"/s/:slug",
 			"/refund",
+			"/contact"
 		],
 	});
 });
@@ -103,6 +105,7 @@ app.use("/test-service", testServiceRoute);
 app.use("/stripe-config", stripeConfigRoute);
 app.use("/metrics", metricsRoute);
 app.use("/send-sms", sendSmsRoute);
+app.use("/contact", contactRoute)
 // app.use("/credentials", credentials)
 // Handle 404 - use proper Express syntax without problematic wildcard
 app.use((req, res) => {
@@ -127,7 +130,8 @@ app.use((req, res) => {
 			"/message-blasts",
 			"/twilio/opt-out",
 			"/s/:slug",
-			"/credentials"
+			"/credentials",
+			"/contact"
 		],
 	});
 });

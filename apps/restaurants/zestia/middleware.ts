@@ -1,22 +1,19 @@
-import { NextResponse } from 'next/server'
-import type { NextRequest } from 'next/server'
+import { NextResponse, NextRequest } from 'next/server'
 
 export function middleware(request: NextRequest) {
-    const { pathname } = request.nextUrl
+    const search = request.nextUrl.search
+    const isGhostUrl =
+        /[?&]page_id=\d+/.test(search) ||
+        /[?&]from=/.test(search) ||
+        /[?&]ref=/.test(search)
 
-    // Serve root
-    if (pathname === '/') {
-        return NextResponse.rewrite(new URL('/index.html', request.url))
+    if (isGhostUrl) {
+        return new NextResponse(null, { status: 410 })
     }
 
-    // Serve /path/ -> /path/index.html
-    if (!pathname.includes('.')) {
-        return NextResponse.rewrite(
-            new URL(`${pathname.replace(/\/$/, '')}/index.html`, request.url)
-        )
-    }
+    return NextResponse.next()
 }
 
 export const config = {
-    matcher: ['/((?!_next/static|_next/image|favicon.ico).*)'],
+    matcher: '/',
 }

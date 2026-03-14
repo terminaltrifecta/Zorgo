@@ -1,18 +1,13 @@
 import { useCart } from "@zorgo-website-core";
-import { CartStore } from "@zorgo/universal";
+import { useState } from "react";
 import { ChevronDown } from "lucide-react";
-import React, { useState } from "react";
 
 export default function Dropdown() {
-  const { getOrder, setTimeRequested } = useCart();
-  
-  
-  const [open, setOpen] = useState(false);
-  const options = [20, 30, 45];
-  
-  const setOrder = CartStore((state) => state.setOrder);
-  const order = CartStore((state) => state.workingOrder);
-  const time = order.time_requested;
+	const { getOrder, setTimeRequested } = useCart();
+	const order = getOrder();
+	const time = order.time_requested;
+	const [open, setOpen] = useState(false);
+	const options = [20, 30, 45];
 
   return (
     <div className="relative">

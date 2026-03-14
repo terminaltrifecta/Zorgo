@@ -1,24 +1,22 @@
 import express from "express";
-import { MetricRequest } from "@zorgo/universal/interfaces";
-import { fetchMetric } from "../../lib/utils";
 import { Pool } from "pg";
+import { MetricRequestSchema } from "@zorgo/universal";
+import { metricsDispatcher } from "../metrics/dispatcher";
+
 const router = express.Router();
-// Create pool lazily - don't connect until first use
 let pool: Pool | null = null;
 
 function getPool(): Pool {
   if (!pool) {
-
     if (!process.env.POSTGRES_PASSWORD || process.env.POSTGRES_PASSWORD === "") {
       throw new Error("POSTGRES_PASSWORD is not set");
     }
-
     pool = new Pool({
       connectionString:
-        "postgresql://postgres.dhnpoxorllfdobwftkyb:" + process.env.POSTGRES_PASSWORD + "@aws-0-us-east-1.pooler.supabase.com:6543/postgres",
+        "postgresql://postgres.dhnpoxorllfdobwftkyb:" +
+        process.env.POSTGRES_PASSWORD +
+        "@aws-0-us-east-1.pooler.supabase.com:6543/postgres",
     });
-
-    // Handle connection errors
     pool.on("error", (err) => {
       console.error("Unexpected error on idle client", err);
     });
@@ -26,47 +24,41 @@ function getPool(): Pool {
   return pool;
 }
 
-// Health check for this specific route
 router.get("/health", (req, res) => {
   res.json({
     status: "healthy",
-    service: "send-receipt",
+    service: "metrics",
     timestamp: new Date().toISOString(),
   });
 });
 
 router.post("/", async (req, res) => {
-  // CORS handling
   res.setHeader("Access-Control-Allow-Origin", "*");
   res.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");
   res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
 
-
-
-
   try {
-    const { franchiseId, metricId, locationId, startDate, endDate } =
-      req.body.request;
-    const windowWidth = req.body.windowWidth;
-    const request: MetricRequest = {
-      franchiseId,
-      metricId,
-      locationId,
-      startDate,
-      endDate,
+    const body = {
+      ...req.body.request,
+      windowWidth: req.body.windowWidth,
+      groupSize: req.body.groupSize,
     };
+    const parsed = MetricRequestSchema.safeParse(body);
 
-    if (!franchiseId || !metricId || !startDate || !endDate) {
-      res
-        .status(400)
-        .json({ error: "Missing required fields in request body", request });
+    if (!parsed.success) {
+      res.status(400).json({
+        error: "Invalid request",
+        details: parsed.error.flatten(),
+      });
       return;
-    } else {
-      const dataPoints = await fetchMetric(request, windowWidth, getPool());
-      res.json(dataPoints);
     }
+
+    const params = parsed.data;
+    const handler = metricsDispatcher[params.metricId];
+    const dataPoints = await handler(params, getPool());
+    res.json(dataPoints);
   } catch (error) {
-    console.error("Internal metrics error. Try again later. ", error);
+    console.error("Internal metrics error. Try again later.", error);
     res.status(500).json({ error: "Failed to fetch metrics" });
   }
 });
