@@ -15,6 +15,14 @@ function formatCell(
 	value: string | number | boolean | null | undefined,
 	dataType?: string
 ): string {
+	if (dataType === "rank_delta") {
+		if (value === null || value === undefined) return "new";
+		const n = Number(value);
+		if (Number.isNaN(n)) return "—";
+		if (n > 0) return `↑${n}`;
+		if (n < 0) return `↓${Math.abs(n)}`;
+		return "→";
+	}
 	if (value === null || value === undefined) return "—";
 	if (dataType === "currency") {
 		const n = Number(value);

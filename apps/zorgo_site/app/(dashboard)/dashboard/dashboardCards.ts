@@ -39,12 +39,12 @@ export const DASHBOARD_CARDS: DashboardCardConfig[] = [
 		aggregate: "mean",
 		format: "currency",
 	},
-	{ metricId: "items_sold", label: "Top Items", kind: "table", previewRows: 3, comparison: false },
+	{ metricId: "items_sold", label: "Top Items", kind: "table", previewRows: 3, comparison: true },
 	{
 		metricId: "top_customers",
 		label: "Top Customers",
 		kind: "table",
 		previewRows: 3,
-		comparison: false,
+		comparison: true,
 	},
 ];

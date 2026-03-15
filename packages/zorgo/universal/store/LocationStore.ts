@@ -317,6 +317,15 @@ export const useLocationStore = create<LocationState>()(
 
 			// setter
 			setSelectedLocation: (location: Location) => {
+				// Virtual "All Locations" sentinel — not in the locations array
+				if (location.location_id === 0) {
+					set({
+						selectedLocation: location,
+						franchiseId: location.franchise_id,
+					});
+					return;
+				}
+
 				const currentFranchiseId = get().franchiseId;
 				// Validate location belongs to current franchise
 				if (location.franchise_id !== currentFranchiseId) {

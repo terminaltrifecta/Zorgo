@@ -5,6 +5,8 @@ import type {
 } from "@zorgo/universal/schemas";
 import type { MetricHandler } from "./queries/types";
 import { getSystemErrorsCount } from "./queries/systemErrorsCount";
+import { getSystemErrorsList } from "./queries/systemErrorsList";
+import { getDeviceHealth } from "./queries/deviceHealth";
 import { getRevenue } from "./queries/orders/revenue";
 import { getOrderCount } from "./queries/orders/orderCount";
 import { getAverageOrderValue } from "./queries/orders/averageOrderValue";
@@ -13,6 +15,8 @@ import { getTopCustomers } from "./queries/orders/topCustomers";
 
 export const metricsDispatcher: Record<MetricId, MetricHandler> = {
 	system_errors_count: getSystemErrorsCount,
+	system_errors_list: getSystemErrorsList,
+	device_health: getDeviceHealth,
 	revenue: getRevenue,
 	order_count: getOrderCount,
 	average_order_value: getAverageOrderValue,

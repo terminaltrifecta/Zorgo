@@ -16,6 +16,7 @@ import {
 	useGetSelectedLocation,
 	useGetLocations,
 	useSetSelectedLocation,
+	useLocationStore,
 } from "@zorgo/universal/store/LocationStore";
 import {
 	format,
@@ -66,6 +67,7 @@ export default function DashboardFilters({
 	const locations = useGetLocations();
 	const selectedLocation = useGetSelectedLocation();
 	const setSelectedLocation = useSetSelectedLocation();
+	const franchiseId = useLocationStore((s) => s.franchiseId ?? 1);
 
 	const [startDate, setStartDate] = useState<Date>(initialStartDate);
 	const [endDate, setEndDate] = useState<Date>(initialEndDate);
@@ -146,7 +148,7 @@ export default function DashboardFilters({
 							setSelectedLocation({
 								location_id: 0,
 								name: "All Locations",
-								franchise_id: 1,
+								franchise_id: franchiseId,
 							});
 						} else {
 							const loc = locations.find((l) => l.location_id === id);

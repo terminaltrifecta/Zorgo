@@ -51,6 +51,8 @@ Route behavior note:
 | `groupSize` | `"hour" \| "day" \| "week" \| "month"` | no | `"day"` | Bucket granularity. |
 | `comparison` | `"none" \| "previous_period"` | no | `"none"` | Reserved for comparative responses. |
 | `timezone` | `string` | no | `"UTC"` | Use when period boundaries need timezone semantics. |
+| `page` | `number` | no | `1` | Page number for paginated table metrics (e.g. `system_errors_list`). |
+| `pageSize` | `number` | no | `50` | Rows per page (min 1, max 500). |
 
 ## Response contract
 
@@ -71,9 +73,14 @@ Every successful response is validated with `MetricResponseSchema` before being 
   `result.points`: `Array<{ bucket: string, value: number }>`.  
   `bucket` is an ISO datetime string; `value` is the aggregate for that bucket.
 
+- **`multi_timeseries`** — multiple named series (e.g. one per device).  
+  `result.series`: `Array<{ seriesId: string, label: string, meta?: Record<string, unknown>, points: Array<{ bucket: string, value: number }> }>`.  
+  Use for device health or any metric that returns several time series in one response.
+
 - **`table`** — column definitions plus rows for lists/tables.  
   `result.columns`: `Array<{ key, label, dataType? }>`.  
-  `result.rows`: `Array<MetricValue[]>` (each row is an array of values in column order).
+  `result.rows`: `Array<MetricValue[]>` (each row is an array of values in column order).  
+  `result.totalRows`: optional number; when present, use with `page`/`pageSize` for pagination.
 
 - **`scalar`** — single value.  
   `result.value`: number | string | boolean | null.  
@@ -148,13 +155,24 @@ Returned when the handler throws or when `MetricResponseSchema` validation fails
 }
 ```
 
+## Developer-only metrics
+
+Some metric IDs are gated: the route checks `DEVELOPER_METRIC_IDS` (in `packages/zorgo/universal/constants.ts`). If the requested `metricId` is in that set:
+
+1. The request must include `Authorization: Bearer <token>` (Supabase JWT).
+2. The route validates the token and reads the user's email.
+3. The email must be in `DEVELOPER_EMAILS`; otherwise the route returns `403` with a JSON error.
+
+Non-developer metrics are unchanged: no auth is required. The frontend should send the auth header for all metric requests so developer metrics work when the user is a developer.
+
 ## How dispatch works
 
 1. Route validates request with Zod.
-2. Route resolves handler from `metricsDispatcher[metricId]`.
-3. Handler runs and returns a `MetricResponse` (normalized envelope).
-4. Route validates the response with `MetricResponseSchema`; on failure, returns 500.
-5. Valid response is sent as JSON.
+2. If `metricId` is in `DEVELOPER_METRIC_IDS`, require valid JWT and developer email; on failure, return 403.
+3. Route resolves handler from `metricsDispatcher[metricId]`.
+4. Handler runs and returns a `MetricResponse` (normalized envelope).
+5. Route validates the response with `MetricResponseSchema`; on failure, return 500.
+6. Valid response is sent as JSON.
 
 Handler signature:
 

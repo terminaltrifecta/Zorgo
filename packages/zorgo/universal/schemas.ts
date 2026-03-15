@@ -228,6 +228,8 @@ export const MetricIdSchema = z.enum([
 	"average_order_value",
 	"items_sold",
 	"top_customers",
+	"device_health",
+	"system_errors_list",
 ]);
 export type MetricId = z.infer<typeof MetricIdSchema>;
 
@@ -251,6 +253,8 @@ export const MetricRequestSchema = z.object({
 	groupSize: GroupSizeSchema,
 	comparison: MetricComparisonModeSchema,
 	timezone: z.string().default("UTC"),
+	page: z.number().int().min(1).default(1),
+	pageSize: z.number().int().min(1).max(500).default(50),
 });
 export type InteractionsMetricRequest = z.infer<typeof MetricRequestSchema>;
 
@@ -276,7 +280,15 @@ export const MetricTableColumnSchema = z.object({
 	key: z.string(),
 	label: z.string(),
 	dataType: z
-		.enum(["string", "number", "integer", "currency", "date", "time"])
+		.enum([
+			"string",
+			"number",
+			"integer",
+			"currency",
+			"date",
+			"time",
+			"rank_delta",
+		])
 		.optional(),
 });
 export type MetricTableColumn = z.infer<typeof MetricTableColumnSchema>;
@@ -284,15 +296,30 @@ export type MetricTableColumn = z.infer<typeof MetricTableColumnSchema>;
 export const MetricTableRowSchema = z.array(MetricValueSchema);
 export type MetricTableRow = z.infer<typeof MetricTableRowSchema>;
 
+export const MetricMultiTimeseriesSeriesSchema = z.object({
+	seriesId: z.string(),
+	label: z.string(),
+	meta: z.record(z.string(), z.unknown()).optional(),
+	points: z.array(MetricTimeseriesPointSchema),
+});
+export type MetricMultiTimeseriesSeries = z.infer<
+	typeof MetricMultiTimeseriesSeriesSchema
+>;
+
 export const MetricResultSchema = z.discriminatedUnion("kind", [
 	z.object({
 		kind: z.literal("timeseries"),
 		points: z.array(MetricTimeseriesPointSchema),
 	}),
 	z.object({
+		kind: z.literal("multi_timeseries"),
+		series: z.array(MetricMultiTimeseriesSeriesSchema),
+	}),
+	z.object({
 		kind: z.literal("table"),
 		columns: z.array(MetricTableColumnSchema),
 		rows: z.array(MetricTableRowSchema),
+		totalRows: z.number().optional(),
 	}),
 	z.object({
 		kind: z.literal("scalar"),

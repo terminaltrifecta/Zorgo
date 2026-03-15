@@ -1,8 +1,11 @@
 "use client";
 
 import { useEffect, useState, useMemo } from "react";
+import Link from "next/link";
 import { startOfDay, endOfDay } from "date-fns";
 import { useGetSelectedLocation } from "@zorgo/universal/store/LocationStore";
+import { AuthStore } from "@zorgo/universal/store/AuthStore";
+import { isDeveloperEmail } from "@zorgo/universal/constants";
 import { OrderStore, useMetric } from "@zorgo";
 import type { MetricId } from "@zorgo/universal/schemas";
 import type { MetricRequestParams } from "@zorgo";
@@ -38,12 +41,16 @@ function buildRequestParams(
 		groupSize: "day",
 		comparison: comparison ? "previous_period" : "none",
 		timezone: "UTC",
+		page: 1,
+		pageSize: 50,
 	};
 }
 
 export default function DashboardPage() {
 	const selectedLocation = useGetSelectedLocation();
+	const user = AuthStore((s) => s.user);
 	const isMobile = useIsMobile();
+	const showDevLink = isDeveloperEmail(user?.email ?? null);
 
 	const [startDate, setStartDate] = useState<Date>(() =>
 		startOfDay(new Date()),
@@ -106,10 +113,18 @@ export default function DashboardPage() {
 	return (
 		<>
 			<div className="max-w-[1920px] mx-auto px-4 sm:px-6 lg:px-8 py-5 flex flex-col min-h-screen bg-background">
-				<header className="mb-5">
+				<header className="mb-5 flex items-center justify-between gap-4">
 					<h1 className="text-2xl font-semibold text-foreground tracking-tight">
 						Overview
 					</h1>
+					{showDevLink && (
+						<Link
+							href="/dashboard/developer"
+							className="text-sm text-muted-foreground hover:text-foreground transition-colors"
+						>
+							Developer metrics
+						</Link>
+					)}
 				</header>
 
 				<main className="flex-1 flex flex-col gap-6">
@@ -187,7 +202,13 @@ export default function DashboardPage() {
 						<h2 className="text-lg font-semibold text-foreground mb-3 tracking-tight">
 							Past orders
 						</h2>
-						<PastOrders orders={orders} />
+						{selectedLocation?.location_id === 0 || !selectedLocation?.location_id ? (
+							<p className="text-sm text-muted-foreground">
+								Select a location to see past orders.
+							</p>
+						) : (
+							<PastOrders orders={orders} />
+						)}
 					</section>
 				</main>
 			</div>

@@ -9,6 +9,7 @@ import type {
 } from "../schemas";
 import { MetricResponseSchema } from "../schemas";
 import { API_BASE_URL } from "../constants";
+import { getAuthHeaders } from "../utils/misc";
 
 export type MetricRequestParams = Omit<
 	InteractionsMetricRequest,
@@ -24,6 +25,8 @@ export function cacheKey(params: MetricRequestParams): string {
 		params.groupSize,
 		params.comparison,
 		params.timezone,
+		params.page,
+		params.pageSize,
 	])}`;
 }
 
@@ -56,9 +59,10 @@ export const useTelemetryStore = create<TelemetryState>((set, get) => ({
 			set((s) => ({ loading: { ...s.loading, [key]: true } }));
 
 			try {
+				const authHeaders = await getAuthHeaders();
 				const res = await fetch(`${API_BASE_URL}/metrics`, {
 					method: "POST",
-					headers: { "Content-Type": "application/json" },
+					headers: authHeaders,
 					body: JSON.stringify({
 						request: {
 							metricId: params.metricId,
@@ -69,6 +73,8 @@ export const useTelemetryStore = create<TelemetryState>((set, get) => ({
 							groupSize: params.groupSize,
 							comparison: params.comparison ?? "none",
 							timezone: params.timezone ?? "UTC",
+							page: params.page,
+							pageSize: params.pageSize,
 						},
 						windowWidth: params.windowWidth ?? 1920,
 						groupSize: params.groupSize,

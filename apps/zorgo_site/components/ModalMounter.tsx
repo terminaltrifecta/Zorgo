@@ -17,6 +17,7 @@ import { PromotionModal } from "@/app/(dashboard)/promotions/components/Promotio
 import { ComponentModal } from "@/app/(dashboard)/components/components/ComponentModal";
 import { LocationModal } from "@/app/(dashboard)/franchise/components/LocationModal";
 import { OrderPreviewModal } from "@/app/(dashboard)/dashboard/components/OrderPreviewModal";
+import { SystemErrorModal } from "@/app/(dashboard)/dashboard/developer/components/SystemErrorModal";
 import ConfirmationModal from "@/components/ConfirmationModal";
 
 interface ConfirmationModalProps {
@@ -43,6 +44,7 @@ const MODAL_COMPONENTS: Record<string, React.ComponentType<any>> = {
 	LOCATION_MODAL: LocationModal,
 	CONFIRMATION_MODAL: ConfirmationModal,
 	ORDER_PREVIEW_MODAL: OrderPreviewModal,
+	SYSTEM_ERROR_MODAL: SystemErrorModal,
 };
 
 export function openItemModal(

@@ -2,7 +2,6 @@
 
 import { useMetric, type MetricRequestParams } from "@zorgo";
 import { cn } from "@/lib/utils";
-import { TrendIndicator } from "./TrendIndicator";
 
 function formatCell(
 	value: string | number | boolean | null | undefined,
@@ -72,20 +71,26 @@ export function TableCard({
 						<div className="font-semibold tracking-tight text-lg text-foreground">
 							{label}
 						</div>
-						{data?.comparison && (
-							<div className="mt-1">
-								<TrendIndicator comparison={data.comparison} />
-							</div>
-						)}
 						<div className="mt-3 text-sm">
 							{table &&
 								table.columns.length > 0 &&
 								(() => {
 									const col0 = table.columns[0];
 									const col1 = table.columns[1];
+									const rankDeltaIdx = table.columns.findIndex(
+										(c) => c.dataType === "rank_delta",
+									);
+									const hasRankDelta = rankDeltaIdx !== -1;
+									const rankCol = hasRankDelta
+										? "2.5rem"
+										: "1.5rem";
 									return (
 										<div className="min-w-0">
-											<div className="grid grid-cols-[1.5rem_1fr_auto] gap-x-2 items-center text-xs font-medium text-muted-foreground border-b border-border pb-1.5 mb-1.5">
+											<div
+												className="grid gap-x-2 items-center text-xs font-medium text-muted-foreground border-b border-border pb-1.5 mb-1.5"
+												style={{
+													gridTemplateColumns: `${rankCol} 1fr auto`,
+												}}>
 												<span className="text-left">#</span>
 												<span className="min-w-0 truncate text-left">
 													{col0?.label}
@@ -99,9 +104,40 @@ export function TableCard({
 											{preview.map((row, i) => (
 												<div
 													key={i}
-													className="grid grid-cols-[1.5rem_1fr_auto] gap-x-2 items-center py-1 text-muted-foreground">
-													<span className="text-left tabular-nums text-foreground/90">
+													className="grid gap-x-2 items-center py-1 text-muted-foreground"
+													style={{
+														gridTemplateColumns: `${rankCol} 1fr auto`,
+													}}>
+													<span className="text-left tabular-nums text-foreground/90 flex items-center gap-0.5">
 														{i + 1}.
+														{hasRankDelta &&
+															(() => {
+																const val = row[rankDeltaIdx];
+																if (val == null)
+																	return (
+																		<span className="text-muted-foreground text-[10px]">
+																			new
+																		</span>
+																	);
+																const delta = Number(val);
+																if (delta > 0)
+																	return (
+																		<span className="text-emerald-500 text-[10px]">
+																			↑{delta}
+																		</span>
+																	);
+																if (delta < 0)
+																	return (
+																		<span className="text-rose-500 text-[10px]">
+																			↓{Math.abs(delta)}
+																		</span>
+																	);
+																return (
+																	<span className="text-muted-foreground text-[10px]">
+																		→
+																	</span>
+																);
+															})()}
 													</span>
 													<span className="min-w-0 truncate text-left text-foreground">
 														{formatCell(row[0], col0?.dataType)}
