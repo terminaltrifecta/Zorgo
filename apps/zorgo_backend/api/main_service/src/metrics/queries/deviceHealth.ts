@@ -33,7 +33,10 @@ export const getDeviceHealth: MetricHandler = async (params, pool) => {
 			d.device_name,
 			d.device_type_name,
 			date_trunc($3::text, dh.created_at) AS bucket,
-			(COUNT(*) FILTER (WHERE dh.status = 'online'))::float / NULLIF(COUNT(*), 0) AS value
+			(COUNT(*) FILTER (WHERE dh.status = 'online'))::float / NULLIF(COUNT(*), 0) AS value,
+			COUNT(*)::int AS total_count,
+			COUNT(*) FILTER (WHERE dh.status = 'online')::int AS online_count,
+			array_agg(DISTINCT dh.failure_reason) FILTER (WHERE dh.failure_reason IS NOT NULL) AS failure_reasons
 		FROM devs d
 		JOIN device_health dh ON dh.device_id = d.device_id AND dh.location_id = d.location_id
 		WHERE dh.created_at >= $4::timestamptz AND dh.created_at <= $5::timestamptz
@@ -55,14 +58,20 @@ export const getDeviceHealth: MetricHandler = async (params, pool) => {
 		device_type_name: string;
 		bucket: Date;
 		value: number;
+		total_count: number;
+		online_count: number;
+		failure_reasons: string[] | null;
 	}>(query, values);
 
-	// Collect all unique buckets and group by device
+	// Collect all unique buckets and group by device (points + bucketBreakdown)
 	const allBucketSet = new Set<string>();
-	const byDevice = new Map<
-		number,
-		{ device_name: string | null; device_type_name: string; points: Map<string, number> }
-	>();
+	type DeviceData = {
+		device_name: string | null;
+		device_type_name: string;
+		points: Map<string, number>;
+		bucketBreakdown: Map<string, { total: number; online: number; failureReasons: string[] }>;
+	};
+	const byDevice = new Map<number, DeviceData>();
 
 	for (const row of result.rows) {
 		const bucketKey = toBucketKey(row.bucket);
@@ -72,15 +81,22 @@ export const getDeviceHealth: MetricHandler = async (params, pool) => {
 				device_name: row.device_name,
 				device_type_name: row.device_type_name,
 				points: new Map(),
+				bucketBreakdown: new Map(),
 			});
 		}
-		byDevice.get(row.device_id)!.points.set(bucketKey, row.value);
+		const dev = byDevice.get(row.device_id)!;
+		dev.points.set(bucketKey, row.value);
+		dev.bucketBreakdown.set(bucketKey, {
+			total: row.total_count,
+			online: row.online_count,
+			failureReasons: row.failure_reasons ?? [],
+		});
 	}
 
 	const allBuckets = Array.from(allBucketSet).sort();
 
 	const series = Array.from(byDevice.entries()).map(
-		([deviceId, { device_name, device_type_name, points }]) => {
+		([deviceId, { device_name, device_type_name, points, bucketBreakdown }]) => {
 			const pointsList = allBuckets.map((bucket) => ({
 				bucket,
 				value: points.get(bucket) ?? 0,
@@ -88,10 +104,14 @@ export const getDeviceHealth: MetricHandler = async (params, pool) => {
 			const label =
 				device_name?.trim() ||
 				`${device_type_name.charAt(0).toUpperCase() + device_type_name.slice(1)} ${deviceId}`;
+			const bucketBreakdownObj: Record<string, { total: number; online: number; failureReasons: string[] }> = {};
+			for (const [key, val] of bucketBreakdown) {
+				bucketBreakdownObj[key] = val;
+			}
 			return {
 				seriesId: String(deviceId),
 				label,
-				meta: { deviceType: device_type_name, deviceId },
+				meta: { deviceType: device_type_name, deviceId, bucketBreakdown: bucketBreakdownObj },
 				points: pointsList,
 			};
 		},

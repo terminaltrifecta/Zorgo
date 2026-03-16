@@ -10,16 +10,25 @@ export const getSystemErrorsList: MetricHandler = async (params, pool) => {
 	const pageSize = params.pageSize ?? 50;
 	const offset = (page - 1) * pageSize;
 
+	const locationIds =
+		params.locationId?.length ?
+			params.locationId.map(Number)
+		:	null;
+
 	const countQuery = `
 		SELECT count(*)::int AS total
-		FROM interactions
-		WHERE event_name = 'system_error'
-		  AND project_id = $1
-		  AND timestamp >= $2::timestamptz
-		  AND timestamp <= $3::timestamptz
+		FROM interactions i
+		JOIN devices d ON d.device_id::text = i.device_id
+		JOIN locations l ON l.location_id = d.location_id
+		WHERE i.event_name = 'system_error'
+		  AND l.franchise_id = $1
+		  AND ($2::int[] IS NULL OR cardinality($2::int[]) = 0 OR d.location_id = ANY($2::int[]))
+		  AND i.timestamp >= $3::timestamptz
+		  AND i.timestamp <= $4::timestamptz
 	`;
 	const countValues = [
-		String(params.franchiseId),
+		Number(params.franchiseId),
+		locationIds,
 		params.startDate,
 		params.endDate,
 	];
@@ -28,22 +37,26 @@ export const getSystemErrorsList: MetricHandler = async (params, pool) => {
 
 	const listQuery = `
 		SELECT
-			timestamp,
-			project_id,
-			device_id,
-			properties->'content'->>'message' AS message,
-			COALESCE((properties->'content'->>'critical')::boolean, false) AS critical,
-			properties
-		FROM interactions
-		WHERE event_name = 'system_error'
-		  AND project_id = $1
-		  AND timestamp >= $2::timestamptz
-		  AND timestamp <= $3::timestamptz
-		ORDER BY timestamp DESC
-		LIMIT $4 OFFSET $5
+			i.timestamp,
+			i.project_id,
+			i.device_id,
+			i.properties->'content'->>'message' AS message,
+			COALESCE((i.properties->'content'->>'critical')::boolean, false) AS critical,
+			i.properties
+		FROM interactions i
+		JOIN devices d ON d.device_id::text = i.device_id
+		JOIN locations l ON l.location_id = d.location_id
+		WHERE i.event_name = 'system_error'
+		  AND l.franchise_id = $1
+		  AND ($2::int[] IS NULL OR cardinality($2::int[]) = 0 OR d.location_id = ANY($2::int[]))
+		  AND i.timestamp >= $3::timestamptz
+		  AND i.timestamp <= $4::timestamptz
+		ORDER BY i.timestamp DESC
+		LIMIT $5 OFFSET $6
 	`;
 	const listValues = [
-		String(params.franchiseId),
+		Number(params.franchiseId),
+		locationIds,
 		params.startDate,
 		params.endDate,
 		pageSize,

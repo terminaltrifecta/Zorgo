@@ -87,6 +87,7 @@ export default function DeveloperDashboardPage() {
 						startDate={startDate}
 						endDate={endDate}
 						franchiseId={franchiseId}
+						locationId={locationId}
 					/>
 				</section>
 			</main>

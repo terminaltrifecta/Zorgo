@@ -40,13 +40,27 @@ export function SystemErrorModal({
 	const logHistory = Array.isArray(content.log_history) ? content.log_history : [];
 	const critical = content.critical ?? criticalProp === "Yes";
 
+	const displayTs = timestamp
+		? new Date(timestamp).toLocaleString("en-US", {
+				month: "long",
+				day: "numeric",
+				year: "numeric",
+				hour: "numeric",
+				minute: "2-digit",
+				second: "2-digit",
+				timeZone: "UTC",
+			}) + " UTC"
+		: "";
+
 	return (
 		<div className="flex flex-col gap-4 max-h-[70vh] overflow-hidden">
+			{/* Title + metadata */}
 			<div className="space-y-2">
-				{timestamp && (
-					<p className="text-sm text-muted-foreground">
-						{new Date(timestamp).toLocaleString()}
-					</p>
+				<h3 className="text-base font-semibold text-foreground">
+					System Error Details
+				</h3>
+				{displayTs && (
+					<p className="text-sm text-muted-foreground">{displayTs}</p>
 				)}
 				<div className="flex flex-wrap gap-2">
 					{project_id && (
@@ -60,7 +74,7 @@ export function SystemErrorModal({
 						</span>
 					)}
 					{critical && (
-						<span className="inline-flex items-center rounded bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400 px-2 py-0.5 text-xs font-medium">
+						<span className="inline-flex items-center rounded bg-destructive/10 text-destructive px-2 py-0.5 text-xs font-medium">
 							Critical
 						</span>
 					)}
@@ -75,7 +89,11 @@ export function SystemErrorModal({
 					<h4 className="text-xs font-semibold text-foreground uppercase tracking-wide">
 						Stack trace
 					</h4>
-					<pre className="text-xs bg-muted rounded-md p-3 overflow-x-auto overflow-y-auto max-h-40 font-mono whitespace-pre-wrap break-words">
+					<pre
+						// eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
+						tabIndex={0}
+						className="text-xs bg-muted rounded-md p-3 overflow-x-auto overflow-y-auto max-h-40 font-mono whitespace-pre-wrap break-words focus:outline-none focus:ring-2 focus:ring-primary/30"
+					>
 						{stackTrace}
 					</pre>
 				</div>
@@ -86,7 +104,11 @@ export function SystemErrorModal({
 					<h4 className="text-xs font-semibold text-foreground uppercase tracking-wide shrink-0">
 						Log history
 					</h4>
-					<div className="overflow-y-auto max-h-32 rounded-md border border-border bg-muted/30 p-2 space-y-1">
+					<div
+						// eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
+						tabIndex={0}
+						className="overflow-y-auto max-h-32 rounded-md border border-border bg-muted/30 p-2 space-y-1 focus:outline-none focus:ring-2 focus:ring-primary/30"
+					>
 						{logHistory.map((entry, i) => (
 							<div
 								key={i}
@@ -98,7 +120,15 @@ export function SystemErrorModal({
 									</span>
 								)}
 								{entry.level && (
-									<span className="shrink-0 font-medium">
+									<span
+										className={`shrink-0 font-medium ${
+											entry.level === "ERROR" || entry.level === "FATAL"
+												? "text-destructive"
+												: entry.level === "WARN"
+													? "text-warning"
+													: "text-foreground"
+										}`}
+									>
 										[{entry.level}]
 									</span>
 								)}
