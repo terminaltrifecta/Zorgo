@@ -275,6 +275,7 @@ export interface LocationIngredientsStock {
   ingredient_id: number;
   current_quantity: number;
   low_threshold: number;
+  preferred_display_unit?: string;
 }
 
 export interface LocationComponentsStock {
