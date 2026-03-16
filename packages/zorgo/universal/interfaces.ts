@@ -85,14 +85,15 @@ export interface MenuItem {
 // Component System
 export interface Component {
 	id: number;
-	servings_per_item?: number; // How many servings this provides to the item
-	is_base?: boolean; // Is this a default component?
+	servings_per_item?: number;
+	is_base?: boolean;
 	price_per_serving?: number;
 	franchise_id?: number;
 	component_type_id: number;
 	serving_weight?: number;
-	name: string; // Component name for display
+	name: string;
 	item_id?: number;
+	prep_ahead?: boolean;
 }
 
 export interface ComponentType {
