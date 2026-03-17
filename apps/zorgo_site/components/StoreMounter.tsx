@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import {
 	AuthStore,
+	BrandingStore,
 	ComponentIngredientStore,
 	LocationStore,
 	MenuStore,
@@ -37,6 +38,7 @@ export function StoreMounter() {
 		MenuStore.getState().setFranchiseId(franchiseId);
 		ComponentIngredientStore.getState().start();
 		ReceiptStore.getState().initialize();
+		BrandingStore.getState().initialize();
 	}, [franchiseId, franchiseStatus]);
 
 	return null;

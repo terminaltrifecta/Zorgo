@@ -90,13 +90,15 @@ export default function PastOrders({ orders }: { orders: Order[] }) {
 					value={search}
 					onChange={(e) => updateSearch(e.target.value)}
 					placeholder="Search by name..."
-					className="flex-1 rounded-lg border border-gray-200 px-3 py-2 text-sm outline-none focus:border-gray-400 transition-colors"
+					aria-label="Search orders by customer name"
+					className="flex-1 rounded-lg border border-border bg-card px-3 py-2 text-sm text-foreground outline-none focus:border-primary focus:ring-2 focus:ring-primary/30 transition-colors"
 				/>
 				<button
 					onClick={toggleSort}
+					aria-label={`Sort by price${sortDir === "asc" ? ", ascending" : sortDir === "desc" ? ", descending" : ""}`}
 					className={cn(
-						"flex items-center gap-1 rounded-lg border px-3 py-2 text-sm transition-colors",
-						sortDir ? "border-gray-400 bg-gray-100" : "border-gray-200",
+						"flex items-center gap-1 rounded-lg border px-3 py-2 text-sm text-foreground transition-colors shadow-sm",
+						sortDir ? "border-primary/50 bg-primary/5" : "border-border bg-card hover:bg-muted/80",
 					)}>
 					Price
 					<NavArrowDown
@@ -111,63 +113,74 @@ export default function PastOrders({ orders }: { orders: Order[] }) {
 			</div>
 
 			{/* order list */}
-			<div className="rounded-xl grid grid-cols-1">
-				{paged.map((order, index) => (
-					<div
-						key={order.order_id}
-						className={cn(
-							"p-4 bg-card flex flex-row justify-between items-center capitalize lg:px-12",
-							index % 2 === 0 ? "bg-gray-100" : "bg-gray-50",
-							index === 0 && "rounded-t-xl",
-							index === paged.length - 1 && "rounded-b-xl",
-						)}>
-						<h2 className="w-1/4 text-left font-bold">
-							${(orderTotal(order) / 100).toFixed(2)}
-						</h2>
+			{paged.length === 0 ? (
+				<div className="flex items-center justify-center rounded-lg border border-border bg-card py-12 text-sm text-muted-foreground">
+					{search
+						? `No orders matching "${search}"`
+						: "No orders yet for this period."}
+				</div>
+			) : (
+			<div className="max-w-full overflow-x-auto rounded-lg border border-border">
+				<div className="grid grid-cols-1 min-w-0">
+					{paged.map((order, index) => (
+						<div
+							key={order.order_id}
+							className={cn(
+								"px-4 py-3 sm:py-4 flex flex-row items-center gap-2 sm:gap-3 capitalize lg:px-12 text-foreground min-w-0",
+								index % 2 === 0 ? "bg-card" : "bg-muted/30",
+							)}>
+							<span className="min-w-0 flex-shrink-0 text-left font-semibold tabular-nums">
+								${(orderTotal(order) / 100).toFixed(2)}
+							</span>
 
-						<h2 className="w-1/4 text-left">
-							{order.customer.first_name} {order.customer.last_name}
-						</h2>
+							<span className="min-w-0 flex-1 truncate text-left">
+								{order.customer.first_name} {order.customer.last_name}
+							</span>
 
-						<h2 className="w-1/4 text-left">
-							{formatRelative(order.time_placed, new Date())}
-						</h2>
+							<span className="hidden sm:inline min-w-0 flex-shrink-0 text-left text-muted-foreground text-sm">
+								{formatRelative(order.time_placed, new Date())}
+							</span>
 
 						<Menu>
-							<MenuButton className="relative right-4 p-1 rounded-lg hover:bg-black/5 transition-colors">
-								<EditPencil className="w-6 h-6" strokeWidth={2} />
-							</MenuButton>
+						<MenuButton
+							aria-label={`Actions for order by ${order.customer.first_name} ${order.customer.last_name}`}
+							className="p-2 rounded-lg hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 transition-colors"
+						>
+							<EditPencil className="w-5 h-5" strokeWidth={2} />
+						</MenuButton>
 							<MenuItems
 								anchor="bottom end"
 								transition
-								className="z-50 mt-1 w-48 rounded-xl bg-white shadow-lg border border-gray-200 overflow-hidden transition duration-100 ease-out data-[closed]:opacity-0 data-[closed]:scale-95">
+								className="z-50 mt-1 w-48 rounded-lg bg-card shadow border border-border overflow-hidden transition duration-100 ease-out data-[closed]:opacity-0 data-[closed]:scale-95">
 								<MenuItem>
 									<button
 										onClick={() => openOrderPreviewModal(order)}
-										className="w-full text-left px-4 py-2.5 text-sm text-gray-700 data-[focus]:bg-gray-100 transition-colors">
+										className="w-full text-left px-4 py-2.5 text-sm text-foreground data-[focus]:bg-muted transition-colors">
 										View Order Details
 									</button>
 								</MenuItem>
 								<MenuItem>
 									<button
 										onClick={() => handleRefund(order.order_id)}
-										className="w-full text-left px-4 py-2.5 text-sm text-red-600 data-[focus]:bg-red-50 transition-colors">
+										className="w-full text-left px-4 py-2.5 text-sm text-destructive data-[focus]:bg-destructive/10 transition-colors">
 										Refund Order
 									</button>
 								</MenuItem>
 							</MenuItems>
-						</Menu>
-					</div>
-				))}
+							</Menu>
+						</div>
+					))}
+				</div>
 			</div>
+			)}
 
 			{/* pagination */}
 			{totalPages > 1 && (
-				<div className="flex items-center justify-center gap-4 text-sm text-gray-600">
+				<div className="flex items-center justify-center gap-4 text-sm text-muted-foreground">
 					<button
 						onClick={() => setPage(safePage - 1)}
 						disabled={safePage === 0}
-						className="px-3 py-1 rounded-lg hover:bg-gray-100 disabled:opacity-30 transition-colors">
+						className="px-3 py-1 rounded-lg hover:bg-muted disabled:opacity-30 transition-colors">
 						Previous
 					</button>
 					<span>
@@ -176,7 +189,7 @@ export default function PastOrders({ orders }: { orders: Order[] }) {
 					<button
 						onClick={() => setPage(safePage + 1)}
 						disabled={safePage >= totalPages - 1}
-						className="px-3 py-1 rounded-lg hover:bg-gray-100 disabled:opacity-30 transition-colors">
+						className="px-3 py-1 rounded-lg hover:bg-muted disabled:opacity-30 transition-colors">
 						Next
 					</button>
 				</div>
