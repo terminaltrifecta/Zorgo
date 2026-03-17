@@ -1,13 +1,13 @@
 // stripeContext.tsx
-import React, { createContext, useContext, useEffect } from "react";
+import React, { createContext, useContext, useEffect, useRef } from "react";
+import { Platform } from "react-native";
+import useStripeStore from "../store/StripeStore";
+import { useLocationStore } from "../../universal/store/LocationStore";
 import {
 	useStripeTerminal,
 	StripeTerminalProvider,
 } from "@stripe/stripe-terminal-react-native";
-import useStripeStore from "../store/StripeStore";
-import { useLocationStore } from "../../universal/store/LocationStore";
 
-// Export the terminal type for use in the store
 export type TerminalInstance = ReturnType<typeof useStripeTerminal>;
 
 // Creates context so that the terminal can be accessed from any component
@@ -15,21 +15,48 @@ const TerminalContext = createContext<TerminalInstance | null>(null);
 const getConnectionToken = useStripeStore.getState().getConnectionToken;
 
 export const StripeContext = ({ children }: { children: React.ReactNode }) => {
+	// On web, just return children without Stripe Terminal provider
+	if (Platform.OS === "web") {
+		return <>{children}</>;
+	}
+
 	const locationId = useLocationStore(
 		(state) => state.selectedLocation?.location_id
 	);
 
+	// Don't initialize Stripe Terminal until a location is selected,
+	// otherwise the token provider will fail and the SDK can get stuck.
+	if (!locationId) {
+		return <>{children}</>;
+	}
+
 	return (
 		<StripeTerminalProvider
 			tokenProvider={getConnectionToken}
-			logLevel="verbose"
+			key={locationId}
 		>
-			<StripeInitializer>{children}</StripeInitializer>
+			<StripeInitializer locationId={locationId}>
+				{children}
+			</StripeInitializer>
 		</StripeTerminalProvider>
 	);
 };
 
-function StripeInitializer({ children }: { children: React.ReactNode }) {
+function StripeInitializer({
+	children,
+	locationId,
+}: {
+	children: React.ReactNode;
+	locationId: number;
+}) {
+	// Dont initialize terminal on web
+	if (Platform.OS === "web" || !useStripeTerminal) {
+		return <>{children}</>;
+	}
+
+	const prevLocationIdRef = useRef<number | null>(null);
+	const isInitializedRef = useRef(false);
+
 	// OBEDIENT stripe terminal object that follows the rules of hooks + sdk
 	const terminal = useStripeTerminal({
 		// Add callbacks as needed
@@ -51,35 +78,65 @@ function StripeInitializer({ children }: { children: React.ReactNode }) {
 		onDidStartInstallingUpdate: (update) => {
 			useStripeStore.getState().onDidStartInstallingUpdate(update);
 		},
-	});
 
-	// Watch store state changes and re-run initialize to update health state
-	const connectionStatus = useStripeStore((state) => state.connectionStatus);
-	const readersLength = useStripeStore((state) => state.readers.length);
-	const updateRequired = useStripeStore((state) => state.updateRequired);
-	const updateProgress = useStripeStore((state) => state.updateProgress);
+		// disconnect/reconnect callbacks
+		onDidDisconnect: useStripeStore.getState().onDidDisconnect,
+
+		onDidFailReaderReconnect:
+			useStripeStore.getState().onDidFailReaderReconnect
+	});
 
 	const state = useStripeStore((state) => state.state);
 	const lastEvent = useStripeStore((state) => state.lastEvent);
 
-	async function initializeTerminal() {
+	async function initializeTerminal(isLocationChange: boolean) {
 		if (!terminal) {
 			// try again after half a second
 			await new Promise((resolve) => setTimeout(resolve, 500));
-			initializeTerminal();
+			initializeTerminal(isLocationChange);
 			return;
 		}
+
+		const logLevel = useStripeStore.getState().logLevel;
+		if (logLevel <= 1) {
+			console.log(`[StripeContext] Initializing terminal, locationChange=${isLocationChange}`);
+		}
+
+		// If this is a location change, reset SDK to clear cached credentials/connections
+		if (isLocationChange) {
+			await useStripeStore.getState().resetSDK(terminal);
+		}
+
 		await terminal.initialize();
-		useStripeStore.getState().initialize(terminal);
+		await useStripeStore.getState().initialize(terminal);
 	}
 
 	useEffect(() => {
-		initializeTerminal();
-	}, []);
+		const isLocationChange = prevLocationIdRef.current !== null && prevLocationIdRef.current !== locationId;
+		prevLocationIdRef.current = locationId;
+
+		// Only initialize once per mount, or on location change
+		if (!isInitializedRef.current || isLocationChange) {
+			isInitializedRef.current = true;
+			initializeTerminal(isLocationChange);
+		}
+	}, [locationId]);
+
+	// Periodic health check to detect and recover from stale connections
+	useEffect(() => {
+		const interval = setInterval(() => {
+			if (terminal) {
+				useStripeStore.getState().fixStaleConnections(terminal, "interval-30s");
+			}
+		}, 30000); // Every 30 seconds
+
+		return () => clearInterval(interval);
+	}, [terminal]);
+
+	const logLevel = useStripeStore.getState().logLevel;
 
 	// error logging useEffect
 	useEffect(() => {
-		const logLevel = useStripeStore.getState().logLevel;
 		if (logLevel <= 1) {
 			console.log("-------------------------------");
 			console.log("EVENT CALLED: ", lastEvent);
@@ -87,6 +144,15 @@ function StripeInitializer({ children }: { children: React.ReactNode }) {
 			console.log("--------------------------------");
 		}
 	}, [state, lastEvent]);
+
+	const paymentStatus = useStripeStore((state) => state.paymentStatus);
+	useEffect(() => {
+		if (logLevel <= 1) {
+			console.log("-------------------------------");
+			console.log("PAYMENT STATUS: ", paymentStatus);
+			console.log("--------------------------------");
+		}
+	}, [paymentStatus]);
 
 	return (
 		<TerminalContext.Provider value={terminal}>
@@ -96,4 +162,11 @@ function StripeInitializer({ children }: { children: React.ReactNode }) {
 }
 
 // Hook to use terminal
-export const useTerminal = () => useContext(TerminalContext);
+export const useTerminal = () => {
+	const terminal = useContext(TerminalContext);
+	// On web, return null since terminal doesn't exist
+	if (Platform.OS === "web" || !terminal) {
+		return null;
+	}
+	return terminal;
+};

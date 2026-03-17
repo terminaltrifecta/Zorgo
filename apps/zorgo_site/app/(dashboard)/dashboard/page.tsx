@@ -1,318 +1,231 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import PerformanceDataStore, {
-	fetchData,
-	useGetActiveRequests,
-	useGetCardConfigs,
-} from "@/stores/MetricStore";
-import Chart from "./MetricGraph";
-import { Button } from "@/components/ui/button";
-import { DropdownMenu, DropdownMenuItem } from "@/components/ui/dropdown-menu";
-import {
-	Select,
-	SelectContent,
-	SelectItem,
-	SelectTrigger,
-	SelectValue,
-} from "@/components/ui/select";
-import {
-	useGetSelectedLocation,
-	useGetLocations,
-	useSetSelectedLocation,
-} from "@zorgo/universal/store/LocationStore";
-import useLocationStore from "@zorgo/universal/store/LocationStore";
-
-import MetricListCard from "./MetricListSummary";
-import { MetricRequest } from "@zorgo/universal/interfaces";
-import {
-	startOfDay,
-	endOfDay,
-	startOfWeek,
-	endOfWeek,
-	startOfMonth,
-	endOfMonth,
-	startOfYear,
-	endOfYear,
-	addYears,
-} from "date-fns";
-import { useGetMetricData } from "./MetricHooks";
-import { MetricUIData } from "@zorgo/universal/interfaces";
-import List from "./MetricList";
-
-import MetricGraphSummary from "./MetricGraphSummary";
-
-import { useGetAvailableMetrics } from "@/stores/MetricStore";
-import { CardConfig } from "@zorgo/universal/interfaces";
-
-type GraphCardConfig = Extract<CardConfig, { type: "graph" }>;
-
-function MetricGraphCard({
-	card,
-	selected,
-	onSelect,
-}: {
-	card: GraphCardConfig;
-	selected: boolean;
-	onSelect: () => void;
-}) {
-	const data = useGetMetricData(card.metricId) as MetricUIData;
-	return (
-		<MetricGraphSummary
-			title={card.title}
-			data={data}
-			propertyIndex={card.propertyIndex}
-			selectedStatProperty={card.stat}
-			selected={selected}
-			onClick={onSelect}
-		/>
-	);
-}
-
-function MetricListCardWrapper({
-	card,
-	selected,
-	onSelect,
-}: {
-	card: CardConfig;
-	selected: boolean;
-	onSelect: () => void;
-}) {
-	const data = useGetMetricData(card.metricId) as MetricUIData;
-	return <MetricListCard data={data} selected={selected} onClick={onSelect} />;
-}
+import { useEffect, useState, useMemo } from "react";
+import Link from "next/link";
+import { startOfDay, endOfDay } from "date-fns";
+import { useGetSelectedLocation } from "@zorgo/universal/store/LocationStore";
+import { AuthStore } from "@zorgo/universal/store/AuthStore";
+import { isDeveloperEmail } from "@zorgo/universal/constants";
+import { OrderStore, useMetric } from "@zorgo";
+import type { MetricId } from "@zorgo/universal/schemas";
+import type { MetricRequestParams } from "@zorgo";
 import {
 	Dialog,
 	DialogContent,
 	DialogHeader,
 	DialogTitle,
 } from "@/components/ui/dialog";
+import { useIsMobile } from "@/hooks/use-mobile";
 
-function useIsMobile(breakpoint = 768) {
-	const [isMobile, setIsMobile] = useState(false);
+import DashboardFilters from "./components/DashboardFilters";
+import PastOrders from "./components/PastOrders";
+import { TimeseriesCard } from "./components/TimeseriesCard";
+import { TableCard } from "./components/TableCard";
+import { MetricDetail } from "./components/MetricDetail";
+import { DASHBOARD_CARDS } from "./dashboardCards";
 
-	useEffect(() => {
-		const mediaQuery = window.matchMedia(`(max-width: ${breakpoint}px)`);
-		const handler = (event: MediaQueryListEvent) => setIsMobile(event.matches);
-
-		setIsMobile(mediaQuery.matches);
-		mediaQuery.addEventListener("change", handler);
-		return () => mediaQuery.removeEventListener("change", handler);
-	}, [breakpoint]);
-
-	return isMobile;
+function buildRequestParams(
+	metricId: MetricId,
+	startDate: Date,
+	endDate: Date,
+	franchiseId: number,
+	locationId: number[],
+	comparison = true,
+): MetricRequestParams {
+	return {
+		metricId,
+		franchiseId,
+		locationId: locationId.length ? locationId : undefined,
+		startDate: startDate.toISOString(),
+		endDate: endDate.toISOString(),
+		groupSize: "day",
+		comparison: comparison ? "previous_period" : "none",
+		timezone: "UTC",
+		page: 1,
+		pageSize: 50,
+	};
 }
 
 export default function DashboardPage() {
-	// === location bullshit that should be its own component ===
-	const locations = useGetLocations();
 	const selectedLocation = useGetSelectedLocation();
-	const setSelectedLocation = useSetSelectedLocation();
-
-	useEffect(() => {
-		useLocationStore.getState().initialize();
-	}, []);
-
-	// === selected date n time ===
-	const [startDate, setStartDate] = useState<Date>(new Date("2025-01-01"));
-	const [endDate, setEndDate] = useState<Date>(new Date("2025-12-31"));
-
-	// === metrics and its data ===
-	const availableMetrics = useGetAvailableMetrics();
-	const [selectedCard, setSelectedCard] = useState<number>(1);
-	const [isModalOpen, setIsModalOpen] = useState(false);
+	const user = AuthStore((s) => s.user);
 	const isMobile = useIsMobile();
-	const cardConfigs = useGetCardConfigs();
-	const selectedMetricId =
-		(cardConfigs.find((c) => c.id === selectedCard) ?? cardConfigs[0])
-			?.metricId ?? 1;
-	const selectedCardConfig = cardConfigs.find((c) => c.id === selectedCard);
-	const metricData = useGetMetricData(selectedMetricId) as MetricUIData;
+	const showDevLink = isDeveloperEmail(user?.email ?? null);
+
+	const [startDate, setStartDate] = useState<Date>(() =>
+		startOfDay(new Date()),
+	);
+	const [endDate, setEndDate] = useState<Date>(() => endOfDay(new Date()));
+	const [selectedMetricId, setSelectedMetricId] = useState<MetricId | null>(
+		"revenue",
+	);
+	const [isModalOpen, setIsModalOpen] = useState(false);
+
+	const franchiseId = selectedLocation?.franchise_id ?? 1;
+	const locationId =
+		selectedLocation?.location_id === 0 || !selectedLocation?.location_id
+			? []
+			: [selectedLocation!.location_id];
+
+	const baseParams = useMemo(
+		() => ({ startDate, endDate, franchiseId, locationId }),
+		[startDate, endDate, franchiseId, locationId],
+	);
+
+	const selectedParams: MetricRequestParams | null = selectedMetricId
+		? buildRequestParams(
+				selectedMetricId,
+				startDate,
+				endDate,
+				franchiseId,
+				locationId,
+			)
+		: null;
+
+	const { data: selectedData } = useMetric(selectedParams);
+
+	const orders = OrderStore((state) => state.orders);
+	const fetchOrders = OrderStore((state) => state.fetchOrders);
 
 	useEffect(() => {
-		const requests: MetricRequest[] = [];
-		for (const metric of availableMetrics) {
-			requests.push({
-				franchiseId: 1,
-				locationId:
-					selectedLocation?.location_id === 0
-						? []
-						: [selectedLocation?.location_id!],
-				metricId: metric.metricId,
-				startDate: startDate.toISOString(),
-				endDate: endDate.toISOString(),
-			});
-		}
-		fetchData(requests);
-	}, [availableMetrics, selectedLocation, startDate, endDate]);
+		if (selectedLocation?.location_id === 0) return;
+		if (!selectedLocation?.location_id) return;
+		fetchOrders(selectedLocation.location_id);
+	}, [selectedLocation, fetchOrders]);
 
 	useEffect(() => {
-		if (!isMobile) {
-			setIsModalOpen(false);
-		}
+		if (!isMobile) setIsModalOpen(false);
 	}, [isMobile]);
 
-	const handleCardSelect = (cardId: number) => {
-		setSelectedCard(cardId);
-		if (isMobile) {
-			setIsModalOpen(true);
-		}
+	const handleCardSelect = (metricId: MetricId) => {
+		setSelectedMetricId(metricId);
+		if (isMobile) setIsModalOpen(true);
 	};
+
+	const selectedCardConfig = DASHBOARD_CARDS.find(
+		(c) => c.metricId === selectedMetricId,
+	);
+	const detailFormat =
+		selectedCardConfig?.kind === "timeseries"
+			? selectedCardConfig.format
+			: "number";
 
 	return (
 		<>
-			<div className="flex flex-col min-h-screen bg-background">
-				<header className="border-b bg-card/50 backdrop-blur-sm">
-					<div className="p-6">
-						<h1 className="text-3xl font-bold text-gray-900">Dashboard</h1>
-					</div>
+			<div className="max-w-[1920px] mx-auto px-4 sm:px-6 lg:px-8 py-5 flex flex-col min-h-screen bg-background">
+				<header className="mb-5 flex items-center justify-between gap-4">
+					<h1 className="text-2xl font-semibold text-foreground tracking-tight">
+						Overview
+					</h1>
+					{showDevLink && (
+						<Link
+							href="/dashboard/developer"
+							className="text-sm text-muted-foreground hover:text-foreground transition-colors"
+						>
+							Developer metrics
+						</Link>
+					)}
 				</header>
 
-				<main className="flex-1 p-6">
-					<div className="flex flex-row gap-2 justify-left mb-4">
-						<Select
-							value={
-								selectedLocation?.location_id === 0
-									? "all"
-									: (selectedLocation?.name?.toString() ?? "")
-							}
-							onValueChange={(v) =>
-								setSelectedLocation(
-									v === "all"
-										? { location_id: 0, name: "All Locations", franchise_id: 1 }
-										: locations.find((loc) => loc.name === v)!
-								)
-							}
-						>
-							<SelectTrigger className="w-[200px]">
-								<SelectValue />
-							</SelectTrigger>
-							<SelectContent>
-								<SelectItem value="all">All Locations</SelectItem>
-								{locations.map((loc) => (
-									<SelectItem key={loc.location_id} value={loc.name}>
-										{loc.name}
-									</SelectItem>
-								))}
-							</SelectContent>
-						</Select>
-
-						<Button
-							variant="outline"
-							onClick={() => {
-								setStartDate(startOfDay(new Date()));
-								setEndDate(endOfDay(new Date()));
+				<main className="flex-1 flex flex-col gap-6">
+					<div className="sticky top-0 z-10 bg-background py-2 -mx-4 px-4 md:static md:py-0 md:mx-0 md:px-0">
+						<DashboardFilters
+							initialStartDate={startDate}
+							initialEndDate={endDate}
+							onDateRangeChange={(start, end) => {
+								setStartDate(start);
+								setEndDate(end);
 							}}
-						>
-							Today
-						</Button>
-						<Button
-							variant="outline"
-							onClick={() => {
-								setStartDate(startOfWeek(new Date()));
-								setEndDate(endOfWeek(new Date()));
-							}}
-						>
-							This Week
-						</Button>
-						<Button
-							variant="outline"
-							onClick={() => {
-								setStartDate(startOfMonth(new Date()));
-								setEndDate(endOfMonth(new Date()));
-							}}
-						>
-							This Month
-						</Button>
-						<Button
-							variant="outline"
-							onClick={() => {
-								setStartDate(startOfYear(new Date()));
-								setEndDate(endOfYear(new Date()));
-							}}
-						>
-							This Year
-						</Button>
-						<Button
-							variant="outline"
-							onClick={() => {
-								setStartDate(startOfYear(new Date(0)));
-								setEndDate(endOfYear(addYears(new Date(), 100)));
-							}}
-						>
-							All Time
-						</Button>
+						/>
 					</div>
-					<div className="gap-4 flex flex-col">
-						<div className="flex gap-4 flex-col md:flex-row">
-							<div
-								className="flex-1 overflow-y-auto max-h-[60vh]"
-								style={{
-									maskImage:
-										"linear-gradient(to bottom, black 0%, black calc(100% - 32px), transparent 100%)",
-									WebkitMaskImage:
-										"linear-gradient(to bottom, black 0%, black calc(100% - 32px), transparent 100%)",
-								}}
-							>
-								<div className="bg-card rounded-lg p-6">
-									<div className="grid grid-cols-2 gap-2">
-										{/* order money cards */}
 
-										{cardConfigs.map((card) =>
-											card.type === "graph" ? (
-												<MetricGraphCard
-													key={card.id}
-													card={card}
-													selected={selectedCard === card.id}
-													onSelect={() => handleCardSelect(card.id)}
-												/>
-											) : (
-												<div key={card.id} className="col-span-2">
-													<MetricListCardWrapper
-														card={card}
-														selected={selectedCard === card.id}
-														onSelect={() => handleCardSelect(card.id)}
-													/>
-												</div>
-											)
-										)}
+					<div className="flex flex-col md:flex-row gap-4 md:gap-5">
+						{!isMobile && (
+							<div className="w-full md:basis-[55%] md:min-w-0 md:flex-shrink-0 order-2 md:order-1 md:sticky md:top-20 self-start">
+								<div className="rounded-lg border border-border bg-card p-4 sm:p-5 min-h-[380px] max-h-[calc(100vh-10rem)] overflow-hidden flex flex-col">
+									<div className="min-h-[320px] flex-1 overflow-y-auto overflow-x-hidden">
+										<MetricDetail
+											data={selectedData}
+											label={selectedCardConfig?.label ?? "Details"}
+											format={detailFormat}
+										/>
 									</div>
 								</div>
 							</div>
-							{!isMobile && (
-								<div className="w-3/5 flex-shrink-0">
-									<div className="bg-card rounded-lg border p-12">
-										{/* right hand side of content */}
-
-										{availableMetrics.find(
-											(m) => m.metricId === selectedMetricId
-										)?.metricTypeId === 1 ? (
-											<List data={metricData} />
-										) : (
-											<Chart data={metricData} />
-										)}
-									</div>
-								</div>
-							)}
+						)}
+						<div className="flex-1 min-h-0 order-1 md:order-2">
+							<div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+							{DASHBOARD_CARDS.map((card) => {
+								const requestParams = buildRequestParams(
+									card.metricId,
+									startDate,
+									endDate,
+									franchiseId,
+									locationId,
+									card.comparison !== false,
+								);
+									if (card.kind === "timeseries") {
+										const isRevenue = card.metricId === "revenue";
+										return (
+											<div
+												key={card.metricId}
+												className={isRevenue ? "sm:col-span-2" : undefined}>
+												<TimeseriesCard
+													label={card.label}
+													requestParams={requestParams}
+													aggregate={card.aggregate}
+													format={card.format}
+													size={isRevenue ? "large" : "default"}
+													selected={selectedMetricId === card.metricId}
+													onClick={() => handleCardSelect(card.metricId)}
+												/>
+											</div>
+										);
+									}
+									return (
+										<div key={card.metricId} className="sm:col-span-2">
+											<TableCard
+												label={card.label}
+												requestParams={requestParams}
+												previewRows={card.previewRows}
+												selected={selectedMetricId === card.metricId}
+												onClick={() => handleCardSelect(card.metricId)}
+											/>
+										</div>
+									);
+								})}
+							</div>
 						</div>
 					</div>
+
+					<section className="border-t border-border pt-6 mt-2">
+						<h2 className="text-lg font-semibold text-foreground mb-3 tracking-tight">
+							Past orders
+						</h2>
+						{selectedLocation?.location_id === 0 || !selectedLocation?.location_id ? (
+							<p className="text-sm text-muted-foreground">
+								Select a location to see past orders.
+							</p>
+						) : (
+							<PastOrders orders={orders} />
+						)}
+					</section>
 				</main>
 			</div>
 
 			{isMobile && (
 				<Dialog open={isModalOpen} onOpenChange={setIsModalOpen}>
-					<DialogContent className="max-h-[90vh] overflow-y-auto">
+					<DialogContent className="max-h-[90vh] overflow-y-auto rounded-lg bg-card border-border shadow-md">
 						<DialogHeader>
-							<DialogTitle>
-								{selectedCardConfig?.title ?? "Details"}
+							<DialogTitle className="text-base font-semibold text-foreground">
+								{selectedCardConfig?.label ?? "Details"}
 							</DialogTitle>
 						</DialogHeader>
-						{availableMetrics.find((m) => m.metricId === selectedMetricId)
-							?.metricTypeId === 1 ? (
-							<List data={metricData} />
-						) : (
-							<Chart data={metricData} />
-						)}
+						<MetricDetail
+							data={selectedData}
+							label={selectedCardConfig?.label ?? "Details"}
+							format={detailFormat}
+						/>
 					</DialogContent>
 				</Dialog>
 			)}

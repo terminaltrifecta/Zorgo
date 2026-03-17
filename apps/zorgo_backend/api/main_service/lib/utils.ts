@@ -8,674 +8,909 @@ import { v4 as uuidv4 } from "uuid";
 import { addMinutes } from "date-fns";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { redis, supabase } from "./clients";
-import { Component, Customer, Order, OrderItem, OrderComponent } from "@zorgo/universal";
+import {
+	Component,
+	Customer,
+	Order,
+	OrderItem,
+	OrderComponent,
+	RuleSelection,
+	Selection,
+	getPromoDiscount,
+	getOrderCharges,
+} from "@zorgo/universal";
 import { resend } from "./clients";
 import { render } from "@react-email/render";
 import OrderConfirmationEmail from "./OrderConfirmationEmail";
 import {
-  ItemVariant,
-  MetricRequest,
-  SelectedComponent,
-  SelectedItem,
+	ItemVariant,
+	SelectedComponent,
+	SelectedItem,
 } from "@zorgo/universal";
-import { DataPoint, RawStats } from "@zorgo/universal/interfaces";
-import { Pool } from "pg";
-import {
-  topItemsSQL,
-  revenueOverTimeSQL,
-  mostAddedIngredientsSQL,
-  mostRemovedIngredientsSQL,
-  mostSoldIngredientsSQL,
-  topCustomersSQL,
-  averageOrderValueOverTimeSQL,
-} from "./sql_strings";
+import { Charge } from "@zorgo/universal/interfaces";
+import { getOrderRow } from "@zorgo/universal/utils/orderUtils";
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);
 
 // === DATABASE OPERATIONS ===
 
 export async function getStripeAccountIdForLocation(
-  locationId: number
+	locationId: number,
 ): Promise<string> {
-  try {
-    console.log(
-      `[STRIPE] Fetching Stripe account for location ID: ${locationId}`
-    );
+	try {
+		console.log(
+			`[STRIPE] Fetching Stripe account for location ID: ${locationId}`,
+		);
 
-    const { data: locationData, error: locationError } = await supabase
-      .from("locations")
-      .select("stripe_account_id")
-      .eq("location_id", locationId)
-      .single();
+		const { data: locationData, error: locationError } = await supabase
+			.from("locations")
+			.select("stripe_account_id")
+			.eq("location_id", locationId)
+			.single();
 
-    if (locationError) {
-      console.error(`[STRIPE] Database error:`, locationError);
-      throw locationError;
-    }
+		if (locationError) {
+			console.error(`[STRIPE] Database error:`, locationError);
+			throw locationError;
+		}
 
-    if (!locationData) {
-      console.error(`[STRIPE] No location found with ID: ${locationId}`);
-      throw new Error(
-        `Location not found for ID: ${locationId}. Please check if this location exists in the database.`
-      );
-    }
+		if (!locationData) {
+			console.error(`[STRIPE] No location found with ID: ${locationId}`);
+			throw new Error(
+				`Location not found for ID: ${locationId}. Please check if this location exists in the database.`,
+			);
+		}
 
-    if (!locationData.stripe_account_id) {
-      console.error(
-        `[STRIPE] Location ${locationId} exists but has no stripe_account_id`
-      );
-      throw new Error(
-        `Location ${locationId} exists but has no Stripe account configured. Please set up the Stripe account for this location.`
-      );
-    }
+		if (!locationData.stripe_account_id) {
+			console.error(
+				`[STRIPE] Location ${locationId} exists but has no stripe_account_id`,
+			);
+			throw new Error(
+				`Location ${locationId} exists but has no Stripe account configured. Please set up the Stripe account for this location.`,
+			);
+		}
 
-    console.log(
-      `[STRIPE] Found Stripe account ID: ${locationData.stripe_account_id}`
-    );
-    return locationData.stripe_account_id;
-  } catch (err: any) {
-    console.error(
-      `[STRIPE] Error fetching Stripe Account ID for location ${locationId}:`,
-      err.message
-    );
-    throw new Error(`Failed to fetch Stripe account ID - ${err.message}`);
-  }
+		console.log(
+			`[STRIPE] Found Stripe account ID: ${locationData.stripe_account_id}`,
+		);
+		return locationData.stripe_account_id;
+	} catch (err: any) {
+		console.error(
+			`[STRIPE] Error fetching Stripe Account ID for location ${locationId}:`,
+			err.message,
+		);
+		throw new Error(`Failed to fetch Stripe account ID - ${err.message}`);
+	}
 }
 
 // === REDIS OPERATIONS ===
 
 export async function storeOrderInRedis(order: Order): Promise<string> {
-  try {
-    const key = uuidv4();
-    const redisKey = `payment_order:${key}`;
+	try {
+		const key = uuidv4();
+		const redisKey = `payment_order:${key}`;
 
-    const orderData = {
-      ...order,
-      storedAt: new Date().toISOString(),
-    };
+		const orderData = {
+			...order,
+			storedAt: new Date().toISOString(),
+		};
 
-    // Debug: Log what we're trying to store
-    console.log(`[ORDER] Attempting to store order data:`, {
-      orderKeys: Object.keys(order),
-      orderDataKeys: Object.keys(orderData),
-      orderType: typeof order,
-      orderDataType: typeof orderData,
-    });
+		// Debug: Log what we're trying to store
+		console.log(`[ORDER] Attempting to store order data:`, {
+			orderKeys: Object.keys(order),
+			orderDataKeys: Object.keys(orderData),
+			orderType: typeof order,
+			orderDataType: typeof orderData,
+		});
 
-    // Test JSON serialization before storing
-    try {
-      const testJson = JSON.stringify(orderData);
-      console.log(
-        `[ORDER] JSON serialization test successful, length: ${testJson.length}`
-      );
-    } catch (jsonError) {
-      console.error(`[ORDER] JSON serialization failed:`, jsonError);
-      throw new Error(`Order cannot be serialized to JSON: ${jsonError}`);
-    }
+		// Test JSON serialization before storing
+		try {
+			const testJson = JSON.stringify(orderData);
+			console.log(
+				`[ORDER] JSON serialization test successful, length: ${testJson.length}`,
+			);
+		} catch (jsonError) {
+			console.error(`[ORDER] JSON serialization failed:`, jsonError);
+			throw new Error(`Order cannot be serialized to JSON: ${jsonError}`);
+		}
 
-    // Store with 24 hour expiry (86400 seconds)
-    // Upstash Redis handles serialization automatically, so don't JSON.stringify
-    await redis.setex(redisKey, 86400, orderData);
+		// Store with 24 hour expiry (86400 seconds)
+		// Upstash Redis handles serialization automatically, so don't JSON.stringify
+		await redis.setex(redisKey, 86400, orderData);
 
-    console.log(`[ORDER] Stored order in Redis with key: ${redisKey}`);
-    return key;
-  } catch (error) {
-    console.error("[ORDER] Failed to store order in Redis:", error);
-    throw new Error(`Redis storage failed: ${error}`);
-  }
+		console.log(`[ORDER] Stored order in Redis with key: ${redisKey}`);
+		return key;
+	} catch (error) {
+		console.error("[ORDER] Failed to store order in Redis:", error);
+		throw new Error(`Redis storage failed: ${error}`);
+	}
 }
 
 export async function getOrderFromRedis(key: string): Promise<Order | null> {
-  try {
-    const redisKey = `payment_order:${key}`;
-    const orderData = await redis.get(redisKey);
+	try {
+		const redisKey = `payment_order:${key}`;
+		const orderData = await redis.get(redisKey);
 
-    if (!orderData) {
-      console.log(`[ORDER] No order found for key: ${redisKey}`);
-      return null;
-    }
+		if (!orderData) {
+			console.log(`[ORDER] No order found for key: ${redisKey}`);
+			return null;
+		}
 
-    // Debug: Log what we retrieved
-    console.log(`[ORDER] Retrieved raw data from Redis:`, {
-      key: redisKey,
-      dataType: typeof orderData,
-      dataLength: orderData ? String(orderData).length : 0,
-      dataPreview: orderData ? String(orderData).substring(0, 100) : "null",
-    });
+		// Debug: Log what we retrieved
+		console.log(`[ORDER] Retrieved raw data from Redis:`, {
+			key: redisKey,
+			dataType: typeof orderData,
+			dataLength: orderData ? String(orderData).length : 0,
+			dataPreview: orderData ? String(orderData).substring(0, 100) : "null",
+		});
 
-    // Upstash Redis returns the object directly, no need to JSON.parse
-    console.log(`[ORDER] Retrieved order from Redis with key: ${redisKey}`);
-    return orderData as Order;
-  } catch (error) {
-    console.error("[ORDER] Failed to retrieve order from Redis:", error);
-    return null;
-  }
+		// Upstash Redis returns the object directly, no need to JSON.parse
+		console.log(`[ORDER] Retrieved order from Redis with key: ${redisKey}`);
+		return orderData as Order;
+	} catch (error) {
+		console.error("[ORDER] Failed to retrieve order from Redis:", error);
+		return null;
+	}
 }
 
 // === DATABASE PROCESSING ===
 
 export const createCustomer = async (customer: Customer): Promise<number> => {
-  // Explicitly specify only the columns we want to insert
-  const customerData = {
-    first_name: customer.first_name,
-    last_name: customer.last_name,
-    email: customer.email,
-    phone_number: parseInt(customer.phone, 10),
-  };
+	// Explicitly specify only the columns we want to insert
+	const customerData = {
+		first_name: customer.first_name,
+		last_name: customer.last_name,
+		email: customer.email,
+		phone_number: parseInt(customer.phone, 10),
+	};
+	if (customer.allow_marketing === true) {
+		(customerData as any).allow_marketing = true;
+	}
 
-  const { data: customerResult, error: customerError } = await supabase
-    .from("customers")
-    .insert([customerData])
-    .select("customer_id")
-    .single();
+	const { data: customerResult, error: customerError } = await supabase
+		.from("customers")
+		.insert([customerData])
+		.select("customer_id")
+		.single();
 
-  if (customerError) throw customerError;
-  return customerResult.customer_id;
+	if (customerError) throw customerError;
+	return customerResult.customer_id;
 };
 
 export async function processOrderToDatabase(
-  order: Order,
-  supabase: any
+	order: Order,
+	supabase: any,
 ): Promise<number> {
-  try {
-    console.log("processing order to database", order);
-    // 1. Create or find customer
-    let customerId = order.customer.customer_id;
+	try {
+		console.log("processing order to database", order);
+		const subtotal = await calculateOrderTotal(order);
 
-    if (!customerId) {
-      // if they didn't provide an id
-      // see if there is one associated with the phone number
-      const { data: existingCustomer } = await supabase
-        .from("customers")
-        .select("customer_id")
-        .eq("phone_number", order.customer.phone)
-        .single();
+		// 1. Create or find customer
+		let customerId = order.customer.customer_id;
+		const shouldOptInMarketing = order.customer.allow_marketing === true;
 
-      if (existingCustomer) {
-        customerId = existingCustomer.customer_id;
-      } else {
-        // Create new customer
-        const { data: newCustomer, error: customerError } = await supabase
-          .from("customers")
-          .insert([
-            {
-              first_name: order.customer.first_name,
-              last_name: order.customer.last_name,
-              phone_number: order.customer.phone,
-              email: order.customer.email,
-            },
-          ])
-          .select("customer_id")
-          .single();
+		if (!customerId) {
+			// if they didn't provide an id
+			// see if there is one associated with the phone number
+			const { data: existingCustomer } = await supabase
+				.from("customers")
+				.select("customer_id")
+				.eq("phone_number", order.customer.phone)
+				.single();
 
-        if (customerError) throw customerError;
-        customerId = newCustomer.customer_id;
-      }
-    } else {
-      // they provided an id, so we can use it. nothing needs to be done
-    }
+			if (existingCustomer) {
+				customerId = existingCustomer.customer_id;
+				if (shouldOptInMarketing) {
+					await supabase
+						.from("customers")
+						.update({ allow_marketing: true })
+						.eq("customer_id", customerId);
+				}
+			} else {
+				// Create new customer
+				const newCustomerData: Record<string, any> = {
+					first_name: order.customer.first_name,
+					last_name: order.customer.last_name,
+					phone_number: order.customer.phone,
+					email: order.customer.email,
+				};
+				if (shouldOptInMarketing) {
+					newCustomerData.allow_marketing = true;
+				}
+				const { data: newCustomer, error: customerError } = await supabase
+					.from("customers")
+					.insert([newCustomerData])
+					.select("customer_id")
+					.single();
 
-    // 2. Create main order
-    const { data: orderData, error: orderError } = await supabase
-      .from("orders")
-      .insert([
-        {
-          customer_id: customerId,
-          location_id: order.location_id,
-          order_type_id: order.type_id,
-          order_method: order.method_id,
-          time_placed: new Date().toISOString(),
-          time_requested: order.time_requested
-            ? new Date(order.time_requested * 1000).toISOString()
-            : null,
-          order_status: 1, // preparing
-        },
-      ])
-      .select("order_id")
-      .single();
+				if (customerError) throw customerError;
+				customerId = newCustomer.customer_id;
+			}
+		} else {
+			// they provided an id, so we can use it. update marketing consent if provided
+			if (shouldOptInMarketing) {
+				await supabase
+					.from("customers")
+					.update({ allow_marketing: true })
+					.eq("customer_id", customerId);
+			}
+		}
 
-    if (orderError) throw orderError;
-    const orderId = orderData.order_id;
+		// 2. Create main order
+		const { data: orderData, error: orderError } = await supabase
+			.from("orders")
+			.insert([
+				{
+					customer_id: customerId,
+					location_id: order.location_id,
+					order_type_id: order.type_id,
+					order_method: order.method_id,
+					time_placed: new Date().toISOString(),
+					subtotal,
+					promo_code: order.promo_code || null,
+					time_requested: order.time_requested
+						? new Date(order.time_requested * 1000).toISOString()
+						: null,
+					order_status: 1, // preparing
+				},
+			])
+			.select("order_id")
+			.single();
 
-    // 3. Process each order item
-    for (const orderItem of order.items) {
-      await processOrderItem(supabase, orderId, orderItem);
-    }
+		if (orderError) throw orderError;
+		const orderId = orderData.order_id;
 
-    console.log(`[ORDER] Successfully processed order ${orderId} to database`);
-    return orderId;
-  } catch (error) {
-    console.error("[ORDER] Failed to process order to database:", error);
-    throw new Error(`Database processing failed: ${error}`);
-  }
+		// 3. Process each order item
+		for (const orderItem of order.items) {
+			await processOrderItem(supabase, orderId, orderItem);
+		}
+		console.log(`[ORDER] Successfully processed order ${orderId} to database`);
+		return orderId;
+	} catch (error) {
+		console.error("[ORDER] Failed to process order to database:", error);
+		throw new Error(`Database processing failed: ${error}`);
+	}
+}
+
+/**
+ * Used to create a charge record in the database. This charge is marked as pending until the webhook confirms it.
+ * @param orderId - The order ID to create the charge for
+ * @param charge - The charge object to insert
+ * @returns The ID of the created charge
+ */
+export async function createCharge(
+	orderId: number,
+	charge: Charge,
+): Promise<number> {
+	try {
+		const { data, error } = await supabase
+			.from("charges")
+			.insert([
+				{
+					order_id: orderId,
+					subtotal: charge.subtotal,
+					tax: charge.tax,
+					tip: charge.tip,
+					discount: charge.discount || 0,
+					service_fee: charge.service_fee,
+					total: charge.total,
+					charge_id: null, // Pending until webhook confirms payment
+					charge_status: 2, // 2 = pending
+				},
+			])
+			.select("id")
+			.single();
+
+		if (error) {
+			console.error("[PAYMENT] Failed to insert pending charge:", error);
+			throw new Error("Failed to create pending charge record");
+		}
+
+		console.log(
+			`[PAYMENT] Created pending charge ${data.id} for order ${orderId}`,
+		);
+		return data.id;
+	} catch (error) {
+		console.error("[ORDER] Failed to create charge:", error);
+		throw new Error(`Database processing failed: ${error}`);
+	}
+}
+
+/**
+ * Used to mark a charge as complete in the database.
+ * @param chargeId - The Zorgo database charge ID to mark as complete
+ * @param stripeCharge - The Stripe charge object
+ * @param status - The status to update the charge to (1 = complete, 2 = pending)
+ */
+export async function updateChargeStatus(
+	chargeId: number,
+	stripeCharge?: Stripe.Charge,
+	status?: number,
+): Promise<void> {
+	const { error: updateError } = await supabase
+		.from("charges")
+		.update({
+			charge_id: stripeCharge?.id,
+			charge_status: status,
+		})
+		.eq("id", Number(chargeId));
+
+	if (updateError) {
+		console.error("[WEBHOOK] Failed to update pending charge:", updateError);
+		throw new Error(`Failed to update charge record: ${updateError.message}`);
+	}
+
+	console.log(
+		`[WEBHOOK] Updated charge ${chargeId} with Stripe charge_id: ${stripeCharge?.id} to status complete ${status}`,
+	);
+}
+
+/**
+ * Automatically checks if an order is fully paid based on the charges associated with the order then updated the order status.
+ * @param orderId - The order ID to update the payment status for
+ * @param isFullyPaid - An override confirming the order is fully paid
+ * @returns The order status (6 = paid, 7 = partially_paid)
+ */
+export async function updateOrderPaymentStatus(
+	orderId: number,
+	isFullyPaid?: boolean,
+): Promise<number> {
+	if (isFullyPaid) {
+		const { error } = await supabase
+			.from("orders")
+			.update({
+				order_status: 6, // 6 = paid
+			})
+			.eq("order_id", orderId);
+
+		if (error) {
+			console.error(`[WEBHOOK] Failed to update order status:`, error);
+			throw error;
+		}
+
+		console.log(`[WEBHOOK] Order ${orderId} status updated to paid`);
+
+		return 6;
+	}
+
+	// check payment status
+	try {
+		const [charges, orderRow] = await Promise.all([
+			getOrderCharges(orderId, supabase),
+			getOrderRow(orderId, supabase),
+		]);
+
+		const amountPaid = charges.reduce(
+			(sum, charge) => sum + (charge.subtotal || 0),
+			0,
+		);
+		const orderTotal = orderRow.subtotal || 0;
+		const isFullyPaid = amountPaid >= orderTotal;
+
+		const orderStatus = isFullyPaid ? 6 : 7;
+
+		const { error } = await supabase
+			.from("orders")
+			.update({
+				order_status: orderStatus,
+			})
+			.eq("order_id", orderId);
+		if (error) {
+			console.error(`[WEBHOOK] Failed to update order status:`, error);
+			throw error;
+		}
+
+		console.log(
+			`[WEBHOOK] Order ${orderId} status updated to ${isFullyPaid ? "paid" : "partially_paid"} (${amountPaid}/${orderTotal} cents)`,
+		);
+
+		return orderStatus;
+	} catch (error: any) {
+		console.error(`[WEBHOOK] Error updating payment status:`, error.message);
+		throw error;
+	}
+}
+
+/**
+ * Handles the refund cases
+ * @param orderId - The order ID to update the payment status for
+ * @param chargeId - An optional parameter in the case that a specific charge is being refunded
+ * @returns The order status
+ */
+export async function updateOrderStatusRefund(
+	orderId: number,
+	chargeId?: number,
+): Promise<void> {
+	if (orderId && !chargeId) {
+		// full order refund
+		// set the order status to refunded and all charges associated with it
+		const { error } = await supabase
+			.from("orders")
+			.update({
+				order_status: 5, // 5 = refunded for order
+			})
+			.eq("order_id", orderId);
+
+		if (error) {
+			console.error(`[WEBHOOK] Failed to update order status:`, error);
+			throw error;
+		}
+
+		const { error: chargesError } = await supabase
+			.from("charges")
+			.update({
+				charge_status: 3, // 3 = refunded for charge
+			})
+			.eq("order_id", orderId);
+		if (chargesError) {
+			console.error(`[WEBHOOK] Failed to update charges:`, chargesError);
+			throw chargesError;
+		}
+	} else if (orderId && chargeId) {
+		// partial charge refund
+		// set the charge status to refunded and the order status to partially_refunded
+		const { error: orderError } = await supabase
+			.from("orders")
+			.update({
+				order_status: 8, // 8 = partially_refunded for order
+			})
+			.eq("order_id", orderId);
+		if (orderError) {
+			console.error(`[WEBHOOK] Failed to update order status:`, orderError);
+			throw orderError;
+		}
+
+		const { error: chargeError } = await supabase
+			.from("charges")
+			.update({
+				charge_status: 3, // 3 = refunded for charge
+			})
+			.eq("id", chargeId);
+
+		if (chargeError) {
+			console.error(`[WEBHOOK] Failed to update charge status:`, chargeError);
+			throw chargeError;
+		}
+	} else {
+		throw new Error("Invalid request");
+	}
 }
 
 async function _processOrderItem(
-  supabase: any,
-  orderId: number,
-  orderItem: OrderItem
+	supabase: any,
+	orderId: number,
+	orderItem: OrderItem,
 ): Promise<number> {
-  const { data: orderItemData, error: orderItemError } = await supabase
-    .from("order_items")
-    .insert([
-      {
-        order_id: orderId,
-        item_id: orderItem.item_id,
-        quantity: orderItem.quantity,
-        price_at_order: orderItem.price,
-        comments: orderItem.comments || null,
-      },
-    ])
-    .select("order_item_id")
-    .single();
+	const { data: orderItemData, error: orderItemError } = await supabase
+		.from("order_items")
+		.insert([
+			{
+				order_id: orderId,
+				item_id: orderItem.item_id,
+				quantity: orderItem.quantity,
+				price_at_order: orderItem.price,
+				comments: orderItem.comments || null,
+			},
+		])
+		.select("order_item_id")
+		.single();
 
-  if (orderItemError) throw orderItemError;
-  const orderItemId = orderItemData.order_item_id;
+	if (orderItemError) throw orderItemError;
+	const orderItemId = orderItemData.order_item_id;
 
-  // default components for said item
-  const { data: defaultComponents, error: defaultError } = await supabase
-    .from("item_components")
-    .select("component_id")
-    .eq("item_id", orderItem.item_id);
+	// default components for said item
+	const { data: defaultComponents, error: defaultError } = await supabase
+		.from("item_components")
+		.select("component_id")
+		.eq("item_id", orderItem.item_id);
 
-  if (defaultError) {
-    console.error("[ORDER] Failed to fetch default components:", defaultError);
-    throw defaultError;
-  }
+	if (defaultError) {
+		console.error("[ORDER] Failed to fetch default components:", defaultError);
+		throw defaultError;
+	}
 
-  // default ids
-  const defaultComponentIds = (defaultComponents || []).map(
-    (c: any) => c.component_id
-  );
+	// default ids
+	const defaultComponentIds = (defaultComponents || []).map(
+		(c: any) => c.component_id,
+	);
 
-  // extract ids from rules if for all rule selections that are components
-  // TODO: add item functionality later in case users wanna choose items for bundles idk
-  const ruleSelectionComponentIds: number[] = [];
-  if (orderItem.selections && orderItem.selections.length > 0) {
-    orderItem.selections.forEach((ruleSelection) => {
-      ruleSelection.selections.forEach((selection) => {
-        if (selection.type === "component") {
-          ruleSelectionComponentIds.push(selection.id);
-        }
-      });
-    });
-  }
+	// extract ids from rules if for all rule selections that are components
+	// TODO: add item functionality later in case users wanna choose items for bundles idk
+	const ruleSelectionComponentIds: number[] = [];
+	if (orderItem.selections && orderItem.selections.length > 0) {
+		orderItem.selections.forEach((ruleSelection) => {
+			ruleSelection.selections.forEach((selection) => {
+				if (selection.type === "component") {
+					ruleSelectionComponentIds.push(selection.id);
+				}
+			});
+		});
+	}
 
-  // Combine all component IDs
-  const allComponentIds = [
-    ...new Set([...defaultComponentIds, ...ruleSelectionComponentIds]),
-  ];
+	// Combine all component IDs
+	const allComponentIds = [
+		...new Set([...defaultComponentIds, ...ruleSelectionComponentIds]),
+	];
 
-  // Find removed components: in default but NOT in attached (with quantity 0)
-  const removedComponents = orderItem.components?.filter(
-    (c) =>
-      defaultComponentIds.includes(c.id) && c.quantity_servings === 0
-  );
+	// Find removed components: in default but NOT in attached (with quantity 0)
+	const removedComponents = orderItem.components?.filter(
+		(c) => defaultComponentIds.includes(c.id) && c.quantity_servings === 0,
+	);
 
-  // Find added components: in allComponentIds but NOT in default
-  const addedComponentIds = allComponentIds.filter(
-    (id) => !defaultComponentIds.includes(id)
-  );
+	// Find added components: in allComponentIds but NOT in default
+	const addedComponentIds = allComponentIds.filter(
+		(id) => !defaultComponentIds.includes(id),
+	);
 
-  // Find unchanged components: in both default and attached with quantity > 0
-  const unchangedComponents = orderItem.components?.filter(
-    (c) =>
-      defaultComponentIds.includes(c.id) && c.quantity_servings > 0
-  );
+	// Find unchanged components: in both default and attached with quantity > 0
+	const unchangedComponents = orderItem.components?.filter(
+		(c) => defaultComponentIds.includes(c.id) && c.quantity_servings > 0,
+	);
 
-  console.log("[ORDER] Component analysis:", {
-    default: defaultComponentIds,
-    ruleSelections: ruleSelectionComponentIds,
-    removed: removedComponents?.map((c) => c.id),
-    added: addedComponentIds,
-    unchanged: unchangedComponents?.map((c) => c.id),
-  });
+	console.log("[ORDER] Component analysis:", {
+		default: defaultComponentIds,
+		ruleSelections: ruleSelectionComponentIds,
+		removed: removedComponents?.map((c) => c.id),
+		added: addedComponentIds,
+		unchanged: unchangedComponents?.map((c) => c.id),
+	});
 
-  const componentsToInsert: Array<{
-    order_item_id: number;
-    component_id: number;
-    quantity_servings: number;
-    is_base: boolean;
-  }> = [];
+	const componentsToInsert: Array<{
+		order_item_id: number;
+		component_id: number;
+		quantity_servings: number;
+		is_base: boolean;
+	}> = [];
 
-  // Insert removed components (quantity_servings = 0)
-  if (removedComponents && removedComponents.length > 0) {
-    removedComponents.forEach((component) => {
-      componentsToInsert.push({
-        order_item_id: orderItemId,
-        component_id: component.id,
-        quantity_servings: 0,
-        is_base: true,
-      });
-    });
-    console.log(
-      `[ORDER] Prepared ${removedComponents?.length} removed components`
-    );
-  }
+	// Insert removed components (quantity_servings = 0)
+	if (removedComponents && removedComponents.length > 0) {
+		removedComponents.forEach((component) => {
+			componentsToInsert.push({
+				order_item_id: orderItemId,
+				component_id: component.id,
+				quantity_servings: 0,
+				is_base: true,
+			});
+		});
+		console.log(
+			`[ORDER] Prepared ${removedComponents?.length} removed components`,
+		);
+	}
 
-  // Insert added components (from rules or customizations, not in defaults)
-  if (addedComponentIds.length > 0) {
-    addedComponentIds.forEach((componentId: number) => {
-      // Get the actual quantity_servings from attachedComponents if it exists
-      const attachedComp = orderItem.components?.find(
-        (c) => c.id === componentId
-      );
-      const quantity = attachedComp?.quantity_servings || 1;
+	// Insert added components (from rules or customizations, not in defaults)
+	if (addedComponentIds.length > 0) {
+		addedComponentIds.forEach((componentId: number) => {
+			// Get the actual quantity_servings from attachedComponents if it exists
+			const attachedComp = orderItem.components?.find(
+				(c) => c.id === componentId,
+			);
+			const quantity = attachedComp?.quantity_servings || 1;
 
-      componentsToInsert.push({
-        order_item_id: orderItemId,
-        component_id: componentId,
-        quantity_servings: quantity,
-        is_base: false,
-      });
-    });
-    console.log(
-      `[ORDER] Prepared ${addedComponentIds.length} added components`
-    );
-  }
+			componentsToInsert.push({
+				order_item_id: orderItemId,
+				component_id: componentId,
+				quantity_servings: quantity,
+				is_base: false,
+			});
+		});
+		console.log(
+			`[ORDER] Prepared ${addedComponentIds.length} added components`,
+		);
+	}
 
-  // Insert unchanged components (using actual quantity_servings values)
-  if (unchangedComponents && unchangedComponents.length > 0) {
-    unchangedComponents.forEach((component) => {
-      componentsToInsert.push({
-        order_item_id: orderItemId,
-          component_id: component.id,
-        quantity_servings: component.quantity_servings,
-        is_base: true,
-      });
-    });
-    console.log(
-      `[ORDER] Prepared ${unchangedComponents.length} unchanged default components`
-    );
-  }
+	// Insert unchanged components (using actual quantity_servings values)
+	if (unchangedComponents && unchangedComponents.length > 0) {
+		unchangedComponents.forEach((component) => {
+			componentsToInsert.push({
+				order_item_id: orderItemId,
+				component_id: component.id,
+				quantity_servings: component.quantity_servings,
+				is_base: true,
+			});
+		});
+		console.log(
+			`[ORDER] Prepared ${unchangedComponents.length} unchanged default components`,
+		);
+	}
 
-  if (componentsToInsert.length > 0) {
-    const { error: insertError } = await supabase
-      .from("order_item_components")
-      .insert(componentsToInsert);
+	if (componentsToInsert.length > 0) {
+		const { error: insertError } = await supabase
+			.from("order_item_components")
+			.insert(componentsToInsert);
 
-    if (insertError) {
-      console.error("[ORDER] Failed to insert components:", insertError);
-      throw insertError;
-    }
-    console.log(
-      `[ORDER] Successfully inserted ${componentsToInsert.length} total components`
-    );
-  }
-  return orderItemId as number;
+		if (insertError) {
+			console.error("[ORDER] Failed to insert components:", insertError);
+			throw insertError;
+		}
+		console.log(
+			`[ORDER] Successfully inserted ${componentsToInsert.length} total components`,
+		);
+	}
+	return orderItemId as number;
 }
 
 async function processOrderItem(
-  supabase: any,
-  orderId: number,
-  orderItem: OrderItem
+	supabase: any,
+	orderId: number,
+	orderItem: OrderItem,
 ): Promise<void> {
-  // insert order item
-  const { data: orderItemData, error: orderItemError } = await supabase
-    .from("order_items")
-    .insert([
-      {
-        order_id: orderId,
-        item_id: orderItem.item_id,
-        quantity: orderItem.quantity,
-        price_at_order: orderItem.price,
-        comments: orderItem.comments || null,
-      },
-    ])
-    .select("order_item_id")
-    .single();
+	// insert order item
+	const { data: orderItemData, error: orderItemError } = await supabase
+		.from("order_items")
+		.insert([
+			{
+				order_id: orderId,
+				item_id: orderItem.item_id,
+				quantity: orderItem.quantity,
+				price_at_order: orderItem.price,
+				comments: orderItem.comments || null,
+			},
+		])
+		.select("order_item_id")
+		.single();
 
-  if (orderItemError) throw orderItemError;
-  const orderItemId = orderItemData.order_item_id;
+	if (orderItemError) throw orderItemError;
+	const orderItemId = orderItemData.order_item_id;
 
-  // insert order item components
-  const components = orderItem.components
-    ? orderItem.components.map((component) => ({
-      order_item_id: orderItemId,
-      component_id: component.id,
-      quantity_servings: component.quantity_servings,
-      is_base: component.is_base,
-    }))
-    : [];
+	// insert order item components
+	const components = orderItem.components
+		? orderItem.components.map((component) => ({
+				order_item_id: orderItemId,
+				component_id: component.id,
+				quantity_servings: component.quantity_servings,
+				is_base: component.is_base,
+			}))
+		: [];
 
-  const { data: orderItemComponentsData, error: orderItemComponentsError } =
-    await supabase
-      .from("order_item_components")
-      .insert(components)
-      .select("order_item_id");
+	const { data: orderItemComponentsData, error: orderItemComponentsError } =
+		await supabase
+			.from("order_item_components")
+			.insert(components)
+			.select("order_item_id");
 
-  if (orderItemComponentsError) throw orderItemComponentsError;
+	if (orderItemComponentsError) throw orderItemComponentsError;
 
-  // insert selected components
-  const selectedItems: Array<SelectedItem> = [];
-  const selectedComponents: Array<SelectedComponent> = [];
+	// insert selected components
+	const selectedItems: Array<SelectedItem> = [];
+	const selectedComponents: Array<SelectedComponent> = [];
 
-  orderItem.selections
-    ? orderItem.selections.map((rule) =>
-      rule.selections.map((selection) => {
-        if (selection.type === "item") {
-          selectedItems.push({
-            order_item_id: orderItemId,
-            rule_id: rule.rule_id || 0,
-            quantity: selection.quantity,
-            upcharge: selection.upcharge,
-            item: {
-              item_id: selection.id,
-              name: selection.name,
-              price: selection.upcharge,
-            },
-          });
-        } else if (selection.type === "component") {
-          selectedComponents.push({
-            order_item_id: orderItemId,
-            rule_id: rule.rule_id || 0,
-            quantity: selection.quantity,
-            upcharge: selection.upcharge,
-            component: {
-              //maybe get rid of entire component object here
-              component_id: selection.id,
-              name: selection.name,
-            },
-          });
-        }
-      })
-    )
-    : [];
+	orderItem.selections
+		? orderItem.selections.map((rule) =>
+				rule.selections.map((selection) => {
+					if (selection.type === "item") {
+						selectedItems.push({
+							order_item_id: orderItemId,
+							rule_id: rule.rule_id || 0,
+							quantity: selection.quantity,
+							upcharge: selection.upcharge,
+							item: {
+								item_id: selection.id,
+								name: selection.name,
+								price: selection.upcharge,
+							},
+						});
+					} else if (selection.type === "component") {
+						selectedComponents.push({
+							order_item_id: orderItemId,
+							rule_id: rule.rule_id || 0,
+							quantity: selection.quantity,
+							upcharge: selection.upcharge,
+							component: {
+								//maybe get rid of entire component object here
+								component_id: selection.id,
+								name: selection.name,
+							},
+						});
+					}
+				}),
+			)
+		: [];
 
-  // push selected items and components to the database
-  const { error: selectedItemsError } = await supabase
-    .from("order_item_selected_items")
-    .insert(
-      selectedItems.map((item) => {
-        return {
-          order_item_id: item.order_item_id,
-          rule_id: item.rule_id,
-          item_id: item.item?.item_id,
-          quantity: item.quantity,
-          upcharge_price: item.upcharge,
-        };
-      })
-    );
-  const { error: selectedComponentsError } = await supabase
-    .from("order_item_selected_components")
-    .insert(
-      selectedComponents.map((component) => {
-        return {
-          order_item_id: component.order_item_id,
-          rule_id: component.rule_id,
-          component_id: component.component?.component_id,
-          quantity: component.quantity,
-          upcharge_price: component.upcharge,
-        };
-      })
-    );
+	// push selected items and components to the database
+	const { error: selectedItemsError } = await supabase
+		.from("order_item_selected_items")
+		.insert(
+			selectedItems.map((item) => {
+				return {
+					order_item_id: item.order_item_id,
+					rule_id: item.rule_id,
+					item_id: item.item?.item_id,
+					quantity: item.quantity,
+					upcharge_price: item.upcharge,
+				};
+			}),
+		);
+	const { error: selectedComponentsError } = await supabase
+		.from("order_item_selected_components")
+		.insert(
+			selectedComponents.map((component) => {
+				return {
+					order_item_id: component.order_item_id,
+					rule_id: component.rule_id,
+					component_id: component.component?.component_id,
+					quantity: component.quantity,
+					upcharge_price: component.upcharge,
+				};
+			}),
+		);
 
-  if (selectedItemsError) {
-    console.error(
-      "[ORDER] Failed to insert selected items:",
-      selectedItemsError
-    );
-    throw selectedItemsError;
-  }
-  if (selectedComponentsError) {
-    console.error(
-      "[ORDER] Failed to insert selected components:",
-      selectedComponentsError
-    );
-    throw selectedComponentsError;
-  }
+	if (selectedItemsError) {
+		console.error(
+			"[ORDER] Failed to insert selected items:",
+			selectedItemsError,
+		);
+		throw selectedItemsError;
+	}
+	if (selectedComponentsError) {
+		console.error(
+			"[ORDER] Failed to insert selected components:",
+			selectedComponentsError,
+		);
+		throw selectedComponentsError;
+	}
 
-  // now we rejoice!
+	// now we rejoice!
 }
 
 // === EMAIL OPERATIONS ===
 
-export async function sendOrderConfirmation(
-  order: Order,
-  orderId: number
-): Promise<void> {
-  try {
-    // 1. Get order details
-    if (!order.customer || !order.customer.email) {
-      console.log("[EMAIL] No customer or email provided, skipping email");
-      return;
-    }
+export async function sendOrderConfirmation({
+	order,
+	charge,
+	orderId,
+}: {
+	order: Order;
+	charge: Charge;
+	orderId: number;
+}): Promise<void> {
+	try {
+		if (!charge) {
+			console.error("[EMAIL] Cannot send order confirmation: charge is null");
+			throw new Error("Email sending failed: charge record not found");
+		}
+		// 1. Get order details
+		if (!order.customer || !order.customer.email) {
+			console.log("[EMAIL] No customer or email provided, skipping email");
+			return;
+		}
 
-    // Get location info (single DB query)
-    const { data: locationData } = await supabase
-      .from("locations")
-      .select("name, address, franchises(name)")
-      .eq("location_id", order.location_id)
-      .single();
+		// Get location info (single DB query)
+		const { data: locationData } = await supabase
+			.from("locations")
+			.select("name, address, franchises(name)")
+			.eq("location_id", order.location_id)
+			.single();
 
-    const restaurant = {
-      name: (locationData?.franchises as any)?.name || "Restaurant",
-      locationName: locationData?.name || `Location ${order.location_id}`,
-      address: locationData?.address,
-    };
+		const restaurant = {
+			name: (locationData?.franchises as any)?.name || "Restaurant",
+			locationName: locationData?.name || `Location ${order.location_id}`,
+			address: locationData?.address,
+		};
 
-    // Calculate totals directly from order data
+		// Calculate totals directly from order data
 
-    const subtotal = await calculateOrderTotal(order);
-    const tax = Math.floor(subtotal * 0.06);
-    const total = subtotal + tax;
+		// 2. Prepare data for React template
+		const templateProps = {
+			order,
+			restaurant,
+			subtotal: charge.subtotal,
+			tax: charge.tax,
+			tip: charge.tip,
+			total: charge.total,
+			discount: charge.discount,
+			orderNumber: orderId.toString(),
+		};
 
-    // 2. Prepare data for React template
-    const templateProps = {
-      order,
-      restaurant,
-      subtotal,
-      tax,
-      total,
-      orderNumber: orderId.toString(),
-    };
+		// Fetch item display names using base item context (single round trip group)
+		const uniqueItemIds = Array.from(
+			new Set(order.items.map((it) => it.item_id)),
+		);
+		let itemNamesObj: Record<number, string> = {};
+		try {
+			itemNamesObj = await getItemDisplayNames(uniqueItemIds);
+		} catch (e) {
+			console.warn(
+				"[EMAIL] Failed to compute item display names, falling back to IDs",
+				e,
+			);
+		}
 
-    // Fetch item display names using base item context (single round trip group)
-    const uniqueItemIds = Array.from(
-      new Set(order.items.map((it) => it.item_id))
-    );
-    let itemNamesObj: Record<number, string> = {};
-    try {
-      itemNamesObj = await getItemDisplayNames(uniqueItemIds);
-    } catch (e) {
-      console.warn(
-        "[EMAIL] Failed to compute item display names, falling back to IDs",
-        e
-      );
-    }
+		// 3. Send email content
+		const emailHtml = await render(
+			OrderConfirmationEmail({
+				...templateProps,
+				itemNames: itemNamesObj,
+			}),
+		);
 
-    // 3. Send email content
-    const emailHtml = await render(
-      OrderConfirmationEmail({
-        ...templateProps,
-        itemNames: itemNamesObj,
-      })
-    );
+		const { data, error } = await resend.emails.send({
+			from: "confirmation@zorgotech.com",
+			to: order.customer.email,
+			subject: `Order Confirmation - ${restaurant.name}`,
+			html: emailHtml,
+		});
 
-    const { data, error } = await resend.emails.send({
-      from: "confirmation@zorgotech.com",
-      to: order.customer.email,
-      subject: `Order Confirmation - ${restaurant.name}`,
-      html: emailHtml,
-    });
+		if (error) {
+			console.error("[EMAIL] Failed to send confirmation:", error);
+			throw error;
+		}
 
-    if (error) {
-      console.error("[EMAIL] Failed to send confirmation:", error);
-      throw error;
-    }
-
-    console.log(
-      `[EMAIL] Order confirmation sent to ${order.customer.email}:`,
-      data?.id
-    );
-  } catch (error) {
-    console.error("[EMAIL] Error sending order confirmation:", error);
-    throw new Error(`Email sending failed: ${error}`);
-  }
+		console.log(
+			`[EMAIL] Order confirmation sent to ${order.customer.email}:`,
+			data?.id,
+		);
+	} catch (error) {
+		console.error("[EMAIL] Error sending order confirmation:", error);
+		throw new Error(`Email sending failed: ${error}`);
+	}
 }
 
 // === ORDER TOTAL CALCULATION ===
 
+/**
+ * Calculate the subtotal price of an order. Use {@link calculateCharges} for tax, tip, discount, etc.
+ * @param order - The order to calculate the total for.
+ * @returns The total price of the order.
+ */
 export async function calculateOrderTotal(order: Order): Promise<number> {
-  const subtotal = order.items.reduce((total, item) => {
-    // Calculate base item price
-    const basePrice = item.price;
+	const subtotal = order.items.reduce((total, item) => {
+		// Calculate base item price
+		const basePrice = item.price;
 
-    // Add selection upcharges
-    const selectionsTotal =
-      item.selections?.reduce((ruleSum, ruleSelection) => {
-        return (
-          ruleSum +
-          ruleSelection.selections.reduce((selSum, selection) => {
-            return selSum + selection.upcharge;
-          }, 0)
-        );
-      }, 0) || 0;
+		// Add selection upcharges
+		const selectionsTotal =
+			item.selections?.reduce((ruleSum, ruleSelection) => {
+				return (
+					ruleSum +
+					ruleSelection.selections.reduce((selSum, selection) => {
+						return selSum + selection.upcharge;
+					}, 0)
+				);
+			}, 0) || 0;
 
-    const itemTotal = (basePrice + selectionsTotal) * item.quantity;
+		const itemTotal = (basePrice + selectionsTotal) * item.quantity;
 
-    console.log(
-      `Item ${item.item_id}: base=${basePrice}, selections=${selectionsTotal}, total=${itemTotal}`
-    );
+		console.log(
+			`Item ${item.item_id}: base=${basePrice}, selections=${selectionsTotal}, total=${itemTotal}`,
+		);
 
-    return total + itemTotal;
-  }, 0);
+		return total + itemTotal;
+	}, 0);
 
-  return Math.floor(subtotal);
+	return Math.floor(subtotal);
 }
 
 export async function getItemPrices(
-  itemIds: number[]
+	itemIds: number[],
 ): Promise<Map<number, number>> {
-  const { data, error } = await supabase
-    .from("items")
-    .select("item_id, price")
-    .in("item_id", itemIds);
+	const { data, error } = await supabase
+		.from("items")
+		.select("item_id, price")
+		.in("item_id", itemIds);
 
-  if (error) throw error;
+	if (error) throw error;
 
-  const itemPriceMap = new Map<number, number>();
-  data.forEach((item: any) => {
-    itemPriceMap.set(item.item_id, item.price);
-  });
-  return itemPriceMap;
+	const itemPriceMap = new Map<number, number>();
+	data.forEach((item: any) => {
+		itemPriceMap.set(item.item_id, item.price);
+	});
+	return itemPriceMap;
 }
 
 export async function getItemNames(
-  itemIds: number[]
+	itemIds: number[],
 ): Promise<Map<number, string>> {
-  const { data, error } = await supabase
-    .from("items")
-    .select("item_id, name")
-    .in("item_id", itemIds);
+	const { data, error } = await supabase
+		.from("items")
+		.select("item_id, name")
+		.in("item_id", itemIds);
 
-  if (error) throw error;
+	if (error) throw error;
 
-  const itemNameMap = new Map<number, string>();
-  data.forEach((item: any) => {
-    itemNameMap.set(item.item_id, item.name);
-  });
-  return itemNameMap;
+	const itemNameMap = new Map<number, string>();
+	data.forEach((item: any) => {
+		itemNameMap.set(item.item_id, item.name);
+	});
+	return itemNameMap;
 }
 
 /**
@@ -684,497 +919,299 @@ export async function getItemNames(
  * If a base item has a single item, display just base_items.name.
  */
 export async function getItemDisplayNames(
-  itemIds: number[]
+	itemIds: number[],
 ): Promise<Record<number, string>> {
-  if (itemIds.length === 0) return {};
+	if (itemIds.length === 0) return {};
 
-  // 1) Fetch items with their base_item_id and item name
-  const { data: itemsData, error: itemsError } = await supabase
-    .from("items")
-    .select("item_id, base_item_id, name")
-    .in("item_id", itemIds);
+	// 1) Fetch items with their base_item_id and item name
+	const { data: itemsData, error: itemsError } = await supabase
+		.from("items")
+		.select("item_id, base_item_id, name")
+		.in("item_id", itemIds);
 
-  if (itemsError) throw itemsError;
+	if (itemsError) throw itemsError;
 
-  // 2) Collect all referenced base_item_id's
-  const baseIds = Array.from(
-    new Set((itemsData || []).map((row: any) => row.base_item_id))
-  );
+	// 2) Collect all referenced base_item_id's
+	const baseIds = Array.from(
+		new Set((itemsData || []).map((row: any) => row.base_item_id)),
+	);
 
-  // 3) Fetch counts per base_item_id to know if there are multiple items per base
-  const { data: baseItemsCounts, error: baseItemsError } = await supabase
-    .from("items")
-    .select("base_item_id, item_id")
-    .in("base_item_id", baseIds);
+	// 3) Fetch counts per base_item_id to know if there are multiple items per base
+	const { data: baseItemsCounts, error: baseItemsError } = await supabase
+		.from("items")
+		.select("base_item_id, item_id")
+		.in("base_item_id", baseIds);
 
-  if (baseItemsError) throw baseItemsError;
+	if (baseItemsError) throw baseItemsError;
 
-  const baseIdToCount = new Map<number, number>();
-  for (const row of baseItemsCounts || []) {
-    const baseId = row.base_item_id as number;
-    baseIdToCount.set(baseId, (baseIdToCount.get(baseId) || 0) + 1);
-  }
+	const baseIdToCount = new Map<number, number>();
+	for (const row of baseItemsCounts || []) {
+		const baseId = row.base_item_id as number;
+		baseIdToCount.set(baseId, (baseIdToCount.get(baseId) || 0) + 1);
+	}
 
-  // 4) Fetch base item names
-  const { data: baseData, error: baseError } = await supabase
-    .from("base_items")
-    .select("base_item_id, name")
-    .in("base_item_id", baseIds);
+	// 4) Fetch base item names
+	const { data: baseData, error: baseError } = await supabase
+		.from("base_items")
+		.select("base_item_id, name")
+		.in("base_item_id", baseIds);
 
-  if (baseError) throw baseError;
+	if (baseError) throw baseError;
 
-  const baseIdToName = new Map<number, string>();
-  for (const row of baseData || []) {
-    baseIdToName.set(row.base_item_id as number, row.name as string);
-  }
+	const baseIdToName = new Map<number, string>();
+	for (const row of baseData || []) {
+		baseIdToName.set(row.base_item_id as number, row.name as string);
+	}
 
-  // 5) Build display name per item
-  const result: Record<number, string> = {};
-  for (const row of itemsData || []) {
-    const itemId = row.item_id as number;
-    const baseId = row.base_item_id as number;
-    const itemName = row.name as string;
-    const baseName = baseIdToName.get(baseId) || "";
-    const countForBase = baseIdToCount.get(baseId) || 0;
+	// 5) Build display name per item
+	const result: Record<number, string> = {};
+	for (const row of itemsData || []) {
+		const itemId = row.item_id as number;
+		const baseId = row.base_item_id as number;
+		const itemName = row.name as string;
+		const baseName = baseIdToName.get(baseId) || "";
+		const countForBase = baseIdToCount.get(baseId) || 0;
 
-    // If more than one item under the same base, show "itemName baseName"
-    // Else show just baseName
-    const displayName =
-      countForBase > 1 ? `${itemName} ${baseName}` : baseName || itemName;
+		// If more than one item under the same base, show "itemName baseName"
+		// Else show just baseName
+		const displayName =
+			countForBase > 1 ? `${itemName} ${baseName}` : baseName || itemName;
 
-    result[itemId] = displayName.trim();
-  }
+		result[itemId] = displayName.trim();
+	}
 
-  return result;
+	return result;
 }
 
 // === STRIPE/PAYMENT OPERATIONS ===
 
+/**
+ * Calculate charges for an order or partial payment.
+ *
+ * @param order - The order to calculate charges for (includes promo_code for discounts)
+ * @param tipAmount - Tip amount in cents (default 0)
+ * @param paymentAmount - Optional partial payment amount in cents (for split payments).
+ *                        If not provided, calculates for the full order subtotal.
+ * @returns A single Charge object with all financial breakdown
+ */
+export async function calculateCharges(
+	order: Order,
+	tip: number = 0,
+	paymentAmount?: number,
+): Promise<Charge> {
+	// get the order's subtotal
+	const orderSubtotal = order.subtotal || (await calculateOrderTotal(order));
+
+	let subtotal = paymentAmount || orderSubtotal;
+
+	// calculate any discounts
+	const { discount } = await getPromoDiscount(subtotal, order);
+
+	console.log(
+		`[PAYMENT] Discount: $${discount / 100}, Subtotal: $${subtotal / 100}`,
+	);
+
+	if (subtotal <= 0) {
+		throw new Error("Order total must be greater than zero");
+	}
+
+	// calculate aplication fee
+	let serviceFee = calculateApplicationFee(subtotal, order.method_id);
+
+	// account for website 2% markup in service fee
+	if (order.method_id == 2) {
+		// order is on website
+		subtotal = Math.floor(subtotal * 1.02);
+	}
+
+	// calculate the tax on the order
+	const tax = Math.round(subtotal * 0.06);
+
+	const total = Math.round(subtotal + tax + tip - discount);
+
+	console.log(
+		`[PAYMENT] Final breakdown: subtotal=$${subtotal / 100}, tax=$${tax / 100}, tip=$${tip / 100}, serviceFee=$${serviceFee / 100}, total=$${total / 100}`,
+	);
+
+	return {
+		subtotal,
+		tax,
+		service_fee: serviceFee,
+		total,
+		discount: discount || undefined,
+		tip,
+	};
+}
+
 export function calculateApplicationFee(
-  amount: number,
-  methodId: number
+	amount: number,
+	methodId: number,
 ): number {
-  // Method IDs: 1=kiosk, 2=website, 3=pos, etc.
-  switch (methodId) {
-    case 1:
-      return 20;
-    case 2:
-      return Math.floor(0.02 * amount);
-    case 3:
-      return Math.floor(0.02 * amount); // 2%
-    default:
-      return Math.floor(0.02 * amount);
-  }
+	// Method IDs: 1=kiosk, 2=website, 3=pos, etc.
+	switch (methodId) {
+		case 1:
+			return 25;
+		default:
+			return Math.floor(0.04 * amount);
+	}
 }
 
 export async function createPaymentIntent(
-  amount: number,
-  redisKey: string,
-  locationId: number,
-  methodId: number,
-  stripeAccountId: string
+	amount: number,
+	locationId: number,
+	methodId: number,
+	stripeAccountId: string,
+	orderId: number,
+	chargeId: number,
 ): Promise<Stripe.PaymentIntent> {
-  const applicationFeeAmount = calculateApplicationFee(amount, methodId);
+	const applicationFeeAmount = calculateApplicationFee(amount, methodId);
 
-  console.log("Creating PaymentIntent:");
-  console.log(`  Amount: ${amount} cents`);
-  console.log(`  Redis Key: ${redisKey}`);
-  console.log(`  Location ID: ${locationId}`);
-  console.log(`  Method ID: ${methodId}`);
-  console.log(`  Application Fee: ${applicationFeeAmount} cents`);
+	console.log("Creating PaymentIntent:");
+	console.log(`  Amount: ${amount} cents`);
+	console.log(`  Order ID: ${orderId}`);
+	console.log(`  Charge ID: ${chargeId}`);
+	console.log(`  Location ID: ${locationId}`);
+	console.log(`  Method ID: ${methodId}`);
+	console.log(`  Application Fee: ${applicationFeeAmount} cents`);
 
-  try {
-    // Determine payment method types based on method ID
-    let paymentMethodTypes: string[];
-    let captureMethod: "automatic" | "manual";
+	try {
+		// Determine payment method types based on method ID
+		let paymentMethodTypes: string[];
+		let captureMethod: "automatic" | "manual";
 
-    switch (methodId) {
-      case 1: // Kiosk
-        paymentMethodTypes = ["card_present"];
-        captureMethod = "automatic";
-        break;
-      case 2: // Website
-        paymentMethodTypes = ["card"];
-        captureMethod = "automatic";
-        break;
-      case 3: // Pos
-        paymentMethodTypes = ["card_present"];
-        captureMethod = "automatic";
-        break;
-      default:
-        paymentMethodTypes = ["card_present"];
-        captureMethod = "automatic";
-    }
+		switch (methodId) {
+			case 1: // Kiosk
+				paymentMethodTypes = ["card_present"];
+				captureMethod = "automatic";
+				break;
+			case 2: // Website
+				paymentMethodTypes = ["card"];
+				captureMethod = "automatic";
+				break;
+			case 3: // Pos
+				paymentMethodTypes = ["card_present"];
+				captureMethod = "automatic";
+				break;
+			default:
+				paymentMethodTypes = ["card_present"];
+				captureMethod = "automatic";
+		}
 
-    const paymentIntentParams: Stripe.PaymentIntentCreateParams = {
-      amount: Math.floor(amount * 1.06), // add 6% tax
-      currency: "usd",
-      payment_method_types: paymentMethodTypes,
-      capture_method: captureMethod,
-      metadata: {
-        redis_key: redisKey,
-        location_id: locationId.toString(),
-        method_id: methodId.toString(),
-        created_at: new Date().toISOString(),
-      },
-    };
+		const paymentIntentParams: Stripe.PaymentIntentCreateParams = {
+			amount,
+			currency: "usd",
+			payment_method_types: paymentMethodTypes,
+			capture_method: captureMethod,
+			metadata: {
+				order_id: orderId.toString(),
+				charge_id: chargeId.toString(),
+				location_id: locationId.toString(),
+				method_id: methodId.toString(),
+				created_at: new Date().toISOString(),
+			},
+		};
 
-    if (applicationFeeAmount > 0) {
-      paymentIntentParams.application_fee_amount = applicationFeeAmount;
-    }
+		if (applicationFeeAmount > 0) {
+			paymentIntentParams.application_fee_amount = applicationFeeAmount;
+		}
 
-    const paymentIntent = await stripe.paymentIntents.create(
-      paymentIntentParams,
-      { stripeAccount: stripeAccountId }
-    );
+		const paymentIntent = await stripe.paymentIntents.create(
+			paymentIntentParams,
+			{ stripeAccount: stripeAccountId },
+		);
 
-    console.log("PaymentIntent created:", paymentIntent.id);
-    return paymentIntent;
-  } catch (err: any) {
-    console.error("Stripe PaymentIntent error:", err.message);
-    throw new Error(`Failed to create payment intent - ${err.message}`);
-  }
+		console.log("PaymentIntent created:", paymentIntent.id);
+		return paymentIntent;
+	} catch (err: any) {
+		console.error("Stripe PaymentIntent error:", err.message);
+		throw new Error(`Failed to create payment intent - ${err.message}`);
+	}
 }
 
+// === MENU ITEM IMAGE INSERTION AND FETCHING ===
+// We store processed image locations in Supabase Storage and hang the path off the
+// "items" table so all apps can resolve URLs consistently.
 
-// == MENU ITEM IMAGE INSERTION AND FETCHING ==
+type MenuItemImageKind = "hero" | "kiosk" | "pos" | "thumb";
 
- // We store processed image locations in Supabase Storage and hang the path off the
-    // "items" table so all apps can resolve URLs consistently.
-
-    type MenuItemImageKind = "hero" | "kiosk" | "pos" | "thumb";
-
-    interface MenuItemImagePathOptions {
-      itemId: number;
-      kind?: MenuItemImageKind;
-    }
-
-    /**
-     * Build the canonical storage path for a menu item's image.
-     * Example: items/123/kiosk.png
-     */
-    export function buildMenuItemImagePath(
-      options: MenuItemImagePathOptions
-    ): string {
-      const { itemId, kind = "kiosk" } = options;
-      // pipeline currently outputs PNGs.
-      return `items/${itemId}/${kind}.png`;
-    }
-
-    /**
-     * Insert the given storage path for a menu item image into the items table.
-     *
-     * This assumes the "items" table has a column, e.g. image_path (text), that
-     * stores the relative path inside the product-images bucket.
-     */
-    export async function setMenuItemImagePath(
-      itemId: number,
-      imagePath: string
-    ): Promise<void> {
-      const { error } = await supabase
-        .from("items")
-        .update({ image_path: imagePath })
-        .eq("item_id", itemId);
-
-      if (error) {
-        console.error("[ITEM_IMAGE] Failed to set image path", {
-          itemId,
-          imagePath,
-          error,
-        });
-        throw error;
-      }
-
-      console.log("[ITEM_IMAGE] Stored image path for item", { itemId, imagePath });
-    }
-
-    /**
-     * Fetch the stored image path for a menu item from the items table.
-     * Returns null if no image_path is set.
-     */
-    export async function getMenuItemImagePath(
-      itemId: number
-    ): Promise<string | null> {
-      const { data, error } = await supabase
-        .from("items")
-        .select("image_path")
-        .eq("item_id", itemId)
-        .single();
-
-      if (error) {
-        console.error("[ITEM_IMAGE] Failed to fetch image path", { itemId, error });
-        throw error;
-      }
-
-      return (data as any)?.image_path ?? null;
-    }
-
-    /**
-     * given a Supabase client and item id, return a public URL
-     * for the item's image if one is set. 
-     */
-    export function getMenuItemImagePublicUrl(
-      client: SupabaseClient,
-      bucket: string,
-      imagePath: string | null
-    ): string | null {
-      if (!imagePath) return null;
-      const { data } = client.storage.from(bucket).getPublicUrl(imagePath);
-      return data?.publicUrl ?? null;
-    }
-
-// === METRIC AND DATA FETCHING ===
-
-// middleware function that all of the data fetching functions use on data success/error
-// prevents redundant code and error logging
-// handles return statements on success or error
-
-async function mapData(
-  result: any,
-  request: MetricRequest
-): Promise<{ dataPoints: DataPoint[]; stats: RawStats[] }> {
-  switch (request.metricId) {
-    case 1: {
-      // revenue over time
-      const rows = result.rows as any[];
-
-      // Build datapoints for the graph (bucketed series)
-      const dataPoints: DataPoint[] = rows.map((row) => ({
-        metricId: request.metricId,
-        franchiseId: request.franchiseId,
-        locationId: request.locationId ?? [],
-        properties: [
-          Number(row.revenue), // property 0: revenue (cents)
-          new Date(row.time_placed).getTime(), // property 1: time (ms timestamp)
-        ],
-      }));
-
-      // Extract the raw_stats JSONB array produced by revenueOverTimeSQL.
-      // Each element corresponds to a metric property index.
-      let stats: RawStats[] = [];
-      for (const row of rows) {
-        if (!row.raw_stats) continue;
-        const arr = row.raw_stats as any[];
-        stats = arr.map((s: any) => ({
-          min: Number(s.min) ?? 0,
-          max: Number(s.max) ?? 0,
-          mean: Number(s.mean) ?? 0,
-          stdDev: Number(s.stdDev) ?? 0,
-          median: Number(s.median) ?? 0,
-          sum: s.sum === null ? 0 : Number(s.sum),
-          count: Number(s.count) ?? 0,
-        }));
-        break; // all rows share the same raw_stats payload
-      }
-
-      return { dataPoints, stats };
-    }
-
-    case 2: {
-      // top items
-      const dataPoints: DataPoint[] = result.rows.map((row: any) => ({
-        metricId: 2,
-        franchiseId: request.franchiseId,
-        locationId: request.locationId ?? [],
-        metricRequestIndex: -1, // will be filled on the frontend
-        // [Item, Revenue, Quantity] to match MetricStore.properties
-        properties: [
-          row.item_name, // string
-          Number(row.revenue), // currency, cents
-          Number(row.total_quantity), // number
-        ],
-      }));
-
-      return { dataPoints, stats: [] };
-    }
-
-    case 3: {
-      // most added ingredients
-      const dataPoints: DataPoint[] = result.rows.map((row: any) => ({
-        metricId: 3,
-        franchiseId: request.franchiseId,
-        locationId: request.locationId ?? [],
-        metricRequestIndex: -1, // will be filled on the frontend
-        // [Component, Quantity, Revenue] to match MetricStore.properties
-        properties: [
-          row.component_name, // string
-          Number(row.total_quantity), // integer
-          Number(row.revenue), // currency, cents
-        ],
-      }));
-
-      return { dataPoints, stats: [] };
-    }
-
-    case 4: {
-      // most removed ingredients
-      const dataPoints: DataPoint[] = result.rows.map((row: any) => ({
-        metricId: 4,
-        franchiseId: request.franchiseId,
-        locationId: request.locationId ?? [],
-        metricRequestIndex: -1, // will be filled on the frontend
-        // [Component, Times Removed] to match MetricStore.properties
-        properties: [
-          row.component_name, // string
-          Number(row.times_removed), // integer
-        ],
-      }));
-
-      return { dataPoints, stats: [] };
-    }
-
-    case 5: {
-      // most sold ingredients
-      const dataPoints: DataPoint[] = result.rows.map((row: any) => ({
-        metricId: 5,
-        franchiseId: request.franchiseId,
-        locationId: request.locationId ?? [],
-        metricRequestIndex: -1, // will be filled on the frontend
-        // [Component, Total Servings, Times Included] to match MetricStore.properties
-        properties: [
-          row.component_name, // string
-          Number(row.total_servings), // number
-          Number(row.times_included), // integer
-        ],
-      }));
-
-      return { dataPoints, stats: [] };
-    }
-
-    case 6: {
-      // top customers
-      const dataPoints: DataPoint[] = result.rows.map((row: any) => ({
-        metricId: 6,
-        franchiseId: request.franchiseId,
-        locationId: request.locationId ?? [],
-        metricRequestIndex: -1, // filled on frontend
-        // [Name, Phone Number, Times Ordered, Avg Order Value, Total Order Value]
-        properties: [
-          row.customer_name,
-          row.phone_number ? String(row.phone_number) : "",
-          Number(row.times_ordered),
-          Number(row.average_order_value),
-          Number(row.total_order_value),
-        ],
-      }));
-
-      return { dataPoints, stats: [] };
-    }
-
-    case 7: {
-      // average order value over time
-      const rows = result.rows as any[];
-
-      const dataPoints: DataPoint[] = rows.map((row) => ({
-        metricId: 7,
-        franchiseId: request.franchiseId,
-        locationId: request.locationId ?? [],
-        properties: [
-          Number(row.average_order_value), // property 0: avg order value (cents)
-          new Date(row.time_placed).getTime(), // property 1: time (ms timestamp)
-        ],
-      }));
-
-      let stats: RawStats[] = [];
-      for (const row of rows) {
-        if (!row.raw_stats) continue;
-        const arr = row.raw_stats as any[];
-        stats = arr.map((s: any) => ({
-          min: Number(s.min) ?? 0,
-          max: Number(s.max) ?? 0,
-          mean: Number(s.mean) ?? 0,
-          stdDev: Number(s.stdDev) ?? 0,
-          median: Number(s.median) ?? 0,
-          sum: s.sum === null ? 0 : Number(s.sum),
-          count: Number(s.count) ?? 0,
-        }));
-        break;
-      }
-
-      return { dataPoints, stats };
-    }
-
-    default:
-      return { dataPoints: [], stats: [] };
-  }
+interface MenuItemImagePathOptions {
+	itemId: number;
+	kind?: MenuItemImageKind;
 }
 
-export async function fetchMetric(
-  request: MetricRequest,
-  windowWidth: number,
-  pool: Pool
-): Promise<{ dataPoints: DataPoint[]; stats: RawStats[] } | Error> {
-  console.log("fetching metric with request", request);
-  try {
-    let result: any;
-    switch (request.metricId) {
-      case 1: // revenue over time
-        result = await pool.query(revenueOverTimeSQL, [
-          request.locationId ?? null,
-          request.franchiseId,
-          request.startDate,
-          request.endDate,
-          windowWidth,
-        ]);
-        break;
-      case 2: // top items
-        result = await pool.query(topItemsSQL, [
-          request.locationId ?? null,
-          request.franchiseId,
-          request.startDate,
-          request.endDate,
-        ]);
-        break;
-      case 3: // most added ingredients
-        result = await pool.query(mostAddedIngredientsSQL, [
-          request.locationId ?? null,
-          request.franchiseId,
-          request.startDate,
-          request.endDate,
-        ]);
-        break;
-      case 4: // most removed ingredients
-        result = await pool.query(mostRemovedIngredientsSQL, [
-          request.locationId ?? null,
-          request.franchiseId,
-          request.startDate,
-          request.endDate,
-        ]);
-        break;
-      case 5: // most sold ingredients
-        result = await pool.query(mostSoldIngredientsSQL, [
-          request.locationId ?? null,
-          request.franchiseId,
-          request.startDate,
-          request.endDate,
-        ]);
-        break;
-      case 6: // top customers
-        result = await pool.query(topCustomersSQL, [
-          request.locationId ?? null,
-          request.franchiseId,
-          request.startDate,
-          request.endDate,
-        ]);
-        break;
-      case 7: // average order value over time
-        result = await pool.query(averageOrderValueOverTimeSQL, [
-          request.locationId ?? null,
-          request.franchiseId,
-          request.startDate,
-          request.endDate,
-          windowWidth,
-        ]);
-        break;
-      default:
-        return new Error("Invalid metric id");
-    }
+/**
+ * Build the canonical storage path for a menu item's image.
+ * Example: items/123/kiosk.png
+ */
+export function buildMenuItemImagePath(
+	options: MenuItemImagePathOptions,
+): string {
+	const { itemId, kind = "kiosk" } = options;
+	// pipeline currently outputs PNGs.
+	return `items/${itemId}/${kind}.png`;
+}
 
-    const dataPoints = await mapData(result, request);
+/**
+ * Insert the given storage path for a menu item image into the items table.
+ *
+ * This assumes the "items" table has a column, e.g. image_path (text), that
+ * stores the relative path inside the product-images bucket.
+ */
+export async function setMenuItemImagePath(
+	itemId: number,
+	imagePath: string,
+): Promise<void> {
+	const { error } = await supabase
+		.from("items")
+		.update({ image_path: imagePath })
+		.eq("item_id", itemId);
 
-    return dataPoints;
-  } catch (error) {
-    console.error("Error fetching metric:", error);
-    return new Error("Error fetching metric");
-  }
+	if (error) {
+		console.error("[ITEM_IMAGE] Failed to set image path", {
+			itemId,
+			imagePath,
+			error,
+		});
+		throw error;
+	}
+
+	console.log("[ITEM_IMAGE] Stored image path for item", { itemId, imagePath });
+}
+
+/**
+ * Fetch the stored image path for a menu item from the items table.
+ * Returns null if no image_path is set.
+ */
+export async function getMenuItemImagePath(
+	itemId: number,
+): Promise<string | null> {
+	const { data, error } = await supabase
+		.from("items")
+		.select("image_path")
+		.eq("item_id", itemId)
+		.single();
+
+	if (error) {
+		console.error("[ITEM_IMAGE] Failed to fetch image path", {
+			itemId,
+			error,
+		});
+		throw error;
+	}
+
+	return (data as any)?.image_path ?? null;
+}
+
+/**
+ * Given a Supabase client and item id, return a public URL
+ * for the item's image if one is set.
+ */
+export function getMenuItemImagePublicUrl(
+	client: SupabaseClient,
+	bucket: string,
+	imagePath: string | null,
+): string | null {
+	if (!imagePath) return null;
+	const { data } = client.storage.from(bucket).getPublicUrl(imagePath);
+	return data?.publicUrl ?? null;
 }

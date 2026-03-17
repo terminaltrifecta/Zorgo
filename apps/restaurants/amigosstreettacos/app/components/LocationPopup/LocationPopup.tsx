@@ -2,8 +2,8 @@ import React from "react";
 import { Modal } from "react-bootstrap";
 import { MapPin } from "iconoir-react";
 import Button from "../Button";
-import { useLocationSelection } from "@zorgo-website-core";
-import type { Location } from "@zorgo/universal/interfaces";
+import { useLocation } from "@zorgo-website-core";
+import type { Location } from "@zorgo-website-core";
 
 interface LocationPopupProps {
   show: boolean;
@@ -11,7 +11,15 @@ interface LocationPopupProps {
 }
 
 const LocationPopup: React.FC<LocationPopupProps> = ({ show, onClose }) => {
-  const { locations, setSelectedLocation } = useLocationSelection(false);
+  const { locations, setSelectedLocation } = useLocation();
+
+  // Debug logging
+  React.useEffect(() => {
+    if (show) {
+      console.log("[LocationPopup] Modal shown, locations:", locations);
+      console.log("[LocationPopup] Locations count:", locations.length);
+    }
+  }, [show, locations]);
 
   return (
     <Modal

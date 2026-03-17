@@ -1,0 +1,61 @@
+import { useState } from "react";
+import { View, Text, TextInput, Pressable } from "react-native";
+import { useModalStore } from "@zorgo/universal/store/ModalStore";
+
+interface CustomAmountInputModalProps {
+	onConfirm: (amount: number) => void;
+	placeholder?: string;
+}
+
+export default function CustomAmountInputModal({
+	onConfirm,
+	placeholder = "Enter amount...",
+}: CustomAmountInputModalProps) {
+	const [amountString, setAmountString] = useState("");
+	const [showWarning, setShowWarning] = useState(false);
+	const close = useModalStore((state) => state.close);
+
+	const handleConfirm = () => {
+		if (amountString.length === 0) {
+			setShowWarning(true);
+			return;
+		}
+
+		const amount = parseFloat(amountString);
+		if (isNaN(amount) || amount < 0) {
+			setShowWarning(true);
+			return;
+		}
+
+		setShowWarning(false);
+		onConfirm(amount);
+		close();
+	};
+
+	return (
+		<View className="flex-1 justify-center items-center">
+			<View className="w-full max-w-md">
+				{showWarning && (
+					<Text className="text-red-500 mb-2 text-lg">
+						Invalid amount. Please try again.
+					</Text>
+				)}
+				<TextInput
+					value={amountString}
+					keyboardType="numeric"
+					onChangeText={setAmountString}
+					placeholder={placeholder}
+					className="px-4 py-4 border-2 rounded-[18px] border-[rgba(75,75,100,0.15)] text-2xl text-[rgb(75,75,100)]"
+					autoFocus
+				/>
+				<Pressable
+					className="p-4 bg-primary rounded-[18px] mt-4 shadow-lg"
+					onPress={handleConfirm}>
+					<Text className="text-primaryText text-center text-xl font-semibold">
+						Confirm
+					</Text>
+				</Pressable>
+			</View>
+		</View>
+	);
+}

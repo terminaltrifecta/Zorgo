@@ -3,15 +3,15 @@ import NumberInput from "../numberInput/numberInput";
 import { Xmark } from "iconoir-react";
 import {
   calculateItemPrice,
-  MenuItem,
-  useGetMenu,
-  OrderComponent,
-  OrderItem,
-  Rule,
-  RuleSelection,
-  Selection,
-} from "@zorgo";
-import { useCart } from "@zorgo-website-core";
+  type MenuItem,
+  type OrderComponent,
+  type OrderItem,
+  type Rule,
+  type RuleSelection,
+  type Selection,
+  useMenu,
+  useCart,
+} from "@zorgo-website-core";
 
 // The CartItem functional component takes CartItemProps as props
 export default function CartItem({
@@ -23,8 +23,10 @@ export default function CartItem({
 }) {
   const total = calculateItemPrice(item);
   const { updateItem, removeItem } = useCart();
-  const menu = useGetMenu();
-  const menuItem = menu.find((m: MenuItem) => m.item_id === item.item_id);
+  const menu = useMenu().items;
+  const menuItem = menu.find((m: MenuItem) =>
+    m.variants.some((v) => v.item_id === item.item_id)
+  );
 
   return (
     <div className="whiteBackground whiteBorder space-y-2 px-4 py-2 my-4">
@@ -115,14 +117,17 @@ export default function CartItem({
                   // Find the actual index of this component in the original components array
                   const componentIndex = item.components?.findIndex(
                     (c: OrderComponent) =>
-                      c.component_id === component.component_id
+                      c.id === component.id
                   );
 
                   if (componentIndex === undefined || componentIndex === -1)
                     return;
 
-                  const originalComponent = menuItem?.components?.find(
-                    (c) => c.component_id === component.component_id
+                  const variant = menuItem?.variants.find(
+                    (v) => v.item_id === item.item_id
+                  );
+                  const originalComponent = variant?.components?.find(
+                    (c) => c.id === component.id
                   );
 
                   updateItem(

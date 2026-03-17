@@ -14,6 +14,7 @@ import ReaderSettingsPage from "./_components/ReaderSettingsPage";
 import AccountSettingsPage from "./_components/AccountSettingsPage";
 import LocationSettingsPage from "./_components/LocationSettingsPage";
 import { twMerge } from "tailwind-merge";
+import { NavArrowLeft } from "iconoir-react-native";
 
 type SettingsPageId = "terminal" | "account" | "location";
 
@@ -62,10 +63,7 @@ export default function Settings() {
 							router.dismissTo("/");
 						}}
 					>
-						<Image
-							className="w-full h-full"
-							source={require("../../../assets/icons/back.png")}
-						/>
+						<NavArrowLeft width={30} height={30} color="black"  strokeWidth={3} />
 					</Pressable>
 				</View>
 
@@ -75,7 +73,7 @@ export default function Settings() {
 							key={page.id}
 							className={twMerge(
 								"w-full p-4 rounded-xl bg-gray-400",
-								selectedId === page.id && "bg-zirple-200"
+								selectedId === page.id && "bg-primary"
 							)}
 							onPress={() => {
 								setSelectedId(page.id);

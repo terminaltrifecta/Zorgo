@@ -9,7 +9,7 @@ const LocationSettingsPage = () => {
 
 	return (
 		<View className="flex flex-col gap-8">
-			<Text className="text-5xl font-bold text-fontColor">Locations</Text>
+			<Text className="text-4xl font-bold text-fontColor">Locations</Text>
 
 			<View className="flex flex-col gap-2">
 				{locations.map((location) => (
@@ -17,12 +17,12 @@ const LocationSettingsPage = () => {
 						key={location.location_id}
 						className={`flex flex-row items-center justify-between p-4 rounded-lg ${
 							selectedLocation?.location_id === location.location_id
-								? "bg-zirple-200"
+								? "bg-primary"
 								: "bg-gray-400"
 						}`}
 						onPress={() => setSelectedLocation(location)}
 					>
-						<Text className="text-white text-2xl font-bold">
+						<Text className="text-primaryText text-2xl font-bold">
 							{location.name}
 						</Text>
 					</Pressable>

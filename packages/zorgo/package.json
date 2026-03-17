@@ -11,9 +11,15 @@
 		"clean": "rm -rf dist"
 	},
 	"dependencies": {
+		"@supabase/ssr": "^0.5.2",
 		"@supabase/supabase-js": "^2.x.x",
 		"date-fns": "^4.1.0",
+		"diff": "^8.0.2",
+		"iconoir-react-native": "^7.11.0",
+		"react-native-svg": "^15.x.x",
 		"stripe-terminal-react-native": "0.0.1-security",
+		"tailwind-merge": "^3.3.0",
+		"zod": "^4.3.6",
 		"zustand": "^4.x.x"
 	},
 	"peerDependencies": {
@@ -42,6 +48,7 @@
 		}
 	},
 	"devDependencies": {
+		"@types/diff": "^8.0.0",
 		"@types/react": "^18.x.x",
 		"@types/react-native": "^0.x.x",
 		"typescript": "^5.3.3"

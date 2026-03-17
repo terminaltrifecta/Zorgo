@@ -11,20 +11,20 @@ export default function PromotionCard({ promotion }: { promotion: Promotion }) {
 
 	return (
 		<Button
-			className="bg-gray-100 hover:bg-gray-200 transition p-4 grid grid-cols-1 sm:grid-cols-2 align-center justify-center h-full gap-2"
+			className="bg-gray-100 hover:bg-gray-200 transition p-4 grid grid-cols-1 sm:grid-cols-2 align-center justify-center h-full gap-2 text-left whitespace-normal"
 			key={promotion.id}
 			onClick={() => openPromotionModal(promotion.id)}
 		>
 			{/* left side */}
-			<div className="flex flex-col gap-2 text-left align-middle w-full">
-				<div className="flex flex-row gap-8">
-					<div className="text-2xl font-bold text-black text-wrap">
+			<div className="flex flex-col gap-2 align-middle w-full min-w-0">
+				<div className="flex flex-wrap items-center gap-2 min-w-0">
+					<div className="text-2xl font-bold text-black break-words leading-tight min-w-0">
 						{promotion.name}
 					</div>
 
 					{/* promo code */}
 					{promotion.promo_code && (
-						<div className="text-lg text-fontColor items-center flex">
+						<div className="text-lg text-fontColor items-center flex break-all">
 							{promotion.promo_code}
 						</div>
 					)}
@@ -32,14 +32,14 @@ export default function PromotionCard({ promotion }: { promotion: Promotion }) {
 
 				{/* description */}
 				{promotion.description && (
-					<div className="text-fontColor text-wrap">
+					<div className="text-fontColor break-words">
 						{promotion.description}
 					</div>
 				)}
 
 				{/* start date and end date */}
 				{promotion.start_date && promotion.end_date && (
-					<div className="text-fontColor text-wrap">
+					<div className="text-fontColor break-words">
 						{"From "}
 						<strong>
 							{formatRelative(promotion.start_date, new Date())}
@@ -51,7 +51,7 @@ export default function PromotionCard({ promotion }: { promotion: Promotion }) {
 				)}
 
 				{/* when its active during the week */}
-				{promotion.schedule_details_json.days &&
+				{promotion.schedule_details_json?.days &&
 					promotion.schedule_details_json.days.length > 0 && (
 						<div className="flex gap-1">
 							{days.map((day, index) => {
@@ -75,9 +75,9 @@ export default function PromotionCard({ promotion }: { promotion: Promotion }) {
 					)}
 
 				{/* shows the times */}
-				<div className="flex gap-2 flex-row">
-					{promotion.schedule_details_json.start_time && (
-						<div className="text-fontColor">
+				<div className="flex gap-2 flex-row flex-wrap">
+					{promotion.schedule_details_json?.start_time && (
+						<div className="text-fontColor break-words">
 							{"From " +
 								formatDate(
 									parse(
@@ -89,8 +89,8 @@ export default function PromotionCard({ promotion }: { promotion: Promotion }) {
 								)}
 						</div>
 					)}
-					{promotion.schedule_details_json.end_time && (
-						<div className="text-fontColor">
+					{promotion.schedule_details_json?.end_time && (
+						<div className="text-fontColor break-words">
 							{" until " +
 								formatDate(
 									parse(
@@ -106,18 +106,18 @@ export default function PromotionCard({ promotion }: { promotion: Promotion }) {
 			</div>
 
 			{/* right side (Discount & condition) */}
-			<div className="flex flex-col gap-2 items-start sm:items-end w-full">
+			<div className="flex flex-col gap-2 items-start sm:items-end w-full min-w-0">
 				<div className="text-fontColor font-bold text-2xl">
 					{renderDiscount(promotion)}
 				</div>
 
 				{/* minimum condition */}
 				{promotion.min_purchase_amount && (
-					<div className="text-fontColor">
+					<div className="text-fontColor break-words">
 						For purchases over ${promotion.min_purchase_amount / 100}
 					</div>
 				)}
-				<div className="text-fontColor">{promotion.discount_target_type}</div>
+				<div className="text-fontColor break-words">{promotion.discount_target_type}</div>
 			</div>
 		</Button>
 	);

@@ -2,20 +2,24 @@ import { create } from "zustand";
 import { devtools } from "zustand/middleware";
 import type { Session, User } from "@supabase/supabase-js";
 import { supabase } from "../utils/supabase";
+import LogStore from "./LogStore";
+import { FranchiseStatus, FranchiseStatusSchema } from "../schemas";
 
 interface AuthState {
 	session: Session | null;
-	franchiseId?: number;
 	user: User | null;
 	loading: boolean;
 	error: Error | null;
-	isInitialized: boolean; // To track if the auth listener has been initialized
+	isInitialized: boolean;
+	franchiseStatus: FranchiseStatus;
 	setSession: (session: Session | null) => Promise<void>;
 	setLoading: (loading: boolean) => void;
 	setError: (error: Error | null) => void;
 	clearAuth: () => void;
 	setInitialized: (initialized: boolean) => void;
-	signInWithGoogle: () => Promise<void>;
+	setFranchiseStatus: (status: FranchiseStatus) => void;
+	getFranchiseStatus: () => Promise<FranchiseStatus>;
+	signInWithGoogle: (options?: { forceAccountReselection?: boolean }) => Promise<void>;
 	signOut: () => Promise<void>;
 	initializeAuthListener: () => () => void;
 }
@@ -28,7 +32,52 @@ const AuthStore = create<AuthState>()(
 			loading: false,
 			error: null,
 			isInitialized: false,
-			franchiseId: undefined,
+			franchiseStatus: "guest",
+
+			setFranchiseStatus: (status: FranchiseStatus) => set({ franchiseStatus: status }),
+
+			getFranchiseStatus: async (): Promise<FranchiseStatus> => {
+				const userId = get().user?.id;
+				if (!userId) {
+					set({ franchiseStatus: "guest" });
+					return "guest";
+				}
+
+				try {
+					// 1. Check permissions — if any exist, user is healthy
+					const { data: perms, error: permErr } = await supabase
+						.from("permissions")
+						.select("id")
+						.eq("user_id", userId)
+						.limit(1);
+
+					if (!permErr && perms && perms.length > 0) {
+						set({ franchiseStatus: "healthy" });
+						return "healthy";
+					}
+
+					// 2. Check requests table
+					const { data: request, error: reqErr } = await supabase
+						.from("requests")
+						.select("status")
+						.eq("user_id", userId)
+						.maybeSingle();
+
+					if (reqErr || !request) {
+						set({ franchiseStatus: "guest" });
+						return "guest";
+					}
+
+					const status = FranchiseStatusSchema.parse(request.status);
+					set({ franchiseStatus: status });
+					return status;
+				} catch (err) {
+					console.error("[AuthStore] Error determining franchise status:", err);
+					set({ franchiseStatus: "guest" });
+					return "guest";
+				}
+			},
+
 			setSession: async (session) => {
 				set({
 					session,
@@ -37,23 +86,11 @@ const AuthStore = create<AuthState>()(
 					error: null,
 				});
 
-				// Automatically fetch franchiseId when user is set
+				// Determine franchise status whenever session changes
 				if (session?.user) {
-					try {
-						const { data, error } = await supabase
-							.from("franchises")
-							.select("franchise_id")
-							.eq("manager_id", session.user.id)
-							.single(); // update to support multiple franchises for one owner
-
-						if (!error && data) {
-							set({ franchiseId: data.franchise_id });
-						}
-					} catch (err) {
-						console.error("Error fetching franchiseId:", err);
-					}
+					await get().getFranchiseStatus();
 				} else {
-					set({ franchiseId: undefined });
+					set({ franchiseStatus: "guest" });
 				}
 			},
 			setLoading: (loading) => set({ loading }),
@@ -64,22 +101,22 @@ const AuthStore = create<AuthState>()(
 					user: null,
 					loading: false,
 					error: null,
-					franchiseId: undefined,
+					franchiseStatus: "guest",
 				}),
 			setInitialized: (initialized) => set({ isInitialized: initialized }),
 
 			/**
 			 * Initiates the Google OAuth sign-in process.
+			 * @param options.forceAccountReselection - When true, forces Google to show the account picker.
 			 */
-			signInWithGoogle: async () => {
+			signInWithGoogle: async (options?: { forceAccountReselection?: boolean }) => {
 				const { setLoading, setError } = AuthStore.getState();
 				setLoading(true);
 				setError(null);
 
 				// Use env var, or detect from current browser URL, or fallback to localhost for dev
 				const baseUrl =
-					process.env.NEXT_PUBLIC_BASE_URL ||
-					(typeof window !== "undefined" ? window.location.origin : "http://localhost:3000");
+					process.env.NEXT_PUBLIC_BASE_URL || "http://localhost:3000";
 
 				const redirectUrl = `${baseUrl}/auth/callback`;
 
@@ -88,18 +125,28 @@ const AuthStore = create<AuthState>()(
 					redirectUrl
 				);
 
+				const oauthOptions: {
+					redirectTo: string;
+					queryParams?: { prompt: string };
+				} = {
+					redirectTo: redirectUrl,
+				};
+				if (options?.forceAccountReselection) {
+					oauthOptions.queryParams = { prompt: "select_account" };
+				}
+
 				const { error } = await supabase.auth.signInWithOAuth({
 					provider: "google",
-					options: {
-						redirectTo: redirectUrl,
-					},
+					options: oauthOptions,
 				});
 
-				if (error) {
-					console.error("Error signing in with Google:", error);
-					setError(error);
-					setLoading(false);
-				}
+		if (error) {
+			console.error("Error signing in with Google:", error);
+			LogStore.getState().error("[Auth] Google sign-in failed: " + error.message);
+			LogStore.getState().reportError(error, true);
+			setError(error);
+			setLoading(false);
+		}
 				// setLoading(false) will be handled by the auth listener on success/failure of OAuth
 			},
 
@@ -107,18 +154,20 @@ const AuthStore = create<AuthState>()(
 			 * Signs the user out.
 			 */
 			signOut: async () => {
-				const { setLoading, setError, clearAuth } = AuthStore.getState();
-				setLoading(true);
-				setError(null);
-				const { error } = await supabase.auth.signOut();
-				if (error) {
-					console.error("Error signing out:", error);
-					setError(error);
-				} else {
-					clearAuth(); // Clear auth state in Zustand store
-				}
-				setLoading(false);
-			},
+			const { setLoading, setError, clearAuth } = AuthStore.getState();
+			setLoading(true);
+			setError(null);
+			const { error } = await supabase.auth.signOut();
+			if (error) {
+				console.error("Error signing out:", error);
+				LogStore.getState().error("[Auth] Sign-out failed: " + error.message);
+				setError(error);
+			} else {
+				LogStore.getState().info("[Auth] Signed out");
+				clearAuth(); // Clear auth state in Zustand store
+			}
+			setLoading(false);
+		},
 
 			initializeAuthListener: () => {
 				const {
@@ -140,11 +189,15 @@ const AuthStore = create<AuthState>()(
 				supabase.auth
 					.getSession()
 					.then(({ data, error }) => {
-						if (error) {
-							console.error("Error getting initial session:", error);
-							setError(error);
-						}
-						setSession(data.session);
+				if (error) {
+					console.error("Error getting initial session:", error);
+					LogStore.getState().error("[Auth] Initial session error: " + error.message);
+					LogStore.getState().reportError(error, true);
+					setError(error);
+				} else if (data.session) {
+					LogStore.getState().info("[Auth] Session restored for " + data.session.user.email);
+				}
+					setSession(data.session);
 						setLoading(false);
 					})
 					.catch((error) => {

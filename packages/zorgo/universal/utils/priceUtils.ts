@@ -1,6 +1,8 @@
-import { SupabaseClient } from "@supabase/supabase-js";
-import { Order, OrderItem, Promotion } from "../interfaces";
+import { Charge, Order, OrderItem, Promotion } from "../interfaces";
 import { supabase } from "./supabase";
+import { calculatePromoDiscount } from "./orderUtils";
+
+export { isPromotionScheduleActive, calculatePromoDiscount, getPromotionDescription } from "./orderUtils";
 
 export function calculateOrderTotal(order: Order) {
 	const subtotal = order.items.reduce((total, item) => {
@@ -19,10 +21,6 @@ export function calculateOrderTotal(order: Order) {
 			}, 0) || 0;
 
 		const itemTotal = ((basePrice || 0) + selectionsTotal) * item.quantity;
-
-		console.log(
-			`Item ${item.item_id}: base=${basePrice}, selections=${selectionsTotal}, total=${itemTotal}`
-		);
 
 		return total + itemTotal;
 	}, 0);
@@ -50,54 +48,140 @@ export function calculateItemPrice(item: OrderItem): number {
 	return itemTotal;
 }
 
+// Aggregates multiple charges into a single "main" charge by summing numeric fields.
+export function aggergateCharges(charges: Charge[]): Charge {
+	const safeCharges = Array.isArray(charges) ? charges : [];
+
+	return safeCharges.reduce<Charge>(
+		(acc, charge) => {
+			return {
+				subtotal: acc.subtotal + charge.subtotal,
+				tax: acc.tax + charge.tax,
+				tip: (acc.tip || 0) + (charge.tip || 0),
+				discount: (acc.discount || 0) + (charge.discount || 0),
+				service_fee: (acc.service_fee || 0) + (charge.service_fee || 0),
+				total: acc.total + charge.total,
+			};
+		},
+		{
+			subtotal: 0,
+			tax: 0,
+			tip: 0,
+			discount: 0,
+			service_fee: 0,
+			total: 0,
+		},
+	);
+}
+
 export async function getPromoDiscount(
 	amount: number,
-	order: Order
-): Promise<{promo?: Promotion, discount: number}> {
-	
-  if (!order.promo_code) {
-		return {discount: 0};
+	order: Order,
+): Promise<{ promo?: Promotion; discount: number }> {
+	console.log("NEW VERSIONNNNN 3")
+	// 1. Get franchise_id from location_id
+	const { data: locationData, error: locationError } = await supabase
+		.from("locations")
+		.select("franchise_id")
+		.eq("location_id", order.location_id)
+		.single();
+
+	if (locationError || !locationData) {
+		console.error("Error fetching franchise_id for location:", locationError);
+		return { discount: 0 };
 	}
 
-	// get the database object
-	const { data: promo, error: promoError } = await supabase
+	console.log("locationData", JSON.stringify(locationData, null, 2));
+	const franchiseId = locationData.franchise_id;
+
+	// 2. Collect all promotion candidates
+	const candidates: Promotion[] = [];
+
+
+	console.log("there exists a promo code", order.promo_code);
+	const { data: manualPromo, error: manualError } = await supabase
 		.from("promotions")
 		.select("*")
 		.eq("promo_code", order.promo_code)
+		.eq("franchise_id", franchiseId)
 		.eq("is_active", true)
 		.single();
 
-	// early end if there's an error or the promo code is not found
-	if (promoError || !promo) {
-		return {discount: 0};
+	if (!manualError && manualPromo) {
+		console.log("manualPromo", JSON.stringify(manualPromo, null, 2));
+		candidates.push(manualPromo as Promotion);
 	}
 
-	const now = new Date();
-	const start = new Date(promo.start_date);
-	const end = new Date(promo.end_date);
 
-	let isValid = true;
+	// 2b. Fetch automatic promotions
+	const { data: autoPromos, error: autoError } = await supabase
+		.from("promotions")
+		.select("*")
+		.eq("is_active", true)
+		.eq("franchise_id", franchiseId)
+		.eq("is_automatic", true);
 
-	if (start > now || end < now) isValid = false;
-	if (promo.location_id && promo.location_id !== order.location_id)
-		isValid = false;
-	if (promo.min_purchase_amount && amount < promo.min_purchase_amount * 100)
-		isValid = false;
+	if (!autoError && autoPromos) {
+		console.log("autoPromos", JSON.stringify(autoPromos, null, 2));
+		const nowDate = new Date();
 
-	// end if there promo isn't valid
-	if (!isValid) {
-		return {discount: 0};
+		// Filter automatic promotions (date validity and location matching)
+		const filteredAutoPromos = autoPromos?.filter((promo: any) => {
+			// Check date validity
+			console.log(
+				"checking date validity. start date",
+				promo.start_date,
+				"end date",
+				promo.end_date,
+			);
+			if (promo.start_date) {
+				const startDate = new Date(promo.start_date);
+				if (startDate > nowDate) return false;
+				console.log("start date is in the future");
+			}
+			if (promo.end_date) {
+				const endDate = new Date(promo.end_date);
+				if (endDate < nowDate) return false;
+				console.log("end date is in the past");
+			}
+
+			// Check location (global (null) or matching)
+			if (
+				promo.location_id !== null &&
+				promo.location_id !== order.location_id
+			) {
+				console.log("location mismatch");
+				return false;
+			}
+
+			console.log("all checks passed");
+			return true;
+		});
+
+		candidates.push(...(filteredAutoPromos as Promotion[]));
+		console.log("candidates", JSON.stringify(candidates, null, 2));
 	}
 
-	let discount = 0;
+	console.log("autoPromos result:", autoPromos, "error:", autoError);
 
-	if (promo.promotion_type_id === 1) {
-		// Percentage
-		discount = Math.floor(amount * (promo.discount_value / 100));
-	} else if (promo.promotion_type_id === 2) {
-		// Fixed
-		discount = promo.discount_value * 100;
+	// 3. Evaluate all candidates and find the best discount
+	let bestPromo: Promotion | undefined;
+	let bestDiscount = 0;
+
+	console.log("best promo", bestPromo)
+
+	for (const promo of candidates) {
+		console.log("for loop promo", JSON.stringify(promo, null, 2));
+		const discount = calculatePromoDiscount(promo, amount, order.location_id);
+		console.log("discount", discount);
+		if (discount > bestDiscount) {
+			bestDiscount = discount;
+			bestPromo = promo;
+		}
 	}
 
-	return {promo, discount};
+	return {
+		promo: bestPromo,
+		discount: bestDiscount,
+	};
 }

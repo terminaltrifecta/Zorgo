@@ -8,7 +8,7 @@ const NumberInput = ({ value, decrease, increase }: any) => {
   }, [value]);
 
   return (
-    <div className="flex items-center border-2 border-[#e2d3c0] rounded-full w-full h-16"> {/* Adjust height here */}
+    <div className="flex items-center border-2 border-[#e2d3c0] rounded-full w-full max-w-96 h-16"> {/* Adjust height here */}
       <button
         className="bg-white text-red-500 hover:text-black px-4 py-2 rounded-l-full h-full w-full"
         id="decrement"

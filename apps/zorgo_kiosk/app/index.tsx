@@ -10,7 +10,9 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { Image } from "@zorgo/native/components/Image";
 import useSessionStore from "@zorgo/native/store/SessionStore";
 import useLocationStore from "@zorgo/universal/store/LocationStore";
-
+import PulsingIcon from "../components/PulsingIcon";
+import { useIsFocused } from "@react-navigation/native";
+import { supabase } from "@zorgo/native/utils";
 
 export default function Index() {
 
@@ -19,7 +21,7 @@ export default function Index() {
 	const router = useRouter();
 	const user = useSessionStore((state) => state.user);
 	const selectedLocation = useLocationStore((state) => state.selectedLocation?.location_id);
-	const franchiseId = useLocationStore((state) => state.franchiseId);
+	const isFocused = useIsFocused();
 
 	// If user is logged out OR no location is selected, show a warning screen
 	if (!user || !selectedLocation) {
@@ -70,11 +72,11 @@ export default function Index() {
 		"This kiosk is powered by Zorgo! Like what you see? Learn more at www.zorgotech.com."
 	];
 	const hint = hints[Math.floor(Math.random() * hints.length)];
-	
+
 	return (
 		<SafeAreaView className="flex-1 bg-white">
 
-			<TouchableOpacity onPress={() => {router.push("/settings/settingsPasscode")}}>
+			<TouchableOpacity onPress={() => { router.push("/settings/settingsPasscode") }}>
 				<View className="p-10 ml-auto">
 					<Image
 						className="w-10 h-10"
@@ -89,22 +91,15 @@ export default function Index() {
 				className="flex-1 justify-center items-center"
 				onPress={() => router.push("/phone")}
 			>
-				
+				<PulsingIcon
+					src={require("../assets/images/tap.png")}
+					size={100}
+				/>
 				<Text className="text-fontColor font-semibold text-[40px] text-center mt-[50px]">
 					Tap <Text className="text-primary">anywhere</Text> to {"\n"} begin
 					your order.
 				</Text>
 			</Pressable>
-
-			{/* TEMP DEBUG: confirm kiosk has franchiseId + branding */}
-			<View className="px-8 pt-2">
-				<Text className="text-xs text-gray-400" selectable>
-					loc_id={String(selectedLocation)}
-					{"  "}
-					franchise_id={String(franchiseId)}
-				</Text>
-				
-			</View>
 
 			<View className="w-3/4 mx-auto bg-background p-4 px-8 rounded-2xl">
 				<Text className="text-3xl font-semibold text-fontColor opacity-50">Pssssst...</Text>

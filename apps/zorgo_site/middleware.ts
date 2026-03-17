@@ -1,30 +1,118 @@
-import { NextResponse } from "next/server";
-import type { NextRequest } from "next/server";
+import { createServerClient } from "@supabase/ssr";
+import { FranchiseStatus, FranchiseStatusSchema, SUPABASE_ANON_KEY, SUPABASE_URL } from "@zorgo/universal";
+import { NextResponse, type NextRequest } from "next/server";
 
-// List of disabled routes that should redirect to dashboard
-const DISABLED_ROUTES = ["/suppliers", "/inventory", "/shifts"];
+const DASHBOARD_PREFIXES = [
+	"/dashboard",
+	"/menu",
+	"/promotions",
+	"/components",
+	"/franchise",
+	"/receipts",
+	"/catering",
+];
 
-export function middleware(request: NextRequest) {
-  const { pathname } = request.nextUrl;
-
-  // Check if the pathname starts with any disabled route
-  const isDisabledRoute = DISABLED_ROUTES.some((route) =>
-    pathname.startsWith(route)
-  );
-
-  return NextResponse.next();
+function isDashboardRoute(pathname: string) {
+	return DASHBOARD_PREFIXES.some(
+		(p) => pathname === p || pathname.startsWith(p + "/")
+	);
 }
 
-// Configure which routes the middleware should run on
+export async function middleware(request: NextRequest) {
+	const { pathname } = request.nextUrl;
+
+	// Build a Supabase server client that reads/writes cookies on the response
+	let supabaseResponse = NextResponse.next({ request });
+
+	const supabase = createServerClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+		cookies: {
+			getAll: () => request.cookies.getAll(),
+			setAll: (cookiesToSet) => {
+				cookiesToSet.forEach(({ name, value }) =>
+					request.cookies.set(name, value)
+				);
+				supabaseResponse = NextResponse.next({ request });
+				cookiesToSet.forEach(({ name, value, options }) =>
+					supabaseResponse.cookies.set(name, value, options)
+				);
+			},
+		},
+	});
+
+	// Refresh the session (important — keeps cookies alive)
+	const {
+		data: { user },
+	} = await supabase.auth.getUser();
+
+	const isProtected = isDashboardRoute(pathname);
+	const isOnboarding = pathname === "/onboarding" || pathname.startsWith("/onboarding/");
+	const isLogin = pathname === "/auth/login";
+
+	// --- /auth/login: redirect away if already logged in ---
+	if (isLogin && user) {
+		const url = request.nextUrl.clone();
+		url.pathname = "/dashboard";
+		return NextResponse.redirect(url);
+	}
+
+	// --- Protected routes & /onboarding: require a session ---
+	if ((isProtected || isOnboarding) && !user) {
+		const url = request.nextUrl.clone();
+		url.pathname = "/auth/login";
+		return NextResponse.redirect(url);
+	}
+
+	// --- For dashboard and onboarding routes, resolve franchise status ---
+	if (user && (isProtected || isOnboarding)) {
+		const status = await resolveFranchiseStatus(supabase, user.id);
+
+		if (isProtected && status !== "healthy") {
+			const url = request.nextUrl.clone();
+			url.pathname = "/onboarding";
+			return NextResponse.redirect(url);
+		}
+
+		if (isOnboarding && status === "healthy") {
+			const url = request.nextUrl.clone();
+			url.pathname = "/dashboard";
+			return NextResponse.redirect(url);
+		}
+	}
+
+	return supabaseResponse;
+}
+
+async function resolveFranchiseStatus(
+	supabase: any,
+	userId: string
+): Promise<FranchiseStatus> {
+	try {
+		const { data: perms, error: permErr } = await supabase
+			.from("permissions")
+			.select("id")
+			.eq("user_id", userId)
+			.limit(1);
+
+		if (!permErr && perms && perms.length > 0) {
+			return "healthy";
+		}
+
+		const { data: req, error: reqErr } = await supabase
+			.from("requests")
+			.select("status")
+			.eq("user_id", userId)
+			.maybeSingle();
+
+		if (reqErr || !req) return "guest";
+
+		return FranchiseStatusSchema.parse(req.status);
+	} catch {
+		return "guest";
+	}
+}
+
 export const config = {
-  matcher: [
-    /*
-     * Match all request paths except for the ones starting with:
-     * - api (API routes)
-     * - _next/static (static files)
-     * - _next/image (image optimization files)
-     * - favicon.ico (favicon file)
-     */
-    "/((?!api|_next/static|_next/image|favicon.ico).*)",
-  ],
+	matcher: [
+		"/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)",
+	],
 };

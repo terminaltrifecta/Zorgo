@@ -1,23 +1,40 @@
 import express from "express";
 import cors from "cors";
 import dotenv from "dotenv";
+import { startBoss } from "./messaging/queue/boss";
 
 // Load environment variables FIRST
 dotenv.config();
 console.log(
-  "[BOOT] Loaded env vars. WEBHOOK_SECRET prefix:",
-  process.env.WEBHOOK_SECRET ? process.env.WEBHOOK_SECRET.slice(0, 20) + "…" : "(missing)"
+	"[BOOT] Loaded env vars. WEBHOOK_SECRET prefix:",
+	process.env.WEBHOOK_SECRET
+		? process.env.WEBHOOK_SECRET.slice(0, 20) + "…"
+		: "(missing)",
 );
+
+startBoss().catch((err) => {
+	console.error("[BOOT] Failed to start pg-boss:", err);
+});
 
 // Import route handlers (after env vars are loaded)
 import connectionTokenRoute from "./routes/connection-token";
+import createOrderRoute from "./routes/create-order";
 import createPaymentIntentRoute from "./routes/create-payment-intent";
+import cashChargeRoute from "./routes/cash-charge";
 import printReceiptRoute from "./routes/print-receipt";
 import sendReceiptRoute from "./routes/send-receipt";
 import testServiceRoute from "./routes/test-service";
 import webhookRoute from "./routes/webhook";
 import metricsRoute from "./routes/metrics";
 import stripeConfigRoute from "./routes/stripe-config";
+import sendSmsRoute from "./routes/send-sms";
+import resolveSlugRoute from "./routes/resolve-slug";
+import twilioOptOutRoute from "./routes/twilio-opt-out";
+import messageBlastsRoute from "./routes/message-blasts";
+import testBlastRoute from "./routes/test-blast";
+import { authMiddleware } from "./middleware/auth";
+import refundRoute from "./routes/refund";
+import contactRoute from "./routes/contact"
 
 const app = express();
 const PORT = parseInt(process.env.PORT || "3000", 10);
@@ -27,90 +44,120 @@ app.use("/webhook", express.raw({ type: "application/json" }), webhookRoute);
 
 // Parse JSON for all routes except webhook (which needs raw body)
 app.use(express.json());
+// Twilio posts urlencoded bodies; scope it to this route only
+app.use(
+	"/twilio/opt-out",
+	express.urlencoded({ extended: false }),
+	twilioOptOutRoute,
+);
 
 // Health check endpoint
 app.get("/health", (req, res) => {
-  res.json({
-    status: "healthy",
-    service: "main-api-service",
-    timestamp: new Date().toISOString(),
-    environment: process.env.NODE_ENV || "development",
-  });
+	res.json({
+		status: "healthy",
+		service: "main-api-service",
+		timestamp: new Date().toISOString(),
+		environment: process.env.NODE_ENV || "development",
+	});
 });
 
 // Root endpoint
 app.get("/", (req, res) => {
-  res.json({
-    message: "Zorgo Backend API - Main Service",
-    version: "1.0.0",
-    endpoints: [
-      "/health",
-      "/connection-token",
-      "/create-payment-intent",
-      "/print-receipt",
-      "/send-receipt",
-      "/simulate-payment-success",
-      "/test-service",
-      "/stripe-config",
-      "/webhook",
-      "/webhook-staging",
-  "/metrics",
-  "/franchise-logo",
-    ],
-  });
+	res.json({
+		message: "Zorgo Backend API - Main Service",
+		version: "1.0.0",
+		endpoints: [
+			"/health",
+			"/connection-token",
+			"/create-order",
+			"/create-payment-intent",
+			"/cash-charge",
+			"/print-receipt",
+			"/send-receipt",
+			"/send-sms",
+			"/test-service",
+			"/stripe-config",
+			"/webhook",
+			"/metrics",
+			"/message-blasts",
+			"/twilio/opt-out",
+			"/s/:slug",
+			"/refund",
+			"/contact"
+		],
+	});
 });
 
-// API Routes
-app.use("/connection-token", connectionTokenRoute);
-app.use("/create-payment-intent", createPaymentIntentRoute);
-app.use("/print-receipt", printReceiptRoute);
-app.use("/send-receipt", sendReceiptRoute);
+// Protected API Routes (require JWT or API key)
+app.use("/connection-token", authMiddleware, connectionTokenRoute);
+app.use("/create-order", authMiddleware, createOrderRoute);
+app.use("/create-payment-intent", authMiddleware, createPaymentIntentRoute);
+app.use("/cash-charge", authMiddleware, cashChargeRoute);
+app.use("/print-receipt", authMiddleware, printReceiptRoute);
+app.use("/send-receipt", authMiddleware, sendReceiptRoute);
+app.use("/message-blasts", authMiddleware, messageBlastsRoute);
+app.use("/s", authMiddleware, resolveSlugRoute);
+app.use("/refund", authMiddleware, refundRoute);
+
+// Public API Routes
+app.use("/dev/test-blast", testBlastRoute);
 app.use("/test-service", testServiceRoute);
 app.use("/stripe-config", stripeConfigRoute);
 app.use("/metrics", metricsRoute);
+app.use("/send-sms", sendSmsRoute);
+app.use("/contact", contactRoute)
+// app.use("/credentials", credentials)
 // Handle 404 - use proper Express syntax without problematic wildcard
 app.use((req, res) => {
-  res.status(404).json({
-    error: "Route not found",
-    service: "main-api-service",
-    path: req.path,
-    method: req.method,
-    availableEndpoints: [
-      "/health",
-      "/connection-token",
-      "/create-payment-intent",
-      "/print-receipt",
-      "/send-receipt",
-      "/test-service",
-      "/stripe-config",
-      "/webhook",
-      "/metrics",
-    ],
-  });
+	res.status(404).json({
+		error: "Route not found",
+		service: "main-api-service",
+		path: req.path,
+		method: req.method,
+		availableEndpoints: [
+			"/health",
+			"/connection-token",
+			"/create-order",
+			"/create-payment-intent",
+			"/cash-charge",
+			"/print-receipt",
+			"/send-receipt",
+			"/send-sms",
+			"/test-service",
+			"/stripe-config",
+			"/webhook",
+			"/metrics",
+			"/message-blasts",
+			"/twilio/opt-out",
+			"/s/:slug",
+			"/credentials",
+			"/contact"
+		],
+	});
 });
 
 // Error handling middleware
 app.use(
-  (
-    error: any,
-    req: express.Request,
-    res: express.Response,
-    next: express.NextFunction
-  ) => {
-    console.error("❌ Server error:", error);
-    res.status(500).json({
-      error: "Internal server error",
-      message:
-        process.env.NODE_ENV === "development"
-          ? error.message
-          : "Something went wrong",
-    });
-  }
+	(
+		error: any,
+		req: express.Request,
+		res: express.Response,
+		next: express.NextFunction,
+	) => {
+		console.error("❌ Server error:", error);
+		res.status(500).json({
+			error: "Internal server error",
+			message:
+				process.env.NODE_ENV === "development"
+					? error.message
+					: "Something went wrong",
+		});
+	},
 );
 
 // Start server
 app.listen(PORT, "0.0.0.0", () => {
-  console.log(`🚀 Main API Service running on port ${PORT}`);
-  console.log(`📋 Health check: http://localhost:${PORT}/health`);
-  console.log(`🌐 Environment: ${process.env.NODE_ENV || "development"}`);
+	console.log(`🚀 Main API Service running on port ${PORT}`);
+	console.log(`📋 Health check: http://localhost:${PORT}/health`);
+	console.log(`🌐 Environment: ${process.env.NODE_ENV || "development"}`);
 });

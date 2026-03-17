@@ -1,257 +1,131 @@
 import "../global.css";
-import {
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  FlatList,
-  View,
-  Image,
-} from "react-native";
-import { useState, useEffect } from "react";
+import { Text, TouchableOpacity, FlatList, View, Image } from "react-native";
+import { useState } from "react";
 import OrderSummary from "./components/OrderSummary";
 import * as ScreenOrientation from "expo-screen-orientation";
 import { Link } from "expo-router";
 import { Platform } from "react-native";
 
-import TwoOptionDropdown from "./components/TwoOptionDropdown";
 import CalendarModal from "./components/CalendarModal";
 import { SafeAreaProvider } from "react-native-safe-area-context";
-import { format, isSameDay, startOfDay } from "date-fns";
+import { format, isToday } from "date-fns";
 import useOrderStore from "@zorgo/universal/store/OrderStore";
-import { LocationStore } from "@zorgo/universal";
+import { BrandingStore, LocationStore } from "@zorgo/universal";
+import { twMerge } from "tailwind-merge";
+import { Plus } from "iconoir-react-native";
+import Color from "color";
+
+import { useGetOrders } from "@zorgo/universal/store/OrderStore";
 
 if (Platform.OS !== "web") {
-  ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.LANDSCAPE);
+	ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.LANDSCAPE);
 }
-
-// move this into global constants at monorepo level eventually pls
-const ZORGO_PURPLE = "rgb(153,67,233)";
 
 export default function Index() {
+	const orders = useGetOrders()
+	const selectedDate = useOrderStore((state) => state.startDate);
+	const user = LocationStore((state) => state.user);
+	const selectedLocation = LocationStore((state) => state.selectedLocation);
+	const hasSelectedLocation = (selectedLocation?.location_id ?? 0) > 0;
 
-  // re render orders list when orders array change
+	const [calendarOpen, setCalendarOpen] = useState(false);
 
-  const orders = useOrderStore((state) => state.orders);
-  const selectedDate = useOrderStore((state) => state.selectedDate);
-  const user = LocationStore((state) => state.user);
-  const selectedLocation = LocationStore((state) => state.selectedLocation);
-  const hasSelectedLocation = (selectedLocation?.location_id ?? 0) > 0;
+	const branding = BrandingStore((state) => state.branding);
 
-  const [calendarOpen, setCalendarOpen] = useState(false);
+	// If user is logged out OR no location is selected, show an explicit empty state on the Orders screen.
+	if (!hasSelectedLocation) {
+		return (
+			<View className="flex-1 justify-center items-center bg-white">
+				<Text className="text-[60px] font-extrabold text-[rgb(75,75,100)]">
+					Let's begin!
+				</Text>
 
-  // states and values for the two dropdowns
-  const [onlineDropdownOpen, setOnlineDropdownOpen] = useState(false);
-  const onlineValues = ["Accepting Orders", "Force Close"];
+				<View className="w-1/4">
+					<Text className="mt-2.5 text-xl text-center mb-5 text-[rgba(75,75,100,0.75)]">
+						{!user
+							? "Sign in to load your locations and begin viewing orders."
+							: "Select a location to start receiving orders."}
+					</Text>
 
-  // If user is logged out OR no location is selected, show an explicit empty state on the Orders screen.
-  if (!user || !hasSelectedLocation) {
-    return (
+					<Link
+						href={{
+							pathname: "/settings",
+							params: { page: !user ? "account" : "location" },
+						}}
+						asChild>
+						<TouchableOpacity className="bg-primary px-4 py-2.5 rounded-[18px] shadow-md">
+							<Text className="text-primaryText font-bold text-center text-lg">
+								{!user ? "Go to Sign In" : "Select Location"}
+							</Text>
+						</TouchableOpacity>
+					</Link>
+				</View>
+			</View>
+		);
+	}
 
-      <View style={styles.main}>
-        <View style={{ flex: 1, padding: 30, justifyContent: "center" }}>
-          <View style={{ backgroundColor: "white", borderRadius: 20, padding: 24 }}>
-            <Text style={{ fontSize: 22, fontWeight: 700, color: "rgb(50,50,50)" }}>
-              {!user ? "You’re signed out" : "No location selected"}
-            </Text>
-            <Text style={{ marginTop: 10, fontSize: 16, color: "rgb(90,90,90)" }}>
-              {!user
-                ? "Sign in to load your locations and orders."
-                : "Select a location to start receiving orders."}
-            </Text>
+	return (
+		<SafeAreaProvider className="flex-1 bg-white">
+			{/* Navbar */}
+			<View className="p-5 pt-10 px-[50px] flex-row items-center border-b-2 border-[rgba(75,75,100,0.15)]">
+				<Link href={"/settings"}>
+					<View className="p-[5px] px-5 bg-[#EBEBEB] rounded-xl h-12 justify-center">
+						<Image
+							style={{ width: 30, height: 30 }}
+							source={require("../assets/images/settings-cog-icon.png")}
+						/>
+					</View>
+				</Link>
 
-            <View style={{ flexDirection: "row", gap: 12, marginTop: 18 }}>
-              <Link
-                href={{
-                  pathname: "/settings",
-                  params: { page: !user ? "account" : "location" },
-                }}
-                asChild
-              >
-                <TouchableOpacity
-                  style={{
-                    backgroundColor: ZORGO_PURPLE,
-                    paddingHorizontal: 16,
-                    paddingVertical: 10,
-                    borderRadius: 10,
-                  }}
-                >
-                  <Text style={{ color: "white", fontWeight: 700 }}>
-                    {!user ? "Go to Sign In" : "Select Location"}
-                  </Text>
-                </TouchableOpacity>
-              </Link>
+				<View className="flex-row items-center justify-around flex-1 mx-2.5 bg-gray-200 h-12 rounded-xl">
+					<TouchableOpacity
+						className="flex-row items-center h-full"
+						onPress={() => setCalendarOpen(!calendarOpen)}>
+						<Image
+							style={{ width: 30, height: 30, marginRight: 10 }}
+							source={require("../assets/images/calendar-icon.png")}
+						/>
 
+						<Text
+							className={twMerge(
+								"text-lg mr-2.5 font-semibold",
+								selectedDate && !isToday(selectedDate)
+									? "text-primary"
+									: "text-black"
+							)}>
+							{selectedDate
+								? format(selectedDate, "MM/dd/yyyy")
+								: format(new Date(), "MM/dd/yyyy")}
+						</Text>
+					</TouchableOpacity>
 
-            </View>
-          </View>
-        </View>
-      </View>
-    );
-  }
+					<CalendarModal
+						calendarOpen={calendarOpen}
+						setCalendarOpen={setCalendarOpen}
+					/>
+				</View>
 
-  return (
-    <SafeAreaProvider style={styles.body}>
-      {/* Navbar */}
-      <View style={styles.navbar}>
-        <Link href={"/settings"}>
-          <View style={styles.navElement}>
-            <Image
-              style={{ width: 35, height: 35 }}
-              source={require("../assets/images/settings-cog-icon.png")}
-            />
-          </View>
-        </Link>
+				<Link href={"/menu"}>
+					<View className="w-48 gap-4 flex h-12 bg-primary rounded-xl items-center justify-center flex-row">
+						<Plus color={branding.primary_text} strokeWidth={2.5} width={20} height={20} />
+						<Text className="text-primaryText font-bold text-center text-lg">New Order</Text>
+					</View>
+				</Link>
+			</View>
 
-        <View style={[styles.navElement, styles.middleBar]}>
-          <TouchableOpacity
-            style={styles.dropdown}
-            onPress={() => setCalendarOpen(!calendarOpen)}
-          >
-            <Image
-              style={{ width: 30, height: 30, marginRight: 10 }}
-              source={require("../assets/images/calendar-icon.png")}
-            />
-
-            <Text style={styles.dropdownText}>
-              {selectedDate
-                ? format(selectedDate, "MM/dd/yyyy")
-                : format(new Date(), "MM/dd/yyyy")}
-            </Text>
-          </TouchableOpacity>
-
-          <CalendarModal
-            calendarOpen={calendarOpen}
-            setCalendarOpen={setCalendarOpen}
-          />
-        </View>
-      </View>
-
-      <View style={styles.main}>
-        <View
-          style={{
-            padding: 30,
-            paddingTop: 0,
-            paddingBottom: 0,
-            flex: 1,
-            borderRadius: 50,
-          }}
-        >
-          <FlatList
-            style={{ flex: 1 }}
-            numColumns={2}
-            data={orders}
-            keyExtractor={(item) => item.order_id.toString()}
-            renderItem={({ item }) => {
-              return <OrderSummary order={item} />;
-            }}
-          />
-        </View>
-      </View>
-    </SafeAreaProvider>
-  );
+			<View className="flex-1">
+				<View className="p-[30px] pt-0 pb-0 flex-1 rounded-[50px]">
+					<FlatList
+						style={{ flex: 1 }}
+						numColumns={2}
+						data={orders}
+						keyExtractor={(item) => item.order_id.toString()}
+						renderItem={({ item }) => {
+							return <OrderSummary order={item} />;
+						}}
+					/>
+				</View>
+			</View>
+		</SafeAreaProvider>
+	);
 }
-
-const styles = StyleSheet.create({
-  body: {
-    flex: 1,
-    backgroundColor: "rgb(245,245,245)",
-  },
-
-  navbar: {
-    padding: 20,
-    paddingTop: 40,
-    paddingLeft: 50,
-    paddingRight: 50,
-    flexDirection: "row",
-    alignItems: "center",
-    borderColor: "rgba(0,0,0,0.1)",
-    borderBottomWidth: 2,
-  },
-
-  navElement: {
-    padding: 5,
-    paddingLeft: 20,
-    paddingRight: 20,
-    backgroundColor: "white",
-    borderRadius: 20,
-    elevation: 10,
-  },
-
-  middleBar: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-around",
-    flex: 1,
-    marginLeft: 10,
-    marginRight: 10,
-  },
-
-  dropdown: {
-    flexDirection: "row",
-    alignItems: "center",
-    height: 35,
-  },
-
-  dropdownText: {
-    fontSize: 20,
-    marginRight: 10,
-    fontWeight: 600,
-  },
-
-  main: {
-    flex: 1,
-  },
-
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    marginBottom: 20,
-  },
-  bar: {
-    backgroundColor: ZORGO_PURPLE,
-    height: 30,
-    width: 4,
-    borderRadius: 20,
-    marginTop: 4,
-    marginRight: 10,
-  },
-  headerText: {
-    fontSize: 24,
-    fontWeight: 700,
-    color: "rgb(50,50,50)",
-  },
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: "rgba(0,0,0,0.5)",
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  modalContent: {
-    backgroundColor: "white",
-    borderRadius: 10,
-    padding: 20,
-    maxWidth: "80%",
-    maxHeight: "80%",
-    alignItems: "center",
-  },
-  modalTitle: {
-    fontSize: 18,
-    fontWeight: "bold",
-    marginBottom: 15,
-  },
-  receiptImage: {
-    width: 300,
-    height: 400,
-    marginBottom: 15,
-  },
-  closeButton: {
-    backgroundColor: ZORGO_PURPLE,
-    paddingHorizontal: 20,
-    paddingVertical: 10,
-    borderRadius: 5,
-  },
-  closeButtonText: {
-    color: "white",
-    fontWeight: "bold",
-  },
-});

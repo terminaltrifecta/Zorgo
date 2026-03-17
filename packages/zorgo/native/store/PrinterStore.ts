@@ -1,10 +1,5 @@
 import { create } from "zustand";
-import {
-	Order,
-	Printer,
-	ReceiptComponent,
-	ReceiptTemplate,
-} from "../../universal/interfaces";
+import { Order, Printer } from "../../universal/interfaces";
 
 // Import star-io10 types conditionally
 type InterfaceType = any;
@@ -31,11 +26,10 @@ try {
 } catch (e) {
 	// Star IO10 not installed - printing features will not work
 	console.warn(
-		"react-native-star-io10 not installed. Printing features disabled."
+		"react-native-star-io10 not installed. Printing features disabled.",
 	);
 }
 
-import { supabase } from "../utils/supabase";
 import { Platform, InteractionManager } from "react-native";
 import ViewShot, { captureRef } from "react-native-view-shot";
 import { RefObject } from "react";
@@ -67,27 +61,25 @@ export interface PrintState {
 	| "printing";
 	error: string | null;
 	printerDPI: number; // printer dots per inch
+	receiptWidth: number; // pixel width of the rendered receipt image
 
 	receiptRef: RefObject<ViewShot> | null; // viewshot of receipt component
 	receiptReady: boolean;
-	receiptComponents: ReceiptComponent[]; // all the parts available to render on the receipt
-	receiptTemplates: ReceiptTemplate[]; // all the templates available to render on the receipt
 	printJobQueue: Order[]; // queue of orders to print
 	orderInQuestion: Order | null;
 	currentJobId: number | null;
 	isProcessing: boolean;
-	fetchReceiptComponents: () => Promise<void>; // initialize the receipt components and templates
 	initializePrinters: () => Promise<void>;
 	initializeStarManager: () => Promise<void>;
 	processPrintQueue: () => Promise<void>;
+
+	printedOrderIds: Set<number>
 
 	discoverStarPrinters: () => Promise<void>;
 	captureReceipt: () => Promise<string | undefined>;
 	printReceipt: () => Promise<void>;
 
 	// getters
-	getReceiptComponents: () => Promise<void>;
-	getReceiptTemplates: () => Promise<void>;
 	getDiscoveredPrinters: () => Printer[];
 	getSelectedPrinters: () => Printer[];
 
@@ -98,6 +90,8 @@ export interface PrintState {
 	getOrderInQuestion: () => Order | null;
 	getPrinterDPI: () => number;
 	setPrinterDPI: (dpi: number) => void;
+	getReceiptWidth: () => number;
+	setReceiptWidth: (width: number) => void;
 
 	selectedInterfaces: InterfaceType[];
 	discoveryTimeout: number;
@@ -116,19 +110,19 @@ const initialState: PrintState = {
 	error: null,
 	discoveryTimeout: 10000,
 
+	printedOrderIds: new Set<number>,
+
 	// these settings worked best on amigos 17 mile printer
-	printerDPI: 300,
+	printerDPI: 200,
+	receiptWidth: 300,
 
 	receiptRef: null,
 	receiptReady: false,
-	receiptComponents: [],
-	receiptTemplates: [],
 	printJobQueue: [],
 	orderInQuestion: null,
 	currentJobId: null,
 	isProcessing: false,
 
-	fetchReceiptComponents: async () => { },
 	initializePrinters: async () => { },
 	initializeStarManager: async () => { },
 	processPrintQueue: async () => { },
@@ -137,17 +131,19 @@ const initialState: PrintState = {
 	captureReceipt: async () => "",
 	printReceipt: async () => { },
 
-	getReceiptComponents: async () => { },
-	getReceiptTemplates: async () => { },
 	getDiscoveredPrinters: () => [],
 	getSelectedPrinters: () => [],
 	getPrinterDPI: () => initialState.printerDPI,
+	getReceiptWidth: () => initialState.receiptWidth,
 	getOrderInQuestion: () => null,
 
 	setReceiptRef: (ref: RefObject<ViewShot>) => { },
 	setOrderInQuestion: (order: Order) => { },
 	setReceiptReady: (ready: boolean) => { },
 	setPrinterDPI: (dpi: number) => { },
+	setReceiptWidth: (width: number) => { },
+
+
 };
 
 const usePrintStore = create<PrintState>()(
@@ -165,7 +161,7 @@ const usePrintStore = create<PrintState>()(
 					}
 					const newManager =
 						await StarDeviceDiscoveryManagerFactoryClass.create(
-							get().selectedInterfaces
+							get().selectedInterfaces,
 						);
 
 					set({ manager: newManager });
@@ -173,7 +169,13 @@ const usePrintStore = create<PrintState>()(
 
 					newManager.discoveryTime = get().discoveryTimeout;
 					newManager.onPrinterFound = (printer: StarPrinter) => {
-						set({ discoveredPrinters: [...get().discoveredPrinters, printer] });
+						const existing = get().discoveredPrinters;
+						const isDuplicate = existing.some(
+							(p) => p?.connectionSettings?.identifier === printer?.connectionSettings?.identifier
+						);
+						if (!isDuplicate) {
+							set({ discoveredPrinters: [...existing, printer] });
+						}
 						set({ status: "discovered" });
 					};
 
@@ -184,54 +186,10 @@ const usePrintStore = create<PrintState>()(
 				}
 			},
 
-			// initializes the receipt components and templates
-			fetchReceiptComponents: async () => {
-				const franchise_id = 1; // TODO: get franchise_id from user;
-
-				try {
-					const { data, error } = await supabase
-						.from("receipt_components")
-						.select("*");
-
-					if (error) throw error;
-
-					set({ receiptComponents: data || [] });
-				} catch (error) {
-					set({
-						receiptComponents: [],
-						error: `Failed to fetch receipt components: ${error}`,
-					});
-				}
-
-				try {
-					const { data, error } = await supabase
-						.from("receipt_templates")
-						.select(
-							"*, receipt_layout(layout_id, template_id, component_id, display_order, properties)"
-						)
-						.eq("franchise_id", franchise_id);
-
-					if (error) throw error;
-
-					if (!data || data.length === 0) {
-						set({
-							receiptTemplates: [],
-							error: `No receipt templates found for franchise_id: ${franchise_id}`,
-						});
-						return;
-					}
-
-					set({ receiptTemplates: data });
-				} catch (error) {
-					set({
-						receiptTemplates: [],
-						error: `Failed to fetch receipt templates: ${error}`,
-					});
-				}
-			},
-
 			// condition: access to all permissions is OK
 			discoverStarPrinters: async () => {
+
+				set({ discoveredPrinters: [] });
 				try {
 					const manager = get().manager;
 
@@ -248,7 +206,10 @@ const usePrintStore = create<PrintState>()(
 						await manager.stopDiscovery();
 						if (get().discoveredPrinters.length > 0) {
 							set({ status: "discovered" });
-							set({ selectedPrinters: get().discoveredPrinters });
+							// only auto-select first printer, not all of them
+							if (get().selectedPrinters.length === 0) {
+								set({ selectedPrinters: [get().discoveredPrinters[0]] });
+							}
 						} else {
 							set({ status: "error", error: "No printers found" });
 						}
@@ -261,7 +222,6 @@ const usePrintStore = create<PrintState>()(
 
 			// condition: receiptRef to current order is available AND receipt component for current order is confirmed available
 			captureReceipt: async () => {
-
 				const checkInterval = 200; // ms
 				const refMaxWaitTime = 15000; // 15s to allow mount and ref assignment
 				const readyMaxWaitTime = 20000; // 20s to allow complex receipts to render
@@ -278,7 +238,6 @@ const usePrintStore = create<PrintState>()(
 
 				const receiptRef = get().receiptRef;
 				if (!receiptRef || !receiptRef.current) {
-
 					set({ error: "Receipt ref not initialized or current is null" });
 					throw new Error("Receipt ref not initialized or current is null");
 				}
@@ -321,7 +280,7 @@ const usePrintStore = create<PrintState>()(
 				await new Promise((resolve) => requestAnimationFrame(resolve));
 				if (Platform.OS !== "web") {
 					await new Promise<void>((resolve) =>
-						InteractionManager.runAfterInteractions(() => resolve())
+						InteractionManager.runAfterInteractions(() => resolve()),
 					);
 				}
 
@@ -334,8 +293,6 @@ const usePrintStore = create<PrintState>()(
 				set({ error: null });
 				return uri;
 			},
-
-
 
 			// raw print function; ran by processPrintQueue
 			printReceipt: async () => {
@@ -381,7 +338,7 @@ const usePrintStore = create<PrintState>()(
 
 				const imageParam = new StarXpandCommandClass.Printer.ImageParameter(
 					uri || "",
-					imageWidthDots
+					imageWidthDots,
 				);
 
 				imageParam.setEffectDiffusion(true);
@@ -398,8 +355,8 @@ const usePrintStore = create<PrintState>()(
 								.styleAlignment(StarXpandCommandClass.Printer.Alignment.Center)
 								.actionPrintImage(imageParam)
 								.actionFeedLine(2)
-								.actionCut(StarXpandCommandClass.Printer.CutType.Partial)
-						)
+								.actionCut(StarXpandCommandClass.Printer.CutType.Partial),
+						),
 					);
 					const commands = await builder.getCommands();
 					await printer.print(commands);
@@ -425,7 +382,7 @@ const usePrintStore = create<PrintState>()(
 						// Don't overwrite existing errors
 						if (!printError) {
 							printError = new Error(
-								"Failed to dispose printer: " + disposeError
+								"Failed to dispose printer: " + disposeError,
 							);
 						}
 					}
@@ -439,7 +396,6 @@ const usePrintStore = create<PrintState>()(
 
 			// single-threaded queue processor
 			processPrintQueue: async () => {
-
 				// prevent concurrent processors (atomic acquire)
 				let acquired = false;
 				set((state) => {
@@ -448,24 +404,6 @@ const usePrintStore = create<PrintState>()(
 					return { isProcessing: true };
 				});
 				if (!acquired) return;
-
-				if (get().receiptTemplates.length === 0) {
-					set({
-						status: "error",
-						error: "No receipt templates loaded",
-					});
-					set({ isProcessing: false });
-					return;
-				}
-
-				if (get().receiptComponents.length === 0) {
-					set({
-						status: "error",
-						error: "No receipt components loaded",
-					});
-					set({ isProcessing: false });
-					return;
-				}
 
 				try {
 					while (get().printJobQueue.length > 0) {
@@ -477,6 +415,8 @@ const usePrintStore = create<PrintState>()(
 							status: "printing",
 						});
 
+						await new Promise((resolve) => setTimeout(resolve, 500));
+
 						try {
 							await get().printReceipt();
 							// remove item being printed
@@ -484,7 +424,6 @@ const usePrintStore = create<PrintState>()(
 								printJobQueue: state.printJobQueue.slice(1),
 							}));
 						} catch (error) {
-
 							// Debug-mode behavior: allow queue to proceed (so we can observe capture/ref behavior)
 							// even when there is no printer selected.
 							if (String(error).includes("No printer selected")) {
@@ -493,7 +432,8 @@ const usePrintStore = create<PrintState>()(
 								}));
 								set({
 									status: "error",
-									error: "No printer selected (capture attempted). Continuing queue for debug.",
+									error:
+										"No printer selected (capture attempted). Continuing queue for debug.",
 								});
 								continue;
 							}
@@ -533,20 +473,27 @@ const usePrintStore = create<PrintState>()(
 			getPrinterDPI: () => {
 				return get().printerDPI;
 			},
-			setPrinterDPI: (dpi: number) => {
-				set({ printerDPI: dpi });
-			},
-		}),
+		setPrinterDPI: (dpi: number) => {
+			set({ printerDPI: dpi });
+		},
+		getReceiptWidth: () => {
+			return get().receiptWidth;
+		},
+		setReceiptWidth: (width: number) => {
+			set({ receiptWidth: width });
+		},
+	}),
 		{
 			name: "printer",
 			storage: createJSONStorage(() => AsyncStorage),
-			partialize: (state) => {
-				return {
-					printerDPI: state.printerDPI,
-				};
-			},
-		}
-	)
+		partialize: (state) => {
+			return {
+				printerDPI: state.printerDPI,
+				receiptWidth: state.receiptWidth,
+			};
+		},
+		},
+	),
 );
 
 // Export functions and hooks
@@ -574,20 +521,8 @@ const useGetError = () => {
 const initializeManager = () => {
 	usePrintStore.getState().initializeStarManager();
 };
-const useDiscoverPrinters = () => {
-	usePrintStore.getState().discoverStarPrinters();
-};
 const printReceipt = () => {
 	usePrintStore.getState().printReceipt();
-};
-const initializeReceipts = () => {
-	usePrintStore.getState().fetchReceiptComponents();
-};
-const useGetReceiptTemplates = () => {
-	return usePrintStore((state) => state.receiptTemplates);
-};
-const useGetReceiptComponents = () => {
-	return usePrintStore((state) => state.receiptComponents);
 };
 const useGetReceiptRef = () => {
 	return usePrintStore((state) => state.receiptRef);
@@ -598,26 +533,36 @@ const useGetPrinterDPI = () => {
 const useSetPrinterDPI = (dpi: number) => {
 	usePrintStore.getState().setPrinterDPI(dpi);
 };
+const useGetReceiptWidth = () => {
+	return usePrintStore((state) => state.receiptWidth);
+};
+const useSetReceiptWidth = (width: number) => {
+	usePrintStore.getState().setReceiptWidth(width);
+};
 const setReceiptReady = (ready: boolean) => {
 	usePrintStore.getState().setReceiptReady(ready);
 };
-const addToPrintQueue = (order: Order) => {
-	const store = usePrintStore.getState();
-	const isDuplicate = store.printJobQueue.some(
-		(o) => o.order_id === order.order_id
+const addToPrintQueue = (order: Order, manual = false) => {
+	const state = usePrintStore.getState();
+
+	// Only dedupe auto-prints, not manual reprints
+	if (!manual && state.printedOrderIds.has(order.order_id)) return;
+
+	const isDuplicate = state.printJobQueue.some(
+		(o) => o.order_id === order.order_id,
 	);
-	if (isDuplicate) {
-		return;
-	}
-
-
+	if (isDuplicate) return;
 
 	usePrintStore.setState((state) => ({
 		printJobQueue: [...state.printJobQueue, order],
+		// Only track in printedOrderIds for auto-print deduplication
+		printedOrderIds: manual
+			? state.printedOrderIds
+			: new Set([...state.printedOrderIds, order.order_id]),
 	}));
 
-	if (!store.isProcessing) {
-		void store.processPrintQueue();
+	if (!usePrintStore.getState().isProcessing) {
+		void usePrintStore.getState().processPrintQueue();
 	}
 };
 
@@ -630,14 +575,12 @@ export {
 	useGetManager,
 	useGetError,
 	initializeManager,
-	useDiscoverPrinters,
 	printReceipt,
-	initializeReceipts,
-	useGetReceiptTemplates,
-	useGetReceiptComponents,
 	useGetReceiptRef,
 	useGetPrinterDPI,
 	useSetPrinterDPI,
+	useGetReceiptWidth,
+	useSetReceiptWidth,
 	setReceiptReady,
 	addToPrintQueue,
 };

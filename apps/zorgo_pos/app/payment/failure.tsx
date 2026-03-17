@@ -1,0 +1,70 @@
+import { useRouter, useLocalSearchParams, Href } from "expo-router";
+import { Text, View, TouchableOpacity, Image, StyleSheet } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import useCartStore from "@zorgo/universal/store/CartStore";
+import { SessionStore } from "@zorgo/native/store";
+
+export default function Failure() {
+	const router = useRouter();
+	const params = useLocalSearchParams<{ orderId?: string }>();
+	const orderId = params.orderId;
+
+	const handleTryAgain = () => {
+		if (orderId) {
+			router.push(`/payment?orderId=${orderId}` as Href);
+		} else {
+			router.push("/payment" as Href);
+		}
+	};
+
+	const handleCancel = () => {
+		useCartStore.getState().resetOrder();
+		SessionStore.getState().resetSession();
+		router.replace("/");
+	};
+
+	return (
+		<SafeAreaView className="flex-1 bg-red-400">
+			<View className="gap-6 justify-center flex-1 p-4 items-center w-full">
+				<View className="gap-2 items-center">
+					<Image
+						className="w-[100px] h-[100px]"
+						style={[styles.image, { transform: [{ scaleY: -1 }] }]}
+						source={require("../../assets/images/thumb-up.png")}
+					/>
+					<Text className="text-white text-4xl font-bold text-center">
+						Uh oh!
+					</Text>
+				</View>
+
+				<Text className="text-white text-3xl font-bold text-center">
+					Something went wrong with your payment.
+				</Text>
+
+				<View className="w-3/4 gap-2 flex flex-row">
+					<TouchableOpacity
+						className="flex-1 p-4 bg-white rounded-lg"
+						onPress={handleTryAgain}>
+						<Text className="text-black text-xl font-bold text-center">
+							Try again
+						</Text>
+					</TouchableOpacity>
+					<TouchableOpacity
+						className="flex-1 p-4 bg-black rounded-lg"
+						onPress={handleCancel}>
+						<Text className="text-white text-xl font-bold text-center">
+							Cancel
+						</Text>
+					</TouchableOpacity>
+				</View>
+			</View>
+		</SafeAreaView>
+	);
+}
+
+const styles = StyleSheet.create({
+	image: {
+		width: 100,
+		height: 100,
+	},
+});

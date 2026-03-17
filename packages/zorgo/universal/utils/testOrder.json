@@ -1,0 +1,129 @@
+{
+	"order_id": 1,
+	"customer": {
+		"first_name": "John",
+		"last_name": "Doe",
+		"phone": "555-123-4567",
+		"email": "john.doe@example.com"
+	},
+	"location_id": 2,
+	"method_id": 2,
+	"type_id": 1,
+	"time_placed": 1714857600000,
+	"order_status": 1,
+	"items": [
+		{
+			"item_id": 1,
+			"name": "Test Item",
+			"quantity": 1,
+			"price": 1299,
+			"components": [
+				{
+					"id": 1,
+					"name": "Base Sauce",
+					"servings_per_item": 1,
+					"is_base": true,
+					"price_per_serving": 150,
+					"quantity_servings": 1,
+					"component_type_id": 3
+				}
+			],
+			"selections": [
+				{
+					"rule_id": 1,
+					"group_name": "Add-ons",
+					"selections": [
+						{
+							"type": "component",
+							"id": 2,
+							"name": "Extra Topping",
+							"quantity": 1,
+							"upcharge": 150
+						},
+						{
+							"type": "item",
+							"id": 3,
+							"name": "Chilli Stuffed",
+							"quantity": 4,
+							"upcharge": 450
+						},
+						{
+							"type": "component",
+							"id": 4,
+							"name": "Chilli Sauce",
+							"quantity": 2,
+							"upcharge": 0
+						}
+					]
+				}
+			],
+			"comments": "No onions, extra pickles"
+		},
+		{
+			"item_id": 2,
+			"name": "Classic Burger",
+			"quantity": 1,
+			"price": 999,
+			"components": [
+				{
+					"id": 10,
+					"name": "Beef Patty",
+					"quantity_servings": 1,
+					"is_base": true,
+					"component_type_id": 1,
+					"servings_per_item": 1
+				},
+				{
+					"id": 11,
+					"name": "Lettuce",
+					"quantity_servings": 1,
+					"is_base": true,
+					"component_type_id": 2,
+					"servings_per_item": 1
+				},
+				{
+					"id": 12,
+					"name": "Onions",
+					"quantity_servings": 0,
+					"is_base": true,
+					"component_type_id": 2,
+					"servings_per_item": 1
+				}
+			],
+			"selections": [
+				{
+					"rule_id": 2,
+					"group_name": "Choose Cheese",
+					"selections": [
+						{
+							"type": "component",
+							"id": 20,
+							"name": "Cheddar Cheese",
+							"quantity": 1,
+							"upcharge": 0
+						}
+					]
+				}
+			],
+			"comments": "Medium rare"
+		}
+	],
+	"subtotal": 2448,
+	"charges": [
+		{
+			"id": 1,
+			"subtotal": 2448,
+			"tax": 196,
+			"total": 2644,
+			"charge_status": 1
+		},
+		{
+			"id": 1,
+			"subtotal": 100,
+			"tip": 600,
+			"tax": 6,
+			"total": 106,
+			"charge_status": 1
+		}
+	]
+}

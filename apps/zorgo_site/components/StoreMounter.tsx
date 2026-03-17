@@ -1,10 +1,45 @@
 "use client";
+
 import { useEffect } from "react";
-import { AuthStore } from "@zorgo";
+import {
+	AuthStore,
+	BrandingStore,
+	ComponentIngredientStore,
+	LocationStore,
+	MenuStore,
+	OnboardingStore,
+	ReceiptStore,
+} from "@zorgo";
 
 export function StoreMounter() {
-  useEffect(() => {
-    AuthStore.getState().initializeAuthListener();
-  }, []);
-  return null;
+	const franchiseId = LocationStore((state) => state.franchiseId);
+	const user = AuthStore((state) => state.user);
+	const franchiseStatus = AuthStore((state) => state.franchiseStatus);
+
+	// first, start the auth listener
+	useEffect(() => {
+		AuthStore.getState().initializeAuthListener();
+	}, []);
+
+	// when user exists, branch on franchise status
+	useEffect(() => {
+		if (!user) return;
+
+		if (franchiseStatus === "healthy") {
+			LocationStore.getState().initialize({ user });
+		} else if (franchiseStatus !== "guest") {
+			OnboardingStore.getState().initialize();
+		}
+	}, [user, franchiseStatus]);
+
+	// if a franchise is selected and user is healthy, start all the specific stores
+	useEffect(() => {
+		if (!franchiseId || franchiseStatus !== "healthy") return;
+		MenuStore.getState().setFranchiseId(franchiseId);
+		ComponentIngredientStore.getState().start();
+		ReceiptStore.getState().initialize();
+		BrandingStore.getState().initialize();
+	}, [franchiseId, franchiseStatus]);
+
+	return null;
 }

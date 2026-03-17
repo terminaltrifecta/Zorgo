@@ -8,22 +8,20 @@ import "../Accordion Menu/AccordionMenu.css";
 import Modal from "../Modal";
 import NumberInput from "../numberInput/numberInput";
 import {
-  MenuItem,
-  Category,
-  useGetMenu,
-  useGetCategoryData,
-  OrderItem,
-  OrderComponent,
-  Selection,
-  RuleComponent,
-  Rule,
-  CartStore,
-  calculateOrderTotal,
-  RuleItem,
-  Component,
-  RuleSelection,
+  type MenuItem,
+  type Category,
+  type OrderItem,
+  type OrderComponent,
+  type Selection,
+  type RuleComponent,
+  type Rule,
+  type RuleItem,
+  type Component,
+  type RuleSelection,
   calculateItemPrice,
-} from "@zorgo";
+  useMenu,
+  useCart,
+} from "@zorgo-website-core";
 
 interface Popup {
   id: number;
@@ -31,10 +29,9 @@ interface Popup {
 }
 
 export default function AccordionMenuOrder() {
-  // Zustand state
-  const menu: MenuItem[] = useGetMenu();
-  const categories: Category[] = useGetCategoryData();
-  const addItem = CartStore((state) => state.addItem);
+  const { items: menu, categories } = useMenu();
+  const { addItem, total: cartTotal } = useCart();
+  const total = cartTotal ?? 0;
 
   // Popular items - empty for now (can be calculated from menu if needed)
   const popularItems: MenuItem[] = [];
@@ -55,15 +52,22 @@ export default function AccordionMenuOrder() {
   function openModifications(item: MenuItem) {
     setMenuItem(item);
 
+    // Get the first variant (default variant) from the item
+    const defaultVariant = item.variants && item.variants.length > 0 ? item.variants[0] : null;
+    if (!defaultVariant) {
+      console.error("Item has no variants");
+      return;
+    }
+
     // Initialize workingItem similar to itemCustomization.tsx
     const initialWorkingItem: OrderItem = {
-      item_id: item.item_id,
-      name: item.name,
+      item_id: defaultVariant.item_id,
+      name: defaultVariant.name,
       quantity: 1,
-      price: item.price,
-      components: item.components.map((component) => ({
+      price: defaultVariant.price,
+      components: (defaultVariant.components || []).map((component) => ({
         ...component,
-        quantity_servings: component.servings_per_item, // default value
+        quantity_servings: component.servings_per_item ?? 1, // default value
       })) as OrderComponent[],
       selections: [],
       comments: "",
@@ -176,8 +180,13 @@ export default function AccordionMenuOrder() {
         0
       ) ?? 0;
 
-    if (currentCount >= rule.max_selection) {
-      if (rule.max_selection === 1) {
+    const maxSelection =
+      typeof rule.max_selection === "number" && Number.isFinite(rule.max_selection)
+        ? rule.max_selection
+        : Infinity;
+    
+    if (currentCount >= maxSelection) {
+      if (maxSelection === 1) {
         const replacementSelections = existingRuleSelection
           ? currentSelections.map((ruleSelection) =>
             ruleSelection.rule_id === ruleId
@@ -274,8 +283,12 @@ export default function AccordionMenuOrder() {
     if (totalQuantity < rule.min_selection) {
       return `Please select at least ${rule.min_selection} option${rule.min_selection > 1 ? "s" : ""}`;
     }
-    if (totalQuantity > rule.max_selection) {
-      return `Please select no more than ${rule.max_selection} option${rule.max_selection > 1 ? "s" : ""}`;
+    const maxSelection =
+      typeof rule.max_selection === "number" && Number.isFinite(rule.max_selection)
+        ? rule.max_selection
+        : Infinity;
+    if (totalQuantity > maxSelection) {
+      return `Please select no more than ${maxSelection} option${maxSelection > 1 ? "s" : ""}`;
     }
     return null;
   };
@@ -297,7 +310,9 @@ export default function AccordionMenuOrder() {
                   <div className="flex gap-4">
                     <div className="text-xl font-bold">{item.name}</div>
                     <div className="text-xl">
-                      ${(item.price / 100).toFixed(2)}
+                      {item.variants && item.variants.length > 0
+                        ? `$${((item.variants[0]?.price ?? 0) / 100).toFixed(2)}`
+                        : "$0.00"}
                     </div>
                   </div>
                 </div>
@@ -337,11 +352,11 @@ export default function AccordionMenuOrder() {
                 <ListGroup variant="flush">
                   {categoryItems.map((item: MenuItem) => (
                     <ListGroup.Item
-                      key={item.item_id}
+                      key={item.base_item_id}
                       className="d-flex justify-content-between align-items-center"
                     >
                       <span>
-                        {item.name + " - $" + (item.price / 100).toFixed(2)}
+                        {item.name + " - $" + ((item.variants[0]?.price ?? 0) / 100).toFixed(2)}
                       </span>
                       <div
                         className="icon"
@@ -391,7 +406,9 @@ export default function AccordionMenuOrder() {
                       <span className="text-xs text-gray-500 ml-2">
                         {rule.max_selection === 1
                           ? `(Choose 1)`
-                          : `(${selectedCount}/${rule.max_selection})`}
+                          : rule.max_selection
+                          ? `(${selectedCount}/${rule.max_selection})`
+                          : `(${selectedCount})`}
                       </span>
                     </div>
 
@@ -419,11 +436,13 @@ export default function AccordionMenuOrder() {
                               key={component.component_id}
                               className="flex space-x-2 cursor-pointer"
                               onClick={() => {
-                                handleRuleSelection(
-                                  rule.rule_id,
-                                  component,
-                                  undefined
-                                );
+                                if (rule.rule_id) {
+                                  handleRuleSelection(
+                                    rule.rule_id,
+                                    component,
+                                    undefined
+                                  );
+                                }
                               }}
                             >
                               <input
@@ -456,11 +475,13 @@ export default function AccordionMenuOrder() {
                               key={item.item_id}
                               className="flex space-x-2 cursor-pointer"
                               onClick={() => {
-                                handleRuleSelection(
-                                  rule.rule_id,
-                                  undefined,
-                                  item
-                                );
+                                if (rule.rule_id) {
+                                  handleRuleSelection(
+                                    rule.rule_id,
+                                    undefined,
+                                    item
+                                  );
+                                }
                               }}
                             >
                               <input
@@ -499,7 +520,7 @@ export default function AccordionMenuOrder() {
 
                       return (
                         <div
-                          key={component.component_id}
+                          key={component.id}
                           className="flex space-x-2 cursor-pointer"
                           onClick={() =>
                             handleComponentSelection(

@@ -10,8 +10,12 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useState } from "react";
 import { CartStore } from "@zorgo";
+import { NavArrowLeft } from "iconoir-react-native";
+
 
 export default function Name() {
+
+
 	const [firstName, setFirstName] = useState("");
 	const router = useRouter();
 
@@ -26,54 +30,39 @@ export default function Name() {
 
 	return (
 		<SafeAreaView className="flex-1 bg-white">
-			<TouchableOpacity
-				onPress={() => {
-					router.dismissTo("/");
-				}}
-			>
-				<View
-					className="w-[60px] h-[60px] bg-fontColor rounded-[20px] justify-center items-center m-[10px]"
-					style={styles.shadow}
-				>
-					<Image
-						className="w-[30px] h-[30px]"
-						source={require("../../../assets/icons/back.png")}
-					/>
-				</View>
+
+			<TouchableOpacity onPress={() => {router.dismissTo("/")}}>
+				<NavArrowLeft width={30} height={30} color="black"  strokeWidth={3} />
 			</TouchableOpacity>
 
-			<View className="flex-1 justify-evenly items-center">
-				<View>
-					<Text className="font-[600] text-fontColor text-[30px] mb-[40px]">
-						We'll let you know once your order is ready.
-					</Text>
+			<View className="flex-1 justify-center items-center">
 
-					<View className="flex-row">
-						<TextInput
-							placeholder="First Name"
-							placeholderTextColor={"rgba(0,0,0,0.4)"}
-							value={firstName}
-							onChangeText={setFirstName}
-							className="flex-1 bg-[rgb(240,240,240)] rounded-[20px] mr-[10px] p-[20px] text-[25px] text-fontColor"
+				<Text className=" text-fontColor text-[40px] font-bold">What's your name?</Text>
+				<Text className="text-fontColor text-2xl opacity-50 mb-10">It looks like you're new here!</Text>
+				
+				<View className="flex-row w-2/3">
+					<TextInput
+						placeholder="First Name"
+						placeholderTextColor={"rgba(0,0,0,0.4)"}
+						value={firstName}
+						onChangeText={setFirstName}
+						className="flex-1 bg-background rounded-2xl mr-2 p-5 text-2xl text-fontColor"
+					/>
+
+					<TouchableOpacity
+						className={`bg-${firstName.length == 0 ? "background" : "primary"} rounded-2xl p-2 justify-center items-center aspect-square`}
+						style={ firstName.length == 0 ? {} : styles.shadow}
+						onPress={saveName}
+					>
+						<Image
+							className="w-10 h-10"
+							source={require("../../../assets/images/check.png")}
 						/>
-
-						<TouchableOpacity
-							className="bg-zirple-200 rounded-[20px] p-[10px]"
-							style={
-								firstName.length == 0
-									? { backgroundColor: "rgb(220,220,220)" }
-									: styles.shadow
-							}
-							onPress={saveName}
-						>
-							<Image
-								className="w-[50px] h-[50px]"
-								source={require("../../../assets/images/check.png")}
-							/>
-						</TouchableOpacity>
-					</View>
+					</TouchableOpacity>
 				</View>
+				
 			</View>
+
 		</SafeAreaView>
 	);
 }

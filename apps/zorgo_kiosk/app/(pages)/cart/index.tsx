@@ -9,21 +9,41 @@ import {
 	FlatList,
 	Pressable,
 } from "react-native";
-import React, { useMemo } from "react";
+import React, { useMemo, useState } from "react";
 import { CartStore, OrderItem } from "@zorgo";
 import { calculateItemPrice } from "@zorgo/universal/utils/priceUtils";
+import { mockCartItems } from "../../../lib/mockCartItems";
+import { NavArrowLeft, Cart as CartIcon } from "iconoir-react-native";
+import useBrandingStore from "@zorgo/universal/store/BrandingStore";
 
 export default function Cart() {
 	const router = useRouter();
-
+	const backgroundText = useBrandingStore(
+		(state) => state.branding?.background_text,
+	);
 	const cartItems = CartStore((state) => state.workingOrder.items);
 	const removeItem = CartStore((state) => state.removeItem);
 	const updateItem = CartStore((state) => state.updateItem);
 
+	/* for when shiloh's auth is working
+	const [cartItems, setCartItems] = useState<OrderItem[]>(mockCartItems);
+
+	const removeItem = (index: number) => {
+		setCartItems((prev) => prev.filter((_, i) => i !== index));
+	};
+
+	const updateItem = (item: OrderItem, index: number) => {
+		setCartItems((prev) => {
+			const updated = [...prev];
+			updated[index] = item;
+			return updated;
+		});
+	};*/
+
 	const total = useMemo(() => {
 		return cartItems.reduce(
 			(total, item) => total + calculateItemPrice(item),
-			0
+			0,
 		);
 	}, [cartItems]);
 
@@ -54,27 +74,21 @@ export default function Cart() {
 	}
 
 	return (
-		<SafeAreaView className="flex-1 bg-white">
-			{/* back button in the corner */}
-			<Pressable
-				className="relative left-12 top-12 w-[60px] h-[60px] bg-fontColor rounded-[20px] justify-center items-center"
-				style={styles.shadow}
-				onPress={() => router.back()}
-			>
-				<Image
-					className="w-[30px] h-[30px]"
-					source={require("../../../assets/icons/back.png")}
-				/>
-			</Pressable>
+		<SafeAreaView className="flex-1 bg-white p-10">
+			<View className="flex flex-row justify-between align-middle items-center py-4">
+				<Text className="text-5xl text-backgroundText font-bold">Cart</Text>
 
-			<View className="mt-24 flex-1 overflow-auto px-24 h-full">
-				{/* item information */}
-				<View className="flex-row items-center justify-between">
-					<Text className="w-3/4 text-[5rem] font-bold text-fontColor">
-						Cart
-					</Text>
-				</View>
+				{/* restart button */}
+				<Pressable
+					className="w-12 h-12 rounded-xl"
+					onPress={() => {
+						router.back();
+					}}>
+					<NavArrowLeft width={30} height={30} color="black" strokeWidth={3} />
+				</Pressable>
+			</View>
 
+			<View className="flex-1 overflow-auto h-full my-8">
 				{/* the items in cart */}
 
 				{cartItems.length === 0 && (
@@ -84,20 +98,22 @@ export default function Cart() {
 				)}
 
 				<FlatList
+					className="border-0 border-[rgba(75,75,100,0.15)] rounded-2xl"
 					data={cartItems}
-					className="mt-12"
-					ItemSeparatorComponent={() => <View className="h-4" />}
 					renderItem={({ item, index }) => {
 						return (
-							<View className={" flex-row items-center py-4 gap-12"}>
+							<View
+								className={
+									" flex-row items-center py-8 gap-12 border-b-2 border-b-[rgba(75,75,100,0.15)]"
+								}>
 								<View className="flex-1">
-									<Text className=" text-fontColor text-4xl font-semibold">
+									<Text className=" text-fontColor text-2xl font-semibold">
 										{item.name}
 									</Text>
-									<Text className=" text-fontColor text-2xl">
+									<Text className=" text-fontColor text-xl opacity-75 mb-2">
 										{formatSelections(item)}
 									</Text>
-									<Text className=" text-fontColor text-2xl">
+									<Text className=" text-fontColor text-xl font-semibold opacity-75">
 										${(calculateItemPrice(item) / 100).toFixed(2)}
 									</Text>
 								</View>
@@ -108,11 +124,10 @@ export default function Cart() {
 									<Pressable
 										onPress={() =>
 											router.push(
-												`/itemCustomization?item_id=${item.item_id}&edit=true&item_index=${index}`
+												`/itemCustomization?item_id=${item.item_id}&edit=true&item_index=${index}`,
 											)
 										}
-										className="self-end w-12 aspect-square rounded-xl justify-center items-center"
-									>
+										className="self-end w-12 aspect-square rounded-xl justify-center items-center">
 										<Image
 											source={require("../../../assets/icons/pencil.png")}
 											className="w-8 h-8"
@@ -120,12 +135,11 @@ export default function Cart() {
 									</Pressable>
 
 									{/* quantity selector */}
-									<View className="flex-row bg-gray-100 p-2 items-center rounded-xl">
+									<View className="flex-row p-2 items-center rounded-xl">
 										<TouchableOpacity
 											onPress={() => {
 												adjustCount(index, -1);
-											}}
-										>
+											}}>
 											<Image
 												source={
 													item.quantity == 1
@@ -136,15 +150,14 @@ export default function Cart() {
 											/>
 										</TouchableOpacity>
 
-										<Text className="text-[25px] ml-[20px] mr-[20px] font-semibold text-fontColor">
+										<Text className="text-xl ml-[20px] mr-[20px] font-semibold text-fontColor">
 											{item.quantity}
 										</Text>
 
 										<TouchableOpacity
 											onPress={() => {
 												adjustCount(index, 1);
-											}}
-										>
+											}}>
 											<Image
 												source={require("../../../assets/images/plus.png")}
 												className="w-[25px] h-[25px]"
@@ -158,11 +171,11 @@ export default function Cart() {
 				/>
 
 				{/* pricing info */}
-				<View className="flex flex-col bg-white pt-4">
-					<Text className="text-fontColor text-xl">
+				<View className="flex flex-col bg-white pt-4 mt-4">
+					<Text className="text-fontColor text-xl font-semibold opacity-75">
 						Subtotal: ${(total / 100).toFixed(2)}
 					</Text>
-					<Text className="text-fontColor text-xl">
+					<Text className="text-fontColor text-xl font-semibold opacity-75">
 						Tax: ${((total * 0.06) / 100).toFixed(2)}
 					</Text>
 					<Text className="text-fontColor text-3xl mt-4 font-bold">
@@ -172,11 +185,11 @@ export default function Cart() {
 			</View>
 
 			{/* bottom view */}
-			<View className="p-8 gap-4 w-full flex flex-row">
+			<View className="gap-4 w-full flex flex-row">
 				<Pressable
 					onPress={() => router.push("/customerInfo/orderType")}
-					className="h-24 w-full bg-zirple-200 p-6 px-12 rounded-xl flex justify-center items-center flex-row gap-6"
-				>
+					style={{ elevation: 5 }}
+					className="h-24 w-full bg-primary p-6 px-12 rounded-3xl flex justify-center items-center flex-row gap-6">
 					<Image
 						source={require("../../../assets/images/dollar.png")}
 						className="h-8 w-8"

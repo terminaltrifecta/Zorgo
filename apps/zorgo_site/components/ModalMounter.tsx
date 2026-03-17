@@ -1,6 +1,6 @@
 "use client";
 
-import { Rule, useModalStore, ComponentType } from "@zorgo";
+import { Rule, useModalStore, ComponentType, Component, Order } from "@zorgo";
 import {
 	Dialog,
 	DialogPanel,
@@ -15,6 +15,17 @@ import { X } from "lucide-react";
 import { CategoryModal } from "@/app/(dashboard)/menu/components/categoryModal";
 import { PromotionModal } from "@/app/(dashboard)/promotions/components/PromotionModal";
 import { ComponentModal } from "@/app/(dashboard)/components/components/ComponentModal";
+import { LocationModal } from "@/app/(dashboard)/franchise/components/LocationModal";
+import { OrderPreviewModal } from "@/app/(dashboard)/dashboard/components/OrderPreviewModal";
+import { SystemErrorModal } from "@/app/(dashboard)/dashboard/developer/components/SystemErrorModal";
+import ConfirmationModal from "@/components/ConfirmationModal";
+
+interface ConfirmationModalProps {
+	title: string;
+	description: string;
+	confirmLabel: string;
+	onConfirm: () => void | Promise<void>;
+}
 
 interface RuleModalProps {
 	modificationType?: "item" | "variant" | "category";
@@ -30,16 +41,26 @@ const MODAL_COMPONENTS: Record<string, React.ComponentType<any>> = {
 	CATEGORY_MODAL: CategoryModal,
 	PROMOTION_MODAL: PromotionModal,
 	COMPONENT_MODAL: ComponentModal,
+	LOCATION_MODAL: LocationModal,
+	CONFIRMATION_MODAL: ConfirmationModal,
+	ORDER_PREVIEW_MODAL: OrderPreviewModal,
+	SYSTEM_ERROR_MODAL: SystemErrorModal,
 };
 
-export function openItemModal(itemId?: number, categoryId?: number) {
+export function openItemModal(
+	itemId?: number,
+	categoryId?: number,
+	opts?: { isCatering?: boolean }
+) {
 	useModalStore.getState().openModal({
 		type: "ITEM_MODAL",
-		props: { itemId, categoryId },
+		props: { itemId, categoryId, isCatering: opts?.isCatering },
 	});
 }
 
-export function openCategoryModal(categoryId?: number) {
+export function openCategoryModal(
+	categoryId?: number
+) {
 	useModalStore.getState().openModal({
 		type: "CATEGORY_MODAL",
 		props: { categoryId },
@@ -72,12 +93,41 @@ export function openPromotionModal(promotionId?: number) {
 }
 
 export function openComponentModal(
-	componentId?: number,
-	componentType?: ComponentType
+	component?: Component
 ) {
+
+	console.log("opening component modal with component:", component);
 	useModalStore.getState().openModal({
 		type: "COMPONENT_MODAL",
-		props: { componentId, componentType },
+		props: { component },
+	});
+}
+
+export function openLocationModal(locationId: number) {
+	useModalStore.getState().openModal({
+		type: "LOCATION_MODAL",
+		props: { locationId, isNew: false },
+	});
+}
+
+export function openNewLocationModal(franchiseId: number) {
+	useModalStore.getState().openModal({
+		type: "LOCATION_MODAL",
+		props: { franchiseId, isNew: true },
+	});
+}
+
+export function openConfirmationModal(props: ConfirmationModalProps) {
+	useModalStore.getState().openModal({
+		type: "CONFIRMATION_MODAL",
+		props,
+	});
+}
+
+export function openOrderPreviewModal(order: Order) {
+	useModalStore.getState().openModal({
+		type: "ORDER_PREVIEW_MODAL",
+		props: { order },
 	});
 }
 
@@ -106,7 +156,7 @@ export function ModalMounter() {
 					<div className="fixed inset-0 bg-black/25" />
 				</TransitionChild>
 
-				<div className="fixed flex inset-0 p-8 justify-center items-center">
+				<div className="fixed flex inset-0 p-4 sm:p-8 justify-center items-center">
 					<TransitionChild
 						as={Fragment}
 						enter="ease-out duration-200"
@@ -116,12 +166,12 @@ export function ModalMounter() {
 						leaveFrom="opacity-100 scale-100"
 						leaveTo="opacity-0 scale-95"
 					>
-						<DialogPanel className="max-h-[90%] flex flex-col w-full max-w-3xl transform rounded-2xl bg-white pt-16 p-8 lg:px-12 text-left shadow-lg transition-all overflow-hidden">
+						<DialogPanel className="max-h-[90vh] flex flex-col w-full max-w-[calc(100vw-2rem)] sm:max-w-3xl transform rounded-2xl bg-card pt-12 sm:pt-16 p-4 sm:p-8 lg:px-12 text-left shadow-lg transition-all overflow-hidden">
 							{/* Close Button */}
 							<div className="absolute right-4 top-4">
 								<button
 									type="button"
-									className="rounded-lg p-2 bg-gray-100 hover:bg-gray-200 transition-colors"
+									className="rounded-lg p-2 bg-muted hover:bg-muted/70 transition-colors"
 									onClick={close}
 								>
 									<X className="h-4 w-4 text-fontColor" />

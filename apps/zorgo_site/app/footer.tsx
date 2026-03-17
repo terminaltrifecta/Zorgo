@@ -6,8 +6,8 @@ import { Github, Twitter, Youtube } from "lucide-react";
 
 export default function Footer() {
   return (
-    <footer className="flex flex-col items-center gap-4 p-10 bg-gray-50 dark:bg-gray-900 text-gray-800 dark:text-gray-200">
-      <div className="flex gap-4">
+    <footer className="flex flex-col items-center gap-4 p-6 sm:p-10 bg-gray-50 dark:bg-gray-900 text-gray-800 dark:text-gray-200">
+      <div className="flex flex-wrap justify-center gap-2 sm:gap-4 text-center">
         <Button variant="link" asChild>
           <Link href="/about">About Us</Link>
         </Button>
@@ -18,8 +18,8 @@ export default function Footer() {
           <Link href="/privacy-policy">Privacy Policy (Zorgo App)</Link>
         </Button>
       </div>
-      <Separator className="my-4 w-full max-w-sm" />
-      <div className="flex gap-4">
+      <Separator className="my-2 sm:my-4 w-full max-w-sm" />
+      <div className="flex flex-wrap justify-center gap-2 sm:gap-4">
         <Button variant="ghost" size="icon" asChild>
           <Link href="#" aria-label="Twitter">
             <Twitter className="h-6 w-6" />

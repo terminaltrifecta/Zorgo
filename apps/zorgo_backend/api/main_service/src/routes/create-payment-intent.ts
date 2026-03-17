@@ -1,116 +1,102 @@
 import express from "express";
+import Stripe from "stripe";
 import { supabase } from "../../lib/clients";
 import {
+	calculateCharges,
+	createCharge,
 	createPaymentIntent,
 	getStripeAccountIdForLocation,
-	storeOrderInRedis,
-	calculateOrderTotal,
 } from "../../lib/utils";
-import { getPromoDiscount } from "@zorgo/universal";
-import { Order } from "@zorgo/universal";
+import { getOrder } from "@zorgo/universal";
 
 const router = express.Router();
 
-// Health check for this specific route
-router.get("/health", (req, res) => {
-	res.json({
-		status: "healthy",
-		service: "create-payment-intent",
-		timestamp: new Date().toISOString(),
-	});
-});
-// Create payment intent endpoint
 router.post("/", async (req: any, res: any) => {
-	// Development CORS
+	// Standard CORS headers
 	res.setHeader("Access-Control-Allow-Origin", "*");
 	res.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");
 	res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
 
 	try {
-		// Logging
-		console.log("Received request body:", req.body);
+		const { orderId, amount, tipAmount } = req.body;
+		console.log("[CREATE-PAYMENT-INTENT] raw inputs:", { orderId, amount, tipAmount });
 
-		const { order }: { order: Order } = req.body;
+		if (!orderId) {
+			return res.status(400).json({ error: "Missing orderId" });
+		}
 
+		// 1. Fetch the full order from DB (includes promo_code for discount calculation)
+		const order = await getOrder(orderId, supabase);
 		if (!order) {
-			res.status(400).json({ error: "Missing order in request body" });
-			return;
+			return res.status(404).json({ error: "Order not found" });
+		}
+		const amountPaid = order.charges.filter((charge) => charge.charge_status == 1).reduce(
+			(sum, charge) => sum + (charge.subtotal || 0),
+			0,
+		);
+
+		// Use order.subtotal for remaining balance calculation
+		const orderSubtotal = order.subtotal || 0;
+		const remainingBalance = orderSubtotal - amountPaid;
+		let chargeAmount = amount || remainingBalance;
+
+		console.log("[CREATE-PAYMENT-INTENT] orderId", orderId, "remainingBalance", remainingBalance, "chargeAmount", chargeAmount);
+
+		// 2. Validations
+		// i. Prevent charging if order is already paid
+		if (remainingBalance <= 0) {
+			return res.status(400).json({ error: "Order is already paid in full." });
 		}
 
-		if (!order.location_id) {
-			res.status(400).json({ error: "Missing location_id in order" });
-			return;
+		// ii. Ensure positive amount (catch weird edge cases)
+		if (chargeAmount <= 0) {
+			return res
+				.status(400)
+				.json({ error: "Invalid payment amount calculated." });
 		}
 
-		if (!order.items || order.items.length === 0) {
-			res.status(400).json({ error: "Order must contain items" });
-			return;
+		if (chargeAmount > remainingBalance) {
+			console.warn("[PAYMENT] Amount exceeds remaining balance");
+			chargeAmount = remainingBalance; // set to remaining balance to prevent overcharging
 		}
 
-		try {
-			// 1. Store order in Redis and get key
-			const redisKey = await storeOrderInRedis(order);
+		// 3. Calculate & create charge using the shared logic (handles discount, tax, service fee)
+		const sanitizedTip = tipAmount ? Math.floor(tipAmount) : 0; // amigos is sending decimal tips for whatever reason and i dont want to fix that logic right now
 
-			// 2. Calculate cart total from order items
-			let amount = await calculateOrderTotal(order);
-			console.log(
-				`[PAYMENT] Calculated order total: $${amount / 100} (${amount} cents)`
-			);
+		let charge = await calculateCharges(order, sanitizedTip, chargeAmount);
 
-			// 3. Apply promotion if promo code is provided
-			const { discount } = await getPromoDiscount(amount, order);
-			amount = amount - discount; // discount will return zero if it is invalid
-			console.log(
-				`[PAYMENT] Applied promotion: -$${discount / 100} code ${order.promo_code}, New Total: $${amount / 100}`
-			);
+		console.log("[CREATE-PAYMENT-INTENT] charge", charge);
+		const chargeId = await createCharge(orderId, charge);
+		charge.id = chargeId;
 
-			// 4. Apply tax
-			amount = Math.floor(amount * 1.06);
-			console.log(
-				`[PAYMENT] Applied tax: +$${amount / 100}, New Total: $${amount / 100}`
-			);
+		// 4. Get Stripe account for the location
+		const stripeAccountId = await getStripeAccountIdForLocation(
+			order.location_id,
+		);
 
-			// Validate amount
-			if (amount <= 0) {
-				res
-					.status(400)
-					.json({ error: "Order total must be greater than zero" });
-				return;
-			}
+		// 5. Create Stripe Payment Intent with charge ID in metadata
+		const paymentIntent = await createPaymentIntent(
+			charge.total,
+			order.location_id,
+			order.method_id,
+			stripeAccountId,
+			orderId,
+			chargeId
+		);
 
-			// 3. Get Stripe account ID for the location
-			const stripeAccountId = await getStripeAccountIdForLocation(
-				order.location_id
-			);
-
-			// 4. Create payment intent with Redis key in metadata
-			const paymentIntent = await createPaymentIntent(
-				amount,
-				redisKey,
-				order.location_id,
-				order.method_id,
-				stripeAccountId
-			);
-
-			res.json({
-				clientSecret: paymentIntent.client_secret,
-				amount: paymentIntent.amount,
-				status: paymentIntent.status,
-			});
-		} catch (err: any) {
-			console.error("Payment intent creation error:", err.message);
-			res.status(500).json({ error: err.message });
-		}
-	} catch (error: any) {
-		console.error("Payment intent creation error:", error);
-		res.status(500).json({
-			error: "Failed to create payment intent",
-			details: error.message,
+		res.json({
+			clientSecret: paymentIntent.client_secret,
+			id: paymentIntent.id,
+			charges: charge, // Return full breakdown to client
+			remainingBalance: Math.max(0, remainingBalance - chargeAmount),
 		});
+	} catch (error: any) {
+		console.error("Payment intent error:", error.message);
+		res.status(500).json({ error: error.message });
 	}
 });
 
-// OPTIONS handler for CORS
+// OPTIONS handler
 router.options("/", (req, res) => {
 	res.setHeader("Access-Control-Allow-Origin", "*");
 	res.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");

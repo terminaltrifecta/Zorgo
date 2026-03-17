@@ -4,6 +4,7 @@ import { useState, useEffect, useMemo } from "react";
 import {
 	AuthStore,
 	ComponentIngredientStore,
+	LocationStore,
 	MenuStore,
 } from "@zorgo";
 import { Button } from "@headlessui/react";
@@ -14,17 +15,39 @@ export default function MenuPage() {
 	// ensures user is logged in
 	const user = AuthStore((state) => state.user);
 	const signInWithGoogle = AuthStore((state) => state.signInWithGoogle);
-	const franchiseId = AuthStore((state) => state.franchiseId);
+	const franchiseId = LocationStore((state) => state.franchiseId);
 
 	// get items & categories from menu store
 	const items = MenuStore((state) => state.items);
-	const categories = MenuStore((state) => state.categories);
+	const categories = MenuStore((state) => state.categories).filter(
+		(c) => c.name?.trim().toLowerCase() !== "catering"
+	);
 
 	// filter & link items to categories
 	const [searchQuery, setSearchQuery] = useState("");
 
 	useEffect(() => {
 		if (!franchiseId) return;
+		// #region agent log (debug-session)
+		fetch("http://127.0.0.1:7242/ingest/b1e4efb9-6dfb-45b4-ba47-7002b16a06b5", {
+			method: "POST",
+			headers: { "Content-Type": "application/json" },
+			body: JSON.stringify({
+				sessionId: "debug-session",
+				runId: "pre-fix",
+				hypothesisId: "H3",
+				location: "menu/page.tsx:useEffect(franchiseId)",
+				message: "MenuPage observed franchiseId and is starting MenuStore",
+				data: {
+					locationFranchiseId: franchiseId ?? null,
+					menuStoreFranchiseIdBefore: MenuStore.getState().franchiseId ?? null,
+				},
+				timestamp: Date.now(),
+			}),
+		}).catch(() => {});
+		// #endregion
+
+		MenuStore.getState().setFranchiseId(franchiseId);
 		MenuStore.getState().start();
 		ComponentIngredientStore.getState().start();
 	}, [franchiseId]);

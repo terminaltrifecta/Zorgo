@@ -1,7 +1,7 @@
 import React from "react";
 import { useRouter } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { View, Text, TouchableOpacity } from "react-native";
+import { View, Text, TouchableOpacity, Switch } from "react-native";
 import { StripeStore as useStripeStore } from "@zorgo/native/store";
 import { Reader } from "@stripe/stripe-terminal-react-native";
 import { useTerminal } from "@zorgo/native/utils/stripeContext";
@@ -22,6 +22,9 @@ const ReaderSettingsPage = () => {
 	const rebootReader = useStripeStore((state) => state.rebootReader);
 	const discoverReaders = useStripeStore((state) => state.discoverReaders);
 	const getStripeConnectedReader = useStripeStore((state) => state.getStripeConnectedReader);
+	const simulated = useStripeStore((state) => state.simulated);
+	const storeState = useStripeStore((state) => state.state);
+	const isLoading = storeState === "initializing" || storeState === "discovering";
 
 	return (
 		<View className="flex flex-col w-full gap-4">
@@ -34,14 +37,17 @@ const ReaderSettingsPage = () => {
 				</Text>
 			</View>
 
-			<View className="w-full flex flex-row items-center gap-4">
+
+
+			<View className="w-full flex flex-row items-center gap-4 flex-wrap">
 				<TouchableOpacity
 					onPress={() => discoverReaders(terminal)}
-					className="w-64 p-4 rounded-xl bg-gray-400"
+					className={`w-64 p-4 rounded-xl ${isLoading ? 'bg-gray-300' : 'bg-gray-400'}`}
 					activeOpacity={0.85}
+					disabled={isLoading}
 				>
 					<Text className="text-white text-2xl font-bold">
-						Discover Readers
+						{storeState === "discovering" ? "Discovering..." : "Discover Readers"}
 					</Text>
 				</TouchableOpacity>
 
@@ -49,6 +55,8 @@ const ReaderSettingsPage = () => {
 					onPress={async () => {
 						console.log("log info ============");
 						console.log("connectedReader", connectedReader);
+						console.log("simulated", simulated);
+						console.log("storeState", storeState);
 						console.log("getStripeConnectedReader", await getStripeConnectedReader(terminal));
 						console.log("====================");
 					}}
@@ -120,11 +128,11 @@ const SelectedReader = ({
 	onReboot: () => void;
 }) => {
 	return (
-		<View className="rounded-xl p-4 bg-zirple-200 w-full flex flex-row items-center justify-between">
+		<View className="rounded-xl p-4 bg-primary w-full flex flex-row items-center justify-between">
 			<View>
 				{reader.batteryLevel !== undefined && reader.batteryLevel !== null && (
 					<View className="flex flex-row items-center justify-between">
-						<Text className="text-white text-2xl font-bold">
+						<Text className="text-primaryText text-2xl font-bold">
 							{(reader.batteryLevel * 100).toFixed(0)}%
 						</Text>
 					</View>
@@ -148,7 +156,7 @@ const SelectedReader = ({
 					className="w-12 h-12 justify-center items-center flex-row p-2 rounded-xl bg-white"
 					activeOpacity={0.85}
 				>
-					<Restart className="text-white -rotate-45" width={16} height={16} />
+					<Restart className="text-white" strokeWidth={2} width={16} height={16} />
 				</TouchableOpacity>
 			</View>
 		</View>

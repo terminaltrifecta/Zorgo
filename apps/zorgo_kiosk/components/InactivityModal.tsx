@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { Text, View, TouchableOpacity } from "react-native";
 import { useRouter, usePathname } from "expo-router";
 import { CartStore } from "@zorgo";
+import { SessionStore } from "@zorgo/native/store";
 
 export default function InactivityModal({
 	lastInteraction,
@@ -50,6 +51,7 @@ export default function InactivityModal({
 		setIsVisible(false);
 		lastInteraction.current = Date.now();
 		CartStore.getState().resetOrder();
+		SessionStore.getState().resetSession();
 		router.replace("/");
 	};
 
@@ -73,16 +75,16 @@ export default function InactivityModal({
 				<View className="flex-row gap-4 w-full justify-center">
 					<TouchableOpacity
 						onPress={handleRestart}
-						className="bg-gray-100 px-8 py-4 rounded-lg flex-1 items-center"
+						className="bg-background px-8 py-4 rounded-lg flex-1 items-center"
 					>
-						<Text className="text-lg font-semibold text-gray-800">Restart</Text>
+						<Text className="text-lg font-semibold text-backgroundText">Restart</Text>
 					</TouchableOpacity>
 
 					<TouchableOpacity
 						onPress={handleContinue}
-						className="bg-zirple-200 px-8 py-4 rounded-lg flex-1 items-center"
+						className="bg-primary px-8 py-4 rounded-lg flex-1 items-center"
 					>
-						<Text className="text-lg font-semibold text-white">Yes</Text>
+						<Text className="text-lg font-semibold text-primaryText">Yes</Text>
 					</TouchableOpacity>
 				</View>
 			</View>

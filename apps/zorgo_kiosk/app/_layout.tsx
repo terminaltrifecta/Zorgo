@@ -1,6 +1,6 @@
 import "../global.css";
 import { Stack } from "expo-router";
-import React, { useEffect, useRef } from "react";
+import React, { useEffect, useMemo, useRef } from "react";
 import { View } from "react-native";
 import MenuStore from "@zorgo/universal/store/MenuStore";
 import SessionStore from "@zorgo/native/store/SessionStore";
@@ -12,51 +12,51 @@ import LocationStore, {
 } from "@zorgo/universal/store/LocationStore";
 import { supabase } from "@zorgo/native/utils/supabase";
 import InactivityModal from "../components/InactivityModal";
-import CartStore from "@zorgo/universal/store/CartStore";
+import { Mount } from "../components/Mount";
+import { vars } from "nativewind";
+import { BrandingStore } from "@zorgo/universal/store";
+
+import * as WebBrowser from "expo-web-browser";
+import Color from "color";
 
 export default function RootLayout() {
-	const franchiseId = useLocationStore((state) => state.franchiseId);
-	const locationId = useLocationStore((state) => state.selectedLocation?.location_id);
+
 	const lastInteraction = useRef(Date.now());
 
-	// these start right away so user can select a location
-	useEffect(() => {
-		LocationStore.getState().setSupabaseClient(supabase);
-		SessionStore.getState().start();
-		LocationStore.getState().initialize();
-	}, []);
+	const branding = BrandingStore((state) => state.branding);
 
-	// menu store locked behind selected franchise id
-	useEffect(() => {
-		if (!franchiseId) {
-			return;
-		}
-		MenuStore.getState().setFranchiseId(franchiseId);
-		MenuStore.getState().start();
+	const primaryColor = branding?.primary_color || "#9D43FF"; // zirple-200
+	const backgroundColor = branding?.background_color || "#EBEBEB"; // secondaryBg
+	const accentColor = branding?.accent_color || "#6636BF"; // zirple-300
 
-		console.log("franchiseId", franchiseId);
-		console.log("Menu Store Franchise ID", MenuStore.getState().franchiseId);
-	}, [franchiseId]);
+	const primaryText = Color(primaryColor).isLight() ? "#4B4B64" : "#FFFFFF";
+	const backgroundText = Color(backgroundColor).isLight() ? "#4B4B64" : "#FFFFFF";
+	const accentText = Color(accentColor).isLight() ? "#4B4B64" : "#FFFFFF";
 
-	useEffect(() => {
-		if (locationId) {
-			CartStore.getState().setLocationId(locationId);
-		}
-	}, [locationId]);
+	// update css variable based on branding
+	const theme = useMemo(() => vars({
+		"--primary": primaryColor,
+		"--accent": accentColor,
+		"--background": backgroundColor,
+		"--background-text": backgroundText,
+		"--primary-text": primaryText,
+		"--accent-text": accentText,
+	}), [branding]);
 
 	return (
 		<SafeAreaProvider>
 			<View
-				style={{ flex: 1 }}
+				style={[theme, { flex: 1 }]}
 				onTouchStart={() => {
 					lastInteraction.current = Date.now();
 				}}
 			>
 				<StatusBar hidden={true} />
 				<StripeContext>
-					<Stack screenOptions={{ headerShown: false }}>
+					<Stack screenOptions={{ headerShown: false, animation: "none", gestureEnabled: false, navigationBarHidden: true }}>
 						<Stack.Screen name="index" />
 					</Stack>
+					<Mount />
 				</StripeContext>
 				<InactivityModal lastInteraction={lastInteraction} />
 			</View>

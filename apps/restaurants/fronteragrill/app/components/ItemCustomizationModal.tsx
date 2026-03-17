@@ -11,7 +11,7 @@ import type {
   Rule,
   RuleComponent,
   RuleItem,
-} from "@zorgo/universal/interfaces";
+} from "@zorgo-website-core";
 
 interface Popup {
   id: number;
@@ -42,7 +42,7 @@ export default function ItemCustomizationModal({
     getRuleValidationMessage,
     handleAddToCart: hookHandleAddToCart,
     currentPrice,
-  } = useItemCustomization(item, isOpen, onAddToCart);
+  } = useItemCustomization(item?.variants[0] || null, isOpen, onAddToCart);
 
   // Function to trigger haptic feedback
   const triggerHapticFeedback = () => {
@@ -145,7 +145,7 @@ export default function ItemCustomizationModal({
                               className="flex space-x-2 cursor-pointer"
                               onClick={() => {
                                 handleRuleSelection(
-                                  rule.rule_id,
+                                  rule.rule_id!,
                                   component,
                                   undefined
                                 );
@@ -182,7 +182,7 @@ export default function ItemCustomizationModal({
                               className="flex space-x-2 cursor-pointer"
                               onClick={() => {
                                 handleRuleSelection(
-                                  rule.rule_id,
+                                  rule.rule_id!,
                                   undefined,
                                   ruleItem
                                 );
@@ -226,7 +226,7 @@ export default function ItemCustomizationModal({
 
                       return (
                         <div
-                          key={component.component_id}
+                          key={component.id}
                           className="flex space-x-2 cursor-pointer"
                           onClick={() =>
                             handleComponentSelection(

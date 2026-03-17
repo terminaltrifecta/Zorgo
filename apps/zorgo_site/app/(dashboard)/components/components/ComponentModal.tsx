@@ -22,6 +22,8 @@ export function ComponentModal({ component }: ComponentModalProps) {
 	const goBack = useModalStore((state) => state.goBack);
 	const setWorkingData = useModalStore((state) => state.setWorkingData);
 	const addComponent = ComponentIngredientStore((state) => state.addComponent);
+	const updateComponent = ComponentIngredientStore((state) => state.updateComponent);
+	const deleteComponent = ComponentIngredientStore((state) => state.deleteComponent);
 
 	const workingComponent = useModalStore(
 		(state) => state.stack[state.stack.length - 1]?.workingData
@@ -41,7 +43,6 @@ export function ComponentModal({ component }: ComponentModalProps) {
 			const fresh = component ?? createDefaultComponent();
 			setWorkingData(fresh);
 		}
-		// eslint-disable-next-line react-hooks/exhaustive-deps -- Intentional one-time initialization
 	}, []);
 
 	const filteredTypes = useMemo(() => {
@@ -58,11 +59,23 @@ export function ComponentModal({ component }: ComponentModalProps) {
 	}, [workingComponent, component, isNew]);
 
 	const handleSave = () => {
-		if (workingComponent) {
-			addComponent(workingComponent);
+
+
+		if (component && workingComponent) {
+			updateComponent(workingComponent!);
+		} else if (workingComponent) {
+			addComponent(workingComponent!);
 		}
+		
 		goBack();
 	};
+
+	function handleDelete() {
+		if (workingComponent) {
+			deleteComponent(workingComponent.id);
+		}
+		goBack();
+	}
 
 	if (!workingComponent) return null;
 
@@ -72,6 +85,7 @@ export function ComponentModal({ component }: ComponentModalProps) {
 			description="Configure the component details."
 			saveLabel={isModified ? "Save and Exit" : "Exit"}
 			onSave={handleSave}
+			onDelete={handleDelete}
 		>
 			<div className="flex flex-col gap-6">
 				{/* Name Input */}

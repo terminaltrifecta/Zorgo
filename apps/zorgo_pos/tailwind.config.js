@@ -14,8 +14,14 @@ module.exports = {
                     "200": "#9943E9",
                     "300": "#6636BF",
                   },
-                  fontColor: "rgb(75,75,100)",
-                fontColor: "rgb(75,75,100)"
+                fontColor: "rgb(75,75,100)",
+                secondaryBg: "#EBEBEB",
+                primary: "var(--primary)",
+                accent: "var(--accent)",
+                background: "var(--background)",
+                backgroundText: "var(--background-text)",
+                primaryText: "var(--primary-text)",
+                accentText: "var(--accent-text)",
             }
         },
     },

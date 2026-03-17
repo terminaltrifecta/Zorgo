@@ -3,9 +3,15 @@ import { Image } from "@zorgo/native/components/Image";
 import { Text, View, TouchableOpacity, StyleSheet } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { CartStore } from "@zorgo";
-import NumericInputPad from "../../../components/NumericInputPad";
+import { NumericInputPad } from "@zorgo/native/components";
+import { NavArrowLeft } from "iconoir-react-native";
+import useBrandingStore from "@zorgo/universal/store/BrandingStore";
+import React from "react";
+
 
 export default function Index() {
+
+	const backgroundText = useBrandingStore((state) => state.branding?.background_text);
 	const router = useRouter();
 
 	async function handleSuccess(input: string) {
@@ -27,29 +33,19 @@ export default function Index() {
 
 	return (
 		<SafeAreaView className="flex-1 bg-white">
-			<TouchableOpacity
-				onPress={() => {
-					router.dismissTo("/");
-				}}
-			>
-				<View
-					className="w-[60px] h-[60px] bg-fontColor rounded-[20px] justify-center items-center m-[10px]"
-					style={styles.shadow}
-				>
-					<Image
-						className="w-[30px] h-[30px]"
-						source={require("../../../assets/icons/back.png")}
-					/>
-				</View>
+
+			<TouchableOpacity className="m-8" onPress={() => { router.dismissTo("/") }}>
+				<NavArrowLeft width={45} height={45} color={backgroundText} strokeWidth={3} />
 			</TouchableOpacity>
 
 			<View className="flex-1 justify-evenly items-center">
 				{/* Display number*/}
 				<View className="items-center">
-					<Text className="font-[600] text-fontColor text-[30px] mb-[40px]">
-						We'll text you once your order is ready.
+					<Text className=" text-fontColor text-[40px] font-bold">
+						What's your number?
 					</Text>
-					<NumericInputPad numberOfInputs={10} onSuccess={handleSuccess} />
+					<Text className="text-fontColor text-2xl opacity-50 mb-10">We'll remember you for next time!</Text>
+					<NumericInputPad type="phone" maxLength={10} onSuccess={handleSuccess} />
 				</View>
 			</View>
 		</SafeAreaView>

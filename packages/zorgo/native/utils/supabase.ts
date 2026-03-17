@@ -14,6 +14,8 @@ export const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
 });
 
 if (Platform.OS !== "web") {
+	supabase.auth.startAutoRefresh();
+
 	AppState.addEventListener("change", (state) => {
 		if (state === "active") {
 			supabase.auth.startAutoRefresh();

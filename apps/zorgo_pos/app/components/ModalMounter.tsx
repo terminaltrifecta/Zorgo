@@ -1,0 +1,183 @@
+import { View, Text, Pressable, StyleSheet } from "react-native";
+import { useModalStore } from "@zorgo/universal/store/ModalStore";
+import VariantModal from "./modals/VariantModal";
+import RuleSelectionModal from "./modals/RuleComponentsModal";
+import { ItemVariant, Customer } from "@zorgo/universal/interfaces";
+import ReceiptPreviewModal from "./modals/ReceiptPreviewModal";
+import CustomAmountInputModal from "./modals/CustomAmountInputModal";
+import PhoneInputModal from "./modals/PhoneInputModal";
+import NameInputModal from "./modals/NameInputModal";
+import { ReceiptStore } from "@zorgo/universal";
+
+const MODAL_CONFIG: Record<
+	string,
+	{ title: string; Component: React.ComponentType<any> }
+> = {
+	VARIANT_SELECTION_MODAL: { title: "Which Variant?", Component: VariantModal },
+	RULE_SELECTION_MODAL: {
+		title: "Any modifications?",
+		Component: RuleSelectionModal,
+	},
+	RECEIPT_PREVIEW_MODAL: {
+		title: "Receipt Preview",
+		Component: ReceiptPreviewModal,
+	},
+	CUSTOM_AMOUNT_MODAL: {
+		title: "Enter Amount",
+		Component: CustomAmountInputModal,
+	},
+	PHONE_INPUT_MODAL: {
+		title: "Customer Phone",
+		Component: PhoneInputModal,
+	},
+	NAME_INPUT_MODAL: {
+		title: "Customer Name",
+		Component: NameInputModal,
+	},
+};
+
+export function openVariantSelectionModal(baseItemId: number) {
+	useModalStore.getState().openModal({
+		type: "VARIANT_SELECTION_MODAL",
+		props: { baseItemId },
+	});
+}
+
+export function openRuleSelectionModal(variant: ItemVariant) {
+	useModalStore.getState().openModal({
+		type: "RULE_SELECTION_MODAL",
+		props: { variant },
+	});
+}
+
+export function openEditItemModal(
+	variant: ItemVariant,
+	baseItemId: number,
+	existingItem: import("@zorgo/universal/interfaces").OrderItem,
+	editIndex: number,
+) {
+	useModalStore.getState().openModal({
+		type: "RULE_SELECTION_MODAL",
+		props: {
+			variant,
+			baseItemId,
+			editMode: true,
+			editIndex,
+			existingItem,
+		},
+	});
+}
+
+export function openReceiptPreviewModal() {
+	
+	useModalStore.getState().openModal({
+		type: "RECEIPT_PREVIEW_MODAL",
+		props: {},
+	});
+}
+
+export function openCustomAmountModal(
+	onConfirm: (amount: number) => void,
+	placeholder?: string,
+) {
+	useModalStore.getState().openModal({
+		type: "CUSTOM_AMOUNT_MODAL",
+		props: { onConfirm, placeholder },
+	});
+}
+
+export function openPhoneInputModal(
+	onComplete: (customer: Customer) => void,
+	onClose?: () => void,
+) {
+	useModalStore.getState().openModal({
+		type: "PHONE_INPUT_MODAL",
+		props: { onComplete, onClose },
+	});
+}
+
+export function openNameInputModal(
+	phone: string,
+	onComplete: (customer: Customer) => void,
+) {
+	useModalStore.getState().openModal({
+		type: "NAME_INPUT_MODAL",
+		props: { phone, onComplete },
+	});
+}
+
+export function ModalMounter() {
+	const stack = useModalStore((state) => state.stack);
+	const close = useModalStore((state) => state.close);
+
+	const isOpen = stack.length > 0;
+	const currentModal = stack[stack.length - 1];
+	const config = currentModal ? MODAL_CONFIG[currentModal.type] : null;
+	const Component = config ? config.Component : null;
+
+	if (!isOpen) return null;
+	if (!currentModal || !Component || !config) return null;
+
+	return (
+		<View style={styles.container}>
+			{/* Backdrop: clicking outside the modal will close it */}
+			<Pressable style={styles.backdrop} onPress={close} />
+
+			{/* Modal card */}
+			<View style={styles.modalCard}>
+				<View style={styles.headerContainer}>
+					<Text style={styles.headerText}>{config.title}</Text>
+				</View>
+				<View style={styles.contentContainer}>
+					<Component {...currentModal.props} />
+				</View>
+			</View>
+		</View>
+	);
+}
+
+const styles = StyleSheet.create({
+	container: {
+		position: "absolute",
+		top: 0,
+		left: 0,
+		right: 0,
+		bottom: 0,
+		zIndex: 9999,
+		elevation: 999,
+	},
+	backdrop: {
+		position: "absolute",
+		top: 0,
+		left: 0,
+		right: 0,
+		bottom: 0,
+		backgroundColor: "rgba(0,0,0,0.35)",
+	},
+	modalCard: {
+		margin: 24,
+		height: "80%",
+		backgroundColor: "white",
+		borderRadius: 18,
+		padding: 18,
+		flexDirection: "column",
+	},
+	headerContainer: {
+		flex: 1,
+		justifyContent: "center",
+		paddingLeft: "5%",
+		backgroundColor: "white",
+	},
+	headerText: {
+		fontSize: 48,
+		fontWeight: 700,
+		color: "rgb(75,75,100)",
+	},
+	contentContainer: {
+		gap: 24,
+		flex: 5,
+		backgroundColor: "white",
+		paddingLeft: "5%",
+		paddingRight: "5%",
+	},
+});

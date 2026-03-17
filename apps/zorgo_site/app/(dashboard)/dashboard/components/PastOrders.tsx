@@ -1,0 +1,199 @@
+import React, { useState, useMemo } from "react";
+import { Order, API_BASE_URL } from "@zorgo";
+import { cn } from "@/lib/utils";
+import { formatRelative } from "date-fns";
+import { Menu, MenuButton, MenuItem, MenuItems } from "@headlessui/react";
+import { EditPencil, NavArrowDown } from "iconoir-react";
+import {
+	openConfirmationModal,
+	openOrderPreviewModal,
+} from "@/components/ModalMounter";
+import { getAuthHeaders } from "@zorgo/universal/utils/misc";
+import { useModalStore } from "@zorgo";
+
+const PAGE_SIZE = 10;
+
+const orderTotal = (o: Order) => o.charges.reduce((acc, c) => acc + c.total, 0);
+
+function handleRefund(orderId: number) {
+	openConfirmationModal({
+		title: "Are you sure?",
+		description:
+			"This will refund all charges for this order. This action cannot be undone.",
+		confirmLabel: "Yes, Refund",
+		onConfirm: async () => {
+			const headers = await getAuthHeaders();
+			const res = await fetch(`${API_BASE_URL}/refund`, {
+				method: "POST",
+				headers,
+				body: JSON.stringify({ orderId }),
+			});
+			if (!res.ok) {
+				const err = await res.json();
+				throw new Error(err.error || `Refund failed: ${res.status}`);
+			}
+			useModalStore.getState().close();
+		},
+	});
+}
+
+type SortDir = "asc" | "desc" | null;
+const nextSort = (d: SortDir): SortDir =>
+	d === null ? "asc" : d === "asc" ? "desc" : null;
+
+export default function PastOrders({ orders }: { orders: Order[] }) {
+	const [search, setSearch] = useState("");
+	const [sortDir, setSortDir] = useState<SortDir>(null);
+	const [page, setPage] = useState(0);
+
+	const filtered = useMemo(() => {
+		let result = orders;
+		if (search) {
+			const q = search.toLowerCase();
+			result = result.filter((o) =>
+				`${o.customer.first_name} ${o.customer.last_name}`
+					.toLowerCase()
+					.includes(q),
+			);
+		}
+		if (sortDir) {
+			const dir = sortDir === "asc" ? 1 : -1;
+			result = [...result].sort(
+				(a, b) => dir * (orderTotal(a) - orderTotal(b)),
+			);
+		}
+		return result;
+	}, [orders, search, sortDir]);
+
+	const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+	const safePage = Math.min(page, totalPages - 1);
+	const paged = filtered.slice(
+		safePage * PAGE_SIZE,
+		(safePage + 1) * PAGE_SIZE,
+	);
+
+	const updateSearch = (v: string) => {
+		setSearch(v);
+		setPage(0);
+	};
+	const toggleSort = () => {
+		setSortDir(nextSort(sortDir));
+		setPage(0);
+	};
+
+	return (
+		<div className="flex flex-col gap-3">
+			{/* toolbar */}
+			<div className="flex items-center gap-3">
+				<input
+					type="text"
+					value={search}
+					onChange={(e) => updateSearch(e.target.value)}
+					placeholder="Search by name..."
+					aria-label="Search orders by customer name"
+					className="flex-1 rounded-lg border border-border bg-card px-3 py-2 text-sm text-foreground outline-none focus:border-primary focus:ring-2 focus:ring-primary/30 transition-colors"
+				/>
+				<button
+					onClick={toggleSort}
+					aria-label={`Sort by price${sortDir === "asc" ? ", ascending" : sortDir === "desc" ? ", descending" : ""}`}
+					className={cn(
+						"flex items-center gap-1 rounded-lg border px-3 py-2 text-sm text-foreground transition-colors shadow-sm",
+						sortDir ? "border-primary/50 bg-primary/5" : "border-border bg-card hover:bg-muted/80",
+					)}>
+					Price
+					<NavArrowDown
+						className={cn(
+							"w-4 h-4 transition-transform",
+							sortDir === "asc" && "rotate-180",
+							!sortDir && "opacity-30",
+						)}
+						strokeWidth={2}
+					/>
+				</button>
+			</div>
+
+			{/* order list */}
+			{paged.length === 0 ? (
+				<div className="flex items-center justify-center rounded-lg border border-border bg-card py-12 text-sm text-muted-foreground">
+					{search
+						? `No orders matching "${search}"`
+						: "No orders yet for this period."}
+				</div>
+			) : (
+			<div className="max-w-full overflow-x-auto rounded-lg border border-border">
+				<div className="grid grid-cols-1 min-w-0">
+					{paged.map((order, index) => (
+						<div
+							key={order.order_id}
+							className={cn(
+								"px-4 py-3 sm:py-4 flex flex-row items-center gap-2 sm:gap-3 capitalize lg:px-12 text-foreground min-w-0",
+								index % 2 === 0 ? "bg-card" : "bg-muted/30",
+							)}>
+							<span className="min-w-0 flex-shrink-0 text-left font-semibold tabular-nums">
+								${(orderTotal(order) / 100).toFixed(2)}
+							</span>
+
+							<span className="min-w-0 flex-1 truncate text-left">
+								{order.customer.first_name} {order.customer.last_name}
+							</span>
+
+							<span className="hidden sm:inline min-w-0 flex-shrink-0 text-left text-muted-foreground text-sm">
+								{formatRelative(order.time_placed, new Date())}
+							</span>
+
+						<Menu>
+						<MenuButton
+							aria-label={`Actions for order by ${order.customer.first_name} ${order.customer.last_name}`}
+							className="p-2 rounded-lg hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 transition-colors"
+						>
+							<EditPencil className="w-5 h-5" strokeWidth={2} />
+						</MenuButton>
+							<MenuItems
+								anchor="bottom end"
+								transition
+								className="z-50 mt-1 w-48 rounded-lg bg-card shadow border border-border overflow-hidden transition duration-100 ease-out data-[closed]:opacity-0 data-[closed]:scale-95">
+								<MenuItem>
+									<button
+										onClick={() => openOrderPreviewModal(order)}
+										className="w-full text-left px-4 py-2.5 text-sm text-foreground data-[focus]:bg-muted transition-colors">
+										View Order Details
+									</button>
+								</MenuItem>
+								<MenuItem>
+									<button
+										onClick={() => handleRefund(order.order_id)}
+										className="w-full text-left px-4 py-2.5 text-sm text-destructive data-[focus]:bg-destructive/10 transition-colors">
+										Refund Order
+									</button>
+								</MenuItem>
+							</MenuItems>
+							</Menu>
+						</div>
+					))}
+				</div>
+			</div>
+			)}
+
+			{/* pagination */}
+			{totalPages > 1 && (
+				<div className="flex items-center justify-center gap-4 text-sm text-muted-foreground">
+					<button
+						onClick={() => setPage(safePage - 1)}
+						disabled={safePage === 0}
+						className="px-3 py-1 rounded-lg hover:bg-muted disabled:opacity-30 transition-colors">
+						Previous
+					</button>
+					<span>
+						Page {safePage + 1} of {totalPages}
+					</span>
+					<button
+						onClick={() => setPage(safePage + 1)}
+						disabled={safePage >= totalPages - 1}
+						className="px-3 py-1 rounded-lg hover:bg-muted disabled:opacity-30 transition-colors">
+						Next
+					</button>
+				</div>
+			)}
+		</div>
+	);
+}

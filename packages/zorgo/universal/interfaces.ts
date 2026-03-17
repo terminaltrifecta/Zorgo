@@ -1,11 +1,35 @@
 // Conditionally import InterfaceType if star-io10 is available
 type InterfaceType = any;
 
+// Franchise Interface
+export interface Franchise {
+	franchise_id: number;
+	name: string;
+	manager_id?: string;
+	design_id?: number; // Reference to franchise_branding table
+	site_url?: string;
+}
+
+// Franchise Design Interface
+export interface FranchiseBranding {
+	design_id: number;
+	franchise_id: number;
+	primary_color: string;
+	primary_text: string;
+	accent_color: string;
+	accent_text: string;
+	background_color: string;
+	background_text: string;
+	created_at?: string;
+	updated_at?: string;
+}
+
 // Menu Interfaces
 export interface Location {
 	location_id: number;
 	franchise_id: number;
-	name: string;
+	name: string; // Location name (public schema uses 'name')
+	address?: string;
 	force_close?: boolean;
 
 	// these are temporary and for the website to function properly
@@ -28,9 +52,15 @@ export interface Location {
 	sunday_close?: string;
 }
 
+// Helper to get location display name
+export function getLocationDisplayName(location: Location): string {
+	return location.name || "Unnamed Location";
+}
+
 export interface Category {
 	category_id: number;
 	name: string;
+	is_catering?: boolean;
 	rules: Rule[];
 }
 
@@ -47,6 +77,7 @@ export interface MenuItem {
 	category_id: number;
 	franchise_id: number;
 	name: string;
+	per_person?: boolean | null;
 	variants: ItemVariant[]; // Array of variants for this base item
 	rules: Rule[];
 }
@@ -108,9 +139,13 @@ export interface RuleComponent {
 // Order Interfaces
 export interface OrderItem {
 	item_id: number;
-	name?: string; // Add name field that was missing
+	name: string; // Add name field that was missing
 	quantity: number;
 	price: number;
+	order_item_id?: number;
+	category_id?: number;
+	category_name?: string;
+	is_catering?: boolean; // From categories.is_catering flag
 	components?: OrderComponent[]; // All components (base + selected)
 	selections?: RuleSelection[]; // Track all rule-based selections
 	comments?: string;
@@ -124,6 +159,7 @@ export interface OrderComponent extends Component {
 
 export interface RuleSelection {
 	rule_id: number;
+	group_name?: string;
 	selections: Selection[];
 }
 
@@ -162,6 +198,17 @@ export interface Customer {
 	last_name: string;
 	phone: string;
 	email?: string;
+	allow_marketing?: boolean;
+}
+
+export interface OrderMeta {
+	ready_at?: Date | string | null;
+	requested_minutes?: number | null;
+	is_scheduled?: boolean;
+	is_catering?: boolean;
+	is_third_party?: boolean;
+	source?: string;
+	tags?: string[];
 }
 
 export interface Order {
@@ -175,6 +222,23 @@ export interface Order {
 	items: OrderItem[];
 	order_status: number;
 	promo_code?: string;
+	charges: Charge[];
+	subtotal?: number;
+	meta?: OrderMeta;
+}
+
+export interface Charge {
+	id?: number;
+	order_id?: number;
+	total: number;
+	subtotal: number;
+	tax: number;
+	tip?: number;
+	discount?: number;
+	service_fee?: number;
+	charge_id?: string;
+	charge_status?: number; // 1 = paid, 2 = pending
+	created_at?: Date;
 }
 
 export interface Promotion {
@@ -185,19 +249,18 @@ export interface Promotion {
 	discount_value: number;
 	promotion_type_id: number;
 	franchise_id?: number;
-	location_id?: number;
+	location_id: number | null;
 	customer_group_id?: number;
 	is_automatic: boolean;
-	promo_code?: string;
-	start_date?: Date;
-	end_date?: Date;
+	promo_code: string | null;
+	start_date: Date | null;
+	end_date: Date | null;
 	schedule_details_json: PromotionScheduleDetails;
-	min_purchase_amount?: number;
-	min_purchase_quantity?: number;
+	min_purchase_amount?: number | null;
+	min_purchase_quantity?: number | null;
 	discount_target_type: "category" | "item" | "item_variant" | null;
 	discount_target_ids?: number[];
 	is_active: boolean;
-	max_purchase_amount?: number;
 }
 
 export interface PromotionScheduleDetails {
@@ -350,4 +413,62 @@ export interface RawStats {
 	median: number;
 	sum: number;
 	count: number;
+}
+export interface AuthContext {
+	type: "jwt" | "api_key";
+	userId?: string;
+	franchiseId?: number;
+	locationIds: number[]; // Empty array = all locations in franchise
+	role?: string;
+}
+
+// Device Health & Error Logging
+export type DeviceStatus = "online" | "offline" | "unhealthy";
+export type AppSource = "kiosk" | "pos" | "kitchen_display";
+
+export interface DeviceRecord {
+	device_id: number;
+	device_type: number;
+	location_id: number;
+	device_name: string | null;
+	active: boolean;
+	android_id: string | null;
+	last_seen: string | null;
+}
+
+export interface LogEntry {
+	level: "info" | "warn" | "error";
+	message: string;
+	timestamp: string;
+}
+
+export interface DeviceErrorPayload {
+	stack_trace: string;
+	log_history: LogEntry[];
+}
+
+export interface DeviceWithHealth extends DeviceRecord {
+	status: DeviceStatus | "unknown";
+	failure_reason: string | null;
+}
+
+export interface DeviceHealthRow {
+	id: number;
+	device_id: number;
+	location_id: number | null;
+	status: DeviceStatus;
+	failure_reason: string | null;
+	created_at: string;
+}
+
+export interface DeviceError {
+	id: number;
+	device_id: number;
+	location_id: number | null;
+	app_source: string;
+	app_version: string;
+	error_message: string;
+	payload: DeviceErrorPayload;
+	critical: boolean;
+	created_at: string;
 }
