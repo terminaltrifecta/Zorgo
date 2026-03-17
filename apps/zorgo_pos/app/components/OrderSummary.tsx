@@ -223,12 +223,15 @@ const OrderSummary = ({
 
                             <View>
                                 {/* Render rules selections */}
-                                {item.selections?.map((ruleSelection: any) => {
+                                {item.selections?.map(
+                                    (ruleSelection: any, ruleSelectionIndex: number) => {
                                     const ruleString = ruleSelection.selections
                                         .map((selection: any) => selection.name)
                                         .join(", ");
                                     return (
-                                        <View key={ruleSelection.rule_id}>
+                                        <View
+                                            key={`${order.order_id}:${item.order_item_id ?? item.item_id}:${ruleSelection.rule_id ?? "rule"}:${ruleSelection.group_name ?? ""}:${ruleSelectionIndex}`}
+                                        >
                                             <Text className="text-lg font-semibold text-white">
                                                 <Text
                                                     style={{
@@ -248,7 +251,8 @@ const OrderSummary = ({
                                             </Text>
                                         </View>
                                     );
-                                })}
+                                },
+                                )}
 
                                 {item.components &&
                                     item.components.length > 0 && (
