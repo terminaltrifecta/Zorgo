@@ -128,7 +128,6 @@ export default function Index() {
                 (c) => {
                     console.log("setting customer", c);
                     CartStore.getState().setCustomer(c);
-                    closeModal();
                     proceedToPayment();
                 },
                 () => {

@@ -97,7 +97,6 @@ export interface PrintState {
 
 	printedOrderIds: Set<number>;
 
-	initializePrinters: () => Promise<void>;
 	initializeStarManager: () => Promise<void>;
 	processPrintQueue: () => Promise<void>;
 	discoverStarPrinters: () => Promise<void>;
@@ -145,7 +144,6 @@ const initialState: PrintState = {
 	currentJobId: null,
 	isProcessing: false,
 
-	initializePrinters: async () => { },
 	initializeStarManager: async () => { },
 	processPrintQueue: async () => { },
 	discoverStarPrinters: async () => { },
@@ -326,7 +324,7 @@ const usePrintStore = create<PrintState>()(
 						),
 					);
 					const commands = await builder.getCommands();
-					await printer.printAsync(commands);
+					await printer.print(commands);
 				});
 			},
 
@@ -385,8 +383,12 @@ const usePrintStore = create<PrintState>()(
 				}
 			},
 			openRegister: async () => {
+				console.log("[PrinterStore]: openRegister called");
 				const selectedPrinter = get().selectedPrinters[0];
 				if (!selectedPrinter) throw new Error("No printer selected");
+				if (!StarConnectionSettingsClass || !StarPrinterClass || !StarXpandCommandClass) {
+					throw new Error("Star printer library not available");
+				}
 
 				await withPrinter(selectedPrinter, async (printer) => {
 					const builder = new StarXpandCommandClass.StarXpandCommandBuilder();
@@ -401,9 +403,7 @@ const usePrintStore = create<PrintState>()(
 							)
 					);
 					const commands = await builder.getCommands();
-					console.log("[PrinterStore] drawer commands:", commands);
-
-					await printer.print(JSON.stringify(commands));
+					await printer.print(commands); // commands is already a string, do NOT JSON.stringify
 				});
 			},
 			setReceiptRef: (ref: RefObject<ViewShot>) => {

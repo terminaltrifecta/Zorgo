@@ -152,67 +152,7 @@ export default function Cart({
                                 );
                             }}
                         />
-                        {/*
-                        <AnimatedButton
-                            onPress={() => {
-                                const base = (items as any[]).find((m) =>
-                                    (m?.variants ?? []).some(
-                                        (v: any) => v?.item_id === item.item_id,
-                                    ),
-                                );
-                                const variant = (base?.variants ?? []).find(
-                                    (v: any) => v?.item_id === item.item_id,
-                                );
 
-                                if (base?.base_item_id && variant) {
-                                    openEditItemModal(
-                                        variant,
-                                        base.base_item_id,
-                                        item,
-                                        index,
-                                    );
-                                    return;
-                                }
-                                console.warn(
-                                    "[POS] Could not resolve variant/baseItemId for cart item",
-                                    { item_id: item.item_id },
-                                );
-                            }}
-                        >
-                            <View
-                                key={index}
-                                className="flex-row gap-8 flex items-center"
-                            >
-                                <View className="flex items-center">
-                                    <View className="flex-row items-center gap-4">
-                                        <Text className="text-xl text-backgroundText font-semibold">
-                                            {item.name}
-                                        </Text>
-                                        <Text className="text-backgroundText font-semibold">
-                                            $
-                                            {(
-                                                (item.quantity * item.price) /
-                                                100
-                                            ).toFixed(2)}
-                                        </Text>
-                                    </View>
-                                    {item.selections &&
-                                        item.selections.length > 0 && (
-                                            <Text className="text-backgroundText w-[200px]">
-                                                {item.selections
-                                                    .map(
-                                                        (selection) =>
-                                                            selection.group_name,
-                                                    )
-                                                    .join(", ")}
-                                            </Text>
-                                        )}
-                                </View>
-                                <Text className="text-xl text-backgroundText font-semibold">
-                                    {item.quantity}
-                                </Text>
-                            </View>
-                        </AnimatedButton>*/}
                     </>
                 )}
             />
@@ -238,17 +178,7 @@ export default function Cart({
                             {hasCustomer ? customer.first_name : "Enter phone"}
                         </Text>
                     </Pressable>
-                    <Pressable
-                        className="p-2 flex-row flex-1 items-center gap-2 bg-red-500 justify-center border-2 border-faintWhite rounded-xl"
-                        onPress={() => {
-                            PrinterStore.getState().openRegister()
-                        }}
-                    >
 
-                        <Text className="text-xl  text-white opacity-75">
-                            Print
-                        </Text>
-                    </Pressable>
 
 
                     <Pressable
@@ -281,7 +211,7 @@ export default function Cart({
                     disabled={cart.items.length === 0 || isCreatingOrder}
                     style={{ elevation: 5 }}
                 >
-                    <Text className="text-xl text-primaryText font-semibold">
+                    <Text className="text-xl text-white font-semibold">
                         Continue
                     </Text>
                     <Text className="text-xl text-primaryText font-semibold ml-2.5">

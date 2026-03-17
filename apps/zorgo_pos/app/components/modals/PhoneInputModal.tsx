@@ -35,6 +35,7 @@ export default function PhoneInputModal({
     async function handleSkip() {
         const anonymous = CartStore.getState().getAnonCustomer()
         CartStore.getState().setCustomer(anonymous)
+        onComplete(anonymous)
         close();
 
     }

@@ -18,6 +18,8 @@ import { NavArrowLeft, CreditCardSolid, CashSolid } from "iconoir-react-native";
 import useBrandingStore from "@zorgo/universal/store/BrandingStore";
 import BackButton from "../components/BackButton";
 import { PrinterStore } from "@zorgo/native/store";
+import usePrintStore from "@zorgo/native/store/PrinterStore";
+import { addToPrintQueue } from "@zorgo/native/store/PrinterStore";
 
 if (Platform.OS !== "web") {
     ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.LANDSCAPE);
@@ -168,6 +170,9 @@ export default function Payment() {
 
     // Get tip from CartStore (can be set before navigating here)
     const selectedTip = useCartStore((state) => state.selectedTip) || 0;
+    const [cashPaid, setCashPaid] = useState<number | null>(null);
+
+
 
 
 
@@ -211,17 +216,10 @@ export default function Payment() {
     };
 
     // Handle cash payment
-    const handleCashPayment = () => {
-        // 1. call create cash charge endpoint
-        // 3. call open cash register command
-        console.log("handle cash payment called")
-        PrinterStore.getState().openRegister()
-
-
-
-
-        //useCartStore.getState().resetOrder();
-        //router.push("/");
+    const handleCashPayment = (amountPaid: number) => {
+        setCashPaid(amountPaid);
+        setPageState("cash_payment");
+        PrinterStore.getState().openRegister();
     };
 
 
@@ -254,6 +252,34 @@ export default function Payment() {
             />
         );
     }
+    if (pageState === "cash_payment" && cashPaid !== null) {
+        const change = cashPaid - totalWithTax;
+        return (
+            <SafeAreaProvider className="flex-1 p-8" style={{ backgroundColor: "#32323C" }}>
+                <BackButton onPress={() => setPageState("awaiting_action")} />
+                <View className="flex-1 justify-center items-center gap-6">
+                    <Text className="text-white text-2xl opacity-75">Change Due</Text>
+                    <Text className="text-white font-semibold" style={{ fontSize: 128 }}>
+                        ${(change / 100).toFixed(2)}
+                    </Text>
+                    <View className="flex-row gap-8">
+                        <Pressable
+                            className="bg-primary rounded-xl px-12 py-4"
+                            onPress={() => {
+                                // finalize — reset cart, go home, etc.
+                                useCartStore.getState().resetOrder();
+                                router.push("/menu");
+                            }}
+                        >
+                            <Text className="text-white text-xl font-semibold">Done</Text>
+                        </Pressable>
+
+                    </View>
+
+                </View>
+            </SafeAreaProvider>
+        );
+    }
 
     // ui
     return (
@@ -277,7 +303,7 @@ export default function Payment() {
             <View className="flex-row gap-4 p-4 items-start border-faintWhite justify-center flex-1 ">
                 {pageState === "awaiting_action" && (
                     <PaymentOptionButtons
-                        handleCashPayment={setPageState("choose_cash_amount")}
+                        handleCashPayment={() => setPageState("choose_cash_amount")}
                         handleProceedToPayment={handleCardPayment}
                     />)
                 }
