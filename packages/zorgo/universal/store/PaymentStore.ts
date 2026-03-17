@@ -230,7 +230,7 @@ const PaymentStore = create<PaymentState>()(
 					throw new Error("Cannot start checkout without a working order");
 				}
 
-				if (!tipAmount) {
+				if (tipAmount === undefined || tipAmount === null) {
 					throw new Error("Cannot start checkout without a selected tip");
 				}
 
