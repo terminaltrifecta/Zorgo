@@ -40,7 +40,7 @@ const OrderSummary = ({
 
     const selectedDate = useOrderStore((state) => state.startDate);
 
-    const isActiveOrder = order.order_status !== 2 && !selectedDate;
+    const isActiveOrder = order.order_status !== 2; // && !selectedDate;
     const isPastOrder = order.order_status === 2;
 
     const completeOrder = useOrderStore((state) => state.completeOrder);
@@ -108,7 +108,9 @@ const OrderSummary = ({
                 elevation: 10,
                 flexGrow: 0,
                 flexShrink: 1,
-                ...(containerMaxHeight ? { maxHeight: containerMaxHeight } : {}),
+                ...(containerMaxHeight
+                    ? { maxHeight: containerMaxHeight }
+                    : {}),
             }}
         >
             <OrderInfoModal
@@ -171,7 +173,9 @@ const OrderSummary = ({
             </View>
 
             <ScrollView
-                style={scrollMaxHeight ? { maxHeight: scrollMaxHeight } : undefined}
+                style={
+                    scrollMaxHeight ? { maxHeight: scrollMaxHeight } : undefined
+                }
                 contentContainerStyle={{ padding: 20 }}
                 nestedScrollEnabled
                 scrollEventThrottle={16}

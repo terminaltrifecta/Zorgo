@@ -16,7 +16,7 @@ import {
 } from "@zorgo/native/store/PrinterStore";
 import useGetSelectedLocation from "@zorgo/native/store/SessionStore";
 import { useGetTimeInitialized } from "@zorgo/native/store/SessionStore";
-import useOrderStore, { useGetOrders } from "@zorgo/universal/store/OrderStore";
+import useOrderStore from "@zorgo/universal/store/OrderStore";
 import {
 	BrandingStore,
 	CartStore,
@@ -35,7 +35,7 @@ export function Mount() {
 	const locationId = LocationStore(
 		(state) => state.selectedLocation?.location_id,
 	);
-	const orders = useGetOrders();
+	const orders = useOrderStore((state) => state.orders);
 	const orderInQuestion = useGetOrderInQuestion();
 	const timeInitialized = useGetTimeInitialized();
 	const receiptConfig = ReceiptStore((state) => state.activeReceipt.config);

@@ -70,9 +70,7 @@ export default function OrderInfoModal(props: OrderInfoModalProps) {
     const router = useRouter();
     const branding = BrandingStore((state) => state.branding);
 
-    const selectedDate = useOrderStore((state) => state.startDate);
-
-    const isActiveOrder = props.order.order_status !== 2 && !selectedDate;
+    const isActiveOrder = props.order.order_status !== 2;
     const isPastOrder = props.order.order_status === 2;
 
     const completeOrder = useOrderStore((state) => state.completeOrder);

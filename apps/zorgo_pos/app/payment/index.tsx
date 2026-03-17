@@ -153,6 +153,7 @@ export default function Payment() {
                     ${(totalWithTax / 100).toFixed(2)}
                 </Text>
 
+                {/*}
                 <Text className="text-white text-center text-2xl opacity-75">
                     Choose an amount.
                 </Text>
@@ -168,11 +169,9 @@ export default function Payment() {
                             </Text>
                         </Pressable>
                     ))}
-                </View>
+                </View>*/}
 
-                {/*
-				<TipSelection subtotal={subtotal} />
-				*/}
+                <TipSelection subtotal={subtotal} />
             </View>
             {/* Footer */}
             <View className="bg-darkerBg flex-row gap-4 p-4 items-center border-t border-faintWhite justify-end">
