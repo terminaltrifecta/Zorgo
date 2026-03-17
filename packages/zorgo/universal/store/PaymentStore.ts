@@ -220,16 +220,16 @@ const PaymentStore = create<PaymentState>()(
 
 				const order = CartStore.getState().workingOrder;
 				const location = LocationStore.getState().selectedLocation;
-				const tipAmount = CartStore.getState().selectedTip;
+				const tipAmount = CartStore.getState().selectedTip ?? 0;
 
 				if (!location) {
 					throw new Error("Cannot start checkout without a selected location");
 				}
-				
+
 				if (!order) {
 					throw new Error("Cannot start checkout without a working order");
 				}
-				
+
 				if (!tipAmount) {
 					throw new Error("Cannot start checkout without a selected tip");
 				}
