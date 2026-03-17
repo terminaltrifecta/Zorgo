@@ -37,6 +37,7 @@ export const BOSS_BATCH_SIZE = 250;
 export const QUEUE_BIG_BLASTS = "big-blasts";
 export const QUEUE_INDIVIDUAL_SMS = "individual-sms";
 export const QUEUE_PERSONAL_MARKETER = "personal-marketer-daily";
+export const QUEUE_IMAGE_PROCESSING = "image-processing";
 
 /**
  * pg-boss recommends explicit schema for isolation in shared DBs.

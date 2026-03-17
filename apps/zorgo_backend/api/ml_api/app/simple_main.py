@@ -85,29 +85,33 @@ MOCK_MENU_ITEMS = {
 }
 
 @app.post("/api/v1/image/process")
-async def process_menu_item_image(item_id: int, file: UploadFile = File(...)):
+async def process_menu_item_image(
+    base_item_id: int,
+    file: UploadFile = File(...),
+):
     from fastapi.responses import JSONResponse
     import traceback
-    
+
     try:
         raw_bytes = await file.read()
-        # Close the file to ensure no metadata leaks
         await file.close()
-        
+
         if not raw_bytes:
             raise HTTPException(status_code=400, detail="Empty image upload")
 
-        bucket, path = process_and_store_item_image(item_id, raw_bytes)
-        
-        # Explicitly return a JSONResponse with only string/int values
+        bucket, path = process_and_store_item_image(
+            raw_bytes,
+            base_item_id=base_item_id,
+        )
+
         return JSONResponse(
             content={
                 "status": "success",
-                "item_id": int(item_id),
+                "base_item_id": base_item_id,
                 "bucket": str(bucket),
-                "path": str(path)
+                "path": str(path),
             },
-            status_code=200
+            status_code=200,
         )
     except HTTPException:
         raise
