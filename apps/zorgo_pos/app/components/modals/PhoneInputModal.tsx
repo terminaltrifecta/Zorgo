@@ -1,10 +1,10 @@
-import { View } from "react-native";
+import { Pressable, View } from "react-native";
 import { NumericInputPad } from "@zorgo/native/components";
 import { CartStore } from "@zorgo/universal";
 import { Customer } from "@zorgo/universal/interfaces";
 import { useModalStore } from "@zorgo/universal/store/ModalStore";
 import { openNameInputModal } from "../ModalMounter";
-
+import { Text } from "react-native";
 interface PhoneInputModalProps {
     onComplete: (customer: Customer) => void;
     onClose?: () => void; // For forced modal - proceed to payment on close
@@ -32,14 +32,32 @@ export default function PhoneInputModal({
         }
     }
 
+    async function handleSkip() {
+        const anonymous = CartStore.getState().getAnonCustomer()
+        CartStore.getState().setCustomer(anonymous)
+        close();
+
+    }
+
     return (
-        <View className="flex-1 justify-center items-center">
+        <View className="flex-1 justify-center items-center gap-8">
+            <Text className="text-white text-6xl">
+                Phone Number?
+            </Text>
             <NumericInputPad
                 type="phone"
                 theme="dark"
                 maxLength={10}
                 onSuccess={handleSuccess}
             />
+
+            <Pressable onPress={handleSkip}>
+                <View className="p-4 items-center justify-center border-2 border-faintWhite rounded-xl bg-faintWhite">
+                    <Text className="text-2xl text-white">
+                        Skip Adding Customer
+                    </Text>
+                </View>
+            </Pressable>
         </View>
     );
 }

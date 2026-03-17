@@ -1,7 +1,7 @@
 //payment/index.ts for the pos
 
 import "../../global.css";
-import { Text, TouchableOpacity, View, Image, Pressable } from "react-native";
+import { Text, TouchableOpacity, View, Image, Pressable, TextInput } from "react-native";
 
 import { useState, useMemo } from "react";
 import * as ScreenOrientation from "expo-screen-orientation";
@@ -17,31 +17,145 @@ import PaymentCollection from "./_components/PaymentCollection";
 import { NavArrowLeft, CreditCardSolid, CashSolid } from "iconoir-react-native";
 import useBrandingStore from "@zorgo/universal/store/BrandingStore";
 import BackButton from "../components/BackButton";
+import { PrinterStore } from "@zorgo/native/store";
 
 if (Platform.OS !== "web") {
     ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.LANDSCAPE);
 }
 
-type PaymentState = "tip_selection" | "collecting_payment";
+type PaymentState = "awaiting_action" | "choose_cash_amount" | "tip_selection" | "collecting_payment" | "cash_payment" | "complete";
+// tip selection should only be available right before the card payment pipeline
 
-function cashPaymentOptions(total: number): number[] {
-    const bills = [100, 500, 1000, 2000, 5000, 10000]; // cents
-    const roundings = [20, 50]; // round up to nearest 20¢, 50¢
+
+// how much is the customer paying
+function CashPaymentButtons({ total, onAmountSelected }: {
+    total: number;
+    onAmountSelected: (amount: number) => void;
+}) {
+    const [selectedAmount, setSelectedAmount] = useState<number | null>(null);
+    const [customInput, setCustomInput] = useState("");
+
+    const bills = [100, 500, 1000, 2000, 5000, 10000];
+    const roundings = [20, 50];
     const options = new Set<number>();
-
-    options.add(total); // exact change
-
+    options.add(total);
     for (const r of roundings) {
         const rounded = Math.ceil(total / r) * r;
         if (rounded !== total) options.add(rounded);
     }
-
     for (const bill of bills) {
-        const multiple = Math.ceil(total / bill) * bill;
-        options.add(multiple);
+        options.add(Math.ceil(total / bill) * bill);
     }
+    const cashOptions = Array.from(options).sort((a, b) => a - b).slice(0, 5);
 
-    return Array.from(options).sort((a, b) => a - b);
+    const customCents = Math.round(parseFloat(customInput) * 100);
+    const customValid = !isNaN(customCents) && customCents >= total;
+
+    // When custom input changes, deselect preset amounts
+    const handleCustomChange = (val: string) => {
+        setCustomInput(val);
+        setSelectedAmount(null);
+    };
+
+    const handlePresetPress = (amount: number) => {
+        setSelectedAmount(amount);
+        setCustomInput(""); // clear custom when preset picked
+    };
+
+    const effectiveAmount = customValid ? customCents : selectedAmount;
+
+    return (
+        <SafeAreaProvider className="flex-1 p-8" style={{ backgroundColor: "#32323C" }}>
+            <Text className="text-white text-center text-2xl opacity-75 mb-4">Choose an amount.</Text>
+
+            <View className="flex-row flex-wrap justify-center gap-3 w-3/4 mx-auto">
+                {cashOptions.map((amount) => {
+                    const isSelected = selectedAmount === amount && !customValid;
+                    return (
+                        <Pressable
+                            key={amount}
+                            onPress={() => handlePresetPress(amount)}
+                            className={`flex-1 rounded-xl py-8 border-2 items-center justify-center ${isSelected
+                                ? "bg-primary border-primary"
+                                : "bg-lighterBg border-faintWhite"
+                                }`}
+                            style={{ elevation: 10 }}
+                        >
+                            <Text className="text-3xl font-semibold text-white">
+                                {`$${(amount / 100).toFixed(2)}`}
+                            </Text>
+                        </Pressable>
+                    );
+                })}
+
+                {/* Custom — input lives inside the button */}
+                <Pressable
+                    className={`flex-1 rounded-xl py-6 border-2 items-center justify-center ${customValid
+                        ? "bg-primary border-primary"
+                        : "bg-lighterBg border-faintWhite"
+                        }`}
+                    style={{ elevation: 10 }}
+                >
+                    <Text className="text-white text-base opacity-60 mb-1">Custom</Text>
+                    <TextInput
+                        className="text-white text-3xl font-semibold text-center w-full px-2"
+                        keyboardType="decimal-pad"
+                        placeholder="0.00"
+                        placeholderTextColor="#ffffff55"
+                        value={customInput}
+                        onChangeText={handleCustomChange}
+                    />
+                </Pressable>
+            </View>
+
+            {effectiveAmount !== null && (
+                <View className="mt-6 items-center">
+                    <Pressable
+                        onPress={() => onAmountSelected(effectiveAmount)}
+                        className="bg-primary rounded-xl px-12 py-4"
+                    >
+                        <Text className="text-white text-xl font-semibold">
+                            Confirm ${(effectiveAmount / 100).toFixed(2)}
+                        </Text>
+                    </Pressable>
+                </View>
+            )}
+        </SafeAreaProvider>
+    );
+}
+// cash or card for you sir
+function PaymentOptionButtons({
+    handleCashPayment,
+    handleProceedToPayment,
+}: {
+    handleCashPayment: any;
+    handleProceedToPayment: () => void;
+}) {
+    return (
+        <>
+            <Pressable
+                className="bg-primaryBg rounded-xl p-4 py-3 border-2 border-faintWhite flex-row items-center gap-2"
+                onPress={handleCashPayment}
+                style={{ elevation: 10 }}
+            >
+                <CashSolid color="white" width={30} height={30} />
+                <Text className="text-white text-xl font-semibold">
+                    Pay with Cash
+                </Text>
+            </Pressable>
+
+            <Pressable
+                className="bg-primary rounded-xl p-4 py-3 border-2 border-faintWhite flex-row items-center gap-2"
+                onPress={handleProceedToPayment}
+                style={{ elevation: 10 }}
+            >
+                <CreditCardSolid color="white" width={30} height={30} />
+                <Text className="text-primaryText text-xl font-semibold">
+                    Pay with Card
+                </Text>
+            </Pressable>
+        </>
+    )
 }
 
 export default function Payment() {
@@ -55,12 +169,7 @@ export default function Payment() {
     // Get tip from CartStore (can be set before navigating here)
     const selectedTip = useCartStore((state) => state.selectedTip) || 0;
 
-    console.log(
-        "current cart",
-        JSON.stringify(useCartStore().workingOrder),
-        null,
-        2,
-    );
+
 
     // For POS, we need to get the order from OrderStore since the cart was reset
     const orders = useOrderStore((state) => state.orders);
@@ -79,10 +188,9 @@ export default function Payment() {
     const tax = Math.round(subtotal * taxRate);
     const totalWithTax = subtotal + tax;
     const totalWithTip = totalWithTax + selectedTip;
-    const cashOptions = cashPaymentOptions(totalWithTax).slice(0, 5);
 
     // Payment flow state
-    const [pageState, setPageState] = useState<PaymentState>("tip_selection");
+    const [pageState, setPageState] = useState<PaymentState>("awaiting_action");
 
     // Handle navigation back
     const handleCancel = () => {
@@ -94,7 +202,7 @@ export default function Payment() {
     };
 
     // Handle proceed to card payment
-    const handleProceedToPayment = () => {
+    const handleCardPayment = () => {
         if (!orderId) {
             console.error("No order ID available");
             return;
@@ -104,10 +212,18 @@ export default function Payment() {
 
     // Handle cash payment
     const handleCashPayment = () => {
-        // For cash payments, just reset the cart and go back to orders
-        useCartStore.getState().resetOrder();
-        router.push("/");
+        // 1. call create cash charge endpoint
+        // 3. call open cash register command
+        console.log("handle cash payment called")
+        PrinterStore.getState().openRegister()
+
+
+
+
+        //useCartStore.getState().resetOrder();
+        //router.push("/");
     };
+
 
     // If no order ID is available, show an error
     if (!orderId) {
@@ -147,57 +263,28 @@ export default function Payment() {
         >
             <BackButton onPress={handleCancel} />
 
-            <View className="justify-center flex-1 gap-4">
+            <View className=" gap-4 flex-1 justify-end">
                 {/* Display the total */}
                 <Text className="text-[128px]  font-semibold text-white text-center">
                     ${(totalWithTax / 100).toFixed(2)}
                 </Text>
 
                 {/*}
-                <Text className="text-white text-center text-2xl opacity-75">
-                    Choose an amount.
-                </Text>
-                <View className="flex-row flex-wrap justify-center gap-3 w-3/4 mx-auto">
-                    {cashOptions.map((amount) => (
-                        <Pressable
-                            key={amount}
-                            className="flex-1 bg-lighterBg rounded-xl py-8 border-2 border-faintWhite items-center justify-center"
-                            style={{ elevation: 10 }}
-                        >
-                            <Text className="text-3xl font-semibold text-white">
-                                {`$${(amount / 100).toFixed(2)}`}
-                            </Text>
-                        </Pressable>
-                    ))}
-                </View>*/}
+              */}
 
-                <TipSelection subtotal={subtotal} />
             </View>
             {/* Footer */}
-            <View className="bg-darkerBg flex-row gap-4 p-4 items-center border-t border-faintWhite justify-end">
-                {/* pay with cash */}
-                <Pressable
-                    className="bg-primaryBg rounded-xl p-4 py-3 border-2 border-faintWhite flex-row items-center gap-2"
-                    onPress={handleCashPayment}
-                    style={{ elevation: 10 }}
-                >
-                    <CashSolid color="white" width={30} height={30} />
-                    <Text className="text-white text-xl font-semibold">
-                        Pay with Cash
-                    </Text>
-                </Pressable>
+            <View className="flex-row gap-4 p-4 items-start border-faintWhite justify-center flex-1 ">
+                {pageState === "awaiting_action" && (
+                    <PaymentOptionButtons
+                        handleCashPayment={setPageState("choose_cash_amount")}
+                        handleProceedToPayment={handleCardPayment}
+                    />)
+                }
+                {pageState === "choose_cash_amount" && (
+                    <CashPaymentButtons total={totalWithTax} onAmountSelected={handleCashPayment} />
+                )}
 
-                {/* pay with card */}
-                <Pressable
-                    className="bg-primary rounded-xl p-4 py-3 border-2 border-faintWhite flex-row items-center gap-2"
-                    onPress={handleProceedToPayment}
-                    style={{ elevation: 10 }}
-                >
-                    <CreditCardSolid color="white" width={30} height={30} />
-                    <Text className="text-primaryText text-xl font-semibold">
-                        Pay with Card
-                    </Text>
-                </Pressable>
             </View>
         </SafeAreaProvider>
     );

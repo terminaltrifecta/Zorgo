@@ -36,6 +36,8 @@ interface CartState {
 
 	setTip: (tip: number) => void;
 
+	getAnonCustomer: () => Customer;
+
 	// short URL cart hydration
 	setCartFromURL: (slug: string, apiKey?: string) => Promise<boolean>;
 }
@@ -112,6 +114,16 @@ const useCartStore = create<CartState>()(
 					}
 
 					return data as Customer;
+				},
+
+				getAnonCustomer: () => {
+					const anon: Customer = {
+						customer_id: 0,
+						first_name: "Customer",
+						last_name: "Customer",
+						phone: "0"
+					}
+					return anon
 				},
 
 				// used to create a new customer

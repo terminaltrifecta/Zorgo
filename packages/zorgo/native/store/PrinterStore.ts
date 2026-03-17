@@ -1,7 +1,6 @@
 import { create } from "zustand";
 import { Order, Printer } from "../../universal/interfaces";
 
-// Import star-io10 types conditionally
 type InterfaceType = any;
 type StarConnectionSettings = any;
 type StarDeviceDiscoveryManager = any;
@@ -19,15 +18,11 @@ try {
 	const starIO = require("react-native-star-io10");
 	InterfaceTypeEnum = starIO.InterfaceType;
 	StarConnectionSettingsClass = starIO.StarConnectionSettings;
-	StarDeviceDiscoveryManagerFactoryClass =
-		starIO.StarDeviceDiscoveryManagerFactory;
+	StarDeviceDiscoveryManagerFactoryClass = starIO.StarDeviceDiscoveryManagerFactory;
 	StarPrinterClass = starIO.StarPrinter;
 	StarXpandCommandClass = starIO.StarXpandCommand;
 } catch (e) {
-	// Star IO10 not installed - printing features will not work
-	console.warn(
-		"react-native-star-io10 not installed. Printing features disabled.",
-	);
+	console.warn("react-native-star-io10 not installed. Printing features disabled.");
 }
 
 import { Platform, InteractionManager } from "react-native";
@@ -44,46 +39,74 @@ do NOT change anything in this file unless you can test your changes
 with a printer
 
 made with <3 from gio and casey :)
-
 */
+
+// --- Printer mutex ---
+// Ensures only one operation (print or drawer open) holds the printer at a time.
+// All printer ops must go through withPrinter().
+let printerMutex: Promise<void> = Promise.resolve();
+
+async function withPrinter(
+	selectedPrinter: any,
+	fn: (printer: any) => Promise<void>
+): Promise<void> {
+	let releaseMutex!: () => void;
+	const acquired = new Promise<void>((resolve) => { releaseMutex = resolve; });
+	const prev = printerMutex;
+	printerMutex = acquired;
+
+	await prev;
+
+	const settings = new StarConnectionSettingsClass();
+	settings.interfaceType = selectedPrinter.connectionSettings.interfaceType;
+	settings.identifier = selectedPrinter.connectionSettings.identifier;
+
+	const printer = new StarPrinterClass(settings);
+	try {
+		await printer.open();
+		await fn(printer);
+	} finally {
+		try { await printer.close(); } catch (e) { console.warn("close failed:", e); }
+		try { await printer.dispose(); } catch (e) { console.warn("dispose failed:", e); }
+		releaseMutex();
+	}
+}
 
 export interface PrintState {
 	discoveredPrinters: StarPrinter[];
 	selectedPrinters: StarPrinter[];
 	manager: StarDeviceDiscoveryManager | null;
 	status:
-	| "uninitialized" // manager is not initialized
+	| "uninitialized"
 	| "initialized"
 	| "discovering"
-	| "discovered" // printers found but not selected
-	| "connected" // ready to print
-	| "error" // check error message
+	| "discovered"
+	| "connected"
+	| "error"
 	| "printing";
 	error: string | null;
-	printerDPI: number; // printer dots per inch
-	receiptWidth: number; // pixel width of the rendered receipt image
+	printerDPI: number;
+	receiptWidth: number;
 
-	receiptRef: RefObject<ViewShot> | null; // viewshot of receipt component
+	receiptRef: RefObject<ViewShot> | null;
 	receiptReady: boolean;
-	printJobQueue: Order[]; // queue of orders to print
+	printJobQueue: Order[];
 	orderInQuestion: Order | null;
 	currentJobId: number | null;
 	isProcessing: boolean;
+
+	printedOrderIds: Set<number>;
+
 	initializePrinters: () => Promise<void>;
 	initializeStarManager: () => Promise<void>;
 	processPrintQueue: () => Promise<void>;
-
-	printedOrderIds: Set<number>
-
 	discoverStarPrinters: () => Promise<void>;
 	captureReceipt: () => Promise<string | undefined>;
 	printReceipt: () => Promise<void>;
+	openRegister: () => Promise<void>;
 
-	// getters
 	getDiscoveredPrinters: () => Printer[];
 	getSelectedPrinters: () => Printer[];
-
-	// setters
 	setReceiptReady: (ready: boolean) => void;
 	setReceiptRef: (ref: RefObject<ViewShot>) => void;
 	setOrderInQuestion: (order: Order) => void;
@@ -110,9 +133,8 @@ const initialState: PrintState = {
 	error: null,
 	discoveryTimeout: 10000,
 
-	printedOrderIds: new Set<number>,
+	printedOrderIds: new Set<number>(),
 
-	// these settings worked best on amigos 17 mile printer
 	printerDPI: 200,
 	receiptWidth: 300,
 
@@ -126,24 +148,21 @@ const initialState: PrintState = {
 	initializePrinters: async () => { },
 	initializeStarManager: async () => { },
 	processPrintQueue: async () => { },
-
 	discoverStarPrinters: async () => { },
 	captureReceipt: async () => "",
 	printReceipt: async () => { },
+	openRegister: async () => { },
 
 	getDiscoveredPrinters: () => [],
 	getSelectedPrinters: () => [],
 	getPrinterDPI: () => initialState.printerDPI,
 	getReceiptWidth: () => initialState.receiptWidth,
 	getOrderInQuestion: () => null,
-
-	setReceiptRef: (ref: RefObject<ViewShot>) => { },
-	setOrderInQuestion: (order: Order) => { },
-	setReceiptReady: (ready: boolean) => { },
-	setPrinterDPI: (dpi: number) => { },
-	setReceiptWidth: (width: number) => { },
-
-
+	setReceiptRef: () => { },
+	setOrderInQuestion: () => { },
+	setReceiptReady: () => { },
+	setPrinterDPI: () => { },
+	setReceiptWidth: () => { },
 };
 
 const usePrintStore = create<PrintState>()(
@@ -151,21 +170,17 @@ const usePrintStore = create<PrintState>()(
 		(set, get) => ({
 			...initialState,
 
-			// starts the manager which discovers and connects
-			// to star peripherals
 			initializeStarManager: async () => {
 				set({ status: "uninitialized" });
 				try {
 					if (!StarDeviceDiscoveryManagerFactoryClass) {
 						throw new Error("Star printer library not available");
 					}
-					const newManager =
-						await StarDeviceDiscoveryManagerFactoryClass.create(
-							get().selectedInterfaces,
-						);
+					const newManager = await StarDeviceDiscoveryManagerFactoryClass.create(
+						get().selectedInterfaces,
+					);
 
-					set({ manager: newManager });
-					set({ status: "initialized" });
+					set({ manager: newManager, status: "initialized" });
 
 					newManager.discoveryTime = get().discoveryTimeout;
 					newManager.onPrinterFound = (printer: StarPrinter) => {
@@ -186,27 +201,19 @@ const usePrintStore = create<PrintState>()(
 				}
 			},
 
-			// condition: access to all permissions is OK
 			discoverStarPrinters: async () => {
-
 				set({ discoveredPrinters: [] });
 				try {
 					const manager = get().manager;
-
-					if (!manager) {
-						throw new Error("Manager not initialized");
-					}
+					if (!manager) throw new Error("Manager not initialized");
 
 					await manager.startDiscovery();
-
 					set({ status: "discovering" });
 
-					// stop discovery after timeout
 					setTimeout(async () => {
 						await manager.stopDiscovery();
 						if (get().discoveredPrinters.length > 0) {
 							set({ status: "discovered" });
-							// only auto-select first printer, not all of them
 							if (get().selectedPrinters.length === 0) {
 								set({ selectedPrinters: [get().discoveredPrinters[0]] });
 							}
@@ -220,18 +227,13 @@ const usePrintStore = create<PrintState>()(
 				}
 			},
 
-			// condition: receiptRef to current order is available AND receipt component for current order is confirmed available
 			captureReceipt: async () => {
-				const checkInterval = 200; // ms
-				const refMaxWaitTime = 15000; // 15s to allow mount and ref assignment
-				const readyMaxWaitTime = 20000; // 20s to allow complex receipts to render
+				const checkInterval = 200;
+				const refMaxWaitTime = 15000;
+				const readyMaxWaitTime = 20000;
 
-				// 1) Wait for receiptRef to be initialized and current to be available
 				let waitedTime = 0;
-				while (
-					(!get().receiptRef || !get().receiptRef?.current) &&
-					waitedTime < refMaxWaitTime
-				) {
+				while ((!get().receiptRef || !get().receiptRef?.current) && waitedTime < refMaxWaitTime) {
 					await new Promise((resolve) => setTimeout(resolve, checkInterval));
 					waitedTime += checkInterval;
 				}
@@ -242,7 +244,6 @@ const usePrintStore = create<PrintState>()(
 					throw new Error("Receipt ref not initialized or current is null");
 				}
 
-				// 2) Wait for UI to signal readiness
 				waitedTime = 0;
 				while (!get().receiptReady && waitedTime < readyMaxWaitTime) {
 					await new Promise((resolve) => setTimeout(resolve, checkInterval));
@@ -250,13 +251,10 @@ const usePrintStore = create<PrintState>()(
 				}
 
 				if (!get().receiptReady) {
-					set({
-						error: "Receipt not marked ready within timeout",
-					});
+					set({ error: "Receipt not marked ready within timeout" });
 					throw new Error("Receipt not marked ready within timeout");
 				}
 
-				// Small settle delay for layout stabilizing
 				await new Promise((resolve) => setTimeout(resolve, 200));
 
 				const liveRef = get().receiptRef?.current;
@@ -272,9 +270,7 @@ const usePrintStore = create<PrintState>()(
 				};
 
 				if (Platform.OS === "android") {
-					captureOptions.android = {
-						delay: 200,
-					};
+					captureOptions.android = { delay: 200 };
 				}
 
 				await new Promise((resolve) => requestAnimationFrame(resolve));
@@ -294,60 +290,31 @@ const usePrintStore = create<PrintState>()(
 				return uri;
 			},
 
-			// raw print function; ran by processPrintQueue
 			printReceipt: async () => {
-				if (Platform.OS === "web") {
-					return;
-				}
+				if (Platform.OS === "web") return;
 
 				const selectedPrinter = get().selectedPrinters[0];
 				if (!selectedPrinter) {
-					// Attempt capture even when printer is missing (so we can debug ref readiness)
 					await get().captureReceipt();
 					throw new Error("No printer selected");
 				}
 
 				const uri = await get().captureReceipt();
 
-				if (
-					!StarConnectionSettingsClass ||
-					!StarPrinterClass ||
-					!StarXpandCommandClass
-				) {
-					// capture already happened above; still surface the printing error
+				if (!StarConnectionSettingsClass || !StarPrinterClass || !StarXpandCommandClass) {
 					throw new Error("Star printer library not available");
 				}
 
-				const settings = new StarConnectionSettingsClass();
-
-				settings.interfaceType =
-					selectedPrinter.connectionSettings.interfaceType;
-				settings.identifier = selectedPrinter.connectionSettings.identifier;
-
 				const dpi = get().printerDPI;
 				const imageWidthDots = Math.round(2.83464566929 * dpi);
-
-				/*
-	i found that the optimal formula is the ratio
-	maximumPrinterWidth / 25.4
-	25.4 are the millimeters in an inch
-
-	this will be dynamically calculated once we put together a
-	library of the star printers and their max print widths
-	*/
 
 				const imageParam = new StarXpandCommandClass.Printer.ImageParameter(
 					uri || "",
 					imageWidthDots,
 				);
-
 				imageParam.setEffectDiffusion(true);
 
-				const printer = new StarPrinterClass(settings);
-				let printError: any = null;
-
-				try {
-					await printer.open();
+				await withPrinter(selectedPrinter, async (printer) => {
 					const builder = new StarXpandCommandClass.StarXpandCommandBuilder();
 					builder.addDocument(
 						new StarXpandCommandClass.DocumentBuilder().addPrinter(
@@ -359,44 +326,11 @@ const usePrintStore = create<PrintState>()(
 						),
 					);
 					const commands = await builder.getCommands();
-					await printer.print(commands);
-				} catch (error) {
-					printError = error;
-					set({ status: "error", error: "problem printing: " + error });
-				} finally {
-					// Clean up printer resources
-					try {
-						await printer.close();
-					} catch (closeError: any) {
-						console.warn("Failed to close printer connection:", closeError);
-						// Don't overwrite print error if one exists
-						if (!printError) {
-							printError = new Error("Failed to close printer: " + closeError);
-						}
-					}
-
-					try {
-						await printer.dispose();
-					} catch (disposeError: any) {
-						console.warn("Failed to dispose printer object:", disposeError);
-						// Don't overwrite existing errors
-						if (!printError) {
-							printError = new Error(
-								"Failed to dispose printer: " + disposeError,
-							);
-						}
-					}
-
-					// If any error occurred, throw it to trigger retry logic
-					if (printError) {
-						throw printError;
-					}
-				}
+					await printer.printAsync(commands);
+				});
 			},
 
-			// single-threaded queue processor
 			processPrintQueue: async () => {
-				// prevent concurrent processors (atomic acquire)
 				let acquired = false;
 				set((state) => {
 					if (state.isProcessing) return state;
@@ -419,21 +353,17 @@ const usePrintStore = create<PrintState>()(
 
 						try {
 							await get().printReceipt();
-							// remove item being printed
 							set((state) => ({
 								printJobQueue: state.printJobQueue.slice(1),
 							}));
 						} catch (error) {
-							// Debug-mode behavior: allow queue to proceed (so we can observe capture/ref behavior)
-							// even when there is no printer selected.
 							if (String(error).includes("No printer selected")) {
 								set((state) => ({
 									printJobQueue: state.printJobQueue.slice(1),
 								}));
 								set({
 									status: "error",
-									error:
-										"No printer selected (capture attempted). Continuing queue for debug.",
+									error: "No printer selected (capture attempted). Continuing queue for debug.",
 								});
 								continue;
 							}
@@ -450,14 +380,32 @@ const usePrintStore = create<PrintState>()(
 						isProcessing: false,
 						currentJobId: null,
 						orderInQuestion: null,
-						status:
-							get().discoveredPrinters.length > 0
-								? "discovered"
-								: "initialized",
+						status: get().discoveredPrinters.length > 0 ? "discovered" : "initialized",
 					});
 				}
 			},
+			openRegister: async () => {
+				const selectedPrinter = get().selectedPrinters[0];
+				if (!selectedPrinter) throw new Error("No printer selected");
 
+				await withPrinter(selectedPrinter, async (printer) => {
+					const builder = new StarXpandCommandClass.StarXpandCommandBuilder();
+					builder.addDocument(
+						new StarXpandCommandClass.DocumentBuilder()
+							.addDrawer(
+								new StarXpandCommandClass.DrawerBuilder()
+									.actionOpen(
+										new StarXpandCommandClass.Drawer.OpenParameter()
+											.setChannel(StarXpandCommandClass.Drawer.Channel.No1)
+									)
+							)
+					);
+					const commands = await builder.getCommands();
+					console.log("[PrinterStore] drawer commands:", commands);
+
+					await printer.print(JSON.stringify(commands));
+				});
+			},
 			setReceiptRef: (ref: RefObject<ViewShot>) => {
 				set({ receiptRef: ref });
 			},
@@ -473,25 +421,23 @@ const usePrintStore = create<PrintState>()(
 			getPrinterDPI: () => {
 				return get().printerDPI;
 			},
-		setPrinterDPI: (dpi: number) => {
-			set({ printerDPI: dpi });
-		},
-		getReceiptWidth: () => {
-			return get().receiptWidth;
-		},
-		setReceiptWidth: (width: number) => {
-			set({ receiptWidth: width });
-		},
-	}),
+			setPrinterDPI: (dpi: number) => {
+				set({ printerDPI: dpi });
+			},
+			getReceiptWidth: () => {
+				return get().receiptWidth;
+			},
+			setReceiptWidth: (width: number) => {
+				set({ receiptWidth: width });
+			},
+		}),
 		{
 			name: "printer",
 			storage: createJSONStorage(() => AsyncStorage),
-		partialize: (state) => {
-			return {
+			partialize: (state) => ({
 				printerDPI: state.printerDPI,
 				receiptWidth: state.receiptWidth,
-			};
-		},
+			}),
 		},
 	),
 );
@@ -545,17 +491,13 @@ const setReceiptReady = (ready: boolean) => {
 const addToPrintQueue = (order: Order, manual = false) => {
 	const state = usePrintStore.getState();
 
-	// Only dedupe auto-prints, not manual reprints
 	if (!manual && state.printedOrderIds.has(order.order_id)) return;
 
-	const isDuplicate = state.printJobQueue.some(
-		(o) => o.order_id === order.order_id,
-	);
+	const isDuplicate = state.printJobQueue.some((o) => o.order_id === order.order_id);
 	if (isDuplicate) return;
 
 	usePrintStore.setState((state) => ({
 		printJobQueue: [...state.printJobQueue, order],
-		// Only track in printedOrderIds for auto-print deduplication
 		printedOrderIds: manual
 			? state.printedOrderIds
 			: new Set([...state.printedOrderIds, order.order_id]),

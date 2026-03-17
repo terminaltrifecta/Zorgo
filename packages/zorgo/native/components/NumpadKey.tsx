@@ -1,5 +1,5 @@
 import { View, Text } from "react-native";
-import { Check, Xmark } from "iconoir-react-native";
+import { Check, Xmark, } from "iconoir-react-native";
 import AnimatedButton from "./AnimatedButton";
 import { BrandingStore } from "../../universal";
 import { twMerge } from "tailwind-merge";
@@ -55,7 +55,7 @@ export default function NumpadKey({
 
     // Submit key
     if (type === "submit") {
-        const handlePress = disabled ? () => {} : onPress;
+        const handlePress = disabled ? () => { } : onPress;
         return (
             <AnimatedButton onPress={handlePress}>
                 <View className="rounded-xl overflow-hidden">

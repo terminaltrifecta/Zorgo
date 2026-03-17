@@ -8,6 +8,7 @@ import {
     FlatList,
     ActivityIndicator,
 } from "react-native";
+import { PrinterStore } from "@zorgo/native/store";
 
 import MenuItem from "../../components/MenuItem";
 
@@ -237,6 +238,18 @@ export default function Cart({
                             {hasCustomer ? customer.first_name : "Enter phone"}
                         </Text>
                     </Pressable>
+                    <Pressable
+                        className="p-2 flex-row flex-1 items-center gap-2 bg-red-500 justify-center border-2 border-faintWhite rounded-xl"
+                        onPress={() => {
+                            PrinterStore.getState().openRegister()
+                        }}
+                    >
+
+                        <Text className="text-xl  text-white opacity-75">
+                            Print
+                        </Text>
+                    </Pressable>
+
 
                     <Pressable
                         className="p-2 flex-row flex-1 items-center gap-2 justify-center border-2 border-faintWhite rounded-xl"
