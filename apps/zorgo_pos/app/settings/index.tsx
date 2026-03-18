@@ -14,6 +14,7 @@ import AccountSettingsPage from "./_components/AccountSettingsPage";
 import LocationSettingsPage from "./_components/LocationSettingsPage";
 import PrinterSettingsPage from "./_components/PrinterSettingsPage";
 import ReaderSettingsPage from "./_components/ReaderSettingsPage";
+import CashManagementPage from "./_components/CashManagementPage";
 import { twMerge } from "tailwind-merge";
 import RevenueReportPage from "./_components/RevenueReportPage";
 
@@ -74,14 +75,14 @@ const SETTINGS_PAGES: Array<{
         id: "cash",
         label: "Cash Management",
         icon: () => (
-            <CreditCard
+            <DollarCircle
                 color={"white"}
                 strokeWidth={2}
                 width={24}
                 height={24}
             />
         ),
-        component: ReaderSettingsPage,
+        component: CashManagementPage,
     },
     /*
     {

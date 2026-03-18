@@ -205,7 +205,7 @@ const useCashStore = create<CashStoreState>()((set, get) => ({
             .single();
 
         if (error) {
-            console.error("[CashStore] recordDeposit error:", error);
+            console.error("[CashStore] recordDeposit error:", error, data);
             return;
         }
 

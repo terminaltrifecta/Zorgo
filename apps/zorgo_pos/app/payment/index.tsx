@@ -23,6 +23,7 @@ import { addToPrintQueue } from "@zorgo/native/store/PrinterStore";
 import { API_BASE_URL } from "@zorgo/universal/constants";
 import { supabase } from "@zorgo/native/utils/supabase";
 import useSessionStore from "@zorgo/native/store/SessionStore";
+import useCashStore from "@zorgo/native/store/CashStore";
 
 if (Platform.OS !== "web") {
     ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.LANDSCAPE);
@@ -239,6 +240,23 @@ export default function Payment() {
             if (!res.ok) {
                 throw new Error("Failed to charge cash");
             }
+
+            // Notify the cash drawer store so the session totals stay current
+            const chargeAmount = Math.min(amountPaid, subtotal);
+            const chargeTax = Math.floor(chargeAmount * 0.06);
+            useCashStore.getState().appendCharge({
+                id: data.chargeId,
+                order_id: orderId,
+                total: chargeAmount + chargeTax,
+                subtotal: chargeAmount,
+                tax: chargeTax,
+                tip: 0,
+                discount: 0,
+                service_fee: 0,
+                charge_status: 1,
+                payment_method: "cash",
+                created_at: new Date(),
+            });
 
         } catch (error) {
             console.error("Failed to charge cash:", error);

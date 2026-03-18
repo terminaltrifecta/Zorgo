@@ -5,6 +5,7 @@ import {
 	PrinterStore,
 	DeviceStore,
 	StripeStore,
+	CashStore,
 } from "@zorgo/native/store";
 import { View, Text, PermissionsAndroid } from "react-native";
 import { supabase } from "@zorgo/native/utils/supabase";
@@ -159,6 +160,7 @@ export function Mount() {
 		if (locationId) {
 			OrderStore.getState().start(locationId); // pass locationId explicitly
 			CartStore.getState().setLocationId(locationId);
+			CashStore.getState().initialize(locationId);
 		}
 		return () => OrderStore.getState().cleanup();
 	}, [locationId]);
