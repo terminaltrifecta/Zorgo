@@ -32,6 +32,8 @@ interface OrderState {
 
 	orders: Order[];
 	channel: RealtimeChannel | null;
+	safetyRefetchTimer: ReturnType<typeof setTimeout> | null;
+	reconnectTimer: ReturnType<typeof setTimeout> | null;
 	startDate: Date | null;
 	endDate: Date | null;
 	addOrders: (orders: Order[]) => void;
@@ -223,6 +225,8 @@ const useOrderStore = create<OrderState>()(
 
 					location_id: null,
 					channel: null,
+					safetyRefetchTimer: null,
+					reconnectTimer: null,
 					startDate: null,
 					endDate: null,
 					orders: [],
@@ -299,16 +303,25 @@ const useOrderStore = create<OrderState>()(
 
 					orderListener: (location_id: number) => {
 						const prevChannel = get().channel;
+						const prevSafetyTimer = get().safetyRefetchTimer;
+						const prevReconnectTimer = get().reconnectTimer;
+						if (prevSafetyTimer) {
+							clearTimeout(prevSafetyTimer);
+							set({ safetyRefetchTimer: null });
+						}
+						if (prevReconnectTimer) {
+							clearTimeout(prevReconnectTimer);
+							set({ reconnectTimer: null });
+						}
 						if (prevChannel) {
 							try {
 								set({ channel: null });
 								prevChannel.unsubscribe();
+								(supabase as any).removeChannel?.(prevChannel);
 							} catch (error) {
 								console.warn(error, "error unsubscribing from previous channel");
 							}
 						}
-
-						let safetyRefetchTimer: ReturnType<typeof setTimeout> | null = null;
 
 						const channel = supabase
 							.channel(`orders-changes-${location_id}`)
@@ -345,25 +358,45 @@ const useOrderStore = create<OrderState>()(
 							if (status === "SUBSCRIBED") {
 								console.log(`[OrderStore] Subscribed to orders for location ${location_id}`);
 								// safety net: refetch every 60s in case realtime silently drops
-								if (safetyRefetchTimer) clearTimeout(safetyRefetchTimer);
-								safetyRefetchTimer = setTimeout(() => {
+								const prev = get().safetyRefetchTimer;
+								if (prev) clearTimeout(prev);
+								const t = setTimeout(() => {
 									get().fetchOrders(location_id);
 								}, 60_000);
+								set({ safetyRefetchTimer: t });
 								return;
 							}
 
 							console.warn(`[OrderStore] Subscription status: ${status}. Reconnecting in 5s...`);
-							if (safetyRefetchTimer) clearTimeout(safetyRefetchTimer);
-							setTimeout(() => get().orderListener(location_id), 5000);
+							const prevSafety = get().safetyRefetchTimer;
+							if (prevSafety) {
+								clearTimeout(prevSafety);
+								set({ safetyRefetchTimer: null });
+							}
+							const t = setTimeout(() => get().orderListener(location_id), 5000);
+							set({ reconnectTimer: t });
 						});
 
 						set({ channel });
 					},
 
 					cleanup: () => {
-						const channel = get().channel;
+						const { channel, safetyRefetchTimer, reconnectTimer } = get();
+						if (safetyRefetchTimer) {
+							clearTimeout(safetyRefetchTimer);
+							set({ safetyRefetchTimer: null });
+						}
+						if (reconnectTimer) {
+							clearTimeout(reconnectTimer);
+							set({ reconnectTimer: null });
+						}
 						if (channel) {
-							channel.unsubscribe();
+							try {
+								channel.unsubscribe();
+								(supabase as any).removeChannel?.(channel);
+							} catch (e) {
+								console.warn(e, "error cleaning up order channel");
+							}
 							set({ channel: null });
 						}
 					},

@@ -72,10 +72,13 @@ async function withPrinter(
 	}
 }
 
+const PRINTED_ORDER_IDS_MAX = 500;
+
 export interface PrintState {
 	discoveredPrinters: StarPrinter[];
 	selectedPrinters: StarPrinter[];
 	manager: StarDeviceDiscoveryManager | null;
+	discoveryTimeoutHandle: ReturnType<typeof setTimeout> | null;
 	status:
 	| "uninitialized"
 	| "initialized"
@@ -123,6 +126,7 @@ const initialState: PrintState = {
 	discoveredPrinters: [],
 	selectedPrinters: [],
 	manager: null,
+	discoveryTimeoutHandle: null,
 	status: "uninitialized",
 	selectedInterfaces: [
 		InterfaceTypeEnum?.Lan,
@@ -200,6 +204,12 @@ const usePrintStore = create<PrintState>()(
 			},
 
 			discoverStarPrinters: async () => {
+				const prevHandle = get().discoveryTimeoutHandle;
+				if (prevHandle) {
+					clearTimeout(prevHandle);
+					set({ discoveryTimeoutHandle: null });
+				}
+
 				set({ discoveredPrinters: [] });
 				try {
 					const manager = get().manager;
@@ -208,8 +218,9 @@ const usePrintStore = create<PrintState>()(
 					await manager.startDiscovery();
 					set({ status: "discovering" });
 
-					setTimeout(async () => {
+					const handle = setTimeout(async () => {
 						await manager.stopDiscovery();
+						set({ discoveryTimeoutHandle: null });
 						if (get().discoveredPrinters.length > 0) {
 							set({ status: "discovered" });
 							if (get().selectedPrinters.length === 0) {
@@ -219,6 +230,7 @@ const usePrintStore = create<PrintState>()(
 							set({ status: "error", error: "No printers found" });
 						}
 					}, get().discoveryTimeout);
+					set({ discoveryTimeoutHandle: handle });
 				} catch (error) {
 					set({ status: "error", error: error as string });
 					throw new Error(error as string);
@@ -496,12 +508,20 @@ const addToPrintQueue = (order: Order, manual = false) => {
 	const isDuplicate = state.printJobQueue.some((o) => o.order_id === order.order_id);
 	if (isDuplicate) return;
 
-	usePrintStore.setState((state) => ({
-		printJobQueue: [...state.printJobQueue, order],
-		printedOrderIds: manual
-			? state.printedOrderIds
-			: new Set([...state.printedOrderIds, order.order_id]),
-	}));
+	usePrintStore.setState((state) => {
+		let nextPrinted = state.printedOrderIds;
+		if (!manual) {
+			nextPrinted = new Set([...state.printedOrderIds, order.order_id]);
+			if (nextPrinted.size > PRINTED_ORDER_IDS_MAX) {
+				const arr = [...nextPrinted].sort((a, b) => a - b);
+				nextPrinted = new Set(arr.slice(-PRINTED_ORDER_IDS_MAX));
+			}
+		}
+		return {
+			printJobQueue: [...state.printJobQueue, order],
+			printedOrderIds: nextPrinted,
+		};
+	});
 
 	if (!usePrintStore.getState().isProcessing) {
 		void usePrintStore.getState().processPrintQueue();

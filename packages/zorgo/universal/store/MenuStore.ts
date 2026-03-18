@@ -59,6 +59,7 @@ export interface MenuState {
 	isLocalMenuFresh: () => Promise<boolean>;
 	refreshLocalMenu: () => Promise<void>;
 	menuChangeListener: () => void;
+	cleanup: () => void;
 
 	setLastUpdatedAt: (lastUpdatedAt: Date) => void;
 
@@ -541,6 +542,22 @@ const MenuStore = create<MenuState>()(
 					}, 5000);
 
 				});
+			},
+
+			cleanup: () => {
+				if (__zorgoMenuRetryTimeout) {
+					clearTimeout(__zorgoMenuRetryTimeout);
+					__zorgoMenuRetryTimeout = null;
+				}
+				if (__zorgoMenuChannel) {
+					try {
+						__zorgoMenuChannel.unsubscribe?.();
+					} catch { }
+					try {
+						(supabase as any).removeChannel?.(__zorgoMenuChannel);
+					} catch { }
+					__zorgoMenuChannel = null;
+				}
 			},
 
 			setLastUpdatedAt: (lastUpdatedAt: Date) => set({ lastUpdatedAt }),

@@ -90,6 +90,7 @@ export function Mount() {
 
 		return () => {
 			soundRef.current?.unloadAsync();
+			SessionStore.getState().cleanup();
 		};
 	}, []);
 
@@ -139,6 +140,8 @@ export function Mount() {
 		BrandingStore.getState().initialize();
 		ReceiptStore.getState().setSupabaseClient(supabase);
 		ReceiptStore.getState().initialize().catch(console.error);
+
+		return () => MenuStore.getState().cleanup();
 	}, [franchiseId]);
 
 	/*
@@ -151,7 +154,9 @@ export function Mount() {
 			OrderStore.getState().start(locationId); // pass locationId explicitly
 			CartStore.getState().setLocationId(locationId);
 		}
+		return () => OrderStore.getState().cleanup();
 	}, [locationId]);
+
 
 	useEffect(() => {
 		if (!orders || orders.length === 0) return;
