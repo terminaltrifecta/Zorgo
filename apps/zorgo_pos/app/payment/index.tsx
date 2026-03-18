@@ -20,6 +20,9 @@ import BackButton from "../components/BackButton";
 import { PrinterStore } from "@zorgo/native/store";
 import usePrintStore from "@zorgo/native/store/PrinterStore";
 import { addToPrintQueue } from "@zorgo/native/store/PrinterStore";
+import { API_BASE_URL } from "@zorgo/universal/constants";
+import { supabase } from "@zorgo/native/utils/supabase";
+import useSessionStore from "@zorgo/native/store/SessionStore";
 
 if (Platform.OS !== "web") {
     ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.LANDSCAPE);
@@ -216,10 +219,30 @@ export default function Payment() {
     };
 
     // Handle cash payment
-    const handleCashPayment = (amountPaid: number) => {
+    const handleCashPayment = async (amountPaid: number) => {
         setCashPaid(amountPaid);
         setPageState("cash_payment");
         PrinterStore.getState().openRegister();
+
+        try {
+            const headers = await useSessionStore.getState().getAuthHeaders();
+
+            const res = await fetch(`${API_BASE_URL}/cash-charge`, {
+                method: "POST",
+                headers,
+                body: JSON.stringify({ orderId, amount: Math.min(amountPaid, subtotal) }),
+            });
+
+            const data = await res.json();
+            console.log("endpoint response data:", data);
+
+            if (!res.ok) {
+                throw new Error("Failed to charge cash");
+            }
+
+        } catch (error) {
+            console.error("Failed to charge cash:", error);
+        }
     };
 
 

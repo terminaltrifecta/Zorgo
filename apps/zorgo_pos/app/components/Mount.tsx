@@ -26,6 +26,8 @@ import {
 } from "@zorgo/universal/store";
 import { vars } from "nativewind";
 import { Audio } from "expo-av";
+import { Redirect, router, useRootNavigationState } from "expo-router";
+
 
 export function Mount() {
 	const user = SessionStore((state) => state.user) || undefined;
@@ -41,6 +43,9 @@ export function Mount() {
 	const receiptConfig = ReceiptStore((state) => state.activeReceipt.config);
 
 	const soundRef = useRef<Audio.Sound | null>(null);
+
+	const navigationState = useRootNavigationState();
+
 
 	// Track which orders have been auto-queued for printing
 
@@ -82,7 +87,7 @@ export function Mount() {
 			LogStore.getState().setSupabaseClient(supabase);
 			DeviceStore.getState().initialize("pos");
 			SessionStore.setState({ timeInitialized: new Date() });
-			SessionStore.getState().authStateChangeHandler();
+			SessionStore.getState().start();
 			PrinterStore.getState().initializeStarManager();
 		};
 
@@ -93,6 +98,7 @@ export function Mount() {
 			SessionStore.getState().cleanup();
 		};
 	}, []);
+
 
 	/*
 	conditionals based on having a device object:
@@ -191,6 +197,7 @@ export function Mount() {
 
 	return (
 		<>
+			{!user && <Redirect href="/settings" />}
 			<View style={{ position: "absolute", left: -3000 }}>
 				<Receipt
 					order={(orderInQuestion as any) ?? null}

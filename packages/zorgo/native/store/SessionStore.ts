@@ -44,6 +44,8 @@ interface SessionState {
 	authStateChangeHandler: () => void;
 	cleanup: () => void;
 
+	getAuthHeaders: () => Promise<Record<string, string>>;
+
 
 }
 
@@ -94,6 +96,18 @@ export const useSessionStore = create<SessionState>()(
 
 				// Listens to any changes in state
 				get().authStateChangeHandler();
+			},
+
+			getAuthHeaders: async (): Promise<Record<string, string>> => {
+				const { data: { session } } = await supabase.auth.getSession();
+				const token = session?.access_token;
+				if (!token) {
+					throw new Error("No token found");
+				}
+				return {
+					"Content-Type": "application/json",
+					"Authorization": `Bearer ${token}`,
+				};
 			},
 
 			authenticateDevice: async (device) => {
@@ -252,7 +266,7 @@ export const useSessionStore = create<SessionState>()(
 				} catch { }
 
 				try {
-					await AsyncStorage.removeItem("session");
+					await AsyncStorage.removeItem("session-2");
 				} catch { }
 
 				set({

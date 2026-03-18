@@ -1,4 +1,4 @@
-import { Stack } from "expo-router";
+import { router, Stack } from "expo-router";
 import "../global.css";
 import { Mount } from "./components/Mount";
 import { useEffect, useMemo } from "react";
@@ -28,6 +28,7 @@ WebBrowser.maybeCompleteAuthSession();
 export default function RootLayout() {
 	const branding = BrandingStore((state) => state.branding);
 
+
 	// update css variable based on branding
 	const theme = useMemo(
 		() =>
@@ -41,6 +42,8 @@ export default function RootLayout() {
 			}),
 		[branding],
 	);
+
+
 
 	return (
 		<View style={[theme, { flex: 1 }]}>

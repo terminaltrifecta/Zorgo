@@ -239,8 +239,8 @@ export interface Charge {
 	charge_id?: string;
 	charge_status?: number; // 1 = paid, 2 = pending
 	created_at?: Date;
-	payment_method: string;
-	refund_amount: number;
+	payment_method?: string;
+	refund_amount?: number;
 }
 
 export interface Promotion {

@@ -665,11 +665,11 @@ async function processOrderItem(
 	// insert order item components
 	const components = orderItem.components
 		? orderItem.components.map((component) => ({
-				order_item_id: orderItemId,
-				component_id: component.id,
-				quantity_servings: component.quantity_servings,
-				is_base: component.is_base,
-			}))
+			order_item_id: orderItemId,
+			component_id: component.id,
+			quantity_servings: component.quantity_servings,
+			is_base: component.is_base,
+		}))
 		: [];
 
 	const { data: orderItemComponentsData, error: orderItemComponentsError } =
@@ -686,34 +686,34 @@ async function processOrderItem(
 
 	orderItem.selections
 		? orderItem.selections.map((rule) =>
-				rule.selections.map((selection) => {
-					if (selection.type === "item") {
-						selectedItems.push({
-							order_item_id: orderItemId,
-							rule_id: rule.rule_id || 0,
-							quantity: selection.quantity,
-							upcharge: selection.upcharge,
-							item: {
-								item_id: selection.id,
-								name: selection.name,
-								price: selection.upcharge,
-							},
-						});
-					} else if (selection.type === "component") {
-						selectedComponents.push({
-							order_item_id: orderItemId,
-							rule_id: rule.rule_id || 0,
-							quantity: selection.quantity,
-							upcharge: selection.upcharge,
-							component: {
-								//maybe get rid of entire component object here
-								component_id: selection.id,
-								name: selection.name,
-							},
-						});
-					}
-				}),
-			)
+			rule.selections.map((selection) => {
+				if (selection.type === "item") {
+					selectedItems.push({
+						order_item_id: orderItemId,
+						rule_id: rule.rule_id || 0,
+						quantity: selection.quantity,
+						upcharge: selection.upcharge,
+						item: {
+							item_id: selection.id,
+							name: selection.name,
+							price: selection.upcharge,
+						},
+					});
+				} else if (selection.type === "component") {
+					selectedComponents.push({
+						order_item_id: orderItemId,
+						rule_id: rule.rule_id || 0,
+						quantity: selection.quantity,
+						upcharge: selection.upcharge,
+						component: {
+							//maybe get rid of entire component object here
+							component_id: selection.id,
+							name: selection.name,
+						},
+					});
+				}
+			}),
+		)
 		: [];
 
 	// push selected items and components to the database
