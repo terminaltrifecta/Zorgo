@@ -7,7 +7,7 @@ import {
     Pressable,
     ActivityIndicator,
 } from "react-native";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import OrderSummary from "./components/OrderSummary";
 import * as ScreenOrientation from "expo-screen-orientation";
 import { Link, router } from "expo-router";
@@ -25,6 +25,7 @@ import {
     Calendar,
     NavArrowLeftSolid,
     NavArrowRightSolid,
+    DataTransferBoth,
 } from "iconoir-react-native";
 
 import { useGetOrders } from "@zorgo/universal/store/OrderStore";
@@ -39,9 +40,13 @@ export default function Index() {
     const startDate = useOrderStore((state) => state.startDate);
     const fetchOrders = useOrderStore((state) => state.fetchOrders);
     const user = LocationStore((state) => state.user);
+    const device = LocationStore((state) => state.device);
+    const supabaseClient = LocationStore((state) => state.supabaseClient);
     const selectedLocation = LocationStore((state) => state.selectedLocation);
     const hasSelectedLocation = (selectedLocation?.location_id ?? 0) > 0;
     const locationId = selectedLocation?.location_id ?? null;
+    const canFetchOrders =
+        locationId != null && (user != null || device != null);
 
     const [calendarOpen, setCalendarOpen] = useState(false);
     const [ordersListWidth, setOrdersListWidth] = useState(0);
@@ -49,34 +54,6 @@ export default function Index() {
     const [viewActive, setViewActive] = useState(true);
 
     const [loadingOrders, setLoadingOrders] = useState(false);
-    const [orderStoreHydrated, setOrderStoreHydrated] = useState(() => {
-        const storeApi = useOrderStore as any;
-        return storeApi?.persist?.hasHydrated?.() ?? true;
-    });
-
-    // On app start, OrderStore rehydration can overwrite freshly-fetched orders.
-    // Track hydration so we (re)fetch once hydration is complete.
-    useEffect(() => {
-        const storeApi = useOrderStore as any;
-        const persistApi = storeApi?.persist;
-        if (!persistApi?.onFinishHydration || !persistApi?.hasHydrated) {
-            setOrderStoreHydrated(true);
-            return;
-        }
-
-        setOrderStoreHydrated(persistApi.hasHydrated());
-        const unsubFinish = persistApi.onFinishHydration(() =>
-            setOrderStoreHydrated(true),
-        );
-        const unsubHydrate = persistApi.onHydrate
-            ? persistApi.onHydrate(() => setOrderStoreHydrated(false))
-            : undefined;
-
-        return () => {
-            unsubFinish?.();
-            unsubHydrate?.();
-        };
-    }, []);
 
     const refreshOrdersForRange = useCallback(
         async (start: Date | null, end: Date | null) => {
@@ -105,13 +82,12 @@ export default function Index() {
         setViewActive(false);
     }, [viewActive]);
 
-    // Fetch orders for the current view/date-range once:
-    // - a location is selected
-    // - OrderStore hydration is complete (so it won't clobber fresh results)
+    // Fetch whenever:
+    // - selected location changes
     // - Active/Completed view changes
+    // - auth context becomes available (user/device), e.g. after recovering from an expired JWT
     useEffect(() => {
-        if (!orderStoreHydrated) return;
-        if (!locationId) return;
+        if (!canFetchOrders) return;
         const now = new Date();
         if (viewActive) {
             void refreshOrdersForRange(
@@ -121,10 +97,52 @@ export default function Index() {
         } else {
             void refreshOrdersForRange(null, null);
         }
-    }, [locationId, orderStoreHydrated, refreshOrdersForRange, viewActive]);
+    }, [canFetchOrders, refreshOrdersForRange, viewActive]);
+
+    // If auth recovers (e.g. after an expired JWT) but location/view didn't change,
+    // make sure we still refresh orders at least once.
+    useEffect(() => {
+        if (!locationId) return;
+        const { data } = supabaseClient.auth.onAuthStateChange((event) => {
+            if (
+                event !== "SIGNED_IN" &&
+                event !== "TOKEN_REFRESHED" &&
+                event !== "USER_UPDATED"
+            ) {
+                return;
+            }
+
+            // Only auto-refresh if we currently have nothing shown.
+            if (orders.length > 0) return;
+
+            const now = new Date();
+            if (viewActive) {
+                void refreshOrdersForRange(
+                    startOfDay(subDays(now, 7)),
+                    addHours(now, 72),
+                );
+            } else {
+                void refreshOrdersForRange(null, null);
+            }
+        });
+
+        return () => {
+            data.subscription.unsubscribe();
+        };
+    }, [
+        locationId,
+        orders.length,
+        refreshOrdersForRange,
+        supabaseClient,
+        viewActive,
+    ]);
+
+    const filteredOrders = viewActive
+        ? orders.filter((order) => order.order_status !== 2)
+        : orders.filter((order) => order.order_status === 2);
 
     // If user is logged out OR no location is selected, show an explicit empty state on the Orders screen.
-    if (!hasSelectedLocation) {
+    if (!hasSelectedLocation || (user == null && device == null)) {
         return (
             <View className="flex-1 justify-center items-center bg-primaryBg">
                 <View>
@@ -178,22 +196,13 @@ export default function Index() {
         );
     }
 
-    const filteredOrders = useMemo(
-        () =>
-            viewActive
-                ? orders.filter((order) => order.order_status !== 2)
-                : orders.filter((order) => order.order_status === 2),
-        [orders, viewActive],
-    );
-
     const columnWidth = ordersListWidth > 0 ? ordersListWidth / 3.5 : undefined;
-    const isOrdersBusy = loadingOrders || !orderStoreHydrated;
 
     return (
         <View className="flex-1 bg-primaryBg">
             {/* Top safe area: match the main content background */}
             <SafeAreaView edges={["top"]} className="bg-primaryBg" />
-            {isOrdersBusy ? (
+            {loadingOrders ? (
                 <View className="flex-1 flex-row items-center justify-center gap-4">
                     <ActivityIndicator color="white" />
                     <Text className="text-white text-2xl">Loading orders</Text>
@@ -268,33 +277,10 @@ export default function Index() {
                 <View className="p-4 flex-row items-center gap-4 bg-darkerBg border-t-2 border-faintWhite">
                     {/* page links */}
                     <View className="flex-row items-center gap-8 ml-4">
-                        <Pressable
-                            onPress={switchToActive}
-                            disabled={loadingOrders}
-                        >
-                            <Text
-                                className={twMerge(
-                                    "text-white text-2xl",
-                                    !viewActive && "opacity-50",
-                                )}
-                            >
-                                Active
-                            </Text>
+                        <Pressable>
+                            <Text className="text-white text-2xl">Orders</Text>
                         </Pressable>
 
-                        <Pressable
-                            onPress={switchToCompleted}
-                            disabled={loadingOrders}
-                        >
-                            <Text
-                                className={twMerge(
-                                    "text-white text-2xl",
-                                    viewActive && "opacity-50",
-                                )}
-                            >
-                                Completed
-                            </Text>
-                        </Pressable>
                         <Link href={"/settings"}>
                             <Text className="text-[rgba(255,255,255,0.5)] text-2xl">
                                 Settings
@@ -302,8 +288,27 @@ export default function Index() {
                         </Link>
                     </View>
 
-                    {!viewActive ? (
-                        <View className="flex-row items-center gap-2 bg-primaryBg h-14 rounded-xl border-2 border-faintWhite px-4 ml-auto">
+                    <Pressable
+                        className="flex-row items-center gap-2 bg-primaryBg h-14 rounded-xl border-2 border-faintWhite px-4 ml-auto"
+                        onPress={
+                            viewActive ? switchToCompleted : switchToActive
+                        }
+                    >
+                        <DataTransferBoth
+                            width={24}
+                            height={24}
+                            color="white"
+                            transform="rotate(90)"
+                            strokeWidth={2}
+                        />
+
+                        <Text className="text-xl font-semibold text-white">
+                            {viewActive ? "Active Orders" : "Completed Orders"}
+                        </Text>
+                    </Pressable>
+
+                    {!viewActive && (
+                        <View className="flex-row items-center gap-2 bg-primaryBg h-14 rounded-xl border-2 border-faintWhite px-4">
                             <TouchableOpacity
                                 className="flex-row items-center h-full gap-2"
                                 onPress={() => setCalendarOpen(!calendarOpen)}
@@ -331,8 +336,6 @@ export default function Index() {
                                 } as any)}
                             />
                         </View>
-                    ) : (
-                        <View className="ml-auto"></View>
                     )}
 
                     <Pressable

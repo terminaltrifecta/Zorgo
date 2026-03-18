@@ -24,6 +24,7 @@ import {
     NavArrowDownSolid,
 } from "iconoir-react-native";
 import { useCallback, useEffect, useRef, useState } from "react";
+import ConfirmActionModal from "./modals/ConfirmActionModal";
 
 const POS_METHOD_ID = 3;
 const SCROLL_BOTTOM_THRESHOLD_PX = 24;
@@ -64,6 +65,7 @@ const OrderSummary = ({
     };
 
     const [orderInfoModalOpen, setOrderInfoModalOpen] = useState(false);
+    const [confirmActionModalOpen, setConfirmActionModalOpen] = useState(false);
     const [scrollViewportHeight, setScrollViewportHeight] = useState(0);
     const [scrollContentHeight, setScrollContentHeight] = useState(0);
     const [showScrollDownHint, setShowScrollDownHint] = useState(false);
@@ -113,10 +115,17 @@ const OrderSummary = ({
                     : {}),
             }}
         >
+            {/* modals */}
             <OrderInfoModal
                 order={order}
                 open={orderInfoModalOpen}
                 setOpen={setOrderInfoModalOpen}
+            />
+            <ConfirmActionModal
+                title={`Complete Order #${order.order_id}?`}
+                open={confirmActionModalOpen}
+                setOpen={setConfirmActionModalOpen}
+                onConfirm={() => completeOrder(order.order_id)}
             />
             <View
                 className="p-5 bg-lighterBg"
@@ -224,34 +233,43 @@ const OrderSummary = ({
                             <View>
                                 {/* Render rules selections */}
                                 {item.selections?.map(
-                                    (ruleSelection: any, ruleSelectionIndex: number) => {
-                                    const ruleString = ruleSelection.selections
-                                        .map((selection: any) => selection.name)
-                                        .join(", ");
-                                    return (
-                                        <View
-                                            key={`${order.order_id}:${item.order_item_id ?? item.item_id}:${ruleSelection.rule_id ?? "rule"}:${ruleSelection.group_name ?? ""}:${ruleSelectionIndex}`}
-                                        >
-                                            <Text className="text-lg font-semibold text-white">
-                                                <Text
-                                                    style={{
-                                                        color: "rgba(255,255,255,0.5)",
-                                                    }}
-                                                >
-                                                    {ruleSelection.group_name}
-                                                    :{" "}
+                                    (
+                                        ruleSelection: any,
+                                        ruleSelectionIndex: number,
+                                    ) => {
+                                        const ruleString =
+                                            ruleSelection.selections
+                                                .map(
+                                                    (selection: any) =>
+                                                        selection.name,
+                                                )
+                                                .join(", ");
+                                        return (
+                                            <View
+                                                key={`${order.order_id}:${item.order_item_id ?? item.item_id}:${ruleSelection.rule_id ?? "rule"}:${ruleSelection.group_name ?? ""}:${ruleSelectionIndex}`}
+                                            >
+                                                <Text className="text-lg font-semibold text-white">
+                                                    <Text
+                                                        style={{
+                                                            color: "rgba(255,255,255,0.5)",
+                                                        }}
+                                                    >
+                                                        {
+                                                            ruleSelection.group_name
+                                                        }
+                                                        :{" "}
+                                                    </Text>
+                                                    <Text
+                                                        style={{
+                                                            color: "rgba(255,255,255,.75)",
+                                                        }}
+                                                    >
+                                                        {ruleString}
+                                                    </Text>
                                                 </Text>
-                                                <Text
-                                                    style={{
-                                                        color: "rgba(255,255,255,.75)",
-                                                    }}
-                                                >
-                                                    {ruleString}
-                                                </Text>
-                                            </Text>
-                                        </View>
-                                    );
-                                },
+                                            </View>
+                                        );
+                                    },
                                 )}
 
                                 {item.components &&
@@ -347,7 +365,7 @@ const OrderSummary = ({
                     <Pressable
                         style={styles.scrollDownHint}
                         className="bg-darkerBg p-2 border-2 border-faintWhite rounded-full"
-                        onPress={() => completeOrder(order.order_id)}
+                        onPress={() => setConfirmActionModalOpen(true)}
                     >
                         <Check
                             width={25}
