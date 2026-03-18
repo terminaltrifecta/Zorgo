@@ -1130,25 +1130,14 @@ export async function createPaymentIntent(
 
 // === MENU ITEM IMAGE INSERTION AND FETCHING ===
 // We store processed image locations in Supabase Storage and hang the path off the
-// "items" table so all apps can resolve URLs consistently.
-
-type MenuItemImageKind = "hero" | "kiosk" | "pos" | "thumb";
-
-interface MenuItemImagePathOptions {
-	itemId: number;
-	kind?: MenuItemImageKind;
-}
+// "base_items" table so all apps can resolve URLs consistently.
 
 /**
- * Build the canonical storage path for a menu item's image.
- * Example: items/123/kiosk.png
+ * Build the canonical storage path for a base item's processed image.
+ * Example: base_items/123/processed.png
  */
-export function buildMenuItemImagePath(
-	options: MenuItemImagePathOptions,
-): string {
-	const { itemId, kind = "kiosk" } = options;
-	// pipeline currently outputs PNGs.
-	return `items/${itemId}/${kind}.png`;
+export function buildBaseItemImagePath(baseItemId: number): string {
+	return `base_items/${baseItemId}/processed.png`;
 }
 
 /**

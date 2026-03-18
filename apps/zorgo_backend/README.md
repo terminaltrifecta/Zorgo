@@ -111,16 +111,15 @@ Same codebase as main_service, separate process. Registers all pg-boss workers: 
 
 ### 3. ml_api (Python FastAPI)
 
+With Homebrew Python, create a venv once then install deps: `python3.13 -m venv apps/zorgo_backend/api/ml_api/.venv`, `source apps/zorgo_backend/api/ml_api/.venv/bin/activate`, `pip install -r apps/zorgo_backend/api/ml_api/requirements.txt`. From repo root:
+
 ```bash
-# Run from the repo root so Python can resolve monorepo imports
-python3.13 -m uvicorn apps.zorgo_backend.api.ml_api.app.simple_main:app --reload
+pnpm backend:image-processing
 ```
 
 Starts on port `8000` with auto-reload.
 
 ### Quick start (all three)
-
-Open three terminal panes and run each command above, or use a process manager:
 
 ```bash
 # Terminal 1
@@ -130,7 +129,7 @@ cd apps/zorgo_backend/api/main_service && pnpm dev
 cd apps/zorgo_backend/api/main_service && pnpm dev:workers
 
 # Terminal 3 (from repo root)
-python3.13 -m uvicorn apps.zorgo_backend.api.ml_api.app.simple_main:app --reload
+pnpm backend:image-processing
 ```
 
 ## What Each Service Does
@@ -224,5 +223,5 @@ Run these from `apps/zorgo_backend/api/main_service/` unless noted.
 | `pnpm dev:workers` | Start pg-boss workers |
 | `pnpm build` | Compile to `dist/` via tsup |
 | `pnpm start` | Run compiled server (`dist/server.js`) |
-| `python3.13 -m uvicorn apps.zorgo_backend.api.ml_api.app.simple_main:app --reload` | Start ml_api (run from repo root) |
-| `pip install -r apps/zorgo_backend/api/ml_api/requirements.txt` | Install ml_api Python deps |
+| `pip install -r apps/zorgo_backend/api/ml_api/requirements.txt` | Install ml_api Python deps (run inside venv on Homebrew Python) |
+| `pnpm backend:image-processing` | Start ml_api (from repo root) |

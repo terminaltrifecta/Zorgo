@@ -30,7 +30,7 @@ def process_and_store_item_image(
     if client is None:
         raise RuntimeError("Supabase client not configured")
 
-    path = f"base_items/{base_item_id}/kiosk.png"
+    path = f"base_items/{base_item_id}/processed.png"
 
     # Delete any existing file at that path
     try:
@@ -45,7 +45,7 @@ def process_and_store_item_image(
         resp = client.storage.from_(BUCKET_NAME).upload(
             path=path,
             file=processed_bytes,
-            file_options={"contentType": "image/png", "upsert": "true"},
+            file_options={"content-type": "image/png", "x-upsert": "true"},
         )
 
         if isinstance(resp, dict) and resp.get("error"):

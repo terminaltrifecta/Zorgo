@@ -3,11 +3,12 @@ from fastapi import FastAPI, HTTPException, UploadFile, File
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 from typing import List, Optional, Dict
-import json
 import logging
 import os
-from datetime import datetime
 from io import BytesIO
+from pathlib import Path
+
+from dotenv import load_dotenv
 
 from PIL import Image
 
@@ -18,6 +19,28 @@ from apps.zorgo_backend.api.ml_api.app.services.image_processing_pipeline import
 # Setup logging
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
+
+
+def _load_runtime_env() -> None:
+    """
+    Load env vars for local/dev runs.
+
+    Search order keeps ml_api-local overrides first, then falls back to the
+    main_service env file which already contains shared Supabase credentials.
+    """
+
+    repo_root = Path(__file__).resolve().parents[5]
+    candidate_env_files = [
+        repo_root / "apps" / "zorgo_backend" / "api" / "ml_api" / ".env",
+        repo_root / "apps" / "zorgo_backend" / "api" / "main_service" / ".env",
+    ]
+
+    for env_file in candidate_env_files:
+        if env_file.exists():
+            load_dotenv(env_file, override=False)
+
+
+_load_runtime_env()
 
 app = FastAPI(
     title="ZORGO ML API - Simple Version",
@@ -262,76 +285,6 @@ async def get_recommended_items(req: PhoneRecommendationRequest):
     except Exception as e:
         logger.error(f"Error getting recommended items: {e}")
         raise HTTPException(500, f"Error getting recommended items: {str(e)}")
-
-@app.get("/debug/schema", summary="Analyze staging schema structure")
-async def analyze_schema():
-    """Debug endpoint to analyze the actual staging schema structure."""
-    try:
-        from dotenv import load_dotenv
-        load_dotenv()
-        
-        supabase_url = os.getenv('SUPABASE_URL')
-        supabase_key = os.getenv('SUPABASE_KEY')
-        
-        if not supabase_url or not supabase_key:
-            return {"error": "Missing Supabase credentials"}
-        
-        # Import supabase client
-        from supabase import create_client
-        supabase = create_client(supabase_url, supabase_key)
-        
-        schema_info = {}
-        critical_tables = ['customers', 'items', 'orders', 'order_items', 'user_taste_vectors', 'item_vectors']
-        
-        for table_name in critical_tables:
-            try:
-                # Try to get one record to understand structure
-                response = supabase.schema('staging').from_(table_name).select('*').limit(1).execute()
-                
-                if response.data:
-                    if len(response.data) > 0:
-                        columns = list(response.data[0].keys())
-                        sample = response.data[0]
-                        
-                        # Get count
-                        count_response = supabase.schema('staging').from_(table_name).select('*', count='exact').execute()
-                        row_count = count_response.count
-                        
-                        schema_info[table_name] = {
-                            "exists": True,
-                            "columns": columns,
-                            "row_count": row_count,
-                            "sample_record": sample
-                        }
-                    else:
-                        # Table exists but empty
-                        schema_info[table_name] = {
-                            "exists": True,
-                            "columns": "unknown (empty table)",
-                            "row_count": 0
-                        }
-                else:
-                    schema_info[table_name] = {
-                        "exists": False,
-                        "error": "No data returned"
-                    }
-                    
-            except Exception as e:
-                schema_info[table_name] = {
-                    "exists": False,
-                    "error": str(e)
-                }
-        
-        return {
-            "status": "success",
-            "schema_analysis": schema_info,
-            "supabase_url": supabase_url,
-            "timestamp": str(datetime.now())
-        }
-        
-    except Exception as e:
-        logger.error(f"Schema analysis error: {e}")
-        return {"error": f"Schema analysis failed: {str(e)}"}
 
 if __name__ == "__main__":
     import uvicorn

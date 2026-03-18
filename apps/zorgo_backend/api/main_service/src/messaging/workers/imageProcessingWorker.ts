@@ -19,7 +19,6 @@ export async function registerImageProcessingWorker() {
 
   boss.work<ImageProcessingJob>(
     QUEUE_IMAGE_PROCESSING,
-    { retryLimit: 3, retryBackoff: true, retryDelay: 10 },
     async (jobs: Job[]) => {
       for (const job of jobs) {
         await handleImageProcessing(job.data as ImageProcessingJob);
@@ -71,6 +70,23 @@ async function handleImageProcessing(payload: ImageProcessingJob) {
   }
 
   await setBaseItemImagePath(baseItemId, path);
+
+  const unprocessedPath = `base_items/${baseItemId}/unprocessed.png`;
+  const { error: copyError } = await supabase.storage
+    .from(STAGING_BUCKET)
+    .upload(unprocessedPath, buffer, {
+      contentType: "image/png",
+      upsert: true,
+    });
+
+  if (copyError) {
+    console.warn("[IMAGE_WORKER] Failed to preserve raw image", {
+      unprocessedPath,
+      error: copyError.message,
+    });
+  } else {
+    console.log("[IMAGE_WORKER] Preserved raw image", { unprocessedPath });
+  }
 
   const { error: deleteError } = await supabase.storage
     .from(STAGING_BUCKET)

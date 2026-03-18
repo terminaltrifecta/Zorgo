@@ -4,7 +4,7 @@
   "description": "Unified Express.js service for all API endpoints",
   "main": "dist/server.js",
   "scripts": {
-    "start": "node dist/server.js",
+    "start": "node -r dotenv/config dist/server.js",
     "dev": "ts-node src/server.ts",
     "dev:workers": "ts-node src/workers/runMessagingWorkers",
     "build": "tsup",

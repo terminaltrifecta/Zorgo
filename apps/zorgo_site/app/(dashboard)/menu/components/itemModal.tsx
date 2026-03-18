@@ -12,7 +12,7 @@ import {
 } from "@headlessui/react";
 import { ChevronDown, ImagePlus, Loader2, PlusIcon } from "lucide-react";
 import type { Category, ItemVariant, MenuItem, Rule } from "@zorgo";
-import { API_BASE_URL, MenuStore, SUPABASE_URL, useModalStore, supabase } from "@zorgo";
+import { API_BASE_URL, MenuStore, useModalStore, supabase } from "@zorgo";
 import { RuleButton } from "@/app/(dashboard)/menu/components/RuleButton";
 import MenuManagementStore from "@/stores/slices/MenuManagementStore";
 import { openItemVariantModal, openRuleModal } from "@/components/ModalMounter";
@@ -502,14 +502,30 @@ function ItemImageUpload({
   const [status, setStatus] = useState<UploadStatus>("idle");
   const [error, setError] = useState<string | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [signedUrl, setSignedUrl] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const existingImageUrl = useMemo(() => {
-    if (!imagePath) return null;
-    return `${SUPABASE_URL}/storage/v1/object/public/product-images/${imagePath}`;
+  useEffect(() => {
+    if (!imagePath) {
+      setSignedUrl(null);
+      return;
+    }
+    let cancelled = false;
+    supabase.storage
+      .from("product-images")
+      .createSignedUrl(imagePath, 3600)
+      .then(({ data, error: urlError }) => {
+        if (cancelled) return;
+        if (urlError || !data?.signedUrl) {
+          setSignedUrl(null);
+          return;
+        }
+        setSignedUrl(data.signedUrl);
+      });
+    return () => { cancelled = true; };
   }, [imagePath]);
 
-  const displayUrl = previewUrl || existingImageUrl;
+  const displayUrl = previewUrl || signedUrl;
 
   const handleFileSelect = useCallback(
     async (file: File) => {
@@ -562,6 +578,16 @@ function ItemImageUpload({
     },
     [handleFileSelect]
   );
+
+  useEffect(() => {
+    if (status === "processing" && imagePath) {
+      setStatus("done");
+      if (previewUrl) {
+        URL.revokeObjectURL(previewUrl);
+        setPreviewUrl(null);
+      }
+    }
+  }, [imagePath]);
 
   useEffect(() => {
     return () => {

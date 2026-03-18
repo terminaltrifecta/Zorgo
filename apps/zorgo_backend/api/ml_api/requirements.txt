@@ -2,54 +2,47 @@
 # Optimized for Railway deployment (< 2GB image size)
 
 # Core API Framework
-fastapi==0.104.1
-uvicorn[standard]==0.24.0
-pydantic==2.5.0
-python-multipart==0.0.6
+fastapi>=0.104.1
+uvicorn[standard]>=0.24.0
+pydantic>=2.5.0
+python-multipart>=0.0.6
 
 # Database & Vector Storage
-supabase==2.0.2
-psycopg[binary]==3.1.18
-pgvector==0.2.4
+supabase>=2.0.2
+psycopg[binary]>=3.1.18
+pgvector>=0.2.4
 
 # Redis Caching
-upstash-redis==1.2.0
-httpx==0.24.1
+upstash-redis>=1.2.0
+httpx>=0.24.1
 
 # Essential ML & Scientific Computing (lightweight)
-numpy==1.26.4
-scikit-learn==1.3.2
-pandas==2.1.4
+# Python 3.13: use versions with pre-built wheels (older versions fail to build from source)
+numpy>=2.0.0
+scikit-learn>=1.5.2
+pandas>=2.2.3
 
 # Environment & Configuration
-python-dotenv==1.0.0
-requests==2.31.0
+python-dotenv>=1.0.0
+requests>=2.31.0
 
 # Async Support
-aiohttp==3.9.1
-asyncpg==0.29.0
-aiofiles==23.2.1
+aiohttp>=3.9.1
+asyncpg>=0.29.0
+aiofiles>=23.2.1
 
 # Utilities
-python-dateutil==2.8.2
-joblib==1.3.2
-cachetools==5.3.2
+python-dateutil>=2.8.2
+joblib>=1.3.2
+cachetools>=5.3.2
 
 # Security
-cryptography==41.0.7
+cryptography>=41.0.7
 
 # Performance Monitoring (essential only)
-psutil==5.9.6
+psutil>=5.9.6
 
 # Image processing pipeline
-Pillow==10.1.0
-rembg==2.0.56
-google-generativeai==0.3.2
-
-# Optional (no extra deps): OpenAI image editing is called via raw REST in
-# `apps/zorgo_backend/lib/image_processing/image_pipeline_functions.py`.
-# Env vars:
-#   - IMAGE_EDIT_PROVIDER=openai
-#   - OPENAI_API_KEY=...
-#   - OPENAI_IMAGE_MODEL=gpt-image-1   (optional)
-#   - OPENAI_IMAGE_PROMPT=...          (optional)
+Pillow>=10.1.0
+rembg>=2.0.56
+google-genai
