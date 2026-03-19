@@ -334,7 +334,6 @@ export function ItemModal({ itemId, categoryId, isCatering }: ItemModalProps) {
         {originalItem && (
           <ItemImageUpload
             baseItemId={originalItem.base_item_id}
-            imagePath={workingItem.image_path}
           />
         )}
 
@@ -494,11 +493,14 @@ type UploadStatus = "idle" | "uploading" | "processing" | "done" | "error";
 
 function ItemImageUpload({
   baseItemId,
-  imagePath,
 }: {
   baseItemId: number;
-  imagePath?: string | null;
 }) {
+
+  const imagePath = MenuStore(
+    (state) => state.items.find((i) => i.base_item_id === baseItemId)?.image_path
+  );
+
   const [status, setStatus] = useState<UploadStatus>("idle");
   const [error, setError] = useState<string | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
@@ -510,6 +512,7 @@ function ItemImageUpload({
       setSignedUrl(null);
       return;
     }
+    
     let cancelled = false;
     supabase.storage
       .from("product-images")
