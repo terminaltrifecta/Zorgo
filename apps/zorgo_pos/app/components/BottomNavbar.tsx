@@ -6,6 +6,7 @@ import {
     View,
     Pressable,
     ActivityIndicator,
+    Settings,
 } from "react-native";
 import { useCallback, useEffect, useState } from "react";
 import * as ScreenOrientation from "expo-screen-orientation";
@@ -25,10 +26,14 @@ import {
     NavArrowLeftSolid,
     NavArrowRightSolid,
     DataTransferBoth,
+    Home,
+    Wrench,
+
 } from "iconoir-react-native";
 
 import { useGetOrders } from "@zorgo/universal/store/OrderStore";
 import { twMerge } from "tailwind-merge";
+
 
 export default function BottomNavbar() {
     const startDate = useOrderStore((state) => state.startDate);
@@ -66,23 +71,25 @@ export default function BottomNavbar() {
                 {/* page links */}
                 <View className="flex-row items-center gap-8 ml-4">
 
-                    <Pressable onPress={() => handlePageChange("/")}>
+                    <Pressable className="flex-row items-center gap-2" onPress={() => handlePageChange("/settings")}>
+                        <Wrench color="white" strokeWidth={2} width={24} height={24} />
+                        <Text className={twMerge("text-[rgba(255,255,255,0.5)] text-2xl", activePage === "/settings" && "text-white")}>
+                            Settings
+                        </Text>
+                    </Pressable>
+
+                    <Pressable className="flex-row items-center gap-2" onPress={() => handlePageChange("/")}>
+                        <Home color="white" strokeWidth={2} width={24} height={24} />
                         <Text className={twMerge("text-[rgba(255,255,255,0.5)] text-2xl", activePage === "/" && "text-white")}>
                             Home
                         </Text>
                     </Pressable>
 
 
-                    <Pressable onPress={() => handlePageChange("/settings")}>
-                        <Text className={twMerge("text-[rgba(255,255,255,0.5)] text-2xl", activePage === "/settings" && "text-white")}>
-                            Settings
-                        </Text>
-                    </Pressable>
-
 
                 </View>
                 <View className="ml-auto flex-row items-center gap-4">
-                    {activePage !== "/menu" && (
+                    {(activePage !== "/menu") && (activePage !== "/settings") && (
                         <Pressable
                             className="flex-row items-center gap-2 bg-primaryBg h-14 rounded-xl border-2 border-faintWhite px-4"
                             onPress={viewActive ? switchToCompleted : switchToActive}
@@ -100,7 +107,7 @@ export default function BottomNavbar() {
                         </Pressable>
                     )}
 
-                    {(!viewActive || activePage !== "/menu") && (
+                    {(!viewActive || (activePage !== "/menu") && (activePage !== "/settings") &&
                         <View className="flex-row items-center gap-2 bg-primaryBg h-14 rounded-xl border-2 border-faintWhite px-4">
                             <TouchableOpacity
                                 className="flex-row items-center h-full gap-2"

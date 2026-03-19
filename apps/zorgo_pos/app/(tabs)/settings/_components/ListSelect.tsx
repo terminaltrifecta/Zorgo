@@ -4,11 +4,15 @@ import { twMerge } from "tailwind-merge";
 interface ListSelectProps {
     itemNames: string[];
     itemFunctions: (() => void)[];
-    selectedItem: number;
+    selectedItem?: number;
+    selectedItems?: number[];
     selectedTerm: string;
+    selectedTermsByIndex?: Record<number, string>;
 }
 
 export default function ListSelect(props: ListSelectProps) {
+    const selectedSet = new Set(props.selectedItems || []);
+
     return (
         <View
             className="w-[500px] border-2 border-faintWhite rounded-xl bg-primaryBg overflow-hidden"
@@ -20,7 +24,7 @@ export default function ListSelect(props: ListSelectProps) {
                     onPress={props.itemFunctions[index]}
                     className={twMerge(
                         "p-4 py-3 flex-row items-center justify-between border-b-2 border-faintWhite",
-                        props.selectedItem === index
+                        (props.selectedItem === index || selectedSet.has(index))
                             ? "bg-lighterBg"
                             : "bg-primaryBg",
 
@@ -31,7 +35,7 @@ export default function ListSelect(props: ListSelectProps) {
                     <Text
                         className={twMerge(
                             "text-white text-xl font-semibold",
-                            props.selectedItem === index
+                            (props.selectedItem === index || selectedSet.has(index))
                                 ? "opacity-100"
                                 : "opacity-50",
                         )}
@@ -39,9 +43,9 @@ export default function ListSelect(props: ListSelectProps) {
                         {item}
                     </Text>
 
-                    {props.selectedItem === index && (
+                    {(props.selectedItem === index || selectedSet.has(index)) && (
                         <Text className="text-white text-xl opacity-50">
-                            {props.selectedTerm}
+                            {props.selectedTermsByIndex?.[index] || props.selectedTerm}
                         </Text>
                     )}
                 </Pressable>

@@ -17,12 +17,16 @@ export interface DrawerReportData {
 	charges: Charge[];
 }
 
+interface AndroidBluetoothDevice {
+	address: string;
+	name: string;
+	bondState?: number;
+	type?: number;
+}
+
 type InterfaceType = any;
-type StarConnectionSettings = any;
 type StarDeviceDiscoveryManager = any;
-type StarDeviceDiscoveryManagerFactory = any;
 type StarPrinter = any;
-type StarXpandCommand = any;
 
 let InterfaceTypeEnum: any;
 let StarConnectionSettingsClass: any;
@@ -41,7 +45,7 @@ try {
 	console.warn("react-native-star-io10 not installed. Printing features disabled.");
 }
 
-import { Platform, InteractionManager } from "react-native";
+import { Platform, InteractionManager, NativeModules } from "react-native";
 import ViewShot, { captureRef } from "react-native-view-shot";
 import { RefObject } from "react";
 import { persist, createJSONStorage } from "zustand/middleware";
@@ -57,19 +61,98 @@ with a printer
 made with <3 from gio and casey :)
 */
 
-// --- Printer mutex ---
-// Ensures only one operation (print or drawer open) holds the printer at a time.
-// All printer ops must go through withPrinter().
-let printerMutex: Promise<void> = Promise.resolve();
+// Per-printer mutexes — each printer serializes its own jobs independently,
+// so a kitchen print and a register open can happen simultaneously.
+const printerMutexes = new Map<string, Promise<void>>();
+
+async function logPrinterDiagnostics(printer: any): Promise<void> {
+	try {
+		const info = printer.information;
+		const cs = printer.connectionSettings;
+
+		console.log("[PrinterStore] ===== PRINTER DIAGNOSTICS =====");
+
+		// --- Connection settings (always available) ---
+		console.log("[PrinterStore] [connection] interfaceType:", cs?.interfaceType);
+		console.log("[PrinterStore] [connection] identifier:", cs?.identifier);
+
+		// --- StarPrinterInformation (populated after open()) ---
+		if (!info) {
+			console.warn("[PrinterStore] [info] printer.information is undefined — model/emulation unavailable");
+		} else {
+			console.log("[PrinterStore] [info] model:", info.model);
+			console.log("[PrinterStore] [info] emulation:", info.emulation);
+
+			// --- StarPrinterInformationDetail (SDK >= 1.8.0) ---
+			// Per SDK docs, only the interface used during discovery is populated
+			const detail = info.detail;
+			if (!detail) {
+				console.warn("[PrinterStore] [info] detail is undefined (SDK < 1.8.0?)");
+			} else {
+				const lan = detail.lan;
+				if (lan) {
+					console.log("[PrinterStore] [detail/lan] macAddress:", lan.macAddress);
+					console.log("[PrinterStore] [detail/lan] ipAddress:", lan.ipAddress);
+				}
+
+				const bt = detail.bluetooth;
+				if (bt) {
+					console.log("[PrinterStore] [detail/bluetooth] deviceName:", bt.deviceName);
+					console.log("[PrinterStore] [detail/bluetooth] address:", bt.address);
+					console.log("[PrinterStore] [detail/bluetooth] portName:", bt.portName);
+					console.log("[PrinterStore] [detail/bluetooth] serialNumber:", bt.serialNumber);
+				}
+
+				const btle = detail.bluetoothLE;
+				if (btle) {
+					console.log("[PrinterStore] [detail/bluetoothLE] deviceName:", btle.deviceName);
+					console.log("[PrinterStore] [detail/bluetoothLE] address:", btle.address);
+					console.log("[PrinterStore] [detail/bluetoothLE] portName:", btle.portName);
+				}
+
+				const usb = detail.usb;
+				if (usb) {
+					console.log("[PrinterStore] [detail/usb] portName:", usb.portName);
+					console.log("[PrinterStore] [detail/usb] productSerialNumber:", usb.productSerialNumber);
+					console.log("[PrinterStore] [detail/usb] usbSerialNumber:", usb.usbSerialNumber);
+				}
+
+				if (!lan && !bt && !btle && !usb) {
+					console.warn("[PrinterStore] [detail] all interface detail fields are null/undefined");
+				}
+			}
+		}
+
+		// --- StarPrinterStatus (live poll via getStatus()) ---
+		try {
+			const status = await printer.getStatus();
+			console.log("[PrinterStore] [status] hasError:", status.hasError);
+			console.log("[PrinterStore] [status] coverOpen:", status.coverOpen);
+			console.log("[PrinterStore] [status] paperEmpty:", status.paperEmpty);
+			console.log("[PrinterStore] [status] paperNearEmpty:", status.paperNearEmpty);
+			console.log("[PrinterStore] [status] drawerOpenCloseSignal:", status.drawerOpenCloseSignal);
+			if (status.detail) {
+				console.log("[PrinterStore] [status/detail]", JSON.stringify(status.detail));
+			}
+		} catch (statusErr) {
+			console.warn("[PrinterStore] [status] getStatus() failed:", statusErr);
+		}
+
+		console.log("[PrinterStore] ===== END DIAGNOSTICS =====");
+	} catch (diagErr) {
+		console.warn("[PrinterStore] Diagnostics threw unexpectedly:", diagErr);
+	}
+}
 
 async function withPrinter(
 	selectedPrinter: any,
 	fn: (printer: any) => Promise<void>
 ): Promise<void> {
+	const id = String(selectedPrinter?.connectionSettings?.identifier || "default");
 	let releaseMutex!: () => void;
 	const acquired = new Promise<void>((resolve) => { releaseMutex = resolve; });
-	const prev = printerMutex;
-	printerMutex = acquired;
+	const prev = printerMutexes.get(id) ?? Promise.resolve();
+	printerMutexes.set(id, acquired);
 
 	await prev;
 
@@ -80,6 +163,7 @@ async function withPrinter(
 	const printer = new StarPrinterClass(settings);
 	try {
 		await printer.open();
+		await logPrinterDiagnostics(printer);
 		await fn(printer);
 	} finally {
 		try { await printer.close(); } catch (e) { console.warn("close failed:", e); }
@@ -88,11 +172,168 @@ async function withPrinter(
 	}
 }
 
+function getPrinterId(printer: any): string {
+	return String(printer?.connectionSettings?.identifier || "");
+}
+
+const AndroidBluetoothPrinterModule = NativeModules.AndroidBluetoothPrinterModule as
+	| {
+		scanDevices: (options?: {
+			timeoutMs?: number;
+			includePaired?: boolean;
+		}) => Promise<AndroidBluetoothDevice[]>;
+		pairDevice: (address: string) => Promise<"bonded" | "already_bonded">;
+		getPairedDevices: () => Promise<AndroidBluetoothDevice[]>;
+	}
+	| undefined;
+
+// --- Helpers ---
+
+function inferDpiFromModel(model?: string): number {
+	if (!model) return DEFAULT_PROFILE_DPI;
+	const normalized = model.toUpperCase();
+	if (normalized.includes("TSP847")) return 300;
+	if (normalized.includes("TSP700II")) return 180;
+	return 203;
+}
+
+function getDefaultProfile(printer?: any, fallbackWidth = 300): PrinterProfile {
+	const model = printer?.information?.model;
+	return {
+		dpi: inferDpiFromModel(model),
+		receiptWidth: fallbackWidth,
+		widthMm: DEFAULT_PRINTABLE_WIDTH_MM,
+		imageScale: 1,
+		model,
+		updatedAt: new Date().toISOString(),
+	};
+}
+
+// Polls a ref and readiness flag, then captures the view as a JPEG temp file.
+// Used by both receipt and drawer-report capture to avoid duplication.
+async function captureView(
+	getRef: () => RefObject<ViewShot> | null,
+	isReady: () => boolean,
+): Promise<string> {
+	const interval = 200;
+	let waited = 0;
+
+	while (!getRef()?.current && waited < 15000) {
+		await new Promise((r) => setTimeout(r, interval));
+		waited += interval;
+	}
+	const ref = getRef()?.current;
+	if (!ref) throw new Error("Ref not initialized within timeout");
+
+	waited = 0;
+	while (!isReady() && waited < 20000) {
+		await new Promise((r) => setTimeout(r, interval));
+		waited += interval;
+	}
+	if (!isReady()) throw new Error("Not ready within timeout");
+
+	await new Promise((r) => setTimeout(r, 200));
+	const liveRef = getRef()?.current;
+	if (!liveRef) throw new Error("Ref disappeared before capture");
+
+	const opts: any = { format: "jpg", quality: 0.9, result: "tmpfile" };
+	if (Platform.OS === "android") opts.android = { delay: 200 };
+
+	await new Promise((r) => requestAnimationFrame(r));
+	if (Platform.OS !== "web") {
+		await new Promise<void>((r) => InteractionManager.runAfterInteractions(() => r()));
+	}
+
+	const uri = await captureRef(liveRef, opts);
+	if (!uri) throw new Error("Captured URI is empty");
+	return uri;
+}
+
+// Sends a pre-captured image URI to multiple printers in parallel.
+// Because each printer has its own mutex, independent printers don't block each other.
+async function sendImageToPrinters(
+	uri: string,
+	printers: any[],
+	getProfile: (id: string) => PrinterProfile,
+): Promise<void> {
+	if (!StarXpandCommandClass) throw new Error("Star printer library not available");
+
+	await Promise.all(printers.map(async (targetPrinter) => {
+		const printerId = getPrinterId(targetPrinter);
+		const profile = getProfile(printerId);
+		const effectiveDpi = Math.max(1, Math.round(profile.dpi * profile.imageScale));
+		const imageWidthDots = Math.round((profile.widthMm / 25.4) * effectiveDpi);
+
+		const imageParam = new StarXpandCommandClass.Printer.ImageParameter(uri, imageWidthDots);
+		imageParam.setEffectDiffusion(true);
+
+		await withPrinter(targetPrinter, async (printer) => {
+			const builder = new StarXpandCommandClass.StarXpandCommandBuilder();
+			builder.addDocument(
+				new StarXpandCommandClass.DocumentBuilder().addPrinter(
+					new StarXpandCommandClass.PrinterBuilder()
+						.styleAlignment(StarXpandCommandClass.Printer.Alignment.Center)
+						.actionPrintImage(imageParam)
+						.actionFeedLine(2)
+						.actionCut(StarXpandCommandClass.Printer.CutType.Partial),
+				),
+			);
+			const commands = await builder.getCommands();
+			await printer.print(commands);
+		});
+	}));
+}
+
+// --- Constants & Types ---
+
 const PRINTED_ORDER_IDS_MAX = 500;
+const DEFAULT_PRINTABLE_WIDTH_MM = 72;
+const DEFAULT_PROFILE_DPI = 203;
+
+export type PrinterRole = "register" | "kitchen";
+
+export interface PrinterProfile {
+	dpi: number;
+	receiptWidth: number;
+	widthMm: number;
+	imageScale: number;
+	model?: string;
+	updatedAt: string;
+}
+
+export interface PrinterAssignments {
+	register: string[];
+	kitchen: string[];
+}
+
+export interface PrinterRouting {
+	registerPrinterId: string | null;
+	autoPrintPrinterId: string | null;
+	manualPrintPrinterId: string | null;
+}
+
+type PrintJobSource = "auto" | "manual";
+
+interface PrintQueueItem {
+	order: Order;
+	source: PrintJobSource;
+}
+
+const DEFAULT_ASSIGNMENTS: PrinterAssignments = { register: [], kitchen: [] };
+
+const DEFAULT_ROUTING: PrinterRouting = {
+	registerPrinterId: null,
+	autoPrintPrinterId: null,
+	manualPrintPrinterId: null,
+};
 
 export interface PrintState {
 	discoveredPrinters: StarPrinter[];
-	selectedPrinters: StarPrinter[];
+	scannedBluetoothPrinters: AndroidBluetoothDevice[];
+	connectedPrinterIds: string[];
+	printerAssignments: PrinterAssignments;
+	printerRouting: PrinterRouting;
+	printerProfiles: Record<string, PrinterProfile>;
 	manager: StarDeviceDiscoveryManager | null;
 	discoveryTimeoutHandle: ReturnType<typeof setTimeout> | null;
 	status:
@@ -102,102 +343,87 @@ export interface PrintState {
 	| "discovered"
 	| "connected"
 	| "error"
-	| "printing";
+	| "printing"
+	| "scanning_bluetooth";
 	error: string | null;
-	printerDPI: number;
-	receiptWidth: number;
 
 	receiptRef: RefObject<ViewShot> | null;
 	receiptReady: boolean;
-	printJobQueue: Order[];
+	printJobQueue: PrintQueueItem[];
 	orderInQuestion: Order | null;
 	currentJobId: number | null;
 	isProcessing: boolean;
-
 	printedOrderIds: Set<number>;
-
-	initializeStarManager: () => Promise<void>;
-	processPrintQueue: () => Promise<void>;
-	discoverStarPrinters: () => Promise<void>;
-	captureReceipt: () => Promise<string | undefined>;
-	printReceipt: () => Promise<void>;
-	openRegister: () => Promise<void>;
-
-	getDiscoveredPrinters: () => Printer[];
-	getSelectedPrinters: () => Printer[];
-	setReceiptReady: (ready: boolean) => void;
-	setReceiptRef: (ref: RefObject<ViewShot>) => void;
-	setOrderInQuestion: (order: Order) => void;
-	getOrderInQuestion: () => Order | null;
-	getPrinterDPI: () => number;
-	setPrinterDPI: (dpi: number) => void;
-	getReceiptWidth: () => number;
-	setReceiptWidth: (width: number) => void;
 
 	selectedInterfaces: InterfaceType[];
 	discoveryTimeout: number;
 
-	// --- Drawer report ---
 	drawerReportData: DrawerReportData | null;
 	drawerReportRef: RefObject<ViewShot> | null;
 	drawerReportReady: boolean;
+
+	initializeStarManager: () => Promise<void>;
+	processPrintQueue: () => Promise<void>;
+	discoverStarPrinters: () => Promise<void>;
+	captureReceipt: () => Promise<string>;
+	printReceipt: (role?: PrinterRole, printerIdOverride?: string) => Promise<void>;
+	openRegister: () => Promise<void>;
 	printDrawerReport: (data: DrawerReportData) => Promise<void>;
+
+	getDiscoveredPrinters: () => Printer[];
+	getAssignedPrinterIds: (role: PrinterRole) => string[];
+	getPrintersForRole: (role: PrinterRole) => StarPrinter[];
+	getConnectedPrinters: () => StarPrinter[];
+	getPrinterProfile: (printerId: string) => PrinterProfile;
+	getPrinterRouting: () => PrinterRouting;
+	getOrderInQuestion: () => Order | null;
+
+	setReceiptReady: (ready: boolean) => void;
+	setReceiptRef: (ref: RefObject<ViewShot>) => void;
+	setOrderInQuestion: (order: Order) => void;
+
+	scanAndroidBluetoothPrinters: () => Promise<void>;
+	addBluetoothPrinterByAddress: (address: string, name?: string) => Promise<void>;
+	connectPrinterById: (printerId: string) => Promise<void>;
+	disconnectPrinterById: (printerId: string) => void;
+	setRoutingPrinter: (key: keyof PrinterRouting, printerId: string | null) => void;
+	togglePrinterRoleAssignment: (printer: StarPrinter | string, role: PrinterRole) => void;
+	setPrinterProfile: (printer: StarPrinter | string, patch: Partial<PrinterProfile>) => void;
+	setPrinterRolesForId: (printerId: string, roles: PrinterRole[]) => void;
 }
-
-const initialState: PrintState = {
-	discoveredPrinters: [],
-	selectedPrinters: [],
-	manager: null,
-	discoveryTimeoutHandle: null,
-	status: "uninitialized",
-	selectedInterfaces: [
-		InterfaceTypeEnum?.Lan,
-		InterfaceTypeEnum?.Usb,
-		InterfaceTypeEnum?.Bluetooth,
-	].filter(Boolean),
-	error: null,
-	discoveryTimeout: 10000,
-
-	printedOrderIds: new Set<number>(),
-
-	printerDPI: 200,
-	receiptWidth: 300,
-
-	receiptRef: null,
-	receiptReady: false,
-	printJobQueue: [],
-	orderInQuestion: null,
-	currentJobId: null,
-	isProcessing: false,
-
-	initializeStarManager: async () => { },
-	processPrintQueue: async () => { },
-	discoverStarPrinters: async () => { },
-	captureReceipt: async () => "",
-	printReceipt: async () => { },
-	openRegister: async () => { },
-
-	getDiscoveredPrinters: () => [],
-	getSelectedPrinters: () => [],
-	getPrinterDPI: () => initialState.printerDPI,
-	getReceiptWidth: () => initialState.receiptWidth,
-	getOrderInQuestion: () => null,
-	setReceiptRef: () => { },
-	setOrderInQuestion: () => { },
-	setReceiptReady: () => { },
-	setPrinterDPI: () => { },
-	setReceiptWidth: () => { },
-
-	drawerReportData: null,
-	drawerReportRef: null,
-	drawerReportReady: false,
-	printDrawerReport: async () => { },
-};
 
 const usePrintStore = create<PrintState>()(
 	persist(
 		(set, get) => ({
-			...initialState,
+			// --- State ---
+			discoveredPrinters: [],
+			scannedBluetoothPrinters: [],
+			connectedPrinterIds: [],
+			printerAssignments: DEFAULT_ASSIGNMENTS,
+			printerRouting: DEFAULT_ROUTING,
+			printerProfiles: {},
+			manager: null,
+			discoveryTimeoutHandle: null,
+			status: "uninitialized",
+			selectedInterfaces: [
+				InterfaceTypeEnum?.Lan,
+				InterfaceTypeEnum?.Usb,
+				InterfaceTypeEnum?.Bluetooth,
+			].filter(Boolean),
+			error: null,
+			discoveryTimeout: 10000,
+			printedOrderIds: new Set<number>(),
+			receiptRef: null,
+			receiptReady: false,
+			printJobQueue: [],
+			orderInQuestion: null,
+			currentJobId: null,
+			isProcessing: false,
+			drawerReportData: null,
+			drawerReportRef: null,
+			drawerReportReady: false,
+
+			// --- Actions ---
 
 			initializeStarManager: async () => {
 				set({ status: "uninitialized" });
@@ -205,20 +431,35 @@ const usePrintStore = create<PrintState>()(
 					if (!StarDeviceDiscoveryManagerFactoryClass) {
 						throw new Error("Star printer library not available");
 					}
+					const interfaces = get().selectedInterfaces;
+					if (!interfaces.length) {
+						const message = "No Star discovery interfaces configured; check react-native-star-io10 initialization";
+						console.error(`[PrinterStore] ${message}`);
+						throw new Error(message);
+					}
 					const newManager = await StarDeviceDiscoveryManagerFactoryClass.create(
-						get().selectedInterfaces,
+						interfaces,
 					);
-
 					set({ manager: newManager, status: "initialized" });
 
 					newManager.discoveryTime = get().discoveryTimeout;
 					newManager.onPrinterFound = (printer: StarPrinter) => {
 						const existing = get().discoveredPrinters;
 						const isDuplicate = existing.some(
-							(p) => p?.connectionSettings?.identifier === printer?.connectionSettings?.identifier
+							(p) => p?.connectionSettings?.identifier === printer?.connectionSettings?.identifier,
 						);
 						if (!isDuplicate) {
-							set({ discoveredPrinters: [...existing, printer] });
+							const printerId = getPrinterId(printer);
+							const nextProfiles = { ...get().printerProfiles };
+							if (printerId && !nextProfiles[printerId]) {
+								nextProfiles[printerId] = getDefaultProfile(printer, 300);
+							} else if (printerId) {
+								nextProfiles[printerId] = {
+									...nextProfiles[printerId],
+									model: printer?.information?.model || nextProfiles[printerId].model,
+								};
+							}
+							set({ discoveredPrinters: [...existing, printer], printerProfiles: nextProfiles });
 						}
 						set({ status: "discovered" });
 					};
@@ -236,8 +477,6 @@ const usePrintStore = create<PrintState>()(
 					clearTimeout(prevHandle);
 					set({ discoveryTimeoutHandle: null });
 				}
-
-				set({ discoveredPrinters: [] });
 				try {
 					const manager = get().manager;
 					if (!manager) throw new Error("Manager not initialized");
@@ -247,15 +486,12 @@ const usePrintStore = create<PrintState>()(
 
 					const handle = setTimeout(async () => {
 						await manager.stopDiscovery();
-						set({ discoveryTimeoutHandle: null });
-						if (get().discoveredPrinters.length > 0) {
-							set({ status: "discovered" });
-							if (get().selectedPrinters.length === 0) {
-								set({ selectedPrinters: [get().discoveredPrinters[0]] });
-							}
-						} else {
-							set({ status: "error", error: "No printers found" });
-						}
+						const found = get().discoveredPrinters.length > 0;
+						set({
+							discoveryTimeoutHandle: null,
+							status: found ? "discovered" : "error",
+							error: found ? null : "No printers found",
+						});
 					}, get().discoveryTimeout);
 					set({ discoveryTimeoutHandle: handle });
 				} catch (error) {
@@ -264,107 +500,95 @@ const usePrintStore = create<PrintState>()(
 				}
 			},
 
-			captureReceipt: async () => {
-				const checkInterval = 200;
-				const refMaxWaitTime = 15000;
-				const readyMaxWaitTime = 20000;
-
-				let waitedTime = 0;
-				while ((!get().receiptRef || !get().receiptRef?.current) && waitedTime < refMaxWaitTime) {
-					await new Promise((resolve) => setTimeout(resolve, checkInterval));
-					waitedTime += checkInterval;
+			scanAndroidBluetoothPrinters: async () => {
+				if (Platform.OS !== "android") {
+					throw new Error("Android bluetooth scan is only available on Android");
 				}
-
-				const receiptRef = get().receiptRef;
-				if (!receiptRef || !receiptRef.current) {
-					set({ error: "Receipt ref not initialized or current is null" });
-					throw new Error("Receipt ref not initialized or current is null");
+				if (!AndroidBluetoothPrinterModule?.scanDevices) {
+					throw new Error("Android Bluetooth scanner module unavailable");
 				}
-
-				waitedTime = 0;
-				while (!get().receiptReady && waitedTime < readyMaxWaitTime) {
-					await new Promise((resolve) => setTimeout(resolve, checkInterval));
-					waitedTime += checkInterval;
-				}
-
-				if (!get().receiptReady) {
-					set({ error: "Receipt not marked ready within timeout" });
-					throw new Error("Receipt not marked ready within timeout");
-				}
-
-				await new Promise((resolve) => setTimeout(resolve, 200));
-
-				const liveRef = get().receiptRef?.current;
-				if (!liveRef) {
-					set({ error: "Receipt ref disappeared before capture" });
-					throw new Error("Receipt ref disappeared before capture");
-				}
-
-				const captureOptions: any = {
-					format: "jpg",
-					quality: 0.9,
-					result: "tmpfile",
-				};
-
-				if (Platform.OS === "android") {
-					captureOptions.android = { delay: 200 };
-				}
-
-				await new Promise((resolve) => requestAnimationFrame(resolve));
-				if (Platform.OS !== "web") {
-					await new Promise<void>((resolve) =>
-						InteractionManager.runAfterInteractions(() => resolve()),
-					);
-				}
-
-				const uri = await captureRef(liveRef, captureOptions);
-				if (!uri) {
-					set({ error: "Captured URI is empty" });
-					throw new Error("Captured URI is empty");
-				}
-
-				set({ error: null });
-				return uri;
+				set({ status: "scanning_bluetooth", error: null });
+				const devices = await AndroidBluetoothPrinterModule.scanDevices({
+					timeoutMs: get().discoveryTimeout,
+					includePaired: true,
+				});
+				set({
+					scannedBluetoothPrinters: devices || [],
+					status: get().discoveredPrinters.length > 0 ? "discovered" : "initialized",
+				});
 			},
 
-			printReceipt: async () => {
+			addBluetoothPrinterByAddress: async (address: string, name?: string) => {
+				if (!address || !InterfaceTypeEnum?.Bluetooth) return;
+				if (Platform.OS === "android" && AndroidBluetoothPrinterModule?.pairDevice) {
+					await AndroidBluetoothPrinterModule.pairDevice(address);
+				}
+				const existing = get().discoveredPrinters;
+				if (existing.some((p: any) => getPrinterId(p) === address)) return;
+				const printer = {
+					connectionSettings: {
+						interfaceType: InterfaceTypeEnum.Bluetooth,
+						identifier: address,
+						type: "Bluetooth",
+					},
+					information: { model: name || "Bluetooth Printer" },
+				};
+				const profiles = { ...get().printerProfiles };
+				profiles[address] = profiles[address] || getDefaultProfile(printer, 300);
+				set({ discoveredPrinters: [...existing, printer as any], printerProfiles: profiles });
+				await get().discoverStarPrinters();
+			},
+
+			connectPrinterById: async (printerId: string) => {
+				const printer = get().discoveredPrinters.find(
+					(p: any) => getPrinterId(p) === printerId,
+				);
+				if (!printer) throw new Error("Printer not found");
+				await withPrinter(printer, () => Promise.resolve());
+				const connected = new Set(get().connectedPrinterIds);
+				connected.add(printerId);
+				set({ connectedPrinterIds: [...connected], status: "connected" });
+			},
+
+			disconnectPrinterById: (printerId: string) => {
+				const connected = new Set(get().connectedPrinterIds);
+				connected.delete(printerId);
+				set({ connectedPrinterIds: [...connected] });
+			},
+
+			setRoutingPrinter: (key: keyof PrinterRouting, printerId: string | null) => {
+				set({ printerRouting: { ...get().printerRouting, [key]: printerId } });
+			},
+
+			captureReceipt: async () => {
+				if (Platform.OS === "web") return "";
+				return captureView(
+					() => get().receiptRef,
+					() => get().receiptReady,
+				);
+			},
+
+			printReceipt: async (role: PrinterRole = "register", printerIdOverride?: string) => {
 				if (Platform.OS === "web") return;
 
-				const selectedPrinter = get().selectedPrinters[0];
-				if (!selectedPrinter) {
+				const overridePrinter = printerIdOverride
+					? get().discoveredPrinters.find((p: any) => getPrinterId(p) === printerIdOverride)
+					: null;
+				const targetPrinters = overridePrinter
+					? [overridePrinter]
+					: get().getPrintersForRole(role);
+
+				if (targetPrinters.length === 0) {
 					await get().captureReceipt();
 					throw new Error("No printer selected");
 				}
-
-				const uri = await get().captureReceipt();
 
 				if (!StarConnectionSettingsClass || !StarPrinterClass || !StarXpandCommandClass) {
 					throw new Error("Star printer library not available");
 				}
 
-				const dpi = get().printerDPI;
-				const imageWidthDots = Math.round(2.83464566929 * dpi);
-
-				const imageParam = new StarXpandCommandClass.Printer.ImageParameter(
-					uri || "",
-					imageWidthDots,
-				);
-				imageParam.setEffectDiffusion(true);
-
-				await withPrinter(selectedPrinter, async (printer) => {
-					const builder = new StarXpandCommandClass.StarXpandCommandBuilder();
-					builder.addDocument(
-						new StarXpandCommandClass.DocumentBuilder().addPrinter(
-							new StarXpandCommandClass.PrinterBuilder()
-								.styleAlignment(StarXpandCommandClass.Printer.Alignment.Center)
-								.actionPrintImage(imageParam)
-								.actionFeedLine(2)
-								.actionCut(StarXpandCommandClass.Printer.CutType.Partial),
-						),
-					);
-					const commands = await builder.getCommands();
-					await printer.print(commands);
-				});
+				const uri = await get().captureReceipt();
+				await sendImageToPrinters(uri, targetPrinters, get().getPrinterProfile);
 			},
 
 			processPrintQueue: async () => {
@@ -378,7 +602,8 @@ const usePrintStore = create<PrintState>()(
 
 				try {
 					while (get().printJobQueue.length > 0) {
-						const currentOrder = get().printJobQueue[0];
+						const currentItem = get().printJobQueue[0];
+						const currentOrder = currentItem.order;
 						set({
 							currentJobId: currentOrder.order_id,
 							orderInQuestion: currentOrder,
@@ -386,25 +611,48 @@ const usePrintStore = create<PrintState>()(
 							status: "printing",
 						});
 
-						await new Promise((resolve) => setTimeout(resolve, 500));
+						await new Promise((r) => setTimeout(r, 500));
 
 						try {
-							await get().printReceipt();
-							set((state) => ({
-								printJobQueue: state.printJobQueue.slice(1),
-							}));
+							const routing = get().printerRouting;
+							const routePrinterId =
+								currentItem.source === "manual"
+									? routing.manualPrintPrinterId
+									: routing.autoPrintPrinterId;
+
+							const registerPrinters = routePrinterId
+								? get().discoveredPrinters.filter(
+									(p: any) => getPrinterId(p) === routePrinterId,
+								)
+								: get().getPrintersForRole("register");
+
+							if (registerPrinters.length === 0) throw new Error("No printer selected");
+
+							// Capture the receipt image once, then fan out to register + kitchen in parallel.
+							const uri = await get().captureReceipt();
+
+							const hasKitchenTargets =
+								currentItem.source === "auto" &&
+								!routePrinterId &&
+								get().getAssignedPrinterIds("kitchen").length > 0;
+							const kitchenPrinters = hasKitchenTargets
+								? get().getPrintersForRole("kitchen")
+								: [];
+
+							await Promise.all([
+								sendImageToPrinters(uri, registerPrinters, get().getPrinterProfile),
+								...(kitchenPrinters.length > 0
+									? [sendImageToPrinters(uri, kitchenPrinters, get().getPrinterProfile)]
+									: []),
+							]);
+
+							set((state) => ({ printJobQueue: state.printJobQueue.slice(1) }));
 						} catch (error) {
 							if (String(error).includes("No printer selected")) {
-								set((state) => ({
-									printJobQueue: state.printJobQueue.slice(1),
-								}));
-								set({
-									status: "error",
-									error: "No printer selected (capture attempted). Continuing queue for debug.",
-								});
+								set((state) => ({ printJobQueue: state.printJobQueue.slice(1) }));
+								set({ status: "error", error: "No printer selected. Continuing queue." });
 								continue;
 							}
-
 							set({
 								status: "error",
 								error: `Print failed for order ${currentOrder.order_id}: ${error}`,
@@ -421,9 +669,13 @@ const usePrintStore = create<PrintState>()(
 					});
 				}
 			},
+
 			openRegister: async () => {
-				console.log("[PrinterStore]: openRegister called");
-				const selectedPrinter = get().selectedPrinters[0];
+				const routedId = get().printerRouting.registerPrinterId;
+				const selectedPrinter = routedId
+					? get().discoveredPrinters.find((p: any) => getPrinterId(p) === routedId)
+					: get().getPrintersForRole("register")[0];
+
 				if (!selectedPrinter) throw new Error("No printer selected");
 				if (!StarConnectionSettingsClass || !StarPrinterClass || !StarXpandCommandClass) {
 					throw new Error("Star printer library not available");
@@ -442,192 +694,207 @@ const usePrintStore = create<PrintState>()(
 							)
 					);
 					const commands = await builder.getCommands();
-					await printer.print(commands); // commands is already a string, do NOT JSON.stringify
-				});
-			},
-			printDrawerReport: async (data: DrawerReportData) => {
-				if (Platform.OS === "web") return;
-
-				// Set data, which triggers DrawerReport component to render + signal ready
-				set({ drawerReportData: data, drawerReportReady: false });
-
-				const checkInterval = 200;
-				const refMaxWaitTime = 15000;
-				const readyMaxWaitTime = 20000;
-
-				let waitedTime = 0;
-				while ((!get().drawerReportRef || !get().drawerReportRef?.current) && waitedTime < refMaxWaitTime) {
-					await new Promise((resolve) => setTimeout(resolve, checkInterval));
-					waitedTime += checkInterval;
-				}
-
-				const reportRef = get().drawerReportRef;
-				if (!reportRef || !reportRef.current) {
-					set({ drawerReportData: null });
-					throw new Error("Drawer report ref not initialized");
-				}
-
-				waitedTime = 0;
-				while (!get().drawerReportReady && waitedTime < readyMaxWaitTime) {
-					await new Promise((resolve) => setTimeout(resolve, checkInterval));
-					waitedTime += checkInterval;
-				}
-
-				if (!get().drawerReportReady) {
-					set({ drawerReportData: null });
-					throw new Error("Drawer report not ready within timeout");
-				}
-
-				await new Promise((resolve) => setTimeout(resolve, 200));
-
-				const liveRef = get().drawerReportRef?.current;
-				if (!liveRef) {
-					set({ drawerReportData: null });
-					throw new Error("Drawer report ref disappeared before capture");
-				}
-
-				const captureOptions: any = {
-					format: "jpg",
-					quality: 0.9,
-					result: "tmpfile",
-				};
-
-				if (Platform.OS === "android") {
-					captureOptions.android = { delay: 200 };
-				}
-
-				await new Promise((resolve) => requestAnimationFrame(resolve));
-
-				await new Promise<void>((resolve) =>
-					InteractionManager.runAfterInteractions(() => resolve()),
-				);
-
-
-				const uri = await captureRef(liveRef, captureOptions);
-
-				const selectedPrinter = get().selectedPrinters[0];
-				if (!selectedPrinter) {
-					set({ drawerReportData: null });
-					throw new Error("No printer selected");
-				}
-
-				if (!StarConnectionSettingsClass || !StarPrinterClass || !StarXpandCommandClass) {
-					set({ drawerReportData: null });
-					throw new Error("Star printer library not available");
-				}
-
-				const dpi = get().printerDPI;
-				const imageWidthDots = Math.round(2.83464566929 * dpi);
-
-				const imageParam = new StarXpandCommandClass.Printer.ImageParameter(uri || "", imageWidthDots);
-				imageParam.setEffectDiffusion(true);
-
-				await withPrinter(selectedPrinter, async (printer) => {
-					const builder = new StarXpandCommandClass.StarXpandCommandBuilder();
-					builder.addDocument(
-						new StarXpandCommandClass.DocumentBuilder().addPrinter(
-							new StarXpandCommandClass.PrinterBuilder()
-								.styleAlignment(StarXpandCommandClass.Printer.Alignment.Center)
-								.actionPrintImage(imageParam)
-								.actionFeedLine(2)
-								.actionCut(StarXpandCommandClass.Printer.CutType.Partial),
-						),
-					);
-					const commands = await builder.getCommands();
 					await printer.print(commands);
 				});
-
-				set({ drawerReportData: null });
 			},
 
-			setReceiptRef: (ref: RefObject<ViewShot>) => {
-				set({ receiptRef: ref });
+			printDrawerReport: async (data: DrawerReportData) => {
+				if (Platform.OS === "web") return;
+				set({ drawerReportData: data, drawerReportReady: false });
+				try {
+					const uri = await captureView(
+						() => get().drawerReportRef,
+						() => get().drawerReportReady,
+					);
+
+					const targetPrinters = get().getPrintersForRole("register");
+					if (targetPrinters.length === 0) throw new Error("No printer selected");
+					if (!StarConnectionSettingsClass || !StarPrinterClass || !StarXpandCommandClass) {
+						throw new Error("Star printer library not available");
+					}
+
+					await sendImageToPrinters(uri, targetPrinters, get().getPrinterProfile);
+				} finally {
+					set({ drawerReportData: null });
+				}
 			},
-			setOrderInQuestion: (order: Order) => {
-				set({ orderInQuestion: order });
+
+			// --- Simple setters / getters ---
+
+			setReceiptRef: (ref: RefObject<ViewShot>) => { set({ receiptRef: ref }); },
+			setOrderInQuestion: (order: Order) => { set({ orderInQuestion: order }); },
+			setReceiptReady: (ready: boolean) => { set({ receiptReady: ready }); },
+			getOrderInQuestion: () => get().orderInQuestion,
+			getDiscoveredPrinters: () => get().discoveredPrinters,
+
+			getAssignedPrinterIds: (role: PrinterRole) => get().printerAssignments[role] || [],
+
+			getPrintersForRole: (role: PrinterRole) => {
+				const assignedIds = new Set(get().printerAssignments[role] || []);
+				return get().discoveredPrinters.filter((p: any) => assignedIds.has(getPrinterId(p)));
 			},
-			setReceiptReady: (ready: boolean) => {
-				set({ receiptReady: ready });
+
+			getConnectedPrinters: () => {
+				const connected = new Set(get().connectedPrinterIds);
+				return get().discoveredPrinters.filter((p: any) => connected.has(getPrinterId(p)));
 			},
-			getOrderInQuestion: () => {
-				return get().orderInQuestion;
+
+			getPrinterRouting: () => get().printerRouting,
+
+			getPrinterProfile: (printerId: string) => {
+				const profile = get().printerProfiles[printerId];
+				if (profile) return profile;
+				const printer = get().discoveredPrinters.find(
+					(p: any) => getPrinterId(p) === printerId,
+				);
+				return getDefaultProfile(printer, 300);
 			},
-			getPrinterDPI: () => {
-				return get().printerDPI;
+
+			togglePrinterRoleAssignment: (printerOrId: StarPrinter | string, role: PrinterRole) => {
+				const printerId = typeof printerOrId === "string" ? printerOrId : getPrinterId(printerOrId);
+				if (!printerId) return;
+				const current = get().printerAssignments;
+				const roleSet = new Set(current[role] || []);
+				if (roleSet.has(printerId)) roleSet.delete(printerId); else roleSet.add(printerId);
+				set({ printerAssignments: { ...current, [role]: [...roleSet] } });
 			},
-			setPrinterDPI: (dpi: number) => {
-				set({ printerDPI: dpi });
+
+			setPrinterProfile: (printerOrId: StarPrinter | string, patch: Partial<PrinterProfile>) => {
+				const printerId = typeof printerOrId === "string" ? printerOrId : getPrinterId(printerOrId);
+				if (!printerId) return;
+				const printer = typeof printerOrId === "string"
+					? get().discoveredPrinters.find((p: any) => getPrinterId(p) === printerId)
+					: printerOrId;
+				const current = get().printerProfiles[printerId] || getDefaultProfile(printer, 300);
+				set({
+					printerProfiles: {
+						...get().printerProfiles,
+						[printerId]: { ...current, ...patch, updatedAt: new Date().toISOString() },
+					},
+				});
 			},
-			getReceiptWidth: () => {
-				return get().receiptWidth;
-			},
-			setReceiptWidth: (width: number) => {
-				set({ receiptWidth: width });
+
+			setPrinterRolesForId: (printerId: string, roles: PrinterRole[]) => {
+				const registerSet = new Set(get().printerAssignments.register);
+				const kitchenSet = new Set(get().printerAssignments.kitchen);
+				if (roles.includes("register")) registerSet.add(printerId); else registerSet.delete(printerId);
+				if (roles.includes("kitchen")) kitchenSet.add(printerId); else kitchenSet.delete(printerId);
+				set({ printerAssignments: { register: [...registerSet], kitchen: [...kitchenSet] } });
 			},
 		}),
 		{
 			name: "printer",
 			storage: createJSONStorage(() => AsyncStorage),
+			version: 2,
 			partialize: (state) => ({
-				printerDPI: state.printerDPI,
-				receiptWidth: state.receiptWidth,
+				printerAssignments: state.printerAssignments,
+				printerRouting: state.printerRouting,
+				printerProfiles: state.printerProfiles,
+				connectedPrinterIds: state.connectedPrinterIds,
 			}),
+			merge: (persistedState: any, currentState) => {
+				const persisted = persistedState || {};
+				const current = currentState as PrintState;
+				const mergedAssignments: PrinterAssignments = {
+					register: Array.isArray(persisted?.printerAssignments?.register)
+						? persisted.printerAssignments.register
+						: [],
+					kitchen: Array.isArray(persisted?.printerAssignments?.kitchen)
+						? persisted.printerAssignments.kitchen
+						: [],
+				};
+				const mergedProfiles = { ...(persisted.printerProfiles || {}) };
+				const now = new Date().toISOString();
+				for (const [id, profile] of Object.entries<any>(mergedProfiles)) {
+					mergedProfiles[id] = {
+						dpi: Number(profile?.dpi ?? DEFAULT_PROFILE_DPI),
+						receiptWidth: Number(profile?.receiptWidth ?? 300),
+						widthMm: Number(profile?.widthMm ?? DEFAULT_PRINTABLE_WIDTH_MM),
+						imageScale: Number(profile?.imageScale ?? 1),
+						model: profile?.model,
+						updatedAt: profile?.updatedAt || now,
+					} as PrinterProfile;
+				}
+				return {
+					...current,
+					...persisted,
+					printerAssignments: mergedAssignments,
+					printerRouting: { ...DEFAULT_ROUTING, ...(persisted.printerRouting || {}) },
+					printerProfiles: mergedProfiles,
+					connectedPrinterIds: Array.isArray(persisted.connectedPrinterIds)
+						? persisted.connectedPrinterIds
+						: [],
+				};
+			},
 		},
 	),
 );
 
-// Export functions and hooks
-const setOrderInQuestion = (order: Order) => {
+// --- Exported hooks and actions ---
+
+const setOrderInQuestion = (order: Order) =>
 	usePrintStore.getState().setOrderInQuestion(order);
-};
-const useGetOrderInQuestion = () => {
-	return usePrintStore((state) => state.orderInQuestion);
-};
-const useGetStatus = () => {
-	return usePrintStore((state) => state.status);
-};
-const useGetPrinters = () => {
-	return usePrintStore((state) => state.discoveredPrinters);
-};
-const useGetSelectedPrinters = () => {
-	return usePrintStore((state) => state.selectedPrinters);
-};
-const useGetManager = () => {
-	return usePrintStore((state) => state.manager);
-};
-const useGetError = () => {
-	return usePrintStore((state) => state.error);
-};
-const initializeManager = () => {
+
+const useGetOrderInQuestion = () =>
+	usePrintStore((state) => state.orderInQuestion);
+
+const useGetStatus = () =>
+	usePrintStore((state) => state.status);
+
+const useGetPrinters = () =>
+	usePrintStore((state) => state.discoveredPrinters);
+
+const useGetPrinterAssignments = () =>
+	usePrintStore((state) => state.printerAssignments);
+
+const useGetPrinterProfiles = () =>
+	usePrintStore((state) => state.printerProfiles);
+
+const useGetPrinterRouting = () =>
+	usePrintStore((state) => state.printerRouting);
+
+const useGetConnectedPrinterIds = () =>
+	usePrintStore((state) => state.connectedPrinterIds);
+
+const useGetScannedBluetoothPrinters = () =>
+	usePrintStore((state) => state.scannedBluetoothPrinters);
+
+const useGetManager = () =>
+	usePrintStore((state) => state.manager);
+
+const useGetError = () =>
+	usePrintStore((state) => state.error);
+
+const useGetReceiptRef = () =>
+	usePrintStore((state) => state.receiptRef);
+
+const initializeManager = () =>
 	usePrintStore.getState().initializeStarManager();
-};
-const printReceipt = () => {
+
+const printReceipt = () =>
 	usePrintStore.getState().printReceipt();
-};
-const useGetReceiptRef = () => {
-	return usePrintStore((state) => state.receiptRef);
-};
-const useGetPrinterDPI = () => {
-	return usePrintStore((state) => state.printerDPI);
-};
-const useSetPrinterDPI = (dpi: number) => {
-	usePrintStore.getState().setPrinterDPI(dpi);
-};
-const useGetReceiptWidth = () => {
-	return usePrintStore((state) => state.receiptWidth);
-};
-const useSetReceiptWidth = (width: number) => {
-	usePrintStore.getState().setReceiptWidth(width);
-};
-const setReceiptReady = (ready: boolean) => {
+
+const setPrinterRolesForId = (printerId: string, roles: PrinterRole[]) =>
+	usePrintStore.getState().setPrinterRolesForId(printerId, roles);
+
+const setPrinterProfile = (printerOrId: any, patch: Partial<PrinterProfile>) =>
+	usePrintStore.getState().setPrinterProfile(printerOrId, patch);
+
+const setRoutingPrinter = (key: keyof PrinterRouting, printerId: string | null) =>
+	usePrintStore.getState().setRoutingPrinter(key, printerId);
+
+const setReceiptReady = (ready: boolean) =>
 	usePrintStore.getState().setReceiptReady(ready);
-};
+
 const addToPrintQueue = (order: Order, manual = false) => {
 	const state = usePrintStore.getState();
+	const source: PrintJobSource = manual ? "manual" : "auto";
 
 	if (!manual && state.printedOrderIds.has(order.order_id)) return;
 
-	const isDuplicate = state.printJobQueue.some((o) => o.order_id === order.order_id);
+	const isDuplicate = state.printJobQueue.some(
+		(item) => item.order.order_id === order.order_id && item.source === source,
+	);
 	if (isDuplicate) return;
 
 	usePrintStore.setState((state) => {
@@ -640,7 +907,7 @@ const addToPrintQueue = (order: Order, manual = false) => {
 			}
 		}
 		return {
-			printJobQueue: [...state.printJobQueue, order],
+			printJobQueue: [...state.printJobQueue, { order, source }],
 			printedOrderIds: nextPrinted,
 		};
 	});
@@ -655,16 +922,19 @@ export {
 	useGetOrderInQuestion,
 	useGetStatus,
 	useGetPrinters,
-	useGetSelectedPrinters,
+	useGetPrinterAssignments,
+	useGetPrinterProfiles,
+	useGetPrinterRouting,
+	useGetConnectedPrinterIds,
+	useGetScannedBluetoothPrinters,
 	useGetManager,
 	useGetError,
 	initializeManager,
 	printReceipt,
 	useGetReceiptRef,
-	useGetPrinterDPI,
-	useSetPrinterDPI,
-	useGetReceiptWidth,
-	useSetReceiptWidth,
+	setPrinterRolesForId,
+	setPrinterProfile,
+	setRoutingPrinter,
 	setReceiptReady,
 	addToPrintQueue,
 };
