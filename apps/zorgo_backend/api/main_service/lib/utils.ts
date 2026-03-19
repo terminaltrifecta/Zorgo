@@ -29,6 +29,7 @@ import {
 } from "@zorgo/universal";
 import { Charge } from "@zorgo/universal/interfaces";
 import { getOrderRow } from "@zorgo/universal/utils/orderUtils";
+import { deductInventoryForOrder } from "../src/inventory/deduction";
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);
 
@@ -264,6 +265,12 @@ export async function processOrderToDatabase(
 			await processOrderItem(supabase, orderId, orderItem);
 		}
 		console.log(`[ORDER] Successfully processed order ${orderId} to database`);
+
+		// Fire-and-forget: deduct inventory (non-blocking, won't fail the order)
+		deductInventoryForOrder(orderId, order.location_id, order.items).catch((err) => {
+			console.error(`[INVENTORY] Deduction failed for order ${orderId}:`, err);
+		});
+
 		return orderId;
 	} catch (error) {
 		console.error("[ORDER] Failed to process order to database:", error);
