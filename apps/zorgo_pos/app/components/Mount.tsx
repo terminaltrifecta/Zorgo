@@ -11,6 +11,7 @@ import { View, Text, PermissionsAndroid } from "react-native";
 import { supabase } from "@zorgo/native/utils/supabase";
 import MenuStore from "@zorgo/universal/store/MenuStore";
 import Receipt from "@zorgo/native/components/Receipt";
+import DrawerReport from "@zorgo/native/components/DrawerReport";
 import {
 	useGetOrderInQuestion,
 	addToPrintQueue,
@@ -205,6 +206,9 @@ export function Mount() {
 					order={(orderInQuestion as any) ?? null}
 					config={receiptConfig as any}
 				/>
+			</View>
+			<View style={{ position: "absolute", left: -3000 }}>
+				<DrawerReport />
 			</View>
 		</>
 	);

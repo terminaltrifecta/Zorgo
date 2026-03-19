@@ -231,7 +231,11 @@ export default function Payment() {
             const res = await fetch(`${API_BASE_URL}/cash-charge`, {
                 method: "POST",
                 headers,
-                body: JSON.stringify({ orderId, amount: Math.min(amountPaid, subtotal) }),
+                body: JSON.stringify({
+                    orderId,
+                    amount: Math.min(amountPaid, subtotal),
+                    sessionId: useCashStore.getState().activeSessionId,
+                }),
             });
 
             const data = await res.json();

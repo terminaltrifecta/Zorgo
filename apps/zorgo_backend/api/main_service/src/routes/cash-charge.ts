@@ -16,7 +16,7 @@ router.post("/", async (req: any, res: any) => {
 	res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
 
 	try {
-		const { orderId, amount, tipAmount = 0 } = req.body;
+		const { orderId, amount, tipAmount = 0, sessionId } = req.body;
 
 		if (!orderId) {
 			return res.status(400).json({ error: "Missing orderId" });
@@ -71,10 +71,11 @@ router.post("/", async (req: any, res: any) => {
 					tax,
 					tip,
 					discount: 0,
-					service_fee: 0, // No service fee for cash
-				charge_id: `cash_${orderId}_${Date.now()}`, // Generate unique cash charge ID
-				charge_status: 1, // 1 = complete
-				payment_method: "cash",
+					service_fee: 0,
+					charge_id: `cash_${orderId}_${Date.now()}`,
+					charge_status: 1,
+					payment_method: "cash",
+					...(sessionId ? { drawer_session_id: sessionId } : {}),
 				},
 			])
 			.select("id")

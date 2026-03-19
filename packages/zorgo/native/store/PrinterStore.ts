@@ -1,5 +1,21 @@
 import { create } from "zustand";
-import { Order, Printer } from "../../universal/interfaces";
+import { Order, Printer, Charge } from "../../universal/interfaces";
+import type { PastSession } from "./CashStore";
+
+export interface DrawerTransaction {
+	id: number;
+	sessionId: number;
+	amount: number;
+	type: "deposit" | "withdrawal";
+	note?: string;
+	createdAt: string;
+}
+
+export interface DrawerReportData {
+	session: PastSession;
+	transactions: DrawerTransaction[];
+	charges: Charge[];
+}
 
 type InterfaceType = any;
 type StarConnectionSettings = any;
@@ -120,6 +136,12 @@ export interface PrintState {
 
 	selectedInterfaces: InterfaceType[];
 	discoveryTimeout: number;
+
+	// --- Drawer report ---
+	drawerReportData: DrawerReportData | null;
+	drawerReportRef: RefObject<ViewShot> | null;
+	drawerReportReady: boolean;
+	printDrawerReport: (data: DrawerReportData) => Promise<void>;
 }
 
 const initialState: PrintState = {
@@ -165,6 +187,11 @@ const initialState: PrintState = {
 	setReceiptReady: () => { },
 	setPrinterDPI: () => { },
 	setReceiptWidth: () => { },
+
+	drawerReportData: null,
+	drawerReportRef: null,
+	drawerReportReady: false,
+	printDrawerReport: async () => { },
 };
 
 const usePrintStore = create<PrintState>()(
@@ -418,6 +445,101 @@ const usePrintStore = create<PrintState>()(
 					await printer.print(commands); // commands is already a string, do NOT JSON.stringify
 				});
 			},
+			printDrawerReport: async (data: DrawerReportData) => {
+				if (Platform.OS === "web") return;
+
+				// Set data, which triggers DrawerReport component to render + signal ready
+				set({ drawerReportData: data, drawerReportReady: false });
+
+				const checkInterval = 200;
+				const refMaxWaitTime = 15000;
+				const readyMaxWaitTime = 20000;
+
+				let waitedTime = 0;
+				while ((!get().drawerReportRef || !get().drawerReportRef?.current) && waitedTime < refMaxWaitTime) {
+					await new Promise((resolve) => setTimeout(resolve, checkInterval));
+					waitedTime += checkInterval;
+				}
+
+				const reportRef = get().drawerReportRef;
+				if (!reportRef || !reportRef.current) {
+					set({ drawerReportData: null });
+					throw new Error("Drawer report ref not initialized");
+				}
+
+				waitedTime = 0;
+				while (!get().drawerReportReady && waitedTime < readyMaxWaitTime) {
+					await new Promise((resolve) => setTimeout(resolve, checkInterval));
+					waitedTime += checkInterval;
+				}
+
+				if (!get().drawerReportReady) {
+					set({ drawerReportData: null });
+					throw new Error("Drawer report not ready within timeout");
+				}
+
+				await new Promise((resolve) => setTimeout(resolve, 200));
+
+				const liveRef = get().drawerReportRef?.current;
+				if (!liveRef) {
+					set({ drawerReportData: null });
+					throw new Error("Drawer report ref disappeared before capture");
+				}
+
+				const captureOptions: any = {
+					format: "jpg",
+					quality: 0.9,
+					result: "tmpfile",
+				};
+
+				if (Platform.OS === "android") {
+					captureOptions.android = { delay: 200 };
+				}
+
+				await new Promise((resolve) => requestAnimationFrame(resolve));
+
+				await new Promise<void>((resolve) =>
+					InteractionManager.runAfterInteractions(() => resolve()),
+				);
+
+
+				const uri = await captureRef(liveRef, captureOptions);
+
+				const selectedPrinter = get().selectedPrinters[0];
+				if (!selectedPrinter) {
+					set({ drawerReportData: null });
+					throw new Error("No printer selected");
+				}
+
+				if (!StarConnectionSettingsClass || !StarPrinterClass || !StarXpandCommandClass) {
+					set({ drawerReportData: null });
+					throw new Error("Star printer library not available");
+				}
+
+				const dpi = get().printerDPI;
+				const imageWidthDots = Math.round(2.83464566929 * dpi);
+
+				const imageParam = new StarXpandCommandClass.Printer.ImageParameter(uri || "", imageWidthDots);
+				imageParam.setEffectDiffusion(true);
+
+				await withPrinter(selectedPrinter, async (printer) => {
+					const builder = new StarXpandCommandClass.StarXpandCommandBuilder();
+					builder.addDocument(
+						new StarXpandCommandClass.DocumentBuilder().addPrinter(
+							new StarXpandCommandClass.PrinterBuilder()
+								.styleAlignment(StarXpandCommandClass.Printer.Alignment.Center)
+								.actionPrintImage(imageParam)
+								.actionFeedLine(2)
+								.actionCut(StarXpandCommandClass.Printer.CutType.Partial),
+						),
+					);
+					const commands = await builder.getCommands();
+					await printer.print(commands);
+				});
+
+				set({ drawerReportData: null });
+			},
+
 			setReceiptRef: (ref: RefObject<ViewShot>) => {
 				set({ receiptRef: ref });
 			},
