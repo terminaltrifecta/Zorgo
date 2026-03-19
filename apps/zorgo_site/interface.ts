@@ -312,17 +312,19 @@ export interface InventoryTransaction {
   created_at: string;
 }
 
-// Serving size estimates (AI-initialized, POS-feedback-corrected)
+// Serving size transaction log (AI-initialized, POS-feedback-corrected)
+// Every change is a row. Current value lives on component_ingredients.grams_per_serving.
 export type ServingSizeSource = 'ai_init' | 'pos_feedback' | 'manual_override' | 'algorithmic';
 
-export interface ServingSizeEstimate {
+export interface ServingSizeTransaction {
   id: number;
-  item_component_id: number;
+  component_id: number;
+  ingredient_id: number;
   estimated_grams: number;
   confidence_score: number;
-  adjustment_count: number;
-  last_adjusted_at?: string;
   source: ServingSizeSource;
+  notes?: string;
+  created_at: string;
 }
 
 // 336-vector weekly usage model

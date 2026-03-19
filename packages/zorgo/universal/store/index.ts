@@ -51,6 +51,9 @@ export { default as LogStore } from "./LogStore";
 export { default as OnboardingStore } from "./OnboardingStore";
 export * from "./OnboardingStore";
 
+// Inventory Management
+export { default as InventoryStore } from "./InventoryStore";
+
 // Website Core Management
 export { default as WebsiteCoreStore } from "./WebsiteCoreStore";
 export * from "./WebsiteCoreStore";

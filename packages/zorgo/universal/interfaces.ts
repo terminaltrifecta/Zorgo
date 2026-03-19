@@ -473,3 +473,47 @@ export interface DeviceError {
 	critical: boolean;
 	created_at: string;
 }
+
+// ===== INVENTORY MANAGEMENT =====
+
+export type InventoryReferenceType = "ingredient" | "component" | "misc";
+export type InventoryTransactionType =
+	| "order_deduction"
+	| "supplier_delivery"
+	| "manual_restock"
+	| "manual_correction"
+	| "waste"
+	| "batch_prep";
+
+export interface InventoryTransaction {
+	id: number;
+	location_id: number;
+	franchise_id: number;
+	reference_type: InventoryReferenceType;
+	reference_id: number;
+	reference_name: string;
+	transaction_type: InventoryTransactionType;
+	quantity_change: number;
+	current_stock: number;
+	display_unit?: string;
+	order_id?: number;
+	notes?: string;
+	created_at: string;
+}
+
+export type ServingSizeSource =
+	| "ai_init"
+	| "pos_feedback"
+	| "manual_override"
+	| "algorithmic";
+
+export interface ServingSizeTransaction {
+	id: number;
+	component_id: number;
+	ingredient_id: number;
+	estimated_grams: number;
+	confidence_score: number;
+	source: ServingSizeSource;
+	notes?: string;
+	created_at: string;
+}

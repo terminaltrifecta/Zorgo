@@ -4,6 +4,7 @@ import {
 	QUEUE_INDIVIDUAL_SMS,
 	QUEUE_PERSONAL_MARKETER,
 } from "../config";
+import { QUEUE_SERVING_SIZE_INIT } from "../../inventory/config";
 import { getMessagingPool } from "./postgres";
 import type { PgBoss } from "pg-boss";
 
@@ -21,9 +22,13 @@ async function loadPgBoss() {
 export async function getBoss(): Promise<PgBoss> {
 	if (!boss) {
 		const Boss = await loadPgBoss();
+		// Strip sslmode from connection string — pg parses it and overrides
+		// the ssl config object. We handle SSL ourselves below.
+		const connStr = (process.env.DATABASE_URL || "").replace(/[?&]sslmode=[^&]*/g, "");
 		boss = new Boss({
-			connectionString: process.env.DATABASE_URL,
+			connectionString: connStr,
 			schema: PGBOSS_SCHEMA,
+			ssl: { rejectUnauthorized: false },
 		});
 		boss.on("error", (err: Error) => {
 			console.error("[PGBOSS] Error:", err);
@@ -39,7 +44,7 @@ export async function startBoss(): Promise<void> {
 	const b = await getBoss();
 	await b.start();
 	// pg-boss v10+ requires explicit queue creation before workers can subscribe
-	const queues = [QUEUE_BIG_BLASTS, QUEUE_INDIVIDUAL_SMS, QUEUE_PERSONAL_MARKETER];
+	const queues = [QUEUE_BIG_BLASTS, QUEUE_INDIVIDUAL_SMS, QUEUE_PERSONAL_MARKETER, QUEUE_SERVING_SIZE_INIT];
 	for (const queue of queues) {
 		await b.createQueue(queue);
 		console.log(`[PGBOSS] Queue created: ${queue}`);

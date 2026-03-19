@@ -1,0 +1,1 @@
+export { registerServingSizeInitWorker } from "./servingSizeInitWorker";
