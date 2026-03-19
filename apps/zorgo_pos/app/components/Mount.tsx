@@ -50,9 +50,6 @@ export function Mount() {
 
 
 	// Track which orders have been auto-queued for printing
-
-	console.log("[Mount] render, orders:", orders?.length);
-
 	/*
 	non-conditionals:
 	start session store, start logStore

@@ -56,7 +56,7 @@ export default function RootLayout() {
 				<Mount />
 			</StripeContext>
 			<ModalMounter />
-			<CustomerDisplay />
+			{!__DEV__ && <CustomerDisplay />}
 		</View>
 	);
 }

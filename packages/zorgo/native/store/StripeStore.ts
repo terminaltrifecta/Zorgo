@@ -128,7 +128,7 @@ interface StripeStore {
 }
 
 const initialState = {
-	logLevel: 0, // 1 for information, 2 for warnings, 3 for errors
+	logLevel: __DEV__ ? 3 : 0, // keep dev logs minimal to reduce bridge churn
 	simulated: false,
 	simulatedCard: null,
 	connectedReader: null,
