@@ -1,7 +1,7 @@
-import { router, Stack } from "expo-router";
+import { Stack } from "expo-router";
 import "../global.css";
 import { Mount } from "./components/Mount";
-import { useEffect, useMemo } from "react";
+import { useMemo } from "react";
 import {
 	BrandingStore,
 	CartStore,
@@ -17,7 +17,7 @@ import { vars } from "nativewind";
 import { View } from "react-native";
 
 export const unstable_settings = {
-	initialRouteName: "index",
+	initialRouteName: "(tabs)",
 };
 
 import * as WebBrowser from "expo-web-browser";
@@ -50,7 +50,7 @@ export default function RootLayout() {
 			<StatusBar hidden={true} />
 			<StripeContext>
 				<Stack screenOptions={{ headerShown: false, animation: "none", gestureEnabled: false, navigationBarHidden: true }}>
-					<Stack.Screen name="index" />
+					<Stack.Screen name="(tabs)" />
 				</Stack>
 				<Mount />
 			</StripeContext>

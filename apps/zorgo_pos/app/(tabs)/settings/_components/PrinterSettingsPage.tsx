@@ -18,7 +18,7 @@ import usePrintStore, {
     useGetReceiptWidth,
     useSetReceiptWidth,
 } from "@zorgo/native/store/PrinterStore";
-import { openReceiptPreviewModal } from "../../components/ModalMounter";
+import { openReceiptPreviewModal } from "../../../components/ModalMounter";
 import ListSelect from "./ListSelect";
 import { Refresh, Xmark } from "iconoir-react-native";
 

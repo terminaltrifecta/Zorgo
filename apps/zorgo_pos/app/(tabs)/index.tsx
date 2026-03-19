@@ -1,4 +1,4 @@
-import "../global.css";
+import "../../global.css";
 import {
     Text,
     TouchableOpacity,
@@ -8,12 +8,12 @@ import {
     ActivityIndicator,
 } from "react-native";
 import { useCallback, useEffect, useState } from "react";
-import OrderSummary from "./components/OrderSummary";
+import OrderSummary from "../components/OrderSummary";
 import * as ScreenOrientation from "expo-screen-orientation";
 import { Link, router } from "expo-router";
 import { Platform } from "react-native";
 
-import CalendarModal from "./components/CalendarModal";
+import CalendarModal from "../components/CalendarModal";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { addHours, format, startOfDay, subDays } from "date-fns";
 import useOrderStore from "@zorgo/universal/store/OrderStore";
@@ -70,17 +70,7 @@ export default function Index() {
         [fetchOrders, locationId],
     );
 
-    const switchToActive = useCallback(() => {
-        if (viewActive) return;
-        setCalendarOpen(false);
-        setViewActive(true);
-    }, [viewActive]);
 
-    const switchToCompleted = useCallback(() => {
-        if (!viewActive) return;
-        setCalendarOpen(false);
-        setViewActive(false);
-    }, [viewActive]);
 
     // Fetch whenever:
     // - selected location changes
@@ -202,7 +192,7 @@ export default function Index() {
         <View className="flex-1 bg-primaryBg">
             {/* Top safe area: match the main content background */}
             <SafeAreaView edges={["top"]} className="bg-primaryBg" />
-            {loadingOrders ? (
+            {loadingOrders && filteredOrders.length === 0 ? (
                 <View className="flex-1 flex-row items-center justify-center gap-4">
                     <ActivityIndicator color="white" />
                     <Text className="text-white text-2xl">Loading orders</Text>
@@ -221,10 +211,15 @@ export default function Index() {
                             </Text>
                         </View>
 
-                        <Text className="text-white text-2xl font-semibold">
-                            {filteredOrders.length} Order
-                            {filteredOrders.length === 1 ? "" : "s"}
-                        </Text>
+                        <View className="flex-row items-center gap-2">
+                            {loadingOrders && (
+                                <ActivityIndicator color="white" size="small" />
+                            )}
+                            <Text className="text-white text-2xl font-semibold">
+                                {filteredOrders.length} Order
+                                {filteredOrders.length === 1 ? "" : "s"}
+                            </Text>
+                        </View>
 
                         <View className="flex-row items-center gap-2">
                             <Text className="text-white text-xl font-semibold">
@@ -272,92 +267,7 @@ export default function Index() {
             )}
 
             {/* Bottom safe area: match the navbar background */}
-            <SafeAreaView edges={["bottom"]} className="bg-darkerBg">
-                {/* Navbar */}
-                <View className="p-4 flex-row items-center gap-4 bg-darkerBg border-t-2 border-faintWhite">
-                    {/* page links */}
-                    <View className="flex-row items-center gap-8 ml-4">
-                        <Pressable>
-                            <Text className="text-white text-2xl">Orders</Text>
-                        </Pressable>
 
-                        <Link href={"/settings"}>
-                            <Text className="text-[rgba(255,255,255,0.5)] text-2xl">
-                                Settings
-                            </Text>
-                        </Link>
-                    </View>
-
-                    <Pressable
-                        className="flex-row items-center gap-2 bg-primaryBg h-14 rounded-xl border-2 border-faintWhite px-4 ml-auto"
-                        onPress={
-                            viewActive ? switchToCompleted : switchToActive
-                        }
-                    >
-                        <DataTransferBoth
-                            width={24}
-                            height={24}
-                            color="white"
-                            transform="rotate(90)"
-                            strokeWidth={2}
-                        />
-
-                        <Text className="text-xl font-semibold text-white">
-                            {viewActive ? "Active Orders" : "Completed Orders"}
-                        </Text>
-                    </Pressable>
-
-                    {!viewActive && (
-                        <View className="flex-row items-center gap-2 bg-primaryBg h-14 rounded-xl border-2 border-faintWhite px-4">
-                            <TouchableOpacity
-                                className="flex-row items-center h-full gap-2"
-                                onPress={() => setCalendarOpen(!calendarOpen)}
-                                disabled={loadingOrders}
-                            >
-                                <Calendar
-                                    color="white"
-                                    strokeWidth={2}
-                                    width={24}
-                                    height={24}
-                                />
-
-                                <Text className="text-xl font-semibold text-white">
-                                    {startDate
-                                        ? format(startDate, "MM/dd/yyyy")
-                                        : format(new Date(), "MM/dd/yyyy")}
-                                </Text>
-                            </TouchableOpacity>
-
-                            <CalendarModal
-                                calendarOpen={calendarOpen}
-                                setCalendarOpen={setCalendarOpen}
-                                {...({
-                                    onLoadingChange: setLoadingOrders,
-                                } as any)}
-                            />
-                        </View>
-                    )}
-
-                    <Pressable
-                        className="w-[150px] gap-2 flex h-14 bg-primary rounded-xl items-center justify-center flex-row border-2 border-faintWhite"
-                        style={{ elevation: 10 }}
-                        onPress={() => {
-                            CartStore.getState().resetOrder();
-                            router.push("/menu");
-                        }}
-                    >
-                        <Plus
-                            color={"white"}
-                            strokeWidth={3}
-                            width={24}
-                            height={24}
-                        />
-                        <Text className="text-primaryText font-bold text-center text-xl">
-                            New Order
-                        </Text>
-                    </Pressable>
-                </View>
-            </SafeAreaView>
         </View>
     );
 }

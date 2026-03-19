@@ -1,7 +1,7 @@
 // pos cart
 
 import { SafeAreaView } from "react-native-safe-area-context";
-import "../../global.css";
+import "../../../global.css";
 import {
     Text,
     TouchableOpacity,
@@ -12,8 +12,8 @@ import {
     ActivityIndicator,
 } from "react-native";
 
-import BackButton from "../components/BackButton";
-import MenuItem from "../components/MenuItem";
+import BackButton from "../../components/BackButton";
+import MenuItem from "../../components/MenuItem";
 
 import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import * as ScreenOrientation from "expo-screen-orientation";
@@ -34,7 +34,7 @@ import {
     openEditItemModal,
     openVariantSelectionModal,
     openPhoneInputModal,
-} from "../components/ModalMounter";
+} from "../../components/ModalMounter";
 import { useModalStore } from "@zorgo/universal/store/ModalStore";
 import { twMerge } from "tailwind-merge";
 import { NavArrowLeft } from "iconoir-react-native";
@@ -157,30 +157,14 @@ export default function Index() {
     );
     return (
         <SafeAreaView className="flex-1 flex-col bg-primaryBg">
-            <BackButton onPress={() => router.back()} />
-
-            {/* One at start, one in middle, one at end
-            <View
-                className="bg-green-500 flex-row justify-between items-center"
-                style={{ flex: 1 }}
-            >
-                <View className="w-[20%] bg-pink-500 h-full">
-                    <Text className="text-center">zorgo status icons</Text>
-                </View>
-                <View className="w-[20%] bg-yellow-500 h-full">
-                    <Text className="text-center">The time</Text>
-                </View>
-                <View className="w-[20%] bg-blue-500 h-full">
-                    <Text className="text-center">
-                        wifi, bluetooth, device icons
-                    </Text>
-                </View>
-            </View>*/}
+            <BackButton onPress={() => {
+                router.replace("/menu")
+            }} />
 
             <View className=" flex-row" style={{ flex: 16 }}>
                 <View className="flex flex-col" style={{ flex: 3 }}>
                     <View className="px-8 bg-primaryBg border-b-0 border-faintWhite">
-                        {" "}
+
                         {/*search bar container */}
                         <SearchBar
                             searchText={searchText}

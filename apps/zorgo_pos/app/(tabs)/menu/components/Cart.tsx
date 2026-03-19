@@ -1,4 +1,4 @@
-import "../../../global.css";
+import "../../../../global.css";
 import {
     Text,
     TouchableOpacity,
@@ -10,7 +10,7 @@ import {
 } from "react-native";
 import { PrinterStore } from "@zorgo/native/store";
 
-import MenuItem from "../../components/MenuItem";
+import MenuItem from "../../../components/MenuItem";
 
 import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import * as ScreenOrientation from "expo-screen-orientation";
@@ -31,7 +31,7 @@ import {
     openEditItemModal,
     openVariantSelectionModal,
     openPhoneInputModal,
-} from "../../components/ModalMounter";
+} from "../../../components/ModalMounter";
 import { useModalStore } from "@zorgo/universal/store/ModalStore";
 import { twMerge } from "tailwind-merge";
 import { User, DataTransferBoth } from "iconoir-react-native";

@@ -9,7 +9,7 @@ import {
     StyleSheet,
     ScrollView,
 } from "react-native";
-import BackButton from "../components/BackButton";
+import BackButton from "../../components/BackButton";
 import AccountSettingsPage from "./_components/AccountSettingsPage";
 import LocationSettingsPage from "./_components/LocationSettingsPage";
 import PrinterSettingsPage from "./_components/PrinterSettingsPage";

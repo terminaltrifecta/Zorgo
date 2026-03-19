@@ -282,24 +282,29 @@ const useOrderStore = create<OrderState>()(
 					},
 
 					fetchOrders: async (location_id: number) => {
-						const { startDate, endDate } = get();
-						const { startIso, endIso } =
-							startDate && endDate
-								? { startIso: startDate.toISOString(), endIso: endDate.toISOString() }
-								: {
-									startIso: subHours(new Date(), ORDER_STORE_CONSTANTS.DEFAULTS.PAST_HOURS).toISOString(),
-									endIso: addHours(new Date(), ORDER_STORE_CONSTANTS.DEFAULTS.FUTURE_HOURS).toISOString(),
-								};
-						try {
-							const orders = await fetchOrdersForRange(location_id, startIso, endIso);
-							set({ orders: [] });
-							get().addOrders(orders);
-						} catch (error) {
-							console.error(error, "error fetching orders");
-							if (error instanceof Error) LogStore.getState().reportError(error);
-							set({ orders: [] });
-						}
-					},
+					const { startDate, endDate } = get();
+					const { startIso, endIso } =
+						startDate && endDate
+							? { startIso: startDate.toISOString(), endIso: endDate.toISOString() }
+							: {
+								startIso: subHours(new Date(), ORDER_STORE_CONSTANTS.DEFAULTS.PAST_HOURS).toISOString(),
+								endIso: addHours(new Date(), ORDER_STORE_CONSTANTS.DEFAULTS.FUTURE_HOURS).toISOString(),
+							};
+					try {
+						const orders = await fetchOrdersForRange(location_id, startIso, endIso);
+						// Atomically replace orders in a single state update so the UI never
+						// sees an intermediate empty state (previously: clear then add).
+						set((state) => {
+							state.orders = orders.filter(
+								(o) => o.method_id === 3 || o.order_status === 6 || o.order_status === 2,
+							);
+						});
+					} catch (error) {
+						console.error(error, "error fetching orders");
+						if (error instanceof Error) LogStore.getState().reportError(error);
+						// On error keep existing orders visible rather than clearing to empty.
+					}
+				},
 
 					orderListener: (location_id: number) => {
 						const prevChannel = get().channel;
