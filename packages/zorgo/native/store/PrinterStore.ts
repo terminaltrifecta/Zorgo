@@ -290,7 +290,7 @@ const PRINTED_ORDER_IDS_MAX = 500;
 const DEFAULT_PRINTABLE_WIDTH_MM = 72;
 const DEFAULT_PROFILE_DPI = 203;
 
-export type PrinterRole = "register" | "kitchen";
+export type PrinterRole = "register" | "kitchen" | "drawer";
 
 export interface PrinterProfile {
 	dpi: number;
@@ -304,12 +304,12 @@ export interface PrinterProfile {
 export interface PrinterAssignments {
 	register: string[];
 	kitchen: string[];
+	drawer: string[];
 }
 
 export interface PrinterRouting {
-	registerPrinterId: string | null;
-	autoPrintPrinterId: string | null;
-	manualPrintPrinterId: string | null;
+	autoPrintRoles: PrinterRole[];
+	manualPrintRoles: PrinterRole[];
 }
 
 type PrintJobSource = "auto" | "manual";
@@ -319,12 +319,11 @@ interface PrintQueueItem {
 	source: PrintJobSource;
 }
 
-const DEFAULT_ASSIGNMENTS: PrinterAssignments = { register: [], kitchen: [] };
+const DEFAULT_ASSIGNMENTS: PrinterAssignments = { register: [], kitchen: [], drawer: [] };
 
 const DEFAULT_ROUTING: PrinterRouting = {
-	registerPrinterId: null,
-	autoPrintPrinterId: null,
-	manualPrintPrinterId: null,
+	autoPrintRoles: ["register"],
+	manualPrintRoles: ["register"],
 };
 
 export interface PrintState {
@@ -386,7 +385,7 @@ export interface PrintState {
 	addBluetoothPrinterByAddress: (address: string, name?: string) => Promise<void>;
 	connectPrinterById: (printerId: string) => Promise<void>;
 	disconnectPrinterById: (printerId: string) => void;
-	setRoutingPrinter: (key: keyof PrinterRouting, printerId: string | null) => void;
+	setRoutingRoles: (key: keyof PrinterRouting, roles: PrinterRole[]) => void;
 	togglePrinterRoleAssignment: (printer: StarPrinter | string, role: PrinterRole) => void;
 	setPrinterProfile: (printer: StarPrinter | string, patch: Partial<PrinterProfile>) => void;
 	setPrinterRolesForId: (printerId: string, roles: PrinterRole[]) => void;
@@ -556,8 +555,8 @@ const usePrintStore = create<PrintState>()(
 				set({ connectedPrinterIds: [...connected] });
 			},
 
-			setRoutingPrinter: (key: keyof PrinterRouting, printerId: string | null) => {
-				set({ printerRouting: { ...get().printerRouting, [key]: printerId } });
+			setRoutingRoles: (key: keyof PrinterRouting, roles: PrinterRole[]) => {
+				set({ printerRouting: { ...get().printerRouting, [key]: roles } });
 			},
 
 			captureReceipt: async () => {
@@ -615,36 +614,22 @@ const usePrintStore = create<PrintState>()(
 
 						try {
 							const routing = get().printerRouting;
-							const routePrinterId =
-								currentItem.source === "manual"
-									? routing.manualPrintPrinterId
-									: routing.autoPrintPrinterId;
+							const targetRoles = currentItem.source === "manual"
+								? routing.manualPrintRoles
+								: routing.autoPrintRoles;
+							const printersById = new Map<string, StarPrinter>();
+							for (const role of targetRoles) {
+								for (const printer of get().getPrintersForRole(role)) {
+									const id = getPrinterId(printer);
+									if (id) printersById.set(id, printer);
+								}
+							}
+							const targetPrinters = [...printersById.values()];
+							if (targetPrinters.length === 0) throw new Error("No printer selected");
 
-							const registerPrinters = routePrinterId
-								? get().discoveredPrinters.filter(
-									(p: any) => getPrinterId(p) === routePrinterId,
-								)
-								: get().getPrintersForRole("register");
-
-							if (registerPrinters.length === 0) throw new Error("No printer selected");
-
-							// Capture the receipt image once, then fan out to register + kitchen in parallel.
+							// Capture the receipt image once, then fan out to routed role printers.
 							const uri = await get().captureReceipt();
-
-							const hasKitchenTargets =
-								currentItem.source === "auto" &&
-								!routePrinterId &&
-								get().getAssignedPrinterIds("kitchen").length > 0;
-							const kitchenPrinters = hasKitchenTargets
-								? get().getPrintersForRole("kitchen")
-								: [];
-
-							await Promise.all([
-								sendImageToPrinters(uri, registerPrinters, get().getPrinterProfile),
-								...(kitchenPrinters.length > 0
-									? [sendImageToPrinters(uri, kitchenPrinters, get().getPrinterProfile)]
-									: []),
-							]);
+							await sendImageToPrinters(uri, targetPrinters, get().getPrinterProfile);
 
 							set((state) => ({ printJobQueue: state.printJobQueue.slice(1) }));
 						} catch (error) {
@@ -671,10 +656,7 @@ const usePrintStore = create<PrintState>()(
 			},
 
 			openRegister: async () => {
-				const routedId = get().printerRouting.registerPrinterId;
-				const selectedPrinter = routedId
-					? get().discoveredPrinters.find((p: any) => getPrinterId(p) === routedId)
-					: get().getPrintersForRole("register")[0];
+				const selectedPrinter = get().getPrintersForRole("drawer")[0];
 
 				if (!selectedPrinter) throw new Error("No printer selected");
 				if (!StarConnectionSettingsClass || !StarPrinterClass || !StarXpandCommandClass) {
@@ -777,15 +759,23 @@ const usePrintStore = create<PrintState>()(
 			setPrinterRolesForId: (printerId: string, roles: PrinterRole[]) => {
 				const registerSet = new Set(get().printerAssignments.register);
 				const kitchenSet = new Set(get().printerAssignments.kitchen);
+				const drawerSet = new Set(get().printerAssignments.drawer);
 				if (roles.includes("register")) registerSet.add(printerId); else registerSet.delete(printerId);
 				if (roles.includes("kitchen")) kitchenSet.add(printerId); else kitchenSet.delete(printerId);
-				set({ printerAssignments: { register: [...registerSet], kitchen: [...kitchenSet] } });
+				if (roles.includes("drawer")) drawerSet.add(printerId); else drawerSet.delete(printerId);
+				set({
+					printerAssignments: {
+						register: [...registerSet],
+						kitchen: [...kitchenSet],
+						drawer: [...drawerSet],
+					},
+				});
 			},
 		}),
 		{
 			name: "printer",
 			storage: createJSONStorage(() => AsyncStorage),
-			version: 2,
+			version: 3,
 			partialize: (state) => ({
 				printerAssignments: state.printerAssignments,
 				printerRouting: state.printerRouting,
@@ -801,6 +791,9 @@ const usePrintStore = create<PrintState>()(
 						: [],
 					kitchen: Array.isArray(persisted?.printerAssignments?.kitchen)
 						? persisted.printerAssignments.kitchen
+						: [],
+					drawer: Array.isArray(persisted?.printerAssignments?.drawer)
+						? persisted.printerAssignments.drawer
 						: [],
 				};
 				const mergedProfiles = { ...(persisted.printerProfiles || {}) };
@@ -880,8 +873,8 @@ const setPrinterRolesForId = (printerId: string, roles: PrinterRole[]) =>
 const setPrinterProfile = (printerOrId: any, patch: Partial<PrinterProfile>) =>
 	usePrintStore.getState().setPrinterProfile(printerOrId, patch);
 
-const setRoutingPrinter = (key: keyof PrinterRouting, printerId: string | null) =>
-	usePrintStore.getState().setRoutingPrinter(key, printerId);
+const setRoutingRoles = (key: keyof PrinterRouting, roles: PrinterRole[]) =>
+	usePrintStore.getState().setRoutingRoles(key, roles);
 
 const setReceiptReady = (ready: boolean) =>
 	usePrintStore.getState().setReceiptReady(ready);
@@ -934,7 +927,7 @@ export {
 	useGetReceiptRef,
 	setPrinterRolesForId,
 	setPrinterProfile,
-	setRoutingPrinter,
+	setRoutingRoles,
 	setReceiptReady,
 	addToPrintQueue,
 };

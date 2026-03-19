@@ -15,9 +15,9 @@ import usePrintStore, {
     useGetScannedBluetoothPrinters,
     setPrinterRolesForId,
     setPrinterProfile,
-    setRoutingPrinter,
+    setRoutingRoles,
     type PrinterProfile,
-    type PrinterRouting,
+    type PrinterRole,
 } from "@zorgo/native/store/PrinterStore";
 import { openReceiptPreviewModal } from "../../../components/ModalMounter";
 import ListSelect from "./ListSelect";
@@ -146,28 +146,6 @@ const PrinterConfigCard = ({ printer, assignments, profile, onDisconnect }: Prin
     );
 };
 
-interface RoutingRowProps {
-    label: string;
-    routingKey: keyof PrinterRouting;
-    currentId: string | null;
-    options: { id: string; label: string }[];
-}
-
-const RoutingRow = ({ label, routingKey, currentId, options }: RoutingRowProps) => {
-    const selectedIndex = Math.max(0, options.findIndex((o) => o.id === (currentId || "")));
-    return (
-        <View className="flex flex-col gap-2">
-            <Text className="text-white opacity-75 text-lg">{label}</Text>
-            <ListSelect
-                itemNames={options.map((o) => o.label)}
-                itemFunctions={options.map((o) => () => setRoutingPrinter(routingKey, o.id || null))}
-                selectedItem={selectedIndex}
-                selectedTerm="Selected"
-            />
-        </View>
-    );
-};
-
 // --- Main component ---
 
 const PrinterSettingsPage = () => {
@@ -185,16 +163,7 @@ const PrinterSettingsPage = () => {
     const disconnectPrinter = usePrintStore((state) => state.disconnectPrinterById);
     const getPrinterProfile = usePrintStore((state) => state.getPrinterProfile);
 
-    const connectedPrinterOptions = [
-        { id: "", label: "None" },
-        ...discoveredPrinters
-            .filter((p: any) => connectedPrinterIds.includes(getPrinterId(p)))
-            .map((p: any) => {
-                const id = getPrinterId(p);
-                const name = p?.information?.model || id || "Unknown Printer";
-                return { id, label: `${name} (${id})` };
-            }),
-    ];
+    const routingRoleOptions: PrinterRole[] = ["register", "kitchen", "drawer"];
 
     const connectedPrinters = discoveredPrinters.filter((p: any) =>
         connectedPrinterIds.includes(getPrinterId(p)),
@@ -330,30 +299,69 @@ const PrinterSettingsPage = () => {
                             selectedTerm="Kitchen"
                         />
                     </View>
+
+                    <View className="flex flex-col gap-2">
+                        <Text className="text-white opacity-75 text-lg font-semibold">
+                            Drawer Printer
+                        </Text>
+                        <ListSelect
+                            itemNames={discoveredPrinters.map(getPrinterLabel)}
+                            itemFunctions={discoveredPrinters.map((p: any) => () => {
+                                const id = getPrinterId(p);
+                                setPrinterRolesForId(id, [
+                                    ...(assignments.register.includes(id) ? ["register" as const] : []),
+                                    ...(assignments.kitchen.includes(id) ? ["kitchen" as const] : []),
+                                    ...(assignments.drawer.includes(id) ? [] : ["drawer" as const]),
+                                ]);
+                            })}
+                            selectedItems={discoveredPrinters
+                                .map((p: any, i: number) =>
+                                    assignments.drawer.includes(getPrinterId(p)) ? i : -1,
+                                )
+                                .filter((v: number) => v >= 0)}
+                            selectedTerm="Drawer"
+                        />
+                    </View>
                 </View>
             )}
 
             {/* Routing */}
             <View className="flex flex-col gap-4">
                 <Text className="text-2xl font-bold text-white">Print Routing</Text>
-                <RoutingRow
-                    label="Register Connected Printer"
-                    routingKey="registerPrinterId"
-                    currentId={printerRouting.registerPrinterId}
-                    options={connectedPrinterOptions}
-                />
-                <RoutingRow
-                    label="Auto-Print Orders"
-                    routingKey="autoPrintPrinterId"
-                    currentId={printerRouting.autoPrintPrinterId}
-                    options={connectedPrinterOptions}
-                />
-                <RoutingRow
-                    label="Manual Print Orders"
-                    routingKey="manualPrintPrinterId"
-                    currentId={printerRouting.manualPrintPrinterId}
-                    options={connectedPrinterOptions}
-                />
+                <View className="flex flex-col gap-2">
+                    <Text className="text-white opacity-75 text-lg">Auto-Print Jobs</Text>
+                    <ListSelect
+                        itemNames={routingRoleOptions}
+                        itemFunctions={routingRoleOptions.map((role) => () => {
+                            const currentRoles = printerRouting.autoPrintRoles || [];
+                            const nextRoles = currentRoles.includes(role)
+                                ? currentRoles.filter((r) => r !== role)
+                                : [...currentRoles, role];
+                            setRoutingRoles("autoPrintRoles", nextRoles);
+                        })}
+                        selectedItems={routingRoleOptions
+                            .map((role, i) => (printerRouting.autoPrintRoles.includes(role) ? i : -1))
+                            .filter((v) => v >= 0)}
+                        selectedTerm="Enabled"
+                    />
+                </View>
+                <View className="flex flex-col gap-2">
+                    <Text className="text-white opacity-75 text-lg">Manual Print Jobs</Text>
+                    <ListSelect
+                        itemNames={routingRoleOptions}
+                        itemFunctions={routingRoleOptions.map((role) => () => {
+                            const currentRoles = printerRouting.manualPrintRoles || [];
+                            const nextRoles = currentRoles.includes(role)
+                                ? currentRoles.filter((r) => r !== role)
+                                : [...currentRoles, role];
+                            setRoutingRoles("manualPrintRoles", nextRoles);
+                        })}
+                        selectedItems={routingRoleOptions
+                            .map((role, i) => (printerRouting.manualPrintRoles.includes(role) ? i : -1))
+                            .filter((v) => v >= 0)}
+                        selectedTerm="Enabled"
+                    />
+                </View>
             </View>
 
             {/* Per-printer config (connected only) */}

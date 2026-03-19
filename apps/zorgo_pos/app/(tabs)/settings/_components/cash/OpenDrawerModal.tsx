@@ -18,12 +18,14 @@ export function OpenDrawerModal({
     onConfirm,
     onClose,
     loading,
+    requireAction = false,
 }: {
     visible: boolean;
     defaultAmount: number;
     onConfirm: (startingCash: number) => void;
     onClose: () => void;
     loading: boolean;
+    requireAction?: boolean;
 }) {
     const [amountInput, setAmountInput] = useState("");
 
@@ -52,13 +54,17 @@ export function OpenDrawerModal({
                 <View className="w-96 rounded-2xl p-6 gap-4" style={{ backgroundColor: "#2a2a34" }}>
                     <View className="flex-row justify-between items-center">
                         <Text className="text-white text-2xl font-bold">Open Drawer</Text>
-                        <TouchableOpacity onPress={onClose}>
-                            <Xmark color="white" width={24} height={24} />
-                        </TouchableOpacity>
+                        {!requireAction && (
+                            <TouchableOpacity onPress={onClose}>
+                                <Xmark color="white" width={24} height={24} />
+                            </TouchableOpacity>
+                        )}
                     </View>
 
                     <Text className="text-white/60">
-                        Enter the starting cash amount for this session.
+                        {requireAction
+                            ? "You must open a drawer session before continuing."
+                            : "Enter the starting cash amount for this session."}
                     </Text>
 
                     <View className="gap-2">

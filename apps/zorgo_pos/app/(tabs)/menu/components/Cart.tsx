@@ -26,6 +26,9 @@ import {
 } from "@zorgo/universal";
 import { CartStore, Category, OrderItem } from "@zorgo/universal";
 import useOrderStore from "@zorgo/universal/store/OrderStore";
+import useCashStore from "@zorgo/native/store/CashStore";
+import { useLocationStore } from "@zorgo/universal/store/LocationStore";
+import { OpenDrawerModal } from "../../settings/_components/cash/OpenDrawerModal";
 
 import {
     openEditItemModal,
@@ -111,6 +114,8 @@ export default function Cart({
     handleAddOrder: () => void;
     handleAddOrderAndPay: () => void;
 }) {
+    const [showOpenDrawerModal, setShowOpenDrawerModal] = useState(false);
+    const [isOpeningDrawer, setIsOpeningDrawer] = useState(false);
     const cart = CartStore((state) => state.workingOrder);
     const customer = CartStore((state) => state.workingOrder.customer);
     const orderTypeId = CartStore((state) => state.workingOrder.type_id);
@@ -118,6 +123,36 @@ export default function Cart({
     const subtotal = calculateOrderTotal(cart);
     const hasCustomer = !!(customer?.first_name || customer?.customer_id);
     const orderTypeLabel = orderTypeId === 1 ? "Dine In" : "To Go";
+    const activeSessionId = useCashStore((state) => state.activeSessionId);
+    const defaultStartingCash = useCashStore((state) => state.defaultStartingCash);
+    const openSession = useCashStore((state) => state.openSession);
+    const locationId = useLocationStore((state) => state.selectedLocation?.location_id);
+
+    const handleContinue = useCallback(() => {
+        if (!activeSessionId) {
+            setShowOpenDrawerModal(true);
+            return;
+        }
+        handleAddOrderAndPay();
+    }, [activeSessionId, handleAddOrderAndPay]);
+
+    const handleOpenDrawerAndContinue = useCallback(
+        async (startingCash: number) => {
+            if (!locationId) return;
+            setIsOpeningDrawer(true);
+            try {
+                await openSession(locationId, startingCash);
+                if (useCashStore.getState().activeSessionId) {
+                    setShowOpenDrawerModal(false);
+                    handleAddOrderAndPay();
+                }
+            } finally {
+                setIsOpeningDrawer(false);
+            }
+        },
+        [locationId, openSession, handleAddOrderAndPay],
+    );
+
     return (
         <View className="flex-1 pt-10">
             <FlatList
@@ -205,9 +240,9 @@ export default function Cart({
                 <TouchableOpacity
                     className={twMerge(
                         " bg-primary flex-row border-2 border-faintWhite justify-center items-center p-5 rounded-xl",
-                        cart.items.length === 0 && "opacity-50",
+                        cart.items.length === 0 && "opacity-20",
                     )}
-                    onPress={handleAddOrderAndPay}
+                    onPress={handleContinue}
                     disabled={cart.items.length === 0 || isCreatingOrder}
                     style={{ elevation: 5 }}
                 >
@@ -242,6 +277,15 @@ export default function Cart({
                     )}
                 </TouchableOpacity>*/}
             </View>
+
+            <OpenDrawerModal
+                visible={showOpenDrawerModal}
+                defaultAmount={defaultStartingCash}
+                onConfirm={handleOpenDrawerAndContinue}
+                onClose={() => {}}
+                loading={isOpeningDrawer}
+                requireAction
+            />
         </View>
     );
 }
