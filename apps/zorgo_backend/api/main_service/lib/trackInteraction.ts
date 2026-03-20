@@ -8,6 +8,8 @@ import {
 type ServerInteractionIdentity = {
 	anonymous_id?: string | null;
 	customer_id?: string | null;
+	franchise_id?: string | null;
+	location_id?: string | number | null;
 };
 
 export function trackServerInteraction(
@@ -45,6 +47,8 @@ export function trackServerInteraction(
 		},
 		...(identity?.anonymous_id ? { anonymous_id: identity.anonymous_id } : {}),
 		...(identity?.customer_id ? { customer_id: identity.customer_id } : {}),
+		...(identity?.franchise_id ? { franchise_id: identity.franchise_id } : {}),
+		...(identity?.location_id != null ? { location_id: identity.location_id } : {}),
 	};
 
 	void supabase

@@ -197,6 +197,8 @@ export const InteractionSignatureSchema = z.object({
 	anonymous_id: z.string().optional(), // From WebsiteCoreStore (for personal browsers)
 	session_id: z.string().min(1),
 	customer_id: z.string().optional(),
+	franchise_id: z.string().optional(), // For scoping interactions to a franchise
+	location_id: z.union([z.string(), z.number()]).optional(), // For scoping to a location
 });
 export type InteractionSignature = z.infer<typeof InteractionSignatureSchema>;
 
@@ -223,14 +225,38 @@ export type Interaction = z.infer<typeof InteractionSchema>;
 // =================================================================
 
 export const MetricIdSchema = z.enum([
+	// System / Device
 	"system_errors_count",
+	"system_errors_list",
+	"device_health",
+	// Orders / Revenue
 	"revenue",
 	"order_count",
 	"average_order_value",
 	"items_sold",
 	"top_customers",
-	"device_health",
-	"system_errors_list",
+	// Website Traffic
+	"session_count",
+	"unique_visitors",
+	"avg_session_duration",
+	"bounce_rate",
+	"pages_per_session",
+	// Website Page Performance
+	"page_performance",
+	"top_landing_pages",
+	"top_exit_pages",
+	// Website Marketing
+	"referral_breakdown",
+	"utm_campaign_performance",
+	"short_url_clicks",
+	"short_url_performance",
+	// Website Conversion
+	"website_conversion_funnel",
+	"visit_to_order_rate",
+	// Website Customer Insights
+	"new_vs_returning",
+	"peak_activity",
+	"customer_journey_time",
 ]);
 export type MetricId = z.infer<typeof MetricIdSchema>;
 
@@ -307,6 +333,21 @@ export type MetricMultiTimeseriesSeries = z.infer<
 	typeof MetricMultiTimeseriesSeriesSchema
 >;
 
+export const MetricFunnelStageComparisonSchema = z.object({
+	previousValue: z.number(),
+	valueDelta: z.object({ absolute: z.number(), percent: z.number() }),
+	previousConversionRate: z.number().optional(),
+});
+
+export const MetricFunnelStageSchema = z.object({
+	stageId: z.string(),
+	label: z.string(),
+	value: z.number(),
+	conversionRate: z.number().optional(),
+	comparison: MetricFunnelStageComparisonSchema.optional(),
+});
+export type MetricFunnelStage = z.infer<typeof MetricFunnelStageSchema>;
+
 export const MetricResultSchema = z.discriminatedUnion("kind", [
 	z.object({
 		kind: z.literal("timeseries"),
@@ -326,6 +367,10 @@ export const MetricResultSchema = z.discriminatedUnion("kind", [
 		kind: z.literal("scalar"),
 		value: MetricValueSchema,
 		unit: z.string().optional(),
+	}),
+	z.object({
+		kind: z.literal("funnel"),
+		stages: z.array(MetricFunnelStageSchema),
 	}),
 ]);
 export type MetricResult = z.infer<typeof MetricResultSchema>;

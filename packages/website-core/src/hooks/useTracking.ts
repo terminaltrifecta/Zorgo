@@ -71,6 +71,7 @@ function flushWithKeepalive() {
 export function useTracking() {
 	const consentGiven = WebsiteCoreStore((s) => s.consentGiven);
 	const anonymousId = WebsiteCoreStore((s) => s.anonymousId);
+	const config = WebsiteCoreStore((s) => s.config);
 	const pathname = usePathname();
 	const searchParams = useSearchParams();
 
@@ -96,6 +97,8 @@ export function useTracking() {
 			project_id: "website",
 			anonymous_id: anonymousId || undefined,
 			session_id: sessionId,
+			franchise_id: config.franchiseId ? String(config.franchiseId) : undefined,
+			location_id: config.locationId,
 		});
 
 		LogStore.getState().setMetadata({

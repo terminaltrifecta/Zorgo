@@ -30,8 +30,11 @@ router.post("/", async (req: any, res: any) => {
 	try {
 		console.log("Received request body:", req.body);
 
-		const { order, anonymous_id }: { order: Order; anonymous_id?: string } =
-			req.body;
+		const {
+			order,
+			anonymous_id,
+			franchise_id,
+		}: { order: Order; anonymous_id?: string; franchise_id?: string } = req.body;
 
 		if (!order) {
 			res.status(400).json({ error: "Missing order in request body" });
@@ -67,6 +70,8 @@ router.post("/", async (req: any, res: any) => {
 				{
 					anonymous_id: anonymous_id || undefined,
 					customer_id: customerId,
+					franchise_id: franchise_id || undefined,
+					location_id: order.location_id || undefined,
 				},
 			);
 

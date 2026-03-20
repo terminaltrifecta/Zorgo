@@ -7,6 +7,8 @@ import { getCookie, setCookie } from "../utils/browserCookies";
 export const ZorgoConfigSchema = z.object({
 	shortUrlPath: z.string().optional().default("/s"),
 	siteUrl: z.url().optional(),
+	franchiseId: z.union([z.string(), z.number()]).optional(),
+	locationId: z.union([z.string(), z.number()]).optional(),
 });
 
 export type ZorgoConfig = z.infer<typeof ZorgoConfigSchema>;

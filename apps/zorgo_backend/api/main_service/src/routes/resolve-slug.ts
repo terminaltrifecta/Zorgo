@@ -36,10 +36,17 @@ router.get("/:slug", async (req, res) => {
 			return;
 		}
 
-		trackServerInteraction(supabase, "short_url_click", "website", {
-			slug,
-			referrer: req.headers.referer || req.headers.referrer || undefined,
-		});
+		const slugMeta = data.metadata as Record<string, unknown> | null;
+		trackServerInteraction(
+			supabase,
+			"short_url_click",
+			"website",
+			{ slug, referrer: req.headers.referer || req.headers.referrer || undefined },
+			{
+				franchise_id: slugMeta?.franchise_id ? String(slugMeta.franchise_id) : undefined,
+				location_id: slugMeta?.location_id as string | number | undefined,
+			},
+		);
 
 		res.json({
 			ok: true,
