@@ -7,6 +7,7 @@ import express from "express";
 import { supabase } from "../../lib/clients";
 import { getOrderCharges } from "@zorgo/universal";
 import { getOrderRow } from "@zorgo/universal/utils/orderUtils";
+import { trackServerInteraction } from "../../lib/trackInteraction";
 
 const router = express.Router();
 
@@ -97,6 +98,33 @@ router.post("/", async (req: any, res: any) => {
 			console.error(
 				"[CASH-CHARGE] Failed to update order status:",
 				statusError
+			);
+		}
+
+		if (isFullyPaid) {
+			const { data: orderPlacedInteraction } = await supabase
+				.from("interactions")
+				.select("anonymous_id, customer_id")
+				.eq("event_name", "order_placed")
+				.eq("properties->content->>order_id", String(orderId))
+				.order("timestamp", { ascending: false })
+				.limit(1)
+				.single();
+
+			trackServerInteraction(
+				supabase,
+				"order_completed",
+				"pos",
+				{
+					order_id: orderId,
+					customer_id: orderPlacedInteraction?.customer_id || undefined,
+					anonymous_id: orderPlacedInteraction?.anonymous_id || undefined,
+					payment_method: "cash",
+				},
+				{
+					anonymous_id: orderPlacedInteraction?.anonymous_id || undefined,
+					customer_id: orderPlacedInteraction?.customer_id || undefined,
+				},
 			);
 		}
 

@@ -20,7 +20,7 @@
 		"backend:build": "cd apps/zorgo_backend/api/main_service && pnpm run build",
 		"backend:start": "cd apps/zorgo_backend/api/main_service && pnpm run start",
 		"backend:image-processing": "apps/zorgo_backend/api/ml_api/.venv/bin/python -m uvicorn apps.zorgo_backend.api.ml_api.app.simple_main:app --reload",
-		"restaurant:amigos:start": "cd apps/restaurant/amigosstreettacos && pnpm dev",
+		"restaurant:amigos:start": "cd apps/restaurants/amigosstreettacos && pnpm dev",
 		"site:start": "cd apps/zorgo_site && pnpm dev",
 		"backend:dev:workers": "cd apps/zorgo_backend/api/main_service && pnpm run dev:workers"
 	},

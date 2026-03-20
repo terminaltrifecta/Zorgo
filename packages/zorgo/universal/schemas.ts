@@ -181,6 +181,7 @@ export const InteractionMetadataSchema = z
 		app_version: z.string().optional(), // e.g., "1.0.4"
 		device_model: z.string().optional(), // e.g., "SC-156A"
 		browser: z.string().optional(), // e.g., "Chrome", "Safari"
+		user_agent: z.string().optional(),
 		referrer: z.string().optional(),
 	})
 	.loose(); // Allows extra keys

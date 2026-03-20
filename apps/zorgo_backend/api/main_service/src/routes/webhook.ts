@@ -7,6 +7,7 @@ import {
 	updateOrderPaymentStatus,
 } from "../../lib/utils";
 import { getOrder } from "@zorgo/universal";
+import { trackServerInteraction } from "../../lib/trackInteraction";
 
 const router = express.Router();
 
@@ -127,6 +128,32 @@ async function handleChargeSucceeded(event: Stripe.Event) {
 		if (order) {
 			await sendOrderConfirmation({ order, charge, orderId });
 		}
+
+		// 4. Track order completion for backstitching
+		const { data: orderPlacedInteraction } = await supabase
+			.from("interactions")
+			.select("anonymous_id, customer_id")
+			.eq("event_name", "order_placed")
+			.eq("properties->content->>order_id", String(orderId))
+			.order("timestamp", { ascending: false })
+			.limit(1)
+			.single();
+
+		trackServerInteraction(
+			supabase,
+			"order_completed",
+			"website",
+			{
+				order_id: orderId,
+				customer_id: orderPlacedInteraction?.customer_id || undefined,
+				anonymous_id: orderPlacedInteraction?.anonymous_id || undefined,
+				payment_method: "card",
+			},
+			{
+				anonymous_id: orderPlacedInteraction?.anonymous_id || undefined,
+				customer_id: orderPlacedInteraction?.customer_id || undefined,
+			},
+		);
 	} catch (error: any) {
 		console.error(
 			`[WEBHOOK] Error processing payment intent ${event.id}:`,

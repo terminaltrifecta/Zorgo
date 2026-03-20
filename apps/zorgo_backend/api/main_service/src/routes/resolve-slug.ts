@@ -1,5 +1,6 @@
 import express from "express";
 import { supabase } from "../../lib/clients";
+import { trackServerInteraction } from "../../lib/trackInteraction";
 
 const router = express.Router();
 
@@ -34,6 +35,11 @@ router.get("/:slug", async (req, res) => {
 			res.status(410).json({ ok: false, error: "Link expired" });
 			return;
 		}
+
+		trackServerInteraction(supabase, "short_url_click", "website", {
+			slug,
+			referrer: req.headers.referer || req.headers.referrer || undefined,
+		});
 
 		res.json({
 			ok: true,

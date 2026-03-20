@@ -16,7 +16,8 @@
     "zustand": "^4.x.x",
     "@headlessui/react": "^2.x.x",
     "date-fns": "^3.x.x",
-    "date-fns-tz": "^3.x.x"
+    "date-fns-tz": "^3.x.x",
+    "uuid": "^9.0.0"
   },
   "peerDependencies": {
     "react": "*",

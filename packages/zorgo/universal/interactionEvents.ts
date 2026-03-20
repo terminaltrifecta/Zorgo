@@ -1,0 +1,73 @@
+import { z } from "zod";
+
+// ── Shared sub-schemas ──
+
+const UtmSchema = z.object({
+	source: z.string().optional(),
+	medium: z.string().optional(),
+	campaign: z.string().optional(),
+});
+
+// ── Per-event content schemas ──
+
+const SessionStartContent = z.object({
+	landing_page: z.string(),
+	referrer: z.string().optional(),
+	utm: UtmSchema.optional(),
+});
+
+const SessionEndContent = z.object({
+	duration_ms: z.number(),
+	pages_visited: z.number(),
+});
+
+const PageViewContent = z.object({
+	path: z.string(),
+	referrer: z.string().optional(),
+	utm: UtmSchema.optional(),
+});
+
+const PageExitContent = z.object({
+	path: z.string(),
+	duration_ms: z.number(),
+});
+
+const ShortUrlClickContent = z.object({
+	slug: z.string(),
+	referrer: z.string().optional(),
+});
+
+const SystemErrorContent = z.object({
+	message: z.string(),
+	stack_trace: z.any().optional(),
+	log_history: z.any().optional(),
+	critical: z.boolean(),
+});
+
+const OrderPlacedContent = z.object({
+	order_id: z.number(),
+	customer_id: z.string().optional(),
+	anonymous_id: z.string().optional(),
+});
+
+const OrderCompletedContent = z.object({
+	order_id: z.number(),
+	customer_id: z.string().optional(),
+	anonymous_id: z.string().optional(),
+	payment_method: z.enum(["card", "cash"]),
+});
+
+// ── The single source of truth: event name -> content schema ──
+
+export const interactionEvents = {
+	session_start: SessionStartContent,
+	session_end: SessionEndContent,
+	page_view: PageViewContent,
+	page_exit: PageExitContent,
+	short_url_click: ShortUrlClickContent,
+	system_error: SystemErrorContent,
+	order_placed: OrderPlacedContent,
+	order_completed: OrderCompletedContent,
+} satisfies Record<string, z.ZodType>;
+
+export type InteractionEventName = keyof typeof interactionEvents;

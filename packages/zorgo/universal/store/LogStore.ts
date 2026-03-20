@@ -2,25 +2,36 @@ import { create } from "zustand";
 import { devtools } from "zustand/middleware";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { supabase as universalSupabase } from "../utils/supabase";
-import type { LogEntry, AppSource } from "../interfaces";
+import type { LogEntry } from "../interfaces";
 import {
 	InteractionContent,
 	InteractionMetadata,
+	Interaction,
 	InteractionSchema,
 	InteractionSignature,
 } from "../schemas";
+import {
+	interactionEvents,
+	type InteractionEventName,
+} from "../interactionEvents";
 import { LocationStore } from ".";
+
+type TrackContent<E extends string> = E extends InteractionEventName
+	? import("zod").z.infer<(typeof interactionEvents)[E]>
+	: InteractionContent;
 
 interface LogState {
 	logLevel: number;
 
 	buffer: LogEntry[];
+	trackingQueue: Interaction[];
 
 	interactionMetadata?: InteractionMetadata; // used for unchanging aspects of the device. these are stored within a jsonb column in the interactions table
 	interactionSignature?: InteractionSignature; // used for important aspects on the interaction's identification. these are stored in native columns
 
 	lastErrorSent: { message: string; timestamp: number } | null;
 	supabaseClient: SupabaseClient; // devices are going to have different supabase clients than websites
+	flushInterval: ReturnType<typeof setInterval> | null;
 	heartbeatInterval: ReturnType<typeof setInterval> | null;
 
 	setSupabaseClient: (client: SupabaseClient) => void;
@@ -33,19 +44,20 @@ interface LogState {
 	getLogSnapshot: () => LogEntry[];
 
 	/**
-	 * Tracks an event in our interactions table. Make sure that metadata & signature are set in the store before calling this function.
-	 * @param eventName - The name of the event to track.
-	 * @param content - The content of the event to track.
-	 * @returns
+	 * Queues an interaction event. Call initialize() first to start periodic flushing.
+	 * If the event name is registered in interactionEvents, content is validated against its schema.
 	 */
-	track: (eventName: string, content: InteractionContent) => Promise<void>;
+	track: <E extends string>(eventName: E, content: TrackContent<E>) => void;
+
+	/** Flushes all queued interactions to the database in a single batch insert. */
+	pushInteractionQueue: () => Promise<void>;
 
 	/**
-	 * Reports an error to the server for diagnostic information.
-	 * @param error
-	 * @param critical - whether the error is detrimental to the operation of the device.
-	 * @returns
+	 * Starts periodic queue flushing. Returns a cleanup function that stops
+	 * the interval and performs a final flush.
 	 */
+	initialize: () => () => void;
+
 	reportError: (error: Error, critical?: boolean) => Promise<void>;
 
 	startHeartbeat: (checkHealth: () => string) => void;
@@ -55,11 +67,17 @@ interface LogState {
 const MAX_BUFFER = 30;
 const DEDUPE_WINDOW_MS = 60_000;
 const HEARTBEAT_MS = 120_000;
+const FLUSH_INTERVAL_MS = 5_000;
 
 const push = (set: any, level: LogEntry["level"], message: string) =>
 	set((state: any) => ({
-		buffer: [...state.buffer, { level, message, timestamp: new Date().toISOString() }].slice(-MAX_BUFFER),
+		buffer: [
+			...state.buffer,
+			{ level, message, timestamp: new Date().toISOString() },
+		].slice(-MAX_BUFFER),
 	}));
+
+let flushIntervalHandle: ReturnType<typeof setInterval> | null = null;
 
 const useLogStore = create<LogState>()(
 	devtools(
@@ -67,8 +85,10 @@ const useLogStore = create<LogState>()(
 			logLevel: 1,
 
 			buffer: [],
+			trackingQueue: [],
 			lastErrorSent: null,
 			supabaseClient: universalSupabase,
+			flushInterval: null,
 			heartbeatInterval: null,
 
 			setSupabaseClient: (client) => set({ supabaseClient: client }),
@@ -79,9 +99,9 @@ const useLogStore = create<LogState>()(
 			setSignature: (signature: InteractionSignature) =>
 				set({ interactionSignature: signature }),
 
-		info: (message) => push(set, "info", message),
-		warn: (message) => push(set, "warn", message),
-		error: (message) => push(set, "error", message),
+			info: (message) => push(set, "info", message),
+			warn: (message) => push(set, "warn", message),
+			error: (message) => push(set, "error", message),
 
 			getLogSnapshot: () => [...get().buffer],
 
@@ -100,7 +120,7 @@ const useLogStore = create<LogState>()(
 
 				const logSnapshot = get().getLogSnapshot();
 
-				await get().track("system_error", {
+				get().track("system_error", {
 					message: errorMessage,
 					stack_trace: error.stack || null,
 					log_history: logSnapshot,
@@ -110,11 +130,9 @@ const useLogStore = create<LogState>()(
 				set({ lastErrorSent: { message: errorMessage, timestamp: now } });
 			},
 
-			track: async (eventName: string, content: InteractionContent) => {
-				const { interactionSignature, interactionMetadata, supabaseClient } =
-					get();
+			track: <E extends string>(eventName: E, content: TrackContent<E>) => {
+				const { interactionSignature, interactionMetadata } = get();
 
-				// ensured metadata is properly set
 				if (!interactionSignature) {
 					get().logLevel >= 3 &&
 						console.error(
@@ -131,27 +149,81 @@ const useLogStore = create<LogState>()(
 					return;
 				}
 
+				//Validate Interaction Type
+				if (!(eventName in interactionEvents)) {
+					get().logLevel >= 3 &&
+						console.error(`[LogStore] Invalid event name: "${eventName}"`);
+					return;
+				}
+
+				// Validate Interaction Content
+				const schema = interactionEvents[eventName as InteractionEventName];
+				const result = schema.safeParse(content);
+				if (!result.success) {
+					console.error(
+						`[LogStore] Invalid content for "${eventName}":`,
+						result.error.issues,
+					);
+					return;
+				}
+
 				const interaction = InteractionSchema.parse({
 					event_name: eventName,
 					timestamp: new Date().toISOString(),
 					...interactionSignature,
 					properties: {
 						metadata: interactionMetadata,
-						content: content,
+						content: result.data,
 					},
 				});
 
+				set((state) => ({
+					trackingQueue: [...state.trackingQueue, interaction],
+				}));
+			},
+
+			pushInteractionQueue: async () => {
+				const { trackingQueue, supabaseClient } = get();
+				if (trackingQueue.length === 0) return;
+
+				const batch = [...trackingQueue];
+				set({ trackingQueue: [] });
+
 				const { error: insertError } = await supabaseClient
 					.from("interactions")
-					.insert(interaction);
-				if (insertError && get().logLevel >= 1) {
-					console.error("[LogStore] track insert failed:", insertError.message);
+					.insert(batch);
+
+				if (insertError) {
+					console.error(
+						"[LogStore] pushInteractionQueue failed:",
+						insertError.message,
+					);
+					set((state) => ({
+						trackingQueue: [...batch, ...state.trackingQueue],
+					}));
 				}
 			},
 
-			startHeartbeat: (
-				checkHealth: () => string
-			) => {
+			initialize: () => {
+				const existingInterval = get().flushInterval;
+				if (existingInterval) clearInterval(existingInterval);
+
+				const flushInterval = setInterval(() => {
+					get().pushInteractionQueue();
+				}, FLUSH_INTERVAL_MS);
+				set({ flushInterval });
+
+				return () => {
+					const interval = get().flushInterval;
+					if (interval) {
+						clearInterval(interval);
+						set({ flushInterval: null });
+					}
+					void get().pushInteractionQueue();
+				};
+			},
+
+			startHeartbeat: (checkHealth: () => string) => {
 				if (get().heartbeatInterval) return;
 
 				const sendHeartbeat = async () => {
@@ -165,7 +237,8 @@ const useLogStore = create<LogState>()(
 						.from("device_health")
 						.insert({
 							device_id: interactionSignature.device_id,
-							location_id: LocationStore.getState().selectedLocation?.location_id || null,
+							location_id:
+								LocationStore.getState().selectedLocation?.location_id || null,
 							status: isHealthy ? "online" : "unhealthy",
 							failure_reason: isHealthy ? null : result,
 						});
@@ -180,11 +253,17 @@ const useLogStore = create<LogState>()(
 						.eq("device_id", interactionSignature.device_id);
 
 					if (lastSeenErr) {
-						console.error("[LogStore] last_seen update failed:", lastSeenErr.message);
+						console.error(
+							"[LogStore] last_seen update failed:",
+							lastSeenErr.message,
+						);
 					}
 
 					if (!healthErr && !lastSeenErr) {
-						console.log("[LogStore] Heartbeat OK:", isHealthy ? "healthy" : result);
+						console.log(
+							"[LogStore] Heartbeat OK:",
+							isHealthy ? "healthy" : result,
+						);
 					}
 				};
 

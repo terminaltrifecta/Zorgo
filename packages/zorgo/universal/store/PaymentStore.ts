@@ -7,6 +7,7 @@ import { formatPhoneForStripe } from "../utils/misc";
 import { CartStore, LocationStore } from "./";
 import websiteCoreStore from "./WebsiteCoreStore";
 
+
 export interface PaymentState {
 	logLevel: number;
 	stripe?: Stripe;
@@ -92,7 +93,10 @@ const PaymentStore = create<PaymentState>()(
 				const response = await fetch(`${API_BASE_URL}/create-order`, {
 					method: "POST",
 					headers: websiteCoreStore.getState().getAuthHeaders(),
-					body: JSON.stringify({ order: orderData }),
+					body: JSON.stringify({
+						order: orderData,
+						anonymous_id: websiteCoreStore.getState().getAnonymousId(),
+					}),
 				});
 
 				if (!response.ok) {

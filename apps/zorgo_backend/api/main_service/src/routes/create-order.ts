@@ -8,6 +8,7 @@ import {
 } from "../../lib/utils";
 import { Order } from "@zorgo/universal";
 import { supabase } from "../../lib/clients";
+import { trackServerInteraction } from "../../lib/trackInteraction";
 
 const router = express.Router();
 
@@ -27,10 +28,10 @@ router.post("/", async (req: any, res: any) => {
 	res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
 
 	try {
-		// Logging
 		console.log("Received request body:", req.body);
 
-		const { order }: { order: Order } = req.body;
+		const { order, anonymous_id }: { order: Order; anonymous_id?: string } =
+			req.body;
 
 		if (!order) {
 			res.status(400).json({ error: "Missing order in request body" });
@@ -48,13 +49,30 @@ router.post("/", async (req: any, res: any) => {
 		}
 
 		try {
-			
-            const orderId = await processOrderToDatabase(order, supabase);
-            
-            res.json({
+			const orderId = await processOrderToDatabase(order, supabase);
+
+			const customerId = order.customer?.customer_id
+				? String(order.customer.customer_id)
+				: undefined;
+
+			trackServerInteraction(
+				supabase,
+				"order_placed",
+				"website",
+				{
+					order_id: orderId,
+					customer_id: customerId,
+					anonymous_id: anonymous_id || undefined,
+				},
+				{
+					anonymous_id: anonymous_id || undefined,
+					customer_id: customerId,
+				},
+			);
+
+			res.json({
 				orderId: orderId,
 			});
-
 		} catch (err: any) {
 			console.error("Order creation error:", err.message);
 			res.status(500).json({ error: err.message });
