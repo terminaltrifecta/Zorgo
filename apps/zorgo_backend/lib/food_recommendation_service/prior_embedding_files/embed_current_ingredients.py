@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from typing import Any
 
 try:
-    from .create_fndds_table import (
+    from .fndds_database_creation.create_fndds_table import (
         _request_json,
         _run_sql_via_pg_meta,
         _run_sql_via_rpc,
@@ -22,7 +22,7 @@ try:
     )
     from .food_space_embedding_function import embed_ingredient_in_fndds
 except ImportError:
-    from create_fndds_table import (
+    from apps.zorgo_backend.lib.food_recommendation_service.fndds_database_creation.create_fndds_table import (
         _request_json,
         _run_sql_via_pg_meta,
         _run_sql_via_rpc,

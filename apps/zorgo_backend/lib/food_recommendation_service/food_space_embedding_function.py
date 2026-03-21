@@ -23,9 +23,9 @@ else:
     _GENAI_IMPORT_ERROR = None
 
 try:
-    from .item_ingredient_embedding_functions import _load_local_dotenv
+    from .prior_embedding_files.item_ingredient_embedding_functions import _load_local_dotenv
 except ImportError:
-    from item_ingredient_embedding_functions import _load_local_dotenv
+    from apps.zorgo_backend.lib.food_recommendation_service.prior_embedding_files.item_ingredient_embedding_functions import _load_local_dotenv
 
 
 DEFAULT_GEMINI_MODEL = "gemini-2.5-flash"

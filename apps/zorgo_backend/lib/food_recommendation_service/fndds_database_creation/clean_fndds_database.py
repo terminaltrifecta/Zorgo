@@ -22,7 +22,7 @@ from typing import Any
 try:
     from .create_fndds_table import _request_json, _supabase_config
 except ImportError:
-    from create_fndds_table import _request_json, _supabase_config
+    from apps.zorgo_backend.lib.food_recommendation_service.fndds_database_creation.create_fndds_table import _request_json, _supabase_config
 
 
 TABLE_NAME = "fndds_ingredients"
