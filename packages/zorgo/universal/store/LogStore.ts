@@ -11,11 +11,39 @@ interface LogContext {
 	appVersion: string;
 }
 
+interface ConnectivityStatus {
+	wifi: boolean;
+	internet: boolean;
+	bluetooth: boolean;
+	api: boolean;
+	lastChecked: string | null;
+}
+
+const DEFAULT_CONNECTIVITY_STATUS: ConnectivityStatus = {
+	wifi: false,
+	internet: false,
+	bluetooth: false,
+	api: false,
+	lastChecked: null,
+};
+
+/** LogStore is universal — avoid static react-native / native-only imports at module load. */
+function isNativeConnectivityRuntime(): boolean {
+	try {
+		// eslint-disable-next-line @typescript-eslint/no-require-imports
+		const { Platform } = require("react-native") as typeof import("react-native");
+		return Platform.OS === "android" || Platform.OS === "ios";
+	} catch {
+		return false;
+	}
+}
+
 interface LogState {
 	logLevel: number;
 
 	buffer: LogEntry[];
 	context: LogContext | null;
+	connectivityStatus: ConnectivityStatus;
 	lastErrorSent: { message: string; timestamp: number } | null;
 	supabaseClient: SupabaseClient;
 	heartbeatInterval: ReturnType<typeof setInterval> | null;
@@ -29,6 +57,7 @@ interface LogState {
 	getLogSnapshot: () => LogEntry[];
 
 	reportError: (error: Error) => Promise<void>;
+	runConnectivityCheck: () => Promise<void>;
 	startHeartbeat: () => void;
 	stopHeartbeat: () => void;
 }
@@ -44,6 +73,7 @@ const useLogStore = create<LogState>()(
 
 			buffer: [],
 			context: null,
+			connectivityStatus: DEFAULT_CONNECTIVITY_STATUS,
 			lastErrorSent: null,
 			supabaseClient: universalSupabase,
 			heartbeatInterval: null,
@@ -122,11 +152,117 @@ const useLogStore = create<LogState>()(
 				set({ lastErrorSent: { message: errorMessage, timestamp: now } });
 			},
 
+			runConnectivityCheck: async () => {
+				if (!isNativeConnectivityRuntime()) {
+					// Universal / web / Node: skip NetInfo, Bluetooth, PrinterStore, native DeviceStore.
+					// Heartbeat + last_seen still run via startHeartbeat when context exists.
+					return;
+				}
+
+				const previous = get().connectivityStatus;
+				const { context, supabaseClient } = get();
+				let wifi = false;
+				let internet = false;
+				let bluetooth = false;
+
+				try {
+					const { default: NetInfo } = await import(
+						"@react-native-community/netinfo"
+					);
+					const networkState = await NetInfo.fetch();
+					wifi = Boolean(
+						networkState.isConnected && networkState.type === "wifi",
+					);
+					internet = networkState.isInternetReachable === true;
+				} catch {
+					// Keep defaults and let transition logging handle changes.
+				}
+
+				try {
+					// eslint-disable-next-line @typescript-eslint/no-require-imports
+					const { NativeModules } = require("react-native") as typeof import("react-native");
+					const AndroidBluetoothPrinterModule = NativeModules
+						.AndroidBluetoothPrinterModule as
+						| {
+								getAdapterState: () => Promise<{
+									enabled: boolean;
+									available: boolean;
+								}>;
+						  }
+						| undefined;
+					if (AndroidBluetoothPrinterModule?.getAdapterState) {
+						const adapterState =
+							await AndroidBluetoothPrinterModule.getAdapterState();
+						bluetooth = Boolean(
+							adapterState?.available && adapterState?.enabled,
+						);
+					}
+				} catch {
+					bluetooth = false;
+				}
+
+				// "API" / Server icon: device registered in app state AND Supabase responds for this device.
+				// (Not the same as raw DB uptime — RLS/auth/network failures will show red.)
+				let deviceVerified = false;
+				try {
+					const { default: useDeviceStore } = await import(
+						"../../native/store/DeviceStore"
+					);
+					deviceVerified = useDeviceStore.getState().status === "verified";
+				} catch {
+					deviceVerified = false;
+				}
+
+				let supabaseReachable = true;
+				if (context?.deviceId) {
+					const { error } = await supabaseClient
+						.from("devices")
+						.select("device_id")
+						.eq("device_id", context.deviceId)
+						.maybeSingle();
+					supabaseReachable = !error;
+				}
+
+				const api = deviceVerified && supabaseReachable;
+
+				const nextStatus: ConnectivityStatus = {
+					wifi,
+					internet,
+					bluetooth,
+					api,
+					lastChecked: new Date().toISOString(),
+				};
+
+				set({ connectivityStatus: nextStatus });
+
+				if (
+					(previous.wifi && !nextStatus.wifi) ||
+					(previous.internet && !nextStatus.internet)
+				) {
+					get().warn("[Connectivity] Network lost");
+				}
+				if (previous.api && !nextStatus.api) {
+					get().error("[Connectivity] API unreachable");
+				}
+
+				try {
+					const { default: usePrintStore } = await import(
+						"../../native/store/PrinterStore"
+					);
+					await usePrintStore.getState().checkPrinterConnectivity();
+				} catch (error) {
+					get().warn(
+						`[Connectivity] Printer connectivity check failed: ${String(error)}`,
+					);
+				}
+			},
+
 			startHeartbeat: () => {
 				if (get().heartbeatInterval) return;
 
 				const sendHeartbeat = async () => {
 					const { context, supabaseClient } = get();
+					await get().runConnectivityCheck();
 					if (!context?.deviceId) return;
 
 					await supabaseClient

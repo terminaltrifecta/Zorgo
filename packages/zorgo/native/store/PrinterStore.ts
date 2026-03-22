@@ -50,6 +50,7 @@ import ViewShot, { captureRef } from "react-native-view-shot";
 import { RefObject } from "react";
 import { persist, createJSONStorage } from "zustand/middleware";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import useLogStore from "../../universal/store/LogStore";
 
 /*
 all the print settings and configuration will be stored here. namely, the
@@ -368,6 +369,7 @@ export interface PrintState {
 	printReceipt: (role?: PrinterRole, printerIdOverride?: string) => Promise<void>;
 	openRegister: () => Promise<void>;
 	printDrawerReport: (data: DrawerReportData) => Promise<void>;
+	printTest: () => Promise<void>;
 
 	getDiscoveredPrinters: () => Printer[];
 	getAssignedPrinterIds: (role: PrinterRole) => string[];
@@ -385,6 +387,7 @@ export interface PrintState {
 	addBluetoothPrinterByAddress: (address: string, name?: string) => Promise<void>;
 	connectPrinterById: (printerId: string) => Promise<void>;
 	disconnectPrinterById: (printerId: string) => void;
+	checkPrinterConnectivity: () => Promise<void>;
 	setRoutingRoles: (key: keyof PrinterRouting, roles: PrinterRole[]) => void;
 	togglePrinterRoleAssignment: (printer: StarPrinter | string, role: PrinterRole) => void;
 	setPrinterProfile: (printer: StarPrinter | string, patch: Partial<PrinterProfile>) => void;
@@ -555,6 +558,41 @@ const usePrintStore = create<PrintState>()(
 				set({ connectedPrinterIds: [...connected] });
 			},
 
+			checkPrinterConnectivity: async () => {
+				const connectedIds = [...get().connectedPrinterIds];
+				if (connectedIds.length === 0) return;
+
+				for (const id of connectedIds) {
+					const printer = get().discoveredPrinters.find(
+						(p: any) => getPrinterId(p) === id,
+					);
+					if (!printer) continue;
+
+					try {
+						await withPrinter(printer, async (p) => {
+							await p.getStatus();
+						});
+					} catch {
+						const remaining = get().connectedPrinterIds.filter(
+							(connectedId) => connectedId !== id,
+						);
+						set({ connectedPrinterIds: remaining });
+						useLogStore
+							.getState()
+							.error(`[PrinterStore] Printer ${id} unreachable`);
+						try {
+							await get().connectPrinterById(id);
+						} catch (reconnectError) {
+							useLogStore
+								.getState()
+								.warn(
+									`[PrinterStore] Reconnect failed for ${id}: ${String(reconnectError)}`,
+								);
+						}
+					}
+				}
+			},
+
 			setRoutingRoles: (key: keyof PrinterRouting, roles: PrinterRole[]) => {
 				set({ printerRouting: { ...get().printerRouting, [key]: roles } });
 			},
@@ -698,6 +736,31 @@ const usePrintStore = create<PrintState>()(
 					await sendImageToPrinters(uri, targetPrinters, get().getPrinterProfile);
 				} finally {
 					set({ drawerReportData: null });
+				}
+			},
+
+			printTest: async () => {
+				if (Platform.OS === "web") return;
+
+				const testOrder = require("../../universal/utils/testOrder.json") as Order;
+
+				const connectedIds = new Set(get().connectedPrinterIds);
+				const targetPrinters = get().discoveredPrinters.filter((p: any) =>
+					connectedIds.has(getPrinterId(p)),
+				);
+
+				if (targetPrinters.length === 0) throw new Error("No connected printers");
+				if (!StarConnectionSettingsClass || !StarPrinterClass || !StarXpandCommandClass) {
+					throw new Error("Star printer library not available");
+				}
+
+				set({ orderInQuestion: testOrder, receiptReady: false });
+
+				try {
+					const uri = await get().captureReceipt();
+					await sendImageToPrinters(uri, targetPrinters, get().getPrinterProfile);
+				} finally {
+					set({ orderInQuestion: null });
 				}
 			},
 
@@ -867,6 +930,8 @@ const initializeManager = () =>
 const printReceipt = () =>
 	usePrintStore.getState().printReceipt();
 
+const printTest = () => usePrintStore.getState().printTest();
+
 const setPrinterRolesForId = (printerId: string, roles: PrinterRole[]) =>
 	usePrintStore.getState().setPrinterRolesForId(printerId, roles);
 
@@ -924,6 +989,7 @@ export {
 	useGetError,
 	initializeManager,
 	printReceipt,
+	printTest,
 	useGetReceiptRef,
 	setPrinterRolesForId,
 	setPrinterProfile,

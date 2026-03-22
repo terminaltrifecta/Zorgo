@@ -157,6 +157,23 @@ class AndroidBluetoothPrinterModule(private val reactContext: ReactApplicationCo
     promise.resolve(toArray(adapter.bondedDevices.toList()))
   }
 
+  @ReactMethod
+  fun getAdapterState(promise: Promise) {
+    val adapter = getAdapter()
+    if (adapter == null) {
+      val result = Arguments.createMap()
+      result.putBoolean("available", false)
+      result.putBoolean("enabled", false)
+      promise.resolve(result)
+      return
+    }
+
+    val result = Arguments.createMap()
+    result.putBoolean("available", true)
+    result.putBoolean("enabled", adapter.isEnabled)
+    promise.resolve(result)
+  }
+
   private fun toArray(devices: List<BluetoothDevice>): WritableArray {
     val arr = Arguments.createArray()
     devices.forEach { d ->

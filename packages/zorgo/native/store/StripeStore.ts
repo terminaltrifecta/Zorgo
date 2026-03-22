@@ -11,7 +11,7 @@ import { API_BASE_URL } from "../../universal/constants";
 import { Order } from "../../universal/interfaces";
 import { router } from "expo-router";
 import useCartStore from "../../universal/store/CartStore";
-import { Platform, PermissionsAndroid, Alert, Linking } from "react-native";
+import { Platform } from "react-native";
 import { TerminalInstance } from "../utils";
 import LocationStore from "../../universal/store/LocationStore";
 import AsyncStorage from "@react-native-async-storage/async-storage";

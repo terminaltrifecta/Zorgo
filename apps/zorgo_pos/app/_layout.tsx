@@ -14,6 +14,7 @@ import { StripeContext } from "@zorgo/native/utils/stripeContext";
 import { StatusBar } from "expo-status-bar";
 import { ModalMounter } from "./components/ModalMounter";
 import CustomerDisplay from "./components/CustomerDisplay";
+import AppStatusBar from "./components/StatusBar";
 import { vars } from "nativewind";
 import { View } from "react-native";
 
@@ -50,6 +51,7 @@ export default function RootLayout() {
 		<View style={[theme, { flex: 1 }]}>
 			<StatusBar hidden={true} />
 			<StripeContext>
+				<AppStatusBar />
 				<Stack screenOptions={{ headerShown: false, animation: "none", gestureEnabled: false, navigationBarHidden: true }}>
 					<Stack.Screen name="(tabs)" />
 				</Stack>

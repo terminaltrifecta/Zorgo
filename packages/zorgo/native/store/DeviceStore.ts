@@ -22,21 +22,12 @@ interface DeviceState {
 
 
 export async function getDeviceSerial(): Promise<string> {
-	const serial = await DeviceInfo.getSerialNumber();
 
-	if (serial && serial !== "unknown") {
-		return serial;
-	}
-
-	// Emulator fallback — use Android ID as a stable substitute
-	if (__DEV__) {
-		const androidId = await DeviceInfo.getAndroidId();
-		console.warn("[DeviceStore] Serial unavailable, using Android ID as fallback (dev only)");
-		return `DEV-${androidId}`;
-	}
-
-	throw new Error("Unable to retrieve device serial number");
+	const androidId = await DeviceInfo.getAndroidId();
+	return androidId || "unknown";
 }
+
+
 
 const useDeviceStore = create<DeviceState>()(
 	persist(
@@ -90,7 +81,7 @@ const useDeviceStore = create<DeviceState>()(
 				const { data, error } = await supabase
 					.from("devices")
 					.select("*")
-					.eq("serial_number", serialNumber)
+					.eq("android_id", serialNumber)
 					.maybeSingle();
 
 				if (error) {
