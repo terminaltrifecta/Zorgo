@@ -15,6 +15,9 @@ import { useIsFocused } from "@react-navigation/native";
 import { supabase } from "@zorgo/native/utils";
 
 export default function Index() {
+
+
+
 	const router = useRouter();
 	const user = useSessionStore((state) => state.user);
 	const selectedLocation = useLocationStore((state) => state.selectedLocation?.location_id);
@@ -82,6 +85,8 @@ export default function Index() {
 				</View>
 			</TouchableOpacity>
 
+			
+
 			<Pressable
 				className="flex-1 justify-center items-center"
 				onPress={() => router.push("/phone")}
@@ -95,7 +100,6 @@ export default function Index() {
 					your order.
 				</Text>
 			</Pressable>
-
 
 			<View className="w-3/4 mx-auto bg-background p-4 px-8 rounded-2xl">
 				<Text className="text-3xl font-semibold text-fontColor opacity-50">Pssssst...</Text>

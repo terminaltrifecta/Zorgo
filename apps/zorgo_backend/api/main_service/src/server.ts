@@ -35,7 +35,8 @@ import testBlastRoute from "./routes/test-blast";
 import sendTestSmsRoute from "./routes/send-test-sms";
 import { authMiddleware } from "./middleware/auth";
 import refundRoute from "./routes/refund";
-import contactRoute from "./routes/contact"
+import contactRoute from "./routes/contact";
+import itemImageRoute from "./routes/item-image";
 
 const app = express();
 const PORT = parseInt(process.env.PORT || "3000", 10);
@@ -84,7 +85,8 @@ app.get("/", (req, res) => {
 			"/twilio/opt-out",
 			"/s/:slug",
 			"/refund",
-			"/contact"
+			"/contact",
+			"/item-image",
 		],
 	});
 });
@@ -99,6 +101,7 @@ app.use("/send-receipt", authMiddleware, sendReceiptRoute);
 app.use("/message-blasts", authMiddleware, messageBlastsRoute);
 app.use("/s", authMiddleware, resolveSlugRoute);
 app.use("/refund", authMiddleware, refundRoute);
+app.use("/item-image", authMiddleware, itemImageRoute);
 
 // Public API Routes
 app.use("/dev/test-blast", testBlastRoute);
@@ -133,7 +136,8 @@ app.use((req, res) => {
 			"/twilio/opt-out",
 			"/s/:slug",
 			"/credentials",
-			"/contact"
+			"/contact",
+			"/item-image",
 		],
 	});
 });

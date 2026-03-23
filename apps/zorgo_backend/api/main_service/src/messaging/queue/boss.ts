@@ -3,6 +3,7 @@ import {
 	QUEUE_BIG_BLASTS,
 	QUEUE_INDIVIDUAL_SMS,
 	QUEUE_PERSONAL_MARKETER,
+	QUEUE_IMAGE_PROCESSING,
 } from "../config";
 import { getMessagingPool } from "./postgres";
 import type { PgBoss } from "pg-boss";
@@ -39,7 +40,7 @@ export async function startBoss(): Promise<void> {
 	const b = await getBoss();
 	await b.start();
 	// pg-boss v10+ requires explicit queue creation before workers can subscribe
-	const queues = [QUEUE_BIG_BLASTS, QUEUE_INDIVIDUAL_SMS, QUEUE_PERSONAL_MARKETER];
+	const queues = [QUEUE_BIG_BLASTS, QUEUE_INDIVIDUAL_SMS, QUEUE_PERSONAL_MARKETER, QUEUE_IMAGE_PROCESSING];
 	for (const queue of queues) {
 		await b.createQueue(queue);
 		console.log(`[PGBOSS] Queue created: ${queue}`);

@@ -17,6 +17,7 @@ import { PromotionModal } from "@/app/(dashboard)/promotions/components/Promotio
 import { ComponentModal } from "@/app/(dashboard)/components/components/ComponentModal";
 import { LocationModal } from "@/app/(dashboard)/franchise/components/LocationModal";
 import { OrderPreviewModal } from "@/app/(dashboard)/dashboard/components/OrderPreviewModal";
+import { SystemErrorModal } from "@/app/(dashboard)/dashboard/developer/components/SystemErrorModal";
 import ConfirmationModal from "@/components/ConfirmationModal";
 
 interface ConfirmationModalProps {
@@ -43,6 +44,7 @@ const MODAL_COMPONENTS: Record<string, React.ComponentType<any>> = {
 	LOCATION_MODAL: LocationModal,
 	CONFIRMATION_MODAL: ConfirmationModal,
 	ORDER_PREVIEW_MODAL: OrderPreviewModal,
+	SYSTEM_ERROR_MODAL: SystemErrorModal,
 };
 
 export function openItemModal(
@@ -164,12 +166,12 @@ export function ModalMounter() {
 						leaveFrom="opacity-100 scale-100"
 						leaveTo="opacity-0 scale-95"
 					>
-						<DialogPanel className="max-h-[90vh] flex flex-col w-full max-w-[calc(100vw-2rem)] sm:max-w-3xl transform rounded-2xl bg-white pt-12 sm:pt-16 p-4 sm:p-8 lg:px-12 text-left shadow-lg transition-all overflow-hidden">
+						<DialogPanel className="max-h-[90vh] flex flex-col w-full max-w-[calc(100vw-2rem)] sm:max-w-3xl transform rounded-2xl bg-card pt-12 sm:pt-16 p-4 sm:p-8 lg:px-12 text-left shadow-lg transition-all overflow-hidden">
 							{/* Close Button */}
 							<div className="absolute right-4 top-4">
 								<button
 									type="button"
-									className="rounded-lg p-2 bg-gray-100 hover:bg-gray-200 transition-colors"
+									className="rounded-lg p-2 bg-muted hover:bg-muted/70 transition-colors"
 									onClick={close}
 								>
 									<X className="h-4 w-4 text-fontColor" />

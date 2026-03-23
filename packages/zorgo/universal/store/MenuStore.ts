@@ -16,6 +16,8 @@ import useLocationStore from "./LocationStore";
 
 let __zorgoMenuChannel: any | null = null;
 let __zorgoMenuRetryTimeout: any | null = null;
+let __zorgoBaseItemChannel: any | null = null;
+let __zorgoBaseItemRetryTimeout: any | null = null;
 
 export interface MenuState {
 	logLevel: number;
@@ -557,6 +559,49 @@ const MenuStore = create<MenuState>()(
 							clearTimeout(__zorgoMenuRetryTimeout);
 						}
 						__zorgoMenuRetryTimeout = setTimeout(() => {
+							get().menuChangeListener();
+						}, 5000);
+					});
+
+					// base_items channel (picks up image_path changes from the processing pipeline)
+					if (__zorgoBaseItemRetryTimeout) {
+						clearTimeout(__zorgoBaseItemRetryTimeout);
+						__zorgoBaseItemRetryTimeout = null;
+					}
+					if (__zorgoBaseItemChannel) {
+						try { __zorgoBaseItemChannel.unsubscribe?.(); } catch { }
+						try { (supabase as any).removeChannel?.(__zorgoBaseItemChannel); } catch { }
+						__zorgoBaseItemChannel = null;
+					}
+
+					const baseItemChannel = supabase.channel(`base-item-changes-${franchiseId}`).on(
+						"postgres_changes",
+						{
+							event: "*",
+							schema: "public",
+							table: "base_items",
+							filter: `franchise_id=eq.${franchiseId}`,
+						},
+						() => {
+							get().refreshLocalMenu();
+						}
+					);
+					__zorgoBaseItemChannel = baseItemChannel;
+					baseItemChannel.subscribe((status) => {
+						if (status === "SUBSCRIBED") {
+							if (get().logLevel <= 1) console.log(`[MenuStore] Subscribed to base_items changes`);
+							return;
+						}
+						if (status === "CLOSED") return;
+						if (status !== "CHANNEL_ERROR" && status !== "TIMED_OUT") return;
+
+						console.warn(`[MenuStore] base_items subscription: ${status}. Reconnecting in 5s...`);
+						try { __zorgoBaseItemChannel?.unsubscribe?.(); } catch { }
+						try { (supabase as any).removeChannel?.(__zorgoBaseItemChannel); } catch { }
+						__zorgoBaseItemChannel = null;
+
+						if (__zorgoBaseItemRetryTimeout) clearTimeout(__zorgoBaseItemRetryTimeout);
+						__zorgoBaseItemRetryTimeout = setTimeout(() => {
 							get().menuChangeListener();
 						}, 5000);
 					});
