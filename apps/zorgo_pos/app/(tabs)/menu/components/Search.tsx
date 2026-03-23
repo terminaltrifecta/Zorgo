@@ -2,6 +2,7 @@ import { View, TextInput, FlatList, Text, Pressable } from "react-native";
 import { Search } from "iconoir-react-native";
 import MenuStore from "@zorgo/universal/store/MenuStore";
 import { twMerge } from "tailwind-merge";
+import BrandingStore from "@zorgo/universal/store/BrandingStore";
 
 interface SearchBarProps {
     searchText: string;
@@ -18,6 +19,8 @@ export default function SearchBar({
     setCurrentCategory,
     currentCategory,
 }: SearchBarProps) {
+    const primaryColor = BrandingStore((state) => state.branding?.primary_color);
+
     return (
         <>
             <View className="px-4 border-3 border-faintWhite rounded-2xl bg-lighterBg flex-row items-center gap-2 mt-8 mb-2">
@@ -49,7 +52,10 @@ export default function SearchBar({
                             {item}
                         </Text>
                         {currentCategory === index && (
-                            <View className="h-[3px] rounded-full bg-primary"></View>
+                            <View
+                                className="h-[3px] rounded-full"
+                                style={{ backgroundColor: primaryColor }}
+                            />
                         )}
                     </Pressable>
                 )}

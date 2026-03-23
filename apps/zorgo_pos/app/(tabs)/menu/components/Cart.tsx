@@ -116,6 +116,8 @@ export default function Cart({
 }) {
     const [showOpenDrawerModal, setShowOpenDrawerModal] = useState(false);
     const [isOpeningDrawer, setIsOpeningDrawer] = useState(false);
+    const primaryColor = BrandingStore((state) => state.branding?.primary_color);
+    const primaryText = BrandingStore((state) => state.branding?.primary_text);
     const cart = CartStore((state) => state.workingOrder);
     const customer = CartStore((state) => state.workingOrder.customer);
     const orderTypeId = CartStore((state) => state.workingOrder.type_id);
@@ -239,17 +241,23 @@ export default function Cart({
                 {/* Add Order & Pay button - creates order and navigates to payment */}
                 <TouchableOpacity
                     className={twMerge(
-                        " bg-primary flex-row border-2 border-faintWhite justify-center items-center p-5 rounded-xl",
+                        "flex-row border-2 border-faintWhite justify-center items-center p-5 rounded-xl",
                         cart.items.length === 0 && "opacity-20",
                     )}
                     onPress={handleContinue}
                     disabled={cart.items.length === 0 || isCreatingOrder}
-                    style={{ elevation: 5 }}
+                    style={{ elevation: 5, backgroundColor: primaryColor }}
                 >
-                    <Text className="text-xl text-white font-semibold">
+                    <Text
+                        className="text-xl font-semibold"
+                        style={{ color: primaryText }}
+                    >
                         Continue
                     </Text>
-                    <Text className="text-xl text-primaryText font-semibold ml-2.5">
+                    <Text
+                        className="text-xl font-semibold ml-2.5"
+                        style={{ color: primaryText }}
+                    >
                         ${(subtotal / 100).toFixed(2)}
                     </Text>
                 </TouchableOpacity>

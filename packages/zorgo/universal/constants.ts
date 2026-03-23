@@ -20,7 +20,11 @@ export const ORDER_STORE_CONSTANTS = {
 	},
 	ORDER_STATUS: {
 		PREPARING: 1,
-		COMPLETED: 2,
+		READY: 2,
+		SERVED: 3,
+		REMOVED: 4,
+
+		// Legacy statuses (historically used to encode payment state).
 		PAID: 6,
 		PARTIALLY_PAID: 7,
 	},

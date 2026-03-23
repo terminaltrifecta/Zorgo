@@ -11,6 +11,7 @@ import {
 } from "react-native";
 import { Xmark } from "iconoir-react-native";
 import { filterNumericInput, parseDollarsToCents, formatCents } from "./cashHelpers";
+import BrandingStore from "@zorgo/universal/store/BrandingStore";
 
 export function OpenDrawerModal({
     visible,
@@ -28,6 +29,8 @@ export function OpenDrawerModal({
     requireAction?: boolean;
 }) {
     const [amountInput, setAmountInput] = useState("");
+    const primaryColor = BrandingStore((state) => state.branding?.primary_color);
+    const primaryText = BrandingStore((state) => state.branding?.primary_text);
 
     useEffect(() => {
         if (visible) {
@@ -89,12 +92,25 @@ export function OpenDrawerModal({
                     <TouchableOpacity
                         onPress={handleConfirm}
                         disabled={!valid || loading}
-                        className={`rounded-xl p-4 items-center ${valid && !loading ? "bg-primary" : "bg-white/10"}`}
+                        className="rounded-xl p-4 items-center"
+                        style={{
+                            backgroundColor:
+                                valid && !loading ? primaryColor : "rgba(255,255,255,0.1)",
+                        }}
                     >
                         {loading ? (
-                            <ActivityIndicator color="white" />
+                            <ActivityIndicator
+                                color={valid ? primaryText : "white"}
+                            />
                         ) : (
-                            <Text className="text-white text-lg font-bold">Open Drawer</Text>
+                            <Text
+                                className="text-lg font-bold"
+                                style={{
+                                    color: valid ? primaryText : "white",
+                                }}
+                            >
+                                Open Drawer
+                            </Text>
                         )}
                     </TouchableOpacity>
                 </View>

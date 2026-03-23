@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { View, Text, TextInput, Pressable } from "react-native";
 import { useModalStore } from "@zorgo/universal/store/ModalStore";
+import BrandingStore from "@zorgo/universal/store/BrandingStore";
 
 interface CustomAmountInputModalProps {
     onConfirm: (amount: number) => void;
@@ -14,6 +15,8 @@ export default function CustomAmountInputModal({
     const [amountString, setAmountString] = useState("");
     const [showWarning, setShowWarning] = useState(false);
     const close = useModalStore((state) => state.close);
+    const primaryColor = BrandingStore((state) => state.branding?.primary_color);
+    const primaryText = BrandingStore((state) => state.branding?.primary_text);
 
     const handleConfirm = () => {
         if (amountString.length === 0) {
@@ -50,11 +53,14 @@ export default function CustomAmountInputModal({
                     autoFocus
                 />
                 <Pressable
-                    className="p-4 bg-primary rounded-xl mt-4 border-2 border-faintWhite"
-                    style={{ elevation: 10 }}
+                    className="p-4 rounded-xl mt-4 border-2 border-faintWhite"
+                    style={{ elevation: 10, backgroundColor: primaryColor }}
                     onPress={handleConfirm}
                 >
-                    <Text className="text-primaryText text-center text-xl font-semibold">
+                    <Text
+                        className="text-center text-xl font-semibold"
+                        style={{ color: primaryText }}
+                    >
                         Confirm
                     </Text>
                 </Pressable>

@@ -21,6 +21,7 @@ import {
 } from "date-fns";
 import { NavArrowLeft, NavArrowRight } from "iconoir-react-native";
 import { twMerge } from "tailwind-merge";
+import BrandingStore from "@zorgo/universal/store/BrandingStore";
 
 export type CalendarModalProps = {
     calendarOpen: boolean;
@@ -31,6 +32,8 @@ export type CalendarModalProps = {
 export default function CalendarModal(props: CalendarModalProps) {
     const [pageState, setPageState] = useState(0);
     const fetchOrders = useOrderStore((state) => state.fetchOrders);
+    const primaryColor = BrandingStore((state) => state.branding?.primary_color);
+    const primaryText = BrandingStore((state) => state.branding?.primary_text);
 
     const today = new Date();
     const selectedDate = useOrderStore((state) => state.startDate);
@@ -80,14 +83,8 @@ export default function CalendarModal(props: CalendarModalProps) {
         }
     };
 
-    function getBackgroundColor(date: Date) {
-        if (isToday(date)) {
-            return " bg-primary";
-        } else if (selectedDate && isSameDay(date, selectedDate)) {
-            return " bg-lighterBg";
-        } else {
-            return "";
-        }
+    function isSelectedDay(date: Date) {
+        return selectedDate ? isSameDay(date, selectedDate) : false;
     }
 
     let page = <></>;
@@ -192,11 +189,18 @@ export default function CalendarModal(props: CalendarModalProps) {
                                     key={dayIndex}
                                     className={twMerge(
                                         "w-[50px] h-[50px] justify-center items-center rounded-[15px]",
-                                        cellDate
-                                            ? getBackgroundColor(cellDate)
+                                        cellDate &&
+                                            !isTodayCell &&
+                                            isSelectedDay(cellDate)
+                                            ? "bg-lighterBg"
                                             : "",
                                     )}
-                                    style={isTodayCell ? styles.shadow : {}}
+                                    style={[
+                                        isTodayCell ? styles.shadow : {},
+                                        isTodayCell
+                                            ? { backgroundColor: primaryColor }
+                                            : {},
+                                    ]}
                                     onPress={
                                         day != -1
                                             ? () => void setNewDay(day)
@@ -208,9 +212,14 @@ export default function CalendarModal(props: CalendarModalProps) {
                                             className={twMerge(
                                                 "text-[20px]",
                                                 isTodayCell
-                                                    ? "text-white font-bold"
+                                                    ? "font-bold"
                                                     : "text-white",
                                             )}
+                                            style={
+                                                isTodayCell
+                                                    ? { color: primaryText }
+                                                    : undefined
+                                            }
                                         >
                                             {day}
                                         </Text>
@@ -303,9 +312,13 @@ export default function CalendarModal(props: CalendarModalProps) {
                                     key={colIndex}
                                     className={twMerge(
                                         "w-[110px] pl-[15px] justify-center items-start rounded-[15px] pb-[10px] pt-[10px] mr-[10px] mb-[10px]",
-                                        isCurrentMonth ? "bg-primary" : "",
                                     )}
-                                    style={isCurrentMonth ? styles.shadow : {}}
+                                    style={[
+                                        isCurrentMonth ? styles.shadow : {},
+                                        isCurrentMonth
+                                            ? { backgroundColor: primaryColor }
+                                            : {},
+                                    ]}
                                     onPress={() => {
                                         setViewingDate(
                                             new Date(
@@ -321,9 +334,14 @@ export default function CalendarModal(props: CalendarModalProps) {
                                         className={twMerge(
                                             "text-[18px]",
                                             isCurrentMonth
-                                                ? "text-white font-semibold"
+                                                ? "font-semibold"
                                                 : "text-white",
                                         )}
+                                        style={
+                                            isCurrentMonth
+                                                ? { color: primaryText }
+                                                : undefined
+                                        }
                                     >
                                         {format(monthDate, "MMMM")}
                                     </Text>

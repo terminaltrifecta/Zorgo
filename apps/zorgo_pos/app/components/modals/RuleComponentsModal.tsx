@@ -27,6 +27,7 @@ import {
     RuleItem,
 } from "@zorgo/universal/interfaces";
 import { twMerge } from "tailwind-merge";
+import BrandingStore from "@zorgo/universal/store/BrandingStore";
 
 interface RuleSelectionModalProps {
     baseItemId?: number;
@@ -68,6 +69,8 @@ export default function RuleSelectionModal({
     const addItem = CartStore((s) => s.addItem);
     const updateItem = CartStore((s) => s.updateItem);
     const removeItem = CartStore((s) => s.removeItem);
+    const primaryColor = BrandingStore((state) => state.branding?.primary_color);
+    const primaryText = BrandingStore((state) => state.branding?.primary_text);
 
     const menu = useGetMenu();
 
@@ -584,11 +587,14 @@ export default function RuleSelectionModal({
                     }
                 />
                 <Pressable
-                    className={`bg-primary rounded-xl p-4 py-3 border-2 border-faintWhite flex-row items-center gap-2 ${!isValid && "opacity-50 cursor-not-allowed"}`}
+                    className={`rounded-xl p-4 py-3 border-2 border-faintWhite flex-row items-center gap-2 ${!isValid && "opacity-50 cursor-not-allowed"}`}
                     onPress={handleAddToCart}
-                    style={{ elevation: 10 }}
+                    style={{ elevation: 10, backgroundColor: primaryColor }}
                 >
-                    <Text className="text-white text-xl font-semibold flex-row items-center gap-2">
+                    <Text
+                        className="text-xl font-semibold flex-row items-center gap-2"
+                        style={{ color: primaryText }}
+                    >
                         {editMode ? "Update" : "Add to Cart"} $
                         {(calculateItemPrice(workingItem) / 100).toFixed(2)}
                     </Text>

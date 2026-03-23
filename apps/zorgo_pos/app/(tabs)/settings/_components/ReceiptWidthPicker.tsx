@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Pressable, Text, TextInput, View } from "react-native";
+import BrandingStore from "@zorgo/universal/store/BrandingStore";
 
 const WIDTH_PRESETS = [
 	{ label: "Narrow", value: 200 },
@@ -16,6 +17,8 @@ export default function ReceiptWidthPicker({
 }) {
 	const isCustom = !WIDTH_PRESETS.some((p) => p.value === value);
 	const [showCustom, setShowCustom] = useState(isCustom);
+	const primaryColor = BrandingStore((state) => state.branding?.primary_color);
+	const primaryText = BrandingStore((state) => state.branding?.primary_text);
 
 	return (
 		<View className="mb-8">
@@ -36,13 +39,16 @@ export default function ReceiptWidthPicker({
 								setShowCustom(false);
 								onChange(preset.value);
 							}}
-							className={`p-4 w-32 rounded-xl ${selected ? "bg-primary" : "bg-gray-200"}`}>
+							className="p-4 w-32 rounded-xl bg-gray-200"
+							style={selected ? { backgroundColor: primaryColor } : undefined}>
 							<Text
-								className={`text-lg font-bold ${selected ? "text-primaryText" : "text-gray-700"}`}>
+								className="text-lg font-bold text-gray-700"
+								style={selected ? { color: primaryText } : undefined}>
 								{preset.label}
 							</Text>
 							<Text
-								className={`text-sm ${selected ? "text-primaryText" : "text-gray-500"}`}>
+								className="text-sm text-gray-500"
+								style={selected ? { color: primaryText } : undefined}>
 								{preset.value}px
 							</Text>
 						</Pressable>
@@ -50,14 +56,17 @@ export default function ReceiptWidthPicker({
 				})}
 				<Pressable
 					onPress={() => setShowCustom(true)}
-					className={`p-4 w-32 rounded-xl ${showCustom ? "bg-primary" : "bg-gray-200"}`}>
+					className="p-4 w-32 rounded-xl bg-gray-200"
+					style={showCustom ? { backgroundColor: primaryColor } : undefined}>
 					<Text
-						className={`text-lg font-bold ${showCustom ? "text-primaryText" : "text-gray-700"}`}>
+						className="text-lg font-bold text-gray-700"
+						style={showCustom ? { color: primaryText } : undefined}>
 						Custom
 					</Text>
 					{showCustom && (
 						<TextInput
-							className="rounded-xl text-sm text-left text-primaryText w-32"
+							className="rounded-xl text-sm text-left w-32"
+							style={{ color: primaryText }}
 							keyboardType="numeric"
 							defaultValue={value.toString()}
 							onChangeText={(v) => {

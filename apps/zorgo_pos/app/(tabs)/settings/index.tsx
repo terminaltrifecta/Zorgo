@@ -25,6 +25,8 @@ import {
     CreditCard,
     DollarCircle,
 } from "iconoir-react-native";
+import { LocationStore } from "@zorgo/universal/store";
+import { useGetUser } from "@zorgo/native/store";
 
 type SettingsPageId = string;
 
@@ -34,57 +36,57 @@ const SETTINGS_PAGES: Array<{
     icon: () => React.ReactElement;
     component: React.FC;
 }> = [
-        {
-            id: "account",
-            label: "Account",
-            icon: () => (
-                <User color={"white"} strokeWidth={2} width={24} height={24} />
-            ),
-            component: AccountSettingsPage,
-        },
-        {
-            id: "location",
-            label: "Location",
-            icon: () => (
-                <MapPin color={"white"} strokeWidth={3} width={24} height={24} />
-            ),
-            component: LocationSettingsPage,
-        },
-        {
-            id: "printer",
-            label: "Printers",
-            icon: () => (
-                <Printer color={"white"} strokeWidth={2} width={24} height={24} />
-            ),
-            component: PrinterSettingsPage,
-        },
-        {
-            id: "reader",
-            label: "Card Reader",
-            icon: () => (
-                <CreditCard
-                    color={"white"}
-                    strokeWidth={2}
-                    width={24}
-                    height={24}
-                />
-            ),
-            component: ReaderSettingsPage,
-        },
-        {
-            id: "cash",
-            label: "Cash Management",
-            icon: () => (
-                <DollarCircle
-                    color={"white"}
-                    strokeWidth={2}
-                    width={24}
-                    height={24}
-                />
-            ),
-            component: CashManagementPage,
-        },
-        /*
+    {
+        id: "account",
+        label: "Account",
+        icon: () => (
+            <User color={"white"} strokeWidth={2} width={24} height={24} />
+        ),
+        component: AccountSettingsPage,
+    },
+    {
+        id: "location",
+        label: "Location",
+        icon: () => (
+            <MapPin color={"white"} strokeWidth={3} width={24} height={24} />
+        ),
+        component: LocationSettingsPage,
+    },
+    {
+        id: "printer",
+        label: "Printers",
+        icon: () => (
+            <Printer color={"white"} strokeWidth={2} width={24} height={24} />
+        ),
+        component: PrinterSettingsPage,
+    },
+    {
+        id: "reader",
+        label: "Card Reader",
+        icon: () => (
+            <CreditCard
+                color={"white"}
+                strokeWidth={2}
+                width={24}
+                height={24}
+            />
+        ),
+        component: ReaderSettingsPage,
+    },
+    {
+        id: "cash",
+        label: "Cash Management",
+        icon: () => (
+            <DollarCircle
+                color={"white"}
+                strokeWidth={2}
+                width={24}
+                height={24}
+            />
+        ),
+        component: CashManagementPage,
+    },
+    /*
         {
             id: "revenue",
             label: "Daily Revenue",
@@ -98,11 +100,18 @@ const SETTINGS_PAGES: Array<{
             ),
             component: RevenueReportPage,
         },*/
-    ];
+];
 
 export default function Settings() {
     const router = useRouter();
     const { page } = useLocalSearchParams<{ page?: string }>();
+
+    // hide certain pages if the user isn't logged in or hasn't selected a location
+    const sessionUser = useGetUser();
+    const device = LocationStore((state) => state.device);
+    const supabaseClient = LocationStore((state) => state.supabaseClient);
+    const selectedLocation = LocationStore((state) => state.selectedLocation);
+    const hasSelectedLocation = (selectedLocation?.location_id ?? 0) > 0;
 
     // Validate page param
     const initialPage = SETTINGS_PAGES.some((p) => p.id === page)
@@ -122,17 +131,35 @@ export default function Settings() {
         AccountSettingsPage;
 
     return (
-        <SafeAreaView className="flex flex-row h-full bg-primaryBg">
-            <View className="w-1/4 h-full flex flex-col gap-4 p-4 border-r border-faintWhite bg-darkerBg">
+        <SafeAreaView
+            edges={["top"]}
+            className="flex flex-row h-full bg-primaryBg"
+        >
+            <View className="w-1/4 flex flex-col gap-4 bg-darkerBg border border-b-0 border-faintBlack p-3">
                 {SETTINGS_PAGES.map((page) => {
+                    // hide certain pages if the user isn't logged in or hasn't selected a location
+                    if (
+                        ["location", "printer", "reader", "cash"].includes(
+                            page.id,
+                        ) &&
+                        sessionUser == null
+                    ) {
+                        return <></>;
+                    }
+                    if (
+                        ["printer", "reader", "cash"].includes(page.id) &&
+                        !hasSelectedLocation
+                    ) {
+                        return <></>;
+                    }
                     return (
                         <Pressable
                             key={page.id}
                             className="w-full p-3 rounded-xl flex-row items-center gap-2"
                             style={
-                                selectedId === page.id
-                                    ? { backgroundColor: "#373740" }
-                                    : {}
+                                selectedId === page.id && {
+                                    backgroundColor: "#373740",
+                                }
                             }
                             onPress={() => {
                                 setSelectedId(page.id);

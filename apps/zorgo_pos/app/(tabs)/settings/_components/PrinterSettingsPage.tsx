@@ -22,6 +22,7 @@ import usePrintStore, {
 import { openReceiptPreviewModal } from "../../../components/ModalMounter";
 import ListSelect from "./ListSelect";
 import { Refresh } from "iconoir-react-native";
+import BrandingStore from "@zorgo/universal/store/BrandingStore";
 
 // --- Sub-components ---
 
@@ -48,6 +49,8 @@ interface PrinterListItemProps {
 const PrinterListItem = ({ printer, isConnected, onConnect, onDisconnect }: PrinterListItemProps) => {
     const id = getPrinterId(printer);
     const model = printer?.information?.model || "Unknown Printer";
+    const primaryColor = BrandingStore((state) => state.branding?.primary_color);
+    const primaryText = BrandingStore((state) => state.branding?.primary_text);
 
     return (
         <View className="border-2 border-faintWhite rounded-xl p-4 flex flex-row justify-between items-center">
@@ -58,9 +61,13 @@ const PrinterListItem = ({ printer, isConnected, onConnect, onDisconnect }: Prin
             <TouchableOpacity
                 onPress={isConnected ? onDisconnect : onConnect}
                 activeOpacity={0.85}
-                className={`px-4 py-2 rounded-xl ${isConnected ? "bg-primary" : "border-2 border-faintWhite"}`}
+                className="px-4 py-2 rounded-xl border-2 border-faintWhite"
+                style={isConnected ? { backgroundColor: primaryColor } : undefined}
             >
-                <Text className={`font-semibold ${isConnected ? "text-primaryText" : "text-white"}`}>
+                <Text
+                    className={`font-semibold ${isConnected ? "" : "text-white"}`}
+                    style={isConnected ? { color: primaryText } : undefined}
+                >
                     {isConnected ? "Connected" : "Connect"}
                 </Text>
             </TouchableOpacity>
@@ -155,6 +162,8 @@ const PrinterSettingsPage = () => {
     const printerRouting = useGetPrinterRouting();
     const connectedPrinterIds = useGetConnectedPrinterIds();
     const scannedBluetoothPrinters = useGetScannedBluetoothPrinters();
+    const primaryColor = BrandingStore((state) => state.branding?.primary_color);
+    const primaryText = BrandingStore((state) => state.branding?.primary_text);
 
     const discoverPrinters = usePrintStore((state) => state.discoverStarPrinters);
     const scanAndroidBluetooth = usePrintStore((state) => state.scanAndroidBluetoothPrinters);
@@ -389,10 +398,18 @@ const PrinterSettingsPage = () => {
                 <TouchableOpacity
                     onPress={openReceiptPreviewModal}
                     activeOpacity={0.85}
-                    className="bg-primary p-4 rounded-xl w-[160px]"
-                    style={{ elevation: 10 }}
+                    className="p-4 rounded-xl w-[160px]"
+                    style={{
+                        elevation: 10,
+                        backgroundColor: primaryColor,
+                    }}
                 >
-                    <Text className="text-primaryText text-lg font-bold text-center">
+                    <Text
+                        className="text-lg font-bold text-center"
+                        style={{
+                            color: primaryText,
+                        }}
+                    >
                         Preview Receipt
                     </Text>
                 </TouchableOpacity>

@@ -64,10 +64,40 @@
 			"import": "./universal/index.ts",
 			"require": "./universal/index.ts"
 		},
+		"./universal/store": {
+			"types": "./universal/store/index.ts",
+			"import": "./universal/store/index.ts",
+			"require": "./universal/store/index.ts"
+		},
+		"./universal/store/*": {
+			"types": "./universal/store/*.ts",
+			"import": "./universal/store/*.ts",
+			"require": "./universal/store/*.ts"
+		},
+		"./universal/utils/*": {
+			"types": "./universal/utils/*.ts",
+			"import": "./universal/utils/*.ts",
+			"require": "./universal/utils/*.ts"
+		},
 		"./native": {
 			"types": "./native/index.ts",
 			"import": "./native/index.ts",
 			"require": "./native/index.ts"
+		},
+		"./native/store": {
+			"types": "./native/store/index.ts",
+			"import": "./native/store/index.ts",
+			"require": "./native/store/index.ts"
+		},
+		"./native/store/*": {
+			"types": "./native/store/*.ts",
+			"import": "./native/store/*.ts",
+			"require": "./native/store/*.ts"
+		},
+		"./native/utils/*": {
+			"types": "./native/utils/*.ts",
+			"import": "./native/utils/*.ts",
+			"require": "./native/utils/*.ts"
 		},
 		"./store/OrderStore": {
 			"import": "./native/store/OrderStore.ts",

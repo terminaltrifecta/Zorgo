@@ -4,6 +4,7 @@ import { CartStore } from "@zorgo/universal";
 import { Customer } from "@zorgo/universal/interfaces";
 import { useModalStore } from "@zorgo/universal/store/ModalStore";
 import { twMerge } from "tailwind-merge";
+import BrandingStore from "@zorgo/universal/store/BrandingStore";
 
 interface NameInputModalProps {
 	phone: string;
@@ -16,6 +17,8 @@ export default function NameInputModal({
 }: NameInputModalProps) {
 	const [firstName, setFirstName] = useState("");
 	const close = useModalStore((state) => state.close);
+	const primaryColor = BrandingStore((state) => state.branding?.primary_color);
+	const primaryText = BrandingStore((state) => state.branding?.primary_text);
 
 	async function saveName() {
 		if (firstName.length === 0) return;
@@ -63,11 +66,27 @@ export default function NameInputModal({
 				/>
 
 				<Pressable
-					className={twMerge("w-full p-4 mt-4 rounded-xl", firstName.length === 0 ? "opacity-50" : "bg-primary")}
+					className={twMerge(
+						"w-full p-4 mt-4 rounded-xl",
+						firstName.length === 0 ? "opacity-50" : "",
+					)}
+					style={
+						firstName.length === 0
+							? undefined
+							: { backgroundColor: primaryColor }
+					}
 					onPress={saveName}
 					disabled={firstName.length === 0}>
 					<Text
-						className={twMerge("text-center text-xl font-semibold", firstName.length === 0 ? "text-gray-500" : "text-primaryText")}>
+						className={twMerge(
+							"text-center text-xl font-semibold",
+							firstName.length === 0 ? "text-gray-500" : "",
+						)}
+						style={
+							firstName.length === 0
+								? undefined
+								: { color: primaryText }
+						}>
 						Save Customer
 					</Text>
 				</Pressable>
