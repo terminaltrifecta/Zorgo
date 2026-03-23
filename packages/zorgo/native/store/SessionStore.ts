@@ -388,6 +388,8 @@ export const useSessionStore = create<SessionState>()(
 		}),
 		{
 			name: "session-2",
+			version: 1,
+			migrate: (persistedState: any) => persistedState ?? {},
 			storage: createJSONStorage(() => AsyncStorage),
 			partialize: (state) => ({
 				user: state.user,

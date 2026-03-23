@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState } from "react";
 import {
     View,
     Text,
@@ -16,6 +16,7 @@ import usePrintStore, {
     setPrinterRolesForId,
     setPrinterProfile,
     setRoutingRoles,
+    printTest,
     type PrinterProfile,
     type PrinterRole,
 } from "@zorgo/native/store/PrinterStore";
@@ -156,6 +157,22 @@ const PrinterConfigCard = ({ printer, assignments, profile, onDisconnect }: Prin
 // --- Main component ---
 
 const PrinterSettingsPage = () => {
+    const [testPrinting, setTestPrinting] = useState(false);
+    const [testPrintError, setTestPrintError] = useState<string | null>(null);
+
+    const handleTestPrint = async () => {
+        setTestPrinting(true);
+        setTestPrintError(null);
+        try {
+            await printTest();
+        } catch (e: unknown) {
+            const message = e instanceof Error ? e.message : "Test print failed";
+            setTestPrintError(message);
+        } finally {
+            setTestPrinting(false);
+        }
+    };
+
     const discoveredPrinters = useGetPrinters();
     const assignments = useGetPrinterAssignments();
     const printerProfiles = useGetPrinterProfiles();
@@ -413,6 +430,20 @@ const PrinterSettingsPage = () => {
                         Preview Receipt
                     </Text>
                 </TouchableOpacity>
+                <TouchableOpacity
+                    onPress={handleTestPrint}
+                    disabled={testPrinting}
+                    activeOpacity={0.85}
+                    className="border-2 border-faintWhite rounded-xl px-3 py-4 w-[160px] items-center justify-center"
+                    style={{ opacity: testPrinting ? 0.55 : 1 }}
+                >
+                    <Text className="text-white text-lg font-semibold text-center">
+                        {testPrinting ? "Printing..." : "Test Print"}
+                    </Text>
+                </TouchableOpacity>
+                {testPrintError ? (
+                    <Text className="text-red-400 text-sm max-w-[280px]">{testPrintError}</Text>
+                ) : null}
             </View>
         </ScrollView>
     );

@@ -13,6 +13,8 @@ import { supabase } from "@zorgo/native/utils";
 import { StripeContext } from "@zorgo/native/utils/stripeContext";
 import { StatusBar } from "expo-status-bar";
 import { ModalMounter } from "./components/ModalMounter";
+import CustomerDisplay from "./components/CustomerDisplay";
+import AppStatusBar from "./components/StatusBar";
 import { vars } from "nativewind";
 import { View } from "react-native";
 
@@ -25,15 +27,6 @@ import Color from "color";
 
 WebBrowser.maybeCompleteAuthSession();
 
-let CustomerDisplay: null | React.ComponentType = null;
-if (!__DEV__) {
-    try {
-        CustomerDisplay = require("./components/CustomerDisplay").default;
-    } catch {
-        CustomerDisplay = null;
-    }
-}
-
 export default function RootLayout() {
     const branding = BrandingStore((state) => state.branding);
 
@@ -41,11 +34,11 @@ export default function RootLayout() {
     const theme = useMemo(
         () =>
             vars({
-                "--primary": branding?.primary_color ?? "#9943E9",
+                "--primary": branding?.primary_color,
                 "--accent": branding?.accent_color,
                 "--background": branding?.background_color,
                 "--background-text": branding?.background_text,
-                "--primary-text": branding?.primary_text ?? "#000000",
+                "--primary-text": branding?.primary_text,
                 "--accent-text": branding?.accent_text,
             }),
         [branding],
@@ -55,6 +48,7 @@ export default function RootLayout() {
         <View style={[theme, { flex: 1 }]}>
             <StatusBar hidden={true} />
             <StripeContext>
+                <AppStatusBar />
                 <Stack
                     screenOptions={{
                         headerShown: false,
@@ -68,7 +62,7 @@ export default function RootLayout() {
                 <Mount />
             </StripeContext>
             <ModalMounter />
-            {CustomerDisplay ? <CustomerDisplay /> : null}
+            {!__DEV__ && <CustomerDisplay />}
         </View>
     );
 }
