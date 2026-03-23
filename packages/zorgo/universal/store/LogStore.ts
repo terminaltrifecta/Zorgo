@@ -13,7 +13,8 @@ interface LogContext {
 
 interface ConnectivityStatus {
 	wifi: boolean;
-	internet: boolean;
+	/** `null` when the OS has not reported reachability yet (common on Android). */
+	internet: boolean | null;
 	bluetooth: boolean;
 	api: boolean;
 	lastChecked: string | null;
@@ -21,7 +22,7 @@ interface ConnectivityStatus {
 
 const DEFAULT_CONNECTIVITY_STATUS: ConnectivityStatus = {
 	wifi: false,
-	internet: false,
+	internet: null,
 	bluetooth: false,
 	api: false,
 	lastChecked: null,
@@ -162,7 +163,7 @@ const useLogStore = create<LogState>()(
 				const previous = get().connectivityStatus;
 				const { context, supabaseClient } = get();
 				let wifi = false;
-				let internet = false;
+				let internet: boolean | null = null;
 				let bluetooth = false;
 
 				try {
@@ -173,7 +174,13 @@ const useLogStore = create<LogState>()(
 					wifi = Boolean(
 						networkState.isConnected && networkState.type === "wifi",
 					);
-					internet = networkState.isInternetReachable === true;
+					if (networkState.isInternetReachable === true) {
+						internet = true;
+					} else if (networkState.isInternetReachable === false) {
+						internet = false;
+					} else {
+						internet = null;
+					}
 				} catch {
 					// Keep defaults and let transition logging handle changes.
 				}
@@ -237,7 +244,7 @@ const useLogStore = create<LogState>()(
 
 				if (
 					(previous.wifi && !nextStatus.wifi) ||
-					(previous.internet && !nextStatus.internet)
+					(previous.internet === true && nextStatus.internet === false)
 				) {
 					get().warn("[Connectivity] Network lost");
 				}

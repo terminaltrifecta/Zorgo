@@ -239,7 +239,6 @@ export default function Payment() {
             });
 
             const data = await res.json();
-            console.log("endpoint response data:", data);
 
             if (!res.ok) {
                 throw new Error("Failed to charge cash");

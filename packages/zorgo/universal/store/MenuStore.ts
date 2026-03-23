@@ -268,8 +268,12 @@ const MenuStore = create<MenuState>()(
 					.select("*")
 					.eq("franchise_id", get().franchiseId);
 				if (get().logLevel <= 1) {
-					console.info("[MENU STORE] base item data: ", baseItemData);
-					console.info("[MENU STORE] franchise_id: ", get().franchiseId);
+					console.log(
+						"[MenuStore] base items:",
+						baseItemData?.length ?? 0,
+						"franchise_id:",
+						get().franchiseId,
+					);
 				}
 
 				if (baseItemError) {
@@ -287,7 +291,7 @@ const MenuStore = create<MenuState>()(
 				);
 
 				if (get().logLevel <= 1) {
-					console.info("[MENU STORE] base item ids: ", baseItemIds);
+					console.log("[MenuStore] base_item ids:", baseItemIds.length);
 				}
 
 				let { data: menuItemData, error: menuItemError } = await supabase

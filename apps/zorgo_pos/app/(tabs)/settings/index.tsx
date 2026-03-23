@@ -17,13 +17,14 @@ import ReaderSettingsPage from "./_components/ReaderSettingsPage";
 import CashManagementPage from "./_components/CashManagementPage";
 import { twMerge } from "tailwind-merge";
 import RevenueReportPage from "./_components/RevenueReportPage";
-
+import DebugPage from "./_components/DebugPage";
 import {
     User,
     MapPin,
     Printer,
     CreditCard,
     DollarCircle,
+    Bug,
 } from "iconoir-react-native";
 
 type SettingsPageId = string;
@@ -83,6 +84,19 @@ const SETTINGS_PAGES: Array<{
                 />
             ),
             component: CashManagementPage,
+        },
+        {
+            id: "debug",
+            label: "Debug",
+            icon: () => (
+                <Bug
+                    color={"white"}
+                    strokeWidth={2}
+                    width={24}
+                    height={24}
+                />
+            ),
+            component: DebugPage,
         },
         /*
         {

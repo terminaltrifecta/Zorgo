@@ -4,10 +4,9 @@ import {
 	OrderStore,
 	PrinterStore,
 	DeviceStore,
-	StripeStore,
 	CashStore,
 } from "@zorgo/native/store";
-import { View, Text, PermissionsAndroid } from "react-native";
+import { View, PermissionsAndroid } from "react-native";
 import { supabase } from "@zorgo/native/utils/supabase";
 import MenuStore from "@zorgo/universal/store/MenuStore";
 import Receipt from "@zorgo/native/components/Receipt";
@@ -16,7 +15,6 @@ import {
 	useGetOrderInQuestion,
 	addToPrintQueue,
 } from "@zorgo/native/store/PrinterStore";
-import useGetSelectedLocation from "@zorgo/native/store/SessionStore";
 import { useGetTimeInitialized } from "@zorgo/native/store/SessionStore";
 import useOrderStore from "@zorgo/universal/store/OrderStore";
 import {
@@ -26,9 +24,8 @@ import {
 	LogStore,
 	ReceiptStore,
 } from "@zorgo/universal/store";
-import { vars } from "nativewind";
 import { Audio } from "expo-av";
-import { Redirect, router, useRootNavigationState } from "expo-router";
+import { Redirect } from "expo-router";
 
 
 export function Mount() {
@@ -45,9 +42,6 @@ export function Mount() {
 	const receiptConfig = ReceiptStore((state) => state.activeReceipt.config);
 
 	const soundRef = useRef<Audio.Sound | null>(null);
-
-	const navigationState = useRootNavigationState();
-
 
 	// Track which orders have been auto-queued for printing
 	/*
@@ -73,8 +67,6 @@ export function Mount() {
 					PermissionsAndroid.PERMISSIONS.BLUETOOTH_CONNECT,
 					PermissionsAndroid.PERMISSIONS.BLUETOOTH_ADVERTISE,
 				]);
-
-				console.log("Permission results:", JSON.stringify(permissions, null, 2));
 
 				const allGranted = Object.values(permissions).every(
 					(status) => status === PermissionsAndroid.RESULTS.GRANTED,
@@ -105,7 +97,9 @@ export function Mount() {
 	start session store, start logStore
 	*/
 	useEffect(() => {
-		if (!device) return;
+		if (!device) {
+			return;
+		}
 		const { appSource, appVersion } = DeviceStore.getState();
 
 		LogStore.getState().setContext({
@@ -124,11 +118,13 @@ export function Mount() {
 	initialize locationStore
 	*/
 	useEffect(() => {
-		console.log("[Mount] LocationStore.initialize with user:", user?.email ?? null);
 		LocationStore.getState()
-			.initialize({ user: user ?? undefined })
+			.initialize({
+				user: user ?? undefined,
+				...(device ? { device } : {}),
+			})
 			.catch((err) => console.error("[Mount] LocationStore.initialize failed:", err));
-	}, [user]);
+	}, [user, device]);
 
 	/*
 	conditionals based on having a based on having a franchiseId:
@@ -184,12 +180,6 @@ export function Mount() {
 		}
 
 		newOrders.forEach((order) => {
-			console.log(
-				"🖨️ Auto-queueing order:",
-				order.order_id,
-				"status:",
-				order.order_status,
-			);
 			addToPrintQueue(order);
 		});
 	}, [orders, timeInitialized]);

@@ -67,6 +67,9 @@ made with <3 from gio and casey :)
 const printerMutexes = new Map<string, Promise<void>>();
 
 async function logPrinterDiagnostics(printer: any): Promise<void> {
+	if (!__DEV__) {
+		return;
+	}
 	try {
 		const info = printer.information;
 		const cs = printer.connectionSettings;

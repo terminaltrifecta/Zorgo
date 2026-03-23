@@ -77,7 +77,12 @@ interface StripeStore {
 	rebootReader: (terminal: TerminalInstance) => Promise<void>;
 	fixStaleConnections: (terminal: TerminalInstance, caller?: string) => Promise<void>;
 	resetSDK: (terminal: TerminalInstance) => Promise<void>;
-	setError: (message: string | null, terminal?: TerminalInstance) => void;
+	setError: (
+		message: string | null,
+		terminal?: TerminalInstance,
+		stripeError?: StripeError,
+		options?: { suppressConsole?: boolean },
+	) => void;
 	updateReader: (terminal: TerminalInstance) => Promise<void>;
 
 	legacyCollectPayment: (terminal: TerminalInstance) => Promise<void>;
@@ -170,11 +175,16 @@ const useStripeStore = create<StripeStore>()(
 			 * - Pass string: sets error and state to "error"
 			 * - Pass null: clears error and re-initializes if terminal provided
 			 */
-			setError: (message: string | null, terminal?: TerminalInstance, StripeError?: StripeError) => {
+			setError: (
+				message: string | null,
+				_terminal?: TerminalInstance,
+				_stripeError?: StripeError,
+				options?: { suppressConsole?: boolean },
+			) => {
 				if (message === null) {
 					set({ error: null });
 				} else {
-					if (get().logLevel <= 3) {
+					if (!options?.suppressConsole && get().logLevel <= 3) {
 						console.error("Stripe error:", message);
 					}
 					set({ error: message });
@@ -236,7 +246,9 @@ const useStripeStore = create<StripeStore>()(
 					let currentStatus: string = "unknown";
 					try {
 						currentStatus = await terminal.getConnectionStatus();
-						console.log("[StripeStore] Current SDK status:", currentStatus);
+						if (get().logLevel <= 1) {
+							console.log("[StripeStore] Current SDK status:", currentStatus);
+						}
 					} catch {
 						// Ignore
 					}
@@ -244,34 +256,50 @@ const useStripeStore = create<StripeStore>()(
 					// Cancel any in-progress discovery first
 					try {
 						await terminal.cancelDiscovering();
-						console.log("[StripeStore] Cancelled discovery");
+						if (get().logLevel <= 1) {
+							console.log("[StripeStore] Cancelled discovery");
+						}
 					} catch (e) {
-						console.log("[StripeStore] cancelDiscovering:", e);
+						if (get().logLevel <= 1) {
+							console.log("[StripeStore] cancelDiscovering:", e);
+						}
 					}
 
 					// Cancel any in-progress reconnection attempt (handles "connecting" state)
 					try {
 						await terminal.cancelReaderReconnection();
-						console.log("[StripeStore] Cancelled reader reconnection");
+						if (get().logLevel <= 1) {
+							console.log("[StripeStore] Cancelled reader reconnection");
+						}
 					} catch (e) {
-						console.log("[StripeStore] cancelReaderReconnection:", e);
+						if (get().logLevel <= 1) {
+							console.log("[StripeStore] cancelReaderReconnection:", e);
+						}
 					}
 
 					// Always try to disconnect - the SDK may have a stale connection
 					// regardless of what getConnectionStatus reports
 					try {
 						await terminal.disconnectReader();
-						console.log("[StripeStore] Disconnected reader");
+						if (get().logLevel <= 1) {
+							console.log("[StripeStore] Disconnected reader");
+						}
 					} catch (e) {
-						console.log("[StripeStore] disconnectReader:", e);
+						if (get().logLevel <= 1) {
+							console.log("[StripeStore] disconnectReader:", e);
+						}
 					}
 
 					// Clear SDK cached credentials - critical for switching modes/locations
 					try {
 						await terminal.clearCachedCredentials();
-						console.log("[StripeStore] Cleared cached credentials");
+						if (get().logLevel <= 1) {
+							console.log("[StripeStore] Cleared cached credentials");
+						}
 					} catch (e) {
-						console.log("[StripeStore] clearCachedCredentials:", e);
+						if (get().logLevel <= 1) {
+							console.log("[StripeStore] clearCachedCredentials:", e);
+						}
 					}
 
 					// Reset store state
@@ -296,14 +324,29 @@ const useStripeStore = create<StripeStore>()(
 			},
 
 			fixStaleConnections: async (terminal: TerminalInstance, caller?: string) => {
-				const { isConnecting, connectedReader } = get();
-				const sdkConnectedReader = await terminal.getConnectedReader();
-
-				if (get().logLevel <= 1) {
-					console.log("[StripeStore] fixStaleConnections called", "\nStore reader:", connectedReader?.serialNumber, "\nSDK reader:", sdkConnectedReader?.serialNumber, "\ncaller:", caller);
+				if (terminal.getIsInitialized?.() === false) {
+					return;
+				}
+				let sdkConnectedReader: Reader.Type | null = null;
+				try {
+					sdkConnectedReader = await terminal.getConnectedReader();
+				} catch {
+					return;
 				}
 
-				// sync readers array with sdk states
+				const { connectedReader } = get();
+				if (get().logLevel <= 1) {
+					console.log(
+						"[StripeStore] fixStaleConnections called",
+						"\nStore reader:",
+						connectedReader?.serialNumber,
+						"\nSDK reader:",
+						sdkConnectedReader?.serialNumber,
+						"\ncaller:",
+						caller,
+					);
+				}
+
 				set({ readers: sdkConnectedReader ? [sdkConnectedReader] : [] });
 				set({ connectedReader: sdkConnectedReader });
 			},
@@ -1334,7 +1377,11 @@ const useStripeStore = create<StripeStore>()(
 					return;
 				}
 
-				get().logLevel <= 1 && console.log("[StripeStore] User is signed in", data.session.access_token, "fetching connection token...");
+				if (get().logLevel <= 1) {
+					console.log(
+						"[StripeStore] Session present, fetching connection token",
+					);
+				}
 
 				try {
 					if (get().logLevel <= 1) {
@@ -1343,9 +1390,7 @@ const useStripeStore = create<StripeStore>()(
 						);
 					}
 
-					// make the request with location id
 					const headers = await getAuthHeaders();
-					console.log("headers", headers);
 					const response = await fetch(`${API_BASE_URL}/connection-token`, {
 						method: "POST",
 						headers,
@@ -1391,7 +1436,9 @@ const useStripeStore = create<StripeStore>()(
 							error,
 						);
 					}
-					get().setError(`Failed to connect to Stripe: ${error as string}`);
+					get().setError(`Failed to connect to Stripe: ${error as string}`, undefined, undefined, {
+						suppressConsole: true,
+					});
 					throw error;
 				}
 			},

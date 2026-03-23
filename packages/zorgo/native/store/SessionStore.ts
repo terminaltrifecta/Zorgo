@@ -56,7 +56,7 @@ export const useSessionStore = create<SessionState>()(
 			user: null,
 			deviceId: 0,
 			timeInitialized: new Date(),
-			logLevel: 1, // 1 for information, 2 for warnings, 3 for errors
+			logLevel: 2, // 1 for information, 2 for warnings, 3 for errors
 			device: null,
 			authSubscription: null,
 			// init
@@ -81,7 +81,10 @@ export const useSessionStore = create<SessionState>()(
 						set({ user });
 
 						if (user) {
-							console.log(`[SessionStore] Session recovered for ${user.email} at ${timestamp}`);
+							get().logLevel <= 1 &&
+								console.log(
+									`[SessionStore] Session recovered for ${user.email} at ${timestamp}`,
+								);
 						} else {
 							console.warn(`[SessionStore] No active session found at ${timestamp}`);
 							// attempt to log in thru device...
@@ -118,7 +121,11 @@ export const useSessionStore = create<SessionState>()(
 					return;
 				}
 
-				console.log("[SessionStore] authenticateDevice: requesting credentials for serial:", serialNumber);
+				get().logLevel <= 1 &&
+					console.log(
+						"[SessionStore] authenticateDevice: requesting credentials for serial:",
+						serialNumber,
+					);
 
 				let body: { email?: string; password?: string; error?: string };
 
@@ -154,7 +161,11 @@ export const useSessionStore = create<SessionState>()(
 					return;
 				}
 
-				console.log("[SessionStore] authenticateDevice: success for", data.user?.email);
+				get().logLevel <= 1 &&
+					console.log(
+						"[SessionStore] authenticateDevice: success for",
+						data.user?.email,
+					);
 				set({ user: data.user });
 			},
 
@@ -301,31 +312,47 @@ export const useSessionStore = create<SessionState>()(
 
 					switch (event) {
 						case "INITIAL_SESSION": {
-							console.log(`[SessionStore] INITIAL_SESSION at ${timestamp} - user: ${userEmail}`);
+							get().logLevel <= 1 &&
+								console.log(
+									`[SessionStore] INITIAL_SESSION at ${timestamp} - user: ${userEmail}`,
+								);
 							set({ user: nextSession?.user ?? null });
 							break;
 						}
 						case "SIGNED_IN": {
-							console.log(`[SessionStore] SIGNED_IN at ${timestamp} - user: ${userEmail}`);
+							get().logLevel <= 1 &&
+								console.log(
+									`[SessionStore] SIGNED_IN at ${timestamp} - user: ${userEmail}`,
+								);
 							set({ user: nextSession?.user ?? null });
 							break;
 						}
 						case "TOKEN_REFRESHED": {
-							console.log(`[SessionStore] TOKEN_REFRESHED at ${timestamp} - user: ${userEmail}`);
+							get().logLevel <= 1 &&
+								console.log(
+									`[SessionStore] TOKEN_REFRESHED at ${timestamp} - user: ${userEmail}`,
+								);
 							break;
 						}
 						case "USER_UPDATED": {
-							console.log(`[SessionStore] USER_UPDATED at ${timestamp} - user: ${userEmail}`);
+							get().logLevel <= 1 &&
+								console.log(
+									`[SessionStore] USER_UPDATED at ${timestamp} - user: ${userEmail}`,
+								);
 							set({ user: nextSession?.user ?? null });
 							break;
 						}
 						case "SIGNED_OUT": {
-							console.warn(`[SessionStore] SIGNED_OUT at ${timestamp} - Session ended unexpectedly or user signed out`);
+							get().logLevel <= 2 &&
+								console.warn(
+									`[SessionStore] SIGNED_OUT at ${timestamp}`,
+								);
 							set({ user: null });
 							break;
 						}
 						default: {
-							console.log(`[SessionStore] ${event} at ${timestamp}`);
+							get().logLevel <= 1 &&
+								console.log(`[SessionStore] ${event} at ${timestamp}`);
 							break;
 						}
 					}
