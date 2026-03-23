@@ -24,7 +24,8 @@ interface DeviceState {
 export async function getDeviceSerial(): Promise<string> {
 
 	const androidId = await DeviceInfo.getAndroidId();
-	return androidId || "unknown";
+
+	return androidId
 }
 
 
@@ -43,10 +44,8 @@ const useDeviceStore = create<DeviceState>()(
 				set({ status: "loading", appSource, error: null });
 
 				try {
-					console.log("DeviceStore.initialize.try: about to get serial number...")
 					const serialNumber = await getDeviceSerial();
 
-					console.log("fetched serial numba", serialNumber)
 					if (!serialNumber || serialNumber === "unknown") {
 						throw new Error("Unable to retrieve device serial number");
 					}
@@ -98,7 +97,6 @@ const useDeviceStore = create<DeviceState>()(
 
 				set({ device: data, status: "verified" });
 				setDeviceAuth(data.device_id);
-				console.log("[DeviceStore] Verified:", data.device_id);
 
 				return true;
 			},

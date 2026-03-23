@@ -69,7 +69,6 @@ const useCartStore = create<CartState>()(
 
 				addItem: (item: OrderItem) =>
 					set((state) => {
-						console.log("adding item", JSON.stringify(item, null, 2));
 						state.workingOrder.items.push(item);
 					}),
 
@@ -80,9 +79,6 @@ const useCartStore = create<CartState>()(
 
 				removeItem: (index: number) =>
 					set((state) => {
-						const item = state.workingOrder.items[index];
-						console.log("removing item", JSON.stringify(item, null, 2));
-
 						state.workingOrder.items.splice(index, 1);
 					}),
 
@@ -99,17 +95,13 @@ const useCartStore = create<CartState>()(
 
 				// used to check if a customer exists
 				getCustomer: async (phone: string) => {
-					console.log("CartStore.getCustomer called with:", phone);
-
 					const { data, error } = await supabase
 						.from("customers")
 						.select("*")
 						.eq("phone_number", phone)
 						.limit(1)
 						.single();
-					console.log("customer retrieved", data);
 					if (error) {
-						console.log("Error fetching customer:", error);
 						return null;
 					}
 
@@ -129,7 +121,6 @@ const useCartStore = create<CartState>()(
 				// used to create a new customer
 				createCustomer: async () => {
 					const customer = get().workingOrder.customer;
-					console.log("creating customer", customer);
 					const { data, error } = await supabase
 						.from("customers")
 						.insert({
@@ -141,12 +132,9 @@ const useCartStore = create<CartState>()(
 						.select("*")
 						.single();
 					if (error) {
-						console.log("Error creating customer:", error);
 						return null;
-					} else {
-						console.log("customer created", data);
-						return data as Customer;
 					}
+					return data as Customer;
 				},
 
 				// used to maintain this
@@ -163,7 +151,6 @@ const useCartStore = create<CartState>()(
 
 				setPromoCode: (code: string | undefined) =>
 					set((state) => {
-						console.log("KJSDFKJSDFJKDFSJDFSKJLDFSKJLDFS SETTING PROMOTION", code)
 						state.workingOrder.promo_code = code;
 					}),
 

@@ -125,9 +125,12 @@ function StripeInitializer({
 	// Periodic health check to detect and recover from stale connections
 	useEffect(() => {
 		const interval = setInterval(() => {
-			if (terminal) {
-				useStripeStore.getState().fixStaleConnections(terminal, "interval-30s");
+			if (!terminal || terminal.getIsInitialized?.() !== true) {
+				return;
 			}
+			void useStripeStore
+				.getState()
+				.fixStaleConnections(terminal, "interval-30s");
 		}, 30000); // Every 30 seconds
 
 		return () => clearInterval(interval);

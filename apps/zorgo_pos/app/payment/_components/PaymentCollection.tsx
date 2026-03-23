@@ -39,7 +39,6 @@ export default function PaymentCollection({
     const terminal = useTerminal();
     const paymentStatus = useGetPaymentStatus();
     const setPaymentStatus = useSetPaymentStatus();
-    const logLevel = StripeStore((state) => state.logLevel);
     const [isFocused, setIsFocused] = useState(false);
     const hasStartedPaymentRef = useRef(false);
 
@@ -100,12 +99,10 @@ export default function PaymentCollection({
         }
 
         if (!terminal) {
-            logLevel <= 3 && console.log("Terminal not found");
             return;
         }
 
         if (simulated && !simulatedCard) {
-            logLevel <= 3 && console.log("Simulated card not found");
             return;
         }
 
@@ -116,11 +113,9 @@ export default function PaymentCollection({
 
         hasStartedPaymentRef.current = true;
 
-        logLevel <= 1 && console.log("Collecting payment");
         collectPayment(terminal);
 
         if (simulated) {
-            logLevel <= 1 && console.log("Resetting simulated card");
             setSimulatedCard(undefined);
         }
     }, [isFocused, terminal, simulated, simulatedCard]);

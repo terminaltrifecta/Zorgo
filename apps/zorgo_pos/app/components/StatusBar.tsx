@@ -22,8 +22,9 @@ const COLOR_UNKNOWN = "rgba(255,255,255,0.6)";
 const ICON_SIZE = 16;
 const ICON_STROKE = 2;
 
-function getSignalColor(value: boolean, checked: boolean): string {
+function getSignalColor(value: boolean | null, checked: boolean): string {
 	if (!checked) return COLOR_UNKNOWN;
+	if (value === null) return COLOR_UNKNOWN;
 	return value ? COLOR_GREEN : COLOR_RED;
 }
 

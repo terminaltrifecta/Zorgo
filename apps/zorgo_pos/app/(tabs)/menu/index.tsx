@@ -111,8 +111,6 @@ export default function Index() {
 
     // Create order and immediately go to payment
     const handleAddOrderAndPay = async () => {
-        console.log("handling order and getting ready to pay");
-
         // check if cart is populated
         if (cart.items.length === 0) {
             console.warn("[zorgo_pos/app/menu/index.tsx]: no items in cart... cannot proceed");
@@ -126,7 +124,6 @@ export default function Index() {
             // Force phone modal - on close, proceed to payment anyway
             openPhoneInputModal(
                 (c) => {
-                    console.log("setting customer", c);
                     CartStore.getState().setCustomer(c);
                     proceedToPayment();
                 },

@@ -49,6 +49,11 @@ interface OrderState {
 	completeOrder: (order_id: number) => Promise<void>;
 	createPosOrder: () => Promise<number>;
 	location_id: number | null;
+
+	/** Last status from `channel.subscribe((status) => …)` (e.g. SUBSCRIBED, CHANNEL_ERROR). */
+	orderListenerSubscribeStatus: string | null;
+	/** `Date.now()` when `orderListenerSubscribeStatus` last changed. */
+	orderListenerSubscribeStatusAt: number | null;
 }
 
 
@@ -221,7 +226,7 @@ const useOrderStore = create<OrderState>()(
 		devtools(
 			persist(
 				(set, get) => ({
-					logLevel: 1, // 1 for information, 2 for warnings, 3 for errors
+					logLevel: 2, // 1 for information, 2 for warnings, 3 for errors
 
 					location_id: null,
 					channel: null,
@@ -230,6 +235,8 @@ const useOrderStore = create<OrderState>()(
 					startDate: null,
 					endDate: null,
 					orders: [],
+					orderListenerSubscribeStatus: null,
+					orderListenerSubscribeStatusAt: null,
 
 					addOrders: (orders: Order[]) =>
 						set((state) => {
@@ -282,29 +289,29 @@ const useOrderStore = create<OrderState>()(
 					},
 
 					fetchOrders: async (location_id: number) => {
-					const { startDate, endDate } = get();
-					const { startIso, endIso } =
-						startDate && endDate
-							? { startIso: startDate.toISOString(), endIso: endDate.toISOString() }
-							: {
-								startIso: subHours(new Date(), ORDER_STORE_CONSTANTS.DEFAULTS.PAST_HOURS).toISOString(),
-								endIso: addHours(new Date(), ORDER_STORE_CONSTANTS.DEFAULTS.FUTURE_HOURS).toISOString(),
-							};
-					try {
-						const orders = await fetchOrdersForRange(location_id, startIso, endIso);
-						// Atomically replace orders in a single state update so the UI never
-						// sees an intermediate empty state (previously: clear then add).
-						set((state) => {
-							state.orders = orders.filter(
-								(o) => o.method_id === 3 || o.order_status === 6 || o.order_status === 2,
-							);
-						});
-					} catch (error) {
-						console.error(error, "error fetching orders");
-						if (error instanceof Error) LogStore.getState().reportError(error);
-						// On error keep existing orders visible rather than clearing to empty.
-					}
-				},
+						const { startDate, endDate } = get();
+						const { startIso, endIso } =
+							startDate && endDate
+								? { startIso: startDate.toISOString(), endIso: endDate.toISOString() }
+								: {
+									startIso: subHours(new Date(), ORDER_STORE_CONSTANTS.DEFAULTS.PAST_HOURS).toISOString(),
+									endIso: addHours(new Date(), ORDER_STORE_CONSTANTS.DEFAULTS.FUTURE_HOURS).toISOString(),
+								};
+						try {
+							const orders = await fetchOrdersForRange(location_id, startIso, endIso);
+							// Atomically replace orders in a single state update so the UI never
+							// sees an intermediate empty state (previously: clear then add).
+							set((state) => {
+								state.orders = orders.filter(
+									(o) => o.method_id === 3 || o.order_status === 6 || o.order_status === 2,
+								);
+							});
+						} catch (error) {
+							console.error(error, "error fetching orders");
+							if (error instanceof Error) LogStore.getState().reportError(error);
+							// On error keep existing orders visible rather than clearing to empty.
+						}
+					},
 
 					orderListener: (location_id: number) => {
 						const prevChannel = get().channel;
@@ -357,11 +364,28 @@ const useOrderStore = create<OrderState>()(
 								},
 							);
 
+						// Register channel before subscribe so the first status callback
+						// sees `get().channel === channel` (otherwise SUBSCRIBED can be dropped).
+						set({
+							channel,
+							orderListenerSubscribeStatus: "subscribing",
+							orderListenerSubscribeStatusAt: Date.now(),
+						});
+
 						channel.subscribe((status) => {
 							if (get().channel !== channel) return;
 
+							set({
+								orderListenerSubscribeStatus: status,
+								orderListenerSubscribeStatusAt: Date.now(),
+							});
+
 							if (status === "SUBSCRIBED") {
-								console.log(`[OrderStore] Subscribed to orders for location ${location_id}`);
+								if (get().logLevel <= 1) {
+									console.log(
+										`[OrderStore] Subscribed to orders for location ${location_id}`,
+									);
+								}
 								// safety net: refetch every 60s in case realtime silently drops
 								const prev = get().safetyRefetchTimer;
 								if (prev) clearTimeout(prev);
@@ -381,8 +405,6 @@ const useOrderStore = create<OrderState>()(
 							const t = setTimeout(() => get().orderListener(location_id), 5000);
 							set({ reconnectTimer: t });
 						});
-
-						set({ channel });
 					},
 
 					cleanup: () => {
@@ -402,7 +424,11 @@ const useOrderStore = create<OrderState>()(
 							} catch (e) {
 								console.warn(e, "error cleaning up order channel");
 							}
-							set({ channel: null });
+							set({
+								channel: null,
+								orderListenerSubscribeStatus: "cleaned_up",
+								orderListenerSubscribeStatusAt: Date.now(),
+							});
 						}
 					},
 

@@ -65,7 +65,7 @@ interface LocationState {
 export const useLocationStore = create<LocationState>()(
 	persist(
 		devtools((set, get) => ({
-			logLevel: 1, // 1 for information, 2 for warnings, 3 for errors
+			logLevel: 2, // 1 for information, 2 for warnings, 3 for errors
 			selectedLocation: null,
 
 			franchises: [],
@@ -95,12 +95,13 @@ export const useLocationStore = create<LocationState>()(
 			if (franchiseId !== undefined) set({ franchiseId });
 			if (device !== undefined) set({ device });
 
-				console.log(
-					"[LocationStore.Initialize: device, user, and franchise id: ]",
-					device,
-					user,
-					franchiseId,
-				);
+				if (get().logLevel <= 1) {
+					console.log("[LocationStore] initialize", {
+						deviceId: device?.device_id,
+						userEmail: user?.email,
+						franchiseId,
+					});
+				}
 
 				await get().fetchLocations();
 				await get().syncSelectedLocation();
@@ -115,11 +116,12 @@ export const useLocationStore = create<LocationState>()(
 
 				// device takes priority (hardware path)
 				if (device) {
-					if (logLevel <= 1)
+					if (logLevel <= 1) {
 						console.log(
-							"[LocationStore.fetchLocations] resolving locations by device",
-							JSON.stringify(device),
+							"[LocationStore.fetchLocations] resolving by device",
+							device.device_id,
 						);
+					}
 
 					const loc = await get().getLocationsById();
 					set({
@@ -272,9 +274,9 @@ export const useLocationStore = create<LocationState>()(
 
 				if (locationIdError || !location) {
 					logLevel <= 3 &&
-						console.log(
-							"[LocationStore] Error in getLocationsById",
-							locationIdError,
+						console.warn(
+							"[LocationStore] getLocationsById:",
+							locationIdError?.message,
 						);
 				}
 
@@ -303,9 +305,11 @@ export const useLocationStore = create<LocationState>()(
 					currentSelectedLocation &&
 					currentSelectedLocation.franchise_id !== franchiseId
 				) {
-					console.log(
-						`[LocationStore] Franchise changed from ${currentSelectedLocation.franchise_id} to ${franchiseId}. Clearing selected location.`,
-					);
+					if (get().logLevel <= 1) {
+						console.log(
+							`[LocationStore] Franchise changed from ${currentSelectedLocation.franchise_id} to ${franchiseId}; clearing selected location.`,
+						);
+					}
 					set({ franchiseId: franchiseId, selectedLocation: null });
 				} else {
 					set({ franchiseId: franchiseId });
@@ -493,7 +497,6 @@ export const useLocationStore = create<LocationState>()(
 					set({ selectedLocation: null });
 				}
 
-				console.log(`Successfully deleted location ${locationId}`);
 			},
 
 			grantPermission: async (
@@ -539,7 +542,6 @@ export const useLocationStore = create<LocationState>()(
 					throw new Error("Failed to grant permission.");
 				}
 
-				console.log(`Successfully granted '${role}' to user ${targetUserId}`);
 			},
 
 			/**
@@ -547,9 +549,6 @@ export const useLocationStore = create<LocationState>()(
 			 * Should only be called if a user exists
 			 */
 			getFranchises: async () => {
-				get().logLevel <= 1 &&
-					console.log("[GET FRANCHISES] Fetching franchises...");
-
 				const client = get().supabaseClient;
 				let userId = get().user?.id;
 
@@ -579,8 +578,12 @@ export const useLocationStore = create<LocationState>()(
 						return;
 					}
 
-					get().logLevel <= 1 &&
-						console.log("[GET FRANCHISES] Permissions:", permissions);
+					if (get().logLevel <= 1) {
+						console.log(
+							"[GET FRANCHISES] permission rows:",
+							permissions?.length ?? 0,
+						);
+					}
 
 					// get information about the franchises
 					const { data: franchises, error: franchiseError } = await client
@@ -605,13 +608,17 @@ export const useLocationStore = create<LocationState>()(
 						franchiseId: franchiseId,
 						franchises: franchises,
 					});
-					console.log("Auto-selected franchise:", permissions[0].franchise_id);
+					if (get().logLevel <= 1) {
+						console.log(
+							"[GET FRANCHISES] franchise id:",
+							permissions[0]?.franchise_id,
+						);
+					}
 				} catch (err) {
 					console.error("Error fetching franchiseId:", err);
 					set({ franchiseId: undefined });
 				}
 
-				get().logLevel <= 1 && console.log("[GET FRANCHISES] User ID:", userId);
 			},
 
 			updateFranchise: async (
