@@ -32,8 +32,8 @@ import { Redirect, router, useRootNavigationState } from "expo-router";
 
 
 export function Mount() {
-	const user = SessionStore((state) => state.user) || undefined;
-	const device = DeviceStore((state) => state.device) || undefined;
+	const user = SessionStore((state) => state.user);
+	const device = DeviceStore((state) => state.device);
 
 	const franchiseId = LocationStore((state) => state.franchiseId); // based off locationStore
 	const locationId = LocationStore(
@@ -58,7 +58,14 @@ export function Mount() {
 
 	useEffect(() => {
 		const init = async () => {
-			// Request permissions FIRST, await them fully
+			// Set supabase clients and start session immediately — none of this
+			// requires Bluetooth permissions and should not be blocked by the dialog.
+			LocationStore.getState().setSupabaseClient(supabase);
+			LogStore.getState().setSupabaseClient(supabase);
+			SessionStore.setState({ timeInitialized: new Date() });
+			SessionStore.getState().start();
+
+			// Request Bluetooth/location permissions separately.
 			try {
 				const permissions = await PermissionsAndroid.requestMultiple([
 					PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION,
@@ -80,13 +87,7 @@ export function Mount() {
 			} catch (error) {
 				console.error("Permission request error:", error);
 			}
-
-			// Only initialize after permissions are resolved
-			LocationStore.getState().setSupabaseClient(supabase);
-			LogStore.getState().setSupabaseClient(supabase);
 			DeviceStore.getState().initialize("pos");
-			SessionStore.setState({ timeInitialized: new Date() });
-			SessionStore.getState().start();
 			PrinterStore.getState().initializeStarManager();
 		};
 
@@ -123,12 +124,10 @@ export function Mount() {
 	initialize locationStore
 	*/
 	useEffect(() => {
-		console.log("[DEBUG] calling LocationStore.initialize with:", {
-			user,
-		});
-		LocationStore.getState().initialize({
-			user,
-		});
+		console.log("[Mount] LocationStore.initialize with user:", user?.email ?? null);
+		LocationStore.getState()
+			.initialize({ user: user ?? undefined })
+			.catch((err) => console.error("[Mount] LocationStore.initialize failed:", err));
 	}, [user]);
 
 	/*

@@ -15,9 +15,18 @@ import Animated, {
 	withRepeat,
 	withTiming,
 } from "react-native-reanimated";
-import ExternalDisplay, {
-	useExternalDisplay,
-} from "react-native-external-display";
+// react-native-external-display throws at module evaluation if its native
+// module isn't initialized (e.g. no external display hardware present).
+// Guard the require so the rest of the layout can still load.
+let ExternalDisplay: React.ComponentType<any> | null = null;
+let useExternalDisplay: () => Record<string, any> = () => ({});
+try {
+	const mod = require("react-native-external-display");
+	ExternalDisplay = mod.default;
+	useExternalDisplay = mod.useExternalDisplay;
+} catch {
+	// External display hardware not available — CustomerDisplay will be a no-op.
+}
 import { CartStore, BrandingStore } from "@zorgo/universal/store";
 import { StripeStore } from "@zorgo/native/store";
 import {
@@ -292,7 +301,7 @@ export default function CustomerDisplay() {
 	const isSucceeded = paymentStatus === "succeeded";
 	const isFailed = paymentStatus === "failed";
 
-	if (!screenId) return null;
+	if (!screenId || !ExternalDisplay) return null;
 
 	return (
 		<ExternalDisplay

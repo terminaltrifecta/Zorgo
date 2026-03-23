@@ -91,9 +91,9 @@ export const useLocationStore = create<LocationState>()(
 				user?: User;
 				franchiseId?: number;
 			}) => {
-				user && set({ user });
-				franchiseId && set({ franchiseId });
-				device && set({ device });
+			if (user !== undefined) set({ user });
+			if (franchiseId !== undefined) set({ franchiseId });
+			if (device !== undefined) set({ device });
 
 				console.log(
 					"[LocationStore.Initialize: device, user, and franchise id: ]",
@@ -130,19 +130,25 @@ export const useLocationStore = create<LocationState>()(
 					return [loc];
 				}
 
-				// then logged in (Ztech)
-				else if (user) {
-					if (logLevel <= 1)
-						console.log(
-							"[LocationStore.fetchLocations] resolving locations by current user:",
-							user,
-						);
+			// then logged in (Ztech)
+			else if (user) {
+				if (logLevel <= 1)
+					console.log(
+						"[LocationStore.fetchLocations] resolving locations by current user:",
+						user.email,
+					);
 
+				try {
 					const locations = await get().getLocationsByUser();
 					await get().getFranchises();
 					set({ locations });
 					return locations;
+				} catch (err) {
+					console.error("[LocationStore.fetchLocations] getLocationsByUser failed:", err);
+					set({ locations: [] });
+					return [];
 				}
+			}
 
 				// then franchiseId for websites
 				else if (franchiseId) {
@@ -645,6 +651,8 @@ export const useLocationStore = create<LocationState>()(
 		})),
 		{
 			name: "location",
+			version: 1,
+			migrate: (persistedState: any) => persistedState ?? {},
 			storage: createJSONStorage(() => getStorage()),
 			partialize: (state) => {
 				return {

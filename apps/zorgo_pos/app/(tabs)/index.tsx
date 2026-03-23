@@ -30,6 +30,7 @@ import {
 
 import { useGetOrders } from "@zorgo/universal/store/OrderStore";
 import { twMerge } from "tailwind-merge";
+import { SessionStore } from "@zorgo/native/store";
 
 if (Platform.OS !== "web") {
     ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.LANDSCAPE);
@@ -39,7 +40,7 @@ export default function Index() {
     const orders = useGetOrders();
     const startDate = useOrderStore((state) => state.startDate);
     const fetchOrders = useOrderStore((state) => state.fetchOrders);
-    const user = LocationStore((state) => state.user);
+    const user = SessionStore((state) => state.user);
     const device = LocationStore((state) => state.device);
     const supabaseClient = LocationStore((state) => state.supabaseClient);
     const selectedLocation = LocationStore((state) => state.selectedLocation);
