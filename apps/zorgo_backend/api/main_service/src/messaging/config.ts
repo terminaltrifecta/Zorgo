@@ -12,6 +12,9 @@ export const SEND_WINDOW_DEFAULT = {
 
 export const SHORT_URL_TTL_DAYS = 14;
 
+/** Appended to the first SMS a franchise sends to a customer for TCPA compliance. */
+export const OPT_OUT_FOOTER = "\nReply STOP to opt out";
+
 // ----------------------------------------------------------------
 // Target Group Thresholds
 // ----------------------------------------------------------------

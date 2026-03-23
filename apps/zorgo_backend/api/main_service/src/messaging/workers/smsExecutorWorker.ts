@@ -1,7 +1,7 @@
 import type { Job } from "pg-boss";
 import type { IndividualMessageBlast } from "../types";
 import { getBoss } from "../queue/boss";
-import { QUEUE_INDIVIDUAL_SMS, SHORT_URL_TTL_DAYS } from "../config";
+import { QUEUE_INDIVIDUAL_SMS, SHORT_URL_TTL_DAYS, OPT_OUT_FOOTER } from "../config";
 import { supabase } from "../../../lib/clients";
 import { getPersonalizedContent, createShortUrl, buildSmsText } from "../utils";
 import { getOrder } from "@zorgo/universal/utils/orderUtils";
@@ -129,31 +129,54 @@ async function handleIndividualSms(
 		shortUrl: created.shortUrl,
 	});
 
+	// Check whether this customer has already received an opt-out notice from this franchise
+	const { data: complianceRecord } = await supabase
+		.from("personal_marketer_compliance_tracking")
+		.select("id")
+		.eq("franchise_id", franchiseId)
+		.eq("customer_id", customerId)
+		.maybeSingle();
+
+	const needsComplianceNotice = !complianceRecord;
+	const finalSmsText = needsComplianceNotice
+		? `${smsText}${OPT_OUT_FOOTER}`
+		: smsText;
+
 	// Log what WOULD be sent (always, for debugging)
 	console.log("\n" + "=".repeat(60));
 	console.log(`[SMS ${dryRun ? "DRY-RUN" : "LIVE"}] Message ready to send:`);
 	console.log(`  To: ${phoneNumber}`);
 	console.log(`  Customer ID: ${customerId}`);
-	console.log(`  Message: "${smsText}"`);
+	console.log(`  Message: "${finalSmsText}"`);
 	console.log(`  Short URL: ${created.shortUrl}`);
 	console.log(`  Destination: ${JSON.stringify(content.destination)}`);
+	console.log(`  Compliance footer: ${needsComplianceNotice}`);
 	console.log("=".repeat(60) + "\n");
 
 	if (!dryRun) {
 		const args: SendSmsOptions = {
 			franchiseId: payload.franchiseId,
 			to: phoneNumber,
-			body: smsText
+			body: finalSmsText,
+			force: needsComplianceNotice,
 		}
 
 		console.log("[smsExecutorWorker.handleIndividualSMS]: about to call aiden's send sms function with this object: ", JSON.stringify(args))
 		const result = await sendFranchiseSms(args)
 		console.log("[smsExecutorWorker.handleIndividualSMS] result of calling his function: ", result)
+
+		if (needsComplianceNotice && result.success) {
+			await supabase
+				.from("personal_marketer_compliance_tracking")
+				.insert({ franchise_id: franchiseId, customer_id: customerId })
+				.select()
+				.maybeSingle();
+		}
 	}
 
 	// Link this job attempt to the log for idempotency on retries
 	await supabase
 		.from("sent_messages_log")
-		.update({ provider_message_id: idempotencyKey, message: smsText })
+		.update({ provider_message_id: idempotencyKey, message: finalSmsText })
 		.eq("id", created.sentMessageLogId);
 }
