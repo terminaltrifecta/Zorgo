@@ -34,6 +34,7 @@ import {
 import { useGetOrders } from "@zorgo/universal/store/OrderStore";
 import { twMerge } from "tailwind-merge";
 import { SessionStore } from "@zorgo/native/store";
+import { isOrderFullyPaidFromCharges } from "@zorgo/universal/utils/orderPaymentUtils";
 
 if (Platform.OS !== "web") {
     ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.LANDSCAPE);
@@ -108,9 +109,20 @@ export default function Index() {
     }, [locationId, orders.length, refreshOrdersForRange, supabaseClient]);
 
     // Filtered orders by status
-    const filteredOrders = orders.filter(
+    let filteredOrders = orders.filter(
         (order) => order.order_status === statusFilter,
     );
+
+    // If viewing served orders, show the unpaid orders first
+    if (statusFilter === 3) {
+        const unpaidOrders = filteredOrders.filter(
+            (order) => !isOrderFullyPaidFromCharges(order),
+        );
+        const paidOrders = filteredOrders.filter((order) =>
+            isOrderFullyPaidFromCharges(order),
+        );
+        filteredOrders = [...unpaidOrders, ...paidOrders];
+    }
 
     // If user is logged out OR no location is selected, show an explicit empty state on the Orders screen.
     if (!hasSelectedLocation || (sessionUser == null && device == null)) {

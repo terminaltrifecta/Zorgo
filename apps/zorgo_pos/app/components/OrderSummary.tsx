@@ -91,7 +91,9 @@ const OrderSummary = ({
         <View
             className={twMerge(
                 "bg-darkerBg rounded-2xl m-5 overflow-hidden border-2 border-[rgba(255,255,255,0.25)]",
-                isFullyPaid && order.order_status === 3 && "opacity-75",
+                ((isFullyPaid && order.order_status === 3) ||
+                    order.order_status === 4) &&
+                    "opacity-50",
             )}
             style={{
                 elevation: 5,
