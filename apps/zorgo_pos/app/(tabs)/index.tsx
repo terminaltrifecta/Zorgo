@@ -33,7 +33,6 @@ if (Platform.OS !== "web") {
 export default function Index() {
     const orders = useGetOrders();
     const fetchOrders = useOrderStore((state) => state.fetchOrders);
-    const ordersViewActive = useOrderStore((state) => state.ordersViewActive);
     const sessionUser = SessionStore((state) => state.user);
     const device = LocationStore((state) => state.device);
     const supabaseClient = LocationStore((state) => state.supabaseClient);
@@ -50,6 +49,8 @@ export default function Index() {
     const [orderCardMaxHeight, setOrderCardMaxHeight] = useState(0);
 
     const [loadingOrders, setLoadingOrders] = useState(false);
+
+    const [ordersViewActive, setOrdersViewActive] = useState(1); // 1 for active, 2 for completed
 
     const refreshOrdersForRange = useCallback(async () => {
         if (locationId == null) return;
@@ -98,7 +99,7 @@ export default function Index() {
     }, [locationId, orders.length, refreshOrdersForRange, supabaseClient]);
 
     const filteredOrders = orders.filter((order) =>
-        ordersViewActive ? order.order_status !== 2 : order.order_status === 2,
+        ordersViewActive === 1 ? order.order_status !== 2 : order.order_status === 2,
     );
 
     // If user is logged out OR no location is selected, show an explicit empty state on the Orders screen.

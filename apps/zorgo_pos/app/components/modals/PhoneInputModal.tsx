@@ -5,6 +5,8 @@ import { Customer } from "@zorgo/universal/interfaces";
 import { useModalStore } from "@zorgo/universal/store/ModalStore";
 import { openNameInputModal } from "../ModalMounter";
 import { Text } from "react-native";
+
+import { SkipNext } from "iconoir-react-native";
 interface PhoneInputModalProps {
     onComplete: (customer: Customer) => void;
     onClose?: () => void; // For forced modal - proceed to payment on close
@@ -50,11 +52,13 @@ export default function PhoneInputModal({
 
             <Pressable
                 onPress={handleSkip}
-                className="p-4 items-center justify-center opacity-75"
+                className="p-4 items-center justify-center opacity-75 flex-row gap-2"
             >
                 <Text className="text-2xl text-white font-semibold">
                     Skip this step
                 </Text>
+                <SkipNext color="white" strokeWidth={2} width={24} height={24} />
+
             </Pressable>
         </View>
     );

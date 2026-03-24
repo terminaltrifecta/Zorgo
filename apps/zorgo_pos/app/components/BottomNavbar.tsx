@@ -80,14 +80,26 @@ const MenuPageButtons = () => {
         (state) => state.selectedLocation?.location_id,
     );
 
-    const disabled = cart.items.length === 0 || !hasCustomer || isCreateOrder;
+    const disabled = cart.items.length === 0 || isCreateOrder;
+
     const handleContinue = useCallback(() => {
+        if (!hasCustomer) {
+            openPhoneInputModal((c) => {
+                CartStore.getState().setCustomer(c);
+                if (!activeSessionId) {
+                    setShowOpenDrawerModal(true);
+                    return;
+                }
+                void handleAddOrderAndPay();
+            });
+            return;
+        }
         if (!activeSessionId) {
             setShowOpenDrawerModal(true);
             return;
         }
         void handleAddOrderAndPay();
-    }, [activeSessionId, handleAddOrderAndPay]);
+    }, [hasCustomer, activeSessionId, handleAddOrderAndPay]);
 
     const handleOpenDrawerAndContinue = useCallback(
         async (startingCash: number) => {
@@ -108,25 +120,6 @@ const MenuPageButtons = () => {
 
     return (
         <View className="flex-row items-center gap-4 flex-1 justify-end">
-            <Pressable
-                className="p-3 px-5 bg-darkerBg flex-row items-center gap-2 justify-center border-2 border-faintWhite rounded-xl"
-                style={{ elevation: 5 }}
-                onPress={() =>
-                    openPhoneInputModal((c) =>
-                        CartStore.getState().setCustomer(c),
-                    )
-                }
-            >
-                <User
-                    width={24}
-                    height={24}
-                    color="rgba(255,255,255,0.75)"
-                    strokeWidth={2}
-                />
-                <Text className="text-xl  text-white opacity-75">
-                    {hasCustomer ? customer.first_name : "Enter phone"}
-                </Text>
-            </Pressable>
             <TabSelect
                 selected={3 - orderTypeId}
                 values={["To Go", "Dine In"]}
@@ -178,6 +171,7 @@ const MenuPageButtons = () => {
     );
 };
 
+// calendar should be here.. i couldnt get it to work
 const OrderPageButtons = ({
     primaryColor,
     primaryText,
@@ -185,89 +179,27 @@ const OrderPageButtons = ({
     primaryColor?: string;
     primaryText?: string;
 }) => {
-    const [calendarOpen, setCalendarOpen] = useState(false);
-    const [loadingOrders, setLoadingOrders] = useState(false);
-    const startDate = useOrderStore((state) => state.startDate);
-    const ordersViewActive = useOrderStore((state) => state.ordersViewActive);
-    const setOrdersViewActive = useOrderStore(
-        (state) => state.setOrdersViewActive,
-    );
+
 
     const handlePageChange = useCallback((page: string) => {
         router.navigate(page as any);
     }, []);
 
-    const openCalendar = useCallback(() => {
-        setCalendarOpen(true);
-    }, []);
 
-    const selectActiveOrders = useCallback(() => {
-        setOrdersViewActive(true);
-    }, [setOrdersViewActive]);
 
-    const selectCompletedOrders = useCallback(() => {
-        setOrdersViewActive(false);
-    }, [setOrdersViewActive]);
 
     return (
         <View className="flex-1 flex-row items-center justify-end gap-4 min-w-0">
             <View className="flex-row items-center gap-4 flex-shrink min-w-0 justify-end">
-                <TabSelect
-                    selected={ordersViewActive ? 1 : 2}
-                    values={["Active", "Completed"]}
-                    funcs={[selectActiveOrders, selectCompletedOrders]}
-                />
-                <Pressable
-                    className="flex-row items-center gap-2 bg-primaryBg h-14 rounded-xl border-2 border-faintWhite px-4"
-                    onPress={openCalendar}
-                    disabled={loadingOrders}
-                >
-                    <Calendar
-                        color="white"
-                        strokeWidth={2}
-                        width={24}
-                        height={24}
-                    />
-                    <Text className="text-xl font-semibold text-white">
-                        {startDate
-                            ? format(startDate, "MM/dd/yyyy")
-                            : format(new Date(), "MM/dd/yyyy")}
-                    </Text>
-                </Pressable>
-                <Pressable
-                    className="w-[150px] gap-2 flex h-14 rounded-xl items-center justify-center flex-row border-2 border-faintWhite"
-                    style={{
-                        backgroundColor: primaryColor ?? "#6366f1",
-                        elevation: 10,
-                    }}
-                    onPress={() => {
-                        CartStore.getState().resetOrder();
-                        handlePageChange("/menu");
-                    }}
-                >
-                    <Plus
-                        color={primaryText ?? "#fff"}
-                        strokeWidth={3}
-                        width={24}
-                        height={24}
-                    />
-                    <Text
-                        className="font-bold text-center text-xl"
-                        style={{ color: primaryText }}
-                    >
-                        New Order
-                    </Text>
-                </Pressable>
+
+
             </View>
-            <CalendarModal
-                visible={calendarOpen}
-                onClose={() => setCalendarOpen(false)}
-                onLoadingChange={setLoadingOrders}
-            />
+
         </View>
     );
 };
 
+// default buttons regardless of state
 export default function BottomNavbar() {
     const primaryColor = BrandingStore((state) => state.branding?.primary_color);
     const primaryText = BrandingStore((state) => state.branding?.primary_text);
@@ -319,52 +251,52 @@ export default function BottomNavbar() {
                 <View className="flex-1 flex-row items-center justify-end gap-4 min-w-0">
                     {onMenu && <MenuPageButtons />}
                     {onHome && (
-                        <OrderPageButtons
-                            primaryColor={primaryColor}
-                            primaryText={primaryText}
-                        />
-                    )}
-                    {!onHome && (
-                        <Pressable
-                            className={twMerge(
-                                "w-[150px] gap-2 flex h-14 rounded-xl items-center justify-center flex-row border-2 border-faintWhite shrink-0",
-                                onMenu && "bg-white",
-                            )}
-                            style={{
-                                elevation: 10,
-                                ...(onMenu
-                                    ? {}
-                                    : {
-                                          backgroundColor:
-                                              primaryColor ?? "#6366f1",
-                                      }),
-                            }}
-                            onPress={() => {
-                                CartStore.getState().resetOrder();
-                                handlePageChange("/menu");
-                            }}
-                        >
-                            <Plus
-                                color={
-                                    onMenu
-                                        ? (primaryColor ?? "#000")
-                                        : (primaryText ?? "#fff")
-                                }
-                                strokeWidth={3}
-                                width={24}
-                                height={24}
+                        <>
+                            <OrderPageButtons
+                                primaryColor={primaryColor}
+                                primaryText={primaryText}
                             />
-                            <Text
-                                className="font-bold text-center text-xl"
+                            <Pressable
+                                className={twMerge(
+                                    "w-[150px] gap-2 flex h-14 rounded-xl items-center justify-center flex-row border-2 border-faintWhite shrink-0",
+                                    onMenu && "bg-white",
+                                )}
                                 style={{
-                                    color: onMenu
-                                        ? (primaryColor ?? "#000")
-                                        : (primaryText ?? "#fff"),
+                                    elevation: 10,
+                                    ...(onMenu
+                                        ? {}
+                                        : {
+                                            backgroundColor:
+                                                primaryColor ?? "#6366f1",
+                                        }),
+                                }}
+                                onPress={() => {
+                                    CartStore.getState().resetOrder();
+                                    handlePageChange("/menu");
                                 }}
                             >
-                                New Order
-                            </Text>
-                        </Pressable>
+                                <Plus
+                                    color={
+                                        onMenu
+                                            ? (primaryColor ?? "#000")
+                                            : (primaryText ?? "#fff")
+                                    }
+                                    strokeWidth={3}
+                                    width={24}
+                                    height={24}
+                                />
+                                <Text
+                                    className="font-bold text-center text-xl"
+                                    style={{
+                                        color: onMenu
+                                            ? (primaryColor ?? "#000")
+                                            : (primaryText ?? "#fff"),
+                                    }}
+                                >
+                                    New Order
+                                </Text>
+                            </Pressable>
+                        </>
                     )}
                 </View>
             </View>
