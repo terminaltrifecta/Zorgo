@@ -1,5 +1,6 @@
 import { ORDER_STORE_CONSTANTS } from "../constants";
 import { Order } from "../interfaces";
+import { calculateOrderTotal } from "./priceUtils";
 
 /**
  * Legacy-compatible "fully paid" determination.
@@ -13,7 +14,11 @@ export function isOrderFullyPaidFromCharges(order: Order): boolean {
         return true;
 
     // If we can't determine the order total, don't assume it's paid.
-    const orderSubtotal = order.subtotal;
+    const items = order?.items ?? [];
+    const orderSubtotal =
+        typeof order.subtotal === "number"
+            ? order.subtotal
+            : calculateOrderTotal({ ...order, items } as Order);
     if (orderSubtotal == null) return false;
 
     // Treat $0 orders as paid.
