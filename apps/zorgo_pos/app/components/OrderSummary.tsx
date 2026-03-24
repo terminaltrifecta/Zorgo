@@ -24,8 +24,6 @@ import {
     NavArrowDownSolid,
 } from "iconoir-react-native";
 import { useCallback, useEffect, useRef, useState } from "react";
-import ConfirmActionModal from "./modals/ConfirmActionModal";
-
 const POS_METHOD_ID = 3;
 const SCROLL_BOTTOM_THRESHOLD_PX = 24;
 
@@ -39,12 +37,8 @@ const OrderSummary = ({
     const router = useRouter();
     const branding = BrandingStore((state) => state.branding);
 
-    const selectedDate = useOrderStore((state) => state.startDate);
-
-    const isActiveOrder = order.order_status !== 2; // && !selectedDate;
+    const isActiveOrder = order.order_status !== 2;
     const isPastOrder = order.order_status === 2;
-
-    const completeOrder = useOrderStore((state) => state.completeOrder);
 
     // Be defensive: persisted/partial orders may not have these arrays yet.
     const items = order?.items ?? [];
@@ -65,7 +59,6 @@ const OrderSummary = ({
     };
 
     const [orderInfoModalOpen, setOrderInfoModalOpen] = useState(false);
-    const [confirmActionModalOpen, setConfirmActionModalOpen] = useState(false);
     const [scrollViewportHeight, setScrollViewportHeight] = useState(0);
     const [scrollContentHeight, setScrollContentHeight] = useState(0);
     const [showScrollDownHint, setShowScrollDownHint] = useState(false);
@@ -100,8 +93,13 @@ const OrderSummary = ({
         );
     }, [scrollContentHeight, scrollViewportHeight, updateScrollHintVisibility]);
 
+    const openOrderInfo = useCallback(() => {
+        setOrderInfoModalOpen(true);
+    }, []);
+
     return (
-        <View
+        <Pressable
+            onPress={openOrderInfo}
             className={twMerge(
                 "bg-darkerBg rounded-2xl m-5 overflow-hidden border-2 border-[rgba(255,255,255,0.25)]",
                 isPastOrder && "opacity-75",
@@ -120,12 +118,6 @@ const OrderSummary = ({
                 order={order}
                 open={orderInfoModalOpen}
                 setOpen={setOrderInfoModalOpen}
-            />
-            <ConfirmActionModal
-                title={`Complete Order #${order.order_id}?`}
-                open={confirmActionModalOpen}
-                setOpen={setConfirmActionModalOpen}
-                onConfirm={() => completeOrder(order.order_id)}
             />
             <View
                 className="p-5 bg-lighterBg"
@@ -170,7 +162,7 @@ const OrderSummary = ({
                     </View>
 
                     {/* right side: order type and id */}
-                    <Pressable onPress={() => setOrderInfoModalOpen(true)}>
+                    <Pressable onPress={openOrderInfo}>
                         <MoreVert
                             width={24}
                             height={24}
@@ -365,7 +357,11 @@ const OrderSummary = ({
                     <Pressable
                         style={styles.scrollDownHint}
                         className="bg-darkerBg p-2 border-2 border-faintWhite rounded-full"
-                        onPress={() => setConfirmActionModalOpen(true)}
+                        onPress={() =>
+                            void useOrderStore
+                                .getState()
+                                .completeOrder(order.order_id)
+                        }
                     >
                         <Check
                             width={25}
@@ -376,7 +372,7 @@ const OrderSummary = ({
                     </Pressable>
                 )
             )}
-        </View>
+        </Pressable>
     );
 };
 const styles = StyleSheet.create({

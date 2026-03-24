@@ -4,7 +4,6 @@ import { StyleSheet } from "react-native";
 import { Text } from "react-native";
 import { useState } from "react";
 import useOrderStore from "@zorgo/universal/store/OrderStore";
-import { LocationStore } from "@zorgo/universal";
 import {
     format,
     isSameDay,
@@ -23,14 +22,27 @@ import { NavArrowLeft, NavArrowRight } from "iconoir-react-native";
 import { twMerge } from "tailwind-merge";
 
 export type CalendarModalProps = {
-    calendarOpen: boolean;
-    setCalendarOpen: (value: boolean) => void;
+    /** @deprecated Prefer `visible` + `onClose` */
+    calendarOpen?: boolean;
+    setCalendarOpen?: (value: boolean) => void;
+    visible?: boolean;
+    onClose?: () => void;
     onLoadingChange?: (loading: boolean) => void;
 };
 
 export default function CalendarModal(props: CalendarModalProps) {
     const [pageState, setPageState] = useState(0);
-    const fetchOrders = useOrderStore((state) => state.fetchOrders);
+    const setDateRange = useOrderStore((state) => state.setDateRange);
+
+    const modalVisible =
+        props.visible !== undefined
+            ? props.visible
+            : (props.calendarOpen ?? false);
+
+    const closeModal = () => {
+        props.setCalendarOpen?.(false);
+        props.onClose?.();
+    };
 
     const today = new Date();
     const selectedDate = useOrderStore((state) => state.startDate);
@@ -43,21 +55,17 @@ export default function CalendarModal(props: CalendarModalProps) {
     const setNewDay = async (day: number | null) => {
         if (day === null) {
             setViewingDate(today);
-            props.setCalendarOpen(false);
-            const storeApi = useOrderStore as any;
+            closeModal();
             props.onLoadingChange?.(true);
-            storeApi.setState({ startDate: null, endDate: null });
             try {
-                const locationId =
-                    LocationStore.getState().selectedLocation?.location_id;
-                if (locationId != null) await fetchOrders(locationId);
+                setDateRange(null, null);
             } finally {
                 props.onLoadingChange?.(false);
             }
             return;
         }
 
-        props.setCalendarOpen(false);
+        closeModal();
 
         const date = setDate(viewingDate, day);
 
@@ -65,16 +73,9 @@ export default function CalendarModal(props: CalendarModalProps) {
             ? { start: null as Date | null, end: null as Date | null }
             : { start: startOfDay(date), end: endOfDay(date) };
 
-        const storeApi = useOrderStore as any;
         props.onLoadingChange?.(true);
-        storeApi.setState({
-            startDate: nextRange.start,
-            endDate: nextRange.end,
-        });
         try {
-            const locationId =
-                LocationStore.getState().selectedLocation?.location_id;
-            if (locationId != null) await fetchOrders(locationId);
+            setDateRange(nextRange.start, nextRange.end);
         } finally {
             props.onLoadingChange?.(false);
         }
@@ -340,17 +341,17 @@ export default function CalendarModal(props: CalendarModalProps) {
 
     return (
         <Modal
-            visible={props.calendarOpen}
+            visible={modalVisible}
             transparent={true}
             animationType="none"
-            onRequestClose={() => props.setCalendarOpen(false)}
+            onRequestClose={closeModal}
         >
             <TouchableOpacity
                 style={styles.dropdownOverlay}
                 activeOpacity={1}
                 onPress={() => {
                     setPageState(0);
-                    props.setCalendarOpen(false);
+                    closeModal();
                     setViewingDate(today);
                 }}
             >

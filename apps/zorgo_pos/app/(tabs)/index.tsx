@@ -10,10 +10,9 @@ import {
 import { useCallback, useEffect, useState } from "react";
 import OrderSummary from "../components/OrderSummary";
 import * as ScreenOrientation from "expo-screen-orientation";
-import { Link, router } from "expo-router";
+import { Link } from "expo-router";
 import { Platform } from "react-native";
 
-import { SafeAreaView } from "react-native-safe-area-context";
 import { addHours, startOfDay, subDays } from "date-fns";
 import useOrderStore from "@zorgo/universal/store/OrderStore";
 import {
@@ -22,14 +21,7 @@ import {
     LocationStore,
 } from "@zorgo/universal/store";
 import { SessionStore } from "@zorgo/native/store";
-import {
-    Plus,
-    GoogleCircleSolid,
-    MapPin,
-    NavArrowLeftSolid,
-    NavArrowRightSolid,
-    DataTransferBoth,
-} from "iconoir-react-native";
+import { GoogleCircleSolid, MapPin } from "iconoir-react-native";
 
 import { useGetOrders } from "@zorgo/universal/store/OrderStore";
 import { twMerge } from "tailwind-merge";
@@ -41,6 +33,7 @@ if (Platform.OS !== "web") {
 export default function Index() {
     const orders = useGetOrders();
     const fetchOrders = useOrderStore((state) => state.fetchOrders);
+    const ordersViewActive = useOrderStore((state) => state.ordersViewActive);
     const sessionUser = SessionStore((state) => state.user);
     const device = LocationStore((state) => state.device);
     const supabaseClient = LocationStore((state) => state.supabaseClient);
@@ -56,8 +49,6 @@ export default function Index() {
     const [ordersListWidth, setOrdersListWidth] = useState(0);
     const [orderCardMaxHeight, setOrderCardMaxHeight] = useState(0);
 
-    const [statusFilter, setStatusFilter] = useState(1);
-
     const [loadingOrders, setLoadingOrders] = useState(false);
 
     const refreshOrdersForRange = useCallback(async () => {
@@ -68,8 +59,7 @@ export default function Index() {
         // to avoid wiping the UI on the start of a new day.
         const start = startOfDay(subDays(now, 3));
         const end = addHours(now, 72);
-        const storeApi = useOrderStore as any;
-        storeApi.setState({ startDate: start, endDate: end });
+        useOrderStore.setState({ startDate: start, endDate: end });
         try {
             await fetchOrders(locationId);
         } finally {
@@ -107,9 +97,8 @@ export default function Index() {
         };
     }, [locationId, orders.length, refreshOrdersForRange, supabaseClient]);
 
-    // Filtered orders by status
-    const filteredOrders = orders.filter(
-        (order) => order.order_status === statusFilter,
+    const filteredOrders = orders.filter((order) =>
+        ordersViewActive ? order.order_status !== 2 : order.order_status === 2,
     );
 
     // If user is logged out OR no location is selected, show an explicit empty state on the Orders screen.
@@ -226,13 +215,9 @@ export default function Index() {
             {filteredOrders.length === 0 && !loadingOrders && (
                 <View className="flex-1 flex-row items-center justify-center gap-4">
                     <Text className="text-white text-2xl">
-                        No orders with status "
-                        {
-                            ["Preparing", "Ready", "Served", "Removed"][
-                            statusFilter - 1
-                            ]
-                        }
-                        "
+                        {ordersViewActive
+                            ? "No active orders."
+                            : "No completed orders."}
                     </Text>
                 </View>
             )}

@@ -1,43 +1,9 @@
 import "../../../../global.css";
-import {
-    Text,
-    TouchableOpacity,
-    View,
-    TextInput,
-    Pressable,
-    FlatList,
-    ActivityIndicator,
-} from "react-native";
-import { PrinterStore } from "@zorgo/native/store";
-
-import MenuItem from "../../../components/MenuItem";
-
-import { useState, useEffect, useRef, useCallback, useMemo } from "react";
-import * as ScreenOrientation from "expo-screen-orientation";
-import { Href, Link, router } from "expo-router";
-import { Platform } from "react-native";
-
-import { SafeAreaProvider } from "react-native-safe-area-context";
-import {
-    BrandingStore,
-    calculateOrderTotal,
-    MenuStore,
-    RuleSelection,
-} from "@zorgo/universal";
-import { CartStore, Category, OrderItem } from "@zorgo/universal";
-import useOrderStore from "@zorgo/universal/store/OrderStore";
-import useCashStore from "@zorgo/native/store/CashStore";
-import { useLocationStore } from "@zorgo/universal/store/LocationStore";
-import { OpenDrawerModal } from "../../settings/_components/cash/OpenDrawerModal";
-
-import {
-    openEditItemModal,
-    openVariantSelectionModal,
-    openPhoneInputModal,
-} from "../../../components/ModalMounter";
-import { useModalStore } from "@zorgo/universal/store/ModalStore";
-import { twMerge } from "tailwind-merge";
-import { User, DataTransferBoth, Cart as CartIcon } from "iconoir-react-native";
+import { Text, View, Pressable, FlatList } from "react-native";
+import { MenuStore, RuleSelection } from "@zorgo/universal";
+import { CartStore, OrderItem } from "@zorgo/universal";
+import { openEditItemModal } from "../../../components/ModalMounter";
+import { Cart as CartIcon } from "iconoir-react-native";
 
 const CartItem = ({
     item,
@@ -61,7 +27,6 @@ const CartItem = ({
                 {item.quantity} x
             </Text>
             <View className="flex-1 gap-2">
-                {/* top row */}
                 <View className="flex-row items-center justify-between">
                     <Text className="text-xl text-white font-semibold">
                         {item.name}
@@ -70,8 +35,7 @@ const CartItem = ({
                         ${((item.quantity * item.price) / 100).toFixed(2)}
                     </Text>
                 </View>
-                {/* rules */}
-                {Object.entries(selections).map(([groupName, selections]) => (
+                {Object.entries(selections).map(([groupName, sel]) => (
                     <View key={groupName}>
                         <Text className="text-white opacity-75 text-lg">
                             <Text className="opacity-50">
@@ -79,7 +43,7 @@ const CartItem = ({
                                 {": "}
                             </Text>
                             <Text className="opacity-75">
-                                {selections
+                                {sel
                                     .flatMap(
                                         (ruleSelection) =>
                                             ruleSelection.selections ?? [],
@@ -94,7 +58,6 @@ const CartItem = ({
                         </Text>
                     </View>
                 ))}
-                {/* comments */}
                 {item.comments && (
                     <Text className="text-white opacity-50 italic text-lg">
                         {item.comments}
@@ -105,60 +68,9 @@ const CartItem = ({
     );
 };
 
-export default function Cart({
-    isCreatingOrder,
-    handleAddOrder,
-    handleAddOrderAndPay,
-}: {
-    isCreatingOrder: boolean;
-    handleAddOrder: () => void;
-    handleAddOrderAndPay: () => void;
-}) {
-    const [showOpenDrawerModal, setShowOpenDrawerModal] = useState(false);
-    const [isOpeningDrawer, setIsOpeningDrawer] = useState(false);
-    const primaryColor = BrandingStore(
-        (state) => state.branding?.primary_color,
-    );
-    const primaryText = BrandingStore((state) => state.branding?.primary_text);
+export default function Cart() {
     const cart = CartStore((state) => state.workingOrder);
-    const customer = CartStore((state) => state.workingOrder.customer);
-    const orderTypeId = CartStore((state) => state.workingOrder.type_id);
     const items = MenuStore((state) => state.items);
-    const subtotal = calculateOrderTotal(cart);
-    const orderTypeLabel = orderTypeId === 1 ? "Dine In" : "To Go";
-    const activeSessionId = useCashStore((state) => state.activeSessionId);
-    const defaultStartingCash = useCashStore(
-        (state) => state.defaultStartingCash,
-    );
-    const openSession = useCashStore((state) => state.openSession);
-    const locationId = useLocationStore(
-        (state) => state.selectedLocation?.location_id,
-    );
-
-    const handleContinue = useCallback(() => {
-        if (!activeSessionId) {
-            setShowOpenDrawerModal(true);
-            return;
-        }
-        handleAddOrderAndPay();
-    }, [activeSessionId, handleAddOrderAndPay]);
-
-    const handleOpenDrawerAndContinue = useCallback(
-        async (startingCash: number) => {
-            if (!locationId) return;
-            setIsOpeningDrawer(true);
-            try {
-                await openSession(locationId, startingCash);
-                if (useCashStore.getState().activeSessionId) {
-                    setShowOpenDrawerModal(false);
-                    handleAddOrderAndPay();
-                }
-            } finally {
-                setIsOpeningDrawer(false);
-            }
-        },
-        [locationId, openSession, handleAddOrderAndPay],
-    );
 
     return (
         <View className="flex-1">
@@ -179,48 +91,36 @@ export default function Cart({
                     className="flex-1"
                     data={cart.items}
                     renderItem={({ item, index }) => (
-                        <>
-                            <CartItem
-                                item={item}
-                                onPress={() => {
-                                    const base = (items as any[]).find((m) =>
-                                        (m?.variants ?? []).some(
-                                            (v: any) =>
-                                                v?.item_id === item.item_id,
-                                        ),
-                                    );
-                                    const variant = (base?.variants ?? []).find(
+                        <CartItem
+                            item={item}
+                            onPress={() => {
+                                const base = (items as any[]).find((m) =>
+                                    (m?.variants ?? []).some(
                                         (v: any) => v?.item_id === item.item_id,
-                                    );
+                                    ),
+                                );
+                                const variant = (base?.variants ?? []).find(
+                                    (v: any) => v?.item_id === item.item_id,
+                                );
 
-                                    if (base?.base_item_id && variant) {
-                                        openEditItemModal(
-                                            variant,
-                                            base.base_item_id,
-                                            item,
-                                            index,
-                                        );
-                                        return;
-                                    }
-                                    console.warn(
-                                        "[POS] Could not resolve variant/baseItemId for cart item",
-                                        { item_id: item.item_id },
+                                if (base?.base_item_id && variant) {
+                                    openEditItemModal(
+                                        variant,
+                                        base.base_item_id,
+                                        item,
+                                        index,
                                     );
-                                }}
-                            />
-                        </>
+                                    return;
+                                }
+                                console.warn(
+                                    "[POS] Could not resolve variant/baseItemId for cart item",
+                                    { item_id: item.item_id },
+                                );
+                            }}
+                        />
                     )}
                 />
             )}
-
-            <OpenDrawerModal
-                visible={showOpenDrawerModal}
-                defaultAmount={defaultStartingCash}
-                onConfirm={handleOpenDrawerAndContinue}
-                onClose={() => {}}
-                loading={isOpeningDrawer}
-                requireAction
-            />
         </View>
     );
 }
