@@ -5,11 +5,15 @@ import { useState } from "react"
 // <Form title="Book our food truck" subtitle="..." />
 // <Form title="Book our food truck" subtitle="..." allowAttachments />
 
+const LOCATIONS = ["Warren", "Grosse Pointe", "Clinton Township"]
+type Location = (typeof LOCATIONS)[number]
+
 type FormData = {
     firstName: string
     lastName: string
     email: string
     phone: string
+    location: Location | ""
     subject: string
     message: string
 }
@@ -67,6 +71,7 @@ export default function Form({ title, subtitle, allowAttachments = false, catego
         lastName: "",
         email: "",
         phone: "",
+        location: "",
         subject: "",
         message: "",
     })
@@ -74,7 +79,7 @@ export default function Form({ title, subtitle, allowAttachments = false, catego
     const [fieldErrors, setFieldErrors] = useState<Partial<Record<keyof FormData, string>>>({})
     const [status, setStatus] = useState<"idle" | "sending" | "sent" | "error">("idle")
 
-    function handleChange(e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) {
+    function handleChange(e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) {
         const { name, value } = e.target
 
         let sanitized = value
@@ -94,6 +99,7 @@ export default function Form({ title, subtitle, allowAttachments = false, catego
         const errors: Partial<Record<keyof FormData, string>> = {}
         if (!validateEmail(form.email)) errors.email = "Please enter a valid email address."
         if (!validatePhone(form.phone)) errors.phone = "Please enter a valid 10-digit phone number."
+        if (!form.location) errors.location = "Please select a location."
         setFieldErrors(errors)
         return Object.keys(errors).length === 0
     }
@@ -118,7 +124,7 @@ export default function Form({ title, subtitle, allowAttachments = false, catego
             if (!res.ok) throw new Error("Failed to send")
 
             setStatus("sent")
-            setForm({ firstName: "", lastName: "", email: "", phone: "", subject: "", message: "" })
+            setForm({ firstName: "", lastName: "", email: "", phone: "", location: "", subject: "", message: "" })
             setFiles(null)
         } catch {
             setStatus("error")
@@ -164,6 +170,28 @@ export default function Form({ title, subtitle, allowAttachments = false, catego
                             className={inputClass}
                         />
                     </div>
+                </div>
+
+                {/* Location — required */}
+                <div className="space-y-1">
+                    <label className="text-sm font-semibold text-stone-500 uppercase tracking-widest">
+                        Location <span className="text-zestia-red-500">*</span>
+                    </label>
+                    <select
+                        name="location"
+                        value={form.location}
+                        onChange={handleChange}
+                        required
+                        className={`${inputClass} ${fieldErrors.location ? "border-zestia-red-500" : ""}`}
+                    >
+                        <option value="">Select a location</option>
+                        {LOCATIONS.map((loc) => (
+                            <option key={loc} value={loc}>
+                                {loc}
+                            </option>
+                        ))}
+                    </select>
+                    {fieldErrors.location && <p className={errorClass}>{fieldErrors.location}</p>}
                 </div>
 
                 {/* Email + Phone row */}

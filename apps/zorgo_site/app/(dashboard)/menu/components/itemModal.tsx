@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useEffect } from "react";
+import { useMemo, useState, useEffect, useCallback, useRef } from "react";
 import {
   Button,
   Combobox,
@@ -10,9 +10,9 @@ import {
   ComboboxOptions,
   Input,
 } from "@headlessui/react";
-import { ChevronDown, PlusIcon } from "lucide-react";
+import { ChevronDown, ImagePlus, Loader2, PlusIcon } from "lucide-react";
 import type { Category, ItemVariant, MenuItem, Rule } from "@zorgo";
-import { MenuStore, useModalStore } from "@zorgo";
+import { API_BASE_URL, MenuStore, useModalStore, supabase } from "@zorgo";
 import { RuleButton } from "@/app/(dashboard)/menu/components/RuleButton";
 import MenuManagementStore from "@/stores/slices/MenuManagementStore";
 import { openItemVariantModal, openRuleModal } from "@/components/ModalMounter";
@@ -330,6 +330,13 @@ export function ItemModal({ itemId, categoryId, isCatering }: ItemModalProps) {
           )}
         </div>
 
+        {/* Image Upload Section */}
+        {originalItem && (
+          <ItemImageUpload
+            baseItemId={originalItem.base_item_id}
+          />
+        )}
+
         {/* Variants Section */}
         {originalItem && (
           <div className="grid gap-4">
@@ -479,6 +486,182 @@ export function ItemModal({ itemId, categoryId, isCatering }: ItemModalProps) {
         )}
       </div>
     </ModalBase>
+  );
+}
+
+type UploadStatus = "idle" | "uploading" | "processing" | "done" | "error";
+
+function ItemImageUpload({
+  baseItemId,
+}: {
+  baseItemId: number;
+}) {
+
+  const imagePath = MenuStore(
+    (state) => state.items.find((i) => i.base_item_id === baseItemId)?.image_path
+  );
+
+  const [status, setStatus] = useState<UploadStatus>("idle");
+  const [error, setError] = useState<string | null>(null);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [signedUrl, setSignedUrl] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (!imagePath) {
+      setSignedUrl(null);
+      return;
+    }
+    
+    let cancelled = false;
+    supabase.storage
+      .from("product-images")
+      .createSignedUrl(imagePath, 3600)
+      .then(({ data, error: urlError }) => {
+        if (cancelled) return;
+        if (urlError || !data?.signedUrl) {
+          setSignedUrl(null);
+          return;
+        }
+        setSignedUrl(data.signedUrl);
+      });
+    return () => { cancelled = true; };
+  }, [imagePath]);
+
+  const displayUrl = previewUrl || signedUrl;
+
+  const handleFileSelect = useCallback(
+    async (file: File) => {
+      if (previewUrl) URL.revokeObjectURL(previewUrl);
+      setPreviewUrl(URL.createObjectURL(file));
+      setStatus("uploading");
+      setError(null);
+
+      try {
+        const { data: sessionData } = await supabase.auth.getSession();
+        const token = sessionData.session?.access_token;
+        if (!token) throw new Error("Not authenticated");
+
+        const formData = new FormData();
+        formData.append("file", file);
+
+        const res = await fetch(`${API_BASE_URL}/item-image/${baseItemId}`, {
+          method: "POST",
+          headers: { Authorization: `Bearer ${token}` },
+          body: formData,
+        });
+
+        if (!res.ok) {
+          const body = await res.json().catch(() => ({}));
+          throw new Error(body.error || `Upload failed (${res.status})`);
+        }
+
+        setStatus("processing");
+      } catch (err: any) {
+        setStatus("error");
+        setError(err.message || "Upload failed");
+      }
+    },
+    [baseItemId, previewUrl]
+  );
+
+  const handleDrop = useCallback(
+    (e: React.DragEvent) => {
+      e.preventDefault();
+      const file = e.dataTransfer.files[0];
+      if (file && file.type.startsWith("image/")) handleFileSelect(file);
+    },
+    [handleFileSelect]
+  );
+
+  const handleInputChange = useCallback(
+    (e: React.ChangeEvent<HTMLInputElement>) => {
+      const file = e.target.files?.[0];
+      if (file) handleFileSelect(file);
+    },
+    [handleFileSelect]
+  );
+
+  useEffect(() => {
+    if (status === "processing" && imagePath) {
+      setStatus("done");
+      if (previewUrl) {
+        URL.revokeObjectURL(previewUrl);
+        setPreviewUrl(null);
+      }
+    }
+  }, [imagePath]);
+
+  useEffect(() => {
+    return () => {
+      if (previewUrl) URL.revokeObjectURL(previewUrl);
+    };
+  }, [previewUrl]);
+
+  const statusLabel: Record<UploadStatus, string> = {
+    idle: "",
+    uploading: "Uploading...",
+    processing: "Processing image — this may take a moment",
+    done: "Image updated",
+    error: error || "Something went wrong",
+  };
+
+  return (
+    <div className="grid gap-2">
+      <div className="font-bold text-xl">Item Image</div>
+
+      <div
+        onClick={() => status !== "uploading" && fileInputRef.current?.click()}
+        onDrop={handleDrop}
+        onDragOver={(e) => e.preventDefault()}
+        className={[
+          "relative flex flex-col items-center justify-center rounded-xl border-2 border-dashed p-6 transition cursor-pointer",
+          status === "uploading"
+            ? "border-zirple-300 bg-zirple-100/10 pointer-events-none"
+            : "border-gray-300 hover:border-zirple-300 hover:bg-gray-50",
+        ].join(" ")}
+      >
+        {displayUrl ? (
+          <img
+            src={displayUrl}
+            alt="Item"
+            className="max-h-48 rounded-lg object-contain"
+          />
+        ) : (
+          <div className="flex flex-col items-center gap-2 text-gray-400">
+            <ImagePlus size={40} />
+            <span className="text-sm">
+              Click or drag an image here
+            </span>
+          </div>
+        )}
+
+        {status === "uploading" && (
+          <div className="absolute inset-0 flex items-center justify-center rounded-xl bg-white/70">
+            <Loader2 className="animate-spin text-zirple-300" size={32} />
+          </div>
+        )}
+      </div>
+
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept="image/jpeg,image/png,image/webp"
+        className="hidden"
+        onChange={handleInputChange}
+      />
+
+      {status !== "idle" && (
+        <p
+          className={[
+            "text-sm",
+            status === "error" ? "text-red-500" : "text-gray-500",
+          ].join(" ")}
+        >
+          {statusLabel[status]}
+        </p>
+      )}
+    </div>
   );
 }
 

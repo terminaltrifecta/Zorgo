@@ -66,6 +66,7 @@ const useCartStore = create<CartState>()(
 					charges: [],
 				},
 
+
 				addItem: (item: OrderItem) =>
 					set((state) => {
 						console.log("adding item", JSON.stringify(item, null, 2));
@@ -107,11 +108,11 @@ const useCartStore = create<CartState>()(
 						.limit(1)
 						.single();
 					console.log("customer retrieved", data);
-				if (error) {
-					console.log("Error fetching customer:", error);
-					LogStore.getState().error("[Cart] Customer lookup failed: " + error.message);
-					return null;
-				}
+					if (error) {
+						console.log("Error fetching customer:", error);
+						LogStore.getState().error("[Cart] Customer lookup failed: " + error.message);
+						return null;
+					}
 
 					return data as Customer;
 				},
@@ -130,15 +131,15 @@ const useCartStore = create<CartState>()(
 						})
 						.select("*")
 						.single();
-				if (error) {
-					console.log("Error creating customer:", error);
-					LogStore.getState().error("[Cart] Customer creation failed: " + error.message);
-					return null;
-				} else {
-					console.log("customer created", data);
-					LogStore.getState().info("[Cart] Customer created: " + data.customer_id);
-					return data as Customer;
-				}
+					if (error) {
+						console.log("Error creating customer:", error);
+						LogStore.getState().error("[Cart] Customer creation failed: " + error.message);
+						return null;
+					} else {
+						console.log("customer created", data);
+						LogStore.getState().info("[Cart] Customer created: " + data.customer_id);
+						return data as Customer;
+					}
 				},
 
 				// used to maintain this
@@ -210,6 +211,8 @@ const useCartStore = create<CartState>()(
 								order_id: 0, // reset -- this will be a new order
 								order_status: 1, // preparing
 							};
+							// Ignore order's time_requested from DB; use sensible default for link flow
+							state.workingOrder.time_requested = 20;
 							if (promotion_id) {
 								state.workingOrder.promo_code = String(promotion_id);
 							}
