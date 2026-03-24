@@ -2,9 +2,8 @@ import React from "react";
 import { View, Text, Pressable, StyleSheet, ScrollView } from "react-native";
 import { Href, Link } from "expo-router";
 import {
-    useSignIn,
-    useSignOut,
-    useGetUser,
+
+    SessionStore,
 } from "@zorgo/native/store";
 import { twMerge } from "tailwind-merge";
 import { GoogleCircleSolid } from "iconoir-react-native";
@@ -15,9 +14,9 @@ const AccountSettingsPage = () => {
         (state) => state.branding?.primary_color,
     );
     const primaryText = BrandingStore((state) => state.branding?.primary_text);
-    const user = useGetUser();
-    const signIn = useSignIn();
-    const signOut = useSignOut();
+    const user = SessionStore((state) => state.user);
+    const signIn = SessionStore((state) => state.signIn);
+    const signOut = SessionStore((state) => state.signOut);
 
     return (
         <View className="gap-8">

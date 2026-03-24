@@ -24,9 +24,11 @@ import {
     Printer,
     CreditCard,
     DollarCircle,
+    Bug,
 } from "iconoir-react-native";
 import { LocationStore } from "@zorgo/universal/store";
 import { SessionStore } from "@zorgo/native/store";
+import DebugPage from "./_components/DebugPage";
 
 type SettingsPageId = string;
 
@@ -86,6 +88,14 @@ const SETTINGS_PAGES: Array<{
             ),
             component: CashManagementPage,
         },
+        {
+            id: "debug",
+            label: "Debug",
+            icon: () => (
+                <Bug color={"white"} strokeWidth={2} width={24} height={24} />
+            ),
+            component: DebugPage,
+        }
         /*
             {
                 id: "revenue",

@@ -224,7 +224,6 @@ const OrderPageButtons = ({
     };
 
     const [statusFilter, setStatusFilter] = useState(1);
-    const setStatusFilter = useOrderStore((state) => state.setStatusFilter);
 
     return (
         <View className="ml-auto flex-row items-center gap-4">
