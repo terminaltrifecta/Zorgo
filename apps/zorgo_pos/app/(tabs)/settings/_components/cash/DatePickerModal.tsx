@@ -14,6 +14,7 @@ import {
     startOfDay,
 } from "date-fns";
 import { NavArrowLeft, NavArrowRight } from "iconoir-react-native";
+import BrandingStore from "@zorgo/universal/store/BrandingStore";
 
 export function DatePickerModal({
     visible,
@@ -29,6 +30,8 @@ export function DatePickerModal({
     maxDate?: Date;
 }) {
     const [viewingMonth, setViewingMonth] = useState(selectedDate);
+    const primaryColor = BrandingStore((state) => state.branding?.primary_color);
+    const primaryText = BrandingStore((state) => state.branding?.primary_text);
 
     const today = startOfDay(new Date());
     const effectiveMax = maxDate ?? today;
@@ -127,22 +130,26 @@ export function DatePickerModal({
                                             key={colIdx}
                                             onPress={() => handleDayPress(day)}
                                             disabled={isFuture}
-                                            className={`w-9 h-9 rounded-full items-center justify-center ${
-                                                isSelected
-                                                    ? "bg-primary"
+                                            className="w-9 h-9 rounded-full items-center justify-center"
+                                            style={{
+                                                backgroundColor: isSelected
+                                                    ? primaryColor
                                                     : isTodayCell
-                                                    ? "bg-white/20"
-                                                    : ""
-                                            }`}
+                                                      ? "rgba(255,255,255,0.2)"
+                                                      : "transparent",
+                                            }}
                                         >
                                             <Text
-                                                className={`text-sm font-medium ${
-                                                    isFuture
-                                                        ? "text-white/20"
-                                                        : isSelected
-                                                        ? "text-white font-bold"
-                                                        : "text-white"
+                                                className={`text-sm ${
+                                                    isSelected ? "font-bold" : "font-medium"
                                                 }`}
+                                                style={{
+                                                    color: isFuture
+                                                        ? "rgba(255,255,255,0.2)"
+                                                        : isSelected
+                                                          ? primaryText
+                                                          : "white",
+                                                }}
                                             >
                                                 {day}
                                             </Text>

@@ -5,6 +5,7 @@ import { Plus, Minus } from "iconoir-react-native";
 
 import useCashStore, { PastSession } from "@zorgo/native/store/CashStore";
 import { useLocationStore } from "@zorgo/universal/store/LocationStore";
+import BrandingStore from "@zorgo/universal/store/BrandingStore";
 
 import { DayNavigation } from "./cash/DayNavigation";
 import { DrawerStatusBanner } from "./cash/DrawerStatusBanner";
@@ -17,6 +18,8 @@ import { DatePickerModal } from "./cash/DatePickerModal";
 
 const CashManagementPage = () => {
     const locationId = useLocationStore((s) => s.selectedLocation?.location_id);
+    const primaryColor = BrandingStore((state) => state.branding?.primary_color);
+    const primaryText = BrandingStore((state) => state.branding?.primary_text);
 
     const activeSessionId = useCashStore((s) => s.activeSessionId);
     const startingCash = useCashStore((s) => s.startingCash);
@@ -145,11 +148,17 @@ const CashManagementPage = () => {
                             <View className="flex-row gap-3">
                                 <TouchableOpacity
                                     onPress={() => setShowDepositModal(true)}
-                                    className="flex-1 bg-primary rounded-xl p-4 flex-row items-center justify-center gap-2"
+                                    className="flex-1 rounded-xl p-4 flex-row items-center justify-center gap-2"
+                                    style={{ backgroundColor: primaryColor }}
                                     activeOpacity={0.85}
                                 >
-                                    <Plus color="white" width={20} height={20} />
-                                    <Text className="text-white text-lg font-bold">Deposit</Text>
+                                    <Plus color={primaryText} width={20} height={20} />
+                                    <Text
+                                        className="text-lg font-bold"
+                                        style={{ color: primaryText }}
+                                    >
+                                        Deposit
+                                    </Text>
                                 </TouchableOpacity>
 
                                 <TouchableOpacity

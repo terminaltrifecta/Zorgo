@@ -5,7 +5,6 @@ import {
     TextInput,
     ScrollView,
     TouchableOpacity,
-    Pressable,
 } from "react-native";
 import usePrintStore, {
     useGetPrinters,
@@ -25,7 +24,6 @@ import { openReceiptPreviewModal } from "../../../components/ModalMounter";
 import ListSelect from "./ListSelect";
 import { Refresh } from "iconoir-react-native";
 import BrandingStore from "@zorgo/universal/store/BrandingStore";
-import { twMerge } from "tailwind-merge";
 
 // --- Sub-components ---
 
@@ -52,6 +50,8 @@ interface PrinterListItemProps {
 const PrinterListItem = ({ printer, isConnected, onConnect, onDisconnect }: PrinterListItemProps) => {
     const id = getPrinterId(printer);
     const model = printer?.information?.model || "Unknown Printer";
+    const primaryColor = BrandingStore((state) => state.branding?.primary_color);
+    const primaryText = BrandingStore((state) => state.branding?.primary_text);
 
     return (
         <View className="border-2 border-faintWhite rounded-xl p-4 flex flex-row justify-between items-center">
@@ -62,9 +62,13 @@ const PrinterListItem = ({ printer, isConnected, onConnect, onDisconnect }: Prin
             <TouchableOpacity
                 onPress={isConnected ? onDisconnect : onConnect}
                 activeOpacity={0.85}
-                className={`px-4 py-2 rounded-xl ${isConnected ? "bg-primary" : "border-2 border-faintWhite"}`}
+                className="px-4 py-2 rounded-xl border-2 border-faintWhite"
+                style={isConnected ? { backgroundColor: primaryColor } : undefined}
             >
-                <Text className={`font-semibold ${isConnected ? "text-primaryText" : "text-white"}`}>
+                <Text
+                    className={`font-semibold ${isConnected ? "" : "text-white"}`}
+                    style={isConnected ? { color: primaryText } : undefined}
+                >
                     {isConnected ? "Connected" : "Connect"}
                 </Text>
             </TouchableOpacity>
@@ -93,76 +97,62 @@ const ProfileField = ({ label, value, onSave }: ProfileFieldProps) => (
     </View>
 );
 
-interface PrinterRoleItemProps {
-    label: string;
-    isAssigned: boolean;
-    onPress: () => void;
-    selectedTerm: string;
-    isLast: boolean;
-    printerId: string;
+interface PrinterConfigCardProps {
+    printer: any;
+    assignments: { register: string[]; kitchen: string[] };
     profile: PrinterProfile;
+    onDisconnect: () => void;
 }
 
-const PrinterRoleItem = ({
-    label,
-    isAssigned,
-    onPress,
-    selectedTerm,
-    isLast,
-    printerId,
-    profile,
-}: PrinterRoleItemProps) => (
-    <View
-        className={twMerge(
-            "border-b-2 border-faintWhite",
-            isLast && "border-transparent",
-        )}
-    >
-        <Pressable
-            onPress={onPress}
-            className={twMerge(
-                "p-4 py-3 flex-row items-center justify-between",
-                isAssigned ? "bg-lighterBg" : "bg-primaryBg",
-            )}
-        >
-            <Text
-                className={twMerge(
-                    "text-white text-xl font-semibold flex-1 pr-2",
-                    isAssigned ? "opacity-100" : "opacity-50",
-                )}
-            >
-                {label}
-            </Text>
-            {isAssigned ? (
-                <Text className="text-white text-xl opacity-50">{selectedTerm}</Text>
-            ) : null}
-        </Pressable>
-        {isAssigned ? (
-            <View className="px-4 pb-4 pt-0 bg-lighterBg flex flex-col gap-2">
-                <ProfileField
-                    label="DPI"
-                    value={profile.dpi}
-                    onSave={(v) => setPrinterProfile(printerId, { dpi: v })}
-                />
-                <ProfileField
-                    label="Width (px)"
-                    value={profile.receiptWidth}
-                    onSave={(v) => setPrinterProfile(printerId, { receiptWidth: v })}
-                />
-                <ProfileField
-                    label="Width (mm)"
-                    value={profile.widthMm}
-                    onSave={(v) => setPrinterProfile(printerId, { widthMm: v })}
-                />
-                <ProfileField
-                    label="Scale"
-                    value={profile.imageScale}
-                    onSave={(v) => setPrinterProfile(printerId, { imageScale: v })}
-                />
+const PrinterConfigCard = ({ printer, assignments, profile, onDisconnect }: PrinterConfigCardProps) => {
+    const id = getPrinterId(printer);
+    const model = printer?.information?.model || "Unknown";
+    const roles = [
+        assignments.register.includes(id) ? "register" : null,
+        assignments.kitchen.includes(id) ? "kitchen" : null,
+    ].filter(Boolean).join(", ");
+
+    return (
+        <View className="border-2 border-faintWhite rounded-xl p-4 flex flex-col gap-3">
+            <View className="flex flex-row justify-between items-start">
+                <View>
+                    <Text className="text-white text-lg font-semibold">{model}</Text>
+                    <Text className="text-white opacity-50 text-sm">
+                        {id}{roles ? ` • ${roles}` : " • unassigned"}
+                    </Text>
+                </View>
+                <TouchableOpacity
+                    onPress={onDisconnect}
+                    activeOpacity={0.85}
+                    className="border-2 border-faintWhite rounded-xl px-3 py-2"
+                >
+                    <Text className="text-white">Disconnect</Text>
+                </TouchableOpacity>
             </View>
-        ) : null}
-    </View>
-);
+
+            <ProfileField
+                label="DPI"
+                value={profile.dpi}
+                onSave={(v) => setPrinterProfile(id, { dpi: v })}
+            />
+            <ProfileField
+                label="Width (px)"
+                value={profile.receiptWidth}
+                onSave={(v) => setPrinterProfile(id, { receiptWidth: v })}
+            />
+            <ProfileField
+                label="Width (mm)"
+                value={profile.widthMm}
+                onSave={(v) => setPrinterProfile(id, { widthMm: v })}
+            />
+            <ProfileField
+                label="Scale"
+                value={profile.imageScale}
+                onSave={(v) => setPrinterProfile(id, { imageScale: v })}
+            />
+        </View>
+    );
+};
 
 // --- Main component ---
 
@@ -189,6 +179,8 @@ const PrinterSettingsPage = () => {
     const printerRouting = useGetPrinterRouting();
     const connectedPrinterIds = useGetConnectedPrinterIds();
     const scannedBluetoothPrinters = useGetScannedBluetoothPrinters();
+    const primaryColor = BrandingStore((state) => state.branding?.primary_color);
+    const primaryText = BrandingStore((state) => state.branding?.primary_text);
 
     const discoverPrinters = usePrintStore((state) => state.discoverStarPrinters);
     const scanAndroidBluetooth = usePrintStore((state) => state.scanAndroidBluetoothPrinters);
@@ -197,7 +189,11 @@ const PrinterSettingsPage = () => {
     const disconnectPrinter = usePrintStore((state) => state.disconnectPrinterById);
     const getPrinterProfile = usePrintStore((state) => state.getPrinterProfile);
 
-    const routingRoleOptions: PrinterRole[] = ["register", "kitchen"];
+    const routingRoleOptions: PrinterRole[] = ["register", "kitchen", "drawer"];
+
+    const connectedPrinters = discoveredPrinters.filter((p: any) =>
+        connectedPrinterIds.includes(getPrinterId(p)),
+    );
 
     return (
         <ScrollView contentContainerClassName="flex flex-col gap-12 pb-20">
@@ -288,70 +284,69 @@ const PrinterSettingsPage = () => {
 
                     <View className="flex flex-col gap-2">
                         <Text className="text-white opacity-75 text-lg font-semibold">
-                            Register &amp; drawer printers
+                            Register Printers
                         </Text>
-                        <View
-                            className="w-[500px] border-2 border-faintWhite rounded-xl bg-primaryBg overflow-hidden"
-                            style={{ elevation: 5 }}
-                        >
-                            {discoveredPrinters.map((p: any, index: number) => {
+                        <ListSelect
+                            itemNames={discoveredPrinters.map(getPrinterLabel)}
+                            itemFunctions={discoveredPrinters.map((p: any) => () => {
                                 const id = getPrinterId(p);
-                                const isAssigned = assignments.register.includes(id);
-                                return (
-                                    <PrinterRoleItem
-                                        key={id}
-                                        label={getPrinterLabel(p)}
-                                        isAssigned={isAssigned}
-                                        onPress={() =>
-                                            setPrinterRolesForId(id, [
-                                                ...(isAssigned ? [] : ["register" as const]),
-                                                ...(assignments.kitchen.includes(id)
-                                                    ? ["kitchen" as const]
-                                                    : []),
-                                            ])
-                                        }
-                                        selectedTerm="Register & drawer"
-                                        isLast={index === discoveredPrinters.length - 1}
-                                        printerId={id}
-                                        profile={printerProfiles[id] || getPrinterProfile(id)}
-                                    />
-                                );
+                                setPrinterRolesForId(id, [
+                                    ...(assignments.register.includes(id) ? [] : ["register" as const]),
+                                    ...(assignments.kitchen.includes(id) ? ["kitchen" as const] : []),
+                                ]);
                             })}
-                        </View>
+                            selectedItems={discoveredPrinters
+                                .map((p: any, i: number) =>
+                                    assignments.register.includes(getPrinterId(p)) ? i : -1,
+                                )
+                                .filter((v: number) => v >= 0)}
+                            selectedTerm="Register"
+                        />
                     </View>
 
                     <View className="flex flex-col gap-2">
                         <Text className="text-white opacity-75 text-lg font-semibold">
-                            Kitchen printers
+                            Kitchen Printers
                         </Text>
-                        <View
-                            className="w-[500px] border-2 border-faintWhite rounded-xl bg-primaryBg overflow-hidden"
-                            style={{ elevation: 5 }}
-                        >
-                            {discoveredPrinters.map((p: any, index: number) => {
+                        <ListSelect
+                            itemNames={discoveredPrinters.map(getPrinterLabel)}
+                            itemFunctions={discoveredPrinters.map((p: any) => () => {
                                 const id = getPrinterId(p);
-                                const isAssigned = assignments.kitchen.includes(id);
-                                return (
-                                    <PrinterRoleItem
-                                        key={id}
-                                        label={getPrinterLabel(p)}
-                                        isAssigned={isAssigned}
-                                        onPress={() =>
-                                            setPrinterRolesForId(id, [
-                                                ...(assignments.register.includes(id)
-                                                    ? ["register" as const]
-                                                    : []),
-                                                ...(isAssigned ? [] : ["kitchen" as const]),
-                                            ])
-                                        }
-                                        selectedTerm="Kitchen"
-                                        isLast={index === discoveredPrinters.length - 1}
-                                        printerId={id}
-                                        profile={printerProfiles[id] || getPrinterProfile(id)}
-                                    />
-                                );
+                                setPrinterRolesForId(id, [
+                                    ...(assignments.register.includes(id) ? ["register" as const] : []),
+                                    ...(assignments.kitchen.includes(id) ? [] : ["kitchen" as const]),
+                                ]);
                             })}
-                        </View>
+                            selectedItems={discoveredPrinters
+                                .map((p: any, i: number) =>
+                                    assignments.kitchen.includes(getPrinterId(p)) ? i : -1,
+                                )
+                                .filter((v: number) => v >= 0)}
+                            selectedTerm="Kitchen"
+                        />
+                    </View>
+
+                    <View className="flex flex-col gap-2">
+                        <Text className="text-white opacity-75 text-lg font-semibold">
+                            Drawer Printer
+                        </Text>
+                        <ListSelect
+                            itemNames={discoveredPrinters.map(getPrinterLabel)}
+                            itemFunctions={discoveredPrinters.map((p: any) => () => {
+                                const id = getPrinterId(p);
+                                setPrinterRolesForId(id, [
+                                    ...(assignments.register.includes(id) ? ["register" as const] : []),
+                                    ...(assignments.kitchen.includes(id) ? ["kitchen" as const] : []),
+                                    ...(assignments.drawer.includes(id) ? [] : ["drawer" as const]),
+                                ]);
+                            })}
+                            selectedItems={discoveredPrinters
+                                .map((p: any, i: number) =>
+                                    assignments.drawer.includes(getPrinterId(p)) ? i : -1,
+                                )
+                                .filter((v: number) => v >= 0)}
+                            selectedTerm="Drawer"
+                        />
                     </View>
                 </View>
             )}
@@ -395,16 +390,43 @@ const PrinterSettingsPage = () => {
                 </View>
             </View>
 
+            {/* Per-printer config (connected only) */}
+            {connectedPrinters.length > 0 && (
+                <View className="flex flex-col gap-4">
+                    <Text className="text-2xl font-bold text-white">Printer Config</Text>
+                    {connectedPrinters.map((p: any) => {
+                        const id = getPrinterId(p);
+                        return (
+                            <PrinterConfigCard
+                                key={id}
+                                printer={p}
+                                assignments={assignments}
+                                profile={printerProfiles[id] || getPrinterProfile(id)}
+                                onDisconnect={() => disconnectPrinter(id)}
+                            />
+                        );
+                    })}
+                </View>
+            )}
+
             {/* Receipt Preview */}
             <View className="flex flex-col gap-4">
                 <Text className="text-2xl font-bold text-white">Receipt</Text>
                 <TouchableOpacity
                     onPress={openReceiptPreviewModal}
                     activeOpacity={0.85}
-                    className="bg-primary p-4 rounded-xl w-[160px]"
-                    style={{ elevation: 10 }}
+                    className="p-4 rounded-xl w-[160px]"
+                    style={{
+                        elevation: 10,
+                        backgroundColor: primaryColor,
+                    }}
                 >
-                    <Text className="text-primaryText text-lg font-bold text-center">
+                    <Text
+                        className="text-lg font-bold text-center"
+                        style={{
+                            color: primaryText,
+                        }}
+                    >
                         Preview Receipt
                     </Text>
                 </TouchableOpacity>

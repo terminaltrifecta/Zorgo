@@ -20,6 +20,10 @@ export function calculateOrderTotal(order: Order) {
 
 		const itemTotal = ((basePrice || 0) + selectionsTotal) * item.quantity;
 
+		console.log(
+			`Item ${item.item_id}: base=${basePrice}, selections=${selectionsTotal}, total=${itemTotal}`,
+		);
+
 		return total + itemTotal;
 	}, 0);
 
@@ -97,6 +101,9 @@ export function isPromotionScheduleActive(
 	) {
 		const currentDay = now.getDay(); // 0 = Sunday, 1 = Monday, ..., 6 = Saturday
 		if (!schedule.days.includes(currentDay)) {
+			console.log(
+				`Promo ${promo.id} rejected: Day ${currentDay} not in allowed days [${schedule.days}]`,
+			);
 			return false;
 		}
 	}
@@ -107,11 +114,17 @@ export function isPromotionScheduleActive(
 
 		// If start_time is specified, current time must be >= start_time
 		if (schedule.start_time && currentTime < schedule.start_time) {
+			console.log(
+				`Promo ${promo.id} rejected: Time ${currentTime} < Start ${schedule.start_time}`,
+			);
 			return false;
 		}
 
 		// If end_time is specified, current time must be < end_time
 		if (schedule.end_time && currentTime >= schedule.end_time) {
+			console.log(
+				`Promo ${promo.id} rejected: Time ${currentTime} >= End ${schedule.end_time}`,
+			);
 			return false;
 		}
 	}
@@ -130,29 +143,38 @@ export function calculatePromoDiscount(
 	if (promo.start_date) {
 		const start = new Date(promo.start_date);
 		if (start > now) {
+			console.log(`Promo ${promo.id} rejected: Not started yet`);
 			return 0;
 		}
 	}
 	if (promo.end_date) {
 		const end = new Date(promo.end_date);
 		if (end < now) {
+			console.log(`Promo ${promo.id} rejected: Expired`);
 			return 0;
 		}
 	}
 
 	// Validate location
 	if (promo.location_id && promo.location_id !== locationId) {
+		console.log(
+			`Promo ${promo.id} rejected: Location mismatch (${promo.location_id} vs ${locationId})`,
+		);
 		return 0;
 	}
 
 	// Validate schedule (day of week and time window)
 	if (!isPromotionScheduleActive(promo, now)) {
+		// Log is already in isPromotionScheduleActive
 		return 0;
 	}
 
 	// Validate minimum purchase
 	// min_purchase_amount is stored in cents in the database
 	if (promo.min_purchase_amount && amount < promo.min_purchase_amount) {
+		console.log(
+			`Promo ${promo.id} rejected: Amount ${amount} < Min ${promo.min_purchase_amount}`,
+		);
 		return 0;
 	}
 
@@ -174,6 +196,7 @@ export async function getPromoDiscount(
 	amount: number,
 	order: Order,
 ): Promise<{ promo?: Promotion; discount: number }> {
+	console.log("NEW VERSIONNNNN 3")
 	// 1. Get franchise_id from location_id
 	const { data: locationData, error: locationError } = await supabase
 		.from("locations")
@@ -186,11 +209,14 @@ export async function getPromoDiscount(
 		return { discount: 0 };
 	}
 
+	console.log("locationData", JSON.stringify(locationData, null, 2));
 	const franchiseId = locationData.franchise_id;
 
 	// 2. Collect all promotion candidates
 	const candidates: Promotion[] = [];
 
+
+	console.log("there exists a promo code", order.promo_code);
 	const { data: manualPromo, error: manualError } = await supabase
 		.from("promotions")
 		.select("*")
@@ -200,6 +226,7 @@ export async function getPromoDiscount(
 		.single();
 
 	if (!manualError && manualPromo) {
+		console.log("manualPromo", JSON.stringify(manualPromo, null, 2));
 		candidates.push(manualPromo as Promotion);
 	}
 
@@ -213,37 +240,58 @@ export async function getPromoDiscount(
 		.eq("is_automatic", true);
 
 	if (!autoError && autoPromos) {
+		console.log("autoPromos", JSON.stringify(autoPromos, null, 2));
 		const nowDate = new Date();
 
+		// Filter automatic promotions (date validity and location matching)
 		const filteredAutoPromos = autoPromos?.filter((promo: any) => {
+			// Check date validity
+			console.log(
+				"checking date validity. start date",
+				promo.start_date,
+				"end date",
+				promo.end_date,
+			);
 			if (promo.start_date) {
 				const startDate = new Date(promo.start_date);
 				if (startDate > nowDate) return false;
+				console.log("start date is in the future");
 			}
 			if (promo.end_date) {
 				const endDate = new Date(promo.end_date);
 				if (endDate < nowDate) return false;
+				console.log("end date is in the past");
 			}
 
+			// Check location (global (null) or matching)
 			if (
 				promo.location_id !== null &&
 				promo.location_id !== order.location_id
 			) {
+				console.log("location mismatch");
 				return false;
 			}
 
+			console.log("all checks passed");
 			return true;
 		});
 
 		candidates.push(...(filteredAutoPromos as Promotion[]));
+		console.log("candidates", JSON.stringify(candidates, null, 2));
 	}
+
+	console.log("autoPromos result:", autoPromos, "error:", autoError);
 
 	// 3. Evaluate all candidates and find the best discount
 	let bestPromo: Promotion | undefined;
 	let bestDiscount = 0;
 
+	console.log("best promo", bestPromo)
+
 	for (const promo of candidates) {
+		console.log("for loop promo", JSON.stringify(promo, null, 2));
 		const discount = calculatePromoDiscount(promo, amount, order.location_id);
+		console.log("discount", discount);
 		if (discount > bestDiscount) {
 			bestDiscount = discount;
 			bestPromo = promo;

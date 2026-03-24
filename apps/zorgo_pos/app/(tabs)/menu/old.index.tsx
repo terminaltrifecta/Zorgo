@@ -212,6 +212,8 @@ export default function Index() {
 	const backgroundText = BrandingStore(
 		(state) => state.branding.background_text,
 	);
+	const primaryColor = BrandingStore((state) => state.branding?.primary_color);
+	const primaryText = BrandingStore((state) => state.branding?.primary_text);
 
 	return (
 		<SafeAreaProvider className="bg-white ">
@@ -232,16 +234,23 @@ export default function Index() {
 									key={index}
 									onPress={() => scrollToIndex(index)}
 									className={twMerge(
-										"p-4 rounded-xl my-8",
-										index == currentCategory ? "bg-primary" : "bg-[#EBEBEB]",
-									)}>
+										"p-4 rounded-xl my-8 bg-[#EBEBEB]",
+									)}
+									style={
+										index == currentCategory
+											? { backgroundColor: primaryColor }
+											: undefined
+									}>
 									<Text
 										className={twMerge(
 											"text-xl font-semibold",
+											index == currentCategory ? "" : "text-[rgb(75,75,100)]",
+										)}
+										style={
 											index == currentCategory
-												? "text-primaryText"
-												: "text-[rgb(75,75,100)]",
-										)}>
+												? { color: primaryText }
+												: undefined
+										}>
 										{category.name}
 									</Text>
 								</Pressable>

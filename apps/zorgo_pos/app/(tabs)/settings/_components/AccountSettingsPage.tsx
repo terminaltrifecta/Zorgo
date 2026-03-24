@@ -5,11 +5,16 @@ import {
     useSignIn,
     useSignOut,
     useGetUser,
-} from "@zorgo/native/store/SessionStore";
+} from "@zorgo/native/store";
 import { twMerge } from "tailwind-merge";
 import { GoogleCircleSolid } from "iconoir-react-native";
+import BrandingStore from "@zorgo/universal/store/BrandingStore";
 
 const AccountSettingsPage = () => {
+    const primaryColor = BrandingStore(
+        (state) => state.branding?.primary_color,
+    );
+    const primaryText = BrandingStore((state) => state.branding?.primary_text);
     const user = useGetUser();
     const signIn = useSignIn();
     const signOut = useSignOut();
@@ -26,18 +31,19 @@ const AccountSettingsPage = () => {
                     </Text>
                     <Pressable
                         onPress={() => signOut()}
-                        className={
-                            "bg-primary rounded-xl border-2 border-faintWhite flex-row items-center justify-center gap-2 w-[150px] p-3"
-                        }
-                        style={{ elevation: 10 }}
+                        className="rounded-xl border-2 border-faintWhite flex-row items-center justify-center gap-2 w-[150px] p-3"
+                        style={{ elevation: 10, backgroundColor: primaryColor }}
                     >
                         <GoogleCircleSolid
-                            color={"white"}
+                            color={primaryText}
                             strokeWidth={2}
                             width={24}
                             height={24}
                         />
-                        <Text className="text-white text-xl font-bold text-center">
+                        <Text
+                            className="text-xl font-bold text-center"
+                            style={{ color: primaryText }}
+                        >
                             Sign Out
                         </Text>
                     </Pressable>
@@ -48,16 +54,20 @@ const AccountSettingsPage = () => {
                         Sign in with Google to begin using the POS.
                     </Text>
                     <Pressable
-                        onPress={() => signIn()}
-                        className="bg-primary rounded-xl border-2 border-faintWhite flex-row items-center justify-center gap-2 w-[150px] p-3"
+                        onPress={() => void signIn()}
+                        className="rounded-xl border-2 border-faintWhite flex-row items-center justify-center gap-2 w-[150px] p-3"
+                        style={{ backgroundColor: primaryColor }}
                     >
                         <GoogleCircleSolid
-                            color={"white"}
+                            color={primaryText}
                             strokeWidth={2}
                             width={24}
                             height={24}
                         />
-                        <Text className="text-white text-xl font-bold text-center">
+                        <Text
+                            className="text-xl font-bold text-center"
+                            style={{ color: primaryText }}
+                        >
                             Sign In
                         </Text>
                     </Pressable>
