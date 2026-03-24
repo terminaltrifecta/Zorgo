@@ -294,7 +294,7 @@ const PRINTED_ORDER_IDS_MAX = 500;
 const DEFAULT_PRINTABLE_WIDTH_MM = 72;
 const DEFAULT_PROFILE_DPI = 203;
 
-export type PrinterRole = "register" | "kitchen" | "drawer";
+export type PrinterRole = "register" | "kitchen";
 
 export interface PrinterProfile {
 	dpi: number;
@@ -308,7 +308,6 @@ export interface PrinterProfile {
 export interface PrinterAssignments {
 	register: string[];
 	kitchen: string[];
-	drawer: string[];
 }
 
 export interface PrinterRouting {
@@ -323,7 +322,7 @@ interface PrintQueueItem {
 	source: PrintJobSource;
 }
 
-const DEFAULT_ASSIGNMENTS: PrinterAssignments = { register: [], kitchen: [], drawer: [] };
+const DEFAULT_ASSIGNMENTS: PrinterAssignments = { register: [], kitchen: [] };
 
 const DEFAULT_ROUTING: PrinterRouting = {
 	autoPrintRoles: ["register"],
@@ -697,7 +696,7 @@ const usePrintStore = create<PrintState>()(
 			},
 
 			openRegister: async () => {
-				const selectedPrinter = get().getPrintersForRole("drawer")[0];
+				const selectedPrinter = get().getPrintersForRole("register")[0];
 
 				if (!selectedPrinter) throw new Error("No printer selected");
 				if (!StarConnectionSettingsClass || !StarPrinterClass || !StarXpandCommandClass) {
@@ -779,7 +778,11 @@ const usePrintStore = create<PrintState>()(
 
 			getPrintersForRole: (role: PrinterRole) => {
 				const assignedIds = new Set(get().printerAssignments[role] || []);
-				return get().discoveredPrinters.filter((p: any) => assignedIds.has(getPrinterId(p)));
+				const connectedIds = new Set(get().connectedPrinterIds);
+				return get().discoveredPrinters.filter((p: any) => {
+					const id = getPrinterId(p);
+					return assignedIds.has(id) && connectedIds.has(id);
+				});
 			},
 
 			getConnectedPrinters: () => {
@@ -825,15 +828,12 @@ const usePrintStore = create<PrintState>()(
 			setPrinterRolesForId: (printerId: string, roles: PrinterRole[]) => {
 				const registerSet = new Set(get().printerAssignments.register);
 				const kitchenSet = new Set(get().printerAssignments.kitchen);
-				const drawerSet = new Set(get().printerAssignments.drawer);
 				if (roles.includes("register")) registerSet.add(printerId); else registerSet.delete(printerId);
 				if (roles.includes("kitchen")) kitchenSet.add(printerId); else kitchenSet.delete(printerId);
-				if (roles.includes("drawer")) drawerSet.add(printerId); else drawerSet.delete(printerId);
 				set({
 					printerAssignments: {
 						register: [...registerSet],
 						kitchen: [...kitchenSet],
-						drawer: [...drawerSet],
 					},
 				});
 			},
@@ -851,16 +851,40 @@ const usePrintStore = create<PrintState>()(
 			merge: (persistedState: any, currentState) => {
 				const persisted = persistedState || {};
 				const current = currentState as PrintState;
+				const oldRegister = Array.isArray(persisted?.printerAssignments?.register)
+					? persisted.printerAssignments.register
+					: [];
+				const oldKitchen = Array.isArray(persisted?.printerAssignments?.kitchen)
+					? persisted.printerAssignments.kitchen
+					: [];
+				const oldDrawer = Array.isArray(persisted?.printerAssignments?.drawer)
+					? persisted.printerAssignments.drawer
+					: [];
+				const registerMerged = new Set<string>([...oldRegister, ...oldDrawer]);
 				const mergedAssignments: PrinterAssignments = {
-					register: Array.isArray(persisted?.printerAssignments?.register)
-						? persisted.printerAssignments.register
-						: [],
-					kitchen: Array.isArray(persisted?.printerAssignments?.kitchen)
-						? persisted.printerAssignments.kitchen
-						: [],
-					drawer: Array.isArray(persisted?.printerAssignments?.drawer)
-						? persisted.printerAssignments.drawer
-						: [],
+					register: [...registerMerged],
+					kitchen: oldKitchen,
+				};
+				const filterRoutingRoles = (
+					roles: unknown,
+					fallback: PrinterRole[],
+				): PrinterRole[] => {
+					if (!Array.isArray(roles)) return fallback;
+					const filtered = roles.filter(
+						(r): r is PrinterRole => r === "register" || r === "kitchen",
+					);
+					return filtered.length > 0 ? filtered : fallback;
+				};
+				const persistedRouting = persisted.printerRouting || {};
+				const mergedRouting: PrinterRouting = {
+					autoPrintRoles: filterRoutingRoles(
+						persistedRouting.autoPrintRoles,
+						DEFAULT_ROUTING.autoPrintRoles,
+					),
+					manualPrintRoles: filterRoutingRoles(
+						persistedRouting.manualPrintRoles,
+						DEFAULT_ROUTING.manualPrintRoles,
+					),
 				};
 				const mergedProfiles = { ...(persisted.printerProfiles || {}) };
 				const now = new Date().toISOString();
@@ -878,7 +902,7 @@ const usePrintStore = create<PrintState>()(
 					...current,
 					...persisted,
 					printerAssignments: mergedAssignments,
-					printerRouting: { ...DEFAULT_ROUTING, ...(persisted.printerRouting || {}) },
+					printerRouting: mergedRouting,
 					printerProfiles: mergedProfiles,
 					connectedPrinterIds: Array.isArray(persisted.connectedPrinterIds)
 						? persisted.connectedPrinterIds
