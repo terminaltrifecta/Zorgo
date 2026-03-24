@@ -12,6 +12,7 @@ import {
 import { Xmark, ArrowRight } from "iconoir-react-native";
 import { filterNumericInput, parseDollarsToCents, formatCents } from "./cashHelpers";
 import { SummaryRow } from "./SummaryRow";
+import BrandingStore from "@zorgo/universal/store/BrandingStore";
 
 type CloseStep = "count" | "confirm";
 
@@ -30,6 +31,8 @@ export function CloseDrawerModal({
 }) {
     const [step, setStep] = useState<CloseStep>("count");
     const [amountInput, setAmountInput] = useState("");
+    const primaryColor = BrandingStore((state) => state.branding?.primary_color);
+    const primaryText = BrandingStore((state) => state.branding?.primary_text);
 
     const cents = parseDollarsToCents(amountInput);
     const valid = cents !== null && cents >= 0;
@@ -79,10 +82,24 @@ export function CloseDrawerModal({
                             <TouchableOpacity
                                 onPress={() => setStep("confirm")}
                                 disabled={!valid}
-                                className={`rounded-xl p-4 flex-row items-center justify-center gap-2 ${valid ? "bg-primary" : "bg-white/10"}`}
+                                className="rounded-xl p-4 flex-row items-center justify-center gap-2"
+                                style={{
+                                    backgroundColor: valid
+                                        ? primaryColor
+                                        : "rgba(255,255,255,0.1)",
+                                }}
                             >
-                                <Text className="text-white text-lg font-bold">Next</Text>
-                                <ArrowRight color="white" width={20} height={20} />
+                                <Text
+                                    className="text-lg font-bold"
+                                    style={{ color: valid ? primaryText : "white" }}
+                                >
+                                    Next
+                                </Text>
+                                <ArrowRight
+                                    color={valid ? primaryText : "white"}
+                                    width={20}
+                                    height={20}
+                                />
                             </TouchableOpacity>
                         </>
                     ) : (

@@ -13,16 +13,19 @@ import * as ScreenOrientation from "expo-screen-orientation";
 import { Link, router } from "expo-router";
 import { Platform } from "react-native";
 
-import CalendarModal from "../components/CalendarModal";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { addHours, format, startOfDay, subDays } from "date-fns";
+import { addHours, startOfDay, subDays } from "date-fns";
 import useOrderStore from "@zorgo/universal/store/OrderStore";
-import { CartStore, LocationStore } from "@zorgo/universal";
+import {
+    BrandingStore,
+    CartStore,
+    LocationStore,
+} from "@zorgo/universal/store";
+import { useGetUser } from "@zorgo/native/store";
 import {
     Plus,
     GoogleCircleSolid,
     MapPin,
-    Calendar,
     NavArrowLeftSolid,
     NavArrowRightSolid,
     DataTransferBoth,
@@ -31,6 +34,7 @@ import {
 import { useGetOrders } from "@zorgo/universal/store/OrderStore";
 import { twMerge } from "tailwind-merge";
 import { SessionStore } from "@zorgo/native/store";
+import { isOrderFullyPaidFromCharges } from "@zorgo/universal/utils/orderPaymentUtils";
 
 if (Platform.OS !== "web") {
     ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.LANDSCAPE);
@@ -38,57 +42,47 @@ if (Platform.OS !== "web") {
 
 export default function Index() {
     const orders = useGetOrders();
-    const startDate = useOrderStore((state) => state.startDate);
     const fetchOrders = useOrderStore((state) => state.fetchOrders);
-    const user = SessionStore((state) => state.user);
+    const sessionUser = useGetUser();
     const device = LocationStore((state) => state.device);
     const supabaseClient = LocationStore((state) => state.supabaseClient);
     const selectedLocation = LocationStore((state) => state.selectedLocation);
     const hasSelectedLocation = (selectedLocation?.location_id ?? 0) > 0;
     const locationId = selectedLocation?.location_id ?? null;
     const canFetchOrders =
-        locationId != null && (user != null || device != null);
-
-    const [calendarOpen, setCalendarOpen] = useState(false);
+        locationId != null && (sessionUser != null || device != null);
+    const primaryColor = BrandingStore(
+        (state) => state.branding?.primary_color,
+    );
+    const primaryText = BrandingStore((state) => state.branding?.primary_text);
     const [ordersListWidth, setOrdersListWidth] = useState(0);
     const [orderCardMaxHeight, setOrderCardMaxHeight] = useState(0);
-    const [viewActive, setViewActive] = useState(true);
+    const statusFilter = useOrderStore((state) => state.statusFilter);
 
     const [loadingOrders, setLoadingOrders] = useState(false);
 
-    const refreshOrdersForRange = useCallback(
-        async (start: Date | null, end: Date | null) => {
-            if (locationId == null) return;
-            setLoadingOrders(true);
-            const storeApi = useOrderStore as any;
-            storeApi.setState({ startDate: start, endDate: end });
-            try {
-                await fetchOrders(locationId);
-            } finally {
-                setLoadingOrders(false);
-            }
-        },
-        [fetchOrders, locationId],
-    );
+    const refreshOrdersForRange = useCallback(async () => {
+        if (locationId == null) return;
+        setLoadingOrders(true);
+        const now = new Date();
+        // abrituarily long range of 7 days in the past (start of day) through 72 hours in the future
+        // to avoid wiping the UI on the start of a new day.
+        const start = startOfDay(subDays(now, 3));
+        const end = addHours(now, 72);
+        const storeApi = useOrderStore as any;
+        storeApi.setState({ startDate: start, endDate: end });
+        try {
+            await fetchOrders(locationId);
+        } finally {
+            setLoadingOrders(false);
+        }
+    }, [fetchOrders, locationId]);
 
-
-
-    // Fetch whenever:
-    // - selected location changes
-    // - Active/Completed view changes
-    // - auth context becomes available (user/device), e.g. after recovering from an expired JWT
+    // Fetch whenever the auth/location context becomes available.
     useEffect(() => {
         if (!canFetchOrders) return;
-        const now = new Date();
-        if (viewActive) {
-            void refreshOrdersForRange(
-                startOfDay(subDays(now, 7)),
-                addHours(now, 72),
-            );
-        } else {
-            void refreshOrdersForRange(null, null);
-        }
-    }, [canFetchOrders, refreshOrdersForRange, viewActive]);
+        void refreshOrdersForRange();
+    }, [canFetchOrders, refreshOrdersForRange]);
 
     // If auth recovers (e.g. after an expired JWT) but location/view didn't change,
     // make sure we still refresh orders at least once.
@@ -106,41 +100,39 @@ export default function Index() {
             // Only auto-refresh if we currently have nothing shown.
             if (orders.length > 0) return;
 
-            const now = new Date();
-            if (viewActive) {
-                void refreshOrdersForRange(
-                    startOfDay(subDays(now, 7)),
-                    addHours(now, 72),
-                );
-            } else {
-                void refreshOrdersForRange(null, null);
-            }
+            void refreshOrdersForRange();
         });
 
         return () => {
             data.subscription.unsubscribe();
         };
-    }, [
-        locationId,
-        orders.length,
-        refreshOrdersForRange,
-        supabaseClient,
-        viewActive,
-    ]);
+    }, [locationId, orders.length, refreshOrdersForRange, supabaseClient]);
 
-    const filteredOrders = viewActive
-        ? orders.filter((order) => order.order_status !== 2)
-        : orders.filter((order) => order.order_status === 2);
+    // Filtered orders by status
+    let filteredOrders = orders.filter(
+        (order) => order.order_status === statusFilter,
+    );
+
+    // If viewing served orders, show the unpaid orders first
+    if (statusFilter === 3) {
+        const unpaidOrders = filteredOrders.filter(
+            (order) => !isOrderFullyPaidFromCharges(order),
+        );
+        const paidOrders = filteredOrders.filter((order) =>
+            isOrderFullyPaidFromCharges(order),
+        );
+        filteredOrders = [...unpaidOrders, ...paidOrders];
+    }
 
     // If user is logged out OR no location is selected, show an explicit empty state on the Orders screen.
-    if (!hasSelectedLocation || (user == null && device == null)) {
+    if (!hasSelectedLocation || (sessionUser == null && device == null)) {
         return (
             <View className="flex-1 justify-center items-center bg-primaryBg">
                 <View>
                     <Text className="text-white text-5xl font-bold mb-4">
                         Let's get you started.
                     </Text>
-                    {!user ? (
+                    {!sessionUser ? (
                         <Text className="text-white text-2xl mb-8 opacity-75">
                             Sign in to load your locations and {"\n"}begin
                             viewing orders.
@@ -154,31 +146,41 @@ export default function Index() {
                     <Link
                         href={{
                             pathname: "/settings",
-                            params: { page: !user ? "account" : "location" },
+                            params: {
+                                page: !sessionUser ? "account" : "location",
+                            },
                         }}
                         asChild
                     >
                         <TouchableOpacity
-                            className="bg-primary rounded-xl border-2 border-faintWhite flex-row items-center justify-center gap-2 w-[200px] p-3 mt-8"
-                            style={{ elevation: 10 }}
+                            className="rounded-xl border-2 border-faintWhite flex-row items-center justify-center gap-2 w-[200px] p-3 mt-8"
+                            style={{
+                                backgroundColor: primaryColor,
+                                elevation: 10,
+                            }}
                         >
-                            {!user ? (
+                            {!sessionUser ? (
                                 <GoogleCircleSolid
-                                    color={"white"}
+                                    color={primaryText}
                                     strokeWidth={2}
                                     width={24}
                                     height={24}
                                 />
                             ) : (
                                 <MapPin
-                                    color={"white"}
+                                    color={primaryText}
                                     strokeWidth={2}
                                     width={24}
                                     height={24}
                                 />
                             )}
-                            <Text className="text-white font-semibold text-xl">
-                                {!user ? "Go to Sign In" : "Select Location"}
+                            <Text
+                                className="font-semibold text-xl"
+                                style={{ color: primaryText }}
+                            >
+                                {!sessionUser
+                                    ? "Go to Sign In"
+                                    : "Select Location"}
                             </Text>
                         </TouchableOpacity>
                     </Link>
@@ -191,50 +193,17 @@ export default function Index() {
 
     return (
         <View className="flex-1 bg-primaryBg">
-            {/* Top safe area: match the main content background */}
-            <SafeAreaView edges={["top"]} className="bg-primaryBg" />
+            {/* Loading screen */}
+
             {loadingOrders && filteredOrders.length === 0 ? (
                 <View className="flex-1 flex-row items-center justify-center gap-4">
                     <ActivityIndicator color="white" />
                     <Text className="text-white text-2xl">Loading orders</Text>
                 </View>
             ) : (
-                <>
-                    <View className="flex-row items-center justify-between px-5 pt-10 opacity-25">
-                        <View className="flex-row items-center gap-2">
-                            <NavArrowLeftSolid
-                                color={"white"}
-                                width={24}
-                                height={24}
-                            />
-                            <Text className="text-white text-xl font-semibold">
-                                Newer Orders
-                            </Text>
-                        </View>
-
-                        <View className="flex-row items-center gap-2">
-                            {loadingOrders && (
-                                <ActivityIndicator color="white" size="small" />
-                            )}
-                            <Text className="text-white text-2xl font-semibold">
-                                {filteredOrders.length} Order
-                                {filteredOrders.length === 1 ? "" : "s"}
-                            </Text>
-                        </View>
-
-                        <View className="flex-row items-center gap-2">
-                            <Text className="text-white text-xl font-semibold">
-                                Older Orders
-                            </Text>
-                            <NavArrowRightSolid
-                                color={"white"}
-                                width={24}
-                                height={24}
-                            />
-                        </View>
-                    </View>
+                filteredOrders.length > 0 && (
                     <FlatList
-                        className="flex-1 m-5 mt-0"
+                        className="flex-1 m-5"
                         horizontal={true}
                         data={filteredOrders}
                         onLayout={(e) =>
@@ -264,11 +233,23 @@ export default function Index() {
                             </View>
                         )}
                     />
-                </>
+                )
+            )}
+            {filteredOrders.length === 0 && !loadingOrders && (
+                <View className="flex-1 flex-row items-center justify-center gap-4">
+                    <Text className="text-white text-2xl">
+                        No orders with status "
+                        {
+                            ["Preparing", "Ready", "Served", "Removed"][
+                                statusFilter - 1
+                            ]
+                        }
+                        "
+                    </Text>
+                </View>
             )}
 
             {/* Bottom safe area: match the navbar background */}
-
         </View>
     );
 }

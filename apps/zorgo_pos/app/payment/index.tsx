@@ -1,7 +1,14 @@
 //payment/index.ts for the pos
 
 import "../../global.css";
-import { Text, TouchableOpacity, View, Image, Pressable, TextInput } from "react-native";
+import {
+    Text,
+    TouchableOpacity,
+    View,
+    Image,
+    Pressable,
+    TextInput,
+} from "react-native";
 
 import { useState, useMemo } from "react";
 import * as ScreenOrientation from "expo-screen-orientation";
@@ -22,24 +29,36 @@ import usePrintStore from "@zorgo/native/store/PrinterStore";
 import { addToPrintQueue } from "@zorgo/native/store/PrinterStore";
 import { API_BASE_URL } from "@zorgo/universal/constants";
 import { supabase } from "@zorgo/native/utils/supabase";
-import useSessionStore from "@zorgo/native/store/SessionStore";
+import { SessionStore as useSessionStore } from "@zorgo/native/store";
 import useCashStore from "@zorgo/native/store/CashStore";
 
 if (Platform.OS !== "web") {
     ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.LANDSCAPE);
 }
 
-type PaymentState = "awaiting_action" | "choose_cash_amount" | "tip_selection" | "collecting_payment" | "cash_payment" | "complete";
+type PaymentState =
+    | "awaiting_action"
+    | "choose_cash_amount"
+    | "tip_selection"
+    | "collecting_payment"
+    | "cash_payment"
+    | "complete";
 // tip selection should only be available right before the card payment pipeline
 
-
 // how much is the customer paying
-function CashPaymentButtons({ total, onAmountSelected }: {
+function CashPaymentButtons({
+    total,
+    onAmountSelected,
+}: {
     total: number;
     onAmountSelected: (amount: number) => void;
 }) {
     const [selectedAmount, setSelectedAmount] = useState<number | null>(null);
     const [customInput, setCustomInput] = useState("");
+    const primaryColor =
+        useBrandingStore((state) => state.branding?.primary_color) ?? "#9943E9";
+    const primaryText =
+        useBrandingStore((state) => state.branding?.primary_text) ?? "#000000";
 
     const bills = [100, 500, 1000, 2000, 5000, 10000];
     const roundings = [20, 50];
@@ -52,7 +71,9 @@ function CashPaymentButtons({ total, onAmountSelected }: {
     for (const bill of bills) {
         options.add(Math.ceil(total / bill) * bill);
     }
-    const cashOptions = Array.from(options).sort((a, b) => a - b).slice(0, 5);
+    const cashOptions = Array.from(options)
+        .sort((a, b) => a - b)
+        .slice(0, 5);
 
     const customCents = Math.round(parseFloat(customInput) * 100);
     const customValid = !isNaN(customCents) && customCents >= total;
@@ -71,23 +92,39 @@ function CashPaymentButtons({ total, onAmountSelected }: {
     const effectiveAmount = customValid ? customCents : selectedAmount;
 
     return (
-        <SafeAreaProvider className="flex-1 p-8" style={{ backgroundColor: "#32323C" }}>
-            <Text className="text-white text-center text-2xl opacity-75 mb-4">Choose an amount.</Text>
+        <SafeAreaProvider
+            className="flex-1 p-8"
+            style={{ backgroundColor: "#32323C" }}
+        >
+            <Text className="text-white text-center text-2xl opacity-75 mb-4">
+                Choose an amount.
+            </Text>
 
             <View className="flex-row flex-wrap justify-center gap-3 w-3/4 mx-auto">
                 {cashOptions.map((amount) => {
-                    const isSelected = selectedAmount === amount && !customValid;
+                    const isSelected =
+                        selectedAmount === amount && !customValid;
                     return (
                         <Pressable
                             key={amount}
                             onPress={() => handlePresetPress(amount)}
-                            className={`flex-1 rounded-xl py-8 border-2 items-center justify-center ${isSelected
-                                ? "bg-primary border-primary"
-                                : "bg-lighterBg border-faintWhite"
-                                }`}
-                            style={{ elevation: 10 }}
+                            className="flex-1 rounded-xl py-8 border-2 border-faintWhite items-center justify-center bg-lighterBg"
+                            style={{
+                                elevation: 10,
+                                ...(isSelected
+                                    ? {
+                                          borderColor: primaryColor,
+                                          backgroundColor: primaryColor,
+                                      }
+                                    : {}),
+                            }}
                         >
-                            <Text className="text-3xl font-semibold text-white">
+                            <Text
+                                className="text-3xl font-semibold"
+                                style={{
+                                    color: isSelected ? primaryText : "white",
+                                }}
+                            >
                                 {`$${(amount / 100).toFixed(2)}`}
                             </Text>
                         </Pressable>
@@ -96,15 +133,26 @@ function CashPaymentButtons({ total, onAmountSelected }: {
 
                 {/* Custom — input lives inside the button */}
                 <Pressable
-                    className={`flex-1 rounded-xl py-6 border-2 items-center justify-center ${customValid
-                        ? "bg-primary border-primary"
-                        : "bg-lighterBg border-faintWhite"
-                        }`}
-                    style={{ elevation: 10 }}
+                    className="flex-1 rounded-xl py-6 border-2 border-faintWhite items-center justify-center bg-lighterBg"
+                    style={{
+                        elevation: 10,
+                        ...(customValid
+                            ? {
+                                  borderColor: primaryColor,
+                                  backgroundColor: primaryColor,
+                              }
+                            : {}),
+                    }}
                 >
-                    <Text className="text-white text-base opacity-60 mb-1">Custom</Text>
+                    <Text
+                        className="text-base opacity-60 mb-1"
+                        style={{ color: customValid ? primaryText : "white" }}
+                    >
+                        Custom
+                    </Text>
                     <TextInput
-                        className="text-white text-3xl font-semibold text-center w-full px-2"
+                        className="text-3xl font-semibold text-center w-full px-2"
+                        style={{ color: customValid ? primaryText : "white" }}
                         keyboardType="decimal-pad"
                         placeholder="0.00"
                         placeholderTextColor="#ffffff55"
@@ -118,9 +166,13 @@ function CashPaymentButtons({ total, onAmountSelected }: {
                 <View className="mt-6 items-center">
                     <Pressable
                         onPress={() => onAmountSelected(effectiveAmount)}
-                        className="bg-primary rounded-xl px-12 py-4"
+                        className="rounded-xl px-12 py-4"
+                        style={{ backgroundColor: primaryColor }}
                     >
-                        <Text className="text-white text-xl font-semibold">
+                        <Text
+                            className="text-xl font-semibold"
+                            style={{ color: primaryText }}
+                        >
                             Confirm ${(effectiveAmount / 100).toFixed(2)}
                         </Text>
                     </Pressable>
@@ -137,6 +189,11 @@ function PaymentOptionButtons({
     handleCashPayment: any;
     handleProceedToPayment: () => void;
 }) {
+    const primaryColor =
+        useBrandingStore((state) => state.branding?.primary_color) ?? "#9943E9";
+    const primaryText =
+        useBrandingStore((state) => state.branding?.primary_text) ?? "#000000";
+
     return (
         <>
             <Pressable
@@ -151,17 +208,20 @@ function PaymentOptionButtons({
             </Pressable>
 
             <Pressable
-                className="bg-primary rounded-xl p-4 py-3 border-2 border-faintWhite flex-row items-center gap-2"
+                className="rounded-xl p-4 py-3 border-2 border-faintWhite flex-row items-center gap-2"
                 onPress={handleProceedToPayment}
-                style={{ elevation: 10 }}
+                style={{ elevation: 10, backgroundColor: primaryColor }}
             >
-                <CreditCardSolid color="white" width={30} height={30} />
-                <Text className="text-primaryText text-xl font-semibold">
+                <CreditCardSolid color={primaryText} width={30} height={30} />
+                <Text
+                    className="text-xl font-semibold"
+                    style={{ color: primaryText }}
+                >
                     Pay with Card
                 </Text>
             </Pressable>
         </>
-    )
+    );
 }
 
 export default function Payment() {
@@ -175,10 +235,6 @@ export default function Payment() {
     // Get tip from CartStore (can be set before navigating here)
     const selectedTip = useCartStore((state) => state.selectedTip) || 0;
     const [cashPaid, setCashPaid] = useState<number | null>(null);
-
-
-
-
 
     // For POS, we need to get the order from OrderStore since the cart was reset
     const orders = useOrderStore((state) => state.orders);
@@ -260,12 +316,10 @@ export default function Payment() {
                 payment_method: "cash",
                 created_at: new Date(),
             });
-
         } catch (error) {
             console.error("Failed to charge cash:", error);
         }
     };
-
 
     // If no order ID is available, show an error
     if (!orderId) {
@@ -275,10 +329,16 @@ export default function Payment() {
                     No order found.
                 </Text>
                 <TouchableOpacity
-                    className="bg-primary p-4 px-8 rounded-[18px]"
+                    className="p-4 px-8 rounded-[18px]"
+                    style={{
+                        backgroundColor: branding?.primary_color ?? "#9943E9",
+                    }}
                     onPress={() => router.back()}
                 >
-                    <Text className="text-primaryText font-semibold text-lg">
+                    <Text
+                        className="font-semibold text-lg"
+                        style={{ color: branding?.primary_text ?? "#000000" }}
+                    >
                         Go Back
                     </Text>
                 </TouchableOpacity>
@@ -298,28 +358,42 @@ export default function Payment() {
     }
     if (pageState === "cash_payment" && cashPaid !== null) {
         const change = cashPaid - totalWithTax;
+        const primaryColor = branding?.primary_color ?? "#9943E9";
+        const primaryText = branding?.primary_text ?? "#000000";
         return (
-            <SafeAreaProvider className="flex-1 p-8" style={{ backgroundColor: "#32323C" }}>
+            <SafeAreaProvider
+                className="flex-1 p-8"
+                style={{ backgroundColor: "#32323C" }}
+            >
                 <BackButton onPress={() => setPageState("awaiting_action")} />
                 <View className="flex-1 justify-center items-center gap-6">
-                    <Text className="text-white text-2xl opacity-75">Change Due</Text>
-                    <Text className="text-white font-semibold" style={{ fontSize: 128 }}>
+                    <Text className="text-white text-2xl opacity-75">
+                        Change Due
+                    </Text>
+                    <Text
+                        className="text-white font-semibold"
+                        style={{ fontSize: 128 }}
+                    >
                         ${(change / 100).toFixed(2)}
                     </Text>
                     <View className="flex-row gap-8">
                         <Pressable
-                            className="bg-primary rounded-xl px-12 py-4"
+                            className="rounded-xl px-12 py-4"
+                            style={{ backgroundColor: primaryColor }}
                             onPress={() => {
                                 // finalize — reset cart, go home, etc.
                                 useCartStore.getState().resetOrder();
                                 router.push("/menu");
                             }}
                         >
-                            <Text className="text-white text-xl font-semibold">Done</Text>
+                            <Text
+                                className="text-xl font-semibold"
+                                style={{ color: primaryText }}
+                            >
+                                Done
+                            </Text>
                         </Pressable>
-
                     </View>
-
                 </View>
             </SafeAreaProvider>
         );
@@ -340,21 +414,24 @@ export default function Payment() {
                 </Text>
 
                 {/*}
-              */}
-
+                 */}
             </View>
             {/* Footer */}
             <View className="flex-row gap-4 p-4 items-start border-faintWhite justify-center flex-1 ">
                 {pageState === "awaiting_action" && (
                     <PaymentOptionButtons
-                        handleCashPayment={() => setPageState("choose_cash_amount")}
+                        handleCashPayment={() =>
+                            setPageState("choose_cash_amount")
+                        }
                         handleProceedToPayment={handleCardPayment}
-                    />)
-                }
-                {pageState === "choose_cash_amount" && (
-                    <CashPaymentButtons total={totalWithTax} onAmountSelected={handleCashPayment} />
+                    />
                 )}
-
+                {pageState === "choose_cash_amount" && (
+                    <CashPaymentButtons
+                        total={totalWithTax}
+                        onAmountSelected={handleCashPayment}
+                    />
+                )}
             </View>
         </SafeAreaProvider>
     );

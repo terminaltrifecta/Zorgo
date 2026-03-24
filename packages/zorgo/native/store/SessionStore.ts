@@ -8,7 +8,7 @@ import LogStore from "../../universal/store/LogStore";
 import DeviceInfo from "react-native-device-info";
 import * as Linking from "expo-linking";
 import * as WebBrowser from "expo-web-browser";
-import { Platform } from "react-native";
+import { Alert, Platform } from "react-native";
 
 import { API_BASE_URL } from "../../universal/constants";
 import { DeviceRecord } from "../../universal/interfaces"
@@ -30,6 +30,9 @@ interface SessionState {
 	extractTokensFromUrl: (url: string) => {
 		accessToken: string | null;
 		refreshToken: string | null;
+		code: string | null;
+		error: string | null;
+		errorDescription: string | null;
 	};
 
 	getUser: () => User | null;
@@ -175,74 +178,108 @@ export const useSessionStore = create<SessionState>()(
 			// no dependencies
 			signIn: async () => {
 				const redirectUrl = get().REDIRECT_URL;
+				const timestamp = new Date().toISOString();
 
-				get().logLevel <= 1 && console.log("[SIGN IN] redirectUrl:", redirectUrl);
+				try {
+					get().logLevel <= 1 &&
+						console.log("[SIGN IN] redirectUrl:", redirectUrl);
 
-				if (Platform.OS === "web") {
-					const { error } = await supabase.auth.signInWithOAuth({
-						provider: "google",
-						options: {
-							redirectTo: redirectUrl,
-							queryParams: {
-								prompt: "select_account",
+					if (Platform.OS === "web") {
+						const { error } = await supabase.auth.signInWithOAuth({
+							provider: "google",
+							options: {
+								redirectTo: redirectUrl,
+								queryParams: { prompt: "select_account" },
 							},
-						},
-					});
+						});
 
-					if (error) {
-						throw new Error(error.message);
+						if (error) throw new Error(error.message);
+						return; // browser redirect completes the flow
 					}
 
-					// For web, the redirect will handle the rest
-					return;
-				} else {
 					const { data, error } = await supabase.auth.signInWithOAuth({
 						provider: "google",
 						options: {
 							redirectTo: redirectUrl,
 							skipBrowserRedirect: true,
-							queryParams: {
-								prompt: "select_account",
-							},
+							queryParams: { prompt: "select_account" },
 						},
 					});
 
 					if (error || !data.url) {
 						throw new Error(
-							error?.message || "OAuth provider did not return a URL"
+							error?.message || "OAuth provider did not return a URL",
 						);
 					}
 
 					const result = await WebBrowser.openAuthSessionAsync(
 						data.url,
-						redirectUrl
+						redirectUrl,
 					);
 
 					WebBrowser.dismissBrowser();
 
-					if (result.type === "success") {
-						const { accessToken, refreshToken } = get().extractTokensFromUrl(
-							result.url
-						);
-
-						if (!accessToken || !refreshToken) {
-							throw new Error("Tokens not found in redirect URL");
+					if (result.type !== "success") {
+						if (result.type === "cancel") {
+							throw new Error("Authentication was cancelled");
 						}
+						throw new Error("Authentication failed");
+					}
 
-						// Set session with extracted tokens
+					const {
+						accessToken,
+						refreshToken,
+						code,
+						error: oauthError,
+						errorDescription,
+					} = get().extractTokensFromUrl(result.url);
+
+					if (oauthError) {
+						throw new Error(
+							errorDescription || oauthError || "OAuth returned an error",
+						);
+					}
+
+					// Supabase OAuth often returns an auth code (PKCE flow) on native.
+					if (code) {
+						const { data: exchanged, error: exchangeError } =
+							await supabase.auth.exchangeCodeForSession(code);
+
+						if (exchangeError) throw new Error(exchangeError.message);
+
+						const nextUser =
+							(exchanged as any)?.user ?? (exchanged as any)?.session?.user ?? null;
+						if (nextUser) set({ user: nextUser });
+						return;
+					}
+
+					// Fallback for implicit flow where tokens are included directly.
+					if (accessToken && refreshToken) {
 						const { error: sessionError } = await supabase.auth.setSession({
 							access_token: accessToken,
 							refresh_token: refreshToken,
 						});
+						if (sessionError) throw new Error(sessionError.message);
 
-						if (sessionError) {
-							throw new Error(sessionError.message);
-						}
-					} else if (result.type === "cancel") {
-						throw new Error("Authentication was cancelled");
-					} else {
-						throw new Error("Authentication failed");
+						const {
+							data: { user },
+						} = await supabase.auth.getUser();
+						set({ user: user ?? null });
+						return;
 					}
+
+					throw new Error(
+						"No auth code or tokens found in redirect URL. Check Supabase redirect URL configuration.",
+					);
+				} catch (err) {
+					const message =
+						err instanceof Error ? err.message : "Unknown sign-in error";
+					console.error(`[SessionStore] signIn failed at ${timestamp}:`, err);
+					LogStore.getState().reportError(
+						err instanceof Error ? err : new Error(message),
+					);
+					Alert.alert("Sign in failed", message);
+					throw err;
 				}
 			},
 
@@ -287,16 +324,23 @@ export const useSessionStore = create<SessionState>()(
 
 			// no dependencies
 			extractTokensFromUrl: (url: string) => {
-				const parsedUrl = new URL(url);
-				let params = new URLSearchParams(parsedUrl.hash.slice(1));
+				const [withoutHash, hashFragment = ""] = url.split("#");
+				const queryString = withoutHash.includes("?")
+					? withoutHash.split("?").slice(1).join("?")
+					: "";
 
-				if (!params.get("access_token")) {
-					params = new URLSearchParams(parsedUrl.search);
-				}
+				const hashParams = new URLSearchParams(hashFragment);
+				const queryParams = new URLSearchParams(queryString);
+
+				const getParam = (key: string) =>
+					hashParams.get(key) ?? queryParams.get(key);
 
 				return {
-					accessToken: params.get("access_token"),
-					refreshToken: params.get("refresh_token"),
+					accessToken: getParam("access_token"),
+					refreshToken: getParam("refresh_token"),
+					code: getParam("code"),
+					error: getParam("error"),
+					errorDescription: getParam("error_description"),
 				};
 			},
 

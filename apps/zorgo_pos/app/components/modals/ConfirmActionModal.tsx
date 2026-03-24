@@ -11,6 +11,7 @@ import { useModalStore } from "@zorgo/universal/store/ModalStore";
 
 import { twMerge } from "tailwind-merge";
 import { Check } from "iconoir-react-native";
+import BrandingStore from "@zorgo/universal/store/BrandingStore";
 
 interface ConfirmActionModalProps {
     onConfirm: () => void;
@@ -20,6 +21,9 @@ interface ConfirmActionModalProps {
 }
 
 export default function ConfirmActionModal(props: ConfirmActionModalProps) {
+    const primaryColor = BrandingStore((state) => state.branding?.primary_color);
+    const primaryText = BrandingStore((state) => state.branding?.primary_text);
+
     return (
         <Modal
             visible={props.open}
@@ -52,11 +56,14 @@ export default function ConfirmActionModal(props: ConfirmActionModalProps) {
                             </Text>
                         </Pressable>
                         <Pressable
-                            className="flex-1 rounded-xl border-2 border-faintWhite p-3 bg-primary"
-                            style={{ elevation: 10 }}
+                            className="flex-1 rounded-xl border-2 border-faintWhite p-3"
+                            style={{ elevation: 10, backgroundColor: primaryColor }}
                             onPress={props.onConfirm}
                         >
-                            <Text className="text-primaryText text-center text-xl font-semibold">
+                            <Text
+                                className="text-center text-xl font-semibold"
+                                style={{ color: primaryText }}
+                            >
                                 Confirm
                             </Text>
                         </Pressable>

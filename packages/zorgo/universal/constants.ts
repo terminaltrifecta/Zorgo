@@ -10,17 +10,21 @@ export const ZORGO_PURPLE = "rgb(153,67,233)";
 export const expoGoGoogleClientId =
 	"959654249401-dm6nbi27rj605ul1nkt8o2imb8f7daff.apps.googleusercontent.com";
 
-export const API_BASE_URL = "https://railway.zorgotech.com"
+export const API_BASE_URL = "https://api.zorgotech.com";
 
 export const ORDER_STORE_CONSTANTS = {
 	DEFAULTS: {
 		PREP_MINUTES: 20, // default amount of time for prep
 		PAST_HOURS: 24, // hours into the past orders are fetched for
-		FUTURE_HOURS: 72 // hours into the future orders are fetched for 
+		FUTURE_HOURS: 72, // hours into the future orders are fetched for
 	},
 	ORDER_STATUS: {
 		PREPARING: 1,
-		COMPLETED: 2,
+		READY: 2,
+		SERVED: 3,
+		REMOVED: 4,
+
+		// Legacy statuses (historically used to encode payment state).
 		PAID: 6,
 		PARTIALLY_PAID: 7,
 	},
@@ -66,5 +70,5 @@ export const ORDER_STORE_CONSTANTS = {
 			components (id, name)
 		)
 	)
-`
-}
+`,
+};

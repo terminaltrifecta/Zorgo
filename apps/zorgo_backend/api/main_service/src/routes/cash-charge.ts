@@ -11,83 +11,89 @@ import { getOrderRow } from "@zorgo/universal/utils/orderUtils";
 const router = express.Router();
 
 router.post("/", async (req: any, res: any) => {
-	res.setHeader("Access-Control-Allow-Origin", "*");
-	res.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");
-	res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
+    res.setHeader("Access-Control-Allow-Origin", "*");
+    res.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");
+    res.setHeader(
+        "Access-Control-Allow-Headers",
+        "Content-Type, Authorization",
+    );
 
-	try {
-		const { orderId, amount, tipAmount = 0, sessionId } = req.body;
+    try {
+        const { orderId, amount, tipAmount = 0, sessionId } = req.body;
 
-		if (!orderId) {
-			return res.status(400).json({ error: "Missing orderId" });
-		}
+        if (!orderId) {
+            return res.status(400).json({ error: "Missing orderId" });
+        }
 
-		// 1. Get order and existing charges
-		const [charges, orderRow] = await Promise.all([
-			getOrderCharges(orderId, supabase),
-			getOrderRow(orderId, supabase),
-		]);
+        // 1. Get order and existing charges
+        const [charges, orderRow] = await Promise.all([
+            getOrderCharges(orderId, supabase),
+            getOrderRow(orderId, supabase),
+        ]);
 
-		// 2. Calculate remaining balance
-		const amountPaid = charges.reduce(
-			(sum, charge) => sum + (charge.subtotal || 0),
-			0
-		);
-		const remainingBalance = (orderRow.subtotal || 0) - amountPaid;
+        // 2. Calculate remaining balance
+        const amountPaid = charges.reduce(
+            (sum, charge) => sum + (charge.subtotal || 0),
+            0,
+        );
+        const remainingBalance = (orderRow.subtotal || 0) - amountPaid;
 
-		// 3. Determine charge amount
-		const chargeAmount = amount || remainingBalance;
+        // 3. Determine charge amount
+        const chargeAmount = amount || remainingBalance;
 
-		// 4. Validations
-		if (remainingBalance <= 0) {
-			return res.status(400).json({ error: "Order is already paid in full." });
-		}
+        // 4. Validations
+        if (remainingBalance <= 0) {
+            return res
+                .status(400)
+                .json({ error: "Order is already paid in full." });
+        }
 
-		if (chargeAmount <= 0) {
-			return res.status(400).json({ error: "Invalid payment amount." });
-		}
+        if (chargeAmount <= 0) {
+            return res.status(400).json({ error: "Invalid payment amount." });
+        }
 
-		if (chargeAmount > remainingBalance) {
-			return res.status(400).json({
-				error: "Amount exceeds remaining balance",
-				remainingBalance,
-			});
-		}
+        if (chargeAmount > remainingBalance) {
+            return res.status(400).json({
+                error: "Amount exceeds remaining balance",
+                remainingBalance,
+            });
+        }
 
-		// 5. Calculate tax and totals
-		const subtotal = chargeAmount;
-		const tax = Math.floor(subtotal * 0.06);
-		const tip = tipAmount;
-		const total = subtotal + tax + tip;
+        // 5. Calculate tax and totals
+        const subtotal = chargeAmount;
+        const tax = Math.floor(subtotal * 0.06);
+        const tip = tipAmount;
+        const total = subtotal + tax + tip;
 
-		// 6. Insert cash charge into database
-		const { data: chargeData, error: chargeError } = await supabase
-			.from("charges")
-			.insert([
-				{
-					order_id: orderId,
-					total,
-					subtotal,
-					tax,
-					tip,
-					discount: 0,
-					service_fee: 0,
-					charge_id: `cash_${orderId}_${Date.now()}`,
-					charge_status: 1,
-					payment_method: "cash",
-					...(sessionId ? { drawer_session_id: sessionId } : {}),
-				},
-			])
-			.select("id")
-			.single();
+        // 6. Insert cash charge into database
+        const { data: chargeData, error: chargeError } = await supabase
+            .from("charges")
+            .insert([
+                {
+                    order_id: orderId,
+                    total,
+                    subtotal,
+                    tax,
+                    tip,
+                    discount: 0,
+                    service_fee: 0,
+                    charge_id: `cash_${orderId}_${Date.now()}`,
+                    charge_status: 1,
+                    payment_method: "cash",
+                    ...(sessionId ? { drawer_session_id: sessionId } : {}),
+                },
+            ])
+            .select("id")
+            .single();
 
-		if (chargeError) throw chargeError;
+        if (chargeError) throw chargeError;
 
-		// 7. Check if order is fully paid and update status
-		const newAmountPaid = amountPaid + subtotal;
-		const orderTotal = orderRow.subtotal || 0;
-		const isFullyPaid = newAmountPaid >= orderTotal;
+        // 7. Check if order is fully paid and update status
+        const newAmountPaid = amountPaid + subtotal;
+        const orderTotal = orderRow.subtotal || 0;
+        const isFullyPaid = newAmountPaid >= orderTotal;
 
+        /* decoupling payment progress from order status
 		const { error: statusError } = await supabase
 			.from("orders")
 			.update({
@@ -101,26 +107,30 @@ router.post("/", async (req: any, res: any) => {
 				statusError
 			);
 		}
+		*/
 
-		res.json({
-			success: true,
-			chargeId: chargeData.id,
-			amount: total,
-			remainingBalance: orderTotal - newAmountPaid,
-			isFullyPaid,
-		});
-	} catch (error: any) {
-		console.error("[CASH-CHARGE] Error:", error.message);
-		res.status(500).json({ error: error.message });
-	}
+        res.json({
+            success: true,
+            chargeId: chargeData.id,
+            amount: total,
+            remainingBalance: orderTotal - newAmountPaid,
+            isFullyPaid,
+        });
+    } catch (error: any) {
+        console.error("[CASH-CHARGE] Error:", error.message);
+        res.status(500).json({ error: error.message });
+    }
 });
 
 // OPTIONS handler for CORS
 router.options("/", (req, res) => {
-	res.setHeader("Access-Control-Allow-Origin", "*");
-	res.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");
-	res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
-	res.status(200).end();
+    res.setHeader("Access-Control-Allow-Origin", "*");
+    res.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");
+    res.setHeader(
+        "Access-Control-Allow-Headers",
+        "Content-Type, Authorization",
+    );
+    res.status(200).end();
 });
 
 export default router;

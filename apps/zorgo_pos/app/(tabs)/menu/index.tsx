@@ -42,6 +42,7 @@ import { NavArrowLeft } from "iconoir-react-native";
 import SearchBar from "./components/Search";
 import Cart from "./components/Cart";
 import Items from "./components/Items";
+import { usePosOrderActions } from "../../hooks/usePosOrderActions";
 
 export default function Index() {
     // data n stuff
@@ -49,94 +50,13 @@ export default function Index() {
     const items = MenuStore((state) => state.items);
     const cart = CartStore((state) => state.workingOrder);
     const customer = CartStore((state) => state.workingOrder.customer);
-    const createPosOrder = useOrderStore((state) => state.createPosOrder);
-    const closeModal = useModalStore((state) => state.close);
     const subtotal = calculateOrderTotal(cart);
 
     // Check if customer has been set (has name or customer_id)
     const hasCustomer = !!(customer?.first_name || customer?.customer_id);
 
-    const [isCreatingOrder, setIsCreatingOrder] = useState(false);
-
-    // Proceed to add order (extracted for reuse)
-    const proceedToAddOrder = async () => {
-        setIsCreatingOrder(true);
-        try {
-            await createPosOrder();
-            CartStore.getState().resetOrder();
-            router.push("/");
-        } catch (error) {
-            console.error("Failed to create order:", error);
-        } finally {
-            setIsCreatingOrder(false);
-        }
-    };
-
-    // Create order and go back to orders list
-    const handleAddOrder = async () => {
-        if (cart.items.length === 0) return;
-
-        const currentCustomer = CartStore.getState().workingOrder.customer;
-        if (!currentCustomer?.first_name && !currentCustomer?.customer_id) {
-            // Force phone modal - on close, proceed to add order anyway
-            openPhoneInputModal(
-                (c) => {
-                    CartStore.getState().setCustomer(c);
-                    closeModal();
-                    proceedToAddOrder();
-                },
-                () => {
-                    // onClose callback - proceed to add order even if modal is dismissed
-                    proceedToAddOrder();
-                },
-            );
-            return;
-        }
-
-        proceedToAddOrder();
-    };
-
-    // Proceed to payment (extracted for reuse)
-    const proceedToPayment = async () => {
-        setIsCreatingOrder(true);
-        try {
-            const orderId = await createPosOrder();
-            router.push(`/payment?orderId=${orderId}` as Href);
-        } catch (error) {
-            console.error("Failed to create order:", error);
-        } finally {
-            setIsCreatingOrder(false);
-        }
-    };
-
-    // Create order and immediately go to payment
-    const handleAddOrderAndPay = async () => {
-        // check if cart is populated
-        if (cart.items.length === 0) {
-            console.warn("[zorgo_pos/app/menu/index.tsx]: no items in cart... cannot proceed");
-            return
-        };
-
-
-        // check for customer
-        const currentCustomer = CartStore.getState().workingOrder.customer;
-        if (!currentCustomer?.first_name && !currentCustomer?.customer_id) {
-            // Force phone modal - on close, proceed to payment anyway
-            openPhoneInputModal(
-                (c) => {
-                    CartStore.getState().setCustomer(c);
-                    proceedToPayment();
-                },
-                () => {
-                    // onClose callback - proceed to payment even if modal is dismissed
-                    proceedToPayment();
-                },
-            );
-            return;
-        }
-
-        proceedToPayment();
-    };
+    const { isCreatingOrder, handleAddOrder, handleAddOrderAndPay } =
+        usePosOrderActions();
 
     // ui states
     const [currentCategory, setCurrentCategory] = useState(0);
@@ -153,15 +73,10 @@ export default function Index() {
         (state) => state.branding.background_text,
     );
     return (
-        <SafeAreaView className="flex-1 flex-col bg-primaryBg">
-            <BackButton onPress={() => {
-                router.replace("/menu")
-            }} />
-
+        <View className="flex-1 flex-col bg-primaryBg">
             <View className=" flex-row" style={{ flex: 16 }}>
                 <View className="flex flex-col" style={{ flex: 3 }}>
                     <View className="px-8 bg-primaryBg border-b-0 border-faintWhite">
-
                         {/*search bar container */}
                         <SearchBar
                             searchText={searchText}
@@ -192,6 +107,6 @@ export default function Index() {
                     />
                 </View>
             </View>
-        </SafeAreaView>
+        </View>
     );
 }

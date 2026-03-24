@@ -2,9 +2,9 @@ import express from "express";
 import Stripe from "stripe";
 import { supabase } from "../../lib/clients";
 import {
-	updateChargeStatus,
-	sendOrderConfirmation,
-	updateOrderPaymentStatus,
+    updateChargeStatus,
+    sendOrderConfirmation,
+    updateOrderPaymentStatus,
 } from "../../lib/utils";
 import { getOrder } from "@zorgo/universal";
 
@@ -16,135 +16,140 @@ const endpointSecret = process.env.WEBHOOK_SECRET!;
 
 // Health check for this specific route
 router.get("/health", (req, res) => {
-	res.json({
-		status: "healthy",
-		service: "webhook",
-		timestamp: new Date().toISOString(),
-	});
+    res.json({
+        status: "healthy",
+        service: "webhook",
+        timestamp: new Date().toISOString(),
+    });
 });
 
 // Webhook handler for Stripe events
 router.post("/", async (req, res) => {
-	res.setHeader("Access-Control-Allow-Origin", "*");
-	res.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");
-	res.setHeader(
-		"Access-Control-Allow-Headers",
-		"Content-Type, Authorization, Stripe-Signature",
-	);
+    res.setHeader("Access-Control-Allow-Origin", "*");
+    res.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");
+    res.setHeader(
+        "Access-Control-Allow-Headers",
+        "Content-Type, Authorization, Stripe-Signature",
+    );
 
-	const rawBody = req.body;
-	const sig = req.headers["stripe-signature"];
-	let event: Stripe.Event;
+    const rawBody = req.body;
+    const sig = req.headers["stripe-signature"];
+    let event: Stripe.Event;
 
-	try {
-		event = stripe.webhooks.constructEvent(
-			rawBody,
-			sig as string,
-			endpointSecret,
-		);
-	} catch (err: any) {
-		console.error("Webhook signature verification failed:", err.message);
-		res.status(400).json({ error: "Webhook signature verification failed" });
-		return;
-	}
+    try {
+        event = stripe.webhooks.constructEvent(
+            rawBody,
+            sig as string,
+            endpointSecret,
+        );
+    } catch (err: any) {
+        console.error("Webhook signature verification failed:", err.message);
+        res.status(400).json({
+            error: "Webhook signature verification failed",
+        });
+        return;
+    }
 
-	console.log("Webhook received:", event.type, event.id);
+    console.log("Webhook received:", event.type, event.id);
 
-	try {
-		switch (event.type) {
-			case "payment_intent.succeeded":
-				// await handlePaymentIntentSucceeded(event);
-				break;
-			case "charge.succeeded":
-				await handleChargeSucceeded(event);
-				break;
-			case "payment_intent.created":
-				console.log("Payment intent created:", event.data.object.id);
-				break;
-			default:
-				console.log(`Unhandled event type: ${event.type}`);
-		}
+    try {
+        switch (event.type) {
+            case "payment_intent.succeeded":
+                // await handlePaymentIntentSucceeded(event);
+                break;
+            case "charge.succeeded":
+                await handleChargeSucceeded(event);
+                break;
+            case "payment_intent.created":
+                console.log("Payment intent created:", event.data.object.id);
+                break;
+            default:
+                console.log(`Unhandled event type: ${event.type}`);
+        }
 
-		res.json({ received: true, eventType: event.type });
-	} catch (error: any) {
-		console.error("Webhook processing error:", error);
-		res
-			.status(500)
-			.json({ error: "Webhook processing failed", details: error.message });
-	}
+        res.json({ received: true, eventType: event.type });
+    } catch (error: any) {
+        console.error("Webhook processing error:", error);
+        res.status(500).json({
+            error: "Webhook processing failed",
+            details: error.message,
+        });
+    }
 });
 
 // Webhook event handlers
 async function handleChargeSucceeded(event: Stripe.Event) {
-	console.log("Charge succeeded:", event.id);
+    console.log("Charge succeeded:", event.id);
 
-	try {
-		const stripeCharge = event.data.object as Stripe.Charge;
-		const paymentIntent = stripeCharge.payment_intent as string;
+    try {
+        const stripeCharge = event.data.object as Stripe.Charge;
+        const paymentIntent = stripeCharge.payment_intent as string;
 
-		// Extract redis key from payment intent metadata
-		const pi = await stripe.paymentIntents.retrieve(paymentIntent, {
-			stripeAccount: event.account,
-		});
+        // Extract redis key from payment intent metadata
+        const pi = await stripe.paymentIntents.retrieve(paymentIntent, {
+            stripeAccount: event.account,
+        });
 
-		const orderId = Number(pi.metadata.order_id);
-		const chargeId = Number(pi.metadata.charge_id);
+        const orderId = Number(pi.metadata.order_id);
+        const chargeId = Number(pi.metadata.charge_id);
 
-		if (!orderId) {
-			throw new Error("Missing order_id in payment intent metadata");
-		}
+        if (!orderId) {
+            throw new Error("Missing order_id in payment intent metadata");
+        }
 
-		if (!chargeId) {
-			throw new Error("Missing pending_charge_id in payment intent metadata");
-		}
+        if (!chargeId) {
+            throw new Error(
+                "Missing pending_charge_id in payment intent metadata",
+            );
+        }
 
-		console.log(
-			`[WEBHOOK] Processing charge for order ${orderId}, charge ${chargeId}`,
-		);
+        console.log(
+            `[WEBHOOK] Processing charge for order ${orderId}, charge ${chargeId}`,
+        );
 
-		// check if the charge is already processed
-		const { data: charge } = await supabase
-			.from("charges")
-			.select("*")
-			.eq("id", chargeId)
-			.single();
+        // check if the charge is already processed
+        const { data: charge } = await supabase
+            .from("charges")
+            .select("*")
+            .eq("id", chargeId)
+            .single();
 
-		if (charge?.charge_status === 1) {
-			console.log(
-				`[WEBHOOK] Charge ${chargeId} already processed, skipping duplicate event ${event.id}`,
-			);
-			return;
-		}
+        if (charge?.charge_status === 1) {
+            console.log(
+                `[WEBHOOK] Charge ${chargeId} already processed, skipping duplicate event ${event.id}`,
+            );
+            return;
+        }
 
-		// 1. Update the pending charge record with Stripe charge_id
-		await updateChargeStatus(chargeId, stripeCharge, 1); // 1 = complete
+        // 1. Update the pending charge record with Stripe charge_id
+        await updateChargeStatus(chargeId, stripeCharge, 1); // 1 = complete
 
-		// 2. Update order status based on total charges vs order total
-		await updateOrderPaymentStatus(orderId);
+        // 2. Update order status based on total charges vs order total
+        //await updateOrderPaymentStatus(orderId); decoupling payment progress from order status
 
-		// 3. Send confirmation email
-		const order = await getOrder(orderId, supabase);
-		if (order) {
-			await sendOrderConfirmation({ order, charge, orderId });
-		}
-	} catch (error: any) {
-		console.error(
-			`[WEBHOOK] Error processing payment intent ${event.id}:`,
-			error.message,
-		);
-		throw error; // Re-throw to trigger webhook retry
-	}
+        // 3. Send confirmation email
+        const order = await getOrder(orderId, supabase);
+        if (order) {
+            await sendOrderConfirmation({ order, charge, orderId });
+        }
+    } catch (error: any) {
+        console.error(
+            `[WEBHOOK] Error processing payment intent ${event.id}:`,
+            error.message,
+        );
+        throw error; // Re-throw to trigger webhook retry
+    }
 }
 
 // OPTIONS handler for CORS
 router.options("/", (req, res) => {
-	res.setHeader("Access-Control-Allow-Origin", "*");
-	res.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");
-	res.setHeader(
-		"Access-Control-Allow-Headers",
-		"Content-Type, Authorization, Stripe-Signature",
-	);
-	res.status(200).end();
+    res.setHeader("Access-Control-Allow-Origin", "*");
+    res.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");
+    res.setHeader(
+        "Access-Control-Allow-Headers",
+        "Content-Type, Authorization, Stripe-Signature",
+    );
+    res.status(200).end();
 });
 
 export default router;

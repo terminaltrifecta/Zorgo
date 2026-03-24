@@ -15,6 +15,7 @@ module.exports = {
                     300: "#6636BF",
                 },
                 faintWhite: "rgba(255,255,255,0.15)",
+                faintBlack: "rgba(0,0,0,0.15)",
                 primaryBg: "#32323C",
                 darkerBg: "#292932",
                 lighterBg: "#44444E",

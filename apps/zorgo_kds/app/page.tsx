@@ -12,7 +12,7 @@ import useOrderStore from '@zorgo/native/store/OrderStore';
 export default function Home() {
   const router = useRouter();
   const orders = useOrderStore((state) => state.orders);
-  const completeOrder = useOrderStore((state) => state.completeOrder);
+  const setOrderStatus = useOrderStore((state) => state.setOrderStatus);
   
   const [showToast, setShowToast] = useState(false);
   const [twoRowLayout, setTwoRowLayout] = useState(false);
@@ -55,7 +55,7 @@ export default function Home() {
   }, [twoRowLayout]);
 
   const handleRemoveOrder = (orderId: number) => {
-    useCompleteOrder(orderId);
+    void setOrderStatus(orderId, "removed");
 
     // play the little check mark sound
     const audio = new Audio('/static/Material design check mark with modern UI confirmation.wav');

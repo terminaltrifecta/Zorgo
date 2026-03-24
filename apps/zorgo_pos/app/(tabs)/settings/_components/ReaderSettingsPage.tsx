@@ -4,9 +4,12 @@ import { StripeStore as useStripeStore } from "@zorgo/native/store";
 import { Reader } from "@stripe/stripe-terminal-react-native";
 import { useTerminal } from "@zorgo/native/utils/stripeContext";
 import { Restart, Xmark } from "iconoir-react-native";
+import BrandingStore from "@zorgo/universal/store/BrandingStore";
 
 const ReaderSettingsPage = () => {
     const terminal = useTerminal();
+    const primaryColor = BrandingStore((state) => state.branding?.primary_color);
+    const primaryText = BrandingStore((state) => state.branding?.primary_text);
 
     if (!terminal) {
         return (
@@ -47,12 +50,17 @@ const ReaderSettingsPage = () => {
             <View className="w-full flex flex-row items-center gap-4 mb-6">
                 <TouchableOpacity
                     onPress={() => discoverReaders(terminal)}
-                    className={`flex-1 p-4 rounded-xl ${isDiscovering ? "bg-gray-300" : "bg-primary"
-                        }`}
+                    className="flex-1 p-4 rounded-xl"
+                    style={{
+                        backgroundColor: isDiscovering ? "#d1d5db" : primaryColor,
+                    }}
                     activeOpacity={0.85}
                     disabled={isDiscovering}
                 >
-                    <Text className="text-primaryText text-xl font-bold text-center">
+                    <Text
+                        className="text-xl font-bold text-center"
+                        style={{ color: isDiscovering ? "#000" : primaryText }}
+                    >
                         {isDiscovering ? "Discovering..." : "Discover Readers"}
                     </Text>
                 </TouchableOpacity>
@@ -107,6 +115,8 @@ const ReaderComponent = ({
     reader: Reader.Type;
     onSelect: () => void;
 }) => {
+    const primaryColor = BrandingStore((state) => state.branding?.primary_color);
+
     return (
         <TouchableOpacity
             onPress={onSelect}
@@ -123,7 +133,9 @@ const ReaderComponent = ({
                     </Text>
                 )}
             </View>
-            <Text className="text-primary font-semibold">Connect</Text>
+            <Text style={{ color: primaryColor }} className="font-semibold">
+                Connect
+            </Text>
         </TouchableOpacity>
     );
 };
@@ -138,26 +150,31 @@ const SelectedReader = ({
     onReboot: () => void;
 }) => {
     const updateProgress = useStripeStore((state) => state.updateProgress)
+    const primaryColor = BrandingStore((state) => state.branding?.primary_color);
+    const primaryText = BrandingStore((state) => state.branding?.primary_text);
 
     return (
-        <View className="rounded-xl p-4 bg-primary w-full flex flex-row items-center justify-between">
+        <View
+            className="rounded-xl p-4 w-full flex flex-row items-center justify-between"
+            style={{ backgroundColor: primaryColor }}
+        >
             <View>
-                <Text className="text-primaryText text-xl font-bold">
+                <Text className="text-xl font-bold" style={{ color: primaryText }}>
                     {reader.deviceType || "Unknown Device"}
                 </Text>
                 {reader.batteryLevel !== undefined &&
                     reader.batteryLevel !== null && (
-                        <Text className="text-primaryText opacity-75">
+                        <Text style={{ color: primaryText }} className="opacity-75">
                             Battery: {(reader.batteryLevel * 100).toFixed(0)}%
                         </Text>
                     )}
                 {reader.serialNumber && (
-                    <Text className="text-primaryText opacity-75 text-sm">
+                    <Text style={{ color: primaryText }} className="opacity-75 text-sm">
                         SN: {reader.serialNumber}
                     </Text>
                 )}
                 {updateProgress! > 0 && (
-                    <Text className="text-primaryText opacity-75 text-sm">
+                    <Text style={{ color: primaryText }} className="opacity-75 text-sm">
                         Update Progress: {(updateProgress! * 100).toFixed(0) + "% Complete..."}
                     </Text>
                 )}
@@ -170,7 +187,7 @@ const SelectedReader = ({
                     activeOpacity={0.85}
                 >
                     <Restart
-                        color="white"
+                        color={primaryText}
                         strokeWidth={2}
                         width={20}
                         height={20}
@@ -182,7 +199,7 @@ const SelectedReader = ({
                     className="w-12 h-12 justify-center items-center rounded-xl bg-white/20"
                     activeOpacity={0.85}
                 >
-                    <Xmark color="white" width={24} height={24} />
+                    <Xmark color={primaryText} width={24} height={24} />
                 </TouchableOpacity>
             </View>
         </View>

@@ -2,6 +2,7 @@ import React from "react";
 import { View, Text, TouchableOpacity } from "react-native";
 import { Lock, LockSlash } from "iconoir-react-native";
 import { formatCents } from "./cashHelpers";
+import BrandingStore from "@zorgo/universal/store/BrandingStore";
 
 export function DrawerStatusBanner({
     isOpen,
@@ -18,6 +19,9 @@ export function DrawerStatusBanner({
     onCloseDrawer: () => void;
     onEditDefaultCash: () => void;
 }) {
+    const primaryColor = BrandingStore((state) => state.branding?.primary_color);
+    const primaryText = BrandingStore((state) => state.branding?.primary_text);
+
     return (
         <View
             className="p-4 rounded-xl gap-3"
@@ -54,11 +58,14 @@ export function DrawerStatusBanner({
                 ) : (
                     <TouchableOpacity
                         onPress={onOpenDrawer}
-                        className="bg-primary rounded-xl px-5 py-3 flex-row items-center gap-2"
+                        className="rounded-xl px-5 py-3 flex-row items-center gap-2"
+                        style={{ backgroundColor: primaryColor }}
                         activeOpacity={0.85}
                     >
-                        <Lock color="white" width={18} height={18} />
-                        <Text className="text-white font-bold">Open Drawer</Text>
+                        <Lock color={primaryText} width={18} height={18} />
+                        <Text style={{ color: primaryText }} className="font-bold">
+                            Open Drawer
+                        </Text>
                     </TouchableOpacity>
                 )}
             </View>
@@ -71,7 +78,9 @@ export function DrawerStatusBanner({
                         <Text className="text-white/80 text-sm font-medium">
                             {formatCents(defaultStartingCash)}
                         </Text>
-                        <Text className="text-primary text-sm font-semibold">Edit</Text>
+                        <Text style={{ color: primaryColor }} className="text-sm font-semibold">
+                            Edit
+                        </Text>
                     </TouchableOpacity>
                 </View>
             )}

@@ -37,7 +37,7 @@ import {
 } from "../../../components/ModalMounter";
 import { useModalStore } from "@zorgo/universal/store/ModalStore";
 import { twMerge } from "tailwind-merge";
-import { User, DataTransferBoth } from "iconoir-react-native";
+import { User, DataTransferBoth, Cart as CartIcon } from "iconoir-react-native";
 
 const CartItem = ({
     item,
@@ -116,17 +116,24 @@ export default function Cart({
 }) {
     const [showOpenDrawerModal, setShowOpenDrawerModal] = useState(false);
     const [isOpeningDrawer, setIsOpeningDrawer] = useState(false);
+    const primaryColor = BrandingStore(
+        (state) => state.branding?.primary_color,
+    );
+    const primaryText = BrandingStore((state) => state.branding?.primary_text);
     const cart = CartStore((state) => state.workingOrder);
     const customer = CartStore((state) => state.workingOrder.customer);
     const orderTypeId = CartStore((state) => state.workingOrder.type_id);
     const items = MenuStore((state) => state.items);
     const subtotal = calculateOrderTotal(cart);
-    const hasCustomer = !!(customer?.first_name || customer?.customer_id);
     const orderTypeLabel = orderTypeId === 1 ? "Dine In" : "To Go";
     const activeSessionId = useCashStore((state) => state.activeSessionId);
-    const defaultStartingCash = useCashStore((state) => state.defaultStartingCash);
+    const defaultStartingCash = useCashStore(
+        (state) => state.defaultStartingCash,
+    );
     const openSession = useCashStore((state) => state.openSession);
-    const locationId = useLocationStore((state) => state.selectedLocation?.location_id);
+    const locationId = useLocationStore(
+        (state) => state.selectedLocation?.location_id,
+    );
 
     const handleContinue = useCallback(() => {
         if (!activeSessionId) {
@@ -154,129 +161,57 @@ export default function Cart({
     );
 
     return (
-        <View className="flex-1 pt-10">
-            <FlatList
-                className="flex-1"
-                data={cart.items}
-                renderItem={({ item, index }) => (
-                    <>
-                        <CartItem
-                            item={item}
-                            onPress={() => {
-                                const base = (items as any[]).find((m) =>
-                                    (m?.variants ?? []).some(
-                                        (v: any) => v?.item_id === item.item_id,
-                                    ),
-                                );
-                                const variant = (base?.variants ?? []).find(
-                                    (v: any) => v?.item_id === item.item_id,
-                                );
-
-                                if (base?.base_item_id && variant) {
-                                    openEditItemModal(
-                                        variant,
-                                        base.base_item_id,
-                                        item,
-                                        index,
-                                    );
-                                    return;
-                                }
-                                console.warn(
-                                    "[POS] Could not resolve variant/baseItemId for cart item",
-                                    { item_id: item.item_id },
-                                );
-                            }}
-                        />
-
-                    </>
-                )}
-            />
-
-            <View className="gap-2">
-                {/* Customer button and dining destination */}
-                <View className="flex-row gap-2">
-                    <Pressable
-                        className="p-2 flex-row flex-1 items-center gap-2 justify-center border-2 border-faintWhite rounded-xl"
-                        onPress={() =>
-                            openPhoneInputModal((c) =>
-                                CartStore.getState().setCustomer(c),
-                            )
-                        }
-                    >
-                        <User
-                            width={24}
-                            height={24}
-                            color="rgba(255,255,255,0.75)"
-                            strokeWidth={2}
-                        />
-                        <Text className="text-xl  text-white opacity-75">
-                            {hasCustomer ? customer.first_name : "Enter phone"}
-                        </Text>
-                    </Pressable>
-
-
-
-                    <Pressable
-                        className="p-2 flex-row flex-1 items-center gap-2 justify-center border-2 border-faintWhite rounded-xl"
-                        onPress={() => {
-                            const nextTypeId = orderTypeId === 1 ? 2 : 1;
-                            CartStore.getState().setOrderType(nextTypeId);
-                        }}
-                    >
-                        <DataTransferBoth
-                            width={24}
-                            height={24}
-                            color="rgba(255,255,255,0.75)"
-                            transform="rotate(90)"
-                            strokeWidth={2}
-                        />
-                        <Text className="text-xl  text-white opacity-75">
-                            {orderTypeLabel}
-                        </Text>
-                    </Pressable>
+        <View className="flex-1">
+            {cart.items.length === 0 ? (
+                <View className="flex-1 items-center justify-center opacity-50 gap-2">
+                    <CartIcon
+                        width={24}
+                        height={24}
+                        color="white"
+                        strokeWidth={2}
+                    />
+                    <Text className="text-white text-xl w-1/2 text-center">
+                        Start adding items to your order.
+                    </Text>
                 </View>
-
-                {/* Add Order & Pay button - creates order and navigates to payment */}
-                <TouchableOpacity
-                    className={twMerge(
-                        " bg-primary flex-row border-2 border-faintWhite justify-center items-center p-5 rounded-xl",
-                        cart.items.length === 0 && "opacity-20",
-                    )}
-                    onPress={handleContinue}
-                    disabled={cart.items.length === 0 || isCreatingOrder}
-                    style={{ elevation: 5 }}
-                >
-                    <Text className="text-xl text-white font-semibold">
-                        Continue
-                    </Text>
-                    <Text className="text-xl text-primaryText font-semibold ml-2.5">
-                        ${(subtotal / 100).toFixed(2)}
-                    </Text>
-                </TouchableOpacity>
-
-                {/* Add Order button - creates order and goes back to orders
-                <TouchableOpacity
-                    className={twMerge(
-                        "bg-primary flex-row justify-center items-center p-5 rounded-[18px] shadow-md",
-                        cart.items.length === 0 && "opacity-50",
-                    )}
-                    onPress={handleAddOrder}
-                    disabled={cart.items.length === 0 || isCreatingOrder}
-                >
-                    {isCreatingOrder ? (
-                        <ActivityIndicator color="white" />
-                    ) : (
+            ) : (
+                <FlatList
+                    className="flex-1"
+                    data={cart.items}
+                    renderItem={({ item, index }) => (
                         <>
-                            <Text className="text-xl text-primaryText font-semibold">
-                                Add Order
-                            </Text>
-                            <Text className="text-xl text-primaryText font-semibold ml-2.5">
-                                ${(subtotal / 100).toFixed(2)}
-                            </Text>
+                            <CartItem
+                                item={item}
+                                onPress={() => {
+                                    const base = (items as any[]).find((m) =>
+                                        (m?.variants ?? []).some(
+                                            (v: any) =>
+                                                v?.item_id === item.item_id,
+                                        ),
+                                    );
+                                    const variant = (base?.variants ?? []).find(
+                                        (v: any) => v?.item_id === item.item_id,
+                                    );
+
+                                    if (base?.base_item_id && variant) {
+                                        openEditItemModal(
+                                            variant,
+                                            base.base_item_id,
+                                            item,
+                                            index,
+                                        );
+                                        return;
+                                    }
+                                    console.warn(
+                                        "[POS] Could not resolve variant/baseItemId for cart item",
+                                        { item_id: item.item_id },
+                                    );
+                                }}
+                            />
                         </>
                     )}
-                </TouchableOpacity>*/}
-            </View>
+                />
+            )}
 
             <OpenDrawerModal
                 visible={showOpenDrawerModal}

@@ -3,6 +3,7 @@ import {
     BrandingStore,
     calculateOrderTotal,
     getOrderMethod,
+    isOrderFullyPaidFromCharges,
     Order,
     OrderItem,
 } from "@zorgo";
@@ -15,13 +16,10 @@ import { twMerge } from "tailwind-merge";
 import { useRouter, Href } from "expo-router";
 import OrderInfoModal from "./modals/OrderInfoModal";
 import {
-    CreditCard,
+    CheckCircleSolid,
     Check,
-    MoreHoriz,
-    Printer,
-    MoreVert,
     NavArrowDown,
-    NavArrowDownSolid,
+    XmarkCircleSolid,
 } from "iconoir-react-native";
 import { useCallback, useEffect, useRef, useState } from "react";
 import ConfirmActionModal from "./modals/ConfirmActionModal";
@@ -36,33 +34,22 @@ const OrderSummary = ({
     order: Order;
     containerMaxHeight?: number;
 }) => {
-    const router = useRouter();
-    const branding = BrandingStore((state) => state.branding);
-
-    const selectedDate = useOrderStore((state) => state.startDate);
-
-    const isActiveOrder = order.order_status !== 2; // && !selectedDate;
-    const isPastOrder = order.order_status === 2;
-
-    const completeOrder = useOrderStore((state) => state.completeOrder);
+    const setOrderStatus = useOrderStore((state) => state.setOrderStatus);
 
     // Be defensive: persisted/partial orders may not have these arrays yet.
     const items = order?.items ?? [];
 
-    // Determine if this is an unpaid POS order
-    const isPosOrder = order.method_id === POS_METHOD_ID;
-    const isUnpaid = order.order_status === 1;
-    const isLate =
-        isActiveOrder &&
-        differenceInMinutes(new Date(), order.time_placed) > 20;
-
     const charges = order?.charges ?? [];
 
-    const total = charges.reduce((sum, c) => sum + (c.total || 0), 0);
+    // Display the order's subtotal (not amount paid so far).
+    // Using charges here can show $0.00 for unpaid orders that haven't created any charges yet.
+    const orderSubtotalCents =
+        typeof order.subtotal === "number"
+            ? order.subtotal
+            : calculateOrderTotal({ ...order, items } as Order);
 
-    const handlePayOrder = () => {
-        router.push(`/payment?orderId=${order.order_id}` as Href);
-    };
+    // has the order been fully paid for
+    const isFullyPaid = isOrderFullyPaidFromCharges(order);
 
     const [orderInfoModalOpen, setOrderInfoModalOpen] = useState(false);
     const [confirmActionModalOpen, setConfirmActionModalOpen] = useState(false);
@@ -103,11 +90,13 @@ const OrderSummary = ({
     return (
         <View
             className={twMerge(
-                "bg-darkerBg rounded-2xl m-5 overflow-hidden border-2 border-[rgba(255,255,255,0.25)]",
-                isPastOrder && "opacity-75",
+                "bg-[#E3E3E3] rounded-2xl m-5 overflow-hidden border-2",
+                ((isFullyPaid && order.order_status === 3) ||
+                    order.order_status === 4) &&
+                    "opacity-50",
             )}
             style={{
-                elevation: 10,
+                elevation: 5,
                 flexGrow: 0,
                 flexShrink: 1,
                 ...(containerMaxHeight
@@ -125,61 +114,52 @@ const OrderSummary = ({
                 title={`Complete Order #${order.order_id}?`}
                 open={confirmActionModalOpen}
                 setOpen={setConfirmActionModalOpen}
-                onConfirm={() => completeOrder(order.order_id)}
+                onConfirm={() => setOrderStatus(order.order_id, "served")}
             />
-            <View
-                className="p-5 bg-lighterBg"
+            {/* header */}
+            <Pressable
+                className="p-5 bg-[#C9C9CF]"
                 onLayout={(e) => setHeaderHeight(e.nativeEvent.layout.height)}
+                onPress={() => setOrderInfoModalOpen(true)}
             >
-                {/* name and buttons */}
-                <View className="flex-row justify-between items-center">
-                    {/* left side: name and due time */}
-                    <View className="flex-1">
-                        <Text className="text-2xl font-semibold text-white">
-                            {order.customer.first_name +
-                                " " +
-                                order.customer.last_name}
-                        </Text>
+                {/* name */}
+                <Text className="text-2xl font-semibold">
+                    {order.customer.first_name + " " + order.customer.last_name}
+                </Text>
+                {/* order type and id */}
+                <Text className="text-xl opacity-75">
+                    #{order.order_id}{" "}
+                    {order.type_id === 1 ? "Dine In" : "To Go"}
+                </Text>
+                {/* due time */}
 
-                        <Text className="text-white text-xl opacity-75">
-                            #{order.order_id}{" "}
-                            {order.type_id === 1 ? "Dine In" : "To Go"}
-                        </Text>
+                <Text className="text-xl opacity-75">
+                    Ordered at {format(order.time_placed, "h:mm a")}
+                </Text>
 
-                        {isActiveOrder && (
-                            <Text className="text-white text-xl opacity-75">
-                                Due at{" "}
-                                {format(
-                                    addMinutes(order.time_placed, 20),
-                                    "h:mm a",
-                                )}
-                            </Text>
-                        )}
-
-                        {isPastOrder && (
-                            <>
-                                <Text className="text-white text-xl opacity-75 text-wrap">
-                                    Ordered at{" "}
-                                    {format(
-                                        order.time_placed as Date,
-                                        "MM/d/yy h:mm a",
-                                    )}
-                                </Text>
-                            </>
-                        )}
-                    </View>
-
-                    {/* right side: order type and id */}
-                    <Pressable onPress={() => setOrderInfoModalOpen(true)}>
-                        <MoreVert
-                            width={24}
-                            height={24}
-                            strokeWidth={2}
-                            color="white"
-                        />
-                    </Pressable>
+                {/* payment status */}
+                <View className="flex-row items-center gap-2 mt-4 opacity-75">
+                    {isFullyPaid ? (
+                        <>
+                            <CheckCircleSolid
+                                width={20}
+                                height={20}
+                                color="black"
+                            />
+                            <Text className="text-xl">Fully Paid</Text>
+                        </>
+                    ) : (
+                        <>
+                            <XmarkCircleSolid
+                                width={20}
+                                height={20}
+                                color="black"
+                            />
+                            <Text className="text-xl">Requires Payment</Text>
+                        </>
+                    )}
                 </View>
-            </View>
+            </Pressable>
 
             <ScrollView
                 style={
@@ -217,16 +197,12 @@ const OrderSummary = ({
             >
                 {items.map((item: OrderItem, index: number) => (
                     <View className="flex-row mb-8" key={index}>
-                        <Text
-                            className={twMerge(
-                                "text-xl font-bold mr-2.5 text-white",
-                            )}
-                        >
+                        <Text className={twMerge("text-xl font-bold mr-2.5")}>
                             {item.quantity} x
                         </Text>
 
                         <View className="flex-1">
-                            <Text className="text-xl font-semibold text-white">
+                            <Text className="text-xl font-semibold">
                                 {item.name}
                             </Text>
 
@@ -248,10 +224,10 @@ const OrderSummary = ({
                                             <View
                                                 key={`${order.order_id}:${item.order_item_id ?? item.item_id}:${ruleSelection.rule_id ?? "rule"}:${ruleSelection.group_name ?? ""}:${ruleSelectionIndex}`}
                                             >
-                                                <Text className="text-lg font-semibold text-white">
+                                                <Text className="text-lg font-semibold">
                                                     <Text
                                                         style={{
-                                                            color: "rgba(255,255,255,0.5)",
+                                                            color: "rgba(0,0,0,0.5)",
                                                         }}
                                                     >
                                                         {
@@ -261,7 +237,7 @@ const OrderSummary = ({
                                                     </Text>
                                                     <Text
                                                         style={{
-                                                            color: "rgba(255,255,255,.75)",
+                                                            color: "rgba(0,0,0,.75)",
                                                         }}
                                                     >
                                                         {ruleString}
@@ -275,17 +251,17 @@ const OrderSummary = ({
                                 {item.components &&
                                     item.components.length > 0 && (
                                         <View>
-                                            <Text className="text-lg font-semibold text-white">
+                                            <Text className="text-lg font-semibold">
                                                 <Text
                                                     style={{
-                                                        color: "rgba(255,255,255,0.5)",
+                                                        color: "rgba(0,0,0,0.5)",
                                                     }}
                                                 >
                                                     Removed Ingredients:{" "}
                                                 </Text>
                                                 <Text
                                                     style={{
-                                                        color: "rgba(255,255,255,.75)",
+                                                        color: "rgba(0,0,0,.75)",
                                                     }}
                                                 >
                                                     {item.components
@@ -305,17 +281,17 @@ const OrderSummary = ({
                                     )}
 
                                 {item.comments && (
-                                    <Text className="text-lg font-semibold text-white">
+                                    <Text className="text-lg font-semibold">
                                         <Text
                                             style={{
-                                                color: "rgba(255,255,255,0.5)",
+                                                color: "rgba(0,0,0,0.5)",
                                             }}
                                         >
                                             Comments from customer:{" "}
                                         </Text>
                                         <Text
                                             style={{
-                                                color: "rgba(255,255,255,.75)",
+                                                color: "rgba(0,0,0,.75)",
                                             }}
                                         >
                                             {item.comments}
@@ -331,7 +307,7 @@ const OrderSummary = ({
                     (sum: number, charge: any) => sum + (charge.tip || 0),
                     0,
                 ) > 0 && (
-                    <Text className="text-xl font-bold mr-2.5 text-white mb-1">
+                    <Text className="text-xl font-bold mr-2.5 mb-1">
                         {"Tip: $" +
                             (
                                 charges.reduce(
@@ -342,39 +318,26 @@ const OrderSummary = ({
                             ).toFixed(2)}
                     </Text>
                 )}
-                <Text className="text-2xl font-bold text-white">
-                    {"$" + (Number(total) / 100).toFixed(2)}
+                <Text className="text-2xl font-bold">
+                    {"$" + (Number(orderSubtotalCents) / 100).toFixed(2)}
                 </Text>
             </ScrollView>
 
             {showScrollDownHint ? (
                 <View
                     pointerEvents="none"
-                    className="bg-darkerBg p-2 border-2 border-transparent rounded-full opacity-75"
+                    className="bg-[#E3E3E3] p-2 border-2 border-transparent rounded-full opacity-75"
                     style={[styles.scrollDownHint, { elevation: 0 }]}
                 >
                     <NavArrowDown
                         width={25}
                         height={25}
                         strokeWidth={3}
-                        color="white"
+                        color="black"
                     />
                 </View>
             ) : (
-                isActiveOrder && (
-                    <Pressable
-                        style={styles.scrollDownHint}
-                        className="bg-darkerBg p-2 border-2 border-faintWhite rounded-full"
-                        onPress={() => setConfirmActionModalOpen(true)}
-                    >
-                        <Check
-                            width={25}
-                            height={25}
-                            strokeWidth={3}
-                            color="white"
-                        />
-                    </Pressable>
-                )
+                <></>
             )}
         </View>
     );

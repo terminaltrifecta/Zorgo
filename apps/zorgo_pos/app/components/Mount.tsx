@@ -1,10 +1,10 @@
 import { useEffect, useRef } from "react";
 import {
-	SessionStore,
-	OrderStore,
-	PrinterStore,
-	DeviceStore,
-	CashStore,
+    SessionStore,
+    OrderStore,
+    PrinterStore,
+    DeviceStore,
+    CashStore,
 } from "@zorgo/native/store";
 import { View, PermissionsAndroid } from "react-native";
 import { supabase } from "@zorgo/native/utils/supabase";
@@ -12,192 +12,193 @@ import MenuStore from "@zorgo/universal/store/MenuStore";
 import Receipt from "@zorgo/native/components/Receipt";
 import DrawerReport from "@zorgo/native/components/DrawerReport";
 import {
-	useGetOrderInQuestion,
-	addToPrintQueue,
+    useGetOrderInQuestion,
+    addToPrintQueue,
 } from "@zorgo/native/store/PrinterStore";
 import { useGetTimeInitialized } from "@zorgo/native/store/SessionStore";
 import useOrderStore from "@zorgo/universal/store/OrderStore";
 import {
-	BrandingStore,
-	CartStore,
-	LocationStore,
-	LogStore,
-	ReceiptStore,
+    BrandingStore,
+    CartStore,
+    LocationStore,
+    LogStore,
+    ReceiptStore,
 } from "@zorgo/universal/store";
 import { Audio } from "expo-av";
 import { Redirect } from "expo-router";
 
 
 export function Mount() {
-	const user = SessionStore((state) => state.user);
-	const device = DeviceStore((state) => state.device);
+    const user = SessionStore((state) => state.user) || undefined;
+    const device = DeviceStore((state) => state.device) || undefined;
 
-	const franchiseId = LocationStore((state) => state.franchiseId); // based off locationStore
-	const locationId = LocationStore(
-		(state) => state.selectedLocation?.location_id,
-	);
-	const orders = useOrderStore((state) => state.orders);
-	const orderInQuestion = useGetOrderInQuestion();
-	const timeInitialized = useGetTimeInitialized();
-	const receiptConfig = ReceiptStore((state) => state.activeReceipt.config);
+    const franchiseId = LocationStore((state) => state.franchiseId); // based off locationStore
+    const locationId = LocationStore(
+        (state) => state.selectedLocation?.location_id,
+    );
+    const orders = useOrderStore((state) => state.orders);
+    const orderInQuestion = useGetOrderInQuestion();
+    const timeInitialized = useGetTimeInitialized();
+    const receiptConfig = ReceiptStore((state) => state.activeReceipt.config);
 
-	const soundRef = useRef<Audio.Sound | null>(null);
+    const soundRef = useRef<Audio.Sound | null>(null);
 
-	// Track which orders have been auto-queued for printing
-	/*
-	non-conditionals:
-	start session store, start logStore
-	*/
-	const permissionsGranted = useRef(false);
+    // Track which orders have been auto-queued for printing
+    /*
+    non-conditionals:
+    start session store, start logStore
+    */
+    const permissionsGranted = useRef(false);
 
-	useEffect(() => {
-		const init = async () => {
-			// Set supabase clients and start session immediately — none of this
-			// requires Bluetooth permissions and should not be blocked by the dialog.
-			LocationStore.getState().setSupabaseClient(supabase);
-			LogStore.getState().setSupabaseClient(supabase);
-			SessionStore.setState({ timeInitialized: new Date() });
-			SessionStore.getState().start();
+    useEffect(() => {
+        const init = async () => {
+            // Set supabase clients and start session immediately — none of this
+            // requires Bluetooth permissions and should not be blocked by the dialog.
+            LocationStore.getState().setSupabaseClient(supabase);
+            LogStore.getState().setSupabaseClient(supabase);
+            SessionStore.setState({ timeInitialized: new Date() });
+            SessionStore.getState().start();
 
-			// Request Bluetooth/location permissions separately.
-			try {
-				const permissions = await PermissionsAndroid.requestMultiple([
-					PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION,
-					PermissionsAndroid.PERMISSIONS.BLUETOOTH_SCAN,
-					PermissionsAndroid.PERMISSIONS.BLUETOOTH_CONNECT,
-					PermissionsAndroid.PERMISSIONS.BLUETOOTH_ADVERTISE,
-				]);
+            // Request Bluetooth/location permissions separately.
+            try {
+                const permissions = await PermissionsAndroid.requestMultiple([
+                    PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION,
+                    PermissionsAndroid.PERMISSIONS.BLUETOOTH_SCAN,
+                    PermissionsAndroid.PERMISSIONS.BLUETOOTH_CONNECT,
+                    PermissionsAndroid.PERMISSIONS.BLUETOOTH_ADVERTISE,
+                ]);
 
-				const allGranted = Object.values(permissions).every(
-					(status) => status === PermissionsAndroid.RESULTS.GRANTED,
-				);
+                const allGranted = Object.values(permissions).every(
+                    (status) => status === PermissionsAndroid.RESULTS.GRANTED,
+                );
 
-				permissionsGranted.current = allGranted;
-				if (!allGranted) {
-					console.warn("Not all Bluetooth permissions granted:", permissions);
-				}
-			} catch (error) {
-				console.error("Permission request error:", error);
-			}
-			DeviceStore.getState().initialize("pos");
-			PrinterStore.getState().initializeStarManager();
-		};
+                permissionsGranted.current = allGranted;
+                if (!allGranted) {
+                    console.warn(
+                        "Not all Bluetooth permissions granted:",
+                        permissions,
+                    );
+                }
+            } catch (error) {
+                console.error("Permission request error:", error);
+            }
+            DeviceStore.getState().initialize("pos");
+            PrinterStore.getState().initializeStarManager();
+        };
 
-		init();
+        init();
 
-		return () => {
-			soundRef.current?.unloadAsync();
-			SessionStore.getState().cleanup();
-		};
-	}, []);
+        return () => {
+            soundRef.current?.unloadAsync();
+            SessionStore.getState().cleanup();
+        };
+    }, []);
 
+    /*
+    conditionals based on having a device object:
+    start session store, start logStore
+    */
+    useEffect(() => {
+        if (!device) {
+            return;
+        }
+        const { appSource, appVersion } = DeviceStore.getState();
 
-	/*
-	conditionals based on having a device object:
-	start session store, start logStore
-	*/
-	useEffect(() => {
-		if (!device) {
-			return;
-		}
-		const { appSource, appVersion } = DeviceStore.getState();
+        LogStore.getState().setContext({
+            deviceId: device.device_id,
+            locationId: device.location_id,
+            appSource: appSource!,
+            appVersion,
+        });
+        LogStore.getState().startHeartbeat();
 
-		LogStore.getState().setContext({
-			deviceId: device.device_id,
-			locationId: device.location_id,
-			appSource: appSource!,
-			appVersion,
-		});
-		LogStore.getState().startHeartbeat();
+        return () => LogStore.getState().stopHeartbeat();
+    }, [device]);
 
-		return () => LogStore.getState().stopHeartbeat();
-	}, [device]);
+    /*
+    conditionals based on having a VALID device object:
+    initialize locationStore
+    */
+    useEffect(() => {
+        LocationStore.getState()
+            .initialize({
+                user: user ?? undefined,
+                ...(device ? { device } : {}),
+            })
+            .catch((err) => console.error("[Mount] LocationStore.initialize failed:", err));
+    }, [user, device]);
 
-	/*
-	conditionals based on having a VALID device object:
-	initialize locationStore
-	*/
-	useEffect(() => {
-		LocationStore.getState()
-			.initialize({
-				user: user ?? undefined,
-				...(device ? { device } : {}),
-			})
-			.catch((err) => console.error("[Mount] LocationStore.initialize failed:", err));
-	}, [user, device]);
+    /*
+    conditionals based on having a based on having a franchiseId:
+    initialize MenuStore, OrderStore, BrandingStore, ReceiptStore
+    */
+    useEffect(() => {
+        if (!franchiseId) {
+            return;
+        }
 
-	/*
-	conditionals based on having a based on having a franchiseId:
-	initialize MenuStore, OrderStore, BrandingStore, ReceiptStore
-	*/
-	useEffect(() => {
-		if (!franchiseId) {
-			return;
-		}
+        MenuStore.getState().setFranchiseId(franchiseId);
+        MenuStore.getState().start();
+        BrandingStore.getState().initialize();
+        ReceiptStore.getState().setSupabaseClient(supabase);
+        ReceiptStore.getState().initialize().catch(console.error);
 
-		MenuStore.getState().setFranchiseId(franchiseId);
-		MenuStore.getState().start();
-		BrandingStore.getState().initialize();
-		ReceiptStore.getState().setSupabaseClient(supabase);
-		ReceiptStore.getState().initialize().catch(console.error);
+        return () => MenuStore.getState().cleanup();
+    }, [franchiseId]);
 
-		return () => MenuStore.getState().cleanup();
-	}, [franchiseId]);
+    /*
+    conditionals based on having a based on having a locationId:
+    re-start orderstore if locationId changes to get fresh order data
+    change locationId in cartStore to ensure carts are sent to the right location
+    */
+    useEffect(() => {
+        if (locationId) {
+            OrderStore.getState().start(locationId); // pass locationId explicitly
+            CartStore.getState().setLocationId(locationId);
+            CashStore.getState().initialize(locationId);
+        }
+        return () => OrderStore.getState().cleanup();
+    }, [locationId]);
 
-	/*
-	conditionals based on having a based on having a locationId:
-	re-start orderstore if locationId changes to get fresh order data
-	change locationId in cartStore to ensure carts are sent to the right location
-	*/
-	useEffect(() => {
-		if (locationId) {
-			OrderStore.getState().start(locationId); // pass locationId explicitly
-			CartStore.getState().setLocationId(locationId);
-			CashStore.getState().initialize(locationId);
-		}
-		return () => OrderStore.getState().cleanup();
-	}, [locationId]);
+    useEffect(() => {
+        if (!orders || orders.length === 0) return;
 
+        const initializedAt = timeInitialized();
+        if (!initializedAt) return;
+        const appStartMs = new Date(initializedAt as any).getTime();
+        if (isNaN(appStartMs)) return;
 
-	useEffect(() => {
-		if (!orders || orders.length === 0) return;
+        const newOrders = orders.filter(
+            (o) =>
+                o.order_status === 1 &&
+                new Date(o.time_placed as any).getTime() > appStartMs,
+        );
 
-		const initializedAt = timeInitialized();
-		if (!initializedAt) return;
-		const appStartMs = new Date(initializedAt as any).getTime();
-		if (isNaN(appStartMs)) return;
+        if (newOrders.length === 0) return;
 
-		const newOrders = orders.filter(
-			(o) =>
-				(o.order_status === 1 || o.order_status === 6) &&
-				new Date(o.time_placed as any).getTime() > appStartMs,
-		);
+        if (soundRef.current) {
+            soundRef.current.replayAsync(); // replayAsync works even if it already played
+        }
 
-		if (newOrders.length === 0) return;
+        newOrders.forEach((order) => {
+            addToPrintQueue(order);
+        });
+    }, [orders, timeInitialized]);
 
-		if (soundRef.current) {
-			soundRef.current.replayAsync(); // replayAsync works even if it already played
-		}
-
-		newOrders.forEach((order) => {
-			addToPrintQueue(order);
-		});
-	}, [orders, timeInitialized]);
-
-	return (
-		<>
-			{!user && <Redirect href="/settings" />}
-			<View style={{ position: "absolute", left: -3000 }}>
-				<Receipt
-					order={(orderInQuestion as any) ?? null}
-					config={receiptConfig as any}
-				/>
-			</View>
-			<View style={{ position: "absolute", left: -3000 }}>
-				<DrawerReport />
-			</View>
-		</>
-	);
+    return (
+        <>
+            {!user && <Redirect href="/settings" />}
+            <View style={{ position: "absolute", left: -3000 }}>
+                <Receipt
+                    order={(orderInQuestion as any) ?? null}
+                    config={receiptConfig as any}
+                />
+            </View>
+            <View style={{ position: "absolute", left: -3000 }}>
+                <DrawerReport />
+            </View>
+        </>
+    );
 }
 
 export default Mount;
