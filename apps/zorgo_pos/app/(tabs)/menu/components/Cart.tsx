@@ -37,7 +37,7 @@ import {
 } from "../../../components/ModalMounter";
 import { useModalStore } from "@zorgo/universal/store/ModalStore";
 import { twMerge } from "tailwind-merge";
-import { User, DataTransferBoth } from "iconoir-react-native";
+import { User, DataTransferBoth, Cart as CartIcon } from "iconoir-react-native";
 
 const CartItem = ({
     item,
@@ -162,78 +162,56 @@ export default function Cart({
 
     return (
         <View className="flex-1">
-            {cart.items.length === 0 && (
-                <View className="flex-1 items-center justify-center">
-                    <Text className="text-white text-xl opacity-50">
-                        Your cart is empty.
+            {cart.items.length === 0 ? (
+                <View className="flex-1 items-center justify-center opacity-50 gap-2">
+                    <CartIcon
+                        width={24}
+                        height={24}
+                        color="white"
+                        strokeWidth={2}
+                    />
+                    <Text className="text-white text-xl w-1/2 text-center">
+                        Start adding items to your order.
                     </Text>
                 </View>
-            )}
-            <FlatList
-                className="flex-1"
-                data={cart.items}
-                renderItem={({ item, index }) => (
-                    <>
-                        <CartItem
-                            item={item}
-                            onPress={() => {
-                                const base = (items as any[]).find((m) =>
-                                    (m?.variants ?? []).some(
-                                        (v: any) => v?.item_id === item.item_id,
-                                    ),
-                                );
-                                const variant = (base?.variants ?? []).find(
-                                    (v: any) => v?.item_id === item.item_id,
-                                );
-
-                                if (base?.base_item_id && variant) {
-                                    openEditItemModal(
-                                        variant,
-                                        base.base_item_id,
-                                        item,
-                                        index,
-                                    );
-                                    return;
-                                }
-                                console.warn(
-                                    "[POS] Could not resolve variant/baseItemId for cart item",
-                                    { item_id: item.item_id },
-                                );
-                            }}
-                        />
-                    </>
-                )}
-            />
-
-            <View className="gap-2">
-                {/* Customer button and dining destination */}
-                <View className="flex-row gap-2"></View>
-
-                {/* Add Order & Pay button - creates order and navigates to payment */}
-
-                {/* Add Order button - creates order and goes back to orders
-                <TouchableOpacity
-                    className={twMerge(
-                        "bg-primary flex-row justify-center items-center p-5 rounded-[18px] shadow-md",
-                        cart.items.length === 0 && "opacity-50",
-                    )}
-                    onPress={handleAddOrder}
-                    disabled={cart.items.length === 0 || isCreatingOrder}
-                >
-                    {isCreatingOrder ? (
-                        <ActivityIndicator color="white" />
-                    ) : (
+            ) : (
+                <FlatList
+                    className="flex-1"
+                    data={cart.items}
+                    renderItem={({ item, index }) => (
                         <>
-                            <Text className="text-xl text-primaryText font-semibold">
-                                Add Order
-                            </Text>
-                            <Text className="text-xl text-primaryText font-semibold ml-2.5">
-                                ${(subtotal / 100).toFixed(2)}
-                            </Text>
+                            <CartItem
+                                item={item}
+                                onPress={() => {
+                                    const base = (items as any[]).find((m) =>
+                                        (m?.variants ?? []).some(
+                                            (v: any) =>
+                                                v?.item_id === item.item_id,
+                                        ),
+                                    );
+                                    const variant = (base?.variants ?? []).find(
+                                        (v: any) => v?.item_id === item.item_id,
+                                    );
+
+                                    if (base?.base_item_id && variant) {
+                                        openEditItemModal(
+                                            variant,
+                                            base.base_item_id,
+                                            item,
+                                            index,
+                                        );
+                                        return;
+                                    }
+                                    console.warn(
+                                        "[POS] Could not resolve variant/baseItemId for cart item",
+                                        { item_id: item.item_id },
+                                    );
+                                }}
+                            />
                         </>
                     )}
-                </TouchableOpacity>*/}
-            </View>
+                />
+            )}
 
             <OpenDrawerModal
                 visible={showOpenDrawerModal}
