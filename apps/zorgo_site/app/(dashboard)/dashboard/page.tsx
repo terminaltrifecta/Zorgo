@@ -1,13 +1,13 @@
 "use client";
 
-import { useEffect, useState, useMemo } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { startOfDay, endOfDay } from "date-fns";
 import { useGetSelectedLocation } from "@zorgo/universal/store/LocationStore";
 import { AuthStore } from "@zorgo/universal/store/AuthStore";
 import { isDeveloperEmail } from "@zorgo/universal/constants";
 import { OrderStore, useMetric } from "@zorgo";
-import type { MetricId } from "@zorgo/universal/schemas";
+import type { MetricId, MetricResponse } from "@zorgo/universal/schemas";
 import type { MetricRequestParams } from "@zorgo";
 import {
 	Dialog,
@@ -19,10 +19,14 @@ import { useIsMobile } from "@/hooks/use-mobile";
 
 import DashboardFilters from "./components/DashboardFilters";
 import PastOrders from "./components/PastOrders";
-import { TimeseriesCard } from "./components/TimeseriesCard";
-import { TableCard } from "./components/TableCard";
-import { MetricDetail } from "./components/MetricDetail";
-import { DASHBOARD_CARDS } from "./dashboardCards";
+import { MetricCard, gridSpanClass } from "./components/MetricCard";
+import { TimeseriesSummary } from "./components/metricTypes/summary/TimeseriesSummary";
+import { TableSummary } from "./components/metricTypes/summary/TableSummary";
+import { ScalarSummary } from "./components/metricTypes/summary/ScalarSummary";
+import { FunnelSummary } from "./components/metricTypes/summary/FunnelSummary";
+import { MetricDetail } from "./components/metricTypes/detail";
+import { DASHBOARD_CARDS, type DashboardCardConfig } from "./dashboardCards";
+import type { MetricFormat } from "./components/metricTypes/shared/formatters";
 
 function buildRequestParams(
 	metricId: MetricId,
@@ -46,6 +50,101 @@ function buildRequestParams(
 	};
 }
 
+function getDetailFormat(
+	config: DashboardCardConfig | undefined,
+): MetricFormat {
+	if (!config) return "number";
+	if (config.kind === "timeseries") return config.format;
+	if (config.kind === "scalar") return config.format ?? "number";
+	return "number";
+}
+
+const EXPANDABLE_KINDS = new Set(["timeseries", "table"]);
+
+function isExpandable(config: DashboardCardConfig): boolean {
+	return EXPANDABLE_KINDS.has(config.kind);
+}
+
+function renderSummary(config: DashboardCardConfig, data: MetricResponse) {
+	const { result, comparison } = data;
+
+	switch (config.kind) {
+		case "timeseries":
+			if (result.kind !== "timeseries") return null;
+			return (
+				<TimeseriesSummary
+					points={result.points}
+					label={config.label}
+					aggregate={config.aggregate}
+					format={config.format}
+					comparison={comparison}
+					large={config.size === "big"}
+				/>
+			);
+		case "table":
+			if (result.kind !== "table") return null;
+			return (
+				<TableSummary
+					columns={result.columns}
+					rows={result.rows}
+					label={config.label}
+					previewRows={config.previewRows}
+					comparison={comparison}
+				/>
+			);
+		case "scalar":
+			if (result.kind !== "scalar") return null;
+			return (
+				<ScalarSummary
+					value={result.value}
+					label={config.label}
+					format={config.format}
+					unit={result.unit}
+					comparison={comparison}
+				/>
+			);
+		case "funnel":
+			if (result.kind !== "funnel") return null;
+			return (
+				<FunnelSummary
+					stages={result.stages}
+					label={config.label}
+					comparison={comparison}
+				/>
+			);
+		default:
+			return null;
+	}
+}
+
+function CardSlot({
+	config,
+	requestParams,
+	selected,
+	onSelect,
+}: {
+	config: DashboardCardConfig;
+	requestParams: MetricRequestParams;
+	selected: boolean;
+	onSelect: () => void;
+}) {
+	const { data, loading, error } = useMetric(requestParams);
+	const expandable = isExpandable(config);
+
+	return (
+		<MetricCard
+			size={config.size}
+			selected={expandable ? selected : undefined}
+			onClick={expandable ? onSelect : undefined}
+			loading={loading && !data}
+			error={error}
+			label={config.label}
+		>
+			{data ? renderSummary(config, data) : null}
+		</MetricCard>
+	);
+}
+
 export default function DashboardPage() {
 	const selectedLocation = useGetSelectedLocation();
 	const user = AuthStore((s) => s.user);
@@ -67,10 +166,10 @@ export default function DashboardPage() {
 			? []
 			: [selectedLocation!.location_id];
 
-	const baseParams = useMemo(
-		() => ({ startDate, endDate, franchiseId, locationId }),
-		[startDate, endDate, franchiseId, locationId],
+	const selectedCardConfig = DASHBOARD_CARDS.find(
+		(c) => c.metricId === selectedMetricId,
 	);
+	const detailFormat = getDetailFormat(selectedCardConfig);
 
 	const selectedParams: MetricRequestParams | null = selectedMetricId
 		? buildRequestParams(
@@ -101,14 +200,6 @@ export default function DashboardPage() {
 		setSelectedMetricId(metricId);
 		if (isMobile) setIsModalOpen(true);
 	};
-
-	const selectedCardConfig = DASHBOARD_CARDS.find(
-		(c) => c.metricId === selectedMetricId,
-	);
-	const detailFormat =
-		selectedCardConfig?.kind === "timeseries"
-			? selectedCardConfig.format
-			: "number";
 
 	return (
 		<>
@@ -146,7 +237,10 @@ export default function DashboardPage() {
 									<div className="min-h-[320px] flex-1 overflow-y-auto overflow-x-hidden">
 										<MetricDetail
 											data={selectedData}
-											label={selectedCardConfig?.label ?? "Details"}
+											label={
+												selectedCardConfig?.label ??
+												"Details"
+											}
 											format={detailFormat}
 										/>
 									</div>
@@ -155,41 +249,33 @@ export default function DashboardPage() {
 						)}
 						<div className="flex-1 min-h-0 order-1 md:order-2">
 							<div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-							{DASHBOARD_CARDS.map((card) => {
-								const requestParams = buildRequestParams(
-									card.metricId,
-									startDate,
-									endDate,
-									franchiseId,
-									locationId,
-									card.comparison !== false,
-								);
-									if (card.kind === "timeseries") {
-										const isRevenue = card.metricId === "revenue";
-										return (
-											<div
-												key={card.metricId}
-												className={isRevenue ? "sm:col-span-2" : undefined}>
-												<TimeseriesCard
-													label={card.label}
-													requestParams={requestParams}
-													aggregate={card.aggregate}
-													format={card.format}
-													size={isRevenue ? "large" : "default"}
-													selected={selectedMetricId === card.metricId}
-													onClick={() => handleCardSelect(card.metricId)}
-												/>
-											</div>
+								{DASHBOARD_CARDS.map((card) => {
+									const requestParams =
+										buildRequestParams(
+											card.metricId,
+											startDate,
+											endDate,
+											franchiseId,
+											locationId,
+											card.comparison !== false,
 										);
-									}
 									return (
-										<div key={card.metricId} className="sm:col-span-2">
-											<TableCard
-												label={card.label}
+										<div
+											key={card.metricId}
+											className={gridSpanClass(card.size)}
+										>
+											<CardSlot
+												config={card}
 												requestParams={requestParams}
-												previewRows={card.previewRows}
-												selected={selectedMetricId === card.metricId}
-												onClick={() => handleCardSelect(card.metricId)}
+												selected={
+													selectedMetricId ===
+													card.metricId
+												}
+												onSelect={() =>
+													handleCardSelect(
+														card.metricId,
+													)
+												}
 											/>
 										</div>
 									);
@@ -202,7 +288,8 @@ export default function DashboardPage() {
 						<h2 className="text-lg font-semibold text-foreground mb-3 tracking-tight">
 							Past orders
 						</h2>
-						{selectedLocation?.location_id === 0 || !selectedLocation?.location_id ? (
+						{selectedLocation?.location_id === 0 ||
+						!selectedLocation?.location_id ? (
 							<p className="text-sm text-muted-foreground">
 								Select a location to see past orders.
 							</p>
@@ -223,7 +310,9 @@ export default function DashboardPage() {
 						</DialogHeader>
 						<MetricDetail
 							data={selectedData}
-							label={selectedCardConfig?.label ?? "Details"}
+							label={
+								selectedCardConfig?.label ?? "Details"
+							}
 							format={detailFormat}
 						/>
 					</DialogContent>
