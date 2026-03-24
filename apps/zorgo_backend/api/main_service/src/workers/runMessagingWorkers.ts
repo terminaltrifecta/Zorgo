@@ -8,15 +8,19 @@ import {
 	registerFanOutWorker,
 	registerSmsExecutorWorker,
 	registerPersonalMarketerScheduler,
+	registerImageProcessingWorker,
 } from "../messaging/workers";
 
 async function main() {
 	console.log("[MESSAGING] Starting messaging workers...");
+	const dryRun = (process.env.MESSAGING_DRY_RUN ?? "true") === "true";
+	console.log(`[MESSAGING] Dry-run mode: ${dryRun ? "ON (no SMS will be sent)" : "OFF (live sends enabled)"}`);
 
 	await startBoss();
 	await registerFanOutWorker();
 	await registerSmsExecutorWorker();
 	await registerPersonalMarketerScheduler();
+	await registerImageProcessingWorker();
 
 	console.log("[MESSAGING] Workers registered and running.");
 }

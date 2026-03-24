@@ -54,3 +54,11 @@ export * from "./OnboardingStore";
 // Website Core Management
 export { default as WebsiteCoreStore } from "./WebsiteCoreStore";
 export * from "./WebsiteCoreStore";
+
+// Telemetry / Metrics
+export {
+	useTelemetryStore,
+	useMetric,
+	cacheKey,
+	type MetricRequestParams,
+} from "./TelemetryStore";

@@ -1,9 +1,5 @@
-import {
-	PGBOSS_SCHEMA,
-	QUEUE_BIG_BLASTS,
-	QUEUE_INDIVIDUAL_SMS,
-	QUEUE_PERSONAL_MARKETER,
-} from "../config";
+import { PGBOSS_SCHEMA } from "../config";
+import { ALL_QUEUES, Queues } from "../queues";
 import { getMessagingPool } from "./postgres";
 import type { PgBoss } from "pg-boss";
 
@@ -38,9 +34,7 @@ export async function getBoss(): Promise<PgBoss> {
 export async function startBoss(): Promise<void> {
 	const b = await getBoss();
 	await b.start();
-	// pg-boss v10+ requires explicit queue creation before workers can subscribe
-	const queues = [QUEUE_BIG_BLASTS, QUEUE_INDIVIDUAL_SMS, QUEUE_PERSONAL_MARKETER];
-	for (const queue of queues) {
+	for (const queue of ALL_QUEUES) {
 		await b.createQueue(queue);
 		console.log(`[PGBOSS] Queue created: ${queue}`);
 	}
@@ -70,10 +64,10 @@ export async function cancelQueuedMessages(
           and state in ('created', 'retry')
           and (data->>'customerId')::int = $2
         `,
-		[QUEUE_INDIVIDUAL_SMS, customerId],
+		[Queues.INDIVIDUAL_SMS, customerId],
 	);
 	const ids = res.rows.map((r) => r.id).filter(Boolean);
 	if (!ids.length) return 0;
-	await (await getBoss()).cancel(QUEUE_INDIVIDUAL_SMS, ids);
+	await (await getBoss()).cancel(Queues.INDIVIDUAL_SMS, ids);
 	return ids.length;
 }

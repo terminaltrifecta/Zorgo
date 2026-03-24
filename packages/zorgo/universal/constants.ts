@@ -14,6 +14,19 @@ export const API_BASE_URL = process.env.NODE_ENV === "production"
 	? "https://api.zorgotech.com"
 	: "https://railway.zorgotech.com";
 
+/** Emails allowed to access developer-only metrics (e.g. /dashboard/developer). */
+export const DEVELOPER_EMAILS = ["clawsorgo@gmail.com"] as const;
+
+/** Metric IDs that require developer email auth (backend returns 403 otherwise). */
+export const DEVELOPER_METRIC_IDS = new Set([
+	"device_health",
+	"system_errors_list",
+]);
+
+export function isDeveloperEmail(email?: string | null): boolean {
+	return !!email && (DEVELOPER_EMAILS as readonly string[]).includes(email);
+}
+
 export const ORDER_STORE_CONSTANTS = {
 	DEFAULTS: {
 		PREP_MINUTES: 20, // default amount of time for prep
