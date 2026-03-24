@@ -260,8 +260,14 @@ const useOrderStore = create<OrderState>()(
 
                     addOrders: (orders: Order[]) =>
                         set((state) => {
+                            const activeLocationId = get().location_id;
+                            const locationScoped = activeLocationId
+                                ? orders.filter(
+                                      (o) => o.location_id === activeLocationId,
+                                  )
+                                : orders;
                             // Only allow POS orders of any type OR non-POS orders that are paid (derived) or completed.
-                            const filteredOrders = orders.filter(
+                            const filteredOrders = locationScoped.filter(
                                 (o) =>
                                     o.method_id === 3 ||
                                     isOrderFullyPaidFromCharges(o),
@@ -396,6 +402,12 @@ const useOrderStore = create<OrderState>()(
                                     filter: `location_id=eq.${location_id}`,
                                 },
                                 async (payload) => {
+                                    // If we switched locations (or restarted the listener) since
+                                    // this handler was created, ignore stale events.
+                                    if (get().channel !== channel) return;
+                                    if (get().location_id !== location_id)
+                                        return;
+
                                     const orderRow = (payload as any).new as
                                         | {
                                               order_id?: number;
@@ -412,6 +424,8 @@ const useOrderStore = create<OrderState>()(
                                                 orderRow.order_id,
                                             ]);
                                         if (!newOrder) return;
+                                        if (newOrder.location_id !== location_id)
+                                            return;
                                         get().addOrders([newOrder]);
                                     } catch (error) {
                                         console.error(
@@ -421,6 +435,9 @@ const useOrderStore = create<OrderState>()(
                                     }
                                 },
                             );
+
+                        // Set active channel before subscribing so status callbacks and guards behave correctly.
+                        set({ channel });
 
                         channel.subscribe((status) => {
                             if (get().channel !== channel) return;
@@ -453,8 +470,6 @@ const useOrderStore = create<OrderState>()(
                             );
                             set({ reconnectTimer: t });
                         });
-
-                        set({ channel });
                     },
 
                     cleanup: () => {
@@ -669,15 +684,24 @@ const useOrderStore = create<OrderState>()(
 );
 export const useGetOrders = () =>
     useOrderStore((state) => {
-        const { orders, startDate, endDate } = state;
+        const { orders, startDate, endDate, location_id } = state;
+
+        // Defensive scoping: never surface orders from a different location.
+        // Use store `location_id` when available; otherwise fall back to current selected location.
+        const activeLocationId =
+            location_id ?? LocationStore.getState().selectedLocation?.location_id ?? null;
+        const scopedOrders =
+            activeLocationId != null
+                ? orders.filter((o) => o.location_id === activeLocationId)
+                : orders;
 
         const filtered =
             startDate && endDate
-                ? orders.filter((o) => {
+                ? scopedOrders.filter((o) => {
                       const d = toDate(o.time_placed);
                       return d && d >= startDate && d <= endDate;
                   })
-                : orders;
+                : scopedOrders;
 
         return [...filtered].sort((a, b) => b.order_id - a.order_id);
     });

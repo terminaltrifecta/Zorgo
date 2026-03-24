@@ -90,7 +90,7 @@ const OrderSummary = ({
     return (
         <View
             className={twMerge(
-                "bg-darkerBg rounded-2xl m-5 overflow-hidden border-2 border-[rgba(255,255,255,0.25)]",
+                "bg-[#E3E3E3] rounded-2xl m-5 overflow-hidden border-2",
                 ((isFullyPaid && order.order_status === 3) ||
                     order.order_status === 4) &&
                     "opacity-50",
@@ -118,26 +118,25 @@ const OrderSummary = ({
             />
             {/* header */}
             <Pressable
-                className="p-5 bg-lighterBg"
+                className="p-5 bg-[#C9C9CF]"
                 onLayout={(e) => setHeaderHeight(e.nativeEvent.layout.height)}
                 onPress={() => setOrderInfoModalOpen(true)}
             >
                 {/* name */}
-                <Text className="text-2xl font-semibold text-white">
+                <Text className="text-2xl font-semibold">
                     {order.customer.first_name + " " + order.customer.last_name}
                 </Text>
                 {/* order type and id */}
-                <Text className="text-white text-xl opacity-75">
+                <Text className="text-xl opacity-75">
                     #{order.order_id}{" "}
                     {order.type_id === 1 ? "Dine In" : "To Go"}
                 </Text>
                 {/* due time */}
-                {order.order_status !== 3 && (
-                    <Text className="text-white text-xl opacity-75">
-                        Due at{" "}
-                        {format(addMinutes(order.time_placed, 20), "h:mm a")}
-                    </Text>
-                )}
+
+                <Text className="text-xl opacity-75">
+                    Ordered at {format(order.time_placed, "h:mm a")}
+                </Text>
+
                 {/* payment status */}
                 <View className="flex-row items-center gap-2 mt-4 opacity-75">
                     {isFullyPaid ? (
@@ -145,22 +144,18 @@ const OrderSummary = ({
                             <CheckCircleSolid
                                 width={20}
                                 height={20}
-                                color="white"
+                                color="black"
                             />
-                            <Text className="text-white text-xl">
-                                Fully Paid
-                            </Text>
+                            <Text className="text-xl">Fully Paid</Text>
                         </>
                     ) : (
                         <>
                             <XmarkCircleSolid
                                 width={20}
                                 height={20}
-                                color="white"
+                                color="black"
                             />
-                            <Text className="text-white text-xl">
-                                Requires Payment
-                            </Text>
+                            <Text className="text-xl">Requires Payment</Text>
                         </>
                     )}
                 </View>
@@ -202,16 +197,12 @@ const OrderSummary = ({
             >
                 {items.map((item: OrderItem, index: number) => (
                     <View className="flex-row mb-8" key={index}>
-                        <Text
-                            className={twMerge(
-                                "text-xl font-bold mr-2.5 text-white",
-                            )}
-                        >
+                        <Text className={twMerge("text-xl font-bold mr-2.5")}>
                             {item.quantity} x
                         </Text>
 
                         <View className="flex-1">
-                            <Text className="text-xl font-semibold text-white">
+                            <Text className="text-xl font-semibold">
                                 {item.name}
                             </Text>
 
@@ -233,10 +224,10 @@ const OrderSummary = ({
                                             <View
                                                 key={`${order.order_id}:${item.order_item_id ?? item.item_id}:${ruleSelection.rule_id ?? "rule"}:${ruleSelection.group_name ?? ""}:${ruleSelectionIndex}`}
                                             >
-                                                <Text className="text-lg font-semibold text-white">
+                                                <Text className="text-lg font-semibold">
                                                     <Text
                                                         style={{
-                                                            color: "rgba(255,255,255,0.5)",
+                                                            color: "rgba(0,0,0,0.5)",
                                                         }}
                                                     >
                                                         {
@@ -246,7 +237,7 @@ const OrderSummary = ({
                                                     </Text>
                                                     <Text
                                                         style={{
-                                                            color: "rgba(255,255,255,.75)",
+                                                            color: "rgba(0,0,0,.75)",
                                                         }}
                                                     >
                                                         {ruleString}
@@ -260,17 +251,17 @@ const OrderSummary = ({
                                 {item.components &&
                                     item.components.length > 0 && (
                                         <View>
-                                            <Text className="text-lg font-semibold text-white">
+                                            <Text className="text-lg font-semibold">
                                                 <Text
                                                     style={{
-                                                        color: "rgba(255,255,255,0.5)",
+                                                        color: "rgba(0,0,0,0.5)",
                                                     }}
                                                 >
                                                     Removed Ingredients:{" "}
                                                 </Text>
                                                 <Text
                                                     style={{
-                                                        color: "rgba(255,255,255,.75)",
+                                                        color: "rgba(0,0,0,.75)",
                                                     }}
                                                 >
                                                     {item.components
@@ -290,17 +281,17 @@ const OrderSummary = ({
                                     )}
 
                                 {item.comments && (
-                                    <Text className="text-lg font-semibold text-white">
+                                    <Text className="text-lg font-semibold">
                                         <Text
                                             style={{
-                                                color: "rgba(255,255,255,0.5)",
+                                                color: "rgba(0,0,0,0.5)",
                                             }}
                                         >
                                             Comments from customer:{" "}
                                         </Text>
                                         <Text
                                             style={{
-                                                color: "rgba(255,255,255,.75)",
+                                                color: "rgba(0,0,0,.75)",
                                             }}
                                         >
                                             {item.comments}
@@ -316,7 +307,7 @@ const OrderSummary = ({
                     (sum: number, charge: any) => sum + (charge.tip || 0),
                     0,
                 ) > 0 && (
-                    <Text className="text-xl font-bold mr-2.5 text-white mb-1">
+                    <Text className="text-xl font-bold mr-2.5 mb-1">
                         {"Tip: $" +
                             (
                                 charges.reduce(
@@ -327,7 +318,7 @@ const OrderSummary = ({
                             ).toFixed(2)}
                     </Text>
                 )}
-                <Text className="text-2xl font-bold text-white">
+                <Text className="text-2xl font-bold">
                     {"$" + (Number(orderSubtotalCents) / 100).toFixed(2)}
                 </Text>
             </ScrollView>
@@ -335,14 +326,14 @@ const OrderSummary = ({
             {showScrollDownHint ? (
                 <View
                     pointerEvents="none"
-                    className="bg-darkerBg p-2 border-2 border-transparent rounded-full opacity-75"
+                    className="bg-[#E3E3E3] p-2 border-2 border-transparent rounded-full opacity-75"
                     style={[styles.scrollDownHint, { elevation: 0 }]}
                 >
                     <NavArrowDown
                         width={25}
                         height={25}
                         strokeWidth={3}
-                        color="white"
+                        color="black"
                     />
                 </View>
             ) : (
