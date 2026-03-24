@@ -331,17 +331,17 @@ const OrderSummary = ({
                     (sum: number, charge: any) => sum + (charge.tip || 0),
                     0,
                 ) > 0 && (
-                    <Text className="text-xl font-bold mr-2.5 text-white mb-1">
-                        {"Tip: $" +
-                            (
-                                charges.reduce(
-                                    (sum: number, charge: any) =>
-                                        sum + (charge.tip || 0),
-                                    0,
-                                ) / 100
-                            ).toFixed(2)}
-                    </Text>
-                )}
+                        <Text className="text-xl font-bold mr-2.5 text-white mb-1">
+                            {"Tip: $" +
+                                (
+                                    charges.reduce(
+                                        (sum: number, charge: any) =>
+                                            sum + (charge.tip || 0),
+                                        0,
+                                    ) / 100
+                                ).toFixed(2)}
+                        </Text>
+                    )}
                 <Text className="text-2xl font-bold text-white">
                     {"$" + (Number(total) / 100).toFixed(2)}
                 </Text>

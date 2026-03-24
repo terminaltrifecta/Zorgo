@@ -118,13 +118,13 @@ export default function OrderInfoModal(props: OrderInfoModalProps) {
                     value={
                         (isActiveOrder
                             ? format(
-                                  addMinutes(props.order.time_placed, 20),
-                                  "h:mm a",
-                              )
+                                addMinutes(props.order.time_placed, 20),
+                                "h:mm a",
+                            )
                             : format(
-                                  props.order.time_placed,
-                                  "MM/d/yy h:mm a",
-                              )) +
+                                props.order.time_placed,
+                                "MM/d/yy h:mm a",
+                            )) +
                         " (" +
                         (isActiveOrder ? "Active" : "Past") +
                         ")"
@@ -227,13 +227,75 @@ export default function OrderInfoModal(props: OrderInfoModalProps) {
                 onPress={() => props.setOpen(false)}
             >
                 <View
-                    className="bg-primaryBg rounded-3xl border-2 border-faintWhite w-1/2 overflow-hidden"
-                    style={{ elevation: 10 }}
+                    className="bg-primaryBg rounded-2xl border-2 border-faintBlack w-1/2 overflow-hidden"
+                    style={{ elevation: 4 }}
                 >
                     <View className="bg-lighterBg p-6 px-8">
                         <Text className="text-2xl font-bold text-white">
                             Order #{props.order.order_id}
                         </Text>
+                        {/* buttons */}
+                        <View className="flex-row gap-2 justify-end">
+                            <TouchableOpacity
+                                className="bg-lighterBg rounded-xl p-4 py-2 border-2 border-faintBlack flex-row items-center gap-2"
+                                onPress={() =>
+                                    addToPrintQueue(props.order, true)
+                                }
+                                style={{ elevation: 2 }}
+                            >
+                                <Printer
+                                    width={24}
+                                    height={24}
+                                    strokeWidth={2}
+                                    color="white"
+                                />
+                                <Text className="text-white text-xl font-semibold">
+                                    Print
+                                </Text>
+                            </TouchableOpacity>
+
+                            {isPosOrder && !isUnpaid && (
+                                <TouchableOpacity
+                                    className="bg-lighterBg rounded-xl p-4 py-2 border-2 border-faintBlack flex-row items-center gap-2"
+                                    onPress={handlePayOrder}
+                                    style={{ elevation: 2 }}
+                                >
+                                    <CreditCard
+                                        width={24}
+                                        height={24}
+                                        strokeWidth={2}
+                                        color="white"
+                                    />
+                                    <Text className="text-white text-xl font-semibold">
+                                        Pay
+                                    </Text>
+                                </TouchableOpacity>
+                            )}
+
+                            {props.order.order_status !== 3 && (
+                                <TouchableOpacity
+                                    className="bg-primaryBg rounded-xl p-4 py-2 border-2 border-faintBlack flex-row items-center gap-2"
+                                    style={{ elevation: 2 }}
+                                    onPress={() => { console.log("please fix") }
+                                    }
+                                >
+                                    <Check
+                                        width={24}
+                                        height={24}
+                                        strokeWidth={2}
+                                        color="white"
+                                    />
+                                    <Text className="text-white text-xl font-semibold">
+                                        Mark as{" "}
+                                        {
+                                            ["Ordered", "Completed"][
+                                            props.order.order_status - 1
+                                            ]
+                                        }
+                                    </Text>
+                                </TouchableOpacity>
+                            )}
+                        </View>
                     </View>
                     <View className="p-4 gap-4">{page}</View>
                 </View>
