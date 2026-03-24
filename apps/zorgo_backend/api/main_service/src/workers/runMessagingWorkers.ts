@@ -13,6 +13,8 @@ import {
 
 async function main() {
 	console.log("[MESSAGING] Starting messaging workers...");
+	const dryRun = (process.env.MESSAGING_DRY_RUN ?? "true") === "true";
+	console.log(`[MESSAGING] Dry-run mode: ${dryRun ? "ON (no SMS will be sent)" : "OFF (live sends enabled)"}`);
 
 	await startBoss();
 	await registerFanOutWorker();

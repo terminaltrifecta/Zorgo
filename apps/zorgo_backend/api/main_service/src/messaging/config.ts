@@ -7,7 +7,7 @@ export const SMS_CHAR_LIMIT = 160;
  */
 export const SEND_WINDOW_DEFAULT = {
 	start: "09:00",
-	end: "20:00",
+	end: "22:00",
 } as const;
 
 export const SHORT_URL_TTL_DAYS = 14;
@@ -36,11 +36,6 @@ export const BIG_BUYERS_MIN_AOV_CENTS = 4000;
 export const JOB_SINGLETON_SECONDS = 60 * 60 * 24 * 7; // 1 week
 
 export const BOSS_BATCH_SIZE = 250;
-
-export const QUEUE_BIG_BLASTS = "big-blasts";
-export const QUEUE_INDIVIDUAL_SMS = "individual-sms";
-export const QUEUE_PERSONAL_MARKETER = "personal-marketer-daily";
-export const QUEUE_IMAGE_PROCESSING = "image-processing";
 
 /**
  * pg-boss recommends explicit schema for isolation in shared DBs.

@@ -1,6 +1,6 @@
 import express from "express";
 import { getBoss } from "../messaging/queue/boss";
-import { QUEUE_INDIVIDUAL_SMS } from "../messaging/config";
+import { Queues } from "../messaging/queues";
 import { JOB_SINGLETON_SECONDS } from "../messaging/config";
 import { supabase } from "../../lib/clients";
 
@@ -79,7 +79,7 @@ router.post("/", async (req, res) => {
 			}
 			const phoneNumber = String(c.phone_number);
 			await boss.send(
-				QUEUE_INDIVIDUAL_SMS,
+				Queues.INDIVIDUAL_SMS,
 				{
 					blastId: blast.id,
 					franchiseId,

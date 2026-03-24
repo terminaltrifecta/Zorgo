@@ -5,7 +5,7 @@ import type { Request, Response } from "express";
 
 import { supabase } from "../../lib/clients";
 import { getBoss } from "../messaging/queue/boss";
-import { QUEUE_IMAGE_PROCESSING } from "../messaging/config";
+import { Queues } from "../messaging/queues";
 
 const router = express.Router();
 
@@ -55,7 +55,7 @@ router.post(
       }
 
       const boss = await getBoss();
-      const jobId = await boss.send(QUEUE_IMAGE_PROCESSING, {
+      const jobId = await boss.send(Queues.IMAGE_PROCESSING, {
         baseItemId: numericBaseItemId,
         stagingPath,
         originalFilename: file.originalname,
