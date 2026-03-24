@@ -37,6 +37,11 @@ interface OrderState {
     reconnectTimer: ReturnType<typeof setTimeout> | null;
     startDate: Date | null;
     endDate: Date | null;
+
+    // UI state (not persisted via `partialize`)
+    statusFilter: number; // 1 = preparing, 2 = ready, 3 = served, 4 = removed
+    setStatusFilter: (status: number) => void;
+
     addOrders: (orders: Order[]) => void;
     updateOrder: (order: Order) => void;
     updateOrderStatus: (order_id: number, status: number) => void;
@@ -247,6 +252,11 @@ const useOrderStore = create<OrderState>()(
                     startDate: null,
                     endDate: null,
                     orders: [],
+
+                    statusFilter:
+                        ORDER_STORE_CONSTANTS.ORDER_STATUS.PREPARING ?? 1,
+                    setStatusFilter: (status: number) =>
+                        set({ statusFilter: status }),
 
                     addOrders: (orders: Order[]) =>
                         set((state) => {

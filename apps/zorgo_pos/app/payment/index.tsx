@@ -1,7 +1,14 @@
 //payment/index.ts for the pos
 
 import "../../global.css";
-import { Text, TouchableOpacity, View, Image, Pressable, TextInput } from "react-native";
+import {
+    Text,
+    TouchableOpacity,
+    View,
+    Image,
+    Pressable,
+    TextInput,
+} from "react-native";
 
 import { useState, useMemo } from "react";
 import * as ScreenOrientation from "expo-screen-orientation";
@@ -29,12 +36,20 @@ if (Platform.OS !== "web") {
     ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.LANDSCAPE);
 }
 
-type PaymentState = "awaiting_action" | "choose_cash_amount" | "tip_selection" | "collecting_payment" | "cash_payment" | "complete";
+type PaymentState =
+    | "awaiting_action"
+    | "choose_cash_amount"
+    | "tip_selection"
+    | "collecting_payment"
+    | "cash_payment"
+    | "complete";
 // tip selection should only be available right before the card payment pipeline
 
-
 // how much is the customer paying
-function CashPaymentButtons({ total, onAmountSelected }: {
+function CashPaymentButtons({
+    total,
+    onAmountSelected,
+}: {
     total: number;
     onAmountSelected: (amount: number) => void;
 }) {
@@ -56,7 +71,9 @@ function CashPaymentButtons({ total, onAmountSelected }: {
     for (const bill of bills) {
         options.add(Math.ceil(total / bill) * bill);
     }
-    const cashOptions = Array.from(options).sort((a, b) => a - b).slice(0, 5);
+    const cashOptions = Array.from(options)
+        .sort((a, b) => a - b)
+        .slice(0, 5);
 
     const customCents = Math.round(parseFloat(customInput) * 100);
     const customValid = !isNaN(customCents) && customCents >= total;
@@ -75,12 +92,18 @@ function CashPaymentButtons({ total, onAmountSelected }: {
     const effectiveAmount = customValid ? customCents : selectedAmount;
 
     return (
-        <SafeAreaProvider className="flex-1 p-8" style={{ backgroundColor: "#32323C" }}>
-            <Text className="text-white text-center text-2xl opacity-75 mb-4">Choose an amount.</Text>
+        <SafeAreaProvider
+            className="flex-1 p-8"
+            style={{ backgroundColor: "#32323C" }}
+        >
+            <Text className="text-white text-center text-2xl opacity-75 mb-4">
+                Choose an amount.
+            </Text>
 
             <View className="flex-row flex-wrap justify-center gap-3 w-3/4 mx-auto">
                 {cashOptions.map((amount) => {
-                    const isSelected = selectedAmount === amount && !customValid;
+                    const isSelected =
+                        selectedAmount === amount && !customValid;
                     return (
                         <Pressable
                             key={amount}
@@ -98,7 +121,9 @@ function CashPaymentButtons({ total, onAmountSelected }: {
                         >
                             <Text
                                 className="text-3xl font-semibold"
-                                style={{ color: isSelected ? primaryText : "white" }}
+                                style={{
+                                    color: isSelected ? primaryText : "white",
+                                }}
                             >
                                 {`$${(amount / 100).toFixed(2)}`}
                             </Text>
@@ -188,12 +213,15 @@ function PaymentOptionButtons({
                 style={{ elevation: 10, backgroundColor: primaryColor }}
             >
                 <CreditCardSolid color={primaryText} width={30} height={30} />
-                <Text className="text-xl font-semibold" style={{ color: primaryText }}>
+                <Text
+                    className="text-xl font-semibold"
+                    style={{ color: primaryText }}
+                >
                     Pay with Card
                 </Text>
             </Pressable>
         </>
-    )
+    );
 }
 
 export default function Payment() {
@@ -207,10 +235,6 @@ export default function Payment() {
     // Get tip from CartStore (can be set before navigating here)
     const selectedTip = useCartStore((state) => state.selectedTip) || 0;
     const [cashPaid, setCashPaid] = useState<number | null>(null);
-
-
-
-
 
     // For POS, we need to get the order from OrderStore since the cart was reset
     const orders = useOrderStore((state) => state.orders);
@@ -293,12 +317,10 @@ export default function Payment() {
                 payment_method: "cash",
                 created_at: new Date(),
             });
-
         } catch (error) {
             console.error("Failed to charge cash:", error);
         }
     };
-
 
     // If no order ID is available, show an error
     if (!orderId) {
@@ -309,7 +331,9 @@ export default function Payment() {
                 </Text>
                 <TouchableOpacity
                     className="p-4 px-8 rounded-[18px]"
-                    style={{ backgroundColor: branding?.primary_color ?? "#9943E9" }}
+                    style={{
+                        backgroundColor: branding?.primary_color ?? "#9943E9",
+                    }}
                     onPress={() => router.back()}
                 >
                     <Text
@@ -338,11 +362,19 @@ export default function Payment() {
         const primaryColor = branding?.primary_color ?? "#9943E9";
         const primaryText = branding?.primary_text ?? "#000000";
         return (
-            <SafeAreaProvider className="flex-1 p-8" style={{ backgroundColor: "#32323C" }}>
+            <SafeAreaProvider
+                className="flex-1 p-8"
+                style={{ backgroundColor: "#32323C" }}
+            >
                 <BackButton onPress={() => setPageState("awaiting_action")} />
                 <View className="flex-1 justify-center items-center gap-6">
-                    <Text className="text-white text-2xl opacity-75">Change Due</Text>
-                    <Text className="text-white font-semibold" style={{ fontSize: 128 }}>
+                    <Text className="text-white text-2xl opacity-75">
+                        Change Due
+                    </Text>
+                    <Text
+                        className="text-white font-semibold"
+                        style={{ fontSize: 128 }}
+                    >
                         ${(change / 100).toFixed(2)}
                     </Text>
                     <View className="flex-row gap-8">
@@ -362,9 +394,7 @@ export default function Payment() {
                                 Done
                             </Text>
                         </Pressable>
-
                     </View>
-
                 </View>
             </SafeAreaProvider>
         );
@@ -385,21 +415,24 @@ export default function Payment() {
                 </Text>
 
                 {/*}
-              */}
-
+                 */}
             </View>
             {/* Footer */}
             <View className="flex-row gap-4 p-4 items-start border-faintWhite justify-center flex-1 ">
                 {pageState === "awaiting_action" && (
                     <PaymentOptionButtons
-                        handleCashPayment={() => setPageState("choose_cash_amount")}
+                        handleCashPayment={() =>
+                            setPageState("choose_cash_amount")
+                        }
                         handleProceedToPayment={handleCardPayment}
-                    />)
-                }
-                {pageState === "choose_cash_amount" && (
-                    <CashPaymentButtons total={totalWithTax} onAmountSelected={handleCashPayment} />
+                    />
                 )}
-
+                {pageState === "choose_cash_amount" && (
+                    <CashPaymentButtons
+                        total={totalWithTax}
+                        onAmountSelected={handleCashPayment}
+                    />
+                )}
             </View>
         </SafeAreaProvider>
     );

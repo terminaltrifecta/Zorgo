@@ -33,18 +33,14 @@ export default function PhoneInputModal({
     }
 
     async function handleSkip() {
-        const anonymous = CartStore.getState().getAnonCustomer()
-        CartStore.getState().setCustomer(anonymous)
-        onComplete(anonymous)
+        const anonymous = CartStore.getState().getAnonCustomer();
+        CartStore.getState().setCustomer(anonymous);
+        onComplete(anonymous);
         close();
-
     }
 
     return (
         <View className="flex-1 justify-center items-center gap-8">
-            <Text className="text-white text-6xl">
-                Phone Number?
-            </Text>
             <NumericInputPad
                 type="phone"
                 theme="dark"
@@ -52,12 +48,13 @@ export default function PhoneInputModal({
                 onSuccess={handleSuccess}
             />
 
-            <Pressable onPress={handleSkip}>
-                <View className="p-4 items-center justify-center border-2 border-faintWhite rounded-xl bg-faintWhite">
-                    <Text className="text-2xl text-white">
-                        Skip Adding Customer
-                    </Text>
-                </View>
+            <Pressable
+                onPress={handleSkip}
+                className="p-4 items-center justify-center opacity-75"
+            >
+                <Text className="text-2xl text-white font-semibold">
+                    Skip this step
+                </Text>
             </Pressable>
         </View>
     );

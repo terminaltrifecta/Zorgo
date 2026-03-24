@@ -175,13 +175,17 @@ export default function OrderInfoModal(props: OrderInfoModalProps) {
                             </Pressable>
                         ) : null,
                     )}
-                    <Pressable
-                        onPress={() => setOrderStatus(props.order.order_id, 4)}
-                    >
-                        <Text className="text-red-500 text-xl p-2">
-                            Remove Order
-                        </Text>
-                    </Pressable>
+                    {props.order.order_status !== 4 && (
+                        <Pressable
+                            onPress={() =>
+                                setOrderStatus(props.order.order_id, 4)
+                            }
+                        >
+                            <Text className="text-red-500 text-xl p-2">
+                                Remove Order
+                            </Text>
+                        </Pressable>
+                    )}
                 </View>
             </View>
         </>
@@ -200,7 +204,7 @@ export default function OrderInfoModal(props: OrderInfoModalProps) {
                 onPress={() => props.setOpen(false)}
             >
                 <View
-                    className="bg-primaryBg rounded-2xl border-2 border-faintBlack w-1/2 overflow-hidden"
+                    className="bg-primaryBg rounded-2xl border-2 border-[rgba(255,255,255,0.25)] w-1/2 overflow-hidden"
                     style={{ elevation: 4 }}
                 >
                     {/* header */}
@@ -212,11 +216,11 @@ export default function OrderInfoModal(props: OrderInfoModalProps) {
                         {/* buttons */}
                         <View className="flex-row gap-2 justify-end">
                             <TouchableOpacity
-                                className="bg-lighterBg rounded-xl p-4 py-2 border-2 border-faintBlack flex-row items-center gap-2"
+                                className="bg-lighterBg rounded-xl p-4 py-2 border-2 border-faintWhite flex-row items-center gap-2"
                                 onPress={() =>
                                     addToPrintQueue(props.order, true)
                                 }
-                                style={{ elevation: 2 }}
+                                style={{ elevation: 4 }}
                             >
                                 <Printer
                                     width={24}
@@ -231,9 +235,9 @@ export default function OrderInfoModal(props: OrderInfoModalProps) {
 
                             {isPosOrder && !isFullyPaid && (
                                 <TouchableOpacity
-                                    className="bg-lighterBg rounded-xl p-4 py-2 border-2 border-faintBlack flex-row items-center gap-2"
+                                    className="bg-lighterBg rounded-xl p-4 py-2 border-2 border-faintWhite flex-row items-center gap-2"
                                     onPress={handlePayOrder}
-                                    style={{ elevation: 2 }}
+                                    style={{ elevation: 4 }}
                                 >
                                     <CreditCard
                                         width={24}
@@ -249,8 +253,8 @@ export default function OrderInfoModal(props: OrderInfoModalProps) {
 
                             {props.order.order_status !== 3 && (
                                 <TouchableOpacity
-                                    className="bg-primaryBg rounded-xl p-4 py-2 border-2 border-faintBlack flex-row items-center gap-2"
-                                    style={{ elevation: 2 }}
+                                    className="bg-primaryBg rounded-xl p-4 py-2 border-2 border-faintWhite flex-row items-center gap-2"
+                                    style={{ elevation: 4 }}
                                     onPress={() =>
                                         setOrderStatus(
                                             props.order.order_id,

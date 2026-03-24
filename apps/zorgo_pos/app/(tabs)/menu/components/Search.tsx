@@ -19,7 +19,9 @@ export default function SearchBar({
     setCurrentCategory,
     currentCategory,
 }: SearchBarProps) {
-    const primaryColor = BrandingStore((state) => state.branding?.primary_color);
+    const primaryColor = BrandingStore(
+        (state) => state.branding?.primary_color,
+    );
 
     return (
         <>

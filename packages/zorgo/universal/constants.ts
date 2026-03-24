@@ -1,35 +1,35 @@
 export const SUPABASE_URL = "https://dhnpoxorllfdobwftkyb.supabase.co";
 
 export const SUPABASE_ANON_KEY =
-	"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRobnBveG9ybGxmZG9id2Z0a3liIiwicm9sZSI6ImFub24iLCJpYXQiOjE3MzkwNTQxMDgsImV4cCI6MjA1NDYzMDEwOH0.zI8PwbgKwijHZ1QmxJqmaPrFvg02w1vOY2Qcs7SddzI";
+    "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRobnBveG9ybGxmZG9id2Z0a3liIiwicm9sZSI6ImFub24iLCJpYXQiOjE3MzkwNTQxMDgsImV4cCI6MjA1NDYzMDEwOH0.zI8PwbgKwijHZ1QmxJqmaPrFvg02w1vOY2Qcs7SddzI";
 // note that if data fetching doesnt work properly u need to use the service role key
 // google login logic needs to be fixed for the kiosk
 // i.e. you are forced to sign in if no account is present
 export const ZORGO_PURPLE = "rgb(153,67,233)";
 
 export const expoGoGoogleClientId =
-	"959654249401-dm6nbi27rj605ul1nkt8o2imb8f7daff.apps.googleusercontent.com";
+    "959654249401-dm6nbi27rj605ul1nkt8o2imb8f7daff.apps.googleusercontent.com";
 
-export const API_BASE_URL = "http://localhost:3000"
+export const API_BASE_URL = "https://api.zorgotech.com";
 
 export const ORDER_STORE_CONSTANTS = {
-	DEFAULTS: {
-		PREP_MINUTES: 20, // default amount of time for prep
-		PAST_HOURS: 24, // hours into the past orders are fetched for
-		FUTURE_HOURS: 72 // hours into the future orders are fetched for 
-	},
-	ORDER_STATUS: {
-		PREPARING: 1,
-		READY: 2,
-		SERVED: 3,
-		REMOVED: 4,
+    DEFAULTS: {
+        PREP_MINUTES: 20, // default amount of time for prep
+        PAST_HOURS: 24, // hours into the past orders are fetched for
+        FUTURE_HOURS: 72, // hours into the future orders are fetched for
+    },
+    ORDER_STATUS: {
+        PREPARING: 1,
+        READY: 2,
+        SERVED: 3,
+        REMOVED: 4,
 
-		// Legacy statuses (historically used to encode payment state).
-		PAID: 6,
-		PARTIALLY_PAID: 7,
-	},
-	POS_METHOD_ID: 3,
-	ORDER_SELECT: `
+        // Legacy statuses (historically used to encode payment state).
+        PAID: 6,
+        PARTIALLY_PAID: 7,
+    },
+    POS_METHOD_ID: 3,
+    ORDER_SELECT: `
 	order_id, customer_id, location_id, order_method, order_type_id,
 	time_placed, time_requested, order_status,
 
@@ -70,5 +70,5 @@ export const ORDER_STORE_CONSTANTS = {
 			components (id, name)
 		)
 	)
-`
-}
+`,
+};

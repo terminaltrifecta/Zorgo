@@ -56,7 +56,7 @@ export default function Index() {
     const primaryText = BrandingStore((state) => state.branding?.primary_text);
     const [ordersListWidth, setOrdersListWidth] = useState(0);
     const [orderCardMaxHeight, setOrderCardMaxHeight] = useState(0);
-    const [statusFilter, setStatusFilter] = useState(1); // 1 = preparing, 2 = ready, 3 = served, 4 = removed
+    const statusFilter = useOrderStore((state) => state.statusFilter);
 
     const [loadingOrders, setLoadingOrders] = useState(false);
 
@@ -66,7 +66,7 @@ export default function Index() {
         const now = new Date();
         // abrituarily long range of 7 days in the past (start of day) through 72 hours in the future
         // to avoid wiping the UI on the start of a new day.
-        const start = startOfDay(subDays(now, 7));
+        const start = startOfDay(subDays(now, 3));
         const end = addHours(now, 72);
         const storeApi = useOrderStore as any;
         storeApi.setState({ startDate: start, endDate: end });
@@ -181,37 +181,17 @@ export default function Index() {
 
     return (
         <View className="flex-1 bg-primaryBg">
-            {/* Top safe area: match the main content background */}
-            <SafeAreaView edges={["top"]} className="bg-primaryBg" />
+            {/* Loading screen */}
+
             {loadingOrders && filteredOrders.length === 0 ? (
                 <View className="flex-1 flex-row items-center justify-center gap-4">
                     <ActivityIndicator color="white" />
                     <Text className="text-white text-2xl">Loading orders</Text>
                 </View>
             ) : (
-                <>
-                    <View className="flex-row items-center justify-center bg-darkerBg w-1/2 mx-auto rounded-full p-1 mt-4">
-                        {["Preparing", "Ready", "Served", "Removed"].map(
-                            (status, index) => (
-                                <Pressable
-                                    key={index}
-                                    className={
-                                        "px-4 py-2 rounded-full flex-1 items-center justify-center border-0 border-faintWhite" +
-                                        (statusFilter === index + 1
-                                            ? " bg-lighterBg"
-                                            : " bg-darkerBg border-transparent")
-                                    }
-                                    onPress={() => setStatusFilter(index + 1)}
-                                >
-                                    <Text className="text-white text-xl font-semibold opacity-75">
-                                        {status}
-                                    </Text>
-                                </Pressable>
-                            ),
-                        )}
-                    </View>
+                filteredOrders.length > 0 && (
                     <FlatList
-                        className="flex-1 m-5 mt-0"
+                        className="flex-1 m-5"
                         horizontal={true}
                         data={filteredOrders}
                         onLayout={(e) =>
@@ -241,7 +221,20 @@ export default function Index() {
                             </View>
                         )}
                     />
-                </>
+                )
+            )}
+            {filteredOrders.length === 0 && !loadingOrders && (
+                <View className="flex-1 flex-row items-center justify-center gap-4">
+                    <Text className="text-white text-2xl">
+                        No orders with status "
+                        {
+                            ["Preparing", "Ready", "Served", "Removed"][
+                                statusFilter - 1
+                            ]
+                        }
+                        "
+                    </Text>
+                </View>
             )}
 
             {/* Bottom safe area: match the navbar background */}
