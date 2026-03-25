@@ -4,7 +4,9 @@ import Hero from "./components/Hero";
 import { getDay, startOfWeek, getDayOfYear, formatDate } from "date-fns";
 import FeaturedSection from "./components/Featured/Section";
 import Button from "./components/Button";
-
+import Link from "next/link";
+import { useState } from "react";
+import { ChevronDown, ChevronUp } from "lucide-react";
 /*
 
 i need to get featured dishes by their item id. the card should return their name, ingredients, and image
@@ -41,9 +43,12 @@ function Banner() {
 					</div>
 
 					<div className="flex-[2] flex justify-center items-center py-2  h-full">
-						<Button className="w-full h-full md:w-[80%]" variant="red">
-							Place your order
-						</Button>
+						<Link href="/menu" className="no-underline w-full h-full">
+							<Button className="w-full h-full md:w-[80%]" variant="red">
+								Place your order
+							</Button>
+						</Link>
+
 					</div>
 
 
@@ -53,6 +58,7 @@ function Banner() {
 		</div>
 	)
 }
+
 function Blurb({ title, paragraph, img, color, textColor }: { title: string, paragraph: string, img: string, color: string, textColor: string }) {
 	return (
 		<div className="flex flex-col md:flex-row mx-auto md:rounded-2xl md:overflow-hidden">
@@ -82,6 +88,65 @@ function Blurb({ title, paragraph, img, color, textColor }: { title: string, par
 	)
 }
 
+function FAQAccordion() {
+
+	const [openQuestion, setOpenQuestion] = useState<number | null>(null);
+	const toggleQuestion = (id: number) => {
+		if (openQuestion === id) {
+			setOpenQuestion(null);
+		} else {
+			setOpenQuestion(id);
+		}
+	}
+	const faqs = [
+		{
+			id: 1,
+			question: "Do you have food near me?",
+			answer: "Yes, we hope so! We have locations in Sterling Heights, St. Clair Shores, and Southgate."
+		},
+		{
+			id: 2,
+			question: "Do you cater?",
+			answer: "Yes, we do! We offer catering for events and parties. We can cater to your needs and make your event a success. Give us a call to inquire in more detail"
+		},
+		{
+			id: 3,
+			question: "What kind of Mexican food do you have?",
+			answer: "We offer a wide variety of Mexican food, including tacos, burritos, quesadillas, and more. We have a variety of meats and toppings to choose from, and we can make your order exactly how you want it. We also include vegetarian and halal options upon request. Make sure you try our signature Birria Tacos!"
+		},
+		{
+			id: 4,
+			question: "Where is Amigos Street Tacos located?",
+			answer: "We have four locations in the Metro Deroit area: two in Sterling Heights, one in St. Clair Shores, and one in Southgate. Don't forget to place your order!"
+		},
+
+	]
+	return (
+		<div className="md:w-full w-2/3 mx-auto content-center items-center justify-center flex flex-col space-y-4">
+			{faqs.map((faq, index) => (
+				<div
+					key={faq.id}
+					onClick={() => toggleQuestion(faq.id)}
+					className={"space-y-4 select-none bg-amigosyellow w-full p-2 rounded-xl"}
+				>
+
+					<h3 className="text-2xl font-bold hover:cursor-pointer flex items-center justify-between">
+						{faq.question}
+						{openQuestion === faq.id ? <ChevronUp size={24} /> : <ChevronDown size={24} />}
+					</h3>
+					<p
+						className={`text-lg leading-loose h-full overflow-hidden transition-all duration-300 ease-in-out ${openQuestion === faq.id ? "max-h-96 opacity-100" : "max-h-0 opacity-0"
+							}`}
+					>
+						{faq.answer}
+					</p>
+				</div>
+			))
+			}
+		</div >
+	)
+}
+
 
 export default function Home() {
 	return (
@@ -102,7 +167,7 @@ export default function Home() {
 					Dine in, carry out, or delivery, we're open daily and ready to feed you.
 					Don't believe us? Order online and try for ourself!
 					`}
-					img={"/static/assets/about/amigosgrub.jpg"}
+					img={"/images/BirriaVid.webp"}
 				/>
 
 				<Blurb
@@ -117,11 +182,15 @@ export default function Home() {
 				Available across our Sterling Heights, St. Clair Shores, and Southgate locations, 
 				inquire with us over the phone to place your order! We've got you covered.
 					`}
-					img={"/static/assets/about/amigosgrub.jpg"}
+					img={"/images/OldGrub.jpg"}
 				/>
+
+				<FAQAccordion />
 
 
 				<Banner />
+
+				<div className="w-full h-[40px] " />
 
 
 

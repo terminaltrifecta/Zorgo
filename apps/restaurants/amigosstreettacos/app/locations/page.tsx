@@ -26,7 +26,7 @@ const locations = [
 
 function LocationCard({ name, src }: { name: string; src: string }) {
   return (
-    <div className="flex flex-col w-full overflow-hidden rounded-lg shadow-lg">
+    <div className="flex flex-col w-full overflow-hidden rounded-lg shadow-lg md:w-2/3 mx-auto">
       <div className="relative h-16 flex items-center px-4  bg-amigosyellow text-white">
         <h2 className="relative z-10 text-2xl font-bold  tracking-widest uppercase drop-shadow-md">
           {name}
