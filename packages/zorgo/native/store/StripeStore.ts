@@ -58,6 +58,8 @@ interface StripeStore {
 	| null;
 	lastEvent?: string; // used for logging actions
 	paymentStatus: PaymentIntent.Status | "failed" | null;
+	isCollecting: boolean;
+	setIsCollecting: (val: boolean) => void;
 
 	error: string | null;
 
@@ -151,6 +153,7 @@ const initialState = {
 	updateRequired: false,
 	updateProgress: null,
 	paymentStatus: null,
+	isCollecting: false,
 };
 
 const useStripeStore = create<StripeStore>()(
@@ -1169,13 +1172,17 @@ const useStripeStore = create<StripeStore>()(
 				}
 			},
 
-			collectPaymentForOrder: async (
-				terminal: TerminalInstance,
-				orderId: number,
-				tipAmount?: number,
-			) => {
-				set({ lastEvent: "collectPaymentForOrder" });
+		setIsCollecting: (val: boolean) => set({ isCollecting: val }),
 
+		collectPaymentForOrder: async (
+			terminal: TerminalInstance,
+			orderId: number,
+			tipAmount?: number,
+		) => {
+			if (get().isCollecting) return;
+			set({ isCollecting: true, lastEvent: "collectPaymentForOrder" });
+
+			try {
 				if (!get().connectedReader) {
 					if (get().logLevel <= 3) {
 						console.error("Cannot collect payment: No reader connected.");
@@ -1188,7 +1195,6 @@ const useStripeStore = create<StripeStore>()(
 					return;
 				}
 
-				try {
 					if (get().logLevel <= 1) {
 						console.log("Collecting payment for existing order:", orderId);
 					}
@@ -1290,17 +1296,19 @@ const useStripeStore = create<StripeStore>()(
 						return;
 					}
 
-					set({ paymentStatus: confirmResult.paymentIntent?.status });
-				} catch (error) {
-					if (get().logLevel <= 3) {
-						console.error("Payment processing error:", error);
-					}
-					if (error instanceof Error) LogStore.getState().reportError(error);
-					set({ paymentStatus: "failed" });
+				set({ paymentStatus: confirmResult.paymentIntent?.status });
+			} catch (error) {
+				if (get().logLevel <= 3) {
+					console.error("Payment processing error:", error);
 				}
-			},
+				if (error instanceof Error) LogStore.getState().reportError(error);
+				set({ paymentStatus: "failed" });
+			} finally {
+				set({ isCollecting: false });
+			}
+		},
 
-			setPaymentStatus: (status: PaymentIntent.Status | null) => {
+		setPaymentStatus: (status: PaymentIntent.Status | null) => {
 				set({ paymentStatus: status });
 			},
 

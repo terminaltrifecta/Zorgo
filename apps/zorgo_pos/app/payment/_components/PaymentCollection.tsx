@@ -28,12 +28,14 @@ interface PaymentCollectionProps {
     orderId: number;
     totalAmount: number; // in cents, including tax and tip
     onCancel: () => void;
+    onComplete?: () => void;
 }
 
 export default function PaymentCollection({
     orderId,
     totalAmount,
     onCancel,
+    onComplete,
 }: PaymentCollectionProps) {
     const router = useRouter();
     const terminal = useTerminal();
@@ -41,6 +43,8 @@ export default function PaymentCollection({
     const setPaymentStatus = useSetPaymentStatus();
     const [isFocused, setIsFocused] = useState(false);
     const hasStartedPaymentRef = useRef(false);
+
+    const isCollecting = StripeStore((state) => state.isCollecting);
 
     const simulated = StripeStore((state) => state.simulated);
     const simulatedCard = StripeStore((state) => state.simulatedCard);
@@ -56,66 +60,99 @@ export default function PaymentCollection({
         );
     }, [cartItems]);
 
-    // Navigate based on payment result
-    // Note: We don't reset paymentStatus here - the destination pages handle that
+    console.log(`[PaymentCollection] render — orderId=${orderId} totalAmount=${totalAmount} paymentStatus=${paymentStatus} isCollecting=${isCollecting} isFocused=${isFocused} hasStarted=${hasStartedPaymentRef.current} hasOnComplete=${!!onComplete}`);
+
+    // Navigate based on payment result.
+    // Guard with hasStartedPaymentRef so stale status from a previous split leg
+    // (still in the store when this component mounts) never triggers navigation.
+    // Guard with isCollecting so an in-flight collection can't be interrupted.
     useEffect(() => {
+        console.log(`[PaymentCollection] navEffect fired — paymentStatus=${paymentStatus} isCollecting=${isCollecting} hasStarted=${hasStartedPaymentRef.current}`);
+
+        if (!hasStartedPaymentRef.current) {
+            console.log(`[PaymentCollection] navEffect — SKIPPED (hasStarted=false, collection not yet initiated by this mount)`);
+            return;
+        }
+        if (isCollecting) {
+            console.log(`[PaymentCollection] navEffect — SKIPPED (isCollecting=true, terminal mid-flight)`);
+            return;
+        }
+
         if (paymentStatus === "succeeded") {
-            // Payment success page already resets the order; doing it here can race with
-            // any other in-flight payment attempt and cause "Order must contain items".
-            router.replace("/payment/success");
+            console.log(`[PaymentCollection] navEffect — status=succeeded, calling ${onComplete ? "onComplete()" : "router.replace(/payment/success)"}`);
+            if (onComplete) {
+                onComplete();
+            } else {
+                router.replace("/payment/success");
+            }
         } else if (
             paymentStatus === "failed" ||
             paymentStatus === "requiresAction"
         ) {
+            console.log(`[PaymentCollection] navEffect — status=${paymentStatus}, navigating to /payment/failure`);
             router.replace("/payment/failure");
+        } else {
+            console.log(`[PaymentCollection] navEffect — status=${paymentStatus}, no navigation action`);
         }
-    }, [paymentStatus]);
+    }, [paymentStatus, isCollecting]);
 
     // Reset payment status when entering the payment page to clear any stale state
-    // useFocusEffect runs every time the screen comes into focus, not just on mount
     useFocusEffect(
         useCallback(() => {
+            const storeState = StripeStore.getState();
+            console.log(`[PaymentCollection] useFocusEffect FOCUS — orderId=${orderId} storeIsCollecting=${storeState.isCollecting} storePaymentStatus=${storeState.paymentStatus}`);
+
             setIsFocused(true);
             hasStartedPaymentRef.current = false;
 
             // CRITICAL: never clear status while a payment attempt is in-flight
-            if (StripeStore.getState().paymentStatus !== "processing") {
+            if (!storeState.isCollecting) {
+                console.log(`[PaymentCollection] useFocusEffect — clearing paymentStatus (was: ${storeState.paymentStatus})`);
                 setPaymentStatus(null);
+            } else {
+                console.log(`[PaymentCollection] useFocusEffect — NOT clearing paymentStatus, isCollecting=true`);
             }
 
             return () => {
+                console.log(`[PaymentCollection] useFocusEffect BLUR — orderId=${orderId} hasStarted=${hasStartedPaymentRef.current}`);
                 setIsFocused(false);
                 hasStartedPaymentRef.current = false;
             };
         }, []),
     );
 
+    useEffect(() => {
+        console.log(`[PaymentCollection] mount effect — clearing paymentStatus on mount, orderId=${orderId}`);
+        setPaymentStatus(null);
+    }, []);
+
     // calls the collect payment function when payment screen opens
     useEffect(() => {
-        // Only allow automatic payment start while this screen is focused.
-        // NOTE: useEffect can run before useFocusEffect; using state makes this reliable.
+        console.log(`[PaymentCollection] collectEffect fired — isFocused=${isFocused} terminal=${!!terminal} simulated=${simulated} simulatedCard=${simulatedCard} hasStarted=${hasStartedPaymentRef.current}`);
+
         if (!isFocused) {
+            console.log(`[PaymentCollection] collectEffect — SKIPPED (not focused)`);
             return;
         }
-
         if (!terminal) {
+            console.log(`[PaymentCollection] collectEffect — SKIPPED (no terminal)`);
             return;
         }
-
         if (simulated && !simulatedCard) {
+            console.log(`[PaymentCollection] collectEffect — SKIPPED (simulated mode, waiting for simulatedCard)`);
             return;
         }
-
-        // Only start once per focus session.
         if (hasStartedPaymentRef.current) {
+            console.log(`[PaymentCollection] collectEffect — SKIPPED (already started)`);
             return;
         }
 
+        console.log(`[PaymentCollection] collectEffect — STARTING collectPaymentForOrder orderId=${orderId} totalAmount=${totalAmount}`);
         hasStartedPaymentRef.current = true;
-
-        collectPayment(terminal);
+        StripeStore.getState().collectPaymentForOrder(terminal, orderId, undefined);
 
         if (simulated) {
+            console.log(`[PaymentCollection] collectEffect — simulated mode, clearing simulatedCard`);
             setSimulatedCard(undefined);
         }
     }, [isFocused, terminal, simulated, simulatedCard]);
@@ -125,7 +162,12 @@ export default function PaymentCollection({
             className="flex-1 bg-primaryBg p-[30px]"
             style={{ backgroundColor: "#32323C" }}
         >
-            <BackButton onPress={onCancel} />
+            <BackButton onPress={isCollecting ? () => {
+                console.log(`[PaymentCollection] BackButton pressed — BLOCKED (isCollecting=true)`);
+            } : () => {
+                console.log(`[PaymentCollection] BackButton pressed — calling onCancel`);
+                onCancel();
+            }} />
 
             <View className="flex-1 justify-center gap-16">
                 <Image
@@ -151,6 +193,7 @@ export default function PaymentCollection({
                     <Pressable
                         className="p-4 bg-green-400 rounded-[15px]"
                         onPress={async () => {
+                            console.log(`[PaymentCollection] Simulate Success pressed — orderId=${orderId}`);
                             await simulatePayment("success", terminal!);
                         }}
                     >
@@ -161,11 +204,12 @@ export default function PaymentCollection({
                     {simulated && (
                         <Pressable
                             onPress={async () => {
+                                console.log(`[PaymentCollection] Simulate Fail pressed — orderId=${orderId}`);
                                 await simulatePayment("fail", terminal!);
                             }}
-                            className="absolute left-12 bottom-8  w-24 h-16 rounded-[15px] bg-red-400"
+                            className="absolute left-12 bottom-8 w-24 h-16 rounded-[15px] bg-red-400"
                         >
-                            <Text className="font-bold  text-white text-center align-middle h-full">
+                            <Text className="font-bold text-white text-center align-middle h-full">
                                 Fail
                             </Text>
                         </Pressable>
