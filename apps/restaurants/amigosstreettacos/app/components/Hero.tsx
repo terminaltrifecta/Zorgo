@@ -1,6 +1,7 @@
 "use client";
 import Image from "next/image";
 import Link from "next/link";
+import Button from "./Button";
 
 export default function Hero() {
     return (
@@ -39,18 +40,13 @@ export default function Hero() {
 
                 <div className="flex-[3] bg-transparent z-10" />
 
-                <Link
-                    href="/menu"
-                    className="mx-6 mb-8 z-10 no-underline rounded-2xl flex items-center justify-center gap-3
-                    bg-red-600
-                    shadow-[0_4px_24px_rgba(0,0,0,0.5),inset_0_1px_0_rgba(255,255,255,0.15)]
-                    py-5
-                    active:scale-95 active:brightness-90 transition-all duration-150"
+                <div
+                    className="mb-8 z-10 flex justify-center items-center  w-full h-24 px-6 py-2"
                 >
-                    <span className="text-white text-2xl font-black tracking-widest uppercase">
+                    <Button variant="red" className="w-full h-full lg:w-[60%]">
                         Order Online
-                    </span>
-                </Link>
+                    </Button>
+                </div>
 
             </div>
         </div>

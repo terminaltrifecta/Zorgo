@@ -15,20 +15,20 @@ export default function FeaturedCard({ item_id }: { item_id: number }) {
     return (
         <Link
             href={`/menu?item_id=${variant.item_id}`}
-            className="flex flex-col rounded-2xl overflow-hidden shadow-md bg-white select-none no-underline
-            hover:scale-105 transition-all duration-300 cursor-pointer
+            className="flex flex-col rounded-2xl overflow-hidden shadow-md bg-white select-none no-underline max-h-[400px] aspect-auto h-full max-w-[300px]
+            hover:scale-[1.02] transition-all duration-300 cursor-pointer
             active:scale-95 active:shadow-md"
         >
-            <div className="relative aspect-square w-full">
+            <div className="relative w-full flex-[1] h-full bg-blue-500 min-h-[200px]">
                 <Image
                     src={"/static/assets/home/fries.jpg"}
                     alt={variant.name}
                     fill
-                    className="object-cover"
+                    className="object-cover h-full w-full"
                     draggable={false}
                 />
             </div>
-            <div className="p-3 select-none">
+            <div className="p-3 select-none flex-[1]">
                 <h2 className="text-base font-bold text-gray-900">{variant.name}</h2>
                 <p className="text-xs text-gray-500 mt-1">
                     {variant.components?.map((c: Component) => c.name).join(", ")}
