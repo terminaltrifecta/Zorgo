@@ -308,6 +308,9 @@ export interface InventoryTransaction {
   current_stock: number;
   display_unit?: string;
   order_id?: number;
+  component_id?: number;
+  component_name?: string;
+  confidence_score?: number;
   notes?: string;
   created_at: string;
 }
@@ -321,7 +324,8 @@ export interface ServingSizeTransaction {
   component_id: number;
   ingredient_id: number;
   estimated_grams: number;
-  confidence_score: number;
+  confidence_score?: number;
+  verified: boolean;
   source: ServingSizeSource;
   notes?: string;
   created_at: string;

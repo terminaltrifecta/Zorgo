@@ -53,7 +53,8 @@ async function handleServingSizeInit(payload: ServingSizeInitJob) {
 				component_id: componentId,
 				ingredient_id: est.ingredientId,
 				estimated_grams: est.grams,
-				confidence_score: 0.2,
+				confidence_score: null,
+				verified: false,
 				source: "ai_init",
 				notes: `Gemini estimate for "${componentName}"`,
 			});

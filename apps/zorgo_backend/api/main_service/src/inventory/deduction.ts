@@ -3,7 +3,6 @@ import type { OrderItem } from "@zorgo/universal";
 
 interface DeductionEntry {
 	ingredientId: number;
-	ingredientName: string;
 	gramsToDeduct: number;
 	componentId: number;
 	componentName: string;
@@ -44,12 +43,9 @@ export async function deductInventoryForOrder(
 			for (const mapping of mappings) {
 				if (!mapping.grams_per_serving || mapping.grams_per_serving <= 0) continue;
 
-				const gramsToDeduct = mapping.grams_per_serving * comp.quantity_servings * item.quantity;
-
 				deductions.push({
 					ingredientId: mapping.ingredient_id,
-					ingredientName: comp.name || `component_${comp.id}`,
-					gramsToDeduct,
+					gramsToDeduct: mapping.grams_per_serving * comp.quantity_servings * item.quantity,
 					componentId: comp.id,
 					componentName: comp.name || `component_${comp.id}`,
 				});
@@ -59,38 +55,39 @@ export async function deductInventoryForOrder(
 
 	if (!deductions.length) return;
 
-	// Aggregate deductions per ingredient (multiple items might use the same ingredient)
-	const aggregated = new Map<number, { totalGrams: number; sources: string[] }>();
+	// Track cumulative stock changes per ingredient so sequential inserts
+	// for the same ingredient within one order stay consistent.
+	const stockDeltas = new Map<number, number>();
 
 	for (const d of deductions) {
-		const existing = aggregated.get(d.ingredientId);
-		if (existing) {
-			existing.totalGrams += d.gramsToDeduct;
-			existing.sources.push(`${d.componentName}(${d.gramsToDeduct}g)`);
-		} else {
-			aggregated.set(d.ingredientId, {
-				totalGrams: d.gramsToDeduct,
-				sources: [`${d.componentName}(${d.gramsToDeduct}g)`],
-			});
-		}
-	}
-
-	for (const [ingredientId, { totalGrams, sources }] of aggregated) {
 		const { data: locIngredient } = await supabase
 			.from("location_ingredients")
 			.select("location_ingredient_id, current_quantity, ingredient_id, ingredients(zorgo_ingredient_id, zorgo_ingredients(name))")
 			.eq("location_id", locationId)
-			.eq("ingredient_id", ingredientId)
+			.eq("ingredient_id", d.ingredientId)
 			.maybeSingle();
 
 		if (!locIngredient) continue;
 
 		const ingredientName =
-			(locIngredient as any).ingredients?.zorgo_ingredients?.name || `ingredient_${ingredientId}`;
+			(locIngredient as any).ingredients?.zorgo_ingredients?.name || `ingredient_${d.ingredientId}`;
 
-		const newStock = (locIngredient.current_quantity ?? 0) - totalGrams;
+		const priorDelta = stockDeltas.get(d.ingredientId) ?? 0;
+		const baseStock = (locIngredient.current_quantity ?? 0) + priorDelta;
+		const newStock = baseStock - d.gramsToDeduct;
 
-		const { error: txError } = await supabase
+		stockDeltas.set(d.ingredientId, priorDelta - d.gramsToDeduct);
+
+		const { data: sst } = await supabase
+			.from("serving_size_transactions")
+			.select("confidence_score")
+			.eq("component_id", d.componentId)
+			.eq("ingredient_id", d.ingredientId)
+			.order("created_at", { ascending: false })
+			.limit(1)
+			.maybeSingle();
+
+		await supabase
 			.from("inventory_transactions")
 			.insert({
 				location_id: locationId,
@@ -99,24 +96,38 @@ export async function deductInventoryForOrder(
 				reference_id: locIngredient.location_ingredient_id,
 				reference_name: ingredientName,
 				transaction_type: "order_deduction",
-				quantity_change: -totalGrams,
+				quantity_change: -d.gramsToDeduct,
 				current_stock: newStock,
 				order_id: orderId,
-				notes: `Order #${orderId}: ${sources.join(", ")}`,
+				component_id: d.componentId,
+				component_name: d.componentName,
+				confidence_score: sst?.confidence_score ?? null,
 			});
+	}
 
-		if (txError) {
-			console.error(`[INVENTORY] Failed to write deduction for ingredient ${ingredientId}:`, txError);
-			continue;
-		}
+	// Batch-update location_ingredients with final stock per ingredient
+	const ingredientIds = [...new Set(deductions.map((d) => d.ingredientId))];
+
+	for (const ingredientId of ingredientIds) {
+		const totalDelta = stockDeltas.get(ingredientId) ?? 0;
+		if (totalDelta === 0) continue;
+
+		const { data: locIngredient } = await supabase
+			.from("location_ingredients")
+			.select("location_ingredient_id, current_quantity")
+			.eq("location_id", locationId)
+			.eq("ingredient_id", ingredientId)
+			.maybeSingle();
+
+		if (!locIngredient) continue;
 
 		await supabase
 			.from("location_ingredients")
-			.update({ current_quantity: newStock })
+			.update({ current_quantity: (locIngredient.current_quantity ?? 0) + totalDelta })
 			.eq("location_ingredient_id", locIngredient.location_ingredient_id);
 	}
 
 	console.log(
-		`[INVENTORY] Deducted ${aggregated.size} ingredients for order #${orderId}`,
+		`[INVENTORY] Deducted ${deductions.length} component-ingredient entries for order #${orderId}`,
 	);
 }

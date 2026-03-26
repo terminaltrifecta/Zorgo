@@ -32,7 +32,7 @@ export async function estimateServingSizes(
 
 	const prompt = `You are a restaurant portioning expert. For a restaurant component called "${input.componentName}" containing these ingredients: ${ingredientNames}
 
-Estimate the grams per single serving for each ingredient. Use realistic restaurant portioning (not home cooking). Lean slightly conservative — underestimating is better than overestimating.
+Estimate the grams per single serving for each ingredient. Use realistic restaurant portioning (not home cooking). Aim for accuracy — your best estimate of what a typical restaurant would actually use.
 
 Respond with ONLY a JSON array, no markdown, no explanation. Each element must have "name" (exact ingredient name from above) and "grams" (number). Example:
 [{"name": "tomatoes", "grams": 45}, {"name": "onions", "grams": 15}]`;
