@@ -6,7 +6,11 @@ import json
 import math
 import random
 import sys
+import contextlib
+import io
+import time
 import urllib.parse
+import urllib.request
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Iterable, Sequence
@@ -24,6 +28,18 @@ else:
     _TORCH_IMPORT_ERROR = None
 
 try:
+    from supabase import create_client
+    from storage3.types import VectorObject
+    from storage3.exceptions import StorageApiError
+except ImportError as exc:  # pragma: no cover - dependency presence is environment-specific.
+    create_client = None
+    VectorObject = None
+    StorageApiError = None
+    _SUPABASE_VECTOR_IMPORT_ERROR = exc
+else:
+    _SUPABASE_VECTOR_IMPORT_ERROR = None
+
+try:
     from .fndds_database_creation.create_fndds_table import _request_json, _supabase_config
 except ImportError:
     repo_root = Path(__file__).resolve().parents[4]
@@ -39,6 +55,11 @@ DEFAULT_PAGE_SIZE = 1000
 DEFAULT_METADATA_DIM = 256
 DEFAULT_DENSITY_COMPONENTS = 4
 DEFAULT_RANDOM_SEED = 7
+DEFAULT_VECTOR_DISTANCE_METRIC = "cosine"
+DEFAULT_VECTOR_DATA_TYPE = "float32"
+DEFAULT_VECTOR_BATCH_SIZE = 500
+DEFAULT_VECTOR_RETRY_ATTEMPTS = 8
+DEFAULT_VECTOR_RETRY_SLEEP_SECONDS = 2.0
 ITEM_VECTOR_COLUMN = "item_foodspace_vector"
 COMPONENT_VECTOR_COLUMN = "component_foodspace_vector"
 TEXT_ITEM_FIELDS = ("name", "description", "status", "status_id", "price", "base_item_id")
@@ -53,6 +74,14 @@ def _require_torch() -> None:
             "PyTorch is required for the user-space embedding modules. "
             "Install it with `pip install torch`."
         ) from _TORCH_IMPORT_ERROR
+
+
+def _require_supabase_vectors() -> None:
+    if create_client is None or VectorObject is None:
+        raise ImportError(
+            "Supabase vector bucket support requires `supabase` and `storage3`. "
+            "Install the project dependencies in the active Python environment."
+        ) from _SUPABASE_VECTOR_IMPORT_ERROR
 
 
 def resolve_device(device: str | None = None) -> Any:
@@ -121,6 +150,22 @@ class FoodspaceTrainingData:
     location_rows: dict[int, dict[str, Any]] = field(default_factory=dict)
     franchise_rows: dict[int, dict[str, Any]] = field(default_factory=dict)
     device: Any = None
+
+
+@dataclass
+class LoadedModelArtifacts:
+    model: FoodspaceTwoTowerModel
+    config: ModelConfig
+    device: Any
+    checkpoint: dict[str, Any]
+    item_ids: list[int]
+    component_ids: list[int]
+    user_keys: list[str]
+    item_rows: dict[int, dict[str, Any]]
+    component_rows: dict[int, dict[str, Any]]
+    item_foodspace: Any
+    item_metadata: Any
+    component_foodspace: Any
 
 
 @dataclass(frozen=True)
@@ -243,6 +288,18 @@ class FoodspaceTwoTowerModel(nn.Module):
 def _table_url(path: str) -> str:
     supabase_url, _ = _supabase_config()
     return f"{supabase_url}/rest/v1/{path.lstrip('/')}"
+
+
+def _storage_object_url(bucket: str, path: str) -> str:
+    supabase_url, _ = _supabase_config()
+    bucket_q = urllib.parse.quote(bucket, safe="")
+    path_q = urllib.parse.quote(path.lstrip("/"), safe="/")
+    return f"{supabase_url}/storage/v1/object/{bucket_q}/{path_q}"
+
+
+def _storage_bucket_url() -> str:
+    supabase_url, _ = _supabase_config()
+    return f"{supabase_url}/storage/v1/bucket"
 
 
 def fetch_table_rows(
@@ -1104,3 +1161,486 @@ def serialize_training_summary(
 
 def write_json(path: str | Path, payload: dict[str, Any]) -> None:
     Path(path).write_text(json.dumps(payload, indent=2), encoding="utf-8")
+
+
+def _normalize_config_dict(config_dict: dict[str, Any], *, device: str) -> ModelConfig:
+    normalized = dict(config_dict)
+    normalized["device"] = str(resolve_device(device))
+    return ModelConfig(**normalized)
+
+
+def _build_dense_foodspace_tensor(
+    *,
+    entity_ids: Sequence[int],
+    rows_by_id: dict[int, dict[str, Any]],
+    vector_column: str,
+    fndds_codes: Sequence[int],
+    device: Any,
+) -> Any:
+    _require_torch()
+    code_to_index = {code: index for index, code in enumerate(fndds_codes)}
+    tensor = torch.zeros(
+        (len(entity_ids), len(fndds_codes)),
+        dtype=torch.float32,
+        device=device,
+    )
+    for row_index, entity_id in enumerate(entity_ids):
+        row = rows_by_id.get(entity_id, {})
+        for code, weight in _normalize_sparse_vector(row.get(vector_column)).items():
+            basis_index = code_to_index.get(code)
+            if basis_index is None:
+                continue
+            tensor[row_index, basis_index] = float(weight)
+    return tensor
+
+
+def load_trained_model_artifacts(
+    checkpoint_path: str | Path,
+    *,
+    device: str = "auto",
+) -> LoadedModelArtifacts:
+    _require_torch()
+    target_device = resolve_device(device)
+    checkpoint = torch.load(str(checkpoint_path), map_location=target_device)
+    config = _normalize_config_dict(dict(checkpoint["config"]), device=str(target_device))
+
+    live_data = prepare_foodspace_training_data(
+        metadata_dim=config.metadata_dim,
+        device=str(target_device),
+    )
+
+    item_ids = [int(item_id) for item_id in checkpoint.get("item_ids", []) if int(item_id) in live_data.item_rows]
+    component_ids = [
+        int(component_id)
+        for component_id in checkpoint.get("component_ids", [])
+        if int(component_id) in live_data.component_rows
+    ]
+    user_keys = [str(user_key) for user_key in checkpoint.get("user_keys", [])]
+    fndds_codes = [int(code) for code in checkpoint.get("fndds_codes", [])]
+
+    item_foodspace = _build_dense_foodspace_tensor(
+        entity_ids=item_ids,
+        rows_by_id=live_data.item_rows,
+        vector_column=ITEM_VECTOR_COLUMN,
+        fndds_codes=fndds_codes,
+        device=target_device,
+    )
+    component_foodspace = _build_dense_foodspace_tensor(
+        entity_ids=component_ids,
+        rows_by_id=live_data.component_rows,
+        vector_column=COMPONENT_VECTOR_COLUMN,
+        fndds_codes=fndds_codes,
+        device=target_device,
+    )
+
+    item_metadata = torch.zeros(
+        (len(item_ids), config.metadata_dim),
+        dtype=torch.float32,
+        device=target_device,
+    )
+    for row_index, item_id in enumerate(item_ids):
+        source_index = live_data.item_id_to_index[item_id]
+        item_metadata[row_index] = live_data.item_metadata[source_index]
+
+    model = FoodspaceTwoTowerModel(
+        num_users=max(len(user_keys), 1),
+        num_items=max(len(item_ids), 1),
+        fndds_dim=max(len(fndds_codes), 1),
+        config=config,
+    ).to(target_device)
+    model.load_state_dict(checkpoint["model_state_dict"])
+    model.eval()
+
+    return LoadedModelArtifacts(
+        model=model,
+        config=config,
+        device=target_device,
+        checkpoint=checkpoint,
+        item_ids=item_ids,
+        component_ids=component_ids,
+        user_keys=user_keys,
+        item_rows={item_id: live_data.item_rows[item_id] for item_id in item_ids},
+        component_rows={component_id: live_data.component_rows[component_id] for component_id in component_ids},
+        item_foodspace=item_foodspace,
+        item_metadata=item_metadata,
+        component_foodspace=component_foodspace,
+    )
+
+
+def _tensor_to_vector_rows(
+    *,
+    entity_ids: Sequence[int] | Sequence[str],
+    tensor: Any,
+    label_key: str,
+    extra_rows: dict[Any, dict[str, Any]] | None = None,
+    extra_vector_fields: dict[Any, dict[str, list[float]]] | None = None,
+) -> dict[str, dict[str, Any]]:
+    rows: dict[str, dict[str, Any]] = {}
+    cpu_tensor = tensor.detach().cpu()
+    for row_index, entity_id in enumerate(entity_ids):
+        payload: dict[str, Any] = {
+            label_key: entity_id,
+            "embedding": [float(value) for value in cpu_tensor[row_index].tolist()],
+        }
+        if extra_rows and entity_id in extra_rows:
+            row = extra_rows[entity_id]
+            if row.get("name") is not None:
+                payload["name"] = row.get("name")
+        if extra_vector_fields and entity_id in extra_vector_fields:
+            payload.update(extra_vector_fields[entity_id])
+        rows[str(entity_id)] = payload
+    return rows
+
+
+def build_latent_vector_payloads(
+    artifacts: LoadedModelArtifacts,
+) -> dict[str, dict[str, Any]]:
+    _require_torch()
+    with torch.no_grad():
+        item_indices = torch.arange(len(artifacts.item_ids), dtype=torch.long, device=artifacts.device)
+        component_indices = torch.arange(
+            len(artifacts.component_ids),
+            dtype=torch.long,
+            device=artifacts.device,
+        )
+        item_embeddings = artifacts.model.item_embedding(
+            item_indices,
+            artifacts.item_foodspace,
+            artifacts.item_metadata,
+        )
+        component_embeddings = artifacts.model.component_embedding(artifacts.component_foodspace)
+        user_embeddings = artifacts.model.user_embedding.weight.detach()
+
+        user_extra_fields: dict[str, dict[str, list[float]]] = {}
+        if artifacts.model.enable_density:
+            density_offsets = artifacts.model.user_density_offset.weight.detach().cpu()
+            density_logits = artifacts.model.user_density_logits.weight.detach().cpu()
+            for row_index, user_key in enumerate(artifacts.user_keys):
+                user_extra_fields[user_key] = {
+                    "density_offset": [float(value) for value in density_offsets[row_index].tolist()],
+                    "density_logits": [float(value) for value in density_logits[row_index].tolist()],
+                }
+
+    return {
+        "items": {
+            "entity_type": "item",
+            "embedding_dim": artifacts.config.embedding_dim,
+            "count": len(artifacts.item_ids),
+            "vectors_by_item_id": _tensor_to_vector_rows(
+                entity_ids=artifacts.item_ids,
+                tensor=item_embeddings,
+                label_key="item_id",
+                extra_rows=artifacts.item_rows,
+            ),
+        },
+        "components": {
+            "entity_type": "component",
+            "embedding_dim": artifacts.config.embedding_dim,
+            "count": len(artifacts.component_ids),
+            "vectors_by_component_id": _tensor_to_vector_rows(
+                entity_ids=artifacts.component_ids,
+                tensor=component_embeddings,
+                label_key="component_id",
+                extra_rows=artifacts.component_rows,
+            ),
+        },
+        "users": {
+            "entity_type": "user",
+            "embedding_dim": artifacts.config.embedding_dim,
+            "count": len(artifacts.user_keys),
+            "vectors_by_user_key": _tensor_to_vector_rows(
+                entity_ids=artifacts.user_keys,
+                tensor=user_embeddings,
+                label_key="user_key",
+                extra_vector_fields=user_extra_fields,
+            ),
+        },
+    }
+
+
+def upload_json_to_storage(bucket: str, path: str, payload: dict[str, Any]) -> None:
+    _, api_key = _supabase_config()
+    body = json.dumps(payload, separators=(",", ":"), ensure_ascii=True).encode("utf-8")
+    _request_json(
+        "POST",
+        _storage_object_url(bucket, path),
+        api_key,
+        body=body,
+        extra_headers={
+            "Content-Type": "application/json",
+            "x-upsert": "true",
+        },
+    )
+
+
+def ensure_storage_bucket(bucket: str, *, public: bool = False) -> None:
+    _, api_key = _supabase_config()
+    status, payload = _request_json("GET", _storage_bucket_url(), api_key)
+    if status != 200 or not isinstance(payload, list):
+        raise RuntimeError(f"Expected bucket list from storage API, got status={status}.")
+    existing_bucket_ids = {str(row.get("id", "")) for row in payload if isinstance(row, dict)}
+    if bucket in existing_bucket_ids:
+        return
+
+    create_body = json.dumps(
+        {
+            "id": bucket,
+            "name": bucket,
+            "public": bool(public),
+        },
+        separators=(",", ":"),
+        ensure_ascii=True,
+    ).encode("utf-8")
+    create_status, _ = _request_json(
+        "POST",
+        _storage_bucket_url(),
+        api_key,
+        body=create_body,
+        extra_headers={"Content-Type": "application/json"},
+        expected_statuses={200, 400},
+    )
+    if create_status not in {200, 400}:
+        raise RuntimeError(f"Failed to create storage bucket `{bucket}`; got status={create_status}.")
+
+
+def upload_latent_vector_payloads(
+    *,
+    bucket: str,
+    payloads: dict[str, dict[str, Any]],
+    storage_prefix: str = "current",
+) -> dict[str, str]:
+    ensure_storage_bucket(bucket)
+    prefix = storage_prefix.strip("/") or "current"
+    uploaded_paths: dict[str, str] = {}
+    object_names = {
+        "items": "item_latent_vectors.json",
+        "components": "component_latent_vectors.json",
+        "users": "user_latent_vectors.json",
+    }
+    for entity_name, object_name in object_names.items():
+        payload = payloads[entity_name]
+        storage_path = f"{prefix}/{object_name}"
+        upload_json_to_storage(bucket, storage_path, payload)
+        uploaded_paths[entity_name] = storage_path
+    return uploaded_paths
+
+
+def _create_supabase_vector_client() -> Any:
+    _require_supabase_vectors()
+    supabase_url, api_key = _supabase_config()
+    with (
+        contextlib.redirect_stdout(io.StringIO()),
+        contextlib.redirect_stderr(io.StringIO()),
+    ):
+        client = create_client(supabase_url, api_key)
+        return client.storage.vectors()
+
+
+def _chunked(sequence: Sequence[Any], size: int) -> Iterable[Sequence[Any]]:
+    for start in range(0, len(sequence), size):
+        yield sequence[start : start + size]
+
+
+def _payload_rows_to_vector_objects(
+    *,
+    entity_name: str,
+    rows_by_key: dict[str, dict[str, Any]],
+) -> list[Any]:
+    _require_supabase_vectors()
+    objects: list[Any] = []
+    key_prefix = {
+        "items": "item",
+        "components": "component",
+        "users": "user",
+    }[entity_name]
+    for entity_key, payload_row in rows_by_key.items():
+        embedding = payload_row.get("embedding")
+        if not isinstance(embedding, list) or not embedding:
+            continue
+        objects.append(
+            VectorObject(
+                key=f"{key_prefix}:{entity_key}",
+                data={DEFAULT_VECTOR_DATA_TYPE: [float(value) for value in embedding]},
+            )
+        )
+    return objects
+
+
+def ensure_vector_bucket(bucket: str) -> Any:
+    vectors_client = _create_supabase_vector_client()
+    existing = vectors_client.get_bucket(bucket)
+    if existing is None:
+        vectors_client.create_bucket(bucket)
+    return vectors_client.from_(bucket)
+
+
+def ensure_vector_index(
+    *,
+    bucket_scope: Any,
+    index_name: str,
+    dimension: int,
+    distance_metric: str = DEFAULT_VECTOR_DISTANCE_METRIC,
+    data_type: str = DEFAULT_VECTOR_DATA_TYPE,
+) -> Any:
+    existing = bucket_scope.get_index(index_name)
+    if existing is None:
+        try:
+            bucket_scope.create_index(
+                index_name=index_name,
+                dimension=dimension,
+                distance_metric=distance_metric,
+                data_type=data_type,
+            )
+        except Exception as exc:
+            if StorageApiError is not None and isinstance(exc, StorageApiError):
+                if "already exists" not in str(exc).lower():
+                    raise
+            else:
+                raise
+        existing = _wait_for_vector_index(
+            bucket_scope=bucket_scope,
+            index_name=index_name,
+        )
+        if existing is None:
+            return bucket_scope.index(index_name)
+    current_index = existing.index
+    if int(current_index.dimension) != int(dimension):
+        raise ValueError(
+            f"Vector index `{index_name}` has dimension {current_index.dimension}, expected {dimension}."
+        )
+    if str(current_index.distance_metric) != distance_metric:
+        raise ValueError(
+            f"Vector index `{index_name}` uses distance metric {current_index.distance_metric!r}, "
+            f"expected {distance_metric!r}."
+        )
+    if str(current_index.data_type) != data_type:
+        raise ValueError(
+            f"Vector index `{index_name}` uses data type {current_index.data_type!r}, expected {data_type!r}."
+        )
+    return bucket_scope.index(index_name)
+
+
+def _is_retryable_vector_error(exc: Exception) -> bool:
+    message = str(exc).lower()
+    return any(token in message for token in ("not found", "internal server error", "statuscode': 500"))
+
+
+def _wait_for_vector_index(
+    *,
+    bucket_scope: Any,
+    index_name: str,
+    attempts: int = DEFAULT_VECTOR_RETRY_ATTEMPTS,
+    sleep_seconds: float = DEFAULT_VECTOR_RETRY_SLEEP_SECONDS,
+) -> Any:
+    for attempt in range(max(attempts, 1)):
+        existing = bucket_scope.get_index(index_name)
+        if existing is not None:
+            return existing
+        if attempt + 1 < attempts:
+            time.sleep(sleep_seconds)
+    return None
+
+
+def _retry_vector_operation(
+    operation: Any,
+    *,
+    attempts: int = DEFAULT_VECTOR_RETRY_ATTEMPTS,
+    sleep_seconds: float = DEFAULT_VECTOR_RETRY_SLEEP_SECONDS,
+    retry_on_not_found: bool = False,
+) -> Any:
+    last_exc: Exception | None = None
+    for attempt in range(max(attempts, 1)):
+        try:
+            return operation()
+        except Exception as exc:
+            message = str(exc).lower()
+            if retry_on_not_found and "not found" in message:
+                last_exc = exc
+            elif _is_retryable_vector_error(exc):
+                last_exc = exc
+            else:
+                raise
+            if attempt + 1 < attempts:
+                time.sleep(sleep_seconds)
+    if last_exc is not None:
+        raise last_exc
+    return None
+
+
+def _list_all_vector_keys(index_scope: Any) -> list[str]:
+    keys: list[str] = []
+    next_token: str | None = None
+    while True:
+        try:
+            response = _retry_vector_operation(
+                lambda: index_scope.list(
+                    max_results=DEFAULT_VECTOR_BATCH_SIZE,
+                    next_token=next_token,
+                    return_data=False,
+                    return_metadata=False,
+                ),
+                retry_on_not_found=True,
+            )
+        except Exception as exc:
+            if "not found" in str(exc).lower():
+                return keys
+            raise
+        keys.extend(str(vector.key) for vector in response.vectors)
+        next_token = response.nextToken
+        if not next_token:
+            break
+    return keys
+
+
+def sync_vector_index(
+    *,
+    index_scope: Any,
+    vectors: Sequence[Any],
+) -> dict[str, int]:
+    desired_keys = {str(vector.key) for vector in vectors}
+    existing_keys = set(_list_all_vector_keys(index_scope))
+    stale_keys = sorted(existing_keys - desired_keys)
+
+    vector_list = list(vectors)
+    for chunk in _chunked(vector_list, DEFAULT_VECTOR_BATCH_SIZE):
+        if chunk:
+            _retry_vector_operation(lambda: index_scope.put(list(chunk)), retry_on_not_found=True)
+
+    for chunk in _chunked(stale_keys, DEFAULT_VECTOR_BATCH_SIZE):
+        if chunk:
+            _retry_vector_operation(lambda: index_scope.delete(list(chunk)), retry_on_not_found=True)
+
+    return {
+        "upserted_count": len(vector_list),
+        "deleted_count": len(stale_keys),
+    }
+
+
+def upload_latent_vectors_to_vector_bucket(
+    *,
+    bucket: str,
+    payloads: dict[str, dict[str, Any]],
+) -> dict[str, dict[str, Any]]:
+    bucket_scope = ensure_vector_bucket(bucket)
+    results: dict[str, dict[str, Any]] = {}
+    row_maps = {
+        "items": payloads["items"]["vectors_by_item_id"],
+        "components": payloads["components"]["vectors_by_component_id"],
+        "users": payloads["users"]["vectors_by_user_key"],
+    }
+
+    for entity_name, rows_by_key in row_maps.items():
+        embedding_dim = int(payloads[entity_name]["embedding_dim"])
+        index_scope = ensure_vector_index(
+            bucket_scope=bucket_scope,
+            index_name=entity_name,
+            dimension=embedding_dim,
+        )
+        vectors = _payload_rows_to_vector_objects(entity_name=entity_name, rows_by_key=rows_by_key)
+        sync_summary = sync_vector_index(index_scope=index_scope, vectors=vectors)
+        results[entity_name] = {
+            "index_name": entity_name,
+            "embedding_dim": embedding_dim,
+            **sync_summary,
+        }
+    return results
