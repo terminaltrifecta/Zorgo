@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, Suspense } from "react";
+import React, { useEffect, useState, Suspense } from "react";
 import {
 	MenuStore,
 	LocationStore,
@@ -40,14 +40,26 @@ export function ZorgoProvider({
 	}
 
 	const franchiseId = LocationStore((state) => state.franchiseId);
+	const [trackingReady, setTrackingReady] = useState(false);
+
 	useEffect(() => {
 		LocationStore.getState().initialize({ apiKey });
 		WebsiteCoreStore.getState().initialize({ apiKey, config: configProp });
 	}, [apiKey]);
 
+	// Mount tracking only after franchise ID is resolved so every event is
+	// correctly attributed. Fall back after 2 s in case the lookup fails.
+	useEffect(() => {
+		if (franchiseId) setTrackingReady(true);
+	}, [franchiseId]);
+
+	useEffect(() => {
+		const t = setTimeout(() => setTrackingReady(true), 2000);
+		return () => clearTimeout(t);
+	}, []);
+
 	useEffect(() => {
 		if (!franchiseId) return;
-		console.log("franchiseId", franchiseId);
 		MenuStore.getState().start(franchiseId);
 		BrandingStore.getState().initialize();
 	}, [franchiseId]);
@@ -60,9 +72,11 @@ export function ZorgoProvider({
 
 	return (
 		<>
-			<Suspense>
-				<TrackingWithSearchParams />
-			</Suspense>
+			{trackingReady && (
+				<Suspense>
+					<TrackingWithSearchParams />
+				</Suspense>
+			)}
 			<CookieConsent />
 			{children}
 		</>
