@@ -1,15 +1,12 @@
 import Image from "next/image";
-import { Component, ItemVariant } from "@zorgo/universal/interfaces";
-import { useGetMenu } from "@zorgo/universal";
+import { useMenu, type Component, type ItemVariant } from "@zorgo-website-core";
 import router from "next/router";
 import Link from "next/link";
 
 export default function FeaturedCard({ item_id, imagePath }: { item_id: number, imagePath: string }) {
-    const menu = useGetMenu();
-    const variant = menu.find(i => i.variants.some(v => v.item_id === item_id))?.variants.find(v => v.item_id === item_id);
-    // image should come from gios update
+    const menu = useMenu();
+    const variant = menu.items.find(i => i.variants.some(v => v.item_id === item_id))?.variants.find(v => v.item_id === item_id);
     if (!variant) return null;
-
     // eventually, the links should link to the dynamic slug for the item
 
     return (
