@@ -17,6 +17,7 @@ import CustomerDisplay from "./components/CustomerDisplay";
 import AppStatusBar from "./components/StatusBar";
 import { vars } from "nativewind";
 import { View } from "react-native";
+import { GestureHandlerRootView } from "react-native-gesture-handler";
 
 export const unstable_settings = {
 	initialRouteName: "(tabs)",
@@ -48,7 +49,7 @@ export default function RootLayout() {
 
 
 	return (
-		<View style={[theme, { flex: 1 }]}>
+		<GestureHandlerRootView style={[theme, { flex: 1 }]}>
 			<StatusBar hidden={true} />
 			<StripeContext>
 				<AppStatusBar />
@@ -59,6 +60,6 @@ export default function RootLayout() {
 			</StripeContext>
 			<ModalMounter />
 			{!__DEV__ && <CustomerDisplay />}
-		</View>
+		</GestureHandlerRootView>
 	);
 }

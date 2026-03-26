@@ -26,6 +26,7 @@ import {
 import { useCallback, useEffect, useRef, useState } from "react";
 const POS_METHOD_ID = 3;
 const SCROLL_BOTTOM_THRESHOLD_PX = 24;
+import AnimatedButton from "@zorgo/native/components/AnimatedButton";
 
 const OrderSummary = ({
     order,
@@ -98,7 +99,7 @@ const OrderSummary = ({
     }, []);
 
     return (
-        <Pressable
+        <AnimatedButton
             onPress={openOrderInfo}
             className={twMerge(
                 "bg-darkerBg rounded-2xl m-5 overflow-hidden border-2 border-[rgba(255,255,255,0.25)]",
@@ -354,7 +355,7 @@ const OrderSummary = ({
                 </View>
             ) : (
                 isActiveOrder && (
-                    <Pressable
+                    <AnimatedButton
                         style={styles.scrollDownHint}
                         className="bg-darkerBg p-2 border-2 border-faintWhite rounded-full"
                         onPress={() =>
@@ -369,10 +370,10 @@ const OrderSummary = ({
                             strokeWidth={3}
                             color="white"
                         />
-                    </Pressable>
+                    </AnimatedButton>
                 )
             )}
-        </Pressable>
+        </AnimatedButton>
     );
 };
 const styles = StyleSheet.create({

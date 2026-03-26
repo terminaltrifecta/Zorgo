@@ -20,6 +20,8 @@ import useCashStore from "@zorgo/native/store/CashStore";
 import { OpenDrawerModal } from "../(tabs)/settings/_components/cash/OpenDrawerModal";
 import { usePosOrderActions } from "../hooks/usePosOrderActions";
 import { openPhoneInputModal } from "./ModalMounter";
+import AnimatedButton from "@zorgo/native/components/AnimatedButton";
+import PrinterStore from "@zorgo/native/store/PrinterStore";
 
 const TabSelect = ({
     selected,
@@ -82,6 +84,8 @@ const MenuPageButtons = () => {
 
     const disabled = cart.items.length === 0 || isCreateOrder;
 
+    const openDrawer = PrinterStore.getState().openRegister;
+
     const handleContinue = useCallback(() => {
         if (!hasCustomer) {
             openPhoneInputModal((c) => {
@@ -120,6 +124,25 @@ const MenuPageButtons = () => {
 
     return (
         <View className="flex-row items-center gap-4 flex-1 justify-end">
+
+            <AnimatedButton
+                className={twMerge(
+                    "flex-row border-2 border-faintWhite justify-center items-center p-3 px-5 rounded-xl",
+                    disabled && "opacity-20",
+                )}
+                onPress={() => { openDrawer() }}
+            >
+
+                <Text
+                    className="text-xl font-semibold"
+                    style={{ color: primaryText }}
+                >
+                    Open Drawer
+                </Text>
+
+            </AnimatedButton>
+
+
             <TabSelect
                 selected={3 - orderTypeId}
                 values={["To Go", "Dine In"]}
@@ -159,14 +182,8 @@ const MenuPageButtons = () => {
                 )}
             </Pressable>
 
-            <OpenDrawerModal
-                visible={showOpenDrawerModal}
-                defaultAmount={defaultStartingCash}
-                onConfirm={handleOpenDrawerAndContinue}
-                onClose={() => setShowOpenDrawerModal(false)}
-                loading={isOpeningDrawer}
-                requireAction
-            />
+
+
         </View>
     );
 };
@@ -181,22 +198,39 @@ const OrderPageButtons = ({
 }) => {
 
 
-    const handlePageChange = useCallback((page: string) => {
-        router.navigate(page as any);
+    const [showCalendarModal, setShowCalendarModal] = useState(false);
+    const handlePressCalendar = useCallback(() => {
+        showCalendarModal ? setShowCalendarModal(false) : setShowCalendarModal(true);
     }, []);
 
-
-
-
     return (
-        <View className="flex-1 flex-row items-center justify-end gap-4 min-w-0">
-            <View className="flex-row items-center gap-4 flex-shrink min-w-0 justify-end">
+        <>
+            {showCalendarModal && (
+                <CalendarModal
+                    visible={showCalendarModal}
+                    onClose={() => setShowCalendarModal(false)}
+                />
+            )}
 
+            <View className="flex-1 flex-row items-center justify-end gap-4 min-w-0">
+                <View className="flex-row items-center gap-4 flex-shrink min-w-0 justify-end">
+
+
+
+                    <AnimatedButton
+                        className="flex-row items-center justify-center"
+                        onPress={handlePressCalendar}
+                    >
+
+                        <Calendar color="white" strokeWidth={2} width={24} height={24} />
+                    </AnimatedButton>
+
+                </View>
 
             </View>
-
-        </View>
+        </>
     );
+
 };
 
 // default buttons regardless of state
@@ -256,31 +290,18 @@ export default function BottomNavbar() {
                                 primaryColor={primaryColor}
                                 primaryText={primaryText}
                             />
-                            <Pressable
+                            <AnimatedButton
                                 className={twMerge(
-                                    "w-[150px] gap-2 flex h-14 rounded-xl items-center justify-center flex-row border-2 border-faintWhite shrink-0",
-                                    onMenu && "bg-white",
+                                    "w-[150px] gap-2 bg-primary flex h-14 rounded-xl items-center justify-center flex-row border-2 border-faintWhite shrink-0",
                                 )}
-                                style={{
-                                    elevation: 10,
-                                    ...(onMenu
-                                        ? {}
-                                        : {
-                                            backgroundColor:
-                                                primaryColor ?? "#6366f1",
-                                        }),
-                                }}
                                 onPress={() => {
                                     CartStore.getState().resetOrder();
                                     handlePageChange("/menu");
                                 }}
+                                text="New Order"
                             >
                                 <Plus
-                                    color={
-                                        onMenu
-                                            ? (primaryColor ?? "#000")
-                                            : (primaryText ?? "#fff")
-                                    }
+                                    color="white"
                                     strokeWidth={3}
                                     width={24}
                                     height={24}
@@ -295,7 +316,7 @@ export default function BottomNavbar() {
                                 >
                                     New Order
                                 </Text>
-                            </Pressable>
+                            </AnimatedButton>
                         </>
                     )}
                 </View>

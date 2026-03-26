@@ -30,7 +30,7 @@ export default function NumpadKey({
     if (type === "backspace") {
         return (
             <AnimatedButton onPress={onPress}>
-                <View className="rounded-xl overflow-hidden border-transparent border-2">
+                <View className="rounded-xl overflow-hidden border-transparent border-2" style={{ margin: 5 }}>
                     <View
                         style={{
                             justifyContent: "center",
@@ -55,10 +55,10 @@ export default function NumpadKey({
 
     // Submit key
     if (type === "submit") {
-        const handlePress = disabled ? () => {} : onPress;
+        const handlePress = disabled ? () => { } : onPress;
         return (
             <AnimatedButton onPress={handlePress}>
-                <View className="rounded-xl overflow-hidden border-transparent border-2">
+                <View className="rounded-xl overflow-hidden border-transparent border-2" style={{ margin: 5 }}>
                     <View
                         className={disabled ? "opacity-0" : "bg-primary"}
                         style={{
@@ -88,7 +88,7 @@ export default function NumpadKey({
                     "rounded-xl overflow-hidden border-transparet border-2",
                     theme === "dark" && "border-faintWhite",
                 )}
-                style={theme === "dark" ? { elevation: 10 } : {}}
+                style={theme === "dark" ? { elevation: 10, margin: 5 } : {}}
             >
                 <View
                     style={{

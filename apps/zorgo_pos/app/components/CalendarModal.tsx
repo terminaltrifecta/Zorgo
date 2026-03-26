@@ -201,7 +201,7 @@ export default function CalendarModal(props: CalendarModalProps) {
                                     onPress={
                                         day != -1
                                             ? () => void setNewDay(day)
-                                            : () => {}
+                                            : () => { }
                                     }
                                 >
                                     {day != -1 ? (
@@ -355,9 +355,11 @@ export default function CalendarModal(props: CalendarModalProps) {
                     setViewingDate(today);
                 }}
             >
-                <TouchableOpacity className="bg-primaryBg rounded-2xl p-8 border-2 border-faintWhite w-1/2 gap-8">
+                <View className="bg-primaryBg rounded-2xl p-8 border-2 border-faintWhite w-1/2 gap-8"
+                    onStartShouldSetResponder={() => true}
+                >
                     {page}
-                </TouchableOpacity>
+                </View>
             </TouchableOpacity>
         </Modal>
     );

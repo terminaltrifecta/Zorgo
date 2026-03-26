@@ -31,10 +31,10 @@ export default function MenuItem({
             ? Math.min(...menuItem.variants.map((v) => v.price))
             : null;
     return (
-        <Pressable
+        <AnimatedButton
             onPress={onPress}
             className="flex-1 bg-lighterBg rounded-xl p-8 border-2 border-faintWhite"
-            style={{ elevation: 10 }}
+            style={{ elevation: 10, flex: 1 }}
         >
             <Text className="text-white text-xl">{menuItem.name}</Text>
             {displayPriceCents != null ? (
@@ -42,6 +42,6 @@ export default function MenuItem({
                     ${(displayPriceCents / 100).toFixed(2)}
                 </Text>
             ) : null}
-        </Pressable>
+        </AnimatedButton>
     );
 }

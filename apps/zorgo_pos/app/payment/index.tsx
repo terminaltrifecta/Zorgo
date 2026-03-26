@@ -4,7 +4,7 @@ import "../../global.css";
 import { Text, TouchableOpacity, View, Image, Pressable, TextInput } from "react-native";
 import Slider from "@react-native-community/slider";
 
-import { useState, useMemo } from "react";
+import { useState, useMemo, useCallback } from "react";
 import * as ScreenOrientation from "expo-screen-orientation";
 import { useRouter, useLocalSearchParams } from "expo-router";
 import { Platform } from "react-native";
@@ -515,24 +515,18 @@ export default function Payment() {
 	console.log(`[Payment] render — pageState=${pageState} orderId=${orderId} splitLegIndex=${splitLegIndex} splitLegs=${splitLegs.length} currentLeg=${JSON.stringify(currentLeg)}`);
 
 	// ── Handlers ─────────────────────────────────────────────────────────────
+	const handleCancel = useCallback(() => {
+		setPageState("awaiting_action"); // was: routing to "tip_selection" (ghost state)
+	}, []);
 
-	const handleCancel = () => {
-		console.log(`[Payment] handleCancel — pageState=${pageState}`);
-		if (pageState === "collecting_payment") {
-			setPageState("tip_selection");
-		} else {
-			router.back();
-		}
-	};
-
-	const handleCardPayment = () => {
+	const handleCardPayment = useCallback(() => {
 		if (!orderId) {
 			console.error("[Payment] handleCardPayment — no orderId, aborting");
 			return;
 		}
-		console.log(`[Payment] handleCardPayment — orderId=${orderId}, transitioning to collecting_payment`);
 		setPageState("collecting_payment");
-	};
+	}, [orderId]);
+
 
 	const handleCashPayment = async (amountPaid: number) => {
 		console.log(`[Payment] handleCashPayment — amountPaid=${amountPaid} orderId=${orderId}`);
@@ -594,9 +588,8 @@ export default function Payment() {
 		const next = splitLegIndex + 1;
 		console.log(`[Payment] advanceSplitLeg — current=${splitLegIndex} next=${next} total=${splitLegs.length}`);
 		if (next >= splitLegs.length) {
-			console.log(`[Payment] advanceSplitLeg — all legs complete, resetting order and navigating to /menu`);
-			useCartStore.getState().resetOrder();
-			router.replace("/menu");
+			setPageState("complete");
+
 		} else {
 			console.log(`[Payment] advanceSplitLeg — advancing to leg ${next}`);
 			setSplitLegIndex(next);
@@ -675,6 +668,7 @@ export default function Payment() {
 				orderId={orderId}
 				totalAmount={totalWithTip}
 				onCancel={handleCancel}
+				onComplete={() => setPageState("complete")}
 			/>
 		);
 	}
@@ -694,10 +688,7 @@ export default function Payment() {
 					<View className="flex-row gap-8">
 						<Pressable
 							className="bg-primary rounded-xl px-12 py-4"
-							onPress={() => {
-								useCartStore.getState().resetOrder();
-								router.replace("/menu");
-							}}
+							onPress={() => setPageState("complete")}
 						>
 							<Text className="text-white text-xl font-semibold">Done</Text>
 						</Pressable>
@@ -831,6 +822,28 @@ export default function Payment() {
 							<Text className="text-white text-xl font-semibold">Card</Text>
 						</Pressable>
 					</View>
+				</View>
+			</SafeAreaProvider>
+		);
+	}
+
+	if (pageState === "complete") {
+		return (
+			<SafeAreaProvider className="flex-1 p-8" style={{ backgroundColor: "#32323C" }}>
+				<View className="flex-1 justify-center items-center gap-6">
+					<Text className="text-white font-semibold" style={{ fontSize: 64 }}>
+						✓
+					</Text>
+					<Text className="text-white text-3xl font-semibold">Payment Complete</Text>
+					<Pressable
+						className="bg-primary rounded-xl px-12 py-4 mt-4"
+						onPress={() => {
+							useCartStore.getState().resetOrder();
+							router.replace("/menu");
+						}}
+					>
+						<Text className="text-white text-xl font-semibold">New Order</Text>
+					</Pressable>
 				</View>
 			</SafeAreaProvider>
 		);
