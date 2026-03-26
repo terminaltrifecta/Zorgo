@@ -14,9 +14,9 @@ import { LegalCheckboxes } from "./LegalCheckboxes";
 import { OrderSummary } from "./OrderSummary";
 import { PromoCodeInput } from "./PromoCodeInput";
 import { TimeSelector } from "./TimeSelector";
-
-const TAX_RATE = 0.06;
-const SERVICE_FEE_RATE = 0.02;
+import {
+	calculateDisplayTotalBeforeTip,
+} from "@zorgo/universal/utils/priceUtils";
 
 export function CartPage() {
 	const router = useRouter();
@@ -52,17 +52,17 @@ export function CartPage() {
 	} = useMemo(() => {
 		const subtotalCents = cartTotal;
 		const discountCents = discountAmountCents;
-		const websiteMarkupCents = Math.floor(subtotalCents * SERVICE_FEE_RATE);
-		const adjustedSubtotalCents = subtotalCents + websiteMarkupCents;
-		const taxCents = Math.round(adjustedSubtotalCents * TAX_RATE);
-		const tipCents = tip ?? 0;
-		const totalCents = Math.round(
-			adjustedSubtotalCents + taxCents + tipCents - discountCents
+		const preTipTotalCents = calculateDisplayTotalBeforeTip(
+			subtotalCents,
+			discountCents,
 		);
+		const taxAndFeesCents = preTipTotalCents - subtotalCents + discountCents;
+		const tipCents = tip ?? 0;
+		const totalCents = Math.round(preTipTotalCents + tipCents);
 		return {
 			subtotalDollars: subtotalCents / 100,
 			discountDollars: discountCents / 100,
-			taxAndFeesDollars: (taxCents + websiteMarkupCents) / 100,
+			taxAndFeesDollars: taxAndFeesCents / 100,
 			tipDollars: tipCents / 100,
 			totalDollars: totalCents / 100,
 		};
