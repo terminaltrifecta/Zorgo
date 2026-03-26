@@ -16,6 +16,10 @@ const nextConfig: NextConfig = {
 
         return menuRedirects
     },
+    transpilePackages: [
+        "@zorgo",
+        "@zorgo-website-core",
+    ],
 }
 
 export default nextConfig

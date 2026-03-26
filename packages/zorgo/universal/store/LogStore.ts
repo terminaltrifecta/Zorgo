@@ -130,24 +130,24 @@ const useLogStore = create<LogState>()(
 				set({ lastErrorSent: { message: errorMessage, timestamp: now } });
 			},
 
-			track: <E extends string>(eventName: E, content: TrackContent<E>) => {
-				const { interactionSignature, interactionMetadata } = get();
+		track: <E extends string>(eventName: E, content: TrackContent<E>) => {
+			const { interactionSignature, interactionMetadata } = get();
 
-				if (!interactionSignature) {
-					get().logLevel >= 3 &&
-						console.error(
-							"[LogStore] Interaction signature not set. Cannot track event.",
-						);
-					return;
-				}
+			if (!interactionSignature) {
+				get().logLevel >= 3 &&
+					console.error(
+						"[LogStore] Interaction signature not set. Cannot track event.",
+					);
+				return;
+			}
 
-				if (!interactionMetadata) {
-					get().logLevel >= 3 &&
-						console.error(
-							"[LogStore] Interaction metadata not set. Cannot track event.",
-						);
-					return;
-				}
+			if (!interactionMetadata) {
+				get().logLevel >= 3 &&
+					console.error(
+						"[LogStore] Interaction metadata not set. Cannot track event.",
+					);
+				return;
+			}
 
 				//Validate Interaction Type
 				if (!(eventName in interactionEvents)) {
@@ -182,27 +182,27 @@ const useLogStore = create<LogState>()(
 				}));
 			},
 
-			pushInteractionQueue: async () => {
-				const { trackingQueue, supabaseClient } = get();
-				if (trackingQueue.length === 0) return;
+		pushInteractionQueue: async () => {
+			const { trackingQueue, supabaseClient } = get();
+			if (trackingQueue.length === 0) return;
 
-				const batch = [...trackingQueue];
-				set({ trackingQueue: [] });
+			const batch = [...trackingQueue];
+			set({ trackingQueue: [] });
 
-				const { error: insertError } = await supabaseClient
-					.from("interactions")
-					.insert(batch);
+			const { error: insertError } = await supabaseClient
+				.from("interactions")
+				.insert(batch);
 
-				if (insertError) {
-					console.error(
-						"[LogStore] pushInteractionQueue failed:",
-						insertError.message,
-					);
-					set((state) => ({
-						trackingQueue: [...batch, ...state.trackingQueue],
-					}));
-				}
-			},
+			if (insertError) {
+				console.error(
+					"[LogStore] pushInteractionQueue failed:",
+					insertError.message,
+				);
+				set((state) => ({
+					trackingQueue: [...batch, ...state.trackingQueue],
+				}));
+			}
+		},
 
 			initialize: () => {
 				const existingInterval = get().flushInterval;

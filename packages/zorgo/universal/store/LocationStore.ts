@@ -108,7 +108,7 @@ export const useLocationStore = create<LocationState>()(
 				);
 
 				if (apiKey) {
-					await get().getFranchiseFromApiKey(apiKey);	
+					await get().getFranchiseFromApiKey(apiKey);
 				}
 
 				await get().fetchLocations();
@@ -612,7 +612,7 @@ export const useLocationStore = create<LocationState>()(
 
 					const franchiseId =
 						get().selectedLocation?.franchise_id || franchises[0].franchise_id;
-						
+
 					set({
 						franchiseId: franchiseId,
 						franchises: franchises,
@@ -627,21 +627,21 @@ export const useLocationStore = create<LocationState>()(
 			},
 
 			getFranchiseFromApiKey: async (apiKey: string) => {
-				
-					if (!apiKey) throw new Error("API key is required");
-				
-					const { data, error } = await supabase
-						.from("api_keys")
-						.select("franchise_id, allowed_domains, is_active")
-						.eq("key_value", apiKey)
-						.eq("is_active", true)
-						.single();
-				
-					if (error || !data || !data.franchise_id) {
-						throw new Error("Trouble finding franchise for API key");
-					}
 
-					set({ franchiseId: data.franchise_id});
+				if (!apiKey) throw new Error("API key is required");
+
+				const { data, error } = await supabase
+					.from("api_keys")
+					.select("franchise_id, allowed_domains, is_active")
+					.eq("key_value", apiKey)
+					.eq("is_active", true)
+					.single();
+
+				if (error || !data || !data.franchise_id) {
+					throw new Error("Trouble finding franchise for API key");
+				}
+
+				set({ franchiseId: data.franchise_id });
 			},
 
 			updateFranchise: async (

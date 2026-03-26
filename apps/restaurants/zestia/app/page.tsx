@@ -5,6 +5,7 @@ import PromoCarousel from "@/components/PromoCarousel"
 import Informational from "@/components/Informational"
 import LocationCard from "@/components/Location"
 import Mission from "@/components/Mission"
+import FAQAccordion from "@/components/FAQAccordion"
 
 const informationalDetails = [
     {
@@ -116,6 +117,7 @@ export default function Page() {
                 />
             </div>
 
+            <FAQAccordion />
 
         </>
     )

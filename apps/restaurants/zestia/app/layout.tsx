@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import Header from '@/components/layout/Header'
 import Footer from '@/components/layout/Footer'
 import './globals.css'
+import { ZorgoProvider } from '@zorgo-website-core'
 
 export const metadata: Metadata = {
   metadataBase: new URL('https://gozestia.com'),
@@ -201,9 +202,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         />
       </head>
       <body>
-        <Header />
-        {children}
-        <Footer />
+        <ZorgoProvider>
+          <Header />
+          {children}
+          <Footer />
+        </ZorgoProvider>
       </body>
     </html>
   )
