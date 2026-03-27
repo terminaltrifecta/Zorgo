@@ -7,7 +7,6 @@ import { startBoss, stopBoss } from "../messaging/queue/boss";
 import {
 	registerFanOutWorker,
 	registerSmsExecutorWorker,
-	registerPersonalMarketerScheduler,
 	registerImageProcessingWorker,
 } from "../messaging/workers";
 
@@ -19,7 +18,6 @@ async function main() {
 	await startBoss();
 	await registerFanOutWorker();
 	await registerSmsExecutorWorker();
-	await registerPersonalMarketerScheduler();
 	await registerImageProcessingWorker();
 
 	console.log("[MESSAGING] Workers registered and running.");

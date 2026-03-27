@@ -71,6 +71,11 @@
 			"import": "./native/index.ts",
 			"require": "./native/index.ts"
 		},
+		"./backend": {
+			"types": "./backend/index.ts",
+			"import": "./backend/index.ts",
+			"require": "./backend/index.ts"
+		},
 		"./store/OrderStore": {
 			"import": "./native/store/OrderStore.ts",
 			"require": "./native/store/OrderStore.ts"

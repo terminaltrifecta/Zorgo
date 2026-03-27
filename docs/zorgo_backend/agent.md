@@ -28,8 +28,37 @@ So I'm discussing these *skills*, but what are they really? We already have a fe
 1. **etc!**: Anything that fits this general flow should be made easy with the zorgo agent system.
 
 ## Creating a new skill
-Under `apps/zorgo_backend/api/agent_service/`, you simply insert a new folder wiht the name of the sill you want to make along with four entries
-- `skill.ts`: this is the high level definition of the skill. It contains the name, metadata, and references to each of the subsequent files to define the skill (adhering to type *SkillDefinition*)
-- `trigger.ts`: organization file that exports two things: the scheduling config (what CRON/events you want the check to run on) and the evaluation function (the function you want to be true in order to alert the user)
-- `alert.ts`: organization file that exports the "buildAlert" function to determine what the user sees. It can return null for skills that don't need user interaction.
-- `action.ts`: organization file that exports the function that you want to run based on the user's repsonse. the function takes in a list of the user's choices
+Under `apps/zorgo_backend/api/agent_service/src/skills/`, create a new folder with the name of the skill you want to make along with four entries:
+- `skill.ts`: the high level definition of the skill. It contains the name, metadata, and references to each of the subsequent files to define the skill (adhering to type *SkillDefinition*).
+- `trigger.ts`: exports the scheduling config (what CRON/events you want the check to run on) and the evaluation function (the function you want to be true in order to alert the user).
+- `alert.ts`: exports the `buildAlert` function to determine what the user sees. It can return null for skills that don't need user interaction.
+- `action.ts`: exports the function that you want to run based on the user's response. The function takes in a list of the user's choices.
+
+After creating the skill folder, **you must add a static import** in `src/engine/registry.ts`
+
+## Architecture
+
+The agent service has **two entrypoints**:
+
+1. **HTTP server** (`src/server.ts`) — Express API for fetching/responding/dismissing alerts and receiving internal events. Starts pg-boss and loads the skill registry.
+2. **Worker process** (`src/workers/runAgentWorkers.ts`) — Starts pg-boss, loads the skill registry, creates pg-boss queues and cron schedules for each skill. This is the process that actually evaluates triggers.
+
+Both must be running for the full system to work.
+
+### Data model
+
+- **`agent_skill_config`** — per-franchise, per-skill enable/disable + JSON config. The worker only evaluates triggers for franchises where `enabled = true`.
+- **`agent_alerts`** — rows created by `alertManager.dispatchAlert` when a trigger fires and `buildAlert` returns non-null. Contains `alert_page` (the UI tree), `skill_data` (the original trigger data for use by `handleResponse`), `severity`, `channel`, and `status`.
+- **Interactions** — telemetry events (`agent_trigger_fired`, `agent_alert_dispatched`, `agent_alert_responded`, `agent_alert_dismissed`, `agent_action_executed`) written to the `interactions` table via `trackServerInteraction`.
+
+### Event triggers
+
+Skills can subscribe to domain events via `trigger.events` in their `SkillTriggerConfig`. The canonical list of supported events is defined in `packages/zorgo/universal/zorgoEvents.ts` (`ZorgoEventNameSchema`). Events use dot notation (`order.placed`, `order.completed`) and are distinct from `interactions.event_name` (which uses underscores for analytics). Events are delivered to the agent service via `POST /internal/zorgo-events` (guarded by `ZORGO_INTERNAL_SERVICE_SECRET`).
+
+### Environment variables
+
+See `.env.example` for the full list. Key variables:
+- `DATABASE_URL` — Postgres connection for pg-boss (schema `zorgo_agent`).
+- `SUPABASE_URL`, `SUPABASE_SECRET_KEY` — Supabase service-role client.´\
+- `ZORGO_INTERNAL_SERVICE_SECRET` — shared secret for service-to-service auth.
+- `MAIN_SERVICE_URL` — URL of main_service (used by skills that need to call main_service, e.g. personal marketer creating blasts).

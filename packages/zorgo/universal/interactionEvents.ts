@@ -1,4 +1,10 @@
 import { z } from "zod";
+import {
+	AgentAlertChannelSchema,
+	AgentAlertSeveritySchema,
+	AlertPageSchema,
+	AlertResponsePathSchema,
+} from "./agentSchemas";
 
 // ── Shared sub-schemas ──
 
@@ -68,6 +74,41 @@ export const interactionEvents = {
 	system_error: SystemErrorContent,
 	order_placed: OrderPlacedContent,
 	order_completed: OrderCompletedContent,
+
+	// ── Agent events ──
+
+	agent_trigger_fired: z.object({
+		skillId: z.string(),
+		franchiseId: z.number(),
+		locationId: z.number().nullable().optional(),
+		triggerResultCount: z.number(),
+		severity: AgentAlertSeveritySchema,
+		skillData: z.record(z.string(), z.unknown()),
+	}),
+	agent_alert_dispatched: z.object({
+		alertId: z.string().uuid(),
+		skillId: z.string(),
+		channel: AgentAlertChannelSchema,
+		locationId: z.number().nullable(),
+		alertPage: AlertPageSchema,
+	}),
+	agent_alert_responded: z.object({
+		alertId: z.string().uuid(),
+		skillId: z.string(),
+		locationId: z.number().nullable().optional(),
+		responsePath: AlertResponsePathSchema,
+	}),
+	agent_alert_dismissed: z.object({
+		alertId: z.string().uuid(),
+		skillId: z.string(),
+		reason: z.string().optional(),
+	}),
+	agent_action_executed: z.object({
+		alertId: z.string().uuid().optional(),
+		skillId: z.string(),
+		actionSummary: z.string(),
+		result: z.record(z.string(), z.unknown()).optional(),
+	}),
 } satisfies Record<string, z.ZodType>;
 
 export type InteractionEventName = keyof typeof interactionEvents;

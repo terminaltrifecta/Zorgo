@@ -164,8 +164,9 @@ Background job consumers powered by pg-boss. All workers live in `src/messaging/
 |--------|-------|--------------|
 | Fan-out | `big-blasts` | Takes a blast job, filters eligible customers, enqueues one `individual-sms` job per recipient |
 | SMS executor | `individual-sms` | Sends a single SMS via Twilio |
-| Personal marketer | `personal-marketer-daily` | Scheduled daily job for automated customer outreach |
 | Image processing | `image-processing` | Downloads staged image from Supabase Storage, forwards to ml_api for processing, updates `base_items.image_path`, cleans up staging file |
+
+> **Note:** Personal marketer scheduling has moved to the **agent_service** (`personal-marketer` skill). The agent worker triggers blasts via `POST /internal/for-agent/create-auto-blast` on main_service.
 
 ### ml_api
 
