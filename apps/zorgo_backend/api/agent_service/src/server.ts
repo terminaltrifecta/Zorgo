@@ -1,15 +1,13 @@
+import "dotenv/config";
 import type { Server } from "http";
 import express from "express";
 import cors from "cors";
-import dotenv from "dotenv";
 import { startBoss, stopBoss } from "@zorgo/backend";
 import { discoverAndRegisterSkills } from "./engine/registry";
 import { registerSchedules } from "./engine/scheduler";
 import { registerTriggerWorkers } from "./engine/triggerWorker";
 import alertRoutes from "./routes/alerts";
 import internalRoutes from "./routes/internal";
-
-dotenv.config();
 
 const app = express();
 const PORT = parseInt(process.env.PORT || "3001", 10);

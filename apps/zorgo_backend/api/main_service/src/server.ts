@@ -1,10 +1,9 @@
+import "dotenv/config";
 import express from "express";
 import cors from "cors";
-import dotenv from "dotenv";
 import { startBoss } from "./messaging/queue/boss";
 
 // Load environment variables FIRST
-dotenv.config();
 console.log(
 	"[BOOT] Loaded env vars. WEBHOOK_SECRET prefix:",
 	process.env.WEBHOOK_SECRET
