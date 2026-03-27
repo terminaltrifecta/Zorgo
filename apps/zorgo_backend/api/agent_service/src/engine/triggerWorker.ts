@@ -1,4 +1,4 @@
-import { getBoss } from "./boss";
+import { getBoss } from "@zorgo/backend";
 import { getAllSkills, getSkill } from "./registry";
 import { dispatchAlert } from "./alertManager";
 import { supabase } from "../../lib/clients";
@@ -104,7 +104,9 @@ export async function registerTriggerWorkers(): Promise<void> {
 
 		await boss.createQueue(queueName);
 
-		await boss.work(queueName, async (job) => {
+		await boss.work(queueName, async (jobs) => {
+			const job = jobs[0];
+			if (!job) return;
 			console.log(
 				`[TRIGGER_WORKER] Processing job for skill "${skill.skillId}"`,
 			);

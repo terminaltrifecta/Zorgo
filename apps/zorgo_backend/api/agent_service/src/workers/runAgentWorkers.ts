@@ -2,7 +2,7 @@ import dotenv from "dotenv";
 
 dotenv.config();
 
-import { startBoss, stopBoss } from "../engine/boss";
+import { startBoss, stopBoss } from "@zorgo/backend";
 import { discoverAndRegisterSkills } from "../engine/registry";
 import { registerSchedules } from "../engine/scheduler";
 import { registerTriggerWorkers } from "../engine/triggerWorker";

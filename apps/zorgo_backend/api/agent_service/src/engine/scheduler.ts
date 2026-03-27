@@ -1,4 +1,4 @@
-import { getBoss } from "./boss";
+import { getBoss } from "@zorgo/backend";
 import { getAllSkills } from "./registry";
 
 export async function registerSchedules(): Promise<void> {

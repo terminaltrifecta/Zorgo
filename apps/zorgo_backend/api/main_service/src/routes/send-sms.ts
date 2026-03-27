@@ -2,7 +2,7 @@ import express from "express";
 import {
 	sendFranchiseSms,
 	validateMessageCost,
-} from "../../../../lib/messaging/sms";
+} from "../../lib/sms";
 
 const router = express.Router();
 

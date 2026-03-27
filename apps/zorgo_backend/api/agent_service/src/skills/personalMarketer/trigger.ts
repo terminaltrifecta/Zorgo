@@ -1,11 +1,9 @@
+import { createMessageBlastJob, getBoss } from "@zorgo/backend";
 import type { TriggerResult } from "@zorgo/universal";
 import type {
 	SkillTriggerConfig,
 	SkillTriggerContext,
 } from "../../engine/types";
-
-const MAIN_SERVICE_URL = process.env.MAIN_SERVICE_URL;
-const SECRET = process.env.ZORGO_INTERNAL_SERVICE_SECRET;
 
 export const triggerConfig: SkillTriggerConfig = {
 	cron: "51 5 * * *",
@@ -35,39 +33,27 @@ export async function onTrigger(
 
 	const targetGroup = data.personal_marketer_group;
 
-	if (!MAIN_SERVICE_URL || !SECRET) {
-		console.warn(
-			"[PERSONAL_MARKETER] MAIN_SERVICE_URL or ZORGO_INTERNAL_SERVICE_SECRET not set — skipping blast",
-		);
-	}
-	
+	const dryRun = (process.env.MESSAGING_DRY_RUN || "true") === "true";
+
 	try {
-		
-		// env value or default to true
-		const dryRun = (process.env.MESSAGING_DRY_RUN || "true") === "true"; 
-		try {
-			const { blast } = await createMessageBlastJob(franchiseId, {
+		const { blast } = await createMessageBlastJob(
+			{ supabase, getBoss },
+			franchiseId,
+			{
 				type: "auto",
 				targetGroup,
-				dryRun
-			});
-	
-			console.log(
-				`[INTERNAL] Created auto blast ${blast.id} for franchise ${franchiseId}`,
-			);
-			
-			// success is true
-		} catch (err: any) {
-			console.error(
-				`[INTERNAL] Failed to create auto blast for franchise ${franchiseId}:`,
-				err.message,
-			);
-		}
-	
-	} catch (err: any) {
+				dryRun,
+			},
+		);
+
+		console.log(
+			`[PERSONAL_MARKETER] Created auto blast ${blast.id} for franchise ${franchiseId}`,
+		);
+	} catch (err: unknown) {
+		const message = err instanceof Error ? err.message : String(err);
 		console.error(
 			`[PERSONAL_MARKETER] Failed to create auto blast for franchise ${franchiseId}:`,
-			err.message,
+			message,
 		);
 	}
 

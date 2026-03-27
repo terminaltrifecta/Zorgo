@@ -58,7 +58,6 @@ Skills can subscribe to domain events via `trigger.events` in their `SkillTrigge
 ### Environment variables
 
 See `.env.example` for the full list. Key variables:
-- `DATABASE_URL` — Postgres connection for pg-boss (schema `zorgo_agent`).
-- `SUPABASE_URL`, `SUPABASE_SECRET_KEY` — Supabase service-role client.´\
+- `DATABASE_URL` — Postgres connection for pg-boss (shared `pgboss` schema with main_service for background jobs: SMS blasts, image pipeline, agent triggers, etc.).
+- `SUPABASE_URL`, `SUPABASE_SECRET_KEY` — Supabase service-role client.
 - `ZORGO_INTERNAL_SERVICE_SECRET` — shared secret for service-to-service auth.
-- `MAIN_SERVICE_URL` — URL of main_service (used by skills that need to call main_service, e.g. personal marketer creating blasts).

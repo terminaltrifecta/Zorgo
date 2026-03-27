@@ -1,7 +1,7 @@
 import express from "express";
 import cors from "cors";
 import dotenv from "dotenv";
-import { startBoss } from "./engine/boss";
+import { startBoss } from "@zorgo/backend";
 import { discoverAndRegisterSkills } from "./engine/registry";
 import alertRoutes from "./routes/alerts";
 import internalRoutes from "./routes/internal";
