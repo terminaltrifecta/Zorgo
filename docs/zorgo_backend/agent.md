@@ -36,15 +36,6 @@ Under `apps/zorgo_backend/api/agent_service/src/skills/`, create a new folder wi
 
 After creating the skill folder, **you must add a static import** in `src/engine/registry.ts`
 
-## Architecture
-
-The agent service has **two entrypoints**:
-
-1. **HTTP server** (`src/server.ts`) — Express API for fetching/responding/dismissing alerts and receiving internal events. Starts pg-boss and loads the skill registry.
-2. **Worker process** (`src/workers/runAgentWorkers.ts`) — Starts pg-boss, loads the skill registry, creates pg-boss queues and cron schedules for each skill. This is the process that actually evaluates triggers.
-
-Both must be running for the full system to work.
-
 ### Data model
 
 - **`agent_skill_config`** — per-franchise, per-skill enable/disable + JSON config. The worker only evaluates triggers for franchises where `enabled = true`.

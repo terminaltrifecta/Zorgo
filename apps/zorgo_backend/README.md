@@ -107,7 +107,7 @@ cd apps/zorgo_backend/api/main_service
 pnpm dev:workers
 ```
 
-Same codebase as main_service, separate process. Registers all pg-boss workers: fan-out, SMS executor, personal marketer, and image processing.
+Same codebase as main_service, separate process. Registers pg-boss workers: fan-out (`big-blasts`), SMS executor (`individual-sms`), and image processing (`image-processing`). Personal marketer scheduling runs in **agent_service** (see below), not here.
 
 ### 3. ml_api (Python FastAPI)
 
@@ -166,7 +166,7 @@ Background job consumers powered by pg-boss. All workers live in `src/messaging/
 | SMS executor | `individual-sms` | Sends a single SMS via Twilio |
 | Image processing | `image-processing` | Downloads staged image from Supabase Storage, forwards to ml_api for processing, updates `base_items.image_path`, cleans up staging file |
 
-> **Note:** Personal marketer scheduling has moved to the **agent_service** (`personal-marketer` skill). The agent worker triggers blasts via `POST /internal/for-agent/create-auto-blast` on main_service.
+> **Note:** Personal marketer scheduling runs in **agent_service** (`personal-marketer` skill). On each schedule it inserts a `message_blasts` row and enqueues `big-blasts` via the shared `@zorgo/backend` helpers (same pipeline as manual blasts from `main_service`).
 
 ### ml_api
 

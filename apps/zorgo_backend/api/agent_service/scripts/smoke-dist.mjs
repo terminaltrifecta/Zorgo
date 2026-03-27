@@ -5,9 +5,9 @@
  *   pnpm agent:build && node apps/zorgo_backend/api/agent_service/scripts/smoke-dist.mjs
  *
  * Checks:
- *   1. dist/server.js and dist/workers/runAgentWorkers.js exist.
- *   2. (If RUN_AGENT_SMOKE=1 and DATABASE_URL is set) Spawns the worker process
- *      with a short timeout and asserts skill registration appears in stdout.
+ *   1. dist/server.js exists (HTTP + pg-boss triggers/schedules in one process).
+ *   2. (If RUN_AGENT_SMOKE=1 and DATABASE_URL is set) Spawns server.js with a short
+ *      timeout and asserts worker registration appears in stdout.
  */
 
 import { existsSync } from "fs";
@@ -18,10 +18,7 @@ import { spawn } from "child_process";
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const distDir = resolve(__dirname, "..", "dist");
 
-const requiredFiles = [
-	"server.js",
-	"workers/runAgentWorkers.js",
-];
+const requiredFiles = ["server.js"];
 
 let failed = false;
 
@@ -45,30 +42,34 @@ if (process.env.RUN_AGENT_SMOKE !== "1") {
 	process.exit(0);
 }
 
-console.log("\nSpawning worker process (8s timeout)...");
+console.log("\nSpawning agent server (8s timeout)...");
 
-const child = spawn("node", [resolve(distDir, "workers/runAgentWorkers.js")], {
+const child = spawn("node", [resolve(distDir, "server.js")], {
 	env: { ...process.env },
 	stdio: ["ignore", "pipe", "pipe"],
 });
 
 let stdout = "";
 let stderr = "";
-child.stdout.on("data", (d) => { stdout += d.toString(); });
-child.stderr.on("data", (d) => { stderr += d.toString(); });
+child.stdout.on("data", (d) => {
+	stdout += d.toString();
+});
+child.stderr.on("data", (d) => {
+	stderr += d.toString();
+});
 
 const timeout = setTimeout(() => {
 	child.kill("SIGTERM");
 }, 8000);
 
-child.on("close", (code) => {
+child.on("close", (_code) => {
 	clearTimeout(timeout);
 
 	const combined = stdout + stderr;
-	if (combined.includes("skill(s) registered")) {
-		console.log("OK:   Worker started and skills registered.");
+	if (combined.includes("Workers registered and running.")) {
+		console.log("OK:   Server started and workers registered.");
 	} else {
-		console.error("FAIL: Did not see skill registration output.");
+		console.error("FAIL: Did not see worker registration output.");
 		console.error("--- stdout ---");
 		console.error(stdout);
 		console.error("--- stderr ---");

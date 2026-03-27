@@ -37,7 +37,6 @@ import { authMiddleware } from "./middleware/auth";
 import refundRoute from "./routes/refund";
 import contactRoute from "./routes/contact";
 import itemImageRoute from "./routes/item-image";
-import internalForAgentRoute from "./routes/internal-for-agent";
 
 const app = express();
 const PORT = parseInt(process.env.PORT || "3000", 10);
@@ -103,9 +102,6 @@ app.use("/message-blasts", authMiddleware, messageBlastsRoute);
 app.use("/s", authMiddleware, resolveSlugRoute);
 app.use("/refund", authMiddleware, refundRoute);
 app.use("/item-image", authMiddleware, itemImageRoute);
-
-// Internal service-to-service routes (secret-guarded, no JWT needed)
-app.use("/internal/for-agent", internalForAgentRoute);
 
 // Public API Routes
 app.use("/dev/test-blast", testBlastRoute);

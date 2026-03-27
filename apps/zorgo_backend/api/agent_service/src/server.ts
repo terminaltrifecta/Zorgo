@@ -1,8 +1,11 @@
+import type { Server } from "http";
 import express from "express";
 import cors from "cors";
 import dotenv from "dotenv";
-import { startBoss } from "@zorgo/backend";
+import { startBoss, stopBoss } from "@zorgo/backend";
 import { discoverAndRegisterSkills } from "./engine/registry";
+import { registerSchedules } from "./engine/scheduler";
+import { registerTriggerWorkers } from "./engine/triggerWorker";
 import alertRoutes from "./routes/alerts";
 import internalRoutes from "./routes/internal";
 
@@ -59,14 +62,40 @@ app.use(
 	},
 );
 
+function attachShutdown(server: Server) {
+	let shuttingDown = false;
+
+	function shutdown(signal: string) {
+		if (shuttingDown) return;
+		shuttingDown = true;
+		console.log(`[AGENT] Received ${signal}. Shutting down...`);
+		server.close(() => {
+			stopBoss()
+				.then(() => process.exit(0))
+				.catch((err) => {
+					console.error("[AGENT] Error during shutdown:", err);
+					process.exit(1);
+				});
+		});
+	}
+
+	process.on("SIGTERM", () => shutdown("SIGTERM"));
+	process.on("SIGINT", () => shutdown("SIGINT"));
+}
+
 async function boot() {
 	await startBoss();
 	await discoverAndRegisterSkills();
+	await registerTriggerWorkers();
+	await registerSchedules();
+	console.log("[AGENT] Workers registered and running.");
 
-	app.listen(PORT, "0.0.0.0", () => {
+	const server = app.listen(PORT, "0.0.0.0", () => {
 		console.log(`[AGENT] Agent Service running on port ${PORT}`);
 		console.log(`[AGENT] Health check: http://localhost:${PORT}/health`);
 	});
+
+	attachShutdown(server);
 }
 
 boot().catch((err) => {

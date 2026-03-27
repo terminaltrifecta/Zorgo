@@ -26,7 +26,13 @@ export async function onTrigger(
 			`[PERSONAL_MARKETER] Failed to check opt-in for franchise ${franchiseId}:`,
 			error,
 		);
-		return [];
+		return [
+			{
+				franchiseId,
+				severity: "critical",
+				skillData: { error: error.message },
+			},
+		];
 	}
 
 	if (!data) return [];
@@ -49,19 +55,26 @@ export async function onTrigger(
 		console.log(
 			`[PERSONAL_MARKETER] Created auto blast ${blast.id} for franchise ${franchiseId}`,
 		);
+
+		return [
+			{
+				franchiseId,
+				severity: "info",
+				skillData: { targetGroup, blastId: blast.id },
+			},
+		];
 	} catch (err: unknown) {
 		const message = err instanceof Error ? err.message : String(err);
 		console.error(
 			`[PERSONAL_MARKETER] Failed to create auto blast for franchise ${franchiseId}:`,
 			message,
 		);
+		return [
+			{
+				franchiseId,
+				severity: "critical",
+				skillData: { targetGroup, error: message },
+			},
+		];
 	}
-
-	return [
-		{
-			franchiseId,
-			severity: "info",
-			skillData: { targetGroup },
-		},
-	];
 }

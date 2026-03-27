@@ -23,8 +23,7 @@
 		"restaurant:amigos:start": "cd apps/restaurants/amigosstreettacos && pnpm dev",
 		"site:start": "cd apps/zorgo_site && pnpm dev",
 		"backend:dev:workers": "cd apps/zorgo_backend/api/main_service && pnpm run dev:workers",
-		"agent:start": "cd apps/zorgo_backend/api/agent_service && pnpm run dev",
-		"agent:dev:workers": "cd apps/zorgo_backend/api/agent_service && pnpm run dev:workers",
+		"agent:dev": "cd apps/zorgo_backend/api/agent_service && pnpm run dev",
 		"agent:build": "cd apps/zorgo_backend/api/agent_service && pnpm run build"
 	},
 	"devDependencies": {
