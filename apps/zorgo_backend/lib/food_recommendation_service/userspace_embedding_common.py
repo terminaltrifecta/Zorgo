@@ -57,7 +57,7 @@ DEFAULT_DENSITY_COMPONENTS = 4
 DEFAULT_RANDOM_SEED = 7
 DEFAULT_VECTOR_DISTANCE_METRIC = "cosine"
 DEFAULT_VECTOR_DATA_TYPE = "float32"
-DEFAULT_VECTOR_BATCH_SIZE = 500
+DEFAULT_VECTOR_BATCH_SIZE = 25
 DEFAULT_VECTOR_RETRY_ATTEMPTS = 8
 DEFAULT_VECTOR_RETRY_SLEEP_SECONDS = 2.0
 ITEM_VECTOR_COLUMN = "item_foodspace_vector"
@@ -1457,13 +1457,22 @@ def _payload_rows_to_vector_objects(
         embedding = payload_row.get("embedding")
         if not isinstance(embedding, list) or not embedding:
             continue
+        dense_embedding = [float(value) for value in embedding]
+        if not any(abs(value) > 1e-12 for value in dense_embedding):
+            continue
         objects.append(
             VectorObject(
                 key=f"{key_prefix}:{entity_key}",
-                data={DEFAULT_VECTOR_DATA_TYPE: [float(value) for value in embedding]},
+                data={DEFAULT_VECTOR_DATA_TYPE: dense_embedding},
             )
         )
     return objects
+
+
+def build_vector_index_name(*, bucket: str, entity_name: str) -> str:
+    sanitized_bucket = "".join(character if character.isalnum() or character in ("-", "_") else "-" for character in bucket)
+    sanitized_bucket = sanitized_bucket.strip("-_") or "bucket"
+    return f"{sanitized_bucket}-{entity_name}"
 
 
 def ensure_vector_bucket(bucket: str) -> Any:
@@ -1631,16 +1640,18 @@ def upload_latent_vectors_to_vector_bucket(
 
     for entity_name, rows_by_key in row_maps.items():
         embedding_dim = int(payloads[entity_name]["embedding_dim"])
+        index_name = build_vector_index_name(bucket=bucket, entity_name=entity_name)
         index_scope = ensure_vector_index(
             bucket_scope=bucket_scope,
-            index_name=entity_name,
+            index_name=index_name,
             dimension=embedding_dim,
         )
         vectors = _payload_rows_to_vector_objects(entity_name=entity_name, rows_by_key=rows_by_key)
         sync_summary = sync_vector_index(index_scope=index_scope, vectors=vectors)
         results[entity_name] = {
-            "index_name": entity_name,
+            "index_name": index_name,
             "embedding_dim": embedding_dim,
+            "skipped_count": max(len(rows_by_key) - len(vectors), 0),
             **sync_summary,
         }
     return results
