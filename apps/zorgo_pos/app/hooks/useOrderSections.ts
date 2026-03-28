@@ -17,10 +17,12 @@ export const isOrderPaid = (order: Order): boolean =>
 const byDateDesc = (a: Order, b: Order) =>
     new Date(b.time_placed).getTime() - new Date(a.time_placed).getTime();
 
+/** COMPLETED (2): kitchen / POS finished; excluded from Active tab. */
+const isOrderCompleted = (order: Order): boolean => order.order_status === 2;
+
 /**
- * Returns orders split into unpaid (open/active) and paid (completed) groups,
- * each sorted by time_placed descending. Applies the store's optional date-range
- * filter so the CalendarModal keeps working as before.
+ * Returns orders split for the home Active/Past tabs: Active = not yet COMPLETED (2);
+ * Past = COMPLETED only. Sorted by time_placed descending; respects the store date range.
  */
 export function useOrderSections() {
     const orders = useGetOrders();
@@ -36,14 +38,14 @@ export function useOrderSections() {
                   })
                 : orders;
 
-        const unpaidOrders = scoped
-            .filter((o) => !isOrderPaid(o))
+        const activeOrders = scoped
+            .filter((o) => !isOrderCompleted(o))
             .sort(byDateDesc);
 
-        const paidOrders = scoped
-            .filter((o) => isOrderPaid(o))
+        const pastOrders = scoped
+            .filter((o) => isOrderCompleted(o))
             .sort(byDateDesc);
 
-        return { unpaidOrders, paidOrders };
+        return { activeOrders, pastOrders };
     }, [orders, startDate, endDate]);
 }

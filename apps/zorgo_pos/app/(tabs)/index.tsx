@@ -12,12 +12,13 @@ import * as ScreenOrientation from "expo-screen-orientation";
 import { Link } from "expo-router";
 import { Platform } from "react-native";
 
-import { addHours, startOfDay, subDays } from "date-fns";
+import { format, isSameDay, isToday } from "date-fns";
 import useOrderStore from "@zorgo/universal/store/OrderStore";
 import {
     BrandingStore,
+    localDayOrderBounds,
     LocationStore,
-} from "@zorgo/universal/store";
+} from "@zorgo/universal";
 import { SessionStore } from "@zorgo/native/store";
 import { GoogleCircleSolid, MapPin } from "iconoir-react-native";
 import { useOrderSections } from "../hooks/useOrderSections";
@@ -28,9 +29,10 @@ if (Platform.OS !== "web") {
 }
 
 export default function Index() {
-    const { unpaidOrders, paidOrders } = useOrderSections();
+    const { activeOrders, pastOrders } = useOrderSections();
     const { view } = useOrdersView();
     const fetchOrders = useOrderStore((state) => state.fetchOrders);
+    const startDate = useOrderStore((state) => state.startDate);
     const endDate = useOrderStore((state) => state.endDate);
     const sessionUser = SessionStore((state) => state.user);
     const device = LocationStore((state) => state.device);
@@ -49,21 +51,22 @@ export default function Index() {
 
     const [loadingOrders, setLoadingOrders] = useState(false);
 
-    // When viewing today (default range), respect the active/past tab toggle.
-    // When a historical date range is selected via CalendarModal, show all orders.
-    const isViewingToday = !endDate || endDate >= new Date();
+    // Single local day from the calendar; "today" uses the same bounds as any other day.
+    // When the store range is not exactly today (e.g. another calendar day), show all orders.
+    const isViewingToday =
+        startDate == null ||
+        (startDate != null &&
+            endDate != null &&
+            isSameDay(startDate, endDate) &&
+            isToday(startDate));
     const displayOrders = isViewingToday
-        ? (view === "active" ? unpaidOrders : paidOrders)
-        : [...unpaidOrders, ...paidOrders];
+        ? (view === "active" ? activeOrders : pastOrders)
+        : [...activeOrders, ...pastOrders];
 
     const refreshOrdersForRange = useCallback(async () => {
         if (locationId == null) return;
         setLoadingOrders(true);
-        const now = new Date();
-        // abrituarily long range of 7 days in the past (start of day) through 72 hours in the future
-        // to avoid wiping the UI on the start of a new day.
-        const start = startOfDay(subDays(now, 3));
-        const end = addHours(now, 72);
+        const { start, end } = localDayOrderBounds(new Date());
         useOrderStore.setState({ startDate: start, endDate: end });
         try {
             await fetchOrders(locationId);
@@ -92,7 +95,7 @@ export default function Index() {
             }
 
             // Only auto-refresh if we currently have nothing shown.
-            if (unpaidOrders.length > 0 || paidOrders.length > 0) return;
+            if (activeOrders.length > 0 || pastOrders.length > 0) return;
 
             void refreshOrdersForRange();
         });
@@ -100,7 +103,7 @@ export default function Index() {
         return () => {
             data.subscription.unsubscribe();
         };
-    }, [locationId, unpaidOrders.length, paidOrders.length, refreshOrdersForRange, supabaseClient]);
+    }, [locationId, activeOrders.length, pastOrders.length, refreshOrdersForRange, supabaseClient]);
 
     // If user is logged out OR no location is selected, show an explicit empty state on the Orders screen.
     if (!hasSelectedLocation || (sessionUser == null && device == null)) {
@@ -169,8 +172,22 @@ export default function Index() {
 
     const columnWidth = ordersListWidth > 0 ? ordersListWidth / 3.5 : undefined;
 
+    // Calendar picks one local day (startOfDay..endOfDay). Default list window spans many days — no banner.
+    const viewingOtherCalendarDay =
+        startDate != null &&
+        endDate != null &&
+        isSameDay(startDate, endDate) &&
+        !isToday(startDate);
+
     return (
         <View className="flex-1 bg-primaryBg">
+            {viewingOtherCalendarDay && (
+                <View className="bg-lighterBg border-b border-faintWhite px-4 py-2">
+                    <Text className="text-white text-center text-lg font-medium">
+                        Viewing orders from {format(startDate, "dd/MM/yyyy")}
+                    </Text>
+                </View>
+            )}
             {/* Loading screen */}
 
             {loadingOrders && displayOrders.length === 0 ? (
@@ -217,7 +234,7 @@ export default function Index() {
                 <View className="flex-1 flex-row items-center justify-center gap-4">
                     <Text className="text-white text-2xl">
                         {isViewingToday
-                            ? (view === "active" ? "No active orders." : "No past orders.")
+                            ? (view === "active" ? "No active orders." : "No completed orders.")
                             : "No orders."}
                     </Text>
                 </View>

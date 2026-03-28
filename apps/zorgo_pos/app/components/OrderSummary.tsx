@@ -1,113 +1,96 @@
 import { View, Text, Pressable, StyleSheet, ScrollView } from "react-native";
-import {
-    BrandingStore,
-    calculateOrderTotal,
-    getOrderMethod,
-    Order,
-    OrderItem,
-} from "@zorgo";
-import { addToPrintQueue } from "@zorgo/native/store/PrinterStore";
-import { Ionicons } from "@expo/vector-icons";
+import { aggergateCharges, Order, OrderItem } from "@zorgo";
+import { formatPrice } from "@zorgo/universal/utils/receiptUtils";
+import BrandingStore from "@zorgo/universal/store/BrandingStore";
 import useOrderStore from "@zorgo/universal/store/OrderStore";
-import { format, addMinutes, differenceInMinutes, isToday } from "date-fns";
+import { format, addMinutes, isToday } from "date-fns";
 import { isOrderPaid } from "../hooks/useOrderSections";
-import { useGetMenu } from "@zorgo";
 import { twMerge } from "tailwind-merge";
 import { useRouter, Href } from "expo-router";
 import OrderInfoModal from "./modals/OrderInfoModal";
 import {
     CreditCard,
     Check,
-    MoreHoriz,
-    Printer,
     MoreVert,
     NavArrowDown,
-    NavArrowDownSolid,
 } from "iconoir-react-native";
-import { useCallback, useEffect, useRef, useState } from "react";
-const POS_METHOD_ID = 3;
-const SCROLL_BOTTOM_THRESHOLD_PX = 24;
+import {
+    useCallback,
+    useEffect,
+    useMemo,
+    useRef,
+    useState,
+    type ReactNode,
+} from "react";
 import AnimatedButton from "@zorgo/native/components/AnimatedButton";
 
-const OrderSummary = ({
-    order,
-    containerMaxHeight,
-}: {
-    order: Order;
-    containerMaxHeight?: number;
-}) => {
-    const router = useRouter();
-    const branding = BrandingStore((state) => state.branding);
+const POS_METHOD_ID = 3;
+const SCROLL_BOTTOM_THRESHOLD_PX = 24;
+const FLAT_TAX_RATE = 0.06;
+/** Bottom inset when scroll-hint pill overlays the scroll area. */
+const SCROLL_CONTENT_SCROLL_HINT_INSET = 48;
 
-    // order_status is authoritative for payment state.
-    const isPaid = isOrderPaid(order);                          // status 2 (COMPLETED) or 6 (PAID)
-    const isPartiallyPaid = order.order_status === 7;           // status 7 (PARTIALLY_PAID) — has charges but needs more
-    const isKitchenComplete = order.order_status === 2;
-    const isUnpaid = !isPaid;                                   // includes PENDING (1) and PARTIALLY_PAID (7)
-    // order placed on a previous calendar day → show full date, not relative "Due at"
-    const isHistorical = !isToday(new Date(order.time_placed));
+const MUTED_LABEL = "rgba(255,255,255,0.5)";
+const MUTED_VALUE = "rgba(255,255,255,.75)";
 
-    // Be defensive: persisted/partial orders may not have these arrays yet.
-    const items = order?.items ?? [];
+type OrderSummaryFinance = {
+    amountCollected: number;
+    collectedSubtotal: number;
+    tipCollected: number;
+    taxCollected: number;
+    discountCollected: number;
+    serviceFeeCollected: number;
+    orderSubtotalCents: number;
+    remainingSubtotalCents: number;
+    orderExpectedTotal: number;
+    remainingTotal: number;
+    estimatedTax: number;
+};
 
-    const isPosOrder = order.method_id === POS_METHOD_ID;
-    const isLate =
-        isUnpaid &&
-        differenceInMinutes(new Date(), order.time_placed) > 20;
-
+function getOrderSummaryFinance(order: Order): OrderSummaryFinance {
     const charges = order?.charges ?? [];
-
-    // charge_status 1 = successful. charge_status 3 = refunded. Exclude everything else.
     const successfulCharges = charges.filter((c) => c.charge_status === 1);
+    const agg = aggergateCharges(successfulCharges);
 
-    // amountCollected: sum of charge.total (subtotal + tax + tip - discount per charge).
-    // This is the actual cash/card that changed hands.
-    const amountCollected = successfulCharges.reduce((sum, c) => sum + (c.total || 0), 0);
-
-    // collectedSubtotal: sum of charge.subtotal (pre-tax item portion paid so far).
-    // Backend uses this to compute remaining: remaining_pretax = order.subtotal - collectedSubtotal.
-    const collectedSubtotal = successfulCharges.reduce((sum, c) => sum + (c.subtotal || 0), 0);
-
-    // orders.subtotal = canonical item cost in cents before tax, set by the backend at order creation.
+    const amountCollected = agg.total;
+    const collectedSubtotal = agg.subtotal;
     const orderSubtotalCents = order.subtotal ?? 0;
+    const remainingSubtotalCents = Math.max(
+        0,
+        orderSubtotalCents - collectedSubtotal,
+    );
 
-    // Exact remaining pre-tax (mirrors cash-charge.ts and create-payment-intent.ts logic).
-    const remainingSubtotalCents = Math.max(0, orderSubtotalCents - collectedSubtotal);
+    const orderExpectedTotal =
+        orderSubtotalCents > 0
+            ? orderSubtotalCents +
+            Math.round(orderSubtotalCents * FLAT_TAX_RATE)
+            : 0;
+    const remainingTotal =
+        remainingSubtotalCents > 0
+            ? remainingSubtotalCents +
+            Math.round(remainingSubtotalCents * FLAT_TAX_RATE)
+            : 0;
 
-    // Backend applies 6% flat tax: total = round(subtotal * 0.06) + subtotal.
-    // We can compute both the full expected total and the remaining total exactly.
-    const orderExpectedTotal = orderSubtotalCents > 0
-        ? orderSubtotalCents + Math.round(orderSubtotalCents * 0.06)
-        : 0;
-    const remainingTotal = remainingSubtotalCents > 0
-        ? remainingSubtotalCents + Math.round(remainingSubtotalCents * 0.06)
-        : 0;
-
-    const tipCollected = successfulCharges.reduce((sum, c) => sum + (c.tip || 0), 0);
-    const taxCollected = successfulCharges.reduce((sum, c) => sum + (c.tax || 0), 0);
-    const discountCollected = successfulCharges.reduce((sum, c) => sum + (c.discount || 0), 0);
-    const serviceFeeCollected = successfulCharges.reduce((sum, c) => sum + (c.service_fee || 0), 0);
-
-    // For unpaid orders (no charges yet), estimate breakdown from order.subtotal
-    const estimatedTax = Math.round(orderSubtotalCents * 0.06);
-
-    const fmt = (cents: number) => "$" + (cents / 100).toFixed(2);
-
-    const handlePayOrder = () => {
-        router.push(`/payment?orderId=${order.order_id}` as Href);
+    return {
+        amountCollected,
+        collectedSubtotal,
+        tipCollected: agg.tip || 0,
+        taxCollected: agg.tax,
+        discountCollected: agg.discount || 0,
+        serviceFeeCollected: agg.service_fee || 0,
+        orderSubtotalCents,
+        remainingSubtotalCents,
+        orderExpectedTotal,
+        remainingTotal,
+        estimatedTax: Math.round(orderSubtotalCents * FLAT_TAX_RATE),
     };
+}
 
-    const [orderInfoModalOpen, setOrderInfoModalOpen] = useState(false);
+function useOrderSummaryScrollHint() {
     const [scrollViewportHeight, setScrollViewportHeight] = useState(0);
     const [scrollContentHeight, setScrollContentHeight] = useState(0);
     const [showScrollDownHint, setShowScrollDownHint] = useState(false);
-    const [headerHeight, setHeaderHeight] = useState(0);
     const lastScrollYRef = useRef(0);
-
-    const scrollMaxHeight =
-        containerMaxHeight && headerHeight
-            ? Math.max(containerMaxHeight - headerHeight, 0)
-            : undefined;
 
     const updateScrollHintVisibility = useCallback(
         (offsetY: number, viewportHeight: number, contentHeight: number) => {
@@ -124,26 +107,455 @@ const OrderSummary = ({
         [],
     );
 
+    return {
+        scrollViewportHeight,
+        setScrollViewportHeight,
+        scrollContentHeight,
+        setScrollContentHeight,
+        showScrollDownHint,
+        lastScrollYRef,
+        updateScrollHintVisibility,
+    };
+}
+
+function OrderSummaryItemDetailLine({
+    label,
+    children,
+}: {
+    label: string;
+    children: ReactNode;
+}) {
+    return (
+        <Text className="text-lg font-semibold text-white">
+            <Text style={{ color: MUTED_LABEL }}>{label}</Text>
+            <Text style={{ color: MUTED_VALUE }}>{children}</Text>
+        </Text>
+    );
+}
+
+function OrderSummaryLineItem({
+    orderId,
+    item,
+}: {
+    orderId: number;
+    item: OrderItem;
+}) {
+    const removedNames =
+        item.components
+            ?.filter((c) => c.quantity_servings === 0)
+            .map((c) => c.name)
+            .join(", ") ?? "";
+
+    return (
+        <View className="flex-row mb-8">
+            <Text className="text-xl font-bold mr-2.5 text-white">
+                {item.quantity} x
+            </Text>
+
+            <View className="flex-1">
+                <Text className="text-xl font-semibold text-white">
+                    {item.name}
+                </Text>
+
+                <View>
+                    {item.selections?.map((ruleSelection, ruleSelectionIndex) => {
+                        const ruleString = ruleSelection.selections
+                            .map((s) => s.name)
+                            .join(", ");
+                        return (
+                            <View
+                                key={`${orderId}:${item.order_item_id ?? item.item_id}:${ruleSelection.rule_id ?? "rule"}:${ruleSelection.group_name ?? ""}:${ruleSelectionIndex}`}
+                            >
+                                <OrderSummaryItemDetailLine
+                                    label={`${ruleSelection.group_name}: `}
+                                >
+                                    {ruleString}
+                                </OrderSummaryItemDetailLine>
+                            </View>
+                        );
+                    })}
+
+                    {removedNames.length > 0 && (
+                        <View>
+                            <OrderSummaryItemDetailLine label="Removed Ingredients: ">
+                                {removedNames}
+                            </OrderSummaryItemDetailLine>
+                        </View>
+                    )}
+
+                    {item.comments ? (
+                        <OrderSummaryItemDetailLine label="Comments from customer: ">
+                            {item.comments}
+                        </OrderSummaryItemDetailLine>
+                    ) : null}
+                </View>
+            </View>
+        </View>
+    );
+}
+
+function OrderSummaryBreakdownRow({
+    label,
+    value,
+    valueClassName,
+}: {
+    label: string;
+    value: string;
+    valueClassName?: string;
+}) {
+    return (
+        <View className="flex-row justify-between">
+            <Text className="text-base text-white opacity-60">{label}</Text>
+            <Text className={`text-base text-white ${valueClassName ?? ""}`}>
+                {value}
+            </Text>
+        </View>
+    );
+}
+
+function OrderSummaryChargeBreakdown({
+    finance,
+    isPartiallyPaid,
+    primaryColor,
+}: {
+    finance: OrderSummaryFinance;
+    isPartiallyPaid: boolean;
+    primaryColor: string;
+}) {
+    const {
+        amountCollected,
+        collectedSubtotal,
+        orderSubtotalCents,
+        discountCollected,
+        taxCollected,
+        estimatedTax,
+        serviceFeeCollected,
+        tipCollected,
+        orderExpectedTotal,
+        remainingTotal,
+    } = finance;
+
+    const useActualCharges = amountCollected > 0;
+
+    if (orderSubtotalCents <= 0 && amountCollected <= 0) {
+        return null;
+    }
+
+    return (
+        <View className="mt-4 border-t-2 border-[rgba(255,255,255,0.1)] pt-3 gap-1.5">
+            <OrderSummaryBreakdownRow
+                label="Subtotal"
+                value={formatPrice(
+                    useActualCharges ? collectedSubtotal : orderSubtotalCents,
+                )}
+            />
+
+            {discountCollected > 0 && (
+                <OrderSummaryBreakdownRow
+                    label="Discount"
+                    value={"-" + formatPrice(discountCollected)}
+                    valueClassName="text-base text-green-400"
+                />
+            )}
+
+            <OrderSummaryBreakdownRow
+                label="Tax (6%)"
+                value={formatPrice(
+                    useActualCharges ? taxCollected : estimatedTax,
+                )}
+            />
+
+            {serviceFeeCollected > 0 && (
+                <OrderSummaryBreakdownRow
+                    label="Service fee"
+                    value={formatPrice(serviceFeeCollected)}
+                />
+            )}
+
+            {tipCollected > 0 && (
+                <OrderSummaryBreakdownRow
+                    label="Tip"
+                    value={formatPrice(tipCollected)}
+                />
+            )}
+
+            <View className="flex-row justify-between border-t-2 border-[rgba(255,255,255,0.1)] mt-1 pt-2">
+                <Text className="text-xl font-bold text-white">Total</Text>
+                <Text className="text-xl font-bold text-white">
+                    {formatPrice(
+                        useActualCharges ? amountCollected : orderExpectedTotal,
+                    )}
+                </Text>
+            </View>
+
+            {isPartiallyPaid && remainingTotal > 0 && (
+                <View className="flex-row justify-between">
+                    <Text
+                        className="text-xl font-bold"
+                        style={{ color: primaryColor }}
+                    >
+                        Remaining
+                    </Text>
+                    <Text
+                        className="text-xl font-bold"
+                        style={{ color: primaryColor }}
+                    >
+                        {formatPrice(remainingTotal)}
+                    </Text>
+                </View>
+            )}
+        </View>
+    );
+}
+
+function OrderSummaryHeader({
+    order,
+    isUnpaid,
+    isHistorical,
+    isPaid,
+    onOpenInfo,
+}: {
+    order: Order;
+    isUnpaid: boolean;
+    isHistorical: boolean;
+    isPaid: boolean;
+    onOpenInfo: () => void;
+}) {
+    return (
+        <View className="flex-row justify-between items-center">
+            <View className="flex-1">
+                <Text className="text-2xl font-semibold text-white">
+                    {order.customer.first_name +
+                        " " +
+                        order.customer.last_name}
+                </Text>
+
+                <Text className="text-white text-xl opacity-75">
+                    #{order.order_id}{" "}
+                    {order.type_id === 1 ? "Dine In" : "To Go"}
+                </Text>
+
+                {isUnpaid && !isHistorical && (
+                    <Text className="text-white text-xl opacity-75">
+                        Due at{" "}
+                        {format(
+                            addMinutes(order.time_placed, 20),
+                            "h:mm a",
+                        )}
+                    </Text>
+                )}
+
+                {(isPaid || isHistorical) && (
+                    <Text className="text-white text-xl opacity-75 text-wrap">
+                        {isHistorical && isUnpaid ? "Placed " : "Ordered "}
+                        {format(
+                            new Date(order.time_placed),
+                            "MM/d/yy h:mm a",
+                        )}
+                    </Text>
+                )}
+            </View>
+
+            <Pressable onPress={onOpenInfo}>
+                <MoreVert
+                    width={24}
+                    height={24}
+                    strokeWidth={2}
+                    color="white"
+                />
+            </Pressable>
+        </View>
+    );
+}
+
+const BOTTOM_ACTION_ROW_CLASS =
+    "py-[18px] px-4 border-2 border-faintWhite rounded-xl h-14 flex-row items-center gap-3 w-full justify-start min-h-[56px]";
+
+function OrderSummaryBottomActionFooter({
+    primaryColor,
+    primaryTextColor,
+    variant,
+    isPartiallyPaid,
+    onPay,
+    onCompleteOrder,
+    onLayoutHeight,
+}: {
+    primaryColor: string;
+    primaryTextColor: string;
+    variant: "pay" | "complete";
+    isPartiallyPaid: boolean;
+    onPay: () => void;
+    onCompleteOrder: () => void;
+    onLayoutHeight: (h: number) => void;
+}) {
+    return (
+        <View
+            className="border-t-2 border-[rgba(255,255,255,0.1)] px-5 py-4"
+            onLayout={(e) => onLayoutHeight(e.nativeEvent.layout.height)}
+        >
+            {variant === "pay" ? (
+                <AnimatedButton
+                    className={BOTTOM_ACTION_ROW_CLASS}
+                    style={{
+                        backgroundColor: primaryColor,
+                        borderWidth: 2,
+                        borderColor: "rgba(255,255,255,0.22)",
+                    }}
+                    onPress={onPay}
+                >
+                    <CreditCard
+                        width={20}
+                        height={20}
+                        strokeWidth={2}
+                        color={primaryTextColor}
+                    />
+                    <Text
+                        className="text-base font-bold"
+                        style={{ color: primaryTextColor }}
+                    >
+                        {isPartiallyPaid ? "Pay rest" : "Pay"}
+                    </Text>
+                </AnimatedButton>
+            ) : (
+                <AnimatedButton
+                    className={BOTTOM_ACTION_ROW_CLASS}
+                    style={{
+                        backgroundColor: "rgba(16, 185, 129, 0.18)",
+                        borderWidth: 2,
+                        borderColor: "rgba(52, 211, 153, 0.85)",
+                    }}
+                    onPress={onCompleteOrder}
+                >
+                    <Check
+                        width={20}
+                        height={20}
+                        strokeWidth={2.5}
+                        color="rgb(167, 243, 208)"
+                    />
+                    <Text className="text-base font-bold text-white">
+                        Complete order
+                    </Text>
+                </AnimatedButton>
+            )}
+        </View>
+    );
+}
+
+function OrderSummaryScrollDownHintOverlay({
+    visible,
+    fabBottomOffset,
+}: {
+    visible: boolean;
+    fabBottomOffset: number;
+}) {
+    if (!visible) {
+        return null;
+    }
+    return (
+        <View
+            pointerEvents="none"
+            className="bg-darkerBg p-2 border-2 border-transparent rounded-full opacity-75"
+            style={[
+                styles.scrollDownHint,
+                { bottom: fabBottomOffset, elevation: 0 },
+            ]}
+        >
+            <NavArrowDown
+                width={25}
+                height={25}
+                strokeWidth={3}
+                color="white"
+            />
+        </View>
+    );
+}
+
+const OrderSummary = ({
+    order,
+    containerMaxHeight,
+}: {
+    order: Order;
+    containerMaxHeight?: number;
+}) => {
+    const router = useRouter();
+    const branding = BrandingStore((state) => state.branding);
+    const completeOrder = useOrderStore((s) => s.completeOrder);
+    const primaryColor = branding?.primary_color ?? "#6366f1";
+    const primaryTextColor = branding?.primary_text ?? "#ffffff";
+
+    const finance = useMemo(() => getOrderSummaryFinance(order), [order]);
+
+    const isPaid = isOrderPaid(order);
+    const isPartiallyPaid = order.order_status === 7;
+    const isKitchenComplete = order.order_status === 2;
+    const isUnpaid = !isPaid;
+    const isHistorical = !isToday(new Date(order.time_placed));
+
+    const items = order?.items ?? [];
+
+    const isPosOrder = order.method_id === POS_METHOD_ID;
+
+    const handlePayOrder = useCallback(() => {
+        router.push(`/payment?orderId=${order.order_id}` as Href);
+    }, [router, order.order_id]);
+
+    const [orderInfoModalOpen, setOrderInfoModalOpen] = useState(false);
+    const [headerHeight, setHeaderHeight] = useState(0);
+    const [bottomActionFooterHeight, setBottomActionFooterHeight] =
+        useState(0);
+
+    const {
+        scrollViewportHeight,
+        setScrollViewportHeight,
+        scrollContentHeight,
+        setScrollContentHeight,
+        showScrollDownHint,
+        lastScrollYRef,
+        updateScrollHintVisibility,
+    } = useOrderSummaryScrollHint();
+
+    const showPayFooter = isPosOrder && isUnpaid;
+    const showCompleteFooter = isPaid && !isKitchenComplete;
+    const showBottomActionFooter = showPayFooter || showCompleteFooter;
+
+    const scrollMaxHeight =
+        containerMaxHeight && headerHeight
+            ? Math.max(
+                containerMaxHeight -
+                headerHeight -
+                (showBottomActionFooter ? bottomActionFooterHeight : 0),
+                0,
+            )
+            : undefined;
+
     useEffect(() => {
         updateScrollHintVisibility(
             lastScrollYRef.current,
             scrollViewportHeight,
             scrollContentHeight,
         );
-    }, [scrollContentHeight, scrollViewportHeight, updateScrollHintVisibility]);
+    }, [
+        scrollContentHeight,
+        scrollViewportHeight,
+        updateScrollHintVisibility,
+        lastScrollYRef,
+    ]);
 
     const openOrderInfo = useCallback(() => {
         setOrderInfoModalOpen(true);
     }, []);
 
+    const fabBottomOffset =
+        14 + (showBottomActionFooter ? bottomActionFooterHeight : 0);
+
+    const handleCompleteOrder = useCallback(() => {
+        void completeOrder(order.order_id);
+    }, [completeOrder, order.order_id]);
+
     return (
-        <AnimatedButton
-            onPress={openOrderInfo}
+        <View
             className={twMerge(
-                "bg-darkerBg rounded-2xl m-5 overflow-hidden border-2",
-                isPosOrder && isUnpaid
-                    ? "border-amber-500"
-                    : "border-[rgba(255,255,255,0.25)]",
+                "bg-darkerBg rounded-2xl m-5 overflow-hidden border-2 border-[rgba(255,255,255,0.25)]",
                 isKitchenComplete && "opacity-60",
             )}
             style={{
@@ -155,80 +567,45 @@ const OrderSummary = ({
                     : {}),
             }}
         >
-            {/* modals */}
             <OrderInfoModal
                 order={order}
                 open={orderInfoModalOpen}
                 setOpen={setOrderInfoModalOpen}
             />
-            <View
-                className="p-5 bg-lighterBg"
-                onLayout={(e) => setHeaderHeight(e.nativeEvent.layout.height)}
+            <Pressable
+                onPress={openOrderInfo}
+                accessibilityRole="button"
+                accessibilityLabel="Order details"
             >
-                {/* name and buttons */}
-                <View className="flex-row justify-between items-center">
-                    {/* left side: name and due time */}
-                    <View className="flex-1">
-                        <Text className="text-2xl font-semibold text-white">
-                            {order.customer.first_name +
-                                " " +
-                                order.customer.last_name}
-                        </Text>
-
-                        <Text className="text-white text-xl opacity-75">
-                            #{order.order_id}{" "}
-                            {order.type_id === 1 ? "Dine In" : "To Go"}
-                        </Text>
-
-                        {isUnpaid && !isHistorical && (
-                            <Text className="text-white text-xl opacity-75">
-                                Due at{" "}
-                                {format(
-                                    addMinutes(order.time_placed, 20),
-                                    "h:mm a",
-                                )}
-                            </Text>
-                        )}
-
-                        {(isPaid || isHistorical) && (
-                            <Text className="text-white text-xl opacity-75 text-wrap">
-                                {isHistorical && isUnpaid ? "Placed " : "Ordered "}
-                                {format(
-                                    new Date(order.time_placed),
-                                    "MM/d/yy h:mm a",
-                                )}
-                            </Text>
-                        )}
-                    </View>
-
-                    {/* right side: paid / partial badge or overflow menu */}
-                    {isPaid ? (
-                        <View className="flex-row items-center gap-1 bg-green-800 rounded-full px-3 py-1">
-                            <Check width={14} height={14} strokeWidth={3} color="white" />
-                            <Text className="text-white text-sm font-semibold">Paid</Text>
-                        </View>
-                    ) : isPartiallyPaid ? (
-                        <View className="flex-row items-center gap-1 bg-amber-700 rounded-full px-3 py-1">
-                            <Text className="text-white text-sm font-semibold">Partial</Text>
-                        </View>
-                    ) : (
-                        <Pressable onPress={openOrderInfo}>
-                            <MoreVert
-                                width={24}
-                                height={24}
-                                strokeWidth={2}
-                                color="white"
-                            />
-                        </Pressable>
-                    )}
+                <View
+                    className="p-5 bg-lighterBg"
+                    onLayout={(e) =>
+                        setHeaderHeight(e.nativeEvent.layout.height)
+                    }
+                >
+                    <OrderSummaryHeader
+                        order={order}
+                        isUnpaid={isUnpaid}
+                        isHistorical={isHistorical}
+                        isPaid={isPaid}
+                        onOpenInfo={openOrderInfo}
+                    />
                 </View>
-            </View>
+            </Pressable>
 
             <ScrollView
                 style={
                     scrollMaxHeight ? { maxHeight: scrollMaxHeight } : undefined
                 }
-                contentContainerStyle={{ padding: 20 }}
+                contentContainerStyle={{
+                    paddingHorizontal: 20,
+                    paddingTop: 20,
+                    paddingBottom:
+                        20 +
+                        (showScrollDownHint
+                            ? SCROLL_CONTENT_SCROLL_HINT_INSET
+                            : 0),
+                }}
                 nestedScrollEnabled
                 scrollEventThrottle={16}
                 onLayout={(e) => {
@@ -258,233 +635,48 @@ const OrderSummary = ({
                     );
                 }}
             >
-                {items.map((item: OrderItem, index: number) => (
-                    <View className="flex-row mb-8" key={index}>
-                        <Text
-                            className={twMerge(
-                                "text-xl font-bold mr-2.5 text-white",
-                            )}
-                        >
-                            {item.quantity} x
-                        </Text>
-
-                        <View className="flex-1">
-                            <Text className="text-xl font-semibold text-white">
-                                {item.name}
-                            </Text>
-
-                            <View>
-                                {/* Render rules selections */}
-                                {item.selections?.map(
-                                    (
-                                        ruleSelection: any,
-                                        ruleSelectionIndex: number,
-                                    ) => {
-                                        const ruleString =
-                                            ruleSelection.selections
-                                                .map(
-                                                    (selection: any) =>
-                                                        selection.name,
-                                                )
-                                                .join(", ");
-                                        return (
-                                            <View
-                                                key={`${order.order_id}:${item.order_item_id ?? item.item_id}:${ruleSelection.rule_id ?? "rule"}:${ruleSelection.group_name ?? ""}:${ruleSelectionIndex}`}
-                                            >
-                                                <Text className="text-lg font-semibold text-white">
-                                                    <Text
-                                                        style={{
-                                                            color: "rgba(255,255,255,0.5)",
-                                                        }}
-                                                    >
-                                                        {
-                                                            ruleSelection.group_name
-                                                        }
-                                                        :{" "}
-                                                    </Text>
-                                                    <Text
-                                                        style={{
-                                                            color: "rgba(255,255,255,.75)",
-                                                        }}
-                                                    >
-                                                        {ruleString}
-                                                    </Text>
-                                                </Text>
-                                            </View>
-                                        );
-                                    },
-                                )}
-
-                                {item.components &&
-                                    item.components.length > 0 && (
-                                        <View>
-                                            <Text className="text-lg font-semibold text-white">
-                                                <Text
-                                                    style={{
-                                                        color: "rgba(255,255,255,0.5)",
-                                                    }}
-                                                >
-                                                    Removed Ingredients:{" "}
-                                                </Text>
-                                                <Text
-                                                    style={{
-                                                        color: "rgba(255,255,255,.75)",
-                                                    }}
-                                                >
-                                                    {item.components
-                                                        .filter(
-                                                            (component: any) =>
-                                                                component.quantity_servings ===
-                                                                0,
-                                                        )
-                                                        .map(
-                                                            (component: any) =>
-                                                                component.name,
-                                                        )
-                                                        .join(", ")}
-                                                </Text>
-                                            </Text>
-                                        </View>
-                                    )}
-
-                                {item.comments && (
-                                    <Text className="text-lg font-semibold text-white">
-                                        <Text
-                                            style={{
-                                                color: "rgba(255,255,255,0.5)",
-                                            }}
-                                        >
-                                            Comments from customer:{" "}
-                                        </Text>
-                                        <Text
-                                            style={{
-                                                color: "rgba(255,255,255,.75)",
-                                            }}
-                                        >
-                                            {item.comments}
-                                        </Text>
-                                    </Text>
-                                )}
-                            </View>
-                        </View>
-                    </View>
+                {items.map((item, index) => (
+                    <OrderSummaryLineItem
+                        key={
+                            item.order_item_id ??
+                            `${order.order_id}-${item.item_id}-${index}`
+                        }
+                        orderId={order.order_id}
+                        item={item}
+                    />
                 ))}
-                {/* Charge breakdown */}
-                {(orderSubtotalCents > 0 || amountCollected > 0) && (
-                    <View className="mt-4 border-t-2 border-[rgba(255,255,255,0.1)] pt-3 gap-1.5">
-                        {/* Line items — actual charges if paid, estimated if not */}
-                        <View className="flex-row justify-between">
-                            <Text className="text-base text-white opacity-60">Subtotal</Text>
-                            <Text className="text-base text-white">
-                                {fmt(amountCollected > 0 ? collectedSubtotal : orderSubtotalCents)}
-                            </Text>
-                        </View>
-
-                        {discountCollected > 0 && (
-                            <View className="flex-row justify-between">
-                                <Text className="text-base text-white opacity-60">Discount</Text>
-                                <Text className="text-base text-green-400">{"-" + fmt(discountCollected)}</Text>
-                            </View>
-                        )}
-
-                        <View className="flex-row justify-between">
-                            <Text className="text-base text-white opacity-60">Tax (6%)</Text>
-                            <Text className="text-base text-white">
-                                {fmt(amountCollected > 0 ? taxCollected : estimatedTax)}
-                            </Text>
-                        </View>
-
-                        {serviceFeeCollected > 0 && (
-                            <View className="flex-row justify-between">
-                                <Text className="text-base text-white opacity-60">Service fee</Text>
-                                <Text className="text-base text-white">{fmt(serviceFeeCollected)}</Text>
-                            </View>
-                        )}
-
-                        {tipCollected > 0 && (
-                            <View className="flex-row justify-between">
-                                <Text className="text-base text-white opacity-60">Tip</Text>
-                                <Text className="text-base text-white">{fmt(tipCollected)}</Text>
-                            </View>
-                        )}
-
-                        {/* Total row */}
-                        <View className="flex-row justify-between border-t-2 border-[rgba(255,255,255,0.1)] mt-1 pt-2">
-                            <Text className="text-xl font-bold text-white">
-                                {isPartiallyPaid ? "Paid" : "Total"}
-                            </Text>
-                            <Text className="text-xl font-bold text-white">
-                                {fmt(amountCollected > 0 ? amountCollected : orderExpectedTotal)}
-                            </Text>
-                        </View>
-
-                        {/* Remaining — only for partial payment */}
-                        {isPartiallyPaid && remainingTotal > 0 && (
-                            <View className="flex-row justify-between">
-                                <Text className="text-xl font-bold text-amber-400">Remaining</Text>
-                                <Text className="text-xl font-bold text-amber-400">{fmt(remainingTotal)}</Text>
-                            </View>
-                        )}
-                    </View>
-                )}
+                <OrderSummaryChargeBreakdown
+                    finance={finance}
+                    isPartiallyPaid={isPartiallyPaid}
+                    primaryColor={primaryColor}
+                />
             </ScrollView>
 
-            {showScrollDownHint ? (
-                <View
-                    pointerEvents="none"
-                    className="bg-darkerBg p-2 border-2 border-transparent rounded-full opacity-75"
-                    style={[styles.scrollDownHint, { elevation: 0 }]}
-                >
-                    <NavArrowDown
-                        width={25}
-                        height={25}
-                        strokeWidth={3}
-                        color="white"
-                    />
-                </View>
-            ) : isPosOrder && isUnpaid ? (
-                <AnimatedButton
-                    style={styles.scrollDownHint}
-                    className="bg-amber-500 px-3 py-2 border-2 border-amber-400 rounded-full flex-row items-center gap-1"
-                    onPress={handlePayOrder}
-                >
-                    <CreditCard width={18} height={18} strokeWidth={2} color="white" />
-                    <Text className="text-white text-sm font-bold">
-                        {isPartiallyPaid ? "Pay Rest" : "Pay"}
-                    </Text>
-                </AnimatedButton>
-            ) : !isKitchenComplete ? (
-                <AnimatedButton
-                    style={styles.scrollDownHint}
-                    className="bg-darkerBg p-2 border-2 border-faintWhite rounded-full"
-                    onPress={() =>
-                        void useOrderStore
-                            .getState()
-                            .completeOrder(order.order_id)
-                    }
-                >
-                    <Check
-                        width={25}
-                        height={25}
-                        strokeWidth={3}
-                        color="white"
-                    />
-                </AnimatedButton>
-            ) : null}
-        </AnimatedButton>
+            {showBottomActionFooter && (
+                <OrderSummaryBottomActionFooter
+                    primaryColor={primaryColor}
+                    primaryTextColor={primaryTextColor}
+                    variant={showPayFooter ? "pay" : "complete"}
+                    isPartiallyPaid={isPartiallyPaid}
+                    onPay={handlePayOrder}
+                    onCompleteOrder={handleCompleteOrder}
+                    onLayoutHeight={setBottomActionFooterHeight}
+                />
+            )}
+
+            <OrderSummaryScrollDownHintOverlay
+                visible={showScrollDownHint}
+                fabBottomOffset={fabBottomOffset}
+            />
+        </View>
     );
 };
+
 const styles = StyleSheet.create({
-    shadow: {
-        shadowColor: "rgba(75,75,100, 0.75)",
-        shadowOffset: { width: 0, height: 4 },
-        shadowRadius: 16,
-        elevation: 10,
-    },
     scrollDownHint: {
         position: "absolute",
         right: 14,
-        bottom: 14,
+        zIndex: 2,
         elevation: 6,
     },
 });

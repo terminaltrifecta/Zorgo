@@ -21,6 +21,7 @@ import useOrderStore from "@zorgo/universal/store/OrderStore";
 import { useRouter, Href } from "expo-router";
 import { twMerge } from "tailwind-merge";
 import { format, addMinutes } from "date-fns";
+import { isOrderPaid } from "../../hooks/useOrderSections";
 import {
     CreditCard,
     Check,
@@ -161,56 +162,7 @@ export default function OrderInfoModal(props: OrderInfoModalProps) {
             </View>
 
             {/* Buttons */}
-            <View className="flex-row gap-4 justify-end">
-                <TouchableOpacity
-                    className="bg-primaryBg rounded-xl p-4 py-2 border-2 border-faintWhite flex-row items-center gap-2"
-                    onPress={() => addToPrintQueue(props.order, true)}
-                >
-                    <Printer
-                        width={24}
-                        height={24}
-                        strokeWidth={2}
-                        color="white"
-                    />
-                    <Text className="text-white text-xl font-semibold">
-                        Print
-                    </Text>
-                </TouchableOpacity>
 
-                {isPosOrder && isUnpaid && (
-                    <TouchableOpacity
-                        className="bg-primaryBg rounded-xl p-4 py-2 border-2 border-faintWhite flex-row items-center gap-2"
-                        onPress={handlePayOrder}
-                    >
-                        <CreditCard
-                            width={24}
-                            height={24}
-                            strokeWidth={2}
-                            color="white"
-                        />
-                        <Text className="text-white text-xl font-semibold">
-                            Pay
-                        </Text>
-                    </TouchableOpacity>
-                )}
-
-                {isActiveOrder && (
-                    <TouchableOpacity
-                        className="bg-lighterBg rounded-xl p-4 py-2 border-2 border-faintWhite flex-row items-center gap-2"
-                        onPress={() => completeOrder(props.order.order_id)}
-                    >
-                        <Check
-                            width={24}
-                            height={24}
-                            strokeWidth={2}
-                            color="white"
-                        />
-                        <Text className="text-white text-xl font-semibold">
-                            Complete
-                        </Text>
-                    </TouchableOpacity>
-                )}
-            </View>
         </>
     );
 
@@ -254,47 +206,8 @@ export default function OrderInfoModal(props: OrderInfoModalProps) {
                                 </Text>
                             </TouchableOpacity>
 
-                            {isPosOrder && !isUnpaid && (
-                                <TouchableOpacity
-                                    className="bg-lighterBg rounded-xl p-4 py-2 border-2 border-faintBlack flex-row items-center gap-2"
-                                    onPress={handlePayOrder}
-                                    style={{ elevation: 2 }}
-                                >
-                                    <CreditCard
-                                        width={24}
-                                        height={24}
-                                        strokeWidth={2}
-                                        color="white"
-                                    />
-                                    <Text className="text-white text-xl font-semibold">
-                                        Pay
-                                    </Text>
-                                </TouchableOpacity>
-                            )}
 
-                            {props.order.order_status !== 3 && (
-                                <TouchableOpacity
-                                    className="bg-primaryBg rounded-xl p-4 py-2 border-2 border-faintBlack flex-row items-center gap-2"
-                                    style={{ elevation: 2 }}
-                                    onPress={() => { console.log("please fix") }
-                                    }
-                                >
-                                    <Check
-                                        width={24}
-                                        height={24}
-                                        strokeWidth={2}
-                                        color="white"
-                                    />
-                                    <Text className="text-white text-xl font-semibold">
-                                        Mark as{" "}
-                                        {
-                                            ["Ordered", "Completed"][
-                                            props.order.order_status - 1
-                                            ]
-                                        }
-                                    </Text>
-                                </TouchableOpacity>
-                            )}
+
                         </View>
                     </View>
                     <View className="p-4 gap-4">{page}</View>

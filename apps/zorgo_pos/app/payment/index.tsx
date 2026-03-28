@@ -94,6 +94,17 @@ function equalSplitCents(totalCents: number, n: number): number[] {
 	return Array.from({ length: n }, (_, i) => each + (i === n - 1 ? remainder : 0));
 }
 
+/** Expo Router may pass search params as `string | string[]`. */
+function parseOrderIdParam(
+	raw: string | string[] | undefined,
+): number | undefined {
+	if (raw == null) return undefined;
+	const s = Array.isArray(raw) ? raw[0] : raw;
+	if (s === undefined || s === "") return undefined;
+	const n = parseInt(String(s), 10);
+	return Number.isFinite(n) && n > 0 ? n : undefined;
+}
+
 
 // ── CashPaymentButtons ─────────────────────────────────────────────────────
 // how much is the customer paying
@@ -220,16 +231,14 @@ function PaymentOptionButtons({
 	handleProceedToPayment: () => void;
 	handleSplitPayment: () => void;
 	cardIntentLoading?: boolean;
-	onPayLater?: () => void;
+	onPayLater: () => void;
 }) {
 	return (
 		<>
 			<PaymentOptionButton text="Pay with Cash" onPress={handleCashPayment} icon={<CashSolid color="white" width={30} height={30} />} />
 			<PaymentOptionButton text="Pay with Card" onPress={handleProceedToPayment} icon={cardIntentLoading ? <ActivityIndicator color="white" size="small" /> : <CreditCardSolid color="white" width={30} height={30} />} />
-
 			<PaymentOptionButton text="Split Payment" onPress={handleSplitPayment} icon={<DataTransferBoth color="white" width={30} height={30} />} />
-
-			<PaymentOptionButton text="Pay later" onPress={onPayLater ?? (() => { })} icon={<Clock color="white" width={30} height={30} />} />
+			<PaymentOptionButton text="Pay later" onPress={onPayLater} icon={<Clock color="white" width={30} height={30} />} />
 
 		</>
 	);
@@ -485,9 +494,11 @@ function SplitLegHeader({ legs, currentIndex }: { legs: SplitLeg[]; currentIndex
 export default function Payment() {
 	const branding = useBrandingStore((state) => state.branding);
 	const router = useRouter();
-	const params = useLocalSearchParams<{ orderId?: string }>();
+	const params = useLocalSearchParams<{
+		orderId?: string | string[];
+	}>();
 
-	const orderId = params.orderId ? parseInt(params.orderId) : undefined;
+	const orderId = parseOrderIdParam(params.orderId);
 
 	const selectedTip = useCartStore((state) => state.selectedTip) || 0;
 	const [cashPaid, setCashPaid] = useState<number | null>(null);
@@ -515,12 +526,10 @@ export default function Payment() {
 	const [fetchedOrder, setFetchedOrder] = useState<Order | undefined>();
 	const [orderHydrateDone, setOrderHydrateDone] = useState(false);
 
+	// Always load the order from the server for payment. The in-memory list can be
+	// incomplete (e.g. optimistic create without subtotal, or partial realtime rows),
+	// which previously short-circuited here and produced $0.00 totals.
 	useEffect(() => {
-		if (orderFromStore) {
-			setFetchedOrder(undefined);
-			setOrderHydrateDone(true);
-			return;
-		}
 		if (!orderId) {
 			setFetchedOrder(undefined);
 			setOrderHydrateDone(false);
@@ -528,6 +537,7 @@ export default function Payment() {
 		}
 		let cancelled = false;
 		setOrderHydrateDone(false);
+		setFetchedOrder(undefined);
 		useOrderStore
 			.getState()
 			.buildOrderObjects([orderId])
@@ -549,15 +559,18 @@ export default function Payment() {
 		return () => {
 			cancelled = true;
 		};
-	}, [orderId, orderFromStore]);
+	}, [orderId]);
 
-	const order = orderFromStore ?? fetchedOrder;
+	const order = fetchedOrder ?? orderFromStore;
 
-	// Full order subtotal: use orders.subtotal from DB when available (authoritative),
-	// fall back to item calculation for freshly-created orders not yet re-fetched.
+	// Prefer a positive DB subtotal; `subtotal: 0` is still a number, so `??`
+	// would skip line-item math and wrongly show $0.00.
 	const fullOrderSubtotal = useMemo(() => {
 		if (!order) return 0;
-		return order.subtotal ?? calculateOrderTotal(order);
+		const computed = calculateOrderTotal(order);
+		const db = order.subtotal;
+		if (db != null && db > 0) return db;
+		return computed || db || 0;
 	}, [order]);
 
 	// Pre-tax amount already collected via successful charges.

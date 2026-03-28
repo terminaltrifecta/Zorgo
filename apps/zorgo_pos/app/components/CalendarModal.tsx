@@ -1,15 +1,22 @@
-import React from "react";
-import { Modal, TouchableOpacity, View, Image, Pressable } from "react-native";
-import { StyleSheet } from "react-native";
+import React, { useEffect, useMemo, useState } from "react";
+import {
+    Modal,
+    TouchableOpacity,
+    View,
+    Pressable,
+    StyleSheet,
+    Platform,
+    type ViewStyle,
+} from "react-native";
+import * as NavigationBar from "expo-navigation-bar";
 import { Text } from "react-native";
-import { useState } from "react";
 import useOrderStore from "@zorgo/universal/store/OrderStore";
+import BrandingStore from "@zorgo/universal/store/BrandingStore";
+import { localDayOrderBounds } from "@zorgo/universal";
 import {
     format,
     isSameDay,
     isToday,
-    startOfDay,
-    endOfDay,
     startOfMonth,
     getDaysInMonth,
     getDay,
@@ -18,8 +25,11 @@ import {
     subYears,
     getYear,
 } from "date-fns";
-import { NavArrowLeft, NavArrowRight } from "iconoir-react-native";
-import { twMerge } from "tailwind-merge";
+import { NavArrowDown, NavArrowLeft, NavArrowRight } from "iconoir-react-native";
+
+const LIGHTER_BG = "#44444E";
+const FALLBACK_PRIMARY = "#9943E9";
+const FALLBACK_PRIMARY_TEXT = "#FFFFFF";
 
 export type CalendarModalProps = {
     /** @deprecated Prefer `visible` + `onClose` */
@@ -30,9 +40,39 @@ export type CalendarModalProps = {
     onLoadingChange?: (loading: boolean) => void;
 };
 
+function buildDayRows(viewingDate: Date): number[][] {
+    const monthStart = startOfMonth(viewingDate);
+    const daysInMonth = getDaysInMonth(viewingDate);
+    const daysBeforeMonth = getDay(monthStart);
+
+    const rows: number[][] = [];
+    let curRow: number[] = [];
+
+    for (let i = 0; i < daysInMonth; i++) {
+        if (i === 0) {
+            for (let j = 0; j < daysBeforeMonth; j++) curRow.push(-1);
+        }
+        curRow.push(i + 1);
+        if (curRow.length === 7) {
+            rows.push(curRow);
+            curRow = [];
+        }
+    }
+    if (curRow.length !== 0) {
+        while (curRow.length < 7) curRow.push(-1);
+        rows.push(curRow);
+    }
+    return rows;
+}
+
 export default function CalendarModal(props: CalendarModalProps) {
     const [pageState, setPageState] = useState(0);
     const setDateRange = useOrderStore((state) => state.setDateRange);
+
+    const primaryColor =
+        BrandingStore((s) => s.branding?.primary_color) ?? FALLBACK_PRIMARY;
+    const primaryText =
+        BrandingStore((s) => s.branding?.primary_text) ?? FALLBACK_PRIMARY_TEXT;
 
     const modalVisible =
         props.visible !== undefined
@@ -47,9 +87,24 @@ export default function CalendarModal(props: CalendarModalProps) {
     const today = new Date();
     const selectedDate = useOrderStore((state) => state.startDate);
 
-    // Track which month/year we're viewing in the calendar
     const [viewingDate, setViewingDate] = useState(
         selectedDate ? selectedDate : today,
+    );
+
+    useEffect(() => {
+        if (!modalVisible) return;
+        setPageState(0);
+        setViewingDate(selectedDate ?? new Date());
+    }, [modalVisible, selectedDate]);
+
+    useEffect(() => {
+        if (Platform.OS !== "android" || modalVisible) return;
+        void NavigationBar.setVisibilityAsync("hidden");
+    }, [modalVisible]);
+
+    const dayRows = useMemo(
+        () => (pageState === 0 ? buildDayRows(viewingDate) : []),
+        [pageState, viewingDate],
     );
 
     const setNewDay = async (day: number | null) => {
@@ -58,7 +113,8 @@ export default function CalendarModal(props: CalendarModalProps) {
             closeModal();
             props.onLoadingChange?.(true);
             try {
-                setDateRange(null, null);
+                const { start, end } = localDayOrderBounds(today);
+                setDateRange(start, end);
             } finally {
                 props.onLoadingChange?.(false);
             }
@@ -68,156 +124,114 @@ export default function CalendarModal(props: CalendarModalProps) {
         closeModal();
 
         const date = setDate(viewingDate, day);
-
-        const nextRange = isSameDay(date, today)
-            ? { start: null as Date | null, end: null as Date | null }
-            : { start: startOfDay(date), end: endOfDay(date) };
+        const { start, end } = localDayOrderBounds(date);
 
         props.onLoadingChange?.(true);
         try {
-            setDateRange(nextRange.start, nextRange.end);
+            setDateRange(start, end);
         } finally {
             props.onLoadingChange?.(false);
         }
     };
 
-    function getBackgroundColor(date: Date) {
-        if (isToday(date)) {
-            return " bg-primary";
-        } else if (selectedDate && isSameDay(date, selectedDate)) {
-            return " bg-lighterBg";
-        } else {
-            return "";
+    function dayCellStyle(cellDate: Date | null): ViewStyle {
+        if (!cellDate) return {};
+        const todayCell = isToday(cellDate);
+        const selected =
+            !!selectedDate && isSameDay(cellDate, selectedDate);
+        if (todayCell) {
+            return { backgroundColor: primaryColor };
         }
+        if (selected) {
+            return { backgroundColor: LIGHTER_BG };
+        }
+        return {};
+    }
+
+    function dayLabelColor(cellDate: Date): string {
+        if (isToday(cellDate)) return primaryText;
+        return "#FFFFFF";
     }
 
     let page = <></>;
-    // choose day
+
     if (pageState == 0) {
-        const monthStart = startOfMonth(viewingDate);
-        const daysInMonth = getDaysInMonth(viewingDate);
-        const daysBeforeMonth = getDay(monthStart); // 0 = Sunday, 1 = Monday, etc.
-
-        const rows = [];
-
-        let curRow = [];
-        for (let i = 0; i < daysInMonth; i++) {
-            if (i == 0) {
-                for (let j = 0; j < daysBeforeMonth; j++) curRow.push(-1);
-            }
-            curRow.push(i + 1);
-            if (curRow.length == 7) {
-                rows.push(curRow);
-                curRow = [];
-            }
-        }
-        if (curRow.length != 0) {
-            while (curRow.length < 7) curRow.push(-1);
-            rows.push(curRow);
-        }
-
         page = (
             <>
                 <Pressable
-                    className="mb-[20px] flex-row items-center"
-                    onPress={() => {
-                        setPageState(1);
-                    }}
+                    className="mb-[20px] flex-row items-center justify-center gap-2 rounded-[12px] border border-faintWhite py-2 active:opacity-80"
+                    onPress={() => setPageState(1)}
+                    accessibilityRole="button"
+                    accessibilityHint="Opens month and year picker"
                 >
-                    <View className="flex-row items-center">
-                        <NavArrowLeft
-                            width={24}
-                            height={24}
-                            color="white"
-                            strokeWidth={2}
-                        />
-                    </View>
-
-                    <Text className="text-[30px] font-bold text-white ml-[30px]">
+                    <Text className="text-[28px] font-bold text-white">
                         {format(viewingDate, "MMMM yyyy")}
                     </Text>
+                    <NavArrowDown
+                        width={22}
+                        height={22}
+                        color="rgba(255,255,255,0.85)"
+                        strokeWidth={2}
+                    />
                 </Pressable>
 
                 {selectedDate && (
                     <Pressable
                         onPress={() => void setNewDay(null)}
-                        className="absolute right-[30px] top-8  w-[75px] h-[50px] rounded-[15px] bg-accent justify-center"
+                        className="absolute right-[30px] top-8 h-[50px] w-[75px] justify-center rounded-[15px] bg-accent"
                     >
-                        <Text className="font-bold text-white text-center">
+                        <Text className="text-center font-bold text-white">
                             Reset
                         </Text>
                     </Pressable>
                 )}
 
-                <View className="flex-row ml-auto mr-auto opacity-[.5]">
-                    <View className="w-[50px] h-[50px] justify-center items-center rounded-[15px]">
-                        <Text className="text-[15px] text-white">S</Text>
-                    </View>
-
-                    <View className="w-[50px] h-[50px] justify-center items-center rounded-[15px]">
-                        <Text className="text-[15px] text-white">M</Text>
-                    </View>
-
-                    <View className="w-[50px] h-[50px] justify-center items-center rounded-[15px]">
-                        <Text className="text-[15px] text-white">T</Text>
-                    </View>
-
-                    <View className="w-[50px] h-[50px] justify-center items-center rounded-[15px]">
-                        <Text className="text-[15px] text-white">W</Text>
-                    </View>
-
-                    <View className="w-[50px] h-[50px] justify-center items-center rounded-[15px]">
-                        <Text className="text-[15px] text-white">T</Text>
-                    </View>
-
-                    <View className="w-[50px] h-[50px] justify-center items-center rounded-[15px]">
-                        <Text className="text-[15px] text-white">F</Text>
-                    </View>
-
-                    <View className="w-[50px] h-[50px] justify-center items-center rounded-[15px]">
-                        <Text className="text-[15px] text-white">S</Text>
-                    </View>
+                <View className="ml-auto mr-auto flex-row opacity-[.5]">
+                    {(["S", "M", "T", "W", "T", "F", "S"] as const).map(
+                        (label, i) => (
+                            <View
+                                key={i}
+                                className="h-[50px] w-[50px] items-center justify-center rounded-[15px]"
+                            >
+                                <Text className="text-[15px] text-white">
+                                    {label}
+                                </Text>
+                            </View>
+                        ),
+                    )}
                 </View>
 
-                {rows.map((row, rowIndex) => (
-                    <View key={rowIndex} className="flex-row ml-auto mr-auto">
+                {dayRows.map((row, rowIndex) => (
+                    <View key={rowIndex} className="ml-auto mr-auto flex-row">
                         {row.map((day, dayIndex) => {
                             const cellDate =
                                 day !== -1 ? setDate(viewingDate, day) : null;
-                            const isTodayCell = cellDate
-                                ? isToday(cellDate)
-                                : false;
 
                             return (
                                 <TouchableOpacity
                                     key={dayIndex}
-                                    className={twMerge(
-                                        "w-[50px] h-[50px] justify-center items-center rounded-[15px]",
-                                        cellDate
-                                            ? getBackgroundColor(cellDate)
-                                            : "",
-                                    )}
-                                    style={isTodayCell ? styles.shadow : {}}
+                                    activeOpacity={0.85}
+                                    className="h-[50px] w-[50px] items-center justify-center rounded-[15px]"
+                                    style={dayCellStyle(cellDate)}
                                     onPress={
                                         day != -1
                                             ? () => void setNewDay(day)
-                                            : () => { }
+                                            : () => {}
                                     }
                                 >
-                                    {day != -1 ? (
+                                    {day != -1 && cellDate ? (
                                         <Text
-                                            className={twMerge(
-                                                "text-[20px]",
-                                                isTodayCell
-                                                    ? "text-white font-bold"
-                                                    : "text-white",
-                                            )}
+                                            className="text-[20px] font-medium"
+                                            style={{
+                                                color: dayLabelColor(cellDate),
+                                                fontWeight: isToday(cellDate)
+                                                    ? "700"
+                                                    : "500",
+                                            }}
                                         >
                                             {day}
                                         </Text>
-                                    ) : (
-                                        <></>
-                                    )}
+                                    ) : null}
                                 </TouchableOpacity>
                             );
                         })}
@@ -225,17 +239,13 @@ export default function CalendarModal(props: CalendarModalProps) {
                 ))}
             </>
         );
-    }
-
-    // choose month
-    else if (pageState == 1) {
-        // Create all 12 months (0-11)
+    } else if (pageState == 1) {
         const allMonths = Array.from({ length: 12 }, (_, i) => i);
-        const monthRows = [];
-        let curRow = [];
+        const monthRows: number[][] = [];
+        let curRow: number[] = [];
         for (let i = 0; i < allMonths.length; i++) {
             curRow.push(allMonths[i]);
-            if (curRow.length == 3) {
+            if (curRow.length === 3) {
                 monthRows.push(curRow);
                 curRow = [];
             }
@@ -245,9 +255,9 @@ export default function CalendarModal(props: CalendarModalProps) {
 
         page = (
             <>
-                <View className="mb-[40px] flex-row justify-between">
+                <View className="mb-[40px] flex-row items-center justify-between">
                     <Pressable
-                        className="flex-row items-center"
+                        className="flex-row items-center active:opacity-80"
                         onPress={() => {
                             setViewingDate(subYears(viewingDate, 1));
                         }}
@@ -268,7 +278,7 @@ export default function CalendarModal(props: CalendarModalProps) {
                     </Text>
 
                     <Pressable
-                        className="flex-row items-center"
+                        className="flex-row items-center active:opacity-80"
                         onPress={() => {
                             setViewingDate(addYears(viewingDate, 1));
                         }}
@@ -286,9 +296,8 @@ export default function CalendarModal(props: CalendarModalProps) {
                 </View>
 
                 {monthRows.map((row, rowIndex) => (
-                    <View key={rowIndex} className="flex-row ml-auto mr-auto">
+                    <View key={rowIndex} className="ml-auto mr-auto flex-row">
                         {row.map((monthIndex, colIndex) => {
-                            // Create a date for this month in the viewing year
                             const monthDate = new Date(
                                 viewingYear,
                                 monthIndex,
@@ -302,11 +311,13 @@ export default function CalendarModal(props: CalendarModalProps) {
                             return (
                                 <TouchableOpacity
                                     key={colIndex}
-                                    className={twMerge(
-                                        "w-[110px] pl-[15px] justify-center items-start rounded-[15px] pb-[10px] pt-[10px] mr-[10px] mb-[10px]",
-                                        isCurrentMonth ? "bg-primary" : "",
-                                    )}
-                                    style={isCurrentMonth ? styles.shadow : {}}
+                                    activeOpacity={0.85}
+                                    className="mb-[10px] mr-[10px] w-[110px] items-start justify-center rounded-[15px] pb-[10px] pl-[15px] pt-[10px]"
+                                    style={{
+                                        backgroundColor: isCurrentMonth
+                                            ? primaryColor
+                                            : "transparent",
+                                    }}
                                     onPress={() => {
                                         setViewingDate(
                                             new Date(
@@ -319,12 +330,15 @@ export default function CalendarModal(props: CalendarModalProps) {
                                     }}
                                 >
                                     <Text
-                                        className={twMerge(
-                                            "text-[18px]",
-                                            isCurrentMonth
-                                                ? "text-white font-semibold"
-                                                : "text-white",
-                                        )}
+                                        className="text-[18px] font-medium text-white"
+                                        style={{
+                                            fontWeight: isCurrentMonth
+                                                ? "600"
+                                                : "400",
+                                            color: isCurrentMonth
+                                                ? primaryText
+                                                : "#FFFFFF",
+                                        }}
                                     >
                                         {format(monthDate, "MMMM")}
                                     </Text>
@@ -334,10 +348,17 @@ export default function CalendarModal(props: CalendarModalProps) {
                     </View>
                 ))}
 
-                <View className="h-[20px]"></View>
+                <View className="h-[20px]" />
             </>
         );
     }
+
+    const reinstateImmersiveNavBar = () => {
+        if (Platform.OS !== "android") return;
+        // Modal uses a separate Dialog window; insets sync can re-show the nav bar
+        // even when the stack uses navigationBarHidden. Re-apply hide on the activity.
+        void NavigationBar.setVisibilityAsync("hidden");
+    };
 
     return (
         <Modal
@@ -345,6 +366,13 @@ export default function CalendarModal(props: CalendarModalProps) {
             transparent={true}
             animationType="none"
             onRequestClose={closeModal}
+            onShow={reinstateImmersiveNavBar}
+            {...(Platform.OS === "android"
+                ? {
+                      statusBarTranslucent: true,
+                      navigationBarTranslucent: true,
+                  }
+                : {})}
         >
             <TouchableOpacity
                 style={styles.dropdownOverlay}
@@ -355,7 +383,8 @@ export default function CalendarModal(props: CalendarModalProps) {
                     setViewingDate(today);
                 }}
             >
-                <View className="bg-primaryBg rounded-2xl p-8 border-2 border-faintWhite w-1/2 gap-8"
+                <View
+                    className="border-faintWhite bg-primaryBg w-1/2 gap-8 rounded-2xl border-2 p-8"
                     onStartShouldSetResponder={() => true}
                 >
                     {page}
@@ -371,32 +400,5 @@ const styles = StyleSheet.create({
         justifyContent: "center",
         alignItems: "center",
         backgroundColor: "rgba(0,0,0,0.3)",
-    },
-    container: {
-        backgroundColor: "white",
-        borderRadius: 20,
-        padding: 20,
-        width: 500,
-        margin: "auto",
-        elevation: 20,
-        shadowColor: "#000",
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.25,
-        shadowRadius: 3.84,
-    },
-    dropdownItem: {
-        padding: 15,
-        borderBottomColor: "rgba(0,0,0,0.1)",
-    },
-    dropdownItemText: {
-        fontSize: 18,
-        fontWeight: "500",
-    },
-    shadow: {
-        shadowColor: "#000",
-        shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0.25,
-        shadowRadius: 10,
-        elevation: 10,
     },
 });

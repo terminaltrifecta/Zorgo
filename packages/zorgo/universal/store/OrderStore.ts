@@ -2,12 +2,12 @@ import { create } from "zustand";
 import { RealtimeChannel } from "@supabase/supabase-js";
 import { persist, createJSONStorage, devtools } from "zustand/middleware";
 import {
-	addHours,
 	addMinutes,
-	subHours,
 	differenceInMinutes,
+	endOfDay,
 	isValid,
 	parseISO,
+	startOfDay,
 } from "date-fns";
 import { immer } from "zustand/middleware/immer";
 import {
@@ -40,7 +40,7 @@ interface OrderState {
 	updateOrder: (order: Order) => void;
 	updateOrderStatus: (order_id: number, status: number) => void;
 	clearOrders: () => void;
-	setDateRange: (start: Date | null, end: Date | null) => void;
+	setDateRange: (start: Date, end: Date) => void;
 	start: (location_id: number) => Promise<void>;
 	buildOrderObjects: (order_ids: number[]) => Promise<Order[]>;
 	fetchOrders: (location_id: number) => Promise<void>;
@@ -291,13 +291,17 @@ const useOrderStore = create<OrderState>()(
 
 					fetchOrders: async (location_id: number) => {
 						const { startDate, endDate } = get();
+						const now = new Date();
 						const { startIso, endIso } =
 							startDate && endDate
-								? { startIso: startDate.toISOString(), endIso: endDate.toISOString() }
+								? {
+										startIso: startDate.toISOString(),
+										endIso: endDate.toISOString(),
+									}
 								: {
-									startIso: subHours(new Date(), ORDER_STORE_CONSTANTS.DEFAULTS.PAST_HOURS).toISOString(),
-									endIso: addHours(new Date(), ORDER_STORE_CONSTANTS.DEFAULTS.FUTURE_HOURS).toISOString(),
-								};
+										startIso: startOfDay(now).toISOString(),
+										endIso: endOfDay(now).toISOString(),
+									};
 						try {
 							const orders = await fetchOrdersForRange(location_id, startIso, endIso);
 							// Atomically replace orders in a single state update so the UI never
@@ -525,7 +529,7 @@ const useOrderStore = create<OrderState>()(
 						}
 					},
 
-					setDateRange: (start: Date | null, end: Date | null) => {
+					setDateRange: (start: Date, end: Date) => {
 						set({ startDate: start, endDate: end });
 						const locationId =
 							LocationStore.getState().selectedLocation?.location_id;
@@ -533,23 +537,10 @@ const useOrderStore = create<OrderState>()(
 					},
 				}),
 				{
-					name: "orders",
-					onRehydrateStorage: () => (state, error) => {
-						if (error || !state) return;
-						const orders = (state as any).orders;
-						// If we rehydrated old/bad data (missing `items`), clear it so UI won't crash.
-						if (
-							Array.isArray(orders) &&
-							orders.some((o) => !Array.isArray((o as any)?.items))
-						) {
-							try {
-								(state as any).clearOrders?.();
-							} catch (e) {
-								// no-op: fallback to letting `start()` overwrite state later
-							}
-						}
-					},
-					partialize: (state) => ({ orders: state.orders }),
+					// New key: previously persisted `orders` caused stale UI (rehydrated before fetch).
+					// Do not persist order rows — they must come from the server/realtime.
+					name: "zorgo-order-store",
+					partialize: () => ({}),
 					storage: createJSONStorage(() => {
 						const global = globalThis as any;
 						return typeof global.window?.localStorage !== "undefined"

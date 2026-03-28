@@ -1,11 +1,20 @@
 import "../../global.css";
-import { Text, View, Pressable, ActivityIndicator } from "react-native";
+import type { ReactNode } from "react";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+    Text,
+    View,
+    Pressable,
+    ActivityIndicator,
+    type ViewStyle,
+} from "react-native";
 import { router, usePathname } from "expo-router";
-
-import CalendarModal from "../components/CalendarModal";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { format } from "date-fns";
+import { isSameDay, isToday } from "date-fns";
+import { twMerge } from "tailwind-merge";
+import { Plus, Calendar, Home, Wrench } from "iconoir-react-native";
+
+import CalendarModal from "./CalendarModal";
 import useOrderStore from "@zorgo/universal/store/OrderStore";
 import {
     BrandingStore,
@@ -14,16 +23,75 @@ import {
     useLocationStore,
     getPromoDiscount,
 } from "@zorgo/universal";
-import { Plus, Calendar, Home, User, Wrench } from "iconoir-react-native";
-
-import { twMerge } from "tailwind-merge";
 import useCashStore from "@zorgo/native/store/CashStore";
-import { OpenDrawerModal } from "../(tabs)/settings/_components/cash/OpenDrawerModal";
 import { usePosOrderActions } from "../hooks/usePosOrderActions";
 import { useOrdersView } from "../hooks/useOrdersView";
 import { openPhoneInputModal } from "./ModalMounter";
 import AnimatedButton from "@zorgo/native/components/AnimatedButton";
 import PrinterStore from "@zorgo/native/store/PrinterStore";
+
+// --- layout / style tokens (Tailwind class strings) ---
+
+const MENU_ORDER_PILL_CLASS =
+    "flex-row border-2 border-faintWhite justify-center items-center p-3 px-5 rounded-xl";
+
+const TOOLBAR_PRIMARY_BTN_BASE =
+    "gap-2 bg-primary flex h-14 rounded-xl items-center justify-center flex-row border-2 border-faintWhite shrink-0";
+
+const NAV_ICON = {
+    color: "white" as const,
+    strokeWidth: 2 as const,
+    width: 24,
+    height: 24,
+};
+
+// --- shared building blocks ---
+
+type BottomNavButtonProps = {
+    children: ReactNode;
+    className?: string;
+    outerStyle?: ViewStyle;
+    onPress?: () => void;
+    disabled?: boolean;
+    /** `pressable` preserves RN Pressable behavior (loading / disabled) for parity with existing UI. */
+    variant?: "animated" | "pressable";
+};
+
+function BottomNavButton({
+    children,
+    className,
+    outerStyle,
+    onPress,
+    disabled,
+    variant = "animated",
+}: BottomNavButtonProps) {
+    if (variant === "pressable") {
+        return (
+            <Pressable
+                className={className}
+                onPress={onPress}
+                disabled={disabled}
+                style={outerStyle}
+            >
+                {children}
+            </Pressable>
+        );
+    }
+
+    const node = (
+        <AnimatedButton
+            className={className}
+            style={outerStyle}
+            onPress={disabled ? undefined : onPress}
+        >
+            {children}
+        </AnimatedButton>
+    );
+    if (disabled) {
+        return <View pointerEvents="none">{node}</View>;
+    }
+    return node;
+}
 
 const TabSelect = ({
     selected,
@@ -32,7 +100,7 @@ const TabSelect = ({
 }: {
     selected: number;
     values: string[];
-    funcs: Array<() => void>;
+    funcs: (() => void)[];
 }) => {
     return (
         <View
@@ -61,6 +129,39 @@ const TabSelect = ({
         </View>
     );
 };
+
+function NavbarNavLink({
+    href,
+    label,
+    icon,
+    active,
+    onNavigate,
+}: {
+    href: string;
+    label: string;
+    icon: ReactNode;
+    active: boolean;
+    onNavigate: (page: string) => void;
+}) {
+    return (
+        <Pressable
+            className="flex-row items-center gap-2"
+            onPress={() => onNavigate(href)}
+        >
+            {icon}
+            <Text
+                className={twMerge(
+                    "text-[rgba(255,255,255,0.5)] text-2xl",
+                    active && "text-white",
+                )}
+            >
+                {label}
+            </Text>
+        </Pressable>
+    );
+}
+
+// --- page-specific toolbars ---
 
 const MenuPageButtons = () => {
     const [showOpenDrawerModal, setShowOpenDrawerModal] = useState(false);
@@ -106,9 +207,6 @@ const MenuPageButtons = () => {
         };
     }, [cartPromoKey, subtotal]);
     const activeSessionId = useCashStore((state) => state.activeSessionId);
-    const defaultStartingCash = useCashStore(
-        (state) => state.defaultStartingCash,
-    );
     const openSession = useCashStore((state) => state.openSession);
     const locationId = useLocationStore(
         (state) => state.selectedLocation?.location_id,
@@ -156,24 +254,20 @@ const MenuPageButtons = () => {
 
     return (
         <View className="flex-row items-center gap-4 flex-1 justify-end">
-
-            <AnimatedButton
+            <BottomNavButton
                 className={twMerge(
-                    "flex-row border-2 border-faintWhite justify-center items-center p-3 px-5 rounded-xl",
+                    MENU_ORDER_PILL_CLASS,
                     disabled && "opacity-20",
                 )}
-                onPress={() => { openDrawer() }}
+                onPress={openDrawer}
             >
-
                 <Text
                     className="text-xl font-semibold"
                     style={{ color: primaryText }}
                 >
                     Open Drawer
                 </Text>
-
-            </AnimatedButton>
-
+            </BottomNavButton>
 
             <TabSelect
                 selected={3 - orderTypeId}
@@ -182,14 +276,15 @@ const MenuPageButtons = () => {
                     (id) => () => CartStore.getState().setOrderType(id),
                 )}
             />
-            <Pressable
+            <BottomNavButton
+                variant="pressable"
                 className={twMerge(
-                    "flex-row border-2 border-faintWhite justify-center items-center p-3 px-5 rounded-xl",
+                    MENU_ORDER_PILL_CLASS,
                     disabled && "opacity-20",
                 )}
                 onPress={handleContinue}
                 disabled={disabled}
-                style={{
+                outerStyle={{
                     elevation: 5,
                     backgroundColor: primaryColor ?? "#6366f1",
                 }}
@@ -212,63 +307,54 @@ const MenuPageButtons = () => {
                         </Text>
                     </>
                 )}
-            </Pressable>
-
-
-
+            </BottomNavButton>
         </View>
     );
 };
 
 // calendar should be here.. i couldnt get it to work
-const OrderPageButtons = ({
-    primaryColor,
-    primaryText,
-}: {
-    primaryColor?: string;
-    primaryText?: string;
-}) => {
+const OrderPageButtons = () => {
     const [showCalendarModal, setShowCalendarModal] = useState(false);
     const handlePressCalendar = useCallback(() => {
-        showCalendarModal ? setShowCalendarModal(false) : setShowCalendarModal(true);
+        setShowCalendarModal((open) => !open);
     }, []);
 
+    const startDate = useOrderStore((state) => state.startDate);
     const endDate = useOrderStore((state) => state.endDate);
-    // Show active/past toggle only when viewing today's orders (end date is in the
-    // future, meaning the default range is active rather than a historical selection).
-    const isViewingToday = !endDate || endDate >= new Date();
+    const isViewingToday =
+        startDate == null ||
+        (startDate != null &&
+            endDate != null &&
+            isSameDay(startDate, endDate) &&
+            isToday(startDate));
 
     const { view, setView } = useOrdersView();
 
     return (
         <>
-            {showCalendarModal && (
-                <CalendarModal
-                    visible={showCalendarModal}
-                    onClose={() => setShowCalendarModal(false)}
-                />
-            )}
+            <CalendarModal
+                visible={showCalendarModal}
+                onClose={() => setShowCalendarModal(false)}
+            />
 
-            <View className="flex-1 flex-row items-center justify-end gap-4 min-w-0">
-                <View className="flex-row items-center gap-4 flex-shrink min-w-0 justify-end">
-                    {isViewingToday && (
-                        <TabSelect
-                            selected={view === "active" ? 1 : 2}
-                            values={["Active", "Past"]}
-                            funcs={[
-                                () => setView("active"),
-                                () => setView("past"),
-                            ]}
-                        />
-                    )}
+            <View className="flex-1 flex-row items-center justify-end gap-4 min-w-0 flex-shrink">
+                <BottomNavButton
+                    className={twMerge(TOOLBAR_PRIMARY_BTN_BASE, "w-[50px]")}
+                    onPress={handlePressCalendar}
+                >
+                    <Calendar {...NAV_ICON} />
+                </BottomNavButton>
 
-                    <AnimatedButton
-                        className="flex-row items-center justify-center"
-                        onPress={handlePressCalendar}
-                    >
-                        <Calendar color="white" strokeWidth={2} width={24} height={24} />
-                    </AnimatedButton>
-                </View>
+                {isViewingToday && (
+                    <TabSelect
+                        selected={view === "active" ? 1 : 2}
+                        values={["Active", "Past"]}
+                        funcs={[
+                            () => setView("active"),
+                            () => setView("past"),
+                        ]}
+                    />
+                )}
             </View>
         </>
     );
@@ -276,7 +362,6 @@ const OrderPageButtons = ({
 
 // default buttons regardless of state
 export default function BottomNavbar() {
-    const primaryColor = BrandingStore((state) => state.branding?.primary_color);
     const primaryText = BrandingStore((state) => state.branding?.primary_text);
 
     const activePage = usePathname();
@@ -290,74 +375,49 @@ export default function BottomNavbar() {
 
     return (
         <SafeAreaView edges={["bottom"]} className="bg-darkerBg">
-            <View className="p-4 flex-row items-center gap-4 bg-darkerBg border-t border-faintWhite">
+            <View className="px-4 py-4 h-[88px] flex-row items-center gap-4 bg-darkerBg border-t border-faintWhite">
                 <View className="flex-row items-center gap-8 ml-4 shrink-0">
-                    <Pressable
-                        className="flex-row items-center gap-2"
-                        onPress={() => handlePageChange("/settings")}
-                    >
-                        <Wrench color="white" strokeWidth={2} width={24} height={24} />
-                        <Text
-                            className={twMerge(
-                                "text-[rgba(255,255,255,0.5)] text-2xl",
-                                activePage === "/settings" && "text-white",
-                            )}
-                        >
-                            Settings
-                        </Text>
-                    </Pressable>
-
-                    <Pressable
-                        className="flex-row items-center gap-2"
-                        onPress={() => handlePageChange("/")}
-                    >
-                        <Home color="white" strokeWidth={2} width={24} height={24} />
-                        <Text
-                            className={twMerge(
-                                "text-[rgba(255,255,255,0.5)] text-2xl",
-                                onHome && "text-white",
-                            )}
-                        >
-                            Home
-                        </Text>
-                    </Pressable>
+                    <NavbarNavLink
+                        href="/settings"
+                        label="Settings"
+                        icon={<Wrench {...NAV_ICON} />}
+                        active={activePage === "/settings"}
+                        onNavigate={handlePageChange}
+                    />
+                    <NavbarNavLink
+                        href="/"
+                        label="Home"
+                        icon={<Home {...NAV_ICON} />}
+                        active={onHome}
+                        onNavigate={handlePageChange}
+                    />
                 </View>
 
                 <View className="flex-1 flex-row items-center justify-end gap-4 min-w-0">
                     {onMenu && <MenuPageButtons />}
                     {onHome && (
                         <>
-                            <OrderPageButtons
-                                primaryColor={primaryColor}
-                                primaryText={primaryText}
-                            />
-                            <AnimatedButton
+                            <OrderPageButtons />
+                            <BottomNavButton
                                 className={twMerge(
-                                    "w-[150px] gap-2 bg-primary flex h-14 rounded-xl items-center justify-center flex-row border-2 border-faintWhite shrink-0",
+                                    TOOLBAR_PRIMARY_BTN_BASE,
+                                    "w-[150px]",
                                 )}
                                 onPress={() => {
                                     CartStore.getState().resetOrder();
                                     handlePageChange("/menu");
                                 }}
-                                text="New Order"
                             >
-                                <Plus
-                                    color="white"
-                                    strokeWidth={3}
-                                    width={24}
-                                    height={24}
-                                />
+                                <Plus {...NAV_ICON} strokeWidth={3} />
                                 <Text
                                     className="font-bold text-center text-xl"
                                     style={{
-                                        color: onMenu
-                                            ? (primaryColor ?? "#000")
-                                            : (primaryText ?? "#fff"),
+                                        color: primaryText ?? "#fff",
                                     }}
                                 >
                                     New Order
                                 </Text>
-                            </AnimatedButton>
+                            </BottomNavButton>
                         </>
                     )}
                 </View>
