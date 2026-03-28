@@ -4,8 +4,6 @@ export {
 	aggergateCharges,
 	getPromoDiscount,
 	calculatePromoDiscount,
-	getAutomaticPromoTeasersForLocation,
-	getPromotionDescription,
 } from "./priceUtils";
 export * from "./supabase";
 

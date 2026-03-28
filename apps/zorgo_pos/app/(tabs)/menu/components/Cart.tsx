@@ -9,8 +9,6 @@ import {
     calculateOrderTotal,
     calculateItemPrice,
     getPromoDiscount,
-    getAutomaticPromoTeasersForLocation,
-    getPromotionDescription,
 } from "@zorgo/universal";
 
 const CartItem = ({
@@ -175,26 +173,6 @@ export default function Cart() {
         };
     }, [cartDepsKey, subtotalCents]);
 
-    useEffect(() => {
-        if (cart.items.length > 0 || !cart.location_id) {
-            setEmptyPromoHints(null);
-            return;
-        }
-        let cancelled = false;
-        getAutomaticPromoTeasersForLocation(cart.location_id).then((promos) => {
-            if (cancelled || !promos.length) {
-                if (!cancelled) setEmptyPromoHints(null);
-                return;
-            }
-            const lines = promos.map(
-                (p) => `${p.name}: ${getPromotionDescription(p)}`,
-            );
-            setEmptyPromoHints({ lines });
-        });
-        return () => {
-            cancelled = true;
-        };
-    }, [cart.items.length, cart.location_id]);
 
     const renderFooter = useCallback(() => {
         if (cart.items.length === 0) return null;

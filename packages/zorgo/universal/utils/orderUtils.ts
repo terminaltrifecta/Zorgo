@@ -232,8 +232,6 @@ export async function getOrder(
 			discount: charge.discount,
 			service_fee: charge.service_fee,
 			charge_id: charge.charge_id,
-			charge_status: charge.charge_status,
-			payment_method: charge.payment_method,
 			created_at: charge.created_at ? new Date(charge.created_at) : undefined,
 		}));
 
@@ -249,8 +247,7 @@ export async function getOrder(
 			items,
 			order_status: orderData.order_status,
 			charges: charges || [],
-			subtotal: orderData.subtotal,
-			promo_code: orderData.promo_code ?? undefined,
+			subtotal: orderData.subtotal
 		};
 
 		console.log(`[ORDER] Successfully retrieved order ${orderId}`);

@@ -304,49 +304,6 @@ export async function getPromoDiscount(
 	};
 }
 
-/**
- * Active automatic promotions for a location (schedule + dates + location scope).
- * Used for empty-cart promo messaging; does not evaluate cart subtotal / min purchase.
- */
-export async function getAutomaticPromoTeasersForLocation(
-	locationId: number,
-): Promise<Promotion[]> {
-	const { data: locationData, error: locationError } = await supabase
-		.from("locations")
-		.select("franchise_id")
-		.eq("location_id", locationId)
-		.single();
-
-	if (locationError || !locationData?.franchise_id) {
-		return [];
-	}
-
-	const franchiseId = locationData.franchise_id;
-	const { data: autoPromos, error: autoError } = await supabase
-		.from("promotions")
-		.select("*")
-		.eq("is_active", true)
-		.eq("franchise_id", franchiseId)
-		.eq("is_automatic", true);
-
-	if (autoError || !autoPromos?.length) {
-		return [];
-	}
-
-	const nowDate = new Date();
-	return (autoPromos as Promotion[]).filter((promo) => {
-		if (promo.start_date && new Date(promo.start_date) > nowDate) return false;
-		if (promo.end_date && new Date(promo.end_date) < nowDate) return false;
-		if (
-			promo.location_id != null &&
-			promo.location_id !== locationId
-		) {
-			return false;
-		}
-		return isPromotionScheduleActive(promo, nowDate);
-	});
-}
-
 export function getPromotionDescription(promo: Promotion): string {
 	let description = "";
 
