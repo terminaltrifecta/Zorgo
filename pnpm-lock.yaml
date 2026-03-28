@@ -444,6 +444,9 @@ importers:
       '@supabase/supabase-js':
         specifier: ^2.47.5
         version: 2.81.0
+      '@zorgo-website-core':
+        specifier: workspace:*
+        version: link:../../../packages/website-core
       class-variance-authority:
         specifier: ^0.7.1
         version: 0.7.1
