@@ -28,11 +28,11 @@ router.post("/zorgo-events", async (req, res) => {
 		return;
 	}
 
-	const { eventName, franchiseId, payload } = parseResult.data;
+	const { eventName, franchiseId, locationId, payload } = parseResult.data;
 
 	try {
-		await emitZorgoEvent(eventName, { franchiseId, ...payload });
-		res.json({ success: true, eventName, franchiseId });
+		await emitZorgoEvent(eventName, {franchiseId, locationId, ...payload});
+		res.json({ success: true, eventName, franchiseId, locationId });
 	} catch (err: any) {
 		console.error("[INTERNAL] Failed to emit zorgo event:", err);
 		res.status(500).json({ error: "Failed to emit event" });

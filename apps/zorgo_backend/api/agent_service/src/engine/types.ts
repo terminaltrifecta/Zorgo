@@ -14,6 +14,7 @@ export interface SkillTriggerConfig {
 export interface SkillTriggerContext {
 	supabase: SupabaseClient;
 	franchiseId: number;
+	locationId?: number;
 	skillConfig: Record<string, unknown>;
 	invokedBy:
 		| { type: "cron" }
@@ -23,6 +24,10 @@ export interface SkillTriggerContext {
 				eventPayload: Record<string, unknown>;
 		  };
 }
+
+/** What skills return from onTrigger; the worker fills franchiseId and default locationId. */
+export type SkillTriggerOutput = Pick<TriggerResult, "severity" | "skillData"> &
+	Partial<Pick<TriggerResult, "franchiseId" | "locationId">>;
 
 export interface SkillResponseContext {
 	supabase: SupabaseClient;
@@ -37,7 +42,7 @@ export interface SkillDefinition {
 	version: number;
 	channel: AgentAlertChannel;
 	trigger: SkillTriggerConfig;
-	onTrigger: (context: SkillTriggerContext) => Promise<TriggerResult[]>;
+	onTrigger: (context: SkillTriggerContext) => Promise<SkillTriggerOutput[]>;
 	buildAlert: (triggerResult: TriggerResult) => AlertPage | null;
 	handleResponse?: (
 		responsePath: AlertResponsePath,

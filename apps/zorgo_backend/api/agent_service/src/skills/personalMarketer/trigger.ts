@@ -1,8 +1,8 @@
 import { createMessageBlastJob, getBoss } from "@zorgo/backend";
-import type { TriggerResult } from "@zorgo/universal";
 import type {
 	SkillTriggerConfig,
 	SkillTriggerContext,
+	SkillTriggerOutput,
 } from "../../engine/types";
 
 export const triggerConfig: SkillTriggerConfig = {
@@ -11,7 +11,7 @@ export const triggerConfig: SkillTriggerConfig = {
 
 export async function onTrigger(
 	context: SkillTriggerContext,
-): Promise<TriggerResult[]> {
+): Promise<SkillTriggerOutput[]> {
 	const { supabase, franchiseId } = context;
 
 	const { data, error } = await supabase
@@ -28,7 +28,6 @@ export async function onTrigger(
 		);
 		return [
 			{
-				franchiseId,
 				severity: "critical",
 				skillData: { error: error.message },
 			},
@@ -58,7 +57,6 @@ export async function onTrigger(
 
 		return [
 			{
-				franchiseId,
 				severity: "info",
 				skillData: { targetGroup, blastId: blast.id },
 			},
@@ -71,7 +69,6 @@ export async function onTrigger(
 		);
 		return [
 			{
-				franchiseId,
 				severity: "critical",
 				skillData: { targetGroup, error: message },
 			},

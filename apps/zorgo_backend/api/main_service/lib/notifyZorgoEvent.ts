@@ -11,6 +11,7 @@ export function notifyZorgoEvent(
 	eventName: ZorgoEventName,
 	franchiseId: number,
 	payload: Record<string, unknown> = {},
+	locationId?: number,
 ): void {
 	if (!AGENT_SERVICE_URL || !SECRET) return;
 
@@ -20,7 +21,12 @@ export function notifyZorgoEvent(
 			"Content-Type": "application/json",
 			"X-Zorgo-Internal-Secret": SECRET,
 		},
-		body: JSON.stringify({ eventName, franchiseId, payload }),
+		body: JSON.stringify({
+			eventName,
+			franchiseId,
+			locationId,
+			payload,
+		}),
 	}).catch((err) => {
 		console.error(
 			`[notifyZorgoEvent] Failed to emit "${eventName}" for franchise ${franchiseId}:`,

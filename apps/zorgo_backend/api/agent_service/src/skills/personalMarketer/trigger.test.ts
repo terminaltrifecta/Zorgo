@@ -63,7 +63,6 @@ describe("personalMarketer onTrigger", () => {
 		});
 		expect(results).toEqual([
 			{
-				franchiseId: 42,
 				severity: "critical",
 				skillData: { error: "permission denied" },
 			},
@@ -87,7 +86,6 @@ describe("personalMarketer onTrigger", () => {
 
 		expect(results).toEqual([
 			{
-				franchiseId: 7,
 				severity: "critical",
 				skillData: { targetGroup: "Regulars", error: "queue down" },
 			},
@@ -113,7 +111,6 @@ describe("personalMarketer onTrigger", () => {
 
 		expect(results).toEqual([
 			{
-				franchiseId: 99,
 				severity: "info",
 				skillData: {
 					targetGroup: "BigBuyers",

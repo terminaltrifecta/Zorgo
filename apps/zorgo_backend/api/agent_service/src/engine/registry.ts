@@ -3,8 +3,9 @@ import type { SkillDefinition } from "./types";
 // Static skill imports — add new skills here.
 // This list replaces filesystem discovery so the bundle works after tsup.
 import personalMarketer from "../skills/personalMarketer/skill";
+import agentTest from "../skills/agentTest/skill";
 
-const SKILL_MODULES: SkillDefinition[] = [personalMarketer];
+const SKILL_MODULES: SkillDefinition[] = [personalMarketer, agentTest];
 
 const skills: Map<string, SkillDefinition> = new Map();
 

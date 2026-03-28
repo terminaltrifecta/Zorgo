@@ -39,7 +39,7 @@ After creating the skill folder, **you must add a static import** in `src/engine
 ### Data model
 
 - **`agent_skill_config`** — per-franchise, per-skill enable/disable + JSON config. The worker only evaluates triggers for franchises where `enabled = true`.
-- **`agent_alerts`** — rows created by `alertManager.dispatchAlert` when a trigger fires and `buildAlert` returns non-null. Contains `alert_page` (the UI tree), `skill_data` (the original trigger data for use by `handleResponse`), `severity`, `channel`, and `status`.
+- **`agent_alerts`** — rows created by `alertManager.dispatchAlert` when a trigger fires and `buildAlert` returns non-null. Contains `alert_page` (the UI tree), `skill_data` (the original trigger data for use by `handleResponse`), `severity`, `channel`, and `status`. Always `franchise_id`. `location_id` is filled by the worker from the job/event pipeline; skills return `SkillTriggerOutput` (`severity` + `skillData`, optional `locationId` override). Null `location_id` means franchise-wide (e.g. cron with no location on the job).
 - **Interactions** — telemetry events (`agent_trigger_fired`, `agent_alert_dispatched`, `agent_alert_responded`, `agent_alert_dismissed`, `agent_action_executed`) written to the `interactions` table via `trackServerInteraction`.
 
 ### Event triggers

@@ -6,6 +6,7 @@ import { z } from "zod";
 export const ZorgoEventNameSchema = z.enum([
 	"order.placed",
 	"order.completed",
+	"agent.test",
 ]);
 export type ZorgoEventName = z.infer<typeof ZorgoEventNameSchema>;
 
@@ -29,6 +30,13 @@ export const ZORGO_EVENT_REGISTRY = {
 			anonymous_id: z.string().optional(),
 		}),
 	},
+	"agent.test": {
+		description:
+			"Manual or automated test event for agent_service skill wiring (dev/staging)",
+		payloadSchema: z.object({
+			note: z.string().optional(),
+		}),
+	},
 } as const satisfies Record<
 	ZorgoEventName,
 	{ description: string; payloadSchema: z.ZodType }
@@ -37,6 +45,7 @@ export const ZORGO_EVENT_REGISTRY = {
 export const EmitZorgoEventBodySchema = z.object({
 	eventName: ZorgoEventNameSchema,
 	franchiseId: z.number(),
+	locationId: z.number().optional(),
 	payload: z.record(z.string(), z.unknown()).default({}),
 });
 export type EmitZorgoEventBody = z.infer<typeof EmitZorgoEventBodySchema>;

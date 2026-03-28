@@ -61,6 +61,7 @@ export const AgentAlertStatusSchema = z.enum([
 export type AgentAlertStatus = z.infer<typeof AgentAlertStatusSchema>;
 
 // -- Trigger Result --
+// Populated by agent_service (see SkillTriggerOutput).
 
 export const TriggerResultSchema = z.object({
 	franchiseId: z.number(),

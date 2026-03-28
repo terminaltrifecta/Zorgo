@@ -1,5 +1,8 @@
-import type { TriggerResult } from "@zorgo/universal";
-import type { SkillTriggerConfig, SkillTriggerContext } from "../../engine/types";
+import type {
+	SkillTriggerConfig,
+	SkillTriggerContext,
+	SkillTriggerOutput,
+} from "../../engine/types";
 
 /**
  * Scheduling config — when should this skill's onTrigger run?
@@ -15,16 +18,12 @@ export const triggerConfig: SkillTriggerConfig = {
 };
 
 /**
- * Evaluation function — given a franchise context, determine whether
- * this skill should fire. Return an array of TriggerResults — one per
- * alert you want to dispatch. Return [] to skip silently.
- *
- * context.invokedBy tells you whether this was triggered by cron or an event,
- * so you can branch logic if needed.
+ * Return one entry per alert to show, or [] to skip. Only `severity` and
+ * `skillData` are required; the worker adds `franchiseId` and default `locationId`.
  */
 export async function onTrigger(
 	context: SkillTriggerContext,
-): Promise<TriggerResult[]> {
+): Promise<SkillTriggerOutput[]> {
 	const { supabase, franchiseId, skillConfig, invokedBy } = context;
 
 	// TODO: Query data, evaluate conditions, return results

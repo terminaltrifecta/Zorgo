@@ -7,6 +7,8 @@ import type { SkillTriggerContext } from "./types";
 
 interface TriggerJobData {
 	franchiseId?: number;
+	/** From event jobs; absent for cron. */
+	locationId?: unknown;
 	invokedBy?: SkillTriggerContext["invokedBy"];
 }
 
@@ -35,6 +37,18 @@ async function handleTriggerJob(skillId: string, jobData: TriggerJobData): Promi
 	const invokedBy: SkillTriggerContext["invokedBy"] =
 		jobData.invokedBy ?? { type: "cron" };
 
+	const rawLocationId =
+		jobData.locationId ??
+		(invokedBy.type === "event"
+			? invokedBy.eventPayload.locationId ?? invokedBy.eventPayload.location_id
+			: undefined);
+
+	let pipelineLocationId: number | undefined;
+	if (rawLocationId != null && rawLocationId !== "") {
+		const parsed = Number(rawLocationId);
+		if (Number.isFinite(parsed)) pipelineLocationId = parsed;
+	}
+
 	let franchiseConfigs: Array<{ franchise_id: number; config: Record<string, unknown> }>;
 
 	if (jobData.franchiseId) {
@@ -56,6 +70,7 @@ async function handleTriggerJob(skillId: string, jobData: TriggerJobData): Promi
 			const context: SkillTriggerContext = {
 				supabase,
 				franchiseId: franchise_id,
+				locationId: pipelineLocationId,
 				skillConfig: skillConfig ?? {},
 				invokedBy,
 			};
@@ -64,7 +79,14 @@ async function handleTriggerJob(skillId: string, jobData: TriggerJobData): Promi
 
 			if (results.length === 0) continue;
 
-			for (const triggerResult of results) {
+			for (const raw of results) {
+				const triggerResult = {
+					...raw,
+					franchiseId: franchise_id,
+					locationId: raw.locationId ?? pipelineLocationId,
+				};
+
+				console.log(`[TRIGGER_WORKER] Trigger result:`, JSON.stringify(triggerResult, null, 2));
 				trackServerInteraction(
 					supabase,
 					"agent_trigger_fired",
@@ -72,7 +94,7 @@ async function handleTriggerJob(skillId: string, jobData: TriggerJobData): Promi
 					{
 						skillId: skill.skillId,
 						franchiseId: franchise_id,
-						locationId: triggerResult.locationId ?? null,
+						locationId: triggerResult.locationId,
 						triggerResultCount: results.length,
 						severity: triggerResult.severity,
 						skillData: triggerResult.skillData,

@@ -12,8 +12,12 @@ export async function emitZorgoEvent(
 	const boss = await getBoss();
 
 	for (const skill of subscribedSkills) {
+		const rawLoc = payload.locationId;
+		const locationId = rawLoc != null && rawLoc !== "" && Number.isFinite(Number(rawLoc)) ? Number(rawLoc) : undefined;
+
 		await boss.send(`agent-${skill.skillId}`, {
 			franchiseId: payload.franchiseId,
+			locationId,
 			invokedBy: {
 				type: "event" as const,
 				eventName,
