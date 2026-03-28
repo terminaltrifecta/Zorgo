@@ -10,10 +10,12 @@ import {
 	TextInput,
 	ActivityIndicator,
 	Alert,
+	Animated,
+	Keyboard,
 } from "react-native";
 import Slider from "@react-native-community/slider";
 
-import { useState, useMemo, useCallback, useEffect } from "react";
+import { useState, useMemo, useCallback, useEffect, useRef } from "react";
 import * as ScreenOrientation from "expo-screen-orientation";
 import { useRouter, useLocalSearchParams } from "expo-router";
 import { Platform } from "react-native";
@@ -22,7 +24,7 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import useCartStore from "@zorgo/universal/store/CartStore";
 import useOrderStore from "@zorgo/universal/store/OrderStore";
 import type { Order } from "@zorgo/universal";
-import { calculateOrderTotal, getPromoDiscount } from "@zorgo/universal/utils/priceUtils";
+import { calculateOrderTotal } from "@zorgo/universal/utils/priceUtils";
 import StripeStore from "@zorgo/native/store/StripeStore";
 import TipSelection from "./_components/TipSelection";
 import PaymentCollection from "./_components/PaymentCollection";
@@ -37,6 +39,7 @@ import { supabase } from "@zorgo/native/utils/supabase";
 import useSessionStore from "@zorgo/native/store/SessionStore";
 import useCashStore from "@zorgo/native/store/CashStore";
 import { DataTransferBoth } from "iconoir-react-native";
+import { KeyboardAvoidingView } from "react-native";
 
 if (Platform.OS !== "web") {
 	ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.LANDSCAPE);
@@ -60,7 +63,8 @@ type PaymentState =
 	| "cash_payment"
 	| "complete"
 	| "choose_split_type"
-	| "split_leg_payment";
+	| "split_leg_payment"
+	| "partial_cash_pending"
 
 function equalPercents(n: number): number[] {
 	if (n <= 0) return [];
@@ -114,6 +118,7 @@ function CashPaymentButtons({ total, onAmountSelected }: {
 }) {
 	const [selectedAmount, setSelectedAmount] = useState<number | null>(null);
 	const [customInput, setCustomInput] = useState("");
+	const inputRef = useRef<TextInput>(null);
 
 	const bills = [100, 500, 1000, 2000, 5000, 10000];
 	const roundings = [20, 50];
@@ -129,10 +134,16 @@ function CashPaymentButtons({ total, onAmountSelected }: {
 	const cashOptions = Array.from(options).sort((a, b) => a - b).slice(0, 5);
 
 	const customCents = Math.round(parseFloat(customInput) * 100);
-	const customValid = !isNaN(customCents) && customCents >= total;
+	const customValid = !isNaN(customCents) && customCents > 0;
+
 
 	const handleCustomChange = (val: string) => {
-		setCustomInput(val);
+		// strip non-numeric except first decimal point
+		const sanitized = val
+			.replace(/[^0-9.]/g, "")
+			.replace(/(\..*?)\..*/g, "$1") // only one decimal
+			.replace(/(\.\d{2})\d+/g, "$1"); // max 2 decimal places
+		setCustomInput(sanitized);
 		setSelectedAmount(null);
 	};
 
@@ -142,9 +153,12 @@ function CashPaymentButtons({ total, onAmountSelected }: {
 	};
 
 	const effectiveAmount = customValid ? customCents : selectedAmount;
+	const isPartial = effectiveAmount !== null && effectiveAmount < total;
+
+
 
 	return (
-		<SafeAreaProvider className="flex-1 p-8" style={{ backgroundColor: "#32323C" }}>
+		<KeyboardAvoidingView behavior="height" className="flex-1 p-8" style={{ backgroundColor: "#32323C" }}>
 			<Text className="text-white text-center text-2xl opacity-75 mb-4">Choose an amount.</Text>
 
 			<View className="flex-row flex-wrap justify-center gap-3 w-3/4 mx-auto">
@@ -174,11 +188,13 @@ function CashPaymentButtons({ total, onAmountSelected }: {
 						: "bg-lighterBg border-faintWhite"
 						}`}
 					style={{ elevation: 10 }}
+					onPress={() => inputRef.current?.focus()}
 				>
 					<Text className="text-white text-base opacity-60 mb-1">Custom</Text>
 					<TextInput
+						ref={inputRef}
 						className="text-white text-3xl font-semibold text-center w-full px-2"
-						keyboardType="decimal-pad"
+						keyboardType="numeric"
 						placeholder="0.00"
 						placeholderTextColor="#ffffff55"
 						value={customInput}
@@ -189,17 +205,16 @@ function CashPaymentButtons({ total, onAmountSelected }: {
 
 			{effectiveAmount !== null && (
 				<View className="mt-6 items-center">
-					<Pressable
-						onPress={() => onAmountSelected(effectiveAmount)}
-						className="bg-primary rounded-xl px-12 py-4"
-					>
-						<Text className="text-white text-xl font-semibold">
-							Confirm ${(effectiveAmount / 100).toFixed(2)}
+					<Pressable onPress={() => onAmountSelected(effectiveAmount)}>
+						<Text>
+							{isPartial
+								? `Pay $${(effectiveAmount / 100).toFixed(2)} (partial)`
+								: `Confirm $${(effectiveAmount / 100).toFixed(2)}`}
 						</Text>
 					</Pressable>
 				</View>
 			)}
-		</SafeAreaProvider>
+		</KeyboardAvoidingView>
 	);
 }
 
@@ -237,7 +252,6 @@ function PaymentOptionButtons({
 		<>
 			<PaymentOptionButton text="Pay with Cash" onPress={handleCashPayment} icon={<CashSolid color="white" width={30} height={30} />} />
 			<PaymentOptionButton text="Pay with Card" onPress={handleProceedToPayment} icon={cardIntentLoading ? <ActivityIndicator color="white" size="small" /> : <CreditCardSolid color="white" width={30} height={30} />} />
-			<PaymentOptionButton text="Split Payment" onPress={handleSplitPayment} icon={<DataTransferBoth color="white" width={30} height={30} />} />
 			<PaymentOptionButton text="Pay later" onPress={onPayLater} icon={<Clock color="white" width={30} height={30} />} />
 
 		</>
@@ -510,7 +524,8 @@ export default function Payment() {
 		discount: number;
 		name?: string;
 	}>({ discount: 0 });
-
+	const [totalCashCollected, setTotalCashCollected] = useState(0);
+	const [partialCashPaid, setPartialCashPaid] = useState<number>(0); // cumulative cents paid so far
 	// Split state
 	const [splitLegs, setSplitLegs] = useState<SplitLeg[]>([]);
 	const [splitLegIndex, setSplitLegIndex] = useState(0);
@@ -525,6 +540,26 @@ export default function Payment() {
 
 	const [fetchedOrder, setFetchedOrder] = useState<Order | undefined>();
 	const [orderHydrateDone, setOrderHydrateDone] = useState(false);
+
+	const keyboardOffset = useRef(new Animated.Value(0)).current;
+
+	useEffect(() => {
+		const show = Keyboard.addListener("keyboardDidShow", (e) => {
+			Animated.timing(keyboardOffset, {
+				toValue: -e.endCoordinates.height,
+				duration: 250,
+				useNativeDriver: true,
+			}).start();
+		});
+		const hide = Keyboard.addListener("keyboardDidHide", () => {
+			Animated.timing(keyboardOffset, {
+				toValue: 0,
+				duration: 250,
+				useNativeDriver: true,
+			}).start();
+		});
+		return () => { show.remove(); hide.remove(); };
+	}, []);
 
 	// Always load the order from the server for payment. The in-memory list can be
 	// incomplete (e.g. optimistic create without subtotal, or partial realtime rows),
@@ -592,10 +627,6 @@ export default function Payment() {
 			return;
 		}
 		let cancelled = false;
-		getPromoDiscount(remainingSubtotal, order).then((r) => {
-			if (cancelled) return;
-			setPromoPricing({ discount: r.discount, name: r.promo?.name });
-		});
 		return () => {
 			cancelled = true;
 		};
@@ -606,15 +637,10 @@ export default function Payment() {
 		remainingSubtotal,
 	]);
 
-	const promoDiscountCents = promoPricing.discount;
-	const discountedRemainingSubtotal = Math.max(
-		0,
-		remainingSubtotal - promoDiscountCents,
-	);
 
 	const taxRate = 0.06;
-	const tax = Math.round(discountedRemainingSubtotal * taxRate);
-	const totalWithTax = discountedRemainingSubtotal + tax;
+	const tax = Math.round(remainingSubtotal * taxRate);
+	const totalWithTax = remainingSubtotal + tax;
 	const totalWithTip = totalWithTax + selectedTip;
 
 	const [pageState, setPageState] = useState<PaymentState>("awaiting_action");
@@ -656,36 +682,17 @@ export default function Payment() {
 	}, [orderId, selectedTip]);
 
 	const handlePayLater = useCallback(() => {
-		Alert.alert(
-			"Pay later?",
-			"Return to the menu without taking payment here. You can finish checkout when the customer is ready.",
-			[
-				{ text: "Cancel", style: "cancel" },
-				{
-					text: "Go to menu",
-					style: "default",
-					onPress: () => {
-						useCartStore.getState().resetOrder();
-						router.replace("/menu");
-					},
-				},
-			],
-		);
+		useCartStore.getState().resetOrder();
+		router.replace("/menu");
 	}, [router]);
 
 
 	const handleCashPayment = async (amountPaid: number) => {
-		console.log(`[Payment] handleCashPayment — amountPaid=${amountPaid} orderId=${orderId}`);
 		setCashPaid(amountPaid);
-		setPageState("cash_payment");
 		PrinterStore.getState().openRegister();
-
 		try {
 			const headers = await useSessionStore.getState().getAuthHeaders();
-
-			// Cap the charge at the remaining pre-tax balance (after promo), not the full order total.
-			// cash-charge.ts returns 400 if amount > remainingBalance, so this must be exact.
-			const chargeAmount = Math.min(amountPaid, discountedRemainingSubtotal);
+			const chargeAmount = Math.min(amountPaid, remainingSubtotal);
 			const res = await fetch(`${API_BASE_URL}/cash-charge`, {
 				method: "POST",
 				headers,
@@ -695,9 +702,7 @@ export default function Payment() {
 					sessionId: useCashStore.getState().activeSessionId,
 				}),
 			});
-
 			const data = await res.json();
-
 			if (!res.ok) throw new Error("Failed to charge cash");
 
 			const chargeTax = Math.floor(chargeAmount * 0.06);
@@ -714,6 +719,16 @@ export default function Payment() {
 				payment_method: "cash",
 				created_at: new Date(),
 			});
+
+			const newTotal = totalCashCollected + chargeAmount;
+			setTotalCashCollected(newTotal);
+			const stillOwed = totalWithTax - newTotal;
+
+			if (stillOwed > 0) {
+				setPageState("partial_cash_pending");
+			} else {
+				setPageState("cash_payment");
+			}
 		} catch (error) {
 			console.error("Failed to charge cash:", error);
 		}
@@ -874,7 +889,7 @@ export default function Payment() {
 	if (pageState === "cash_payment" && cashPaid !== null) {
 		const change = cashPaid - totalWithTax;
 		return (
-			<SafeAreaProvider className="flex-1 p-8" style={{ backgroundColor: "#32323C" }}>
+			<KeyboardAvoidingView className="flex-1 p-8" style={{ backgroundColor: "#32323C" }}>
 				<BackButton onPress={() => setPageState("awaiting_action")} />
 				<View className="flex-1 justify-center items-center gap-6">
 					<Text className="text-white text-2xl opacity-75">Change Due</Text>
@@ -889,6 +904,28 @@ export default function Payment() {
 							<Text className="text-white text-xl font-semibold">Done</Text>
 						</Pressable>
 					</View>
+				</View>
+			</KeyboardAvoidingView>
+		);
+	}
+
+	if (pageState === "partial_cash_pending" && cashPaid !== null) {
+		const stillOwed = totalWithTax - cashPaid; // or recompute from live order
+		return (
+			<SafeAreaProvider className="flex-1 p-8" style={{ backgroundColor: "#32323C" }}>
+				<View className="flex-1 justify-center items-center gap-6">
+					<Text className="text-white text-2xl opacity-75">Partial Payment Received</Text>
+					<Text className="text-white font-semibold" style={{ fontSize: 96 }}>
+						${(stillOwed / 100).toFixed(2)}
+					</Text>
+					<Text className="text-white opacity-60">remaining</Text>
+					<PaymentOptionButtons
+						handleCashPayment={() => setPageState("choose_cash_amount")}
+						handleProceedToPayment={handleCardPayment}
+						handleSplitPayment={handleSplitPayment}
+						cardIntentLoading={cardIntentLoading}
+						onPayLater={handlePayLater}
+					/>
 				</View>
 			</SafeAreaProvider>
 		);
@@ -1095,30 +1132,13 @@ export default function Payment() {
 	// ── Render: awaiting_action (default) ─────────────────────────────────────
 
 	return (
-		<SafeAreaProvider
+		<KeyboardAvoidingView
 			className="flex-1 p-8"
 			style={{ backgroundColor: "#32323C" }}
 		>
 			<BackButton onPress={handleCancel} />
 
 			<View className="gap-2 flex-1 justify-end items-center px-2">
-				{remainingSubtotal > 0 ? (
-					<View className="items-center gap-1 mb-2">
-						<Text className="text-white text-lg opacity-70">
-							Subtotal{" "}
-							<Text className="font-semibold text-white">
-								${(remainingSubtotal / 100).toFixed(2)}
-							</Text>
-						</Text>
-						{promoDiscountCents > 0 ? (
-							<Text className="text-green-400 text-lg">
-								Discount
-								{promoPricing.name ? ` (${promoPricing.name})` : ""}: −$
-								{(promoDiscountCents / 100).toFixed(2)}
-							</Text>
-						) : null}
-					</View>
-				) : null}
 				<Text className="text-[128px] font-semibold text-white text-center">
 					${(totalWithTax / 100).toFixed(2)}
 				</Text>
@@ -1138,6 +1158,6 @@ export default function Payment() {
 					<CashPaymentButtons total={totalWithTax} onAmountSelected={handleCashPayment} />
 				)}
 			</View>
-		</SafeAreaProvider>
+		</KeyboardAvoidingView>
 	);
 }
