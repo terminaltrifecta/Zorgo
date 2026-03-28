@@ -1,6 +1,6 @@
 import "../../global.css";
 import { Text, View, Pressable, ActivityIndicator } from "react-native";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { router, usePathname } from "expo-router";
 
 import CalendarModal from "../components/CalendarModal";
@@ -12,6 +12,7 @@ import {
     calculateOrderTotal,
     CartStore,
     useLocationStore,
+    getPromoDiscount,
 } from "@zorgo/universal";
 import { Plus, Calendar, Home, User, Wrench } from "iconoir-react-native";
 
@@ -19,6 +20,7 @@ import { twMerge } from "tailwind-merge";
 import useCashStore from "@zorgo/native/store/CashStore";
 import { OpenDrawerModal } from "../(tabs)/settings/_components/cash/OpenDrawerModal";
 import { usePosOrderActions } from "../hooks/usePosOrderActions";
+import { useOrdersView } from "../hooks/useOrdersView";
 import { openPhoneInputModal } from "./ModalMounter";
 import AnimatedButton from "@zorgo/native/components/AnimatedButton";
 import PrinterStore from "@zorgo/native/store/PrinterStore";
@@ -73,6 +75,36 @@ const MenuPageButtons = () => {
     const hasCustomer = !!(customer?.first_name || customer?.customer_id);
     const orderTypeId = CartStore((state) => state.workingOrder.type_id);
     const subtotal = calculateOrderTotal(cart);
+    const cartPromoKey = useMemo(
+        () =>
+            JSON.stringify({
+                loc: cart.location_id,
+                code: cart.promo_code ?? null,
+                items: cart.items.map((i) => ({
+                    id: i.item_id,
+                    q: i.quantity,
+                    p: i.price,
+                })),
+            }),
+        [cart.items, cart.location_id, cart.promo_code],
+    );
+    const [continuePreTaxCents, setContinuePreTaxCents] = useState(subtotal);
+    useEffect(() => {
+        if (cart.items.length === 0 || !cart.location_id) {
+            setContinuePreTaxCents(0);
+            return;
+        }
+        setContinuePreTaxCents(subtotal);
+        let cancelled = false;
+        getPromoDiscount(subtotal, cart).then((r) => {
+            if (!cancelled) {
+                setContinuePreTaxCents(Math.max(0, subtotal - r.discount));
+            }
+        });
+        return () => {
+            cancelled = true;
+        };
+    }, [cartPromoKey, subtotal]);
     const activeSessionId = useCashStore((state) => state.activeSessionId);
     const defaultStartingCash = useCashStore(
         (state) => state.defaultStartingCash,
@@ -176,7 +208,7 @@ const MenuPageButtons = () => {
                             className="text-xl font-semibold ml-2.5"
                             style={{ color: primaryText }}
                         >
-                            ${(subtotal / 100).toFixed(2)}
+                            ${(continuePreTaxCents / 100).toFixed(2)}
                         </Text>
                     </>
                 )}
@@ -196,12 +228,17 @@ const OrderPageButtons = ({
     primaryColor?: string;
     primaryText?: string;
 }) => {
-
-
     const [showCalendarModal, setShowCalendarModal] = useState(false);
     const handlePressCalendar = useCallback(() => {
         showCalendarModal ? setShowCalendarModal(false) : setShowCalendarModal(true);
     }, []);
+
+    const endDate = useOrderStore((state) => state.endDate);
+    // Show active/past toggle only when viewing today's orders (end date is in the
+    // future, meaning the default range is active rather than a historical selection).
+    const isViewingToday = !endDate || endDate >= new Date();
+
+    const { view, setView } = useOrdersView();
 
     return (
         <>
@@ -214,23 +251,27 @@ const OrderPageButtons = ({
 
             <View className="flex-1 flex-row items-center justify-end gap-4 min-w-0">
                 <View className="flex-row items-center gap-4 flex-shrink min-w-0 justify-end">
-
-
+                    {isViewingToday && (
+                        <TabSelect
+                            selected={view === "active" ? 1 : 2}
+                            values={["Active", "Past"]}
+                            funcs={[
+                                () => setView("active"),
+                                () => setView("past"),
+                            ]}
+                        />
+                    )}
 
                     <AnimatedButton
                         className="flex-row items-center justify-center"
                         onPress={handlePressCalendar}
                     >
-
                         <Calendar color="white" strokeWidth={2} width={24} height={24} />
                     </AnimatedButton>
-
                 </View>
-
             </View>
         </>
     );
-
 };
 
 // default buttons regardless of state

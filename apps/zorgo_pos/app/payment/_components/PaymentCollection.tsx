@@ -1,12 +1,10 @@
 // /payment/_components/PaymentCollection.tsx
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
 	View,
 	Text,
 	Image,
-	TouchableOpacity,
 	Pressable,
-	StyleSheet,
 } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { useFocusEffect, useRouter } from "expo-router";
@@ -15,18 +13,15 @@ import StripeStore, {
 	useGetPaymentStatus,
 	useSetPaymentStatus,
 } from "@zorgo/native/store/StripeStore";
-import useOrderStore from "@zorgo/universal/store/OrderStore";
-
-import { SafeAreaView } from "react-native-safe-area-context";
-
-import CartStore from "@zorgo/universal/store/CartStore";
-import { calculateItemPrice } from "@zorgo/universal/utils/priceUtils";
-import { NavArrowLeft } from "iconoir-react-native";
 import BackButton from "../../components/BackButton";
 
 interface PaymentCollectionProps {
 	orderId: number;
 	totalAmount: number; // in cents, including tax and tip
+	/** Tip in cents sent to create-payment-intent (must match displayed card total). */
+	tipCents?: number;
+	/** Stripe PaymentIntent client secret from create-payment-intent (terminal must not run until this exists). */
+	clientSecret: string;
 	onCancel: () => void;
 	onComplete?: () => void;
 }
@@ -34,6 +29,8 @@ interface PaymentCollectionProps {
 export default function PaymentCollection({
 	orderId,
 	totalAmount,
+	tipCents = 0,
+	clientSecret,
 	onCancel,
 	onComplete,
 }: PaymentCollectionProps) {
@@ -129,6 +126,10 @@ export default function PaymentCollection({
 			console.log(`[PaymentCollection] collectEffect — SKIPPED (no terminal)`);
 			return;
 		}
+		if (!clientSecret) {
+			console.log(`[PaymentCollection] collectEffect — SKIPPED (no clientSecret)`);
+			return;
+		}
 		if (simulated && !simulatedCard) {
 			console.log(`[PaymentCollection] collectEffect — SKIPPED (simulated mode, waiting for simulatedCard)`);
 			return;
@@ -138,15 +139,20 @@ export default function PaymentCollection({
 			return;
 		}
 
-		console.log(`[PaymentCollection] collectEffect — STARTING collectPaymentForOrder orderId=${orderId} totalAmount=${totalAmount}`);
+		console.log(`[PaymentCollection] collectEffect — STARTING collectPaymentForOrder orderId=${orderId} totalAmount=${totalAmount} tipCents=${tipCents}`);
 		hasStartedPaymentRef.current = true;
-		StripeStore.getState().collectPaymentForOrder(terminal, orderId, undefined);
+		StripeStore.getState().collectPaymentForOrder(
+			terminal,
+			orderId,
+			tipCents,
+			clientSecret,
+		);
 
 		if (simulated) {
 			console.log(`[PaymentCollection] collectEffect — simulated mode, clearing simulatedCard`);
 			setSimulatedCard(undefined);
 		}
-	}, [isFocused, terminal, simulated, simulatedCard]);
+	}, [isFocused, terminal, simulated, simulatedCard, orderId, tipCents, clientSecret]);
 
 	return (
 		<SafeAreaProvider
@@ -210,13 +216,3 @@ export default function PaymentCollection({
 		</SafeAreaProvider>
 	);
 }
-
-const styles = StyleSheet.create({
-	shadow: {
-		shadowColor: "#000",
-		shadowOffset: { width: 0, height: 4 },
-		shadowOpacity: 0.25,
-		shadowRadius: 10,
-		elevation: 10,
-	},
-});

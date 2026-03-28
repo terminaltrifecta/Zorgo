@@ -95,6 +95,7 @@ interface StripeStore {
 		terminal: TerminalInstance,
 		orderId: number,
 		tipAmount?: number,
+		preCreatedClientSecret?: string,
 	) => Promise<void>;
 	simulatePayment: (
 		result: "fail" | "success",
@@ -108,6 +109,7 @@ interface StripeStore {
 	getOrderPaymentIntent: (
 		orderId: number,
 		tipAmount?: number,
+		paymentAmountCents?: number,
 	) => Promise<string>;
 	getConnectionToken: () => Promise<string>;
 	getStripeConnectedReader: (
@@ -765,7 +767,11 @@ const useStripeStore = create<StripeStore>()(
 				}
 			},
 
-			getOrderPaymentIntent: async (orderId: number, tipAmount?: number) => {
+			getOrderPaymentIntent: async (
+				orderId: number,
+				tipAmount?: number,
+				paymentAmountCents?: number,
+			) => {
 				set({ lastEvent: "getOrderPaymentIntent" });
 
 				try {
@@ -775,12 +781,19 @@ const useStripeStore = create<StripeStore>()(
 					}
 
 					const headers = await getAuthHeaders();
+					const body: Record<string, unknown> = {
+						orderId,
+						tipAmount: tipAmount || 0,
+					};
+					if (paymentAmountCents != null) {
+						body.amount = paymentAmountCents;
+					}
 					const response = await fetch(
 						`${API_BASE_URL}/create-payment-intent`,
 						{
 							method: "POST",
 							headers,
-							body: JSON.stringify({ orderId, tipAmount: tipAmount || 0 }),
+							body: JSON.stringify(body),
 						},
 					);
 
@@ -1178,6 +1191,7 @@ const useStripeStore = create<StripeStore>()(
 			terminal: TerminalInstance,
 			orderId: number,
 			tipAmount?: number,
+			preCreatedClientSecret?: string,
 		) => {
 			if (get().isCollecting) return;
 			set({ isCollecting: true, lastEvent: "collectPaymentForOrder" });
@@ -1199,11 +1213,12 @@ const useStripeStore = create<StripeStore>()(
 						console.log("Collecting payment for existing order:", orderId);
 					}
 
-					// Get payment intent for the existing order
-					const backendPaymentIntent = await get().getOrderPaymentIntent(
-						orderId,
-						tipAmount || 0,
-					);
+					const backendPaymentIntent =
+						preCreatedClientSecret ||
+						(await get().getOrderPaymentIntent(
+							orderId,
+							tipAmount || 0,
+						));
 
 					if (get().logLevel <= 1) {
 						console.log("backendPaymentIntent", backendPaymentIntent);

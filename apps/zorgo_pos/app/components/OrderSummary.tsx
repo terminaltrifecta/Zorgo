@@ -9,7 +9,8 @@ import {
 import { addToPrintQueue } from "@zorgo/native/store/PrinterStore";
 import { Ionicons } from "@expo/vector-icons";
 import useOrderStore from "@zorgo/universal/store/OrderStore";
-import { format, addMinutes, differenceInMinutes } from "date-fns";
+import { format, addMinutes, differenceInMinutes, isToday } from "date-fns";
+import { isOrderPaid } from "../hooks/useOrderSections";
 import { useGetMenu } from "@zorgo";
 import { twMerge } from "tailwind-merge";
 import { useRouter, Href } from "expo-router";
@@ -38,22 +39,59 @@ const OrderSummary = ({
     const router = useRouter();
     const branding = BrandingStore((state) => state.branding);
 
-    const isActiveOrder = order.order_status !== 2;
-    const isPastOrder = order.order_status === 2;
+    // order_status is authoritative for payment state.
+    const isPaid = isOrderPaid(order);                          // status 2 (COMPLETED) or 6 (PAID)
+    const isPartiallyPaid = order.order_status === 7;           // status 7 (PARTIALLY_PAID) — has charges but needs more
+    const isKitchenComplete = order.order_status === 2;
+    const isUnpaid = !isPaid;                                   // includes PENDING (1) and PARTIALLY_PAID (7)
+    // order placed on a previous calendar day → show full date, not relative "Due at"
+    const isHistorical = !isToday(new Date(order.time_placed));
 
     // Be defensive: persisted/partial orders may not have these arrays yet.
     const items = order?.items ?? [];
 
-    // Determine if this is an unpaid POS order
     const isPosOrder = order.method_id === POS_METHOD_ID;
-    const isUnpaid = order.order_status === 1;
     const isLate =
-        isActiveOrder &&
+        isUnpaid &&
         differenceInMinutes(new Date(), order.time_placed) > 20;
 
     const charges = order?.charges ?? [];
 
-    const total = charges.reduce((sum, c) => sum + (c.total || 0), 0);
+    // charge_status 1 = successful. charge_status 3 = refunded. Exclude everything else.
+    const successfulCharges = charges.filter((c) => c.charge_status === 1);
+
+    // amountCollected: sum of charge.total (subtotal + tax + tip - discount per charge).
+    // This is the actual cash/card that changed hands.
+    const amountCollected = successfulCharges.reduce((sum, c) => sum + (c.total || 0), 0);
+
+    // collectedSubtotal: sum of charge.subtotal (pre-tax item portion paid so far).
+    // Backend uses this to compute remaining: remaining_pretax = order.subtotal - collectedSubtotal.
+    const collectedSubtotal = successfulCharges.reduce((sum, c) => sum + (c.subtotal || 0), 0);
+
+    // orders.subtotal = canonical item cost in cents before tax, set by the backend at order creation.
+    const orderSubtotalCents = order.subtotal ?? 0;
+
+    // Exact remaining pre-tax (mirrors cash-charge.ts and create-payment-intent.ts logic).
+    const remainingSubtotalCents = Math.max(0, orderSubtotalCents - collectedSubtotal);
+
+    // Backend applies 6% flat tax: total = round(subtotal * 0.06) + subtotal.
+    // We can compute both the full expected total and the remaining total exactly.
+    const orderExpectedTotal = orderSubtotalCents > 0
+        ? orderSubtotalCents + Math.round(orderSubtotalCents * 0.06)
+        : 0;
+    const remainingTotal = remainingSubtotalCents > 0
+        ? remainingSubtotalCents + Math.round(remainingSubtotalCents * 0.06)
+        : 0;
+
+    const tipCollected = successfulCharges.reduce((sum, c) => sum + (c.tip || 0), 0);
+    const taxCollected = successfulCharges.reduce((sum, c) => sum + (c.tax || 0), 0);
+    const discountCollected = successfulCharges.reduce((sum, c) => sum + (c.discount || 0), 0);
+    const serviceFeeCollected = successfulCharges.reduce((sum, c) => sum + (c.service_fee || 0), 0);
+
+    // For unpaid orders (no charges yet), estimate breakdown from order.subtotal
+    const estimatedTax = Math.round(orderSubtotalCents * 0.06);
+
+    const fmt = (cents: number) => "$" + (cents / 100).toFixed(2);
 
     const handlePayOrder = () => {
         router.push(`/payment?orderId=${order.order_id}` as Href);
@@ -102,8 +140,11 @@ const OrderSummary = ({
         <AnimatedButton
             onPress={openOrderInfo}
             className={twMerge(
-                "bg-darkerBg rounded-2xl m-5 overflow-hidden border-2 border-[rgba(255,255,255,0.25)]",
-                isPastOrder && "opacity-75",
+                "bg-darkerBg rounded-2xl m-5 overflow-hidden border-2",
+                isPosOrder && isUnpaid
+                    ? "border-amber-500"
+                    : "border-[rgba(255,255,255,0.25)]",
+                isKitchenComplete && "opacity-60",
             )}
             style={{
                 elevation: 10,
@@ -139,7 +180,7 @@ const OrderSummary = ({
                             {order.type_id === 1 ? "Dine In" : "To Go"}
                         </Text>
 
-                        {isActiveOrder && (
+                        {isUnpaid && !isHistorical && (
                             <Text className="text-white text-xl opacity-75">
                                 Due at{" "}
                                 {format(
@@ -149,28 +190,37 @@ const OrderSummary = ({
                             </Text>
                         )}
 
-                        {isPastOrder && (
-                            <>
-                                <Text className="text-white text-xl opacity-75 text-wrap">
-                                    Ordered at{" "}
-                                    {format(
-                                        order.time_placed as Date,
-                                        "MM/d/yy h:mm a",
-                                    )}
-                                </Text>
-                            </>
+                        {(isPaid || isHistorical) && (
+                            <Text className="text-white text-xl opacity-75 text-wrap">
+                                {isHistorical && isUnpaid ? "Placed " : "Ordered "}
+                                {format(
+                                    new Date(order.time_placed),
+                                    "MM/d/yy h:mm a",
+                                )}
+                            </Text>
                         )}
                     </View>
 
-                    {/* right side: order type and id */}
-                    <Pressable onPress={openOrderInfo}>
-                        <MoreVert
-                            width={24}
-                            height={24}
-                            strokeWidth={2}
-                            color="white"
-                        />
-                    </Pressable>
+                    {/* right side: paid / partial badge or overflow menu */}
+                    {isPaid ? (
+                        <View className="flex-row items-center gap-1 bg-green-800 rounded-full px-3 py-1">
+                            <Check width={14} height={14} strokeWidth={3} color="white" />
+                            <Text className="text-white text-sm font-semibold">Paid</Text>
+                        </View>
+                    ) : isPartiallyPaid ? (
+                        <View className="flex-row items-center gap-1 bg-amber-700 rounded-full px-3 py-1">
+                            <Text className="text-white text-sm font-semibold">Partial</Text>
+                        </View>
+                    ) : (
+                        <Pressable onPress={openOrderInfo}>
+                            <MoreVert
+                                width={24}
+                                height={24}
+                                strokeWidth={2}
+                                color="white"
+                            />
+                        </Pressable>
+                    )}
                 </View>
             </View>
 
@@ -319,25 +369,64 @@ const OrderSummary = ({
                         </View>
                     </View>
                 ))}
-                {/* the tip */}
-                {charges.reduce(
-                    (sum: number, charge: any) => sum + (charge.tip || 0),
-                    0,
-                ) > 0 && (
-                        <Text className="text-xl font-bold mr-2.5 text-white mb-1">
-                            {"Tip: $" +
-                                (
-                                    charges.reduce(
-                                        (sum: number, charge: any) =>
-                                            sum + (charge.tip || 0),
-                                        0,
-                                    ) / 100
-                                ).toFixed(2)}
-                        </Text>
-                    )}
-                <Text className="text-2xl font-bold text-white">
-                    {"$" + (Number(total) / 100).toFixed(2)}
-                </Text>
+                {/* Charge breakdown */}
+                {(orderSubtotalCents > 0 || amountCollected > 0) && (
+                    <View className="mt-4 border-t-2 border-[rgba(255,255,255,0.1)] pt-3 gap-1.5">
+                        {/* Line items — actual charges if paid, estimated if not */}
+                        <View className="flex-row justify-between">
+                            <Text className="text-base text-white opacity-60">Subtotal</Text>
+                            <Text className="text-base text-white">
+                                {fmt(amountCollected > 0 ? collectedSubtotal : orderSubtotalCents)}
+                            </Text>
+                        </View>
+
+                        {discountCollected > 0 && (
+                            <View className="flex-row justify-between">
+                                <Text className="text-base text-white opacity-60">Discount</Text>
+                                <Text className="text-base text-green-400">{"-" + fmt(discountCollected)}</Text>
+                            </View>
+                        )}
+
+                        <View className="flex-row justify-between">
+                            <Text className="text-base text-white opacity-60">Tax (6%)</Text>
+                            <Text className="text-base text-white">
+                                {fmt(amountCollected > 0 ? taxCollected : estimatedTax)}
+                            </Text>
+                        </View>
+
+                        {serviceFeeCollected > 0 && (
+                            <View className="flex-row justify-between">
+                                <Text className="text-base text-white opacity-60">Service fee</Text>
+                                <Text className="text-base text-white">{fmt(serviceFeeCollected)}</Text>
+                            </View>
+                        )}
+
+                        {tipCollected > 0 && (
+                            <View className="flex-row justify-between">
+                                <Text className="text-base text-white opacity-60">Tip</Text>
+                                <Text className="text-base text-white">{fmt(tipCollected)}</Text>
+                            </View>
+                        )}
+
+                        {/* Total row */}
+                        <View className="flex-row justify-between border-t-2 border-[rgba(255,255,255,0.1)] mt-1 pt-2">
+                            <Text className="text-xl font-bold text-white">
+                                {isPartiallyPaid ? "Paid" : "Total"}
+                            </Text>
+                            <Text className="text-xl font-bold text-white">
+                                {fmt(amountCollected > 0 ? amountCollected : orderExpectedTotal)}
+                            </Text>
+                        </View>
+
+                        {/* Remaining — only for partial payment */}
+                        {isPartiallyPaid && remainingTotal > 0 && (
+                            <View className="flex-row justify-between">
+                                <Text className="text-xl font-bold text-amber-400">Remaining</Text>
+                                <Text className="text-xl font-bold text-amber-400">{fmt(remainingTotal)}</Text>
+                            </View>
+                        )}
+                    </View>
+                )}
             </ScrollView>
 
             {showScrollDownHint ? (
@@ -353,26 +442,35 @@ const OrderSummary = ({
                         color="white"
                     />
                 </View>
-            ) : (
-                isActiveOrder && (
-                    <AnimatedButton
-                        style={styles.scrollDownHint}
-                        className="bg-darkerBg p-2 border-2 border-faintWhite rounded-full"
-                        onPress={() =>
-                            void useOrderStore
-                                .getState()
-                                .completeOrder(order.order_id)
-                        }
-                    >
-                        <Check
-                            width={25}
-                            height={25}
-                            strokeWidth={3}
-                            color="white"
-                        />
-                    </AnimatedButton>
-                )
-            )}
+            ) : isPosOrder && isUnpaid ? (
+                <AnimatedButton
+                    style={styles.scrollDownHint}
+                    className="bg-amber-500 px-3 py-2 border-2 border-amber-400 rounded-full flex-row items-center gap-1"
+                    onPress={handlePayOrder}
+                >
+                    <CreditCard width={18} height={18} strokeWidth={2} color="white" />
+                    <Text className="text-white text-sm font-bold">
+                        {isPartiallyPaid ? "Pay Rest" : "Pay"}
+                    </Text>
+                </AnimatedButton>
+            ) : !isKitchenComplete ? (
+                <AnimatedButton
+                    style={styles.scrollDownHint}
+                    className="bg-darkerBg p-2 border-2 border-faintWhite rounded-full"
+                    onPress={() =>
+                        void useOrderStore
+                            .getState()
+                            .completeOrder(order.order_id)
+                    }
+                >
+                    <Check
+                        width={25}
+                        height={25}
+                        strokeWidth={3}
+                        color="white"
+                    />
+                </AnimatedButton>
+            ) : null}
         </AnimatedButton>
     );
 };

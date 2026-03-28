@@ -4,7 +4,6 @@ import {
     TouchableOpacity,
     FlatList,
     View,
-    Pressable,
     ActivityIndicator,
 } from "react-native";
 import { useCallback, useEffect, useState } from "react";
@@ -17,22 +16,22 @@ import { addHours, startOfDay, subDays } from "date-fns";
 import useOrderStore from "@zorgo/universal/store/OrderStore";
 import {
     BrandingStore,
-    CartStore,
     LocationStore,
 } from "@zorgo/universal/store";
 import { SessionStore } from "@zorgo/native/store";
 import { GoogleCircleSolid, MapPin } from "iconoir-react-native";
-
-import { useGetOrders } from "@zorgo/universal/store/OrderStore";
-import { twMerge } from "tailwind-merge";
+import { useOrderSections } from "../hooks/useOrderSections";
+import { useOrdersView } from "../hooks/useOrdersView";
 
 if (Platform.OS !== "web") {
     ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.LANDSCAPE);
 }
 
 export default function Index() {
-    const orders = useGetOrders();
+    const { unpaidOrders, paidOrders } = useOrderSections();
+    const { view } = useOrdersView();
     const fetchOrders = useOrderStore((state) => state.fetchOrders);
+    const endDate = useOrderStore((state) => state.endDate);
     const sessionUser = SessionStore((state) => state.user);
     const device = LocationStore((state) => state.device);
     const supabaseClient = LocationStore((state) => state.supabaseClient);
@@ -50,7 +49,12 @@ export default function Index() {
 
     const [loadingOrders, setLoadingOrders] = useState(false);
 
-    const [ordersViewActive, setOrdersViewActive] = useState(1); // 1 for active, 2 for completed
+    // When viewing today (default range), respect the active/past tab toggle.
+    // When a historical date range is selected via CalendarModal, show all orders.
+    const isViewingToday = !endDate || endDate >= new Date();
+    const displayOrders = isViewingToday
+        ? (view === "active" ? unpaidOrders : paidOrders)
+        : [...unpaidOrders, ...paidOrders];
 
     const refreshOrdersForRange = useCallback(async () => {
         if (locationId == null) return;
@@ -88,7 +92,7 @@ export default function Index() {
             }
 
             // Only auto-refresh if we currently have nothing shown.
-            if (orders.length > 0) return;
+            if (unpaidOrders.length > 0 || paidOrders.length > 0) return;
 
             void refreshOrdersForRange();
         });
@@ -96,11 +100,7 @@ export default function Index() {
         return () => {
             data.subscription.unsubscribe();
         };
-    }, [locationId, orders.length, refreshOrdersForRange, supabaseClient]);
-
-    const filteredOrders = orders.filter((order) =>
-        ordersViewActive === 1 ? order.order_status !== 2 : order.order_status === 2,
-    );
+    }, [locationId, unpaidOrders.length, paidOrders.length, refreshOrdersForRange, supabaseClient]);
 
     // If user is logged out OR no location is selected, show an explicit empty state on the Orders screen.
     if (!hasSelectedLocation || (sessionUser == null && device == null)) {
@@ -173,17 +173,17 @@ export default function Index() {
         <View className="flex-1 bg-primaryBg">
             {/* Loading screen */}
 
-            {loadingOrders && filteredOrders.length === 0 ? (
+            {loadingOrders && displayOrders.length === 0 ? (
                 <View className="flex-1 flex-row items-center justify-center gap-4">
                     <ActivityIndicator color="white" />
                     <Text className="text-white text-2xl">Loading orders</Text>
                 </View>
             ) : (
-                filteredOrders.length > 0 && (
+                displayOrders.length > 0 && (
                     <FlatList
                         className="flex-1 m-5"
                         horizontal={true}
-                        data={filteredOrders}
+                        data={displayOrders}
                         onLayout={(e) =>
                             setOrdersListWidth(e.nativeEvent.layout.width)
                         }
@@ -213,12 +213,12 @@ export default function Index() {
                     />
                 )
             )}
-            {filteredOrders.length === 0 && !loadingOrders && (
+            {displayOrders.length === 0 && !loadingOrders && (
                 <View className="flex-1 flex-row items-center justify-center gap-4">
                     <Text className="text-white text-2xl">
-                        {ordersViewActive
-                            ? "No active orders."
-                            : "No completed orders."}
+                        {isViewingToday
+                            ? (view === "active" ? "No active orders." : "No past orders.")
+                            : "No orders."}
                     </Text>
                 </View>
             )}

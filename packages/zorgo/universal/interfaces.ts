@@ -237,7 +237,7 @@ export interface Charge {
 	discount?: number;
 	service_fee?: number;
 	charge_id?: string;
-	charge_status?: number; // 1 = paid, 2 = pending
+	charge_status?: number; // 1 = successful, 2 = pending, 3 = refunded
 	created_at?: Date;
 	payment_method?: string;
 	refund_amount?: number;

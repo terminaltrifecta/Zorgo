@@ -182,6 +182,7 @@ const mapOrderRow = (orderRow: any): Order => {
 		time_placed: placedAt ?? new Date(),
 		time_requested: orderRow.time_requested,
 		order_status: orderRow.order_status ?? 0,
+		subtotal: orderRow.subtotal ?? undefined,
 		items,
 		promo_code: orderRow.promo_code,
 		charges: orderRow.charges,
@@ -562,19 +563,7 @@ const useOrderStore = create<OrderState>()(
 		),
 	),
 );
-export const useGetOrders = () =>
-	useOrderStore((state) => {
-		const { orders, startDate, endDate } = state;
-
-		const filtered = startDate && endDate
-			? orders.filter((o) => {
-				const d = toDate(o.time_placed);
-				return d && d >= startDate && d <= endDate;
-			})
-			: orders;
-
-		return [...filtered].sort((a, b) => b.order_id - a.order_id);
-	});
+export const useGetOrders = () => useOrderStore((state) => state.orders);
 // -----------------------------------------------------------------
 // Selectors / hooks
 // -----------------------------------------------------------------

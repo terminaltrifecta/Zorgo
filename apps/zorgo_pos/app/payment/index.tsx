@@ -1,10 +1,19 @@
 // payment/index.ts for the pos
 
 import "../../global.css";
-import { Text, TouchableOpacity, View, Image, Pressable, TextInput } from "react-native";
+import {
+	Text,
+	TouchableOpacity,
+	View,
+	Image,
+	Pressable,
+	TextInput,
+	ActivityIndicator,
+	Alert,
+} from "react-native";
 import Slider from "@react-native-community/slider";
 
-import { useState, useMemo, useCallback } from "react";
+import { useState, useMemo, useCallback, useEffect } from "react";
 import * as ScreenOrientation from "expo-screen-orientation";
 import { useRouter, useLocalSearchParams } from "expo-router";
 import { Platform } from "react-native";
@@ -12,10 +21,12 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import useCartStore from "@zorgo/universal/store/CartStore";
 import useOrderStore from "@zorgo/universal/store/OrderStore";
-import { calculateOrderTotal } from "@zorgo/universal/utils/priceUtils";
+import type { Order } from "@zorgo/universal";
+import { calculateOrderTotal, getPromoDiscount } from "@zorgo/universal/utils/priceUtils";
+import StripeStore from "@zorgo/native/store/StripeStore";
 import TipSelection from "./_components/TipSelection";
 import PaymentCollection from "./_components/PaymentCollection";
-import { NavArrowLeft, CreditCardSolid, CashSolid } from "iconoir-react-native";
+import { NavArrowLeft, CreditCardSolid, CashSolid, Clock } from "iconoir-react-native";
 import useBrandingStore from "@zorgo/universal/store/BrandingStore";
 import BackButton from "../components/BackButton";
 import { PrinterStore } from "@zorgo/native/store";
@@ -181,6 +192,20 @@ function CashPaymentButtons({ total, onAmountSelected }: {
 	);
 }
 
+function PaymentOptionButton({ text, onPress, icon }: { text: string, onPress: () => void, icon: React.ReactNode }) {
+	return (
+		<Pressable
+			className="bg-primaryBg rounded-xl p-4 py-3 border-2 border-faintWhite flex-row items-center gap-2"
+			onPress={onPress}
+			style={{ elevation: 10 }}
+		>
+			{icon}
+			<Text className="text-white text-xl font-semibold">
+				{text}
+			</Text>
+		</Pressable>
+	)
+}
 
 // ── PaymentOptionButtons ───────────────────────────────────────────────────
 // cash or card for you sir
@@ -188,45 +213,24 @@ function PaymentOptionButtons({
 	handleCashPayment,
 	handleProceedToPayment,
 	handleSplitPayment,
+	cardIntentLoading,
+	onPayLater,
 }: {
 	handleCashPayment: any;
 	handleProceedToPayment: () => void;
 	handleSplitPayment: () => void;
+	cardIntentLoading?: boolean;
+	onPayLater?: () => void;
 }) {
 	return (
 		<>
-			<Pressable
-				className="bg-primaryBg rounded-xl p-4 py-3 border-2 border-faintWhite flex-row items-center gap-2"
-				onPress={handleCashPayment}
-				style={{ elevation: 10 }}
-			>
-				<CashSolid color="white" width={30} height={30} />
-				<Text className="text-white text-xl font-semibold">
-					Pay with Cash
-				</Text>
-			</Pressable>
+			<PaymentOptionButton text="Pay with Cash" onPress={handleCashPayment} icon={<CashSolid color="white" width={30} height={30} />} />
+			<PaymentOptionButton text="Pay with Card" onPress={handleProceedToPayment} icon={cardIntentLoading ? <ActivityIndicator color="white" size="small" /> : <CreditCardSolid color="white" width={30} height={30} />} />
 
-			<Pressable
-				className="bg-primary rounded-xl p-4 py-3 border-2 border-faintWhite flex-row items-center gap-2"
-				onPress={handleProceedToPayment}
-				style={{ elevation: 10 }}
-			>
-				<CreditCardSolid color="white" width={30} height={30} />
-				<Text className="text-primaryText text-xl font-semibold">
-					Pay with Card
-				</Text>
-			</Pressable>
+			<PaymentOptionButton text="Split Payment" onPress={handleSplitPayment} icon={<DataTransferBoth color="white" width={30} height={30} />} />
 
-			<Pressable
-				className="rounded-xl p-4 py-3 border-2 border-faintWhite flex-row items-center gap-2"
-				onPress={handleSplitPayment}
-				style={{ elevation: 10 }}
-			>
-				<DataTransferBoth color="white" width={30} height={30} />
-				<Text className="text-primaryText text-xl font-semibold">
-					Split Payment
-				</Text>
-			</Pressable>
+			<PaymentOptionButton text="Pay later" onPress={onPayLater ?? (() => { })} icon={<Clock color="white" width={30} height={30} />} />
+
 		</>
 	);
 }
@@ -487,6 +491,14 @@ export default function Payment() {
 
 	const selectedTip = useCartStore((state) => state.selectedTip) || 0;
 	const [cashPaid, setCashPaid] = useState<number | null>(null);
+	const [cardClientSecret, setCardClientSecret] = useState<string | null>(null);
+	const [splitCardClientSecret, setSplitCardClientSecret] = useState<string | null>(null);
+	const [cardIntentLoading, setCardIntentLoading] = useState(false);
+	const [splitCardIntentLoading, setSplitCardIntentLoading] = useState(false);
+	const [promoPricing, setPromoPricing] = useState<{
+		discount: number;
+		name?: string;
+	}>({ discount: 0 });
 
 	// Split state
 	const [splitLegs, setSplitLegs] = useState<SplitLeg[]>([]);
@@ -496,18 +508,100 @@ export default function Payment() {
 	const currentLeg = splitLegs[splitLegIndex] ?? null;
 
 	const orders = useOrderStore((state) => state.orders);
-	const order = orderId
+	const orderFromStore = orderId
 		? orders.find((o) => o.order_id === orderId)
 		: undefined;
 
-	const subtotal = useMemo(() => {
-		if (order) return calculateOrderTotal(order);
-		return 0;
+	const [fetchedOrder, setFetchedOrder] = useState<Order | undefined>();
+	const [orderHydrateDone, setOrderHydrateDone] = useState(false);
+
+	useEffect(() => {
+		if (orderFromStore) {
+			setFetchedOrder(undefined);
+			setOrderHydrateDone(true);
+			return;
+		}
+		if (!orderId) {
+			setFetchedOrder(undefined);
+			setOrderHydrateDone(false);
+			return;
+		}
+		let cancelled = false;
+		setOrderHydrateDone(false);
+		useOrderStore
+			.getState()
+			.buildOrderObjects([orderId])
+			.then((rows) => {
+				if (!cancelled) {
+					setFetchedOrder(rows[0]);
+				}
+			})
+			.catch(() => {
+				if (!cancelled) {
+					setFetchedOrder(undefined);
+				}
+			})
+			.finally(() => {
+				if (!cancelled) {
+					setOrderHydrateDone(true);
+				}
+			});
+		return () => {
+			cancelled = true;
+		};
+	}, [orderId, orderFromStore]);
+
+	const order = orderFromStore ?? fetchedOrder;
+
+	// Full order subtotal: use orders.subtotal from DB when available (authoritative),
+	// fall back to item calculation for freshly-created orders not yet re-fetched.
+	const fullOrderSubtotal = useMemo(() => {
+		if (!order) return 0;
+		return order.subtotal ?? calculateOrderTotal(order);
 	}, [order]);
 
+	// Pre-tax amount already collected via successful charges.
+	// Mirrors create-payment-intent.ts: amountPaid = sum(charge_status===1 charge.subtotal)
+	const paidSubtotal = useMemo(
+		() =>
+			(order?.charges ?? [])
+				.filter((c) => c.charge_status === 1)
+				.reduce((sum, c) => sum + (c.subtotal || 0), 0),
+		[order],
+	);
+
+	// Remaining pre-tax amount (before promotion discount). For unpaid orders this equals fullOrderSubtotal.
+	const remainingSubtotal = Math.max(0, fullOrderSubtotal - paidSubtotal);
+
+	useEffect(() => {
+		if (!order || remainingSubtotal <= 0) {
+			setPromoPricing({ discount: 0 });
+			return;
+		}
+		let cancelled = false;
+		getPromoDiscount(remainingSubtotal, order).then((r) => {
+			if (cancelled) return;
+			setPromoPricing({ discount: r.discount, name: r.promo?.name });
+		});
+		return () => {
+			cancelled = true;
+		};
+	}, [
+		order?.order_id,
+		order?.promo_code,
+		order?.location_id,
+		remainingSubtotal,
+	]);
+
+	const promoDiscountCents = promoPricing.discount;
+	const discountedRemainingSubtotal = Math.max(
+		0,
+		remainingSubtotal - promoDiscountCents,
+	);
+
 	const taxRate = 0.06;
-	const tax = Math.round(subtotal * taxRate);
-	const totalWithTax = subtotal + tax;
+	const tax = Math.round(discountedRemainingSubtotal * taxRate);
+	const totalWithTax = discountedRemainingSubtotal + tax;
 	const totalWithTip = totalWithTax + selectedTip;
 
 	const [pageState, setPageState] = useState<PaymentState>("awaiting_action");
@@ -516,16 +610,55 @@ export default function Payment() {
 
 	// ── Handlers ─────────────────────────────────────────────────────────────
 	const handleCancel = useCallback(() => {
+		setCardClientSecret(null);
+		setSplitCardClientSecret(null);
 		setPageState("awaiting_action"); // was: routing to "tip_selection" (ghost state)
 	}, []);
 
-	const handleCardPayment = useCallback(() => {
+	const handleCardPayment = useCallback(async () => {
 		if (!orderId) {
 			console.error("[Payment] handleCardPayment — no orderId, aborting");
 			return;
 		}
-		setPageState("collecting_payment");
-	}, [orderId]);
+		setCardIntentLoading(true);
+		setCardClientSecret(null);
+		try {
+			const secret = await StripeStore.getState().getOrderPaymentIntent(
+				orderId,
+				selectedTip,
+			);
+			if (!secret) {
+				throw new Error("No payment intent returned from server.");
+			}
+			setCardClientSecret(secret);
+			setPageState("collecting_payment");
+		} catch (err) {
+			const message =
+				err instanceof Error ? err.message : "Could not start card payment.";
+			Alert.alert("Card payment", message);
+			setCardClientSecret(null);
+		} finally {
+			setCardIntentLoading(false);
+		}
+	}, [orderId, selectedTip]);
+
+	const handlePayLater = useCallback(() => {
+		Alert.alert(
+			"Pay later?",
+			"Return to the menu without taking payment here. You can finish checkout when the customer is ready.",
+			[
+				{ text: "Cancel", style: "cancel" },
+				{
+					text: "Go to menu",
+					style: "default",
+					onPress: () => {
+						useCartStore.getState().resetOrder();
+						router.replace("/menu");
+					},
+				},
+			],
+		);
+	}, [router]);
 
 
 	const handleCashPayment = async (amountPaid: number) => {
@@ -537,12 +670,15 @@ export default function Payment() {
 		try {
 			const headers = await useSessionStore.getState().getAuthHeaders();
 
+			// Cap the charge at the remaining pre-tax balance (after promo), not the full order total.
+			// cash-charge.ts returns 400 if amount > remainingBalance, so this must be exact.
+			const chargeAmount = Math.min(amountPaid, discountedRemainingSubtotal);
 			const res = await fetch(`${API_BASE_URL}/cash-charge`, {
 				method: "POST",
 				headers,
 				body: JSON.stringify({
 					orderId,
-					amount: Math.min(amountPaid, subtotal),
+					amount: chargeAmount,
 					sessionId: useCashStore.getState().activeSessionId,
 				}),
 			});
@@ -551,7 +687,6 @@ export default function Payment() {
 
 			if (!res.ok) throw new Error("Failed to charge cash");
 
-			const chargeAmount = Math.min(amountPaid, subtotal);
 			const chargeTax = Math.floor(chargeAmount * 0.06);
 			useCashStore.getState().appendCharge({
 				id: data.chargeId,
@@ -578,6 +713,7 @@ export default function Payment() {
 
 	const handleSplitConfirmed = (legs: SplitLeg[]) => {
 		console.log(`[Payment] handleSplitConfirmed — legs=${legs.length}`, legs.map((l, i) => `leg${i}: $${(l.amount / 100).toFixed(2)}`));
+		setSplitCardClientSecret(null);
 		setSplitLegs(legs);
 		setSplitLegIndex(0);
 		setSplitCashPaid(null);
@@ -587,6 +723,7 @@ export default function Payment() {
 	const advanceSplitLeg = () => {
 		const next = splitLegIndex + 1;
 		console.log(`[Payment] advanceSplitLeg — current=${splitLegIndex} next=${next} total=${splitLegs.length}`);
+		setSplitCardClientSecret(null);
 		if (next >= splitLegs.length) {
 			setPageState("complete");
 
@@ -659,16 +796,62 @@ export default function Payment() {
 		);
 	}
 
+	if (!orderHydrateDone) {
+		return (
+			<SafeAreaProvider
+				className="flex-1 bg-primaryBg justify-center items-center gap-4"
+			>
+				<ActivityIndicator color="white" size="large" />
+				<Text className="text-white text-xl">Loading order…</Text>
+			</SafeAreaProvider>
+		);
+	}
+
+	if (!order) {
+		return (
+			<SafeAreaProvider className="flex-1 bg-white justify-center items-center px-6">
+				<Text className="text-xl text-[rgb(75,75,100)] text-center mb-4">
+					We couldn&apos;t load this order. It may be outside the current
+					sync range or unavailable.
+				</Text>
+				<TouchableOpacity
+					className="bg-primary p-4 px-8 rounded-[18px]"
+					onPress={() => router.back()}
+				>
+					<Text className="text-primaryText font-semibold text-lg">
+						Go Back
+					</Text>
+				</TouchableOpacity>
+			</SafeAreaProvider>
+		);
+	}
+
 	// ── Render: card payment ──────────────────────────────────────────────────
 
 	if (pageState === "collecting_payment") {
+		if (!cardClientSecret) {
+			return (
+				<SafeAreaProvider
+					className="flex-1 bg-primaryBg justify-center items-center gap-4"
+					style={{ backgroundColor: "#32323C" }}
+				>
+					<ActivityIndicator color="white" size="large" />
+					<Text className="text-white text-xl">Preparing card payment…</Text>
+				</SafeAreaProvider>
+			);
+		}
 		return (
 			<PaymentCollection
 				key="standard"
 				orderId={orderId}
 				totalAmount={totalWithTip}
+				tipCents={selectedTip}
+				clientSecret={cardClientSecret}
 				onCancel={handleCancel}
-				onComplete={() => setPageState("complete")}
+				onComplete={() => {
+					setCardClientSecret(null);
+					setPageState("complete");
+				}}
 			/>
 		);
 	}
@@ -753,13 +936,27 @@ export default function Payment() {
 
 		// Sub-state: card reader for this leg
 		if (currentLeg.method === "card") {
+			if (!splitCardClientSecret) {
+				return (
+					<SafeAreaProvider
+						className="flex-1 bg-primaryBg justify-center items-center gap-4 p-8"
+						style={{ backgroundColor: "#32323C" }}
+					>
+						<SplitLegHeader legs={splitLegs} currentIndex={splitLegIndex} />
+						<ActivityIndicator color="white" size="large" />
+						<Text className="text-white text-xl">Preparing card payment…</Text>
+					</SafeAreaProvider>
+				);
+			}
 			return (
 				<PaymentCollection
 					key={`split-leg-${splitLegIndex}`}
 					orderId={orderId}
 					totalAmount={currentLeg.amount}
+					clientSecret={splitCardClientSecret}
 					onCancel={() => {
 						console.log(`[Payment] split card onCancel — leg=${splitLegIndex}, resetting method to null`);
+						setSplitCardClientSecret(null);
 						setSplitLegs(legs =>
 							legs.map((l, i) => i === splitLegIndex ? { ...l, method: null } : l)
 						);
@@ -810,16 +1007,49 @@ export default function Payment() {
 						</Pressable>
 						<Pressable
 							className="bg-primary rounded-xl p-4 py-3 border-2 border-faintWhite flex-row items-center gap-2"
-							onPress={() => {
+							onPress={async () => {
+								if (!orderId) return;
 								console.log(`[Payment] split method-chooser — leg=${splitLegIndex} selected CARD amount=${currentLeg.amount}`);
-								setSplitLegs(legs =>
-									legs.map((l, i) => i === splitLegIndex ? { ...l, method: "card" } : l)
-								);
+								setSplitCardIntentLoading(true);
+								setSplitCardClientSecret(null);
+								try {
+									const secret =
+										await StripeStore.getState().getOrderPaymentIntent(
+											orderId,
+											0,
+											currentLeg.amount,
+										);
+									if (!secret) {
+										throw new Error("No payment intent returned from server.");
+									}
+									setSplitCardClientSecret(secret);
+									setSplitLegs(legs =>
+										legs.map((l, i) =>
+											i === splitLegIndex ? { ...l, method: "card" } : l,
+										),
+									);
+								} catch (err) {
+									const message =
+										err instanceof Error
+											? err.message
+											: "Could not start card payment.";
+									Alert.alert("Card payment", message);
+									setSplitCardClientSecret(null);
+								} finally {
+									setSplitCardIntentLoading(false);
+								}
 							}}
 							style={{ elevation: 10 }}
+							disabled={splitCardIntentLoading}
 						>
-							<CreditCardSolid color="white" width={28} height={28} />
-							<Text className="text-white text-xl font-semibold">Card</Text>
+							{splitCardIntentLoading ? (
+								<ActivityIndicator color="white" size="small" />
+							) : (
+								<CreditCardSolid color="white" width={28} height={28} />
+							)}
+							<Text className="text-white text-xl font-semibold">
+								{splitCardIntentLoading ? "Preparing…" : "Card"}
+							</Text>
 						</Pressable>
 					</View>
 				</View>
@@ -858,7 +1088,24 @@ export default function Payment() {
 		>
 			<BackButton onPress={handleCancel} />
 
-			<View className="gap-4 flex-1 justify-end">
+			<View className="gap-2 flex-1 justify-end items-center px-2">
+				{remainingSubtotal > 0 ? (
+					<View className="items-center gap-1 mb-2">
+						<Text className="text-white text-lg opacity-70">
+							Subtotal{" "}
+							<Text className="font-semibold text-white">
+								${(remainingSubtotal / 100).toFixed(2)}
+							</Text>
+						</Text>
+						{promoDiscountCents > 0 ? (
+							<Text className="text-green-400 text-lg">
+								Discount
+								{promoPricing.name ? ` (${promoPricing.name})` : ""}: −$
+								{(promoDiscountCents / 100).toFixed(2)}
+							</Text>
+						) : null}
+					</View>
+				) : null}
 				<Text className="text-[128px] font-semibold text-white text-center">
 					${(totalWithTax / 100).toFixed(2)}
 				</Text>
@@ -870,6 +1117,8 @@ export default function Payment() {
 						handleCashPayment={() => setPageState("choose_cash_amount")}
 						handleProceedToPayment={handleCardPayment}
 						handleSplitPayment={handleSplitPayment}
+						cardIntentLoading={cardIntentLoading}
+						onPayLater={handlePayLater}
 					/>
 				)}
 				{pageState === "choose_cash_amount" && (
