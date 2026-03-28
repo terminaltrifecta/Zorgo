@@ -13,7 +13,7 @@ export function getCookie(name: string): string | null {
 		new RegExp(`(?:^|; )${cookieName}=([^;]*)`),
 	);
 
-	return match ? decodeURIComponent(match[1]) : null;
+	return match ? decodeURIComponent(match[1]!) : null;
 }
 
 export function setCookie(name: string, value: string, maxAgeDays = 365) {

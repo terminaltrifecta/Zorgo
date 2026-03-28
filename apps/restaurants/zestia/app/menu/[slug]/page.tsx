@@ -42,7 +42,7 @@ export async function generateMetadata({
     return {
         title: item.name,
         description: `Ingredients: ${item.ingredients}`,
-        alternates: { canonical: `/catering/${slug}` },
+        alternates: { canonical: `/menu/${slug}` },
     }
 }
 

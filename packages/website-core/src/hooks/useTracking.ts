@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { v4 as uuidv4 } from "uuid";
-import { LogStore, WebsiteCoreStore } from "@zorgo/universal/store";
+import { LocationStore, LogStore, WebsiteCoreStore } from "@zorgo/universal/store";
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from "@zorgo/universal/constants";
 
 function generateSessionId(): string {
@@ -72,6 +72,7 @@ export function useTracking() {
 	const consentGiven = WebsiteCoreStore((s) => s.consentGiven);
 	const anonymousId = WebsiteCoreStore((s) => s.anonymousId);
 	const config = WebsiteCoreStore((s) => s.config);
+	const locationStoreFranchiseId = LocationStore((s) => s.franchiseId);
 	const pathname = usePathname();
 	const searchParams = useSearchParams();
 
@@ -93,11 +94,12 @@ export function useTracking() {
 		const referrer =
 			typeof document !== "undefined" ? document.referrer || undefined : undefined;
 
+		const franchiseId = config.franchiseId ?? locationStoreFranchiseId;
 		LogStore.getState().setSignature({
 			project_id: "website",
 			anonymous_id: anonymousId || undefined,
 			session_id: sessionId,
-			franchise_id: config.franchiseId ? String(config.franchiseId) : undefined,
+			franchise_id: franchiseId ? String(franchiseId) : undefined,
 			location_id: config.locationId,
 		});
 
@@ -152,7 +154,7 @@ export function useTracking() {
 			document.removeEventListener("visibilitychange", onVisibilityChange);
 			cleanup();
 		};
-	}, [consentGiven, anonymousId]);
+	}, [consentGiven, anonymousId, locationStoreFranchiseId]);
 
 	// Track page navigations
 	useEffect(() => {

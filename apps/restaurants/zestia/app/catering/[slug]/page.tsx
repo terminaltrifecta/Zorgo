@@ -11,6 +11,11 @@ function getAllItems(): CateringInfo[] {
     )
 }
 
+export function generateStaticParams() {
+    return getAllItems().map((item) => ({
+        slug: nameToSlug(item.name),
+    }))
+}
 
 export async function generateMetadata({
     params,
