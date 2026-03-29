@@ -104,7 +104,7 @@ router.post("/", async (req: any, res: any) => {
 
 		res.json({
 			success: true,
-			chargeId: chargeData.id,
+			charge: chargeData,
 			amount: total,
 			remainingBalance: orderTotal - newAmountPaid,
 			isFullyPaid,
