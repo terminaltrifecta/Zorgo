@@ -10,7 +10,8 @@ export default function CollectingPayment({
     selectedTip,
     handleCancel,
     setCardClientSecret,
-    setPageState
+    setPageState,
+    onSuccessfulPayment,
 }:
     {
         cardClientSecret: string | null,
@@ -19,7 +20,8 @@ export default function CollectingPayment({
         selectedTip: number,
         handleCancel: () => void,
         setCardClientSecret: (secret: string | null) => void,
-        setPageState: any
+        setPageState: any,
+        onSuccessfulPayment?: () => void,
     }
 ) {
 
@@ -44,7 +46,11 @@ export default function CollectingPayment({
             onCancel={handleCancel}
             onComplete={() => {
                 setCardClientSecret(null);
-                setPageState("complete");
+                if (onSuccessfulPayment) {
+                    onSuccessfulPayment();
+                } else {
+                    setPageState("complete");
+                }
             }}
         />
     );

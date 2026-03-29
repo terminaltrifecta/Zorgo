@@ -26,7 +26,7 @@ import { API_BASE_URL } from "@zorgo/universal/constants";
 import useSessionStore from "@zorgo/native/store/SessionStore";
 import useCashStore from "@zorgo/native/store/CashStore";
 import Complete from "./_components/Complete";
-import PartialCashPending from "./_components/PartialCashPending";
+import PartialPaymentPending from "./_components/PartialPaymentPending";
 import CashPayment from "./_components/CashPayment";
 import CollectingPayment from "./_components/CollectingPayment";
 import NoOrder from "./_components/NoOrder";
@@ -44,13 +44,14 @@ if (Platform.OS !== "web") {
 type PaymentState =
 	| "awaiting_action"
 	| "choose_cash_amount"
+	| "choose_card_amount"
 	| "tip_selection"
 	| "collecting_payment"
 	| "cash_payment"
 	| "complete"
 	| "choose_split_type"
 	| "split_leg_payment"
-	| "partial_cash_pending"
+	| "partial_payment_pending"
 	| "no_order"
 
 
@@ -101,11 +102,17 @@ export default function Payment() {
 	const [orderHydrateDone, setOrderHydrateDone] = useState(false);
 
 	const [stillOwed, setStillOwed] = useState(0);
-	// Server-authoritative pre-tax remaining balance after a partial cash payment.
-	// Stored separately from stillOwed (which is with-tax for display) so that
-	// handleCashPayment can send the correct pre-tax amount to the backend without
-	// lossy integer division (Math.round(stillOwed / 1.06)).
+	// Server-authoritative pre-tax remaining after a partial payment (cash or card).
+	// Stored separately from stillOwed (with-tax for display) so follow-up payments
+	// send the correct pre-tax amount without lossy reverse-tax math.
 	const [remainingPreTax, setRemainingPreTax] = useState(0);
+	// Pre-tax remaining from create-payment-intent when the PI was created; used on
+	// terminal success to route to partial_payment_pending vs complete.
+	const pendingCardRemainingPreTaxRef = useRef<number | null>(null);
+	// Exact cents to show on the card terminal screen (matches PaymentIntent amount).
+	const [cardCollectionDisplayCents, setCardCollectionDisplayCents] = useState<
+		number | null
+	>(null);
 
 	// Always load the order from the server for payment. The in-memory list can be
 	// incomplete (e.g. optimistic create without subtotal, or partial realtime rows),
@@ -173,16 +180,15 @@ export default function Payment() {
 	const totalWithTax = remainingSubtotal + tax;
 	const totalWithTip = totalWithTax + selectedTip;
 
-	// When a partial cash payment has been made in this session, derive the
-	// display total from stillOwed (server-authoritative remaining subtotal)
-	// rather than totalWithTax (which is based on in-memory order charges and
-	// won't reflect cash charges until the order is re-fetched).
+	// When a partial payment has been made in this session, derive the display
+	// total from stillOwed (server-authoritative remaining with tax) rather than
+	// totalWithTax (in-memory order charges may not reflect new charges yet).
 
 	const displayTotal = stillOwed > 0 ? stillOwed : totalWithTax;
 
 	// Amount to show on the CollectingPayment screen and pass as totalAmount.
-	// Must track displayTotal (not totalWithTax) so that after a partial cash
-	// payment the card screen shows the remaining balance, not the full order total.
+	// Must track displayTotal (not totalWithTax) so that after a partial payment
+	// the card screen shows the remaining balance, not the full order total.
 	// When stillOwed is 0 (no partial payment), this equals totalWithTip.
 	const displayTotalWithTip = displayTotal + selectedTip;
 
@@ -193,35 +199,75 @@ export default function Payment() {
 	const handleCancel = useCallback(() => {
 		setCardClientSecret(null);
 		setSplitCardClientSecret(null);
+		pendingCardRemainingPreTaxRef.current = null;
+		setCardCollectionDisplayCents(null);
 		setPageState("awaiting_action"); // was: routing to "tip_selection" (ghost state)
 	}, []);
 
-	const handleCardPayment = useCallback(async () => {
-		if (!orderId) {
-			setPageState("no_order");
-			return;
-		}
-		setCardIntentLoading(true);
-		setCardClientSecret(null);
-		try {
-			const secret = await StripeStore.getState().getOrderPaymentIntent(
-				orderId,
-				selectedTip,
-			);
-			if (!secret) {
-				throw new Error("No payment intent returned from server.");
+	const handleCardAmountPicker = useCallback(() => {
+		setPageState("choose_card_amount");
+	}, []);
+
+	const handleCardPaymentWithAmount = useCallback(
+		async (amountPaid: number) => {
+			if (!orderId) {
+				setPageState("no_order");
+				return;
 			}
-			setCardClientSecret(secret);
-			setPageState("collecting_payment");
-		} catch (err) {
-			const message =
-				err instanceof Error ? err.message : "Could not start card payment.";
-			Alert.alert("Card payment", message);
+			setCardIntentLoading(true);
 			setCardClientSecret(null);
-		} finally {
-			setCardIntentLoading(false);
+			pendingCardRemainingPreTaxRef.current = null;
+			try {
+				const effectiveRemaining =
+					remainingPreTax > 0 ? remainingPreTax : remainingSubtotal;
+				const amountPaidPreTax = Math.round(amountPaid / (1 + taxRate));
+				const chargeAmount = Math.min(amountPaidPreTax, effectiveRemaining);
+
+				const { clientSecret, remainingBalance, chargeTotal } =
+					await StripeStore.getState().getOrderPaymentIntent(
+						orderId,
+						selectedTip,
+						chargeAmount,
+					);
+				if (!clientSecret) {
+					throw new Error("No payment intent returned from server.");
+				}
+				pendingCardRemainingPreTaxRef.current =
+					typeof remainingBalance === "number" ? remainingBalance : 0;
+				// Match calculateCharges: total = round(subtotal + round(subtotal*0.06) + tip)
+				const taxOnCharge = Math.round(chargeAmount * taxRate);
+				const fallbackPiCents = Math.round(
+					chargeAmount + taxOnCharge + selectedTip,
+				);
+				setCardCollectionDisplayCents(chargeTotal ?? fallbackPiCents);
+				setCardClientSecret(clientSecret);
+				setPageState("collecting_payment");
+			} catch (err) {
+				const message =
+					err instanceof Error ? err.message : "Could not start card payment.";
+				Alert.alert("Card payment", message);
+				setCardClientSecret(null);
+				pendingCardRemainingPreTaxRef.current = null;
+				setCardCollectionDisplayCents(null);
+			} finally {
+				setCardIntentLoading(false);
+			}
+		},
+		[orderId, selectedTip, remainingPreTax, remainingSubtotal, taxRate],
+	);
+
+	const handleSuccessfulCardCollection = useCallback(() => {
+		const rem = pendingCardRemainingPreTaxRef.current;
+		pendingCardRemainingPreTaxRef.current = null;
+		setCardCollectionDisplayCents(null);
+		if (rem !== null && rem > 0) {
+			setRemainingPreTax(rem);
+			setStillOwed(rem + Math.round(rem * taxRate));
+			setPageState("partial_payment_pending");
+		} else {
+			setPageState("complete");
 		}
-	}, [orderId, selectedTip]);
+	}, [taxRate]);
 
 	const handlePayLater = useCallback(() => {
 		useCartStore.getState().resetOrder();
@@ -282,7 +328,7 @@ export default function Payment() {
 			setStillOwed(remainingWithTax);
 
 			if (remaining > 0) {
-				setPageState("partial_cash_pending");
+				setPageState("partial_payment_pending");
 			} else {
 				setPageState("cash_payment");
 			}
@@ -336,22 +382,26 @@ export default function Payment() {
 			return <CollectingPayment
 				cardClientSecret={cardClientSecret}
 				orderId={orderId}
-				totalWithTip={displayTotalWithTip}
+				totalWithTip={
+					cardCollectionDisplayCents ?? displayTotalWithTip
+				}
 				selectedTip={selectedTip}
 				handleCancel={handleCancel}
 				setCardClientSecret={setCardClientSecret}
-				setPageState={setPageState} />
+				setPageState={setPageState}
+				onSuccessfulPayment={handleSuccessfulCardCollection}
+			/>
 		case "cash_payment":
 			return <CashPayment
 				cashPaid={cashPaid}
 				totalWithTax={chargedTotal}
 				setPageState={setPageState}
 			/>
-		case "partial_cash_pending":
-			return <PartialCashPending
+		case "partial_payment_pending":
+			return <PartialPaymentPending
 				stillOwed={stillOwed}
 				setPageState={setPageState}
-				handleCardPayment={handleCardPayment}
+				handleCardAmountPicker={handleCardAmountPicker}
 				handleSplitPayment={handleSplitPayment}
 				cardIntentLoading={cardIntentLoading}
 				handlePayLater={handlePayLater}
@@ -388,7 +438,8 @@ export default function Payment() {
 				handleCancel={handleCancel}
 				totalWithTax={displayTotal}
 				handleCashPayment={handleCashPayment}
-				handleCardPayment={handleCardPayment}
+				handleCardAmountPicker={handleCardAmountPicker}
+				handleCardAmountSelected={handleCardPaymentWithAmount}
 				handleSplitPayment={handleSplitPayment}
 				cardIntentLoading={cardIntentLoading}
 				handlePayLater={handlePayLater}

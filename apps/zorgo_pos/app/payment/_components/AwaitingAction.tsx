@@ -8,7 +8,8 @@ import CashPaymentButtons from "./CashPaymentButtons";
 export default function AwaitingAction({ handleCancel,
     totalWithTax,
     handleCashPayment,
-    handleCardPayment,
+    handleCardAmountPicker,
+    handleCardAmountSelected,
     handleSplitPayment,
     cardIntentLoading,
     handlePayLater,
@@ -18,14 +19,15 @@ export default function AwaitingAction({ handleCancel,
 }: {
     handleCancel: () => void;
     totalWithTax: number;
-    handleCashPayment: any
-    handleCardPayment: () => void;
+    handleCashPayment: any;
+    handleCardAmountPicker: () => void;
+    handleCardAmountSelected: (amountCents: number) => void;
     handleSplitPayment: () => void;
     cardIntentLoading: boolean;
     handlePayLater: () => void;
-    setPageState: any
-    pageState: string
-    stillOwed: number
+    setPageState: any;
+    pageState: string;
+    stillOwed: number;
 }) {
 
     return (
@@ -45,7 +47,7 @@ export default function AwaitingAction({ handleCancel,
                 {pageState === "awaiting_action" && (
                     <PaymentOptionButtons
                         handleCashPayment={() => setPageState("choose_cash_amount")}
-                        handleProceedToPayment={handleCardPayment}
+                        handleProceedToPayment={handleCardAmountPicker}
                         handleSplitPayment={handleSplitPayment}
                         cardIntentLoading={cardIntentLoading}
                         onPayLater={handlePayLater}
@@ -53,6 +55,13 @@ export default function AwaitingAction({ handleCancel,
                 )}
                 {pageState === "choose_cash_amount" && (
                     <CashPaymentButtons total={stillOwed > 0 ? stillOwed : totalWithTax} onAmountSelected={handleCashPayment} />
+                )}
+                {pageState === "choose_card_amount" && (
+                    <CashPaymentButtons
+                        total={stillOwed > 0 ? stillOwed : totalWithTax}
+                        onAmountSelected={handleCardAmountSelected}
+                        presetMode="card"
+                    />
                 )}
             </View>
         </KeyboardAvoidingView>

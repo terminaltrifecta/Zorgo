@@ -110,7 +110,12 @@ interface StripeStore {
 		orderId: number,
 		tipAmount?: number,
 		paymentAmountCents?: number,
-	) => Promise<string>;
+	) => Promise<{
+		clientSecret: string;
+		remainingBalance?: number;
+		/** PI amount in cents (subtotal + tax + tip − discount); for terminal display */
+		chargeTotal?: number;
+	}>;
 	getConnectionToken: () => Promise<string>;
 	getStripeConnectedReader: (
 		terminal: TerminalInstance,
@@ -808,7 +813,17 @@ const useStripeStore = create<StripeStore>()(
 						console.log("Payment intent data:", data);
 					}
 
-					return data.clientSecret;
+					return {
+						clientSecret: data.clientSecret,
+						remainingBalance:
+							typeof data.remainingBalance === "number"
+								? data.remainingBalance
+								: undefined,
+						chargeTotal:
+							typeof data.charges?.total === "number"
+								? data.charges.total
+								: undefined,
+					};
 				} catch (error) {
 					if (get().logLevel <= 3) {
 						console.error("Error getting order payment intent:", error);
@@ -1075,16 +1090,14 @@ const useStripeStore = create<StripeStore>()(
 					}
 
 					// Step 2: Get payment intent using orderId
-					const backendPaymentIntent = await get().getOrderPaymentIntent(
-						orderId,
-						tipAmount,
-					);
+					const { clientSecret: orderPiClientSecret } =
+						await get().getOrderPaymentIntent(orderId, tipAmount);
 
 					if (get().logLevel <= 1) {
-						console.log("backendPaymentIntent", backendPaymentIntent);
+						console.log("orderPiClientSecret", orderPiClientSecret);
 					}
 
-					if (!backendPaymentIntent) {
+					if (!orderPiClientSecret) {
 						if (get().logLevel <= 3) {
 							console.error(
 								"Payment intent not received from backend.",
@@ -1104,7 +1117,7 @@ const useStripeStore = create<StripeStore>()(
 					}
 
 					const { paymentIntent, error: retrieveError } =
-						await terminal.retrievePaymentIntent(backendPaymentIntent);
+						await terminal.retrievePaymentIntent(orderPiClientSecret);
 
 					if (get().logLevel <= 1) {
 						console.log(
@@ -1213,18 +1226,18 @@ const useStripeStore = create<StripeStore>()(
 						console.log("Collecting payment for existing order:", orderId);
 					}
 
-					const backendPaymentIntent =
-						preCreatedClientSecret ||
-						(await get().getOrderPaymentIntent(
-							orderId,
-							tipAmount || 0,
-						));
+					const clientSecretForRetrieve = preCreatedClientSecret
+						? preCreatedClientSecret
+						: (await get().getOrderPaymentIntent(
+								orderId,
+								tipAmount || 0,
+							)).clientSecret;
 
 					if (get().logLevel <= 1) {
-						console.log("backendPaymentIntent", backendPaymentIntent);
+						console.log("clientSecretForRetrieve", clientSecretForRetrieve);
 					}
 
-					if (!backendPaymentIntent) {
+					if (!clientSecretForRetrieve) {
 						if (get().logLevel <= 3) {
 							console.error(
 								"Payment intent not received from backend for order:",
@@ -1241,7 +1254,7 @@ const useStripeStore = create<StripeStore>()(
 					}
 
 					const { paymentIntent, error: retrieveError } =
-						await terminal.retrievePaymentIntent(backendPaymentIntent);
+						await terminal.retrievePaymentIntent(clientSecretForRetrieve);
 
 					if (get().logLevel <= 1) {
 						console.log(

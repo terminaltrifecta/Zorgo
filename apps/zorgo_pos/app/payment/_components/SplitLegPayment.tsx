@@ -169,16 +169,16 @@ export default function SplitLegPayment(
                             setSplitCardIntentLoading(true);
                             setSplitCardClientSecret(null);
                             try {
-                                const secret =
+                                const { clientSecret } =
                                     await StripeStore.getState().getOrderPaymentIntent(
                                         orderId,
                                         0,
                                         currentLeg.amount,
                                     );
-                                if (!secret) {
+                                if (!clientSecret) {
                                     throw new Error("No payment intent returned from server.");
                                 }
-                                setSplitCardClientSecret(secret);
+                                setSplitCardClientSecret(clientSecret);
                                 setSplitLegs((legs: SplitLeg[]) =>
                                     legs.map((l, i) =>
                                         i === splitLegIndex ? { ...l, method: "card" } : l,

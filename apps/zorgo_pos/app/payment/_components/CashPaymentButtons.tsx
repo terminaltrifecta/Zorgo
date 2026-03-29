@@ -4,9 +4,15 @@ import { TextInput, Pressable, View, Text, KeyboardAvoidingView } from "react-na
 
 
 
-export default function CashPaymentButtons({ total, onAmountSelected }: {
+export default function CashPaymentButtons({
+    total,
+    onAmountSelected,
+    presetMode = "cash",
+}: {
     total: number;
     onAmountSelected: (amount: number) => void;
+    /** "cash" = bill/rounding presets; "card" = remaining total only + custom ≤ total */
+    presetMode?: "cash" | "card";
 }) {
     const [selectedAmount, setSelectedAmount] = useState<number | null>(null);
     const [customInput, setCustomInput] = useState("");
@@ -16,17 +22,25 @@ export default function CashPaymentButtons({ total, onAmountSelected }: {
     const roundings = [20, 50];
     const options = new Set<number>();
     options.add(total);
-    for (const r of roundings) {
-        const rounded = Math.ceil(total / r) * r;
-        if (rounded !== total) options.add(rounded);
+    if (presetMode === "cash") {
+        for (const r of roundings) {
+            const rounded = Math.ceil(total / r) * r;
+            if (rounded !== total) options.add(rounded);
+        }
+        for (const bill of bills) {
+            options.add(Math.ceil(total / bill) * bill);
+        }
     }
-    for (const bill of bills) {
-        options.add(Math.ceil(total / bill) * bill);
-    }
-    const cashOptions = Array.from(options).sort((a, b) => a - b).slice(0, 5);
+    const cashOptions =
+        presetMode === "card"
+            ? [total]
+            : Array.from(options).sort((a, b) => a - b).slice(0, 5);
 
     const customCents = Math.round(parseFloat(customInput) * 100);
-    const customValid = !isNaN(customCents) && customCents > 0;
+    const customValid =
+        !isNaN(customCents) &&
+        customCents > 0 &&
+        (presetMode === "cash" || customCents <= total);
 
 
     const handleCustomChange = (val: string) => {
@@ -51,7 +65,11 @@ export default function CashPaymentButtons({ total, onAmountSelected }: {
 
     return (
         <KeyboardAvoidingView behavior="height" className="flex-1 p-8" style={{ backgroundColor: "#32323C" }}>
-            <Text className="text-white text-center text-2xl opacity-75 mb-4">Choose an amount.</Text>
+            <Text className="text-white text-center text-2xl opacity-75 mb-4">
+                {presetMode === "card"
+                    ? "Amount to charge (remaining or less)"
+                    : "Choose an amount."}
+            </Text>
 
             <View className="flex-row flex-wrap justify-center gap-3 w-3/4 mx-auto">
                 {cashOptions.map((amount) => {
