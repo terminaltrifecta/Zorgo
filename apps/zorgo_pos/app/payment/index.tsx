@@ -75,6 +75,10 @@ export default function Payment() {
 
 	const selectedTip = useCartStore((state) => state.selectedTip) || 0;
 	const [cashPaid, setCashPaid] = useState<number | null>(null);
+	// Snapshot of what was owed at the moment the final cash payment was submitted.
+	// displayTotal resets to the full order total once stillOwed hits 0, so we
+	// freeze the owed amount here to give CashPayment the correct change-due value.
+	const [chargedTotal, setChargedTotal] = useState(0);
 	const [cardClientSecret, setCardClientSecret] = useState<string | null>(null);
 	const [splitCardClientSecret, setSplitCardClientSecret] = useState<string | null>(null);
 	const [cardIntentLoading, setCardIntentLoading] = useState(false);
@@ -97,6 +101,11 @@ export default function Payment() {
 	const [orderHydrateDone, setOrderHydrateDone] = useState(false);
 
 	const [stillOwed, setStillOwed] = useState(0);
+	// Server-authoritative pre-tax remaining balance after a partial cash payment.
+	// Stored separately from stillOwed (which is with-tax for display) so that
+	// handleCashPayment can send the correct pre-tax amount to the backend without
+	// lossy integer division (Math.round(stillOwed / 1.06)).
+	const [remainingPreTax, setRemainingPreTax] = useState(0);
 
 	// Always load the order from the server for payment. The in-memory list can be
 	// incomplete (e.g. optimistic create without subtotal, or partial realtime rows),
@@ -171,6 +180,12 @@ export default function Payment() {
 
 	const displayTotal = stillOwed > 0 ? stillOwed : totalWithTax;
 
+	// Amount to show on the CollectingPayment screen and pass as totalAmount.
+	// Must track displayTotal (not totalWithTax) so that after a partial cash
+	// payment the card screen shows the remaining balance, not the full order total.
+	// When stillOwed is 0 (no partial payment), this equals totalWithTip.
+	const displayTotalWithTip = displayTotal + selectedTip;
+
 	const [pageState, setPageState] = useState<PaymentState>("awaiting_action");
 
 
@@ -215,13 +230,26 @@ export default function Payment() {
 
 
 	const handleCashPayment = async (amountPaid: number) => {
+		// Freeze the display total shown to the cashier at the moment they
+		// submitted payment. displayTotal is derived state and will recalculate
+		// to the full order total once stillOwed resets to 0 (fully paid), so
+		// reading it here (closure capture, before any setState calls) gives the
+		// correct "amount owed" for the change-due calculation in CashPayment.
+		const amountOwed = displayTotal;
 		try {
 			const headers = await useSessionStore.getState().getAuthHeaders();
-			const effectiveRemaining = stillOwed > 0
-				? Math.round(stillOwed / 1.06)  // strip tax back out
-				: remainingSubtotal;
-			const chargeAmount = Math.min(amountPaid, effectiveRemaining);
+			// Use the server-authoritative pre-tax remaining when available (set after
+			// a previous partial cash payment). Falls back to the in-memory
+			// remainingSubtotal for the first payment.
+			const effectiveRemaining = remainingPreTax > 0 ? remainingPreTax : remainingSubtotal;
 
+			// CashPaymentButtons feeds amounts in with-tax cents (it's built from the
+			// with-tax display total). The backend expects a pre-tax subtotal and adds
+			// 6% itself, so we must convert here. Without this, a $5.00 partial payment
+			// on a $9.54 order would be treated as $5.00 pre-tax → $5.30 charged →
+			// $4.24 remaining, instead of $4.54.
+			const amountPaidPreTax = Math.round(amountPaid / (1 + taxRate));
+			const chargeAmount = Math.min(amountPaidPreTax, effectiveRemaining);
 
 			const res = await fetch(`${API_BASE_URL}/cash-charge`, {
 				method: "POST",
@@ -236,6 +264,7 @@ export default function Payment() {
 			if (!res.ok) throw new Error("Failed to charge cash");
 
 			setCashPaid(amountPaid);
+			setChargedTotal(amountOwed);
 			PrinterStore.getState().openRegister();
 			useCashStore.getState().appendCharge(data.charge as Charge);
 
@@ -246,6 +275,9 @@ export default function Payment() {
 			const remaining = typeof data.remainingBalance === "number"
 				? data.remainingBalance
 				: remainingSubtotal - newTotal;
+			// Store the pre-tax remaining so subsequent payments don't need to
+			// reverse-engineer it from the with-tax stillOwed value.
+			setRemainingPreTax(remaining);
 			const remainingWithTax = remaining + Math.round(remaining * taxRate);
 			setStillOwed(remainingWithTax);
 
@@ -304,7 +336,7 @@ export default function Payment() {
 			return <CollectingPayment
 				cardClientSecret={cardClientSecret}
 				orderId={orderId}
-				totalWithTip={totalWithTip}
+				totalWithTip={displayTotalWithTip}
 				selectedTip={selectedTip}
 				handleCancel={handleCancel}
 				setCardClientSecret={setCardClientSecret}
@@ -312,7 +344,7 @@ export default function Payment() {
 		case "cash_payment":
 			return <CashPayment
 				cashPaid={cashPaid}
-				totalWithTax={displayTotal}
+				totalWithTax={chargedTotal}
 				setPageState={setPageState}
 			/>
 		case "partial_cash_pending":
