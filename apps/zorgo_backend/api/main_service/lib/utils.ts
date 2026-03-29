@@ -1011,7 +1011,13 @@ export async function calculateCharges(
 	let subtotal = paymentAmount || orderSubtotal;
 
 	// calculate any discounts
-	const { discount } = await getPromoDiscount(subtotal, order);
+	let discount = 0;
+	if (order.method_id !== 3) {
+		// only apply promotion for online orders
+		const { discount: promoDiscount } = await getPromoDiscount(subtotal, order);
+		discount = promoDiscount;
+	}
+
 
 	console.log(
 		`[PAYMENT] Discount: $${discount / 100}, Subtotal: $${subtotal / 100}`,
