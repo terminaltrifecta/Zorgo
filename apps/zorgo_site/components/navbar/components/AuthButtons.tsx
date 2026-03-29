@@ -1,4 +1,3 @@
-import { Button } from "@/components/ui/button";
 import { LogIn, UserCircle, ChevronDown } from "lucide-react";
 import { useRouter } from "next/navigation";
 import React from "react";
@@ -21,25 +20,35 @@ export default function AuthButtons({
     const isInitialized = AuthStore((state) => state.isInitialized);
     const loading = AuthStore((state) => state.loading);
 
+    const primaryPillButton =
+        "text-primaryBg font-semibold text-md bg-white p-2 px-4 rounded-full hover:opacity-50 transition-all duration-200";
+
     if (!isInitialized || loading) {
         return (
-            <Button variant="secondary" disabled>
+            <button
+                type="button"
+                disabled
+                className={cn(
+                    primaryPillButton,
+                    "cursor-not-allowed opacity-60 hover:opacity-60"
+                )}
+            >
                 Loading...
-            </Button>
+            </button>
         );
     }
 
     if (!user) {
         return (
-            <Button
-                variant="secondary"
+            <button
+                type="button"
                 onClick={() => {
                     signInWithGoogle();
                 }}
-                className="flex items-center gap-2"
+                className={cn(primaryPillButton, "flex items-center gap-2")}
             >
                 <LogIn className="h-4 w-4" /> Sign in with Google
-            </Button>
+            </button>
         );
     }
 
@@ -124,8 +133,9 @@ export default function AuthButtons({
             </Menu>
 
             <button
+                type="button"
                 onClick={() => router.push("/dashboard")}
-                className="text-primaryBg font-semibold text-md bg-white p-2 px-4 rounded-full hover:opacity-50 transition-all duration-200"
+                className={primaryPillButton}
             >
                 Dashboard
             </button>
