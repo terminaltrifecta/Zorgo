@@ -3,7 +3,6 @@ import type { Server } from "http";
 import express from "express";
 import cors from "cors";
 import { startBoss, stopBoss } from "@zorgo/backend";
-import { discoverAndRegisterSkills } from "./engine/registry";
 import { registerSchedules } from "./engine/scheduler";
 import { registerTriggerWorkers } from "./engine/triggerWorker";
 import alertRoutes from "./routes/alerts";
@@ -83,7 +82,6 @@ function attachShutdown(server: Server) {
 
 async function boot() {
 	await startBoss();
-	await discoverAndRegisterSkills();
 	await registerTriggerWorkers();
 	await registerSchedules();
 	console.log("[AGENT] Workers registered and running.");

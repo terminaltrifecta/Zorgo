@@ -1,46 +1,48 @@
-import type { SkillDefinition } from "./types";
+import { getBoss } from "@zorgo/backend";
+import type { SkillDefinition, SkillTriggerContext } from "./types";
 
 // Static skill imports — add new skills here.
-// This list replaces filesystem discovery so the bundle works after tsup.
 import personalMarketer from "../skills/personalMarketer/skill";
 import agentTest from "../skills/agentTest/skill";
 
-const SKILL_MODULES: SkillDefinition[] = [personalMarketer, agentTest];
-
-const skills: Map<string, SkillDefinition> = new Map();
-
-export function registerSkill(skill: SkillDefinition): void {
-	if (skills.has(skill.skillId)) {
-		console.warn(
-			`[REGISTRY] Skill "${skill.skillId}" is already registered — overwriting`,
-		);
-	}
-	skills.set(skill.skillId, skill);
-	console.log(`[REGISTRY] Registered skill: ${skill.skillId} (v${skill.version})`);
-}
-
-export function getSkill(skillId: string): SkillDefinition | undefined {
-	return skills.get(skillId);
-}
-
-export function getAllSkills(): SkillDefinition[] {
-	return Array.from(skills.values());
-}
+export const skills: Map<string, SkillDefinition> = new Map([
+	[personalMarketer.skillId, personalMarketer],
+	[agentTest.skillId, agentTest],
+]);
 
 export function getSkillsByEvent(eventName: string): SkillDefinition[] {
-	return getAllSkills().filter(
-		(skill) => skill.trigger.events?.includes(eventName),
+	return Array.from(skills.values()).filter((skill) =>
+		skill.trigger.events?.includes(eventName),
 	);
 }
 
-export function discoverAndRegisterSkills(): void {
-	for (const skill of SKILL_MODULES) {
-		if (!skill?.skillId) {
-			console.warn("[REGISTRY] Skipping module: no valid SkillDefinition export");
-			continue;
-		}
-		registerSkill(skill);
+export async function emitZorgoEvent(
+	eventName: string,
+	eventData: { 
+		franchiseId: number; 
+		locationId?: number; 
+		payload: Record<string, unknown> 
+	},
+): Promise<void> {
+	const subscribedSkills = getSkillsByEvent(eventName);
+
+	if (subscribedSkills.length === 0) return;
+
+	const boss = await getBoss();
+
+	for (const skill of subscribedSkills) {
+		await boss.send(`agent-${skill.skillId}`, {
+			franchiseId: eventData.franchiseId,
+			locationId: eventData.locationId,
+			invokedBy: {
+				type: "event" as const,
+				eventName,
+				eventPayload: eventData.payload,
+			},
+		});
 	}
 
-	console.log(`[REGISTRY] ${skills.size} skill(s) registered`);
+	console.log(
+		`[ZORGO_EVENTS] Routed "${eventName}" to ${subscribedSkills.length} skill(s)`,
+	);
 }

@@ -2,7 +2,7 @@ import { Router } from "express";
 import { AlertResponsePathSchema } from "@zorgo/universal";
 import { supabase } from "../../lib/clients";
 import { trackServerInteraction } from "@zorgo/backend";
-import { getSkill } from "../engine/registry";
+import { skills } from "../engine/registry";
 import { executeAction } from "../engine/actionExecutor";
 
 const router = Router();
@@ -75,7 +75,7 @@ router.post("/:id/respond", async (req, res) => {
 		return;
 	}
 
-	const skill = getSkill(alert.skill_id);
+	const skill = skills.get(alert.skill_id);
 	if (!skill) {
 		res.status(500).json({ error: `Skill "${alert.skill_id}" not found in registry` });
 		return;

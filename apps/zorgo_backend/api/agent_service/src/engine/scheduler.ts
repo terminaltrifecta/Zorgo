@@ -1,11 +1,11 @@
 import { getBoss } from "@zorgo/backend";
-import { getAllSkills } from "./registry";
+import { skills } from "./registry";
 
 export async function registerSchedules(): Promise<void> {
 	const boss = await getBoss();
-	const skills = getAllSkills();
+	const skillsArr = Array.from(skills.values());
 
-	for (const skill of skills) {
+	for (const skill of skillsArr) {
 		if (!skill.trigger.cron) {
 			continue;
 		}

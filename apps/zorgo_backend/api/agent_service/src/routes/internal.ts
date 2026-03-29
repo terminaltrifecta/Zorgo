@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { EmitZorgoEventBodySchema } from "@zorgo/universal";
-import { emitZorgoEvent } from "../engine/eventRouter";
+import { emitZorgoEvent } from "../engine/registry";
 
 const router = Router();
 
@@ -31,7 +31,11 @@ router.post("/zorgo-events", async (req, res) => {
 	const { eventName, franchiseId, locationId, payload } = parseResult.data;
 
 	try {
-		await emitZorgoEvent(eventName, {franchiseId, locationId, ...payload});
+		await emitZorgoEvent(eventName, { 
+			franchiseId: Number(franchiseId), 
+			locationId: locationId != null ? Number(locationId) : undefined, 
+			payload: payload ?? {} 
+		});
 		res.json({ success: true, eventName, franchiseId, locationId });
 	} catch (err: any) {
 		console.error("[INTERNAL] Failed to emit zorgo event:", err);
