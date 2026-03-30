@@ -2,12 +2,12 @@ import { create } from "zustand";
 import { RealtimeChannel } from "@supabase/supabase-js";
 import { persist, createJSONStorage, devtools } from "zustand/middleware";
 import {
-	addHours,
 	addMinutes,
-	subHours,
 	differenceInMinutes,
+	endOfDay,
 	isValid,
 	parseISO,
+	startOfDay,
 } from "date-fns";
 import { immer } from "zustand/middleware/immer";
 import {
@@ -32,13 +32,15 @@ interface OrderState {
 
 	orders: Order[];
 	channel: RealtimeChannel | null;
+	safetyRefetchTimer: ReturnType<typeof setTimeout> | null;
+	reconnectTimer: ReturnType<typeof setTimeout> | null;
 	startDate: Date | null;
 	endDate: Date | null;
 	addOrders: (orders: Order[]) => void;
 	updateOrder: (order: Order) => void;
 	updateOrderStatus: (order_id: number, status: number) => void;
 	clearOrders: () => void;
-	setDateRange: (start: Date | null, end: Date | null) => void;
+	setDateRange: (start: Date, end: Date) => void;
 	start: (location_id: number) => Promise<void>;
 	buildOrderObjects: (order_ids: number[]) => Promise<Order[]>;
 	fetchOrders: (location_id: number) => Promise<void>;
@@ -47,6 +49,11 @@ interface OrderState {
 	completeOrder: (order_id: number) => Promise<void>;
 	createPosOrder: () => Promise<number>;
 	location_id: number | null;
+
+	/** Last status from `channel.subscribe((status) => …)` (e.g. SUBSCRIBED, CHANNEL_ERROR). */
+	orderListenerSubscribeStatus: string | null;
+	/** `Date.now()` when `orderListenerSubscribeStatus` last changed. */
+	orderListenerSubscribeStatusAt: number | null;
 }
 
 
@@ -175,6 +182,7 @@ const mapOrderRow = (orderRow: any): Order => {
 		time_placed: placedAt ?? new Date(),
 		time_requested: orderRow.time_requested,
 		order_status: orderRow.order_status ?? 0,
+		subtotal: orderRow.subtotal ?? undefined,
 		items,
 		promo_code: orderRow.promo_code,
 		charges: orderRow.charges,
@@ -219,13 +227,17 @@ const useOrderStore = create<OrderState>()(
 		devtools(
 			persist(
 				(set, get) => ({
-					logLevel: 1, // 1 for information, 2 for warnings, 3 for errors
+					logLevel: 2, // 1 for information, 2 for warnings, 3 for errors
 
 					location_id: null,
 					channel: null,
+					safetyRefetchTimer: null,
+					reconnectTimer: null,
 					startDate: null,
 					endDate: null,
 					orders: [],
+					orderListenerSubscribeStatus: null,
+					orderListenerSubscribeStatusAt: null,
 
 					addOrders: (orders: Order[]) =>
 						set((state) => {
@@ -279,37 +291,55 @@ const useOrderStore = create<OrderState>()(
 
 					fetchOrders: async (location_id: number) => {
 						const { startDate, endDate } = get();
+						const now = new Date();
 						const { startIso, endIso } =
 							startDate && endDate
-								? { startIso: startDate.toISOString(), endIso: endDate.toISOString() }
+								? {
+									startIso: startDate.toISOString(),
+									endIso: endDate.toISOString(),
+								}
 								: {
-									startIso: subHours(new Date(), ORDER_STORE_CONSTANTS.DEFAULTS.PAST_HOURS).toISOString(),
-									endIso: addHours(new Date(), ORDER_STORE_CONSTANTS.DEFAULTS.FUTURE_HOURS).toISOString(),
+									startIso: startOfDay(now).toISOString(),
+									endIso: endOfDay(now).toISOString(),
 								};
 						try {
 							const orders = await fetchOrdersForRange(location_id, startIso, endIso);
-							set({ orders: [] });
-							get().addOrders(orders);
+							// Atomically replace orders in a single state update so the UI never
+							// sees an intermediate empty state (previously: clear then add).
+							set((state) => {
+								state.orders = orders.filter(
+									(o) => o.method_id === 3 || o.order_status === 6 || o.order_status === 2,
+								);
+							});
 						} catch (error) {
 							console.error(error, "error fetching orders");
 							LogStore.getState().error(`[Orders] Fetch failed`);
 							if (error instanceof Error) LogStore.getState().reportError(error, true);
-							set({ orders: [] });
+							// On error keep existing orders visible rather than clearing to empty.
 						}
 					},
 
 					orderListener: (location_id: number) => {
 						const prevChannel = get().channel;
+						const prevSafetyTimer = get().safetyRefetchTimer;
+						const prevReconnectTimer = get().reconnectTimer;
+						if (prevSafetyTimer) {
+							clearTimeout(prevSafetyTimer);
+							set({ safetyRefetchTimer: null });
+						}
+						if (prevReconnectTimer) {
+							clearTimeout(prevReconnectTimer);
+							set({ reconnectTimer: null });
+						}
 						if (prevChannel) {
 							try {
 								set({ channel: null });
 								prevChannel.unsubscribe();
+								(supabase as any).removeChannel?.(prevChannel);
 							} catch (error) {
 								console.warn(error, "error unsubscribing from previous channel");
 							}
 						}
-
-						let safetyRefetchTimer: ReturnType<typeof setTimeout> | null = null;
 
 						const channel = supabase
 							.channel(`orders-changes-${location_id}`)
@@ -340,33 +370,72 @@ const useOrderStore = create<OrderState>()(
 								},
 							);
 
+						// Register channel before subscribe so the first status callback
+						// sees `get().channel === channel` (otherwise SUBSCRIBED can be dropped).
+						set({
+							channel,
+							orderListenerSubscribeStatus: "subscribing",
+							orderListenerSubscribeStatusAt: Date.now(),
+						});
+
 						channel.subscribe((status) => {
 							if (get().channel !== channel) return;
 
+							set({
+								orderListenerSubscribeStatus: status,
+								orderListenerSubscribeStatusAt: Date.now(),
+							});
+
 							if (status === "SUBSCRIBED") {
 								LogStore.getState().info(`[Orders] Listener subscribed for location ${location_id}`);
-								console.log(`[OrderStore] Subscribed to orders for location ${location_id}`);
+								if (get().logLevel <= 1) {
+									console.log(
+										`[OrderStore] Subscribed to orders for location ${location_id}`,
+									);
+								}
 								// safety net: refetch every 60s in case realtime silently drops
-								if (safetyRefetchTimer) clearTimeout(safetyRefetchTimer);
-								safetyRefetchTimer = setTimeout(() => {
+								const prev = get().safetyRefetchTimer;
+								if (prev) clearTimeout(prev);
+								const t = setTimeout(() => {
 									get().fetchOrders(location_id);
 								}, 60_000);
+								set({ safetyRefetchTimer: t });
 								return;
 							}
 
 							console.warn(`[OrderStore] Subscription status: ${status}. Reconnecting in 5s...`);
-							if (safetyRefetchTimer) clearTimeout(safetyRefetchTimer);
-							setTimeout(() => get().orderListener(location_id), 5000);
+							const prevSafety = get().safetyRefetchTimer;
+							if (prevSafety) {
+								clearTimeout(prevSafety);
+								set({ safetyRefetchTimer: null });
+							}
+							const t = setTimeout(() => get().orderListener(location_id), 5000);
+							set({ reconnectTimer: t });
 						});
-
-						set({ channel });
 					},
 
 					cleanup: () => {
-						const channel = get().channel;
+						const { channel, safetyRefetchTimer, reconnectTimer } = get();
+						if (safetyRefetchTimer) {
+							clearTimeout(safetyRefetchTimer);
+							set({ safetyRefetchTimer: null });
+						}
+						if (reconnectTimer) {
+							clearTimeout(reconnectTimer);
+							set({ reconnectTimer: null });
+						}
 						if (channel) {
-							channel.unsubscribe();
-							set({ channel: null });
+							try {
+								channel.unsubscribe();
+								(supabase as any).removeChannel?.(channel);
+							} catch (e) {
+								console.warn(e, "error cleaning up order channel");
+							}
+							set({
+								channel: null,
+								orderListenerSubscribeStatus: "cleaned_up",
+								orderListenerSubscribeStatusAt: Date.now(),
+							});
 						}
 					},
 
@@ -464,7 +533,7 @@ const useOrderStore = create<OrderState>()(
 						}
 					},
 
-					setDateRange: (start: Date | null, end: Date | null) => {
+					setDateRange: (start: Date, end: Date) => {
 						set({ startDate: start, endDate: end });
 						const locationId =
 							LocationStore.getState().selectedLocation?.location_id;
@@ -472,23 +541,10 @@ const useOrderStore = create<OrderState>()(
 					},
 				}),
 				{
-					name: "orders",
-					onRehydrateStorage: () => (state, error) => {
-						if (error || !state) return;
-						const orders = (state as any).orders;
-						// If we rehydrated old/bad data (missing `items`), clear it so UI won't crash.
-						if (
-							Array.isArray(orders) &&
-							orders.some((o) => !Array.isArray((o as any)?.items))
-						) {
-							try {
-								(state as any).clearOrders?.();
-							} catch (e) {
-								// no-op: fallback to letting `start()` overwrite state later
-							}
-						}
-					},
-					partialize: (state) => ({ orders: state.orders }),
+					// New key: previously persisted `orders` caused stale UI (rehydrated before fetch).
+					// Do not persist order rows — they must come from the server/realtime.
+					name: "zorgo-order-store",
+					partialize: () => ({}),
 					storage: createJSONStorage(() => {
 						const global = globalThis as any;
 						return typeof global.window?.localStorage !== "undefined"
@@ -502,19 +558,7 @@ const useOrderStore = create<OrderState>()(
 		),
 	),
 );
-export const useGetOrders = () =>
-	useOrderStore((state) => {
-		const { orders, startDate, endDate } = state;
-
-		const filtered = startDate && endDate
-			? orders.filter((o) => {
-				const d = toDate(o.time_placed);
-				return d && d >= startDate && d <= endDate;
-			})
-			: orders;
-
-		return [...filtered].sort((a, b) => b.order_id - a.order_id);
-	});
+export const useGetOrders = () => useOrderStore((state) => state.orders);
 // -----------------------------------------------------------------
 // Selectors / hooks
 // -----------------------------------------------------------------

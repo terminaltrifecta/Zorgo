@@ -1,7 +1,7 @@
 import { Stack } from "expo-router";
 import "../global.css";
 import { Mount } from "./components/Mount";
-import { useEffect, useMemo } from "react";
+import { useMemo } from "react";
 import {
 	BrandingStore,
 	CartStore,
@@ -13,11 +13,14 @@ import { supabase } from "@zorgo/native/utils";
 import { StripeContext } from "@zorgo/native/utils/stripeContext";
 import { StatusBar } from "expo-status-bar";
 import { ModalMounter } from "./components/ModalMounter";
+import CustomerDisplay from "./components/CustomerDisplay";
+import AppStatusBar from "./components/StatusBar";
 import { vars } from "nativewind";
 import { View } from "react-native";
+import { GestureHandlerRootView } from "react-native-gesture-handler";
 
 export const unstable_settings = {
-	initialRouteName: "index",
+	initialRouteName: "(tabs)",
 };
 
 import * as WebBrowser from "expo-web-browser";
@@ -27,6 +30,7 @@ WebBrowser.maybeCompleteAuthSession();
 
 export default function RootLayout() {
 	const branding = BrandingStore((state) => state.branding);
+
 
 	// update css variable based on branding
 	const theme = useMemo(
@@ -42,17 +46,20 @@ export default function RootLayout() {
 		[branding],
 	);
 
+
+
 	return (
-		<View style={[theme, { flex: 1 }]}>
+		<GestureHandlerRootView style={[theme, { flex: 1 }]}>
 			<StatusBar hidden={true} />
 			<StripeContext>
-				<Stack screenOptions={{ headerShown: false }}>
-					<Stack.Screen name="index" />
+				<AppStatusBar />
+				<Stack screenOptions={{ headerShown: false, animation: "none", gestureEnabled: false, navigationBarHidden: true }}>
+					<Stack.Screen name="(tabs)" />
 				</Stack>
 				<Mount />
 			</StripeContext>
-			{/* Global modal host (reads ModalStore.stack and renders top modal) */}
 			<ModalMounter />
-		</View>
+			{!__DEV__ && <CustomerDisplay />}
+		</GestureHandlerRootView>
 	);
 }

@@ -18,11 +18,12 @@ export interface ItemCustomizationScreenProps {
     onClose?: () => void;
 }
 
-export default function ItemCustomizationScreen({ baseItemId }: ItemCustomizationScreenProps) {
+export default function ItemCustomizationScreen({
+    baseItemId,
+}: ItemCustomizationScreenProps) {
     useEffect(() => {
         openVariantSelectionModal(baseItemId);
     }, [baseItemId]);
 
     return null;
 }
-

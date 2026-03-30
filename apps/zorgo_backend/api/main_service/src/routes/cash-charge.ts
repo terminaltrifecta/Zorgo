@@ -9,7 +9,8 @@ import { getOrderCharges } from "@zorgo/universal";
 import { getOrderRow } from "@zorgo/universal/utils/orderUtils";
 import { trackServerInteraction } from "@zorgo/backend";
 import { notifyZorgoEvent } from "../../lib/notifyZorgoEvent";
-
+import { getOrder } from "@zorgo/universal";
+import { calculateCharges } from "../../lib/utils";
 const router = express.Router();
 
 router.post("/", async (req: any, res: any) => {
@@ -18,27 +19,28 @@ router.post("/", async (req: any, res: any) => {
 	res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
 
 	try {
-		const { orderId, amount, tipAmount = 0 } = req.body;
+		const { orderId, amount, tipAmount = 0, sessionId } = req.body;
 
 		if (!orderId) {
 			return res.status(400).json({ error: "Missing orderId" });
 		}
 
-		// 1. Get order and existing charges
-		const [charges, orderRow] = await Promise.all([
-			getOrderCharges(orderId, supabase),
-			getOrderRow(orderId, supabase),
-		]);
+		// 1. Fetch full order (charge_status is now correctly mapped by getOrder)
+		const order = await getOrder(orderId, supabase);
+		if (!order) {
+			return res.status(404).json({ error: "Order not found" });
+		}
 
-		// 2. Calculate remaining balance
-		const amountPaid = charges.reduce(
-			(sum, charge) => sum + (charge.subtotal || 0),
-			0
-		);
-		const remainingBalance = (orderRow.subtotal || 0) - amountPaid;
+		// 2. Sum only settled charges (status 1) — same filter CPI uses
+		const amountPaid = order.charges
+			.filter((c) => c.charge_status === 1)
+			.reduce((sum, c) => sum + (c.subtotal || 0), 0);
 
-		// 3. Determine charge amount
-		const chargeAmount = amount || remainingBalance;
+		const orderSubtotal = order.subtotal || 0;
+		const remainingBalance = orderSubtotal - amountPaid;
+
+		// 3. Determine charge amount — cap at remaining to prevent overcharging
+		const chargeAmount = amount ? Math.min(amount, remainingBalance) : remainingBalance;
 
 		// 4. Validations
 		if (remainingBalance <= 0) {
@@ -49,33 +51,25 @@ router.post("/", async (req: any, res: any) => {
 			return res.status(400).json({ error: "Invalid payment amount." });
 		}
 
-		if (chargeAmount > remainingBalance) {
-			return res.status(400).json({
-				error: "Amount exceeds remaining balance",
-				remainingBalance,
-			});
-		}
+		// 5. Authoritative charge calculation via shared function (Math.round, consistent with CPI)
+		const charge = await calculateCharges(order, tipAmount, chargeAmount);
 
-		// 5. Calculate tax and totals
-		const subtotal = chargeAmount;
-		const tax = Math.floor(subtotal * 0.06);
-		const tip = tipAmount;
-		const total = subtotal + tax + tip;
-
-		// 6. Insert cash charge into database
+		// 6. Insert cash charge — immediately settled (status 1), no processing fee
 		const { data: chargeData, error: chargeError } = await supabase
 			.from("charges")
 			.insert([
 				{
 					order_id: orderId,
-					total,
-					subtotal,
-					tax,
-					tip,
-					discount: 0,
-					service_fee: 0, // No service fee for cash
-					charge_id: `cash_${orderId}_${Date.now()}`, // Generate unique cash charge ID
-					charge_status: 1, // 1 = complete
+					total: charge.total,
+					subtotal: charge.subtotal,
+					tax: charge.tax,
+					tip: charge.tip,
+					discount: charge.discount || 0,
+					service_fee: 0, // cash has no card-processing fee
+					charge_id: `cash_${orderId}_${Date.now()}`,
+					charge_status: 1,
+					payment_method: "cash",
+					...(sessionId ? { drawer_session_id: sessionId } : {}),
 				},
 			])
 			.select("id")
@@ -84,9 +78,8 @@ router.post("/", async (req: any, res: any) => {
 		if (chargeError) throw chargeError;
 
 		// 7. Check if order is fully paid and update status
-		const newAmountPaid = amountPaid + subtotal;
-		const orderTotal = orderRow.subtotal || 0;
-		const isFullyPaid = newAmountPaid >= orderTotal;
+		const newAmountPaid = amountPaid + charge.subtotal;
+		const isFullyPaid = newAmountPaid >= orderSubtotal;
 
 		const { error: statusError } = await supabase
 			.from("orders")
@@ -146,9 +139,9 @@ router.post("/", async (req: any, res: any) => {
 
 		res.json({
 			success: true,
-			chargeId: chargeData.id,
-			amount: total,
-			remainingBalance: orderTotal - newAmountPaid,
+			charge: chargeData,
+			amount: charge.total,
+			remainingBalance: orderSubtotal - newAmountPaid,
 			isFullyPaid,
 		});
 	} catch (error: any) {

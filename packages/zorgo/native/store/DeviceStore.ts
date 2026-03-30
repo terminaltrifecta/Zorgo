@@ -19,6 +19,16 @@ interface DeviceState {
 	registerDevice: (locationId: number) => Promise<void>;
 }
 
+
+export async function getDeviceSerial(): Promise<string> {
+
+	const androidId = await DeviceInfo.getAndroidId();
+
+	return androidId
+}
+
+
+
 const useDeviceStore = create<DeviceState>()(
 	persist(
 		(set, get) => ({
