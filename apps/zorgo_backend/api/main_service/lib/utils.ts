@@ -181,8 +181,10 @@ export async function processOrderToDatabase(
 	supabase: any,
 ): Promise<number> {
 	try {
-		console.log("processing order to database", order);
-		const subtotal = await calculateOrderTotal(order);
+		const { total, subtotal, discount, discountedSubtotal, serviceFee, tax } = await calculateOrderTotal(order, 0.06);
+
+		console.log("deconstructed params from calculateOrderTotal", JSON.stringify({ total, subtotal, discount, discountedSubtotal, serviceFee, tax }));
+
 
 		// 1. Create or find customer
 		let customerId = order.customer.customer_id;
@@ -251,6 +253,10 @@ export async function processOrderToDatabase(
 						? new Date(order.time_requested * 1000).toISOString()
 						: null,
 					order_status: 1, // preparing
+					total,
+					tax,
+					service_fee: serviceFee,
+					discount,
 				},
 			])
 			.select("order_id")
@@ -844,40 +850,7 @@ export async function sendOrderConfirmation({
 	}
 }
 
-// === ORDER TOTAL CALCULATION ===
 
-/**
- * Calculate the subtotal price of an order. Use {@link calculateCharges} for tax, tip, discount, etc.
- * @param order - The order to calculate the total for.
- * @returns The total price of the order.
- */
-export async function calculateOrderTotal(order: Order): Promise<number> {
-	const subtotal = order.items.reduce((total, item) => {
-		// Calculate base item price
-		const basePrice = item.price;
-
-		// Add selection upcharges
-		const selectionsTotal =
-			item.selections?.reduce((ruleSum, ruleSelection) => {
-				return (
-					ruleSum +
-					ruleSelection.selections.reduce((selSum, selection) => {
-						return selSum + selection.upcharge;
-					}, 0)
-				);
-			}, 0) || 0;
-
-		const itemTotal = (basePrice + selectionsTotal) * item.quantity;
-
-		console.log(
-			`Item ${item.item_id}: base=${basePrice}, selections=${selectionsTotal}, total=${itemTotal}`,
-		);
-
-		return total + itemTotal;
-	}, 0);
-
-	return Math.floor(subtotal);
-}
 
 export async function getItemPrices(
 	itemIds: number[],
@@ -984,6 +957,84 @@ export async function getItemDisplayNames(
 }
 
 // === STRIPE/PAYMENT OPERATIONS ===
+/**
+ * Calculate the total price which needs to be paid for an order.
+ * @param order the order whose total is being calculated
+ * @param taxRate a rate greater than 1; 1.06 for a 6% tax rate
+ * @returns the total price which needs to be paid
+ */
+export async function calculateOrderTotal(order: Order, taxRate: number): Promise<{
+	total: number;
+	subtotal: number;
+	discount: number;
+	discountedSubtotal: number;
+	serviceFee: number;
+	tax: number;
+}> {
+	const subtotal = await calculateOrderSubtotal(order);
+	const discount = await getPromoDiscount(subtotal, order);
+
+	const discountedSubtotal = subtotal - discount.discount;
+	const tax = Math.round(discountedSubtotal * taxRate)
+
+	const serviceFee = calculateApplicationFee(discountedSubtotal, order.method_id);
+
+	const total = discountedSubtotal + tax + serviceFee;
+
+	return {
+		total,
+		subtotal,
+		discount: discount.discount,
+		discountedSubtotal,
+		serviceFee,
+		tax,
+	}
+}
+
+export async function calculateOrderSubtotal(order: Order): Promise<number> {
+	const subtotal = order.items.reduce((total, item) => {
+		// Calculate base item price
+		const basePrice = item.price;
+
+		// Add selection upcharges
+		const selectionsTotal =
+			item.selections?.reduce((ruleSum, ruleSelection) => {
+				return (
+					ruleSum +
+					ruleSelection.selections.reduce((selSum, selection) => {
+						return selSum + selection.upcharge;
+					}, 0)
+				);
+			}, 0) || 0;
+
+		const itemTotal = (basePrice + selectionsTotal) * item.quantity;
+
+		console.log(
+			`Item ${item.item_id}: base=${basePrice}, selections=${selectionsTotal}, total=${itemTotal}`,
+		);
+
+		return total + itemTotal;
+	}, 0);
+
+	return Math.floor(subtotal);
+}
+
+export function calculateApplicationFee(
+	amount: number,
+	methodId: number,
+): number {
+	// Method IDs: 1=kiosk, 2=website, 3=pos, etc.
+	switch (methodId) {
+		case 1:
+			return 25;
+		default:
+			return Math.floor(0.04 * amount);
+	}
+}
+
+
+
+
 
 /**
  * Calculate charges for an order or partial payment.
@@ -1000,7 +1051,7 @@ export async function calculateCharges(
 	paymentAmount?: number,
 ): Promise<Charge> {
 	// get the order's subtotal
-	const orderSubtotal = order.subtotal || (await calculateOrderTotal(order));
+	const orderSubtotal = order.subtotal || (await calculateOrderSubtotal(order));
 
 	let subtotal = paymentAmount || orderSubtotal;
 
@@ -1049,18 +1100,7 @@ export async function calculateCharges(
 	};
 }
 
-export function calculateApplicationFee(
-	amount: number,
-	methodId: number,
-): number {
-	// Method IDs: 1=kiosk, 2=website, 3=pos, etc.
-	switch (methodId) {
-		case 1:
-			return 25;
-		default:
-			return Math.floor(0.04 * amount);
-	}
-}
+
 
 export async function createPaymentIntent(
 	amount: number,
