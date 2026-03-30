@@ -7,7 +7,17 @@ import { executeAction } from "../engine/actionExecutor";
 
 const router = Router();
 
-router.get("/", async (req, res) => {
+router.get("/registry", (req, res) => {
+	const registry = Array.from(skills.values()).map((skill) => ({
+		id: skill.skillId,
+		name: skill.skillName,
+		description: skill.description,
+		channel: skill.channel,
+	}));
+	res.json(registry);
+});
+
+router.get("/:id", async (req, res) => {
 	const franchiseId = Number(req.query.franchiseId);
 
 	if (!franchiseId || isNaN(franchiseId)) {

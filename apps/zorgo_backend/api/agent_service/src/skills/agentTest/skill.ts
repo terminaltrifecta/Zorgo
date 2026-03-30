@@ -5,7 +5,8 @@ import { handleResponse } from "./action";
 
 const agentTest: SkillDefinition = {
 	skillId: "agent-test",
-	skillName: "Agent test",
+	skillName: "Agent Test Skill",
+	description: "A testing skill used to verify agent functionality and alert delivery.",
 	version: 1,
 	channel: "tech",
 	trigger: triggerConfig,

@@ -3,6 +3,7 @@ import type {
 	TriggerResult,
 	AlertPage,
 	AlertResponsePath,
+	AgentSkillMetadata,
 } from "@zorgo/universal";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -39,6 +40,7 @@ export interface SkillResponseContext {
 export interface SkillDefinition {
 	skillId: string;
 	skillName: string;
+	description: string;
 	version: number;
 	channel: AgentAlertChannel;
 	trigger: SkillTriggerConfig;

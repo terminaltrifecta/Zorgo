@@ -2,6 +2,8 @@ import { create } from "zustand";
 import { devtools } from "zustand/middleware";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { supabase as universalSupabase } from "../utils/supabase";
+import { AgentSkillMetadata } from "../agentRegistry";
+import { AGENT_URL } from "../constants";
 
 export interface SkillConfig {
 	franchise_id: number;
@@ -13,13 +15,17 @@ export interface SkillConfig {
 
 interface AgentSkillConfigState {
 	configs: SkillConfig[];
+	registry: AgentSkillMetadata[];
 	loading: boolean;
+	loadingRegistry: boolean;
 	error: string | null;
 	supabaseClient: SupabaseClient;
 
 	setSupabaseClient: (client: SupabaseClient) => void;
 
+	initialize: (franchiseId: number) => Promise<void>;
 	fetchConfigs: (franchiseId: number) => Promise<void>;
+	fetchRegistry: () => Promise<void>;
 
 	enableSkill: (franchiseId: number, skillId: string) => Promise<void>;
 	disableSkill: (franchiseId: number, skillId: string) => Promise<void>;
@@ -35,11 +41,25 @@ const useAgentSkillConfigStore = create<AgentSkillConfigState>()(
 	devtools(
 		(set, get) => ({
 			configs: [],
+			registry: [],
 			loading: false,
+			loadingRegistry: false,
 			error: null,
 			supabaseClient: universalSupabase,
 
 			setSupabaseClient: (client) => set({ supabaseClient: client }),
+
+			initialize: async (franchiseId) => {
+				set({ loading: true, error: null });
+				try {
+					await get().fetchConfigs(franchiseId);
+					await get().fetchRegistry();
+					set({ loading: false });
+				} catch (err: any) {
+					console.error("[AgentSkillConfigStore] initialize failed:", err.message);
+					set({ loading: false, error: err.message });
+				}
+			},
 
 			fetchConfigs: async (franchiseId) => {
 				set({ loading: true, error: null });
@@ -55,6 +75,19 @@ const useAgentSkillConfigStore = create<AgentSkillConfigState>()(
 				}
 
 				set({ configs: data ?? [], loading: false });
+			},
+
+			fetchRegistry: async () => {
+				set({ loadingRegistry: true });
+				try {
+					const res = await fetch(`${AGENT_URL}/alerts/registry`);
+					if (!res.ok) throw new Error("Failed to fetch skill registry");
+					const data = await res.json();
+					set({ registry: data, loadingRegistry: false });
+				} catch (err: any) {
+					console.error("[AgentSkillConfigStore] fetchRegistry failed:", err.message);
+					set({ loadingRegistry: false });
+				}
 			},
 
 			enableSkill: async (franchiseId, skillId) => {

@@ -43,6 +43,7 @@ export * from "./messagingSchemas";
 // Agent schemas (Zorgo Agent skill system)
 // =================================================================
 export * from "./agentSchemas";
+export * from "./agentRegistry";
 
 // =================================================================
 // Zorgo domain events (cross-service registry for routing to agent skills)
