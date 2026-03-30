@@ -1019,6 +1019,7 @@ export async function calculateOrderSubtotal(order: Order): Promise<number> {
 	return Math.floor(subtotal);
 }
 
+
 export function calculateApplicationFee(
 	amount: number,
 	methodId: number,
@@ -1030,6 +1031,37 @@ export function calculateApplicationFee(
 		default:
 			return Math.floor(0.04 * amount);
 	}
+}
+
+/**
+ * Allocate a charge amount to the subtotal, tax, and service fee columns.
+ * @param chargeAmount the amount to allocate
+ * @param order the order to allocate the charge to
+ * @param settledCharges the charges that have already been settled for this order
+ * @returns the allocated charge amounts
+ */
+export function allocateChargeLegs(
+	chargeAmount: number,
+	order: Order,
+	settledCharges: Charge[]
+): { chargeSubtotal: number; chargeTax: number; chargeFee: number } {
+	const subtotalAlreadyCharged = settledCharges.reduce((sum, c) => sum + (c.subtotal ?? 0), 0);
+	const taxAlreadyCharged = settledCharges.reduce((sum, c) => sum + (c.tax ?? 0), 0);
+	const feeAlreadyCharged = settledCharges.reduce((sum, c) => sum + (c.service_fee ?? 0), 0);
+
+	const effectiveSubtotal = (order.subtotal ?? 0) - (order.discount ?? 0);
+
+	let remaining = chargeAmount;
+
+	const chargeSubtotal = Math.min(remaining, effectiveSubtotal - subtotalAlreadyCharged);
+	remaining -= chargeSubtotal;
+
+	const chargeTax = Math.min(remaining, (order.tax ?? 0) - taxAlreadyCharged);
+	remaining -= chargeTax;
+
+	const chargeFee = Math.min(remaining, (order.service_fee ?? 0) - feeAlreadyCharged);
+
+	return { chargeSubtotal, chargeTax, chargeFee };
 }
 
 

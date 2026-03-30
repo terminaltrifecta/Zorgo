@@ -2,6 +2,7 @@ import express from "express";
 import { supabase } from "../../lib/clients";
 import { trackServerInteraction } from "../../lib/trackInteraction";
 import { getOrder } from "@zorgo/universal";
+import { allocateChargeLegs } from "../../lib/utils";
 
 const router = express.Router();
 
@@ -13,7 +14,8 @@ router.post("/", async (req: any, res: any) => {
 	try {
 		const { orderId, amount, tipAmount = 0, sessionId } = req.body;
 
-		console.log("params from cash-charge.ts", JSON.stringify(req.body));
+
+		// guards
 		if (!orderId) {
 			return res.status(400).json({ error: "Missing orderId" });
 		}
@@ -23,66 +25,43 @@ router.post("/", async (req: any, res: any) => {
 			return res.status(404).json({ error: "Order not found" });
 		}
 
-		const {
-			total: orderTotal,
-			subtotal: orderSubtotal,
-			tax: orderTax,
-			service_fee: orderFee,
-			discount: orderDiscount,
-		} = order;
-
-		console.log("for claude: logging whole order object", JSON.stringify(order));
-
-		console.log("deconstructed params from cash-charge.ts", JSON.stringify({ orderTotal, orderSubtotal, orderTax, orderFee }));
-
+		// get amount already paid
 		const settledCharges = order.charges.filter((c) => c.charge_status === 1);
 
-
-		console.log("settledCharges", JSON.stringify(settledCharges));
 		const amountAlreadyPaid = settledCharges.reduce(
 			(sum, c) => sum + ((c.total ?? 0) - (c.tip ?? 0)),
 			0
 		);
-		console.log("amountAlreadyPaid", amountAlreadyPaid);
-		const remainingBalance = orderTotal! - amountAlreadyPaid;
 
-		console.log("remainingBalance", remainingBalance);
+		// get difference between order total and amount already paid
+		const remainingBalance = order.total! - amountAlreadyPaid;
 
 		if (remainingBalance <= 0) {
 			return res.status(400).json({ error: "Order is already paid in full." });
 		}
 
+		// charge em whats left
 		const chargeAmount = amount
 			? Math.min(amount, remainingBalance)
 			: remainingBalance;
 
+
+		// guard for invalid payment
 		if (chargeAmount <= 0) {
 			return res.status(400).json({ error: "Invalid payment amount." });
 		}
 
-		// bucket-fill left to right: subtotal → tax → service_fee
-		const subtotalAlreadyCharged = settledCharges.reduce((sum, c) => sum + (c.subtotal ?? 0), 0);
-		const taxAlreadyCharged = settledCharges.reduce((sum, c) => sum + (c.tax ?? 0), 0);
-		const feeAlreadyCharged = settledCharges.reduce((sum, c) => sum + (c.service_fee ?? 0), 0);
 
-		let remaining = chargeAmount;
-
-
-		const effectiveSubtotal = (orderSubtotal ?? 0) - (orderDiscount ?? 0);
-
-		const chargeSubtotal = Math.min(remaining, effectiveSubtotal - subtotalAlreadyCharged);
+		const { chargeSubtotal, chargeTax, chargeFee } = allocateChargeLegs(
+			chargeAmount,
+			order!,
+			settledCharges
+		);
 
 
-		remaining -= chargeSubtotal;
-
-		const chargeTax = Math.min(remaining, (orderTax ?? 0) - taxAlreadyCharged);
-		remaining -= chargeTax;
-
-		const chargeFee = Math.min(remaining, (orderFee ?? 0) - feeAlreadyCharged);
 
 		const chargeTotal = chargeAmount + tipAmount;
 
-		console.log("bucket-filling params: remaining, chargeSubtotal, chargeTax, chargeFee", JSON.stringify({ remaining, chargeSubtotal, chargeTax, chargeFee }));
 		const { data: chargeData, error: chargeError } = await supabase
 			.from("charges")
 			.insert([{
@@ -104,7 +83,7 @@ router.post("/", async (req: any, res: any) => {
 		if (chargeError) throw chargeError;
 
 		const newAmountPaid = amountAlreadyPaid + chargeAmount;
-		const isFullyPaid = newAmountPaid >= orderTotal!;
+		const isFullyPaid = newAmountPaid >= order.total!;
 
 		console.log("newAmountPaid", newAmountPaid);
 		console.log("isFullyPaid", isFullyPaid);
@@ -151,7 +130,7 @@ router.post("/", async (req: any, res: any) => {
 			success: true,
 			charge: chargeData,
 			amount: chargeTotal,
-			remainingBalance: orderTotal! - newAmountPaid,
+			remainingBalance: order.total! - newAmountPaid,
 			isFullyPaid,
 		});
 	} catch (error: any) {
