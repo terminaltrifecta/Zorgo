@@ -9,6 +9,7 @@ import type {
 	AgentAlertChannel,
 	AgentAlertSeverity,
 } from "../agentSchemas";
+import { AGENT_URL } from "../constants";
 
 export interface AgentAlert {
 	id: string;
@@ -55,12 +56,10 @@ interface AgentAlertState {
 
 	respond: (
 		alertId: string,
-		responsePath: AlertResponsePath,
-		agentServiceUrl: string,
+		responsePath: AlertResponsePath
 	) => Promise<void>;
 	dismiss: (
 		alertId: string,
-		agentServiceUrl: string,
 		reason?: string,
 	) => Promise<void>;
 
@@ -165,9 +164,9 @@ const useAgentAlertStore = create<AgentAlertState>()(
 				}
 			},
 
-			respond: async (alertId, responsePath, agentServiceUrl) => {
+			respond: async (alertId, responsePath) => {
 				const res = await fetch(
-					`${agentServiceUrl}/alerts/${alertId}/respond`,
+					`${AGENT_URL}/alerts/${alertId}/respond`,
 					{
 						method: "POST",
 						headers: { "Content-Type": "application/json" },
@@ -189,9 +188,9 @@ const useAgentAlertStore = create<AgentAlertState>()(
 				}));
 			},
 
-			dismiss: async (alertId, agentServiceUrl, reason) => {
+			dismiss: async (alertId, reason) => {
 				const res = await fetch(
-					`${agentServiceUrl}/alerts/${alertId}/dismiss`,
+					`${AGENT_URL}/alerts/${alertId}/dismiss`,
 					{
 						method: "POST",
 						headers: { "Content-Type": "application/json" },

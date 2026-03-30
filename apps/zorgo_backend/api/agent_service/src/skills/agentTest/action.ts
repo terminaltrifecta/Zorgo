@@ -19,4 +19,6 @@ export async function handleResponse(
 	) {
 		console.log("User wants to learn more about the Zorgo Agent service!!!");
 	}
+
+	console.log("User response:", responsePath);
 }

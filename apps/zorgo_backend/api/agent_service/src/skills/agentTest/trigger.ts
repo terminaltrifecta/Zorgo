@@ -5,7 +5,7 @@ import type {
 } from "../../engine/types";
 
 export const triggerConfig: SkillTriggerConfig = {
-	cron: "*/5 * * * *",
+	// cron: "*/5 * * * *",
 	events: ["agent.test"],
 };
 

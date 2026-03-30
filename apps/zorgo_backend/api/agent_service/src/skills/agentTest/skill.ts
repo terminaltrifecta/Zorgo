@@ -1,6 +1,7 @@
 import type { SkillDefinition } from "../../engine/types";
 import { triggerConfig, onTrigger } from "./trigger";
 import { buildAlert } from "./alert";
+import { handleResponse } from "./action";
 
 const agentTest: SkillDefinition = {
 	skillId: "agent-test",
@@ -10,6 +11,7 @@ const agentTest: SkillDefinition = {
 	trigger: triggerConfig,
 	onTrigger,
 	buildAlert,
+	handleResponse
 };
 
 export default agentTest;
