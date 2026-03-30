@@ -1,135 +1,135 @@
-"use client";
-
-import React, { useEffect, useRef } from "react";
+import React from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { gsap } from "gsap";
-import { SplitText, ScrollTrigger } from "gsap/all";
-gsap.registerPlugin(ScrollTrigger);
+import { GsapFadeIn } from "@/components/motion/GsapFadeIn";
+
+import { HandCard, SmartphoneDevice, PageFlip } from "iconoir-react";
 
 const products = {
-  "pos": {
-    "title":"An Efficent POS System",
-    "desc":"The Zorgo POS gives restaurants a simple, organized way to view and manage orders across one or multiple locations, with clear displays and easy filtering between active and past tickets. With seamless device management for printers and other hardware, it keeps operations running smoothly from a single interface.",
-  },
+    pos: {
+        icon: <HandCard color="white" width={24} height={24} strokeWidth={2} />,
+        title: "The Zorgo POS",
+        desc: "A simple, organized way to create and manage orders across one or multiple locations.",
+    },
 
-  "kiosk": {
-    "title":"A User-Friendly Kiosk",
-    "desc":"The Zorgo Kiosk offers a sleek, intuitive ordering experience that makes it easy for customers to browse, customize, and check out smoothly. With built-in customer recognition, it personalizes each visit and helps restaurants identify and reward their most loyal guests.",
-  },
+    kiosk: {
+        icon: (
+            <SmartphoneDevice
+                color="white"
+                width={24}
+                height={24}
+                strokeWidth={2}
+            />
+        ),
+        title: "The Zorgo Kiosk",
+        desc: "A sleek, intuitive ordering experience that makes it easy for customers.",
+    },
 
-  "kds": {
-    "title":"An Organized Kitchen Display",
-    "desc":"The Zorgo Kitchen Display System streamlines back-of-house operations by organizing orders clearly and allowing cooks to manage them with quick, intuitive gestures. With customizable layouts and real-time item tracking, it keeps kitchens efficient, focused, and always aware of what needs to be prepared next.",
-  }
-}
+    kds: {
+        icon: <PageFlip color="white" width={24} height={24} strokeWidth={2} />,
+        title: "The Zorgo KDS",
+        desc: "An organized way to keep cooks focused and aware of what needs to be prepared next.",
+    },
+};
 
-function ProductCard({product}: {product:string}) {
+function ProductCard({ product }: { product: string }) {
     return (
-        <div className="border-[rgba(0,0,0,0.1)] border-[2px] md:flex md:items-center  w-[80%] md:w-fit mx-auto p-7 rounded-[20px] mb-5 shadow-sm">
-                <Image alt="device render" src={`/product-renders/${product}-no-bg.png`} width={1000} height={1000} className="w-[400px] mb-10 md:mb-0 md:mr-20"/>
-                <div className="md:w-[400px]">
-                  <p className="text-[30px] text-[rgb(75,75,100)] font-bold mb-4">{products[product]["title"]}</p>
-                  <p className="text-[16px] text-[rgba(75,75,100,.75)] mb-6">{products[product]["desc"]}</p>
-                  <Link href={"/" + product}>
-                    <div className="transition duration-250 hover:translate-y-[-2px] w-[170px] p-1 pl-3 rounded-[10px] ml-auto bg-[rgb(75,75,100)] shadow-[0_0_50px_rgba(153,67,233,0.5)] hover:bg-[rgb(153,67,233)] flex justify-between items-center">
-                      <p className="text-white text-[16px] font-semibold">Learn More</p>
-                      <Image alt="right icon" src="right-circle.svg" width={30} height={30} className="w-[30px]"/>
-                    </div>
-                    
-                  </Link>
+        <Link href={"/" + product}>
+            <div
+                style={{
+                    background: `linear-gradient(to left, #151519, #1E1E24)`,
+                }}
+                className="border border-faintWhite rounded-xl p-8 flex flex-col gap-2 shadow-lg hover:translate-x-[-10px] hover:border-white transition-all duration-200"
+            >
+                <div className="flex items-center gap-4">
+                    {products[product].icon}
+                    <p className="text-xl font-semibold">
+                        {products[product].title}
+                    </p>
                 </div>
-        </div>
-    )
+
+                <div className="h-[1px] bg-faintWhite w-full"></div>
+                <p className="text-lg opacity-50 font-light">
+                    {products[product].desc}
+                </p>
+            </div>
+        </Link>
+    );
 }
 
 export default function Page() {
+    return (
+        <div className="w-[80%] mx-auto pt-[25vh] pb-[10vh] flex flex-col gap-[10vh] md:pb-[20vh] md:gap-[20vh]">
+            {/* Hero Section */}
+            <GsapFadeIn
+                className="flex flex-col gap-8 items-center"
+                delay={0.05}
+            >
+                <p
+                    className="text-5xl font-bold text-center md:text-6xl"
+                    style={{
+                        textShadow: "0 0 100px rgba(255,255,255,0.5)",
+                    }}
+                >
+                    Where magic meets restaurants.
+                </p>
+                <p className="text-xl opacity-50 text-center font-light md:text-2xl">
+                    One ecosystem for your restaurant that{" "}
+                    <span className="font-bold">just works</span>.
+                </p>
+                <div className="flex gap-4 flex-col md:flex-row">
+                    <Link href={"/contact"}>
+                        <button className="bg-white w-full text-md text-primaryBg font-semibold px-8 py-3 rounded-full hover:opacity-80 hover:translate-y-[-2px] transition-all duration-200 md:text-xl md:w-fit">
+                            Get started
+                        </button>
+                    </Link>
+                    <Link href={"/contact"}>
+                        <button className="bg-primaryBg border border-faintWhite w-full text-md px-8 py-3 rounded-full hover:opacity-80 hover:translate-y-[-2px] transition-all duration-200 md:text-xl md:w-fit">
+                            Get in contact
+                        </button>
+                    </Link>
+                </div>
+            </GsapFadeIn>
 
-  const animationRefs = useRef<Array<HTMLDivElement | null>>([]);
+            {/* Tablet Graphic */}
+            <GsapFadeIn delay={0.1}>
+                <Image
+                    alt="tablet graphic"
+                    src="/product-renders/tablet-falling.png"
+                    width={5000}
+                    height={5000}
+                    className="w-full md:w-[80%] mx-auto"
+                />
+            </GsapFadeIn>
 
-
-    useEffect(() => {
-
-      ScrollTrigger.getAll().forEach(trigger => trigger.kill());
-    
-      animationRefs.current.forEach((el) => {
-        if (el) {
-          gsap.fromTo(el, 
-            { opacity: .0, y: 50},
-            {
-              opacity: 1,
-              y: 0,
-              duration: 1,
-              scrollTrigger: {
-                trigger: el,
-                start: "top 85%",
-                toggleActions: "play none none none"
-              }
-            }
-          );
-        }
-      });
-    }, []);
-  
-  return (
-    <div>
-
-      <div className="md:h-[200px]"></div>
-
-      <div ref={el => {animationRefs.current[0] = el;}} className="md:flex md:justify-center">
-
-        <Image alt="kiosk device render" src={"/product-renders/kiosk-home.png"} width={1000} height={1000} className="md:hidden w-[400px] mx-auto my-20"/>
-        
-        <div className="px-8 justify-center flex flex-col max-w-2xl gap-4">
-          <p className="text-5xl text-fontColor font-bold">Where magic meets restaurants.</p>
-          <p className="text-lg text-fontColor">One ecosystem for your restaurant that just <strong>works</strong>.</p>
-          <Link className="w-fit text-lg text-white font-semibold bg-zirple-200 transition hover:bg-zirple-300 p-3 px-12 rounded-lg shadow-lg" href={"/contact"}>Get in contact</Link>
+            {/* Product Cards */}
+            <div className="flex flex-col gap-8 justify-center max-w-[1000px] mx-auto md:flex-row">
+                <GsapFadeIn className="flex-1 flex flex-col gap-4">
+                    <p
+                        className="text-2xl font-bold text-center md:text-left md:text-4xl"
+                        style={{
+                            textShadow: "0 0 100px rgba(255,255,255,0.5)",
+                        }}
+                    >
+                        Our Product Line
+                    </p>
+                    <p className="text-xl opacity-50 font-light text-center md:text-left md:text-2xl">
+                        From the counter to the kitchen, Zorgo products help
+                        every step of the way. Click on a product to learn more.
+                    </p>
+                </GsapFadeIn>
+                <div className="flex-1 flex flex-col gap-4">
+                    {Object.keys(products).map((product, idx) => (
+                        <GsapFadeIn
+                            key={product}
+                            className="w-full"
+                            delay={0.15 + idx * 0.08}
+                        >
+                            <ProductCard product={product} />
+                        </GsapFadeIn>
+                    ))}
+                </div>
+            </div>
         </div>
-
-        <Image alt="kiosk device render" src={"/product-renders/kiosk-home.png"} width={1000} height={1000} className="hidden md:block w-[500px]"/>
-
-      </div>
-
-      <div className="h-[300px]"></div>
-
-      <div ref={el => {animationRefs.current[1] = el;}}>
-        <p className="w-[80%] mx-auto text-center text-[30px] md:text-[50px] text-[rgb(75,75,100)] font-semibold">Our Product Line</p>
-        <p className="text-center text-[rgba(75,75,100,.75)] text-[20px] w-[80%] mx-auto">From the counter to the kitchen, Zorgo products <br className="hidden md:inline"></br> help every step of the way.</p>
-      </div>
-
-      <div className="h-[100px]"></div>
-      
-      <div ref={el => {animationRefs.current[2] = el;}}>
-        <ProductCard product="pos"/>
-      </div>
-
-      <div ref={el => {animationRefs.current[3] = el;}}>
-        <ProductCard product="kiosk"/>
-      </div>
-
-      <div ref={el => {animationRefs.current[4] = el;}}>
-        <ProductCard product="kds"/>
-      </div>
-
-
-      <div className="h-[300px]"></div>
-
-      <div ref={el => {animationRefs.current[5] = el;}}>
-        <p className="w-[80%] mx-auto text-center text-[30px] md:text-[50px] text-[rgb(75,75,100)] font-semibold">One Dashboard</p>
-        <p className="text-center text-[rgba(75,75,100,.75)] text-[20px] w-[80%] mx-auto">Join us and manage your entire restaurant right here, all in one place.</p>
-      </div>
-
-      <div className="h-[50px] md:h-[100px]"></div>
-      
-      <Image ref={el => {animationRefs.current[6] = el;}} alt="zorgo dashboard screenshot" src={"/product-screenshots/ztech.png"} width={1000} height={1000} className="w-[80%] md:w-[1000px] mx-auto shadow-md border-2 border-[rgba(0,0,0,0.1)] rounded-[15px]"/>
-
-      <div className="w-[80%] md:w-[800px] mx-auto">
-        <p className="text-[20px] text-[rgb(75,75,100)] my-12" >Edit your menu, create and schedule promotions, customize receipts, and more. Everything automatically syncs with Zorgo products. Get in contact with us and seamlessly integrate Zorgo into your restaurant as soon as possible.</p>
-        <Link className="w-fit mx-auto block text-[20px] text-white font-semibold bg-[rgb(153,67,233)] transition duration-250 hover:bg-[rgb(75,75,100)] hover:translate-y-[-2px] p-3 px-12 rounded-[15px] shadow-[0_0_50px_rgba(153,67,233,0.5)]" href={"/contact"}>Get in contact</Link>
-      </div>
-      
-
-      <div className="h-[100px]"></div>
-    </div>
-  );
+    );
 }
