@@ -92,8 +92,8 @@ android {
         applicationId 'com.kcjayd69.zorgo_kiosk'
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 21
-        versionName "2.5.2"
+        versionCode 23
+        versionName "2.6.1"
 
         buildConfigField "String", "REACT_NATIVE_RELEASE_LEVEL", "\"${findProperty('reactNativeReleaseLevel') ?: 'stable'}\""
     }

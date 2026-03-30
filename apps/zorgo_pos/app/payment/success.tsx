@@ -3,6 +3,7 @@ import { Text, Pressable, Image, StyleSheet } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useEffect } from "react";
 import useCartStore from "@zorgo/universal/store/CartStore";
+import { SessionStore } from "@zorgo/native/store";
 
 export default function Success() {
 	const router = useRouter();
@@ -12,6 +13,7 @@ export default function Success() {
 		// Auto-redirect after 3 seconds
 		const timeout = setTimeout(() => {
 			resetOrder();
+			SessionStore.getState().resetSession();
 			router.replace("/");
 		}, 3000);
 
@@ -20,6 +22,7 @@ export default function Success() {
 
 	const handlePress = () => {
 		resetOrder();
+		SessionStore.getState().resetSession();
 		router.replace("/");
 	};
 

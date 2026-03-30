@@ -2,7 +2,8 @@
 import { MetadataRoute } from 'next'
 import { nameToSlug } from '@/app/utils/nameToSlug'
 import { items as menuItems } from '@/lib/menu'  // adjust path as needed
-import { items as cateringItems } from '@/lib/catering'
+import { cateringInfo as cateringItems } from '@/lib/catering'
+import { packages as foodTruckItems } from "@/lib/foodTruck"
 
 const BASE_URL = 'https://gozestia.com'
 
@@ -23,12 +24,24 @@ export default function sitemap(): MetadataRoute.Sitemap {
             lastModified: new Date(),
         }))
 
+    const foodTruckRoutes = Object.values(foodTruckItems)
+        .flat()
+        .filter(item => item.name)
+        .map(item => ({
+            url: `${BASE_URL}/food-truck/${nameToSlug(item.name)}`,
+            lastModified: new Date(),
+        }))
+
     return [
         { url: BASE_URL, lastModified: new Date() },
         { url: `${BASE_URL}/menu`, lastModified: new Date() },
         { url: `${BASE_URL}/catering`, lastModified: new Date() },
         { url: `${BASE_URL}/careers`, lastModified: new Date() },
+        { url: `${BASE_URL}/food-truck`, lastModified: new Date() },
+        { url: `${BASE_URL}/about`, lastModified: new Date() },
+        { url: `${BASE_URL}/locations`, lastModified: new Date() },
         ...menuRoutes,
         ...cateringRoutes,
+        ...foodTruckRoutes
     ]
 }

@@ -12,7 +12,7 @@
     "lint": "next lint",
     "check-types": "tsc --noEmit",
     "preview": "opennextjs-cloudflare build && wrangler dev",
-    "deploy": "opennextjs-cloudflare build && wrangler deploy",
+    "cf-deploy": "opennextjs-cloudflare build && wrangler deploy",
     "upload": "opennextjs-cloudflare build && wrangler publish",
     "dev:worker": "wrangler dev"
   },
@@ -30,7 +30,6 @@
     "@supabase/ssr": "^0.5.2",
     "@supabase/supabase-js": "^2.47.5",
     "@vercel/analytics": "^1.5.0",
-    "@zorgo": "workspace:*",
     "@zorgo-website-core": "workspace:*",
     "bootstrap": "^5.3.3",
     "class-variance-authority": "^0.7.1",

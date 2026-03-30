@@ -11,7 +11,7 @@ import type {
   Rule,
   RuleComponent,
   RuleItem,
-} from "@zorgo/universal/interfaces";
+} from "@zorgo-website-core";
 
 interface Popup {
   id: number;

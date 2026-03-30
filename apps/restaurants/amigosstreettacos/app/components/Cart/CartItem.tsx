@@ -2,15 +2,15 @@ import React from "react";
 import NumberInput from "../numberInput/numberInput";
 import { Xmark } from "iconoir-react";
 import {
-  calculateItemPrice,
-  MenuItem,
-  useGetMenu,
-  OrderComponent,
-  OrderItem,
-  Rule,
-  RuleSelection,
-  Selection,
-} from "@zorgo";
+	calculateItemPrice,
+	MenuItem,
+	OrderComponent,
+	OrderItem,
+	Rule,
+	RuleSelection,
+	Selection,
+	useMenu,
+} from "@zorgo-website-core";
 import { useCart } from "@zorgo-website-core";
 
 // The CartItem functional component takes CartItemProps as props
@@ -23,7 +23,7 @@ export default function CartItem({
 }) {
   const total = calculateItemPrice(item);
   const { updateItem, removeItem } = useCart();
-  const menu = useGetMenu();
+  const menu = useMenu().items;
   const menuItem = menu.find((m: MenuItem) =>
     m.variants.some((v) => v.item_id === item.item_id)
   );

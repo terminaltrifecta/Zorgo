@@ -4,6 +4,9 @@ export {
 	aggergateCharges,
 	getPromoDiscount,
 	calculatePromoDiscount,
+	TAX_RATE,
+	SERVICE_FEE_RATE,
+	calculateDisplayTotalBeforeTip,
 } from "./priceUtils";
 export * from "./supabase";
 

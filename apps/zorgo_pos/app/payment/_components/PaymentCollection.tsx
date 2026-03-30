@@ -13,6 +13,7 @@ import StripeStore, {
 	useGetPaymentStatus,
 	useSetPaymentStatus,
 } from "@zorgo/native/store/StripeStore";
+import { SessionStore } from "@zorgo/native/store";
 import BackButton from "../../components/BackButton";
 
 interface PaymentCollectionProps {

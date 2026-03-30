@@ -185,19 +185,16 @@ const useStripeStore = create<StripeStore>()(
 			 * - Pass string: sets error and state to "error"
 			 * - Pass null: clears error and re-initializes if terminal provided
 			 */
-			setError: (
-				message: string | null,
-				_terminal?: TerminalInstance,
-				_stripeError?: StripeError,
-				options?: { suppressConsole?: boolean },
-			) => {
+			setError: (message: string | null, terminal?: TerminalInstance, StripeError?: StripeError) => {
 				if (message === null) {
 					set({ error: null });
 				} else {
-					if (!options?.suppressConsole && get().logLevel <= 3) {
+					if (get().logLevel <= 3) {
 						console.error("Stripe error:", message);
 					}
+					LogStore.getState().error("[Stripe] " + message);
 					set({ error: message });
+					LogStore.getState().reportError(new Error(message), true);
 				}
 			},
 
@@ -206,6 +203,7 @@ const useStripeStore = create<StripeStore>()(
 			 * It will also serve as the sole determiner of the the "healthy" state. Think of this as an "everything" check.
 			 */
 			initialize: async (terminal: TerminalInstance) => {
+				LogStore.getState().info("[Stripe] Initializing");
 				set({ lastEvent: "initialize", state: "initializing" });
 
 				if (terminal.getIsInitialized() === false) {
@@ -368,6 +366,7 @@ const useStripeStore = create<StripeStore>()(
 			 * Falls back to Bluetooth on iOS or when no USB readers are found.
 			 */
 			discoverReaders: async (terminal: TerminalInstance) => {
+				LogStore.getState().info("[Stripe] Discovering readers");
 				set({ lastEvent: "discoverReaders", state: "discovering" });
 
 				if (terminal.getIsInitialized() === false) {
@@ -703,6 +702,7 @@ const useStripeStore = create<StripeStore>()(
 						set({ updateRequired: false }); // do nothing if its optional. the user will be able to continue
 					}
 
+					LogStore.getState().info("[Stripe] Reader connected: " + reader.serialNumber);
 					set({ state: "healthy", isConnecting: false });
 					get().setLastConnectedReader(
 						connectedReader.serialNumber ?? null,
@@ -837,6 +837,7 @@ const useStripeStore = create<StripeStore>()(
 			},
 
 			legacyCollectPayment: async (terminal: TerminalInstance) => {
+				LogStore.getState().info("[Stripe] legacyCollectPayment started");
 				set({ lastEvent: "collectPayment" });
 
 				// Guard against duplicate calls
@@ -978,6 +979,7 @@ const useStripeStore = create<StripeStore>()(
 						return;
 					}
 
+					LogStore.getState().info("[Stripe] legacyPayment confirmed: " + confirmResult.paymentIntent?.status);
 					set({ paymentStatus: confirmResult.paymentIntent?.status });
 				} catch (error) {
 					if (get().logLevel <= 3) {
@@ -1028,6 +1030,7 @@ const useStripeStore = create<StripeStore>()(
 			},
 
 			collectPayment: async (terminal: TerminalInstance) => {
+				LogStore.getState().info("[Stripe] collectPayment started");
 				set({ lastEvent: "collectPayment" });
 
 				// Guard against duplicate calls
@@ -1188,6 +1191,7 @@ const useStripeStore = create<StripeStore>()(
 						return;
 					}
 
+					LogStore.getState().info("[Stripe] Payment confirmed: " + confirmResult.paymentIntent?.status);
 					set({ paymentStatus: confirmResult.paymentIntent?.status });
 				} catch (error) {
 					if (get().logLevel <= 3) {
@@ -1198,29 +1202,29 @@ const useStripeStore = create<StripeStore>()(
 				}
 			},
 
-		setIsCollecting: (val: boolean) => set({ isCollecting: val }),
+			setIsCollecting: (val: boolean) => set({ isCollecting: val }),
 
-		collectPaymentForOrder: async (
-			terminal: TerminalInstance,
-			orderId: number,
-			tipAmount?: number,
-			preCreatedClientSecret?: string,
-		) => {
-			if (get().isCollecting) return;
-			set({ isCollecting: true, lastEvent: "collectPaymentForOrder" });
+			collectPaymentForOrder: async (
+				terminal: TerminalInstance,
+				orderId: number,
+				tipAmount?: number,
+				preCreatedClientSecret?: string,
+			) => {
+				if (get().isCollecting) return;
+				set({ isCollecting: true, lastEvent: "collectPaymentForOrder" });
 
-			try {
-				if (!get().connectedReader) {
-					if (get().logLevel <= 3) {
-						console.error("Cannot collect payment: No reader connected.");
+				try {
+					if (!get().connectedReader) {
+						if (get().logLevel <= 3) {
+							console.error("Cannot collect payment: No reader connected.");
+						}
+
+						get().setError(
+							"No reader connected. Please connect to a reader in settings.",
+						);
+
+						return;
 					}
-
-					get().setError(
-						"No reader connected. Please connect to a reader in settings.",
-					);
-
-					return;
-				}
 
 					if (get().logLevel <= 1) {
 						console.log("Collecting payment for existing order:", orderId);
@@ -1229,9 +1233,9 @@ const useStripeStore = create<StripeStore>()(
 					const clientSecretForRetrieve = preCreatedClientSecret
 						? preCreatedClientSecret
 						: (await get().getOrderPaymentIntent(
-								orderId,
-								tipAmount || 0,
-							)).clientSecret;
+							orderId,
+							tipAmount || 0,
+						)).clientSecret;
 
 					if (get().logLevel <= 1) {
 						console.log("clientSecretForRetrieve", clientSecretForRetrieve);
@@ -1323,20 +1327,20 @@ const useStripeStore = create<StripeStore>()(
 
 						return;
 					}
-
-				set({ paymentStatus: confirmResult.paymentIntent?.status });
-			} catch (error) {
-				if (get().logLevel <= 3) {
-					console.error("Payment processing error:", error);
+					LogStore.getState().info("[Stripe] OrderPayment confirmed: " + confirmResult.paymentIntent?.status);
+					set({ paymentStatus: confirmResult.paymentIntent?.status });
+				} catch (error) {
+					if (get().logLevel <= 3) {
+						console.error("Payment processing error:", error);
+					}
+					if (error instanceof Error) LogStore.getState().reportError(error);
+					set({ paymentStatus: "failed" });
+				} finally {
+					set({ isCollecting: false });
 				}
-				if (error instanceof Error) LogStore.getState().reportError(error);
-				set({ paymentStatus: "failed" });
-			} finally {
-				set({ isCollecting: false });
-			}
-		},
+			},
 
-		setPaymentStatus: (status: PaymentIntent.Status | null) => {
+			setPaymentStatus: (status: PaymentIntent.Status | null) => {
 				set({ paymentStatus: status });
 			},
 
@@ -1540,6 +1544,7 @@ const useStripeStore = create<StripeStore>()(
 			},
 
 			onDidDisconnect: (reason?: Reader.DisconnectReason) => {
+				LogStore.getState().warn("[Stripe] Reader disconnected: " + (reason ?? "unknown"));
 				if (get().logLevel <= 1) {
 					console.log("onDidDisconnect", reason);
 				}

@@ -6,6 +6,7 @@ import { createJSONStorage, devtools, persist } from "zustand/middleware";
 import { calculateOrderTotal } from "../utils/priceUtils";
 import LocationStore from "./LocationStore";
 import { getStorage } from "../utils/misc";
+import LogStore from "./LogStore";
 import { API_BASE_URL } from "../constants";
 
 interface CartState {
@@ -67,6 +68,7 @@ const useCartStore = create<CartState>()(
 					charges: [],
 				},
 
+
 				addItem: (item: OrderItem) =>
 					set((state) => {
 						state.workingOrder.items.push(item);
@@ -102,6 +104,8 @@ const useCartStore = create<CartState>()(
 						.limit(1)
 						.single();
 					if (error) {
+						console.log("Error fetching customer:", error);
+						LogStore.getState().error("[Cart] Customer lookup failed: " + error.message);
 						return null;
 					}
 
@@ -132,7 +136,11 @@ const useCartStore = create<CartState>()(
 						.select("*")
 						.single();
 					if (error) {
+						console.log("Error creating customer:", error);
 						return null;
+					} else {
+						console.log("customer created", data);
+						return data as Customer;
 					}
 					return data as Customer;
 				},
@@ -205,6 +213,8 @@ const useCartStore = create<CartState>()(
 								order_id: 0, // reset -- this will be a new order
 								order_status: 1, // preparing
 							};
+							// Ignore order's time_requested from DB; use sensible default for link flow
+							state.workingOrder.time_requested = 20;
 							if (promotion_id) {
 								state.workingOrder.promo_code = String(promotion_id);
 							}

@@ -1,7 +1,7 @@
 import type { CreateBlastRequest, MessageBlastJob } from "./types";
 import { supabase } from "../../lib/clients";
 import { getBoss } from "./queue/boss";
-import { QUEUE_BIG_BLASTS } from "./config";
+import { Queues } from "./queues";
 
 export async function createMessageBlastJob(
 	franchiseId: number,
@@ -39,10 +39,8 @@ export async function createMessageBlastJob(
 		createdAtISO: new Date().toISOString(),
 	};
 
-	console.log("PAYLOAD: 💰", payload)
-
 	const boss = await getBoss();
-	const jobId = await boss.send(QUEUE_BIG_BLASTS, payload, {
+	const jobId = await boss.send(Queues.BIG_BLASTS, payload, {
 		singletonKey: String(inserted.id),
 		singletonSeconds: 60,
 	});

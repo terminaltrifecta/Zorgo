@@ -295,13 +295,13 @@ const useOrderStore = create<OrderState>()(
 						const { startIso, endIso } =
 							startDate && endDate
 								? {
-										startIso: startDate.toISOString(),
-										endIso: endDate.toISOString(),
-									}
+									startIso: startDate.toISOString(),
+									endIso: endDate.toISOString(),
+								}
 								: {
-										startIso: startOfDay(now).toISOString(),
-										endIso: endOfDay(now).toISOString(),
-									};
+									startIso: startOfDay(now).toISOString(),
+									endIso: endOfDay(now).toISOString(),
+								};
 						try {
 							const orders = await fetchOrdersForRange(location_id, startIso, endIso);
 							// Atomically replace orders in a single state update so the UI never
@@ -313,7 +313,8 @@ const useOrderStore = create<OrderState>()(
 							});
 						} catch (error) {
 							console.error(error, "error fetching orders");
-							if (error instanceof Error) LogStore.getState().reportError(error);
+							LogStore.getState().error(`[Orders] Fetch failed`);
+							if (error instanceof Error) LogStore.getState().reportError(error, true);
 							// On error keep existing orders visible rather than clearing to empty.
 						}
 					},
@@ -386,6 +387,7 @@ const useOrderStore = create<OrderState>()(
 							});
 
 							if (status === "SUBSCRIBED") {
+								LogStore.getState().info(`[Orders] Listener subscribed for location ${location_id}`);
 								if (get().logLevel <= 1) {
 									console.log(
 										`[OrderStore] Subscribed to orders for location ${location_id}`,
@@ -518,13 +520,15 @@ const useOrderStore = create<OrderState>()(
 							};
 
 							get().addOrders([newOrder]);
+							LogStore.getState().info(`[Orders] POS order created: ${orderId}`);
 
 							return orderId;
 						} catch (error) {
 							if (get().logLevel <= 3) {
 								console.error("Error creating POS order:", error);
 							}
-							if (error instanceof Error) LogStore.getState().reportError(error);
+							LogStore.getState().error(`[Orders] POS order creation failed`);
+							if (error instanceof Error) LogStore.getState().reportError(error, true);
 							throw error;
 						}
 					},

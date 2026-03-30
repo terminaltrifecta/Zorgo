@@ -1,5 +1,12 @@
 import { supabase } from "./supabase";
 
+/** Format phone for Stripe billing details: +1 for US 10-digit, + prefix for 11-digit */
+export function formatPhoneForStripe(phone: string): string {
+	const p = (phone || "").replace(/\D/g, "");
+	if (p.length === 11) return `+${p}`;
+	return `+1${p}`;
+}
+
 /** Get auth headers with JWT token for API calls */
 export async function getAuthHeaders(): Promise<Record<string, string>> {
 	const { data } = await supabase.auth.getSession();

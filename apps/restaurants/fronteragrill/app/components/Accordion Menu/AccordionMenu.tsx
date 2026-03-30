@@ -8,22 +8,20 @@ import "../Accordion Menu/AccordionMenu.css";
 import Modal from "../Modal";
 import NumberInput from "../numberInput/numberInput";
 import {
-  MenuItem,
-  Category,
-  useGetMenu,
-  useGetCategoryData,
-  OrderItem,
-  OrderComponent,
-  Selection,
-  RuleComponent,
-  Rule,
-  CartStore,
-  calculateOrderTotal,
-  RuleItem,
-  Component,
-  RuleSelection,
+  type MenuItem,
+  type Category,
+  type OrderItem,
+  type OrderComponent,
+  type Selection,
+  type RuleComponent,
+  type Rule,
+  type RuleItem,
+  type Component,
+  type RuleSelection,
   calculateItemPrice,
-} from "@zorgo";
+  useMenu,
+  useCart,
+} from "@zorgo-website-core";
 
 interface Popup {
   id: number;
@@ -31,10 +29,9 @@ interface Popup {
 }
 
 export default function AccordionMenuOrder() {
-  // Zustand state
-  const menu: MenuItem[] = useGetMenu();
-  const categories: Category[] = useGetCategoryData();
-  const addItem = CartStore((state) => state.addItem);
+  const { items: menu, categories } = useMenu();
+  const { addItem, total: cartTotal } = useCart();
+  const total = cartTotal ?? 0;
 
   // Popular items - empty for now (can be calculated from menu if needed)
   const popularItems: MenuItem[] = [];

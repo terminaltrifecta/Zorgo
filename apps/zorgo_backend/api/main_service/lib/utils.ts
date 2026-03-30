@@ -24,21 +24,10 @@ import { render } from "@react-email/render";
 import OrderConfirmationEmail from "./OrderConfirmationEmail";
 import {
 	ItemVariant,
-	MetricRequest,
 	SelectedComponent,
 	SelectedItem,
 } from "@zorgo/universal";
-import { Charge, DataPoint, RawStats } from "@zorgo/universal/interfaces";
-import { Pool } from "pg";
-import {
-	topItemsSQL,
-	revenueOverTimeSQL,
-	mostAddedIngredientsSQL,
-	mostRemovedIngredientsSQL,
-	mostSoldIngredientsSQL,
-	topCustomersSQL,
-	averageOrderValueOverTimeSQL,
-} from "./sql_strings";
+import { Charge } from "@zorgo/universal/interfaces";
 import { getOrderRow } from "@zorgo/universal/utils/orderUtils";
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);
@@ -857,6 +846,11 @@ export async function sendOrderConfirmation({
 
 // === ORDER TOTAL CALCULATION ===
 
+/**
+ * Calculate the subtotal price of an order. Use {@link calculateCharges} for tax, tip, discount, etc.
+ * @param order - The order to calculate the total for.
+ * @returns The total price of the order.
+ */
 export async function calculateOrderTotal(order: Order): Promise<number> {
 	const subtotal = order.items.reduce((total, item) => {
 		// Calculate base item price
@@ -1140,258 +1134,103 @@ export async function createPaymentIntent(
 	}
 }
 
-// === METRIC AND DATA FETCHING ===
+// === MENU ITEM IMAGE INSERTION AND FETCHING ===
+// We store processed image locations in Supabase Storage and hang the path off the
+// "base_items" table so all apps can resolve URLs consistently.
 
-// middleware function that all of the data fetching functions use on data success/error
-// prevents redundant code and error logging
-// handles return statements on success or error
-
-async function mapData(
-	result: any,
-	request: MetricRequest,
-): Promise<{ dataPoints: DataPoint[]; stats: RawStats[] }> {
-	switch (request.metricId) {
-		case 1: {
-			// revenue over time
-			const rows = result.rows as any[];
-
-			// Build datapoints for the graph (bucketed series)
-			const dataPoints: DataPoint[] = rows.map((row) => ({
-				metricId: request.metricId,
-				franchiseId: request.franchiseId,
-				locationId: request.locationId ?? [],
-				properties: [
-					Number(row.revenue), // property 0: revenue (cents)
-					new Date(row.time_placed).getTime(), // property 1: time (ms timestamp)
-				],
-			}));
-
-			// Extract the raw_stats JSONB array produced by revenueOverTimeSQL.
-			// Each element corresponds to a metric property index.
-			let stats: RawStats[] = [];
-			for (const row of rows) {
-				if (!row.raw_stats) continue;
-				const arr = row.raw_stats as any[];
-				stats = arr.map((s: any) => ({
-					min: Number(s.min) ?? 0,
-					max: Number(s.max) ?? 0,
-					mean: Number(s.mean) ?? 0,
-					stdDev: Number(s.stdDev) ?? 0,
-					median: Number(s.median) ?? 0,
-					sum: s.sum === null ? 0 : Number(s.sum),
-					count: Number(s.count) ?? 0,
-				}));
-				break; // all rows share the same raw_stats payload
-			}
-
-			return { dataPoints, stats };
-		}
-
-		case 2: {
-			// top items
-			const dataPoints: DataPoint[] = result.rows.map((row: any) => ({
-				metricId: 2,
-				franchiseId: request.franchiseId,
-				locationId: request.locationId ?? [],
-				metricRequestIndex: -1, // will be filled on the frontend
-				// [Item, Revenue, Quantity] to match MetricStore.properties
-				properties: [
-					row.item_name, // string
-					Number(row.revenue), // currency, cents
-					Number(row.total_quantity), // number
-				],
-			}));
-
-			return { dataPoints, stats: [] };
-		}
-
-		case 3: {
-			// most added ingredients
-			const dataPoints: DataPoint[] = result.rows.map((row: any) => ({
-				metricId: 3,
-				franchiseId: request.franchiseId,
-				locationId: request.locationId ?? [],
-				metricRequestIndex: -1, // will be filled on the frontend
-				// [Component, Quantity, Revenue] to match MetricStore.properties
-				properties: [
-					row.component_name, // string
-					Number(row.total_quantity), // integer
-					Number(row.revenue), // currency, cents
-				],
-			}));
-
-			return { dataPoints, stats: [] };
-		}
-
-		case 4: {
-			// most removed ingredients
-			const dataPoints: DataPoint[] = result.rows.map((row: any) => ({
-				metricId: 4,
-				franchiseId: request.franchiseId,
-				locationId: request.locationId ?? [],
-				metricRequestIndex: -1, // will be filled on the frontend
-				// [Component, Times Removed] to match MetricStore.properties
-				properties: [
-					row.component_name, // string
-					Number(row.times_removed), // integer
-				],
-			}));
-
-			return { dataPoints, stats: [] };
-		}
-
-		case 5: {
-			// most sold ingredients
-			const dataPoints: DataPoint[] = result.rows.map((row: any) => ({
-				metricId: 5,
-				franchiseId: request.franchiseId,
-				locationId: request.locationId ?? [],
-				metricRequestIndex: -1, // will be filled on the frontend
-				// [Component, Total Servings, Times Included] to match MetricStore.properties
-				properties: [
-					row.component_name, // string
-					Number(row.total_servings), // number
-					Number(row.times_included), // integer
-				],
-			}));
-
-			return { dataPoints, stats: [] };
-		}
-
-		case 6: {
-			// top customers
-			const dataPoints: DataPoint[] = result.rows.map((row: any) => ({
-				metricId: 6,
-				franchiseId: request.franchiseId,
-				locationId: request.locationId ?? [],
-				metricRequestIndex: -1, // filled on frontend
-				// [Name, Phone Number, Times Ordered, Avg Order Value, Total Order Value]
-				properties: [
-					row.customer_name,
-					row.phone_number ? String(row.phone_number) : "",
-					Number(row.times_ordered),
-					Number(row.average_order_value),
-					Number(row.total_order_value),
-				],
-			}));
-
-			return { dataPoints, stats: [] };
-		}
-
-		case 7: {
-			// average order value over time
-			const rows = result.rows as any[];
-
-			const dataPoints: DataPoint[] = rows.map((row) => ({
-				metricId: 7,
-				franchiseId: request.franchiseId,
-				locationId: request.locationId ?? [],
-				properties: [
-					Number(row.average_order_value), // property 0: avg order value (cents)
-					new Date(row.time_placed).getTime(), // property 1: time (ms timestamp)
-				],
-			}));
-
-			let stats: RawStats[] = [];
-			for (const row of rows) {
-				if (!row.raw_stats) continue;
-				const arr = row.raw_stats as any[];
-				stats = arr.map((s: any) => ({
-					min: Number(s.min) ?? 0,
-					max: Number(s.max) ?? 0,
-					mean: Number(s.mean) ?? 0,
-					stdDev: Number(s.stdDev) ?? 0,
-					median: Number(s.median) ?? 0,
-					sum: s.sum === null ? 0 : Number(s.sum),
-					count: Number(s.count) ?? 0,
-				}));
-				break;
-			}
-
-			return { dataPoints, stats };
-		}
-
-		default:
-			return { dataPoints: [], stats: [] };
-	}
+/**
+ * Build the canonical storage path for a base item's processed image.
+ * Example: base_items/123/processed.png
+ */
+export function buildBaseItemImagePath(baseItemId: number): string {
+	return `base_items/${baseItemId}/processed.png`;
 }
 
-export async function fetchMetric(
-	request: MetricRequest,
-	windowWidth: number,
-	pool: Pool,
-): Promise<{ dataPoints: DataPoint[]; stats: RawStats[] } | Error> {
-	console.log("fetching metric with request", request);
-	try {
-		let result: any;
-		switch (request.metricId) {
-			case 1: // revenue over time
-				result = await pool.query(revenueOverTimeSQL, [
-					request.locationId ?? null,
-					request.franchiseId,
-					request.startDate,
-					request.endDate,
-					windowWidth,
-				]);
-				break;
-			case 2: // top items
-				result = await pool.query(topItemsSQL, [
-					request.locationId ?? null,
-					request.franchiseId,
-					request.startDate,
-					request.endDate,
-				]);
-				break;
-			case 3: // most added ingredients
-				result = await pool.query(mostAddedIngredientsSQL, [
-					request.locationId ?? null,
-					request.franchiseId,
-					request.startDate,
-					request.endDate,
-				]);
-				break;
-			case 4: // most removed ingredients
-				result = await pool.query(mostRemovedIngredientsSQL, [
-					request.locationId ?? null,
-					request.franchiseId,
-					request.startDate,
-					request.endDate,
-				]);
-				break;
-			case 5: // most sold ingredients
-				result = await pool.query(mostSoldIngredientsSQL, [
-					request.locationId ?? null,
-					request.franchiseId,
-					request.startDate,
-					request.endDate,
-				]);
-				break;
-			case 6: // top customers
-				result = await pool.query(topCustomersSQL, [
-					request.locationId ?? null,
-					request.franchiseId,
-					request.startDate,
-					request.endDate,
-				]);
-				break;
-			case 7: // average order value over time
-				result = await pool.query(averageOrderValueOverTimeSQL, [
-					request.locationId ?? null,
-					request.franchiseId,
-					request.startDate,
-					request.endDate,
-					windowWidth,
-				]);
-				break;
-			default:
-				return new Error("Invalid metric id");
-		}
+/**
+ * Insert the given storage path for a menu item image into the items table.
+ *
+ * This assumes the "items" table has a column, e.g. image_path (text), that
+ * stores the relative path inside the product-images bucket.
+ */
+export async function setMenuItemImagePath(
+	itemId: number,
+	imagePath: string,
+): Promise<void> {
+	const { error } = await supabase
+		.from("items")
+		.update({ image_path: imagePath })
+		.eq("item_id", itemId);
 
-		const dataPoints = await mapData(result, request);
-
-		return dataPoints;
-	} catch (error) {
-		console.error("Error fetching metric:", error);
-		return new Error("Error fetching metric");
+	if (error) {
+		console.error("[ITEM_IMAGE] Failed to set image path", {
+			itemId,
+			imagePath,
+			error,
+		});
+		throw error;
 	}
+
+	console.log("[ITEM_IMAGE] Stored image path for item", { itemId, imagePath });
+}
+
+export async function setBaseItemImagePath(
+	baseItemId: number,
+	imagePath: string,
+): Promise<void> {
+	const { error } = await supabase
+		.from("base_items")
+		.update({ image_path: imagePath })
+		.eq("base_item_id", baseItemId);
+
+	if (error) {
+		console.error("[ITEM_IMAGE] Failed to set base item image path", {
+			baseItemId,
+			imagePath,
+			error,
+		});
+		throw error;
+	}
+
+	console.log("[ITEM_IMAGE] Stored image path for base item", {
+		baseItemId,
+		imagePath,
+	});
+}
+
+/**
+ * Fetch the stored image path for a menu item from the items table.
+ * Returns null if no image_path is set.
+ */
+export async function getMenuItemImagePath(
+	itemId: number,
+): Promise<string | null> {
+	const { data, error } = await supabase
+		.from("items")
+		.select("image_path")
+		.eq("item_id", itemId)
+		.single();
+
+	if (error) {
+		console.error("[ITEM_IMAGE] Failed to fetch image path", {
+			itemId,
+			error,
+		});
+		throw error;
+	}
+
+	return (data as any)?.image_path ?? null;
+}
+
+/**
+ * Given a Supabase client and item id, return a public URL
+ * for the item's image if one is set.
+ */
+export function getMenuItemImagePublicUrl(
+	client: SupabaseClient,
+	bucket: string,
+	imagePath: string | null,
+): string | null {
+	if (!imagePath) return null;
+	const { data } = client.storage.from(bucket).getPublicUrl(imagePath);
+	return data?.publicUrl ?? null;
 }

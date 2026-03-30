@@ -12,8 +12,12 @@ import useSessionStore from "@zorgo/native/store/SessionStore";
 import useLocationStore from "@zorgo/universal/store/LocationStore";
 import PulsingIcon from "../components/PulsingIcon";
 import { useIsFocused } from "@react-navigation/native";
+import { supabase } from "@zorgo/native/utils";
 
 export default function Index() {
+
+
+
 	const router = useRouter();
 	const user = useSessionStore((state) => state.user);
 	const selectedLocation = useLocationStore((state) => state.selectedLocation?.location_id);
@@ -80,6 +84,8 @@ export default function Index() {
 					/>
 				</View>
 			</TouchableOpacity>
+
+			
 
 			<Pressable
 				className="flex-1 justify-center items-center"

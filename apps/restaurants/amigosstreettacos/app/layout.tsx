@@ -4,37 +4,36 @@ import "./globals.css";
 import Navbar from "./components/Navbar/Navbar";
 import Footer from "./components/Footer/Footer";
 import React from "react";
-import { Analytics } from "@vercel/analytics/next";
-import ZorgoProvider from "./components/ZorgoProvider";
+import { ZorgoProvider } from "@zorgo-website-core/src";
 
-const oswald = Oswald({ 
-  subsets: ["latin"], 
-  variable: "--font-oswald" });
+const oswald = Oswald({
+	subsets: ["latin"],
+	variable: "--font-oswald",
+});
 
 export const metadata: Metadata = {
-  title: "Amigos Street Tacos",
-  description:
-    "The best, most authentic Mexican food in the metro Detroit area!",
+	title: "Amigos Street Tacos",
+	description:
+		"The best, most authentic Mexican food in the metro Detroit area!",
 };
 
 export default function RootLayout({
-  children,
+	children,
 }: Readonly<{
-  children: React.ReactNode;
+	children: React.ReactNode;
 }>) {
-  return (
-    <html className={`${oswald.variable}`} lang="en">
-      <head></head>
-      <body>
-        <ZorgoProvider>
-          <Navbar />
-          <div className="spacer" />
+	return (
+		<html className={`${oswald.variable}`} lang="en">
+			<head></head>
+			<body>
+				<ZorgoProvider>
+					<Navbar />
+					<div className="spacer" />
 
-          {children}
-          <Analytics />
-          <Footer />
-        </ZorgoProvider>
-      </body>
-    </html>
-  );
+					{children}
+					<Footer />
+				</ZorgoProvider>
+			</body>
+		</html>
+	);
 }
