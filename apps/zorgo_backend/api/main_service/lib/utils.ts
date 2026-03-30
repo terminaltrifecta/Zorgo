@@ -29,6 +29,7 @@ import {
 } from "@zorgo/universal";
 import { Charge } from "@zorgo/universal/interfaces";
 import { getOrderRow } from "@zorgo/universal/utils/orderUtils";
+import { trackServerInteraction } from "./trackInteraction";
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);
 
@@ -1130,6 +1131,64 @@ export async function calculateCharges(
 		discount: discount || undefined,
 		tip,
 	};
+}
+
+// lib/paymentUtils.ts
+
+export function getSettledCharges(order: Order) {
+	return order.charges.filter((c) => c.charge_status === 1);
+}
+
+export function getAmountAlreadyPaid(settledCharges: Charge[]) {
+	return settledCharges.reduce(
+		(sum, c) => sum + ((c.total ?? 0) - (c.tip ?? 0)),
+		0
+	);
+}
+
+export function getRemainingBalance(order: Order, amountAlreadyPaid: number) {
+	return order.total! - amountAlreadyPaid;
+}
+
+export function getChargeAmount(amount: number | undefined, remainingBalance: number) {
+	return amount ? Math.min(amount, remainingBalance) : remainingBalance;
+}
+
+export async function trackOrderCompleted(supabase: any, orderId: number, paymentMethod: string) {
+	const { data: orderPlacedInteraction } = await supabase
+		.from("interactions")
+		.select("anonymous_id, customer_id, franchise_id, location_id")
+		.eq("event_name", "order_placed")
+		.eq("properties->content->>order_id", String(orderId))
+		.order("timestamp", { ascending: false })
+		.limit(1)
+		.single();
+
+	trackServerInteraction(
+		supabase,
+		"order_completed",
+		paymentMethod,
+		{
+			order_id: orderId,
+			customer_id: orderPlacedInteraction?.customer_id || undefined,
+			anonymous_id: orderPlacedInteraction?.anonymous_id || undefined,
+			payment_method: paymentMethod,
+		},
+		{
+			anonymous_id: orderPlacedInteraction?.anonymous_id || undefined,
+			customer_id: orderPlacedInteraction?.customer_id || undefined,
+			franchise_id: orderPlacedInteraction?.franchise_id || undefined,
+			location_id: orderPlacedInteraction?.location_id || undefined,
+		},
+	);
+}
+
+export async function updateOrderStatus(supabase: any, orderId: number, isFullyPaid: boolean) {
+	const { error } = await supabase
+		.from("orders")
+		.update({ order_status: isFullyPaid ? 6 : 7 })
+		.eq("order_id", orderId);
+	if (error) console.error("[PAYMENT] Failed to update order status:", error);
 }
 
 
