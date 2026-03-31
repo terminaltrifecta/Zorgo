@@ -1,7 +1,7 @@
 // payment/index.ts for the pos
 
 import "../../global.css";
-import { Alert } from "react-native";
+import { Alert, View, Text, TouchableOpacity, StyleSheet } from "react-native";
 
 import { useState, useMemo, useCallback, useEffect, useRef } from "react";
 import * as ScreenOrientation from "expo-screen-orientation";
@@ -65,6 +65,8 @@ if the internet goes out. they will be removed once i know pos ordering is stabl
 	*/
 
 	const orderId = parseOrderIdParam(params.orderId);
+
+	const activeSessionId = useCashStore((state) => state.activeSessionId);
 
 	const selectedTip = useCartStore((state) => state.selectedTip) || 0;
 	const [cashPaid, setCashPaid] = useState<number | null>(null);
@@ -374,6 +376,28 @@ if the internet goes out. they will be removed once i know pos ordering is stabl
 		return <NoOrder />
 	}
 
+	// Transactions are not permitted until the drawer has been opened and the
+	// register counted for the day. CashStore.initialize fetches any existing
+	// open session from the DB, so this check is reliable once hydration is done.
+	if (!activeSessionId) {
+		return (
+			<View style={drawerStyles.container}>
+				<Text style={drawerStyles.title}>Drawer Not Open</Text>
+				<Text style={drawerStyles.subtitle}>
+					Open and count the cash drawer before processing any transactions.
+				</Text>
+				<TouchableOpacity
+					style={drawerStyles.button}
+					onPress={() => router.replace("/settings")}
+				>
+					<Text style={drawerStyles.buttonText}>
+						Go to Settings → Cash Management
+					</Text>
+				</TouchableOpacity>
+			</View>
+		);
+	}
+
 	switch (pageState) {
 		case "collecting_payment":
 			return <CollectingPayment
@@ -415,3 +439,40 @@ if the internet goes out. they will be removed once i know pos ordering is stabl
 
 	}
 }
+
+const drawerStyles = StyleSheet.create({
+	container: {
+		flex: 1,
+		alignItems: "center",
+		justifyContent: "center",
+		backgroundColor: "#0a0a0a",
+		padding: 32,
+	},
+	title: {
+		color: "#ffffff",
+		fontSize: 26,
+		fontWeight: "700",
+		marginBottom: 12,
+		textAlign: "center",
+	},
+	subtitle: {
+		color: "#888888",
+		fontSize: 16,
+		textAlign: "center",
+		marginBottom: 32,
+		lineHeight: 24,
+	},
+	button: {
+		backgroundColor: "#1c1c1e",
+		borderWidth: 1,
+		borderColor: "#3a3a3c",
+		borderRadius: 10,
+		paddingHorizontal: 24,
+		paddingVertical: 14,
+	},
+	buttonText: {
+		color: "#ffffff",
+		fontSize: 15,
+		fontWeight: "600",
+	},
+});

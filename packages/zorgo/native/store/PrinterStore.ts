@@ -475,7 +475,7 @@ const usePrintStore = create<PrintState>()(
 				}
 			},
 
-			discoverStarPrinters: async () => {
+				discoverStarPrinters: async () => {
 				const prevHandle = get().discoveryTimeoutHandle;
 				if (prevHandle) {
 					clearTimeout(prevHandle);
@@ -496,6 +496,38 @@ const usePrintStore = create<PrintState>()(
 							status: found ? "discovered" : "error",
 							error: found ? null : "No printers found",
 						});
+
+						// Auto-connect and assign the first discovered printer when no
+						// printers are currently connected. This covers the initial boot
+						// case and any reconnect-after-discovery scenario. Assigns the
+						// printer to both register and kitchen roles and enables auto-print
+						// and manual print for both, satisfying the "no manual config
+						// needed" requirement.
+						if (found && get().connectedPrinterIds.length === 0) {
+							const firstPrinter = get().discoveredPrinters[0];
+							const firstId = firstPrinter ? getPrinterId(firstPrinter) : null;
+							if (firstId) {
+								try {
+									await get().connectPrinterById(firstId);
+									get().setPrinterRolesForId(firstId, ["register", "kitchen"]);
+									set({
+										printerRouting: {
+											autoPrintRoles: ["register", "kitchen"],
+											manualPrintRoles: ["register", "kitchen"],
+										},
+									});
+									useLogStore
+										.getState()
+										.info(`[PrinterStore] Auto-connected and assigned printer ${firstId}`);
+								} catch (autoConnectErr) {
+									useLogStore
+										.getState()
+										.warn(
+											`[PrinterStore] Auto-connect failed for ${firstId}: ${String(autoConnectErr)}`,
+										);
+								}
+							}
+						}
 					}, get().discoveryTimeout);
 					set({ discoveryTimeoutHandle: handle });
 				} catch (error) {
@@ -562,13 +594,39 @@ const usePrintStore = create<PrintState>()(
 
 			checkPrinterConnectivity: async () => {
 				const connectedIds = [...get().connectedPrinterIds];
-				if (connectedIds.length === 0) return;
+
+				// If no printers are supposed to be connected, kick off discovery so
+				// the auto-connect logic in discoverStarPrinters can pick one up.
+				if (connectedIds.length === 0) {
+					if (get().manager && get().status !== "discovering") {
+						void get().discoverStarPrinters();
+					}
+					return;
+				}
 
 				for (const id of connectedIds) {
 					const printer = get().discoveredPrinters.find(
 						(p: any) => getPrinterId(p) === id,
 					);
-					if (!printer) continue;
+
+					// Printer ID is tracked as connected but is no longer in the
+					// discovered list (e.g. device reboot cleared it). Re-discover
+					// so onPrinterFound re-populates the list and auto-connect can run.
+					if (!printer) {
+						useLogStore
+							.getState()
+							.warn(`[PrinterStore] Printer ${id} missing from discovered list — re-discovering`);
+						// Drop from connected set so auto-connect can reclaim it.
+						set({
+							connectedPrinterIds: get().connectedPrinterIds.filter(
+								(cid) => cid !== id,
+							),
+						});
+						if (get().manager && get().status !== "discovering") {
+							void get().discoverStarPrinters();
+						}
+						continue;
+					}
 
 					try {
 						await withPrinter(printer, async (p) => {
@@ -581,7 +639,7 @@ const usePrintStore = create<PrintState>()(
 						set({ connectedPrinterIds: remaining });
 						useLogStore
 							.getState()
-							.error(`[PrinterStore] Printer ${id} unreachable`);
+							.error(`[PrinterStore] Printer ${id} unreachable — attempting reconnect`);
 						try {
 							await get().connectPrinterById(id);
 						} catch (reconnectError) {

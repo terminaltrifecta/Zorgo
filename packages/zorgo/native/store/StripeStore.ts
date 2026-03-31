@@ -130,6 +130,13 @@ interface StripeStore {
 		discoveryMethod?: string | null,
 	) => void;
 
+	/**
+	 * Incremented each time the SDK's built-in auto-reconnect fails.
+	 * StripeInitializer watches this value and triggers a fresh discoverReaders
+	 * cycle when it changes, supporting cross-interface recovery (e.g. USB → BT).
+	 */
+	reconnectTrigger: number;
+
 	// callbacks from the sdk
 	onUpdateDiscoveredReaders: (readers: Reader.Type[]) => void;
 	onChangeConnectionStatus: (status: Reader.ConnectionStatus) => void;
@@ -148,7 +155,7 @@ const initialState = {
 	connectedReader: null,
 	readers: [],
 	isDiscovering: false,
-	isConnecting: false, // Track when we're actively connecting
+	isConnecting: false,
 	activeDiscoveryMethod: null,
 	readerDiscoveryMethods: {} as Record<string, Reader.DiscoveryMethod>,
 	lastConnectedReaderSerial: null as string | null,
@@ -161,6 +168,7 @@ const initialState = {
 	updateProgress: null,
 	paymentStatus: null,
 	isCollecting: false,
+	reconnectTrigger: 0,
 };
 
 const useStripeStore = create<StripeStore>()(
@@ -459,32 +467,36 @@ const useStripeStore = create<StripeStore>()(
 					return;
 				}
 
-				const cancellationTimer = setTimeout(async () => {
-					await get().cancelDiscovering(terminal);
+			// 12-second window: BLE readers need up to ~10s after USB detach
+			// before they start advertising over Bluetooth.
+			const cancellationTimer = setTimeout(async () => {
+				await get().cancelDiscovering(terminal);
 
-					const readers = get().readers;
-					const lastSerial = get().lastConnectedReaderSerial;
-					let target = readers.find(
-						(r) => lastSerial && r.serialNumber === lastSerial,
+				const readers = get().readers;
+				const lastSerial = get().lastConnectedReaderSerial;
+				let target = readers.find(
+					(r) => lastSerial && r.serialNumber === lastSerial,
+				);
+
+				if (!target && readers.length === 1) {
+					target = readers[0];
+				}
+
+				if (get().logLevel <= 1) {
+					console.log(
+						`[StripeStore] Bluetooth discovery complete. readers=${readers.length} ` +
+						`lastSerial=${lastSerial} targetSerial=${target?.serialNumber}`,
 					);
+				}
 
-					if (!target && readers.length === 1) {
-						target = readers[0];
-					}
-
-					if (get().logLevel <= 1) {
-						console.log(
-							`[StripeStore] Bluetooth discovery complete. readers=${readers.length} ` +
-							`lastSerial=${lastSerial} targetSerial=${target?.serialNumber}`,
-						);
-					}
-
-					if (target) {
-						await get().connectToReader(target, terminal);
-					} else if (readers.length > 0) {
-						set({ state: "mustSelectReader" });
-					}
-				}, 5000);
+				if (target) {
+					await get().connectToReader(target, terminal);
+				} else if (readers.length > 0) {
+					set({ state: "mustSelectReader" });
+				}
+				// If readers.length === 0 here, the periodic interval in
+				// stripeContext will kick off another discoverReaders cycle.
+			}, 12000);
 
 				try {
 					if (get().logLevel <= 1) {
@@ -1548,16 +1560,34 @@ const useStripeStore = create<StripeStore>()(
 				if (get().logLevel <= 1) {
 					console.log("onDidDisconnect", reason);
 				}
-				set({ lastEvent: "onDidDisconnect" });
-				set({ readers: [] });
-				// fixStaleConnectionsonDidDisconn will be called by the interval or next payment attempt
+				// Always increment reconnectTrigger on disconnect, not just on
+				// onDidFailReaderReconnect. USB connections do NOT trigger the SDK's
+				// built-in auto-reconnect (it only applies to Bluetooth), so
+				// onDidFailReaderReconnect may never fire after a USB unplug.
+				// StripeInitializer watches reconnectTrigger and starts a fresh
+				// discoverReaders cycle after a settle delay.
+				set((state) => ({
+					lastEvent: "onDidDisconnect",
+					readers: [],
+					connectedReader: null,
+					state: "mustSelectReader",
+					reconnectTrigger: state.reconnectTrigger + 1,
+				}));
 			},
 
 			onDidFailReaderReconnect: () => {
+				// SDK's BT auto-reconnect gave up — trigger another discovery cycle.
+				// reconnectTrigger was already incremented by onDidDisconnect, so we
+				// increment again to start a second attempt once the BT settle time
+				// has passed.
+				LogStore.getState().warn("[Stripe] SDK auto-reconnect failed — triggering fresh discovery");
 				if (get().logLevel <= 1) {
 					console.log("onDidFailReaderReconnect - SDK auto-reconnect failed");
 				}
-				set({ lastEvent: "onDidFailReaderReconnect" });
+				set((state) => ({
+					lastEvent: "onDidFailReaderReconnect",
+					reconnectTrigger: state.reconnectTrigger + 1,
+				}));
 			},
 		})),
 		{

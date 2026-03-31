@@ -32,6 +32,13 @@ interface OrderState {
 
 	orders: Order[];
 	channel: RealtimeChannel | null;
+	/**
+	 * Always-on 2-minute poll interval. Runs regardless of realtime subscription
+	 * status so orders are never stale for more than 2 minutes even if the
+	 * websocket silently drops. Started in `start()`, cleared in `cleanup()`.
+	 */
+	pollInterval: ReturnType<typeof setInterval> | null;
+	/** @deprecated kept for compatibility — not used internally any more */
 	safetyRefetchTimer: ReturnType<typeof setTimeout> | null;
 	reconnectTimer: ReturnType<typeof setTimeout> | null;
 	startDate: Date | null;
@@ -233,10 +240,11 @@ const useOrderStore = create<OrderState>()(
 				(set, get) => ({
 					logLevel: 2, // 1 for information, 2 for warnings, 3 for errors
 
-					location_id: null,
-					channel: null,
-					safetyRefetchTimer: null,
-					reconnectTimer: null,
+				location_id: null,
+				channel: null,
+				pollInterval: null,
+				safetyRefetchTimer: null,
+				reconnectTimer: null,
 					startDate: null,
 					endDate: null,
 					orders: [],
@@ -272,15 +280,30 @@ const useOrderStore = create<OrderState>()(
 
 					clearOrders: () => set({ orders: [] }),
 
-					// in start()
-					start: async (locationId: number) => {
-						set({ location_id: locationId }); // store it
-						if (!locationId) return;
+				start: async (locationId: number) => {
+					set({ location_id: locationId });
+					if (!locationId) return;
 
-						get().clearOrders();
-						await get().fetchOrders(locationId);
-						get().orderListener(locationId);
-					},
+					// Clear any stale poll interval from a previous start() call.
+					const prevPoll = get().pollInterval;
+					if (prevPoll) {
+						clearInterval(prevPoll);
+						set({ pollInterval: null });
+					}
+
+					get().clearOrders();
+					await get().fetchOrders(locationId);
+					get().orderListener(locationId);
+
+					// Always-on 2-minute watchdog: polls the DB directly every 2 minutes
+					// regardless of the realtime subscription status. `addOrders` deduplicates
+					// by order_id so double-delivery from realtime + poll is harmless.
+					const pollInterval = setInterval(() => {
+						const loc = get().location_id;
+						if (loc) void get().fetchOrders(loc);
+					}, 120_000);
+					set({ pollInterval });
+				},
 
 					buildOrderObjects: async (order_ids: number[]) => {
 						try {
@@ -382,52 +405,46 @@ const useOrderStore = create<OrderState>()(
 							orderListenerSubscribeStatusAt: Date.now(),
 						});
 
-						channel.subscribe((status) => {
-							if (get().channel !== channel) return;
+					channel.subscribe((status) => {
+						if (get().channel !== channel) return;
 
-							set({
-								orderListenerSubscribeStatus: status,
-								orderListenerSubscribeStatusAt: Date.now(),
-							});
-
-							if (status === "SUBSCRIBED") {
-								LogStore.getState().info(`[Orders] Listener subscribed for location ${location_id}`);
-								if (get().logLevel <= 1) {
-									console.log(
-										`[OrderStore] Subscribed to orders for location ${location_id}`,
-									);
-								}
-								// safety net: refetch every 60s in case realtime silently drops
-								const prev = get().safetyRefetchTimer;
-								if (prev) clearTimeout(prev);
-								const t = setTimeout(() => {
-									get().fetchOrders(location_id);
-								}, 60_000);
-								set({ safetyRefetchTimer: t });
-								return;
-							}
-
-							console.warn(`[OrderStore] Subscription status: ${status}. Reconnecting in 5s...`);
-							const prevSafety = get().safetyRefetchTimer;
-							if (prevSafety) {
-								clearTimeout(prevSafety);
-								set({ safetyRefetchTimer: null });
-							}
-							const t = setTimeout(() => get().orderListener(location_id), 5000);
-							set({ reconnectTimer: t });
+						set({
+							orderListenerSubscribeStatus: status,
+							orderListenerSubscribeStatusAt: Date.now(),
 						});
+
+						if (status === "SUBSCRIBED") {
+							LogStore.getState().info(`[Orders] Listener subscribed for location ${location_id}`);
+							if (get().logLevel <= 1) {
+								console.log(
+									`[OrderStore] Subscribed to orders for location ${location_id}`,
+								);
+							}
+							// The always-on poll interval (started in start()) handles periodic
+							// safety refetches. Nothing extra needed here.
+							return;
+						}
+
+						console.warn(`[OrderStore] Subscription status: ${status}. Reconnecting in 5s...`);
+						const t = setTimeout(() => get().orderListener(location_id), 5000);
+						set({ reconnectTimer: t });
+					});
 					},
 
-					cleanup: () => {
-						const { channel, safetyRefetchTimer, reconnectTimer } = get();
-						if (safetyRefetchTimer) {
-							clearTimeout(safetyRefetchTimer);
-							set({ safetyRefetchTimer: null });
-						}
-						if (reconnectTimer) {
-							clearTimeout(reconnectTimer);
-							set({ reconnectTimer: null });
-						}
+				cleanup: () => {
+					const { channel, pollInterval, safetyRefetchTimer, reconnectTimer } = get();
+					if (pollInterval) {
+						clearInterval(pollInterval);
+						set({ pollInterval: null });
+					}
+					if (safetyRefetchTimer) {
+						clearTimeout(safetyRefetchTimer);
+						set({ safetyRefetchTimer: null });
+					}
+					if (reconnectTimer) {
+						clearTimeout(reconnectTimer);
+						set({ reconnectTimer: null });
+					}
 						if (channel) {
 							try {
 								channel.unsubscribe();

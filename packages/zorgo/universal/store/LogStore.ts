@@ -367,12 +367,16 @@ const useLogStore = create<LogState>()(
 				}
 			},
 
-			startHeartbeat: (checkHealth: () => string) => {
-				if (get().heartbeatInterval) return;
+		startHeartbeat: (checkHealth: () => string) => {
+			if (get().heartbeatInterval) return;
 
-				const sendHeartbeat = async () => {
-					const { interactionSignature, supabaseClient } = get();
-					if (!interactionSignature?.device_id) return;
+			const sendHeartbeat = async () => {
+				// Refresh connectivity status on every heartbeat tick so the
+				// StatusBar icons always reflect current state.
+				await get().runConnectivityCheck();
+
+				const { interactionSignature, supabaseClient } = get();
+				if (!interactionSignature?.device_id) return;
 
 					const result = checkHealth();
 					const isHealthy = result === "healthy";
