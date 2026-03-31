@@ -8,7 +8,7 @@ const agentTest: SkillDefinition = {
 	skillName: "Agent Test Skill",
 	description: "A testing skill used to verify agent functionality and alert delivery.",
 	version: 1,
-	channel: "tech",
+	channel: "both",
 	trigger: triggerConfig,
 	onTrigger,
 	buildAlert,

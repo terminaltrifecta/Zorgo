@@ -6,7 +6,7 @@ import type {
 } from "../../engine/types";
 
 export const triggerConfig: SkillTriggerConfig = {
-	cron: "51 5 * * *",
+	cron: "0 13 * * *",
 };
 
 export async function onTrigger(

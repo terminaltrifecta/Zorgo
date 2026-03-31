@@ -14,6 +14,7 @@ import { isSameDay, isToday } from "date-fns";
 import { twMerge } from "tailwind-merge";
 import { Plus, Calendar, Home, Wrench } from "iconoir-react-native";
 
+import AgentAlerts from "./AgentAlerts";
 import CalendarModal from "./CalendarModal";
 import useOrderStore from "@zorgo/universal/store/OrderStore";
 import {
@@ -377,6 +378,7 @@ export default function BottomNavbar() {
         <SafeAreaView edges={["bottom"]} className="bg-darkerBg">
             <View className="px-4 py-4 h-[88px] flex-row items-center gap-4 bg-darkerBg border-t border-faintWhite">
                 <View className="flex-row items-center gap-8 ml-4 shrink-0">
+                    <AgentAlerts />
                     <NavbarNavLink
                         href="/settings"
                         label="Settings"

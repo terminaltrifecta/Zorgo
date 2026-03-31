@@ -5,16 +5,32 @@ import type {
 	AlertPage,
 	AlertResponsePath,
 } from "../../../universal/agentSchemas";
-import { NavArrowLeft } from "iconoir-react-native";
+import { NavArrowLeft, NavArrowRight, Xmark } from "iconoir-react-native";
 import { API_BASE_URL } from "../../../universal/constants";
 
+type AlertProps = {
+	alertId: string;
+	alertPage: AlertPage;
+	onClose?: () => void;
+	onNext?: () => void;
+	onPrev?: () => void;
+	currentIndex?: number;
+	totalCount?: number;
+};
+
 /**
- * Alert component positioned absolutely relative to its parent.
+ * Alert component. Use in an absolutely positioned wrapper.
  * Pass the database alertId so responses can be tracked.
  */
-export default function Alert({ alertId, alertPage }: { alertId: string; alertPage: AlertPage }) {
-	const [visible, setVisible] = useState(true);
-
+export default function Alert({
+	alertId,
+	alertPage,
+	onClose,
+	onNext,
+	onPrev,
+	currentIndex,
+	totalCount,
+}: AlertProps) {
 	const [responsePath, setResponsePath] = useState<AlertResponsePath>([]);
 	const [pageTrace, setPageTrace] = useState<AlertPage[]>([alertPage]);
 	const currentPage = pageTrace[pageTrace.length - 1];
@@ -36,13 +52,13 @@ export default function Alert({ alertId, alertPage }: { alertId: string; alertPa
 			...responsePath,
 			{ pageId: currentPage.pageId, value: value || option.value },
 		];
-		
+
 		setResponsePath(newPath);
 
 		if (option.next) {
 			setPageTrace([...pageTrace, option.next]);
 		} else {
-			setVisible(false);
+			if (onClose) onClose();
 			handleCompleteResponse(newPath);
 		}
 	}
@@ -60,26 +76,49 @@ export default function Alert({ alertId, alertPage }: { alertId: string; alertPa
 		}).catch((err) => console.error("[ALERT] Failed to submit response:", err));
 	}
 
-	if (!visible) return null;
-
 	return (
-		<View 
-			className="absolute bottom-full left-0 mb-8 w-80 bg-slate-800 rounded-xl p-4 shadow-2xl border border-slate-700 flex flex-col gap-3"
+		<View
+			className="w-80 bg-lighterBg rounded-xl p-4 shadow-2xl border border-faintWhite flex flex-col gap-3"
 			style={{ elevation: 5 }}>
-			
 			{/* Header */}
-			<View className="flex flex-row items-center gap-2">
-				{pageTrace.length > 1 && (
-					<TouchableOpacity onPress={handleBackPress} className="p-1">
-						<NavArrowLeft color="#94a3b8" height={20} width={20} />
+			<View className="flex flex-row items-center justify-between pb-2 mb-1">
+				<View className="flex flex-row items-center gap-2">
+					{pageTrace.length > 1 ? (
+						<TouchableOpacity onPress={handleBackPress} className="p-1">
+							<NavArrowLeft color="#fff" height={20} width={20} />
+						</TouchableOpacity>
+					) : totalCount && totalCount > 1 ? (
+						<View className="flex flex-row items-center gap-1">
+							<TouchableOpacity
+								onPress={onPrev}
+								disabled={currentIndex === 0}
+								className={`p-1 ${currentIndex === 0 ? "opacity-30" : ""}`}>
+								<NavArrowLeft color="#fff" height={20} width={20} />
+							</TouchableOpacity>
+							<Text className="text-white text-xs font-medium">
+								{(currentIndex ?? 0) + 1} of {totalCount}
+							</Text>
+							<TouchableOpacity
+								onPress={onNext}
+								disabled={currentIndex === totalCount - 1}
+								className={`p-1 ${currentIndex === totalCount - 1 ? "opacity-30" : ""}`}>
+								<NavArrowRight color="#fff" height={20} width={20} />
+							</TouchableOpacity>
+						</View>
+					) : null}
+				</View>
+				{onClose && (
+					<TouchableOpacity onPress={onClose} className="p-1">
+						<Xmark color="white" height={20} width={20} />
 					</TouchableOpacity>
 				)}
-				<Text className="text-white text-lg font-bold tracking-tight">
-					{currentPage.title}
-				</Text>
 			</View>
 
-			<Text className="text-slate-300 text-sm leading-5">
+			<Text className="text-white text-lg font-bold tracking-tight">
+				{currentPage.title}
+			</Text>
+
+			<Text className="text-white text-sm leading-5">
 				{currentPage.body}
 			</Text>
 
@@ -99,7 +138,7 @@ export default function Alert({ alertId, alertPage }: { alertId: string; alertPa
 						handleOptionPress={handleOptionPress}
 					/>
 				))}
-				
+
 				{optionsByType.select && optionsByType.select.length > 0 && (
 					<View className="flex-row flex-wrap gap-2 mt-1">
 						{optionsByType.select.map((option) => (
@@ -125,7 +164,7 @@ function SelectOption({
 }) {
 	return (
 		<TouchableOpacity
-			className="bg-slate-700 active:bg-slate-600 px-4 py-2.5 rounded-lg flex-1 min-w-[100px] items-center justify-center border border-slate-600"
+			className="bg-darkerBg active:bg-black px-4 py-2.5 rounded-lg flex-1 min-w-[100px] items-center justify-center border border-faintWhite"
 			onPress={() => handleOptionPress(option)}>
 			<Text className="text-white font-medium text-sm">{option.label}</Text>
 		</TouchableOpacity>
@@ -141,12 +180,14 @@ function TextOption({
 }) {
 	const [text, setText] = useState("");
 	return (
-		<View className="bg-slate-700/30 p-3 rounded-lg flex-col gap-2 border border-slate-700">
-			<Text className="text-slate-400 text-xs font-medium uppercase tracking-wider">{option.label}</Text>
+		<View className="bg-darkerBg p-3 rounded-lg flex-col gap-2 border border-faintWhite">
+			<Text className="text-[rgba(255,255,255,0.6)] text-xs font-medium uppercase tracking-wider">
+				{option.label}
+			</Text>
 			<TextInput
-				className="text-white bg-slate-900/50 px-3 py-2 rounded-md border border-slate-600 text-sm"
+				className="text-white bg-black/20 px-3 py-2 rounded-md border border-faintWhite text-sm"
 				placeholder="Type here..."
-				placeholderTextColor="#475569"
+				placeholderTextColor="rgba(255,255,255,0.4)"
 				value={text}
 				onChangeText={setText}
 				onSubmitEditing={() => handleOptionPress(option, text)}
@@ -165,12 +206,14 @@ function NumberOption({
 }) {
 	const [text, setText] = useState("");
 	return (
-		<View className="bg-slate-700/30 p-3 rounded-lg flex-col gap-2 border border-slate-700">
-			<Text className="text-slate-400 text-xs font-medium uppercase tracking-wider">{option.label}</Text>
+		<View className="bg-darkerBg p-3 rounded-lg flex-col gap-2 border border-faintWhite">
+			<Text className="text-[rgba(255,255,255,0.6)] text-xs font-medium uppercase tracking-wider">
+				{option.label}
+			</Text>
 			<TextInput
-				className="text-white bg-slate-900/50 px-3 py-2 rounded-md border border-slate-600 text-sm"
+				className="text-white bg-black/20 px-3 py-2 rounded-md border border-faintWhite text-sm"
 				placeholder="0"
-				placeholderTextColor="#475569"
+				placeholderTextColor="rgba(255,255,255,0.4)"
 				keyboardType="numeric"
 				value={text}
 				onChangeText={setText}
