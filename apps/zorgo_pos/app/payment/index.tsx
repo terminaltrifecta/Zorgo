@@ -57,13 +57,16 @@ export default function Payment() {
 		orderId?: string | string[];
 	}>();
 
+	/*
+to anyone looking through this, there are a lot of
+frontend math that are not actually used except for fallbacks
+if the internet goes out. they will be removed once i know pos ordering is stable
+	*/
+
 	const orderId = parseOrderIdParam(params.orderId);
 
 	const selectedTip = useCartStore((state) => state.selectedTip) || 0;
 	const [cashPaid, setCashPaid] = useState<number | null>(null);
-	// Snapshot of what was owed at the moment the final cash payment was submitted.
-	// displayTotal resets to the full order total once stillOwed hits 0, so we
-	// freeze the owed amount here to give CashPayment the correct change-due value.
 	const [chargedTotal, setChargedTotal] = useState(0);
 	const [cardClientSecret, setCardClientSecret] = useState<string | null>(null);
 	const [cardIntentLoading, setCardIntentLoading] = useState(false);
@@ -79,16 +82,11 @@ export default function Payment() {
 	const [orderHydrateDone, setOrderHydrateDone] = useState(false);
 
 	const [stillOwed, setStillOwed] = useState(0);
-	// Remaining order balance (excluding tip) from create-payment-intent when the PI was created.
 	const pendingCardRemainingBalanceRef = useRef<number | null>(null);
-	// Exact cents to show on the card terminal screen (matches PaymentIntent amount).
 	const [cardCollectionDisplayCents, setCardCollectionDisplayCents] = useState<
 		number | null
 	>(null);
 
-	// Always load the order from the server for payment. The in-memory list can be
-	// incomplete (e.g. optimistic create without subtotal, or partial realtime rows),
-	// which previously short-circuited here and produced $0.00 totals.
 	useEffect(() => {
 		if (!orderId) {
 			setFetchedOrder(undefined);
@@ -123,8 +121,6 @@ export default function Payment() {
 
 	const order = fetchedOrder ?? orderFromStore;
 
-	// Prefer a positive DB subtotal; `subtotal: 0` is still a number, so `??`
-	// would skip line-item math and wrongly show $0.00.
 	const fullOrderSubtotal = useMemo(() => {
 		if (!order) return 0;
 		const computed = calculateOrderTotal(order);
@@ -158,16 +154,9 @@ export default function Payment() {
 	const totalWithTax = Math.max(0, fullOrderBalance - amountPaidTowardOrder);
 	const totalWithTip = totalWithTax + selectedTip;
 
-	// When a partial payment has been made in this session, derive the display
-	// total from stillOwed (server-authoritative remaining with tax) rather than
-	// totalWithTax (in-memory order charges may not reflect new charges yet).
 
 	const displayTotal = stillOwed > 0 ? stillOwed : totalWithTax;
 
-	// Amount to show on the CollectingPayment screen and pass as totalAmount.
-	// Must track displayTotal (not totalWithTax) so that after a partial payment
-	// the card screen shows the remaining balance, not the full order total.
-	// When stillOwed is 0 (no partial payment), this equals totalWithTip.
 	const displayTotalWithTip = displayTotal + selectedTip;
 
 	const [pageState, setPageState] = useState<PaymentState>("awaiting_action");
@@ -347,7 +336,9 @@ export default function Payment() {
 				setPageState={setPageState}
 			/>
 		case "complete":
-			return <Complete />;
+			return <Complete
+				currentOrder={order}
+			/>;
 		default:
 			return <AwaitingAction
 				handleCancel={handleCancel}

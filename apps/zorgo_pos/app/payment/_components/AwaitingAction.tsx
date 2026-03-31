@@ -30,6 +30,7 @@ export default function AwaitingAction({ handleCancel,
 
     return (
         <KeyboardAvoidingView
+            behavior="padding"
             className="flex-1 p-8"
             style={{ backgroundColor: "#32323C" }}
         >

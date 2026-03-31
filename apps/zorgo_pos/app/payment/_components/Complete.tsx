@@ -2,8 +2,11 @@ import { View, Text, Pressable } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import useCartStore from "@zorgo/universal/store/CartStore";
 import { router } from "expo-router";
+import AnimatedButton from "@zorgo/native/components/AnimatedButton";
+import { addToPrintQueue } from "@zorgo/native/store/PrinterStore";
+import { Order } from "@zorgo/universal";
 
-export default function Complete() {
+export default function Complete({ currentOrder }: { currentOrder: Order }) {
 
     return (
         <SafeAreaProvider className="flex-1 p-8" style={{ backgroundColor: "#32323C" }}>
@@ -12,15 +15,26 @@ export default function Complete() {
                     ✓
                 </Text>
                 <Text className="text-white text-3xl font-semibold">Payment Complete</Text>
-                <Pressable
-                    className="bg-primary rounded-xl px-12 py-4 mt-4"
-                    onPress={() => {
-                        useCartStore.getState().resetOrder();
-                        router.replace("/menu");
-                    }}
-                >
-                    <Text className="text-white text-xl font-semibold">New Order</Text>
-                </Pressable>
+                <View className="flex-row gap-4">
+                    <AnimatedButton
+                        className="w-[120px] rounded-xl py-6 border-2 items-center justify-center bg-lighterBg border-primary"
+                        onPress={() => {
+                            useCartStore.getState().resetOrder();
+                            router.replace("/menu");
+                        }}
+                    >
+                        <Text className="text-white text-xl font-semibold">New Order</Text>
+                    </AnimatedButton>
+
+                    <AnimatedButton
+                        className="w-[120px] rounded-xl py-6 border-2 items-center justify-center bg-lighterBg border-primary"
+                        onPress={() => {
+                            addToPrintQueue(currentOrder, true)
+                        }}
+                    >
+                        <Text className="text-white text-xl font-semibold">Print Receipt</Text>
+                    </AnimatedButton>
+                </View>
             </View>
         </SafeAreaProvider>
     );

@@ -189,23 +189,17 @@ const MenuPageButtons = () => {
             }),
         [cart.items, cart.location_id, cart.promo_code],
     );
+
     const [continuePreTaxCents, setContinuePreTaxCents] = useState(subtotal);
+
     useEffect(() => {
         if (cart.items.length === 0 || !cart.location_id) {
             setContinuePreTaxCents(0);
             return;
         }
         setContinuePreTaxCents(subtotal);
-        let cancelled = false;
-        getPromoDiscount(subtotal, cart).then((r) => {
-            if (!cancelled) {
-                setContinuePreTaxCents(Math.max(0, subtotal - r.discount));
-            }
-        });
-        return () => {
-            cancelled = true;
-        };
     }, [cartPromoKey, subtotal]);
+
     const activeSessionId = useCashStore((state) => state.activeSessionId);
     const openSession = useCashStore((state) => state.openSession);
     const locationId = useLocationStore(
@@ -235,22 +229,7 @@ const MenuPageButtons = () => {
         void handleAddOrderAndPay();
     }, [hasCustomer, activeSessionId, handleAddOrderAndPay]);
 
-    const handleOpenDrawerAndContinue = useCallback(
-        async (startingCash: number) => {
-            if (!locationId) return;
-            setIsOpeningDrawer(true);
-            try {
-                await openSession(locationId, startingCash);
-                if (useCashStore.getState().activeSessionId) {
-                    setShowOpenDrawerModal(false);
-                    void handleAddOrderAndPay();
-                }
-            } finally {
-                setIsOpeningDrawer(false);
-            }
-        },
-        [locationId, openSession, handleAddOrderAndPay],
-    );
+
 
     return (
         <View className="flex-row items-center gap-4 flex-1 justify-end">
@@ -262,8 +241,7 @@ const MenuPageButtons = () => {
                 onPress={openDrawer}
             >
                 <Text
-                    className="text-xl font-semibold"
-                    style={{ color: primaryText }}
+                    className="text-xl font-semibold text-white"
                 >
                     Open Drawer
                 </Text>
