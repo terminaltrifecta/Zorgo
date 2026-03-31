@@ -1,22 +1,15 @@
-import React, { useEffect, useRef } from "react";
+import React from "react";
 import {
 	View,
 	Text,
 	ScrollView,
 	StyleSheet,
 	ActivityIndicator,
+	Image,
 } from "react-native";
-import Animated, {
-	cancelAnimation,
-	Easing,
-	useAnimatedStyle,
-	useSharedValue,
-	withRepeat,
-	withTiming,
-} from "react-native-reanimated";
+import Animated from "react-native-reanimated";
 import { usePathname } from "expo-router";
 import useCustomerDisplayStore from "../../store/CustomerDisplayStore";
-import { useState } from "react";
 
 // react-native-external-display throws at module evaluation if its native
 // module isn't initialized (e.g. no external display hardware present).
@@ -39,35 +32,11 @@ import {
 } from "@zorgo/universal/utils/priceUtils";
 import { FranchiseBranding, OrderItem } from "@zorgo/universal/interfaces";
 import { LocationStore } from "@zorgo/universal/store";
-
+const AMIGOS_LOGO = require("../../assets/images/amigoslogo.png");
 
 const fmt = (cents: number) => `$${(cents / 100).toFixed(2)}`;
 
 // ─── Sub-views ────────────────────────────────────────────────────────────────
-
-function PulsingImage({ source, size }: { source: any; size: number }) {
-	const scale = useSharedValue(1);
-
-	useEffect(() => {
-		scale.value = withRepeat(
-			withTiming(1.3, { duration: 1200, easing: Easing.inOut(Easing.sin) }),
-			-1,
-			true
-		);
-		return () => cancelAnimation(scale);
-	}, [scale]);
-
-	const animatedStyle = useAnimatedStyle(() => ({
-		transform: [{ scale: scale.value }],
-	}));
-
-	return (
-		<Animated.Image
-			source={source}
-			style={[{ width: size, height: size, resizeMode: "contain" }, animatedStyle]}
-		/>
-	);
-}
 
 const IdleView = React.memo(({
 	imageSource,
@@ -87,7 +56,7 @@ const IdleView = React.memo(({
 
 			<View className="flex-[1] items-center justify-center">
 				{imageSource && (
-					<PulsingImage source={imageSource} size={500} />
+					<Image source={imageSource} style={{ width: 360, height: 360, resizeMode: "contain" }} />
 				)}
 			</View>
 
@@ -448,7 +417,8 @@ const FailedView = React.memo(({ branding }: { branding: FranchiseBranding }) =>
 export default function CustomerDisplay() {
 	const pathname = usePathname();
 	const screens = useExternalDisplay();
-	const screenId = Object.keys(screens)[0];
+	const screenKeys = Object.keys(screens);
+	const screenId = screenKeys[0];
 
 	const items = CartStore((s) => s.workingOrder.items);
 	const subtotal = CartStore((s) =>
@@ -459,23 +429,17 @@ export default function CustomerDisplay() {
 	const paymentStatus = StripeStore((s) => s.paymentStatus);
 	const isCollecting = StripeStore((s) => s.isCollecting);
 	const displayMode = useCustomerDisplayStore((s) => s.mode);
-	const paymentSummary = useCustomerDisplayStore((s) => ({
-		subtotal: s.subtotal,
-		tax: s.tax,
-		serviceFee: s.serviceFee,
-		discount: s.discount,
-		tip: s.tip,
-		total: s.total,
-	}));
-	const cashDisplay = useCustomerDisplayStore((s) => ({
-		amountDue: s.amountDue,
-		cashPaid: s.cashPaid,
-		chargedAmount: s.chargedAmount,
-	}));
-	const partialDisplay = useCustomerDisplayStore((s) => ({
-		amountPaid: s.amountPaid,
-		remaining: s.remaining,
-	}));
+	const paymentSubtotal = useCustomerDisplayStore((s) => s.subtotal);
+	const paymentTax = useCustomerDisplayStore((s) => s.tax);
+	const paymentServiceFee = useCustomerDisplayStore((s) => s.serviceFee);
+	const paymentDiscount = useCustomerDisplayStore((s) => s.discount);
+	const paymentTip = useCustomerDisplayStore((s) => s.tip);
+	const paymentTotal = useCustomerDisplayStore((s) => s.total);
+	const cashAmountDue = useCustomerDisplayStore((s) => s.amountDue);
+	const cashPaid = useCustomerDisplayStore((s) => s.cashPaid);
+	const cashChargedAmount = useCustomerDisplayStore((s) => s.chargedAmount);
+	const partialAmountPaid = useCustomerDisplayStore((s) => s.amountPaid);
+	const partialRemaining = useCustomerDisplayStore((s) => s.remaining);
 
 	const tip = selectedTip ?? 0;
 	const total = subtotal + tip;
@@ -487,94 +451,70 @@ export default function CustomerDisplay() {
 	const isFailed = isPaymentRoute && paymentStatus === "failed";
 	const isSwipe = isPaymentRoute && isCollecting;
 
-
-	// add temporarily:
-	const prevScreenId = useRef<string | undefined>(undefined);
-	useEffect(() => {
-		if (prevScreenId.current !== screenId) {
-			console.log("[CustomerDisplay] screenId changed:", prevScreenId.current, "→", screenId);
-			prevScreenId.current = screenId;
-		}
-	}, [screenId]);
-
-
-
-	const [snapshot, setSnapshot] = useState(() => getSnapshot());
-
-	useEffect(() => {
-		const id = setInterval(() => {
-			setSnapshot(getSnapshot());
-		}, 500); // 2fps data updates is plenty
-		return () => clearInterval(id);
-	}, []);
-
-	function getSnapshot() {
-
-
-
-
+	if (!screenId || !ExternalDisplay) {
+		return null;
 	}
 
-
-
-	if (!screenId || !ExternalDisplay) return null;
-
 	return (
-		<ExternalDisplay
-			screen={screenId}
-			fallbackInMainScreen={false}
-		>
-			<View
-				style={[
-					styles.root,
-					{ backgroundColor: branding.background_color },
-				]}
+		<View pointerEvents="none" style={styles.hiddenMainScreenHost}>
+			<ExternalDisplay
+				screen={screenId}
+				fallbackInMainScreen={false}
+				pointerEvents="none"
 			>
-				{isFailed ? (
-					<FailedView branding={branding} />
-				) : isSucceeded ? (
-					<ThankYouView branding={branding} />
-				) : isSwipe ? (
-					<SwipeView branding={branding} />
-				) : isPleaseWait ? (
-					<ProcessingView branding={branding} />
-				) : isPaymentRoute && displayMode === "cash_change" ? (
-					<CashChangeView
-						branding={branding}
-						cashPaid={cashDisplay.cashPaid}
-						chargedAmount={cashDisplay.chargedAmount}
-					/>
-				) : isPaymentRoute && displayMode === "cash_due" ? (
-					<CashDueView branding={branding} amountDue={cashDisplay.amountDue} />
-				) : isPaymentRoute && displayMode === "partial_paid" ? (
-					<PartialPaidView
-						branding={branding}
-						amountPaid={partialDisplay.amountPaid}
-						remaining={partialDisplay.remaining}
-					/>
-				) : isPaymentRoute && displayMode === "payment_summary" ? (
-					<PaymentSummaryView
-						branding={branding}
-						subtotal={paymentSummary.subtotal}
-						tax={paymentSummary.tax}
-						serviceFee={paymentSummary.serviceFee}
-						discount={paymentSummary.discount}
-						tip={paymentSummary.tip}
-						total={paymentSummary.total}
-					/>
-				) : hasItems ? (
-					<OrderSummaryView
-						branding={branding}
-						subtotal={subtotal}
-						tip={tip}
-						total={total}
-						items={items}
-					/>
-				) : (
-					<IdleView imageSource={require("../../assets/images/amigoslogo.png")} />
-				)}
-			</View>
-		</ExternalDisplay>
+				<View
+					pointerEvents="none"
+					style={[
+						styles.root,
+						{ backgroundColor: branding.background_color },
+					]}
+				>
+					{isFailed ? (
+						<FailedView branding={branding} />
+					) : isSucceeded ? (
+						<ThankYouView branding={branding} />
+					) : isSwipe ? (
+						<SwipeView branding={branding} />
+					) : isPleaseWait ? (
+						<ProcessingView branding={branding} />
+					) : isPaymentRoute && displayMode === "cash_change" ? (
+						<CashChangeView
+							branding={branding}
+							cashPaid={cashPaid}
+							chargedAmount={cashChargedAmount}
+						/>
+					) : isPaymentRoute && displayMode === "cash_due" ? (
+						<CashDueView branding={branding} amountDue={cashAmountDue} />
+					) : isPaymentRoute && displayMode === "partial_paid" ? (
+						<PartialPaidView
+							branding={branding}
+							amountPaid={partialAmountPaid}
+							remaining={partialRemaining}
+						/>
+					) : isPaymentRoute && displayMode === "payment_summary" ? (
+						<PaymentSummaryView
+							branding={branding}
+							subtotal={paymentSubtotal}
+							tax={paymentTax}
+							serviceFee={paymentServiceFee}
+							discount={paymentDiscount}
+							tip={paymentTip}
+							total={paymentTotal}
+						/>
+					) : hasItems ? (
+						<OrderSummaryView
+							branding={branding}
+							subtotal={subtotal}
+							tip={tip}
+							total={total}
+							items={items}
+						/>
+					) : (
+						<IdleView imageSource={AMIGOS_LOGO} />
+					)}
+				</View>
+			</ExternalDisplay>
+		</View>
 	);
 }
 
@@ -583,6 +523,14 @@ export default function CustomerDisplay() {
 const styles = StyleSheet.create({
 	root: {
 		flex: 1,
+	},
+	hiddenMainScreenHost: {
+		position: "absolute",
+		width: 1,
+		height: 1,
+		top: -1000,
+		left: -1000,
+		overflow: "hidden",
 	},
 
 	// Idle

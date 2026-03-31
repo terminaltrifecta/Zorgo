@@ -25,7 +25,7 @@ export default function Index() {
     const [searchText, setSearchText] = useState("");
 
     return (
-        <View className="flex-1 flex-col bg-primaryBg">
+		<View className="flex-1 flex-col bg-primaryBg">
             <View className=" flex-row" style={{ flex: 16 }}>
                 <View className="flex flex-col" style={{ flex: 3 }}>
                     <View className="px-8 bg-primaryBg border-b-0 border-faintWhite">
