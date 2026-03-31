@@ -7,25 +7,23 @@ import CashPaymentButtons from "./CashPaymentButtons";
 
 export default function AwaitingAction({ handleCancel,
     totalWithTax,
-    handleCashPayment,
+    handleCashAmountPicker,
     handleCardAmountPicker,
-    handleCardAmountSelected,
-    handleSplitPayment,
+    handleAmountSelected,
+    selectedPaymentMethod,
     cardIntentLoading,
     handlePayLater,
-    setPageState,
     pageState,
     stillOwed
 }: {
     handleCancel: () => void;
     totalWithTax: number;
-    handleCashPayment: any;
+    handleCashAmountPicker: () => void;
     handleCardAmountPicker: () => void;
-    handleCardAmountSelected: (amountCents: number) => void;
-    handleSplitPayment: () => void;
+    handleAmountSelected: (amountCents: number) => void;
+    selectedPaymentMethod: "cash" | "card" | null;
     cardIntentLoading: boolean;
     handlePayLater: () => void;
-    setPageState: any;
     pageState: string;
     stillOwed: number;
 }) {
@@ -46,21 +44,17 @@ export default function AwaitingAction({ handleCancel,
             <View className="flex-row gap-4 p-4 items-start border-faintWhite justify-center flex-1">
                 {pageState === "awaiting_action" && (
                     <PaymentOptionButtons
-                        handleCashPayment={() => setPageState("choose_cash_amount")}
+                        handleCashPayment={handleCashAmountPicker}
                         handleProceedToPayment={handleCardAmountPicker}
-                        handleSplitPayment={handleSplitPayment}
                         cardIntentLoading={cardIntentLoading}
                         onPayLater={handlePayLater}
                     />
                 )}
-                {pageState === "choose_cash_amount" && (
-                    <CashPaymentButtons total={stillOwed > 0 ? stillOwed : totalWithTax} onAmountSelected={handleCashPayment} />
-                )}
-                {pageState === "choose_card_amount" && (
+                {pageState === "choose_amount" && selectedPaymentMethod && (
                     <CashPaymentButtons
                         total={stillOwed > 0 ? stillOwed : totalWithTax}
-                        onAmountSelected={handleCardAmountSelected}
-                        presetMode="card"
+                        onAmountSelected={handleAmountSelected}
+                        presetMode={selectedPaymentMethod}
                     />
                 )}
             </View>
