@@ -17,6 +17,7 @@ import { PrinterStore } from "@zorgo/native/store";
 import { API_BASE_URL } from "@zorgo/universal/constants";
 import useSessionStore from "@zorgo/native/store/SessionStore";
 import useCashStore from "@zorgo/native/store/CashStore";
+import useCustomerDisplayStore from "../../store/CustomerDisplayStore";
 import Complete from "./_components/Complete";
 import CashPayment from "./_components/CashPayment";
 import CollectingPayment from "./_components/CollectingPayment";
@@ -160,6 +161,64 @@ if the internet goes out. they will be removed once i know pos ordering is stabl
 	const displayTotalWithTip = displayTotal + selectedTip;
 
 	const [pageState, setPageState] = useState<PaymentState>("awaiting_action");
+	const setPaymentSummary = useCustomerDisplayStore((state) => state.setPaymentSummary);
+	const setCashDue = useCustomerDisplayStore((state) => state.setCashDue);
+	const setCashChange = useCustomerDisplayStore((state) => state.setCashChange);
+	const setPartialPaid = useCustomerDisplayStore((state) => state.setPartialPaid);
+	const resetCustomerDisplay = useCustomerDisplayStore((state) => state.reset);
+
+	useEffect(() => {
+		if (!orderHydrateDone || !order) return;
+
+		if (pageState === "cash_payment" && cashPaid !== null) {
+			setCashChange(cashPaid, chargedTotal);
+			return;
+		}
+
+		if (pageState === "choose_amount" && selectedPaymentMethod === "cash") {
+			setCashDue(displayTotal);
+			return;
+		}
+
+		if (stillOwed > 0 && pageState === "awaiting_action") {
+			setPartialPaid(Math.max(0, fullOrderBalance - stillOwed), stillOwed);
+			return;
+		}
+
+		setPaymentSummary({
+			subtotal: fullOrderSubtotal,
+			tax: fallbackOrderTax,
+			serviceFee: fallbackOrderServiceFee,
+			discount: fallbackOrderDiscount,
+			tip: selectedTip,
+			total: fullOrderBalance,
+		});
+	}, [
+		orderHydrateDone,
+		order,
+		pageState,
+		cashPaid,
+		chargedTotal,
+		selectedPaymentMethod,
+		displayTotal,
+		stillOwed,
+		fullOrderBalance,
+		fullOrderSubtotal,
+		fallbackOrderTax,
+		fallbackOrderServiceFee,
+		fallbackOrderDiscount,
+		selectedTip,
+		setCashChange,
+		setCashDue,
+		setPartialPaid,
+		setPaymentSummary,
+	]);
+
+	useEffect(() => {
+		return () => {
+			resetCustomerDisplay();
+		};
+	}, [resetCustomerDisplay]);
 
 
 	// ── Handlers ─────────────────────────────────────────────────────────────

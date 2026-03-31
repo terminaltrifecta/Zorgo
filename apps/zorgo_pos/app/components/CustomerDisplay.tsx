@@ -1,11 +1,10 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useRef } from "react";
 import {
 	View,
 	Text,
 	ScrollView,
 	StyleSheet,
 	ActivityIndicator,
-	Image,
 } from "react-native";
 import Animated, {
 	cancelAnimation,
@@ -15,11 +14,16 @@ import Animated, {
 	withRepeat,
 	withTiming,
 } from "react-native-reanimated";
+import { usePathname } from "expo-router";
+import useCustomerDisplayStore from "../../store/CustomerDisplayStore";
+import { useState } from "react";
+
 // react-native-external-display throws at module evaluation if its native
 // module isn't initialized (e.g. no external display hardware present).
 // Guard the require so the rest of the layout can still load.
 let ExternalDisplay: React.ComponentType<any> | null = null;
 let useExternalDisplay: () => Record<string, any> = () => ({});
+
 try {
 	const mod = require("react-native-external-display");
 	ExternalDisplay = mod.default;
@@ -36,6 +40,7 @@ import {
 import { FranchiseBranding, OrderItem } from "@zorgo/universal/interfaces";
 import { LocationStore } from "@zorgo/universal/store";
 
+
 const fmt = (cents: number) => `$${(cents / 100).toFixed(2)}`;
 
 // ─── Sub-views ────────────────────────────────────────────────────────────────
@@ -45,10 +50,7 @@ function PulsingImage({ source, size }: { source: any; size: number }) {
 
 	useEffect(() => {
 		scale.value = withRepeat(
-			withTiming(1.3, {
-				duration: 1200,
-				easing: Easing.inOut(Easing.sin),
-			}),
+			withTiming(1.3, { duration: 1200, easing: Easing.inOut(Easing.sin) }),
 			-1,
 			true
 		);
@@ -60,22 +62,18 @@ function PulsingImage({ source, size }: { source: any; size: number }) {
 	}));
 
 	return (
-		<Animated.View style={[{ width: size, height: size }, animatedStyle]}>
-			<Image
-				source={source}
-				style={{ width: size, height: size, resizeMode: "contain" }}
-			/>
-		</Animated.View>
+		<Animated.Image
+			source={source}
+			style={[{ width: size, height: size, resizeMode: "contain" }, animatedStyle]}
+		/>
 	);
 }
 
-function IdleView({
-	branding,
+const IdleView = React.memo(({
 	imageSource,
 }: {
-	branding: FranchiseBranding;
 	imageSource?: any;
-}) {
+}) => {
 	const locationName = LocationStore((state) => state.selectedLocation?.name);
 	return (
 		<View className=" w-full h-full p-8 flex-1 flex-col bg-black">
@@ -102,27 +100,56 @@ function IdleView({
 
 		</View>
 	);
-}
+});
 
 function OrderLineItem({
 	item,
 	color,
+	accentColor,
 }: {
 	item: OrderItem;
 	color: string;
+	accentColor: string;
 }) {
 	const price = calculateItemPrice(item);
 	return (
 		<View style={styles.lineItem}>
-			<View style={styles.lineItemLeft}>
-				<Text style={[styles.lineItemQty, { color }]}>
-					{item.quantity}×
-				</Text>
-				<Text style={[styles.lineItemName, { color }]} numberOfLines={1}>
-					{item.name}
-				</Text>
+			<View style={styles.lineItemMainRow}>
+				<View style={styles.lineItemLeft}>
+					<Text style={[styles.lineItemQty, { color }]}>
+						{item.quantity}x
+					</Text>
+					<Text style={[styles.lineItemName, { color }]} numberOfLines={1}>
+						{item.name}
+					</Text>
+				</View>
+				<Text style={[styles.lineItemPrice, { color }]}>{fmt(price)}</Text>
 			</View>
-			<Text style={[styles.lineItemPrice, { color }]}>{fmt(price)}</Text>
+			{(item.selections?.length ?? 0) > 0 && (
+				<View style={styles.modifierList}>
+					{item.selections?.flatMap((rule) =>
+						rule.selections.map((selection, index) => (
+							<View
+								key={`${item.item_id}-${rule.rule_id}-${selection.id}-${index}`}
+								style={styles.modifierRow}
+							>
+								<Text style={[styles.modifierText, { color }]}>
+									- {selection.quantity > 1 ? `${selection.quantity}x ` : ""}
+									{selection.name}
+								</Text>
+								{selection.upcharge > 0 && (
+									<Text style={[styles.modifierPrice, { color: accentColor }]}>
+										+{fmt(selection.upcharge * item.quantity)}
+									</Text>
+								)}
+							</View>
+						))
+					)}
+				</View>
+			)}
+			{item.comments ? (
+				<Text style={[styles.commentText, { color }]}>Comment: {item.comments}</Text>
+			) : null}
 		</View>
 	);
 }
@@ -156,7 +183,6 @@ function OrderSummaryView({
 				</Text>
 			</View>
 
-			{/* Items list */}
 			<ScrollView
 				style={styles.itemsList}
 				contentContainerStyle={styles.itemsListContent}
@@ -167,6 +193,7 @@ function OrderSummaryView({
 						key={`${item.item_id}-${index}`}
 						item={item}
 						color={textColor}
+						accentColor={accentColor}
 					/>
 				))}
 			</ScrollView>
@@ -213,7 +240,7 @@ function TotalRow({
 	);
 }
 
-function ProcessingView({ branding }: { branding: FranchiseBranding }) {
+const ProcessingView = React.memo(({ branding }: { branding: FranchiseBranding }) => {
 	return (
 		<View style={styles.centeredFill}>
 			<ActivityIndicator
@@ -233,9 +260,149 @@ function ProcessingView({ branding }: { branding: FranchiseBranding }) {
 			</Text>
 		</View>
 	);
+});
+
+const SwipeView = React.memo(({ branding }: { branding: FranchiseBranding }) => {
+	return (
+		<View style={styles.centeredFill}>
+			<Animated.Image
+				source={require("../payment/assets/contactless.png")}
+				style={styles.contactlessImage}
+			/>
+			<Text style={[styles.statusHeading, { color: branding.background_text }]}>
+				Swipe, insert, or tap
+			</Text>
+			<Text style={[styles.statusSubtext, { color: branding.background_text }]}>
+				Use your card on the reader
+			</Text>
+		</View>
+	);
+});
+
+function PaymentSummaryView({
+	branding,
+	subtotal,
+	tax,
+	serviceFee,
+	discount,
+	tip,
+	total,
+}: {
+	branding: FranchiseBranding;
+	subtotal: number;
+	tax: number;
+	serviceFee: number;
+	discount: number;
+	tip: number;
+	total: number;
+}) {
+	return (
+		<View style={styles.centeredFill}>
+			<Text style={[styles.statusHeading, { color: branding.background_text }]}>
+				Review your total
+			</Text>
+			<View style={styles.paymentBreakdownCard}>
+				<TotalRow label="Subtotal" value={fmt(subtotal)} textColor={branding.background_text} />
+				<TotalRow label="Tax" value={fmt(tax)} textColor={branding.background_text} />
+				<TotalRow
+					label="Service Fee"
+					value={fmt(serviceFee)}
+					textColor={branding.background_text}
+				/>
+				{discount > 0 && (
+					<TotalRow
+						label="Discount"
+						value={`-${fmt(discount)}`}
+						textColor={branding.background_text}
+					/>
+				)}
+				{tip > 0 && (
+					<TotalRow label="Tip" value={fmt(tip)} textColor={branding.background_text} />
+				)}
+				<View style={[styles.grandTotalRow, { borderTopColor: branding.primary_color }]}>
+					<Text style={[styles.grandTotalLabel, { color: branding.primary_color }]}>
+						Total
+					</Text>
+					<Text style={[styles.grandTotalValue, { color: branding.primary_color }]}>
+						{fmt(total)}
+					</Text>
+				</View>
+			</View>
+		</View>
+	);
 }
 
-function ThankYouView({ branding }: { branding: FranchiseBranding }) {
+function CashDueView({
+	branding,
+	amountDue,
+}: {
+	branding: FranchiseBranding;
+	amountDue: number;
+}) {
+	return (
+		<View style={styles.centeredFill}>
+			<Text style={[styles.statusHeading, { color: branding.background_text }]}>
+				Amount due
+			</Text>
+			<Text style={[styles.bigAmount, { color: branding.primary_color }]}>
+				{fmt(amountDue)}
+			</Text>
+		</View>
+	);
+}
+
+function CashChangeView({
+	branding,
+	cashPaid,
+	chargedAmount,
+}: {
+	branding: FranchiseBranding;
+	cashPaid: number;
+	chargedAmount: number;
+}) {
+	const changeDue = Math.max(0, cashPaid - chargedAmount);
+	return (
+		<View style={styles.centeredFill}>
+			<Text style={[styles.statusHeading, { color: branding.background_text }]}>
+				Change due
+			</Text>
+			<Text style={[styles.bigAmount, { color: branding.primary_color }]}>
+				{fmt(changeDue)}
+			</Text>
+		</View>
+	);
+}
+
+function PartialPaidView({
+	branding,
+	amountPaid,
+	remaining,
+}: {
+	branding: FranchiseBranding;
+	amountPaid: number;
+	remaining: number;
+}) {
+	return (
+		<View style={styles.centeredFill}>
+			<Text style={[styles.statusHeading, { color: branding.background_text }]}>
+				Partial payment received
+			</Text>
+			<View style={styles.partialCard}>
+				<TotalRow label="Paid" value={fmt(amountPaid)} textColor={branding.background_text} />
+				<View style={[styles.grandTotalRow, { borderTopColor: branding.primary_color }]}>
+					<Text style={[styles.grandTotalLabel, { color: branding.primary_color }]}>
+						Remaining
+					</Text>
+					<Text style={[styles.grandTotalValue, { color: branding.primary_color }]}>
+						{fmt(remaining)}
+					</Text>
+				</View>
+			</View>
+		</View>
+	);
+}
+
+const ThankYouView = React.memo(({ branding }: { branding: FranchiseBranding }) => {
 	return (
 		<View style={styles.centeredFill}>
 			<View
@@ -259,9 +426,9 @@ function ThankYouView({ branding }: { branding: FranchiseBranding }) {
 			</Text>
 		</View>
 	);
-}
+});
 
-function FailedView({ branding }: { branding: FranchiseBranding }) {
+const FailedView = React.memo(({ branding }: { branding: FranchiseBranding }) => {
 	return (
 		<View style={styles.centeredFill}>
 			<Text style={[styles.statusHeading, { color: "#EF4444" }]}>
@@ -274,32 +441,81 @@ function FailedView({ branding }: { branding: FranchiseBranding }) {
 			</Text>
 		</View>
 	);
-}
+});
 
 // ─── Root component ───────────────────────────────────────────────────────────
 
 export default function CustomerDisplay() {
+	const pathname = usePathname();
 	const screens = useExternalDisplay();
 	const screenId = Object.keys(screens)[0];
 
-	const workingOrder = CartStore((s) => s.workingOrder);
+	const items = CartStore((s) => s.workingOrder.items);
+	const subtotal = CartStore((s) =>
+		s.workingOrder.items.length > 0 ? calculateOrderTotal(s.workingOrder) : 0
+	);
 	const selectedTip = CartStore((s) => s.selectedTip);
 	const branding = BrandingStore((s) => s.branding);
 	const paymentStatus = StripeStore((s) => s.paymentStatus);
+	const isCollecting = StripeStore((s) => s.isCollecting);
+	const displayMode = useCustomerDisplayStore((s) => s.mode);
+	const paymentSummary = useCustomerDisplayStore((s) => ({
+		subtotal: s.subtotal,
+		tax: s.tax,
+		serviceFee: s.serviceFee,
+		discount: s.discount,
+		tip: s.tip,
+		total: s.total,
+	}));
+	const cashDisplay = useCustomerDisplayStore((s) => ({
+		amountDue: s.amountDue,
+		cashPaid: s.cashPaid,
+		chargedAmount: s.chargedAmount,
+	}));
+	const partialDisplay = useCustomerDisplayStore((s) => ({
+		amountPaid: s.amountPaid,
+		remaining: s.remaining,
+	}));
 
-	const hasItems = workingOrder.items.length > 0;
-	const subtotal = hasItems ? calculateOrderTotal(workingOrder) : 0;
 	const tip = selectedTip ?? 0;
 	const total = subtotal + tip;
+	const hasItems = items.length > 0;
+	const isPaymentRoute = pathname.startsWith("/payment");
 
-	const activePayment =
-		paymentStatus !== null && paymentStatus !== "canceled";
-	const isProcessing =
-		activePayment &&
-		paymentStatus !== "succeeded" &&
-		paymentStatus !== "failed";
-	const isSucceeded = paymentStatus === "succeeded";
-	const isFailed = paymentStatus === "failed";
+	const isPleaseWait = isPaymentRoute && paymentStatus === "processing";
+	const isSucceeded = isPaymentRoute && paymentStatus === "succeeded";
+	const isFailed = isPaymentRoute && paymentStatus === "failed";
+	const isSwipe = isPaymentRoute && isCollecting;
+
+
+	// add temporarily:
+	const prevScreenId = useRef<string | undefined>(undefined);
+	useEffect(() => {
+		if (prevScreenId.current !== screenId) {
+			console.log("[CustomerDisplay] screenId changed:", prevScreenId.current, "→", screenId);
+			prevScreenId.current = screenId;
+		}
+	}, [screenId]);
+
+
+
+	const [snapshot, setSnapshot] = useState(() => getSnapshot());
+
+	useEffect(() => {
+		const id = setInterval(() => {
+			setSnapshot(getSnapshot());
+		}, 500); // 2fps data updates is plenty
+		return () => clearInterval(id);
+	}, []);
+
+	function getSnapshot() {
+
+
+
+
+	}
+
+
 
 	if (!screenId || !ExternalDisplay) return null;
 
@@ -318,18 +534,44 @@ export default function CustomerDisplay() {
 					<FailedView branding={branding} />
 				) : isSucceeded ? (
 					<ThankYouView branding={branding} />
-				) : isProcessing ? (
+				) : isSwipe ? (
+					<SwipeView branding={branding} />
+				) : isPleaseWait ? (
 					<ProcessingView branding={branding} />
+				) : isPaymentRoute && displayMode === "cash_change" ? (
+					<CashChangeView
+						branding={branding}
+						cashPaid={cashDisplay.cashPaid}
+						chargedAmount={cashDisplay.chargedAmount}
+					/>
+				) : isPaymentRoute && displayMode === "cash_due" ? (
+					<CashDueView branding={branding} amountDue={cashDisplay.amountDue} />
+				) : isPaymentRoute && displayMode === "partial_paid" ? (
+					<PartialPaidView
+						branding={branding}
+						amountPaid={partialDisplay.amountPaid}
+						remaining={partialDisplay.remaining}
+					/>
+				) : isPaymentRoute && displayMode === "payment_summary" ? (
+					<PaymentSummaryView
+						branding={branding}
+						subtotal={paymentSummary.subtotal}
+						tax={paymentSummary.tax}
+						serviceFee={paymentSummary.serviceFee}
+						discount={paymentSummary.discount}
+						tip={paymentSummary.tip}
+						total={paymentSummary.total}
+					/>
 				) : hasItems ? (
 					<OrderSummaryView
 						branding={branding}
 						subtotal={subtotal}
 						tip={tip}
 						total={total}
-						items={workingOrder.items}
+						items={items}
 					/>
 				) : (
-					<IdleView branding={branding} imageSource={require("../../assets/images/amigoslogo.png")} />
+					<IdleView imageSource={require("../../assets/images/amigoslogo.png")} />
 				)}
 			</View>
 		</ExternalDisplay>
@@ -392,10 +634,14 @@ const styles = StyleSheet.create({
 		gap: 12,
 	},
 	lineItem: {
+		paddingVertical: 10,
+		borderBottomWidth: 1,
+		borderBottomColor: "rgba(255,255,255,0.08)",
+	},
+	lineItemMainRow: {
 		flexDirection: "row",
 		justifyContent: "space-between",
 		alignItems: "center",
-		paddingVertical: 4,
 	},
 	lineItemLeft: {
 		flexDirection: "row",
@@ -418,6 +664,32 @@ const styles = StyleSheet.create({
 	lineItemPrice: {
 		fontSize: 20,
 		fontWeight: "600",
+	},
+	modifierList: {
+		marginTop: 6,
+		marginLeft: 42,
+		gap: 2,
+	},
+	modifierRow: {
+		flexDirection: "row",
+		justifyContent: "space-between",
+		gap: 12,
+	},
+	modifierText: {
+		fontSize: 15,
+		opacity: 0.9,
+		flex: 1,
+	},
+	modifierPrice: {
+		fontSize: 15,
+		fontWeight: "600",
+	},
+	commentText: {
+		marginTop: 6,
+		marginLeft: 42,
+		fontSize: 15,
+		opacity: 0.8,
+		fontStyle: "italic",
 	},
 
 	// Totals
@@ -466,6 +738,37 @@ const styles = StyleSheet.create({
 		fontSize: 20,
 		opacity: 0.6,
 		textAlign: "center",
+	},
+	paymentBreakdownCard: {
+		width: "80%",
+		maxWidth: 760,
+		borderWidth: 1,
+		borderColor: "rgba(255,255,255,0.15)",
+		borderRadius: 16,
+		paddingHorizontal: 24,
+		paddingVertical: 20,
+		gap: 8,
+	},
+	partialCard: {
+		width: "70%",
+		maxWidth: 680,
+		borderWidth: 1,
+		borderColor: "rgba(255,255,255,0.15)",
+		borderRadius: 16,
+		paddingHorizontal: 24,
+		paddingVertical: 20,
+		gap: 8,
+	},
+	bigAmount: {
+		fontSize: 104,
+		fontWeight: "700",
+		textAlign: "center",
+	},
+	contactlessImage: {
+		width: 160,
+		height: 160,
+		resizeMode: "contain",
+		marginBottom: 24,
 	},
 	thankYouBadge: {
 		width: 120,
