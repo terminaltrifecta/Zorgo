@@ -177,6 +177,29 @@ export const createCustomer = async (customer: Customer): Promise<number> => {
 	return customerResult.customer_id;
 };
 
+/**
+ * Cart/website send prep lead time in minutes (e.g. 20, 30, 45). A true scheduled
+ * pickup time is sent as Unix epoch seconds (values well above any minute count).
+ */
+const TIME_REQUESTED_AS_UNIX_SECONDS_MIN = 1_000_000_000;
+
+// this is a temporary slop function
+// to get rid of the 7 pm error on all
+// new orders. i know its bad but its just
+// so they stop shitting their pants complaining
+function orderTimeRequestedToDbTimestamptz(
+	timeRequested: number | undefined | null,
+	placedAt: Date,
+): string | null {
+	if (timeRequested == null || timeRequested === 0) {
+		return null;
+	}
+	if (timeRequested >= TIME_REQUESTED_AS_UNIX_SECONDS_MIN) {
+		return new Date(timeRequested * 1000).toISOString();
+	}
+	return addMinutes(placedAt, timeRequested).toISOString();
+}
+
 export async function processOrderToDatabase(
 	order: Order,
 	supabase: any,
@@ -239,6 +262,7 @@ export async function processOrderToDatabase(
 		}
 
 		// 2. Create main order
+		const timePlaced = new Date();
 		const { data: orderData, error: orderError } = await supabase
 			.from("orders")
 			.insert([
@@ -247,12 +271,13 @@ export async function processOrderToDatabase(
 					location_id: order.location_id,
 					order_type_id: order.type_id,
 					order_method: order.method_id,
-					time_placed: new Date().toISOString(),
+					time_placed: timePlaced.toISOString(),
 					subtotal,
 					promo_code: order.promo_code || null,
-					time_requested: order.time_requested
-						? new Date(order.time_requested * 1000).toISOString()
-						: null,
+					time_requested: orderTimeRequestedToDbTimestamptz(
+						order.time_requested,
+						timePlaced,
+					),
 					order_status: 1, // preparing
 					total,
 					tax,
