@@ -1,4 +1,4 @@
-import React, { useEffect } from "react";
+import React, { useEffect, useMemo } from "react";
 import { StyleSheet, Text, ViewStyle } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import Animated, {
@@ -65,6 +65,23 @@ export default function AnimatedButton({
         ? { backgroundColor: PRESSED_BG, shadowOpacity: 0, elevation: 0 }
         : {};
 
+    // NativeWind className on Reanimated's Animated.View often does not drive layout
+    // the same as on View; when the outer shell uses flex:1 (e.g. menu grid tiles),
+    // the inner surface must fill it or siblings overlap.
+    const flatOuter = useMemo(
+        () => StyleSheet.flatten(style) as ViewStyle | undefined,
+        [style],
+    );
+    const innerLayoutFill: ViewStyle | undefined =
+        flatOuter?.flex === 1
+            ? {
+                  flex: 1,
+                  flexBasis: 0,
+                  alignSelf: "stretch",
+                  minWidth: 0,
+              }
+            : undefined;
+
     return (
         <GestureDetector gesture={tap}>
             {/* Outer view: layout only — flex, maxHeight, margin, etc. */}
@@ -72,7 +89,7 @@ export default function AnimatedButton({
                 {/* Inner view: visual styling + animation */}
                 <Animated.View
                     className={className}
-                    style={animatedStyle}
+                    style={[animatedStyle, toggledStyle, innerLayoutFill]}
                 >
                     {children}
                 </Animated.View>

@@ -1,5 +1,6 @@
 import "../../../../global.css";
 import { Text, View, Pressable, FlatList } from "react-native";
+import { useMemo } from "react";
 import { MenuStore, RuleSelection } from "@zorgo/universal";
 import { CartStore, OrderItem } from "@zorgo/universal";
 import { openEditItemModal } from "../../../components/ModalMounter";
@@ -12,6 +13,12 @@ const CartItem = ({
     item: OrderItem;
     onPress: () => void;
 }) => {
+    const removedDefaults = useMemo(
+        () =>
+            item.components?.filter((c) => c.quantity_servings <= 0) ?? [],
+        [item.components],
+    );
+
     const selections: Record<string, RuleSelection[]> = {};
     for (const selection of item.selections ?? []) {
         if (selections[selection.group_name ?? ""]) {
@@ -58,6 +65,14 @@ const CartItem = ({
                         </Text>
                     </View>
                 ))}
+                {removedDefaults.length > 0 ? (
+                    <Text className="text-white opacity-75 text-lg">
+                        <Text className="opacity-50">Removed: </Text>
+                        <Text className="opacity-75 line-through">
+                            {removedDefaults.map((c) => c.name).join(", ")}
+                        </Text>
+                    </Text>
+                ) : null}
                 {item.comments && (
                     <Text className="text-white opacity-50 italic text-lg">
                         {item.comments}

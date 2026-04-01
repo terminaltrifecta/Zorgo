@@ -27,7 +27,10 @@ export default function Index() {
     return (
 		<View className="flex-1 flex-col bg-primaryBg">
             <View className=" flex-row" style={{ flex: 16 }}>
-                <View className="flex flex-col" style={{ flex: 3 }}>
+                <View
+                    className="flex flex-col"
+                    style={{ flex: 3, flexBasis: 0, minWidth: 0 }}
+                >
                     <View className="px-8 bg-primaryBg border-b-0 border-faintWhite">
                         <SearchBar
                             searchText={searchText}
@@ -50,7 +53,10 @@ export default function Index() {
                     </View>
                 </View>
 
-                <View className="p-8 bg-darkerBg" style={{ flex: 1 }}>
+                <View
+                    className="p-8 bg-darkerBg"
+                    style={{ flex: 1, flexBasis: 0, minWidth: 0 }}
+                >
                     <Cart />
                 </View>
             </View>

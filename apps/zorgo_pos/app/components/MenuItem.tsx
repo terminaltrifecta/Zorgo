@@ -2,6 +2,14 @@ import type { MenuItem as MenuItemType } from "@zorgo/universal";
 import { Pressable, Text, View } from "react-native";
 import AnimatedButton from "@zorgo/native/components/AnimatedButton";
 
+/** Fill parent `menuCell`; row flex is owned by Items.tsx wrappers. */
+const TILE_SHELL = {
+    flex: 1,
+    width: "100%" as const,
+    minWidth: 0,
+    alignSelf: "stretch" as const,
+};
+
 export interface MenuItemProps {
     menuItem?: MenuItemType;
     onPress: () => void;
@@ -18,8 +26,8 @@ export default function MenuItem({
             <Pressable
                 onPress={onPress}
                 disabled
-                className="flex-1 bg-lighterBg rounded-xl p-8 border-2 border-faintWhite opacity-0"
-                style={{ elevation: 10 }}
+                className="bg-lighterBg rounded-xl p-8 border-2 border-faintWhite opacity-0"
+                style={[TILE_SHELL, { elevation: 10 }]}
             />
         );
     }
@@ -34,14 +42,18 @@ export default function MenuItem({
         <AnimatedButton
             onPress={onPress}
             className="flex-1 bg-lighterBg rounded-xl p-8 border-2 border-faintWhite"
-            style={{ elevation: 10, flex: 1 }}
+            style={[TILE_SHELL, { elevation: 10 }]}
         >
-            <Text className="text-white text-xl">{menuItem.name}</Text>
-            {displayPriceCents != null ? (
-                <Text className="text-white text-xl opacity-50">
-                    ${(displayPriceCents / 100).toFixed(2)}
+            <View style={{ flex: 1, minWidth: 0, justifyContent: "center" }}>
+                <Text className="text-white text-xl" style={{ flexShrink: 1 }}>
+                    {menuItem.name}
                 </Text>
-            ) : null}
+                {displayPriceCents != null ? (
+                    <Text className="text-white text-xl opacity-50">
+                        ${(displayPriceCents / 100).toFixed(2)}
+                    </Text>
+                ) : null}
+            </View>
         </AnimatedButton>
     );
 }

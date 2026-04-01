@@ -81,6 +81,10 @@ function OrderLineItem({
 	accentColor: string;
 }) {
 	const price = calculateItemPrice(item);
+	const removedDefaults =
+		item.components?.filter((c) => c.quantity_servings <= 0) ?? [];
+	const hasModifiers =
+		(item.selections?.length ?? 0) > 0 || removedDefaults.length > 0;
 	return (
 		<View style={styles.lineItem}>
 			<View style={styles.lineItemMainRow}>
@@ -94,7 +98,7 @@ function OrderLineItem({
 				</View>
 				<Text style={[styles.lineItemPrice, { color }]}>{fmt(price)}</Text>
 			</View>
-			{(item.selections?.length ?? 0) > 0 && (
+			{hasModifiers ? (
 				<View style={styles.modifierList}>
 					{item.selections?.flatMap((rule) =>
 						rule.selections.map((selection, index) => (
@@ -114,8 +118,23 @@ function OrderLineItem({
 							</View>
 						))
 					)}
+					{removedDefaults.map((c) => (
+						<View
+							key={`${item.item_id}-removed-${c.id}`}
+							style={styles.modifierRow}
+						>
+							<Text
+								style={[
+									styles.modifierText,
+									{ color, textDecorationLine: "line-through" },
+								]}
+							>
+								- No {c.name}
+							</Text>
+						</View>
+					))}
 				</View>
-			)}
+			) : null}
 			{item.comments ? (
 				<Text style={[styles.commentText, { color }]}>Comment: {item.comments}</Text>
 			) : null}
