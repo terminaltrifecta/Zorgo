@@ -1,24 +1,12 @@
 import { getBoss } from "../../messaging/queue/boss";
 import { SCHEDULE_USAGE_VECTOR } from "../config";
 import { supabase } from "../../../lib/clients";
-
-const VECTOR_SIZE = 336; // 7 days × 48 half-hour slots
-
-// Maps a UTC Date to the 0-indexed slot in the 336-vector.
-// slot = day_of_week * 48 + hour * 2 + (minute >= 30 ? 1 : 0)
-// day_of_week: 0 = Sunday, 6 = Saturday (matches JS getUTCDay())
-function slotIndex(date: Date): number {
-	const day = date.getUTCDay();
-	const hour = date.getUTCHours();
-	const half = date.getUTCMinutes() >= 30 ? 1 : 0;
-	return day * 48 + hour * 2 + half;
-}
+import { VECTOR_SIZE, slotIndex } from "../utils";
 
 export async function registerUsageVectorWorker() {
 	const boss = await getBoss();
+	await boss.createQueue(SCHEDULE_USAGE_VECTOR);
 
-	// Schedule fires at :00 and :30 of every hour.
-	// Each run processes the 30-minute block that just closed.
 	await boss.schedule(SCHEDULE_USAGE_VECTOR, "*/30 * * * *", {});
 
 	boss.work(SCHEDULE_USAGE_VECTOR, async () => {
@@ -31,17 +19,14 @@ export async function registerUsageVectorWorker() {
 async function handleUsageVectorUpdate() {
 	const now = new Date();
 
-	// The block that just closed: from (now - 30min) to now.
 	const blockEnd = new Date(now);
 	const blockStart = new Date(now.getTime() - 30 * 60 * 1000);
-
 	const slot = slotIndex(blockStart);
 
 	console.log(
 		`[VECTOR] Processing slot ${slot} (${blockStart.toISOString()} → ${blockEnd.toISOString()})`,
 	);
 
-	// Pull all order_deduction transactions in this 30-minute window.
 	const { data: transactions, error } = await supabase
 		.from("inventory_transactions")
 		.select("location_id, reference_type, reference_id, quantity_change")
@@ -59,7 +44,6 @@ async function handleUsageVectorUpdate() {
 		return;
 	}
 
-	// Aggregate total grams deducted per (location, reference_type, reference_id).
 	const aggregated = new Map<string, { locationId: number; referenceType: string; referenceId: number; totalGrams: number }>();
 
 	for (const tx of transactions) {
@@ -78,7 +62,6 @@ async function handleUsageVectorUpdate() {
 		}
 	}
 
-	// Roll the observation into the vector for each unique reference.
 	for (const { locationId, referenceType, referenceId, totalGrams } of aggregated.values()) {
 		const { data: existing } = await supabase
 			.from("usage_vectors")
@@ -99,7 +82,6 @@ async function handleUsageVectorUpdate() {
 			sampleCounts = new Array(VECTOR_SIZE).fill(0);
 		}
 
-		// Incremental rolling average:
 		// new_avg = old_avg + (observation - old_avg) / new_n
 		const newCount = sampleCounts[slot] + 1;
 		const newAvg = vector[slot] + (totalGrams - vector[slot]) / newCount;

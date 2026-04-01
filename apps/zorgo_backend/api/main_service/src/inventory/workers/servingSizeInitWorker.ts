@@ -7,6 +7,7 @@ import { supabase } from "../../../lib/clients";
 
 export async function registerServingSizeInitWorker() {
 	const boss = await getBoss();
+	await boss.createQueue(QUEUE_SERVING_SIZE_INIT);
 
 	boss.work<ServingSizeInitJob>(
 		QUEUE_SERVING_SIZE_INIT,

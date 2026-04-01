@@ -166,11 +166,7 @@ const useInventoryStore = create<InventoryState>()(
 					}
 
 					const data = await res.json();
-
-					// Refresh stock after transaction
-					const locationId = params.locationId;
-					get().fetchStock(locationId);
-
+					get().fetchStock(params.locationId);
 					return data;
 				} catch (err) {
 					console.error("[INVENTORY STORE] transaction error:", err);
@@ -181,10 +177,20 @@ const useInventoryStore = create<InventoryState>()(
 			submitCorrection: async (params) => {
 				try {
 					const headers = await getAuthHeaders();
-					const res = await fetch(`${API_BASE_URL}/inventory/stock-correction`, {
+					const res = await fetch(`${API_BASE_URL}/inventory/transaction`, {
 						method: "POST",
 						headers,
-						body: JSON.stringify(params),
+						body: JSON.stringify({
+							locationId: params.locationId,
+							franchiseId: params.franchiseId,
+							referenceType: params.referenceType,
+							referenceId: params.referenceId,
+							referenceName: params.referenceName,
+							transactionType: "manual_correction",
+							newStockLevel: params.newStockLevel,
+							displayUnit: params.displayUnit,
+							notes: params.notes,
+						}),
 					});
 
 					if (!res.ok) {

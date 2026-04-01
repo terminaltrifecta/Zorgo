@@ -1,6 +1,12 @@
 import express from "express";
 import { supabase } from "../../lib/clients";
 import { enqueueServingSizeInit } from "../inventory/producer";
+import { VECTOR_SIZE, slotIndex } from "../inventory/utils";
+import {
+	getComfortableLevelsForLocation,
+	getStockStatus,
+	type ComfortableLevel,
+} from "../inventory/comfortableLevel";
 
 const router = express.Router();
 
@@ -36,16 +42,6 @@ async function updateSourceStock(referenceType: string, referenceId: number, new
 			.eq("location_component_id", referenceId);
 	}
 }
-
-// ==========================================================================
-// POST /inventory/transaction
-// ==========================================================================
-// Writes any inventory transaction: restock, waste, batch_prep, order_deduction,
-// or manual_correction.
-//
-// For most types, send quantityChange (delta).
-// For manual_correction, send newStockLevel (absolute) instead.
-// ==========================================================================
 
 router.post("/transaction", async (req: any, res: any) => {
 	try {
@@ -111,12 +107,6 @@ router.post("/transaction", async (req: any, res: any) => {
 	}
 });
 
-// ==========================================================================
-// GET /inventory/stock/:locationId
-// ==========================================================================
-// Returns current stock for all ingredients and components at a location.
-// ==========================================================================
-
 router.get("/stock/:locationId", async (req: any, res: any) => {
 	try {
 		const locationId = parseInt(req.params.locationId);
@@ -141,15 +131,6 @@ router.get("/stock/:locationId", async (req: any, res: any) => {
 		return res.status(500).json({ error: "Internal server error" });
 	}
 });
-
-// ==========================================================================
-// GET /inventory/transactions/:locationId
-// ==========================================================================
-// Returns transaction history. Supports query params:
-//   ?referenceType=ingredient|component
-//   ?referenceId=123
-//   ?limit=50 (default 50)
-// ==========================================================================
 
 router.get("/transactions/:locationId", async (req: any, res: any) => {
 	try {
@@ -188,20 +169,6 @@ router.get("/transactions/:locationId", async (req: any, res: any) => {
 	}
 });
 
-// ==========================================================================
-// POST /inventory/component-ingredients
-// ==========================================================================
-// Saves component-ingredient mappings. If gramsPerServing is missing for any
-// ingredient, enqueues a PgBoss job so the LLM fills it in.
-//
-// Body: {
-//   franchiseId: number,
-//   componentId: number,
-//   componentName: string,
-//   ingredients: [{ ingredientId: number, name: string, gramsPerServing?: number }]
-// }
-// ==========================================================================
-
 router.post("/component-ingredients", async (req: any, res: any) => {
 	try {
 		const { franchiseId, componentId, componentName, ingredients } = req.body;
@@ -210,11 +177,10 @@ router.post("/component-ingredients", async (req: any, res: any) => {
 			return res.status(400).json({ error: "Missing required fields" });
 		}
 
-		// Insert or update component_ingredients rows
 		for (const ing of ingredients) {
 			const { data: existing } = await supabase
 				.from("component_ingredients")
-				.select("id")
+				.select("component_id")
 				.eq("component_id", componentId)
 				.eq("ingredient_id", ing.ingredientId)
 				.maybeSingle();
@@ -224,7 +190,8 @@ router.post("/component-ingredients", async (req: any, res: any) => {
 					const { error } = await supabase
 						.from("component_ingredients")
 						.update({ grams_per_serving: ing.gramsPerServing })
-						.eq("id", existing.id);
+						.eq("component_id", componentId)
+						.eq("ingredient_id", ing.ingredientId);
 					if (error) {
 						console.error(`[INVENTORY] Failed to update component_ingredient (${componentId}, ${ing.ingredientId}):`, error);
 					}
@@ -243,7 +210,6 @@ router.post("/component-ingredients", async (req: any, res: any) => {
 			}
 		}
 
-		// If any ingredient is missing gram estimates, enqueue AI coldstart
 		const needsEstimate = ingredients.filter(
 			(i: any) => !i.gramsPerServing || i.gramsPerServing === 0,
 		);
@@ -269,5 +235,145 @@ router.post("/component-ingredients", async (req: any, res: any) => {
 		return res.status(500).json({ error: "Internal server error" });
 	}
 });
+
+const MAX_WALK_BLOCKS = VECTOR_SIZE * 4;
+
+interface ForecastItem {
+	referenceId: number;
+	referenceType: "ingredient" | "component";
+	name: string;
+	currentStock: number;
+	displayUnit: string | null;
+	hoursUntilEmpty: number | null;
+	comfortableLevel: number | null;
+	restockCount: number;
+	status: "green" | "yellow" | "red";
+}
+
+router.get("/forecast/:locationId", async (req: any, res: any) => {
+	try {
+		const locationId = parseInt(req.params.locationId);
+
+		const [ingredientRes, componentRes, vectorRes, comfortableLevels] =
+			await Promise.all([
+				supabase
+					.from("location_ingredients")
+					.select(
+						"location_ingredient_id, current_quantity, low_threshold, preferred_display_unit, ingredients(id, zorgo_ingredient_id, zorgo_ingredients(name))",
+					)
+					.eq("location_id", locationId),
+				supabase
+					.from("location_components")
+					.select(
+						"location_component_id, current_quantity_grams, low_threshold, components(id, name)",
+					)
+					.eq("location_id", locationId),
+				supabase
+					.from("usage_vectors")
+					.select("reference_type, reference_id, vector")
+					.eq("location_id", locationId),
+				getComfortableLevelsForLocation(locationId),
+			]);
+
+		const vectorMap = new Map<string, number[]>();
+		for (const v of vectorRes.data || []) {
+			vectorMap.set(`${v.reference_type}:${v.reference_id}`, v.vector as number[]);
+		}
+
+		const nowSlot = slotIndex(new Date());
+		const forecast: ForecastItem[] = [];
+
+		for (const row of ingredientRes.data || []) {
+			const refId = row.location_ingredient_id as number;
+			const currentStock = (row.current_quantity as number) ?? 0;
+			const name =
+				(row as any).ingredients?.zorgo_ingredients?.name ??
+				`Ingredient ${(row as any).ingredients?.id ?? refId}`;
+			const key = `ingredient:${refId}`;
+
+			const vector = vectorMap.get(key);
+			const comfortable: ComfortableLevel = comfortableLevels.get(key) ?? {
+				level: null,
+				restockCount: 0,
+				alertThreshold: null,
+			};
+
+			forecast.push({
+				referenceId: refId,
+				referenceType: "ingredient",
+				name,
+				currentStock,
+				displayUnit: (row.preferred_display_unit as string) ?? null,
+				hoursUntilEmpty: walkForward(currentStock, vector, nowSlot),
+				comfortableLevel: comfortable.level,
+				restockCount: comfortable.restockCount,
+				status: getStockStatus(currentStock, comfortable, row.low_threshold as number | null),
+			});
+		}
+
+		for (const row of componentRes.data || []) {
+			const refId = row.location_component_id as number;
+			const currentStock = (row.current_quantity_grams as number) ?? 0;
+			const name =
+				(row as any).components?.name ?? `Component ${refId}`;
+			const key = `component:${refId}`;
+
+			const vector = vectorMap.get(key);
+			const comfortable: ComfortableLevel = comfortableLevels.get(key) ?? {
+				level: null,
+				restockCount: 0,
+				alertThreshold: null,
+			};
+
+			forecast.push({
+				referenceId: refId,
+				referenceType: "component",
+				name,
+				currentStock,
+				displayUnit: null,
+				hoursUntilEmpty: walkForward(currentStock, vector, nowSlot),
+				comfortableLevel: comfortable.level,
+				restockCount: comfortable.restockCount,
+				status: getStockStatus(currentStock, comfortable, row.low_threshold as number | null),
+			});
+		}
+
+		const statusOrder: Record<string, number> = { red: 0, yellow: 1, green: 2 };
+		forecast.sort((a, b) => {
+			const s = statusOrder[a.status] - statusOrder[b.status];
+			if (s !== 0) return s;
+			const aHrs = a.hoursUntilEmpty ?? Infinity;
+			const bHrs = b.hoursUntilEmpty ?? Infinity;
+			return aHrs - bHrs;
+		});
+
+		return res.json({ forecast });
+	} catch (err) {
+		console.error("[INVENTORY] Forecast error:", err);
+		return res.status(500).json({ error: "Internal server error" });
+	}
+});
+
+function walkForward(
+	currentStock: number,
+	vector: number[] | undefined,
+	startSlot: number,
+): number | null {
+	if (!vector || vector.length !== VECTOR_SIZE) return null;
+	if (currentStock <= 0) return 0;
+
+	let stock = currentStock;
+	let blocks = 0;
+
+	while (stock > 0 && blocks < MAX_WALK_BLOCKS) {
+		const slot = (startSlot + 1 + blocks) % VECTOR_SIZE;
+		stock -= vector[slot];
+		blocks++;
+	}
+
+	if (stock > 0) return null;
+
+	return blocks * 0.5;
+}
 
 export default router;
