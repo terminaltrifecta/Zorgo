@@ -386,11 +386,12 @@ export async function updateOrderPaymentStatus(
 			getOrderRow(orderId, supabase),
 		]);
 
-		const amountPaid = charges.reduce(
-			(sum, charge) => sum + (charge.subtotal || 0),
-			0,
-		);
-		const orderTotal = orderRow.subtotal || 0;
+		// Coerce DB/JSON types: PostgREST may return bigint/numeric as strings; strict
+		// `=== 1` would drop every charge and leave amountPaid=0 → false "partially paid".
+		const amountPaid = charges
+			.filter((charge) => Number(charge.charge_status) === 1)
+			.reduce((sum, charge) => sum + Number(charge.total ?? 0), 0);
+		const orderTotal = Number(orderRow.total ?? 0);
 		const isFullyPaid = amountPaid >= orderTotal;
 
 		const orderStatus = isFullyPaid ? 6 : 7;
@@ -407,7 +408,7 @@ export async function updateOrderPaymentStatus(
 		}
 
 		console.log(
-			`[WEBHOOK] Order ${orderId} status updated to ${isFullyPaid ? "paid" : "partially_paid"} (${amountPaid}/${orderTotal} cents)`,
+			`[WEBHOOK] Order ${orderId} status updated to ${isFullyPaid ? "paid" : "partially_paid"} (paid ${amountPaid} of ${orderTotal} cents)`,
 		);
 
 		return orderStatus;
@@ -1136,12 +1137,13 @@ export async function calculateCharges(
 // lib/paymentUtils.ts
 
 export function getSettledCharges(order: Order) {
-	return order.charges.filter((c) => c.charge_status === 1);
+	return order.charges.filter((c) => Number(c.charge_status) === 1);
 }
 
 export function getAmountAlreadyPaid(settledCharges: Charge[]) {
 	return settledCharges.reduce(
-		(sum, c) => sum + ((c.total ?? 0) - (c.tip ?? 0)),
+		(sum, c) =>
+			sum + (Number(c.total ?? 0) - Number(c.tip ?? 0)),
 		0
 	);
 }
