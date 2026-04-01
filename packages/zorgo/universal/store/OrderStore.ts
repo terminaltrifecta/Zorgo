@@ -26,6 +26,9 @@ import { getAuthHeaders } from "../utils/misc";
 import LogStore from "./LogStore";
 import { ORDER_STORE_CONSTANTS } from "../constants";
 
+/** Monotonic counter so overlapping `start()` calls (e.g. rapid location changes) cannot apply stale fetches or listeners. */
+let orderStoreStartGeneration = 0;
+
 // interface for the store
 interface OrderState {
 	logLevel: number;
@@ -281,6 +284,7 @@ const useOrderStore = create<OrderState>()(
 					clearOrders: () => set({ orders: [] }),
 
 				start: async (locationId: number) => {
+					const generation = ++orderStoreStartGeneration;
 					set({ location_id: locationId });
 					if (!locationId) return;
 
@@ -293,6 +297,7 @@ const useOrderStore = create<OrderState>()(
 
 					get().clearOrders();
 					await get().fetchOrders(locationId);
+					if (generation !== orderStoreStartGeneration) return;
 					get().orderListener(locationId);
 
 					// Always-on 2-minute watchdog: polls the DB directly every 2 minutes
@@ -302,6 +307,10 @@ const useOrderStore = create<OrderState>()(
 						const loc = get().location_id;
 						if (loc) void get().fetchOrders(loc);
 					}, 120_000);
+					if (generation !== orderStoreStartGeneration) {
+						clearInterval(pollInterval);
+						return;
+					}
 					set({ pollInterval });
 				},
 
@@ -331,6 +340,13 @@ const useOrderStore = create<OrderState>()(
 								};
 						try {
 							const orders = await fetchOrdersForRange(location_id, startIso, endIso);
+							// Drop results if another `start()` switched location while we were in flight.
+							if (
+								get().location_id != null &&
+								get().location_id !== location_id
+							) {
+								return;
+							}
 							// Atomically replace orders in a single state update so the UI never
 							// sees an intermediate empty state (previously: clear then add).
 							set((state) => {
@@ -347,6 +363,8 @@ const useOrderStore = create<OrderState>()(
 					},
 
 					orderListener: (location_id: number) => {
+						if (get().location_id !== location_id) return;
+
 						const prevChannel = get().channel;
 						const prevSafetyTimer = get().safetyRefetchTimer;
 						const prevReconnectTimer = get().reconnectTimer;
@@ -426,7 +444,10 @@ const useOrderStore = create<OrderState>()(
 						}
 
 						console.warn(`[OrderStore] Subscription status: ${status}. Reconnecting in 5s...`);
-						const t = setTimeout(() => get().orderListener(location_id), 5000);
+						const t = setTimeout(() => {
+							const loc = get().location_id;
+							if (loc != null) get().orderListener(loc);
+						}, 5000);
 						set({ reconnectTimer: t });
 					});
 					},

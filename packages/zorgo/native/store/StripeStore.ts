@@ -12,6 +12,11 @@ import { Order } from "../../universal/interfaces";
 import { router } from "expo-router";
 import useCartStore from "../../universal/store/CartStore";
 import { Platform } from "react-native";
+import {
+	ensureAndroidBlePermissions,
+	ensureAndroidLocationServicesEnabled,
+	showAndroidLocationSettingsGuidanceForTerminal,
+} from "../utils/androidBlePermissions";
 import { TerminalInstance } from "../utils";
 import LocationStore from "../../universal/store/LocationStore";
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -467,6 +472,16 @@ const useStripeStore = create<StripeStore>()(
 					return;
 				}
 
+				const locationServicesOk =
+					await ensureAndroidLocationServicesEnabled();
+				if (!locationServicesOk) {
+					get().setError(
+						"Turn on Location in device settings (main switch) to use Bluetooth readers.",
+					);
+					set({ state: "mustSelectReader" });
+					return;
+				}
+
 			// 12-second window: BLE readers need up to ~10s after USB detach
 			// before they start advertising over Bluetooth.
 			const cancellationTimer = setTimeout(async () => {
@@ -509,6 +524,12 @@ const useStripeStore = create<StripeStore>()(
 					});
 
 					if (error && error.code !== ("USER_ERROR.CANCELED" as any)) {
+						if (
+							(error as { code?: string }).code ===
+							"USER_ERROR.LOCATION_SERVICES_DISABLED"
+						) {
+							showAndroidLocationSettingsGuidanceForTerminal();
+						}
 						get().setError(error.message as string);
 						return;
 					}
@@ -516,7 +537,13 @@ const useStripeStore = create<StripeStore>()(
 					get().setError(error as string);
 				} finally {
 					clearTimeout(cancellationTimer);
-					set({ state: "mustSelectReader", activeDiscoveryMethod: null });
+					set({ activeDiscoveryMethod: null });
+					// Avoid clobbering "healthy" / in-flight connect: the timer may still be
+					// calling connectToReader when discoverReaders' promise settles.
+					const { connectedReader, isConnecting, state: st } = get();
+					if (!connectedReader && !isConnecting && st === "discovering") {
+						set({ state: "mustSelectReader" });
+					}
 				}
 			},
 
@@ -1608,71 +1635,12 @@ const useStripeStore = create<StripeStore>()(
  * @returns Promise<boolean> - true if permissions granted, false otherwise
  */
 async function checkBluetoothPermissions(): Promise<boolean> {
-	// iOS handles permissions via Info.plist, no runtime check needed
 	if (Platform.OS === "ios") {
 		return true;
 	}
-
-	// Android requires runtime permissions for Bluetooth
-	/**
-	 if (Platform.OS === "android") {
-		try {
-			// Check if permissions are already granted
-			const scanGranted = await PermissionsAndroid.check(
-				PermissionsAndroid.PERMISSIONS.BLUETOOTH_SCAN,
-			);
-			const connectGranted = await PermissionsAndroid.check(
-				PermissionsAndroid.PERMISSIONS.BLUETOOTH_CONNECT,
-			);
-			const locationGranted = await PermissionsAndroid.check(
-				PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION,
-			);
-
-			if (scanGranted && connectGranted && locationGranted) {
-				return true;
-			}
-
-			// Request permissions if not granted
-			const results = await PermissionsAndroid.requestMultiple([
-				PermissionsAndroid.PERMISSIONS.BLUETOOTH_SCAN,
-				PermissionsAndroid.PERMISSIONS.BLUETOOTH_CONNECT,
-				PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION,
-			]);
-
-			const allGranted =
-				results[PermissionsAndroid.PERMISSIONS.BLUETOOTH_SCAN] ===
-				PermissionsAndroid.RESULTS.GRANTED &&
-				results[PermissionsAndroid.PERMISSIONS.BLUETOOTH_CONNECT] ===
-				PermissionsAndroid.RESULTS.GRANTED &&
-				results[PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION] ===
-				PermissionsAndroid.RESULTS.GRANTED;
-
-			if (!allGranted) {
-				// Show alert if permissions denied
-				Alert.alert(
-					"Bluetooth Permissions Required",
-					"This app needs Bluetooth and Location permissions to connect to card readers. Please enable them in Settings.",
-					[
-						{ text: "Cancel", style: "cancel" },
-						{
-							text: "Open Settings",
-							onPress: () => Linking.openSettings(),
-						},
-					],
-				);
-				return false;
-			}
-
-			return true;
-		} catch (error) {
-			console.error("Error checking Bluetooth permissions:", error);
-			return false;
-		}
+	if (Platform.OS === "android") {
+		return ensureAndroidBlePermissions();
 	}
-	 */
-
-
-	// Default to true for other platforms (web, etc.)
 	return true;
 }
 

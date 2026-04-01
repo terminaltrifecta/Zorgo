@@ -30,9 +30,13 @@
 		"expo-web-browser": "*",
 		"react": "*",
 		"react-native": "*",
+		"react-native-device-info": "*",
 		"react-native-view-shot": "*"
 	},
 	"peerDependenciesMeta": {
+		"react-native-device-info": {
+			"optional": true
+		},
 		"react-native-star-io10": {
 			"optional": true
 		},
@@ -70,6 +74,11 @@
 			"types": "./native/index.ts",
 			"import": "./native/index.ts",
 			"require": "./native/index.ts"
+		},
+		"./native/utils/androidBlePermissions": {
+			"types": "./native/utils/androidBlePermissions.ts",
+			"import": "./native/utils/androidBlePermissions.ts",
+			"require": "./native/utils/androidBlePermissions.ts"
 		},
 		"./store/OrderStore": {
 			"import": "./native/store/OrderStore.ts",

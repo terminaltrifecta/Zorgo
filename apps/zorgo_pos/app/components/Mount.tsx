@@ -1,5 +1,9 @@
 import { useEffect, useRef } from "react";
-import { View, Text, PermissionsAndroid, Platform } from "react-native";
+import { View, Text, Platform } from "react-native";
+import {
+	ensureAndroidBlePermissions,
+	ensureAndroidLocationServicesEnabled,
+} from "@zorgo/native/utils/androidBlePermissions";
 import {
 	SessionStore,
 	OrderStore,
@@ -63,22 +67,14 @@ export function Mount() {
 			SessionStore.setState({ timeInitialized: new Date() });
 			SessionStore.getState().start();
 
-			// Request Bluetooth/location permissions separately.
+			// One serialized BLE permission flow shared with Stripe (see ensureAndroidBlePermissions).
 			try {
-				const permissions = await PermissionsAndroid.requestMultiple([
-					PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION,
-					PermissionsAndroid.PERMISSIONS.BLUETOOTH_SCAN,
-					PermissionsAndroid.PERMISSIONS.BLUETOOTH_CONNECT,
-					PermissionsAndroid.PERMISSIONS.BLUETOOTH_ADVERTISE,
-				]);
-
-				const allGranted = Object.values(permissions).every(
-					(status) => status === PermissionsAndroid.RESULTS.GRANTED,
-				);
-
+				const allGranted = await ensureAndroidBlePermissions();
 				permissionsGranted.current = allGranted;
 				if (!allGranted) {
-					console.warn("Not all Bluetooth permissions granted:", permissions);
+					console.warn("Not all Android Bluetooth permissions granted");
+				} else {
+					await ensureAndroidLocationServicesEnabled();
 				}
 			} catch (error) {
 				console.error("Permission request error:", error);

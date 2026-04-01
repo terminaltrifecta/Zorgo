@@ -20,7 +20,6 @@ function generateSessionId(): string {
 interface SessionState {
 	user: User | null;
 	sessionId: string;
-	REDIRECT_URL: string;
 	logLevel: number;
 
 	start: (device?: DeviceRecord) => Promise<void>;
@@ -52,7 +51,6 @@ interface SessionState {
 export const useSessionStore = create<SessionState>()(
 	persist(
 		(set, get) => ({
-			REDIRECT_URL: Linking.createURL("/"),
 			user: null,
 			sessionId: generateSessionId(),
 			deviceId: 0,
@@ -173,7 +171,9 @@ export const useSessionStore = create<SessionState>()(
 
 			// no dependencies
 			signIn: async () => {
-				const redirectUrl = get().REDIRECT_URL;
+				// Always compute at sign-in time. Persisting Linking.createURL("/") breaks
+				// Google OAuth after Metro host changes, release vs dev, or scheme updates.
+				const redirectUrl = Linking.createURL("/");
 
 				get().logLevel <= 1 && console.log("[SIGN IN] redirectUrl:", redirectUrl);
 
@@ -365,12 +365,18 @@ export const useSessionStore = create<SessionState>()(
 		}),
 		{
 			name: "session-2",
-			version: 1,
-			migrate: (persistedState: any) => persistedState ?? {},
+			version: 2,
+			migrate: (persistedState: any) => {
+				const s =
+					persistedState && typeof persistedState === "object"
+						? { ...persistedState }
+						: {};
+				delete s.REDIRECT_URL;
+				return s;
+			},
 			storage: createJSONStorage(() => AsyncStorage),
 			partialize: (state) => ({
 				user: state.user,
-				REDIRECT_URL: state.REDIRECT_URL,
 				timeInitialized: state.timeInitialized,
 				logLevel: state.logLevel,
 			}),

@@ -51,6 +51,7 @@ import { RefObject } from "react";
 import { persist, createJSONStorage } from "zustand/middleware";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import useLogStore from "../../universal/store/LogStore";
+import { ensureAndroidLocationServicesEnabled } from "../utils/androidBlePermissions";
 
 /*
 all the print settings and configuration will be stored here. namely, the
@@ -430,6 +431,21 @@ const usePrintStore = create<PrintState>()(
 			// --- Actions ---
 
 			initializeStarManager: async () => {
+				const prevHandle = get().discoveryTimeoutHandle;
+				if (prevHandle) {
+					clearTimeout(prevHandle);
+					set({ discoveryTimeoutHandle: null });
+				}
+				const prevManager = get().manager;
+				if (prevManager) {
+					try {
+						await prevManager.stopDiscovery();
+					} catch {
+						/* not discovering or already torn down */
+					}
+					set({ manager: null });
+				}
+
 				set({ status: "uninitialized" });
 				try {
 					if (!StarDeviceDiscoveryManagerFactoryClass) {
@@ -482,8 +498,26 @@ const usePrintStore = create<PrintState>()(
 					set({ discoveryTimeoutHandle: null });
 				}
 				try {
+					if (Platform.OS === "android") {
+						const locOk = await ensureAndroidLocationServicesEnabled();
+						if (!locOk) {
+							set({
+								status: "error",
+								error:
+									"Turn on Location (device switch) for Bluetooth printer discovery.",
+							});
+							return;
+						}
+					}
+
 					const manager = get().manager;
 					if (!manager) throw new Error("Manager not initialized");
+
+					try {
+						await manager.stopDiscovery();
+					} catch {
+						/* no active discovery */
+					}
 
 					await manager.startDiscovery();
 					set({ status: "discovering" });
