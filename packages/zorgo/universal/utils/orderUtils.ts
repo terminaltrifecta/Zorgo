@@ -233,6 +233,7 @@ export async function getOrder(
 			discount: charge.discount,
 			service_fee: charge.service_fee,
 			charge_id: charge.charge_id,
+			charge_status: charge.charge_status,
 			created_at: charge.created_at ? new Date(charge.created_at) : undefined,
 		}));
 

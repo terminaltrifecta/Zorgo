@@ -44,6 +44,8 @@ interface SessionState {
 	authStateChangeHandler: () => void;
 	cleanup: () => void;
 
+	getAuthHeaders: () => Promise<Record<string, string>>;
+
 	resetSession: () => void;
 }
 
@@ -55,7 +57,7 @@ export const useSessionStore = create<SessionState>()(
 			sessionId: generateSessionId(),
 			deviceId: 0,
 			timeInitialized: new Date(),
-			logLevel: 1, // 1 for information, 2 for warnings, 3 for errors
+			logLevel: 2, // 1 for information, 2 for warnings, 3 for errors
 			device: null,
 			authSubscription: null,
 			// init
@@ -98,6 +100,18 @@ export const useSessionStore = create<SessionState>()(
 				get().authStateChangeHandler();
 			},
 
+			getAuthHeaders: async (): Promise<Record<string, string>> => {
+				const { data: { session } } = await supabase.auth.getSession();
+				const token = session?.access_token;
+				if (!token) {
+					throw new Error("No token found");
+				}
+				return {
+					"Content-Type": "application/json",
+					"Authorization": `Bearer ${token}`,
+				};
+			},
+
 			authenticateDevice: async (device) => {
 				const serialNumber = device.android_id;
 
@@ -106,7 +120,11 @@ export const useSessionStore = create<SessionState>()(
 					return;
 				}
 
-				console.log("[SessionStore] authenticateDevice: requesting credentials for serial:", serialNumber);
+				get().logLevel <= 1 &&
+					console.log(
+						"[SessionStore] authenticateDevice: requesting credentials for serial:",
+						serialNumber,
+					);
 
 				let body: { email?: string; password?: string; error?: string };
 
@@ -142,7 +160,11 @@ export const useSessionStore = create<SessionState>()(
 					return;
 				}
 
-				console.log("[SessionStore] authenticateDevice: success for", data.user?.email);
+				get().logLevel <= 1 &&
+					console.log(
+						"[SessionStore] authenticateDevice: success for",
+						data.user?.email,
+					);
 				set({ user: data.user });
 			},
 
@@ -254,7 +276,7 @@ export const useSessionStore = create<SessionState>()(
 				} catch { }
 
 				try {
-					await AsyncStorage.removeItem("session");
+					await AsyncStorage.removeItem("session-2");
 				} catch { }
 
 				set({
@@ -287,7 +309,10 @@ export const useSessionStore = create<SessionState>()(
 
 					switch (event) {
 						case "INITIAL_SESSION": {
-							console.log(`[SessionStore] INITIAL_SESSION at ${timestamp} - user: ${userEmail}`);
+							get().logLevel <= 1 &&
+								console.log(
+									`[SessionStore] INITIAL_SESSION at ${timestamp} - user: ${userEmail}`,
+								);
 							set({ user: nextSession?.user ?? null });
 							break;
 						}
@@ -304,7 +329,10 @@ export const useSessionStore = create<SessionState>()(
 							break;
 						}
 						case "USER_UPDATED": {
-							console.log(`[SessionStore] USER_UPDATED at ${timestamp} - user: ${userEmail}`);
+							get().logLevel <= 1 &&
+								console.log(
+									`[SessionStore] USER_UPDATED at ${timestamp} - user: ${userEmail}`,
+								);
 							set({ user: nextSession?.user ?? null });
 							break;
 						}
@@ -315,7 +343,8 @@ export const useSessionStore = create<SessionState>()(
 							break;
 						}
 						default: {
-							console.log(`[SessionStore] ${event} at ${timestamp}`);
+							get().logLevel <= 1 &&
+								console.log(`[SessionStore] ${event} at ${timestamp}`);
 							break;
 						}
 					}
@@ -336,6 +365,8 @@ export const useSessionStore = create<SessionState>()(
 		}),
 		{
 			name: "session-2",
+			version: 1,
+			migrate: (persistedState: any) => persistedState ?? {},
 			storage: createJSONStorage(() => AsyncStorage),
 			partialize: (state) => ({
 				user: state.user,

@@ -5,7 +5,7 @@ import CategoryCarousel from "./components/Carousel"
 import { items } from "@/lib/menu"
 
 export const metadata = {
-    alternates: { canonical: '/catering' },
+    alternates: { canonical: '/menu' },
 };
 
 

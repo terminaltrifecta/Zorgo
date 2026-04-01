@@ -16,6 +16,8 @@ import useLocationStore from "./LocationStore";
 
 let __zorgoMenuChannel: any | null = null;
 let __zorgoMenuRetryTimeout: any | null = null;
+let __zorgoBaseItemChannel: any | null = null;
+let __zorgoBaseItemRetryTimeout: any | null = null;
 
 export interface MenuState {
 	logLevel: number;
@@ -62,6 +64,7 @@ export interface MenuState {
 	isLocalMenuFresh: () => Promise<boolean>;
 	refreshLocalMenu: () => Promise<void>;
 	menuChangeListener: () => void;
+	cleanup: () => void;
 
 	setLastUpdatedAt: (lastUpdatedAt: Date) => void;
 
@@ -272,14 +275,19 @@ const MenuStore = create<MenuState>()(
 						return;
 					}
 
+
 					// fetch the base items
 					const { data: baseItemData, error: baseItemError } = await supabase
 						.from("base_items")
 						.select("*")
 						.eq("franchise_id", get().franchiseId);
 					if (get().logLevel <= 1) {
-						console.info("[MENU STORE] base item data: ", baseItemData);
-						console.info("[MENU STORE] franchise_id: ", get().franchiseId);
+						console.log(
+							"[MenuStore] base items:",
+							baseItemData?.length ?? 0,
+							"franchise_id:",
+							get().franchiseId,
+						);
 					}
 
 					if (baseItemError) {
@@ -300,6 +308,9 @@ const MenuStore = create<MenuState>()(
 
 					if (get().logLevel <= 1) {
 						console.info("[MENU STORE] base item ids: ", baseItemIds);
+					}
+					if (get().logLevel <= 1) {
+						console.log("[MenuStore] base_item ids:", baseItemIds.length);
 					}
 
 					let { data: menuItemData, error: menuItemError } = await supabase
@@ -559,7 +570,24 @@ const MenuStore = create<MenuState>()(
 						__zorgoMenuRetryTimeout = setTimeout(() => {
 							get().menuChangeListener();
 						}, 5000);
+
 					});
+				},
+
+				cleanup: () => {
+					if (__zorgoMenuRetryTimeout) {
+						clearTimeout(__zorgoMenuRetryTimeout);
+						__zorgoMenuRetryTimeout = null;
+					}
+					if (__zorgoMenuChannel) {
+						try {
+							__zorgoMenuChannel.unsubscribe?.();
+						} catch { }
+						try {
+							(supabase as any).removeChannel?.(__zorgoMenuChannel);
+						} catch { }
+						__zorgoMenuChannel = null;
+					}
 				},
 
 				setLastUpdatedAt: (lastUpdatedAt: Date) => set({ lastUpdatedAt }),

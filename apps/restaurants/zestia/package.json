@@ -50,7 +50,9 @@
     "sharp": "^0.34.5",
     "stripe": "17.4.0",
     "tailwind-merge": "^3.0.1",
-    "tailwindcss-animate": "^1.0.7"
+    "tailwindcss-animate": "^1.0.7",
+    "@zorgo-website-core": "workspace:*"
+    
   },
   "devDependencies": {
     "@cloudflare/next-on-pages": "^1.13.16",

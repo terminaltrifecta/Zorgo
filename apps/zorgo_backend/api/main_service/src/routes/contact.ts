@@ -9,45 +9,46 @@ const resend = new Resend(process.env.CLAWSORGO_RESEND_API_KEY)
 const CONTACT_EMAIL = "info@gozestia.com" // until we use this in other franchises
 
 const upload = multer({
-    storage: multer.memoryStorage(),
-    limits: { fileSize: 10 * 1024 * 1024 },
-    fileFilter: (req, file, cb) => {
-        const allowed = ["image/jpeg", "image/png", "image/webp", "application/pdf"]
-        allowed.includes(file.mimetype) ? cb(null, true) : cb(new Error(`Unsupported type: ${file.mimetype}`))
-    },
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 10 * 1024 * 1024 },
+  fileFilter: (req, file, cb) => {
+    const allowed = ["image/jpeg", "image/png", "image/webp", "application/pdf"]
+    allowed.includes(file.mimetype) ? cb(null, true) : cb(new Error(`Unsupported type: ${file.mimetype}`))
+  },
 })
 
 const CORS_HEADERS = {
-    "Access-Control-Allow-Origin": "*",
-    "Access-Control-Allow-Methods": "POST, OPTIONS",
-    "Access-Control-Allow-Headers": "Content-Type, Authorization",
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Access-Control-Allow-Headers": "Content-Type, Authorization",
 }
 
 router.get("/health", (req, res) => {
-    res.json({ status: "healthy", service: "contact", timestamp: new Date().toISOString() })
+  res.json({ status: "healthy", service: "contact", timestamp: new Date().toISOString() })
 })
 
 router.post("/", (upload.array("files", 5) as any), async (req: any, res: any) => {
-    Object.entries(CORS_HEADERS).forEach(([k, v]) => res.setHeader(k, v))
+  Object.entries(CORS_HEADERS).forEach(([k, v]) => res.setHeader(k, v))
 
-    const { firstName, lastName, email, phone, subject, message, category } = req.body
+  const { firstName, lastName, email, phone, subject, message, category, location } = req.body
 
-    const subjectPrefix = category ? `[${category}]` : `[Contact]`
-    const files = (req.files ?? []) as Express.Multer.File[]
+  const labelParts = [category, location].filter(Boolean)
+  const subjectPrefix = labelParts.length > 0 ? `[${labelParts.join(" - ")}]` : `[Contact]`
+  const files = (req.files ?? []) as Express.Multer.File[]
 
-    const attachments = files.map(f => ({
-        filename: f.originalname,
-        content: f.buffer,
-    }))
+  const attachments = files.map(f => ({
+    filename: f.originalname,
+    content: f.buffer,
+  }))
 
-    // todo: make this a bit more generic, works for just zestia just fine
-    try {
-        const { error } = await resend.emails.send({
-            from: "Zestia Website Contact Form <noreply@forms.zorgotech.com>",
-            to: CONTACT_EMAIL,
-            replyTo: email,
-            subject: `${subjectPrefix} ${subject}`,
-            html: `
+  // todo: make this a bit more generic, works for just zestia just fine
+  try {
+    const { error } = await resend.emails.send({
+      from: "Zestia Website Contact Form <noreply@forms.zorgotech.com>",
+      to: CONTACT_EMAIL,
+      replyTo: email,
+      subject: `${subjectPrefix} ${subject}`,
+      html: `
             <!DOCTYPE html>
             <html lang="en">
             <head>
@@ -66,7 +67,7 @@ router.post("/", (upload.array("files", 5) as any), async (req: any, res: any) =
                       <tr>
                         <td style="background:#c0392b;padding:28px 40px;">
                           <p style="margin:0;font-size:11px;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:rgba(255,255,255,0.7);">
-                            ${category ? `[${category}]` : '[Contact]'}
+                            ${subjectPrefix}
                           </p>
                           <h1 style="margin:6px 0 0;font-size:22px;font-weight:700;color:#ffffff;">
                             New message from ${firstName} ${lastName}
@@ -120,22 +121,6 @@ router.post("/", (upload.array("files", 5) as any), async (req: any, res: any) =
                         </td>
                       </tr>
             
-                      <!-- Reply notice -->
-                      <tr>
-                        <td style="padding:0 40px 24px;">
-                          <table width="100%" cellpadding="0" cellspacing="0">
-                            <tr>
-                              <td style="background:#fef3c7;border-radius:8px;padding:14px 18px;">
-                                <p style="margin:0;font-size:13px;color:#92400e;line-height:1.5;">
-                                  ⚠️ Do not reply directly to this email.
-                                  Reply to <a href="mailto:${email}" style="color:#92400e;font-weight:700;">${email}</a> instead.
-                                </p>
-                              </td>
-                            </tr>
-                          </table>
-                        </td>
-                      </tr>
-            
                       <!-- Footer -->
                       <tr>
                         <td style="background:#fafaf9;border-top:1px solid #e7e5e4;padding:20px 40px;text-align:center;">
@@ -153,19 +138,19 @@ router.post("/", (upload.array("files", 5) as any), async (req: any, res: any) =
             </body>
             </html>
             `,
-            attachments,
-        })
+      attachments,
+    })
 
-        if (error) return res.status(500).json({ error })
-        return res.status(200).json({ success: true })
-    } catch (err) {
-        return res.status(500).json({ error: "Internal server error" })
-    }
+    if (error) return res.status(500).json({ error })
+    return res.status(200).json({ success: true })
+  } catch (err) {
+    return res.status(500).json({ error: "Internal server error" })
+  }
 })
 
 router.options("/", (req, res) => {
-    Object.entries(CORS_HEADERS).forEach(([k, v]) => res.setHeader(k, v))
-    res.status(200).end()
+  Object.entries(CORS_HEADERS).forEach(([k, v]) => res.setHeader(k, v))
+  res.status(200).end()
 })
 
 export default router

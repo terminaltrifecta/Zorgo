@@ -13,12 +13,15 @@
 	"dependencies": {
 		"@supabase/ssr": "^0.5.2",
 		"@supabase/supabase-js": "^2.x.x",
+		"@types/uuid": "^11.0.0",
 		"date-fns": "^4.1.0",
+		"pg-boss": "^12.11.1",
 		"diff": "^8.0.2",
 		"iconoir-react-native": "^7.11.0",
 		"react-native-svg": "^15.x.x",
 		"stripe-terminal-react-native": "0.0.1-security",
 		"tailwind-merge": "^3.3.0",
+		"uuid": "^9.0.0",
 		"zod": "^4.3.6",
 		"zustand": "^4.x.x"
 	},
@@ -68,6 +71,11 @@
 			"types": "./native/index.ts",
 			"import": "./native/index.ts",
 			"require": "./native/index.ts"
+		},
+		"./backend": {
+			"types": "./backend/index.ts",
+			"import": "./backend/index.ts",
+			"require": "./backend/index.ts"
 		},
 		"./store/OrderStore": {
 			"import": "./native/store/OrderStore.ts",

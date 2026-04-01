@@ -78,6 +78,7 @@ export interface MenuItem {
 	franchise_id: number;
 	name: string;
 	per_person?: boolean | null;
+	image_path?: string | null;
 	variants: ItemVariant[]; // Array of variants for this base item
 	rules: Rule[];
 }
@@ -238,8 +239,10 @@ export interface Charge {
 	discount?: number;
 	service_fee?: number;
 	charge_id?: string;
-	charge_status?: number; // 1 = paid, 2 = pending
+	charge_status?: number; // 1 = successful, 2 = pending, 3 = refunded
 	created_at?: Date;
+	payment_method?: string;
+	refund_amount?: number;
 }
 
 export interface Promotion {
@@ -392,19 +395,19 @@ export type MetricStatsProperty = keyof MetricStats;
 
 export type CardConfig =
 	| {
-			id: number;
-			metricId: number;
-			type: "graph";
-			title: string;
-			propertyIndex: number;
-			stat: MetricStatsProperty;
-	  }
+		id: number;
+		metricId: number;
+		type: "graph";
+		title: string;
+		propertyIndex: number;
+		stat: MetricStatsProperty;
+	}
 	| {
-			id: number;
-			metricId: number;
-			type: "list";
-			title: string;
-	  };
+		id: number;
+		metricId: number;
+		type: "list";
+		title: string;
+	};
 
 export interface RawStats {
 	min: number;

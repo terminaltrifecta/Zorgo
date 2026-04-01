@@ -1,8 +1,6 @@
-// website-core/src/components/ZorgoProvider.tsx
-
 "use client";
 
-import React, { useEffect } from "react";
+import React, { useEffect, useState, Suspense } from "react";
 import {
 	MenuStore,
 	LocationStore,
@@ -11,13 +9,20 @@ import {
 	ZorgoConfig,
 	WebsiteCoreStore,
 } from "@zorgo/universal";
+import { useTracking } from "../hooks/useTracking";
+import { CookieConsent } from "./CookieConsent";
+
+// useSearchParams inside useTracking needs its own Suspense boundary in the App Router.
+function TrackingWithSearchParams() {
+	useTracking();
+	return null;
+}
 
 /**
  * Initializes zustand store for website core. Sets up the stores and initializes all necessary data.
  * @param apiKey - The Zorgo API key for the franchise
  * @param configProp - Special configurations & overrides for universal customization
  * @param children - The children to render
- * @returns
  */
 export function ZorgoProvider({
 	apiKey,
@@ -34,27 +39,46 @@ export function ZorgoProvider({
 		throw new Error("NEXT_PUBLIC_ZORGO_API_KEY is not set");
 	}
 
-	// pulls franchise id
 	const franchiseId = LocationStore((state) => state.franchiseId);
+	const [trackingReady, setTrackingReady] = useState(false);
+
 	useEffect(() => {
 		LocationStore.getState().initialize({ apiKey });
 		WebsiteCoreStore.getState().initialize({ apiKey, config: configProp });
 	}, [apiKey]);
 
-	// keeps important stores rendered
+	// Mount tracking only after franchise ID is resolved so every event is
+	// correctly attributed. Fall back after 2 s in case the lookup fails.
+	useEffect(() => {
+		if (franchiseId) setTrackingReady(true);
+	}, [franchiseId]);
+
+	useEffect(() => {
+		const t = setTimeout(() => setTrackingReady(true), 2000);
+		return () => clearTimeout(t);
+	}, []);
+
 	useEffect(() => {
 		if (!franchiseId) return;
-		console.log("franchiseId", franchiseId);
 		MenuStore.getState().start(franchiseId);
 		BrandingStore.getState().initialize();
 	}, [franchiseId]);
 
-	// keeps stripe initialized based off selected location
 	const selectedLocation = LocationStore((state) => state.selectedLocation);
 	useEffect(() => {
 		if (!selectedLocation) return;
 		PaymentStore.getState().start(apiKey);
 	}, [selectedLocation]);
 
-	return <>{children}</>;
+	return (
+		<>
+			{trackingReady && (
+				<Suspense>
+					<TrackingWithSearchParams />
+				</Suspense>
+			)}
+			<CookieConsent />
+			{children}
+		</>
+	);
 }

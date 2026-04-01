@@ -26,7 +26,7 @@ export async function generateMetadata({
             description: `${item.availableItems} · $${item.dollarsPerPerson} per person`,
             images: item.image ? [{ url: item.image }] : [],
         },
-        alternates: { canonical: `/catering/${slug}` },
+        alternates: { canonical: `/food-truck/${slug}` },
     }
 }
 

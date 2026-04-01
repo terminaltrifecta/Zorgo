@@ -5,9 +5,10 @@ import {
 	useSignOut,
 	useGetUser,
 } from "@zorgo/native/store/SessionStore";
+import { SessionStore } from "@zorgo/native/store";
 
 const AccountSettingsPage = () => {
-	const user = useGetUser();
+	const user = SessionStore((state) => state.user);
 	const signIn = useSignIn();
 	const signOut = useSignOut();
 

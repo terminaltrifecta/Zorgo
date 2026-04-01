@@ -7,6 +7,8 @@ import {
 	updateOrderPaymentStatus,
 } from "../../lib/utils";
 import { getOrder } from "@zorgo/universal";
+import { trackServerInteraction } from "@zorgo/backend";
+import { notifyZorgoEvent } from "../../lib/notifyZorgoEvent";
 
 const router = express.Router();
 
@@ -126,6 +128,47 @@ async function handleChargeSucceeded(event: Stripe.Event) {
 		const order = await getOrder(orderId, supabase);
 		if (order) {
 			await sendOrderConfirmation({ order, charge, orderId });
+		}
+
+		// 4. Track order completion for backstitching
+		const { data: orderPlacedInteraction } = await supabase
+			.from("interactions")
+			.select("anonymous_id, customer_id, franchise_id, location_id")
+			.eq("event_name", "order_placed")
+			.eq("properties->content->>order_id", String(orderId))
+			.order("timestamp", { ascending: false })
+			.limit(1)
+			.single();
+
+		trackServerInteraction(
+			supabase,
+			"order_completed",
+			"website",
+			{
+				order_id: orderId,
+				customer_id: orderPlacedInteraction?.customer_id || undefined,
+				anonymous_id: orderPlacedInteraction?.anonymous_id || undefined,
+				payment_method: "card",
+			},
+			{
+				anonymous_id: orderPlacedInteraction?.anonymous_id || undefined,
+				customer_id: orderPlacedInteraction?.customer_id || undefined,
+				franchise_id: orderPlacedInteraction?.franchise_id || undefined,
+				location_id: orderPlacedInteraction?.location_id || undefined,
+			},
+		);
+
+		if (orderPlacedInteraction?.franchise_id) {
+			notifyZorgoEvent(
+				"order.completed",
+				Number(orderPlacedInteraction.franchise_id),
+				{
+					order_id: orderId,
+					payment_method: "card",
+					customer_id: orderPlacedInteraction.customer_id || undefined,
+					anonymous_id: orderPlacedInteraction.anonymous_id || undefined,
+				},
+			);
 		}
 	} catch (error: any) {
 		console.error(

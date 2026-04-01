@@ -32,8 +32,20 @@ export * from "./utils";
 // Zod Schemas (Database validation layers)
 // =================================================================
 export * from "./schemas";
+export * from "./interactionEvents";
 
 // =================================================================
 // Messaging schemas (Personal Marketer / SMS blasts)
 // =================================================================
 export * from "./messagingSchemas";
+
+// =================================================================
+// Agent schemas (Zorgo Agent skill system)
+// =================================================================
+export * from "./agentSchemas";
+export * from "./agentRegistry";
+
+// =================================================================
+// Zorgo domain events (cross-service registry for routing to agent skills)
+// =================================================================
+export * from "./zorgoEvents";

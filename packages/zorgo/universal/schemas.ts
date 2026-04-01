@@ -181,6 +181,7 @@ export const InteractionMetadataSchema = z
 		app_version: z.string().optional(), // e.g., "1.0.4"
 		device_model: z.string().optional(), // e.g., "SC-156A"
 		browser: z.string().optional(), // e.g., "Chrome", "Safari"
+		user_agent: z.string().optional(),
 		referrer: z.string().optional(),
 	})
 	.loose(); // Allows extra keys
@@ -196,6 +197,8 @@ export const InteractionSignatureSchema = z.object({
 	anonymous_id: z.string().optional(), // From WebsiteCoreStore (for personal browsers)
 	session_id: z.string().min(1),
 	customer_id: z.string().optional(),
+	franchise_id: z.string().optional(), // For scoping interactions to a franchise
+	location_id: z.union([z.string(), z.number()]).optional(), // For scoping to a location
 });
 export type InteractionSignature = z.infer<typeof InteractionSignatureSchema>;
 
@@ -218,24 +221,6 @@ export const InteractionSchema = z
 export type Interaction = z.infer<typeof InteractionSchema>;
 
 // =================================================================
-// Metrics (interactions-based)
+// Metrics
 // =================================================================
-
-export const MetricIdSchema = z.enum(["system_errors_count"]);
-export type MetricId = z.infer<typeof MetricIdSchema>;
-
-export const GroupSizeSchema = z
-	.enum(["hour", "day", "week", "month"])
-	.default("day");
-export type GroupSize = z.infer<typeof GroupSizeSchema>;
-
-export const MetricRequestSchema = z.object({
-	metricId: MetricIdSchema,
-	franchiseId: z.union([z.string(), z.number()]),
-	locationId: z.array(z.union([z.string(), z.number()])).optional(),
-	startDate: z.iso.datetime(),
-	endDate: z.iso.datetime(),
-	windowWidth: z.number().default(1920),
-	groupSize: GroupSizeSchema,
-});
-export type InteractionsMetricRequest = z.infer<typeof MetricRequestSchema>;
+export * from "./metricSchemas";

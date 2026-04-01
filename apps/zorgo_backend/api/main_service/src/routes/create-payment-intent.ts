@@ -40,6 +40,7 @@ router.post("/", async (req: any, res: any) => {
 		const remainingBalance = orderSubtotal - amountPaid;
 		let chargeAmount = amount || remainingBalance;
 
+
 		console.log("[CREATE-PAYMENT-INTENT] orderId", orderId, "remainingBalance", remainingBalance, "chargeAmount", chargeAmount);
 
 		// 2. Validations

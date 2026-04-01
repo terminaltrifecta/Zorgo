@@ -4,9 +4,14 @@ export {
 	aggergateCharges,
 	getPromoDiscount,
 	calculatePromoDiscount,
+	TAX_RATE,
+	SERVICE_FEE_RATE,
+	calculateDisplayTotalBeforeTip,
 } from "./priceUtils";
 export * from "./supabase";
 
 export { getOrder, getOrderCharges, getOrderMethod } from "./orderUtils";
+export { isOrderFullyPaidFromCharges } from "./orderPaymentUtils";
+export { localDayOrderBounds } from "./ordersTimeRange";
 
 export { default as testOrder } from "./testOrder.json";

@@ -13,6 +13,7 @@ import {
   Star,
   Carrot,
   Cake,
+  Bot,
 } from "lucide-react";
 import Image from "next/image";
 import { Button } from "@headlessui/react";
@@ -40,6 +41,11 @@ export const menuItems = [
     title: "Promotions",
     icon: Star,
     route: "/promotions",
+  },
+  {
+    title: "Skills",
+    icon: Bot,
+    route: "/skills",
   },
   {
     title: "Components",
@@ -130,14 +136,13 @@ export default function Sidebar({ children }: SidebarProps) {
                 <button
                   key={item.route}
                   onClick={() => setSelectedTab(item.route)}
-                  className={`w-full flex items-center px-3 py-4 transition-colors group relative ${isActive
-                    ? "bg-zirple-300 text-white"
-                    : "text-gray-600 hover:bg-gray-100"
-                    }`}
+                  className={`w-full flex items-center px-3 py-4 transition-colors group relative ${
+                    isActive
+                      ? "bg-zirple-300 text-white"
+                      : "text-gray-600 hover:bg-gray-100"
+                  }`}
                 >
-                  <div
-                    className={`w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0`}
-                  >
+                  <div className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0">
                     <IconComponent
                       size={20}
                       aria-hidden="true"
@@ -145,15 +150,14 @@ export default function Sidebar({ children }: SidebarProps) {
                     />
                   </div>
 
-									{/* Text appears on hover */}
-									<span
-										className={`ml-3 font-medium text-sm whitespace-nowrap transition-opacity ${
-											isExpanded ? "opacity-100" : "opacity-0"
-										}`}
-									>
-										{item.title}
-									</span>
-								</button>
+                  <span
+                    className={`ml-3 font-medium text-sm whitespace-nowrap transition-opacity ${
+                      isExpanded ? "opacity-100" : "opacity-0"
+                    }`}
+                  >
+                    {item.title}
+                  </span>
+                </button>
 							);
 						})}
 					</div>
