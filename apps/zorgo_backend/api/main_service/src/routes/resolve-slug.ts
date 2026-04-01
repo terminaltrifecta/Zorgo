@@ -1,5 +1,6 @@
 import express from "express";
 import { supabase } from "../../lib/clients";
+import { trackServerInteraction } from "../../lib/trackInteraction";
 
 const router = express.Router();
 
@@ -34,6 +35,18 @@ router.get("/:slug", async (req, res) => {
 			res.status(410).json({ ok: false, error: "Link expired" });
 			return;
 		}
+
+		const slugMeta = data.metadata as Record<string, unknown> | null;
+		trackServerInteraction(
+			supabase,
+			"short_url_click",
+			"website",
+			{ slug, referrer: req.headers.referer || req.headers.referrer || undefined },
+			{
+				franchise_id: slugMeta?.franchise_id ? String(slugMeta.franchise_id) : undefined,
+				location_id: slugMeta?.location_id as string | number | undefined,
+			},
+		);
 
 		res.json({
 			ok: true,

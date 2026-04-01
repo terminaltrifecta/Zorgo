@@ -4,7 +4,6 @@ import "./globals.css";
 import Navbar from "./components/Navbar/Navbar";
 import Footer from "./components/Footer/Footer";
 import React from "react";
-import { Analytics } from "@vercel/analytics/next";
 import { ZorgoProvider } from "@zorgo-website-core/src";
 
 const oswald = Oswald({
@@ -32,7 +31,6 @@ export default function RootLayout({
 					<div className="spacer" />
 
 					{children}
-					<Analytics />
 					<Footer />
 				</ZorgoProvider>
 			</body>

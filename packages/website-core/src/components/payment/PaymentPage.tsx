@@ -27,15 +27,15 @@ export function PaymentPage({
 		startCheckout
 	} = usePayment();
 
-	// start checkout once they come to the page
+	// start checkout once they come to the page; never auto-retry after an error
 	useEffect(() => {
 		const workingOrder = CartStore.getState().workingOrder;
 		const location = LocationStore.getState().selectedLocation;
-		
-		if (workingOrder.items.length > 0 && location && !clientSecret && !isLoading) {
+
+		if (workingOrder.items.length > 0 && location && !clientSecret && !isLoading && !error) {
 			startCheckout();
 		}
-	}, [clientSecret, isLoading, startCheckout]);
+	}, [clientSecret, isLoading, error, startCheckout]);
 
 	if (isLoading) {
 		return (

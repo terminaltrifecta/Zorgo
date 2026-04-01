@@ -36,6 +36,7 @@ npm install react react-dom @stripe/stripe-js @stripe/react-stripe-js
 ```
 
 **Optional dependencies** (only needed if you use the built-in `Menu` component):
+
 - `@heroui/react` - For the Menu component UI
 - `iconoir-react` - For icons in the Menu component
 
@@ -54,6 +55,7 @@ NEXT_PUBLIC_ZORGO_API_KEY=your_api_key_here
 > **Note:** Make sure it starts with `NEXT_PUBLIC_` if you're using Next.js, so it's available in the browser.
 
 **That's it!** The package automatically:
+
 - Uses Zorgo's database (no Supabase setup needed)
 - Gets Stripe configuration from Zorgo's backend (no Stripe keys needed)
 - Handles all payment processing through Zorgo's infrastructure
@@ -66,22 +68,22 @@ The `ZorgoProvider` component initializes everything and makes Zorgo available t
 import { ZorgoProvider } from "@zorgo/website-core";
 
 export default function RootLayout({ children }) {
-  return (
-    <html>
-      <body>
-        <ZorgoProvider
-          franchiseId={1}
-          apiKey={process.env.NEXT_PUBLIC_ZORGO_API_KEY!}
-        >
-          {children}
-        </ZorgoProvider>
-      </body>
-    </html>
-  );
+	return (
+		<html>
+			<body>
+				<ZorgoProvider
+					franchiseId={1}
+					apiKey={process.env.NEXT_PUBLIC_ZORGO_API_KEY!}>
+					{children}
+				</ZorgoProvider>
+			</body>
+		</html>
+	);
 }
 ```
 
 **What's happening here?**
+
 - `franchiseId` - Your restaurant's franchise ID (usually `1` for single-location restaurants)
 - `apiKey` - Your Zorgo API key for authentication
 - The provider automatically validates your API key and loads your menu and locations
@@ -100,7 +102,7 @@ If you want a ready-to-use menu with accordion or grid layout:
 import { Menu } from "@zorgo/website-core";
 
 export default function MenuPage() {
-  return <Menu displayType="accordion" />;
+	return <Menu displayType="accordion" />;
 }
 ```
 
@@ -114,11 +116,11 @@ If you want full control over the design, use the hooks to build your own:
 import { useZorgo } from "@zorgo/website-core";
 
 export default function CustomMenuPage() {
-  const zorgo = useZorgo();
-  const menu = zorgo.menu; // Access menu data
-  
-  // Build your custom menu UI here
-  return <div>{/* Your custom menu design */}</div>;
+	const zorgo = useZorgo();
+	const menu = zorgo.menu; // Access menu data
+
+	// Build your custom menu UI here
+	return <div>{/* Your custom menu design */}</div>;
 }
 ```
 
@@ -130,42 +132,43 @@ The `useCart` hook gives you everything you need to manage the shopping cart:
 import { useCart, useLocation } from "@zorgo/website-core";
 
 export default function CartPage() {
-  const { getOrder, removeItem, updateItem } = useCart();
-  const { selectedLocation } = useLocation();
-  
-  const order = getOrder();
-  const items = order.items;
-  const total = order.total; // Total in cents (divide by 100 for dollars)
+	const { getOrder, removeItem, updateItem } = useCart();
+	const { selectedLocation } = useLocation();
 
-  return (
-    <div>
-      <h1>Your Cart</h1>
-      
-      {items.length === 0 ? (
-        <p>Your cart is empty</p>
-      ) : (
-        <>
-          {items.map((item, index) => (
-            <div key={index}>
-              <h3>{item.name}</h3>
-              <p>${(item.price / 100).toFixed(2)}</p>
-              <p>Quantity: {item.quantity}</p>
-              <button onClick={() => removeItem(index)}>Remove</button>
-            </div>
-          ))}
-          
-          <div>
-            <p>Subtotal: ${(total / 100).toFixed(2)}</p>
-            <p>Location: {selectedLocation?.name}</p>
-          </div>
-        </>
-      )}
-    </div>
-  );
+	const order = getOrder();
+	const items = order.items;
+	const total = order.total; // Total in cents (divide by 100 for dollars)
+
+	return (
+		<div>
+			<h1>Your Cart</h1>
+
+			{items.length === 0 ? (
+				<p>Your cart is empty</p>
+			) : (
+				<>
+					{items.map((item, index) => (
+						<div key={index}>
+							<h3>{item.name}</h3>
+							<p>${(item.price / 100).toFixed(2)}</p>
+							<p>Quantity: {item.quantity}</p>
+							<button onClick={() => removeItem(index)}>Remove</button>
+						</div>
+					))}
+
+					<div>
+						<p>Subtotal: ${(total / 100).toFixed(2)}</p>
+						<p>Location: {selectedLocation?.name}</p>
+					</div>
+				</>
+			)}
+		</div>
+	);
 }
 ```
 
 **Key things to know:**
+
 - Prices are stored in **cents** (divide by 100 to display dollars)
 - `getOrder()` returns the full order object with items, customer info, and totals
 - Items are stored by index, so you can remove/update specific items easily
@@ -180,44 +183,45 @@ import { usePayment } from "@zorgo/website-core";
 import { CheckoutForm } from "./CheckoutForm";
 
 export default function PaymentPage() {
-  const {
-    clientSecret,
-    stripePromise,
-    elementOptions,
-    total,
-    isLoading,
-    error,
-    isReady,
-  } = usePayment({
-    methodId: 2, // Payment method ID (usually 2 for card payments)
-    taxRate: 0.06, // 6% tax (adjust for your location)
-  });
+	const {
+		clientSecret,
+		stripePromise,
+		elementOptions,
+		total,
+		isLoading,
+		error,
+		isReady,
+	} = usePayment({
+		methodId: 2, // Payment method ID (usually 2 for card payments)
+		taxRate: 0.06, // 6% tax (adjust for your location)
+	});
 
-  // Show loading state while setting up payment
-  if (isLoading) {
-    return <div>Loading payment options...</div>;
-  }
+	// Show loading state while setting up payment
+	if (isLoading) {
+		return <div>Loading payment options...</div>;
+	}
 
-  // Handle errors gracefully
-  if (error) {
-    return <div>Error: {error}</div>;
-  }
+	// Handle errors gracefully
+	if (error) {
+		return <div>Error: {error}</div>;
+	}
 
-  // Wait until everything is ready
-  if (!isReady || !clientSecret || !elementOptions) {
-    return <div>Setting up payment...</div>;
-  }
+	// Wait until everything is ready
+	if (!isReady || !clientSecret || !elementOptions) {
+		return <div>Setting up payment...</div>;
+	}
 
-  // Wrap your checkout form in Stripe's Elements provider
-  return (
-    <Elements stripe={stripePromise} options={elementOptions}>
-      <CheckoutForm amount={total} clientSecret={clientSecret} />
-    </Elements>
-  );
+	// Wrap your checkout form in Stripe's Elements provider
+	return (
+		<Elements stripe={stripePromise} options={elementOptions}>
+			<CheckoutForm amount={total} clientSecret={clientSecret} />
+		</Elements>
+	);
 }
 ```
 
 **What's happening behind the scenes?**
+
 - The hook automatically creates a payment intent on your backend
 - It loads Stripe with the correct account (based on selected location)
 - It calculates totals including tax
@@ -228,56 +232,69 @@ export default function PaymentPage() {
 The `useCheckout` hook handles form submission and payment confirmation. You just need to call it with the Stripe instances from `useStripe()` and `useElements()`:
 
 ```tsx
-import { PaymentElement, useStripe, useElements } from "@stripe/react-stripe-js";
+import {
+	PaymentElement,
+	useStripe,
+	useElements,
+} from "@stripe/react-stripe-js";
 import { useCheckout, useLocation } from "@zorgo/website-core";
 
-export function CheckoutForm({ amount, clientSecret }: { amount: number; clientSecret: string }) {
-  // Get Stripe instances (must be called inside <Elements>)
-  const stripe = useStripe();
-  const elements = useElements();
-  
-  // Get checkout handler and state
-  const { handleSubmit, errorMessage, loading, paymentElementOptions } = useCheckout({
-    stripe,
-    elements,
-  });
-  
-  const { selectedLocation } = useLocation();
+export function CheckoutForm({
+	amount,
+	clientSecret,
+}: {
+	amount: number;
+	clientSecret: string;
+}) {
+	// Get Stripe instances (must be called inside <Elements>)
+	const stripe = useStripe();
+	const elements = useElements();
 
-  // Build your return URL (where to redirect after payment)
-  const baseUrl = process.env.NEXT_PUBLIC_VERCEL_PROJECT_PRODUCTION_URL
-    ? `https://${process.env.NEXT_PUBLIC_VERCEL_PROJECT_PRODUCTION_URL}`
-    : "http://localhost:3000";
+	// Get checkout handler and state
+	const { handleSubmit, errorMessage, loading, paymentElementOptions } =
+		useCheckout({
+			stripe,
+			elements,
+		});
 
-  return (
-    <form
-      onSubmit={(e) =>
-        handleSubmit(e, `${baseUrl}/payment-processed?amount=${amount}`, clientSecret)
-      }
-    >
-      <h2>Complete Your Payment</h2>
-      
-      {/* Stripe's payment form - handles card input, billing details, etc. */}
-      <PaymentElement options={paymentElementOptions} />
-      
-      {/* Show any errors */}
-      {errorMessage && <div className="error">{errorMessage}</div>}
-      
-      {/* Show location info */}
-      <p>
-        This order will be placed at the {selectedLocation?.name} location.
-      </p>
-      
-      {/* Submit button */}
-      <button type="submit" disabled={loading || !stripe}>
-        {loading ? "Processing..." : `Pay $${amount.toFixed(2)}`}
-      </button>
-    </form>
-  );
+	const { selectedLocation } = useLocation();
+
+	// Build your return URL (where to redirect after payment)
+	const baseUrl = process.env.NEXT_PUBLIC_VERCEL_PROJECT_PRODUCTION_URL
+		? `https://${process.env.NEXT_PUBLIC_VERCEL_PROJECT_PRODUCTION_URL}`
+		: "http://localhost:3000";
+
+	return (
+		<form
+			onSubmit={(e) =>
+				handleSubmit(
+					e,
+					`${baseUrl}/payment-processed?amount=${amount}`,
+					clientSecret,
+				)
+			}>
+			<h2>Complete Your Payment</h2>
+
+			{/* Stripe's payment form - handles card input, billing details, etc. */}
+			<PaymentElement options={paymentElementOptions} />
+
+			{/* Show any errors */}
+			{errorMessage && <div className="error">{errorMessage}</div>}
+
+			{/* Show location info */}
+			<p>This order will be placed at the {selectedLocation?.name} location.</p>
+
+			{/* Submit button */}
+			<button type="submit" disabled={loading || !stripe}>
+				{loading ? "Processing..." : `Pay $${amount.toFixed(2)}`}
+			</button>
+		</form>
+	);
 }
 ```
 
 **Important notes:**
+
 - `useStripe()` and `useElements()` must be called inside the `<Elements>` component
 - The `handleSubmit` function handles form validation, payment confirmation, and redirects automatically
 - Customer information (name, email, phone) is automatically pulled from the cart
@@ -293,25 +310,21 @@ import { useLocationSelection } from "@zorgo/website-core";
 import { LocationModal } from "./LocationModal"; // Your custom modal
 
 export default function MenuPage() {
-  const {
-    locations,
-    selectedLocation,
-    setSelectedLocation,
-    shouldShowModal,
-  } = useLocationSelection(true); // true = require location
+	const { locations, selectedLocation, setSelectedLocation, shouldShowModal } =
+		useLocationSelection(true); // true = require location
 
-  return (
-    <>
-      {shouldShowModal && (
-        <LocationModal
-          locations={locations}
-          selectedLocation={selectedLocation}
-          onSelect={setSelectedLocation}
-        />
-      )}
-      {/* Your menu content */}
-    </>
-  );
+	return (
+		<>
+			{shouldShowModal && (
+				<LocationModal
+					locations={locations}
+					selectedLocation={selectedLocation}
+					onSelect={setSelectedLocation}
+				/>
+			)}
+			{/* Your menu content */}
+		</>
+	);
 }
 ```
 
@@ -324,38 +337,38 @@ import { useItemCustomization } from "@zorgo/website-core";
 import { CustomizationModal } from "./CustomizationModal"; // Your custom modal
 
 export default function MenuItem({ item }) {
-  const [isOpen, setIsOpen] = useState(false);
-  
-  const {
-    workingItem,
-    handleRuleSelection,
-    handleComponentSelection,
-    areAllRulesValid,
-    currentPrice,
-    handleAddToCart,
-  } = useItemCustomization(item, isOpen, (customizedItem) => {
-    // This callback runs when item is added to cart
-    addItem(customizedItem);
-    setIsOpen(false);
-  });
+	const [isOpen, setIsOpen] = useState(false);
 
-  return (
-    <>
-      <button onClick={() => setIsOpen(true)}>Add to Cart</button>
-      
-      {isOpen && (
-        <CustomizationModal
-          item={workingItem}
-          price={currentPrice}
-          onRuleSelect={handleRuleSelection}
-          onComponentChange={handleComponentSelection}
-          isValid={areAllRulesValid()}
-          onAddToCart={handleAddToCart}
-          onClose={() => setIsOpen(false)}
-        />
-      )}
-    </>
-  );
+	const {
+		workingItem,
+		handleRuleSelection,
+		handleComponentSelection,
+		areAllRulesValid,
+		currentPrice,
+		handleAddToCart,
+	} = useItemCustomization(item, isOpen, (customizedItem) => {
+		// This callback runs when item is added to cart
+		addItem(customizedItem);
+		setIsOpen(false);
+	});
+
+	return (
+		<>
+			<button onClick={() => setIsOpen(true)}>Add to Cart</button>
+
+			{isOpen && (
+				<CustomizationModal
+					item={workingItem}
+					price={currentPrice}
+					onRuleSelect={handleRuleSelection}
+					onComponentChange={handleComponentSelection}
+					isValid={areAllRulesValid()}
+					onAddToCart={handleAddToCart}
+					onClose={() => setIsOpen(false)}
+				/>
+			)}
+		</>
+	);
 }
 ```
 
@@ -368,11 +381,13 @@ export default function MenuItem({ item }) {
 The root provider that initializes Zorgo. Wrap your app with this component.
 
 **Props:**
+
 - `franchiseId: number` - Your franchise ID (usually `1`)
 - `apiKey: string` - Your Zorgo API key (required)
 - `children: ReactNode` - Your app content
 
 **What it does:**
+
 - Validates your API key (fails fast if invalid)
 - Loads your menu and locations
 - Provides Zorgo context to all child components
@@ -382,6 +397,7 @@ The root provider that initializes Zorgo. Wrap your app with this component.
 Pre-built menu component with accordion or grid layout.
 
 **Props:**
+
 - `displayType?: "accordion" | "grid"` - How to display the menu (default: `"accordion"`)
 - `theme?: MenuTheme` - Custom theme object (optional)
 
@@ -401,6 +417,7 @@ const menuData = zorgo.menu; // Access raw menu data
 Manage the shopping cart.
 
 **Returns:**
+
 - `getOrder(): Order` - Get the full order object (items, customer, totals, etc.)
 - `addItem(item: OrderItem)` - Add an item to the cart
 - `removeItem(index: number)` - Remove item by index
@@ -410,24 +427,25 @@ Manage the shopping cart.
 - `resetCart()` - Clear everything
 
 **Example:**
+
 ```tsx
 const { addItem, getOrder, setCustomer } = useCart();
 
 // Add an item
 addItem({
-  menu_item_id: 123,
-  name: "Burger",
-  price: 1299, // $12.99 in cents
-  quantity: 1,
-  // ... other item properties
+	menu_item_id: 123,
+	name: "Burger",
+	price: 1299, // $12.99 in cents
+	quantity: 1,
+	// ... other item properties
 });
 
 // Set customer info
 setCustomer({
-  first_name: "John",
-  last_name: "Doe",
-  email: "john@example.com",
-  phone: "15551234567",
+	first_name: "John",
+	last_name: "Doe",
+	email: "john@example.com",
+	phone: "15551234567",
 });
 ```
 
@@ -436,6 +454,7 @@ setCustomer({
 Manage location selection.
 
 **Returns:**
+
 - `locations: Location[]` - All available locations
 - `selectedLocation: Location | null` - Currently selected location
 - `setSelectedLocation(location: Location)` - Change the selected location
@@ -446,9 +465,11 @@ Manage location selection.
 Hook for location selection logic. Use this when building your own location modal.
 
 **Parameters:**
+
 - `requireLocation?: boolean` - If `true`, `shouldShowModal` will be `true` when no location is selected
 
 **Returns:**
+
 - `locations: Location[]` - Available locations
 - `selectedLocation: Location | null` - Selected location
 - `setSelectedLocation(location: Location)` - Set location
@@ -459,11 +480,13 @@ Hook for location selection logic. Use this when building your own location moda
 Hook for item customization logic. Use this when building your own customization modal.
 
 **Parameters:**
+
 - `item: MenuItem | null` - The menu item being customized
 - `isOpen: boolean` - Whether the customization modal is open
 - `onAddToCart: (item: OrderItem) => void` - Callback when item is added to cart
 
 **Returns:**
+
 - `workingItem: OrderItem | null` - The item being customized (with current selections)
 - `handleRuleSelection(ruleId, component?, ruleItem?)` - Handle rule selection (required/optional rules)
 - `handleComponentSelection(componentIndex, quantity)` - Change component quantity
@@ -477,6 +500,7 @@ Hook for item customization logic. Use this when building your own customization
 Set up Stripe payment. Handles payment intent creation and Stripe initialization.
 
 **Config:**
+
 - `methodId?: number` - Payment method ID (default: `2`)
 - `taxRate?: number` - Tax rate as decimal (default: `0.06` for 6%)
 - `fallbackStripeAccountId?: string` - Fallback Stripe account ID if location doesn't have one (for testing only)
@@ -484,6 +508,7 @@ Set up Stripe payment. Handles payment intent creation and Stripe initialization
 **Note:** The Stripe publishable key and account ID are automatically retrieved from Zorgo's backend based on the selected location. You don't need to provide any Stripe credentials.
 
 **Returns:**
+
 - `clientSecret: string | null` - Payment intent client secret
 - `stripePromise: Promise<Stripe> | null` - Stripe instance promise (pass to `<Elements>`)
 - `elementOptions: StripeElementsOptions | null` - Options for Stripe Elements
@@ -497,10 +522,12 @@ Set up Stripe payment. Handles payment intent creation and Stripe initialization
 Handle checkout form submission and payment confirmation.
 
 **Parameters:**
+
 - `stripe: Stripe | null` - From `useStripe()` hook (must be inside `<Elements>`)
 - `elements: StripeElements | null` - From `useElements()` hook (must be inside `<Elements>`)
 
 **Returns:**
+
 - `handleSubmit(event, returnUrl, clientSecret)` - Submit handler
   - `event: React.FormEvent<HTMLFormElement>` - Form submit event
   - `returnUrl: string` - Where to redirect after payment
@@ -554,15 +581,15 @@ All types are exported from the package:
 
 ```tsx
 import type {
-  MenuItem,
-  OrderItem,
-  Order,
-  Customer,
-  Location,
-  Category,
-  Component,
-  Rule,
-  // ... and more
+	MenuItem,
+	OrderItem,
+	Order,
+	Customer,
+	Location,
+	Category,
+	Component,
+	Rule,
+	// ... and more
 } from "@zorgo/website-core";
 ```
 

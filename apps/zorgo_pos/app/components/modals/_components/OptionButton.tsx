@@ -1,6 +1,11 @@
-import { View, Text, StyleSheet } from "react-native";
+import { View, Text, StyleSheet, Pressable } from "react-native";
 import AnimatedButton from "@zorgo/native/components/AnimatedButton";
-import { OrderComponent, RuleItem, RuleComponent } from "@zorgo/universal/interfaces";
+import {
+    OrderComponent,
+    RuleItem,
+    RuleComponent,
+} from "@zorgo/universal/interfaces";
+import { twMerge } from "tailwind-merge";
 
 interface OptionButtonProps {
     type: "ruleComponent" | "ruleItem" | "component";
@@ -28,46 +33,31 @@ export default function OptionButton({
     showRemoved = false,
 }: OptionButtonProps) {
     // Determine the name based on type
-    const name = ruleComponent?.name || ruleItem?.name || orderComponent?.name || "";
-    const displayUpcharge = upcharge ?? ruleComponent?.upcharge_price ?? ruleItem?.upcharge_price ?? 0;
+    const name =
+        ruleComponent?.name || ruleItem?.name || orderComponent?.name || "";
+    const displayUpcharge =
+        upcharge ??
+        ruleComponent?.upcharge_price ??
+        ruleItem?.upcharge_price ??
+        0;
 
     return (
-        <View style={styles.cell}>
-            <AnimatedButton
-                style={styles.button}
+        <View className="w-[25%] p-2">
+            <Pressable
+                className={twMerge(
+                    "bg-primaryBg rounded-xl p-8 border-2 border-faintWhite",
+                    toggled ? "bg-lighterBg" : "",
+                )}
+                style={{ elevation: 10 }}
                 onPress={onPress}
-                toggled={toggled}
-                text={name}
             >
+                <Text className="text-white text-xl">{name}</Text>
                 {displayUpcharge > 0 && (
-                    <Text style={[, toggled && styles.upchargeToggled]}>
+                    <Text className="text-white text-xl opacity-50">
                         +${(displayUpcharge / 100).toFixed(2)}
                     </Text>
                 )}
-            </AnimatedButton>
+            </Pressable>
         </View>
     );
 }
-
-const styles = StyleSheet.create({
-    cell: {
-        width: "25%",
-        padding: 6,
-    },
-    button: {
-        width: "100%",
-        paddingVertical: 14,
-        paddingHorizontal: 8,
-        borderRadius: 12,
-        backgroundColor: "rgb(243, 244, 246)",
-        alignItems: "center",
-        justifyContent: "center",
-        minHeight: 70,
-        shadowColor: "rgb(0, 0, 0)",
-        elevation: 10,
-    },
-    upchargeToggled: {
-        color: "rgba(255, 255, 255, 0.8)",
-    },
-
-});

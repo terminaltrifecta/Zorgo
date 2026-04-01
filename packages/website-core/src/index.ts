@@ -23,6 +23,7 @@ export { useMenu } from "./hooks/useMenu";
 export { useLocation } from "./hooks/useLocation";
 export { usePayment } from "./hooks/usePayment";
 export { usePromotions } from "./hooks/usePromotions";
+export { useTracking } from "./hooks/useTracking";
 export {
 	useItemCustomization,
 	type UseItemCustomizationReturn,

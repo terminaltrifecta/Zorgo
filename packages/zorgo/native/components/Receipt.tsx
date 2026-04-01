@@ -65,7 +65,11 @@ export default function Receipt({ order, config, logo }: ReceiptProps) {
 		});
 	};
 
-	const receiptWidth = usePrinterStore((state) => state.receiptWidth);
+	const receiptWidth = usePrinterStore((state) => {
+		const registerId = state.printerAssignments.register[0];
+		if (!registerId) return 300;
+		return state.printerProfiles[registerId]?.receiptWidth || 300;
+	});
 	const { global, header, body, footer } = config;
 	const sizes = sizeStyles[global.base_font_size];
 	const fontFamily = fontFamilyMap[global.font_family];
@@ -109,12 +113,6 @@ export default function Receipt({ order, config, logo }: ReceiptProps) {
 		order.subtotal ??
 		order.items.reduce((sum, item) => sum + item.price * item.quantity, 0);
 
-	console.log(
-		"[Receipt] fallbackSubtotal:",
-		fallbackSubtotal,
-		"items:",
-		order.items.map((i) => ({ price: i.price, qty: i.quantity })),
-	);
 	const charge = hasCharges
 		? aggergateCharges(order.charges as Charge[])
 		: {
