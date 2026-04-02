@@ -212,7 +212,6 @@ const useLogStore = create<LogState>()(
 				const { error: insertError } = await supabaseClient
 					.from("interactions")
 					.insert(batch)
-					.select("event_id");
 
 				if (insertError) {
 					console.error(
