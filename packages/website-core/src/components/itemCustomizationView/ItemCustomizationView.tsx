@@ -14,6 +14,10 @@ import type {
 	RuleItem,
 } from "@zorgo/universal/interfaces";
 import { SUPABASE_URL } from "@zorgo/universal/constants";
+import {
+	WebsiteCoreStore,
+	SESSION_DATA_KEYS,
+} from "@zorgo/universal/store";
 
 interface Popup {
 	id: number;
@@ -81,9 +85,17 @@ export function ItemCustomizationView({
 
 	// Auto-select the first variant by default
 	useEffect(() => {
-		if (resolvedItem?.variants && resolvedItem.variants.length > 0) {
-			setSelectedVariant(resolvedItem.variants[0]);
+		const first = resolvedItem?.variants?.[0];
+		if (first) {
+			setSelectedVariant(first);
 		}
+	}, [resolvedItem]);
+
+	useEffect(() => {
+		if (!resolvedItem) return;
+		WebsiteCoreStore.getState().mergeSessionData({
+			[SESSION_DATA_KEYS.lastMenuItemId]: resolvedItem.base_item_id,
+		});
 	}, [resolvedItem]);
 
 	const {
@@ -122,8 +134,12 @@ export function ItemCustomizationView({
 	};
 
 	const handleBack = () => {
-		if (typeof window !== 'undefined' && window.history.length > 1) {
-			router.back()
+		if (typeof document !== "undefined") {
+			document.documentElement.style.scrollBehavior = "auto";
+			document.body.style.scrollBehavior = "auto";
+		}
+		if (typeof window !== "undefined" && window.history.length > 1) {
+			router.back();
 		} else {
 			router.push("/menu");
 		}

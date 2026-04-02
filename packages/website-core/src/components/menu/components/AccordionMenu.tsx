@@ -1,10 +1,18 @@
-import React from "react";
+"use client";
+
+import React, { useState } from "react";
+import type { Selection } from "@heroui/react";
 import { Accordion, AccordionItem } from "@heroui/react";
 import { NavArrowDown, PlusCircle } from "iconoir-react";
 import Link from "next/link";
 import type { MenuItem, Category } from "@zorgo/universal/interfaces";
 import type { MenuTheme } from "../../../theme";
 import { getItemPriceDisplay } from "../../../utils/menuUtils";
+import {
+	getAccordionKeysForInitialOpen,
+	menuItemRowElementId,
+	useMenuReturnFocus,
+} from "../menuReturnFocus";
 
 interface AccordionMenuProps {
 	menu: MenuItem[];
@@ -35,15 +43,24 @@ export default function AccordionMenu({
 	menuContent,
 	itemLinkPrefix,
 }: AccordionMenuProps) {
+	const [selectedKeys, setSelectedKeys] = useState<Selection>(() =>
+		getAccordionKeysForInitialOpen(menu, categories),
+	);
+
+	useMenuReturnFocus(menu);
+
 	return (
 		<div
-			className='p-2 rounded-xl'
+			className="p-2 rounded-xl"
 			style={{ backgroundColor: resolvedTheme.background }}>
 			{menuContent || (
-				<Accordion selectionMode="multiple" defaultExpandedKeys={["1"]}>
-					{categories.map((category: Category, index: number) => {
+				<Accordion
+					selectionMode="multiple"
+					selectedKeys={selectedKeys}
+					onSelectionChange={setSelectedKeys}>
+					{categories.map((category: Category) => {
 						const categoryItems = menu.filter(
-							(item) => item.category_id === category.category_id
+							(item) => item.category_id === category.category_id,
 						);
 
 						if (categoryItems.length === 0) return null;
@@ -64,6 +81,7 @@ export default function AccordionMenu({
 								}>
 								<div className="space-y-2">
 									{categoryItems.map((item: MenuItem) => {
+										const rowElementId = menuItemRowElementId(item.base_item_id);
 										const itemInner = (
 											<>
 												<div className="items-start flex flex-col text-left">
@@ -109,6 +127,7 @@ export default function AccordionMenu({
 											return (
 												<Link
 													key={item.base_item_id}
+													id={rowElementId}
 													href={`${itemLinkPrefix}/${item.base_item_id}`}
 													className="flex items-center justify-between py-2 border-b last:border-0 w-full no-underline hover:opacity-80 transition-opacity"
 													style={{
@@ -123,6 +142,8 @@ export default function AccordionMenu({
 										return (
 											<button
 												key={item.base_item_id}
+												id={rowElementId}
+												type="button"
 												onClick={(e) => handlePlusClick(item, e)}
 												className="flex items-center justify-between py-2 border-b last:border-0 w-full"
 												style={{
