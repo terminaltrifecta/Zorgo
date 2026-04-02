@@ -13,12 +13,18 @@ export const ZorgoConfigSchema = z.object({
 
 export type ZorgoConfig = z.infer<typeof ZorgoConfigSchema>;
 
+export const SESSION_DATA_KEYS = {
+	lastMenuItemId: "lastMenuItemId",
+} as const;
 
 interface WebsiteCoreState {
 	logLevel: number;
 
 	apiKey?: string;
 	config: ZorgoConfig;
+
+	// primarily used by premade website-core components to improve experience
+	sessionData: Record<string, unknown>;
 
 	consentGiven: boolean;
 	consentAnswered: boolean;
@@ -30,6 +36,7 @@ interface WebsiteCoreState {
 
 	setConsent: (granted: boolean) => void;
 
+	mergeSessionData: (partial: Record<string, unknown>) => void;
 	initialize: (params: { apiKey?: string; config?: ZorgoConfig }) => void;
 }
 
@@ -38,6 +45,7 @@ const websiteCoreStore = create<WebsiteCoreState>()(
 		(set, get) => ({
 			logLevel: 1,
 			config: ZorgoConfigSchema.parse({}),
+			sessionData: {},
 			consentGiven: getCookie("zorgo_consent") === "1",
 			consentAnswered: getCookie("zorgo_consent") !== null,
 			anonymousId: getCookie("zorgo_anon_id"),
@@ -71,6 +79,20 @@ const websiteCoreStore = create<WebsiteCoreState>()(
 			},
 
 			getAnonymousId: () => get().anonymousId,
+
+			mergeSessionData: (partial: Record<string, unknown>) => {
+				set((s) => {
+					const next = { ...s.sessionData };
+					for (const [k, v] of Object.entries(partial)) {
+						if (v === undefined) {
+							delete next[k];
+						} else {
+							next[k] = v;
+						}
+					}
+					return { sessionData: next };
+				});
+			},
 
 			setConsent: (granted: boolean) => {
 				setCookie("zorgo_consent", granted ? "1" : "0");

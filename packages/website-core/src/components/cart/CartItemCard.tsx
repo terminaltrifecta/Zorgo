@@ -60,11 +60,13 @@ export function CartItemCard({ item, index }: CartItemCardProps) {
 	);
 
 	return (
-		<div className="bg-white border border-slate-200 rounded-xl space-y-2 px-4 py-3 my-4">
-			<div className="flex justify-between items-center gap-2">
-				<div className="flex flex-col min-w-0">
-					<div className="font-semibold text-slate-900">{item.name}</div>
-					<div className="text-slate-600 font-light">
+		<div className="bg-white border border-slate-200 rounded-xl px-4 py-4 space-y-3 shadow-sm">
+			<div className="flex justify-between items-start gap-3">
+				<div className="flex flex-col min-w-0 gap-0.5">
+					<div className="text-lg font-semibold text-slate-900 leading-snug">
+						{item.name}
+					</div>
+					<div className="text-slate-700 tabular-nums font-medium">
 						${(total / 100).toFixed(2)}
 					</div>
 				</div>
@@ -83,7 +85,7 @@ export function CartItemCard({ item, index }: CartItemCardProps) {
 					/>
 					<button
 						type="button"
-						className="p-1 rounded hover:bg-slate-100 text-slate-600 hover:text-slate-900"
+						className="p-2 rounded-lg hover:bg-slate-100 text-slate-600 hover:text-slate-900"
 						onClick={() => removeItem(index)}
 						aria-label="Remove item">
 						<Xmark width={24} height={24} strokeWidth={2.2} />
@@ -91,24 +93,26 @@ export function CartItemCard({ item, index }: CartItemCardProps) {
 				</div>
 			</div>
 
-			{/* Rule selections */}
 			{item.selections && item.selections.length > 0 && (
-				<div className="flex flex-col gap-1">
+				<div className="rounded-lg bg-slate-50/90 border border-slate-100 px-3 py-2.5 space-y-2.5">
 					{item.selections.map((selection: RuleSelection) => (
-						<div key={selection.rule_id}>
-							<div className="text-gray-500 font-semibold text-sm">
+						<div key={selection.rule_id} className="space-y-1">
+							<div className="text-xs font-semibold uppercase tracking-wide text-slate-500">
 								{
 									menuItem?.rules.find(
 										(rule: Rule) => rule.rule_id === selection.rule_id,
 									)?.group_name
 								}
 							</div>
-							<div className="text-gray-500 text-sm">
+							<div className="space-y-0.5">
 								{selection.selections.map((sel: Selection) => (
-									<div key={sel.id} className="flex gap-2">
+									<div
+										key={sel.id}
+										className="flex flex-wrap items-baseline gap-x-2 text-sm text-slate-700"
+									>
 										<span>{sel.name}</span>
 										{sel.upcharge != null && sel.upcharge > 0 && (
-											<span className="font-light">
+											<span className="text-slate-500 tabular-nums text-xs">
 												+${(sel.upcharge / 100).toFixed(2)}
 											</span>
 										)}
@@ -120,16 +124,15 @@ export function CartItemCard({ item, index }: CartItemCardProps) {
 				</div>
 			)}
 
-			{/* Removed components */}
 			{item.components?.filter((c: OrderComponent) => c.quantity_servings === 0)
 				.length ? (
-				<div className="flex flex-col gap-1">
-					<div className="text-gray-500 font-semibold text-sm">
-						Removed Components
+				<div className="rounded-lg border border-dashed border-slate-200 bg-slate-50/50 px-3 py-2 space-y-1.5">
+					<div className="text-xs font-semibold uppercase tracking-wide text-slate-400">
+						Removed
 					</div>
 					{item.components
 						?.filter((c: OrderComponent) => c.quantity_servings === 0)
-						.map((component: OrderComponent, i: number) => {
+						.map((component: OrderComponent) => {
 							const componentIndex = item.components?.findIndex(
 								(c) => c.id === component.id,
 							);
@@ -140,16 +143,19 @@ export function CartItemCard({ item, index }: CartItemCardProps) {
 								(c) => c.id === component.id,
 							);
 							return (
-								<div key={component.id} className="flex items-center gap-2">
-									<span className="text-gray-500 text-sm">
+								<div
+									key={component.id}
+									className="flex items-center justify-between gap-2"
+								>
+									<span className="text-sm text-slate-500">
 										No {component.name}
 										{component.upcharge != null &&
 											component.upcharge > 0 &&
-											` - $${(component.upcharge / 100).toFixed(2)}`}
+											` — $${(component.upcharge / 100).toFixed(2)}`}
 									</span>
 									<button
 										type="button"
-										className="p-0.5 rounded hover:bg-slate-100 text-gray-500"
+										className="p-1.5 shrink-0 rounded-md hover:bg-white text-slate-500 hover:text-slate-800"
 										onClick={() => {
 											if (componentIndex === undefined || componentIndex === -1)
 												return;
@@ -179,8 +185,11 @@ export function CartItemCard({ item, index }: CartItemCardProps) {
 			) : null}
 
 			{item.comments && (
-				<div className="text-gray-500 text-sm">
-					<strong>Instructions:</strong> {item.comments}
+				<div className="border-t border-slate-100 pt-3 text-sm text-slate-600 italic leading-snug">
+					<span className="not-italic font-medium text-slate-700">
+						Instructions:{" "}
+					</span>
+					{item.comments}
 				</div>
 			)}
 		</div>
