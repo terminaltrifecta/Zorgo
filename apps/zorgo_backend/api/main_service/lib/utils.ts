@@ -29,7 +29,7 @@ import {
 } from "@zorgo/universal";
 import { Charge } from "@zorgo/universal/interfaces";
 import { getOrderRow } from "@zorgo/universal/utils/orderUtils";
-import { trackServerInteraction } from "./trackInteraction";
+import { trackServerInteraction } from "@zorgo/backend";
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);
 
