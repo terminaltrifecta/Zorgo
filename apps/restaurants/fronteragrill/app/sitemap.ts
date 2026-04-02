@@ -1,0 +1,23 @@
+import type { MetadataRoute } from "next";
+import { getBaseMenuSlugRecordsByApiKey } from "@zorgo";
+
+const BASE_URL = "https://frontera-grill.com";
+
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+	const lastModified = new Date();
+	const menuItems = await getBaseMenuSlugRecordsByApiKey();
+
+	return [
+		{ url: BASE_URL, lastModified },
+		{ url: `${BASE_URL}/menu`, lastModified },
+		{ url: `${BASE_URL}/about`, lastModified },
+		{ url: `${BASE_URL}/locations`, lastModified },
+		{ url: `${BASE_URL}/cart`, lastModified },
+		{ url: `${BASE_URL}/privacy`, lastModified },
+		{ url: `${BASE_URL}/terms`, lastModified },
+		...menuItems.map((item) => ({
+			url: `${BASE_URL}/menu/${item.baseItemId}`,
+			lastModified,
+		})),
+	];
+}

@@ -1,6 +1,6 @@
 {
     "main": ".open-next/worker.js",
-    "name": "frontera-grill",
+    "name": "fronteragrill",
     "compatibility_date": "2024-09-23",
     "compatibility_flags": [
       "nodejs_compat"

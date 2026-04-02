@@ -1,8 +1,7 @@
 import type { MetadataRoute } from "next";
 import { getBaseMenuSlugRecordsByApiKey } from "@zorgo";
 
-const BASE_URL =
-	process.env.NEXT_PUBLIC_SITE_URL ?? "https://amigosstreettacos.net";
+const BASE_URL = "https://amigosstreettacos.net";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 	const lastModified = new Date();
