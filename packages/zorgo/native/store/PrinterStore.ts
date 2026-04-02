@@ -317,6 +317,12 @@ export interface PrinterRouting {
 	manualPrintRoles: PrinterRole[];
 }
 
+/** JSON-safe; used to rebuild manual BT printers after app restart / update. */
+export interface SavedBluetoothPrinter {
+	address: string;
+	displayName: string;
+}
+
 type PrintJobSource = "auto" | "manual";
 
 interface PrintQueueItem {
@@ -330,6 +336,41 @@ const DEFAULT_ROUTING: PrinterRouting = {
 	autoPrintRoles: ["register"],
 	manualPrintRoles: ["register"],
 };
+
+function rebuildDiscoveredFromSavedBluetooth(
+	saved: SavedBluetoothPrinter[] | undefined,
+): StarPrinter[] {
+	if (!saved?.length || !InterfaceTypeEnum?.Bluetooth) return [];
+	return saved.map(
+		(s) =>
+			({
+				connectionSettings: {
+					interfaceType: InterfaceTypeEnum.Bluetooth,
+					identifier: s.address,
+					type: "Bluetooth",
+				},
+				information: { model: s.displayName },
+			}) as StarPrinter,
+	);
+}
+
+function normalizeSavedBluetooth(
+	raw: unknown,
+): SavedBluetoothPrinter[] {
+	if (!Array.isArray(raw)) return [];
+	const out: SavedBluetoothPrinter[] = [];
+	for (const item of raw) {
+		if (!item || typeof item !== "object") continue;
+		const address = (item as { address?: string }).address;
+		if (typeof address !== "string" || !address.trim()) continue;
+		const displayName =
+			typeof (item as { displayName?: string }).displayName === "string"
+				? (item as { displayName: string }).displayName
+				: "Bluetooth Printer";
+		out.push({ address, displayName });
+	}
+	return out;
+}
 
 export interface PrintState {
 	discoveredPrinters: StarPrinter[];
@@ -361,6 +402,8 @@ export interface PrintState {
 
 	selectedInterfaces: InterfaceType[];
 	discoveryTimeout: number;
+	/** Manually added BT printers (persisted); rebuilt into `discoveredPrinters` on hydrate. */
+	savedBluetoothPrinters: SavedBluetoothPrinter[];
 
 	drawerReportData: DrawerReportData | null;
 	drawerReportRef: RefObject<ViewShot> | null;
@@ -418,6 +461,7 @@ const usePrintStore = create<PrintState>()(
 			].filter(Boolean),
 			error: null,
 			discoveryTimeout: 10000,
+			savedBluetoothPrinters: [],
 			printedOrderIds: new Set<number>(),
 			receiptRef: null,
 			receiptReady: false,
@@ -492,7 +536,7 @@ const usePrintStore = create<PrintState>()(
 				}
 			},
 
-				discoverStarPrinters: async () => {
+			discoverStarPrinters: async () => {
 				const prevHandle = get().discoveryTimeoutHandle;
 				if (prevHandle) {
 					clearTimeout(prevHandle);
@@ -613,7 +657,16 @@ const usePrintStore = create<PrintState>()(
 				};
 				const profiles = { ...get().printerProfiles };
 				profiles[address] = profiles[address] || getDefaultProfile(printer, 300);
-				set({ discoveredPrinters: [...existing, printer as any], printerProfiles: profiles });
+				const displayName = name || "Bluetooth Printer";
+				const prevSaved = get().savedBluetoothPrinters;
+				const savedBluetoothPrinters = prevSaved.some((p) => p.address === address)
+					? prevSaved
+					: [...prevSaved, { address, displayName }];
+				set({
+					discoveredPrinters: [...existing, printer as any],
+					printerProfiles: profiles,
+					savedBluetoothPrinters,
+				});
 				await get().discoverStarPrinters();
 			},
 
@@ -955,7 +1008,26 @@ const usePrintStore = create<PrintState>()(
 				printerRouting: state.printerRouting,
 				printerProfiles: state.printerProfiles,
 				connectedPrinterIds: state.connectedPrinterIds,
+				savedBluetoothPrinters: state.savedBluetoothPrinters,
+				discoveryTimeout: state.discoveryTimeout,
 			}),
+			migrate: (persistedState, fromVersion) => {
+				const p = (persistedState as Record<string, unknown>) || {};
+				if (fromVersion < 4) {
+					return {
+						...p,
+						savedBluetoothPrinters: normalizeSavedBluetooth(
+							p.savedBluetoothPrinters,
+						),
+						discoveryTimeout:
+							typeof p.discoveryTimeout === "number" &&
+								Number.isFinite(p.discoveryTimeout)
+								? Math.min(120_000, Math.max(3_000, p.discoveryTimeout))
+								: 10_000,
+					};
+				}
+				return persistedState as Record<string, unknown>;
+			},
 			merge: (persistedState: any, currentState) => {
 				const persisted = persistedState || {};
 				const current = currentState as PrintState;
@@ -1006,6 +1078,15 @@ const usePrintStore = create<PrintState>()(
 						updatedAt: profile?.updatedAt || now,
 					} as PrinterProfile;
 				}
+				const savedBluetoothPrinters = normalizeSavedBluetooth(
+					persisted.savedBluetoothPrinters,
+				);
+				const discoveryTimeout =
+					typeof persisted.discoveryTimeout === "number" &&
+						Number.isFinite(persisted.discoveryTimeout)
+						? Math.min(120_000, Math.max(3_000, persisted.discoveryTimeout))
+						: 10_000;
+				const fromSaved = rebuildDiscoveredFromSavedBluetooth(savedBluetoothPrinters);
 				return {
 					...current,
 					...persisted,
@@ -1015,6 +1096,9 @@ const usePrintStore = create<PrintState>()(
 					connectedPrinterIds: Array.isArray(persisted.connectedPrinterIds)
 						? persisted.connectedPrinterIds
 						: [],
+					savedBluetoothPrinters,
+					discoveryTimeout,
+					discoveredPrinters: fromSaved,
 				};
 			},
 		},
