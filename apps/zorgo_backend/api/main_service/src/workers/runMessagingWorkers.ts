@@ -8,8 +8,8 @@ import {
 	registerFanOutWorker,
 	registerSmsExecutorWorker,
 	registerPersonalMarketerScheduler,
-	registerImageProcessingWorker,
 } from "../messaging/workers";
+import { registerImageProcessingWorker } from "./imageProcessingWorker";
 
 async function main() {
 	console.log("[MESSAGING] Starting messaging workers...");
