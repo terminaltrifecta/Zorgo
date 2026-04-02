@@ -125,7 +125,7 @@ export const useLocationStore = create<LocationState>()(
 				const user = get().user;
 
 				// device takes priority (hardware path)
-				if (device && !__DEV__) {
+				if (device && process.env.NODE_ENV !== 'development') {
 					if (logLevel <= 1) {
 						console.log(
 							"[LocationStore.fetchLocations] resolving by device",
