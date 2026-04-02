@@ -1,6 +1,7 @@
 import React from "react";
 import { Accordion, AccordionItem } from "@heroui/react";
 import { NavArrowDown, PlusCircle } from "iconoir-react";
+import Link from "next/link";
 import type { MenuItem, Category } from "@zorgo/universal/interfaces";
 import type { MenuTheme } from "../../../theme";
 import { getItemPriceDisplay } from "../../../utils/menuUtils";
@@ -17,6 +18,7 @@ interface AccordionMenuProps {
 	showDescription: boolean;
 	className: string;
 	menuContent: React.ReactNode | null;
+	itemLinkPrefix?: string;
 }
 
 export default function AccordionMenu({
@@ -31,6 +33,7 @@ export default function AccordionMenu({
 	showDescription,
 	className,
 	menuContent,
+	itemLinkPrefix,
 }: AccordionMenuProps) {
 	return (
 		<div
@@ -60,53 +63,76 @@ export default function AccordionMenu({
 									<span className="text-lg font-semibold">{category.name}</span>
 								}>
 								<div className="space-y-2">
-									{categoryItems.map((item: MenuItem) => (
-										<button
-											key={item.base_item_id}
-											onClick={(e) => handlePlusClick(item, e)}
-											className="flex items-center justify-between py-2 border-b last:border-0 w-full"
-											style={{
-												backgroundColor: resolvedTheme.cardBackground,
-												borderColor: resolvedTheme.border,
-											}}>
-											<div className="items-start flex flex-col">
-												<div
-													className="font-medium"
-													style={{ color: resolvedTheme.textPrimary }}>
-													{item.name}
-												</div>
-												{showDescription && getItemDescription(item) && (
+									{categoryItems.map((item: MenuItem) => {
+										const itemInner = (
+											<>
+												<div className="items-start flex flex-col text-left">
 													<div
-														className="text-sm"
-														style={{ color: resolvedTheme.textSecondary }}>
-														{getItemDescription(item)}
-													</div>
-												)}
-											</div>
-											<div className="flex items-center gap-3">
-												{showPrices && (
-													<div
-														className="font-semibold text-lg"
+														className="font-medium"
 														style={{ color: resolvedTheme.textPrimary }}>
-														{getItemPriceDisplay(item)}
+														{item.name}
 													</div>
-												)}
-												<div
-													className="flex items-center justify-center rounded-full transition-transform hover:scale-110 p-0"
-													style={{
-														color: resolvedTheme.accent,
-														backgroundColor: "transparent",
-													}}
-													aria-label="Add to cart">
-													<PlusCircle
-														width={24}
-														height={24}
-														strokeWidth={1.5}
-													/>
+													{showDescription && getItemDescription(item) && (
+														<div
+															className="text-sm"
+															style={{ color: resolvedTheme.textSecondary }}>
+															{getItemDescription(item)}
+														</div>
+													)}
 												</div>
-											</div>
-										</button>
-									))}
+												<div className="flex items-center gap-3">
+													{showPrices && (
+														<div
+															className="font-semibold text-lg"
+															style={{ color: resolvedTheme.textPrimary }}>
+															{getItemPriceDisplay(item)}
+														</div>
+													)}
+													<div
+														className="flex items-center justify-center rounded-full transition-transform hover:scale-110 p-0"
+														style={{
+															color: resolvedTheme.accent,
+															backgroundColor: "transparent",
+														}}
+														aria-label="Add to cart">
+														<PlusCircle
+															width={24}
+															height={24}
+															strokeWidth={1.5}
+														/>
+													</div>
+												</div>
+											</>
+										);
+
+										if (itemLinkPrefix) {
+											return (
+												<Link
+													key={item.base_item_id}
+													href={`${itemLinkPrefix}/${item.base_item_id}`}
+													className="flex items-center justify-between py-2 border-b last:border-0 w-full no-underline hover:opacity-80 transition-opacity"
+													style={{
+														backgroundColor: resolvedTheme.cardBackground,
+														borderColor: resolvedTheme.border,
+													}}>
+													{itemInner}
+												</Link>
+											);
+										}
+
+										return (
+											<button
+												key={item.base_item_id}
+												onClick={(e) => handlePlusClick(item, e)}
+												className="flex items-center justify-between py-2 border-b last:border-0 w-full"
+												style={{
+													backgroundColor: resolvedTheme.cardBackground,
+													borderColor: resolvedTheme.border,
+												}}>
+												{itemInner}
+											</button>
+										);
+									})}
 								</div>
 							</AccordionItem>
 						);

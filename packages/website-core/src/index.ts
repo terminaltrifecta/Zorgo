@@ -7,6 +7,7 @@ export {
 } from "./components/menu/Menu";
 
 export { ItemCustomizationModal } from "./components/itemCustomizationModal/ItemCustomizationModal";
+export { ItemCustomizationView, itemMetadata, generateItemMetadata } from "./components/itemCustomizationView";
 
 export type { MenuTheme } from "./theme";
 
