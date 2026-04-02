@@ -315,6 +315,27 @@ const PromotionStore = create<PromotionState>()(
 					throw error;
 				}
 
+				// Keep agent_skill_config in sync so the agent worker runs for this franchise
+				supabase
+					.from("agent_skill_config")
+					.upsert(
+						{
+							franchise_id: franchiseId,
+							skill_id: "personal-marketer",
+							enabled,
+							updated_at: new Date().toISOString(),
+						},
+						{ onConflict: "franchise_id,skill_id" },
+					)
+					.then(({ error: syncErr }) => {
+						if (syncErr) {
+							console.error(
+								"[PROMOTION STORE] Failed to sync agent_skill_config:",
+								syncErr.message,
+							);
+						}
+					});
+
 				set(
 					{ personalMarketerEnabled: enabled },
 					false,

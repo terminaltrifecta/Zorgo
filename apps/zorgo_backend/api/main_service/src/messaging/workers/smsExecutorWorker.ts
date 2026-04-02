@@ -3,12 +3,12 @@ import type { IndividualMessageBlast } from "../types";
 import { getBoss } from "../queue/boss";
 import { Queues } from "../queues";
 import { SHORT_URL_TTL_DAYS, OPT_OUT_FOOTER } from "../config";
-import { supabase } from "../../../lib/clients";
 import { getPersonalizedContent, type PersonalizedContent } from "../services/personalization";
 import { createShortUrl, buildSmsText } from "../services/shortUrl";
 import { getOrder } from "@zorgo/universal/utils/orderUtils";
 import { OrderSchema } from "@zorgo/universal";
-import { sendFranchiseSms, type SendSmsOptions } from "../../../lib/sms";
+import { supabase } from "../../../lib/clients";
+import { sendFranchiseSms, SendSmsOptions } from "../../../lib/sms";
 
 export async function registerSmsExecutorWorker() {
 	const boss = await getBoss();

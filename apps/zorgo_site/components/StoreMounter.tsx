@@ -9,6 +9,8 @@ import {
 	MenuStore,
 	OnboardingStore,
 	ReceiptStore,
+	AgentAlertStore,
+	AgentSkillConfigStore,
 } from "@zorgo";
 
 export function StoreMounter() {
@@ -39,6 +41,16 @@ export function StoreMounter() {
 		ComponentIngredientStore.getState().start();
 		ReceiptStore.getState().initialize();
 		BrandingStore.getState().initialize();
+		
+		// Initialize Agent Alerts (filtering for tech channel)
+		AgentSkillConfigStore.getState().initialize(franchiseId);
+		AgentAlertStore.getState().fetchAlerts(franchiseId, undefined, "tech");
+		AgentAlertStore.getState().subscribe(franchiseId, undefined, "tech");
+
+		return () => {
+			AgentAlertStore.getState().unsubscribe();
+		};
+		
 	}, [franchiseId, franchiseStatus]);
 
 	return null;

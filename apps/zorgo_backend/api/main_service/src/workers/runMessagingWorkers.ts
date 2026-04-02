@@ -6,8 +6,7 @@ dotenv.config();
 import { startBoss, stopBoss } from "../messaging/queue/boss";
 import {
 	registerFanOutWorker,
-	registerSmsExecutorWorker,
-	registerPersonalMarketerScheduler,
+	registerSmsExecutorWorker
 } from "../messaging/workers";
 import { registerImageProcessingWorker } from "./imageProcessingWorker";
 
@@ -19,7 +18,6 @@ async function main() {
 	await startBoss();
 	await registerFanOutWorker();
 	await registerSmsExecutorWorker();
-	await registerPersonalMarketerScheduler();
 	await registerImageProcessingWorker();
 
 	console.log("[MESSAGING] Workers registered and running.");

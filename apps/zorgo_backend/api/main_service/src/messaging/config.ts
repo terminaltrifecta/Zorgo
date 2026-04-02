@@ -41,4 +41,4 @@ export const BOSS_BATCH_SIZE = 250;
  * pg-boss recommends explicit schema for isolation in shared DBs.
  * We default to `pgboss` to match upstream defaults.
  */
-export const PGBOSS_SCHEMA = "pgboss";
+export { PGBOSS_SCHEMA } from "@zorgo/backend";

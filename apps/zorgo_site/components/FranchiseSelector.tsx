@@ -1,53 +1,37 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { LocationStore, MenuStore } from "@zorgo";
+import { LocationStore } from "@zorgo";
 import {
 	Select,
 	SelectContent,
 	SelectItem,
-	SelectTrigger,
-	SelectValue,
+	SelectTrigger
 } from "@/components/ui/select";
 import { Building2 } from "lucide-react";
-import { supabase } from "@/lib/supabase";
 
 interface FranchiseSelectorProps {
 	isExpanded: boolean;
 }
 
-interface FranchiseWithName {
-	franchise_id: number;
-	name: string;
-}
-
 export function FranchiseSelector({ isExpanded }: FranchiseSelectorProps) {
 	const franchises = LocationStore((state) => state.franchises);
 	const franchiseId = LocationStore((state) => state.franchiseId);
-	const locations = LocationStore((state) => state.locations);
 	const setFranchiseId = LocationStore((state) => state.setFranchiseId);
 	const getLocationsByFranchise = LocationStore((state) => state.getLocationsByFranchise);
 	const fetchLocations = LocationStore((state) => state.fetchLocations);
-	// Don't render if no franchises or loading
 
 	if (!franchises || franchises.length === 0) {
 		console.log("[ERROR] franchisesFromStore", franchises);
 		return null;
 	}
 
-	// Check if locations span multiple franchises
-	const uniqueFranchiseIdsInLocations = new Set(
-		locations.map((loc) => loc.franchise_id).filter((id) => id !== undefined)
-	);
-	const showingAllFranchises = uniqueFranchiseIdsInLocations.size > 1;
-
-	// Determine the display value and text
-	const selectValue = showingAllFranchises ? "all" : (franchiseId ? franchiseId.toString() : "all");
-	const displayText = showingAllFranchises
-		? "All Franchises"
-		: franchiseId
-		? franchises.find((f) => f.franchise_id === franchiseId)?.name || "Select Franchise"
-		: "All Franchises";
+	const selectValue =
+		franchiseId != null ? franchiseId.toString() : "all";
+	const displayText =
+		franchiseId != null
+			? franchises.find((f) => f.franchise_id === franchiseId)?.name ||
+				"Select Franchise"
+			: "All Franchises";
 
 	return (
 		<div className="mt-auto px-3 pb-4 border-t border-gray-100 pt-4">
@@ -55,9 +39,7 @@ export function FranchiseSelector({ isExpanded }: FranchiseSelectorProps) {
 				value={selectValue}
 				onValueChange={async (value) => {
 					if (value === "all") {
-						// Set franchiseId to undefined to show all franchises
 						LocationStore.setState({ franchiseId: undefined });
-						// Fetch all locations across all franchises
 						try {
 							await fetchLocations();
 						} catch (error) {
@@ -67,7 +49,6 @@ export function FranchiseSelector({ isExpanded }: FranchiseSelectorProps) {
 						const newFranchiseId = parseInt(value, 10);
 						if (!isNaN(newFranchiseId)) {
 							setFranchiseId(newFranchiseId);
-							// Refetch locations for the new franchise
 							try {
 								await getLocationsByFranchise(newFranchiseId);
 							} catch (error) {
@@ -99,4 +80,3 @@ export function FranchiseSelector({ isExpanded }: FranchiseSelectorProps) {
 		</div>
 	);
 }
-
