@@ -96,9 +96,9 @@ export const useLocationStore = create<LocationState>()(
 				franchiseId?: number;
 				apiKey?: string;
 			}) => {
-			if (user !== undefined) set({ user });
-			if (franchiseId !== undefined) set({ franchiseId });
-			if (device !== undefined) set({ device });
+				if (user !== undefined) set({ user });
+				if (franchiseId !== undefined) set({ franchiseId });
+				if (device !== undefined) set({ device });
 
 				if (get().logLevel <= 1) {
 					console.log("[LocationStore] initialize", {
@@ -124,7 +124,7 @@ export const useLocationStore = create<LocationState>()(
 				const user = get().user;
 
 				// device takes priority (hardware path)
-				if (device) {
+				if (device && !__DEV__) {
 					if (logLevel <= 1) {
 						console.log(
 							"[LocationStore.fetchLocations] resolving by device",
@@ -141,25 +141,25 @@ export const useLocationStore = create<LocationState>()(
 					return [loc];
 				}
 
-			// then logged in (Ztech)
-			else if (user) {
-				if (logLevel <= 1)
-					console.log(
-						"[LocationStore.fetchLocations] resolving locations by current user:",
-						user.email,
-					);
+				// then logged in (Ztech)
+				else if (user) {
+					if (logLevel <= 1)
+						console.log(
+							"[LocationStore.fetchLocations] resolving locations by current user:",
+							user.email,
+						);
 
-				try {
-					const locations = await get().getLocationsByUser();
-					await get().getFranchises();
-					set({ locations });
-					return locations;
-				} catch (err) {
-					console.error("[LocationStore.fetchLocations] getLocationsByUser failed:", err);
-					set({ locations: [] });
-					return [];
+					try {
+						const locations = await get().getLocationsByUser();
+						await get().getFranchises();
+						set({ locations });
+						return locations;
+					} catch (err) {
+						console.error("[LocationStore.fetchLocations] getLocationsByUser failed:", err);
+						set({ locations: [] });
+						return [];
+					}
 				}
-			}
 
 				// then franchiseId for websites
 				else if (franchiseId) {

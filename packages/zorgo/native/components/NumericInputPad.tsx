@@ -36,14 +36,12 @@ export default function NumericInputPad({
 
     // Add a digit to the input
     const handleDigit = (digit: number) => {
-        if (value.length < maxLength) {
-            setValue(value + digit);
-        }
+        setValue((prev) => (prev.length < maxLength ? prev + digit : prev));
     };
 
     // Remove the last digit
     const handleBackspace = () => {
-        setValue(value.slice(0, -1));
+        setValue((prev) => prev.slice(0, -1));
     };
 
     // Submit the input
@@ -63,7 +61,7 @@ export default function NumericInputPad({
         <View className="items-center">
             {/* Display */}
 
-            <View className="p-4 rounded-xl mb-4 py-10">
+            <View className="rounded-xl mb-4 ">
                 <Text
                     className={twMerge(
                         "w-full text-5xl text-center text-backgroundText opacity-75 font-bold",

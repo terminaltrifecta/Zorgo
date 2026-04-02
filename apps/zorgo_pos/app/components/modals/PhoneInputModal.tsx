@@ -42,10 +42,11 @@ export default function PhoneInputModal({
     }
 
     return (
-        <View className="flex-1 justify-center items-center gap-8">
+        <View className="flex-1 justify-center items-center gap-2">
             <Text className="text-2xl text-white font-semibold">
                 Enter Customer Phone?
             </Text>
+
             <NumericInputPad
                 type="phone"
                 theme="dark"
