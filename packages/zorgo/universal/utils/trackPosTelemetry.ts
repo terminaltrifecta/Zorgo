@@ -20,6 +20,20 @@ export function trackPosTelemetry(
 	detail?: string,
 	context?: Record<string, string | number | boolean>,
 ): void {
+	const signature = LogStore.getState().interactionSignature;
+
+	// POS telemetry should never be emitted from website sessions.
+	if (signature?.project_id === "website") {
+		console.warn("[trackPosTelemetry] Suppressed website pos_telemetry event", {
+			area,
+			action,
+			detail,
+			context,
+			project_id: signature.project_id,
+		});
+		return;
+	}
+
 	LogStore.getState().track("pos_telemetry", {
 		area,
 		action,
