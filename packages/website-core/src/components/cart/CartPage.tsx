@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useMemo, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCart } from "../../hooks/useCart";
 import { useLocation } from "../../hooks/useLocation";
@@ -39,9 +40,9 @@ export function CartPage() {
 
 	const location = selectedLocation;
 	const closed =
-	location
-		? isLocationClosed(new Date(), location)
-		: true;
+		location
+			? isLocationClosed(new Date(), location)
+			: true;
 
 	const {
 		subtotalDollars,
@@ -77,39 +78,75 @@ export function CartPage() {
 	};
 
 	return (
-		<div className="p-4 bg-none max-w-4xl mx-auto">
-			<h1 className="text-3xl font-bold text-slate-900">Shopping Cart</h1>
-			<p className="text-xl font-light text-slate-600">
-				Total Items: {items.length}
-			</p>
+		<div className="p-4 bg-none max-w-4xl mx-auto space-y-8">
+			<header className="space-y-1">
+				<h1 className="text-3xl font-bold text-slate-900">Shopping Cart</h1>
+				<p className="text-base text-slate-600">
+					{items.length === 0
+						? "Your cart is ready for delicious picks."
+						: `${items.length} ${items.length === 1 ? "item" : "items"} in your order`}
+				</p>
+			</header>
 
 			{items.length === 0 ? (
-				<p className="mt-4 text-slate-600">The cart is empty.</p>
-			) : (
-				<div className="mt-4">
-					{items.map((item, i) => (
-						<CartItemCard key={`${item.item_id}-${i}`} item={item} index={i} />
-					))}
+				<div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/80 px-6 py-10 text-center">
+					<p className="text-slate-600 mb-4">Your cart is empty.</p>
+					<Link
+						href="/menu"
+						className="inline-flex font-semibold text-red-600 underline underline-offset-2 hover:text-red-700"
+					>
+						Browse the menu
+					</Link>
 				</div>
+			) : (
+				<section className="space-y-3" aria-labelledby="cart-items-heading">
+					<h2
+						id="cart-items-heading"
+						className="text-sm font-semibold text-slate-900 tracking-tight"
+					>
+						Your order
+					</h2>
+					<div className="flex flex-col gap-4">
+						{items.map((item, i) => (
+							<CartItemCard key={`${item.item_id}-${i}`} item={item} index={i} />
+						))}
+					</div>
+				</section>
 			)}
 
-			<div className="mt-6 border border-slate-200 rounded-xl p-4 space-y-6">
-				<OrderSummary
-					subtotalDollars={subtotalDollars}
-					discountDollars={discountDollars}
-					taxAndFeesDollars={taxAndFeesDollars}
-					tipDollars={tipDollars}
-					totalDollars={totalDollars}
-					appliedPromo={appliedPromo}
-					discountAmountCents={discountAmountCents}
-				/>
+			<section
+				className="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden divide-y divide-slate-200"
+				aria-labelledby="checkout-heading"
+			>
+				<h2 id="checkout-heading" className="sr-only">
+					Checkout
+				</h2>
 
-				<CustomerForm onValidationChange={handleValidationChange} />
+				<div className="p-4 sm:p-5 space-y-6">
+					<OrderSummary
+						subtotalDollars={subtotalDollars}
+						discountDollars={discountDollars}
+						taxAndFeesDollars={taxAndFeesDollars}
+						tipDollars={tipDollars}
+						totalDollars={totalDollars}
+						appliedPromo={appliedPromo}
+						discountAmountCents={discountAmountCents}
+					/>
+				</div>
 
-				<div className="flex flex-col gap-4">
-					<TimeSelector />
-					<PromoCodeInput />
-					<Tips />
+				<div className="p-4 sm:p-5">
+					<h3 className="text-sm font-semibold text-slate-900 mb-4">
+						Contact & pickup
+					</h3>
+					<CustomerForm onValidationChange={handleValidationChange} />
+				</div>
+
+				<div className="p-4 sm:p-5 space-y-6">
+					<div className="space-y-4">
+						<TimeSelector />
+						<PromoCodeInput />
+						<Tips />
+					</div>
 					<LegalCheckboxes tosChecked={isTosAgreed} onTosChange={setIsTosAgreed} />
 
 					{closed ? (
@@ -144,7 +181,7 @@ export function CartPage() {
 						</>
 					)}
 				</div>
-			</div>
+			</section>
 		</div>
 	);
 }
