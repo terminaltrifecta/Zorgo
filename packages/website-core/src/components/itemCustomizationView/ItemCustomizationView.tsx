@@ -20,7 +20,7 @@ interface Popup {
 	message: string;
 }
 
-function DefaultNumberInput({
+function NumberInput({
 	value,
 	decrease,
 	increase,
@@ -30,20 +30,20 @@ function DefaultNumberInput({
 	increase: () => void;
 }) {
 	return (
-		<div className="flex items-center rounded-full border-2 border-gray-200 overflow-hidden w-full max-w-xs mx-auto">
+		<div className="h-full flex items-center rounded-full border-2 border-gray-200 overflow-hidden w-full max-w-xs mx-auto">
 			<button
 				type="button"
 				onClick={decrease}
-				className="flex-1 py-3 text-gray-600 hover:bg-gray-100 font-medium">
+				className="h-full flex-1 text-gray-600 hover:bg-gray-100 font-medium">
 				−
 			</button>
-			<span className="flex-1 text-center py-3 font-semibold text-gray-800">
+			<span className="h-full px-4 flex text-center items-center font-semibold text-gray-800">
 				{value}
 			</span>
 			<button
 				type="button"
 				onClick={increase}
-				className="flex-1 py-3 text-gray-600 hover:bg-gray-100 font-medium">
+				className="h-full flex-1 text-gray-600 hover:bg-gray-100 font-medium">
 				+
 			</button>
 		</div>
@@ -63,11 +63,8 @@ interface ItemCustomizationViewProps {
 }
 
 export function ItemCustomizationView({
-	item: propItem,
+	item,
 	itemId,
-	onAddToCart: propOnAddToCart,
-	onBack: propOnBack,
-	NumberInput = DefaultNumberInput,
 }: ItemCustomizationViewProps) {
 	const router = useRouter();
 	const { items } = useMenu();
@@ -79,7 +76,7 @@ export function ItemCustomizationView({
 
 	// Resolve the item from either a direct prop or by searching the menu
 	const resolvedItem =
-		propItem ||
+		item ||
 		(itemId ? items.find((i) => i.base_item_id === Number(itemId)) : null);
 
 	// Auto-select the first variant by default
@@ -98,11 +95,7 @@ export function ItemCustomizationView({
 		getRuleValidationMessage,
 		handleAddToCart: hookHandleAddToCart,
 		currentPrice,
-	} = useItemCustomization(
-		selectedVariant,
-		selectedVariant !== null,
-		propOnAddToCart || addItem,
-	);
+	} = useItemCustomization(selectedVariant, selectedVariant !== null, addItem);
 
 	const triggerHapticFeedback = () => {
 		if ("vibrate" in navigator) {
@@ -129,8 +122,8 @@ export function ItemCustomizationView({
 	};
 
 	const handleBack = () => {
-		if (propOnBack) {
-			propOnBack();
+		if (typeof window !== 'undefined' && window.history.length > 1) {
+			router.back()
 		} else {
 			router.push("/menu");
 		}
@@ -270,7 +263,7 @@ export function ItemCustomizationView({
 												{variant.name}
 											</span>
 											<span
-												className={`font-mono text-xs ${isSelected ? "text-gray-300" : "text-gray-500"}`}>
+												className={`text-xs ${isSelected ? "text-gray-300" : "text-gray-500"}`}>
 												${(variant.price / 100).toFixed(2)}
 											</span>
 										</button>
@@ -353,7 +346,7 @@ export function ItemCustomizationView({
 														</span>
 														{component.upcharge_price > 0 && (
 															<span
-																className={`font-mono text-xs ${isSelected ? "text-gray-300" : "text-gray-500"}`}>
+																className={`text-xs ${isSelected ? "text-gray-300" : "text-gray-500"}`}>
 																+${(component.upcharge_price / 100).toFixed(2)}
 															</span>
 														)}
@@ -388,7 +381,7 @@ export function ItemCustomizationView({
 														</span>
 														{ruleItem.upcharge_price > 0 && (
 															<span
-																className={`font-mono text-xs ${isSelected ? "text-gray-300" : "text-gray-500"}`}>
+																className={`text-xs ${isSelected ? "text-gray-300" : "text-gray-500"}`}>
 																+${(ruleItem.upcharge_price / 100).toFixed(2)}
 															</span>
 														)}
