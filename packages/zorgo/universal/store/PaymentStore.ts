@@ -219,6 +219,9 @@ const PaymentStore = create<PaymentState>()(
 
 			beginCheckout: async (
 			) => {
+				if (get().isLoading) {
+					return;
+				}
 				set({
 					isLoading: true,
 					error: null,
@@ -241,7 +244,14 @@ const PaymentStore = create<PaymentState>()(
 				}
 
 				try {
-					const orderId = await get().createOrder(order, location);
+					// Reuse an existing order if the payment intent step previously failed.
+					// This prevents a new DB order row from being created on every retry.
+					let orderId = get().orderId;
+					if (!orderId) {
+						orderId = await get().createOrder(order, location);
+						// Persist immediately so a payment-intent failure doesn't lose track of it.
+						set({ orderId });
+					}
 
 					const { clientSecret, amount } =
 						await get().createPaymentIntentForOrder(orderId, tipAmount);

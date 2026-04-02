@@ -80,7 +80,7 @@ export default function Payment() {
 
 	// calls the collect payment function when payment screen opens
 	useEffect(() => {
-		// Only allow automatic payment start while this screen is focused.
+		// Only allow automatic payment start while thip[ays screen is focused.
 		// NOTE: useEffect can run before useFocusEffect; using state makes this reliable.
 		if (!isFocused) {
 			return;

@@ -54,26 +54,6 @@ export function FranchiseSelector({ isExpanded }: FranchiseSelectorProps) {
 			<Select
 				value={selectValue}
 				onValueChange={async (value) => {
-					// #region agent log (debug-session)
-					fetch("http://127.0.0.1:7242/ingest/b1e4efb9-6dfb-45b4-ba47-7002b16a06b5", {
-						method: "POST",
-						headers: { "Content-Type": "application/json" },
-						body: JSON.stringify({
-							sessionId: "debug-session",
-							runId: "pre-fix",
-							hypothesisId: "H2",
-							location: "FranchiseSelector.tsx:onValueChange:entry",
-							message: "Franchise selector changed",
-							data: {
-								value,
-								prevLocationFranchiseId: LocationStore.getState().franchiseId ?? null,
-								prevMenuFranchiseId: MenuStore.getState().franchiseId ?? null,
-							},
-							timestamp: Date.now(),
-						}),
-					}).catch(() => {});
-					// #endregion
-
 					if (value === "all") {
 						// Set franchiseId to undefined to show all franchises
 						LocationStore.setState({ franchiseId: undefined });
@@ -95,25 +75,6 @@ export function FranchiseSelector({ isExpanded }: FranchiseSelectorProps) {
 							}
 						}
 					}
-
-					// #region agent log (debug-session)
-					fetch("http://127.0.0.1:7242/ingest/b1e4efb9-6dfb-45b4-ba47-7002b16a06b5", {
-						method: "POST",
-						headers: { "Content-Type": "application/json" },
-						body: JSON.stringify({
-							sessionId: "debug-session",
-							runId: "pre-fix",
-							hypothesisId: "H2",
-							location: "FranchiseSelector.tsx:onValueChange:exit",
-							message: "Franchise selector handled change",
-							data: {
-								nextLocationFranchiseId: LocationStore.getState().franchiseId ?? null,
-								nextMenuFranchiseId: MenuStore.getState().franchiseId ?? null,
-							},
-							timestamp: Date.now(),
-						}),
-					}).catch(() => {});
-					// #endregion
 				}}
 			>
 				<SelectTrigger

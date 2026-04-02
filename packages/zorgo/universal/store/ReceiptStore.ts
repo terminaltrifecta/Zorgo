@@ -26,7 +26,7 @@ const useReceiptStore = create<ReceiptStore>()(
 	devtools(
 		persist(
 			(set, get) => ({
-				logLevel: 1, // 1 for information, 2 for warnings, 3 for errors
+				logLevel: 2, // 1 for information, 2 for warnings, 3 for errors
 
 				receipts: [],
 				receiptType: "kitchen",
@@ -50,9 +50,6 @@ const useReceiptStore = create<ReceiptStore>()(
 				setReceiptType: (type: Receipt["type"]) => {
 					set({ receiptType: type });
 
-					get().logLevel <= 1 &&
-						console.log("[RECEIPT STORE] setting receipt type", type);
-
 					const updatedReceipt = get().receipts.find((r) => r.type === type);
 
 					// if no receipt is found, it will set it to a default receipt
@@ -66,8 +63,6 @@ const useReceiptStore = create<ReceiptStore>()(
 				},
 
 				initialize: async () => {
-					get().logLevel <= 1 && console.log("[RECEIPT STORE] Initializing:");
-
 					const franchiseId = useLocationStore.getState().franchiseId;
 					const client = get().supabaseClient || supabase;
 
@@ -78,27 +73,18 @@ const useReceiptStore = create<ReceiptStore>()(
 
 					if (receiptsError || !rawReceipts) {
 						if (get().logLevel <= 3) {
-							console.log(
-								"[RECEIPT STORE] No receipts founds. Using defaults:",
-								receiptsError,
+							console.warn(
+								"[RECEIPT STORE] fetch receipts:",
+								receiptsError?.message,
 							);
 						}
 					}
 
-					get().logLevel <= 1 &&
-						console.log(
-							"[RECEIPT STORE] RAW receipts:",
-							JSON.stringify(rawReceipts, null, 2),
-						);
-
-					// stash the receipts in the store
 					const receipts = z.array(ReceiptSchema).parse(rawReceipts || []);
 
-					get().logLevel <= 1 &&
-						console.log(
-							"[RECEIPT STORE] PARSED receipts:",
-							JSON.stringify(receipts, null, 2),
-						);
+					if (get().logLevel <= 1) {
+						console.log("[RECEIPT STORE] loaded", receipts.length, "receipt(s)");
+					}
 
 					set({ receipts });
 
@@ -162,14 +148,6 @@ const useReceiptStore = create<ReceiptStore>()(
 
 					// either add it to the receipts array or update the existing receipt
 					if (path == "create") {
-						get().logLevel <= 1 &&
-							console.log(
-								"[RECEIPT STORE] Adding new receipt to store:",
-								JSON.stringify(createdReceipt, null, 2),
-								"parsed:",
-								JSON.stringify(ReceiptSchema.parse(createdReceipt), null, 2),
-							);
-
 						set({
 							receipts: [
 								...get().receipts,
