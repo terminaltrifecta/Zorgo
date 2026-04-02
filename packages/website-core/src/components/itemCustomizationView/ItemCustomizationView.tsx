@@ -118,17 +118,9 @@ export function ItemCustomizationView({
 	const handleAddToCart = () => {
 		const result = hookHandleAddToCart();
 		if (result) {
-			const newPopup: Popup = {
-				id: Date.now(),
-				message: `${result.name} added to cart!`,
-			};
-			setPopups((prevPopups) => [...prevPopups, newPopup]);
+
 			triggerHapticFeedback();
-			setTimeout(() => {
-				setPopups((prevPopups) =>
-					prevPopups.filter((popup) => popup.id !== newPopup.id),
-				);
-			}, 3000);
+
 		}
 		handleBack();
 	};
@@ -270,11 +262,10 @@ export function ItemCustomizationView({
 											key={variant.item_id}
 											type="button"
 											onClick={() => setSelectedVariant(variant)}
-											className={`flex flex-col items-center justify-center text-center p-3 min-h-[5rem] rounded-2xl border-2 transition-all duration-200 ${
-												isSelected
-													? "border-gray-900 bg-gray-900 text-white shadow-xl scale-[1.02]"
-													: "border-gray-200 bg-white text-gray-700 hover:border-gray-300 hover:shadow-md"
-											}`}>
+											className={`flex flex-col items-center justify-center text-center p-3 min-h-[5rem] rounded-2xl border-2 transition-all duration-200 ${isSelected
+												? "border-gray-900 bg-gray-900 text-white shadow-xl scale-[1.02]"
+												: "border-gray-200 bg-white text-gray-700 hover:border-gray-300 hover:shadow-md"
+												}`}>
 											<span className="font-bold text-sm md:text-base capitalize leading-tight mb-1">
 												{variant.name}
 											</span>
@@ -352,11 +343,10 @@ export function ItemCustomizationView({
 														onClick={() =>
 															handleRuleSelection(rule.rule_id!, component)
 														}
-														className={`flex flex-col items-center justify-center text-center p-3 min-h-[5rem] rounded-2xl border-2 transition-all duration-200 ${
-															isSelected
-																? "border-gray-900 bg-gray-900 text-white shadow-xl scale-[1.02]"
-																: "border-gray-200 bg-white text-gray-700 hover:border-gray-300 hover:shadow-md"
-														}`}>
+														className={`flex flex-col items-center justify-center text-center p-3 min-h-[5rem] rounded-2xl border-2 transition-all duration-200 ${isSelected
+															? "border-gray-900 bg-gray-900 text-white shadow-xl scale-[1.02]"
+															: "border-gray-200 bg-white text-gray-700 hover:border-gray-300 hover:shadow-md"
+															}`}>
 														<span className="font-bold text-sm md:text-base leading-tight mb-1">
 															{component.name}
 														</span>
@@ -387,11 +377,10 @@ export function ItemCustomizationView({
 																ruleItem,
 															)
 														}
-														className={`flex flex-col items-center justify-center text-center p-3 min-h-[5rem] rounded-2xl border-2 transition-all duration-200 ${
-															isSelected
-																? "border-gray-900 bg-gray-900 text-white shadow-xl scale-[1.02]"
-																: "border-gray-200 bg-white text-gray-700 hover:border-gray-300 hover:shadow-md"
-														}`}>
+														className={`flex flex-col items-center justify-center text-center p-3 min-h-[5rem] rounded-2xl border-2 transition-all duration-200 ${isSelected
+															? "border-gray-900 bg-gray-900 text-white shadow-xl scale-[1.02]"
+															: "border-gray-200 bg-white text-gray-700 hover:border-gray-300 hover:shadow-md"
+															}`}>
 														<span className="font-bold text-sm md:text-base leading-tight mb-1">
 															{ruleItem.name}
 														</span>
@@ -432,11 +421,10 @@ export function ItemCustomizationView({
 															isSelected ? 0 : defaultQuantity,
 														)
 													}
-													className={`px-4 py-2 rounded-full border-2 font-bold text-sm transition-all ${
-														isSelected
-															? "border-green-600 bg-green-50 text-green-700 shadow-sm"
-															: "border-gray-200 bg-white text-gray-300 line-through decoration-2"
-													}`}>
+													className={`px-4 py-2 rounded-full border-2 font-bold text-sm transition-all ${isSelected
+														? "border-green-600 bg-green-50 text-green-700 shadow-sm"
+														: "border-gray-200 bg-white text-gray-300 line-through decoration-2"
+														}`}>
 													{component.name}
 												</button>
 											);
@@ -476,11 +464,10 @@ export function ItemCustomizationView({
 							type="button"
 							disabled={!areAllRulesValid()}
 							onClick={handleAddToCart}
-							className={`flex-1 py-4 rounded-2xl font-black text-xl uppercase tracking-widest transition-all shadow-2xl ${
-								areAllRulesValid()
-									? "bg-gray-900 text-white hover:bg-black active:scale-[0.98] shadow-gray-200"
-									: "bg-gray-200 text-gray-400 cursor-not-allowed shadow-none"
-							}`}>
+							className={`flex-1 py-4 rounded-2xl font-black text-xl uppercase tracking-widest transition-all shadow-2xl ${areAllRulesValid()
+								? "bg-gray-900 text-white hover:bg-black active:scale-[0.98] shadow-gray-200"
+								: "bg-gray-200 text-gray-400 cursor-not-allowed shadow-none"
+								}`}>
 							{areAllRulesValid()
 								? `Add to Cart — $${(currentPrice / 100).toFixed(2)}`
 								: "Complete Selection"}

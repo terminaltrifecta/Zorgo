@@ -2,7 +2,7 @@
 "use client"
 
 import ItemCard from "@/app/menu/components/ItemCard"
-import { nameToSlug } from "../../utils/nameToSlug"
+import { menuItemNameToSlug } from "@zorgo"
 import { useRouter } from "next/navigation"
 import { FoodTruckPackageInfo } from "@/lib/foodTruck"
 
@@ -20,7 +20,7 @@ export default function FoodTruckGrid({ items }: { items: FoodTruckPackageInfo[]
                     name={item.name}
                     img={item.image}
                     ingredients={`${item.availableItems}\n$${item.dollarsPerPerson}/per person`}
-                    onClick={() => router.push(`food-truck/${nameToSlug(item.name)}`)}
+                    onClick={() => router.push(`food-truck/${menuItemNameToSlug(item.name)}`)}
                 />
             ))}
         </div>

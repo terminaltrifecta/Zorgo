@@ -27,6 +27,7 @@ interface AccordionMenuProps {
 	className: string;
 	menuContent: React.ReactNode | null;
 	itemLinkPrefix?: string;
+	getItemHref?: (item: MenuItem) => string;
 }
 
 export default function AccordionMenu({
@@ -42,12 +43,19 @@ export default function AccordionMenu({
 	className,
 	menuContent,
 	itemLinkPrefix,
+	getItemHref,
 }: AccordionMenuProps) {
 	const [selectedKeys, setSelectedKeys] = useState<Selection>(() =>
 		getAccordionKeysForInitialOpen(menu, categories),
 	);
 
 	useMenuReturnFocus(menu);
+
+	function resolveItemHref(item: MenuItem): string | null {
+		if (getItemHref) return getItemHref(item);
+		if (itemLinkPrefix) return `${itemLinkPrefix}/${item.base_item_id}`;
+		return null;
+	}
 
 	return (
 		<div
@@ -123,12 +131,13 @@ export default function AccordionMenu({
 											</>
 										);
 
-										if (itemLinkPrefix) {
+										const itemHref = resolveItemHref(item);
+										if (itemHref) {
 											return (
 												<Link
 													key={item.base_item_id}
 													id={rowElementId}
-													href={`${itemLinkPrefix}/${item.base_item_id}`}
+													href={itemHref}
 													className="flex items-center justify-between py-2 border-b last:border-0 w-full no-underline hover:opacity-80 transition-opacity"
 													style={{
 														backgroundColor: resolvedTheme.cardBackground,

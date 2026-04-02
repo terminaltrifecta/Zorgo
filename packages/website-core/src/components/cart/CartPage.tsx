@@ -22,7 +22,7 @@ import {
 export function CartPage() {
 	const router = useRouter();
 	const { items, total: cartTotal, getOrder, tip } = useCart();
-	const { selectedLocation } = useLocation();
+	const { selectedLocation, locations } = useLocation();
 	const {
 		appliedPromo,
 		discountAmount: discountAmountCents,
@@ -141,6 +141,8 @@ export function CartPage() {
 					<CustomerForm onValidationChange={handleValidationChange} />
 				</div>
 
+
+
 				<div className="p-4 sm:p-5 space-y-6">
 					<div className="space-y-4">
 						<TimeSelector />
@@ -148,6 +150,21 @@ export function CartPage() {
 						<Tips />
 					</div>
 					<LegalCheckboxes tosChecked={isTosAgreed} onTosChange={setIsTosAgreed} />
+
+					{locations.length > 1 && (
+						<div>
+							<p>
+								By placing an order, you understand and agree that you are intentionally placing it at our
+								<span className="font-bold text-red-600">
+									{" " + selectedLocation?.name + " "}
+								</span>
+								location.
+								Orders placed at the wrong location cannot be refunded!
+								If you wish to change the location, please use the selector at the top of the page.
+							</p>
+						</div>
+					)}
+
 
 					{closed ? (
 						<button
@@ -163,11 +180,10 @@ export function CartPage() {
 								type="button"
 								disabled={!canCheckout}
 								onClick={handleCheckout}
-								className={`h-14 w-full rounded-xl font-semibold transition-colors ${
-									canCheckout
-										? "bg-red-600 text-white hover:bg-red-700"
-										: "bg-slate-200 text-slate-500 cursor-not-allowed"
-								}`}
+								className={`h-14 w-full rounded-xl font-semibold transition-colors ${canCheckout
+									? "bg-red-600 text-white hover:bg-red-700"
+									: "bg-slate-200 text-slate-500 cursor-not-allowed"
+									}`}
 							>
 								Checkout
 							</button>

@@ -30,6 +30,7 @@ export interface MenuProps {
 	requireLocation?: boolean;
 	theme?: MenuTheme;
 	itemLinkPrefix?: string;
+	getItemHref?: (item: MenuItem) => string;
 }
 
 export function Menu({
@@ -44,6 +45,7 @@ export function Menu({
 	requireLocation = true,
 	theme,
 	itemLinkPrefix,
+	getItemHref,
 }: MenuProps) {
 	const { items: menu, categories } = useMenu();
 	const { selectedLocation, shouldShowLocationModal } = useLocation(requireLocation);
@@ -131,6 +133,7 @@ export function Menu({
 		className,
 		menuContent,
 		itemLinkPrefix,
+		getItemHref,
 	};
 
 	return <AccordionMenu {...baseProps} menu={menu} />;

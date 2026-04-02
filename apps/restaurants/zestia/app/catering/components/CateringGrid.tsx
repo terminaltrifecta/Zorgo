@@ -1,7 +1,7 @@
 "use client"
 
 import ItemCard from "@/app/menu/components/ItemCard"
-import { nameToSlug } from "../../utils/nameToSlug"
+import { menuItemNameToSlug } from "@zorgo"
 import { useRouter } from "next/navigation"
 import { cateringInfo, CateringInfo } from "@/lib/catering"
 
@@ -23,7 +23,7 @@ export default function CateringGrid({ items }: { items: CateringInfo[] }) {
                         ? `from ${formatPrice(item.pricePerPersonNative)} per person`
                         : `starting at ${formatPrice(item.pricePerPersonNative)}`
                     }
-                    onClick={() => router.push(`catering/${nameToSlug(item.name)}`)}
+                    onClick={() => router.push(`catering/${menuItemNameToSlug(item.name)}`)}
                 />
             ))}
         </div>
