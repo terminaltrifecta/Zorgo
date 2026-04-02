@@ -51,6 +51,7 @@ import { RefObject } from "react";
 import { persist, createJSONStorage } from "zustand/middleware";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import useLogStore from "../../universal/store/LogStore";
+import { trackPosTelemetry } from "../../universal/utils/trackPosTelemetry";
 import { ensureAndroidLocationServicesEnabled } from "../utils/androidBlePermissions";
 
 /*
@@ -553,12 +554,19 @@ const usePrintStore = create<PrintState>()(
 									useLogStore
 										.getState()
 										.info(`[PrinterStore] Auto-connected and assigned printer ${firstId}`);
+									trackPosTelemetry("peripheral", "printer_auto_connected", firstId);
 								} catch (autoConnectErr) {
 									useLogStore
 										.getState()
 										.warn(
 											`[PrinterStore] Auto-connect failed for ${firstId}: ${String(autoConnectErr)}`,
 										);
+									trackPosTelemetry(
+										"peripheral",
+										"printer_auto_connect_failed",
+										String(autoConnectErr),
+										{ printer_id: firstId },
+									);
 								}
 							}
 						}
@@ -650,6 +658,7 @@ const usePrintStore = create<PrintState>()(
 						useLogStore
 							.getState()
 							.warn(`[PrinterStore] Printer ${id} missing from discovered list — re-discovering`);
+						trackPosTelemetry("peripheral", "printer_missing_from_discovery", id);
 						// Drop from connected set so auto-connect can reclaim it.
 						set({
 							connectedPrinterIds: get().connectedPrinterIds.filter(
@@ -674,6 +683,7 @@ const usePrintStore = create<PrintState>()(
 						useLogStore
 							.getState()
 							.error(`[PrinterStore] Printer ${id} unreachable — attempting reconnect`);
+						trackPosTelemetry("peripheral", "printer_unreachable", id);
 						try {
 							await get().connectPrinterById(id);
 						} catch (reconnectError) {
@@ -682,6 +692,12 @@ const usePrintStore = create<PrintState>()(
 								.warn(
 									`[PrinterStore] Reconnect failed for ${id}: ${String(reconnectError)}`,
 								);
+							trackPosTelemetry(
+								"peripheral",
+								"printer_reconnect_failed",
+								String(reconnectError),
+								{ printer_id: id },
+							);
 						}
 					}
 				}

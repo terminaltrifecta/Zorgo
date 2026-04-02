@@ -86,7 +86,7 @@ interface LogState {
 
 const MAX_BUFFER = 30;
 const DEDUPE_WINDOW_MS = 60_000;
-const HEARTBEAT_MS = 120_000;
+const HEARTBEAT_MS = 60_000;
 const FLUSH_INTERVAL_MS = 5_000;
 
 const push = (set: any, level: LogEntry["level"], message: string) =>
@@ -96,8 +96,6 @@ const push = (set: any, level: LogEntry["level"], message: string) =>
 			{ level, message, timestamp: new Date().toISOString() },
 		].slice(-MAX_BUFFER),
 	}));
-
-let flushIntervalHandle: ReturnType<typeof setInterval> | null = null;
 
 const useLogStore = create<LogState>()(
 	devtools(
@@ -213,12 +211,20 @@ const useLogStore = create<LogState>()(
 
 				const { error: insertError } = await supabaseClient
 					.from("interactions")
-					.insert(batch);
+					.insert(batch)
+					.select("event_id");
 
 				if (insertError) {
 					console.error(
 						"[LogStore] pushInteractionQueue failed:",
 						insertError.message,
+						"code" in insertError ? (insertError as { code?: string }).code : undefined,
+						"details" in insertError
+							? (insertError as { details?: string }).details
+							: undefined,
+						"hint" in insertError
+							? (insertError as { hint?: string }).hint
+							: undefined,
 					);
 					set((state) => ({
 						trackingQueue: [...batch, ...state.trackingQueue],
@@ -248,7 +254,10 @@ const useLogStore = create<LogState>()(
 
 
 			startHeartbeat: (checkHealth: () => string) => {
-				if (get().heartbeatInterval) return;
+				// Always restart so remounts / effect replays cannot hit a no-op while
+				// `heartbeatInterval` is still set, leaving heartbeats stopped forever.
+				const existingHb = get().heartbeatInterval;
+				if (existingHb) clearInterval(existingHb);
 
 				const sendHeartbeat = async () => {
 

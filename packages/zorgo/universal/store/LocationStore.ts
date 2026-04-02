@@ -4,6 +4,7 @@ import { supabase, supabase as universalSupabase } from "../utils/supabase";
 import { DeviceRecord, Franchise, Location } from "../interfaces";
 import { devtools, persist, createJSONStorage } from "zustand/middleware";
 import { AuthStore } from "./AuthStore";
+import { trackPosTelemetry } from "../utils/trackPosTelemetry";
 
 interface LocationState {
 	selectedLocation: Location | null;
@@ -137,6 +138,10 @@ export const useLocationStore = create<LocationState>()(
 						locations: [loc],
 						selectedLocation: loc,
 						franchiseId: loc.franchise_id,
+					});
+					trackPosTelemetry("location", "resolved_by_device", undefined, {
+						location_id: loc.location_id,
+						franchise_id: loc.franchise_id,
 					});
 					return [loc];
 				}
@@ -333,6 +338,9 @@ export const useLocationStore = create<LocationState>()(
 						selectedLocation: location,
 						franchiseId: location.franchise_id,
 					});
+					trackPosTelemetry("location", "selected_virtual_all", undefined, {
+						franchise_id: location.franchise_id,
+					});
 					return;
 				}
 
@@ -358,6 +366,10 @@ export const useLocationStore = create<LocationState>()(
 				set({
 					selectedLocation: freshLocation,
 					franchiseId: freshLocation.franchise_id
+				});
+				trackPosTelemetry("location", "selected", undefined, {
+					location_id: freshLocation.location_id,
+					franchise_id: freshLocation.franchise_id,
 				});
 			},
 			// Update a location's details

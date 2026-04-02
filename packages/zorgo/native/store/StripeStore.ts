@@ -23,6 +23,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { getAuthHeaders } from "../../universal/utils/misc";
 import { supabase } from "../utils/supabase";
 import LogStore from "../../universal/store/LogStore";
+import { trackPosTelemetry } from "../../universal/utils/trackPosTelemetry";
 
 let CommonError: any = { Canceled: "Canceled" };
 let PaymentMethod: any;
@@ -742,6 +743,7 @@ const useStripeStore = create<StripeStore>()(
 					}
 
 					LogStore.getState().info("[Stripe] Reader connected: " + reader.serialNumber);
+					trackPosTelemetry("peripheral", "stripe_reader_connected", reader.serialNumber ?? undefined);
 					set({ state: "healthy", isConnecting: false });
 					get().setLastConnectedReader(
 						connectedReader.serialNumber ?? null,
@@ -1584,6 +1586,11 @@ const useStripeStore = create<StripeStore>()(
 
 			onDidDisconnect: (reason?: Reader.DisconnectReason) => {
 				LogStore.getState().warn("[Stripe] Reader disconnected: " + (reason ?? "unknown"));
+				trackPosTelemetry(
+					"peripheral",
+					"stripe_reader_disconnected",
+					reason != null ? String(reason) : undefined,
+				);
 				if (get().logLevel <= 1) {
 					console.log("onDidDisconnect", reason);
 				}
@@ -1608,6 +1615,7 @@ const useStripeStore = create<StripeStore>()(
 				// increment again to start a second attempt once the BT settle time
 				// has passed.
 				LogStore.getState().warn("[Stripe] SDK auto-reconnect failed — triggering fresh discovery");
+				trackPosTelemetry("peripheral", "stripe_reader_reconnect_failed");
 				if (get().logLevel <= 1) {
 					console.log("onDidFailReaderReconnect - SDK auto-reconnect failed");
 				}

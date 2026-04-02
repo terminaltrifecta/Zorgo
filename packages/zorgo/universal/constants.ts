@@ -41,6 +41,8 @@ export const ORDER_STORE_CONSTANTS = {
 		PARTIALLY_PAID: 7,
 	},
 	POS_METHOD_ID: 3,
+	/** POS order realtime: refetch + recycle postgres_changes channel on this cadence. */
+	LISTENER_SYNC_INTERVAL_MS: 60_000,
 	ORDER_SELECT: `
 	order_id, customer_id, location_id, order_method, order_type_id,
 	time_placed, time_requested, order_status, subtotal, total, tax, service_fee, discount,

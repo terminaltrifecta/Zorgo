@@ -25,6 +25,7 @@ import useCartStore from "./CartStore";
 import { getAuthHeaders } from "../utils/misc";
 import LogStore from "./LogStore";
 import { ORDER_STORE_CONSTANTS } from "../constants";
+import { trackPosTelemetry } from "../utils/trackPosTelemetry";
 
 /** Monotonic counter so overlapping `start()` calls (e.g. rapid location changes) cannot apply stale fetches or listeners. */
 let orderStoreStartGeneration = 0;
@@ -36,9 +37,9 @@ interface OrderState {
 	orders: Order[];
 	channel: RealtimeChannel | null;
 	/**
-	 * Always-on 2-minute poll interval. Runs regardless of realtime subscription
-	 * status so orders are never stale for more than 2 minutes even if the
-	 * websocket silently drops. Started in `start()`, cleared in `cleanup()`.
+	 * Always-on 60s cadence: HTTP refetch plus recycling the postgres_changes
+	 * channel so silent realtime drops recover quickly. Started in `start()`,
+	 * cleared in `cleanup()`.
 	 */
 	pollInterval: ReturnType<typeof setInterval> | null;
 	/** @deprecated kept for compatibility — not used internally any more */
@@ -300,13 +301,17 @@ const useOrderStore = create<OrderState>()(
 					if (generation !== orderStoreStartGeneration) return;
 					get().orderListener(locationId);
 
-					// Always-on 2-minute watchdog: polls the DB directly every 2 minutes
-					// regardless of the realtime subscription status. `addOrders` deduplicates
-					// by order_id so double-delivery from realtime + poll is harmless.
+					// 60s: refetch orders (covers missed realtime rows) and recycle the
+					// orders channel so a stuck websocket does not go silent indefinitely.
 					const pollInterval = setInterval(() => {
 						const loc = get().location_id;
-						if (loc) void get().fetchOrders(loc);
-					}, 120_000);
+						if (!loc) return;
+						void (async () => {
+							await get().fetchOrders(loc);
+							if (get().location_id !== loc) return;
+							get().orderListener(loc);
+						})();
+					}, ORDER_STORE_CONSTANTS.LISTENER_SYNC_INTERVAL_MS);
 					if (generation !== orderStoreStartGeneration) {
 						clearInterval(pollInterval);
 						return;
@@ -433,6 +438,9 @@ const useOrderStore = create<OrderState>()(
 
 						if (status === "SUBSCRIBED") {
 							LogStore.getState().info(`[Orders] Listener subscribed for location ${location_id}`);
+							trackPosTelemetry("realtime", "orders_subscribed", undefined, {
+								location_id,
+							});
 							if (get().logLevel <= 1) {
 								console.log(
 									`[OrderStore] Subscribed to orders for location ${location_id}`,
@@ -443,6 +451,9 @@ const useOrderStore = create<OrderState>()(
 							return;
 						}
 
+						trackPosTelemetry("realtime", "orders_channel_status", status, {
+							location_id,
+						});
 						console.warn(`[OrderStore] Subscription status: ${status}. Reconnecting in 5s...`);
 						const t = setTimeout(() => {
 							const loc = get().location_id;
@@ -473,11 +484,17 @@ const useOrderStore = create<OrderState>()(
 							} catch (e) {
 								console.warn(e, "error cleaning up order channel");
 							}
+							const prevLoc = get().location_id;
 							set({
 								channel: null,
 								orderListenerSubscribeStatus: "cleaned_up",
 								orderListenerSubscribeStatusAt: Date.now(),
 							});
+							if (prevLoc != null) {
+								trackPosTelemetry("realtime", "orders_channel_cleaned_up", undefined, {
+									location_id: prevLoc,
+								});
+							}
 						}
 					},
 
@@ -563,6 +580,9 @@ const useOrderStore = create<OrderState>()(
 
 							get().addOrders([newOrder]);
 							LogStore.getState().info(`[Orders] POS order created: ${orderId}`);
+							trackPosTelemetry("orders", "pos_order_created", String(orderId), {
+								location_id: locationId,
+							});
 
 							return orderId;
 						} catch (error) {

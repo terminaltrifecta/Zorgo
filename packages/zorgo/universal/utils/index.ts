@@ -15,3 +15,7 @@ export { isOrderFullyPaidFromCharges } from "./orderPaymentUtils";
 export { localDayOrderBounds } from "./ordersTimeRange";
 
 export { default as testOrder } from "./testOrder.json";
+export {
+	trackPosTelemetry,
+	type PosTelemetryArea,
+} from "./trackPosTelemetry";

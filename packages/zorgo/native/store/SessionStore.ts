@@ -8,6 +8,7 @@ import * as Linking from "expo-linking";
 import * as WebBrowser from "expo-web-browser";
 import { Platform } from "react-native";
 import LogStore from "../../universal/store/LogStore";
+import { trackPosTelemetry } from "../../universal/utils/trackPosTelemetry";
 
 import { API_BASE_URL } from "../../universal/constants";
 import { DeviceRecord } from "../../universal/interfaces"
@@ -82,9 +83,13 @@ export const useSessionStore = create<SessionState>()(
 						if (user) {
 							console.log(`[SessionStore] Session recovered for ${user.email} at ${timestamp}`);
 							LogStore.getState().info("[Session] Recovered: " + user.email);
+							trackPosTelemetry("session", "recovered", undefined, {
+								user_id: user.id,
+							});
 						} else {
 							console.warn(`[SessionStore] No active session found at ${timestamp}`);
 							LogStore.getState().warn("[Session] No active session");
+							trackPosTelemetry("session", "no_active_session");
 						}
 					}
 				} catch (error) {
@@ -155,6 +160,7 @@ export const useSessionStore = create<SessionState>()(
 
 				if (error) {
 					console.error("[SessionStore] authenticateDevice: signInWithPassword failed:", error.message);
+					trackPosTelemetry("auth", "device_credentials_failed", error.message);
 					return;
 				}
 
@@ -163,6 +169,9 @@ export const useSessionStore = create<SessionState>()(
 						"[SessionStore] authenticateDevice: success for",
 						data.user?.email,
 					);
+				trackPosTelemetry("auth", "device_credentials_sign_in", undefined, {
+					user_id: data.user?.id ?? "unknown",
+				});
 				set({ user: data.user });
 			},
 
@@ -319,12 +328,25 @@ export const useSessionStore = create<SessionState>()(
 						case "SIGNED_IN": {
 							console.log(`[SessionStore] SIGNED_IN at ${timestamp} - user: ${userEmail}`);
 							LogStore.getState().info("[Session] Signed in: " + userEmail);
+							trackPosTelemetry("auth", "signed_in", undefined, {
+								user_id: nextSession?.user?.id ?? "unknown",
+							});
 							set({ user: nextSession?.user ?? null });
 							break;
 						}
 						case "TOKEN_REFRESHED": {
 							console.log(`[SessionStore] TOKEN_REFRESHED at ${timestamp} - new expiry: ${nextSession?.expires_at}`);
 							LogStore.getState().info(`[Session] Token refreshed, expires: ${nextSession?.expires_at}`);
+							trackPosTelemetry(
+								"session",
+								"token_refreshed",
+								nextSession?.expires_at != null
+									? String(nextSession.expires_at)
+									: undefined,
+								nextSession?.user?.id
+									? { user_id: nextSession.user.id }
+									: undefined,
+							);
 							set({ user: nextSession?.user ?? null }); // ← this is the actual fix
 							break;
 						}
@@ -339,6 +361,7 @@ export const useSessionStore = create<SessionState>()(
 						case "SIGNED_OUT": {
 							console.warn(`[SessionStore] SIGNED_OUT at ${timestamp} - Session ended unexpectedly or user signed out`);
 							LogStore.getState().warn("[Session] Signed out");
+							trackPosTelemetry("auth", "signed_out");
 							set({ user: null });
 							break;
 						}
