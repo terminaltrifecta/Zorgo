@@ -5,13 +5,11 @@ import { ActivityIndicator } from "react-native";
 export default function PaymentOptionButtons({
     handleCashPayment,
     handleProceedToPayment,
-    handleSplitPayment,
     cardIntentLoading,
     onPayLater,
 }: {
     handleCashPayment: any;
     handleProceedToPayment: () => void;
-    handleSplitPayment: () => void;
     cardIntentLoading?: boolean;
     onPayLater: () => void;
 }) {

@@ -1,6 +1,6 @@
 import type { NextConfig } from 'next'
 import { items as menuItems } from './lib/menu'
-import { nameToSlug } from './app/utils/nameToSlug'
+import { menuItemNameToSlug } from '../../../packages/zorgo/universal/utils/menuSlugs'
 
 const nextConfig: NextConfig = {
     async redirects() {
@@ -9,8 +9,8 @@ const nextConfig: NextConfig = {
             .flat()
             .filter((item) => item.name)
             .map((item) => ({
-                source: `/${nameToSlug(item.name)}`,
-                destination: `/menu/${nameToSlug(item.name)}`,
+                source: `/${menuItemNameToSlug(item.name)}`,
+                destination: `/menu/${menuItemNameToSlug(item.name)}`,
                 permanent: true,
             }))
 

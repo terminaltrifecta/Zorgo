@@ -7,7 +7,9 @@ import {
     ActivityIndicator,
 } from "react-native";
 import { useCallback, useEffect, useState } from "react";
-import OrderSummary from "../components/OrderSummary";
+import OrderSummary, {
+    ORDER_SUMMARY_LIST_CELL_WIDTH_PX,
+} from "../components/OrderSummary";
 import * as ScreenOrientation from "expo-screen-orientation";
 import { Link } from "expo-router";
 import { Platform } from "react-native";
@@ -46,9 +48,6 @@ export default function Index() {
         (state) => state.branding?.primary_color,
     );
     const primaryText = BrandingStore((state) => state.branding?.primary_text);
-    const [ordersListWidth, setOrdersListWidth] = useState(0);
-    const [orderCardMaxHeight, setOrderCardMaxHeight] = useState(0);
-
     const [loadingOrders, setLoadingOrders] = useState(false);
 
     // Single local day from the calendar; "today" uses the same bounds as any other day.
@@ -170,8 +169,6 @@ export default function Index() {
         );
     }
 
-    const columnWidth = ordersListWidth > 0 ? ordersListWidth / 3.5 : undefined;
-
     // Calendar picks one local day (startOfDay..endOfDay). Default list window spans many days — no banner.
     const viewingOtherCalendarDay =
         startDate != null &&
@@ -201,30 +198,13 @@ export default function Index() {
                         className="flex-1 m-5"
                         horizontal={true}
                         data={displayOrders}
-                        onLayout={(e) =>
-                            setOrdersListWidth(e.nativeEvent.layout.width)
-                        }
                         keyExtractor={(item) => String(item.order_id)}
                         renderItem={({ item }) => (
-                            <View style={{ width: columnWidth }}>
-                                <View
-                                    className="flex-1"
-                                    onLayout={(e) => {
-                                        const h = e.nativeEvent.layout.height;
-                                        setOrderCardMaxHeight((prev) =>
-                                            prev === h ? prev : h,
-                                        );
-                                    }}
-                                >
-                                    <OrderSummary
-                                        order={item}
-                                        containerMaxHeight={
-                                            orderCardMaxHeight > 0
-                                                ? orderCardMaxHeight
-                                                : undefined
-                                        }
-                                    />
-                                </View>
+                            <View
+                                className="flex-1"
+                                style={{ width: ORDER_SUMMARY_LIST_CELL_WIDTH_PX }}
+                            >
+                                <OrderSummary order={item} />
                             </View>
                         )}
                     />

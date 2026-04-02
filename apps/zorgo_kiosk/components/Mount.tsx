@@ -73,8 +73,6 @@ export function Mount() {
 			device_model: device.device_name || undefined,
 			os: Platform.OS,
 		});
-
-		return () => LogStore.getState().stopHeartbeat();
 	}, [device]);
 
 	useEffect(() => {
@@ -83,7 +81,17 @@ export function Mount() {
 			project_id: "pos",
 			device_id: String(device.device_id),
 			session_id: sessionId,
+			...(franchiseId != null
+				? { franchise_id: String(franchiseId) }
+				: {}),
+			...(locationId != null ? { location_id: locationId } : {}),
 		});
+	}, [device, sessionId, franchiseId, locationId]);
+
+	useEffect(() => {
+		if (!device) return;
+		const stopFlush = LogStore.getState().initialize();
+		return stopFlush;
 	}, [device, sessionId]);
 
 	useEffect(() => {

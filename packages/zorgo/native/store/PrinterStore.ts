@@ -51,6 +51,8 @@ import { RefObject } from "react";
 import { persist, createJSONStorage } from "zustand/middleware";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import useLogStore from "../../universal/store/LogStore";
+import { trackPosTelemetry } from "../../universal/utils/trackPosTelemetry";
+import { ensureAndroidLocationServicesEnabled } from "../utils/androidBlePermissions";
 
 /*
 all the print settings and configuration will be stored here. namely, the
@@ -315,6 +317,12 @@ export interface PrinterRouting {
 	manualPrintRoles: PrinterRole[];
 }
 
+/** JSON-safe; used to rebuild manual BT printers after app restart / update. */
+export interface SavedBluetoothPrinter {
+	address: string;
+	displayName: string;
+}
+
 type PrintJobSource = "auto" | "manual";
 
 interface PrintQueueItem {
@@ -328,6 +336,41 @@ const DEFAULT_ROUTING: PrinterRouting = {
 	autoPrintRoles: ["register"],
 	manualPrintRoles: ["register"],
 };
+
+function rebuildDiscoveredFromSavedBluetooth(
+	saved: SavedBluetoothPrinter[] | undefined,
+): StarPrinter[] {
+	if (!saved?.length || !InterfaceTypeEnum?.Bluetooth) return [];
+	return saved.map(
+		(s) =>
+			({
+				connectionSettings: {
+					interfaceType: InterfaceTypeEnum.Bluetooth,
+					identifier: s.address,
+					type: "Bluetooth",
+				},
+				information: { model: s.displayName },
+			}) as StarPrinter,
+	);
+}
+
+function normalizeSavedBluetooth(
+	raw: unknown,
+): SavedBluetoothPrinter[] {
+	if (!Array.isArray(raw)) return [];
+	const out: SavedBluetoothPrinter[] = [];
+	for (const item of raw) {
+		if (!item || typeof item !== "object") continue;
+		const address = (item as { address?: string }).address;
+		if (typeof address !== "string" || !address.trim()) continue;
+		const displayName =
+			typeof (item as { displayName?: string }).displayName === "string"
+				? (item as { displayName: string }).displayName
+				: "Bluetooth Printer";
+		out.push({ address, displayName });
+	}
+	return out;
+}
 
 export interface PrintState {
 	discoveredPrinters: StarPrinter[];
@@ -359,6 +402,8 @@ export interface PrintState {
 
 	selectedInterfaces: InterfaceType[];
 	discoveryTimeout: number;
+	/** Manually added BT printers (persisted); rebuilt into `discoveredPrinters` on hydrate. */
+	savedBluetoothPrinters: SavedBluetoothPrinter[];
 
 	drawerReportData: DrawerReportData | null;
 	drawerReportRef: RefObject<ViewShot> | null;
@@ -416,6 +461,7 @@ const usePrintStore = create<PrintState>()(
 			].filter(Boolean),
 			error: null,
 			discoveryTimeout: 10000,
+			savedBluetoothPrinters: [],
 			printedOrderIds: new Set<number>(),
 			receiptRef: null,
 			receiptReady: false,
@@ -430,6 +476,21 @@ const usePrintStore = create<PrintState>()(
 			// --- Actions ---
 
 			initializeStarManager: async () => {
+				const prevHandle = get().discoveryTimeoutHandle;
+				if (prevHandle) {
+					clearTimeout(prevHandle);
+					set({ discoveryTimeoutHandle: null });
+				}
+				const prevManager = get().manager;
+				if (prevManager) {
+					try {
+						await prevManager.stopDiscovery();
+					} catch {
+						/* not discovering or already torn down */
+					}
+					set({ manager: null });
+				}
+
 				set({ status: "uninitialized" });
 				try {
 					if (!StarDeviceDiscoveryManagerFactoryClass) {
@@ -482,8 +543,26 @@ const usePrintStore = create<PrintState>()(
 					set({ discoveryTimeoutHandle: null });
 				}
 				try {
+					if (Platform.OS === "android") {
+						const locOk = await ensureAndroidLocationServicesEnabled();
+						if (!locOk) {
+							set({
+								status: "error",
+								error:
+									"Turn on Location (device switch) for Bluetooth printer discovery.",
+							});
+							return;
+						}
+					}
+
 					const manager = get().manager;
 					if (!manager) throw new Error("Manager not initialized");
+
+					try {
+						await manager.stopDiscovery();
+					} catch {
+						/* no active discovery */
+					}
 
 					await manager.startDiscovery();
 					set({ status: "discovering" });
@@ -496,6 +575,45 @@ const usePrintStore = create<PrintState>()(
 							status: found ? "discovered" : "error",
 							error: found ? null : "No printers found",
 						});
+
+						// Auto-connect and assign the first discovered printer when no
+						// printers are currently connected. This covers the initial boot
+						// case and any reconnect-after-discovery scenario. Assigns the
+						// printer to both register and kitchen roles and enables auto-print
+						// and manual print for both, satisfying the "no manual config
+						// needed" requirement.
+						if (found && get().connectedPrinterIds.length === 0) {
+							const firstPrinter = get().discoveredPrinters[0];
+							const firstId = firstPrinter ? getPrinterId(firstPrinter) : null;
+							if (firstId) {
+								try {
+									await get().connectPrinterById(firstId);
+									get().setPrinterRolesForId(firstId, ["register", "kitchen"]);
+									set({
+										printerRouting: {
+											autoPrintRoles: ["register", "kitchen"],
+											manualPrintRoles: ["register", "kitchen"],
+										},
+									});
+									useLogStore
+										.getState()
+										.info(`[PrinterStore] Auto-connected and assigned printer ${firstId}`);
+									trackPosTelemetry("peripheral", "printer_auto_connected", firstId);
+								} catch (autoConnectErr) {
+									useLogStore
+										.getState()
+										.warn(
+											`[PrinterStore] Auto-connect failed for ${firstId}: ${String(autoConnectErr)}`,
+										);
+									trackPosTelemetry(
+										"peripheral",
+										"printer_auto_connect_failed",
+										String(autoConnectErr),
+										{ printer_id: firstId },
+									);
+								}
+							}
+						}
 					}, get().discoveryTimeout);
 					set({ discoveryTimeoutHandle: handle });
 				} catch (error) {
@@ -539,7 +657,16 @@ const usePrintStore = create<PrintState>()(
 				};
 				const profiles = { ...get().printerProfiles };
 				profiles[address] = profiles[address] || getDefaultProfile(printer, 300);
-				set({ discoveredPrinters: [...existing, printer as any], printerProfiles: profiles });
+				const displayName = name || "Bluetooth Printer";
+				const prevSaved = get().savedBluetoothPrinters;
+				const savedBluetoothPrinters = prevSaved.some((p) => p.address === address)
+					? prevSaved
+					: [...prevSaved, { address, displayName }];
+				set({
+					discoveredPrinters: [...existing, printer as any],
+					printerProfiles: profiles,
+					savedBluetoothPrinters,
+				});
 				await get().discoverStarPrinters();
 			},
 
@@ -562,13 +689,40 @@ const usePrintStore = create<PrintState>()(
 
 			checkPrinterConnectivity: async () => {
 				const connectedIds = [...get().connectedPrinterIds];
-				if (connectedIds.length === 0) return;
+
+				// If no printers are supposed to be connected, kick off discovery so
+				// the auto-connect logic in discoverStarPrinters can pick one up.
+				if (connectedIds.length === 0) {
+					if (get().manager && get().status !== "discovering") {
+						void get().discoverStarPrinters();
+					}
+					return;
+				}
 
 				for (const id of connectedIds) {
 					const printer = get().discoveredPrinters.find(
 						(p: any) => getPrinterId(p) === id,
 					);
-					if (!printer) continue;
+
+					// Printer ID is tracked as connected but is no longer in the
+					// discovered list (e.g. device reboot cleared it). Re-discover
+					// so onPrinterFound re-populates the list and auto-connect can run.
+					if (!printer) {
+						useLogStore
+							.getState()
+							.warn(`[PrinterStore] Printer ${id} missing from discovered list — re-discovering`);
+						trackPosTelemetry("peripheral", "printer_missing_from_discovery", id);
+						// Drop from connected set so auto-connect can reclaim it.
+						set({
+							connectedPrinterIds: get().connectedPrinterIds.filter(
+								(cid) => cid !== id,
+							),
+						});
+						if (get().manager && get().status !== "discovering") {
+							void get().discoverStarPrinters();
+						}
+						continue;
+					}
 
 					try {
 						await withPrinter(printer, async (p) => {
@@ -581,7 +735,8 @@ const usePrintStore = create<PrintState>()(
 						set({ connectedPrinterIds: remaining });
 						useLogStore
 							.getState()
-							.error(`[PrinterStore] Printer ${id} unreachable`);
+							.error(`[PrinterStore] Printer ${id} unreachable — attempting reconnect`);
+						trackPosTelemetry("peripheral", "printer_unreachable", id);
 						try {
 							await get().connectPrinterById(id);
 						} catch (reconnectError) {
@@ -590,6 +745,12 @@ const usePrintStore = create<PrintState>()(
 								.warn(
 									`[PrinterStore] Reconnect failed for ${id}: ${String(reconnectError)}`,
 								);
+							trackPosTelemetry(
+								"peripheral",
+								"printer_reconnect_failed",
+								String(reconnectError),
+								{ printer_id: id },
+							);
 						}
 					}
 				}
@@ -847,7 +1008,26 @@ const usePrintStore = create<PrintState>()(
 				printerRouting: state.printerRouting,
 				printerProfiles: state.printerProfiles,
 				connectedPrinterIds: state.connectedPrinterIds,
+				savedBluetoothPrinters: state.savedBluetoothPrinters,
+				discoveryTimeout: state.discoveryTimeout,
 			}),
+			migrate: (persistedState, fromVersion) => {
+				const p = (persistedState as Record<string, unknown>) || {};
+				if (fromVersion < 4) {
+					return {
+						...p,
+						savedBluetoothPrinters: normalizeSavedBluetooth(
+							p.savedBluetoothPrinters,
+						),
+						discoveryTimeout:
+							typeof p.discoveryTimeout === "number" &&
+								Number.isFinite(p.discoveryTimeout)
+								? Math.min(120_000, Math.max(3_000, p.discoveryTimeout))
+								: 10_000,
+					};
+				}
+				return persistedState as Record<string, unknown>;
+			},
 			merge: (persistedState: any, currentState) => {
 				const persisted = persistedState || {};
 				const current = currentState as PrintState;
@@ -898,6 +1078,15 @@ const usePrintStore = create<PrintState>()(
 						updatedAt: profile?.updatedAt || now,
 					} as PrinterProfile;
 				}
+				const savedBluetoothPrinters = normalizeSavedBluetooth(
+					persisted.savedBluetoothPrinters,
+				);
+				const discoveryTimeout =
+					typeof persisted.discoveryTimeout === "number" &&
+						Number.isFinite(persisted.discoveryTimeout)
+						? Math.min(120_000, Math.max(3_000, persisted.discoveryTimeout))
+						: 10_000;
+				const fromSaved = rebuildDiscoveredFromSavedBluetooth(savedBluetoothPrinters);
 				return {
 					...current,
 					...persisted,
@@ -907,6 +1096,9 @@ const usePrintStore = create<PrintState>()(
 					connectedPrinterIds: Array.isArray(persisted.connectedPrinterIds)
 						? persisted.connectedPrinterIds
 						: [],
+					savedBluetoothPrinters,
+					discoveryTimeout,
+					discoveredPrinters: fromSaved,
 				};
 			},
 		},

@@ -230,12 +230,12 @@ export default function RuleSelectionModal({
                 .map((ruleSelection) =>
                     ruleSelection.rule_id === rule.rule_id
                         ? {
-                              ...ruleSelection,
-                              selections: ruleSelection.selections.filter(
-                                  (sel) =>
-                                      !(sel.id === id && sel.type === type),
-                              ),
-                          }
+                            ...ruleSelection,
+                            selections: ruleSelection.selections.filter(
+                                (sel) =>
+                                    !(sel.id === id && sel.type === type),
+                            ),
+                        }
                         : ruleSelection,
                 )
                 .filter((ruleSelection) => ruleSelection.selections.length > 0);
@@ -269,12 +269,12 @@ export default function RuleSelectionModal({
             const updatedSelections = currentSelections.map((ruleSelection) =>
                 ruleSelection.rule_id === rule.rule_id
                     ? {
-                          ...ruleSelection,
-                          selections: [
-                              ...ruleSelection.selections,
-                              newSelection,
-                          ],
-                      }
+                        ...ruleSelection,
+                        selections: [
+                            ...ruleSelection.selections,
+                            newSelection,
+                        ],
+                    }
                     : ruleSelection,
             );
             setWorkingItem({ ...workingItem, selections: updatedSelections });
@@ -529,12 +529,12 @@ export default function RuleSelectionModal({
                                                         (c) =>
                                                             c.id === comp.id
                                                                 ? {
-                                                                      ...c,
-                                                                      quantity_servings:
-                                                                          isActive
-                                                                              ? 0
-                                                                              : originalQuantity,
-                                                                  }
+                                                                    ...c,
+                                                                    quantity_servings:
+                                                                        isActive
+                                                                            ? 0
+                                                                            : originalQuantity,
+                                                                }
                                                                 : c,
                                                     ),
                                             });
@@ -556,7 +556,7 @@ export default function RuleSelectionModal({
                     </Text>
                     <TextInput
                         className="rounded-xl p-4 text-xl bg-primaryBg text-white border-2 border-faintWhite mt-4"
-                        placeholder="Extra Mandwini Sauce..? Maybe extra vegetables?"
+                        placeholder="Any comments for the kitchen?/"
                         placeholderTextColor="rgba(255,255,255,0.5)"
                         value={workingItem.comments || ""}
                         onChangeText={(t) =>

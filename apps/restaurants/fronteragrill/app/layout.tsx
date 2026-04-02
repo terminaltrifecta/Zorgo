@@ -1,4 +1,3 @@
-"use client";
 
 import type { Metadata } from "next";
 import { Oswald } from "next/font/google";
@@ -6,8 +5,7 @@ import "./globals.css";
 import Navbar from "./components/Navbar/Navbar";
 import Footer from "./components/Footer/Footer";
 import React from "react";
-import { Analytics } from "@vercel/analytics/next";
-import { useZorgo } from "@zorgo-website-core";
+import { ZorgoProvider } from "@zorgo-website-core/src";
 
 const oswald = Oswald({
 	subsets: ["latin"],
@@ -20,7 +18,6 @@ export const metadata: Metadata = {
 		"The best, most authentic Mexican food in the metro Detroit area!",
 };
 
-const zorgo = useZorgo();
 
 export default function RootLayout({
 	children,
@@ -31,12 +28,13 @@ export default function RootLayout({
 		<html className={`${oswald.variable}`} lang="en">
 			<head></head>
 			<body>
-				<Navbar />
-				<div className="spacer" />
+				<ZorgoProvider>
+					<Navbar />
+					<div className="spacer" />
 
-				{children}
-				<Analytics />
-				<Footer />
+					{children}
+					<Footer />
+				</ZorgoProvider>
 			</body>
 		</html>
 	);

@@ -1,17 +1,17 @@
 import Image from "next/image";
 import { useMenu, type Component, type ItemVariant } from "@zorgo-website-core";
-import router from "next/router";
 import Link from "next/link";
+import { menuItemNameToSlug } from "@zorgo";
 
 export default function FeaturedCard({ item_id, imagePath }: { item_id: number, imagePath: string }) {
     const menu = useMenu();
-    const variant = menu.items.find(i => i.variants.some(v => v.item_id === item_id))?.variants.find(v => v.item_id === item_id);
-    if (!variant) return null;
-    // eventually, the links should link to the dynamic slug for the item
+    const item = menu.items.find(i => i.variants.some(v => v.item_id === item_id));
+    const variant = item?.variants.find(v => v.item_id === item_id);
+    if (!variant || !item) return null;
 
     return (
         <Link
-            href={`/menu?item_id=${variant.item_id}`}
+            href={`/menu/${menuItemNameToSlug(item.name)}`}
             className="flex flex-col rounded-2xl overflow-hidden shadow-md bg-white select-none no-underline max-h-[400px] aspect-auto h-full 
             hover:scale-[1.02] transition-all duration-300 cursor-pointer
             active:scale-95 active:shadow-md"

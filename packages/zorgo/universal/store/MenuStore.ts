@@ -13,6 +13,7 @@ import { createJSONStorage, devtools, persist } from "zustand/middleware";
 import { AuthStore } from "./AuthStore";
 import LogStore from "./LogStore";
 import useLocationStore from "./LocationStore";
+import { trackPosTelemetry } from "../utils/trackPosTelemetry";
 
 let __zorgoMenuChannel: any | null = null;
 let __zorgoMenuRetryTimeout: any | null = null;
@@ -500,6 +501,7 @@ const MenuStore = create<MenuState>()(
 								"[MenuStore] Cannot subscribe to menu changes without franchiseId",
 							);
 						}
+						trackPosTelemetry("menu", "realtime_skipped", "no_franchise_id");
 						return;
 					}
 					// Ensure we don't accumulate realtime channels / retry timers over long runtimes
@@ -534,6 +536,9 @@ const MenuStore = create<MenuState>()(
 						if (status === "SUBSCRIBED") {
 							if (get().logLevel <= 1) console.log(`[MenuStore] Subscribed to menu changes`);
 							LogStore.getState().info("[Menu] Listener subscribed");
+							trackPosTelemetry("realtime", "menu_subscribed", undefined, {
+								franchise_id: franchiseId,
+							});
 							return;
 						}
 
@@ -550,11 +555,17 @@ const MenuStore = create<MenuState>()(
 							if (get().logLevel <= 2) {
 								console.warn(`[MenuStore] Subscription status: ${status}`);
 							}
+							trackPosTelemetry("realtime", "menu_channel_status", status, {
+								franchise_id: franchiseId,
+							});
 							return;
 						}
 
 						console.warn(`[MenuStore] Subscription status: ${status}. Reconnecting in 5s...`);
 						LogStore.getState().warn("[Menu] Listener status: " + status + ", reconnecting");
+						trackPosTelemetry("realtime", "menu_channel_reconnecting", status, {
+							franchise_id: franchiseId,
+						});
 						// Always cleanup the old channel before retrying
 						try {
 							__zorgoMenuChannel?.unsubscribe?.();

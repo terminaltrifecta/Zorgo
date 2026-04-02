@@ -21,6 +21,15 @@ const COLOR_UNKNOWN = "rgba(255,255,255,0.6)";
 
 const ICON_SIZE = 16;
 const ICON_STROKE = 2;
+/**
+ * 
+		<Bluetooth
+						width={ICON_SIZE}
+						height={ICON_SIZE}
+						strokeWidth={ICON_STROKE}
+						color={getSignalColor(connectivityStatus.bluetooth, isConnectivityChecked)}
+					/>
+ */
 
 function getSignalColor(value: boolean | null, checked: boolean): string {
 	if (!checked) return COLOR_UNKNOWN;
@@ -72,12 +81,7 @@ export default function AppStatusBar() {
 						strokeWidth={ICON_STROKE}
 						color={getSignalColor(connectivityStatus.internet, isConnectivityChecked)}
 					/>
-					<Bluetooth
-						width={ICON_SIZE}
-						height={ICON_SIZE}
-						strokeWidth={ICON_STROKE}
-						color={getSignalColor(connectivityStatus.bluetooth, isConnectivityChecked)}
-					/>
+
 					<Server
 						width={ICON_SIZE}
 						height={ICON_SIZE}

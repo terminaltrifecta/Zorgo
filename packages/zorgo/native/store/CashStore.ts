@@ -3,6 +3,7 @@ import { persist, createJSONStorage } from "zustand/middleware";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { startOfDay, endOfDay } from "date-fns";
 import { supabase } from "../utils/supabase";
+import { trackPosTelemetry } from "../../universal/utils/trackPosTelemetry";
 import type { Charge } from "../../universal/interfaces";
 
 const PAST_SESSIONS_PAGE_SIZE = 10;
@@ -318,6 +319,11 @@ const useCashStore = create<CashStoreState>()(
                     drawerTransactions: [],
                     actualCash: null,
                 });
+                trackPosTelemetry("cash", "drawer_opened", undefined, {
+                    session_id: data.id,
+                    location_id: data.location_id,
+                    starting_cash: startingCash,
+                });
             },
 
             closeSession: async () => {
@@ -346,6 +352,13 @@ const useCashStore = create<CashStoreState>()(
                     console.error("[CashStore] closeSession error:", error);
                     return;
                 }
+
+                trackPosTelemetry("cash", "drawer_closed", undefined, {
+                    session_id: activeSessionId,
+                    ...(savedLocationId != null ? { location_id: savedLocationId } : {}),
+                    expected_cash: expectedCash,
+                    variance: variance ?? 0,
+                });
 
                 get()._reset();
 

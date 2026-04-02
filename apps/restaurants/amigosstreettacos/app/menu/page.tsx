@@ -8,21 +8,15 @@ import {
 	useCart,
 	useLocation,
 	usePromotions,
-	ItemCustomizationModal,
 	getPromotionDescription,
-	type MenuItem,
 } from "@zorgo-website-core";
-import Modal from "../components/Modal";
-import NumberInput from "../components/numberInput/numberInput";
+import { menuItemNameToSlug } from "@zorgo";
 
 export default function MenuPage() {
 	const { addItem } = useCart();
 	const { activePromotions, appliedPromo, discountAmount } = usePromotions();
 	const locationSelection = useLocation(true);
 	const [showLocationPopup, setShowLocationPopup] = useState(false);
-	const [selectedItem, setSelectedItem] = useState<MenuItem | null>(null);
-	const [isCustomizationModalOpen, setIsCustomizationModalOpen] =
-		useState(false);
 
 	// Filter promotions to only show automatic promotions
 	const automaticPromotions = activePromotions.filter(
@@ -34,11 +28,6 @@ export default function MenuPage() {
 			setShowLocationPopup(true);
 		}
 	}, [locationSelection.shouldShowLocationModal]);
-
-	const handleItemCustomize = (item: MenuItem) => {
-		setSelectedItem(item);
-		setIsCustomizationModalOpen(true);
-	};
 
 	return (
 		<div className="d-grid">
@@ -95,25 +84,15 @@ export default function MenuPage() {
 					</div>
 				)}
 
-				<ItemCustomizationModal
-					item={selectedItem}
-					isOpen={isCustomizationModalOpen}
-					onClose={() => {
-						setIsCustomizationModalOpen(false);
-						setSelectedItem(null);
-					}}
-					onAddToCart={addItem}
-					Modal={Modal}
-					NumberInput={NumberInput}
-				/>
 				<Menu
 					displayType="accordion"
 					onAddToCart={addItem}
-					onItemCustomize={handleItemCustomize}
 					onLocationSelect={() => setShowLocationPopup(true)}
 					showPrices={true}
 					showDescription={true}
 					requireLocation={true}
+					itemLinkPrefix="/menu"
+					getItemHref={(item) => `/menu/${menuItemNameToSlug(item.name)}`}
 				/>
 			</div>
 		</div>

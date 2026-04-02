@@ -30,6 +30,7 @@ import { useOrdersView } from "../hooks/useOrdersView";
 import { openPhoneInputModal } from "./ModalMounter";
 import AnimatedButton from "@zorgo/native/components/AnimatedButton";
 import PrinterStore from "@zorgo/native/store/PrinterStore";
+import { OpenDrawerModal } from "../(tabs)/settings/_components/cash/OpenDrawerModal";
 
 // --- layout / style tokens (Tailwind class strings) ---
 
@@ -165,8 +166,9 @@ function NavbarNavLink({
 // --- page-specific toolbars ---
 
 const MenuPageButtons = () => {
-    const [showOpenDrawerModal, setShowOpenDrawerModal] = useState(false);
     const [isOpeningDrawer, setIsOpeningDrawer] = useState(false);
+    const [waitingForDrawerSession, setWaitingForDrawerSession] =
+        useState(false);
     const { handleAddOrderAndPay, isCreateOrder } = usePosOrderActions();
     const primaryColor = BrandingStore(
         (state) => state.branding?.primary_color,
@@ -190,25 +192,20 @@ const MenuPageButtons = () => {
             }),
         [cart.items, cart.location_id, cart.promo_code],
     );
+
     const [continuePreTaxCents, setContinuePreTaxCents] = useState(subtotal);
+
     useEffect(() => {
         if (cart.items.length === 0 || !cart.location_id) {
             setContinuePreTaxCents(0);
             return;
         }
         setContinuePreTaxCents(subtotal);
-        let cancelled = false;
-        getPromoDiscount(subtotal, cart).then((r) => {
-            if (!cancelled) {
-                setContinuePreTaxCents(Math.max(0, subtotal - r.discount));
-            }
-        });
-        return () => {
-            cancelled = true;
-        };
     }, [cartPromoKey, subtotal]);
+
     const activeSessionId = useCashStore((state) => state.activeSessionId);
     const openSession = useCashStore((state) => state.openSession);
+    const defaultStartingCash = useCashStore((state) => state.defaultStartingCash);
     const locationId = useLocationStore(
         (state) => state.selectedLocation?.location_id,
     );
@@ -217,12 +214,37 @@ const MenuPageButtons = () => {
 
     const openDrawer = PrinterStore.getState().openRegister;
 
+    const handleOpenDrawerSession = useCallback(
+        async (startingCash: number) => {
+            if (!locationId) {
+                return;
+            }
+
+            setIsOpeningDrawer(true);
+            try {
+                await openSession(locationId, startingCash);
+                const openedSessionId = useCashStore.getState().activeSessionId;
+                if (!openedSessionId) {
+                    return;
+                }
+
+                if (waitingForDrawerSession) {
+                    setWaitingForDrawerSession(false);
+                    await handleAddOrderAndPay();
+                }
+            } finally {
+                setIsOpeningDrawer(false);
+            }
+        },
+        [waitingForDrawerSession, handleAddOrderAndPay, locationId, openSession],
+    );
+
     const handleContinue = useCallback(() => {
         if (!hasCustomer) {
             openPhoneInputModal((c) => {
                 CartStore.getState().setCustomer(c);
                 if (!activeSessionId) {
-                    setShowOpenDrawerModal(true);
+                    setWaitingForDrawerSession(true);
                     return;
                 }
                 void handleAddOrderAndPay();
@@ -230,86 +252,81 @@ const MenuPageButtons = () => {
             return;
         }
         if (!activeSessionId) {
-            setShowOpenDrawerModal(true);
+            setWaitingForDrawerSession(true);
             return;
         }
         void handleAddOrderAndPay();
     }, [hasCustomer, activeSessionId, handleAddOrderAndPay]);
 
-    const handleOpenDrawerAndContinue = useCallback(
-        async (startingCash: number) => {
-            if (!locationId) return;
-            setIsOpeningDrawer(true);
-            try {
-                await openSession(locationId, startingCash);
-                if (useCashStore.getState().activeSessionId) {
-                    setShowOpenDrawerModal(false);
-                    void handleAddOrderAndPay();
-                }
-            } finally {
-                setIsOpeningDrawer(false);
-            }
-        },
-        [locationId, openSession, handleAddOrderAndPay],
-    );
+
 
     return (
-        <View className="flex-row items-center gap-4 flex-1 justify-end">
-            <BottomNavButton
-                className={twMerge(
-                    MENU_ORDER_PILL_CLASS,
-                    disabled && "opacity-20",
-                )}
-                onPress={openDrawer}
-            >
-                <Text
-                    className="text-xl font-semibold"
-                    style={{ color: primaryText }}
-                >
-                    Open Drawer
-                </Text>
-            </BottomNavButton>
-
-            <TabSelect
-                selected={3 - orderTypeId}
-                values={["To Go", "Dine In"]}
-                funcs={[2, 1].map(
-                    (id) => () => CartStore.getState().setOrderType(id),
-                )}
+        <>
+            <OpenDrawerModal
+                visible={waitingForDrawerSession && !activeSessionId}
+                defaultAmount={defaultStartingCash}
+                onConfirm={handleOpenDrawerSession}
+                onClose={() => setWaitingForDrawerSession(false)}
+                loading={isOpeningDrawer}
+                requireAction
             />
-            <BottomNavButton
-                variant="pressable"
-                className={twMerge(
-                    MENU_ORDER_PILL_CLASS,
-                    disabled && "opacity-20",
-                )}
-                onPress={handleContinue}
-                disabled={disabled}
-                outerStyle={{
-                    elevation: 5,
-                    backgroundColor: primaryColor ?? "#6366f1",
-                }}
-            >
-                {isCreateOrder ? (
-                    <ActivityIndicator color={primaryText} />
-                ) : (
-                    <>
-                        <Text
-                            className="text-xl font-semibold"
-                            style={{ color: primaryText }}
-                        >
-                            Continue
-                        </Text>
-                        <Text
-                            className="text-xl font-semibold ml-2.5"
-                            style={{ color: primaryText }}
-                        >
-                            ${(continuePreTaxCents / 100).toFixed(2)}
-                        </Text>
-                    </>
-                )}
-            </BottomNavButton>
-        </View>
+
+            <View className="flex-row items-center gap-4 flex-1 justify-end">
+                <BottomNavButton
+                    className={twMerge(
+                        MENU_ORDER_PILL_CLASS,
+                        disabled && "opacity-20",
+                    )}
+                    onPress={openDrawer}
+                >
+                    <Text
+                        className="text-xl font-semibold text-white"
+                    >
+                        Open Drawer
+                    </Text>
+                </BottomNavButton>
+
+                <TabSelect
+                    selected={3 - orderTypeId}
+                    values={["To Go", "Dine In"]}
+                    funcs={[2, 1].map(
+                        (id) => () => CartStore.getState().setOrderType(id),
+                    )}
+                />
+                <BottomNavButton
+                    variant="pressable"
+                    className={twMerge(
+                        MENU_ORDER_PILL_CLASS,
+                        disabled && "opacity-20",
+                    )}
+                    onPress={handleContinue}
+                    disabled={disabled}
+                    outerStyle={{
+                        elevation: 5,
+                        backgroundColor: primaryColor ?? "#6366f1",
+                    }}
+                >
+                    {isCreateOrder ? (
+                        <ActivityIndicator color={primaryText} />
+                    ) : (
+                        <>
+                            <Text
+                                className="text-xl font-semibold"
+                                style={{ color: primaryText }}
+                            >
+                                Continue
+                            </Text>
+                            <Text
+                                className="text-xl font-semibold ml-2.5"
+                                style={{ color: primaryText }}
+                            >
+                                ${(continuePreTaxCents / 100).toFixed(2)}
+                            </Text>
+                        </>
+                    )}
+                </BottomNavButton>
+            </View>
+        </>
     );
 };
 
@@ -376,7 +393,7 @@ export default function BottomNavbar() {
 
     return (
         <SafeAreaView edges={["bottom"]} className="bg-darkerBg">
-            <View className="px-4 py-4 h-[88px] flex-row items-center gap-4 bg-darkerBg border-t border-faintWhite">
+            <View className="px-4 py-4 h-[15vh] flex-row items-center gap-4 bg-darkerBg border-t border-faintWhite">
                 <View className="flex-row items-center gap-8 ml-4 shrink-0">
                     <AgentAlerts />
                     <NavbarNavLink
@@ -412,10 +429,8 @@ export default function BottomNavbar() {
                             >
                                 <Plus {...NAV_ICON} strokeWidth={3} />
                                 <Text
-                                    className="font-bold text-center text-xl"
-                                    style={{
-                                        color: primaryText ?? "#fff",
-                                    }}
+                                    className="font-bold text-center text-xl text-white"
+
                                 >
                                     New Order
                                 </Text>

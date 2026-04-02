@@ -37,7 +37,9 @@ export async function getOrder(
 			.from("orders")
 			.select("*")
 			.eq("order_id", orderId)
-			.single();
+			.single()
+
+		console.log("order data being fetched from orderUtils.ts", JSON.stringify(orderData));
 
 		if (orderError || !orderData) {
 			console.log(`[ORDER] Order ${orderId} not found`);
@@ -249,7 +251,12 @@ export async function getOrder(
 			items,
 			order_status: orderData.order_status,
 			charges: charges || [],
-			subtotal: orderData.subtotal
+			subtotal: orderData.subtotal,
+			total: orderData.total,
+			tax: orderData.tax,
+			service_fee: orderData.service_fee,
+			discount: orderData.discount,
+			promo_code: orderData.promo_code,
 		};
 
 		console.log(`[ORDER] Successfully retrieved order ${orderId}`);

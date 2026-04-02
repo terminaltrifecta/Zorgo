@@ -12,12 +12,18 @@ import { Order } from "../../universal/interfaces";
 import { router } from "expo-router";
 import useCartStore from "../../universal/store/CartStore";
 import { Platform } from "react-native";
+import {
+	ensureAndroidBlePermissions,
+	ensureAndroidLocationServicesEnabled,
+	showAndroidLocationSettingsGuidanceForTerminal,
+} from "../utils/androidBlePermissions";
 import { TerminalInstance } from "../utils";
 import LocationStore from "../../universal/store/LocationStore";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { getAuthHeaders } from "../../universal/utils/misc";
 import { supabase } from "../utils/supabase";
 import LogStore from "../../universal/store/LogStore";
+import { trackPosTelemetry } from "../../universal/utils/trackPosTelemetry";
 
 let CommonError: any = { Canceled: "Canceled" };
 let PaymentMethod: any;
@@ -130,6 +136,13 @@ interface StripeStore {
 		discoveryMethod?: string | null,
 	) => void;
 
+	/**
+	 * Incremented each time the SDK's built-in auto-reconnect fails.
+	 * StripeInitializer watches this value and triggers a fresh discoverReaders
+	 * cycle when it changes, supporting cross-interface recovery (e.g. USB → BT).
+	 */
+	reconnectTrigger: number;
+
 	// callbacks from the sdk
 	onUpdateDiscoveredReaders: (readers: Reader.Type[]) => void;
 	onChangeConnectionStatus: (status: Reader.ConnectionStatus) => void;
@@ -148,7 +161,7 @@ const initialState = {
 	connectedReader: null,
 	readers: [],
 	isDiscovering: false,
-	isConnecting: false, // Track when we're actively connecting
+	isConnecting: false,
 	activeDiscoveryMethod: null,
 	readerDiscoveryMethods: {} as Record<string, Reader.DiscoveryMethod>,
 	lastConnectedReaderSerial: null as string | null,
@@ -161,6 +174,7 @@ const initialState = {
 	updateProgress: null,
 	paymentStatus: null,
 	isCollecting: false,
+	reconnectTrigger: 0,
 };
 
 const useStripeStore = create<StripeStore>()(
@@ -459,32 +473,46 @@ const useStripeStore = create<StripeStore>()(
 					return;
 				}
 
-				const cancellationTimer = setTimeout(async () => {
-					await get().cancelDiscovering(terminal);
-
-					const readers = get().readers;
-					const lastSerial = get().lastConnectedReaderSerial;
-					let target = readers.find(
-						(r) => lastSerial && r.serialNumber === lastSerial,
+				const locationServicesOk =
+					await ensureAndroidLocationServicesEnabled();
+				if (!locationServicesOk) {
+					get().setError(
+						"Turn on Location in device settings (main switch) to use Bluetooth readers.",
 					);
+					set({ state: "mustSelectReader" });
+					return;
+				}
 
-					if (!target && readers.length === 1) {
-						target = readers[0];
-					}
+			// 12-second window: BLE readers need up to ~10s after USB detach
+			// before they start advertising over Bluetooth.
+			const cancellationTimer = setTimeout(async () => {
+				await get().cancelDiscovering(terminal);
 
-					if (get().logLevel <= 1) {
-						console.log(
-							`[StripeStore] Bluetooth discovery complete. readers=${readers.length} ` +
-							`lastSerial=${lastSerial} targetSerial=${target?.serialNumber}`,
-						);
-					}
+				const readers = get().readers;
+				const lastSerial = get().lastConnectedReaderSerial;
+				let target = readers.find(
+					(r) => lastSerial && r.serialNumber === lastSerial,
+				);
 
-					if (target) {
-						await get().connectToReader(target, terminal);
-					} else if (readers.length > 0) {
-						set({ state: "mustSelectReader" });
-					}
-				}, 5000);
+				if (!target && readers.length === 1) {
+					target = readers[0];
+				}
+
+				if (get().logLevel <= 1) {
+					console.log(
+						`[StripeStore] Bluetooth discovery complete. readers=${readers.length} ` +
+						`lastSerial=${lastSerial} targetSerial=${target?.serialNumber}`,
+					);
+				}
+
+				if (target) {
+					await get().connectToReader(target, terminal);
+				} else if (readers.length > 0) {
+					set({ state: "mustSelectReader" });
+				}
+				// If readers.length === 0 here, the periodic interval in
+				// stripeContext will kick off another discoverReaders cycle.
+			}, 12000);
 
 				try {
 					if (get().logLevel <= 1) {
@@ -497,6 +525,12 @@ const useStripeStore = create<StripeStore>()(
 					});
 
 					if (error && error.code !== ("USER_ERROR.CANCELED" as any)) {
+						if (
+							(error as { code?: string }).code ===
+							"USER_ERROR.LOCATION_SERVICES_DISABLED"
+						) {
+							showAndroidLocationSettingsGuidanceForTerminal();
+						}
 						get().setError(error.message as string);
 						return;
 					}
@@ -504,7 +538,13 @@ const useStripeStore = create<StripeStore>()(
 					get().setError(error as string);
 				} finally {
 					clearTimeout(cancellationTimer);
-					set({ state: "mustSelectReader", activeDiscoveryMethod: null });
+					set({ activeDiscoveryMethod: null });
+					// Avoid clobbering "healthy" / in-flight connect: the timer may still be
+					// calling connectToReader when discoverReaders' promise settles.
+					const { connectedReader, isConnecting, state: st } = get();
+					if (!connectedReader && !isConnecting && st === "discovering") {
+						set({ state: "mustSelectReader" });
+					}
 				}
 			},
 
@@ -703,6 +743,7 @@ const useStripeStore = create<StripeStore>()(
 					}
 
 					LogStore.getState().info("[Stripe] Reader connected: " + reader.serialNumber);
+					trackPosTelemetry("peripheral", "stripe_reader_connected", reader.serialNumber ?? undefined);
 					set({ state: "healthy", isConnecting: false });
 					get().setLastConnectedReader(
 						connectedReader.serialNumber ?? null,
@@ -1545,19 +1586,43 @@ const useStripeStore = create<StripeStore>()(
 
 			onDidDisconnect: (reason?: Reader.DisconnectReason) => {
 				LogStore.getState().warn("[Stripe] Reader disconnected: " + (reason ?? "unknown"));
+				trackPosTelemetry(
+					"peripheral",
+					"stripe_reader_disconnected",
+					reason != null ? String(reason) : undefined,
+				);
 				if (get().logLevel <= 1) {
 					console.log("onDidDisconnect", reason);
 				}
-				set({ lastEvent: "onDidDisconnect" });
-				set({ readers: [] });
-				// fixStaleConnectionsonDidDisconn will be called by the interval or next payment attempt
+				// Always increment reconnectTrigger on disconnect, not just on
+				// onDidFailReaderReconnect. USB connections do NOT trigger the SDK's
+				// built-in auto-reconnect (it only applies to Bluetooth), so
+				// onDidFailReaderReconnect may never fire after a USB unplug.
+				// StripeInitializer watches reconnectTrigger and starts a fresh
+				// discoverReaders cycle after a settle delay.
+				set((state) => ({
+					lastEvent: "onDidDisconnect",
+					readers: [],
+					connectedReader: null,
+					state: "mustSelectReader",
+					reconnectTrigger: state.reconnectTrigger + 1,
+				}));
 			},
 
 			onDidFailReaderReconnect: () => {
+				// SDK's BT auto-reconnect gave up — trigger another discovery cycle.
+				// reconnectTrigger was already incremented by onDidDisconnect, so we
+				// increment again to start a second attempt once the BT settle time
+				// has passed.
+				LogStore.getState().warn("[Stripe] SDK auto-reconnect failed — triggering fresh discovery");
+				trackPosTelemetry("peripheral", "stripe_reader_reconnect_failed");
 				if (get().logLevel <= 1) {
 					console.log("onDidFailReaderReconnect - SDK auto-reconnect failed");
 				}
-				set({ lastEvent: "onDidFailReaderReconnect" });
+				set((state) => ({
+					lastEvent: "onDidFailReaderReconnect",
+					reconnectTrigger: state.reconnectTrigger + 1,
+				}));
 			},
 		})),
 		{
@@ -1578,71 +1643,12 @@ const useStripeStore = create<StripeStore>()(
  * @returns Promise<boolean> - true if permissions granted, false otherwise
  */
 async function checkBluetoothPermissions(): Promise<boolean> {
-	// iOS handles permissions via Info.plist, no runtime check needed
 	if (Platform.OS === "ios") {
 		return true;
 	}
-
-	// Android requires runtime permissions for Bluetooth
-	/**
-	 if (Platform.OS === "android") {
-		try {
-			// Check if permissions are already granted
-			const scanGranted = await PermissionsAndroid.check(
-				PermissionsAndroid.PERMISSIONS.BLUETOOTH_SCAN,
-			);
-			const connectGranted = await PermissionsAndroid.check(
-				PermissionsAndroid.PERMISSIONS.BLUETOOTH_CONNECT,
-			);
-			const locationGranted = await PermissionsAndroid.check(
-				PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION,
-			);
-
-			if (scanGranted && connectGranted && locationGranted) {
-				return true;
-			}
-
-			// Request permissions if not granted
-			const results = await PermissionsAndroid.requestMultiple([
-				PermissionsAndroid.PERMISSIONS.BLUETOOTH_SCAN,
-				PermissionsAndroid.PERMISSIONS.BLUETOOTH_CONNECT,
-				PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION,
-			]);
-
-			const allGranted =
-				results[PermissionsAndroid.PERMISSIONS.BLUETOOTH_SCAN] ===
-				PermissionsAndroid.RESULTS.GRANTED &&
-				results[PermissionsAndroid.PERMISSIONS.BLUETOOTH_CONNECT] ===
-				PermissionsAndroid.RESULTS.GRANTED &&
-				results[PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION] ===
-				PermissionsAndroid.RESULTS.GRANTED;
-
-			if (!allGranted) {
-				// Show alert if permissions denied
-				Alert.alert(
-					"Bluetooth Permissions Required",
-					"This app needs Bluetooth and Location permissions to connect to card readers. Please enable them in Settings.",
-					[
-						{ text: "Cancel", style: "cancel" },
-						{
-							text: "Open Settings",
-							onPress: () => Linking.openSettings(),
-						},
-					],
-				);
-				return false;
-			}
-
-			return true;
-		} catch (error) {
-			console.error("Error checking Bluetooth permissions:", error);
-			return false;
-		}
+	if (Platform.OS === "android") {
+		return ensureAndroidBlePermissions();
 	}
-	 */
-
-
-	// Default to true for other platforms (web, etc.)
 	return true;
 }
 

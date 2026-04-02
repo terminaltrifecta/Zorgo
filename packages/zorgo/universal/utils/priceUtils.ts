@@ -96,7 +96,6 @@ export async function getPromoDiscount(
 	amount: number,
 	order: Order,
 ): Promise<{ promo?: Promotion; discount: number }> {
-	console.log("NEW VERSIONNNNN 3")
 	// 1. Get franchise_id from location_id
 	const { data: locationData, error: locationError } = await supabase
 		.from("locations")
@@ -107,6 +106,10 @@ export async function getPromoDiscount(
 	if (locationError || !locationData) {
 		console.error("Error fetching franchise_id for location:", locationError);
 		return { discount: 0 };
+	}
+
+	if (order.method_id === 3) {
+		return { discount: 0 }; // skip promo code for pos orders
 	}
 
 	console.log("locationData", JSON.stringify(locationData, null, 2));

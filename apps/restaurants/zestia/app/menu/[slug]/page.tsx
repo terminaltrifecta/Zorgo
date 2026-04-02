@@ -2,7 +2,7 @@
 import { items } from "@/lib/menu"
 import { notFound } from "next/navigation"
 import type { Metadata } from "next"
-import { nameToSlug } from "@/app/utils/nameToSlug"
+import { menuItemNameToSlug } from "@zorgo"
 import Image from "next/image"
 import Button from "@/components/Button"
 import { getDominantColor } from "@/app/utils/getDomColor"
@@ -27,7 +27,7 @@ function getAllItems(): MenuItem[] {
 
 export function generateStaticParams() {
     return getAllItems().map((item) => ({
-        slug: nameToSlug(item.name),
+        slug: menuItemNameToSlug(item.name),
     }))
 }
 
@@ -37,7 +37,7 @@ export async function generateMetadata({
     params: Promise<{ slug: string }>
 }): Promise<Metadata> {
     const { slug } = await params
-    const item = getAllItems().find((i) => nameToSlug(i.name) === slug)
+    const item = getAllItems().find((i) => menuItemNameToSlug(i.name) === slug)
     if (!item) return {}
     return {
         title: item.name,
@@ -52,7 +52,7 @@ export default async function MenuItemPage({
     params: Promise<{ slug: string }>
 }) {
     const { slug } = await params
-    const item = getAllItems().find((i) => nameToSlug(i.name) === slug)
+    const item = getAllItems().find((i) => menuItemNameToSlug(i.name) === slug)
     if (!item) notFound()
 
     return (

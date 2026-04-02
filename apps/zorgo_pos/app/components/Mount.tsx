@@ -1,5 +1,9 @@
 import { useEffect, useRef } from "react";
-import { View, Text, PermissionsAndroid, Platform } from "react-native";
+import { View, Text, Platform } from "react-native";
+import {
+	ensureAndroidBlePermissions,
+	ensureAndroidLocationServicesEnabled,
+} from "@zorgo/native/utils/androidBlePermissions";
 import {
 	SessionStore,
 	OrderStore,
@@ -64,22 +68,14 @@ export function Mount() {
 			SessionStore.setState({ timeInitialized: new Date() });
 			SessionStore.getState().start();
 
-			// Request Bluetooth/location permissions separately.
+			// One serialized BLE permission flow shared with Stripe (see ensureAndroidBlePermissions).
 			try {
-				const permissions = await PermissionsAndroid.requestMultiple([
-					PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION,
-					PermissionsAndroid.PERMISSIONS.BLUETOOTH_SCAN,
-					PermissionsAndroid.PERMISSIONS.BLUETOOTH_CONNECT,
-					PermissionsAndroid.PERMISSIONS.BLUETOOTH_ADVERTISE,
-				]);
-
-				const allGranted = Object.values(permissions).every(
-					(status) => status === PermissionsAndroid.RESULTS.GRANTED,
-				);
-
+				const allGranted = await ensureAndroidBlePermissions();
 				permissionsGranted.current = allGranted;
 				if (!allGranted) {
-					console.warn("Not all Bluetooth permissions granted:", permissions);
+					console.warn("Not all Android Bluetooth permissions granted");
+				} else {
+					await ensureAndroidLocationServicesEnabled();
 				}
 			} catch (error) {
 				console.error("Permission request error:", error);
@@ -110,17 +106,29 @@ export function Mount() {
 			device_model: device.device_name || undefined,
 			os: Platform.OS,
 		});
-
-		return () => LogStore.getState().stopHeartbeat();
+		// Heartbeat lifecycle is owned only by the `[device, locationId]` effect below
+		// so cleanups do not race and clear the interval without restarting it.
 	}, [device]);
 
+	// Signature must update when franchise/location resolve; flush interval should
+	// not restart on every location change (see debug log duplicate initialize).
 	useEffect(() => {
 		if (!device) return;
 		LogStore.getState().setSignature({
 			project_id: "pos",
 			device_id: String(device.device_id),
 			session_id: sessionId,
+			...(franchiseId != null
+				? { franchise_id: String(franchiseId) }
+				: {}),
+			...(locationId != null ? { location_id: locationId } : {}),
 		});
+	}, [device, sessionId, franchiseId, locationId]);
+
+	useEffect(() => {
+		if (!device) return;
+		const stopFlush = LogStore.getState().initialize();
+		return stopFlush;
 	}, [device, sessionId]);
 
 	useEffect(() => {

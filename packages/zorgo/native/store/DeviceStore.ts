@@ -5,6 +5,7 @@ import DeviceInfo from "react-native-device-info";
 import { supabase } from "../utils/supabase";
 import type { DeviceRecord, AppSource } from "../../universal/interfaces";
 import LogStore from "../../universal/store/LogStore";
+import { trackPosTelemetry } from "../../universal/utils/trackPosTelemetry";
 
 interface DeviceState {
 	device: DeviceRecord | null;
@@ -59,12 +60,14 @@ const useDeviceStore = create<DeviceState>()(
 					if (!verified) {
 						console.warn("[DeviceStore] Device not registered:", androidId);
 						LogStore.getState().warn("[Device] Not registered: " + androidId);
+						trackPosTelemetry("device", "unregistered");
 						set({ status: "unverified" });
 					}
 				} catch (err) {
 					const message = err instanceof Error ? err.message : "Unknown error";
 					console.error("[DeviceStore] Init failed:", message);
 					LogStore.getState().error("[Device] Init failed: " + message);
+					trackPosTelemetry("device", "init_failed", message);
 					set({ status: "error", error: message });
 				}
 			},
@@ -97,6 +100,9 @@ const useDeviceStore = create<DeviceState>()(
 				set({ device: data, status: "verified" });
 				console.log("[DeviceStore] Verified:", data.device_id);
 				LogStore.getState().info("[Device] Verified: " + data.device_id);
+				trackPosTelemetry("device", "verified", undefined, {
+					device_id: data.device_id,
+				});
 				return true;
 			},
 
@@ -126,10 +132,16 @@ const useDeviceStore = create<DeviceState>()(
 				if (error) {
 					console.error("[DeviceStore] Auto-registration failed:", error.message);
 					LogStore.getState().error("[Device] Auto-registration failed: " + error.message);
+					trackPosTelemetry("device", "auto_register_failed", error.message, {
+						location_id: locationId,
+					});
 					return;
 				}
 
 				LogStore.getState().info("[Device] Auto-registered at location " + locationId);
+				trackPosTelemetry("device", "auto_registered", undefined, {
+					location_id: locationId,
+				});
 				await get().verifyDevice();
 			},
 		}),

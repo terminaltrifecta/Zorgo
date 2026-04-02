@@ -1,6 +1,6 @@
 {
     "main": ".open-next/worker.js",
-    "name": "amigos-street-tacos",
+    "name": "amigosstreettacos",
     "compatibility_date": "2024-09-23",
     "compatibility_flags": [
       "nodejs_compat"
@@ -15,7 +15,16 @@
       "NEXT_PUBLIC_BASE_URL": "https://amigos-street-tacos.clawsorgo.workers.dev/",
       "NEXT_PUBLIC_API_BASE_URL": "https://api.zorgotech.com",
       "NEXT_PUBLIC_ZORGO_API_URL": "https://api.zorgotech.com",
-      "NEXT_PUBLIC_FRANCHISE_ID": "1"
-    }
+      "NEXT_PUBLIC_FRANCHISE_ID": "1",
+            "NEXT_PUBLIC_ZORGO_API_KEY": "pk_live_QDZq2plRasGKqIblpfX9ijUwuOB4hLOT"
+    },
     /* add r2_buckets or other bindings here if you need them */
+      "observability": {
+        "logs": {
+          "enabled": true,
+          "invocation_logs": true
+        }
+      }
   }
+
+  

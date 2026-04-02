@@ -1,4 +1,4 @@
-import { View, Text, Pressable, StyleSheet, ScrollView } from "react-native";
+import { View, Text, Pressable, ScrollView } from "react-native";
 import { aggergateCharges, Order, OrderItem } from "@zorgo";
 import { formatPrice } from "@zorgo/universal/utils/receiptUtils";
 import BrandingStore from "@zorgo/universal/store/BrandingStore";
@@ -29,6 +29,13 @@ const SCROLL_BOTTOM_THRESHOLD_PX = 24;
 const FLAT_TAX_RATE = 0.06;
 /** Bottom inset when scroll-hint pill overlays the scroll area. */
 const SCROLL_CONTENT_SCROLL_HINT_INSET = 48;
+
+/** Fixed inner card width; horizontal list cells use `ORDER_SUMMARY_LIST_CELL_WIDTH_PX`. */
+export const ORDER_SUMMARY_CARD_WIDTH_PX = 300;
+/** Matches root `m-5` horizontal inset (1.25rem). */
+export const ORDER_SUMMARY_HORIZONTAL_MARGIN_PX = 20;
+export const ORDER_SUMMARY_LIST_CELL_WIDTH_PX =
+    ORDER_SUMMARY_CARD_WIDTH_PX + 2 * ORDER_SUMMARY_HORIZONTAL_MARGIN_PX;
 
 const MUTED_LABEL = "rgba(255,255,255,0.5)";
 const MUTED_VALUE = "rgba(255,255,255,.75)";
@@ -454,11 +461,8 @@ function OrderSummaryScrollDownHintOverlay({
     return (
         <View
             pointerEvents="none"
-            className="bg-darkerBg p-2 border-2 border-transparent rounded-full opacity-75"
-            style={[
-                styles.scrollDownHint,
-                { bottom: fabBottomOffset, elevation: 0 },
-            ]}
+            className="absolute right-3.5 z-[2] bg-darkerBg p-2 border-2 border-transparent rounded-full opacity-75"
+            style={{ bottom: fabBottomOffset, elevation: 0 }}
         >
             <NavArrowDown
                 width={25}
@@ -555,13 +559,12 @@ const OrderSummary = ({
     return (
         <View
             className={twMerge(
-                "bg-darkerBg rounded-2xl m-5 overflow-hidden border-2 border-[rgba(255,255,255,0.25)]",
+                "bg-darkerBg rounded-2xl m-5 overflow-hidden border-2 border-[rgba(255,255,255,0.25)] grow-0 shrink min-h-0",
                 isKitchenComplete && "opacity-60",
             )}
             style={{
+                width: ORDER_SUMMARY_CARD_WIDTH_PX,
                 elevation: 10,
-                flexGrow: 0,
-                flexShrink: 1,
                 ...(containerMaxHeight
                     ? { maxHeight: containerMaxHeight }
                     : {}),
@@ -594,18 +597,19 @@ const OrderSummary = ({
             </Pressable>
 
             <ScrollView
+                className="min-h-0"
                 style={
                     scrollMaxHeight ? { maxHeight: scrollMaxHeight } : undefined
                 }
-                contentContainerStyle={{
-                    paddingHorizontal: 20,
-                    paddingTop: 20,
-                    paddingBottom:
-                        20 +
-                        (showScrollDownHint
-                            ? SCROLL_CONTENT_SCROLL_HINT_INSET
-                            : 0),
-                }}
+                contentContainerClassName="px-5 pt-5 pb-5"
+                contentContainerStyle={
+                    showScrollDownHint
+                        ? {
+                            paddingBottom:
+                                20 + SCROLL_CONTENT_SCROLL_HINT_INSET,
+                        }
+                        : undefined
+                }
                 nestedScrollEnabled
                 scrollEventThrottle={16}
                 onLayout={(e) => {
@@ -671,14 +675,5 @@ const OrderSummary = ({
         </View>
     );
 };
-
-const styles = StyleSheet.create({
-    scrollDownHint: {
-        position: "absolute",
-        right: 14,
-        zIndex: 2,
-        elevation: 6,
-    },
-});
 
 export default OrderSummary;
