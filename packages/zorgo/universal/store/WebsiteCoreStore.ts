@@ -67,15 +67,24 @@ const websiteCoreStore = create<WebsiteCoreState>()(
 				const configSiteUrl = get().config.siteUrl;
 				const envSiteUrl =
 					typeof process !== "undefined"
-						? process.env?.NEXT_PUBLIC_SITE_URL
+						? process.env.NEXT_PUBLIC_SITE_URL ||
+							process.env.NEXT_PUBLIC_BASE_URL
+						: undefined;
+				const windowOrigin =
+					typeof globalThis !== "undefined" &&
+					"location" in globalThis &&
+					globalThis.location?.origin
+						? globalThis.location.origin
 						: undefined;
 
-				if (!configSiteUrl && !envSiteUrl) {
+				const url = configSiteUrl || envSiteUrl || windowOrigin;
+
+				if (!url) {
 					get().logLevel <= 3 && console.error("No site url found.");
 					return undefined;
 				}
 
-				return configSiteUrl || envSiteUrl;
+				return url;
 			},
 
 			getAnonymousId: () => get().anonymousId,

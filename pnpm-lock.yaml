@@ -297,6 +297,9 @@ importers:
       '@vercel/analytics':
         specifier: ^1.5.0
         version: 1.6.1(next@15.5.9(@babel/core@7.24.5)(babel-plugin-react-compiler@1.0.0)(react-dom@19.1.0(react@19.1.0))(react@19.1.0))(react@19.1.0)
+      '@zorgo':
+        specifier: workspace:*
+        version: link:../../../packages/zorgo
       '@zorgo-website-core':
         specifier: workspace:*
         version: link:../../../packages/website-core
