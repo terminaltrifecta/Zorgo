@@ -37,7 +37,6 @@ const DEFAULT_CONNECTIVITY_STATUS: ConnectivityStatus = {
 	lastChecked: null,
 };
 
-
 interface LogState {
 	logLevel: number;
 
@@ -249,8 +248,6 @@ const useLogStore = create<LogState>()(
 					void get().pushInteractionQueue();
 				};
 			},
-
-
 
 			startHeartbeat: (checkHealth: () => string) => {
 				// Always restart so remounts / effect replays cannot hit a no-op while

@@ -1,14 +1,13 @@
 import type { Job } from "pg-boss";
-import type { IndividualMessageBlast } from "../types";
-import { getBoss } from "../queue/boss";
-import { Queues } from "../queues";
-import { SHORT_URL_TTL_DAYS, OPT_OUT_FOOTER } from "../config";
-import { supabase } from "../../../lib/clients";
-import { getPersonalizedContent, type PersonalizedContent } from "../services/personalization";
-import { createShortUrl, buildSmsText } from "../services/shortUrl";
+import type { IndividualMessageBlast } from "../../../main_service/src/messaging/types";
+import { getBoss, MessagingQueues as Queues } from "@zorgo/backend";
+import { SHORT_URL_TTL_DAYS, OPT_OUT_FOOTER } from "../../../main_service/src/messaging/config";
+import { getPersonalizedContent, type PersonalizedContent } from "../../../main_service/src/messaging/services/personalization";
+import { createShortUrl, buildSmsText } from "../../../main_service/src/messaging/services/shortUrl";
 import { getOrder } from "@zorgo/universal/utils/orderUtils";
 import { OrderSchema } from "@zorgo/universal";
-import { sendFranchiseSms, type SendSmsOptions } from "../../../lib/sms";
+import { supabase } from "../../../main_service/lib/clients";
+import { sendFranchiseSms, type SendSmsOptions } from "../../../main_service/lib/sms";
 
 export async function registerSmsExecutorWorker() {
 	const boss = await getBoss();

@@ -1,49 +1,9 @@
-import {
-  createClient as createSupabaseClient,
-  SupabaseClient,
-} from "@supabase/supabase-js";
+import { createBackendSupabase } from "@zorgo/backend";
 import { Redis } from "@upstash/redis";
 import { Resend } from "resend";
 import twilio from "twilio";
 
-// safety check on environmental variables
-if (!process.env.SUPABASE_URL || !process.env.SUPABASE_SECRET_KEY) {
-  throw new Error("Missing Supabase URL or key");
-}
-
-// Log Supabase configuration (without exposing full keys)
-console.log("[SUPABASE] Initializing client with:", {
-  url: process.env.SUPABASE_URL,
-  keyPrefix: process.env.SUPABASE_SECRET_KEY?.substring(0, 20) + "...",
-  keyLength: process.env.SUPABASE_SECRET_KEY?.length,
-});
-
-export const supabase = createSupabaseClient(
-  process.env.SUPABASE_URL!,
-  process.env.SUPABASE_SECRET_KEY!,
-  {
-    auth: {
-      persistSession: false, // Server-side doesn't need session persistence
-      autoRefreshToken: false,
-      detectSessionInUrl: false,
-    },
-    realtime: {
-      params: {
-        eventsPerSecond: 10, // Prevent throttling
-      },
-      timeout: 30000, // 30 second timeout for connections
-    },
-    global: {
-      headers: {
-        "x-client-info": "zorgo-backend",
-      },
-    },
-  }
-);
-/**
- * for some reason, not typing supabase
- * as any causes runtime errors for backend on pnpm dev
- */
+export const supabase = createBackendSupabase("zorgo-main-service");
 
 // Redis client setup
 export const redis = Redis.fromEnv();
@@ -60,13 +20,13 @@ const twilioApiKeySecret = process.env.TWILIO_API_KEY_SECRET;
  * Uses master API keys + franchise subaccount SID
  */
 export const getTwilioClientForSubaccount = (subaccountSid: string) => {
-  if (!twilioApiKeySid || !twilioApiKeySecret) {
-    throw new Error("Missing TWILIO_API_KEY_SID or TWILIO_API_KEY_SECRET");
-  }
-  return twilio(twilioApiKeySid, twilioApiKeySecret, { accountSid: subaccountSid });
+	if (!twilioApiKeySid || !twilioApiKeySecret) {
+		throw new Error("Missing TWILIO_API_KEY_SID or TWILIO_API_KEY_SECRET");
+	}
+	return twilio(twilioApiKeySid, twilioApiKeySecret, {
+		accountSid: subaccountSid,
+	});
 };
-
-
 
 /**
  * This is how you test the twilio endpoint

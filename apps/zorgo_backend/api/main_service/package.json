@@ -6,7 +6,6 @@
   "scripts": {
     "start": "node -r dotenv/config dist/server.js",
     "dev": "ts-node src/server.ts",
-    "dev:workers": "ts-node src/workers/runMessagingWorkers",
     "build": "tsup",
     "test": "echo \"Error: no test specified\" && exit 1"
   },

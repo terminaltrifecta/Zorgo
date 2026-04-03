@@ -1,23 +1,23 @@
 {
-  "compilerOptions": {
-    "target": "es2018",
-    "module": "commonjs",
-    "lib": ["es2018", "dom"],
-    "outDir": "./dist",
-    "rootDir": "./",
-    "strict": true,
-    "esModuleInterop": true,
-    "skipLibCheck": true,
-    "forceConsistentCasingInFileNames": true,
-    "resolveJsonModule": true,
-    "declaration": false,
-    "sourceMap": false,
-    "jsx": "react-jsx",
-    "paths": {
-      "@shared": ["../../packages/zorgo/universal/index.ts"],
-      "@shared/*": ["../../packages/zorgo/universal/*"]
-    }
-  },
-  "include": ["api/**/*"],
-  "exclude": ["node_modules", "dist"]
+	"compilerOptions": {
+		"target": "es2018",
+		"module": "commonjs",
+		"lib": ["es2018", "dom"],
+		"outDir": "./dist",
+		"rootDir": "./",
+		"strict": true,
+		"esModuleInterop": true,
+		"skipLibCheck": true,
+		"forceConsistentCasingInFileNames": true,
+		"resolveJsonModule": true,
+		"declaration": false,
+		"sourceMap": false,
+		"jsx": "react-jsx",
+		"paths": {
+			"@shared": ["../../packages/zorgo/universal/index.ts"],
+			"@shared/*": ["../../packages/zorgo/universal/*"]
+		}
+	},
+	"include": ["api/**/*", "lib/messaging/sms.ts"],
+	"exclude": ["node_modules", "dist"]
 }

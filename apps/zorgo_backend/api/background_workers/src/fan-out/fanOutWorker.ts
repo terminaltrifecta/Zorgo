@@ -1,17 +1,16 @@
 import { fromZonedTime } from "date-fns-tz";
 import { subDays } from "date-fns";
 import type { Job } from "pg-boss";
-import type { MessageBlastJob } from "../types";
-import { getBoss } from "../queue/boss";
-import { Queues } from "../queues";
+import type { MessageBlastJob } from "../../../main_service/src/messaging/types";
+import { getBoss, MessagingQueues as Queues } from "@zorgo/backend";
 import {
 	CADENCE_COOLDOWN_DAYS,
 	SEND_WINDOW_DEFAULT,
 	JOB_SINGLETON_SECONDS,
-} from "../config";
-import { supabase } from "../../../lib/clients";
-import { getTargetCustomers } from "../services/targeting";
-import { computeNextAllowedSendTime } from "../services/personalization";
+} from "../../../main_service/src/messaging/config";
+import { supabase } from "../../../main_service/lib/clients";
+import { getTargetCustomers } from "../../../main_service/src/messaging/services/targeting";
+import { computeNextAllowedSendTime } from "../../../main_service/src/messaging/services/personalization";
 
 const DEFAULT_TIMEZONE = "America/Detroit";
 
@@ -92,10 +91,6 @@ async function handleBigBlast(payload: MessageBlastJob) {
 	console.log(`[FAN_OUT] Blast ${blastId}: enqueued ${eligible.length} SMS jobs`);
 }
 
-/**
- * Batch-checks which customers were sent a message within the cooldown window.
- * Returns a Set of customer IDs that should be skipped.
- */
 async function getRecentlySentCustomerIds(
 	customerIds: number[],
 	franchiseId: number,
