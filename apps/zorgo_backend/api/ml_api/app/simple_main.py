@@ -27,13 +27,27 @@ def _load_runtime_env() -> None:
 
     Search order keeps ml_api-local overrides first, then falls back to the
     main_service env file which already contains shared Supabase credentials.
+
+    On Railway the app lives at /app (ml_api root); do not assume a fixed
+    parents[N] path to the monorepo root.
     """
 
-    repo_root = Path(__file__).resolve().parents[5]
-    candidate_env_files = [
-        repo_root / "apps" / "zorgo_backend" / "api" / "ml_api" / ".env",
-        repo_root / "apps" / "zorgo_backend" / "api" / "main_service" / ".env",
-    ]
+    here = Path(__file__).resolve()
+    ml_api_root = here.parents[1]
+
+    candidate_env_files: list[Path] = [ml_api_root / ".env"]
+
+    for parent in here.parents:
+        if (parent / "pnpm-workspace.yaml").is_file():
+            candidate_env_files.append(
+                parent
+                / "apps"
+                / "zorgo_backend"
+                / "api"
+                / "main_service"
+                / ".env"
+            )
+            break
 
     for env_file in candidate_env_files:
         if env_file.exists():
