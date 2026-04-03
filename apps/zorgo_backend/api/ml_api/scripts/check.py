@@ -1,14 +1,20 @@
 import os
+import sys
 from pathlib import Path
 
 import google.generativeai as genai
+
+_scripts_dir = Path(__file__).resolve().parent
+if str(_scripts_dir) not in sys.path:
+    sys.path.insert(0, str(_scripts_dir))
+
+from _repo_root import repo_root
 
 try:
     # Optional: load the repo's ML API env file so this script can be run from repo root.
     from dotenv import load_dotenv
 
-    repo_root = Path(__file__).resolve().parents[4]
-    load_dotenv(repo_root / "apps/zorgo_backend/api/ml_api/.env", override=False)
+    load_dotenv(repo_root() / "apps/zorgo_backend/api/ml_api/.env", override=False)
 except Exception:
     # If python-dotenv isn't installed (or anything else goes wrong), proceed with raw env vars.
     pass

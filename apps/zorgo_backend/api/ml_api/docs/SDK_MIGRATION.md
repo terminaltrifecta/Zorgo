@@ -5,7 +5,7 @@
 ### 1. **Replaced HTTP Requests with Official SDK**
    - **Before**: Used `requests` library with manual HTTP calls to Gemini REST API
    - **After**: Uses official `google-generativeai` Python SDK
-   - **File**: `apps/zorgo_backend/lib/image_processing/image_pipeline_functions.py`
+   - **File**: `apps/zorgo_backend/api/ml_api/app/services/image_pipeline_functions.py`
 
 ### 2. **Fixed Authentication Method**
    - **Before**: Incorrectly used `Authorization: Bearer` header
@@ -29,34 +29,35 @@
 ## Files Modified
 
 ```
-apps/zorgo_backend/lib/image_processing/
+apps/zorgo_backend/api/ml_api/app/services/
 ├── image_pipeline_functions.py      # Core implementation updated
-├── requirements.txt                  # Added google-generativeai
-└── test_pipeline.py                  # New test script
+└── image_processing_pipeline.py     # Service wrapper
 
 apps/zorgo_backend/api/ml_api/
-└── requirements.txt                  # Added google-generativeai
-
-apps/zorgo_backend/lib/image_processing/
-└── image_processing_instructions.md # Updated documentation
+├── requirements.txt                  # google-genai / image deps
+├── scripts/
+│   ├── test_pipeline.py              # Local pipeline test
+│   └── ...
+└── docs/
+    └── image_processing_instructions.md
 ```
 
 ## Installation
 
 ```bash
-pip install google-generativeai==0.3.2
+pip install -r apps/zorgo_backend/api/ml_api/requirements.txt
 ```
 
 ## Testing
 
 ```bash
-# Test the pipeline locally
-cd apps/zorgo_backend/lib/image_processing
-python3.13 test_pipeline.py
+# Test the pipeline locally (add scripts/fixtures/test-image-1.jpg first)
+cd apps/zorgo_backend/api/ml_api
+python3.13 scripts/test_pipeline.py
 
 # Test via FastAPI endpoint
-curl -v -X POST "http://127.0.0.1:8000/api/v1/image/process?item_id=123" \
-  -F "file=@apps/zorgo_backend/lib/image_processing/test-image-1.jpg"
+curl -v -X POST "http://127.0.0.1:8000/api/v1/image/process?base_item_id=123" \
+  -F "file=@apps/zorgo_backend/api/ml_api/scripts/fixtures/test-image-1.jpg"
 ```
 
 ## Environment Variables

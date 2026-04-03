@@ -6,10 +6,10 @@ This script is intentionally standalone and safe:
 - Optionally performs a tiny generation request
 
 Usage (from repo root):
-  /path/to/.venv/bin/python apps/zorgo_backend/lib/image_processing/imagen_check.py
+  /path/to/.venv/bin/python apps/zorgo_backend/api/ml_api/scripts/imagen_check.py
 
 To actually attempt to generate an image:
-  RUN_GENERATE=1 /path/to/.venv/bin/python apps/zorgo_backend/lib/image_processing/imagen_check.py
+  RUN_GENERATE=1 /path/to/.venv/bin/python apps/zorgo_backend/api/ml_api/scripts/imagen_check.py
 
 Notes:
 - The repo currently uses `google-generativeai`. This SDK has historically focused on Gemini
@@ -22,15 +22,22 @@ Notes:
 from __future__ import annotations
 
 import os
+import sys
 from pathlib import Path
+
+# Allow importing sibling helper when run as script
+_scripts_dir = Path(__file__).resolve().parent
+if str(_scripts_dir) not in sys.path:
+    sys.path.insert(0, str(_scripts_dir))
+
+from _repo_root import repo_root
 
 
 def _load_env() -> None:
     try:
         from dotenv import load_dotenv
 
-        repo_root = Path(__file__).resolve().parents[4]
-        load_dotenv(repo_root / "apps/zorgo_backend/api/ml_api/.env", override=False)
+        load_dotenv(repo_root() / "apps/zorgo_backend/api/ml_api/.env", override=False)
     except Exception:
         pass
 
