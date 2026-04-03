@@ -4,6 +4,7 @@ import {
 	ensureAndroidBlePermissions,
 	ensureAndroidLocationServicesEnabled,
 } from "@zorgo/native/utils/androidBlePermissions";
+import { installGlobalErrorReporting } from "@zorgo/native/utils/installGlobalErrorReporting";
 import {
 	SessionStore,
 	OrderStore,
@@ -13,7 +14,7 @@ import {
 	CashStore,
 } from "@zorgo/native/store";
 import { supabase } from "@zorgo/native/utils/supabase";
-import { checkPosHealth } from "@zorgo/native/utils/checkHealth";
+import { collectPosHealthChecks } from "@zorgo/native/utils/checkHealth";
 import MenuStore from "@zorgo/universal/store/MenuStore";
 import Receipt from "@zorgo/native/components/Receipt";
 import DrawerReport from "@zorgo/native/components/DrawerReport";
@@ -126,13 +127,18 @@ export function Mount() {
 
 	useEffect(() => {
 		if (!device) return;
+		return installGlobalErrorReporting();
+	}, [device]);
+
+	useEffect(() => {
+		if (!device) return;
 		const stopFlush = LogStore.getState().initialize();
 		return stopFlush;
 	}, [device, sessionId]);
 
 	useEffect(() => {
 		if (!device) return;
-		LogStore.getState().startHeartbeat(checkPosHealth);
+		LogStore.getState().startHeartbeat(collectPosHealthChecks);
 		return () => LogStore.getState().stopHeartbeat();
 	}, [device, locationId]);
 

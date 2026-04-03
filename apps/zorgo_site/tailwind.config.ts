@@ -19,6 +19,8 @@ const config: Config = {
                 primaryBg: "#1E1E24",
                 lighterBg: "#32323C",
                 darkerBg: "#151519",
+                /** Same as darkerBg — shell background used across marketing + dashboard layout */
+                backgroundBlack: "#151519",
                 faintWhite: "rgba(255,255,255,0.15)",
 
                 // old light theme colors

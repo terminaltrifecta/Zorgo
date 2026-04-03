@@ -1,9 +1,10 @@
 "use client";
 
 import { useMemo, useState, useCallback } from "react";
-import { format } from "date-fns";
-import { useMetric } from "@zorgo";
+import { cn } from "@/lib/utils";
+import { useMetric, useModalStore } from "@zorgo";
 import type { MetricRequestParams } from "@zorgo";
+import { formatEstDateTime } from "../devMetricsUi";
 
 export type BucketBreakdown = Record<
 	string,
@@ -15,6 +16,8 @@ interface DeviceHealthSectionProps {
 	endDate: Date;
 	franchiseId: number;
 	locationId: number[];
+	/** Dark page shell: light text and borders. */
+	developerMetrics?: boolean;
 }
 
 function buildHealthParams(
@@ -72,9 +75,14 @@ const STATUS_CONFIG: Record<
 	},
 };
 
-function HealthLegend() {
+function HealthLegend({ developerMetrics }: { developerMetrics?: boolean }) {
 	return (
-		<div className="flex items-center gap-4 text-xs text-muted-foreground">
+		<div
+			className={cn(
+				"flex items-center gap-4 text-xs",
+				developerMetrics ? "text-white/70" : "text-muted-foreground",
+			)}
+		>
 			{(["healthy", "degraded", "unhealthy"] as HealthStatus[]).map((s) => (
 				<span key={s} className="flex items-center gap-1.5">
 					<span
@@ -95,12 +103,14 @@ interface DeviceBarChartProps {
 	points: { bucket: string; value: number }[];
 	deviceLabel: string;
 	bucketBreakdown?: BucketBreakdown;
+	developerMetrics?: boolean;
 }
 
 function DeviceBarChart({
 	points,
 	deviceLabel,
 	bucketBreakdown,
+	developerMetrics,
 }: DeviceBarChartProps) {
 	const firstBucket = points[0]?.bucket;
 	const lastBucket = points[points.length - 1]?.bucket;
@@ -129,12 +139,13 @@ function DeviceBarChart({
 					const status = getHealthStatus(p.value);
 					const heightPx = Math.max(2, Math.round(p.value * 40));
 					const cfg = STATUS_CONFIG[status];
+					const bucketLabel = formatEstDateTime(p.bucket);
 					return (
 						<div
 							key={p.bucket}
 							className="relative flex flex-col justify-end shrink-0"
 							style={{ width: 10, height: 40 }}
-							title={`${new Date(p.bucket).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: "UTC" })} UTC — ${cfg.label} (${(p.value * 100).toFixed(0)}%)`}
+							title={`${bucketLabel} — ${cfg.label} (${(p.value * 100).toFixed(0)}%)`}
 							onMouseEnter={(e) => handleMouseEnter(p.bucket, e)}
 							onMouseLeave={handleMouseLeave}>
 							<div
@@ -154,41 +165,68 @@ function DeviceBarChart({
 					if (!p) return null;
 					const cfg = STATUS_CONFIG[getHealthStatus(p.value)];
 					const breakdown = bucketBreakdown?.[hovered.bucket];
-					const timestamp = new Date(hovered.bucket).toLocaleString("en-US", {
-						month: "short",
-						day: "numeric",
-						hour: "numeric",
-						minute: "2-digit",
-						timeZone: "UTC",
-					});
+					const timestamp = formatEstDateTime(hovered.bucket);
 					return (
 						<div
 							role="tooltip"
-							className="fixed z-50 rounded-lg border border-border bg-card shadow-md p-3 text-xs text-foreground min-w-[180px] pointer-events-none"
+							className={cn(
+								"fixed z-50 rounded-lg border shadow-md p-3 text-xs min-w-[180px] pointer-events-none",
+								developerMetrics
+									? "border-white/15 bg-backgroundBlack text-white"
+									: "border-border bg-card text-foreground",
+							)}
 							style={{
 								left: hovered.rect.left + hovered.rect.width / 2,
 								top: hovered.rect.top - 8,
 								transform: "translate(-50%, -100%)",
 							}}>
-							<div className="font-medium">{timestamp} UTC</div>
+							<div className="font-medium">{timestamp}</div>
 							<div className="mt-1">
 								{cfg.label} ({(p.value * 100).toFixed(0)}%)
 							</div>
 							{breakdown != null ? (
-								<div className="mt-1 text-muted-foreground">
-									{breakdown.online} of {breakdown.total} checks online
+								<div
+									className={cn(
+										"mt-1",
+										developerMetrics ? "text-white/70" : "text-muted-foreground",
+									)}
+								>
+									{breakdown.online} of {breakdown.total} checks healthy
 								</div>
 							) : (
-								<div className="mt-1 text-muted-foreground">—</div>
+								<div
+									className={cn(
+										"mt-1",
+										developerMetrics ? "text-white/70" : "text-muted-foreground",
+									)}
+								>
+									—
+								</div>
 							)}
 							{breakdown?.failureReasons &&
 								breakdown.failureReasons.length > 0 && (
 									<div className="mt-2">
-										<div className="text-muted-foreground mb-1">Reasons:</div>
+										<div
+											className={cn(
+												"mb-1",
+												developerMetrics
+													? "text-white/70"
+													: "text-muted-foreground",
+											)}
+										>
+											Reasons:
+										</div>
 										<ul className="space-y-0.5">
 											{breakdown.failureReasons.map((r) => (
 												<li key={r}>
-													<code className="rounded bg-muted px-1 py-0.5 text-[10px] font-mono">
+													<code
+														className={cn(
+															"rounded px-1 py-0.5 text-[10px] font-mono",
+															developerMetrics
+																? "bg-white/10 text-white/90"
+																: "bg-muted",
+														)}
+													>
 														{r}
 													</code>
 												</li>
@@ -201,9 +239,14 @@ function DeviceBarChart({
 				})()}
 
 			{firstBucket && lastBucket && (
-				<div className="flex justify-between text-[10px] text-muted-foreground mt-0.5 px-px">
-					<span>{format(new Date(firstBucket), "MMM d, ha")} UTC</span>
-					<span>{format(new Date(lastBucket), "MMM d, ha")} UTC</span>
+				<div
+					className={cn(
+						"flex justify-between text-[10px] mt-0.5 px-px",
+						developerMetrics ? "text-white/55" : "text-muted-foreground",
+					)}
+				>
+					<span>{formatEstDateTime(firstBucket)}</span>
+					<span>{formatEstDateTime(lastBucket)}</span>
 				</div>
 			)}
 		</div>
@@ -211,17 +254,23 @@ function DeviceBarChart({
 }
 
 interface DeviceRowProps {
+	deviceId: string;
 	label: string;
 	deviceType: string;
 	points: { bucket: string; value: number }[];
 	bucketBreakdown?: BucketBreakdown;
+	onOpenDetail: (deviceId: string, label: string) => void;
+	developerMetrics?: boolean;
 }
 
 function DeviceRow({
+	deviceId,
 	label,
 	deviceType,
 	points,
 	bucketBreakdown,
+	onOpenDetail,
+	developerMetrics,
 }: DeviceRowProps) {
 	const avgHealth =
 		points.length > 0
@@ -236,21 +285,55 @@ function DeviceRow({
 	const statusCfg = STATUS_CONFIG[overallStatus];
 
 	return (
-		<div className="space-y-2">
+		<div
+			className={cn(
+				"space-y-2 rounded-lg border border-transparent p-2 -m-2 transition-colors",
+				developerMetrics
+					? "hover:border-white/20 hover:bg-white/[0.04]"
+					: "hover:border-border hover:bg-muted/20",
+			)}
+		>
 			<div className="flex items-center gap-2 flex-wrap">
-				<span className="text-sm font-medium text-foreground">{label}</span>
-				<span className="inline-flex items-center rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground uppercase tracking-wide">
+				<button
+					type="button"
+					className={cn(
+						"text-sm font-medium text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 rounded",
+						developerMetrics
+							? "text-white hover:text-white/90"
+							: "text-foreground hover:text-primary",
+					)}
+					onClick={() => onOpenDetail(deviceId, label)}
+				>
+					{label}
+				</button>
+				<span
+					className={cn(
+						"inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide",
+						developerMetrics
+							? "bg-white/10 text-white/70"
+							: "bg-muted text-muted-foreground",
+					)}
+				>
 					{deviceType}
 				</span>
 				{avgHealth !== null && (
 					<>
 						<span
-							className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-xs font-medium ${statusCfg.barClass} text-foreground/90`}
-							style={{ color: "var(--card)" }}>
+							className={cn(
+								"inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-xs font-medium",
+								statusCfg.barClass,
+								developerMetrics ? "text-black" : "text-foreground/90",
+							)}
+						>
 							{(avgHealth * 100).toFixed(0)}% avg
 						</span>
 						{worstStatus !== overallStatus && worstValue !== null && (
-							<span className="text-xs text-muted-foreground">
+							<span
+								className={cn(
+									"text-xs",
+									developerMetrics ? "text-white/60" : "text-muted-foreground",
+								)}
+							>
 								· worst {(worstValue * 100).toFixed(0)}%
 							</span>
 						)}
@@ -261,6 +344,7 @@ function DeviceRow({
 				points={points}
 				deviceLabel={label}
 				bucketBreakdown={bucketBreakdown}
+				developerMetrics={developerMetrics}
 			/>
 		</div>
 	);
@@ -271,7 +355,10 @@ export function DeviceHealthSection({
 	endDate,
 	franchiseId,
 	locationId,
+	developerMetrics,
 }: DeviceHealthSectionProps) {
+	const openModal = useModalStore((s) => s.openModal);
+
 	const healthParams = useMemo(
 		() => buildHealthParams(startDate, endDate, franchiseId, locationId),
 		[startDate, endDate, franchiseId, locationId],
@@ -283,9 +370,31 @@ export function DeviceHealthSection({
 		error: healthError,
 	} = useMetric(healthParams);
 
+	const handleOpenDetail = useCallback(
+		(deviceId: string, label: string) => {
+			openModal({
+				type: "DEVICE_HEALTH_DETAIL_MODAL",
+				props: {
+					deviceId,
+					deviceLabel: label,
+					franchiseId,
+					locationId,
+					startDate,
+					endDate,
+				},
+			});
+		},
+		[openModal, franchiseId, locationId, startDate, endDate],
+	);
+
 	if (healthLoading) {
 		return (
-			<div className="flex min-h-[120px] items-center justify-center text-sm text-muted-foreground">
+			<div
+				className={cn(
+					"flex min-h-[120px] items-center justify-center text-sm",
+					developerMetrics ? "text-white/70" : "text-muted-foreground",
+				)}
+			>
 				Loading device health…
 			</div>
 		);
@@ -295,7 +404,12 @@ export function DeviceHealthSection({
 		return (
 			<div className="flex min-h-[120px] items-center justify-center flex-col gap-1 text-sm">
 				<span className="text-destructive">{healthError}</span>
-				<span className="text-muted-foreground text-xs">
+				<span
+					className={cn(
+						"text-xs",
+						developerMetrics ? "text-white/60" : "text-muted-foreground",
+					)}
+				>
 					Try adjusting the date range or location filter.
 				</span>
 			</div>
@@ -304,9 +418,23 @@ export function DeviceHealthSection({
 
 	if (!healthData || healthData.result.kind !== "multi_timeseries") {
 		return (
-			<div className="flex min-h-[120px] items-center justify-center text-sm text-muted-foreground">
-				No device health data. Select a specific location that has POS or kiosk
-				devices.
+			<div
+				className={cn(
+					"flex min-h-[120px] items-center justify-center text-sm",
+					developerMetrics ? "text-white/70" : "text-muted-foreground",
+				)}
+			>
+				No device health data for this franchise and period. Ensure POS devices
+				are emitting{" "}
+				<code
+					className={cn(
+						"text-xs",
+						developerMetrics ? "text-white/90" : undefined,
+					)}
+				>
+					device_health_check
+				</code>{" "}
+				events.
 			</div>
 		);
 	}
@@ -314,7 +442,12 @@ export function DeviceHealthSection({
 	const { series } = healthData.result;
 	if (series.length === 0) {
 		return (
-			<div className="flex min-h-[120px] items-center justify-center text-sm text-muted-foreground">
+			<div
+				className={cn(
+					"flex min-h-[120px] items-center justify-center text-sm",
+					developerMetrics ? "text-white/70" : "text-muted-foreground",
+				)}
+			>
 				No devices with health data for the selected location and period.
 			</div>
 		);
@@ -329,7 +462,7 @@ export function DeviceHealthSection({
 	return (
 		<div className="space-y-5">
 			<div className="flex items-center justify-between flex-wrap gap-2">
-				<HealthLegend />
+				<HealthLegend developerMetrics={developerMetrics} />
 				{unhealthyCount > 0 && (
 					<span className="text-xs text-destructive font-medium">
 						{unhealthyCount} of {series.length} device
@@ -337,20 +470,36 @@ export function DeviceHealthSection({
 					</span>
 				)}
 			</div>
+			<p
+				className={cn(
+					"text-xs",
+					developerMetrics ? "text-white/65" : "text-muted-foreground",
+				)}
+			>
+				Click a device name to open recent sync failures and the latest periodic
+				checks.
+			</p>
 			<div className="space-y-5">
-				{series.map((s) => (
-					<DeviceRow
-						key={s.seriesId}
-						label={s.label}
-						deviceType={
-							(s.meta as { deviceType?: string })?.deviceType ?? "device"
-						}
-						points={s.points}
-						bucketBreakdown={
-							(s.meta as { bucketBreakdown?: BucketBreakdown })?.bucketBreakdown
-						}
-					/>
-				))}
+				{series.map((s) => {
+					const meta = s.meta as {
+						deviceType?: string;
+						deviceId?: string | number;
+						bucketBreakdown?: BucketBreakdown;
+					};
+					const id = meta?.deviceId != null ? String(meta.deviceId) : s.seriesId;
+					return (
+						<DeviceRow
+							key={s.seriesId}
+							deviceId={id}
+							label={s.label}
+							deviceType={meta?.deviceType ?? "device"}
+							points={s.points}
+							bucketBreakdown={meta?.bucketBreakdown}
+							onOpenDetail={handleOpenDetail}
+							developerMetrics={developerMetrics}
+						/>
+					);
+				})}
 			</div>
 		</div>
 	);

@@ -33,6 +33,7 @@ export * from "./utils";
 // =================================================================
 export * from "./schemas";
 export * from "./interactionEvents";
+export * from "./deviceHealth";
 
 // =================================================================
 // Messaging schemas (Personal Marketer / SMS blasts)

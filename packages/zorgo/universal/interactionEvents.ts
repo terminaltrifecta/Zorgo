@@ -1,4 +1,8 @@
 import { z } from "zod";
+import {
+	DeviceHealthCheckEventContentSchema,
+	DeviceHealthSignalEventContentSchema,
+} from "./deviceHealth";
 
 // ── Shared sub-schemas ──
 
@@ -93,6 +97,8 @@ export const interactionEvents = {
 	order_placed: OrderPlacedContent,
 	order_completed: OrderCompletedContent,
 	pos_telemetry: PosTelemetryContent,
+	device_health_check: DeviceHealthCheckEventContentSchema,
+	device_sync_signal: DeviceHealthSignalEventContentSchema,
 } satisfies Record<string, z.ZodType>;
 
 export type InteractionEventName = keyof typeof interactionEvents;

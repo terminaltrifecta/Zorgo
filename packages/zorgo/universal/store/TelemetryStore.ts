@@ -20,6 +20,8 @@ export function cacheKey(params: MetricRequestParams): string {
 	return `${params.metricId}:${JSON.stringify([
 		params.franchiseId,
 		params.locationId ?? [],
+		params.deviceId ?? null,
+		params.syncCommandFamily ?? null,
 		params.startDate,
 		params.endDate,
 		params.groupSize,
@@ -68,6 +70,8 @@ export const useTelemetryStore = create<TelemetryState>((set, get) => ({
 							metricId: params.metricId,
 							franchiseId: params.franchiseId,
 							locationId: params.locationId,
+							deviceId: params.deviceId,
+							syncCommandFamily: params.syncCommandFamily,
 							startDate: params.startDate,
 							endDate: params.endDate,
 							groupSize: params.groupSize,
