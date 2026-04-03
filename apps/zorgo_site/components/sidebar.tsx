@@ -48,6 +48,11 @@ export const menuItems = [
     route: "/skills",
   },
   {
+    title: "Inventory",
+    icon: Carrot,
+    route: "/inventory",
+  },
+  {
     title: "Components",
     icon: Package,
     route: "/components",

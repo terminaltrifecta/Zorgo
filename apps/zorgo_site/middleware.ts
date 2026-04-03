@@ -9,6 +9,7 @@ const DASHBOARD_PREFIXES = [
 	"/components",
 	"/franchise",
 	"/receipts",
+	"/inventory",
 	"/catering",
 ];
 

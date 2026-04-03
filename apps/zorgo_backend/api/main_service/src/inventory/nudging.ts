@@ -20,7 +20,6 @@ function extractPeriods(transactions: { transaction_type: string; quantity_chang
 	for (const tx of transactions) {
 		if (ANCHOR_TYPES.includes(tx.transaction_type)) {
 			if (anchorStock !== null && anchorTime !== null) {
-				// For restocks, current_stock includes the added quantity — strip it to get pre-restock level
 				const endStock = RESTOCK_TYPES.includes(tx.transaction_type)
 					? tx.current_stock - tx.quantity_change
 					: tx.current_stock;

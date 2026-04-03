@@ -5,11 +5,13 @@ import type { SkillDefinition, SkillTriggerContext } from "./types";
 import personalMarketer from "../skills/personalMarketer/skill";
 import agentTest from "../skills/agentTest/skill";
 import inventoryAlert from "../skills/inventoryAlert/skill";
+import ingredientUnitSetup from "../skills/ingredientUnitSetup/skill";
 
 export const skills: Map<string, SkillDefinition> = new Map([
 	[personalMarketer.skillId, personalMarketer],
 	[agentTest.skillId, agentTest],
 	[inventoryAlert.skillId, inventoryAlert],
+	[ingredientUnitSetup.skillId, ingredientUnitSetup],
 ]);
 
 export function getSkillsByEvent(eventName: string): SkillDefinition[] {

@@ -17,7 +17,11 @@ export async function registerNudgingWorker() {
 		if (!locations?.length) return;
 
 		for (const loc of locations) {
-			await runNudgingForLocation(loc.location_id);
+			try {
+				await runNudgingForLocation(loc.location_id);
+			} catch (err) {
+				console.error(`[INVENTORY] Nudging failed for location ${loc.location_id}:`, err);
+			}
 		}
 	});
 

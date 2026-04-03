@@ -53,6 +53,7 @@ export * from "./OnboardingStore";
 
 // Inventory Management
 export { default as InventoryStore } from "./InventoryStore";
+export * from "./InventoryStore";
 
 // Website Core Management
 export { default as WebsiteCoreStore } from "./WebsiteCoreStore";

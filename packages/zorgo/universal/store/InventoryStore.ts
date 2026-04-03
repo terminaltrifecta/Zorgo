@@ -3,7 +3,6 @@ import { devtools } from "zustand/middleware";
 import { immer } from "zustand/middleware/immer";
 import { supabase } from "../utils/supabase";
 import { API_BASE_URL } from "../constants";
-import { useLocationStore } from "./LocationStore";
 import type {
 	InventoryTransaction,
 	InventoryReferenceType,
@@ -19,12 +18,46 @@ interface StockItem {
 	displayUnit?: string;
 }
 
+export interface ConfidenceEntry {
+	key: string;
+	referenceType: string;
+	referenceId: number;
+	score: number | null;
+	verified: boolean;
+	correctionCount: number;
+}
+
+export interface AnalyticsData {
+	confidence: ConfidenceEntry[];
+	vectors: Record<string, number[]>;
+}
+
+export interface ForecastItem {
+	referenceId: number;
+	referenceType: "ingredient" | "component";
+	name: string;
+	currentStock: number;
+	displayUnit: string | null;
+	gramsPerUnit: number | null;
+	hoursUntilEmpty: number | null;
+	comfortableLevel: number | null;
+	restockCount: number;
+	status: "green" | "yellow" | "red";
+}
+
 interface InventoryState {
 	stock: StockItem[];
 	transactions: InventoryTransaction[];
-	loading: boolean;
+	forecast: ForecastItem[];
+	analytics: AnalyticsData | null;
+	stockLoading: boolean;
+	transactionsLoading: boolean;
+	forecastLoading: boolean;
+	analyticsLoading: boolean;
 
 	fetchStock: (locationId: number) => Promise<void>;
+	fetchForecast: (locationId: number) => Promise<void>;
+	fetchAnalytics: (locationId: number) => Promise<void>;
 	fetchTransactions: (locationId: number, filters?: {
 		referenceType?: InventoryReferenceType;
 		referenceId?: number;
@@ -54,6 +87,13 @@ interface InventoryState {
 		notes?: string;
 	}) => Promise<{ currentStock: number } | null>;
 
+	setupUnit: (params: {
+		locationIngredientId: number;
+		unitName: string;
+		gramsPerUnit: number;
+		locationId: number;
+	}) => Promise<boolean>;
+
 	saveComponentIngredients: (params: {
 		franchiseId: number;
 		componentId: number;
@@ -76,78 +116,139 @@ const useInventoryStore = create<InventoryState>()(
 		immer((set, get) => ({
 			stock: [],
 			transactions: [],
-			loading: false,
+			forecast: [],
+			analytics: null,
+			stockLoading: false,
+			transactionsLoading: false,
+			forecastLoading: false,
+			analyticsLoading: false,
+
+			fetchForecast: async (locationId: number) => {
+				set((s) => { s.forecastLoading = true; }, false, "fetchForecast/start");
+				try {
+					const headers = await getAuthHeaders();
+					const res = await fetch(`${API_BASE_URL}/inventory/forecast/${locationId}`, { headers });
+					if (!res.ok) {
+						set((s) => { s.forecastLoading = false; }, false, "fetchForecast/error");
+						return;
+					}
+					const data = await res.json();
+					set((s) => {
+						s.forecast = data.forecast || [];
+						s.forecastLoading = false;
+					}, false, "fetchForecast/done");
+				} catch {
+					set((s) => { s.forecastLoading = false; }, false, "fetchForecast/error");
+				}
+			},
+
+			fetchAnalytics: async (locationId: number) => {
+				set((s) => { s.analyticsLoading = true; }, false, "fetchAnalytics/start");
+				try {
+					const headers = await getAuthHeaders();
+					const res = await fetch(`${API_BASE_URL}/inventory/analytics/${locationId}`, { headers });
+					if (!res.ok) {
+						set((s) => { s.analyticsLoading = false; }, false, "fetchAnalytics/error");
+						return;
+					}
+					const data = await res.json();
+					const entries: ConfidenceEntry[] = [];
+					for (const [key, val] of Object.entries(data.confidence || {})) {
+						const [refType, refId] = key.split(":");
+						const v = val as { score: number | null; verified: boolean; correctionCount: number };
+						entries.push({
+							key,
+							referenceType: refType,
+							referenceId: parseInt(refId),
+							score: v.score,
+							verified: v.verified,
+							correctionCount: v.correctionCount,
+						});
+					}
+					set((s) => {
+						s.analytics = { confidence: entries, vectors: data.vectors || {} };
+						s.analyticsLoading = false;
+					}, false, "fetchAnalytics/done");
+				} catch {
+					set((s) => { s.analyticsLoading = false; }, false, "fetchAnalytics/error");
+				}
+			},
 
 			fetchStock: async (locationId: number) => {
-				set((s) => { s.loading = true; }, false, "fetchStock/start");
+				set((s) => { s.stockLoading = true; }, false, "fetchStock/start");
+				try {
+					const [ingredientRes, componentRes] = await Promise.all([
+						supabase
+							.from("location_ingredients")
+							.select("*, ingredients(id, zorgo_ingredient_id, zorgo_ingredients(name))")
+							.eq("location_id", locationId),
+						supabase
+							.from("location_components")
+							.select("*, components(id, name, prep_ahead)")
+							.eq("location_id", locationId),
+					]);
 
-				const [ingredientRes, componentRes] = await Promise.all([
-					supabase
-						.from("location_ingredients")
-						.select("*, ingredients(id, zorgo_ingredient_id, zorgo_ingredients(name))")
-						.eq("location_id", locationId),
-					supabase
-						.from("location_components")
-						.select("*, components(id, name, prep_ahead)")
-						.eq("location_id", locationId),
-				]);
+					const items: StockItem[] = [];
 
-				const items: StockItem[] = [];
+					for (const row of ingredientRes.data || []) {
+						items.push({
+							referenceId: row.location_ingredient_id,
+							referenceType: "ingredient",
+							name: (row as any).ingredients?.zorgo_ingredients?.name ?? `Ingredient ${row.ingredient_id}`,
+							currentQuantity: row.current_quantity ?? 0,
+							lowThreshold: row.low_threshold ?? 0,
+							displayUnit: row.preferred_display_unit,
+						});
+					}
 
-				for (const row of ingredientRes.data || []) {
-					items.push({
-						referenceId: row.location_ingredient_id,
-						referenceType: "ingredient",
-						name: (row as any).ingredients?.zorgo_ingredients?.name ?? `Ingredient ${row.ingredient_id}`,
-						currentQuantity: row.current_quantity ?? 0,
-						lowThreshold: row.low_threshold ?? 0,
-						displayUnit: row.preferred_display_unit,
-					});
+					for (const row of componentRes.data || []) {
+						items.push({
+							referenceId: row.location_component_id,
+							referenceType: "component",
+							name: (row as any).components?.name ?? `Component ${row.component_id}`,
+							currentQuantity: row.current_quantity_grams ?? 0,
+							lowThreshold: row.low_threshold ?? 0,
+						});
+					}
+
+					set((s) => {
+						s.stock = items;
+						s.stockLoading = false;
+					}, false, "fetchStock/done");
+				} catch (err) {
+					console.error("[INVENTORY STORE] fetchStock error:", err);
+					set((s) => { s.stockLoading = false; }, false, "fetchStock/error");
 				}
-
-				for (const row of componentRes.data || []) {
-					items.push({
-						referenceId: row.location_component_id,
-						referenceType: "component",
-						name: (row as any).components?.name ?? `Component ${row.component_id}`,
-						currentQuantity: row.current_quantity_grams ?? 0,
-						lowThreshold: row.low_threshold ?? 0,
-					});
-				}
-
-				set((s) => {
-					s.stock = items;
-					s.loading = false;
-				}, false, "fetchStock/done");
 			},
 
 			fetchTransactions: async (locationId, filters) => {
-				set((s) => { s.loading = true; }, false, "fetchTransactions/start");
+				set((s) => { s.transactions = []; s.transactionsLoading = true; }, false, "fetchTransactions/start");
+				try {
+					let query = supabase
+						.from("inventory_transactions")
+						.select("*")
+						.eq("location_id", locationId)
+						.order("created_at", { ascending: false })
+						.limit(filters?.limit ?? 50);
 
-				let query = supabase
-					.from("inventory_transactions")
-					.select("*")
-					.eq("location_id", locationId)
-					.order("created_at", { ascending: false })
-					.limit(filters?.limit ?? 50);
+					if (filters?.referenceType) {
+						query = query.eq("reference_type", filters.referenceType);
+					}
+					if (filters?.referenceId !== undefined) {
+						query = query.eq("reference_id", filters.referenceId);
+					}
 
-				if (filters?.referenceType) {
-					query = query.eq("reference_type", filters.referenceType);
+					const { data, error } = await query;
+					if (error) console.error("[INVENTORY STORE] fetch transactions error:", error);
+
+					set((s) => {
+						s.transactions = (data as InventoryTransaction[]) || [];
+						s.transactionsLoading = false;
+					}, false, "fetchTransactions/done");
+				} catch (err) {
+					console.error("[INVENTORY STORE] fetch transactions error:", err);
+					set((s) => { s.transactionsLoading = false; }, false, "fetchTransactions/error");
 				}
-				if (filters?.referenceId) {
-					query = query.eq("reference_id", filters.referenceId);
-				}
-
-				const { data, error } = await query;
-
-				if (error) {
-					console.error("[INVENTORY STORE] fetch transactions error:", error);
-				}
-
-				set((s) => {
-					s.transactions = (data as InventoryTransaction[]) || [];
-					s.loading = false;
-				}, false, "fetchTransactions/done");
 			},
 
 			submitTransaction: async (params) => {
@@ -205,6 +306,26 @@ const useInventoryStore = create<InventoryState>()(
 				} catch (err) {
 					console.error("[INVENTORY STORE] correction error:", err);
 					return null;
+				}
+			},
+
+			setupUnit: async (params) => {
+				try {
+					const headers = await getAuthHeaders();
+					const res = await fetch(`${API_BASE_URL}/inventory/setup-unit`, {
+						method: "POST",
+						headers,
+						body: JSON.stringify({
+							locationIngredientId: params.locationIngredientId,
+							unitName: params.unitName,
+							gramsPerUnit: params.gramsPerUnit,
+						}),
+					});
+					if (!res.ok) return false;
+					await get().fetchForecast(params.locationId);
+					return true;
+				} catch {
+					return false;
 				}
 			},
 

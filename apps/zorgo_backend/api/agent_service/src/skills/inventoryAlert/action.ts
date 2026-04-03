@@ -26,7 +26,21 @@ export async function handleResponse(
 
 	const quantityChange = newStockLevel - d.currentStock;
 
-	await supabase.from("inventory_transactions").insert({
+	const table = d.referenceType === "ingredient" ? "location_ingredients" : "location_components";
+	const idCol = d.referenceType === "ingredient" ? "location_ingredient_id" : "location_component_id";
+	const stockCol = d.referenceType === "ingredient" ? "current_quantity" : "current_quantity_grams";
+
+	const { error: stockErr } = await supabase
+		.from(table)
+		.update({ [stockCol]: newStockLevel })
+		.eq(idCol, d.referenceId);
+
+	if (stockErr) {
+		console.error("[INVENTORY_ALERT] Stock update failed:", stockErr.message);
+		return;
+	}
+
+	const { error: txErr } = await supabase.from("inventory_transactions").insert({
 		location_id: d.locationId,
 		franchise_id: franchiseId,
 		reference_type: d.referenceType,
@@ -38,15 +52,7 @@ export async function handleResponse(
 		notes: `Corrected via inventory alert (was ${Math.round(d.currentStock)}g)`,
 	});
 
-	if (d.referenceType === "ingredient") {
-		await supabase
-			.from("location_ingredients")
-			.update({ current_quantity: newStockLevel })
-			.eq("location_ingredient_id", d.referenceId);
-	} else if (d.referenceType === "component") {
-		await supabase
-			.from("location_components")
-			.update({ current_quantity_grams: newStockLevel })
-			.eq("location_component_id", d.referenceId);
+	if (txErr) {
+		console.error("[INVENTORY_ALERT] Transaction insert failed:", txErr.message);
 	}
 }

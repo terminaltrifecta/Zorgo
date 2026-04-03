@@ -7,40 +7,53 @@ import {
 	getStockStatus,
 	type ComfortableLevel,
 } from "../inventory/comfortableLevel";
+import { computeConfidenceForLocation } from "../inventory/confidence";
 
 const router = express.Router();
 
-async function getCurrentStock(referenceType: string, referenceId: number): Promise<number> {
+const MAX_RETRIES = 3;
+
+async function readStock(referenceType: string, referenceId: number): Promise<number> {
 	if (referenceType === "ingredient") {
-		const { data } = await supabase
+		const { data, error } = await supabase
 			.from("location_ingredients")
 			.select("current_quantity")
 			.eq("location_ingredient_id", referenceId)
 			.single();
+		if (error) throw new Error(`Failed to read ingredient stock: ${error.message}`);
 		return data?.current_quantity ?? 0;
-	} else if (referenceType === "component") {
-		const { data } = await supabase
+	}
+	if (referenceType === "component") {
+		const { data, error } = await supabase
 			.from("location_components")
 			.select("current_quantity_grams")
 			.eq("location_component_id", referenceId)
 			.single();
+		if (error) throw new Error(`Failed to read component stock: ${error.message}`);
 		return data?.current_quantity_grams ?? 0;
 	}
-	return 0;
+	throw new Error(`Unknown referenceType: ${referenceType}`);
 }
 
-async function updateSourceStock(referenceType: string, referenceId: number, newStock: number) {
-	if (referenceType === "ingredient") {
-		await supabase
-			.from("location_ingredients")
-			.update({ current_quantity: newStock })
-			.eq("location_ingredient_id", referenceId);
-	} else if (referenceType === "component") {
-		await supabase
-			.from("location_components")
-			.update({ current_quantity_grams: newStock })
-			.eq("location_component_id", referenceId);
-	}
+async function casUpdateStock(
+	referenceType: string,
+	referenceId: number,
+	expectedStock: number,
+	newStock: number,
+): Promise<boolean> {
+	const table = referenceType === "ingredient" ? "location_ingredients" : "location_components";
+	const idCol = referenceType === "ingredient" ? "location_ingredient_id" : "location_component_id";
+	const stockCol = referenceType === "ingredient" ? "current_quantity" : "current_quantity_grams";
+
+	const { data, error } = await supabase
+		.from(table)
+		.update({ [stockCol]: newStock })
+		.eq(idCol, referenceId)
+		.eq(stockCol, expectedStock)
+		.select(idCol);
+
+	if (error) throw new Error(`Stock update failed: ${error.message}`);
+	return (data?.length ?? 0) > 0;
 }
 
 router.post("/transaction", async (req: any, res: any) => {
@@ -62,45 +75,56 @@ router.post("/transaction", async (req: any, res: any) => {
 		if (!locationId || !franchiseId || !referenceType || !referenceId || !referenceName || !transactionType) {
 			return res.status(400).json({ error: "Missing required fields" });
 		}
+		if (referenceType !== "ingredient" && referenceType !== "component") {
+			return res.status(400).json({ error: "referenceType must be ingredient or component" });
+		}
 
 		const isCorrection = transactionType === "manual_correction";
+		const parsedQty = isCorrection ? Number(newStockLevel) : Number(quantityChange);
 
-		if (isCorrection && newStockLevel === undefined) {
-			return res.status(400).json({ error: "manual_correction requires newStockLevel" });
+		if (isCorrection && (newStockLevel === undefined || isNaN(parsedQty))) {
+			return res.status(400).json({ error: "manual_correction requires a numeric newStockLevel" });
 		}
-		if (!isCorrection && quantityChange === undefined) {
-			return res.status(400).json({ error: "quantityChange is required" });
-		}
-
-		const currentStock = await getCurrentStock(referenceType, referenceId);
-
-		const finalStock = isCorrection ? newStockLevel : currentStock + quantityChange;
-		const finalDelta = isCorrection ? newStockLevel - currentStock : quantityChange;
-
-		const { error: txError } = await supabase
-			.from("inventory_transactions")
-			.insert({
-				location_id: locationId,
-				franchise_id: franchiseId,
-				reference_type: referenceType,
-				reference_id: referenceId,
-				reference_name: referenceName,
-				transaction_type: transactionType,
-				quantity_change: finalDelta,
-				current_stock: finalStock,
-				display_unit: displayUnit || null,
-				order_id: orderId || null,
-				notes: notes || (isCorrection ? `Corrected from ${currentStock} to ${newStockLevel}` : null),
-			});
-
-		if (txError) {
-			console.error("[INVENTORY] Transaction insert error:", txError);
-			return res.status(500).json({ error: "Failed to write transaction" });
+		if (!isCorrection && (quantityChange === undefined || isNaN(parsedQty))) {
+			return res.status(400).json({ error: "quantityChange must be a number" });
 		}
 
-		await updateSourceStock(referenceType, referenceId, finalStock);
+		for (let attempt = 0; attempt < MAX_RETRIES; attempt++) {
+			const currentStock = await readStock(referenceType, referenceId);
+			const finalStock = isCorrection ? parsedQty : currentStock + parsedQty;
+			const finalDelta = isCorrection ? parsedQty - currentStock : parsedQty;
 
-		return res.json({ currentStock: finalStock });
+			const ok = await casUpdateStock(referenceType, referenceId, currentStock, finalStock);
+			if (!ok) {
+				if (attempt === MAX_RETRIES - 1) {
+					return res.status(409).json({ error: "Stock was modified concurrently, please retry" });
+				}
+				continue;
+			}
+
+			const { error: txError } = await supabase
+				.from("inventory_transactions")
+				.insert({
+					location_id: locationId,
+					franchise_id: franchiseId,
+					reference_type: referenceType,
+					reference_id: referenceId,
+					reference_name: referenceName,
+					transaction_type: transactionType,
+					quantity_change: finalDelta,
+					current_stock: finalStock,
+					display_unit: displayUnit || null,
+					order_id: orderId || null,
+					notes: notes || (isCorrection ? `Corrected from ${currentStock} to ${parsedQty}` : null),
+				});
+
+			if (txError) {
+				console.error("[INVENTORY] Transaction insert error:", txError);
+				return res.status(500).json({ error: "Failed to write transaction" });
+			}
+
+			return res.json({ currentStock: finalStock });
+		}
 	} catch (err) {
 		console.error("[INVENTORY] Transaction error:", err);
 		return res.status(500).json({ error: "Internal server error" });
@@ -151,7 +175,7 @@ router.get("/transactions/:locationId", async (req: any, res: any) => {
 		if (referenceType) {
 			query = query.eq("reference_type", referenceType);
 		}
-		if (referenceId) {
+		if (referenceId !== undefined) {
 			query = query.eq("reference_id", referenceId);
 		}
 
@@ -244,6 +268,7 @@ interface ForecastItem {
 	name: string;
 	currentStock: number;
 	displayUnit: string | null;
+	gramsPerUnit: number | null;
 	hoursUntilEmpty: number | null;
 	comfortableLevel: number | null;
 	restockCount: number;
@@ -259,7 +284,7 @@ router.get("/forecast/:locationId", async (req: any, res: any) => {
 				supabase
 					.from("location_ingredients")
 					.select(
-						"location_ingredient_id, current_quantity, low_threshold, preferred_display_unit, ingredients(id, zorgo_ingredient_id, zorgo_ingredients(name))",
+						"location_ingredient_id, current_quantity, low_threshold, preferred_display_unit, grams_per_unit, ingredients(id, zorgo_ingredient_id, zorgo_ingredients(name))",
 					)
 					.eq("location_id", locationId),
 				supabase
@@ -304,6 +329,7 @@ router.get("/forecast/:locationId", async (req: any, res: any) => {
 				name,
 				currentStock,
 				displayUnit: (row.preferred_display_unit as string) ?? null,
+				gramsPerUnit: (row.grams_per_unit as number) ?? null,
 				hoursUntilEmpty: walkForward(currentStock, vector, nowSlot),
 				comfortableLevel: comfortable.level,
 				restockCount: comfortable.restockCount,
@@ -331,6 +357,7 @@ router.get("/forecast/:locationId", async (req: any, res: any) => {
 				name,
 				currentStock,
 				displayUnit: null,
+				gramsPerUnit: null,
 				hoursUntilEmpty: walkForward(currentStock, vector, nowSlot),
 				comfortableLevel: comfortable.level,
 				restockCount: comfortable.restockCount,
@@ -350,6 +377,35 @@ router.get("/forecast/:locationId", async (req: any, res: any) => {
 		return res.json({ forecast });
 	} catch (err) {
 		console.error("[INVENTORY] Forecast error:", err);
+		return res.status(500).json({ error: "Internal server error" });
+	}
+});
+
+router.get("/analytics/:locationId", async (req: any, res: any) => {
+	try {
+		const locationId = parseInt(req.params.locationId);
+
+		const [confidenceMap, vectorRes] = await Promise.all([
+			computeConfidenceForLocation(locationId),
+			supabase
+				.from("usage_vectors")
+				.select("reference_type, reference_id, vector")
+				.eq("location_id", locationId),
+		]);
+
+		const confidence: Record<string, { score: number | null; verified: boolean; correctionCount: number }> = {};
+		for (const [key, val] of confidenceMap) {
+			confidence[key] = val;
+		}
+
+		const vectors: Record<string, number[]> = {};
+		for (const v of vectorRes.data || []) {
+			vectors[`${v.reference_type}:${v.reference_id}`] = v.vector as number[];
+		}
+
+		return res.json({ confidence, vectors });
+	} catch (err) {
+		console.error("[INVENTORY] Analytics error:", err);
 		return res.status(500).json({ error: "Internal server error" });
 	}
 });
@@ -375,5 +431,30 @@ function walkForward(
 
 	return blocks * 0.5;
 }
+
+router.post("/setup-unit", async (req: any, res: any) => {
+	try {
+		const { locationIngredientId, unitName, gramsPerUnit } = req.body;
+
+		if (!locationIngredientId || !unitName || !gramsPerUnit || gramsPerUnit <= 0) {
+			return res.status(400).json({ error: "locationIngredientId, unitName, and gramsPerUnit (>0) required" });
+		}
+
+		const { error } = await supabase
+			.from("location_ingredients")
+			.update({ preferred_display_unit: unitName, grams_per_unit: gramsPerUnit })
+			.eq("location_ingredient_id", locationIngredientId);
+
+		if (error) {
+			console.error("[INVENTORY] Unit setup error:", error);
+			return res.status(500).json({ error: error.message });
+		}
+
+		return res.json({ success: true, unitName, gramsPerUnit });
+	} catch (err) {
+		console.error("[INVENTORY] Unit setup error:", err);
+		return res.status(500).json({ error: "Internal server error" });
+	}
+});
 
 export default router;
