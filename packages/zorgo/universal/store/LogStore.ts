@@ -33,7 +33,6 @@ type TrackContent<E extends string> = E extends InteractionEventName
 
 interface ConnectivityStatus {
 	wifi: boolean;
-	/** `null` when the OS has not reported reachability yet (common on Android). */
 	internet: boolean | null;
 	bluetooth: boolean;
 	api: boolean;

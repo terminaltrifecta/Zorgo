@@ -106,6 +106,8 @@ interface DeviceBarChartProps {
 	developerMetrics?: boolean;
 }
 
+// should always be the width of the screen and visually indicate where today is;
+// missing checks should be unhealthy
 function DeviceBarChart({
 	points,
 	deviceLabel,
@@ -253,6 +255,7 @@ function DeviceBarChart({
 	);
 }
 
+// redundant
 interface DeviceRowProps {
 	deviceId: string;
 	label: string;
@@ -285,17 +288,18 @@ function DeviceRow({
 	const statusCfg = STATUS_CONFIG[overallStatus];
 
 	return (
-		<div
+		<button
+			type="button"
 			className={cn(
-				"space-y-2 rounded-lg border border-transparent p-2 -m-2 transition-colors",
+				"space-y-2 rounded-lg border border-transparent w-full p-2 -m-2 transition-colors",
 				developerMetrics
 					? "hover:border-white/20 hover:bg-white/[0.04]"
 					: "hover:border-border hover:bg-muted/20",
 			)}
+			onClick={() => onOpenDetail(deviceId, label)}
 		>
 			<div className="flex items-center gap-2 flex-wrap">
-				<button
-					type="button"
+				<div
 					className={cn(
 						"text-sm font-medium text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 rounded",
 						developerMetrics
@@ -305,7 +309,7 @@ function DeviceRow({
 					onClick={() => onOpenDetail(deviceId, label)}
 				>
 					{label}
-				</button>
+				</div>
 				<span
 					className={cn(
 						"inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide",
@@ -346,7 +350,7 @@ function DeviceRow({
 				bucketBreakdown={bucketBreakdown}
 				developerMetrics={developerMetrics}
 			/>
-		</div>
+		</button>
 	);
 }
 
@@ -453,33 +457,17 @@ export function DeviceHealthSection({
 		);
 	}
 
-	const unhealthyCount = series.filter((s) => {
-		if (!s.points.length) return true;
-		const avg = s.points.reduce((sum, p) => sum + p.value, 0) / s.points.length;
-		return avg < 0.9;
-	}).length;
 
 	return (
 		<div className="space-y-5">
 			<div className="flex items-center justify-between flex-wrap gap-2">
 				<HealthLegend developerMetrics={developerMetrics} />
-				{unhealthyCount > 0 && (
-					<span className="text-xs text-destructive font-medium">
-						{unhealthyCount} of {series.length} device
-						{series.length !== 1 ? "s" : ""} below healthy threshold
-					</span>
-				)}
+
 			</div>
-			<p
-				className={cn(
-					"text-xs",
-					developerMetrics ? "text-white/65" : "text-muted-foreground",
-				)}
-			>
-				Click a device name to open recent sync failures and the latest periodic
-				checks.
-			</p>
+
 			<div className="space-y-5">
+
+
 				{series.map((s) => {
 					const meta = s.meta as {
 						deviceType?: string;

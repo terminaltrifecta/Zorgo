@@ -194,6 +194,11 @@ export const MetricRequestSchema = z.object({
 	 * command family only (printer_image = sendImageToPrinters, drawer_open = openRegister).
 	 */
 	syncCommandFamily: z.enum(["printer_image", "drawer_open"]).optional(),
+	/**
+	 * When set with device_health_device_detail, returns periodic health check history
+	 * for that check_key only (newest first).
+	 */
+	periodicCheckKey: z.string().optional(),
 	startDate: z.iso.datetime(),
 	endDate: z.iso.datetime(),
 	windowWidth: z.number().default(1920),
