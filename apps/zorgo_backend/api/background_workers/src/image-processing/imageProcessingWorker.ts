@@ -1,10 +1,9 @@
 import type { Job } from "pg-boss";
 import axios from "axios";
 import FormData from "form-data";
-import { getBoss } from "../messaging/queue/boss";
-import { Queues } from "../messaging/queues";
-import { supabase } from "../../lib/clients";
-import { setBaseItemImagePath } from "../../lib/utils";
+import { getBoss, MessagingQueues as Queues } from "@zorgo/backend";
+import { supabase } from "../lib/supabase";
+import { setBaseItemImagePath } from "../lib/baseItemImage";
 
 interface ImageProcessingJob {
 	baseItemId: number;

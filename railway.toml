@@ -26,6 +26,27 @@ RAILPACK_INSTALL_COMMAND = "corepack enable && corepack prepare pnpm@9.0.0 --act
 RAILPACK_BUILD_COMMAND = "pnpm turbo run build --filter=main-service"
 
 [[services]]
+name = "background_worker_service"
+rootDirectory = "."
+
+[services.build]
+builder = "RAILPACK"
+
+[services.deploy]
+startCommand = "cd apps/zorgo_backend/api/background_workers && pnpm start"
+restartPolicyType = "ON_FAILURE"
+restartPolicyMaxRetries = 3
+
+[services.deploy.resources]
+memoryLimit = 512
+cpuLimit = 0.5
+
+[services.variables]
+NODE_ENV = "production"
+RAILPACK_INSTALL_COMMAND = "corepack enable && corepack prepare pnpm@9.0.0 --activate && pnpm install --frozen-lockfile"
+RAILPACK_BUILD_COMMAND = "pnpm turbo run build --filter=background-workers"
+
+[[services]]
 name = "ml_api_service"
 rootDirectory = "apps/zorgo_backend/api/ml_api"
 

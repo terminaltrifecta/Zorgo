@@ -3,10 +3,9 @@ import { Pool } from "pg";
 let pool: Pool | null = null;
 
 /**
- * Returns a shared Postgres connection pool for messaging queue operations.
- * Uses DATABASE_URL environment variable for the connection string.
+ * Shared Postgres pool for server-side queries against DATABASE_URL (e.g. pg-boss job table).
  */
-export function getMessagingPool(): Pool {
+export function getBackendPostgresPool(): Pool {
 	if (pool) return pool;
 
 	const connectionString = process.env.DATABASE_URL;
@@ -16,7 +15,7 @@ export function getMessagingPool(): Pool {
 
 	pool = new Pool({ connectionString });
 	pool.on("error", (err) => {
-		console.error("[MESSAGING][PG] Unexpected error on idle client", err);
+		console.error("[PGBOSS][PG] Unexpected error on idle client", err);
 	});
 
 	return pool;

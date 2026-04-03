@@ -15,6 +15,7 @@
 		"@supabase/supabase-js": "^2.x.x",
 		"@types/uuid": "^11.0.0",
 		"date-fns": "^4.1.0",
+		"pg": "^8.16.3",
 		"pg-boss": "^12.11.1",
 		"diff": "^8.0.2",
 		"iconoir-react-native": "^7.11.0",
@@ -56,6 +57,7 @@
 	},
 	"devDependencies": {
 		"@types/diff": "^8.0.0",
+		"@types/pg": "^8.15.6",
 		"@types/react": "^18.x.x",
 		"@types/react-native": "^0.x.x",
 		"typescript": "^5.3.3"
