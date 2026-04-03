@@ -173,7 +173,54 @@ async def read_root():
 
 @app.get("/health", tags=["Health"])
 async def health_check():
-    return {"status": "healthy", "message": "Simple ML API is running"}
+    import time
+
+    checks: dict[str, dict] = {}
+    any_critical_failed = False
+    any_info_failed = False
+
+    # Critical: Supabase Storage
+    t0 = time.monotonic()
+    try:
+        client = get_supabase_client()
+        if client is None:
+            raise RuntimeError("Supabase client not configured (missing SUPABASE_URL / key)")
+        client.storage.from_("product-images").list(limit=1)
+        checks["supabase_storage"] = {"ok": True, "latencyMs": round((time.monotonic() - t0) * 1000)}
+    except Exception as e:
+        checks["supabase_storage"] = {
+            "ok": False,
+            "latencyMs": round((time.monotonic() - t0) * 1000),
+            "error": str(e),
+        }
+        any_critical_failed = True
+
+    # Informational: Gemini API key
+    if os.environ.get("GEMINI_API_KEY"):
+        checks["gemini_key"] = {"ok": True}
+    else:
+        checks["gemini_key"] = {"ok": False, "error": "missing: GEMINI_API_KEY"}
+        any_info_failed = True
+
+    if any_critical_failed:
+        status_label = "unhealthy"
+    elif any_info_failed:
+        status_label = "degraded"
+    else:
+        status_label = "healthy"
+
+    from fastapi.responses import JSONResponse
+
+    return JSONResponse(
+        status_code=503 if any_critical_failed else 200,
+        content={
+            "status": status_label,
+            "service": "ml-api",
+            "timestamp": __import__("datetime").datetime.utcnow().isoformat() + "Z",
+            "environment": os.environ.get("PYTHON_ENV", "development"),
+            "checks": checks,
+        },
+    )
 
 @app.post("/api/v2/phone/initialize-user", summary="Initialize user by phone number")
 async def initialize_user(req: PhoneNumberRequest):

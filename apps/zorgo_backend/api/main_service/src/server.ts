@@ -36,6 +36,7 @@ import { authMiddleware } from "./middleware/auth";
 import refundRoute from "./routes/refund";
 import contactRoute from "./routes/contact";
 import itemImageRoute from "./routes/item-image";
+import { healthRouter } from "./health";
 
 const app = express();
 const PORT = parseInt(process.env.PORT || "3000", 10);
@@ -52,15 +53,7 @@ app.use(
 	twilioOptOutRoute,
 );
 
-// Health check endpoint
-app.get("/health", (req, res) => {
-	res.json({
-		status: "healthy",
-		service: "main-api-service",
-		timestamp: new Date().toISOString(),
-		environment: process.env.NODE_ENV || "development",
-	});
-});
+app.use(healthRouter);
 
 // Root endpoint
 app.get("/", (req, res) => {

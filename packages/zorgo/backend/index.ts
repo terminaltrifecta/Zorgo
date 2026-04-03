@@ -22,3 +22,10 @@ export {
 	createMessageBlastJob,
 	type MessageBlastJobDeps,
 } from "./createMessageBlastJob";
+
+export {
+	runHealthChecks,
+	checkEnvVars,
+	type HealthCheckDef,
+	type HealthCheckResponse,
+} from "./healthCheck";

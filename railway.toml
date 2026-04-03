@@ -34,6 +34,8 @@ builder = "RAILPACK"
 
 [services.deploy]
 startCommand = "cd apps/zorgo_backend/api/background_workers && pnpm start"
+healthcheckPath = "/health"
+healthcheckTimeout = 300
 restartPolicyType = "ON_FAILURE"
 restartPolicyMaxRetries = 3
 
@@ -42,6 +44,8 @@ memoryLimit = 512
 cpuLimit = 0.5
 
 [services.variables]
+# HTTP health server; healthcheckPath is /health
+PORT = "3001"
 NODE_ENV = "production"
 RAILPACK_INSTALL_COMMAND = "corepack enable && corepack prepare pnpm@9.0.0 --activate && pnpm install --frozen-lockfile"
 RAILPACK_BUILD_COMMAND = "pnpm turbo run build --filter=background-workers"
