@@ -2,6 +2,7 @@ import { MenuStore, LocationStore } from "@zorgo/universal";
 import type { Location } from "@zorgo/universal/interfaces";
 import { createCartService } from "./services/cartService";
 import { createPaymentService } from "./services/payment";
+import { createRecommendationService } from "./services/recommendationService";
 import { Menu } from "./components/menu/Menu";
 import { supabase } from "@zorgo/universal/utils/supabase";
 
@@ -9,6 +10,7 @@ export class Zorgo {
 	franchiseId: number;
 	cart: ReturnType<typeof createCartService>;
 	payment: ReturnType<typeof createPaymentService>;
+	recommendations: ReturnType<typeof createRecommendationService>;
 	menu: typeof Menu;
 	private _initialized: boolean = false;
 
@@ -27,6 +29,7 @@ export class Zorgo {
 		this.cart = createCartService();
 		// Don't pass apiBaseUrl - let service determine based on NODE_ENV
 		this.payment = createPaymentService();
+		this.recommendations = createRecommendationService();
 		this.menu = Menu;
 	}
 
@@ -41,6 +44,7 @@ export class Zorgo {
 		// Re-create services with API key for authenticated backend calls
 		this.cart = createCartService({ apiKey });
 		this.payment = createPaymentService({ apiKey });
+		this.recommendations = createRecommendationService({ apiKey });
 
 		this._initialized = true;
 	}

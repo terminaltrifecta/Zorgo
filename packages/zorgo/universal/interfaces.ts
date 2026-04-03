@@ -446,3 +446,42 @@ export interface DeviceErrorPayload {
 	stack_trace: string;
 	log_history: LogEntry[];
 }
+
+export type RecommendationStrategy = "top_items" | "discover";
+
+export interface RecommendationRequest {
+	userKey: string;
+	restaurantId: number;
+	topK?: number;
+	strategy?: RecommendationStrategy;
+	sampleSize?: number;
+	seed?: number;
+}
+
+export interface RecommendationResult {
+	item_id: number;
+	name?: string | null;
+	score?: number;
+	probability?: number;
+	final_score?: number;
+	ingredient_score?: number;
+	molecular_score?: number;
+	validation?: string;
+	molecular_profile?: boolean;
+	[key: string]: unknown;
+}
+
+export interface ActivePersonality {
+	name: string;
+	confidence: number;
+	[key: string]: unknown;
+}
+
+export interface RecommendationResponse {
+	ok: boolean;
+	restaurantId: number;
+	strategy: RecommendationStrategy;
+	recommendations: RecommendationResult[];
+	activePersonality?: ActivePersonality | null;
+	[key: string]: unknown;
+}

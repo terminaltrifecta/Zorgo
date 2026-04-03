@@ -41,6 +41,7 @@ export { createCartService } from "./services/cartService";
 
 export { createPaymentService } from "./services/payment";
 export { promotionService } from "./services/promotionService";
+export { createRecommendationService } from "./services/recommendationService";
 
 export { calculateItemPrice, calculateOrderTotal } from "./utils/priceUtils";
 
@@ -57,4 +58,8 @@ export type {
 	RuleSelection,
 	Selection,
 	OrderComponent,
+	RecommendationRequest,
+	RecommendationResponse,
+	RecommendationResult,
+	RecommendationStrategy,
 } from "@zorgo/universal/interfaces";
