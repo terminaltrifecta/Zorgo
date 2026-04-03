@@ -12,8 +12,8 @@ from dotenv import load_dotenv
 
 from PIL import Image
 
-from apps.zorgo_backend.api.ml_api.app.core.supabase_client import get_supabase_client
-from apps.zorgo_backend.api.ml_api.app.services.image_processing_pipeline import process_and_store_item_image
+from app.core.supabase_client import get_supabase_client
+from app.services.image_processing_pipeline import process_and_store_item_image
 
 
 # Setup logging
