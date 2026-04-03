@@ -1,5 +1,6 @@
+import { SupabaseClient } from "@supabase/supabase-js";
 import { Charge, Order, OrderItem, Promotion } from "../interfaces";
-import { supabase } from "./supabase";
+import { supabase as defaultSupabase } from "./supabase";
 import { calculatePromoDiscount } from "./orderUtils";
 
 export { isPromotionScheduleActive, calculatePromoDiscount, getPromotionDescription } from "./orderUtils";
@@ -95,7 +96,10 @@ export function aggergateCharges(charges: Charge[]): Charge {
 export async function getPromoDiscount(
 	amount: number,
 	order: Order,
+	supabaseOverride?: SupabaseClient,
 ): Promise<{ promo?: Promotion; discount: number }> {
+	const supabase = supabaseOverride || defaultSupabase;
+
 	// 1. Get franchise_id from location_id
 	const { data: locationData, error: locationError } = await supabase
 		.from("locations")
