@@ -43,9 +43,10 @@ def _parse_args() -> argparse.Namespace:
     parser.add_argument("--poll-interval-seconds", type=float, default=900.0)
     parser.add_argument("--steps-per-event", type=int, default=1)
     parser.add_argument(
-        "--update-global-matrices",
-        action="store_true",
-        help="Also nudge the shared W/M content matrices during daily food updates.",
+        "--skip-global-matrices-update",
+        dest="update_global_matrices",
+        action="store_false",
+        help="Keep the shared W/M content matrices fixed during daily food updates.",
     )
     parser.add_argument(
         "--target-day",
@@ -57,6 +58,7 @@ def _parse_args() -> argparse.Namespace:
         action="store_true",
         help="Process pending days once and exit.",
     )
+    parser.set_defaults(update_global_matrices=True)
     return parser.parse_args()
 
 

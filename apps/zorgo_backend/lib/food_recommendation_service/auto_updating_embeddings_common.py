@@ -543,7 +543,7 @@ def update_food_embeddings_from_daily_events(
     training_data: FoodspaceTrainingData,
     events: Sequence[InteractionEvent],
     steps_per_event: int = 1,
-    update_global_matrices: bool = False,
+    update_global_matrices: bool = True,
 ) -> list[dict[str, Any]]:
     parameter_groups: list[dict[str, Any]] = [
         {
@@ -707,7 +707,7 @@ def process_daily_food_embedding_updates_once(
     lock_path: str | Path,
     device: str = "auto",
     steps_per_event: int = 1,
-    update_global_matrices: bool = False,
+    update_global_matrices: bool = True,
     target_day: str | None = None,
 ) -> dict[str, Any]:
     with checkpoint_lock(lock_path):
@@ -798,7 +798,7 @@ def listen_for_daily_food_embedding_updates(
     device: str = "auto",
     poll_interval_seconds: float = 900.0,
     steps_per_event: int = 1,
-    update_global_matrices: bool = False,
+    update_global_matrices: bool = True,
 ) -> None:
     while True:
         summary = process_daily_food_embedding_updates_once(
