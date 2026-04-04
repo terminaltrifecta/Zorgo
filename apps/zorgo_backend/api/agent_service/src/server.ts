@@ -80,7 +80,7 @@ async function boot() {
 	await registerSchedules();
 	console.log("[AGENT] Workers registered and running.");
 
-	const server = app.listen(PORT, "0.0.0.0", () => {
+	const server = app.listen(PORT, "::", () => {
 		console.log(`[AGENT] Agent Service running on port ${PORT}`);
 		console.log(`[AGENT] Health check: http://localhost:${PORT}/health`);
 	});
