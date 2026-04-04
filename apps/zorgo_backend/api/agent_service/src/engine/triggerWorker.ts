@@ -5,11 +5,11 @@ import { supabase } from "../../lib/clients";
 import { trackServerInteraction } from "@zorgo/backend";
 import type { SkillTriggerContext } from "./types";
 
-interface TriggerJobData {
-	franchiseId: number;
+export type AgentTriggerJobPayload = {
+	franchiseId?: number;
 	locationId?: number;
 	invokedBy?: SkillTriggerContext["invokedBy"];
-}
+};
 
 async function getEnabledFranchises(skillId: string): Promise<Array<{ franchise_id: number; config: Record<string, unknown> }>> {
 	const { data, error } = await supabase
@@ -38,7 +38,7 @@ async function getFranchiseConfigs(skillId: string, franchiseId: number): Promis
 	return data ? [data] : [];
 }
 
-async function handleTriggerJob(skillId: string, jobData: TriggerJobData): Promise<void> {
+async function handleTriggerJob(skillId: string, jobData: AgentTriggerJobPayload): Promise<void> {
 	const skill = skills.get(skillId);
 	if (!skill) {
 		console.error(`[TRIGGER_WORKER] Skill "${skillId}" not found in registry`);
@@ -113,9 +113,17 @@ export async function registerTriggerWorkers(): Promise<void> {
 			console.log(
 				`[TRIGGER_WORKER] Processing job for skill "${skill.skillId}"`,
 			);
-			await handleTriggerJob(skill.skillId, (job.data ?? {}) as TriggerJobData);
+			await handleTriggerJob(skill.skillId, (job.data ?? {}) as AgentTriggerJobPayload);
 		});
 
 		console.log(`[TRIGGER_WORKER] Worker registered for queue "${queueName}"`);
 	}
+}
+
+/** Same work as the pg-boss worker, for demos and one-off checks (no queue). */
+export async function runAgentTriggerJob(
+	skillId: string,
+	jobData: AgentTriggerJobPayload = {},
+): Promise<void> {
+	await handleTriggerJob(skillId, jobData);
 }

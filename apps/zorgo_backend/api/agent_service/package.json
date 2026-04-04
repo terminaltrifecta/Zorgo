@@ -8,6 +8,7 @@
     "dev": "ts-node src/server.ts",
     "build": "tsup",
     "smoke": "node scripts/smoke-dist.mjs",
+    "demo:alerts": "ts-node src/scripts/alertDemo.ts",
     "test": "vitest run"
   },
   "dependencies": {

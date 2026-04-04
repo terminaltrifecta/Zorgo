@@ -258,7 +258,15 @@ async function nudgeIngredient(
 		),
 	);
 
-	const logRows = [];
+	const logRows: {
+		component_id: number;
+		ingredient_id: number;
+		estimated_grams: number;
+		confidence_score: null;
+		verified: boolean;
+		source: string;
+		notes: string;
+	}[] = [];
 	for (let i = 0; i < corrections.length; i++) {
 		if (writeResults[i].error) {
 			console.error(`[NUDGING] Failed to update component=${corrections[i].componentId}:`, writeResults[i].error);
