@@ -24,17 +24,17 @@ Because recipes are wired this way, one order can touch components and ingredien
 
 ## Transactions
 
-Whenever stock changes for a real reason, we **add** a new row to **`inventory_transactions`**. Examples: a sale (`order_deduction`), someone fixed the count (`manual_correction`), a delivery (`supplier_delivery`), a restock (`manual_restock`).
+Whenever stock changes for a real reason, we **add** a new row to `**inventory_transactions`**. Examples: a sale (`order_deduction`), someone fixed the count (`manual_correction`), a delivery (`supplier_delivery`), a restock (`manual_restock`).
 
 **Why we do that.** First, the app can show history. Second, those rows mark moments when we trusted the level—right after a delivery, a restock, or a correction.
 
-**What we do with that.** Pick two such moments in time. In between, we can measure how many grams of an ingredient actually left the shelf. We can also add up what sold on the menu in that same window and translate that to “expected” gram usage using the current recipe. If reality and the recipe disagree over many windows, we have a case for changing **`grams_per_serving`**. That process is **nudging**.
+**What we do with that.** Pick two such moments in time. In between, we can measure how many grams of an ingredient actually left the shelf. We can also add up what sold on the menu in that same window and translate that to “expected” gram usage using the current recipe. If reality and the recipe disagree over many windows, we have a case for changing `**grams_per_serving`**. That process is **nudging**.
 
 We do not need a separate analytics database for that. The transaction list is the main record.
 
 ## Usage over time (Analytics charts)
 
-A background job reads **`order_deduction`** rows. For each store and each tracked item, it totals usage **per 30 minutes** and saves that series in **`usage_vectors`**.
+A background job reads `**order_deduction`** rows. For each store and each tracked item, it totals usage **per 30 minutes** and saves that series in `**usage_vectors`**.
 
 The Inventory **Analytics** tab reads `usage_vectors` to draw “when was it busy” style charts.
 
@@ -42,7 +42,7 @@ This job does not change recipes. Nudging does not use this table for its math. 
 
 ## Nudging (updating grams per serving)
 
-**Goal:** improve **`component_ingredients.grams_per_serving`** when we have enough history.
+**Goal:** improve `**component_ingredients.grams_per_serving`** when we have enough history.
 
 **Step 1 — Pick an ingredient at a store.** Read its `inventory_transactions` in time order.
 
@@ -56,7 +56,7 @@ This job does not change recipes. Nudging does not use this table for its math. 
 
 **Why we skip prep-ahead components.** Batch prep does not behave like line cooking. Mixing it in would skew the regression, so those components are left out.
 
-**What gets written.** If we accept a new value, we update `component_ingredients`. We also add a row to **`serving_size_transactions`** with **`source: algorithmic`** so there is a written record of the change.
+**What gets written.** If we accept a new value, we update `component_ingredients`. We also add a row to `**serving_size_transactions`** with `**source: algorithmic**` so there is a written record of the change.
 
 **Why often nothing changes.** Maybe there are not enough time ranges. Maybe the math does not produce a stable answer. Maybe the new number is too close to the old one and we skip to avoid noise. All of that is normal.
 
@@ -76,17 +76,17 @@ Inventory Management and the agent use the same tables.
 
 **ingredient-unit-setup** — asks how product arrives (cases, bags), stores gram conversion so the UI can show natural units.
 
-On Tech, `AgentAlertStore` and `AgentAlertsDialog` in `zorgo_site` load alerts and send answers to the agent API. POS can hook into **`pos`** or **`both`** channels when you build it. More detail in **agent.md**.
+On Tech, `AgentAlertStore` and `AgentAlertsDialog` in `zorgo_site` load alerts and send answers to the agent API. POS can hook into `**pos`** or `**both**` channels when you build it. More detail in **agent.md**.
 
 ## Who needs what to run
 
 **main_service** needs Supabase. It serves the HTTP API and runs deduction when orders are processed.
 
-**Inventory workers** (`pnpm dev:inventory-workers` in main_service) need **`DATABASE_URL`** and Supabase so pg-boss can run scheduled work: usage totals for charts, daily nudging, serving-size init, and similar.
+**Inventory workers** (`pnpm dev:inventory-workers` in main_service) need `**DATABASE_URL`** and Supabase so pg-boss can run scheduled work: usage totals for charts, daily nudging, serving-size init, and similar.
 
-**agent_service** needs the same kind of database access for cron skills and for adding rows to **`agent_alerts`**.
+**agent_service** needs the same kind of database access for cron skills and for adding rows to `**agent_alerts`**.
 
-**zorgo_site** calls the inventory APIs for IM. Alerts use **`AgentAlertStore`** from `@zorgo` and **`AGENT_URL`**.
+**zorgo_site** calls the inventory APIs for IM. Alerts use `**AgentAlertStore`** from `@zorgo` and `**AGENT_URL**`.
 
 **zorgo_pos** can follow the same pattern for worker-facing alerts when wired up.
 
@@ -97,40 +97,6 @@ On Tech, `AgentAlertStore` and `AgentAlertsDialog` in `zorgo_site` load alerts a
 - `apps/zorgo_site` — `app/(dashboard)/inventory/`, `components/AgentAlertsDialog.tsx`.
 - `packages/zorgo/universal` — `store/AgentAlertStore.ts`.
 
-## Running locally
-
-Set **`SUPABASE_URL`**, **`SUPABASE_SECRET_KEY`**, and **`DATABASE_URL`** on any process that runs workers or agent. Agent often loads **`main_service/.env` first**; see `agent_service/src/loadEnv.ts`.
-
-- `pnpm dev` in **main_service** for the HTTP API.
-- `pnpm dev:inventory-workers` in **main_service** so chart rollups and scheduled nudging run in the background.
-- `pnpm dev` in **agent_service** for `/alerts` and cron skills.
-
-## Handy commands
-
-Read-only checks (default test location name Jacob unless you set env vars):
-
-```bash
-cd apps/zorgo_backend/api/main_service
-pnpm verify:inventory
-pnpm verify:nudging-vectors
-```
-
-Run nudging once with extra terminal output. This **can change** the database. Use a normal dev setup (including Redis) like when you run the main API locally:
-
-```bash
-NUDGE_DEMO=1 pnpm demo:nudging
-```
-
-Run one inventory alert all the way through. The script briefly changes a threshold, runs the trigger, then puts things back. You need agent env vars set:
-
-```bash
-ALERT_DEMO=1 pnpm demo:alerts
-```
-
-From repo root or main_service, `demo:alerts` runs the script inside **agent_service**.
-
-Optional: `VERIFY_RUN_NUDGING=1 pnpm verify:nudging-vectors` runs nudging once without the demo script’s extra printing.
-
 ## Deployment
 
-Run **main_service**, **inventory workers**, and **agent_service** against one shared Postgres (pg-boss) and Supabase. The chart rollup job runs about every 30 minutes. Nudging runs about once per day after workers start. Agent cron skills only run for franchises that turned the skill on in **`agent_skill_config`**.
+Run **main_service**, **inventory workers**, and **agent_service** against one shared Postgres (pg-boss) and Supabase. The chart rollup job runs about every 30 minutes. Nudging runs about once per day after workers start. Agent skills only run for franchises that turned the skill on in `agent_skill_config`. Well congrats, you understand IM with zorgo!
