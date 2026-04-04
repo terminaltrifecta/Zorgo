@@ -21,7 +21,7 @@ const healthChecks: HealthCheckDef[] = [
 		check: async () => {
 			const { error } = await supabase
 				.from("agent_skill_config")
-				.select("id")
+				.select("franchise_id, skill_id")
 				.limit(1);
 			if (error) throw error;
 		},
