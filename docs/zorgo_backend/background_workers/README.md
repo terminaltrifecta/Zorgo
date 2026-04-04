@@ -28,10 +28,10 @@ Use the same `.env` pattern as `main_service` for `DATABASE_URL`, `SUPABASE_*`, 
 
 ## Railway
 
-[`railway.toml`](../../../railway.toml) defines **`background_worker_service`**:
+[`railway.toml`](../../../apps/zorgo_backend/api/background_workers/railway.toml) defines **`background_worker_service`** (config-as-code for this service only).
 
-- **Root directory**: monorepo `.` (same as `main_api_service`) so pnpm can resolve `workspace:*` and build with Turbo.
-- **Build**: `pnpm turbo run build --filter=background-workers`
+- **Root directory**: monorepo `.` (same as `main_api_service`) so pnpm can resolve `workspace:*` and build with Turbo. In Railway service settings, set **Root Directory** to `.` and point **Config file** at `/apps/zorgo_backend/api/background_workers/railway.toml` (path from repo root).
+- **Build**: `pnpm turbo run build --filter=background-workers` (via `RAILPACK_BUILD_COMMAND` in dashboard variables, as in the TOML comments).
 - **Start**: `cd apps/zorgo_backend/api/background_workers && pnpm start` → `node -r dotenv/config dist/index.js`
 
 Configure the same secrets as the API where relevant: `DATABASE_URL`, `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, Twilio keys, `ML_API_BASE_URL` (internal URL of `ml_api_service`), `MESSAGING_DRY_RUN`, etc.
