@@ -5,7 +5,7 @@ import {
 	getBackendPostgresPool,
 	type HealthCheckDef,
 } from "@zorgo/backend";
-import { supabase, redis } from "../lib/clients";
+import { supabase } from "../lib/clients";
 
 const healthChecks: HealthCheckDef[] = [
 	{
@@ -24,13 +24,6 @@ const healthChecks: HealthCheckDef[] = [
 				.select("location_id")
 				.limit(1);
 			if (error) throw error;
-		},
-	},
-	{
-		name: "redis",
-		critical: false,
-		check: async () => {
-			await redis.ping();
 		},
 	},
 	{
