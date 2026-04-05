@@ -125,16 +125,22 @@ export function DeviceHealthDetailModal({
 		[historyData],
 	);
 
-	const mainColumns =
-		mainData?.result.kind === "table" ? mainData.result.columns : [];
-	const historyColumns =
-		historyData?.result.kind === "table" ? historyData.result.columns : [];
+	const mainColumns = useMemo(
+		() =>
+			mainData?.result.kind === "table" ? mainData.result.columns : [],
+		[mainData],
+	);
+	const historyColumns = useMemo(
+		() =>
+			historyData?.result.kind === "table" ? historyData.result.columns : [],
+		[historyData],
+	);
 
 	const m = (key: string) => colIdx(mainColumns, key);
 	const h = (key: string) => colIdx(historyColumns, key);
 
 	const periodicSorted = useMemo(() => {
-		const ck = m("check_key");
+		const ck = colIdx(mainColumns, "check_key");
 		return [...periodicRows].sort((a, b) =>
 			String(a[ck] ?? "").localeCompare(String(b[ck] ?? "")),
 		);

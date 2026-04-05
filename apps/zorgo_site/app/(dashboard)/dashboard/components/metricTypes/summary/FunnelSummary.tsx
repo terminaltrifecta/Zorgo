@@ -27,7 +27,7 @@ export function FunnelSummary({
 		);
 	}
 
-	const maxValue = stages[0].value;
+	const maxValue = stages[0]?.value ?? 0;
 
 	return (
 		<div className="space-y-3">

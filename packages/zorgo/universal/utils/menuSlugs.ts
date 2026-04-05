@@ -45,7 +45,9 @@ function assertUniqueSlugs(items: Array<{ name: string; slug: string }>): void {
 		duplicates.set(item.slug, matches);
 	}
 
-	const conflicts = [...duplicates.entries()].filter(([, names]) => names.length > 1);
+	const conflicts = Array.from(duplicates.entries()).filter(
+		([, names]) => names.length > 1,
+	);
 	if (conflicts.length === 0) return;
 
 	const message = conflicts
