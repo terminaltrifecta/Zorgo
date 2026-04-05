@@ -6,37 +6,57 @@ import {
   useElements,
 } from "@stripe/react-stripe-js";
 import React from "react";
-import { useCheckout, useLocation } from "@zorgo-website-core";
+import { useLocation } from "@zorgo-website-core";
 import PromoCode from "./PromoCode";
 
 export default function CheckoutPage({
   amount,
   clientSecret,
   promoProps,
+  onPaymentSubmit,
+  paymentElementOptions,
+  errorMessage,
+  loading,
 }: {
   amount: number;
   clientSecret: string;
   promoProps?: any;
+  onPaymentSubmit: (
+    event: React.FormEvent<HTMLFormElement>,
+    stripe: unknown,
+    elements: unknown,
+    returnUrl: string,
+  ) => Promise<{ success: boolean; error?: string }>;
+  paymentElementOptions: {
+    layout: "accordion";
+    fields: {
+      billingDetails: {
+        name: "never";
+        email: "never";
+        phone: "never";
+        address: "auto";
+      };
+    };
+  };
+  errorMessage: string | null;
+  loading: boolean;
 }) {
   const stripe = useStripe();
   const elements = useElements();
-  const { handleSubmit, errorMessage, loading, paymentElementOptions } =
-    useCheckout({ stripe, elements });
   const { selectedLocation } = useLocation();
 
   const baseUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "https://frontera-grill.com";
 
-  const onSubmit = (event: React.FormEvent<HTMLFormElement>) => {
-    handleSubmit(
-      event,
-      `${baseUrl}/payment-processed?amount=${amount}`,
-      clientSecret
-    );
-  };
-
   return (
     <form
-      onSubmit={onSubmit}
+      onSubmit={(e) =>
+        onPaymentSubmit(
+          e,
+          stripe,
+          elements,
+          `${baseUrl}/payment-processed?amount=${amount}`,
+        )
+      }
       className="grid h-fit space-y-4 p-4 rounded-2xl bg-brandwhite"
     >
       <div className="text-3xl text-center font-bold tracking-wide">

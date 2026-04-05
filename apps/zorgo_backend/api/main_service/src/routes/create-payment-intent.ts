@@ -2,98 +2,65 @@ import express from "express";
 import Stripe from "stripe";
 import { supabase } from "../../lib/clients";
 import {
-	calculateCharges,
 	createCharge,
 	createPaymentIntent,
+	getAmountAlreadyPaid,
+	getChargeAmount,
+	getRemainingBalance,
+	allocateChargeLegs,
+	getSettledCharges,
 	getStripeAccountIdForLocation,
 } from "../../lib/utils";
 import { getOrder } from "@zorgo/universal";
 
 const router = express.Router();
 
-router.post("/", async (req: any, res: any) => {
-	// Standard CORS headers
-	res.setHeader("Access-Control-Allow-Origin", "*");
-	res.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");
-	res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
+// create-payment-intent.ts
+router.post("/", async (req, res) => {
+	const { orderId, amount, tipAmount } = req.body;
+	if (!orderId) return res.status(400).json({ error: "Missing orderId" });
 
-	try {
-		const { orderId, amount, tipAmount } = req.body;
-		console.log("[CREATE-PAYMENT-INTENT] raw inputs:", { orderId, amount, tipAmount });
+	const order = await getOrder(orderId, supabase);
+	if (!order) return res.status(404).json({ error: "Order not found" });
 
-		if (!orderId) {
-			return res.status(400).json({ error: "Missing orderId" });
-		}
+	const settledCharges = getSettledCharges(order);
+	const amountAlreadyPaid = getAmountAlreadyPaid(settledCharges);
+	const remainingBalance = getRemainingBalance(order, amountAlreadyPaid);
+	if (remainingBalance <= 0) return res.status(400).json({ error: "Order is already paid in full." });
 
-		// 1. Fetch the full order from DB (includes promo_code for discount calculation)
-		const order = await getOrder(orderId, supabase);
-		if (!order) {
-			return res.status(404).json({ error: "Order not found" });
-		}
-		const amountPaid = order.charges.filter((charge) => charge.charge_status == 1).reduce(
-			(sum, charge) => sum + (charge.subtotal || 0),
-			0,
-		);
+	const sanitizedTip = tipAmount ? Math.floor(tipAmount) : 0;
+	const chargeAmount = getChargeAmount(amount, remainingBalance);
+	if (chargeAmount <= 0) return res.status(400).json({ error: "Invalid payment amount." });
 
-		// Use order.subtotal for remaining balance calculation
-		const orderSubtotal = order.subtotal || 0;
-		const remainingBalance = orderSubtotal - amountPaid;
-		let chargeAmount = amount || remainingBalance;
+	const { chargeSubtotal, chargeTax, chargeFee } = allocateChargeLegs(chargeAmount, order, settledCharges);
+	const chargeTotal = chargeAmount + sanitizedTip;
 
-		console.log("[CREATE-PAYMENT-INTENT] orderId", orderId, "remainingBalance", remainingBalance, "chargeAmount", chargeAmount);
+	const chargeId = await createCharge(orderId, {
+		total: chargeTotal,
+		subtotal: chargeSubtotal,
+		tax: chargeTax,
+		tip: sanitizedTip,
+		discount: order.discount ?? 0,
+		service_fee: chargeFee,
+	});
 
-		// 2. Validations
-		// i. Prevent charging if order is already paid
-		if (remainingBalance <= 0) {
-			return res.status(400).json({ error: "Order is already paid in full." });
-		}
+	const stripeAccountId = await getStripeAccountIdForLocation(order.location_id);
+	const paymentIntent = await createPaymentIntent(
+		chargeTotal,
+		order.location_id,
+		order.method_id,
+		stripeAccountId,
+		orderId,
+		chargeId
+	);
 
-		// ii. Ensure positive amount (catch weird edge cases)
-		if (chargeAmount <= 0) {
-			return res
-				.status(400)
-				.json({ error: "Invalid payment amount calculated." });
-		}
-
-		if (chargeAmount > remainingBalance) {
-			console.warn("[PAYMENT] Amount exceeds remaining balance");
-			chargeAmount = remainingBalance; // set to remaining balance to prevent overcharging
-		}
-
-		// 3. Calculate & create charge using the shared logic (handles discount, tax, service fee)
-		const sanitizedTip = tipAmount ? Math.floor(tipAmount) : 0; // amigos is sending decimal tips for whatever reason and i dont want to fix that logic right now
-
-		let charge = await calculateCharges(order, sanitizedTip, chargeAmount);
-
-		console.log("[CREATE-PAYMENT-INTENT] charge", charge);
-		const chargeId = await createCharge(orderId, charge);
-		charge.id = chargeId;
-
-		// 4. Get Stripe account for the location
-		const stripeAccountId = await getStripeAccountIdForLocation(
-			order.location_id,
-		);
-
-		// 5. Create Stripe Payment Intent with charge ID in metadata
-		const paymentIntent = await createPaymentIntent(
-			chargeAmount,
-			order.location_id,
-			order.method_id,
-			stripeAccountId,
-			orderId,
-			chargeId
-		);
-
-		res.json({
-			clientSecret: paymentIntent.client_secret,
-			id: paymentIntent.id,
-			charges: charge, // Return full breakdown to client
-			remainingBalance: remainingBalance - chargeAmount,
-		});
-	} catch (error: any) {
-		console.error("Payment intent error:", error.message);
-		res.status(500).json({ error: error.message });
-	}
+	res.json({
+		clientSecret: paymentIntent.client_secret,
+		id: paymentIntent.id,
+		charges: { id: chargeId, total: chargeTotal, subtotal: chargeSubtotal, tax: chargeTax, tip: sanitizedTip, service_fee: chargeFee, discount: order.discount ?? 0 },
+		remainingBalance: remainingBalance - chargeAmount,
+		isFullyPaid: (amountAlreadyPaid + chargeAmount) >= order.total!
+	});
 });
 
 // OPTIONS handler

@@ -1,66 +1,81 @@
-/* TermsPage.css */
+/* TermsPage.css - Frontera Grill */
 
 .terms-page-container {
-    font-family: Arial, sans-serif;
-    color: #333;
-    line-height: 1.6;
+    color: #140a02;
+    line-height: 1.8;
+}
+
+.terms-page-container,
+.terms-page-container * {
+    text-transform: none !important;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif !important;
+}
+
+.terms-page-container h2,
+.terms-page-container h3,
+.terms-page-container h4 {
+    font-family: var(--font-oswald), system-ui, sans-serif !important;
+    text-transform: uppercase !important;
 }
 
 .terms-content-wrapper {
-    max-width: 900px; /* Adjust as needed for your layout */
-    margin: 20px auto; /* Center the content */
-    padding: 30px;
-    border: 1px solid #ddd;
-    border-radius: 8px;
-    background-color: #f9f9f9;
+    max-width: 900px;
+    margin: 40px auto;
+    padding: 40px;
+    background-color: #fff6eb;
 }
 
 .terms-main-heading {
-    font-size: 2.5em;
-    margin-bottom: 20px;
+    font-size: 2em;
+    margin-bottom: 8px;
     text-align: center;
-    color: #2c3e50; /* A slightly darker text for headings */
+    color: #140a02;
 }
 
 .terms-last-updated {
     text-align: center;
-    font-size: 0.9em;
-    color: #777;
-    margin-bottom: 30px;
+    font-size: 0.85em;
+    color: #666;
+    margin-bottom: 40px;
 }
 
 .terms-section {
-    margin-bottom: 30px; /* Spacing between main sections */
+    margin-bottom: 32px;
+    padding-bottom: 24px;
+    border-bottom: 1px solid #e2d3c0;
+}
+
+.terms-section:last-child {
+    border-bottom: none;
 }
 
 .terms-section-heading {
-    font-size: 1.8em;
-    margin-bottom: 15px;
-    color: #3498db; /* A distinct color for section headings */
+    font-size: 1.4em;
+    margin-bottom: 12px;
+    color: #dc3c2e;
 }
 
 .terms-subsection-heading {
-    font-size: 1.2em;
-    margin-bottom: 10px;
-    margin-top: 20px; /* Add some space before subsections */
-    color: #333; /* Keep subsections a bit more subdued */
+    font-size: 1.05em;
+    margin-bottom: 8px;
+    margin-top: 20px;
+    color: #140a02;
     font-weight: bold;
 }
 
 .terms-paragraph {
-    margin-bottom: 15px;
-    font-size: 1em;
+    margin-bottom: 12px;
+    font-size: 0.95em;
+    text-align: left;
 }
 
 .terms-list {
     list-style-type: disc;
-    padding-left: 25px; /* Indent list items */
-    margin-bottom: 15px;
+    padding-left: 24px;
+    margin-bottom: 12px;
 }
 
 .terms-list-item {
-    margin-bottom: 8px;
-    font-size: 1em;
+    margin-bottom: 6px;
+    font-size: 0.95em;
 }
-
-/* You can add more styles as needed, like for links, bold text, etc. */

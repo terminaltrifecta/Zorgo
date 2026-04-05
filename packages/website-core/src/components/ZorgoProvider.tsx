@@ -1,81 +1,84 @@
 "use client";
 
-import React, { useEffect, createContext, useContext, useState, ReactNode } from "react";
-import { initializeZorgo, Zorgo } from "../init";
+import React, { useEffect, useState, Suspense } from "react";
+import {
+	MenuStore,
+	LocationStore,
+	BrandingStore,
+	PaymentStore,
+	ZorgoConfig,
+	WebsiteCoreStore,
+} from "@zorgo/universal";
+import { useTracking } from "../hooks/useTracking";
+import { CookieConsent } from "./CookieConsent";
 
-const ZorgoContext = createContext<Zorgo | null>(null);
-
-export const useZorgo = () => {
-	const context = useContext(ZorgoContext);
-	if (!context) {
-		throw new Error("useZorgo must be used within a ZorgoProvider");
-	}
-	return context;
-};
-
-export interface ZorgoProviderProps {
-	children: ReactNode;
-	franchiseId: number;
-	apiKey: string;
-	loadingComponent?: ReactNode;
-	errorComponent?: (error: string) => ReactNode;
+// useSearchParams inside useTracking needs its own Suspense boundary in the App Router.
+function TrackingWithSearchParams() {
+	useTracking();
+	return null;
 }
 
+/**
+ * Initializes zustand store for website core. Sets up the stores and initializes all necessary data.
+ * @param apiKey - The Zorgo API key for the franchise
+ * @param configProp - Special configurations & overrides for universal customization
+ * @param children - The children to render
+ */
 export function ZorgoProvider({
-	children,
-	franchiseId,
 	apiKey,
-	loadingComponent,
-	errorComponent,
-}: ZorgoProviderProps) {
-	const [zorgoInstance, setZorgoInstance] = useState<Zorgo | null>(null);
-	const [loading, setLoading] = useState(true);
-	const [error, setError] = useState<string | null>(null);
+	configProp,
+	children,
+}: {
+	apiKey?: string;
+	configProp?: ZorgoConfig;
+	children: React.ReactNode;
+}) {
+	apiKey = apiKey || process.env.NEXT_PUBLIC_ZORGO_API_KEY;
+
+	if (!apiKey) {
+		throw new Error("NEXT_PUBLIC_ZORGO_API_KEY is not set");
+	}
+
+	const franchiseId = LocationStore((state) => state.franchiseId);
+	const [trackingReady, setTrackingReady] = useState(false);
 
 	useEffect(() => {
-		const init = async () => {
-			try {
-				if (!apiKey) {
-					throw new Error("API key is required");
-				}
+		LocationStore.getState().initialize({ apiKey });
+		WebsiteCoreStore.getState().initialize({ apiKey, config: configProp });
+	}, [apiKey]);
 
-				// Initialize Zorgo - this will validate API key and throw if invalid
-				const instance = await initializeZorgo(franchiseId, apiKey);
+	// Mount tracking only after franchise ID is resolved so every event is
+	// correctly attributed. Fall back after 2 s in case the lookup fails.
+	useEffect(() => {
+		if (franchiseId) setTrackingReady(true);
+	}, [franchiseId]);
 
-				// Initialize menu and locations in parallel
-				await Promise.all([
-					instance.initMenu(),
-					instance.initLocations(),
-				]);
+	useEffect(() => {
+		const t = setTimeout(() => setTrackingReady(true), 2000);
+		return () => clearTimeout(t);
+	}, []);
 
-				setZorgoInstance(instance);
-			} catch (err: any) {
-				console.error("Failed to initialize Zorgo:", err);
-				setError(err.message || "Failed to initialize Zorgo");
-			} finally {
-				setLoading(false);
-			}
-		};
+	useEffect(() => {
+		if (!franchiseId) return;
+		MenuStore.getState().start(franchiseId);
+		BrandingStore.getState().initialize();
+	}, [franchiseId]);
 
-		init();
-	}, [franchiseId, apiKey]);
-
-	if (loading) {
-		return loadingComponent ? <>{loadingComponent}</> : <div>Loading Zorgo...</div>;
-	}
-
-	if (error) {
-		return errorComponent ? <>{errorComponent(error)}</> : <div>Error: {error}</div>;
-	}
-
-	if (!zorgoInstance) {
-		return null;
-	}
+	const selectedLocation = LocationStore((state) => state.selectedLocation);
+	useEffect(() => {
+		if (!selectedLocation) return;
+		PaymentStore.getState().start(apiKey);
+	}, [selectedLocation]);
 
 	return (
-		<ZorgoContext.Provider value={zorgoInstance}>
+		<>
+			{trackingReady && (
+				<Suspense>
+					<TrackingWithSearchParams />
+				</Suspense>
+			)}
+			<CookieConsent />
 			{children}
-		</ZorgoContext.Provider>
+		</>
 	);
 }
-

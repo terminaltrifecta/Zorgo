@@ -78,6 +78,7 @@ export interface MenuItem {
 	franchise_id: number;
 	name: string;
 	per_person?: boolean | null;
+	image_path?: string | null;
 	variants: ItemVariant[]; // Array of variants for this base item
 	rules: Rule[];
 }
@@ -224,6 +225,10 @@ export interface Order {
 	promo_code?: string;
 	charges: Charge[];
 	subtotal?: number;
+	total?: number;
+	tax?: number;
+	service_fee?: number;
+	discount?: number;
 	meta?: OrderMeta;
 }
 
@@ -237,8 +242,10 @@ export interface Charge {
 	discount?: number;
 	service_fee?: number;
 	charge_id?: string;
-	charge_status?: number; // 1 = paid, 2 = pending
+	charge_status?: number; // 1 = successful, 2 = pending, 3 = refunded
 	created_at?: Date;
+	payment_method?: string;
+	refund_amount?: number;
 }
 
 export interface Promotion {
@@ -391,19 +398,19 @@ export type MetricStatsProperty = keyof MetricStats;
 
 export type CardConfig =
 	| {
-			id: number;
-			metricId: number;
-			type: "graph";
-			title: string;
-			propertyIndex: number;
-			stat: MetricStatsProperty;
-	  }
+		id: number;
+		metricId: number;
+		type: "graph";
+		title: string;
+		propertyIndex: number;
+		stat: MetricStatsProperty;
+	}
 	| {
-			id: number;
-			metricId: number;
-			type: "list";
-			title: string;
-	  };
+		id: number;
+		metricId: number;
+		type: "list";
+		title: string;
+	};
 
 export interface RawStats {
 	min: number;
@@ -423,7 +430,7 @@ export interface AuthContext {
 }
 
 // Device Health & Error Logging
-export type DeviceStatus = "online" | "offline";
+export type DeviceStatus = "online" | "offline" | "unhealthy";
 export type AppSource = "kiosk" | "pos" | "kitchen_display";
 
 export interface DeviceRecord {
@@ -432,7 +439,7 @@ export interface DeviceRecord {
 	location_id: number;
 	device_name: string | null;
 	active: boolean;
-	serial_number: string | null;
+	android_id: string | null;
 	last_seen: string | null;
 }
 
@@ -484,4 +491,30 @@ export interface RecommendationResponse {
 	recommendations: RecommendationResult[];
 	activePersonality?: ActivePersonality | null;
 	[key: string]: unknown;
+}
+
+export interface DeviceWithHealth extends DeviceRecord {
+	status: DeviceStatus | "unknown";
+	failure_reason: string | null;
+}
+
+export interface DeviceHealthRow {
+	id: number;
+	device_id: number;
+	location_id: number | null;
+	status: DeviceStatus;
+	failure_reason: string | null;
+	created_at: string;
+}
+
+export interface DeviceError {
+	id: number;
+	device_id: number;
+	location_id: number | null;
+	app_source: string;
+	app_version: string;
+	error_message: string;
+	payload: DeviceErrorPayload;
+	critical: boolean;
+	created_at: string;
 }

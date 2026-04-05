@@ -10,6 +10,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { Image } from "@zorgo/native/components/Image";
 import { useEffect } from "react";
 import { CartStore } from "@zorgo";
+import SessionStore from "@zorgo/native/store/SessionStore";
 import StripeStore from "@zorgo/native/store/StripeStore";
 
 export default function Failure() {
@@ -50,6 +51,7 @@ export default function Failure() {
 						onPress={() => {
 							router.push("/");
 							CartStore.getState().resetOrder();
+							SessionStore.getState().resetSession();
 						}}>
 						<Text className="text-white text-xl font-bold text-center">
 							Cancel

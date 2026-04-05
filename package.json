@@ -8,17 +8,24 @@
 		"check-types": "turbo run check-types",
 		"db:start": "cd supabase && supabase start",
 		"db:start:standalone": "pnpm turbo run db:start --filter=zorgo --force",
-		"app:start": "cd apps/zorgo_app && pnpm start",
-		"kiosk:start": "cd apps/zorgo_kiosk && pnpm start",
-		"app:build": "turbo run build --filter=zorgo_app",
+		"pos:start": "cd apps/zorgo_pos && pnpm android",
+		"kiosk:start": "cd apps/zorgo_kiosk && pnpm android",
+		"pos:build": "turbo run build --filter=zorgo_pos",
 		"kiosk:build": "turbo run build --filter=zorgo_kiosk",
-		"dev": "pnpm run db:start:standalone && turbo run dev --filter=!zorgo --filter=!zorgo_app",
+		"dev": "pnpm run db:start:standalone && turbo run dev --filter=!zorgo --filter=!zorgo_pos",
 		"db:stop": "cd supabase && supabase stop",
 		"db:reset": "cd supabase && supabase db reset",
 		"android": "expo run:android",
 		"ios": "expo run:ios",
 		"backend:build": "cd apps/zorgo_backend/api/main_service && pnpm run build",
-		"backend:start": "cd apps/zorgo_backend/api/main_service && pnpm run start"
+		"backend:build:workers": "cd apps/zorgo_backend/api/background_workers && pnpm run build",
+		"backend:start": "cd apps/zorgo_backend/api/main_service && pnpm run dev",
+		"backend:image-processing": "apps/zorgo_backend/api/ml_api/.venv/bin/python -m uvicorn apps.zorgo_backend.api.ml_api.app.simple_main:app --reload",
+		"restaurant:amigos:start": "cd apps/restaurants/amigosstreettacos && pnpm dev",
+		"site:start": "cd apps/zorgo_site && pnpm dev",
+		"backend:dev:workers": "cd apps/zorgo_backend/api/background_workers && pnpm run dev",
+		"agent:dev": "cd apps/zorgo_backend/api/agent_service && pnpm run dev",
+		"agent:build": "cd apps/zorgo_backend/api/agent_service && pnpm run build"
 	},
 	"devDependencies": {
 		"@babel/core": "7.27.1",
@@ -42,6 +49,9 @@
 		"turbo": "2.5.3",
 		"typescript": "5.8.2"
 	},
+	"resolutions": {
+    "@stripe/stripe-terminal-react-native": "0.0.1-beta.28"
+},
 	"packageManager": "pnpm@9.0.0",
 	"engines": {
 		"node": ">=18"
@@ -59,7 +69,12 @@
 		"react-dom": "19.0.0",
 		"@types/react": "~19.0.0",
 		"@types/react-dom": "19.0.0",
-		"react-test-renderer": "18.3.1"
+		"react-test-renderer": "18.3.1",
+		"@aws-sdk/util-endpoints": "3.3990.0",
+		"@aws-sdk/credential-provider-ini": "^3.540.0",
+		"@aws-sdk/credential-provider-web-identity": "^3.540.0",
+		"@aws-sdk/token-providers": "^3.540.0",
+		"stripe-terminal-react-native": "@stripe/stripe-terminal-react-native@0.0.1-beta.28"
 	},
 	"pnpm": {
 		"overrides": {

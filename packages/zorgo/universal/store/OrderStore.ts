@@ -2,12 +2,12 @@ import { create } from "zustand";
 import { RealtimeChannel } from "@supabase/supabase-js";
 import { persist, createJSONStorage, devtools } from "zustand/middleware";
 import {
-	addHours,
 	addMinutes,
-	subHours,
 	differenceInMinutes,
+	endOfDay,
 	isValid,
 	parseISO,
+	startOfDay,
 } from "date-fns";
 import { immer } from "zustand/middleware/immer";
 import {
@@ -24,19 +24,34 @@ import { API_BASE_URL } from "../constants";
 import useCartStore from "./CartStore";
 import { getAuthHeaders } from "../utils/misc";
 import LogStore from "./LogStore";
+import { ORDER_STORE_CONSTANTS } from "../constants";
+import { trackPosTelemetry } from "../utils/trackPosTelemetry";
 
+/** Monotonic counter so overlapping `start()` calls (e.g. rapid location changes) cannot apply stale fetches or listeners. */
+let orderStoreStartGeneration = 0;
+
+// interface for the store
 interface OrderState {
 	logLevel: number;
 
 	orders: Order[];
 	channel: RealtimeChannel | null;
+	/**
+	 * Always-on 60s cadence: HTTP refetch plus recycling the postgres_changes
+	 * channel so silent realtime drops recover quickly. Started in `start()`,
+	 * cleared in `cleanup()`.
+	 */
+	pollInterval: ReturnType<typeof setInterval> | null;
+	/** @deprecated kept for compatibility — not used internally any more */
+	safetyRefetchTimer: ReturnType<typeof setTimeout> | null;
+	reconnectTimer: ReturnType<typeof setTimeout> | null;
 	startDate: Date | null;
 	endDate: Date | null;
 	addOrders: (orders: Order[]) => void;
 	updateOrder: (order: Order) => void;
 	updateOrderStatus: (order_id: number, status: number) => void;
 	clearOrders: () => void;
-	setDateRange: (start: Date | null, end: Date | null) => void;
+	setDateRange: (start: Date, end: Date) => void;
 	start: (location_id: number) => Promise<void>;
 	buildOrderObjects: (order_ids: number[]) => Promise<Order[]>;
 	fetchOrders: (location_id: number) => Promise<void>;
@@ -45,63 +60,17 @@ interface OrderState {
 	completeOrder: (order_id: number) => Promise<void>;
 	createPosOrder: () => Promise<number>;
 	location_id: number | null;
+
+	/** Last status from `channel.subscribe((status) => …)` (e.g. SUBSCRIBED, CHANNEL_ERROR). */
+	orderListenerSubscribeStatus: string | null;
+	/** `Date.now()` when `orderListenerSubscribeStatus` last changed. */
+	orderListenerSubscribeStatusAt: number | null;
 }
 
-const DEFAULTS = { PREP_MINUTES: 20, PAST_HOURS: 24, FUTURE_HOURS: 72 };
-const ORDER_STATUS = {
-	PREPARING: 1,
-	COMPLETED: 2,
-	PAID: 6,
-	PARTIALLY_PAID: 7,
-};
-const POS_METHOD_ID = 3;
 
-const ORDER_SELECT = `
-	order_id, customer_id, location_id, order_method, order_type_id,
-	time_placed, time_requested, order_status,
-
-	charges (
-		*
-	),
-
-	customers
-	 (customer_id, first_name, last_name, phone_number, email),
-
-	order_items
-	 (
-		order_item_id, item_id, quantity, price_at_order, order_id, comments,
-		items (
-			item_id, name, price,
-			base_items (
-				base_item_id, category_id,
-				categories (category_id, name, is_catering)
-			)
-		),
-		order_item_selected_items (
-			order_item_id, rule_id, item_id, quantity, upcharge_price,
-			items (
-				item_id, name, price,
-				base_items (
-					base_item_id, category_id,
-					categories (category_id, name, is_catering)
-				)
-			),
-			item_rules (rule_id, group_name)
-		),
-		order_item_selected_components (
-			order_item_id, rule_id, component_id, quantity, upcharge_price,
-			components (id, name), item_rules (rule_id, group_name)
-		),
-		order_item_components (
-			order_item_id, component_id, quantity_servings, is_base,
-			components (id, name)
-		)
-	)
-`;
 
 // convert various date formats to Date object or undefined
 const toDate = (dateValue: any) => {
-	if (!dateValue) return undefined;
 	const parsedDate =
 		dateValue instanceof Date
 			? dateValue
@@ -205,63 +174,9 @@ const mapOrderItem = (orderItemRow: any): OrderItem => {
 
 // transform SQL order data to Order object
 const mapOrderRow = (orderRow: any): Order => {
-	const customer = Array.isArray(orderRow.customers)
-		? orderRow.customers[0]
-		: orderRow.customers;
-	const placedAt = toDate(orderRow.time_placed);
+	const customer = orderRow.customers
+	const placedAt = orderRow.time_placed
 	const items = (orderRow.order_items || []).map(mapOrderItem);
-
-	// calculate ready time and requested minutes from time_requested
-	const timeRequested = orderRow.time_requested;
-	let readyAt: Date | undefined;
-	let requestedMinutes: number | null = null;
-
-	if (placedAt) {
-		if (typeof timeRequested === "number") {
-			readyAt = addMinutes(placedAt, timeRequested);
-			requestedMinutes = timeRequested;
-		} else {
-			const requestedAsDate = toDate(timeRequested);
-			if (requestedAsDate) {
-				const minutes = Math.max(
-					differenceInMinutes(requestedAsDate, placedAt),
-					0,
-				);
-				readyAt = requestedAsDate;
-				requestedMinutes = minutes;
-			} else {
-				readyAt = addMinutes(placedAt, DEFAULTS.PREP_MINUTES);
-				requestedMinutes = null;
-			}
-		}
-	} else {
-		readyAt = toDate(timeRequested);
-		requestedMinutes = null;
-	}
-
-	// build order metadata
-	const hasCateringItem = items.some(
-		(orderItem) => orderItem.is_catering === true,
-	);
-	const methodId = orderRow.order_method;
-	const isThirdParty = methodId >= 5 && methodId <= 10;
-	const isScheduled =
-		!!readyAt && readyAt.getTime() > new Date().getTime() + 60_000;
-
-	const tags: string[] = [];
-	if (isScheduled) tags.push("scheduled");
-	if (hasCateringItem) tags.push("catering");
-	if (isThirdParty) tags.push("third_party");
-
-	const meta: OrderMeta = {
-		ready_at: readyAt,
-		requested_minutes: requestedMinutes,
-		is_scheduled: isScheduled,
-		is_catering: hasCateringItem,
-		is_third_party: isThirdParty,
-		source: `Method ${methodId ?? "-"}`,
-		tags,
-	};
 
 	return {
 		order_id: orderRow.order_id,
@@ -276,43 +191,21 @@ const mapOrderRow = (orderRow: any): Order => {
 		method_id: orderRow.order_method,
 		type_id: orderRow.order_type_id,
 		time_placed: placedAt ?? new Date(),
-		time_requested:
-			typeof orderRow.time_requested === "number"
-				? orderRow.time_requested
-				: (meta.requested_minutes ?? undefined),
+		time_requested: orderRow.time_requested,
 		order_status: orderRow.order_status ?? 0,
+		subtotal: orderRow.subtotal ?? undefined,
+		total: orderRow.total ?? undefined,
+		tax: orderRow.tax ?? undefined,
+		service_fee: orderRow.service_fee ?? undefined,
+		discount: orderRow.discount ?? undefined,
 		items,
 		promo_code: orderRow.promo_code,
-		charges: orderRow.charges || [],
-		meta,
+		charges: orderRow.charges,
 	};
 };
 
-const getReadyTimestamp = (order: Order): number => {
-	const readyDate =
-		toDate(order.meta?.ready_at) ??
-		(order.time_requested
-			? addMinutes(
-				toDate(order.time_placed) ?? new Date(),
-				order.time_requested,
-			)
-			: undefined);
-	if (readyDate) return readyDate.getTime();
-	const placed = toDate(order.time_placed);
-	return placed ? addMinutes(placed, DEFAULTS.PREP_MINUTES).getTime() : 0;
-};
 
 // sort orders: preparing first, then by scheduled status, then by ready time, then by order_id
-const sortOrders = (orders: Order[]): Order[] =>
-	[...orders].sort((a, b) => {
-		if (a.order_status !== b.order_status)
-			return (a.order_status === 1 ? 0 : 1) - (b.order_status === 1 ? 0 : 1);
-		const schedA = a.meta?.is_scheduled ? 0 : 1,
-			schedB = b.meta?.is_scheduled ? 0 : 1;
-		if (schedA !== schedB) return schedA - schedB;
-		const readyDiff = getReadyTimestamp(a) - getReadyTimestamp(b);
-		return readyDiff !== 0 ? readyDiff : b.order_id - a.order_id;
-	});
 
 // fetch orders within a time range
 const fetchOrdersForRange = async (
@@ -322,30 +215,22 @@ const fetchOrdersForRange = async (
 ) => {
 	const { data: orderRows, error } = await supabase
 		.from("orders")
-		.select(ORDER_SELECT)
+		.select(ORDER_STORE_CONSTANTS.ORDER_SELECT)
 		.eq("location_id", location_id)
 		.or(
 			`and(time_placed.gte.${startIso},time_placed.lte.${endIso}),and(time_requested.gte.${startIso},time_requested.lte.${endIso})`,
 		)
 		.order("time_placed", { ascending: false });
 	if (error) throw error;
-	// filter to only show POS orders, completed orders, or paid orders
-	const visibleOrders = (orderRows || []).filter((orderRow: any) => {
-		if (!orderRow.order_method || !orderRow.order_status) return false;
-		return (
-			orderRow.order_method === POS_METHOD_ID ||
-			orderRow.order_status === ORDER_STATUS.COMPLETED ||
-			orderRow.order_status === ORDER_STATUS.PAID
-		);
-	});
-	return visibleOrders.map(mapOrderRow);
+
+	return orderRows.map(mapOrderRow);
 };
 
 const fetchOrdersByIds = async (order_ids: number[]) => {
 	if (!order_ids.length) return [];
 	const { data: orderRows, error } = await supabase
 		.from("orders")
-		.select(ORDER_SELECT)
+		.select(ORDER_STORE_CONSTANTS.ORDER_SELECT)
 		.in("order_id", order_ids);
 	if (error) throw error;
 	return (orderRows || []).map(mapOrderRow);
@@ -357,54 +242,82 @@ const useOrderStore = create<OrderState>()(
 		devtools(
 			persist(
 				(set, get) => ({
-					logLevel: 1, // 1 for information, 2 for warnings, 3 for errors
+					logLevel: 2, // 1 for information, 2 for warnings, 3 for errors
 
-					location_id: null,
-					channel: null,
+				location_id: null,
+				channel: null,
+				pollInterval: null,
+				safetyRefetchTimer: null,
+				reconnectTimer: null,
 					startDate: null,
 					endDate: null,
 					orders: [],
+					orderListenerSubscribeStatus: null,
+					orderListenerSubscribeStatusAt: null,
+
 					addOrders: (orders: Order[]) =>
 						set((state) => {
-							console.log("[OrderStore.addOrders] incoming:", orders.map(o => o.order_id));
-							console.log("[OrderStore.addOrders] existing:", state.orders.map(o => o.order_id));
-							const existingIds = new Set(state.orders.map((o) => o.order_id));
-							state.orders = sortOrders([
-								...state.orders,
-								...orders.filter((o) => !existingIds.has(o.order_id)),
-							]);
+							// only allow pos orders of any type OR paid/completed orders of !pos types
+							const filteredOrders = orders.filter(
+								(o) => o.method_id === 3 || o.order_status === 6 || o.order_status === 2
+							);
+							const incomingIds = new Set(filteredOrders.map((o) => o.order_id));
+							state.orders = [
+								...state.orders.filter((o) => !incomingIds.has(o.order_id)),
+								...filteredOrders,
+							];
 						}),
 
 					updateOrder: (order: Order) =>
 						set((state) => {
-							state.orders = sortOrders(
-								state.orders.map((o) =>
-									o.order_id === order.order_id ? order : o,
-								),
+							state.orders = state.orders.map((o) =>
+								o.order_id === order.order_id ? order : o,
 							);
 						}),
 
 					updateOrderStatus: (order_id: number, status: number) =>
 						set((state) => {
-							state.orders = sortOrders(
-								state.orders.map((o) =>
-									o.order_id === order_id ? { ...o, order_status: status } : o,
-								),
+							state.orders = state.orders.map((o) =>
+								o.order_id === order_id ? { ...o, order_status: status } : o,
 							);
 						}),
 
 					clearOrders: () => set({ orders: [] }),
 
-					// in start()
-					start: async (locationId: number) => {
-						set({ location_id: locationId }); // store it
-						if (!locationId) return;
+				start: async (locationId: number) => {
+					const generation = ++orderStoreStartGeneration;
+					set({ location_id: locationId });
+					if (!locationId) return;
 
-						set({ location_id: locationId } as any);
-						get().clearOrders();
-						await get().fetchOrders(locationId);
-						get().orderListener(locationId);
-					},
+					// Clear any stale poll interval from a previous start() call.
+					const prevPoll = get().pollInterval;
+					if (prevPoll) {
+						clearInterval(prevPoll);
+						set({ pollInterval: null });
+					}
+
+					get().clearOrders();
+					await get().fetchOrders(locationId);
+					if (generation !== orderStoreStartGeneration) return;
+					get().orderListener(locationId);
+
+					// 60s: refetch orders (covers missed realtime rows) and recycle the
+					// orders channel so a stuck websocket does not go silent indefinitely.
+					const pollInterval = setInterval(() => {
+						const loc = get().location_id;
+						if (!loc) return;
+						void (async () => {
+							await get().fetchOrders(loc);
+							if (get().location_id !== loc) return;
+							get().orderListener(loc);
+						})();
+					}, ORDER_STORE_CONSTANTS.LISTENER_SYNC_INTERVAL_MS);
+					if (generation !== orderStoreStartGeneration) {
+						clearInterval(pollInterval);
+						return;
+					}
+					set({ pollInterval });
+				},
 
 					buildOrderObjects: async (order_ids: number[]) => {
 						try {
@@ -419,167 +332,213 @@ const useOrderStore = create<OrderState>()(
 
 					fetchOrders: async (location_id: number) => {
 						const { startDate, endDate } = get();
+						const now = new Date();
 						const { startIso, endIso } =
 							startDate && endDate
-								? { startIso: startDate.toISOString(), endIso: endDate.toISOString() }
+								? {
+									startIso: startDate.toISOString(),
+									endIso: endDate.toISOString(),
+								}
 								: {
-									startIso: subHours(new Date(), DEFAULTS.PAST_HOURS).toISOString(),
-									endIso: addHours(new Date(), DEFAULTS.FUTURE_HOURS).toISOString(),
+									startIso: startOfDay(now).toISOString(),
+									endIso: endOfDay(now).toISOString(),
 								};
 						try {
-
 							const orders = await fetchOrdersForRange(location_id, startIso, endIso);
-
-							set((state) => {
-								const fetchedIds = new Set(orders.map((o: any) => o.order_id));
-								const localOnly = state.orders.filter((o) => !fetchedIds.has(o.order_id));
-								return { orders: sortOrders([...orders, ...localOnly]) };
-							});
-
-							get().logLevel <= 1 &&
-								console.log("orders", JSON.stringify(orders, null, 2));
-						} catch (error) {
-							if (get().logLevel <= 3) {
-								console.error(error, "error fetching orders");
+							// Drop results if another `start()` switched location while we were in flight.
+							if (
+								get().location_id != null &&
+								get().location_id !== location_id
+							) {
+								return;
 							}
-							if (error instanceof Error) LogStore.getState().reportError(error);
-							set({ orders: [] });
+							// Atomically replace orders in a single state update so the UI never
+							// sees an intermediate empty state (previously: clear then add).
+								set((state) => {
+									state.orders = orders.filter(
+										(o: Order) =>
+											o.method_id === 3 ||
+											o.order_status === 6 ||
+											o.order_status === 2,
+									);
+								});
+						} catch (error) {
+							console.error(error, "error fetching orders");
+							LogStore.getState().error(`[Orders] Fetch failed`);
+							if (error instanceof Error) LogStore.getState().reportError(error, true);
+							// On error keep existing orders visible rather than clearing to empty.
 						}
 					},
 
 					orderListener: (location_id: number) => {
-						console.log("[OrderStore] creating listener for location", location_id, "existing channel:", !!get().channel);
+						if (get().location_id !== location_id) return;
+
 						const prevChannel = get().channel;
+						const prevSafetyTimer = get().safetyRefetchTimer;
+						const prevReconnectTimer = get().reconnectTimer;
+						if (prevSafetyTimer) {
+							clearTimeout(prevSafetyTimer);
+							set({ safetyRefetchTimer: null });
+						}
+						if (prevReconnectTimer) {
+							clearTimeout(prevReconnectTimer);
+							set({ reconnectTimer: null });
+						}
 						if (prevChannel) {
 							try {
 								set({ channel: null });
 								prevChannel.unsubscribe();
+								(supabase as any).removeChannel?.(prevChannel);
 							} catch (error) {
-								if (get().logLevel <= 2) {
-									console.warn(error, "error unsubscribing");
-								}
+								console.warn(error, "error unsubscribing from previous channel");
 							}
 						}
 
-						const channel = supabase.channel(`orders-changes-${location_id}`).on(
-							"postgres_changes",
-							{
-								event: "*",
-								schema: "public",
-								table: "orders",
-								filter: `location_id=eq.${location_id}`,
-							},
-							async (payload) => {
-								await new Promise((resolve) => setTimeout(resolve, 5000));
-								const orderRow = (payload as any).new as
-									| {
+						const channel = supabase
+							.channel(`orders-changes-${location_id}`)
+							.on(
+								"postgres_changes",
+								{
+									event: "*",
+									schema: "public",
+									table: "orders",
+									filter: `location_id=eq.${location_id}`,
+								},
+									async (payload: any) => {
+									const orderRow = (payload as any).new as {
 										order_id?: number;
 										order_method?: number;
 										order_status?: number;
+									} | undefined;
+
+									if (!orderRow?.order_id) return;
+
+									try {
+										const [newOrder] = await get().buildOrderObjects([orderRow.order_id]);
+										if (!newOrder) return;
+										get().addOrders([newOrder]);
+									} catch (error) {
+										console.error(error, `error processing order #${orderRow.order_id}`);
 									}
-									| undefined;
-								if (!orderRow?.order_id) return;
+								},
+							);
 
-								// only process POS orders or paid orders
-								if (!orderRow.order_method || !orderRow.order_status) return;
-								if (
-									orderRow.order_method !== POS_METHOD_ID &&
-									orderRow.order_status !== ORDER_STATUS.PAID
-								)
-									return;
+						// Register channel before subscribe so the first status callback
+						// sees `get().channel === channel` (otherwise SUBSCRIBED can be dropped).
+						set({
+							channel,
+							orderListenerSubscribeStatus: "subscribing",
+							orderListenerSubscribeStatusAt: Date.now(),
+						});
 
-								const [newOrder] = await get().buildOrderObjects([orderRow.order_id]);
-								if (!newOrder) return;
+						channel.subscribe((status: string) => {
+						if (get().channel !== channel) return;
 
-								const exists = get().orders.some((o) => o.order_id === newOrder.order_id);
-								if (exists) {
-									get().updateOrder(newOrder);
-								} else {
-									// apply same visibility filter as fetchOrdersForRange
-									if (
-										orderRow.order_method !== POS_METHOD_ID &&
-										orderRow.order_status !== ORDER_STATUS.PAID &&
-										orderRow.order_status !== ORDER_STATUS.COMPLETED
-									) return;
+						set({
+							orderListenerSubscribeStatus: status,
+							orderListenerSubscribeStatusAt: Date.now(),
+						});
 
-									set((state) => {
-										state.orders = sortOrders([...state.orders, newOrder]);
-									});
-								}
-
-								try {
-									const [newOrder] = await get().buildOrderObjects([orderRow.order_id]);
-									if (newOrder) {
-										const exists = get().orders.some(o => o.order_id === newOrder.order_id);
-										if (exists) {
-											get().updateOrder(newOrder); // refresh existing
-										} else {
-											set((state) => {
-												state.orders = sortOrders([...state.orders, newOrder]);
-											});
-										}
-									}
-								} catch (error) {
-									if (get().logLevel <= 3) {
-										console.error(
-											error,
-											`error processing new order #${orderRow.order_id}`,
-										);
-									}
-								}
-							},
-						);
-						channel.subscribe((status) => {
-							const state = get();
-
-							if (state.channel !== channel) return;
-
-							if (status === "SUBSCRIBED") {
-								if (get().logLevel <= 1) {
-									console.log(
-										`[OrderStore] Subscribed to orders for location ${location_id}`,
-									);
-								}
-								return;
-							}
-							if (get().logLevel <= 2) {
-								console.warn(
-									`[OrderStore] Subscription status: ${status}. Reconnecting in 5s...`,
+						if (status === "SUBSCRIBED") {
+							LogStore.getState().info(`[Orders] Listener subscribed for location ${location_id}`);
+							void LogStore.getState().trackDeviceHealthSignal(
+								"realtime_listener_subscribed",
+								{
+									details: {
+										location_id,
+										realtime_status: status,
+									},
+								},
+							);
+							trackPosTelemetry("realtime", "orders_subscribed", undefined, {
+								location_id,
+							});
+							if (get().logLevel <= 1) {
+								console.log(
+									`[OrderStore] Subscribed to orders for location ${location_id}`,
 								);
 							}
-							setTimeout(() => {
-								get().orderListener(location_id);
-							}, 5000);
+							// The always-on poll interval (started in start()) handles periodic
+							// safety refetches. Nothing extra needed here.
+							return;
+						}
+
+						trackPosTelemetry("realtime", "orders_channel_status", status, {
+							location_id,
 						});
-						set({ channel });
+						void LogStore.getState().trackDeviceHealthSignal(
+							"realtime_listener_failed",
+							{
+								failureReason: `Order listener status: ${status}`,
+								details: {
+									location_id,
+									realtime_status: status,
+								},
+							},
+						);
+						console.warn(`[OrderStore] Subscription status: ${status}. Reconnecting in 5s...`);
+						const t = setTimeout(() => {
+							const loc = get().location_id;
+							if (loc != null) get().orderListener(loc);
+						}, 5000);
+						set({ reconnectTimer: t });
+					});
 					},
 
-					cleanup: () => {
-						const channel = get().channel;
+				cleanup: () => {
+					const { channel, pollInterval, safetyRefetchTimer, reconnectTimer } = get();
+					if (pollInterval) {
+						clearInterval(pollInterval);
+						set({ pollInterval: null });
+					}
+					if (safetyRefetchTimer) {
+						clearTimeout(safetyRefetchTimer);
+						set({ safetyRefetchTimer: null });
+					}
+					if (reconnectTimer) {
+						clearTimeout(reconnectTimer);
+						set({ reconnectTimer: null });
+					}
 						if (channel) {
-							channel.unsubscribe();
-							set({ channel: null });
+							try {
+								channel.unsubscribe();
+								(supabase as any).removeChannel?.(channel);
+							} catch (e) {
+								console.warn(e, "error cleaning up order channel");
+							}
+							const prevLoc = get().location_id;
+							set({
+								channel: null,
+								orderListenerSubscribeStatus: "cleaned_up",
+								orderListenerSubscribeStatusAt: Date.now(),
+							});
+							if (prevLoc != null) {
+								void LogStore.getState().trackDeviceHealthSignal(
+									"realtime_listener_cleaned_up",
+									{
+										failureReason: "Order listener cleaned up",
+										details: { location_id: prevLoc },
+									},
+								);
+								trackPosTelemetry("realtime", "orders_channel_cleaned_up", undefined, {
+									location_id: prevLoc,
+								});
+							}
 						}
 					},
 
 					completeOrder: async (order_id: number) => {
-						set((state) => {
-							state.orders = sortOrders(
-								state.orders.map((o) =>
-									o.order_id === order_id ? { ...o, order_status: 2 } : o,
-								),
-							);
-						});
+						get().updateOrderStatus(order_id, ORDER_STORE_CONSTANTS.ORDER_STATUS.COMPLETED);
 						try {
 							await supabase
 								.from("orders")
-								.update({ order_status: 2 })
+								.update({ order_status: ORDER_STORE_CONSTANTS.ORDER_STATUS.COMPLETED })
 								.eq("order_id", order_id);
 						} catch (error) {
-							if (get().logLevel <= 3) {
-								console.error(error, "error completing order");
-							}
+							console.error(error, "error completing order");
 							if (error instanceof Error) LogStore.getState().reportError(error);
+							// rollback
+							get().updateOrderStatus(order_id, ORDER_STORE_CONSTANTS.ORDER_STATUS.PREPARING);
 						}
 					},
 
@@ -598,6 +557,16 @@ const useOrderStore = create<OrderState>()(
 								console.log(`${API_BASE_URL}/create-order`);
 							}
 
+							void LogStore.getState().trackDeviceHealthSignal(
+								"order_submit_started",
+								{
+									details: {
+										location_id: locationId,
+										item_count: cartOrder.items.length,
+									},
+								},
+							);
+
 							const headers = await getAuthHeaders();
 							const response = await fetch(`${API_BASE_URL}/create-order`, {
 								method: "POST",
@@ -605,7 +574,7 @@ const useOrderStore = create<OrderState>()(
 								body: JSON.stringify({
 									order: {
 										...cartOrder,
-										method_id: POS_METHOD_ID, // POS = 3
+										method_id: ORDER_STORE_CONSTANTS.POS_METHOD_ID, // POS = 3
 										location_id: locationId,
 									},
 								}),
@@ -619,6 +588,16 @@ const useOrderStore = create<OrderState>()(
 							const data = await response.json();
 							const orderId = data.orderId;
 
+							void LogStore.getState().trackDeviceHealthSignal(
+								"order_submit_succeeded",
+								{
+									details: {
+										location_id: locationId,
+										order_id: orderId,
+									},
+								},
+							);
+
 							if (get().logLevel <= 1) {
 								console.log("POS Order created with ID:", orderId);
 							}
@@ -629,38 +608,50 @@ const useOrderStore = create<OrderState>()(
 								order_id: orderId,
 								customer: cartOrder.customer,
 								location_id: locationId,
-								method_id: POS_METHOD_ID,
+								method_id: ORDER_STORE_CONSTANTS.POS_METHOD_ID,
 								type_id: cartOrder.type_id,
 								time_placed: now,
 								time_requested: cartOrder.time_requested,
-								order_status: ORDER_STATUS.PREPARING,
+								order_status: ORDER_STORE_CONSTANTS.ORDER_STATUS.PREPARING,
 								items: cartOrder.items,
 								promo_code: cartOrder.promo_code,
 								charges: [],
 								meta: {
-									ready_at: addMinutes(now, cartOrder.time_requested || DEFAULTS.PREP_MINUTES),
-									requested_minutes: cartOrder.time_requested || DEFAULTS.PREP_MINUTES,
+									ready_at: addMinutes(now, cartOrder.time_requested || ORDER_STORE_CONSTANTS.DEFAULTS.PREP_MINUTES),
+									requested_minutes: cartOrder.time_requested || ORDER_STORE_CONSTANTS.DEFAULTS.PREP_MINUTES,
 									is_scheduled: false,
 									is_catering: false,
 									is_third_party: false,
-									source: `Method ${POS_METHOD_ID}`,
+									source: `Method ${ORDER_STORE_CONSTANTS.POS_METHOD_ID}`,
 									tags: [],
 								},
 							};
 
 							get().addOrders([newOrder]);
+							LogStore.getState().info(`[Orders] POS order created: ${orderId}`);
+							trackPosTelemetry("orders", "pos_order_created", String(orderId), {
+								location_id: locationId,
+							});
 
 							return orderId;
 						} catch (error) {
 							if (get().logLevel <= 3) {
 								console.error("Error creating POS order:", error);
 							}
-							if (error instanceof Error) LogStore.getState().reportError(error);
+							void LogStore.getState().trackDeviceHealthSignal(
+								"order_submit_failed",
+								{
+									failureReason:
+										error instanceof Error ? error.message : String(error),
+								},
+							);
+							LogStore.getState().error(`[Orders] POS order creation failed`);
+							if (error instanceof Error) LogStore.getState().reportError(error, true);
 							throw error;
 						}
 					},
 
-					setDateRange: (start: Date | null, end: Date | null) => {
+					setDateRange: (start: Date, end: Date) => {
 						set({ startDate: start, endDate: end });
 						const locationId =
 							LocationStore.getState().selectedLocation?.location_id;
@@ -668,29 +659,16 @@ const useOrderStore = create<OrderState>()(
 					},
 				}),
 				{
-					name: "orders",
-					onRehydrateStorage: () => (state, error) => {
-						if (error || !state) return;
-						const orders = (state as any).orders;
-						// If we rehydrated old/bad data (missing `items`), clear it so UI won't crash.
-						if (
-							Array.isArray(orders) &&
-							orders.some((o) => !Array.isArray((o as any)?.items))
-						) {
-							try {
-								(state as any).clearOrders?.();
-							} catch (e) {
-								// no-op: fallback to letting `start()` overwrite state later
-							}
-						}
-					},
+					// New key: previously persisted `orders` caused stale UI (rehydrated before fetch).
+					// Do not persist order rows — they must come from the server/realtime.
+					name: "zorgo-order-store",
+					partialize: () => ({}),
 					storage: createJSONStorage(() => {
 						const global = globalThis as any;
 						return typeof global.window?.localStorage !== "undefined"
 							? global.window.localStorage
 							: require("@react-native-async-storage/async-storage").default;
 					}),
-					partialize: (state) => ({ orders: state.orders }),
 				},
 			), {
 			name: "OrderStore"
@@ -698,17 +676,7 @@ const useOrderStore = create<OrderState>()(
 		),
 	),
 );
-
-export const useGetOrders = () =>
-	useOrderStore((state) => {
-		const { orders, startDate, endDate } = state;
-		if (!startDate || !endDate) return orders;
-		return orders.filter((order) => {
-			const d = toDate(order.meta?.ready_at) || toDate(order.time_placed);
-			return d && d >= startDate && d <= endDate;
-		});
-	});
-
+export const useGetOrders = () => useOrderStore((state) => state.orders);
 // -----------------------------------------------------------------
 // Selectors / hooks
 // -----------------------------------------------------------------

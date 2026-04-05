@@ -1,11 +1,11 @@
 "use client";
 
-import { useEffect } from "react";
+import React, { useEffect } from "react";
 import { useRouter, useParams } from "next/navigation";
-import { useZorgo } from "./ZorgoProvider";
+import { useCart } from "../hooks/useCart";
 
 /**
- * Drop-in page component for /s/[slug] routes.
+ * Drop-in page component for /s/[slug] (or config.shortUrlPath) routes.
  * Resolves a shortened URL, hydrates the cart, and redirects.
  *
  * Usage in each site's app/s/[slug]/page.tsx:
@@ -14,14 +14,14 @@ import { useZorgo } from "./ZorgoProvider";
 export function ShortUrlPage() {
 	const { slug } = useParams<{ slug: string }>();
 	const router = useRouter();
-	const zorgo = useZorgo();
+	const { resolveShortUrl } = useCart();
 
 	useEffect(() => {
 		if (!slug) return;
-		zorgo.cart.resolveShortUrl(slug).then((ok) => {
+		resolveShortUrl(slug).then((ok) => {
 			router.replace(ok ? "/cart" : "/");
 		});
-	}, [slug]);
+	}, [slug, resolveShortUrl]);
 
 	return <p>Loading…</p>;
 }

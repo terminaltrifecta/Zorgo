@@ -6,40 +6,28 @@ import LocationPopup from "../components/LocationPopup/LocationPopup";
 import {
 	Menu,
 	useCart,
-	useLocationSelection,
+	useLocation,
 	usePromotions,
-	ItemCustomizationModal,
+	getPromotionDescription,
 } from "@zorgo-website-core";
-import Modal from "../components/Modal";
-import NumberInput from "../components/numberInput/numberInput";
-import type { MenuItem } from "@zorgo/universal/interfaces";
-import { getPromotionDescription } from "@zorgo/universal/utils/priceUtils";
+import { menuItemNameToSlug } from "@zorgo";
 
 export default function MenuPage() {
 	const { addItem } = useCart();
 	const { activePromotions, appliedPromo, discountAmount } = usePromotions();
-	const locationSelection = useLocationSelection(true);
+	const locationSelection = useLocation(true);
 	const [showLocationPopup, setShowLocationPopup] = useState(false);
-	const [selectedItem, setSelectedItem] = useState<MenuItem | null>(null);
-	const [isCustomizationModalOpen, setIsCustomizationModalOpen] =
-		useState(false);
 
 	// Filter promotions to only show automatic promotions
 	const automaticPromotions = activePromotions.filter(
 		(promo) => promo.is_automatic
 	);
 
-	// Show location popup when location is required but not selected
 	useEffect(() => {
-		if (locationSelection.shouldShowModal) {
+		if (locationSelection.shouldShowLocationModal) {
 			setShowLocationPopup(true);
 		}
-	}, [locationSelection.shouldShowModal]);
-
-	const handleItemCustomize = (item: MenuItem) => {
-		setSelectedItem(item);
-		setIsCustomizationModalOpen(true);
-	};
+	}, [locationSelection.shouldShowLocationModal]);
 
 	return (
 		<div className="d-grid">
@@ -96,25 +84,15 @@ export default function MenuPage() {
 					</div>
 				)}
 
-				<ItemCustomizationModal
-					item={selectedItem}
-					isOpen={isCustomizationModalOpen}
-					onClose={() => {
-						setIsCustomizationModalOpen(false);
-						setSelectedItem(null);
-					}}
-					onAddToCart={addItem}
-					Modal={Modal}
-					NumberInput={NumberInput}
-				/>
 				<Menu
 					displayType="accordion"
 					onAddToCart={addItem}
-					onItemCustomize={handleItemCustomize}
 					onLocationSelect={() => setShowLocationPopup(true)}
 					showPrices={true}
 					showDescription={true}
 					requireLocation={true}
+					itemLinkPrefix="/menu"
+					getItemHref={(item) => `/menu/${menuItemNameToSlug(item.name)}`}
 				/>
 			</div>
 		</div>

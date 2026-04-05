@@ -45,8 +45,7 @@ export async function getUserFranchiseInfo(userId: string): Promise<UserFranchis
     };
   };
 
-  const { data, error } = await supabase
-    
+  const { data: rawData, error } = await supabase
     .from("locations")
     .select(`
       location_id,
@@ -57,8 +56,9 @@ export async function getUserFranchiseInfo(userId: string): Promise<UserFranchis
         name
       )
     `)
-    .eq("user_id", effectiveUserId)
-    .returns<LocationWithFranchise[]>();
+    .eq("user_id", effectiveUserId);
+
+  const data = rawData as LocationWithFranchise[] | null;
 
   if (error) {
     console.error("Error fetching user franchise info:", error);
