@@ -26,6 +26,7 @@ import {
 	LocationStore,
 	LogStore,
 	ReceiptStore,
+	InventoryStore,
 } from "@zorgo/universal/store";
 import { Audio } from "expo-av";
 import { Redirect } from "expo-router";
@@ -183,9 +184,11 @@ export function Mount() {
 	*/
 	useEffect(() => {
 		if (locationId) {
-			OrderStore.getState().start(locationId); // pass locationId explicitly
+			OrderStore.getState().start(locationId);
 			CartStore.getState().setLocationId(locationId);
 			CashStore.getState().initialize(locationId);
+			InventoryStore.getState().fetchStock(locationId);
+			InventoryStore.getState().fetchForecast(locationId);
 		}
 		return () => OrderStore.getState().cleanup();
 	}, [locationId]);

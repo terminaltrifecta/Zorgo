@@ -1,6 +1,9 @@
+import { useMemo } from "react";
 import type { MenuItem as MenuItemType } from "@zorgo/universal";
 import { Pressable, Text, View } from "react-native";
 import AnimatedButton from "@zorgo/native/components/AnimatedButton";
+import { InventoryStore, MenuStore } from "@zorgo/universal";
+import type { ForecastItem } from "@zorgo/universal/store/InventoryStore";
 
 export interface MenuItemProps {
     menuItem?: MenuItemType;
@@ -30,13 +33,17 @@ export default function MenuItem({
         menuItem.variants?.length > 0
             ? Math.min(...menuItem.variants.map((v) => v.price))
             : null;
+
     return (
         <AnimatedButton
             onPress={onPress}
             className="flex-1 bg-lighterBg rounded-xl p-8 border-2 border-faintWhite"
             style={{ elevation: 10, flex: 1 }}
         >
-            <Text className="text-white text-xl">{menuItem.name}</Text>
+            <View className="flex-row items-center gap-2">
+                <Text className="text-white text-xl flex-1">{menuItem.name}</Text>
+                <LowStockDot itemId={menuItem.base_item_id} />
+            </View>
             {displayPriceCents != null ? (
                 <Text className="text-white text-xl opacity-50">
                     ${(displayPriceCents / 100).toFixed(2)}
@@ -44,4 +51,31 @@ export default function MenuItem({
             ) : null}
         </AnimatedButton>
     );
+}
+
+function LowStockDot({ itemId }: { itemId: number }) {
+    const allComponents = MenuStore((s) => s.components);
+    const forecast = InventoryStore((s) => s.forecast);
+
+    const worstStatus = useMemo(() => {
+        const itemComps = (allComponents || []).filter((c) => c.item_id === itemId);
+        if (itemComps.length === 0 || forecast.length === 0) return null;
+
+        const forecastByName = new Map<string, ForecastItem>();
+        for (const f of forecast) forecastByName.set(f.name.toLowerCase(), f);
+
+        let worst: "green" | "yellow" | "red" = "green";
+        for (const comp of itemComps) {
+            const f = forecastByName.get(comp.name.toLowerCase());
+            if (!f) continue;
+            if (f.status === "red") return "red";
+            if (f.status === "yellow") worst = "yellow";
+        }
+        return worst === "green" ? null : worst;
+    }, [allComponents, forecast, itemId]);
+
+    if (!worstStatus) return null;
+
+    const dotColor = worstStatus === "red" ? "bg-red-500" : "bg-amber-500";
+    return <View className={`h-3 w-3 rounded-full ${dotColor}`} />;
 }

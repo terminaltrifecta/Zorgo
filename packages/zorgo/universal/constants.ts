@@ -11,9 +11,7 @@ export const expoGoGoogleClientId =
 	"959654249401-dm6nbi27rj605ul1nkt8o2imb8f7daff.apps.googleusercontent.com";
 
 export const API_BASE_URL =
-	typeof window !== "undefined" && window.location?.hostname === "localhost"
-		? "http://localhost:4000"
-		: "http://10.0.2.2:4000";
+"http://localhost:4000"
 
 
 export const AGENT_URL = `http://10.0.2.2:4001`

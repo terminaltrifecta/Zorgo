@@ -11,7 +11,7 @@ import {
   ChefHat,
   HomeIcon,
   Star,
-  Carrot,
+  LeafyGreen,
   Cake,
   Bot,
 } from "lucide-react";
@@ -48,9 +48,9 @@ export const menuItems = [
     route: "/skills",
   },
   {
-    title: "Inventory",
-    icon: Carrot,
-    route: "/inventory",
+    title: "Ingredients",
+    icon: LeafyGreen,
+    route: "/ingredients",
   },
   {
     title: "Components",

@@ -15,6 +15,8 @@ import { X } from "lucide-react";
 import { CategoryModal } from "@/app/(dashboard)/menu/components/categoryModal";
 import { PromotionModal } from "@/app/(dashboard)/promotions/components/PromotionModal";
 import { ComponentModal } from "@/app/(dashboard)/components/components/ComponentModal";
+import { IngredientModal } from "@/app/(dashboard)/ingredients/components/IngredientModal";
+import { AddIngredientModal } from "@/app/(dashboard)/ingredients/components/AddIngredientModal";
 import { LocationModal } from "@/app/(dashboard)/franchise/components/LocationModal";
 import { OrderPreviewModal } from "@/app/(dashboard)/dashboard/components/OrderPreviewModal";
 import { SystemErrorModal } from "@/app/(dashboard)/dashboard/developer/components/SystemErrorModal";
@@ -41,6 +43,8 @@ const MODAL_COMPONENTS: Record<string, React.ComponentType<any>> = {
 	CATEGORY_MODAL: CategoryModal,
 	PROMOTION_MODAL: PromotionModal,
 	COMPONENT_MODAL: ComponentModal,
+	INGREDIENT_MODAL: IngredientModal,
+	ADD_INGREDIENT_MODAL: AddIngredientModal,
 	LOCATION_MODAL: LocationModal,
 	CONFIRMATION_MODAL: ConfirmationModal,
 	ORDER_PREVIEW_MODAL: OrderPreviewModal,
@@ -100,6 +104,20 @@ export function openComponentModal(
 	useModalStore.getState().openModal({
 		type: "COMPONENT_MODAL",
 		props: { component },
+	});
+}
+
+export function openIngredientModal(ingredientId: number, name: string) {
+	useModalStore.getState().openModal({
+		type: "INGREDIENT_MODAL",
+		props: { ingredientId, name },
+	});
+}
+
+export function openAddIngredientModal() {
+	useModalStore.getState().openModal({
+		type: "ADD_INGREDIENT_MODAL",
+		props: {},
 	});
 }
 
