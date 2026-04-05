@@ -5,6 +5,7 @@
 
 [build]
 builder = "RAILPACK"
+buildCommand = "pnpm turbo run build --filter=main-service"
 watchPatterns = [
   "/package.json",
   "/pnpm-lock.yaml",
