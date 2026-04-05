@@ -13,9 +13,11 @@ import {
 	Text,
 } from "@react-email/components";
 import * as React from "react";
-import { addMinutes } from "date-fns";
+import { addMinutes, isValid } from "date-fns";
 import { formatInTimeZone } from "date-fns-tz";
 import { Order, RuleSelection } from "@zorgo/universal";
+
+const READY_MINUTES = 20;
 
 interface OrderConfirmationEmailProps {
 	order: Order;
@@ -26,6 +28,8 @@ interface OrderConfirmationEmailProps {
 	};
 	subtotal: number;
 	tax: number;
+	tip?: number;
+	discount?: number;
 	total: number;
 	orderNumber: string;
 	itemNames?: Record<number, string>;
@@ -36,16 +40,22 @@ export const OrderConfirmationEmail = ({
 	restaurant,
 	subtotal,
 	tax,
+	tip,
 	total,
+	discount,
 	orderNumber,
 	itemNames,
 }: OrderConfirmationEmailProps) => {
 	const customerName = `${order.customer.first_name} ${order.customer.last_name}`;
-	const readyTime = formatInTimeZone(
-		addMinutes(new Date(), order.time_requested || 20),
-		"America/New_York",
-		"hh:mm a"
-	);
+	const placed = new Date(order.time_placed);
+	const readyTime = isValid(placed)
+		? formatInTimeZone(
+				addMinutes(placed, READY_MINUTES),
+				"America/New_York",
+				"hh:mm a",
+			)
+		: "shortly";
+
 	const previewText = `Order at ${restaurant.name} was successful!`;
 
 	return (
@@ -122,7 +132,7 @@ export const OrderConfirmationEmail = ({
 																			(selection.upcharge / 100).toFixed(2)}
 																</Text>
 															</Row>
-														)
+														),
 													)}
 												</Section>
 											))}
@@ -137,6 +147,16 @@ export const OrderConfirmationEmail = ({
 							<Text className="text-lg m-0">
 								Subtotal: ${(subtotal / 100).toFixed(2)}
 							</Text>
+							{discount && discount > 0 && (
+								<Text className="text-lg m-0">
+									Discount: ${(discount / 100).toFixed(2)}
+								</Text>
+							)}
+							{tip && tip > 0 && (
+								<Text className="text-lg m-0">
+									Tip: ${(tip / 100).toFixed(2)}
+								</Text>
+							)}
 							<Text className="text-lg m-0">
 								Tax: ${(tax / 100).toFixed(2)}
 							</Text>

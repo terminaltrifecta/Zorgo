@@ -23,7 +23,7 @@ export default function ReceiptPreviewModal() {
 			<ScrollView
 				className="flex-1"
 				contentContainerClassName="justify-center flex gap-8">
-				<View className="w-fit p-2 border-2 border-gray-600 rounded-xl">
+				<View className="w-fit p-2 1-2 border-gray-600 rounded-xl">
 					<Receipt order={testOrder as any} config={receiptConfig as any} />
 				</View>
 			</ScrollView>

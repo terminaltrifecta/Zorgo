@@ -24,22 +24,12 @@ import { render } from "@react-email/render";
 import OrderConfirmationEmail from "./OrderConfirmationEmail";
 import {
 	ItemVariant,
-	MetricRequest,
 	SelectedComponent,
 	SelectedItem,
 } from "@zorgo/universal";
-import { Charge, DataPoint, RawStats } from "@zorgo/universal/interfaces";
-import { Pool } from "pg";
-import {
-	topItemsSQL,
-	revenueOverTimeSQL,
-	mostAddedIngredientsSQL,
-	mostRemovedIngredientsSQL,
-	mostSoldIngredientsSQL,
-	topCustomersSQL,
-	averageOrderValueOverTimeSQL,
-} from "./sql_strings";
+import { Charge } from "@zorgo/universal/interfaces";
 import { getOrderRow } from "@zorgo/universal/utils/orderUtils";
+import { trackServerInteraction } from "@zorgo/backend";
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);
 
@@ -187,13 +177,38 @@ export const createCustomer = async (customer: Customer): Promise<number> => {
 	return customerResult.customer_id;
 };
 
+/**
+ * Cart/website send prep lead time in minutes (e.g. 20, 30, 45). A true scheduled
+ * pickup time is sent as Unix epoch seconds (values well above any minute count).
+ */
+const TIME_REQUESTED_AS_UNIX_SECONDS_MIN = 1_000_000_000;
+
+// this is a temporary slop function
+// to get rid of the 7 pm error on all
+// new orders. i know its bad but its just
+// so they stop shitting their pants complaining
+function orderTimeRequestedToDbTimestamptz(
+	timeRequested: number | undefined | null,
+	placedAt: Date,
+): string | null {
+	if (timeRequested == null || timeRequested === 0) {
+		return null;
+	}
+	if (timeRequested >= TIME_REQUESTED_AS_UNIX_SECONDS_MIN) {
+		return new Date(timeRequested * 1000).toISOString();
+	}
+	return addMinutes(placedAt, timeRequested).toISOString();
+}
+
 export async function processOrderToDatabase(
 	order: Order,
 	supabase: any,
 ): Promise<number> {
 	try {
-		console.log("processing order to database", order);
-		const subtotal = await calculateOrderTotal(order);
+		const { total, subtotal, discount, discountedSubtotal, serviceFee, tax } = await calculateOrderTotal(order, 0.06, supabase);
+
+		console.log("deconstructed params from calculateOrderTotal", JSON.stringify({ total, subtotal, discount, discountedSubtotal, serviceFee, tax }));
+
 
 		// 1. Create or find customer
 		let customerId = order.customer.customer_id;
@@ -247,6 +262,7 @@ export async function processOrderToDatabase(
 		}
 
 		// 2. Create main order
+		const timePlaced = new Date();
 		const { data: orderData, error: orderError } = await supabase
 			.from("orders")
 			.insert([
@@ -255,12 +271,18 @@ export async function processOrderToDatabase(
 					location_id: order.location_id,
 					order_type_id: order.type_id,
 					order_method: order.method_id,
-					time_placed: new Date().toISOString(),
+					time_placed: timePlaced.toISOString(),
 					subtotal,
-					time_requested: order.time_requested
-						? new Date(order.time_requested * 1000).toISOString()
-						: null,
+					promo_code: order.promo_code || null,
+					time_requested: orderTimeRequestedToDbTimestamptz(
+						order.time_requested,
+						timePlaced,
+					),
 					order_status: 1, // preparing
+					total,
+					tax,
+					service_fee: serviceFee,
+					discount,
 				},
 			])
 			.select("order_id")
@@ -389,11 +411,12 @@ export async function updateOrderPaymentStatus(
 			getOrderRow(orderId, supabase),
 		]);
 
-		const amountPaid = charges.reduce(
-			(sum, charge) => sum + (charge.subtotal || 0),
-			0,
-		);
-		const orderTotal = orderRow.subtotal || 0;
+		// Coerce DB/JSON types: PostgREST may return bigint/numeric as strings; strict
+		// `=== 1` would drop every charge and leave amountPaid=0 → false "partially paid".
+		const amountPaid = charges
+			.filter((charge) => Number(charge.charge_status) === 1)
+			.reduce((sum, charge) => sum + Number(charge.total ?? 0), 0);
+		const orderTotal = Number(orderRow.total ?? 0);
 		const isFullyPaid = amountPaid >= orderTotal;
 
 		const orderStatus = isFullyPaid ? 6 : 7;
@@ -410,7 +433,7 @@ export async function updateOrderPaymentStatus(
 		}
 
 		console.log(
-			`[WEBHOOK] Order ${orderId} status updated to ${isFullyPaid ? "paid" : "partially_paid"} (${amountPaid}/${orderTotal} cents)`,
+			`[WEBHOOK] Order ${orderId} status updated to ${isFullyPaid ? "paid" : "partially_paid"} (paid ${amountPaid} of ${orderTotal} cents)`,
 		);
 
 		return orderStatus;
@@ -468,7 +491,7 @@ export async function updateOrderStatusRefund(
 			console.error(`[WEBHOOK] Failed to update order status:`, orderError);
 			throw orderError;
 		}
-		
+
 		const { error: chargeError } = await supabase
 			.from("charges")
 			.update({
@@ -480,7 +503,6 @@ export async function updateOrderStatusRefund(
 			console.error(`[WEBHOOK] Failed to update charge status:`, chargeError);
 			throw chargeError;
 		}
-			
 	} else {
 		throw new Error("Invalid request");
 	}
@@ -764,11 +786,20 @@ async function processOrderItem(
 
 // === EMAIL OPERATIONS ===
 
-export async function sendOrderConfirmation(
-	order: Order,
-	orderId: number,
-): Promise<void> {
+export async function sendOrderConfirmation({
+	order,
+	charge,
+	orderId,
+}: {
+	order: Order;
+	charge: Charge;
+	orderId: number;
+}): Promise<void> {
 	try {
+		if (!charge) {
+			console.error("[EMAIL] Cannot send order confirmation: charge is null");
+			throw new Error("Email sending failed: charge record not found");
+		}
 		// 1. Get order details
 		if (!order.customer || !order.customer.email) {
 			console.log("[EMAIL] No customer or email provided, skipping email");
@@ -790,17 +821,15 @@ export async function sendOrderConfirmation(
 
 		// Calculate totals directly from order data
 
-		const subtotal = await calculateOrderTotal(order);
-		const tax = Math.floor(subtotal * 0.06);
-		const total = subtotal + tax;
-
 		// 2. Prepare data for React template
 		const templateProps = {
 			order,
 			restaurant,
-			subtotal,
-			tax,
-			total,
+			subtotal: charge.subtotal,
+			tax: charge.tax,
+			tip: charge.tip,
+			total: charge.total,
+			discount: charge.discount,
 			orderNumber: orderId.toString(),
 		};
 
@@ -848,35 +877,7 @@ export async function sendOrderConfirmation(
 	}
 }
 
-// === ORDER TOTAL CALCULATION ===
 
-export async function calculateOrderTotal(order: Order): Promise<number> {
-	const subtotal = order.items.reduce((total, item) => {
-		// Calculate base item price
-		const basePrice = item.price;
-
-		// Add selection upcharges
-		const selectionsTotal =
-			item.selections?.reduce((ruleSum, ruleSelection) => {
-				return (
-					ruleSum +
-					ruleSelection.selections.reduce((selSum, selection) => {
-						return selSum + selection.upcharge;
-					}, 0)
-				);
-			}, 0) || 0;
-
-		const itemTotal = (basePrice + selectionsTotal) * item.quantity;
-
-		console.log(
-			`Item ${item.item_id}: base=${basePrice}, selections=${selectionsTotal}, total=${itemTotal}`,
-		);
-
-		return total + itemTotal;
-	}, 0);
-
-	return Math.floor(subtotal);
-}
 
 export async function getItemPrices(
 	itemIds: number[],
@@ -983,6 +984,118 @@ export async function getItemDisplayNames(
 }
 
 // === STRIPE/PAYMENT OPERATIONS ===
+/**
+ * Calculate the total price which needs to be paid for an order.
+ * @param order the order whose total is being calculated
+ * @param taxRate a rate greater than 1; 1.06 for a 6% tax rate
+ * @returns the total price which needs to be paid
+ */
+export async function calculateOrderTotal(order: Order, taxRate: number, supabaseClient?: SupabaseClient): Promise<{
+	total: number;
+	subtotal: number;
+	discount: number;
+	discountedSubtotal: number;
+	serviceFee: number;
+	tax: number;
+}> {
+	const subtotal = await calculateOrderSubtotal(order);
+	const discount = await getPromoDiscount(subtotal, order, supabaseClient);
+
+	const discountedSubtotal = subtotal - discount.discount;
+	const tax = Math.round(discountedSubtotal * taxRate)
+
+	const serviceFee = order.method_id === 2
+		? Math.floor(discountedSubtotal * 0.02)
+		: calculateApplicationFee(discountedSubtotal, order.method_id);
+
+	const total = discountedSubtotal + tax + serviceFee;
+
+	return {
+		total,
+		subtotal,
+		discount: discount.discount,
+		discountedSubtotal,
+		serviceFee,
+		tax,
+	}
+}
+
+export async function calculateOrderSubtotal(order: Order): Promise<number> {
+	const subtotal = order.items.reduce((total, item) => {
+		// Calculate base item price
+		const basePrice = item.price;
+
+		// Add selection upcharges
+		const selectionsTotal =
+			item.selections?.reduce((ruleSum, ruleSelection) => {
+				return (
+					ruleSum +
+					ruleSelection.selections.reduce((selSum, selection) => {
+						return selSum + selection.upcharge;
+					}, 0)
+				);
+			}, 0) || 0;
+
+		const itemTotal = (basePrice + selectionsTotal) * item.quantity;
+
+		console.log(
+			`Item ${item.item_id}: base=${basePrice}, selections=${selectionsTotal}, total=${itemTotal}`,
+		);
+
+		return total + itemTotal;
+	}, 0);
+
+	return Math.floor(subtotal);
+}
+
+
+export function calculateApplicationFee(
+	amount: number,
+	methodId: number,
+): number {
+	// Method IDs: 1=kiosk, 2=website, 3=pos, etc.
+	switch (methodId) {
+		case 1:
+			return 25;
+		default:
+			return Math.floor(0.04 * amount);
+	}
+}
+
+/**
+ * Allocate a charge amount to the subtotal, tax, and service fee columns.
+ * @param chargeAmount the amount to allocate
+ * @param order the order to allocate the charge to
+ * @param settledCharges the charges that have already been settled for this order
+ * @returns the allocated charge amounts
+ */
+export function allocateChargeLegs(
+	chargeAmount: number,
+	order: Order,
+	settledCharges: Charge[]
+): { chargeSubtotal: number; chargeTax: number; chargeFee: number } {
+	const subtotalAlreadyCharged = settledCharges.reduce((sum, c) => sum + (c.subtotal ?? 0), 0);
+	const taxAlreadyCharged = settledCharges.reduce((sum, c) => sum + (c.tax ?? 0), 0);
+	const feeAlreadyCharged = settledCharges.reduce((sum, c) => sum + (c.service_fee ?? 0), 0);
+
+	const effectiveSubtotal = (order.subtotal ?? 0) - (order.discount ?? 0);
+
+	let remaining = chargeAmount;
+
+	const chargeSubtotal = Math.min(remaining, effectiveSubtotal - subtotalAlreadyCharged);
+	remaining -= chargeSubtotal;
+
+	const chargeTax = Math.min(remaining, (order.tax ?? 0) - taxAlreadyCharged);
+	remaining -= chargeTax;
+
+	const chargeFee = Math.min(remaining, (order.service_fee ?? 0) - feeAlreadyCharged);
+
+	return { chargeSubtotal, chargeTax, chargeFee };
+}
+
+
+
+
 
 /**
  * Calculate charges for an order or partial payment.
@@ -997,14 +1110,21 @@ export async function calculateCharges(
 	order: Order,
 	tip: number = 0,
 	paymentAmount?: number,
+	supabaseClient?: SupabaseClient,
 ): Promise<Charge> {
 	// get the order's subtotal
-	const orderSubtotal = order.subtotal || (await calculateOrderTotal(order));
+	const orderSubtotal = order.subtotal || (await calculateOrderSubtotal(order));
 
 	let subtotal = paymentAmount || orderSubtotal;
 
 	// calculate any discounts
-	const { discount } = await getPromoDiscount(subtotal, order);
+	let discount = 0;
+	if (order.method_id !== 3) {
+		// only apply promotion for online orders
+		const { discount: promoDiscount } = await getPromoDiscount(subtotal, order, supabaseClient);
+		discount = promoDiscount;
+	}
+
 
 	console.log(
 		`[PAYMENT] Discount: $${discount / 100}, Subtotal: $${subtotal / 100}`,
@@ -1042,19 +1162,66 @@ export async function calculateCharges(
 	};
 }
 
+// lib/paymentUtils.ts
 
-export function calculateApplicationFee(
-	amount: number,
-	methodId: number,
-): number {
-	// Method IDs: 1=kiosk, 2=website, 3=pos, etc.
-	switch (methodId) {
-		case 1:
-			return 25;
-		default:
-			return Math.floor(0.04 * amount);
-	}
+export function getSettledCharges(order: Order) {
+	return order.charges.filter((c) => Number(c.charge_status) === 1);
 }
+
+export function getAmountAlreadyPaid(settledCharges: Charge[]) {
+	return settledCharges.reduce(
+		(sum, c) =>
+			sum + (Number(c.total ?? 0) - Number(c.tip ?? 0)),
+		0
+	);
+}
+
+export function getRemainingBalance(order: Order, amountAlreadyPaid: number) {
+	return order.total! - amountAlreadyPaid;
+}
+
+export function getChargeAmount(amount: number | undefined, remainingBalance: number) {
+	return amount ? Math.min(amount, remainingBalance) : remainingBalance;
+}
+
+export async function trackOrderCompleted(supabase: any, orderId: number, paymentMethod: string) {
+	const { data: orderPlacedInteraction } = await supabase
+		.from("interactions")
+		.select("anonymous_id, customer_id, franchise_id, location_id")
+		.eq("event_name", "order_placed")
+		.eq("properties->content->>order_id", String(orderId))
+		.order("timestamp", { ascending: false })
+		.limit(1)
+		.single();
+
+	trackServerInteraction(
+		supabase,
+		"order_completed",
+		paymentMethod,
+		{
+			order_id: orderId,
+			customer_id: orderPlacedInteraction?.customer_id || undefined,
+			anonymous_id: orderPlacedInteraction?.anonymous_id || undefined,
+			payment_method: paymentMethod,
+		},
+		{
+			anonymous_id: orderPlacedInteraction?.anonymous_id || undefined,
+			customer_id: orderPlacedInteraction?.customer_id || undefined,
+			franchise_id: orderPlacedInteraction?.franchise_id || undefined,
+			location_id: orderPlacedInteraction?.location_id || undefined,
+		},
+	);
+}
+
+export async function updateOrderStatus(supabase: any, orderId: number, isFullyPaid: boolean) {
+	const { error } = await supabase
+		.from("orders")
+		.update({ order_status: isFullyPaid ? 6 : 7 })
+		.eq("order_id", orderId);
+	if (error) console.error("[PAYMENT] Failed to update order status:", error);
+}
+
+
 
 export async function createPaymentIntent(
 	amount: number,
@@ -1128,258 +1295,103 @@ export async function createPaymentIntent(
 	}
 }
 
-// === METRIC AND DATA FETCHING ===
+// === MENU ITEM IMAGE INSERTION AND FETCHING ===
+// We store processed image locations in Supabase Storage and hang the path off the
+// "base_items" table so all apps can resolve URLs consistently.
 
-// middleware function that all of the data fetching functions use on data success/error
-// prevents redundant code and error logging
-// handles return statements on success or error
-
-async function mapData(
-	result: any,
-	request: MetricRequest,
-): Promise<{ dataPoints: DataPoint[]; stats: RawStats[] }> {
-	switch (request.metricId) {
-		case 1: {
-			// revenue over time
-			const rows = result.rows as any[];
-
-			// Build datapoints for the graph (bucketed series)
-			const dataPoints: DataPoint[] = rows.map((row) => ({
-				metricId: request.metricId,
-				franchiseId: request.franchiseId,
-				locationId: request.locationId ?? [],
-				properties: [
-					Number(row.revenue), // property 0: revenue (cents)
-					new Date(row.time_placed).getTime(), // property 1: time (ms timestamp)
-				],
-			}));
-
-			// Extract the raw_stats JSONB array produced by revenueOverTimeSQL.
-			// Each element corresponds to a metric property index.
-			let stats: RawStats[] = [];
-			for (const row of rows) {
-				if (!row.raw_stats) continue;
-				const arr = row.raw_stats as any[];
-				stats = arr.map((s: any) => ({
-					min: Number(s.min) ?? 0,
-					max: Number(s.max) ?? 0,
-					mean: Number(s.mean) ?? 0,
-					stdDev: Number(s.stdDev) ?? 0,
-					median: Number(s.median) ?? 0,
-					sum: s.sum === null ? 0 : Number(s.sum),
-					count: Number(s.count) ?? 0,
-				}));
-				break; // all rows share the same raw_stats payload
-			}
-
-			return { dataPoints, stats };
-		}
-
-		case 2: {
-			// top items
-			const dataPoints: DataPoint[] = result.rows.map((row: any) => ({
-				metricId: 2,
-				franchiseId: request.franchiseId,
-				locationId: request.locationId ?? [],
-				metricRequestIndex: -1, // will be filled on the frontend
-				// [Item, Revenue, Quantity] to match MetricStore.properties
-				properties: [
-					row.item_name, // string
-					Number(row.revenue), // currency, cents
-					Number(row.total_quantity), // number
-				],
-			}));
-
-			return { dataPoints, stats: [] };
-		}
-
-		case 3: {
-			// most added ingredients
-			const dataPoints: DataPoint[] = result.rows.map((row: any) => ({
-				metricId: 3,
-				franchiseId: request.franchiseId,
-				locationId: request.locationId ?? [],
-				metricRequestIndex: -1, // will be filled on the frontend
-				// [Component, Quantity, Revenue] to match MetricStore.properties
-				properties: [
-					row.component_name, // string
-					Number(row.total_quantity), // integer
-					Number(row.revenue), // currency, cents
-				],
-			}));
-
-			return { dataPoints, stats: [] };
-		}
-
-		case 4: {
-			// most removed ingredients
-			const dataPoints: DataPoint[] = result.rows.map((row: any) => ({
-				metricId: 4,
-				franchiseId: request.franchiseId,
-				locationId: request.locationId ?? [],
-				metricRequestIndex: -1, // will be filled on the frontend
-				// [Component, Times Removed] to match MetricStore.properties
-				properties: [
-					row.component_name, // string
-					Number(row.times_removed), // integer
-				],
-			}));
-
-			return { dataPoints, stats: [] };
-		}
-
-		case 5: {
-			// most sold ingredients
-			const dataPoints: DataPoint[] = result.rows.map((row: any) => ({
-				metricId: 5,
-				franchiseId: request.franchiseId,
-				locationId: request.locationId ?? [],
-				metricRequestIndex: -1, // will be filled on the frontend
-				// [Component, Total Servings, Times Included] to match MetricStore.properties
-				properties: [
-					row.component_name, // string
-					Number(row.total_servings), // number
-					Number(row.times_included), // integer
-				],
-			}));
-
-			return { dataPoints, stats: [] };
-		}
-
-		case 6: {
-			// top customers
-			const dataPoints: DataPoint[] = result.rows.map((row: any) => ({
-				metricId: 6,
-				franchiseId: request.franchiseId,
-				locationId: request.locationId ?? [],
-				metricRequestIndex: -1, // filled on frontend
-				// [Name, Phone Number, Times Ordered, Avg Order Value, Total Order Value]
-				properties: [
-					row.customer_name,
-					row.phone_number ? String(row.phone_number) : "",
-					Number(row.times_ordered),
-					Number(row.average_order_value),
-					Number(row.total_order_value),
-				],
-			}));
-
-			return { dataPoints, stats: [] };
-		}
-
-		case 7: {
-			// average order value over time
-			const rows = result.rows as any[];
-
-			const dataPoints: DataPoint[] = rows.map((row) => ({
-				metricId: 7,
-				franchiseId: request.franchiseId,
-				locationId: request.locationId ?? [],
-				properties: [
-					Number(row.average_order_value), // property 0: avg order value (cents)
-					new Date(row.time_placed).getTime(), // property 1: time (ms timestamp)
-				],
-			}));
-
-			let stats: RawStats[] = [];
-			for (const row of rows) {
-				if (!row.raw_stats) continue;
-				const arr = row.raw_stats as any[];
-				stats = arr.map((s: any) => ({
-					min: Number(s.min) ?? 0,
-					max: Number(s.max) ?? 0,
-					mean: Number(s.mean) ?? 0,
-					stdDev: Number(s.stdDev) ?? 0,
-					median: Number(s.median) ?? 0,
-					sum: s.sum === null ? 0 : Number(s.sum),
-					count: Number(s.count) ?? 0,
-				}));
-				break;
-			}
-
-			return { dataPoints, stats };
-		}
-
-		default:
-			return { dataPoints: [], stats: [] };
-	}
+/**
+ * Build the canonical storage path for a base item's processed image.
+ * Example: base_items/123/processed.png
+ */
+export function buildBaseItemImagePath(baseItemId: number): string {
+	return `base_items/${baseItemId}/processed.png`;
 }
 
-export async function fetchMetric(
-	request: MetricRequest,
-	windowWidth: number,
-	pool: Pool,
-): Promise<{ dataPoints: DataPoint[]; stats: RawStats[] } | Error> {
-	console.log("fetching metric with request", request);
-	try {
-		let result: any;
-		switch (request.metricId) {
-			case 1: // revenue over time
-				result = await pool.query(revenueOverTimeSQL, [
-					request.locationId ?? null,
-					request.franchiseId,
-					request.startDate,
-					request.endDate,
-					windowWidth,
-				]);
-				break;
-			case 2: // top items
-				result = await pool.query(topItemsSQL, [
-					request.locationId ?? null,
-					request.franchiseId,
-					request.startDate,
-					request.endDate,
-				]);
-				break;
-			case 3: // most added ingredients
-				result = await pool.query(mostAddedIngredientsSQL, [
-					request.locationId ?? null,
-					request.franchiseId,
-					request.startDate,
-					request.endDate,
-				]);
-				break;
-			case 4: // most removed ingredients
-				result = await pool.query(mostRemovedIngredientsSQL, [
-					request.locationId ?? null,
-					request.franchiseId,
-					request.startDate,
-					request.endDate,
-				]);
-				break;
-			case 5: // most sold ingredients
-				result = await pool.query(mostSoldIngredientsSQL, [
-					request.locationId ?? null,
-					request.franchiseId,
-					request.startDate,
-					request.endDate,
-				]);
-				break;
-			case 6: // top customers
-				result = await pool.query(topCustomersSQL, [
-					request.locationId ?? null,
-					request.franchiseId,
-					request.startDate,
-					request.endDate,
-				]);
-				break;
-			case 7: // average order value over time
-				result = await pool.query(averageOrderValueOverTimeSQL, [
-					request.locationId ?? null,
-					request.franchiseId,
-					request.startDate,
-					request.endDate,
-					windowWidth,
-				]);
-				break;
-			default:
-				return new Error("Invalid metric id");
-		}
+/**
+ * Insert the given storage path for a menu item image into the items table.
+ *
+ * This assumes the "items" table has a column, e.g. image_path (text), that
+ * stores the relative path inside the product-images bucket.
+ */
+export async function setMenuItemImagePath(
+	itemId: number,
+	imagePath: string,
+): Promise<void> {
+	const { error } = await supabase
+		.from("items")
+		.update({ image_path: imagePath })
+		.eq("item_id", itemId);
 
-		const dataPoints = await mapData(result, request);
-
-		return dataPoints;
-	} catch (error) {
-		console.error("Error fetching metric:", error);
-		return new Error("Error fetching metric");
+	if (error) {
+		console.error("[ITEM_IMAGE] Failed to set image path", {
+			itemId,
+			imagePath,
+			error,
+		});
+		throw error;
 	}
+
+	console.log("[ITEM_IMAGE] Stored image path for item", { itemId, imagePath });
+}
+
+export async function setBaseItemImagePath(
+	baseItemId: number,
+	imagePath: string,
+): Promise<void> {
+	const { error } = await supabase
+		.from("base_items")
+		.update({ image_path: imagePath })
+		.eq("base_item_id", baseItemId);
+
+	if (error) {
+		console.error("[ITEM_IMAGE] Failed to set base item image path", {
+			baseItemId,
+			imagePath,
+			error,
+		});
+		throw error;
+	}
+
+	console.log("[ITEM_IMAGE] Stored image path for base item", {
+		baseItemId,
+		imagePath,
+	});
+}
+
+/**
+ * Fetch the stored image path for a menu item from the items table.
+ * Returns null if no image_path is set.
+ */
+export async function getMenuItemImagePath(
+	itemId: number,
+): Promise<string | null> {
+	const { data, error } = await supabase
+		.from("items")
+		.select("image_path")
+		.eq("item_id", itemId)
+		.single();
+
+	if (error) {
+		console.error("[ITEM_IMAGE] Failed to fetch image path", {
+			itemId,
+			error,
+		});
+		throw error;
+	}
+
+	return (data as any)?.image_path ?? null;
+}
+
+/**
+ * Given a Supabase client and item id, return a public URL
+ * for the item's image if one is set.
+ */
+export function getMenuItemImagePublicUrl(
+	client: SupabaseClient,
+	bucket: string,
+	imagePath: string | null,
+): string | null {
+	if (!imagePath) return null;
+	const { data } = client.storage.from(bucket).getPublicUrl(imagePath);
+	return data?.publicUrl ?? null;
 }

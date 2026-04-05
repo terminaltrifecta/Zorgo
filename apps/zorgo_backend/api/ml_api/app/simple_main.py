@@ -1,0 +1,352 @@
+# Simple version of the ML API for testing
+from fastapi import FastAPI, HTTPException, UploadFile, File
+from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel, Field
+from typing import List, Optional, Dict
+import logging
+import os
+from io import BytesIO
+from pathlib import Path
+
+from dotenv import load_dotenv
+
+from PIL import Image
+
+from app.core.supabase_client import get_supabase_client
+from app.services.image_processing_pipeline import process_and_store_item_image
+
+
+# Setup logging
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
+
+
+def _load_runtime_env() -> None:
+    """
+    Load env vars for local/dev runs.
+
+    Search order keeps ml_api-local overrides first, then falls back to the
+    main_service env file which already contains shared Supabase credentials.
+
+    On Railway the app lives at /app (ml_api root); do not assume a fixed
+    parents[N] path to the monorepo root.
+    """
+
+    here = Path(__file__).resolve()
+    ml_api_root = here.parents[1]
+
+    candidate_env_files: list[Path] = [ml_api_root / ".env"]
+
+    for parent in here.parents:
+        if (parent / "pnpm-workspace.yaml").is_file():
+            candidate_env_files.append(
+                parent
+                / "apps"
+                / "zorgo_backend"
+                / "api"
+                / "main_service"
+                / ".env"
+            )
+            break
+
+    for env_file in candidate_env_files:
+        if env_file.exists():
+            load_dotenv(env_file, override=False)
+
+
+_load_runtime_env()
+
+app = FastAPI(
+    title="ZORGO ML API - Simple Version",
+    description="Simplified API for testing kiosk integration",
+    version="1.0.0",
+)
+
+# CORS Configuration
+origins = [
+    "http://localhost:3000",
+    "http://localhost:8081", 
+    "http://localhost:19006",
+    "http://localhost:19000",
+    "http://127.0.0.1:19006",
+]
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=origins,
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+# Pydantic models
+class PhoneNumberRequest(BaseModel):
+    phone_number: str
+
+class PhoneContextModel(BaseModel):
+    mood_score: Optional[float] = Field(0.5, ge=0.0, le=1.0)
+    health_conscious: Optional[float] = Field(0.5, ge=0.0, le=1.0)
+    social_dining: Optional[float] = Field(0.0, ge=0.0, le=1.0)
+    time_constraint: Optional[float] = Field(0.5, ge=0.0, le=1.0)
+
+class TinderSwipeRequest(BaseModel):
+    phone_number: str = Field(..., description="User phone number")
+    franchise_id: int = Field(..., description="Franchise ID")
+    swipe_data: List[Dict] = Field(..., description="List of swipe interactions")
+
+class PhoneRecommendationRequest(BaseModel):
+    phone_number: str = Field(..., description="User phone number")
+    franchise_id: int = Field(..., description="Franchise ID")
+    context: Optional[PhoneContextModel] = None
+    exclude_items: Optional[List[int]] = []
+    top_k: Optional[int] = Field(10, ge=1, le=50)
+
+# Mock data for testing
+MOCK_USERS = {}
+MOCK_RECOMMENDATIONS = {
+    1: [101, 102, 103, 104, 105, 106, 107, 108, 109, 110],  # Franchise 1
+    2: [201, 202, 203, 204, 205, 206, 207, 208, 209, 210],  # Franchise 2
+}
+
+MOCK_MENU_ITEMS = {
+    101: {"item_id": 101, "name": "Classic Burger", "description": "Beef patty with lettuce, tomato, cheese", "price": 12.99, "category": "Burgers"},
+    102: {"item_id": 102, "name": "Chicken Sandwich", "description": "Grilled chicken breast with herbs", "price": 11.99, "category": "Sandwiches"},
+    103: {"item_id": 103, "name": "Caesar Salad", "description": "Fresh romaine with caesar dressing", "price": 9.99, "category": "Salads"},
+    104: {"item_id": 104, "name": "Fish Tacos", "description": "Fresh fish with cabbage slaw", "price": 13.99, "category": "Tacos"},
+    105: {"item_id": 105, "name": "Veggie Bowl", "description": "Mixed vegetables with quinoa", "price": 10.99, "category": "Bowls"},
+    106: {"item_id": 106, "name": "BBQ Ribs", "description": "Slow-cooked ribs with BBQ sauce", "price": 18.99, "category": "Mains"},
+    107: {"item_id": 107, "name": "Pasta Primavera", "description": "Fresh pasta with seasonal vegetables", "price": 14.99, "category": "Pasta"},
+    108: {"item_id": 108, "name": "Grilled Salmon", "description": "Atlantic salmon with lemon herb butter", "price": 19.99, "category": "Seafood"},
+    109: {"item_id": 109, "name": "Margherita Pizza", "description": "Fresh mozzarella, basil, tomato sauce", "price": 15.99, "category": "Pizza"},
+    110: {"item_id": 110, "name": "Chocolate Cake", "description": "Rich chocolate cake with frosting", "price": 7.99, "category": "Desserts"},
+}
+
+@app.post("/api/v1/image/process")
+async def process_menu_item_image(
+    base_item_id: int,
+    file: UploadFile = File(...),
+):
+    from fastapi.responses import JSONResponse
+    import traceback
+
+    try:
+        raw_bytes = await file.read()
+        await file.close()
+
+        if not raw_bytes:
+            raise HTTPException(status_code=400, detail="Empty image upload")
+
+        bucket, path = process_and_store_item_image(
+            raw_bytes,
+            base_item_id=base_item_id,
+        )
+
+        return JSONResponse(
+            content={
+                "status": "success",
+                "base_item_id": base_item_id,
+                "bucket": str(bucket),
+                "path": str(path),
+            },
+            status_code=200,
+        )
+    except HTTPException:
+        raise
+    except Exception as e:
+        # log full traceback for debugging
+        logger.error(f"Image processing error: {e}")
+        logger.error(traceback.format_exc())
+        raise HTTPException(status_code=500, detail=str(e))
+
+@app.get("/", tags=["Root"])
+async def read_root():
+    return {
+        "message": "ZORGO ML API - Simple Version",
+        "status": "running",
+        "endpoints": [
+            "POST /api/v2/phone/initialize-user",
+            "POST /api/v2/phone/tinder-swipe", 
+            "POST /api/v2/phone/get-recommended-items",
+            "GET /health"
+        ]
+    }
+
+@app.get("/health", tags=["Health"])
+async def health_check():
+    import time
+
+    checks: dict[str, dict] = {}
+    any_critical_failed = False
+    any_info_failed = False
+
+    # Critical: Supabase Storage
+    t0 = time.monotonic()
+    try:
+        client = get_supabase_client()
+        if client is None:
+            raise RuntimeError("Supabase client not configured (missing SUPABASE_URL / key)")
+        client.storage.from_("product-images").list()
+        checks["supabase_storage"] = {"ok": True, "latencyMs": round((time.monotonic() - t0) * 1000)}
+    except Exception as e:
+        checks["supabase_storage"] = {
+            "ok": False,
+            "latencyMs": round((time.monotonic() - t0) * 1000),
+            "error": str(e),
+        }
+        any_critical_failed = True
+
+    # Informational: Gemini API key
+    if os.environ.get("GEMINI_API_KEY"):
+        checks["gemini_key"] = {"ok": True}
+    else:
+        checks["gemini_key"] = {"ok": False, "error": "missing: GEMINI_API_KEY"}
+        any_info_failed = True
+
+    if any_critical_failed:
+        status_label = "unhealthy"
+    elif any_info_failed:
+        status_label = "degraded"
+    else:
+        status_label = "healthy"
+
+    from fastapi.responses import JSONResponse
+
+    return JSONResponse(
+        status_code=503 if any_critical_failed else 200,
+        content={
+            "status": status_label,
+            "service": "ml-api",
+            "timestamp": __import__("datetime").datetime.utcnow().isoformat() + "Z",
+            "environment": os.environ.get("PYTHON_ENV", "development"),
+            "checks": checks,
+        },
+    )
+
+@app.post("/api/v2/phone/initialize-user", summary="Initialize user by phone number")
+async def initialize_user(req: PhoneNumberRequest):
+    """Initialize a user in the system."""
+    try:
+        user_id = f"user_{req.phone_number}"
+        
+        # Store user in mock data
+        MOCK_USERS[req.phone_number] = {
+            "user_id": user_id,
+            "phone_number": req.phone_number,
+            "preferences": [],
+            "swipe_count": 0
+        }
+        
+        logger.info(f"Initialized user: {req.phone_number}")
+        
+        return {
+            "status": "success",
+            "user_id": user_id,
+            "phone_number": req.phone_number,
+            "recommendations_available": True,
+            "message": "User initialized successfully"
+        }
+        
+    except Exception as e:
+        logger.error(f"Error initializing user: {e}")
+        raise HTTPException(500, f"Error initializing user: {str(e)}")
+
+@app.post("/api/v2/phone/tinder-swipe", summary="Process tinder swipe interactions")
+async def process_tinder_swipe(req: TinderSwipeRequest):
+    """Process tinder swipe interactions to update user preferences."""
+    try:
+        if req.phone_number not in MOCK_USERS:
+            # Initialize user if not exists
+            MOCK_USERS[req.phone_number] = {
+                "user_id": f"user_{req.phone_number}",
+                "phone_number": req.phone_number,
+                "preferences": [],
+                "swipe_count": 0
+            }
+        
+        user = MOCK_USERS[req.phone_number]
+        processed_swipes = 0
+        
+        for swipe in req.swipe_data:
+            # Process each swipe
+            preference = {
+                "item_id": swipe['item_id'],
+                "liked": swipe['liked'],
+                "context": swipe.get('context', {})
+            }
+            user['preferences'].append(preference)
+            processed_swipes += 1
+        
+        user['swipe_count'] += processed_swipes
+        
+        logger.info(f"Processed {processed_swipes} swipes for user {req.phone_number}")
+        
+        return {
+            "status": "success",
+            "user_id": user['user_id'],
+            "processed_swipes": processed_swipes,
+            "total_swipes": user['swipe_count'],
+            "message": f"Successfully processed {processed_swipes} tinder swipe interactions"
+        }
+        
+    except Exception as e:
+        logger.error(f"Error processing tinder swipe: {e}")
+        raise HTTPException(500, f"Error processing tinder swipe: {str(e)}")
+
+@app.post("/api/v2/phone/get-recommended-items", summary="Get recommended menu items")
+async def get_recommended_items(req: PhoneRecommendationRequest):
+    """Get personalized menu item recommendations."""
+    try:
+        if req.phone_number not in MOCK_USERS:
+            # Initialize user if not exists
+            MOCK_USERS[req.phone_number] = {
+                "user_id": f"user_{req.phone_number}",
+                "phone_number": req.phone_number,
+                "preferences": [],
+                "swipe_count": 0
+            }
+        
+        user = MOCK_USERS[req.phone_number]
+        
+        # Get mock recommendations for franchise
+        item_ids = MOCK_RECOMMENDATIONS.get(req.franchise_id, [101, 102, 103, 104, 105])
+        
+        # If user has preferences, modify recommendations slightly
+        if user['preferences']:
+            liked_items = [p['item_id'] for p in user['preferences'] if p['liked']]
+            if liked_items:
+                # Add some of the liked items back to recommendations
+                item_ids = liked_items[:3] + item_ids[:7]
+        
+        # Limit to requested count and exclude items
+        item_ids = [item_id for item_id in item_ids if item_id not in req.exclude_items]
+        item_ids = item_ids[:req.top_k]
+        
+        # Build recommended items with details
+        recommended_items = []
+        for item_id in item_ids:
+            if item_id in MOCK_MENU_ITEMS:
+                item = MOCK_MENU_ITEMS[item_id].copy()
+                item["recommendation_score"] = 0.95
+                item["is_available"] = True
+                item["image_url"] = f"https://example.com/images/{item_id}.jpg"
+                item["nutritional_info"] = {"calories": 350, "protein": "20g"}
+                recommended_items.append(item)
+        
+        return {
+            "status": "success",
+            "phone_number": req.phone_number,
+            "user_id": user['user_id'],
+            "franchise_id": req.franchise_id,
+            "recommended_items": recommended_items,
+            "total_recommendations": len(recommended_items),
+            "source": "mock_ml",
+            "user_swipe_count": user['swipe_count']
+        }
+        
+    except Exception as e:
+        logger.error(f"Error getting recommended items: {e}")
+        raise HTTPException(500, f"Error getting recommended items: {str(e)}")
+
+if __name__ == "__main__":
+    import uvicorn
+    uvicorn.run(app, host="0.0.0.0", port=8000)

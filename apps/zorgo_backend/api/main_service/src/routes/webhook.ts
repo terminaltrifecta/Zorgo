@@ -7,7 +7,8 @@ import {
 	updateOrderPaymentStatus,
 } from "../../lib/utils";
 import { getOrder } from "@zorgo/universal";
-
+import { trackServerInteraction } from "@zorgo/backend";
+import { notifyZorgoEvent } from "../../lib/notifyZorgoEvent";
 
 const router = express.Router();
 
@@ -103,6 +104,20 @@ async function handleChargeSucceeded(event: Stripe.Event) {
 			`[WEBHOOK] Processing charge for order ${orderId}, charge ${chargeId}`,
 		);
 
+		// check if the charge is already processed
+		const { data: charge } = await supabase
+			.from("charges")
+			.select("*")
+			.eq("id", chargeId)
+			.single();
+
+		if (charge?.charge_status === 1) {
+			console.log(
+				`[WEBHOOK] Charge ${chargeId} already processed, skipping duplicate event ${event.id}`,
+			);
+			return;
+		}
+
 		// 1. Update the pending charge record with Stripe charge_id
 		await updateChargeStatus(chargeId, stripeCharge, 1); // 1 = complete
 
@@ -112,7 +127,48 @@ async function handleChargeSucceeded(event: Stripe.Event) {
 		// 3. Send confirmation email
 		const order = await getOrder(orderId, supabase);
 		if (order) {
-			await sendOrderConfirmation(order, orderId);
+			await sendOrderConfirmation({ order, charge, orderId });
+		}
+
+		// 4. Track order completion for backstitching
+		const { data: orderPlacedInteraction } = await supabase
+			.from("interactions")
+			.select("anonymous_id, customer_id, franchise_id, location_id")
+			.eq("event_name", "order_placed")
+			.eq("properties->content->>order_id", String(orderId))
+			.order("timestamp", { ascending: false })
+			.limit(1)
+			.single();
+
+		trackServerInteraction(
+			supabase,
+			"order_completed",
+			"website",
+			{
+				order_id: orderId,
+				customer_id: orderPlacedInteraction?.customer_id || undefined,
+				anonymous_id: orderPlacedInteraction?.anonymous_id || undefined,
+				payment_method: "card",
+			},
+			{
+				anonymous_id: orderPlacedInteraction?.anonymous_id || undefined,
+				customer_id: orderPlacedInteraction?.customer_id || undefined,
+				franchise_id: orderPlacedInteraction?.franchise_id || undefined,
+				location_id: orderPlacedInteraction?.location_id || undefined,
+			},
+		);
+
+		if (orderPlacedInteraction?.franchise_id) {
+			notifyZorgoEvent(
+				"order.completed",
+				Number(orderPlacedInteraction.franchise_id),
+				{
+					order_id: orderId,
+					payment_method: "card",
+					customer_id: orderPlacedInteraction.customer_id || undefined,
+					anonymous_id: orderPlacedInteraction.anonymous_id || undefined,
+				},
+			);
 		}
 	} catch (error: any) {
 		console.error(

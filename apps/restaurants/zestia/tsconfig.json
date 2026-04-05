@@ -1,42 +1,20 @@
 {
-  "compilerOptions": {
-    "target": "ES2017",
-    "lib": [
-      "dom",
-      "dom.iterable",
-      "esnext"
-    ],
-    "allowJs": true,
-    "skipLibCheck": true,
-    "strict": true,
-    "noEmit": true,
-    "esModuleInterop": true,
-    "module": "esnext",
-    "moduleResolution": "bundler",
-    "resolveJsonModule": true,
-    "isolatedModules": true,
-    "jsx": "preserve",
-    "incremental": true,
-    "plugins": [
-      {
-        "name": "next"
-      }
-    ],
-    "paths": {
-      "@/*": [
-        "./*"
-      ]
-    }
-  },
-  "include": [
-    "next-env.d.ts",
-    "**/*.ts",
-    "**/*.tsx",
-    ".next/types/**/*.ts",
-    ".next/dev/types/**/*.ts",
-    "**/*.mts"
-  ],
-  "exclude": [
-    "node_modules"
-  ]
+	// Extend the base config from your shared package
+	"extends": "@config/typescript-config/nextjs.json",
+	"compilerOptions": {
+		// Next.js specific overrides or additions might go here
+		"baseUrl": ".", // Often useful
+		"paths": {
+			"@/*": ["./*"], // Maps @/anything to ./anything relative to baseUrl
+			"@zorgo": ["../../../packages/zorgo/index.ts"]
+		},
+		// Next.js needs these:
+		"plugins": [{ "name": "next" }],
+		"jsx": "preserve",
+		"incremental": true,
+		"types": ["react", "react-dom"]
+	},
+	// Include files specific to this Next.js app
+	"include": ["next-env.d.ts", "**/*.ts", "**/*.tsx", ".next/types/**/*.ts"],
+	"exclude": ["node_modules"]
 }

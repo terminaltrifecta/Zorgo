@@ -12,7 +12,7 @@
     "lint": "next lint",
     "check-types": "tsc --noEmit",
     "preview": "opennextjs-cloudflare build && wrangler dev",
-    "deploy": "opennextjs-cloudflare build && wrangler deploy",
+    "cf-deploy": "opennextjs-cloudflare build && wrangler deploy",
     "upload": "opennextjs-cloudflare build && wrangler publish",
     "dev:worker": "wrangler dev"
   },

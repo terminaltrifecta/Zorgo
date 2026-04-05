@@ -2,6 +2,7 @@ import { useRouter, useLocalSearchParams, Href } from "expo-router";
 import { Text, View, TouchableOpacity, Image, StyleSheet } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import useCartStore from "@zorgo/universal/store/CartStore";
+import { SessionStore } from "@zorgo/native/store";
 
 export default function Failure() {
 	const router = useRouter();
@@ -18,6 +19,7 @@ export default function Failure() {
 
 	const handleCancel = () => {
 		useCartStore.getState().resetOrder();
+		SessionStore.getState().resetSession();
 		router.replace("/");
 	};
 

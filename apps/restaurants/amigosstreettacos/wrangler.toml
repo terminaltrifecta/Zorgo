@@ -1,4 +1,4 @@
-name = "amigos-street-tacos"
+name = "amigosstreettacos"
 main = ".open-next/worker.js"
 compatibility_date = "2024-09-23"
 compatibility_flags = ["nodejs_compat"]
@@ -10,15 +10,21 @@ binding = "ASSETS"
 [vars]
 NEXT_PUBLIC_SUPABASE_URL = "https://dhnpoxorllfdobwftkyb.supabase.co"
 NEXT_PUBLIC_SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRobnBveG9ybGxmZG9id2Z0a3liIiwicm9sZSI6ImFub24iLCJpYXQiOjE3MzkwNTQxMDgsImV4cCI6MjA1NDYzMDEwOH0.zI8PwbgKwijHZ1QmxJqmaPrFvg02w1vOY2Qcs7SddzI"
-NEXT_PUBLIC_BASE_URL = "https://amigos-street-tacos.clawsorgo.workers.dev"
 NEXT_PUBLIC_API_BASE_URL = "https://api.zorgotech.com"
 NEXT_PUBLIC_ZORGO_API_URL = "https://api.zorgotech.com"
 NEXT_PUBLIC_FRANCHISE_ID = "1"
 NEXT_PUBLIC_SITE_URL = "https://amigosstreettacos.net"
+NEXT_PUBLIC_BASE_URL = "https://amigosstreettacos.net"
+
 
 [observability]
 enabled = true
+invocation_logs = true
 
 [build]
 command = "npx opennextjs-cloudflare@latest"
 cwd = "apps/restaurants/amigosstreettacos"
+
+routes = [
+  { pattern = "amigosstreettacos.net/*", zone_name = "amigosstreettacos.net" }
+]

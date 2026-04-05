@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import Button from "./Button";
-import type { Promotion } from "@zorgo/universal/interfaces";
+import type { Promotion } from "@zorgo-website-core";
 
 interface PromoCodeProps {
   onApply: (code: string) => void;

@@ -3,12 +3,14 @@
 import { useEffect } from "react";
 import {
 	AuthStore,
+	BrandingStore,
 	ComponentIngredientStore,
 	LocationStore,
 	MenuStore,
 	OnboardingStore,
 	ReceiptStore,
-	OrderStore,
+	AgentAlertStore,
+	AgentSkillConfigStore,
 } from "@zorgo";
 
 export function StoreMounter() {
@@ -38,7 +40,17 @@ export function StoreMounter() {
 		MenuStore.getState().setFranchiseId(franchiseId);
 		ComponentIngredientStore.getState().start();
 		ReceiptStore.getState().initialize();
-		OrderStore.getState().start();
+		BrandingStore.getState().initialize();
+		
+		// Initialize Agent Alerts (filtering for tech channel)
+		AgentSkillConfigStore.getState().initialize(franchiseId);
+		AgentAlertStore.getState().fetchAlerts(franchiseId, undefined, "tech");
+		AgentAlertStore.getState().subscribe(franchiseId, undefined, "tech");
+
+		return () => {
+			AgentAlertStore.getState().unsubscribe();
+		};
+		
 	}, [franchiseId, franchiseStatus]);
 
 	return null;

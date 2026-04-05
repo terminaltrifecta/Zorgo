@@ -29,7 +29,6 @@ export default function FranchisePage() {
 	const [primaryColor, setPrimaryColor] = useState("#6636BF");
 	const [accentColor, setAccentColor] = useState("#9943E9");
 	const [backgroundColor, setBackgroundColor] = useState("#FFFFFF");
-	const [textColor, setTextColor] = useState("#1F2937");
 	const [hasChanges, setHasChanges] = useState(false);
 	const [saving, setSaving] = useState(false);
 	const [designLoading, setDesignLoading] = useState(false);
@@ -54,7 +53,6 @@ export default function FranchisePage() {
 			setPrimaryColor(design.primary_color);
 			setAccentColor(design.accent_color);
 			setBackgroundColor(design.background_color);
-			setTextColor(design.text_color);
 		}
 		setHasChanges(false);
 	}, [franchise, franchiseId, getDesign]);
@@ -69,18 +67,16 @@ export default function FranchisePage() {
 		const colorsChanged = design ? (
 			primaryColor !== design.primary_color ||
 			accentColor !== design.accent_color ||
-			backgroundColor !== design.background_color ||
-			textColor !== design.text_color
+			backgroundColor !== design.background_color
 		) : (
 			// If no design exists, check against default values
 			primaryColor !== "#6636BF" ||
 			accentColor !== "#9943E9" ||
-			backgroundColor !== "#FFFFFF" ||
-			textColor !== "#1F2937"
+			backgroundColor !== "#FFFFFF"
 		);
 		
 		setHasChanges(nameChanged || colorsChanged);
-	}, [franchise, franchiseName, primaryColor, accentColor, backgroundColor, textColor, franchiseId, getDesign]);
+	}, [franchise, franchiseName, primaryColor, accentColor, backgroundColor, franchiseId, getDesign]);
 
 	const handleSave = async () => {
 		if (!hasChanges || !franchiseId) return;
@@ -96,7 +92,6 @@ export default function FranchisePage() {
 				primary_color: primaryColor,
 				accent_color: accentColor,
 				background_color: backgroundColor,
-				text_color: textColor,
 			});
 
 			// Refetch to update store and reset hasChanges
@@ -191,7 +186,7 @@ export default function FranchisePage() {
 						<div className="text-gray-500 text-sm">Loading design...</div>
 					) : (
 						<>
-							<div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+							<div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 mb-6">
 								<ColorPicker
 									label="Primary Color"
 									value={primaryColor}
@@ -206,11 +201,6 @@ export default function FranchisePage() {
 									label="Background Color"
 									value={backgroundColor}
 									onChange={setBackgroundColor}
-								/>
-								<ColorPicker
-									label="Text Color"
-									value={textColor}
-									onChange={setTextColor}
 								/>
 							</div>
 
@@ -229,10 +219,10 @@ export default function FranchisePage() {
 											<Building2 className="w-5 h-5" style={{ color: backgroundColor }} />
 										</div>
 										<div>
-											<h5 className="font-bold text-sm" style={{ color: textColor }}>
+											<h5 className="font-bold text-sm text-gray-800">
 												{franchiseName || "Franchise Name"}
 											</h5>
-											<p className="text-xs opacity-70" style={{ color: textColor }}>
+											<p className="text-xs opacity-70 text-gray-800">
 												Sample preview
 											</p>
 										</div>

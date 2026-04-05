@@ -5,7 +5,7 @@ import { devtools, persist, createJSONStorage } from "zustand/middleware";
 import useLocationStore from "./LocationStore";
 import Color from "color";
 
-const logLevel = 1; // 1 for information, 2 for warnings, 3 for errors
+const logLevel = 2; // 1 for information, 2 for warnings, 3 for errors
 
 interface BrandingState {
 	branding: FranchiseBranding;

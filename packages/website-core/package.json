@@ -1,39 +1,41 @@
 {
-	"name": "@zorgo-website-core",
-	"version": "1.0.0",
-	"private": true,
-	"main": "./src/index.ts",
-	"types": "./src/index.ts",
-	"sideEffects": false,
-	"scripts": {
-		"build": "echo \"No build step. Consumers transpile TS sources.\"",
-		"dev": "echo \"No build step. Consumers transpile TS sources.\"",
-		"clean": "rm -rf dist"
-	},
-	"dependencies": {
-		"@zorgo": "workspace:*",
-		"@supabase/supabase-js": "^2.x.x",
-		"zustand": "^4.x.x"
-	},
-	"peerDependencies": {
-		"react": "*",
-		"react-dom": "*",
-		"@heroui/react": "^2.0.0",
-		"@stripe/stripe-js": "^2.x.x",
-		"@stripe/react-stripe-js": "^2.x.x",
-		"iconoir-react": "^7.x.x"
-	},
-	"devDependencies": {
-		"typescript": "^5.3.3",
-		"@types/react": "^18.x.x",
-		"@heroui/react": "^2.0.0"
-	},
-	"exports": {
-		".": {
-			"import": "./src/index.ts",
-			"require": "./src/index.ts"
-		},
-		"./package.json": "./package.json"
-	}
+  "name": "@zorgo-website-core",
+  "version": "1.0.0",
+  "private": true,
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "sideEffects": false,
+  "scripts": {
+    "build": "echo \"No build step. Consumers transpile TS sources.\"",
+    "dev": "echo \"No build step. Consumers transpile TS sources.\"",
+    "clean": "rm -rf dist"
+  },
+  "dependencies": {
+    "@zorgo": "workspace:*",
+    "@supabase/supabase-js": "^2.x.x",
+    "zustand": "^4.x.x",
+    "@headlessui/react": "^2.x.x",
+    "date-fns": "^3.x.x",
+    "date-fns-tz": "^3.x.x",
+    "uuid": "^9.0.0"
+  },
+  "peerDependencies": {
+    "react": "*",
+    "react-dom": "*",
+    "@stripe/stripe-js": "^5.x",
+    "@stripe/react-stripe-js": "^3.x",
+    "iconoir-react": "^7.x.x",
+    "next": "^14.x.x || ^15.x.x"
+  },
+  "devDependencies": {
+    "typescript": "^5.3.3",
+    "@types/react": "^18.x.x"
+  },
+  "exports": {
+    ".": {
+      "import": "./src/index.ts",
+      "require": "./src/index.ts"
+    },
+    "./package.json": "./package.json"
+  }
 }
-

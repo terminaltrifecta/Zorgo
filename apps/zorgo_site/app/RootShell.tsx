@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import Navbar from "./navbar";
+import Navbar from "../components/navbar/navbar";
 import Footer from "./footer";
 import { menuItems } from "@/components/sidebar";
 

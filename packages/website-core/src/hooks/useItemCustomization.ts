@@ -10,7 +10,7 @@ import type {
 	Selection,
 	RuleItem,
 } from "@zorgo/universal/interfaces";
-import { calculateItemPrice } from "../utils/priceUtils";
+import { calculateItemPrice } from "@zorgo/universal/utils/priceUtils";
 
 export interface UseItemCustomizationReturn {
 	variant: ItemVariant | null; // Original variant with all rules and components

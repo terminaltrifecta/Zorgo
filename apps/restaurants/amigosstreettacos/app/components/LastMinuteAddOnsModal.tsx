@@ -7,7 +7,7 @@ import { ListGroup } from "react-bootstrap";
 import NumberInput from "./numberInput/numberInput";
 
 import { MenuItemData, RuleComponent } from "@/app/interfaces";
-import { MenuItem, OrderItem, useGetMenu } from "@zorgo";
+import { MenuItem, OrderItem, useMenu } from "@zorgo-website-core";
 import { useCart } from "@zorgo-website-core";
 
 interface Popup {
@@ -26,7 +26,7 @@ export default function LastMinuteAddOnsModal({
 }: LastMinuteAddOnsModalProps) {
   const router = useRouter();
   const { addItem } = useCart();
-  const menu = useGetMenu();
+  const menu = useMenu().items;
   // Filter for specific last-minute add-on items (IDs: 61, 65, 68)
   const lastMinuteAddOnIds = [61, 65, 68];
   const lastMinuteAddOns = (menu as MenuItem[])
