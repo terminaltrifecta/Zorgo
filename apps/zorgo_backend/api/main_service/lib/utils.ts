@@ -1004,7 +1004,9 @@ export async function calculateOrderTotal(order: Order, taxRate: number, supabas
 	const discountedSubtotal = subtotal - discount.discount;
 	const tax = Math.round(discountedSubtotal * taxRate)
 
-	const serviceFee = calculateApplicationFee(discountedSubtotal, order.method_id);
+	const serviceFee = order.method_id === 2
+		? Math.floor(discountedSubtotal * 0.02)
+		: calculateApplicationFee(discountedSubtotal, order.method_id);
 
 	const total = discountedSubtotal + tax + serviceFee;
 
