@@ -107,8 +107,8 @@ Important notes:
 
 - `userKey` must be stable.
 - `restaurantId` is the location or franchise scope used by the recommender service.
-- `topK` is capped by backend validation.
-- `discover` is most useful with the 128D recommender.
+- `topK` is capped by the backend ($\max K = 5$)
+- `discover` is useful only with the 128D recommender.
 
 ### What should `userKey` look like?
 
@@ -124,7 +124,7 @@ So in practice, the best `userKey` values are things like:
 - `customer:123`
 - `phone:15551234567`
 
-If you want recommendations to stay consistent over time, send the same `userKey` format your order data naturally produces.
+TL;DR: try your best to use the `userKey` since it should exist.
 
 ## Step 1: Build Foodspace Vectors
 
@@ -177,22 +177,21 @@ The training scripts:
 
 - pull current item/component foodspace vectors from Supabase
 - pull historical order data
-- build user, item, and component training tensors
+- build user, item, and component training weights
 - train a checkpoint file
 - optionally write a JSON training summary next to the checkpoint
 
 ### Which model should I use?
 
-Use `128D` if:
+Use `128D` when we have $10^5$ or so order (or more):
 
-- you want the strongest default model
-- you want discover-style recommendations
-- you want recommendation probabilities
+- discover-style recommendations
+- recommendation probabilities
 
-Use `32D` if:
+Use `32D` when we have significantly less than $10^5$ orders:
 
-- you want a smaller model
-- you mainly need fast top-item ranking
+- maller model
+- fast top-item ranking
 
 ## Step 3: Generate Local Latent Vector Files
 
