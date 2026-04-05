@@ -18,26 +18,6 @@ interface SystemErrorsSectionProps {
 	developerMetrics?: boolean;
 }
 
-function buildErrorsListParams(
-	startDate: Date,
-	endDate: Date,
-	franchiseId: number,
-	page: number,
-	locationId?: number[]
-): MetricRequestParams {
-	return {
-		metricId: "system_errors_list",
-		franchiseId,
-		locationId: locationId?.length ? locationId : undefined,
-		startDate: startDate.toISOString(),
-		endDate: endDate.toISOString(),
-		groupSize: "day",
-		comparison: "none",
-		timezone: "UTC",
-		page,
-		pageSize: PAGE_SIZE,
-	};
-}
 
 export function SystemErrorsSection({
 	startDate,
@@ -49,9 +29,20 @@ export function SystemErrorsSection({
 	const [page, setPage] = useState(1);
 	const openModal = useModalStore((s) => s.openModal);
 
-	const requestParams = useMemo(
-		() => buildErrorsListParams(startDate, endDate, franchiseId, page, locationId),
-		[startDate, endDate, franchiseId, page, locationId]
+	const requestParams = useMemo<MetricRequestParams>(
+		() => ({
+			metricId: "system_errors_list",
+			franchiseId,
+			locationId: locationId?.length ? locationId : undefined,
+			startDate: startDate.toISOString(),
+			endDate: endDate.toISOString(),
+			groupSize: "day",
+			comparison: "none",
+			timezone: "UTC",
+			page,
+			pageSize: PAGE_SIZE,
+		}),
+		[startDate, endDate, franchiseId, page, locationId],
 	);
 
 	const { data, loading, error } = useMetric(requestParams);
@@ -152,7 +143,7 @@ export function SystemErrorsSection({
 	return (
 		<div className="space-y-4">
 			{criticalCount > 0 && (
-				<div className="flex items-center gap-2 rounded-md bg-destructive/10 border border-destructive/20 px-3 py-2 text-sm text-destructive">
+				<div className="flex items-center gap-2 rounded-md bg-destructive/10  px-3 py-2 text-sm text-destructive">
 					<span className="font-medium">{criticalCount} critical error{criticalCount !== 1 ? "s" : ""}</span>
 					<span className="text-destructive/70">on this page — click rows for details.</span>
 				</div>
@@ -171,7 +162,7 @@ export function SystemErrorsSection({
 								"border-b",
 								developerMetrics
 									? "border-white/15 bg-white/[0.06]"
-									: "border-border bg-muted/50",
+									: "bg-muted/50",
 							)}
 						>
 							<th

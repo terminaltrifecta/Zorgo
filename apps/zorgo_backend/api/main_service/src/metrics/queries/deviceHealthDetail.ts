@@ -1,13 +1,13 @@
 import type { Pool } from "pg";
 import {
-	POS_DEVICE_HEALTH_CHECKS,
-	type PosDeviceHealthCheckKey,
-} from "@zorgo/universal";
+	POS_CHECKS,
+	type PosCheckKey,
+} from "@zorgo/universal/posHealthChecks";
 import type { MetricHandler } from "./types";
 
 function checkLabel(key: string | null): string {
 	if (!key) return "";
-	const def = POS_DEVICE_HEALTH_CHECKS[key as PosDeviceHealthCheckKey];
+	const def = POS_CHECKS[key as PosCheckKey];
 	return def?.label ?? key;
 }
 

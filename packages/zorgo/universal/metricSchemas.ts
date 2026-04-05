@@ -120,6 +120,7 @@ export const METRIC_CATALOG = {
 	system_errors_count: { kind: "timeseries", category: "system" },
 	system_errors_list: { kind: "table", category: "system" },
 	device_health: { kind: "multi_timeseries", category: "system" },
+	device_health_by_check: { kind: "multi_timeseries", category: "system" },
 	device_health_device_detail: { kind: "table", category: "system" },
 	// Orders / Revenue
 	revenue: { kind: "timeseries", category: "orders" },
@@ -149,6 +150,12 @@ export const METRIC_CATALOG = {
 	new_vs_returning: { kind: "multi_timeseries", category: "customers" },
 	peak_activity: { kind: "table", category: "customers" },
 	customer_journey_time: { kind: "scalar", category: "customers" },
+	// Website insights (franchise-scoped)
+	traffic_sources: { kind: "table", category: "marketing" },
+	mobile_desktop_split: { kind: "table", category: "traffic" },
+	peak_traffic_hours: { kind: "table", category: "traffic" },
+	blast_to_site_followup: { kind: "table", category: "marketing" },
+	item_page_to_order_rate: { kind: "scalar", category: "conversion" },
 } as const satisfies Record<
 	string,
 	{ kind: MetricResultKind; category: string }
@@ -174,7 +181,7 @@ export type MetricResultFor<M extends MetricId> = Extract<
 // --------------- Request schema ---------------
 
 export const GroupSizeSchema = z
-	.enum(["hour", "day", "week", "month"])
+	.enum(["hour", "four_hour", "day", "week", "month"])
 	.default("day");
 export type GroupSize = z.infer<typeof GroupSizeSchema>;
 

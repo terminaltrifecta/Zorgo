@@ -4,7 +4,6 @@ import {
 	ensureAndroidBlePermissions,
 	ensureAndroidLocationServicesEnabled,
 } from "@zorgo/native/utils/androidBlePermissions";
-import { installGlobalErrorReporting } from "@zorgo/native/utils/installGlobalErrorReporting";
 import {
 	SessionStore,
 	OrderStore,
@@ -14,7 +13,7 @@ import {
 	CashStore,
 } from "@zorgo/native/store";
 import { supabase } from "@zorgo/native/utils/supabase";
-import { collectPosHealthChecks } from "@zorgo/native/utils/checkHealth";
+import { collectPosHealthChecks } from "@zorgo/native/utils/posHealthChecks";
 import MenuStore from "@zorgo/universal/store/MenuStore";
 import Receipt from "@zorgo/native/components/Receipt";
 import DrawerReport from "@zorgo/native/components/DrawerReport";
@@ -125,10 +124,7 @@ export function Mount() {
 		});
 	}, [device, sessionId, franchiseId, locationId]);
 
-	useEffect(() => {
-		if (!device) return;
-		return installGlobalErrorReporting();
-	}, [device]);
+
 
 	useEffect(() => {
 		if (!device) return;

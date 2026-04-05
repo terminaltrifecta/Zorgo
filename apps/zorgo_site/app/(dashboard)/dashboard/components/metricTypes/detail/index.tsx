@@ -1,5 +1,6 @@
 "use client";
 
+import { cn } from "@/lib/utils";
 import type { MetricResponse } from "@zorgo/universal/schemas";
 import type { MetricFormat } from "../shared/formatters";
 import { TimeseriesDetail } from "./TimeseriesDetail";
@@ -10,16 +11,23 @@ interface MetricDetailProps {
 	data: MetricResponse | null | undefined;
 	label: string;
 	format?: MetricFormat;
+	dashboardDark?: boolean;
 }
 
 export function MetricDetail({
 	data,
 	label,
 	format = "number",
+	dashboardDark,
 }: MetricDetailProps) {
 	if (!data) {
 		return (
-			<div className="flex min-h-[280px] items-center justify-center text-sm text-muted-foreground">
+			<div
+				className={cn(
+					"flex min-h-[280px] items-center justify-center text-sm",
+					dashboardDark ? "text-white/65" : "text-muted-foreground",
+				)}
+			>
 				Select a metric or adjust filters to see details.
 			</div>
 		);
@@ -35,6 +43,7 @@ export function MetricDetail({
 					label={label}
 					format={format}
 					comparison={comparison}
+					dashboardDark={dashboardDark}
 				/>
 			);
 		case "table":
@@ -43,6 +52,7 @@ export function MetricDetail({
 					columns={result.columns}
 					rows={result.rows}
 					comparison={comparison}
+					dashboardDark={dashboardDark}
 				/>
 			);
 		case "multi_timeseries":
@@ -52,11 +62,17 @@ export function MetricDetail({
 					label={label}
 					format={format}
 					comparison={comparison}
+					dashboardDark={dashboardDark}
 				/>
 			);
 		default:
 			return (
-				<div className="flex h-48 items-center justify-center text-muted-foreground">
+				<div
+					className={cn(
+						"flex h-48 items-center justify-center",
+						dashboardDark ? "text-white/65" : "text-muted-foreground",
+					)}
+				>
 					Unsupported metric type
 				</div>
 			);

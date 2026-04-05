@@ -7,6 +7,7 @@ import type { MetricHandler } from "./queries/types";
 import { getSystemErrorsCount } from "./queries/systemErrorsCount";
 import { getSystemErrorsList } from "./queries/systemErrorsList";
 import { getDeviceHealth } from "./queries/deviceHealth";
+import { getDeviceHealthByCheck } from "./queries/deviceHealthByCheck";
 import { getDeviceHealthDeviceDetail } from "./queries/deviceHealthDetail";
 import { getRevenue } from "./queries/orders/revenue";
 import { getOrderCount } from "./queries/orders/orderCount";
@@ -40,12 +41,20 @@ import {
 	getPeakActivity,
 	getCustomerJourneyTime,
 } from "./queries/website/customerMetrics";
+import {
+	getTrafficSources,
+	getMobileDesktopSplit,
+	getPeakTrafficHours,
+	getBlastToSiteFollowup,
+	getItemPageToOrderRate,
+} from "./queries/website/insightsMetrics";
 
 export const metricsDispatcher: Record<MetricId, MetricHandler> = {
 	// System / Device
 	system_errors_count: getSystemErrorsCount,
 	system_errors_list: getSystemErrorsList,
 	device_health: getDeviceHealth,
+	device_health_by_check: getDeviceHealthByCheck,
 	device_health_device_detail: getDeviceHealthDeviceDetail,
 	// Orders / Revenue
 	revenue: getRevenue,
@@ -75,4 +84,9 @@ export const metricsDispatcher: Record<MetricId, MetricHandler> = {
 	new_vs_returning: getNewVsReturning,
 	peak_activity: getPeakActivity,
 	customer_journey_time: getCustomerJourneyTime,
+	traffic_sources: getTrafficSources,
+	mobile_desktop_split: getMobileDesktopSplit,
+	peak_traffic_hours: getPeakTrafficHours,
+	blast_to_site_followup: getBlastToSiteFollowup,
+	item_page_to_order_rate: getItemPageToOrderRate,
 };

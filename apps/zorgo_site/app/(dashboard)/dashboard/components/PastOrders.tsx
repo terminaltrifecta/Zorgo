@@ -41,7 +41,14 @@ type SortDir = "asc" | "desc" | null;
 const nextSort = (d: SortDir): SortDir =>
 	d === null ? "asc" : d === "asc" ? "desc" : null;
 
-export default function PastOrders({ orders }: { orders: Order[] }) {
+export default function PastOrders({
+	orders,
+	dashboardDark,
+}: {
+	orders: Order[];
+	/** Match overview / developer metrics dark shell. */
+	dashboardDark?: boolean;
+}) {
 	const [search, setSearch] = useState("");
 	const [sortDir, setSortDir] = useState<SortDir>(null);
 	const [page, setPage] = useState(0);
@@ -114,73 +121,136 @@ export default function PastOrders({ orders }: { orders: Order[] }) {
 
 			{/* order list */}
 			{paged.length === 0 ? (
-				<div className="flex items-center justify-center rounded-lg border border-border bg-card py-12 text-sm text-muted-foreground">
+				<div
+					className={cn(
+						"flex items-center justify-center rounded-lg border py-12 text-sm",
+						dashboardDark
+							? "border-white/15 bg-white/[0.04] text-white/65"
+							: "border-border bg-card text-muted-foreground",
+					)}
+				>
 					{search
 						? `No orders matching "${search}"`
 						: "No orders yet for this period."}
 				</div>
 			) : (
-			<div className="max-w-full overflow-x-auto rounded-lg border border-border">
-				<div className="grid grid-cols-1 min-w-0">
-					{paged.map((order, index) => (
-						<div
-							key={order.order_id}
-							className={cn(
-								"px-4 py-3 sm:py-4 flex flex-row items-center gap-2 sm:gap-3 capitalize lg:px-12 text-foreground min-w-0",
-								index % 2 === 0 ? "bg-card" : "bg-muted/30",
-							)}>
-							<span className="min-w-0 flex-shrink-0 text-left font-semibold tabular-nums">
-								${(orderTotal(order) / 100).toFixed(2)}
-							</span>
+				<div
+					className={cn(
+						"max-w-full overflow-x-auto rounded-lg border",
+						dashboardDark ? "border-white/15" : "border-border",
+					)}
+				>
+					<div className="grid grid-cols-1 min-w-0">
+						{paged.map((order, index) => (
+							<div
+								key={order.order_id}
+								className={cn(
+									"px-4 py-3 sm:py-4 flex flex-row items-center gap-2 sm:gap-3 capitalize lg:px-12 min-w-0",
+									dashboardDark
+										? cn(
+												"text-white",
+												index % 2 === 0
+													? "bg-white/[0.04]"
+													: "bg-white/[0.02]",
+											)
+										: cn(
+												"text-foreground",
+												index % 2 === 0
+													? "bg-card"
+													: "bg-muted/30",
+											),
+								)}
+							>
+								<span className="min-w-0 flex-shrink-0 text-left font-semibold tabular-nums">
+									${(orderTotal(order) / 100).toFixed(2)}
+								</span>
 
-							<span className="min-w-0 flex-1 truncate text-left">
-								{order.customer.first_name} {order.customer.last_name}
-							</span>
+								<span className="min-w-0 flex-1 truncate text-left">
+									{order.customer.first_name} {order.customer.last_name}
+								</span>
 
-							<span className="hidden sm:inline min-w-0 flex-shrink-0 text-left text-muted-foreground text-sm">
-								{formatRelative(order.time_placed, new Date())}
-							</span>
+								<span
+									className={cn(
+										"hidden sm:inline min-w-0 flex-shrink-0 text-left text-sm",
+										dashboardDark
+											? "text-white/55"
+											: "text-muted-foreground",
+									)}
+								>
+									{formatRelative(order.time_placed, new Date())}
+								</span>
 
-						<Menu>
-						<MenuButton
-							aria-label={`Actions for order by ${order.customer.first_name} ${order.customer.last_name}`}
-							className="p-2 rounded-lg hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 transition-colors"
-						>
-							<EditPencil className="w-5 h-5" strokeWidth={2} />
-						</MenuButton>
-							<MenuItems
-								anchor="bottom end"
-								transition
-								className="z-50 mt-1 w-48 rounded-lg bg-card shadow border border-border overflow-hidden transition duration-100 ease-out data-[closed]:opacity-0 data-[closed]:scale-95">
-								<MenuItem>
-									<button
-										onClick={() => openOrderPreviewModal(order)}
-										className="w-full text-left px-4 py-2.5 text-sm text-foreground data-[focus]:bg-muted transition-colors">
-										View Order Details
-									</button>
-								</MenuItem>
-								<MenuItem>
-									<button
-										onClick={() => handleRefund(order.order_id)}
-										className="w-full text-left px-4 py-2.5 text-sm text-destructive data-[focus]:bg-destructive/10 transition-colors">
-										Refund Order
-									</button>
-								</MenuItem>
-							</MenuItems>
-							</Menu>
-						</div>
-					))}
+								<Menu>
+									<MenuButton
+										aria-label={`Actions for order by ${order.customer.first_name} ${order.customer.last_name}`}
+										className={cn(
+											"p-2 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 transition-colors",
+											dashboardDark
+												? "hover:bg-white/10 text-white"
+												: "hover:bg-muted",
+										)}
+									>
+										<EditPencil
+											className="w-5 h-5"
+											strokeWidth={2}
+										/>
+									</MenuButton>
+									<MenuItems
+										anchor="bottom end"
+										transition
+										className={cn(
+											"z-50 mt-1 w-48 rounded-lg shadow overflow-hidden transition duration-100 ease-out data-[closed]:opacity-0 data-[closed]:scale-95",
+											dashboardDark
+												? "bg-[#1a1a1e] border border-white/15"
+												: "bg-card border border-border",
+										)}
+									>
+										<MenuItem>
+											<button
+												onClick={() => openOrderPreviewModal(order)}
+												className={cn(
+													"w-full text-left px-4 py-2.5 text-sm transition-colors",
+													dashboardDark
+														? "text-white data-[focus]:bg-white/10"
+														: "text-foreground data-[focus]:bg-muted",
+												)}
+											>
+												View Order Details
+											</button>
+										</MenuItem>
+										<MenuItem>
+											<button
+												onClick={() => handleRefund(order.order_id)}
+												className="w-full text-left px-4 py-2.5 text-sm text-destructive data-[focus]:bg-destructive/10 transition-colors">
+												Refund Order
+											</button>
+										</MenuItem>
+									</MenuItems>
+								</Menu>
+							</div>
+						))}
+					</div>
 				</div>
-			</div>
 			)}
 
 			{/* pagination */}
 			{totalPages > 1 && (
-				<div className="flex items-center justify-center gap-4 text-sm text-muted-foreground">
+				<div
+					className={cn(
+						"flex items-center justify-center gap-4 text-sm",
+						dashboardDark ? "text-white/65" : "text-muted-foreground",
+					)}
+				>
 					<button
 						onClick={() => setPage(safePage - 1)}
 						disabled={safePage === 0}
-						className="px-3 py-1 rounded-lg hover:bg-muted disabled:opacity-30 transition-colors">
+						className={cn(
+							"px-3 py-1 rounded-lg disabled:opacity-30 transition-colors",
+							dashboardDark
+								? "hover:bg-white/10 text-white/90"
+								: "hover:bg-muted",
+						)}
+					>
 						Previous
 					</button>
 					<span>
@@ -189,7 +259,13 @@ export default function PastOrders({ orders }: { orders: Order[] }) {
 					<button
 						onClick={() => setPage(safePage + 1)}
 						disabled={safePage >= totalPages - 1}
-						className="px-3 py-1 rounded-lg hover:bg-muted disabled:opacity-30 transition-colors">
+						className={cn(
+							"px-3 py-1 rounded-lg disabled:opacity-30 transition-colors",
+							dashboardDark
+								? "hover:bg-white/10 text-white/90"
+								: "hover:bg-muted",
+						)}
+					>
 						Next
 					</button>
 				</div>

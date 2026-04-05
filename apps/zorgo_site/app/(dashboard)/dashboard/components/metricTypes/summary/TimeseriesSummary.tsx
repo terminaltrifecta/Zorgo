@@ -18,6 +18,7 @@ interface TimeseriesSummaryProps {
 	format: MetricFormat;
 	comparison?: MetricComparison | null;
 	large?: boolean;
+	dashboardDark?: boolean;
 }
 
 export function TimeseriesSummary({
@@ -27,6 +28,7 @@ export function TimeseriesSummary({
 	format,
 	comparison,
 	large,
+	dashboardDark,
 }: TimeseriesSummaryProps) {
 	const value = aggregatePoints(points, aggregate);
 
@@ -37,6 +39,7 @@ export function TimeseriesSummary({
 			format={format}
 			comparison={comparison}
 			large={large}
+			dashboardDark={dashboardDark}
 		/>
 	);
 }

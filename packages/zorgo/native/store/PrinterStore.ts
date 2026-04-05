@@ -51,6 +51,7 @@ import { RefObject } from "react";
 import { persist, createJSONStorage } from "zustand/middleware";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import useLogStore from "../../universal/store/LogStore";
+import { buildPosSignal } from "../utils/posHealthChecks";
 import { trackPosTelemetry } from "../../universal/utils/trackPosTelemetry";
 import { ensureAndroidLocationServicesEnabled } from "../utils/androidBlePermissions";
 
@@ -300,9 +301,9 @@ async function sendImageToPrinters(
 
 	await Promise.all(printers.map(async (targetPrinter) => {
 		const printerId = getPrinterId(targetPrinter);
-		void useLogStore.getState().trackDeviceHealthSignal("printer_job_started", {
+		void useLogStore.getState().trackHealthSignal(buildPosSignal("printer_job_started", {
 			details: { printer_id: printerId, job_kind: printJobKind },
-		});
+		}));
 		const profile = getProfile(printerId);
 		const effectiveDpi = Math.max(1, Math.round(profile.dpi * profile.imageScale));
 		const imageWidthDots = Math.round((profile.widthMm / 25.4) * effectiveDpi);
@@ -329,54 +330,35 @@ async function sendImageToPrinters(
 					`Printer ${printerId || "unknown"} timed out`,
 				);
 			});
-			void useLogStore.getState().trackDeviceHealthSignal(
-				"printer_job_succeeded",
-				{
-					details: { printer_id: printerId, job_kind: printJobKind },
-				},
-			);
-			void useLogStore.getState().trackDeviceHealthSignal(
-				"printer_last_print_recorded",
-				{
-					resultOverride: "success",
-					details: { printer_id: printerId, job_kind: printJobKind },
-				},
-			);
+		void useLogStore.getState().trackHealthSignal(buildPosSignal(
+			"printer_job_succeeded",
+			{ details: { printer_id: printerId, job_kind: printJobKind } },
+		));
+		void useLogStore.getState().trackHealthSignal(buildPosSignal(
+			"printer_last_print_recorded",
+			{ resultOverride: "success", details: { printer_id: printerId, job_kind: printJobKind } },
+		));
 		} catch (error) {
 			const failureReason =
 				error instanceof Error ? error.message : String(error);
 			if (error instanceof Error && error.name === "TimeoutError") {
-				void useLogStore.getState().trackDeviceHealthSignal(
-					"printer_job_timed_out",
-					{
-						failureReason,
-						details: { printer_id: printerId, job_kind: printJobKind },
-					},
-				);
-				void useLogStore.getState().trackDeviceHealthSignal(
-					"printer_last_print_recorded",
-					{
-						resultOverride: "timeout",
-						failureReason,
-						details: { printer_id: printerId, job_kind: printJobKind },
-					},
-				);
+			void useLogStore.getState().trackHealthSignal(buildPosSignal(
+				"printer_job_timed_out",
+				{ failureReason, details: { printer_id: printerId, job_kind: printJobKind } },
+			));
+				void useLogStore.getState().trackHealthSignal(buildPosSignal(
+				"printer_last_print_recorded",
+				{ resultOverride: "timeout", failureReason, details: { printer_id: printerId, job_kind: printJobKind } },
+			));
 			} else {
-				void useLogStore.getState().trackDeviceHealthSignal(
-					"printer_job_failed",
-					{
-						failureReason,
-						details: { printer_id: printerId, job_kind: printJobKind },
-					},
-				);
-				void useLogStore.getState().trackDeviceHealthSignal(
-					"printer_last_print_recorded",
-					{
-						resultOverride: "failure",
-						failureReason,
-						details: { printer_id: printerId, job_kind: printJobKind },
-					},
-				);
+			void useLogStore.getState().trackHealthSignal(buildPosSignal(
+				"printer_job_failed",
+				{ failureReason, details: { printer_id: printerId, job_kind: printJobKind } },
+			));
+			void useLogStore.getState().trackHealthSignal(buildPosSignal(
+				"printer_last_print_recorded",
+				{ resultOverride: "failure", failureReason, details: { printer_id: printerId, job_kind: printJobKind } },
+			));
 			}
 			throw error;
 		}
@@ -968,9 +950,9 @@ const usePrintStore = create<PrintState>()(
 				}
 
 				const drawerPrinterId = getPrinterId(selectedPrinter);
-				void useLogStore.getState().trackDeviceHealthSignal("drawer_open_started", {
-					details: { printer_id: drawerPrinterId },
-				});
+			void useLogStore.getState().trackHealthSignal(buildPosSignal("drawer_open_started", {
+				details: { printer_id: drawerPrinterId },
+			}));
 
 				try {
 					await withPrinter(selectedPrinter, async (printer) => {
@@ -988,16 +970,16 @@ const usePrintStore = create<PrintState>()(
 						const commands = await builder.getCommands();
 						await printer.print(commands);
 					});
-					void useLogStore.getState().trackDeviceHealthSignal("drawer_open_succeeded", {
-						details: { printer_id: drawerPrinterId },
-					});
+				void useLogStore.getState().trackHealthSignal(buildPosSignal("drawer_open_succeeded", {
+					details: { printer_id: drawerPrinterId },
+				}));
 				} catch (error) {
 					const failureReason =
 						error instanceof Error ? error.message : String(error);
-					void useLogStore.getState().trackDeviceHealthSignal("drawer_open_failed", {
-						failureReason,
-						details: { printer_id: drawerPrinterId },
-					});
+				void useLogStore.getState().trackHealthSignal(buildPosSignal("drawer_open_failed", {
+					failureReason,
+					details: { printer_id: drawerPrinterId },
+				}));
 					throw error;
 				}
 			},
