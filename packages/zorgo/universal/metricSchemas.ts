@@ -120,6 +120,7 @@ export const METRIC_CATALOG = {
 	system_errors_count: { kind: "timeseries", category: "system" },
 	system_errors_list: { kind: "table", category: "system" },
 	device_health: { kind: "multi_timeseries", category: "system" },
+	device_health_device_detail: { kind: "table", category: "system" },
 	// Orders / Revenue
 	revenue: { kind: "timeseries", category: "orders" },
 	order_count: { kind: "timeseries", category: "orders" },
@@ -186,6 +187,13 @@ export const MetricRequestSchema = z.object({
 	metricId: MetricIdSchema,
 	franchiseId: z.union([z.string(), z.number()]),
 	locationId: z.array(z.union([z.string(), z.number()])).optional(),
+	/** When set, loads per-device health detail rows (developer metric). */
+	deviceId: z.string().optional(),
+	/**
+	 * When set with device_health_device_detail, returns sync signal history for that
+	 * command family only (printer_image = sendImageToPrinters, drawer_open = openRegister).
+	 */
+	syncCommandFamily: z.enum(["printer_image", "drawer_open"]).optional(),
 	startDate: z.iso.datetime(),
 	endDate: z.iso.datetime(),
 	windowWidth: z.number().default(1920),

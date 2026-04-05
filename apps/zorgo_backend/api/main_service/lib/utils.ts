@@ -205,7 +205,7 @@ export async function processOrderToDatabase(
 	supabase: any,
 ): Promise<number> {
 	try {
-		const { total, subtotal, discount, discountedSubtotal, serviceFee, tax } = await calculateOrderTotal(order, 0.06);
+		const { total, subtotal, discount, discountedSubtotal, serviceFee, tax } = await calculateOrderTotal(order, 0.06, supabase);
 
 		console.log("deconstructed params from calculateOrderTotal", JSON.stringify({ total, subtotal, discount, discountedSubtotal, serviceFee, tax }));
 
@@ -990,7 +990,7 @@ export async function getItemDisplayNames(
  * @param taxRate a rate greater than 1; 1.06 for a 6% tax rate
  * @returns the total price which needs to be paid
  */
-export async function calculateOrderTotal(order: Order, taxRate: number): Promise<{
+export async function calculateOrderTotal(order: Order, taxRate: number, supabaseClient?: SupabaseClient): Promise<{
 	total: number;
 	subtotal: number;
 	discount: number;
@@ -999,12 +999,14 @@ export async function calculateOrderTotal(order: Order, taxRate: number): Promis
 	tax: number;
 }> {
 	const subtotal = await calculateOrderSubtotal(order);
-	const discount = await getPromoDiscount(subtotal, order);
+	const discount = await getPromoDiscount(subtotal, order, supabaseClient);
 
 	const discountedSubtotal = subtotal - discount.discount;
 	const tax = Math.round(discountedSubtotal * taxRate)
 
-	const serviceFee = calculateApplicationFee(discountedSubtotal, order.method_id);
+	const serviceFee = order.method_id === 2
+		? Math.floor(discountedSubtotal * 0.02)
+		: calculateApplicationFee(discountedSubtotal, order.method_id);
 
 	const total = discountedSubtotal + tax + serviceFee;
 
@@ -1108,6 +1110,7 @@ export async function calculateCharges(
 	order: Order,
 	tip: number = 0,
 	paymentAmount?: number,
+	supabaseClient?: SupabaseClient,
 ): Promise<Charge> {
 	// get the order's subtotal
 	const orderSubtotal = order.subtotal || (await calculateOrderSubtotal(order));
@@ -1118,7 +1121,7 @@ export async function calculateCharges(
 	let discount = 0;
 	if (order.method_id !== 3) {
 		// only apply promotion for online orders
-		const { discount: promoDiscount } = await getPromoDiscount(subtotal, order);
+		const { discount: promoDiscount } = await getPromoDiscount(subtotal, order, supabaseClient);
 		discount = promoDiscount;
 	}
 

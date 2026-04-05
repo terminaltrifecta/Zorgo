@@ -5,6 +5,10 @@ import {
 	AlertPageSchema,
 	AlertResponsePathSchema,
 } from "./agentSchemas";
+import {
+	DeviceHealthCheckEventContentSchema,
+	DeviceHealthSignalEventContentSchema,
+} from "./deviceHealth";
 
 // ── Shared sub-schemas ──
 
@@ -133,7 +137,9 @@ export const interactionEvents = {
 		skillId: z.string(),
 		actionSummary: z.string(),
 		result: z.record(z.string(), z.unknown()).optional(),
-	})
+	}),
+	device_health_check: DeviceHealthCheckEventContentSchema,
+	device_sync_signal: DeviceHealthSignalEventContentSchema,
 } satisfies Record<string, z.ZodType>;
 
 export type InteractionEventName = keyof typeof interactionEvents;

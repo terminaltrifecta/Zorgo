@@ -67,6 +67,39 @@ made with <3 from gio and casey :)
 // Per-printer mutexes — each printer serializes its own jobs independently,
 // so a kitchen print and a register open can happen simultaneously.
 const printerMutexes = new Map<string, Promise<void>>();
+const PRINT_JOB_TIMEOUT_MS = 15_000;
+
+/** Passed into health telemetry for image-based print jobs (receipt, report, test). */
+export type PrinterImagePrintJobKind =
+	| "receipt_queue"
+	| "receipt_manual"
+	| "drawer_report"
+	| "test_print"
+	| "unknown";
+
+async function withTimeout<T>(
+	promise: Promise<T>,
+	timeoutMs: number,
+	timeoutMessage: string,
+): Promise<T> {
+	let timeoutHandle: ReturnType<typeof setTimeout> | null = null;
+
+	const timeoutPromise = new Promise<T>((_, reject) => {
+		timeoutHandle = setTimeout(() => {
+			const timeoutError = new Error(timeoutMessage);
+			timeoutError.name = "TimeoutError";
+			reject(timeoutError);
+		}, timeoutMs);
+	});
+
+	try {
+		return await Promise.race([promise, timeoutPromise]);
+	} finally {
+		if (timeoutHandle) {
+			clearTimeout(timeoutHandle);
+		}
+	}
+}
 
 async function logPrinterDiagnostics(printer: any): Promise<void> {
 	if (!__DEV__) {
@@ -261,11 +294,15 @@ async function sendImageToPrinters(
 	uri: string,
 	printers: any[],
 	getProfile: (id: string) => PrinterProfile,
+	printJobKind: PrinterImagePrintJobKind = "unknown",
 ): Promise<void> {
 	if (!StarXpandCommandClass) throw new Error("Star printer library not available");
 
 	await Promise.all(printers.map(async (targetPrinter) => {
 		const printerId = getPrinterId(targetPrinter);
+		void useLogStore.getState().trackDeviceHealthSignal("printer_job_started", {
+			details: { printer_id: printerId, job_kind: printJobKind },
+		});
 		const profile = getProfile(printerId);
 		const effectiveDpi = Math.max(1, Math.round(profile.dpi * profile.imageScale));
 		const imageWidthDots = Math.round((profile.widthMm / 25.4) * effectiveDpi);
@@ -273,20 +310,76 @@ async function sendImageToPrinters(
 		const imageParam = new StarXpandCommandClass.Printer.ImageParameter(uri, imageWidthDots);
 		imageParam.setEffectDiffusion(true);
 
-		await withPrinter(targetPrinter, async (printer) => {
-			const builder = new StarXpandCommandClass.StarXpandCommandBuilder();
-			builder.addDocument(
-				new StarXpandCommandClass.DocumentBuilder().addPrinter(
-					new StarXpandCommandClass.PrinterBuilder()
-						.styleAlignment(StarXpandCommandClass.Printer.Alignment.Center)
-						.actionPrintImage(imageParam)
-						.actionFeedLine(2)
-						.actionCut(StarXpandCommandClass.Printer.CutType.Partial),
-				),
+		try {
+			await withPrinter(targetPrinter, async (printer) => {
+				const builder = new StarXpandCommandClass.StarXpandCommandBuilder();
+				builder.addDocument(
+					new StarXpandCommandClass.DocumentBuilder().addPrinter(
+						new StarXpandCommandClass.PrinterBuilder()
+							.styleAlignment(StarXpandCommandClass.Printer.Alignment.Center)
+							.actionPrintImage(imageParam)
+							.actionFeedLine(2)
+							.actionCut(StarXpandCommandClass.Printer.CutType.Partial),
+					),
+				);
+				const commands = await builder.getCommands();
+				await withTimeout(
+					printer.print(commands),
+					PRINT_JOB_TIMEOUT_MS,
+					`Printer ${printerId || "unknown"} timed out`,
+				);
+			});
+			void useLogStore.getState().trackDeviceHealthSignal(
+				"printer_job_succeeded",
+				{
+					details: { printer_id: printerId, job_kind: printJobKind },
+				},
 			);
-			const commands = await builder.getCommands();
-			await printer.print(commands);
-		});
+			void useLogStore.getState().trackDeviceHealthSignal(
+				"printer_last_print_recorded",
+				{
+					resultOverride: "success",
+					details: { printer_id: printerId, job_kind: printJobKind },
+				},
+			);
+		} catch (error) {
+			const failureReason =
+				error instanceof Error ? error.message : String(error);
+			if (error instanceof Error && error.name === "TimeoutError") {
+				void useLogStore.getState().trackDeviceHealthSignal(
+					"printer_job_timed_out",
+					{
+						failureReason,
+						details: { printer_id: printerId, job_kind: printJobKind },
+					},
+				);
+				void useLogStore.getState().trackDeviceHealthSignal(
+					"printer_last_print_recorded",
+					{
+						resultOverride: "timeout",
+						failureReason,
+						details: { printer_id: printerId, job_kind: printJobKind },
+					},
+				);
+			} else {
+				void useLogStore.getState().trackDeviceHealthSignal(
+					"printer_job_failed",
+					{
+						failureReason,
+						details: { printer_id: printerId, job_kind: printJobKind },
+					},
+				);
+				void useLogStore.getState().trackDeviceHealthSignal(
+					"printer_last_print_recorded",
+					{
+						resultOverride: "failure",
+						failureReason,
+						details: { printer_id: printerId, job_kind: printJobKind },
+					},
+				);
+			}
+			throw error;
+		}
 	}));
 }
 
@@ -788,7 +881,12 @@ const usePrintStore = create<PrintState>()(
 				}
 
 				const uri = await get().captureReceipt();
-				await sendImageToPrinters(uri, targetPrinters, get().getPrinterProfile);
+				await sendImageToPrinters(
+					uri,
+					targetPrinters,
+					get().getPrinterProfile,
+					"receipt_manual",
+				);
 			},
 
 			processPrintQueue: async () => {
@@ -830,7 +928,12 @@ const usePrintStore = create<PrintState>()(
 
 							// Capture the receipt image once, then fan out to routed role printers.
 							const uri = await get().captureReceipt();
-							await sendImageToPrinters(uri, targetPrinters, get().getPrinterProfile);
+							await sendImageToPrinters(
+								uri,
+								targetPrinters,
+								get().getPrinterProfile,
+								"receipt_queue",
+							);
 
 							set((state) => ({ printJobQueue: state.printJobQueue.slice(1) }));
 						} catch (error) {
@@ -864,21 +967,39 @@ const usePrintStore = create<PrintState>()(
 					throw new Error("Star printer library not available");
 				}
 
-				await withPrinter(selectedPrinter, async (printer) => {
-					const builder = new StarXpandCommandClass.StarXpandCommandBuilder();
-					builder.addDocument(
-						new StarXpandCommandClass.DocumentBuilder()
-							.addDrawer(
-								new StarXpandCommandClass.DrawerBuilder()
-									.actionOpen(
-										new StarXpandCommandClass.Drawer.OpenParameter()
-											.setChannel(StarXpandCommandClass.Drawer.Channel.No1)
-									)
-							)
-					);
-					const commands = await builder.getCommands();
-					await printer.print(commands);
+				const drawerPrinterId = getPrinterId(selectedPrinter);
+				void useLogStore.getState().trackDeviceHealthSignal("drawer_open_started", {
+					details: { printer_id: drawerPrinterId },
 				});
+
+				try {
+					await withPrinter(selectedPrinter, async (printer) => {
+						const builder = new StarXpandCommandClass.StarXpandCommandBuilder();
+						builder.addDocument(
+							new StarXpandCommandClass.DocumentBuilder()
+								.addDrawer(
+									new StarXpandCommandClass.DrawerBuilder()
+										.actionOpen(
+											new StarXpandCommandClass.Drawer.OpenParameter()
+												.setChannel(StarXpandCommandClass.Drawer.Channel.No1)
+										)
+								)
+						);
+						const commands = await builder.getCommands();
+						await printer.print(commands);
+					});
+					void useLogStore.getState().trackDeviceHealthSignal("drawer_open_succeeded", {
+						details: { printer_id: drawerPrinterId },
+					});
+				} catch (error) {
+					const failureReason =
+						error instanceof Error ? error.message : String(error);
+					void useLogStore.getState().trackDeviceHealthSignal("drawer_open_failed", {
+						failureReason,
+						details: { printer_id: drawerPrinterId },
+					});
+					throw error;
+				}
 			},
 
 			printDrawerReport: async (data: DrawerReportData) => {
@@ -896,7 +1017,12 @@ const usePrintStore = create<PrintState>()(
 						throw new Error("Star printer library not available");
 					}
 
-					await sendImageToPrinters(uri, targetPrinters, get().getPrinterProfile);
+					await sendImageToPrinters(
+						uri,
+						targetPrinters,
+						get().getPrinterProfile,
+						"drawer_report",
+					);
 				} finally {
 					set({ drawerReportData: null });
 				}
@@ -921,7 +1047,12 @@ const usePrintStore = create<PrintState>()(
 
 				try {
 					const uri = await get().captureReceipt();
-					await sendImageToPrinters(uri, targetPrinters, get().getPrinterProfile);
+					await sendImageToPrinters(
+						uri,
+						targetPrinters,
+						get().getPrinterProfile,
+						"test_print",
+					);
 				} finally {
 					set({ orderInQuestion: null });
 				}

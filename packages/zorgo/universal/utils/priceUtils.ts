@@ -1,5 +1,6 @@
+import { SupabaseClient } from "@supabase/supabase-js";
 import { Charge, Order, OrderItem, Promotion } from "../interfaces";
-import { supabase } from "./supabase";
+import { supabase as defaultSupabase } from "./supabase";
 import { calculatePromoDiscount } from "./orderUtils";
 
 export { isPromotionScheduleActive, calculatePromoDiscount, getPromotionDescription } from "./orderUtils";
@@ -9,17 +10,18 @@ export const TAX_RATE = 0.06;
 export const SERVICE_FEE_RATE = 0.02;
 
 /**
- * Total the customer sees before tip (subtotal + service fee + tax - discount).
+ * Total the customer sees before tip (discounted subtotal + service fee + tax).
+ * Discount is applied first so tax and markup are on the actual sale price.
  * Use for cart display and SMS message so the number matches.
  */
 export function calculateDisplayTotalBeforeTip(
 	subtotalCents: number,
 	discountCents: number,
 ): number {
-	const websiteMarkupCents = Math.floor(subtotalCents * SERVICE_FEE_RATE);
-	const adjustedSubtotalCents = subtotalCents + websiteMarkupCents;
-	const taxCents = Math.round(adjustedSubtotalCents * TAX_RATE);
-	return adjustedSubtotalCents + taxCents - discountCents;
+	const discountedSubtotalCents = subtotalCents - discountCents;
+	const websiteMarkupCents = Math.floor(discountedSubtotalCents * SERVICE_FEE_RATE);
+	const taxCents = Math.round(discountedSubtotalCents * TAX_RATE);
+	return discountedSubtotalCents + websiteMarkupCents + taxCents;
 }
 
 export function calculateOrderTotal(order: Order) {
@@ -95,7 +97,10 @@ export function aggergateCharges(charges: Charge[]): Charge {
 export async function getPromoDiscount(
 	amount: number,
 	order: Order,
+	supabaseOverride?: SupabaseClient,
 ): Promise<{ promo?: Promotion; discount: number }> {
+	const supabase = supabaseOverride || defaultSupabase;
+
 	// 1. Get franchise_id from location_id
 	const { data: locationData, error: locationError } = await supabase
 		.from("locations")

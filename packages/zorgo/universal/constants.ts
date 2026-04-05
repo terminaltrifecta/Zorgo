@@ -24,6 +24,7 @@ export const DEVELOPER_EMAILS = ["clawsorgo@gmail.com"] as const;
 /** Metric IDs that require developer email auth (backend returns 403 otherwise). */
 export const DEVELOPER_METRIC_IDS = new Set([
 	"device_health",
+	"device_health_device_detail",
 	"system_errors_list",
 ]);
 

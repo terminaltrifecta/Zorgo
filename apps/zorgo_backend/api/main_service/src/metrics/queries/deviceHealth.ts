@@ -1,8 +1,5 @@
 import type { Pool } from "pg";
-import type {
-	InteractionsMetricRequest,
-	MetricResponse,
-} from "@zorgo/universal/schemas";
+import type { InteractionsMetricRequest } from "@zorgo/universal/schemas";
 import type { MetricHandler } from "./types";
 
 function toBucketKey(bucket: Date | string): string {
@@ -11,49 +8,69 @@ function toBucketKey(bucket: Date | string): string {
 
 export const getDeviceHealth: MetricHandler = async (params, pool) => {
 	const locationIds = params.locationId?.length
-		? params.locationId.map(String)
-		: null;
+		? params.locationId.map(Number)
+		: [];
 
 	const query = `
-		WITH locs AS (
-			SELECT location_id FROM locations
-			WHERE franchise_id = $1
-			AND ($2::int[] IS NULL OR cardinality($2::int[]) = 0 OR location_id = ANY($2::int[]))
+		WITH per_device_bucket AS (
+			SELECT
+				i.device_id::text AS device_id,
+				date_trunc($3::text, i.timestamp) AS bucket,
+				(COUNT(*) FILTER (WHERE i.properties->'content'->>'status' = 'healthy'))::float
+					/ NULLIF(COUNT(*), 0) AS value,
+				COUNT(*)::int AS total_count,
+				COUNT(*) FILTER (WHERE i.properties->'content'->>'status' = 'healthy')::int AS online_count,
+				array_agg(DISTINCT i.properties->'content'->>'failure_reason')
+					FILTER (WHERE i.properties->'content'->>'failure_reason' IS NOT NULL) AS failure_reasons
+			FROM interactions i
+			WHERE i.event_name = 'device_health_check'
+				AND i.project_id = 'pos'
+				AND i.device_id IS NOT NULL
+				AND TRIM(COALESCE(i.franchise_id::text, '')) = TRIM($1::text)
+				AND (
+					COALESCE(array_length($2::int[], 1), 0) = 0
+					OR (
+						i.location_id IS NOT NULL
+						AND i.location_id ~ '^[0-9]+$'
+						AND i.location_id::int = ANY($2::int[])
+					)
+				)
+				AND i.timestamp >= $4::timestamptz
+				AND i.timestamp <= $5::timestamptz
+			GROUP BY i.device_id, date_trunc($3::text, i.timestamp)
 		),
-		devs AS (
-			SELECT d.device_id, d.location_id, d.device_name, dt.device_type_name
-			FROM devices d
-			JOIN device_types dt ON d.device_type = dt.device_type_id
-			WHERE d.location_id IN (SELECT location_id FROM locs)
-			AND LOWER(TRIM(dt.device_type_name)) IN ('pos', 'kiosk')
-			AND (d.active = true OR d.active IS NULL)
+		enriched AS (
+			SELECT
+				p.device_id,
+				MAX(d.device_name) AS device_name,
+				COALESCE(
+					NULLIF(TRIM(MAX(LOWER(dt.device_type_name))), ''),
+					'pos'
+				) AS device_type_name,
+				p.bucket,
+				p.value,
+				p.total_count,
+				p.online_count,
+				p.failure_reasons
+			FROM per_device_bucket p
+			LEFT JOIN devices d ON d.device_id::text = p.device_id
+			LEFT JOIN device_types dt ON d.device_type = dt.device_type_id
+			GROUP BY p.device_id, p.bucket, p.value, p.total_count, p.online_count, p.failure_reasons
 		)
-		SELECT
-			d.device_id,
-			d.device_name,
-			d.device_type_name,
-			date_trunc($3::text, dh.created_at) AS bucket,
-			(COUNT(*) FILTER (WHERE dh.status = 'online'))::float / NULLIF(COUNT(*), 0) AS value,
-			COUNT(*)::int AS total_count,
-			COUNT(*) FILTER (WHERE dh.status = 'online')::int AS online_count,
-			array_agg(DISTINCT dh.failure_reason) FILTER (WHERE dh.failure_reason IS NOT NULL) AS failure_reasons
-		FROM devs d
-		JOIN device_health dh ON dh.device_id = d.device_id AND dh.location_id = d.location_id
-		WHERE dh.created_at >= $4::timestamptz AND dh.created_at <= $5::timestamptz
-		GROUP BY d.device_id, d.device_name, d.device_type_name, date_trunc($3::text, dh.created_at)
-		ORDER BY d.device_id, bucket;
+		SELECT * FROM enriched
+		ORDER BY device_id, bucket;
 	`;
 
 	const values = [
-		Number(params.franchiseId),
-		locationIds ? locationIds.map(Number) : null,
+		String(params.franchiseId),
+		locationIds,
 		params.groupSize,
 		params.startDate,
 		params.endDate,
 	];
 
 	const result = await pool.query<{
-		device_id: number;
+		device_id: string;
 		device_name: string | null;
 		device_type_name: string;
 		bucket: Date;
@@ -63,15 +80,17 @@ export const getDeviceHealth: MetricHandler = async (params, pool) => {
 		failure_reasons: string[] | null;
 	}>(query, values);
 
-	// Collect all unique buckets and group by device (points + bucketBreakdown)
 	const allBucketSet = new Set<string>();
 	type DeviceData = {
 		device_name: string | null;
 		device_type_name: string;
 		points: Map<string, number>;
-		bucketBreakdown: Map<string, { total: number; online: number; failureReasons: string[] }>;
+		bucketBreakdown: Map<
+			string,
+			{ total: number; online: number; failureReasons: string[] }
+		>;
 	};
-	const byDevice = new Map<number, DeviceData>();
+	const byDevice = new Map<string, DeviceData>();
 
 	for (const row of result.rows) {
 		const bucketKey = toBucketKey(row.bucket);
@@ -96,7 +115,10 @@ export const getDeviceHealth: MetricHandler = async (params, pool) => {
 	const allBuckets = Array.from(allBucketSet).sort();
 
 	const series = Array.from(byDevice.entries()).map(
-		([deviceId, { device_name, device_type_name, points, bucketBreakdown }]) => {
+		([
+			deviceId,
+			{ device_name, device_type_name, points, bucketBreakdown },
+		]) => {
 			const pointsList = allBuckets.map((bucket) => ({
 				bucket,
 				value: points.get(bucket) ?? 0,
@@ -104,14 +126,21 @@ export const getDeviceHealth: MetricHandler = async (params, pool) => {
 			const label =
 				device_name?.trim() ||
 				`${device_type_name.charAt(0).toUpperCase() + device_type_name.slice(1)} ${deviceId}`;
-			const bucketBreakdownObj: Record<string, { total: number; online: number; failureReasons: string[] }> = {};
+			const bucketBreakdownObj: Record<
+				string,
+				{ total: number; online: number; failureReasons: string[] }
+			> = {};
 			for (const [key, val] of bucketBreakdown) {
 				bucketBreakdownObj[key] = val;
 			}
 			return {
-				seriesId: String(deviceId),
+				seriesId: deviceId,
 				label,
-				meta: { deviceType: device_type_name, deviceId, bucketBreakdown: bucketBreakdownObj },
+				meta: {
+					deviceType: device_type_name,
+					deviceId,
+					bucketBreakdown: bucketBreakdownObj,
+				},
 				points: pointsList,
 			};
 		},

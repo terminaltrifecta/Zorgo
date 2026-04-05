@@ -1,26 +1,37 @@
-import type { Pool } from "pg";
-import type {
-	InteractionsMetricRequest,
-	MetricResponse,
-} from "@zorgo/universal/schemas";
 import type { MetricHandler } from "./types";
 
-export type { MetricHandler };
-
 export const getSystemErrorsCount: MetricHandler = async (params, pool) => {
-	const locationIds =
-		params.locationId?.length ?
-			params.locationId.map(Number)
-		:	null;
+	const locationIds = params.locationId?.length
+		? params.locationId.map(Number)
+		: [];
+
+	const franchiseText = String(params.franchiseId).trim();
 
 	const query = `
 		SELECT date_trunc($1::text, i.timestamp) AS bucket, count(*)::int AS count
 		FROM interactions i
-		JOIN devices d ON d.device_id::text = i.device_id
-		JOIN locations l ON l.location_id = d.location_id
+		LEFT JOIN devices d ON d.device_id::text = i.device_id
+		LEFT JOIN locations l ON l.location_id = d.location_id
 		WHERE i.event_name = 'system_error'
-		  AND l.franchise_id = $2
-		  AND ($3::int[] IS NULL OR cardinality($3::int[]) = 0 OR d.location_id = ANY($3::int[]))
+		  AND (
+		    TRIM(COALESCE(i.franchise_id::text, '')) = $2
+		    OR (
+		      TRIM(COALESCE(i.franchise_id::text, '')) = ''
+		      AND l.franchise_id::text = $2
+		    )
+		  )
+		  AND (
+		    COALESCE(array_length($3::int[], 1), 0) = 0
+		    OR (
+		      i.location_id IS NOT NULL
+		      AND i.location_id ~ '^[0-9]+$'
+		      AND i.location_id::int = ANY($3::int[])
+		    )
+		    OR (
+		      d.location_id IS NOT NULL
+		      AND d.location_id = ANY($3::int[])
+		    )
+		  )
 		  AND i.timestamp >= $4::timestamptz
 		  AND i.timestamp <= $5::timestamptz
 		GROUP BY bucket
@@ -28,7 +39,7 @@ export const getSystemErrorsCount: MetricHandler = async (params, pool) => {
 	`;
 	const values = [
 		params.groupSize,
-		Number(params.franchiseId),
+		franchiseText,
 		locationIds,
 		params.startDate,
 		params.endDate,

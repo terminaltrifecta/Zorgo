@@ -7,9 +7,11 @@ import { useRouter } from "next/navigation";
 import { useGetSelectedLocation } from "@zorgo/universal/store/LocationStore";
 import { AuthStore } from "@zorgo/universal/store/AuthStore";
 import { isDeveloperEmail } from "@zorgo/universal/constants";
+import { cn } from "@/lib/utils";
 import DashboardFilters from "../components/DashboardFilters";
 import { DeviceHealthSection } from "./components/DeviceHealthSection";
 import { SystemErrorsSection } from "./components/SystemErrorsSection";
+import { devShellClass, devSectionClass } from "./devMetricsUi";
 
 export default function DeveloperDashboardPage() {
 	const router = useRouter();
@@ -34,30 +36,36 @@ export default function DeveloperDashboardPage() {
 	}
 
 	const franchiseId = selectedLocation?.franchise_id ?? 1;
-	const locationId =
-		selectedLocation?.location_id === 0 || !selectedLocation?.location_id
-			? []
-			: [selectedLocation!.location_id];
+	const rawLocId = selectedLocation?.location_id;
+	const isAllLocations =
+		rawLocId == null || Number(rawLocId) === 0;
+	const locationId = isAllLocations ? [] : [Number(rawLocId)];
 
 	return (
-		<div className="max-w-[1920px] mx-auto px-4 sm:px-6 lg:px-8 py-5 flex flex-col min-h-screen bg-background">
+		<div
+			className={cn(
+				"max-w-[1920px] mx-auto px-4 sm:px-6 lg:px-8 py-5 flex flex-col min-h-screen",
+				devShellClass,
+			)}
+		>
 			<header className="mb-5 flex items-center justify-between gap-4">
 				<div className="flex items-center gap-3">
 					<Link
 						href="/dashboard"
-						className="text-muted-foreground hover:text-foreground transition-colors"
+						className="text-white/75 hover:text-white transition-colors"
 					>
 						← Overview
 					</Link>
-					<h1 className="text-2xl font-semibold text-foreground tracking-tight">
+					<h1 className="text-2xl font-semibold text-white tracking-tight">
 						Developer Metrics
 					</h1>
 				</div>
 			</header>
 
 			<main className="flex-1 flex flex-col gap-6">
-				<div className="sticky top-0 z-10 bg-background py-2 -mx-4 px-4 md:static md:py-0 md:mx-0 md:px-0">
+				<div className="sticky top-0 z-10 bg-backgroundBlack py-2 -mx-4 px-4 md:static md:py-0 md:mx-0 md:px-0">
 					<DashboardFilters
+						variant="developer"
 						initialStartDate={startDate}
 						initialEndDate={endDate}
 						onDateRangeChange={(start, end) => {
@@ -67,11 +75,12 @@ export default function DeveloperDashboardPage() {
 					/>
 				</div>
 
-				<section className="border border-border rounded-lg bg-card p-4 sm:p-5">
-					<h2 className="text-lg font-semibold text-foreground mb-4 tracking-tight">
+				<section className={devSectionClass}>
+					<h2 className="text-lg font-semibold text-white mb-4 tracking-tight">
 						Device Health
 					</h2>
 					<DeviceHealthSection
+						developerMetrics
 						startDate={startDate}
 						endDate={endDate}
 						franchiseId={franchiseId}
@@ -79,11 +88,12 @@ export default function DeveloperDashboardPage() {
 					/>
 				</section>
 
-				<section className="border border-border rounded-lg bg-card p-4 sm:p-5">
-					<h2 className="text-lg font-semibold text-foreground mb-4 tracking-tight">
+				<section className={devSectionClass}>
+					<h2 className="text-lg font-semibold text-white mb-4 tracking-tight">
 						System Errors
 					</h2>
 					<SystemErrorsSection
+						developerMetrics
 						startDate={startDate}
 						endDate={endDate}
 						franchiseId={franchiseId}
