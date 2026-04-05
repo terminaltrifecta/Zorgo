@@ -185,7 +185,7 @@ async def health_check():
         client = get_supabase_client()
         if client is None:
             raise RuntimeError("Supabase client not configured (missing SUPABASE_URL / key)")
-        client.storage.from_("product-images").list(limit=1)
+        client.storage.from_("product-images").list()
         checks["supabase_storage"] = {"ok": True, "latencyMs": round((time.monotonic() - t0) * 1000)}
     except Exception as e:
         checks["supabase_storage"] = {
