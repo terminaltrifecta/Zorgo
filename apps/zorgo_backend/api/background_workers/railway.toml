@@ -18,7 +18,6 @@ watchPatterns = [
 
 [deploy]
 startCommand = "cd apps/zorgo_backend/api/background_workers && pnpm start"
-healthcheckPath = "/health"
 healthcheckTimeout = 10
 restartPolicyType = "ON_FAILURE"
 restartPolicyMaxRetries = 3
