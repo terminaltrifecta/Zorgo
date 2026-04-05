@@ -45,7 +45,7 @@ def train_model_128(
     pretrain_epochs: int = 30,
     train_epochs: int = 50,
     density_epochs: int = 15,
-    objective: str = "bpr",
+    objective: str = "choice",
     output_path: str | None = None,
 ):
     training_data = grab_training_data_128(metadata_dim=metadata_dim, device=device)
@@ -86,7 +86,7 @@ def _parse_args() -> argparse.Namespace:
     parser.add_argument("--pretrain-epochs", type=int, default=30)
     parser.add_argument("--train-epochs", type=int, default=50)
     parser.add_argument("--density-epochs", type=int, default=15)
-    parser.add_argument("--objective", default="bpr", choices=["bpr", "choice"])
+    parser.add_argument("--objective", default="choice", choices=["bpr", "choice"])
     parser.add_argument("--output-path", default="")
     return parser.parse_args()
 

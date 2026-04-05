@@ -43,15 +43,17 @@ def _parse_args() -> argparse.Namespace:
     parser.add_argument("--poll-interval-seconds", type=float, default=15.0)
     parser.add_argument("--steps-per-event", type=int, default=2)
     parser.add_argument(
-        "--update-global-matrices",
-        action="store_true",
-        help="Also nudge the shared W/M content matrices during online user updates.",
+        "--skip-global-matrices-update",
+        dest="update_global_matrices",
+        action="store_false",
+        help="Keep the shared W/M content matrices fixed during online user updates.",
     )
     parser.add_argument(
         "--once",
         action="store_true",
         help="Process the current backlog once and exit.",
     )
+    parser.set_defaults(update_global_matrices=True)
     return parser.parse_args()
 
 
@@ -67,6 +69,7 @@ if __name__ == "__main__":
             device=args.device,
             steps_per_event=args.steps_per_event,
             update_global_matrices=args.update_global_matrices,
+            objective="choice",
         )
         print(json.dumps(summary, indent=2))
     else:
@@ -80,4 +83,5 @@ if __name__ == "__main__":
             poll_interval_seconds=args.poll_interval_seconds,
             steps_per_event=args.steps_per_event,
             update_global_matrices=args.update_global_matrices,
+            objective="choice",
         )

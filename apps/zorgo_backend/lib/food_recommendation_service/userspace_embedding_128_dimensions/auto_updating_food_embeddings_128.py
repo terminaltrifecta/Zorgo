@@ -74,6 +74,7 @@ if __name__ == "__main__":
             device=args.device,
             steps_per_event=args.steps_per_event,
             update_global_matrices=args.update_global_matrices,
+            objective="choice",
             target_day=args.target_day or None,
         )
         print(json.dumps(summary, indent=2))
@@ -88,4 +89,5 @@ if __name__ == "__main__":
             poll_interval_seconds=args.poll_interval_seconds,
             steps_per_event=args.steps_per_event,
             update_global_matrices=args.update_global_matrices,
+            objective="choice",
         )

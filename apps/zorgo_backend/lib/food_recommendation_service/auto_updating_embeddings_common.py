@@ -31,6 +31,7 @@ try:
         _build_dense_foodspace_tensor,
         _normalize_config_dict,
         _payload_rows_to_vector_objects,
+        _interaction_loss_for_event,
         build_latent_vector_payloads,
         build_vector_index_name,
         ensure_storage_bucket,
@@ -55,6 +56,7 @@ except ImportError:
         _build_dense_foodspace_tensor,
         _normalize_config_dict,
         _payload_rows_to_vector_objects,
+        _interaction_loss_for_event,
         build_latent_vector_payloads,
         build_vector_index_name,
         ensure_storage_bucket,
@@ -475,65 +477,20 @@ def _daily_item_update_loss(
     model: FoodspaceTwoTowerModel,
     training_data: FoodspaceTrainingData,
     event: InteractionEvent,
+    objective_name: str,
 ) -> Any | None:
     user_index = training_data.user_key_to_index.get(event.user_key)
     item_index = training_data.item_id_to_index.get(event.item_id)
     if user_index is None or item_index is None:
         return None
-
-    user_tensor = torch.tensor([user_index], dtype=torch.long, device=training_data.device)
-    item_tensor = torch.tensor([item_index], dtype=torch.long, device=training_data.device)
-    item_embedding = model.item_embedding(
-        item_tensor,
-        training_data.item_foodspace[item_tensor],
-        training_data.item_metadata[item_tensor],
+    loss = _interaction_loss_for_event(
+        model=model,
+        training_data=training_data,
+        event=event,
+        user_index=user_index,
+        item_index=item_index,
+        objective_name=objective_name,
     )
-    positive_score = model.score_embeddings(user_tensor, item_tensor, item_embedding)
-
-    candidate_item_ids = event.candidate_item_ids or tuple(training_data.item_ids)
-    candidate_indices = [
-        training_data.item_id_to_index[candidate_item_id]
-        for candidate_item_id in candidate_item_ids
-        if candidate_item_id in training_data.item_id_to_index
-    ]
-    candidate_indices = [index for index in candidate_indices if index != item_index]
-    if not candidate_indices:
-        candidate_indices = [
-            index
-            for index in training_data.item_id_to_index.values()
-            if index != item_index
-        ]
-    if not candidate_indices:
-        return None
-
-    negative_index = candidate_indices[int(torch.randint(len(candidate_indices), (1,)).item())]
-    negative_tensor = torch.tensor([negative_index], dtype=torch.long, device=training_data.device)
-    negative_embedding = model.item_embedding(
-        negative_tensor,
-        training_data.item_foodspace[negative_tensor],
-        training_data.item_metadata[negative_tensor],
-    )
-    negative_score = model.score_embeddings(user_tensor, negative_tensor, negative_embedding)
-    loss = -F.logsigmoid(positive_score - negative_score).mean()
-
-    if event.added_component_ids or event.removed_component_ids:
-        edited_foodspace = training_data.item_foodspace[item_index].clone()
-        for component_id in event.added_component_ids:
-            component_index = training_data.component_id_to_index.get(component_id)
-            if component_index is not None:
-                edited_foodspace = edited_foodspace + training_data.component_foodspace[component_index]
-        for component_id in event.removed_component_ids:
-            component_index = training_data.component_id_to_index.get(component_id)
-            if component_index is not None:
-                edited_foodspace = edited_foodspace - training_data.component_foodspace[component_index]
-        edited_embedding = model.item_embedding(
-            item_tensor,
-            edited_foodspace.unsqueeze(0),
-            training_data.item_metadata[item_tensor],
-        )
-        edited_score = model.score_embeddings(user_tensor, item_tensor, edited_embedding)
-        loss = loss + (model.config.edit_weight * -F.logsigmoid(edited_score - positive_score).mean())
-
     return loss * max(int(event.quantity or 1), 1)
 
 
@@ -544,7 +501,12 @@ def update_food_embeddings_from_daily_events(
     events: Sequence[InteractionEvent],
     steps_per_event: int = 1,
     update_global_matrices: bool = True,
+    objective: str = "bpr",
 ) -> list[dict[str, Any]]:
+    objective_name = objective.strip().lower()
+    if objective_name not in {"bpr", "choice"}:
+        raise ValueError("objective must be either `bpr` or `choice`.")
+
     parameter_groups: list[dict[str, Any]] = [
         {
             "params": [
@@ -578,6 +540,7 @@ def update_food_embeddings_from_daily_events(
                 model=model,
                 training_data=training_data,
                 event=event,
+                objective_name=objective_name,
             )
             if loss is None:
                 break
@@ -607,6 +570,7 @@ def process_user_embedding_updates_once(
     device: str = "auto",
     steps_per_event: int = 2,
     update_global_matrices: bool = False,
+    objective: str = "bpr",
 ) -> dict[str, Any]:
     with checkpoint_lock(lock_path):
         state = _load_state_file(
@@ -638,6 +602,7 @@ def process_user_embedding_updates_once(
                 event,
                 steps=max(steps_per_event, 1),
                 update_global_matrices=update_global_matrices,
+                objective=objective,
             )
             event_summaries.append(
                 {
@@ -682,6 +647,7 @@ def listen_for_user_embedding_updates(
     poll_interval_seconds: float = 15.0,
     steps_per_event: int = 2,
     update_global_matrices: bool = False,
+    objective: str = "bpr",
 ) -> None:
     while True:
         summary = process_user_embedding_updates_once(
@@ -693,6 +659,7 @@ def listen_for_user_embedding_updates(
             device=device,
             steps_per_event=steps_per_event,
             update_global_matrices=update_global_matrices,
+            objective=objective,
         )
         print(json.dumps(summary, indent=2), flush=True)
         time.sleep(max(float(poll_interval_seconds), 0.1))
@@ -708,6 +675,7 @@ def process_daily_food_embedding_updates_once(
     device: str = "auto",
     steps_per_event: int = 1,
     update_global_matrices: bool = True,
+    objective: str = "bpr",
     target_day: str | None = None,
 ) -> dict[str, Any]:
     with checkpoint_lock(lock_path):
@@ -756,6 +724,7 @@ def process_daily_food_embedding_updates_once(
                 events=events_by_day.get(day, []),
                 steps_per_event=steps_per_event,
                 update_global_matrices=update_global_matrices,
+                objective=objective,
             )
             processed_days.add(day)
             day_summaries.append(
@@ -799,6 +768,7 @@ def listen_for_daily_food_embedding_updates(
     poll_interval_seconds: float = 900.0,
     steps_per_event: int = 1,
     update_global_matrices: bool = True,
+    objective: str = "bpr",
 ) -> None:
     while True:
         summary = process_daily_food_embedding_updates_once(
@@ -810,6 +780,7 @@ def listen_for_daily_food_embedding_updates(
             device=device,
             steps_per_event=steps_per_event,
             update_global_matrices=update_global_matrices,
+            objective=objective,
         )
         print(json.dumps(summary, indent=2), flush=True)
         time.sleep(max(float(poll_interval_seconds), 1.0))

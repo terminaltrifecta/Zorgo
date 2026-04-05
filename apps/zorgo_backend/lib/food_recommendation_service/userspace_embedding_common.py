@@ -790,6 +790,128 @@ def _edit_foodspace_vector(
     return edited
 
 
+def _candidate_indices_for_event(
+    training_data: FoodspaceTrainingData,
+    event: InteractionEvent,
+    *,
+    positive_item_index: int,
+) -> list[int]:
+    candidate_indices = [
+        training_data.item_id_to_index[candidate_id]
+        for candidate_id in event.candidate_item_ids
+        if candidate_id in training_data.item_id_to_index
+    ]
+    if positive_item_index not in candidate_indices:
+        candidate_indices.append(positive_item_index)
+    return candidate_indices
+
+
+def _edit_loss_for_event(
+    *,
+    model: FoodspaceTwoTowerModel,
+    training_data: FoodspaceTrainingData,
+    event: InteractionEvent,
+    user_tensor: Any,
+    item_tensor: Any,
+    item_index: int,
+    positive_score: Any,
+) -> Any | None:
+    if not (event.added_component_ids or event.removed_component_ids):
+        return None
+
+    added_indices = [
+        training_data.component_id_to_index[component_id]
+        for component_id in event.added_component_ids
+        if component_id in training_data.component_id_to_index
+    ]
+    removed_indices = [
+        training_data.component_id_to_index[component_id]
+        for component_id in event.removed_component_ids
+        if component_id in training_data.component_id_to_index
+    ]
+    edited_foodspace = _edit_foodspace_vector(
+        training_data.item_foodspace[item_index],
+        added_component_indices=added_indices,
+        removed_component_indices=removed_indices,
+        component_foodspace=training_data.component_foodspace,
+    ).unsqueeze(0)
+    edited_embedding = model.item_embedding(
+        item_tensor,
+        edited_foodspace,
+        training_data.item_metadata[item_tensor],
+    )
+    edited_score = model.score_embeddings(user_tensor, item_tensor, edited_embedding)
+    return -F.logsigmoid(edited_score - positive_score).mean()
+
+
+def _interaction_loss_for_event(
+    *,
+    model: FoodspaceTwoTowerModel,
+    training_data: FoodspaceTrainingData,
+    event: InteractionEvent,
+    user_index: int,
+    item_index: int,
+    objective_name: str,
+) -> Any:
+    user_tensor = torch.tensor([user_index], dtype=torch.long, device=training_data.device)
+    item_tensor = torch.tensor([item_index], dtype=torch.long, device=training_data.device)
+    item_embedding = model.item_embedding(
+        item_tensor,
+        training_data.item_foodspace[item_tensor],
+        training_data.item_metadata[item_tensor],
+    )
+    positive_score = model.score_embeddings(user_tensor, item_tensor, item_embedding)
+
+    if objective_name == "choice":
+        candidate_indices = _candidate_indices_for_event(
+            training_data,
+            event,
+            positive_item_index=item_index,
+        )
+        candidate_tensor = torch.tensor(candidate_indices, dtype=torch.long, device=training_data.device)
+        repeated_user_tensor = user_tensor.repeat(candidate_tensor.shape[0])
+        candidate_embeddings = model.item_embedding(
+            candidate_tensor,
+            training_data.item_foodspace[candidate_tensor],
+            training_data.item_metadata[candidate_tensor],
+        )
+        candidate_scores = model.score_embeddings(
+            repeated_user_tensor,
+            candidate_tensor,
+            candidate_embeddings,
+        )
+        target_position = candidate_indices.index(item_index)
+        target_tensor = torch.tensor([target_position], dtype=torch.long, device=training_data.device)
+        loss = F.cross_entropy(candidate_scores.unsqueeze(0), target_tensor)
+    else:
+        negative_index = _sample_negative_item_index(
+            item_index,
+            event.candidate_item_ids,
+            training_data.item_id_to_index,
+        )
+        negative_tensor = torch.tensor([negative_index], dtype=torch.long, device=training_data.device)
+        negative_embedding = model.item_embedding(
+            negative_tensor,
+            training_data.item_foodspace[negative_tensor],
+            training_data.item_metadata[negative_tensor],
+        )
+        negative_score = model.score_embeddings(user_tensor, negative_tensor, negative_embedding)
+        loss = -F.logsigmoid(positive_score - negative_score).mean()
+
+    edit_loss = _edit_loss_for_event(
+        model=model,
+        training_data=training_data,
+        event=event,
+        user_tensor=user_tensor,
+        item_tensor=item_tensor,
+        item_index=item_index,
+        positive_score=positive_score,
+    )
+    if edit_loss is not None:
+        loss = loss + (model.config.edit_weight * edit_loss)
+    return loss
+
+
 def train_recommender(
     model: FoodspaceTwoTowerModel,
     training_data: FoodspaceTrainingData,
@@ -822,79 +944,14 @@ def train_recommender(
                 continue
 
             optimizer.zero_grad()
-            user_tensor = torch.tensor([user_index], dtype=torch.long, device=training_data.device)
-            item_tensor = torch.tensor([item_index], dtype=torch.long, device=training_data.device)
-            item_embedding = model.item_embedding(
-                item_tensor,
-                training_data.item_foodspace[item_tensor],
-                training_data.item_metadata[item_tensor],
+            loss = _interaction_loss_for_event(
+                model=model,
+                training_data=training_data,
+                event=event,
+                user_index=user_index,
+                item_index=item_index,
+                objective_name=objective_name,
             )
-            positive_score = model.score_embeddings(user_tensor, item_tensor, item_embedding)
-
-            if objective_name == "choice":
-                candidate_indices = [
-                    training_data.item_id_to_index[candidate_id]
-                    for candidate_id in event.candidate_item_ids
-                    if candidate_id in training_data.item_id_to_index
-                ]
-                if item_index not in candidate_indices:
-                    candidate_indices.append(item_index)
-                candidate_tensor = torch.tensor(candidate_indices, dtype=torch.long, device=training_data.device)
-                repeated_user_tensor = user_tensor.repeat(candidate_tensor.shape[0])
-                candidate_embeddings = model.item_embedding(
-                    candidate_tensor,
-                    training_data.item_foodspace[candidate_tensor],
-                    training_data.item_metadata[candidate_tensor],
-                )
-                candidate_scores = model.score_embeddings(
-                    repeated_user_tensor,
-                    candidate_tensor,
-                    candidate_embeddings,
-                )
-                target_position = candidate_indices.index(item_index)
-                target_tensor = torch.tensor([target_position], dtype=torch.long, device=training_data.device)
-                loss = F.cross_entropy(candidate_scores.unsqueeze(0), target_tensor)
-            else:
-                negative_index = _sample_negative_item_index(
-                    item_index,
-                    event.candidate_item_ids,
-                    training_data.item_id_to_index,
-                )
-                negative_tensor = torch.tensor([negative_index], dtype=torch.long, device=training_data.device)
-                negative_embedding = model.item_embedding(
-                    negative_tensor,
-                    training_data.item_foodspace[negative_tensor],
-                    training_data.item_metadata[negative_tensor],
-                )
-                negative_score = model.score_embeddings(user_tensor, negative_tensor, negative_embedding)
-                loss = -F.logsigmoid(positive_score - negative_score).mean()
-
-            if event.added_component_ids or event.removed_component_ids:
-                added_indices = [
-                    training_data.component_id_to_index[component_id]
-                    for component_id in event.added_component_ids
-                    if component_id in training_data.component_id_to_index
-                ]
-                removed_indices = [
-                    training_data.component_id_to_index[component_id]
-                    for component_id in event.removed_component_ids
-                    if component_id in training_data.component_id_to_index
-                ]
-                edited_foodspace = _edit_foodspace_vector(
-                    training_data.item_foodspace[item_index],
-                    added_component_indices=added_indices,
-                    removed_component_indices=removed_indices,
-                    component_foodspace=training_data.component_foodspace,
-                ).unsqueeze(0)
-                edited_embedding = model.item_embedding(
-                    item_tensor,
-                    edited_foodspace,
-                    training_data.item_metadata[item_tensor],
-                )
-                edited_score = model.score_embeddings(user_tensor, item_tensor, edited_embedding)
-                edit_loss = -F.logsigmoid(edited_score - positive_score).mean()
-                loss = loss + (model.config.edit_weight * edit_loss)
-
             loss.backward()
             optimizer.step()
             epoch_losses.append(float(loss.detach().cpu().item()))
@@ -957,12 +1014,17 @@ def online_update_from_event(
     *,
     steps: int = 2,
     update_global_matrices: bool = False,
+    objective: str = "bpr",
 ) -> list[float]:
     _require_torch()
     user_index = training_data.user_key_to_index.get(event.user_key)
     item_index = training_data.item_id_to_index.get(event.item_id)
     if user_index is None or item_index is None:
         return []
+
+    objective_name = objective.strip().lower()
+    if objective_name not in {"bpr", "choice"}:
+        raise ValueError("objective must be either `bpr` or `choice`.")
 
     parameter_groups: list[dict[str, Any]] = [
         {
@@ -987,27 +1049,14 @@ def online_update_from_event(
 
     for _ in range(max(steps, 0)):
         optimizer.zero_grad()
-        user_tensor = torch.tensor([user_index], dtype=torch.long, device=training_data.device)
-        item_tensor = torch.tensor([item_index], dtype=torch.long, device=training_data.device)
-        item_embedding = model.item_embedding(
-            item_tensor,
-            training_data.item_foodspace[item_tensor],
-            training_data.item_metadata[item_tensor],
+        loss = _interaction_loss_for_event(
+            model=model,
+            training_data=training_data,
+            event=event,
+            user_index=user_index,
+            item_index=item_index,
+            objective_name=objective_name,
         )
-        positive_score = model.score_embeddings(user_tensor, item_tensor, item_embedding)
-        negative_index = _sample_negative_item_index(
-            item_index,
-            event.candidate_item_ids,
-            training_data.item_id_to_index,
-        )
-        negative_tensor = torch.tensor([negative_index], dtype=torch.long, device=training_data.device)
-        negative_embedding = model.item_embedding(
-            negative_tensor,
-            training_data.item_foodspace[negative_tensor],
-            training_data.item_metadata[negative_tensor],
-        )
-        negative_score = model.score_embeddings(user_tensor, negative_tensor, negative_embedding)
-        loss = -F.logsigmoid(positive_score - negative_score).mean()
         loss.backward()
         optimizer.step()
         losses.append(float(loss.detach().cpu().item()))
