@@ -120,15 +120,15 @@ export function ItemVariantModal({
 
           {/* Parent Item (Read Only) */}
           <div className="grid gap-2">
-            <div className="text-gray-600">Parent Item</div>
-            <div className="w-full rounded-lg bg-gray-200 p-4 text-gray-700 cursor-default">
+            <div className="text-white/60">Parent Item</div>
+            <div className="w-full rounded-xl bg-lighterBg/60 p-4 text-white/80 cursor-default">
               {item.name}
             </div>
           </div>
 
           {/* Variant Name Input */}
           <div className="grid gap-2">
-            <div className="text-gray-600">Variant Name</div>
+            <div className="text-white/60">Variant Name</div>
             <div className="relative">
               <Input
                 placeholder="e.g. Large"
@@ -137,9 +137,9 @@ export function ItemVariantModal({
                 }
                 value={workingVariant.name}
                 type="text"
-                className="w-full rounded-lg border border-gray-500 bg-white p-4 shadow-lg focus:outline-gray-700 pr-40"
+                className="w-full rounded-xl bg-lighterBg border-2 border-transparent p-4 text-white placeholder:text-white/40 outline-none focus:border-faintWhite transition-colors pr-40"
               />
-              <div className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 text-sm pointer-events-none">
+              <div className="absolute right-4 top-1/2 -translate-y-1/2 text-white/40 text-sm pointer-events-none">
                 Shows as "{workingVariant.name || "Large"} {item.name}"
               </div>
             </div>
@@ -147,14 +147,14 @@ export function ItemVariantModal({
 
           {/* Variant Price Input */}
           <div className="grid gap-2">
-            <div className="text-gray-600">Variant Price (In $)</div>
+            <div className="text-white/60">Variant Price (In $)</div>
             <Input
               placeholder="$0.00"
               onChange={(e) => handlePriceChange(e.target.value)}
               value={priceInput}
               type="number"
               step="0.01"
-              className="w-full rounded-lg border border-gray-500 bg-white p-4 shadow-lg focus:outline-gray-700"
+              className="w-full rounded-xl bg-lighterBg border-2 border-transparent p-4 text-white placeholder:text-white/40 outline-none focus:border-faintWhite transition-colors"
             />
           </div>
         </div>
@@ -171,10 +171,10 @@ export function ItemVariantModal({
                   parentId: workingVariant.item_id,
                 })
               }
-              className="flex justify-between gap-2 p-2 px-4 bg-zirple-300 rounded-xl hover:bg-zirple-400 transition-colors"
+              className="flex justify-between items-center gap-2 px-4 py-2 rounded-full text-white hover:bg-white hover:text-primaryBg transition-colors"
             >
-              <div className="text-white font-semibold">Add Modification</div>
-              <PlusIcon className="text-white w-5 h-5" />
+              <div>Add Modification</div>
+              <PlusIcon className="w-5 h-5" />
             </Button>
           </div>
 
@@ -184,7 +184,7 @@ export function ItemVariantModal({
             (item.rules?.length || 0) ===
             0 && (
             <div className="grid gap-2">
-              <p className="text-gray-600">
+              <p className="text-white/60">
                 You currently don't have any modifications for this item,
                 variant, or category.
               </p>

@@ -32,6 +32,7 @@ import AuthButtons from "./components/AuthButtons";
 import { twMerge } from "tailwind-merge";
 import TextLogo from "./components/TextLogo";
 import { useState } from "react";
+import Link from "next/link";
 
 interface PageLinkProps {
     display: string;
@@ -116,6 +117,8 @@ export default function Navbar() {
     const signOut = AuthStore((state) => state.signOut);
     const signInWithGoogle = AuthStore((state) => state.signInWithGoogle);
 
+    const [mobileExpanded, setMobileExpanded] = useState(false);
+
     // Check if current path starts with any dashboard route
     const isDashboardPage = menuItems.some((item) =>
         path?.startsWith(item.route),
@@ -126,28 +129,26 @@ export default function Navbar() {
     }
 
     const pages = [
-        { display: "Home", path: "/" },
         { display: "POS", path: "/pos" },
         { display: "Kiosk", path: "/kiosk" },
         { display: "Kitchen Display", path: "/kds" },
-        { display: "Pricing", path: "/about" },
-        { display: "Contact", path: "/contact" },
     ];
-
-    const [mobileExpanded, setMobileExpanded] = useState(false);
 
     return (
         <>
             {/* Desktop Navbar */}
             <div className="bg-darkerBg sticky top-0 z-50 hidden w-full items-center justify-between p-4 lg:flex lg:flex-nowrap">
                 {/* Logo */}
-                <TextLogo />
+                <Link href="/">
+                    <TextLogo />
+                </Link>
+
                 {/* Nav buttons */}
                 <div className="bg-primaryBg rounded-full p-2 border border-faintWhite flex w-fit gap-4">
-                    <PageLink display="Home" pathname="/" />
                     <ProductDropdown />
-                    <PageLink display="Pricing" pathname="/about" />
-                    <PageLink display="Contact" pathname="/contact" />
+                    {/*
+                    <PageLink display="Pricing" pathname="/pricing" />
+                    <PageLink display="Contact" pathname="/contact" />*/}
                     <AuthButtons
                         user={user}
                         signOut={signOut}

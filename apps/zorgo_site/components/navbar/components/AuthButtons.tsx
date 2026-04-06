@@ -30,7 +30,7 @@ export default function AuthButtons({
                 disabled
                 className={cn(
                     primaryPillButton,
-                    "cursor-not-allowed opacity-60 hover:opacity-60"
+                    "cursor-not-allowed opacity-60 hover:opacity-60",
                 )}
             >
                 Loading...
