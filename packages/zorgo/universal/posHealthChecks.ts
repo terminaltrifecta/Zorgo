@@ -24,6 +24,17 @@ export const POS_SOURCE_LOCATIONS = {
 	drawerOpenFailure: "native.printer_store.openRegister:failure",
 	supabaseWriteRecovered: "universal.log_store.pushInteractionQueue:recovered",
 	supabaseWriteFailure: "universal.log_store.pushInteractionQueue:failure",
+	// ── Reader connection signals ─────────────────────────────────────────────
+	readerDiscoverStarted:      "native.stripe_store.discoverReaders:start",
+	readerDiscoverUsbResult:    "native.stripe_store.discoverReaders:usb_result",
+	readerDiscoverBtResult:     "native.stripe_store.discoverReaders:bt_result",
+	readerDiscoverCycleFailed:  "native.stripe_store.discoverReaders:cycle_failed",
+	readerConnectSucceeded:     "native.stripe_store.connectToReader:success",
+	readerConnectFailed:        "native.stripe_store.connectToReader:failure",
+	readerDisconnected:         "native.stripe_store.onDidDisconnect",
+	readerAutoReconnectStarted: "native.stripe_store.onDidStartReaderReconnect",
+	readerAutoReconnectSuccess: "native.stripe_store.onDidSucceedReaderReconnect",
+	readerReconnectFailed:      "native.stripe_store.onDidFailReaderReconnect",
 } as const;
 
 // ── POS health check catalog ──────────────────────────────────────────────────
@@ -189,6 +200,83 @@ export const POS_SIGNALS = {
 		sourceLocation: POS_SOURCE_LOCATIONS.drawerOpenFailure,
 		result: "failure",
 		updatesHealth: false,
+	},
+	// ── Reader connection signals ─────────────────────────────────────────────
+	// Telemetry-only: a discovery cycle has started.
+	reader_discover_started: {
+		checkKey: "reader_connected",
+		sourceLocation: POS_SOURCE_LOCATIONS.readerDiscoverStarted,
+		result: "started",
+		updatesHealth: false,
+	},
+	// Telemetry-only: USB phase completed (resultOverride at call-site: "success" | "failure").
+	reader_discover_usb_result: {
+		checkKey: "reader_connected",
+		sourceLocation: POS_SOURCE_LOCATIONS.readerDiscoverUsbResult,
+		result: "failure",
+		updatesHealth: false,
+	},
+	// Telemetry-only: Bluetooth phase completed (resultOverride at call-site: "success" | "failure").
+	reader_discover_bt_result: {
+		checkKey: "reader_connected",
+		sourceLocation: POS_SOURCE_LOCATIONS.readerDiscoverBtResult,
+		result: "failure",
+		updatesHealth: false,
+	},
+	// All 4 discovery phases exhausted with no reader found → reader is unhealthy.
+	reader_discover_cycle_failed: {
+		checkKey: "reader_connected",
+		sourceLocation: POS_SOURCE_LOCATIONS.readerDiscoverCycleFailed,
+		result: "failure",
+		updatesHealth: true,
+		nextCheckStatus: "unhealthy",
+	},
+	// Reader connected successfully (manual discovery or auto-reconnect).
+	reader_connect_succeeded: {
+		checkKey: "reader_connected",
+		sourceLocation: POS_SOURCE_LOCATIONS.readerConnectSucceeded,
+		result: "success",
+		updatesHealth: true,
+		nextCheckStatus: "healthy",
+	},
+	// Reader connect attempt failed.
+	reader_connect_failed: {
+		checkKey: "reader_connected",
+		sourceLocation: POS_SOURCE_LOCATIONS.readerConnectFailed,
+		result: "failure",
+		updatesHealth: true,
+		nextCheckStatus: "degraded",
+	},
+	// Reader disconnected (clean or unexpected).
+	reader_disconnected: {
+		checkKey: "reader_connected",
+		sourceLocation: POS_SOURCE_LOCATIONS.readerDisconnected,
+		result: "disconnected",
+		updatesHealth: true,
+		nextCheckStatus: "degraded",
+	},
+	// SDK's Bluetooth auto-reconnect cycle has started.
+	reader_auto_reconnect_started: {
+		checkKey: "reader_connected",
+		sourceLocation: POS_SOURCE_LOCATIONS.readerAutoReconnectStarted,
+		result: "started",
+		updatesHealth: false,
+	},
+	// SDK's Bluetooth auto-reconnect succeeded.
+	reader_auto_reconnect_succeeded: {
+		checkKey: "reader_connected",
+		sourceLocation: POS_SOURCE_LOCATIONS.readerAutoReconnectSuccess,
+		result: "success",
+		updatesHealth: true,
+		nextCheckStatus: "healthy",
+	},
+	// SDK's Bluetooth auto-reconnect failed — manual discovery cycle will take over.
+	reader_reconnect_failed: {
+		checkKey: "reader_connected",
+		sourceLocation: POS_SOURCE_LOCATIONS.readerReconnectFailed,
+		result: "failure",
+		updatesHealth: true,
+		nextCheckStatus: "degraded",
 	},
 } as const satisfies Record<string, HealthSignalDef>;
 

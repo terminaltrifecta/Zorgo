@@ -81,6 +81,10 @@ function StripeInitializer({
 
 		// disconnect/reconnect callbacks
 		onDidDisconnect: useStripeStore.getState().onDidDisconnect,
+		onDidStartReaderReconnect:
+			useStripeStore.getState().onDidStartReaderReconnect,
+		onDidSucceedReaderReconnect:
+			useStripeStore.getState().onDidSucceedReaderReconnect,
 
 		onDidFailReaderReconnect:
 			useStripeStore.getState().onDidFailReaderReconnect
@@ -88,7 +92,6 @@ function StripeInitializer({
 
 	const state = useStripeStore((state) => state.state);
 	const lastEvent = useStripeStore((state) => state.lastEvent);
-	const reconnectTrigger = useStripeStore((state) => state.reconnectTrigger);
 
 	async function initializeTerminal(isLocationChange: boolean) {
 		if (!terminal) {
@@ -123,30 +126,8 @@ function StripeInitializer({
 		}
 	}, [locationId]);
 
-	// reconnectTrigger is incremented by both onDidDisconnect (USB or BT unplug)
-	// and onDidFailReaderReconnect (SDK BT auto-reconnect gave up). We watch it
-	// here and schedule a fresh discoverReaders cycle after a settle delay.
-	//
-	// The 10-second delay serves two purposes:
-	//   1. Gives the SDK time to fully clean up after the disconnect.
-	//   2. Gives BLE readers time to switch from USB mode to BT advertising
-	//      (typically 5–10s after USB cable is pulled).
-	//
-	// discoverReaders tries USB first (3s), then Bluetooth (12s), so a reader
-	// that switched interfaces (USB → BT or BT → USB) is found automatically.
-	useEffect(() => {
-		if (reconnectTrigger === 0) return; // Skip the initial mount value.
-		if (!terminal || terminal.getIsInitialized?.() !== true) return;
-		const timer = setTimeout(() => {
-			void useStripeStore.getState().discoverReaders(terminal);
-		}, 10000);
-		return () => clearTimeout(timer);
-	}, [reconnectTrigger, terminal]);
-
-	// Periodic health check — runs every 15s instead of 30s so that a USB
-	// cable being replugged is detected and reconnected within 15s rather than
-	// up to 30s. Also catches any case where reconnectTrigger didn't fire
-	// (e.g. the terminal was initialized with an already-disconnected reader).
+	// Periodic safety net for any case the store-level recovery loop misses
+	// (for example, the SDK booted with stale state before callbacks were wired).
 	useEffect(() => {
 		const interval = setInterval(async () => {
 			if (!terminal || terminal.getIsInitialized?.() !== true) return;
