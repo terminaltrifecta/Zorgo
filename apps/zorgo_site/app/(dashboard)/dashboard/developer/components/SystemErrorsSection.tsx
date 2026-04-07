@@ -48,7 +48,10 @@ export function SystemErrorsSection({
 	const { data, loading, error } = useMetric(requestParams);
 
 	const totalRows = data?.result.kind === "table" ? data.result.totalRows ?? 0 : 0;
-	const columns = data?.result.kind === "table" ? data.result.columns : [];
+	const columns = useMemo(
+		() => (data?.result.kind === "table" ? data.result.columns : []),
+		[data],
+	);
 	const rows = data?.result.kind === "table" ? data.result.rows : [];
 	const totalPages = Math.max(1, Math.ceil(totalRows / PAGE_SIZE));
 

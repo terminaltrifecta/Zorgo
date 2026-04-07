@@ -27,6 +27,7 @@ import {
 import { useGetTimeInitialized } from "@zorgo/native/store/SessionStore";
 import useOrderStore from "@zorgo/universal/store/OrderStore";
 import {
+	AgentAlertStore,
 	BrandingStore,
 	CartStore,
 	LocationStore,
@@ -172,6 +173,22 @@ export function Mount() {
 
 		return () => MenuStore.getState().cleanup();
 	}, [franchiseId]);
+
+	useEffect(() => {
+		if (!franchiseId) {
+			return;
+		}
+		AgentAlertStore.getState().setSupabaseClient(supabase);
+		void AgentAlertStore.getState().fetchAlerts(
+			franchiseId,
+			locationId,
+			"pos",
+		);
+		AgentAlertStore.getState().subscribe(franchiseId, locationId, "pos");
+		return () => {
+			AgentAlertStore.getState().unsubscribe();
+		};
+	}, [franchiseId, locationId]);
 
 	/*
 	conditionals based on having a based on having a locationId:

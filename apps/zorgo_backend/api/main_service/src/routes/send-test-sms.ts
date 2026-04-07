@@ -15,7 +15,7 @@ const router = express.Router();
  * with startAfter: now so messages send immediately regardless of send window.
  * Use this to verify Twilio and the order link in one go.
  *
- * Requires: workers running (pnpm dev:workers), Twilio config for franchise.
+ * Requires: background_workers process (pnpm backend:dev:workers from repo root), Twilio config for franchise.
  */
 router.post("/", async (req, res) => {
 	if (process.env.NODE_ENV !== "development") {

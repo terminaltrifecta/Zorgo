@@ -115,7 +115,7 @@ export default function DashboardFilters({
 
 	useEffect(() => {
 		onDateRangeChange(startDate, endDate);
-	}, [startDate, endDate]);
+	}, [startDate, endDate, onDateRangeChange]);
 
 	useEffect(() => {
 		setCustomStart(toDateInputValue(startDate));

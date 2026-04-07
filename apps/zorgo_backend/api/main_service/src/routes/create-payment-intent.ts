@@ -40,7 +40,7 @@ router.post("/", async (req, res) => {
 		subtotal: chargeSubtotal,
 		tax: chargeTax,
 		tip: sanitizedTip,
-		discount: 0,
+		discount: order.discount ?? 0,
 		service_fee: chargeFee,
 	});
 
@@ -57,7 +57,7 @@ router.post("/", async (req, res) => {
 	res.json({
 		clientSecret: paymentIntent.client_secret,
 		id: paymentIntent.id,
-		charges: { id: chargeId, total: chargeTotal, subtotal: chargeSubtotal, tax: chargeTax, tip: sanitizedTip, service_fee: chargeFee, discount: 0 },
+		charges: { id: chargeId, total: chargeTotal, subtotal: chargeSubtotal, tax: chargeTax, tip: sanitizedTip, service_fee: chargeFee, discount: order.discount ?? 0 },
 		remainingBalance: remainingBalance - chargeAmount,
 		isFullyPaid: (amountAlreadyPaid + chargeAmount) >= order.total!
 	});

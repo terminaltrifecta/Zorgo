@@ -7,7 +7,8 @@ import {
 	updateOrderPaymentStatus,
 } from "../../lib/utils";
 import { getOrder } from "@zorgo/universal";
-import { trackServerInteraction } from "../../lib/trackInteraction";
+import { trackServerInteraction } from "@zorgo/backend";
+import { notifyZorgoEvent } from "../../lib/notifyZorgoEvent";
 
 const router = express.Router();
 
@@ -156,6 +157,19 @@ async function handleChargeSucceeded(event: Stripe.Event) {
 				location_id: orderPlacedInteraction?.location_id || undefined,
 			},
 		);
+
+		if (orderPlacedInteraction?.franchise_id) {
+			notifyZorgoEvent(
+				"order.completed",
+				Number(orderPlacedInteraction.franchise_id),
+				{
+					order_id: orderId,
+					payment_method: "card",
+					customer_id: orderPlacedInteraction.customer_id || undefined,
+					anonymous_id: orderPlacedInteraction.anonymous_id || undefined,
+				},
+			);
+		}
 	} catch (error: any) {
 		console.error(
 			`[WEBHOOK] Error processing payment intent ${event.id}:`,

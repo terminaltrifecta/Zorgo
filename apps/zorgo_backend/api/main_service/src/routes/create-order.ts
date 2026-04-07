@@ -8,7 +8,8 @@ import {
 } from "../../lib/utils";
 import { Order } from "@zorgo/universal";
 import { supabase } from "../../lib/clients";
-import { trackServerInteraction } from "../../lib/trackInteraction";
+import { trackServerInteraction } from "@zorgo/backend";
+import { notifyZorgoEvent } from "../../lib/notifyZorgoEvent";
 
 const router = express.Router();
 
@@ -74,6 +75,15 @@ router.post("/", async (req: any, res: any) => {
 					location_id: order.location_id || undefined,
 				},
 			);
+
+			if (franchise_id) {
+				notifyZorgoEvent("order.placed", Number(franchise_id), {
+					order_id: orderId,
+					location_id: order.location_id,
+					customer_id: customerId,
+					anonymous_id: anonymous_id || undefined,
+				});
+			}
 
 			res.json({
 				orderId: orderId,

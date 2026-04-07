@@ -40,7 +40,6 @@ yarn-error.log*
 *.tsbuildinfo
 /bin
 /lib
-/apps/zorgo_backend/lib/image_processing/__pycache__
-/apps/zorgo_backend/api/ml_api/app/services/__pycache__
+/apps/zorgo_backend/api/ml_api/scripts/__pycache__
 /apps/zorgo_backend/api/ml_api/app/services/__pycache__
 /.cursor

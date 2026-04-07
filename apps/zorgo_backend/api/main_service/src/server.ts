@@ -1,10 +1,10 @@
+import "dotenv/config";
 import express from "express";
 import cors from "cors";
-import dotenv from "dotenv";
+import { createProxyMiddleware } from "http-proxy-middleware";
 import { startBoss } from "./messaging/queue/boss";
 
 // Load environment variables FIRST
-dotenv.config();
 console.log(
 	"[BOOT] Loaded env vars. WEBHOOK_SECRET prefix:",
 	process.env.WEBHOOK_SECRET
@@ -37,11 +37,34 @@ import { authMiddleware } from "./middleware/auth";
 import refundRoute from "./routes/refund";
 import contactRoute from "./routes/contact";
 import itemImageRoute from "./routes/item-image";
+import { healthRouter } from "./health";
 
 const app = express();
 const PORT = parseInt(process.env.PORT || "3000", 10);
 // Middleware
 app.use(cors());
+
+// Reverse-proxy /agent/* → agent service (strip the /agent prefix).
+// Mounted before body parsers so the raw request streams through.
+const AGENT_SERVICE_URL =
+	process.env.AGENT_SERVICE_URL || "http://localhost:3001";
+app.use(
+	"/agent",
+	createProxyMiddleware({
+		target: AGENT_SERVICE_URL,
+		changeOrigin: true,
+		pathRewrite: { "^/agent": "" },
+		on: {
+			error: (err, _req, res) => {
+				console.error("[PROXY] Agent service proxy error:", err.message);
+				(res as express.Response).status(502).json({
+					error: "Agent service unavailable",
+				});
+			},
+		},
+	}),
+);
+
 app.use("/webhook", express.raw({ type: "application/json" }), webhookRoute);
 
 // Parse JSON for all routes except webhook (which needs raw body)
@@ -53,15 +76,7 @@ app.use(
 	twilioOptOutRoute,
 );
 
-// Health check endpoint
-app.get("/health", (req, res) => {
-	res.json({
-		status: "healthy",
-		service: "main-api-service",
-		timestamp: new Date().toISOString(),
-		environment: process.env.NODE_ENV || "development",
-	});
-});
+app.use(healthRouter);
 
 // Root endpoint
 app.get("/", (req, res) => {
@@ -70,6 +85,7 @@ app.get("/", (req, res) => {
 		version: "1.0.0",
 		endpoints: [
 			"/health",
+			"/agent/* (proxy → agent service)",
 			"/connection-token",
 			"/create-order",
 			"/create-payment-intent",
@@ -121,6 +137,7 @@ app.use((req, res) => {
 		method: req.method,
 		availableEndpoints: [
 			"/health",
+			"/agent/* (proxy → agent service)",
 			"/connection-token",
 			"/create-order",
 			"/create-payment-intent",

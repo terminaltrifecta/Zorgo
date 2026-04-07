@@ -401,13 +401,13 @@ const useLogStore = create<LogState>()(
 					return;
 				}
 
-				const deviceIds = [
-					...new Set(
+				const deviceIds = Array.from(
+					new Set(
 						batch
 							.map((interaction) => interaction.device_id)
 							.filter((deviceId): deviceId is string => Boolean(deviceId)),
 					),
-				];
+				);
 				await updateDevicesLastSeen(supabaseClient, deviceIds);
 				console.log("[LogStore] pushInteractionQueue insert succeeded:", {
 					size: batch.length,
