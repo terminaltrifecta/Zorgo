@@ -5,6 +5,7 @@ import DeviceInfo from "react-native-device-info";
 import { supabase } from "../utils/supabase";
 import type { DeviceRecord, AppSource } from "../../universal/interfaces";
 import LogStore from "../../universal/store/LogStore";
+import LocationStore from "../../universal/store/LocationStore";
 import { trackPosTelemetry } from "../../universal/utils/trackPosTelemetry";
 
 interface DeviceState {
@@ -58,10 +59,25 @@ const useDeviceStore = create<DeviceState>()(
 					const verified = await get().verifyDevice();
 
 					if (!verified) {
+						const lastLocationId =
+							LocationStore.getState().selectedLocation?.location_id ?? null;
+
 						console.warn("[DeviceStore] Device not registered:", androidId);
 						LogStore.getState().warn("[Device] Not registered: " + androidId);
-						trackPosTelemetry("device", "unregistered");
-						set({ status: "unverified" });
+						trackPosTelemetry("device", "unregistered", undefined, {
+							android_id: androidId,
+							has_last_location: lastLocationId != null,
+						});
+
+						if (lastLocationId == null) {
+							const message =
+								"Device not registered and no persisted selected location is available";
+							set({ status: "unverified", error: message });
+							LogStore.getState().warn("[Device] " + message);
+							return;
+						}
+
+						await get().registerDevice(lastLocationId);
 					}
 				} catch (err) {
 					const message = err instanceof Error ? err.message : "Unknown error";
@@ -110,6 +126,39 @@ const useDeviceStore = create<DeviceState>()(
 				const { androidId, appSource, status } = get();
 				if (!androidId || !appSource || status === "verified") return;
 
+				set({ status: "loading", error: null });
+
+				const { data: existingDevice, error: existingDeviceError } = await supabase
+					.from("devices")
+					.select("*")
+					.eq("android_id", androidId)
+					.maybeSingle();
+
+				if (existingDeviceError) {
+					console.error(
+						"[DeviceStore] Existing device lookup failed:",
+						existingDeviceError.message,
+					);
+					LogStore.getState().error(
+						"[Device] Existing device lookup failed: " +
+							existingDeviceError.message,
+					);
+					set({ status: "error", error: existingDeviceError.message });
+					return;
+				}
+
+				if (existingDevice) {
+					set({ device: existingDevice, status: "verified", error: null });
+					LogStore.getState().info(
+						"[Device] Existing registration found: " + existingDevice.device_id,
+					);
+					trackPosTelemetry("device", "existing_registration_found", undefined, {
+						device_id: existingDevice.device_id,
+						location_id: existingDevice.location_id,
+					});
+					return;
+				}
+
 				const { data: typeData } = await supabase
 					.from("device_types")
 					.select("device_type_id")
@@ -118,23 +167,32 @@ const useDeviceStore = create<DeviceState>()(
 
 				if (!typeData) {
 					console.error("[DeviceStore] No matching device_type for:", appSource);
+					set({
+						status: "error",
+						error: `No matching device_type for ${appSource}`,
+					});
 					return;
 				}
 
-				const { error } = await supabase.from("devices").insert({
-					android_id: androidId,
-					device_type: typeData.device_type_id,
-					location_id: locationId,
-					active: true,
-					device_name: null,
-				});
+				const { data: insertedDevice, error } = await supabase
+					.from("devices")
+					.insert({
+						android_id: androidId,
+						device_type: typeData.device_type_id,
+						location_id: locationId,
+						active: true,
+						device_name: null,
+					})
+					.select("*")
+					.single();
 
 				if (error) {
 					console.error("[DeviceStore] Auto-registration failed:", error.message);
 					LogStore.getState().error("[Device] Auto-registration failed: " + error.message);
 					trackPosTelemetry("device", "auto_register_failed", error.message, {
-						location_id: locationId,
-					});
+							location_id: locationId,
+						});
+					set({ status: "error", error: error.message });
 					return;
 				}
 
@@ -142,6 +200,15 @@ const useDeviceStore = create<DeviceState>()(
 				trackPosTelemetry("device", "auto_registered", undefined, {
 					location_id: locationId,
 				});
+
+				if (insertedDevice) {
+					set({ device: insertedDevice, status: "verified", error: null });
+					LogStore.getState().info(
+						"[Device] Registration verified: " + insertedDevice.device_id,
+					);
+					return;
+				}
+
 				await get().verifyDevice();
 			},
 		}),
