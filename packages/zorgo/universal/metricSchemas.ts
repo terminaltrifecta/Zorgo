@@ -17,6 +17,7 @@ export type MetricValue = z.infer<typeof MetricValueSchema>;
 export const MetricTimeseriesPointSchema = z.object({
 	bucket: z.string(),
 	value: z.number(),
+	meta: z.record(z.string(), z.unknown()).optional(),
 });
 export type MetricTimeseriesPoint = z.infer<typeof MetricTimeseriesPointSchema>;
 
@@ -121,6 +122,7 @@ export const METRIC_CATALOG = {
 	system_errors_list: { kind: "table", category: "system" },
 	device_health: { kind: "multi_timeseries", category: "system" },
 	device_health_by_check: { kind: "multi_timeseries", category: "system" },
+	device_health_bucket_detail: { kind: "table", category: "system" },
 	device_health_device_detail: { kind: "table", category: "system" },
 	// Orders / Revenue
 	revenue: { kind: "timeseries", category: "orders" },
@@ -196,6 +198,8 @@ export const MetricRequestSchema = z.object({
 	locationId: z.array(z.union([z.string(), z.number()])).optional(),
 	/** When set, loads per-device health detail rows (developer metric). */
 	deviceId: z.string().optional(),
+	/** When set, loads bucket-scoped health detail rows for one device bucket. */
+	bucketStart: z.iso.datetime().optional(),
 	/**
 	 * When set with device_health_device_detail, returns sync signal history for that
 	 * command family only (printer_image = sendImageToPrinters, drawer_open = openRegister).

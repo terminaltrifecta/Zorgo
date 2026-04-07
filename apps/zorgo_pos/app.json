@@ -2,8 +2,8 @@
   "expo": {
     "name": "Zorgo POS",
     "slug": "zorgo_pos",
-    "version": "3.2.0",
-    "orientation": "portrait",
+    "version": "3.3.0",
+    "orientation": "landscape",
     "icon": "./assets/images/zorgoWhite.png",
     "scheme": "zorgopos",
     "userInterfaceStyle": "automatic",

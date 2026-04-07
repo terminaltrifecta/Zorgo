@@ -8,6 +8,7 @@ import { getSystemErrorsCount } from "./queries/systemErrorsCount";
 import { getSystemErrorsList } from "./queries/systemErrorsList";
 import { getDeviceHealth } from "./queries/deviceHealth";
 import { getDeviceHealthByCheck } from "./queries/deviceHealthByCheck";
+import { getDeviceHealthBucketDetail } from "./queries/deviceHealthBucketDetail";
 import { getDeviceHealthDeviceDetail } from "./queries/deviceHealthDetail";
 import { getRevenue } from "./queries/orders/revenue";
 import { getOrderCount } from "./queries/orders/orderCount";
@@ -55,6 +56,7 @@ export const metricsDispatcher: Record<MetricId, MetricHandler> = {
 	system_errors_list: getSystemErrorsList,
 	device_health: getDeviceHealth,
 	device_health_by_check: getDeviceHealthByCheck,
+	device_health_bucket_detail: getDeviceHealthBucketDetail,
 	device_health_device_detail: getDeviceHealthDeviceDetail,
 	// Orders / Revenue
 	revenue: getRevenue,

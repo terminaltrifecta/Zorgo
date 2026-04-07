@@ -1,113 +1,19 @@
-import {
-	PERIODIC_CHECK_KEYS_BY_DEVICE_TYPE,
-	POS_CHECKS,
-	type PosCheckKey,
-} from "@zorgo/universal/posHealthChecks";
-import type { InteractionsMetricRequest } from "@zorgo/universal/schemas";
 import type { MetricHandler } from "./types";
-
-type KnownDeviceType = keyof typeof PERIODIC_CHECK_KEYS_BY_DEVICE_TYPE;
-
-function startOfBucketUTC(date: Date, groupSize: InteractionsMetricRequest["groupSize"]): Date {
-	const bucket = new Date(date);
-	if (groupSize === "month") {
-		return new Date(Date.UTC(bucket.getUTCFullYear(), bucket.getUTCMonth(), 1));
-	}
-	if (groupSize === "week") {
-		const start = new Date(
-			Date.UTC(
-				bucket.getUTCFullYear(),
-				bucket.getUTCMonth(),
-				bucket.getUTCDate(),
-			),
-		);
-		const day = start.getUTCDay();
-		const diffToMonday = (day + 6) % 7;
-		start.setUTCDate(start.getUTCDate() - diffToMonday);
-		return start;
-	}
-	if (groupSize === "day") {
-		return new Date(
-			Date.UTC(
-				bucket.getUTCFullYear(),
-				bucket.getUTCMonth(),
-				bucket.getUTCDate(),
-			),
-		);
-	}
-	if (groupSize === "four_hour") {
-		const hour = bucket.getUTCHours();
-		const alignedHour = hour - (hour % 4);
-		return new Date(
-			Date.UTC(
-				bucket.getUTCFullYear(),
-				bucket.getUTCMonth(),
-				bucket.getUTCDate(),
-				alignedHour,
-			),
-		);
-	}
-	return new Date(
-		Date.UTC(
-			bucket.getUTCFullYear(),
-			bucket.getUTCMonth(),
-			bucket.getUTCDate(),
-			bucket.getUTCHours(),
-		),
-	);
-}
-
-function addBucketUTC(date: Date, groupSize: InteractionsMetricRequest["groupSize"]): Date {
-	const next = new Date(date);
-	if (groupSize === "month") {
-		next.setUTCMonth(next.getUTCMonth() + 1);
-		return next;
-	}
-	if (groupSize === "week") {
-		next.setUTCDate(next.getUTCDate() + 7);
-		return next;
-	}
-	if (groupSize === "day") {
-		next.setUTCDate(next.getUTCDate() + 1);
-		return next;
-	}
-	if (groupSize === "four_hour") {
-		next.setUTCHours(next.getUTCHours() + 4);
-		return next;
-	}
-	next.setUTCHours(next.getUTCHours() + 1);
-	return next;
-}
-
-function buildBucketKeys(
-	startDate: string,
-	endDate: string,
-	groupSize: InteractionsMetricRequest["groupSize"],
-): string[] {
-	const start = new Date(startDate);
-	const end = new Date(endDate);
-	if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || start > end) {
-		return [];
-	}
-	const keys: string[] = [];
-	let cursor = startOfBucketUTC(start, groupSize);
-	while (cursor <= end) {
-		keys.push(cursor.toISOString());
-		cursor = addBucketUTC(cursor, groupSize);
-	}
-	return keys;
-}
-
-function normalizeDeviceType(deviceType: string): KnownDeviceType {
-	const normalized = deviceType.trim().toLowerCase() as KnownDeviceType;
-	return normalized in PERIODIC_CHECK_KEYS_BY_DEVICE_TYPE ? normalized : "pos";
-}
+import {
+	buildBucketKeys,
+	deriveSyncVisualState,
+	getCheckLabel,
+	getPeriodicCheckKeysForDeviceType,
+	getSyncCheckKeys,
+	getSyncIdleBehavior,
+	getSyncPointValue,
+	toBucketKey,
+} from "./deviceHealthShared";
+import type { PosCheckKey } from "@zorgo/universal/posHealthChecks";
 
 export const getDeviceHealthByCheck: MetricHandler = async (params, pool) => {
 	const deviceId = params.deviceId?.trim();
-	const locationIds = params.locationId?.length
-		? params.locationId.map(Number)
-		: [];
+	const locationIds = params.locationId?.length ? params.locationId.map(Number) : [];
 
 	if (!deviceId) {
 		return {
@@ -121,12 +27,9 @@ export const getDeviceHealthByCheck: MetricHandler = async (params, pool) => {
 		};
 	}
 
-	const deviceTypeResult = await pool.query<{
-		device_type_name: string;
-	}>(
+	const deviceTypeResult = await pool.query<{ device_type_name: string }>(
 		`
-			SELECT
-				COALESCE(NULLIF(TRIM(LOWER(dt.device_type_name)), ''), 'pos') AS device_type_name
+			SELECT COALESCE(NULLIF(TRIM(LOWER(dt.device_type_name)), ''), 'pos') AS device_type_name
 			FROM devices d
 			LEFT JOIN device_types dt ON d.device_type = dt.device_type_id
 			WHERE d.device_id::text = $1
@@ -135,12 +38,12 @@ export const getDeviceHealthByCheck: MetricHandler = async (params, pool) => {
 		[deviceId],
 	);
 
-	const deviceType = normalizeDeviceType(
-		deviceTypeResult.rows[0]?.device_type_name ?? "pos",
-	);
-	const checkKeys = PERIODIC_CHECK_KEYS_BY_DEVICE_TYPE[deviceType] as readonly PosCheckKey[];
+	const deviceType = deviceTypeResult.rows[0]?.device_type_name ?? "pos";
+	const periodicCheckKeys = getPeriodicCheckKeysForDeviceType(deviceType);
+	const syncCheckKeys = getSyncCheckKeys();
+	const bucketKeys = buildBucketKeys(params.startDate, params.endDate, params.groupSize);
 
-	const rows = await pool.query<{
+	const periodicRows = await pool.query<{
 		check_key: string;
 		bucket: Date;
 		value: number;
@@ -183,37 +86,133 @@ export const getDeviceHealthByCheck: MetricHandler = async (params, pool) => {
 			deviceId,
 			params.startDate,
 			params.endDate,
-			checkKeys,
+			periodicCheckKeys,
 		],
 	);
 
-	const bucketKeys = buildBucketKeys(
-		params.startDate,
-		params.endDate,
-		params.groupSize,
+	const syncRows = await pool.query<{
+		check_key: string;
+		bucket: Date;
+		result: string | null;
+		count: number;
+		last_timestamp: Date;
+	}>(
+		`
+			SELECT
+				i.properties->'content'->>'check_key' AS check_key,
+				CASE
+					WHEN $3::text = 'four_hour' THEN
+						date_trunc('hour', i.timestamp)
+						- ((EXTRACT(hour FROM i.timestamp)::int % 4) * INTERVAL '1 hour')
+					ELSE date_trunc($3::text, i.timestamp)
+				END AS bucket,
+				COALESCE(i.properties->'content'->>'result', 'neutral') AS result,
+				COUNT(*)::int AS count,
+				MAX(i.timestamp) AS last_timestamp
+			FROM interactions i
+			WHERE i.event_name = 'device_sync_signal'
+				AND i.project_id = 'pos'
+				AND i.device_id = $4
+				AND TRIM(COALESCE(i.franchise_id::text, '')) = TRIM($1::text)
+				AND (
+					COALESCE(array_length($2::int[], 1), 0) = 0
+					OR (
+						i.location_id IS NOT NULL
+						AND i.location_id ~ '^[0-9]+$'
+						AND i.location_id::int = ANY($2::int[])
+					)
+				)
+				AND i.timestamp >= $5::timestamptz
+				AND i.timestamp <= $6::timestamptz
+				AND i.properties->'content'->>'check_key' = ANY($7::text[])
+			GROUP BY 1, 2, 3
+			ORDER BY 1, 2, MAX(i.timestamp) DESC
+		`,
+		[
+			String(params.franchiseId),
+			locationIds,
+			params.groupSize,
+			deviceId,
+			params.startDate,
+			params.endDate,
+			syncCheckKeys,
+		],
 	);
 
-	const valuesByCheck = new Map<PosCheckKey, Map<string, number>>();
-	for (const key of checkKeys) {
-		valuesByCheck.set(key, new Map());
-	}
-	for (const row of rows.rows) {
+	const periodicByCheck = new Map<PosCheckKey, Map<string, number>>();
+	for (const key of periodicCheckKeys) periodicByCheck.set(key, new Map());
+	for (const row of periodicRows.rows) {
 		const key = row.check_key as PosCheckKey;
-		if (!valuesByCheck.has(key)) continue;
-		const bucket = row.bucket instanceof Date ? row.bucket.toISOString() : String(row.bucket);
-		valuesByCheck.get(key)!.set(bucket, row.value);
+		periodicByCheck.get(key)?.set(toBucketKey(row.bucket), row.value);
 	}
 
-	const series = checkKeys.map((checkKey) => {
-		const values = valuesByCheck.get(checkKey)!;
+	const syncByCheck = new Map<
+		PosCheckKey,
+		Map<string, { results: string[]; eventCount: number }>
+	>();
+	for (const key of syncCheckKeys) syncByCheck.set(key, new Map());
+	for (const row of syncRows.rows) {
+		const key = row.check_key as PosCheckKey;
+		const bucket = toBucketKey(row.bucket);
+		const bucketState = syncByCheck.get(key)?.get(bucket) ?? {
+			results: [],
+			eventCount: 0,
+		};
+		bucketState.results.push(row.result ?? "neutral");
+		bucketState.eventCount += Number(row.count ?? 0);
+		syncByCheck.get(key)?.set(bucket, bucketState);
+	}
+
+	const periodicSeries = periodicCheckKeys.map((checkKey) => {
+		const values = periodicByCheck.get(checkKey) ?? new Map<string, number>();
 		return {
 			seriesId: checkKey,
-			label: POS_CHECKS[checkKey].label,
-			meta: { checkKey },
+			label: getCheckLabel(checkKey),
+			meta: {
+				checkKey,
+				timelineKind: "periodic",
+				bucketIdleBehavior: "none",
+			},
 			points: bucketKeys.map((bucket) => ({
 				bucket,
 				value: values.get(bucket) ?? 0,
+				meta: {
+					timelineKind: "periodic",
+				},
 			})),
+		};
+	});
+
+	const syncSeries = syncCheckKeys.map((checkKey) => {
+		const values = syncByCheck.get(checkKey) ?? new Map<
+			string,
+			{ results: string[]; eventCount: number }
+		>();
+		const idleBehavior = getSyncIdleBehavior(checkKey);
+		return {
+			seriesId: checkKey,
+			label: getCheckLabel(checkKey),
+			meta: {
+				checkKey,
+				timelineKind: "sync",
+				bucketIdleBehavior: idleBehavior,
+			},
+			points: bucketKeys.map((bucket) => {
+				const bucketState = values.get(bucket);
+				const visualState = bucketState
+					? deriveSyncVisualState(bucketState.results)
+					: "neutral";
+				return {
+					bucket,
+					value: getSyncPointValue(visualState),
+					meta: {
+						timelineKind: "sync",
+						visualState,
+						eventCount: bucketState?.eventCount ?? 0,
+						bucketIdleBehavior: idleBehavior,
+					},
+				};
+			}),
 		};
 	});
 
@@ -224,6 +223,9 @@ export const getDeviceHealthByCheck: MetricHandler = async (params, pool) => {
 			endDate: params.endDate,
 			groupSize: params.groupSize,
 		},
-		result: { kind: "multi_timeseries", series },
+		result: {
+			kind: "multi_timeseries",
+			series: [...periodicSeries, ...syncSeries],
+		},
 	};
 };

@@ -884,6 +884,14 @@ const usePrintStore = create<PrintState>()(
 					while (get().printJobQueue.length > 0) {
 						const currentItem = get().printJobQueue[0];
 						const currentOrder = currentItem.order;
+						void useLogStore.getState().trackHealthSignal(
+							buildPosSignal("print_queue_processing_started", {
+								details: {
+									order_id: currentOrder.order_id,
+									source: currentItem.source,
+								},
+							}),
+						);
 						set({
 							currentJobId: currentOrder.order_id,
 							orderInQuestion: currentOrder,
@@ -1286,6 +1294,15 @@ const addToPrintQueue = (order: Order, manual = false) => {
 		(item) => item.order.order_id === order.order_id && item.source === source,
 	);
 	if (isDuplicate) return;
+
+	void useLogStore.getState().trackHealthSignal(
+		buildPosSignal("print_queue_called", {
+			details: {
+				order_id: order.order_id,
+				source,
+			},
+		}),
+	);
 
 	usePrintStore.setState((state) => {
 		let nextPrinted = state.printedOrderIds;

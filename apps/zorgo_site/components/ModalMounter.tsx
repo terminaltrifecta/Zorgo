@@ -19,6 +19,7 @@ import { LocationModal } from "@/app/(dashboard)/franchise/components/LocationMo
 import { OrderPreviewModal } from "@/app/(dashboard)/dashboard/components/OrderPreviewModal";
 import { SystemErrorModal } from "@/app/(dashboard)/dashboard/developer/components/SystemErrorModal";
 import { DeviceHealthDetailModal } from "@/app/(dashboard)/dashboard/developer/components/DeviceHealthDetailModal";
+import { DeviceHealthBucketModal } from "@/app/(dashboard)/dashboard/developer/components/DeviceHealthBucketModal";
 import ConfirmationModal from "@/components/ConfirmationModal";
 import { cn } from "@/lib/utils";
 
@@ -48,6 +49,7 @@ const MODAL_COMPONENTS: Record<string, React.ComponentType<any>> = {
 	ORDER_PREVIEW_MODAL: OrderPreviewModal,
 	SYSTEM_ERROR_MODAL: SystemErrorModal,
 	DEVICE_HEALTH_DETAIL_MODAL: DeviceHealthDetailModal,
+	DEVICE_HEALTH_BUCKET_MODAL: DeviceHealthBucketModal,
 };
 
 export function openItemModal(
@@ -143,6 +145,7 @@ export function ModalMounter() {
 	const Component = currentModal ? MODAL_COMPONENTS[currentModal.type] : null;
 	const isDevMetricModal =
 		currentModal?.type === "DEVICE_HEALTH_DETAIL_MODAL" ||
+		currentModal?.type === "DEVICE_HEALTH_BUCKET_MODAL" ||
 		currentModal?.type === "SYSTEM_ERROR_MODAL";
 
 	if (!isOpen) return null;

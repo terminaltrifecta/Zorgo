@@ -13,7 +13,10 @@ import {
 	CashStore,
 } from "@zorgo/native/store";
 import { supabase } from "@zorgo/native/utils/supabase";
-import { collectPosHealthChecks } from "@zorgo/native/utils/posHealthChecks";
+import {
+	buildPosSignal,
+	collectPosHealthChecks,
+} from "@zorgo/native/utils/posHealthChecks";
 import MenuStore from "@zorgo/universal/store/MenuStore";
 import Receipt from "@zorgo/native/components/Receipt";
 import DrawerReport from "@zorgo/native/components/DrawerReport";
@@ -50,6 +53,7 @@ export function Mount() {
 	const receiptConfig = ReceiptStore((state) => state.activeReceipt.config);
 
 	const soundRef = useRef<Audio.Sound | null>(null);
+	const seenIncomingOrderIdsRef = useRef<Set<number>>(new Set());
 
 	// Track which orders have been auto-queued for printing
 	/*
@@ -204,6 +208,17 @@ export function Mount() {
 		}
 
 		newOrders.forEach((order) => {
+			if (!seenIncomingOrderIdsRef.current.has(order.order_id)) {
+				seenIncomingOrderIdsRef.current.add(order.order_id);
+				void LogStore.getState().trackHealthSignal(
+					buildPosSignal("order_received", {
+						details: {
+							order_id: order.order_id,
+							order_status: order.order_status,
+						},
+					}),
+				);
+			}
 			addToPrintQueue(order);
 		});
 	}, [orders, timeInitialized]);

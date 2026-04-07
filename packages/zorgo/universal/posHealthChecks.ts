@@ -1,148 +1,31 @@
 import { z } from "zod";
 import type { HealthCheckDef, HealthSignalDef } from "./deviceHealth";
+import {
+	POS_HEALTH_CHECK_CATALOG,
+	POS_PERIODIC_CHECK_KEY_LIST,
+	POS_SOURCE_LOCATIONS,
+	POS_SYNC_CHECK_KEY_LIST,
+	KIOSK_PERIODIC_CHECK_KEY_LIST,
+	type NativePosCheckKey,
+} from "../native/health/posHealthRegistry";
 
-// ── Source location strings ───────────────────────────────────────────────────
-// Shows WHERE IN THE CODEBASE each check originates.
-// Periodic checks (mode: "periodic") are gathered by the heartbeat collector.
-// Signal checks (mode: "signal") are emitted imperatively from the noted store.
+export { POS_SOURCE_LOCATIONS };
+export const POS_CHECK_CATALOG = POS_HEALTH_CHECK_CATALOG;
 
-export const POS_SOURCE_LOCATIONS = {
-	heartbeat: "pos.mount.heartbeat",
-	orderSubmitStart: "universal.order_store.createPosOrder:start",
-	orderSubmitSuccess: "universal.order_store.createPosOrder:success",
-	orderSubmitFailure: "universal.order_store.createPosOrder:failure",
-	orderListenerSubscribed: "universal.order_store.orderListener:subscribed",
-	orderListenerFailure: "universal.order_store.orderListener:status_failure",
-	orderListenerCleanup: "universal.order_store.orderListener:cleanup",
-	printerJobStart: "native.printer_store.sendImageToPrinters:start",
-	printerJobSuccess: "native.printer_store.sendImageToPrinters:success",
-	printerJobFailure: "native.printer_store.sendImageToPrinters:failure",
-	printerJobTimeout: "native.printer_store.sendImageToPrinters:timeout",
-	printerLastPrintRecorded: "native.printer_store.sendImageToPrinters:outcome",
-	drawerOpenStart: "native.printer_store.openRegister:start",
-	drawerOpenSuccess: "native.printer_store.openRegister:success",
-	drawerOpenFailure: "native.printer_store.openRegister:failure",
-	supabaseWriteRecovered: "universal.log_store.pushInteractionQueue:recovered",
-	supabaseWriteFailure: "universal.log_store.pushInteractionQueue:failure",
-	// ── Reader connection signals ─────────────────────────────────────────────
-	readerDiscoverStarted:      "native.stripe_store.discoverReaders:start",
-	readerDiscoverUsbResult:    "native.stripe_store.discoverReaders:usb_result",
-	readerDiscoverBtResult:     "native.stripe_store.discoverReaders:bt_result",
-	readerDiscoverCycleFailed:  "native.stripe_store.discoverReaders:cycle_failed",
-	readerConnectSucceeded:     "native.stripe_store.connectToReader:success",
-	readerConnectFailed:        "native.stripe_store.connectToReader:failure",
-	readerDisconnected:         "native.stripe_store.onDidDisconnect",
-	readerAutoReconnectStarted: "native.stripe_store.onDidStartReaderReconnect",
-	readerAutoReconnectSuccess: "native.stripe_store.onDidSucceedReaderReconnect",
-	readerReconnectFailed:      "native.stripe_store.onDidFailReaderReconnect",
-} as const;
+export const POS_CHECKS = Object.fromEntries(
+	Object.entries(POS_HEALTH_CHECK_CATALOG).map(([key, def]) => [
+		key,
+		{
+			label: def.label,
+			severity: def.severity,
+			mode: def.mode === "sync" ? "signal" : "periodic",
+			sourceLocation: def.sourceLocation,
+			countsForLiveness: def.countsForLiveness,
+		} satisfies HealthCheckDef,
+	]),
+) as Record<NativePosCheckKey, HealthCheckDef>;
 
-// ── POS health check catalog ──────────────────────────────────────────────────
-// Every check that POS or kiosk devices can emit.
-//
-// Periodic checks are gathered per heartbeat by:
-//   - collectPosHealthChecks()   → native/utils/posHealthChecks.ts
-//   - collectKioskHealthChecks() → native/utils/kioskHealthChecks.ts
-//
-// Signal-mode checks are emitted imperatively from the store in sourceLocation.
-
-export const POS_CHECKS = {
-	// ── Periodic (emitted on every heartbeat) ─────────────────────────────────
-	device_verified: {
-		label: "Device verified",
-		severity: "critical",
-		mode: "periodic",
-		sourceLocation: POS_SOURCE_LOCATIONS.heartbeat,
-		countsForLiveness: true,
-	},
-	session_authenticated: {
-		label: "Session authenticated",
-		severity: "critical",
-		mode: "periodic",
-		sourceLocation: POS_SOURCE_LOCATIONS.heartbeat,
-		countsForLiveness: true,
-	},
-	location_selected: {
-		label: "Location selected",
-		severity: "critical",
-		mode: "periodic",
-		sourceLocation: POS_SOURCE_LOCATIONS.heartbeat,
-		countsForLiveness: true,
-	},
-	menu_loaded: {
-		label: "Menu loaded",
-		severity: "critical",
-		mode: "periodic",
-		sourceLocation: POS_SOURCE_LOCATIONS.heartbeat,
-		countsForLiveness: true,
-	},
-	categories_loaded: {
-		label: "Categories loaded",
-		severity: "critical",
-		mode: "periodic",
-		sourceLocation: POS_SOURCE_LOCATIONS.heartbeat,
-		countsForLiveness: true,
-	},
-	reader_connected: {
-		label: "Reader connected",
-		severity: "warning",
-		mode: "periodic",
-		sourceLocation: POS_SOURCE_LOCATIONS.heartbeat,
-		countsForLiveness: true,
-	},
-	order_listener_active: {
-		label: "Order listener active",
-		severity: "warning",
-		mode: "periodic",
-		sourceLocation: POS_SOURCE_LOCATIONS.heartbeat,
-		countsForLiveness: true,
-	},
-	printer_connected: {
-		label: "Printer connected",
-		severity: "warning",
-		mode: "periodic",
-		sourceLocation: POS_SOURCE_LOCATIONS.heartbeat,
-		countsForLiveness: true,
-	},
-	// ── Signal-mode (emitted imperatively from stores) ────────────────────────
-	printer_roundtrip: {
-		label: "Printer roundtrip",
-		severity: "warning",
-		mode: "signal",
-		sourceLocation: POS_SOURCE_LOCATIONS.printerJobStart,
-		countsForLiveness: false,
-	},
-	api_reachable: {
-		label: "API reachable",
-		severity: "critical",
-		mode: "signal",
-		sourceLocation: POS_SOURCE_LOCATIONS.orderSubmitStart,
-		countsForLiveness: false,
-	},
-	realtime_connected: {
-		label: "Realtime connected",
-		severity: "warning",
-		mode: "signal",
-		sourceLocation: POS_SOURCE_LOCATIONS.orderListenerSubscribed,
-		countsForLiveness: false,
-	},
-	supabase_write: {
-		label: "Supabase write",
-		severity: "critical",
-		mode: "signal",
-		sourceLocation: POS_SOURCE_LOCATIONS.supabaseWriteFailure,
-		countsForLiveness: false,
-	},
-	drawer_open: {
-		label: "Cash drawer open",
-		severity: "warning",
-		mode: "signal",
-		sourceLocation: POS_SOURCE_LOCATIONS.drawerOpenStart,
-		countsForLiveness: false,
-	},
-} as const satisfies Record<string, HealthCheckDef>;
-
-export type PosCheckKey = keyof typeof POS_CHECKS;
+export type PosCheckKey = NativePosCheckKey;
 
 // ── POS signal catalog (printer + drawer only) ────────────────────────────────
 // Order, realtime, and supabase_write signals live in UNIVERSAL_HEALTH_SIGNALS
@@ -199,6 +82,30 @@ export const POS_SIGNALS = {
 		checkKey: "drawer_open",
 		sourceLocation: POS_SOURCE_LOCATIONS.drawerOpenFailure,
 		result: "failure",
+		updatesHealth: false,
+	},
+	order_received: {
+		checkKey: "order_received",
+		sourceLocation: POS_SOURCE_LOCATIONS.orderReceived,
+		result: "success",
+		updatesHealth: false,
+	},
+	order_render_ready: {
+		checkKey: "order_render_ready",
+		sourceLocation: POS_SOURCE_LOCATIONS.orderRenderReady,
+		result: "success",
+		updatesHealth: false,
+	},
+	print_queue_called: {
+		checkKey: "print_queue_activity",
+		sourceLocation: POS_SOURCE_LOCATIONS.printQueueCalled,
+		result: "started",
+		updatesHealth: false,
+	},
+	print_queue_processing_started: {
+		checkKey: "print_queue_activity",
+		sourceLocation: POS_SOURCE_LOCATIONS.printQueueProcessingStarted,
+		result: "started",
 		updatesHealth: false,
 	},
 	// ── Reader connection signals ─────────────────────────────────────────────
@@ -282,25 +189,9 @@ export const POS_SIGNALS = {
 
 export type PosSignalKey = keyof typeof POS_SIGNALS;
 
-export const POS_PERIODIC_CHECK_KEYS = [
-	"device_verified",
-	"session_authenticated",
-	"location_selected",
-	"menu_loaded",
-	"categories_loaded",
-	"reader_connected",
-	"order_listener_active",
-	"printer_connected",
-] as const satisfies readonly PosCheckKey[];
-
-export const KIOSK_PERIODIC_CHECK_KEYS = [
-	"device_verified",
-	"session_authenticated",
-	"location_selected",
-	"menu_loaded",
-	"categories_loaded",
-	"reader_connected",
-] as const satisfies readonly PosCheckKey[];
+export const POS_PERIODIC_CHECK_KEYS = POS_PERIODIC_CHECK_KEY_LIST;
+export const POS_SYNC_CHECK_KEYS = POS_SYNC_CHECK_KEY_LIST;
+export const KIOSK_PERIODIC_CHECK_KEYS = KIOSK_PERIODIC_CHECK_KEY_LIST;
 
 export const PERIODIC_CHECK_KEYS_BY_DEVICE_TYPE = {
 	pos: POS_PERIODIC_CHECK_KEYS,

@@ -19,6 +19,8 @@ import {
 import { Image } from "./Image";
 
 import usePrinterStore, { setReceiptReady } from "../store/PrinterStore";
+import LogStore from "../../universal/store/LogStore";
+import { buildPosSignal } from "../utils/posHealthChecks";
 import { Charge } from "@shared";
 
 interface ReceiptProps {
@@ -29,6 +31,7 @@ interface ReceiptProps {
 
 export default function Receipt({ order, config, logo }: ReceiptProps) {
 	const receiptRef = useRef<ViewShot>(null!);
+	const lastRenderedOrderIdRef = useRef<number | null>(null);
 
 	// keep ref in store for printer capture and clear on unmount
 	useEffect(() => {
@@ -61,6 +64,16 @@ export default function Receipt({ order, config, logo }: ReceiptProps) {
 		requestAnimationFrame(() => {
 			InteractionManager.runAfterInteractions(() => {
 				setReceiptReady(true);
+				if (order?.order_id && lastRenderedOrderIdRef.current !== order.order_id) {
+					lastRenderedOrderIdRef.current = order.order_id;
+					void LogStore.getState().trackHealthSignal(
+						buildPosSignal("order_render_ready", {
+							details: {
+								order_id: order.order_id,
+							},
+						}),
+					);
+				}
 			});
 		});
 	};
