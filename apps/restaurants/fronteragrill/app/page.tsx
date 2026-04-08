@@ -1,42 +1,53 @@
 "use client";
 
 import Image from "next/image";
-import styles from "./page.module.css";
-import HeroCarousel from "./components/HeroCarousel/HeroCarousel";
-import Tab from "./components/Tab/Tab";
-import CardTab from "./components/CardTab/CardTab";
 
 export default function Home() {
-	
-
 	return (
-		<>
-			<div className="d-grid gap-3">
-				<HeroCarousel />
-				<Tab
-					text="Authentic culinary genius."
-					textRight="true"
-					img="/static/assets/IMG_6048.jpg"
-				/>
-				<Tab
-					text="No car? no worries. We're on all major delivery platforms."
-					textRight="false"
-					img="/static/assets/IMG_6046.jpg"
-				/>
-				<CardTab
-					img1="/static/assets/IMG_6049.jpg"
-					hdr1="Cake"
-					img2="/static/assets/IMG_6050.jpg"
-					hdr2="Quesadilla"
-					img3="/static/assets/IMG_6042.jpg"
-					hdr3="Soup"
-				/>
-				<Tab
-					text="Love what you see? Take everything home with our quick carry-out."
-					textRight="false"
-					img="/static/assets/IMG_6041.jpg"
-				/>
-			</div>
-		</>
+		<div className="min-h-screen bg-fronteraBlack ">
+			<section className="full-bleed h-[400px]">
+				<div className="h-full w-full"> {/*replace with blender video */}
+					<Image
+						src="/static/assets/IMG_0112.jpg"
+						alt="Frontera Grill"
+						width={1920}
+						height={1080}
+						className="w-full h-full object-cover"
+					/>
+				</div>
+			</section>
+
+			<section className="content-container py-10 space-y-8">
+
+				<h1 className="text-2xl font-[800] text-fronteraRed-400 leading-loose">Bienvenido to our diner!</h1>
+
+				<p className="text-2xl">
+					First body paragraph that shows what people want to see at first glance of the website. Lorem ipsum dolor sit amet consectetur adipisicing elit. Quisquam, quos.
+				</p>
+
+				<div className="h-full w-full full-bleed">
+					<Image
+						src="/static/assets/beautifulBlackboard.webp"
+						alt="Frontera Grill"
+						width={1920}
+						height={1080}
+						className="w-full h-full object-cover"
+					/>
+				</div>
+
+			</section>
+
+			<section className="content-container py-10 space-y-8">
+
+				<h1 className="text-2xl font-[800] text-fronteraGreen-400 leading-loose">Announcements</h1>
+
+				<p className="text-2xl">
+					This text sits inside the shared content container, so it keeps
+					horizontal padding away from the screen edge while staying centered
+					on large displays.
+				</p>
+
+			</section>
+		</div>
 	);
 }

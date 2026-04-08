@@ -6,12 +6,76 @@
     margin: 0;
     padding: 0;
     box-sizing: border-box;
-    font-family: var(--font-oswald);
-    text-transform: uppercase;
 }
 
 body {
-    background-color: rgb(255, 246, 235);
+    background-color: var(--fronteraWhite);
+    font-family: var(--font-body), cursive;
+    color: var(--fronteraWhite);
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+}
+
+p {
+    display: block;
+    font-family: var(--font-body), cursive;
+    text-transform: none;
+    line-height: 1.68;
+    letter-spacing: 0.015em;
+    color: var(--fronteraWhite);
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+    font-family: var(--font-display), fantasy;
+    text-transform: none;
+    line-height: 1.05;
+    letter-spacing: 0.02em;
+    color: #fff3e0;
+    font-weight: 400;
+    text-wrap: balance;
+    text-shadow: 0.03em 0.03em 0 rgba(247, 234, 215, 0.18);
+}
+
+button,
+input,
+select,
+textarea,
+label,
+a,
+nav {
+    font-family: var(--font-brand), sans-serif;
+}
+
+a,
+button {
+    letter-spacing: 0.06em;
+}
+
+:root {
+    --fronteraBlack: #1d1d1e;
+    --fronteraWhite: #f7ead7;
+    --page-gutter: clamp(24px, 6vw, 80px);
+
+    --content-max-width: 1200px;
+}
+
+.site-shell {
+    width: 100%;
+}
+
+.content-container {
+    width: min(100% - (var(--page-gutter) * 2), var(--content-max-width));
+    margin-inline: auto;
+}
+
+.full-bleed {
+    width: 100vw;
+    margin-left: calc(50% - 50vw);
 }
 
 /* Ensure modals appear above everything */
@@ -24,7 +88,7 @@ body {
 }
 
 .whiteBackground {
-    background-color: var(---white);
+    background-color: var(--fronteraWhite);
 }
 
 .whiteBorder {
@@ -37,7 +101,7 @@ body {
 }
 
 .icon {
-    color: var(---black);
+    color: var(--fronteraBlack);
     cursor: pointer;
     transition: 0.125s ease-in-out;
 }
@@ -48,7 +112,7 @@ body {
 
 @layer base {
   :root {
-        --background: 0 0% 100%;
+        --background: 51 79% 82%;
         --foreground: 0 0% 3.9%;
         --card: 0 0% 100%;
         --card-foreground: 0 0% 3.9%;

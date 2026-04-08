@@ -57,7 +57,7 @@ export default function CheckoutPage({
           `${baseUrl}/payment-processed?amount=${amount}`,
         )
       }
-      className="grid h-fit space-y-4 p-4 rounded-2xl bg-brandwhite"
+      className="grid h-fit space-y-4 p-4 rounded-2xl bg-brandWhite"
     >
       <div className="text-3xl text-center font-bold tracking-wide">
         Complete Your Payment
@@ -86,7 +86,7 @@ export default function CheckoutPage({
       <button
         type="submit"
         disabled={loading}
-        className="text-brandwhite text-[1.3rem] font-semibold text-center flex items-center justify-center rounded-2xl max-h-32 transition duration-200 bg-brandblack hover:text-brandblack hover:bg-brandwhite hover:shadow-md"
+        className="text-brandWhite text-[1.3rem] font-semibold text-center flex items-center justify-center rounded-2xl max-h-32 transition duration-200 bg-brandBlack hover:text-brandBlack hover:bg-brandWhite hover:shadow-md"
       >
         <div className="flex items-center justify-center p-4">
           {loading ? "Processing ..." : `Pay $${amount.toFixed(2)}`}
