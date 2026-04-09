@@ -20,6 +20,6 @@
 			"@shared/*": ["universal/*"]
 		}
 	},
-	"include": ["index.ts", "universal/**/*", "native/**/*", "nativewind-env.d.ts"],
+	"include": ["index.ts", "universal/**/*", "native/**/*", "backend/**/*", "nativewind-env.d.ts"],
 	"exclude": ["node_modules", "dist", "**/*.test.ts", "**/*.test.tsx"]
 }

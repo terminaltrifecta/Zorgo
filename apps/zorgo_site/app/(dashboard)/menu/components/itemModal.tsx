@@ -17,6 +17,7 @@ import { RuleButton } from "@/app/(dashboard)/menu/components/RuleButton";
 import MenuManagementStore from "@/stores/slices/MenuManagementStore";
 import { openItemVariantModal, openRuleModal } from "@/components/ModalMounter";
 import ModalBase from "@/components/ModalBase";
+import Image from "next/image";
 
 /* -------------------------------------------------------------------------- */
 /*                               Main Component                               */
@@ -137,6 +138,7 @@ export function ItemModal({ itemId, categoryId, isCatering }: ItemModalProps) {
       variants: [{ ...variant, name: workingItem.name }],
     });
   }, [
+    workingItem,
     workingItem?.name,
     workingItem?.variants?.length,
     isCateringMode,
@@ -590,7 +592,7 @@ function ItemImageUpload({
         setPreviewUrl(null);
       }
     }
-  }, [imagePath]);
+  }, [imagePath, previewUrl, status]);
 
   useEffect(() => {
     return () => {
@@ -622,10 +624,13 @@ function ItemImageUpload({
         ].join(" ")}
       >
         {displayUrl ? (
-          <img
+          <Image
             src={displayUrl}
             alt="Item"
-            className="max-h-48 rounded-lg object-contain"
+            width={400}
+            height={300}
+            unoptimized
+            className="max-h-48 w-auto rounded-lg object-contain"
           />
         ) : (
           <div className="flex flex-col items-center gap-2 text-white/50">

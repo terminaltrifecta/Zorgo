@@ -37,13 +37,13 @@ export function ComponentModal({ component }: ComponentModalProps) {
 
 	const isNew = !component;
 
-	// Initialize workingData once if empty
+	// Initialize workingData when stack has no working data yet
 	useEffect(() => {
 		if (!workingComponent) {
 			const fresh = component ?? createDefaultComponent();
 			setWorkingData(fresh);
 		}
-	}, []);
+	}, [component, setWorkingData, workingComponent]);
 
 	const filteredTypes = useMemo(() => {
 		if (!query) return componentTypes;

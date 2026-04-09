@@ -3,6 +3,7 @@
 import Sidebar from "@/components/sidebar";
 import Footer from "../footer";
 import React from "react";
+import { AgentAlertsDialog } from "@/components/AgentAlertsDialog";
 
 export default function DashboardLayout({
     children,
@@ -12,6 +13,7 @@ export default function DashboardLayout({
     return (
         <Sidebar>
             <div className="flex min-h-screen flex-col">
+                <AgentAlertsDialog />
                 <div className="flex-1 p-4 sm:p-6 lg:p-16 bg-primaryBg">
                     {children}
                 </div>

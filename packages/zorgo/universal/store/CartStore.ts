@@ -37,6 +37,8 @@ interface CartState {
 
 	setTip: (tip: number) => void;
 
+	getAnonCustomer: () => Customer;
+
 	// short URL cart hydration
 	setCartFromURL: (slug: string, apiKey?: string) => Promise<boolean>;
 }
@@ -69,7 +71,6 @@ const useCartStore = create<CartState>()(
 
 				addItem: (item: OrderItem) =>
 					set((state) => {
-						console.log("adding item", JSON.stringify(item, null, 2));
 						state.workingOrder.items.push(item);
 					}),
 
@@ -80,9 +81,6 @@ const useCartStore = create<CartState>()(
 
 				removeItem: (index: number) =>
 					set((state) => {
-						const item = state.workingOrder.items[index];
-						console.log("removing item", JSON.stringify(item, null, 2));
-
 						state.workingOrder.items.splice(index, 1);
 					}),
 
@@ -99,15 +97,12 @@ const useCartStore = create<CartState>()(
 
 				// used to check if a customer exists
 				getCustomer: async (phone: string) => {
-					console.log("CartStore.getCustomer called with:", phone);
-
 					const { data, error } = await supabase
 						.from("customers")
 						.select("*")
 						.eq("phone_number", phone)
 						.limit(1)
 						.single();
-					console.log("customer retrieved", data);
 					if (error) {
 						console.log("Error fetching customer:", error);
 						LogStore.getState().error("[Cart] Customer lookup failed: " + error.message);
@@ -117,10 +112,19 @@ const useCartStore = create<CartState>()(
 					return data as Customer;
 				},
 
+				getAnonCustomer: () => {
+					const anon: Customer = {
+						customer_id: 0,
+						first_name: "Customer",
+						last_name: "Customer",
+						phone: "0"
+					}
+					return anon
+				},
+
 				// used to create a new customer
 				createCustomer: async () => {
 					const customer = get().workingOrder.customer;
-					console.log("creating customer", customer);
 					const { data, error } = await supabase
 						.from("customers")
 						.insert({
@@ -133,13 +137,12 @@ const useCartStore = create<CartState>()(
 						.single();
 					if (error) {
 						console.log("Error creating customer:", error);
-						LogStore.getState().error("[Cart] Customer creation failed: " + error.message);
 						return null;
 					} else {
 						console.log("customer created", data);
-						LogStore.getState().info("[Cart] Customer created: " + data.customer_id);
 						return data as Customer;
 					}
+					return data as Customer;
 				},
 
 				// used to maintain this
@@ -156,7 +159,6 @@ const useCartStore = create<CartState>()(
 
 				setPromoCode: (code: string | undefined) =>
 					set((state) => {
-						console.log("KJSDFKJSDFJKDFSJDFSKJLDFSKJLDFS SETTING PROMOTION", code)
 						state.workingOrder.promo_code = code;
 					}),
 

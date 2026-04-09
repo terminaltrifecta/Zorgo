@@ -12,8 +12,8 @@ from dotenv import load_dotenv
 
 from PIL import Image
 
-from apps.zorgo_backend.api.ml_api.app.core.supabase_client import get_supabase_client
-from apps.zorgo_backend.api.ml_api.app.services.image_processing_pipeline import process_and_store_item_image
+from app.core.supabase_client import get_supabase_client
+from app.services.image_processing_pipeline import process_and_store_item_image
 
 
 # Setup logging
@@ -27,13 +27,27 @@ def _load_runtime_env() -> None:
 
     Search order keeps ml_api-local overrides first, then falls back to the
     main_service env file which already contains shared Supabase credentials.
+
+    On Railway the app lives at /app (ml_api root); do not assume a fixed
+    parents[N] path to the monorepo root.
     """
 
-    repo_root = Path(__file__).resolve().parents[5]
-    candidate_env_files = [
-        repo_root / "apps" / "zorgo_backend" / "api" / "ml_api" / ".env",
-        repo_root / "apps" / "zorgo_backend" / "api" / "main_service" / ".env",
-    ]
+    here = Path(__file__).resolve()
+    ml_api_root = here.parents[1]
+
+    candidate_env_files: list[Path] = [ml_api_root / ".env"]
+
+    for parent in here.parents:
+        if (parent / "pnpm-workspace.yaml").is_file():
+            candidate_env_files.append(
+                parent
+                / "apps"
+                / "zorgo_backend"
+                / "api"
+                / "main_service"
+                / ".env"
+            )
+            break
 
     for env_file in candidate_env_files:
         if env_file.exists():
@@ -159,7 +173,54 @@ async def read_root():
 
 @app.get("/health", tags=["Health"])
 async def health_check():
-    return {"status": "healthy", "message": "Simple ML API is running"}
+    import time
+
+    checks: dict[str, dict] = {}
+    any_critical_failed = False
+    any_info_failed = False
+
+    # Critical: Supabase Storage
+    t0 = time.monotonic()
+    try:
+        client = get_supabase_client()
+        if client is None:
+            raise RuntimeError("Supabase client not configured (missing SUPABASE_URL / key)")
+        client.storage.from_("product-images").list()
+        checks["supabase_storage"] = {"ok": True, "latencyMs": round((time.monotonic() - t0) * 1000)}
+    except Exception as e:
+        checks["supabase_storage"] = {
+            "ok": False,
+            "latencyMs": round((time.monotonic() - t0) * 1000),
+            "error": str(e),
+        }
+        any_critical_failed = True
+
+    # Informational: Gemini API key
+    if os.environ.get("GEMINI_API_KEY"):
+        checks["gemini_key"] = {"ok": True}
+    else:
+        checks["gemini_key"] = {"ok": False, "error": "missing: GEMINI_API_KEY"}
+        any_info_failed = True
+
+    if any_critical_failed:
+        status_label = "unhealthy"
+    elif any_info_failed:
+        status_label = "degraded"
+    else:
+        status_label = "healthy"
+
+    from fastapi.responses import JSONResponse
+
+    return JSONResponse(
+        status_code=503 if any_critical_failed else 200,
+        content={
+            "status": status_label,
+            "service": "ml-api",
+            "timestamp": __import__("datetime").datetime.utcnow().isoformat() + "Z",
+            "environment": os.environ.get("PYTHON_ENV", "development"),
+            "checks": checks,
+        },
+    )
 
 @app.post("/api/v2/phone/initialize-user", summary="Initialize user by phone number")
 async def initialize_user(req: PhoneNumberRequest):

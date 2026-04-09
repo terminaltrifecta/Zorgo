@@ -1,4 +1,14 @@
 import { z } from "zod";
+import {
+	AgentAlertChannelSchema,
+	AgentAlertSeveritySchema,
+	AlertPageSchema,
+	AlertResponsePathSchema,
+} from "./agentSchemas";
+import {
+	DeviceHealthCheckEventContentSchema,
+	DeviceHealthSignalEventContentSchema,
+} from "./deviceHealth";
 
 // ── Shared sub-schemas ──
 
@@ -57,6 +67,30 @@ const OrderCompletedContent = z.object({
 	payment_method: z.enum(["card", "cash"]),
 });
 
+const PosTelemetryContextSchema = z
+	.record(
+		z.string(),
+		z.union([z.string(), z.number(), z.boolean()]),
+	)
+	.optional();
+
+const PosTelemetryContent = z.object({
+	area: z.enum([
+		"auth",
+		"session",
+		"realtime",
+		"location",
+		"orders",
+		"menu",
+		"device",
+		"peripheral",
+		"cash",
+	]),
+	action: z.string(),
+	detail: z.string().optional(),
+	context: PosTelemetryContextSchema,
+});
+
 // ── The single source of truth: event name -> content schema ──
 
 export const interactionEvents = {
@@ -68,6 +102,44 @@ export const interactionEvents = {
 	system_error: SystemErrorContent,
 	order_placed: OrderPlacedContent,
 	order_completed: OrderCompletedContent,
+	pos_telemetry: PosTelemetryContent,
+
+	// ── Agent events ──
+
+	agent_trigger_fired: z.object({
+		skillId: z.string(),
+		franchiseId: z.number(),
+		locationId: z.number().nullable().optional(),
+		triggerResultCount: z.number(),
+		severity: AgentAlertSeveritySchema,
+		skillData: z.record(z.string(), z.unknown()),
+	}),
+	agent_alert_dispatched: z.object({
+		alertId: z.string().uuid(),
+		skillId: z.string(),
+		channel: AgentAlertChannelSchema,
+		locationId: z.number().nullable(),
+		alertPage: AlertPageSchema,
+	}),
+	agent_alert_responded: z.object({
+		alertId: z.string().uuid(),
+		skillId: z.string(),
+		locationId: z.number().nullable().optional(),
+		responsePath: AlertResponsePathSchema,
+	}),
+	agent_alert_dismissed: z.object({
+		alertId: z.string().uuid(),
+		skillId: z.string(),
+		reason: z.string().optional(),
+	}),
+	agent_action_executed: z.object({
+		alertId: z.string().uuid().optional(),
+		skillId: z.string(),
+		actionSummary: z.string(),
+		result: z.record(z.string(), z.unknown()).optional(),
+	}),
+	device_health_check: DeviceHealthCheckEventContentSchema,
+	device_sync_signal: DeviceHealthSignalEventContentSchema,
 } satisfies Record<string, z.ZodType>;
 
 export type InteractionEventName = keyof typeof interactionEvents;

@@ -1,6 +1,6 @@
 // app/sitemap.ts
 import { MetadataRoute } from 'next'
-import { nameToSlug } from '@/app/utils/nameToSlug'
+import { menuItemNameToSlug } from '@zorgo'
 import { items as menuItems } from '@/lib/menu'  // adjust path as needed
 import { cateringInfo as cateringItems } from '@/lib/catering'
 import { packages as foodTruckItems } from "@/lib/foodTruck"
@@ -12,7 +12,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
         .flat()
         .filter(item => item.name)
         .map(item => ({
-            url: `${BASE_URL}/menu/${nameToSlug(item.name)}`,
+            url: `${BASE_URL}/menu/${menuItemNameToSlug(item.name)}`,
             lastModified: new Date(),
         }))
 
@@ -20,7 +20,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
         .flat()
         .filter(item => item.name)
         .map(item => ({
-            url: `${BASE_URL}/catering/${nameToSlug(item.name)}`,
+            url: `${BASE_URL}/catering/${menuItemNameToSlug(item.name)}`,
             lastModified: new Date(),
         }))
 
@@ -28,7 +28,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
         .flat()
         .filter(item => item.name)
         .map(item => ({
-            url: `${BASE_URL}/food-truck/${nameToSlug(item.name)}`,
+            url: `${BASE_URL}/food-truck/${menuItemNameToSlug(item.name)}`,
             lastModified: new Date(),
         }))
 

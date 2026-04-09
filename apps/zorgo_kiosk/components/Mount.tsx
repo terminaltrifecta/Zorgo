@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 import { View, Text, PermissionsAndroid, Platform } from "react-native";
 import { SessionStore, DeviceStore, StripeStore } from "@zorgo/native/store";
 import { supabase } from "@zorgo/native/utils/supabase";
-import { checkKioskHealth } from "@zorgo/native/utils/checkHealth";
+import { collectKioskHealthChecks } from "@zorgo/native/utils/kioskHealthChecks";
 import MenuStore from "@zorgo/universal/store/MenuStore";
 
 import {
@@ -73,8 +73,6 @@ export function Mount() {
 			device_model: device.device_name || undefined,
 			os: Platform.OS,
 		});
-
-		return () => LogStore.getState().stopHeartbeat();
 	}, [device]);
 
 	useEffect(() => {
@@ -83,12 +81,22 @@ export function Mount() {
 			project_id: "pos",
 			device_id: String(device.device_id),
 			session_id: sessionId,
+			...(franchiseId != null
+				? { franchise_id: String(franchiseId) }
+				: {}),
+			...(locationId != null ? { location_id: locationId } : {}),
 		});
+	}, [device, sessionId, franchiseId, locationId]);
+
+	useEffect(() => {
+		if (!device) return;
+		const stopFlush = LogStore.getState().initialize();
+		return stopFlush;
 	}, [device, sessionId]);
 
 	useEffect(() => {
 		if (!device) return;
-		LogStore.getState().startHeartbeat(checkKioskHealth);
+		LogStore.getState().startHeartbeat(collectKioskHealthChecks);
 		return () => LogStore.getState().stopHeartbeat();
 	}, [device, locationId]);
 

@@ -81,6 +81,10 @@ function StripeInitializer({
 
 		// disconnect/reconnect callbacks
 		onDidDisconnect: useStripeStore.getState().onDidDisconnect,
+		onDidStartReaderReconnect:
+			useStripeStore.getState().onDidStartReaderReconnect,
+		onDidSucceedReaderReconnect:
+			useStripeStore.getState().onDidSucceedReaderReconnect,
 
 		onDidFailReaderReconnect:
 			useStripeStore.getState().onDidFailReaderReconnect
@@ -122,13 +126,20 @@ function StripeInitializer({
 		}
 	}, [locationId]);
 
-	// Periodic health check to detect and recover from stale connections
+	// Periodic safety net for any case the store-level recovery loop misses
+	// (for example, the SDK booted with stale state before callbacks were wired).
 	useEffect(() => {
-		const interval = setInterval(() => {
-			if (terminal) {
-				useStripeStore.getState().fixStaleConnections(terminal, "interval-30s");
+		const interval = setInterval(async () => {
+			if (!terminal || terminal.getIsInitialized?.() !== true) return;
+
+			await useStripeStore.getState().fixStaleConnections(terminal, "interval-15s");
+
+			const { connectedReader, isConnecting, state: readerState } =
+				useStripeStore.getState();
+			if (!connectedReader && !isConnecting && readerState !== "discovering") {
+				void useStripeStore.getState().discoverReaders(terminal);
 			}
-		}, 30000); // Every 30 seconds
+		}, 15000);
 
 		return () => clearInterval(interval);
 	}, [terminal]);

@@ -1,10 +1,6 @@
-export const Queues = {
-	BIG_BLASTS: "big-blasts",
-	INDIVIDUAL_SMS: "individual-sms",
-	PERSONAL_MARKETER: "personal-marketer-daily",
-	IMAGE_PROCESSING: "image-processing",
-} as const;
+export {
+	MessagingQueues as Queues,
+	ALL_MESSAGING_QUEUES as ALL_QUEUES,
+} from "@zorgo/backend";
 
-export type QueueName = (typeof Queues)[keyof typeof Queues];
-
-export const ALL_QUEUES: QueueName[] = Object.values(Queues);
+export type { MessagingQueueName as QueueName } from "@zorgo/backend";

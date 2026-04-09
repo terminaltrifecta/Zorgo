@@ -1,6 +1,6 @@
 import express from "express";
 import { supabase } from "../../lib/clients";
-import { trackServerInteraction } from "../../lib/trackInteraction";
+import { trackServerInteraction } from "@zorgo/backend";
 
 const router = express.Router();
 

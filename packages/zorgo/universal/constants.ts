@@ -10,6 +10,10 @@ export const ZORGO_PURPLE = "rgb(153,67,233)";
 export const expoGoGoogleClientId =
 	"959654249401-dm6nbi27rj605ul1nkt8o2imb8f7daff.apps.googleusercontent.com";
 
+export const AGENT_URL = process.env.NODE_ENV === "production"
+	? "https://api.zorgotech.com/agent"
+	: "https://railway.zorgotech.com/agent";
+
 export const API_BASE_URL = process.env.NODE_ENV === "production"
 	? "https://api.zorgotech.com"
 	: "https://railway.zorgotech.com";
@@ -20,6 +24,7 @@ export const DEVELOPER_EMAILS = ["clawsorgo@gmail.com"] as const;
 /** Metric IDs that require developer email auth (backend returns 403 otherwise). */
 export const DEVELOPER_METRIC_IDS = new Set([
 	"device_health",
+	"device_health_device_detail",
 	"system_errors_list",
 ]);
 
@@ -40,9 +45,11 @@ export const ORDER_STORE_CONSTANTS = {
 		PARTIALLY_PAID: 7,
 	},
 	POS_METHOD_ID: 3,
+	/** POS order realtime: refetch + recycle postgres_changes channel on this cadence. */
+	LISTENER_SYNC_INTERVAL_MS: 60_000,
 	ORDER_SELECT: `
 	order_id, customer_id, location_id, order_method, order_type_id,
-	time_placed, time_requested, order_status,
+	time_placed, time_requested, order_status, subtotal, total, tax, service_fee, discount,
 
 	charges (
 		*

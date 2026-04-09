@@ -11,5 +11,21 @@ export {
 export * from "./supabase";
 
 export { getOrder, getOrderCharges, getOrderMethod } from "./orderUtils";
+export { isOrderFullyPaidFromCharges } from "./orderPaymentUtils";
+export { localDayOrderBounds } from "./ordersTimeRange";
+export {
+	menuItemNameToSlug,
+	buildSlugParam,
+	buildSlugParamsFromNames,
+	getBaseMenuSlugRecordsByApiKey,
+	getBaseMenuSlugParamsByApiKey,
+	getBaseMenuSlugRecordBySlug,
+	type BaseMenuSlugRecord,
+	type MenuSlugParam,
+} from "./menuSlugs";
 
 export { default as testOrder } from "./testOrder.json";
+export {
+	trackPosTelemetry,
+	type PosTelemetryArea,
+} from "./trackPosTelemetry";

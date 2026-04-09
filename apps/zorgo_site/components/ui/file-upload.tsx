@@ -1,4 +1,7 @@
+"use client";
+
 import React, { useState } from 'react';
+import Image from 'next/image';
 
 interface FileUploadProps{
     
@@ -28,7 +31,7 @@ export default function FileUpload(props:FileUploadProps){
             {(props.name && <p className="text-xl text-fontColor opacity-75 font-semibold mb-3">{props.name}</p>)}
 
             {previewUrl && (
-                <img src={previewUrl} alt="Uploaded preview" className="w-[200px] rounded-2xl mb-3"/>
+                <Image src={previewUrl} alt="Uploaded preview" width={200} height={200} unoptimized className="w-[200px] rounded-2xl mb-3 h-auto object-contain"/>
             )}
 
             {props.fileType?

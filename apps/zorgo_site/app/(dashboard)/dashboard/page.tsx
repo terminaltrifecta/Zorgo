@@ -16,8 +16,10 @@ import {
     DialogTitle,
 } from "@/components/ui/dialog";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { cn } from "@/lib/utils";
 
 import DashboardFilters from "./components/DashboardFilters";
+import { devShellClass, devSectionClass } from "./developer/devMetricsUi";
 import PastOrders from "./components/PastOrders";
 import { MetricCard, gridSpanClass } from "./components/MetricCard";
 import { TimeseriesSummary } from "./components/metricTypes/summary/TimeseriesSummary";
@@ -65,7 +67,11 @@ function isExpandable(config: DashboardCardConfig): boolean {
     return EXPANDABLE_KINDS.has(config.kind);
 }
 
-function renderSummary(config: DashboardCardConfig, data: MetricResponse) {
+function renderSummary(
+    config: DashboardCardConfig,
+    data: MetricResponse,
+    dashboardDark?: boolean,
+) {
     const { result, comparison } = data;
 
     switch (config.kind) {
@@ -79,6 +85,7 @@ function renderSummary(config: DashboardCardConfig, data: MetricResponse) {
                     format={config.format}
                     comparison={comparison}
                     large={config.size === "big"}
+                    dashboardDark={dashboardDark}
                 />
             );
         case "table":
@@ -90,6 +97,7 @@ function renderSummary(config: DashboardCardConfig, data: MetricResponse) {
                     label={config.label}
                     previewRows={config.previewRows}
                     comparison={comparison}
+                    dashboardDark={dashboardDark}
                 />
             );
         case "scalar":
@@ -101,6 +109,7 @@ function renderSummary(config: DashboardCardConfig, data: MetricResponse) {
                     format={config.format}
                     unit={result.unit}
                     comparison={comparison}
+                    dashboardDark={dashboardDark}
                 />
             );
         case "funnel":
@@ -110,6 +119,7 @@ function renderSummary(config: DashboardCardConfig, data: MetricResponse) {
                     stages={result.stages}
                     label={config.label}
                     comparison={comparison}
+                    dashboardDark={dashboardDark}
                 />
             );
         default:
@@ -139,8 +149,9 @@ function CardSlot({
             loading={loading && !data}
             error={error}
             label={config.label}
+            dashboardDark
         >
-            {data ? renderSummary(config, data) : null}
+            {data ? renderSummary(config, data, true) : null}
         </MetricCard>
     );
 }
@@ -203,15 +214,20 @@ export default function DashboardPage() {
 
     return (
         <>
-            <div className="max-w-[1920px] mx-auto px-4 sm:px-6 lg:px-8 py-5 flex flex-col min-h-screen bg-background">
+            <div
+                className={cn(
+                    "max-w-[1920px] mx-auto px-4 sm:px-6 lg:px-8 py-5 flex flex-col min-h-screen",
+                    devShellClass,
+                )}
+            >
                 <header className="mb-5 flex items-center justify-between gap-4">
-                    <h1 className="text-2xl font-semibold text-foreground tracking-tight">
+                    <h1 className="text-2xl font-semibold text-white tracking-tight">
                         Overview
                     </h1>
                     {showDevLink && (
                         <Link
                             href="/dashboard/developer"
-                            className="text-sm text-muted-foreground hover:text-foreground transition-colors"
+                            className="text-sm text-white/75 hover:text-white transition-colors"
                         >
                             Developer metrics
                         </Link>
@@ -219,8 +235,9 @@ export default function DashboardPage() {
                 </header>
 
                 <main className="flex-1 flex flex-col gap-6">
-                    <div className="sticky top-0 z-10 bg-background py-2 -mx-4 px-4 md:static md:py-0 md:mx-0 md:px-0">
+                    <div className="sticky top-0 z-10 bg-backgroundBlack py-2 -mx-4 px-4 md:static md:py-0 md:mx-0 md:px-0">
                         <DashboardFilters
+                            variant="developer"
                             initialStartDate={startDate}
                             initialEndDate={endDate}
                             onDateRangeChange={(start, end) => {
@@ -233,7 +250,12 @@ export default function DashboardPage() {
                     <div className="flex flex-col md:flex-row gap-4 md:gap-5">
                         {!isMobile && (
                             <div className="w-full md:basis-[55%] md:min-w-0 md:flex-shrink-0 order-2 md:order-1 md:sticky md:top-20 self-start">
-                                <div className="rounded-lg border border-border bg-card p-4 sm:p-5 min-h-[380px] max-h-[calc(100vh-10rem)] overflow-hidden flex flex-col">
+                                <div
+                                    className={cn(
+                                        devSectionClass,
+                                        "min-h-[380px] max-h-[calc(100vh-10rem)] overflow-hidden flex flex-col",
+                                    )}
+                                >
                                     <div className="min-h-[320px] flex-1 overflow-y-auto overflow-x-hidden">
                                         <MetricDetail
                                             data={selectedData}
@@ -242,6 +264,7 @@ export default function DashboardPage() {
                                                 "Details"
                                             }
                                             format={detailFormat}
+                                            dashboardDark
                                         />
                                     </div>
                                 </div>
@@ -283,17 +306,17 @@ export default function DashboardPage() {
                         </div>
                     </div>
 
-                    <section className="border-t border-border pt-6 mt-2">
-                        <h2 className="text-lg font-semibold text-foreground mb-3 tracking-tight">
+                    <section className="border-t border-white/15 pt-6 mt-2">
+                        <h2 className="text-lg font-semibold text-white mb-3 tracking-tight">
                             Past orders
                         </h2>
                         {selectedLocation?.location_id === 0 ||
                         !selectedLocation?.location_id ? (
-                            <p className="text-sm text-muted-foreground">
+                            <p className="text-sm text-white/65">
                                 Select a location to see past orders.
                             </p>
                         ) : (
-                            <PastOrders orders={orders} />
+                            <PastOrders orders={orders} dashboardDark />
                         )}
                     </section>
                 </main>
@@ -301,9 +324,9 @@ export default function DashboardPage() {
 
             {isMobile && (
                 <Dialog open={isModalOpen} onOpenChange={setIsModalOpen}>
-                    <DialogContent className="max-h-[90vh] overflow-y-auto rounded-lg bg-card border-border shadow-md">
+                    <DialogContent className="max-h-[90vh] overflow-y-auto rounded-lg border-white/15 bg-backgroundBlack text-white shadow-md">
                         <DialogHeader>
-                            <DialogTitle className="text-base font-semibold text-foreground">
+                            <DialogTitle className="text-base font-semibold text-white">
                                 {selectedCardConfig?.label ?? "Details"}
                             </DialogTitle>
                         </DialogHeader>
@@ -311,6 +334,7 @@ export default function DashboardPage() {
                             data={selectedData}
                             label={selectedCardConfig?.label ?? "Details"}
                             format={detailFormat}
+                            dashboardDark
                         />
                     </DialogContent>
                 </Dialog>

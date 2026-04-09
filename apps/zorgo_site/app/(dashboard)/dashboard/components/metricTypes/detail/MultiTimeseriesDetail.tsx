@@ -1,5 +1,6 @@
 "use client";
 
+import { cn } from "@/lib/utils";
 import type {
 	MetricComparison,
 	MetricMultiTimeseriesSeries,
@@ -30,17 +31,27 @@ interface MultiTimeseriesDetailProps {
 	label: string;
 	format?: MetricFormat;
 	comparison?: MetricComparison | null;
+	dashboardDark?: boolean;
 }
+
+const chartTickFill = "rgba(255,255,255,0.62)";
+const chartGridStroke = "rgba(255,255,255,0.12)";
 
 export function MultiTimeseriesDetail({
 	series,
 	label,
 	format = "number",
 	comparison,
+	dashboardDark,
 }: MultiTimeseriesDetailProps) {
 	if (!series.length) {
 		return (
-			<div className="flex h-48 items-center justify-center text-sm text-muted-foreground">
+			<div
+				className={cn(
+					"flex h-48 items-center justify-center text-sm",
+					dashboardDark ? "text-white/65" : "text-muted-foreground",
+				)}
+			>
 				No data available.
 			</div>
 		);
@@ -67,7 +78,11 @@ export function MultiTimeseriesDetail({
 	return (
 		<div className="space-y-3">
 			{comparison && (
-				<ComparisonBadge comparison={comparison} format={format} />
+				<ComparisonBadge
+					comparison={comparison}
+					format={format}
+					dashboardDark={dashboardDark}
+				/>
 			)}
 			<div
 				className="w-full min-w-0 h-[260px] sm:h-[320px] md:h-[360px]"
@@ -78,12 +93,16 @@ export function MultiTimeseriesDetail({
 					<LineChart data={chartData}>
 						<CartesianGrid
 							strokeDasharray="3 3"
-							className="stroke-muted"
+							stroke={dashboardDark ? chartGridStroke : undefined}
+							className={cn(!dashboardDark && "stroke-muted")}
 						/>
 						<XAxis
 							dataKey="bucket"
 							tickMargin={8}
-							tick={{ fontSize: 12 }}
+							tick={{
+								fontSize: 12,
+								fill: dashboardDark ? chartTickFill : undefined,
+							}}
 							tickFormatter={(v) => {
 								try {
 									const d = new Date(v);
@@ -96,25 +115,45 @@ export function MultiTimeseriesDetail({
 									return String(v);
 								}
 							}}
-							className="text-muted-foreground"
+							stroke={dashboardDark ? chartGridStroke : undefined}
+							className={cn(!dashboardDark && "text-muted-foreground")}
 						/>
 						<YAxis
 							domain={[0, maxVal * 1.1]}
 							width={56}
 							tickMargin={4}
-							tick={{ fontSize: 12 }}
+							tick={{
+								fontSize: 12,
+								fill: dashboardDark ? chartTickFill : undefined,
+							}}
 							tickFormatter={(v) =>
 								format === "currency"
 									? `$${Number(v).toFixed(0)}`
 									: String(v)
 							}
-							className="text-muted-foreground"
+							stroke={dashboardDark ? chartGridStroke : undefined}
+							className={cn(!dashboardDark && "text-muted-foreground")}
 						/>
 						<Tooltip
-							contentStyle={{
-								backgroundColor: "var(--card)",
-								border: "1px solid var(--border)",
-							}}
+							contentStyle={
+								dashboardDark
+									? {
+											backgroundColor: "rgba(12,12,14,0.96)",
+											border: "1px solid rgba(255,255,255,0.14)",
+											borderRadius: 8,
+											color: "#fff",
+										}
+									: {
+											backgroundColor: "var(--card)",
+											border: "1px solid var(--border)",
+										}
+							}
+							labelStyle={
+								dashboardDark
+									? { color: "rgba(255,255,255,0.85)" }
+									: undefined
+							}
+							itemStyle={dashboardDark ? { color: "#fff" } : undefined}
 							labelFormatter={(v) => {
 								try {
 									const d = new Date(v);
@@ -126,7 +165,13 @@ export function MultiTimeseriesDetail({
 								}
 							}}
 						/>
-						<Legend />
+						<Legend
+							wrapperStyle={
+								dashboardDark
+									? { color: "rgba(255,255,255,0.78)" }
+									: undefined
+							}
+						/>
 						{series.map((s, i) => (
 							<Line
 								key={s.seriesId}

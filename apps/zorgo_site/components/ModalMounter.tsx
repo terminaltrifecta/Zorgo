@@ -18,7 +18,10 @@ import { ComponentModal } from "@/app/(dashboard)/components/components/Componen
 import { LocationModal } from "@/app/(dashboard)/franchise/components/LocationModal";
 import { OrderPreviewModal } from "@/app/(dashboard)/dashboard/components/OrderPreviewModal";
 import { SystemErrorModal } from "@/app/(dashboard)/dashboard/developer/components/SystemErrorModal";
+import { DeviceHealthDetailModal } from "@/app/(dashboard)/dashboard/developer/components/DeviceHealthDetailModal";
+import { DeviceHealthBucketModal } from "@/app/(dashboard)/dashboard/developer/components/DeviceHealthBucketModal";
 import ConfirmationModal from "@/components/ConfirmationModal";
+import { cn } from "@/lib/utils";
 
 interface ConfirmationModalProps {
     title: string;
@@ -45,6 +48,8 @@ const MODAL_COMPONENTS: Record<string, React.ComponentType<any>> = {
     CONFIRMATION_MODAL: ConfirmationModal,
     ORDER_PREVIEW_MODAL: OrderPreviewModal,
     SYSTEM_ERROR_MODAL: SystemErrorModal,
+    DEVICE_HEALTH_DETAIL_MODAL: DeviceHealthDetailModal,
+    DEVICE_HEALTH_BUCKET_MODAL: DeviceHealthBucketModal,
 };
 
 export function openItemModal(
@@ -133,6 +138,10 @@ export function ModalMounter() {
     const isOpen = stack.length > 0;
     const currentModal = stack[stack.length - 1];
     const Component = currentModal ? MODAL_COMPONENTS[currentModal.type] : null;
+    const isDevMetricModal =
+        currentModal?.type === "DEVICE_HEALTH_DETAIL_MODAL" ||
+        currentModal?.type === "DEVICE_HEALTH_BUCKET_MODAL" ||
+        currentModal?.type === "SYSTEM_ERROR_MODAL";
 
     if (!isOpen) return null;
 
@@ -165,15 +174,34 @@ export function ModalMounter() {
                         leaveFrom="opacity-100 scale-100"
                         leaveTo="opacity-0 scale-95"
                     >
-                        <DialogPanel className="max-h-[90vh] flex flex-col w-full max-w-[calc(100vw-2rem)] sm:max-w-3xl transform rounded-2xl bg-primaryBg border-2 border-faintWhite pt-12 sm:pt-16 p-4 sm:p-8 lg:px-12 text-left shadow-lg transition-all overflow-hidden">
+                        <DialogPanel
+                            className={cn(
+                                "max-h-[90vh] flex flex-col w-full max-w-[calc(100vw-2rem)] sm:max-w-3xl transform rounded-2xl pt-12 sm:pt-16 p-4 sm:p-8 lg:px-12 text-left shadow-lg transition-all overflow-hidden",
+                                isDevMetricModal
+                                    ? "bg-backgroundBlack text-white border border-white/15"
+                                    : "bg-card",
+                            )}
+                        >
                             {/* Close Button */}
                             <div className="absolute right-4 top-4">
                                 <button
                                     type="button"
-                                    className="rounded-lg p-2 bg-lighterBg/60 hover:bg-lighterBg transition-colors"
+                                    className={cn(
+                                        "rounded-lg p-2 transition-colors",
+                                        isDevMetricModal
+                                            ? "bg-white/10 hover:bg-white/15 text-white"
+                                            : "bg-muted hover:bg-muted/70",
+                                    )}
                                     onClick={close}
                                 >
-                                    <X className="h-4 w-4 text-white" />
+                                    <X
+                                        className={cn(
+                                            "h-4 w-4",
+                                            isDevMetricModal
+                                                ? "text-white"
+                                                : "text-fontColor",
+                                        )}
+                                    />
                                 </button>
                             </div>
 

@@ -1,7 +1,7 @@
 import { cateringInfo, CateringInfo } from "@/lib/catering"
 import { notFound } from "next/navigation"
 import type { Metadata } from "next"
-import { nameToSlug } from "@/app/utils/nameToSlug"
+import { menuItemNameToSlug } from "@zorgo"
 import Image from "next/image"
 import Button from "@/components/Button"
 
@@ -13,7 +13,7 @@ function getAllItems(): CateringInfo[] {
 
 export function generateStaticParams() {
     return getAllItems().map((item) => ({
-        slug: nameToSlug(item.name),
+        slug: menuItemNameToSlug(item.name),
     }))
 }
 
@@ -23,7 +23,7 @@ export async function generateMetadata({
     params: Promise<{ slug: string }>
 }): Promise<Metadata> {
     const { slug } = await params
-    const item = getAllItems().find((i) => nameToSlug(i.name) === slug)
+    const item = getAllItems().find((i) => menuItemNameToSlug(i.name) === slug)
     if (!item) return {}
     return {
         title: `${item.name} | Zestia Greek Street Food`,
@@ -47,7 +47,7 @@ export default async function CateringItemPage({
     params: Promise<{ slug: string }>
 }) {
     const { slug } = await params
-    const item = getAllItems().find((i) => nameToSlug(i.name) === slug)
+    const item = getAllItems().find((i) => menuItemNameToSlug(i.name) === slug)
     if (!item) notFound()
 
     const isPackage = item.isPackage

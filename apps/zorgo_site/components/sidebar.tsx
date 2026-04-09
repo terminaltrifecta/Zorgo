@@ -13,6 +13,7 @@ import {
     Star,
     Carrot,
     Cake,
+    Bot,
 } from "lucide-react";
 import Image from "next/image";
 import { Button } from "@headlessui/react";
@@ -40,6 +41,11 @@ export const menuItems = [
         title: "Promotions",
         icon: Star,
         route: "/promotions",
+    },
+    {
+        title: "Skills",
+        icon: Bot,
+        route: "/skills",
     },
     {
         title: "Components",

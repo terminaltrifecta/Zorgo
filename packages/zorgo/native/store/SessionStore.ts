@@ -8,6 +8,7 @@ import * as Linking from "expo-linking";
 import * as WebBrowser from "expo-web-browser";
 import { Platform } from "react-native";
 import LogStore from "../../universal/store/LogStore";
+import { trackPosTelemetry } from "../../universal/utils/trackPosTelemetry";
 
 import { API_BASE_URL } from "../../universal/constants";
 import { DeviceRecord } from "../../universal/interfaces"
@@ -20,7 +21,6 @@ function generateSessionId(): string {
 interface SessionState {
 	user: User | null;
 	sessionId: string;
-	REDIRECT_URL: string;
 	logLevel: number;
 
 	start: (device?: DeviceRecord) => Promise<void>;
@@ -44,18 +44,19 @@ interface SessionState {
 	authStateChangeHandler: () => void;
 	cleanup: () => void;
 
+	getAuthHeaders: () => Promise<Record<string, string>>;
+
 	resetSession: () => void;
 }
 
 export const useSessionStore = create<SessionState>()(
 	persist(
 		(set, get) => ({
-			REDIRECT_URL: Linking.createURL("/"),
 			user: null,
 			sessionId: generateSessionId(),
 			deviceId: 0,
 			timeInitialized: new Date(),
-			logLevel: 1, // 1 for information, 2 for warnings, 3 for errors
+			logLevel: 2, // 1 for information, 2 for warnings, 3 for errors
 			device: null,
 			authSubscription: null,
 			// init
@@ -82,9 +83,13 @@ export const useSessionStore = create<SessionState>()(
 						if (user) {
 							console.log(`[SessionStore] Session recovered for ${user.email} at ${timestamp}`);
 							LogStore.getState().info("[Session] Recovered: " + user.email);
+							trackPosTelemetry("session", "recovered", undefined, {
+								user_id: user.id,
+							});
 						} else {
 							console.warn(`[SessionStore] No active session found at ${timestamp}`);
 							LogStore.getState().warn("[Session] No active session");
+							trackPosTelemetry("session", "no_active_session");
 						}
 					}
 				} catch (error) {
@@ -98,6 +103,18 @@ export const useSessionStore = create<SessionState>()(
 				get().authStateChangeHandler();
 			},
 
+			getAuthHeaders: async (): Promise<Record<string, string>> => {
+				const { data: { session } } = await supabase.auth.getSession();
+				const token = session?.access_token;
+				if (!token) {
+					throw new Error("No token found");
+				}
+				return {
+					"Content-Type": "application/json",
+					"Authorization": `Bearer ${token}`,
+				};
+			},
+
 			authenticateDevice: async (device) => {
 				const serialNumber = device.android_id;
 
@@ -106,7 +123,11 @@ export const useSessionStore = create<SessionState>()(
 					return;
 				}
 
-				console.log("[SessionStore] authenticateDevice: requesting credentials for serial:", serialNumber);
+				get().logLevel <= 1 &&
+					console.log(
+						"[SessionStore] authenticateDevice: requesting credentials for serial:",
+						serialNumber,
+					);
 
 				let body: { email?: string; password?: string; error?: string };
 
@@ -139,10 +160,18 @@ export const useSessionStore = create<SessionState>()(
 
 				if (error) {
 					console.error("[SessionStore] authenticateDevice: signInWithPassword failed:", error.message);
+					trackPosTelemetry("auth", "device_credentials_failed", error.message);
 					return;
 				}
 
-				console.log("[SessionStore] authenticateDevice: success for", data.user?.email);
+				get().logLevel <= 1 &&
+					console.log(
+						"[SessionStore] authenticateDevice: success for",
+						data.user?.email,
+					);
+				trackPosTelemetry("auth", "device_credentials_sign_in", undefined, {
+					user_id: data.user?.id ?? "unknown",
+				});
 				set({ user: data.user });
 			},
 
@@ -151,7 +180,9 @@ export const useSessionStore = create<SessionState>()(
 
 			// no dependencies
 			signIn: async () => {
-				const redirectUrl = get().REDIRECT_URL;
+				// Always compute at sign-in time. Persisting Linking.createURL("/") breaks
+				// Google OAuth after Metro host changes, release vs dev, or scheme updates.
+				const redirectUrl = Linking.createURL("/");
 
 				get().logLevel <= 1 && console.log("[SIGN IN] redirectUrl:", redirectUrl);
 
@@ -254,7 +285,7 @@ export const useSessionStore = create<SessionState>()(
 				} catch { }
 
 				try {
-					await AsyncStorage.removeItem("session");
+					await AsyncStorage.removeItem("session-2");
 				} catch { }
 
 				set({
@@ -287,35 +318,56 @@ export const useSessionStore = create<SessionState>()(
 
 					switch (event) {
 						case "INITIAL_SESSION": {
-							console.log(`[SessionStore] INITIAL_SESSION at ${timestamp} - user: ${userEmail}`);
+							get().logLevel <= 1 &&
+								console.log(
+									`[SessionStore] INITIAL_SESSION at ${timestamp} - user: ${userEmail}`,
+								);
 							set({ user: nextSession?.user ?? null });
 							break;
 						}
 						case "SIGNED_IN": {
 							console.log(`[SessionStore] SIGNED_IN at ${timestamp} - user: ${userEmail}`);
 							LogStore.getState().info("[Session] Signed in: " + userEmail);
+							trackPosTelemetry("auth", "signed_in", undefined, {
+								user_id: nextSession?.user?.id ?? "unknown",
+							});
 							set({ user: nextSession?.user ?? null });
 							break;
 						}
 						case "TOKEN_REFRESHED": {
 							console.log(`[SessionStore] TOKEN_REFRESHED at ${timestamp} - new expiry: ${nextSession?.expires_at}`);
 							LogStore.getState().info(`[Session] Token refreshed, expires: ${nextSession?.expires_at}`);
+							trackPosTelemetry(
+								"session",
+								"token_refreshed",
+								nextSession?.expires_at != null
+									? String(nextSession.expires_at)
+									: undefined,
+								nextSession?.user?.id
+									? { user_id: nextSession.user.id }
+									: undefined,
+							);
 							set({ user: nextSession?.user ?? null }); // ← this is the actual fix
 							break;
 						}
 						case "USER_UPDATED": {
-							console.log(`[SessionStore] USER_UPDATED at ${timestamp} - user: ${userEmail}`);
+							get().logLevel <= 1 &&
+								console.log(
+									`[SessionStore] USER_UPDATED at ${timestamp} - user: ${userEmail}`,
+								);
 							set({ user: nextSession?.user ?? null });
 							break;
 						}
 						case "SIGNED_OUT": {
 							console.warn(`[SessionStore] SIGNED_OUT at ${timestamp} - Session ended unexpectedly or user signed out`);
 							LogStore.getState().warn("[Session] Signed out");
+							trackPosTelemetry("auth", "signed_out");
 							set({ user: null });
 							break;
 						}
 						default: {
-							console.log(`[SessionStore] ${event} at ${timestamp}`);
+							get().logLevel <= 1 &&
+								console.log(`[SessionStore] ${event} at ${timestamp}`);
 							break;
 						}
 					}
@@ -336,10 +388,18 @@ export const useSessionStore = create<SessionState>()(
 		}),
 		{
 			name: "session-2",
+			version: 2,
+			migrate: (persistedState: any) => {
+				const s =
+					persistedState && typeof persistedState === "object"
+						? { ...persistedState }
+						: {};
+				delete s.REDIRECT_URL;
+				return s;
+			},
 			storage: createJSONStorage(() => AsyncStorage),
 			partialize: (state) => ({
 				user: state.user,
-				REDIRECT_URL: state.REDIRECT_URL,
 				timeInitialized: state.timeInitialized,
 				logLevel: state.logLevel,
 			}),

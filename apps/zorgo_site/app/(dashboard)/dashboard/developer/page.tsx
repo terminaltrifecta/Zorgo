@@ -7,9 +7,11 @@ import { useRouter } from "next/navigation";
 import { useGetSelectedLocation } from "@zorgo/universal/store/LocationStore";
 import { AuthStore } from "@zorgo/universal/store/AuthStore";
 import { isDeveloperEmail } from "@zorgo/universal/constants";
+import { cn } from "@/lib/utils";
 import DashboardFilters from "../components/DashboardFilters";
 import { DeviceHealthSection } from "./components/DeviceHealthSection";
 import { SystemErrorsSection } from "./components/SystemErrorsSection";
+import { devShellClass, devSectionClass } from "./devMetricsUi";
 
 export default function DeveloperDashboardPage() {
     const router = useRouter();
@@ -34,22 +36,26 @@ export default function DeveloperDashboardPage() {
     }
 
     const franchiseId = selectedLocation?.franchise_id ?? 1;
-    const locationId =
-        selectedLocation?.location_id === 0 || !selectedLocation?.location_id
-            ? []
-            : [selectedLocation!.location_id];
+    const rawLocId = selectedLocation?.location_id;
+    const isAllLocations = rawLocId == null || Number(rawLocId) === 0;
+    const locationId = isAllLocations ? [] : [Number(rawLocId)];
 
     return (
-        <div className="max-w-[1920px] mx-auto px-4 sm:px-6 lg:px-8 py-5 flex flex-col min-h-screen bg-background">
+        <div
+            className={cn(
+                "max-w-[1920px] mx-auto px-4 sm:px-6 lg:px-8 py-5 flex flex-col min-h-screen",
+                devShellClass,
+            )}
+        >
             <header className="mb-5 flex items-center justify-between gap-4">
                 <div className="flex items-center gap-3">
                     <Link
                         href="/dashboard"
-                        className="text-muted-foreground hover:text-foreground transition-colors"
+                        className="text-white/75 hover:text-white transition-colors"
                     >
                         ← Overview
                     </Link>
-                    <h1 className="text-2xl font-semibold text-foreground tracking-tight">
+                    <h1 className="text-2xl font-semibold text-white tracking-tight">
                         Developer Metrics
                     </h1>
                 </div>
