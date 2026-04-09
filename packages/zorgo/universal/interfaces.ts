@@ -466,21 +466,20 @@ export interface RecommendationRequest {
 }
 
 export interface RecommendationResult {
-	item_id: number;
-	name?: string | null;
+	item: OrderItem;
+	base_item_id: number;
+	final_score?: number;
 	score?: number;
 	probability?: number;
-	final_score?: number;
 	ingredient_score?: number;
 	molecular_score?: number;
-	validation?: string;
-	molecular_profile?: boolean;
-	[key: string]: unknown;
+
 }
 
 export interface ActivePersonality {
 	name: string;
 	confidence: number;
+	// ML API may return additional personality metadata not yet in the typed contract
 	[key: string]: unknown;
 }
 
@@ -490,7 +489,6 @@ export interface RecommendationResponse {
 	strategy: RecommendationStrategy;
 	recommendations: RecommendationResult[];
 	activePersonality?: ActivePersonality | null;
-	[key: string]: unknown;
 }
 
 export interface DeviceWithHealth extends DeviceRecord {

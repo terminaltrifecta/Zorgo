@@ -29,3 +29,5 @@ export {
 	type HealthCheckDef,
 	type HealthCheckResponse,
 } from "./healthCheck";
+
+export { getRecommendations, processRecommendations } from "./recommendation";

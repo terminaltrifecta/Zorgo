@@ -2,7 +2,6 @@
 
 import React, { useMemo, useState, useEffect } from "react";
 import { useMenu } from "../../hooks/useMenu";
-import { useItemCustomization } from "../../hooks/useItemCustomization";
 import { useLocation } from "../../hooks/useLocation";
 import { getItemDescription, getDefaultVariant } from "../../utils/menuUtils";
 import type {

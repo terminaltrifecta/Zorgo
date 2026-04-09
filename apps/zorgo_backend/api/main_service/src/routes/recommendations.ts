@@ -1,7 +1,12 @@
 import express from "express";
 import { z } from "zod";
-import type { RecommendationRequest } from "@zorgo/universal/interfaces";
-import { getRecommendations } from "../../lib/recommendations";
+import type {
+	RecommendationRequest,
+	RecommendationResult,
+	OrderComponent,
+} from "@zorgo/universal/interfaces";
+import { supabase } from "../../lib/clients";
+import { getRecommendations, processRecommendations } from "@zorgo/backend";
 
 const router = express.Router();
 
@@ -39,21 +44,27 @@ router.post("/", async (req, res) => {
 			| { franchiseIds?: number[]; locationIds?: number[] }
 			| undefined;
 
-		if (auth) {
-			const allowedRestaurant =
-				auth.franchiseIds?.includes(request.restaurantId) ||
-				auth.locationIds?.includes(request.restaurantId);
-
-			if (!allowedRestaurant) {
-				res.status(403).json({
-					error: "Requested restaurant is not accessible for this credential",
-				});
-				return;
-			}
+		if (!auth) {
+			res.status(401).json({ error: "Authentication context missing" });
+			return;
 		}
 
-		const recommendations = await getRecommendations(request);
-		res.json(recommendations);
+		const allowedRestaurant =
+			auth.franchiseIds?.includes(request.restaurantId) ||
+			auth.locationIds?.includes(request.restaurantId);
+
+		if (!allowedRestaurant) {
+			res.status(403).json({
+				error: "Requested restaurant is not accessible for this credential",
+			});
+			return;
+		}
+
+		const mlResult = await getRecommendations(request);
+
+		const recommendations = await processRecommendations(mlResult.recommendations, supabase);
+
+		res.json({ ...mlResult, recommendations });
 	} catch (error: any) {
 		console.error("[RECOMMENDATIONS] Error:", error);
 		res.status(502).json({

@@ -3,10 +3,14 @@
 import React, { useCallback, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { Plus } from "iconoir-react";
 import { useCart } from "../../hooks/useCart";
+import { useMenu } from "../../hooks/useMenu";
 import { useLocation } from "../../hooks/useLocation";
 import { usePromotions } from "../../hooks/usePromotions";
+	import { useItemCustomization } from "../../hooks/useItemCustomization";
 import { isLocationClosed } from "../../utils/menuUtils";
+import type { MenuItem, OrderItem } from "@zorgo/universal/interfaces";
 import Tips from "../tips/Tips";
 import { CartItemCard } from "./CartItemCard";
 import { CustomerForm } from "./CustomerForm";
@@ -19,14 +23,22 @@ import {
 	calculateDisplayTotalBeforeTip,
 } from "@zorgo/universal/utils/priceUtils";
 
-export function CartPage() {
+export interface CartPageProps {
+	urlResolver?: (menuItem: MenuItem) => string;
+}
+
+export function CartPage({
+	urlResolver,
+}: CartPageProps = {}) {
 	const router = useRouter();
 	const { items, total: cartTotal, getOrder, tip } = useCart();
+	const { items: menuItems } = useMenu();
 	const { selectedLocation, locations } = useLocation();
 	const {
 		appliedPromo,
 		discountAmount: discountAmountCents,
 	} = usePromotions();
+	const { navigateToCustomization } = useItemCustomization({ urlResolver });
 
 	const [isTosAgreed, setIsTosAgreed] = useState(false);
 	const [formValidation, setFormValidation] = useState<CustomerFormValidation>({
@@ -69,6 +81,17 @@ export function CartPage() {
 		};
 	}, [cartTotal, discountAmountCents, tip]);
 
+	const handleEditItem = useCallback(
+		(orderItem: OrderItem, cartIndex: number) => {
+			const menuItem = menuItems.find((m: MenuItem) =>
+				m.variants.some((v) => v.item_id === orderItem.item_id),
+			);
+			if (!menuItem) return;
+			navigateToCustomization(menuItem, orderItem, cartIndex);
+		},
+		[menuItems, navigateToCustomization],
+	);
+
 	const canCheckout =
 		!closed && formValidation.isValid && isTosAgreed && items.length > 0;
 
@@ -108,9 +131,21 @@ export function CartPage() {
 					</h2>
 					<div className="flex flex-col gap-4">
 						{items.map((item, i) => (
-							<CartItemCard key={`${item.item_id}-${i}`} item={item} index={i} />
+							<CartItemCard
+								key={`${item.item_id}-${i}`}
+								item={item}
+								index={i}
+								onEdit={handleEditItem}
+							/>
 						))}
 					</div>
+					<Link
+						href="/menu"
+						className="inline-flex items-center gap-1.5 text-sm font-semibold text-red-600 hover:text-red-700 mt-2"
+					>
+						<Plus width={16} height={16} strokeWidth={2.5} />
+						Add more items
+					</Link>
 				</section>
 			)}
 
