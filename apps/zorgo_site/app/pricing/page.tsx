@@ -125,8 +125,11 @@ const PricingCard = ({
                     per additional location
                 </p>
             </div>
-            {option.perks.map((perk) => (
-                <div className="flex flex-row gap-2 items-center opacity-75">
+            {option.perks.map((perk, index) => (
+                <div
+                    key={`${option.name}-perk-${index}`}
+                    className="flex flex-row gap-2 items-center opacity-75"
+                >
                     <CheckCircle
                         color="white"
                         width={24}
@@ -170,7 +173,11 @@ export default function Page() {
             <GsapFadeIn className="flex flex-col gap-8" delay={0.1}>
                 <div className="flex flex-col gap-8 md:flex-row md:gap-4 justify-center">
                     {pricingOptions.map((option) => (
-                        <PricingCard option={option} monthly={monthly} />
+                        <PricingCard
+                            key={option.name}
+                            option={option}
+                            monthly={monthly}
+                        />
                     ))}
                 </div>
             </GsapFadeIn>

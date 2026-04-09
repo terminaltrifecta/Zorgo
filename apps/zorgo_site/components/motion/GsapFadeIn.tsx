@@ -31,8 +31,7 @@ function bindGlobalScrollTriggerRefresh() {
     });
 
     // Font loading can shift layout after triggers are created.
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const fontsReady: Promise<unknown> | undefined = (document as any).fonts?.ready;
+    const fontsReady = document.fonts?.ready;
     if (fontsReady) {
         fontsReady.then(refresh).catch(() => {});
     }

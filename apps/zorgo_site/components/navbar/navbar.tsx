@@ -118,8 +118,6 @@ export default function Navbar() {
     const signInWithGoogle = AuthStore((state) => state.signInWithGoogle);
     const [mobileExpanded, setMobileExpanded] = useState(false);
 
-    const [mobileExpanded, setMobileExpanded] = useState(false);
-
     // Check if current path starts with any dashboard route
     const isDashboardPage = menuItems.some((item) =>
         path?.startsWith(item.route),
