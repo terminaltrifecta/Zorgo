@@ -8,9 +8,8 @@ import type {
 } from "@zorgo/universal/interfaces";
 import { SUPABASE_URL } from "@zorgo/universal/constants";
 import { useMenu } from "../../hooks/useMenu";
-import { useRecommendations } from "../../hooks/useRecommendations";
 import { useCart } from "../../hooks/useCart";
-import { useItemCustomization } from "@/hooks/useItemCustomization";
+import { useItemCustomization } from "../../hooks/useItemCustomization";
 
 export interface RecommendationCardProps {
 	recommendation: RecommendationResult;
