@@ -14,7 +14,7 @@ import {
 	MenuItem,
 	MenuItems,
 } from "@headlessui/react";
-import { ChevronDown, Plus } from "lucide-react";
+import { ChevronDown, Plus, Star } from "lucide-react";
 import { openPromotionModal } from "@/components/ModalMounter";
 import PromotionCard from "./components/PromotionCard";
 import Image from "next/image";
@@ -100,7 +100,8 @@ export default function PromotionsPage() {
 		<div className="w-full min-h-screen bg-primaryBg text-white -mx-4 sm:-mx-6 lg:-mx-8 -my-4 sm:-my-6 lg:-my-8 px-4 sm:px-6 lg:px-8 py-6 flex flex-col gap-16">
 			<div className="flex justify-between flex-col lg:flex-row gap-4">
 				<div className="flex flex-col gap-2">
-					<div className="text-3xl sm:text-4xl font-semibold tracking-tight">
+					<div className="text-3xl sm:text-4xl font-semibold tracking-tight flex items-center gap-3">
+						<Star className="w-8 h-8 sm:w-10 sm:h-10 text-white/80" />
 						Manage Promotions
 					</div>
 					<div className="text-white/60">
