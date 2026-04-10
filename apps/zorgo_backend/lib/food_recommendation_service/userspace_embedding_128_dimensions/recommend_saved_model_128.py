@@ -13,6 +13,7 @@ try:
         LoadedModelArtifacts,
         fetch_table_rows,
         load_trained_model_artifacts,
+        recommendation_probabilities,
     )
 except ImportError:
     repo_root = Path(__file__).resolve().parents[5]
@@ -25,6 +26,7 @@ except ImportError:
         LoadedModelArtifacts,
         fetch_table_rows,
         load_trained_model_artifacts,
+        recommendation_probabilities,
     )
 
 
@@ -135,7 +137,10 @@ def _scored_probability_rows(
             artifacts.item_metadata[item_tensor],
         )
         scores = artifacts.model.score_embeddings(user_tensor, item_tensor, item_embeddings)
-        probabilities = torch.softmax(scores, dim=0)
+        probabilities = recommendation_probabilities(
+            scores,
+            temperature=artifacts.config.recommendation_temperature,
+        )
 
     ranked_rows = [
         {
