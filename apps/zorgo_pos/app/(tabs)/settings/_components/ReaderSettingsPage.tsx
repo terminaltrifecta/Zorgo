@@ -78,7 +78,12 @@ const ReaderSettingsPage = () => {
             {/* Action Buttons */}
             <View className="w-full flex flex-row items-center gap-4 mb-6">
                 <TouchableOpacity
-                    onPress={() => discoverReaders(terminal)}
+                    onPress={() =>
+                        discoverReaders(terminal, {
+                            initiatedByUser: true,
+                            source: "reader_settings_page",
+                        })
+                    }
                     className="flex-1 p-4 rounded-xl"
                     style={{
                         backgroundColor: isDiscovering ? "#d1d5db" : primaryColor,

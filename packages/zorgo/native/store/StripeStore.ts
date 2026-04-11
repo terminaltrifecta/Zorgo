@@ -39,6 +39,7 @@ const USB_DISCOVERY_TIMEOUT_MS = 5000;
 const BLUETOOTH_DISCOVERY_TIMEOUT_MS = 10000;
 const RAPID_RETRY_DELAY_MS = 1500;
 const DISCONNECT_RECOVERY_DELAY_MS = 750;
+const MAX_CONSECUTIVE_DISCOVERY_LOOPS = 10;
 let scheduledRecoveryTimer: ReturnType<typeof setTimeout> | null = null;
 let activeTerminal: TerminalInstance | null = null;
 const MAX_READER_DIAGNOSTIC_EVENTS = 40;
@@ -77,6 +78,8 @@ interface StripeStore {
 	readerDiscoveryMethods: Record<string, Reader.DiscoveryMethod>; // maps serialNumber -> discoveryMethod
 
 	connectionStatus: Reader.ConnectionStatus | null;
+	consecutiveDiscoveryLoops: number;
+	nextAutomaticDiscoveryAt: number | null;
 	state: // displays non-mutually exclusive states
 	| "initializing"
 	| "rebooting"
@@ -98,7 +101,13 @@ interface StripeStore {
 
 	// functions that zorgo handles
 	initialize: (terminal: TerminalInstance) => Promise<void>;
-	discoverReaders: (terminal: TerminalInstance) => Promise<void>;
+	discoverReaders: (
+		terminal: TerminalInstance,
+		options?: {
+			initiatedByUser?: boolean;
+			source?: string;
+		},
+	) => Promise<void>;
 	connectToReader: (
 		reader: Reader.Type,
 		terminal: TerminalInstance,
@@ -139,6 +148,7 @@ interface StripeStore {
 		detail: string,
 		context?: Record<string, string | number | boolean | null>,
 	) => void;
+	resetDiscoveryLoop: (reason?: string) => void;
 
 	// providers from our backend
 	createOrder: (order: Order) => Promise<number>;
@@ -202,6 +212,8 @@ const initialState = {
 	lastConnectedReaderSerial: null as string | null,
 	lastConnectedDiscoveryMethod: null as string | null,
 	connectionStatus: "notConnected" as Reader.ConnectionStatus,
+	consecutiveDiscoveryLoops: 0,
+	nextAutomaticDiscoveryAt: null as number | null,
 	state: null,
 	error: null,
 	paymentIntent: null,
@@ -237,6 +249,24 @@ function recordReaderDiagnostic(
 	useStripeStore.getState().pushReaderDiagnostic(level, event, detail, context);
 }
 
+function resetDiscoveryLoopCounter(reason: string) {
+	const store = useStripeStore.getState();
+	const previousLoops = store.consecutiveDiscoveryLoops;
+	if (previousLoops === 0) return;
+
+	recordReaderDiagnostic(
+		"info",
+		"discovery_loop_reset",
+		"Resetting automatic discovery loop counter",
+		{ reason, previousLoops },
+	);
+	store.resetDiscoveryLoop(reason);
+}
+
+function getAutomaticDiscoveryBackoffMs(nextAttemptNumber: number) {
+	return 2 ** nextAttemptNumber * 1000;
+}
+
 function scheduleReaderRecovery(
 	terminal: TerminalInstance,
 	reason: string,
@@ -244,11 +274,37 @@ function scheduleReaderRecovery(
 ) {
 	activeTerminal = terminal;
 	clearScheduledReaderRecovery();
+	const {
+		consecutiveDiscoveryLoops,
+		nextAutomaticDiscoveryAt,
+	} = useStripeStore.getState();
+	if (consecutiveDiscoveryLoops >= MAX_CONSECUTIVE_DISCOVERY_LOOPS) {
+		recordReaderDiagnostic(
+			"warn",
+			"recovery_not_scheduled_limit_reached",
+			"Skipping scheduled reader recovery because the automatic discovery limit was reached",
+			{
+				reason,
+				consecutiveLoops: consecutiveDiscoveryLoops,
+				maxConsecutiveLoops: MAX_CONSECUTIVE_DISCOVERY_LOOPS,
+			},
+		);
+		return;
+	}
+
+	const backoffDelayMs = nextAutomaticDiscoveryAt == null
+		? getAutomaticDiscoveryBackoffMs(consecutiveDiscoveryLoops + 1)
+		: Math.max(0, nextAutomaticDiscoveryAt - Date.now());
+	const effectiveDelayMs = Math.max(delayMs, backoffDelayMs);
 	recordReaderDiagnostic(
 		"warn",
 		"recovery_scheduled",
 		"Scheduling another reader recovery attempt",
-		{ reason, delayMs },
+		{
+			reason,
+			delayMs: effectiveDelayMs,
+			backoffDelayMs,
+		},
 	);
 	scheduledRecoveryTimer = setTimeout(() => {
 		scheduledRecoveryTimer = null;
@@ -273,7 +329,9 @@ function scheduleReaderRecovery(
 				return;
 			}
 
-			await store.discoverReaders(terminal);
+			await store.discoverReaders(terminal, {
+				source: `scheduled_recovery:${reason}`,
+			});
 		})().catch((error) => {
 			recordReaderDiagnostic(
 				"error",
@@ -282,7 +340,7 @@ function scheduleReaderRecovery(
 			);
 			console.warn("[StripeStore] scheduled recovery failed", error);
 		});
-	}, delayMs);
+	}, effectiveDelayMs);
 }
 
 const useStripeStore = create<StripeStore>()(
@@ -315,6 +373,11 @@ const useStripeStore = create<StripeStore>()(
 					console.log("[StripeDiagnostics]", event, detail, context ?? {});
 				}
 			},
+			resetDiscoveryLoop: () =>
+				set({
+					consecutiveDiscoveryLoops: 0,
+					nextAutomaticDiscoveryAt: null,
+				}),
 
 			setLastConnectedReader: (
 				serial: string | null,
@@ -414,7 +477,7 @@ const useStripeStore = create<StripeStore>()(
 					"initialize_autodiscover",
 					"No connected reader found during initialize; starting discovery",
 				);
-				await get().discoverReaders(terminal);
+				await get().discoverReaders(terminal, { source: "initialize" });
 			},
 
 
@@ -586,24 +649,21 @@ const useStripeStore = create<StripeStore>()(
 			 * auto-connects or prompts selection without ever starting Bluetooth.
 			 * Falls back to Bluetooth on iOS or when no USB readers are found.
 			 */
-			discoverReaders: async (terminal: TerminalInstance) => {
+			discoverReaders: async (
+				terminal: TerminalInstance,
+				options?: { initiatedByUser?: boolean; source?: string },
+			) => {
 				activeTerminal = terminal;
-				LogStore.getState().info("[Stripe] Discovering readers");
-				set({ lastEvent: "discoverReaders" });
-				clearScheduledReaderRecovery();
-				recordReaderDiagnostic(
-					"info",
-					"discovery_started",
-					"Starting reader discovery cycle",
-					{
-						lastConnectedReaderSerial: get().lastConnectedReaderSerial,
-						simulated: get().simulated,
-					},
-				);
+				const initiatedByUser = options?.initiatedByUser === true;
+				const source = options?.source ?? (initiatedByUser ? "user" : "automatic");
+
+				if (initiatedByUser) {
+					resetDiscoveryLoopCounter(`manual:${source}`);
+				}
 
 				if (terminal.getIsInitialized() === false) {
 					await terminal.initialize();
-					get().discoverReaders(terminal);
+					get().discoverReaders(terminal, options);
 					return;
 				}
 
@@ -625,6 +685,83 @@ const useStripeStore = create<StripeStore>()(
 					}
 					return;
 				}
+
+				if (!initiatedByUser) {
+					const now = Date.now();
+					const { consecutiveDiscoveryLoops, nextAutomaticDiscoveryAt } = get();
+					if (
+						nextAutomaticDiscoveryAt != null &&
+						now < nextAutomaticDiscoveryAt
+					) {
+						recordReaderDiagnostic(
+							"info",
+							"discovery_backoff_waiting",
+							"Skipping automatic discovery because exponential backoff is still active",
+							{
+								source,
+								consecutiveLoops,
+								retryInMs: nextAutomaticDiscoveryAt - now,
+								nextAutomaticDiscoveryAt,
+							},
+						);
+						return;
+					}
+
+					const nextLoop = consecutiveDiscoveryLoops + 1;
+					if (nextLoop > MAX_CONSECUTIVE_DISCOVERY_LOOPS) {
+						recordReaderDiagnostic(
+							"warn",
+							"discovery_loop_limit_reached",
+							"Skipping automatic discovery because the consecutive loop limit was reached",
+							{
+								source,
+								consecutiveLoops,
+								maxConsecutiveLoops: MAX_CONSECUTIVE_DISCOVERY_LOOPS,
+							},
+						);
+						return;
+					}
+
+					const nextRetryDelayMs =
+						nextLoop < MAX_CONSECUTIVE_DISCOVERY_LOOPS
+							? getAutomaticDiscoveryBackoffMs(nextLoop + 1)
+							: null;
+					const nextRetryAt =
+						nextRetryDelayMs == null ? null : now + nextRetryDelayMs;
+
+					set({
+						consecutiveDiscoveryLoops: nextLoop,
+						nextAutomaticDiscoveryAt: nextRetryAt,
+					});
+					recordReaderDiagnostic(
+						"info",
+						"discovery_loop_counted",
+						"Counted an automatic discovery cycle",
+						{
+							source,
+							consecutiveLoops: nextLoop,
+							maxConsecutiveLoops: MAX_CONSECUTIVE_DISCOVERY_LOOPS,
+							nextRetryDelayMs,
+							nextRetryAt,
+						},
+					);
+				}
+
+				LogStore.getState().info("[Stripe] Discovering readers");
+				set({ lastEvent: "discoverReaders" });
+				clearScheduledReaderRecovery();
+				recordReaderDiagnostic(
+					"info",
+					"discovery_started",
+					"Starting reader discovery cycle",
+					{
+						source,
+						initiatedByUser,
+						consecutiveLoops: get().consecutiveDiscoveryLoops,
+						lastConnectedReaderSerial: get().lastConnectedReaderSerial,
+						simulated: get().simulated,
+					},
+				);
 
 				set({ state: "discovering" });
 				emitReaderSignal("reader_discover_started", {
@@ -1161,6 +1298,7 @@ const useStripeStore = create<StripeStore>()(
 
 						LogStore.getState().info("[Stripe] Reader connected: " + reader.serialNumber);
 						trackPosTelemetry("peripheral", "stripe_reader_connected", reader.serialNumber ?? undefined);
+						resetDiscoveryLoopCounter("connect_succeeded");
 						recordReaderDiagnostic(
 							"info",
 							"connect_succeeded",
@@ -2135,6 +2273,7 @@ const useStripeStore = create<StripeStore>()(
 			},
 
 			onDidSucceedReaderReconnect: (reader: Reader.Type) => {
+				resetDiscoveryLoopCounter("auto_reconnect_succeeded");
 				recordReaderDiagnostic(
 					"info",
 					"auto_reconnect_succeeded",
