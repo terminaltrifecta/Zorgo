@@ -182,10 +182,21 @@ function ComponentStockSection({ componentId, componentName }: { componentId: nu
 				.select("location_component_id")
 				.eq("location_id", locationId)
 				.eq("component_id", componentId)
+				.limit(1)
 				.maybeSingle();
 			if (cancelled) return;
 			if (error) {
-				console.error("[ComponentModal] location_components lookup:", error);
+				const msg =
+					typeof error === "object" && error !== null && "message" in error
+						? String((error as { message: string }).message)
+						: String(error);
+				const code =
+					typeof error === "object" && error !== null && "code" in error
+						? String((error as { code?: string }).code ?? "")
+						: "";
+				if (msg || code) {
+					console.warn("[ComponentModal] location_components lookup:", code, msg);
+				}
 				setLocationComponentId(null);
 				return;
 			}
@@ -201,6 +212,9 @@ function ComponentStockSection({ componentId, componentName }: { componentId: nu
 	const [notes, setNotes] = useState("");
 	const [submitting, setSubmitting] = useState(false);
 	const [error, setError] = useState<string | null>(null);
+	const [unitName, setUnitName] = useState("");
+	const [unitGrams, setUnitGrams] = useState("");
+	const [savingUnit, setSavingUnit] = useState(false);
 
 	useEffect(() => {
 		if (!locationId) return;
@@ -212,6 +226,11 @@ function ComponentStockSection({ componentId, componentName }: { componentId: nu
 		setMode(null); setAmount(""); setNotes(""); setError(null);
 	}, [locationId]);
 
+	useEffect(() => {
+		setUnitName("");
+		setUnitGrams("");
+	}, [locationId, locationComponentId]);
+
 	const item = useMemo<ForecastItem | null>(
 		() =>
 			locationComponentId == null
@@ -221,6 +240,8 @@ function ComponentStockSection({ componentId, componentName }: { componentId: nu
 				) ?? null,
 		[forecast, locationComponentId],
 	);
+
+	const locationName = realLocations.find((l) => l.location_id === locationId)?.name;
 
 	const locationBlock = (
 		<Select
@@ -294,6 +315,65 @@ function ComponentStockSection({ componentId, componentName }: { componentId: nu
 		);
 	}
 
+	const needsUnitSetup = item.gramsPerUnit == null;
+
+	const handleComponentUnitSetup = async () => {
+		if (!unitName.trim() || !unitGrams || locationComponentId == null) return;
+		setSavingUnit(true);
+		const ok = await InventoryStore.getState().setupComponentUnit({
+			locationComponentId,
+			unitName: unitName.trim(),
+			gramsPerUnit: parseFloat(unitGrams),
+			locationId,
+		});
+		setSavingUnit(false);
+		if (ok) {
+			setUnitName("");
+			setUnitGrams("");
+		}
+	};
+
+	if (needsUnitSetup) {
+		return (
+			<div className="flex flex-col gap-3">
+				{realLocations.length > 1 ? locationBlock : (
+					<div className="flex items-center gap-2 text-sm text-neutral-800">
+						<MapPin className="h-4 w-4 text-neutral-600 shrink-0" aria-hidden />
+						{locationName}
+					</div>
+				)}
+				<div className="flex flex-col gap-3 rounded-lg border border-rose-200/80 bg-rose-50/60 p-4">
+					<p className="text-sm font-medium text-neutral-900">Set how you count {componentName}</p>
+					<p className="text-xs text-neutral-700">
+						Stock is stored in grams for orders and math. Choose the unit your team uses (cambro, batch, pan, container, etc.) and roughly how many grams that is—approximate is fine.
+					</p>
+					<ShadInput
+						className={COMPONENT_FIELD}
+						placeholder='Unit (e.g. "cambro", "batch", "pan")'
+						value={unitName}
+						onChange={(e) => setUnitName(e.target.value)}
+					/>
+					<ShadInput
+						className={COMPONENT_FIELD}
+						type="number"
+						placeholder="Grams per unit (approximate)"
+						value={unitGrams}
+						onChange={(e) => setUnitGrams(e.target.value)}
+						min={1}
+						step="any"
+					/>
+					<Button
+						className={`w-full ${COMPONENT_PRIMARY_BTN}`}
+						disabled={!unitName.trim() || !unitGrams || savingUnit}
+						onClick={handleComponentUnitSetup}
+					>
+						{savingUnit ? "Saving..." : "Save unit"}
+					</Button>
+				</div>
+			</div>
+		);
+	}
+
 	const gpu = item.gramsPerUnit;
 	const hasConversion = gpu != null && gpu > 0 && item.displayUnit !== "g";
 	const displayUnit = hasConversion ? item.displayUnit ?? "g" : "g";
@@ -327,7 +407,6 @@ function ComponentStockSection({ componentId, componentName }: { componentId: nu
 	};
 
 	const reset = () => { setMode(null); setAmount(""); setNotes(""); setError(null); };
-	const locationName = realLocations.find((l) => l.location_id === locationId)?.name;
 
 	const outlineActionBtn =
 		"!border-neutral-300 !bg-white !text-neutral-900 hover:!bg-neutral-100 hover:!text-neutral-900 [&_svg]:!text-neutral-800";
@@ -353,6 +432,11 @@ function ComponentStockSection({ componentId, componentName }: { componentId: nu
 					<p className="text-sm font-semibold tabular-nums mt-1 text-neutral-900">{formatHours(item.hoursUntilEmpty)}</p>
 				</div>
 			</div>
+			{item.gramsPerUnit != null && item.gramsPerUnit > 0 && item.displayUnit && item.displayUnit !== "g" && (
+				<p className="text-xs text-neutral-600">
+					1 {item.displayUnit} ≈ {item.gramsPerUnit}g
+				</p>
+			)}
 
 			{!mode ? (
 				<div className="flex gap-2">

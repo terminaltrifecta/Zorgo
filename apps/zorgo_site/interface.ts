@@ -284,6 +284,8 @@ export interface LocationComponentsStock {
   component_id: number;
   current_quantity_grams: number;
   low_threshold: number;
+  preferred_display_unit?: string | null;
+  grams_per_unit?: number | null;
 }
 
 // Unified inventory_transactions (B4 v2)

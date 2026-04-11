@@ -94,6 +94,13 @@ interface InventoryState {
 		locationId: number;
 	}) => Promise<boolean>;
 
+	setupComponentUnit: (params: {
+		locationComponentId: number;
+		unitName: string;
+		gramsPerUnit: number;
+		locationId: number;
+	}) => Promise<boolean>;
+
 	saveComponentIngredients: (params: {
 		franchiseId: number;
 		componentId: number;
@@ -339,6 +346,26 @@ const useInventoryStore = create<InventoryState>()(
 						headers,
 						body: JSON.stringify({
 							locationIngredientId: params.locationIngredientId,
+							unitName: params.unitName,
+							gramsPerUnit: params.gramsPerUnit,
+						}),
+					});
+					if (!res.ok) return false;
+					await get().fetchForecast(params.locationId);
+					return true;
+				} catch {
+					return false;
+				}
+			},
+
+			setupComponentUnit: async (params) => {
+				try {
+					const headers = await getAuthHeaders();
+					const res = await fetch(`${API_BASE_URL}/inventory/setup-component-unit`, {
+						method: "POST",
+						headers,
+						body: JSON.stringify({
+							locationComponentId: params.locationComponentId,
 							unitName: params.unitName,
 							gramsPerUnit: params.gramsPerUnit,
 						}),

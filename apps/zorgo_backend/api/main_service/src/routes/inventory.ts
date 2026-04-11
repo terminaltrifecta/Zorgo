@@ -300,7 +300,7 @@ router.get("/forecast/:locationId", async (req: any, res: any) => {
 				supabase
 					.from("location_components")
 					.select(
-						"location_component_id, current_quantity_grams, low_threshold, components(id, name)",
+						"location_component_id, current_quantity_grams, low_threshold, preferred_display_unit, grams_per_unit, components(id, name)",
 					)
 					.eq("location_id", locationId),
 				supabase
@@ -366,8 +366,8 @@ router.get("/forecast/:locationId", async (req: any, res: any) => {
 				referenceType: "component",
 				name,
 				currentStock,
-				displayUnit: null,
-				gramsPerUnit: null,
+				displayUnit: (row.preferred_display_unit as string) ?? null,
+				gramsPerUnit: (row.grams_per_unit as number) ?? null,
 				hoursUntilEmpty: walkForward(currentStock, vector, nowSlot),
 				comfortableLevel: comfortable.level,
 				restockCount: comfortable.restockCount,
@@ -463,6 +463,33 @@ router.post("/setup-unit", async (req: any, res: any) => {
 		return res.json({ success: true, unitName, gramsPerUnit });
 	} catch (err) {
 		console.error("[INVENTORY] Unit setup error:", err);
+		return res.status(500).json({ error: "Internal server error" });
+	}
+});
+
+router.post("/setup-component-unit", async (req: any, res: any) => {
+	try {
+		const { locationComponentId, unitName, gramsPerUnit } = req.body;
+
+		if (!locationComponentId || !unitName || !gramsPerUnit || gramsPerUnit <= 0) {
+			return res.status(400).json({
+				error: "locationComponentId, unitName, and gramsPerUnit (>0) required",
+			});
+		}
+
+		const { error } = await supabase
+			.from("location_components")
+			.update({ preferred_display_unit: unitName, grams_per_unit: gramsPerUnit })
+			.eq("location_component_id", locationComponentId);
+
+		if (error) {
+			console.error("[INVENTORY] Component unit setup error:", error);
+			return res.status(500).json({ error: error.message });
+		}
+
+		return res.json({ success: true, unitName, gramsPerUnit });
+	} catch (err) {
+		console.error("[INVENTORY] Component unit setup error:", err);
 		return res.status(500).json({ error: "Internal server error" });
 	}
 });
