@@ -361,7 +361,7 @@ const useInventoryStore = create<InventoryState>()(
 			setupComponentUnit: async (params) => {
 				try {
 					const headers = await getAuthHeaders();
-					const res = await fetch(`${API_BASE_URL}/inventory/setup-component-unit`, {
+					const res = await fetch(`${API_BASE_URL}/inventory/setup-unit`, {
 						method: "POST",
 						headers,
 						body: JSON.stringify({

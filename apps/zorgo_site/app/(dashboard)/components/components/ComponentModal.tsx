@@ -91,7 +91,7 @@ export function ComponentModal({ component }: { component?: Component }) {
 			onSave={handleSave}
 			onDelete={handleDelete}
 		>
-			<div className="flex flex-col gap-6">
+			<div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto no-scrollbar">
 				<div className="grid gap-2">
 					<label className="text-neutral-800 font-medium">Name</label>
 					<Input

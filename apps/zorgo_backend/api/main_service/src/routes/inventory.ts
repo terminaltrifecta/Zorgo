@@ -444,16 +444,44 @@ function walkForward(
 
 router.post("/setup-unit", async (req: any, res: any) => {
 	try {
-		const { locationIngredientId, unitName, gramsPerUnit } = req.body;
+		const { locationIngredientId, locationComponentId, unitName, gramsPerUnit } = req.body;
 
-		if (!locationIngredientId || !unitName || !gramsPerUnit || gramsPerUnit <= 0) {
-			return res.status(400).json({ error: "locationIngredientId, unitName, and gramsPerUnit (>0) required" });
+		if (!unitName || !gramsPerUnit || gramsPerUnit <= 0) {
+			return res.status(400).json({ error: "unitName and gramsPerUnit (>0) required" });
+		}
+
+		const isComponent =
+			locationComponentId !== undefined &&
+			locationComponentId !== null &&
+			Number(locationComponentId) > 0;
+		const isIngredient =
+			locationIngredientId !== undefined &&
+			locationIngredientId !== null &&
+			Number(locationIngredientId) > 0;
+
+		if (isComponent === isIngredient) {
+			return res.status(400).json({
+				error: "Send exactly one of locationIngredientId or locationComponentId",
+			});
+		}
+
+		if (isComponent) {
+			const { error } = await supabase
+				.from("location_components")
+				.update({ preferred_display_unit: unitName, grams_per_unit: gramsPerUnit })
+				.eq("location_component_id", Number(locationComponentId));
+
+			if (error) {
+				console.error("[INVENTORY] Component unit setup error:", error);
+				return res.status(500).json({ error: error.message });
+			}
+			return res.json({ success: true, unitName, gramsPerUnit });
 		}
 
 		const { error } = await supabase
 			.from("location_ingredients")
 			.update({ preferred_display_unit: unitName, grams_per_unit: gramsPerUnit })
-			.eq("location_ingredient_id", locationIngredientId);
+			.eq("location_ingredient_id", Number(locationIngredientId));
 
 		if (error) {
 			console.error("[INVENTORY] Unit setup error:", error);
@@ -463,33 +491,6 @@ router.post("/setup-unit", async (req: any, res: any) => {
 		return res.json({ success: true, unitName, gramsPerUnit });
 	} catch (err) {
 		console.error("[INVENTORY] Unit setup error:", err);
-		return res.status(500).json({ error: "Internal server error" });
-	}
-});
-
-router.post("/setup-component-unit", async (req: any, res: any) => {
-	try {
-		const { locationComponentId, unitName, gramsPerUnit } = req.body;
-
-		if (!locationComponentId || !unitName || !gramsPerUnit || gramsPerUnit <= 0) {
-			return res.status(400).json({
-				error: "locationComponentId, unitName, and gramsPerUnit (>0) required",
-			});
-		}
-
-		const { error } = await supabase
-			.from("location_components")
-			.update({ preferred_display_unit: unitName, grams_per_unit: gramsPerUnit })
-			.eq("location_component_id", locationComponentId);
-
-		if (error) {
-			console.error("[INVENTORY] Component unit setup error:", error);
-			return res.status(500).json({ error: error.message });
-		}
-
-		return res.json({ success: true, unitName, gramsPerUnit });
-	} catch (err) {
-		console.error("[INVENTORY] Component unit setup error:", err);
 		return res.status(500).json({ error: "Internal server error" });
 	}
 });
