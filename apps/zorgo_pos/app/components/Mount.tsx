@@ -36,7 +36,9 @@ import {
 } from "@zorgo/universal/store";
 import { Audio } from "expo-av";
 import { Redirect } from "expo-router";
+import { API_BASE_URL } from "@zorgo/universal/constants";
 
+const POS_HEARTBEAT_INTERVAL_MS = 10 * 60 * 1000;
 
 export function Mount() {
 	const user = SessionStore((state) => state.user);
@@ -71,6 +73,8 @@ export function Mount() {
 			LogStore.getState().setSupabaseClient(supabase);
 			SessionStore.setState({ timeInitialized: new Date() });
 			SessionStore.getState().start();
+
+			console.log("API_BASE_URL", API_BASE_URL);
 
 			// One serialized BLE permission flow shared with Stripe (see ensureAndroidBlePermissions).
 			try {
@@ -139,7 +143,10 @@ export function Mount() {
 
 	useEffect(() => {
 		if (!device) return;
-		LogStore.getState().startHeartbeat(collectPosHealthChecks);
+		LogStore.getState().startHeartbeat(
+			collectPosHealthChecks,
+			POS_HEARTBEAT_INTERVAL_MS,
+		);
 		return () => LogStore.getState().stopHeartbeat();
 	}, [device, locationId]);
 

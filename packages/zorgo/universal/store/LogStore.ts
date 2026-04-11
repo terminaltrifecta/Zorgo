@@ -79,7 +79,10 @@ interface LogState {
 	trackHealthSignal: (signal: DeviceHealthSignalEventContent) => Promise<void>;
 	initialize: () => () => void;
 	reportError: (error: Error, critical?: boolean) => Promise<void>;
-	startHeartbeat: (collectHealthChecks: () => DeviceHealthCheckEventContent[]) => void;
+	startHeartbeat: (
+		collectHealthChecks: () => DeviceHealthCheckEventContent[],
+		intervalMs?: number,
+	) => void;
 	stopHeartbeat: () => void;
 }
 
@@ -443,7 +446,7 @@ const useLogStore = create<LogState>()(
 				};
 			},
 
-			startHeartbeat: (collectHealthChecks) => {
+			startHeartbeat: (collectHealthChecks, intervalMs = HEARTBEAT_INTERVAL_MS) => {
 				const existingHb = get().heartbeatInterval;
 				if (existingHb) clearInterval(existingHb);
 
@@ -474,7 +477,7 @@ const useLogStore = create<LogState>()(
 				void sendHeartbeat();
 				const interval = setInterval(() => {
 					void sendHeartbeat();
-				}, HEARTBEAT_INTERVAL_MS);
+				}, intervalMs);
 				set({ heartbeatInterval: interval });
 			},
 
