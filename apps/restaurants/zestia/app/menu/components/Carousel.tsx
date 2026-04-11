@@ -2,7 +2,7 @@
 import { useRef } from "react"
 import { useRouter } from "next/navigation"
 import ItemCard from "./ItemCard"
-import { nameToSlug } from "@/app/utils/nameToSlug"
+import { menuItemNameToSlug } from "@zorgo"
 
 
 export default function CategoryCarousel({ category, itemList, basePath = "/menu" }) {
@@ -35,7 +35,7 @@ export default function CategoryCarousel({ category, itemList, basePath = "/menu
                                 img={item.image}
                                 ingredients={item.ingredients}
                                 onClick={() => {
-                                    router.push(`${basePath}/${nameToSlug(item.name)}`)
+                                    router.push(`${basePath}/${menuItemNameToSlug(item.name)}`)
                                 }}
                             />
                         </div>

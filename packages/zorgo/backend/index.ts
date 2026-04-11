@@ -8,6 +8,8 @@ export {
 	type MessagingQueueName,
 } from "./messagingQueues";
 export { getBoss, startBoss, stopBoss } from "./boss";
+export { getBackendPostgresPool } from "./postgresPool";
+export { cancelQueuedMessages } from "./cancelQueuedMessages";
 
 export {
 	CreateBlastBodySchema,
@@ -20,3 +22,10 @@ export {
 	createMessageBlastJob,
 	type MessageBlastJobDeps,
 } from "./createMessageBlastJob";
+
+export {
+	runHealthChecks,
+	checkEnvVars,
+	type HealthCheckDef,
+	type HealthCheckResponse,
+} from "./healthCheck";

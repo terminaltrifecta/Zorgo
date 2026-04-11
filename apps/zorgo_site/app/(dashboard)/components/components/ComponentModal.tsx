@@ -33,11 +33,12 @@ export function ComponentModal({ component }: { component?: Component }) {
 	const [query, setQuery] = useState("");
 	const isNew = !component;
 
+	// Initialize workingData when stack has no working data yet
 	useEffect(() => {
 		if (!workingComponent) {
 			setWorkingData(component ?? { id: 0, name: "", component_type_id: 0 });
 		}
-	}, []);
+	}, [component, setWorkingData, workingComponent]);
 
 	const filteredTypes = useMemo(() => {
 		if (!query) return componentTypes;
@@ -97,7 +98,7 @@ export function ComponentModal({ component }: { component?: Component }) {
 						onClose={() => setQuery("")}
 					>
 						<ComboboxInput
-							className="w-full rounded-lg border-2 p-4 outline-none data-[focus]:border-zirple-300"
+							className="w-full rounded-xl bg-lighterBg border-2 border-transparent p-4 text-white placeholder:text-white/40 outline-none data-[focus]:border-faintWhite transition-colors"
 							aria-label="Component Type"
 							displayValue={(id: number) =>
 								componentTypes.find((t) => t.id === id)?.type_name ?? ""
@@ -110,10 +111,10 @@ export function ComponentModal({ component }: { component?: Component }) {
 						</ComboboxButton>
 						<ComboboxOptions
 							anchor="bottom start"
-							className="w-[var(--input-width)] border-2 border-gray-200 bg-white shadow-xl rounded-lg max-h-60 z-[9999] [--anchor-gap:8px]"
+							className="w-[var(--input-width)] border-2 border-faintWhite bg-primaryBg shadow-xl rounded-xl max-h-60 z-[9999] [--anchor-gap:8px] text-white"
 						>
 							{filteredTypes.length === 0 && query !== "" ? (
-								<div className="relative cursor-default select-none p-4 text-gray-700">
+								<div className="relative cursor-default select-none p-4 text-white/70">
 									Nothing found.
 								</div>
 							) : (
@@ -121,7 +122,7 @@ export function ComponentModal({ component }: { component?: Component }) {
 									<ComboboxOption
 										key={type.id}
 										value={type.id}
-										className="cursor-default items-center rounded-md p-4 select-none data-[focus]:bg-gray-200"
+										className="cursor-default items-center rounded-xl p-4 select-none data-[selected]:bg-lighterBg data-[focus]:bg-lighterBg/70"
 									>
 										{type.type_name}
 									</ComboboxOption>

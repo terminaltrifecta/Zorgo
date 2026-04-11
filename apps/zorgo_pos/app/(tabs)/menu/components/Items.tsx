@@ -7,11 +7,12 @@ import {
     Pressable,
     FlatList,
     ActivityIndicator,
+    StyleSheet,
 } from "react-native";
 
 import MenuItem from "../../../components/MenuItem";
 
-import { useState, useEffect, useRef, useCallback, useMemo } from "react";
+import { useState, useEffect, useCallback, useMemo } from "react";
 import * as ScreenOrientation from "expo-screen-orientation";
 import { Href, Link, router } from "expo-router";
 import { Platform } from "react-native";
@@ -24,8 +25,6 @@ import {
 } from "@zorgo/universal";
 import { CartStore, Category } from "@zorgo/universal";
 import useOrderStore from "@zorgo/universal/store/OrderStore";
-import AnimatedButton from "@zorgo/native/components/AnimatedButton";
-
 import {
     openEditItemModal,
     openVariantSelectionModal,
@@ -34,6 +33,27 @@ import {
 import { useModalStore } from "@zorgo/universal/store/ModalStore";
 import { twMerge } from "tailwind-merge";
 import { NavArrowLeft } from "iconoir-react-native";
+
+const styles = StyleSheet.create({
+    /** Avoid NativeWind `gap` + flex quirks on Android landscape. */
+    menuRow: {
+        flexDirection: "row",
+        width: "100%",
+        alignItems: "stretch",
+        marginBottom: 16,
+        gap: 16,
+    },
+    /**
+     * Flex division happens here only; tiles fill the cell so borders/elevation
+     * do not change how wide each column gets (fixes sub-pixel width drift).
+     */
+    menuCell: {
+        flex: 1,
+        flexBasis: 0,
+        minWidth: 0,
+        overflow: "hidden",
+    },
+});
 
 interface ItemsListProps {
     searchText: string;
@@ -114,13 +134,10 @@ export default function ItemsList({
                             </Text>
 
                             {rows.map((row, rowIndex) => (
-                                <View
-                                    key={rowIndex}
-                                    className="flex-row gap-4 mb-4"
-                                >
-                                    {row[0]}
-                                    {row[1]}
-                                    {row[2]}
+                                <View key={rowIndex} style={styles.menuRow}>
+                                    <View style={styles.menuCell}>{row[0]}</View>
+                                    <View style={styles.menuCell}>{row[1]}</View>
+                                    <View style={styles.menuCell}>{row[2]}</View>
                                 </View>
                             ))}
                         </View>

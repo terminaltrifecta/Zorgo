@@ -17,6 +17,7 @@ import { RuleButton } from "@/app/(dashboard)/menu/components/RuleButton";
 import MenuManagementStore from "@/stores/slices/MenuManagementStore";
 import { openItemVariantModal, openRuleModal } from "@/components/ModalMounter";
 import ModalBase from "@/components/ModalBase";
+import Image from "next/image";
 
 /* -------------------------------------------------------------------------- */
 /*                               Main Component                               */
@@ -137,6 +138,7 @@ export function ItemModal({ itemId, categoryId, isCatering }: ItemModalProps) {
       variants: [{ ...variant, name: workingItem.name }],
     });
   }, [
+    workingItem,
     workingItem?.name,
     workingItem?.variants?.length,
     isCateringMode,
@@ -197,7 +199,7 @@ export function ItemModal({ itemId, categoryId, isCatering }: ItemModalProps) {
             {isCateringMode ? null : (
               <>
                 <div className="font-bold text-xl">Item Info</div>
-                <div className="text-gray-600">Category</div>
+                <div className="text-white/60">Category</div>
                 <Combobox
                   as="div"
                   className="relative"
@@ -209,7 +211,7 @@ export function ItemModal({ itemId, categoryId, isCatering }: ItemModalProps) {
                   onClose={() => setQuery("")}
                 >
                   <ComboboxInput
-                    className="w-full rounded-lg border-2 p-4 outline-none data-[focus]:border-zirple-300"
+                    className="w-full rounded-xl bg-lighterBg border-2 border-transparent p-4 text-white outline-none data-[focus]:border-faintWhite transition-colors"
                     aria-label="Category"
                     displayValue={(category_id: number) =>
                       allowedCategories.find(
@@ -225,10 +227,10 @@ export function ItemModal({ itemId, categoryId, isCatering }: ItemModalProps) {
 
                   <ComboboxOptions
                     anchor="bottom start"
-                    className="w-[var(--input-width)] border-2 border-gray-200 bg-white shadow-xl rounded-lg max-h-60 z-[9999] [--anchor-gap:8px]"
+                    className="w-[var(--input-width)] border-2 border-faintWhite bg-primaryBg shadow-xl rounded-xl max-h-60 z-[9999] [--anchor-gap:8px] text-white"
                   >
                     {filteredCategories.length === 0 && query !== "" ? (
-                      <div className="relative cursor-default select-none p-4 text-gray-700">
+                      <div className="relative cursor-default select-none p-4 text-white/70">
                         Nothing found.
                       </div>
                     ) : (
@@ -236,7 +238,7 @@ export function ItemModal({ itemId, categoryId, isCatering }: ItemModalProps) {
                         <ComboboxOption
                           key={category.category_id}
                           value={category.category_id}
-                          className="cursor-default items-center rounded-md p-4 select-none data-[focus]:bg-gray-200"
+                          className="cursor-default items-center rounded-xl p-4 select-none data-[selected]:bg-lighterBg data-[focus]:bg-lighterBg/70"
                         >
                           {category.name}
                         </ComboboxOption>
@@ -250,17 +252,17 @@ export function ItemModal({ itemId, categoryId, isCatering }: ItemModalProps) {
 
           {isCateringMode && !originalItem && (
             <div className="grid gap-2">
-              <div className="text-gray-600">Catering Type</div>
+              <div className="text-white/60">Catering Type</div>
               <div className="flex gap-2">
                 <Button
                   onClick={() =>
                     setWorkingData({ ...workingItem, per_person: true })
                   }
                   className={[
-                    "flex-1 rounded-lg border-2 p-4 text-center font-semibold transition",
+                    "flex-1 rounded-xl p-4 text-center font-semibold transition-colors",
                     workingItem.per_person === true
-                      ? "border-zirple-300 bg-zirple-100 text-white"
-                      : "border-gray-200 bg-white text-gray-700 hover:bg-gray-50",
+                      ? "bg-lighterBg text-white"
+                      : "bg-lighterBg/60 text-white/70 hover:bg-lighterBg hover:text-white",
                   ].join(" ")}
                 >
                   Per-person
@@ -270,10 +272,10 @@ export function ItemModal({ itemId, categoryId, isCatering }: ItemModalProps) {
                     setWorkingData({ ...workingItem, per_person: false })
                   }
                   className={[
-                    "flex-1 rounded-lg border-2 p-4 text-center font-semibold transition",
+                    "flex-1 rounded-xl p-4 text-center font-semibold transition-colors",
                     workingItem.per_person === false
-                      ? "border-zirple-300 bg-zirple-100 text-white"
-                      : "border-gray-200 bg-white text-gray-700 hover:bg-gray-50",
+                      ? "bg-lighterBg text-white"
+                      : "bg-lighterBg/60 text-white/70 hover:bg-lighterBg hover:text-white",
                   ].join(" ")}
                 >
                   Tray-style
@@ -284,7 +286,7 @@ export function ItemModal({ itemId, categoryId, isCatering }: ItemModalProps) {
 
           {/* Name Input */}
           <div className="grid gap-2">
-            <div className="text-gray-600">Item Name</div>
+            <div className="text-white/60">Item Name</div>
             <Input
               placeholder="Enter Item Name"
               onChange={(e) =>
@@ -292,21 +294,21 @@ export function ItemModal({ itemId, categoryId, isCatering }: ItemModalProps) {
               }
               value={workingItem.name}
               type="text"
-              className="w-full rounded-lg border-2 bg-white p-4 focus:outline-zirple-300"
+              className="w-full rounded-xl bg-lighterBg border-2 border-transparent p-4 text-white placeholder:text-white/40 outline-none focus:border-faintWhite transition-colors"
             />
           </div>
 
           {/* Price Input (Single Variant) */}
           {showBasePriceInput && (
             <div className="grid gap-2">
-              <div className="text-gray-600">Base Price ($)</div>
+              <div className="text-white/60">Base Price ($)</div>
               <Input
                 placeholder={`$${(workingItem.variants[0]!.price / 100).toFixed(2)}`}
                 onChange={(e) => handlePriceChange(e.target.value)}
                 defaultValue={(workingItem.variants[0]!.price / 100).toFixed(2)}
                 type="number"
                 step="0.01"
-                className="w-full rounded-lg border border-gray-500 bg-white p-4 shadow-lg focus:outline-zirple-300"
+                className="w-full rounded-xl bg-lighterBg border-2 border-transparent p-4 text-white placeholder:text-white/40 outline-none focus:border-faintWhite transition-colors"
               />
             </div>
           )}
@@ -314,16 +316,16 @@ export function ItemModal({ itemId, categoryId, isCatering }: ItemModalProps) {
           {/* for tray style*/}
           {isCateringMode && workingItem.per_person === false && (
             <div className="grid gap-2">
-              <div className="text-gray-600">Feeds how many people</div>
+              <div className="text-white/60">Feeds how many people</div>
               <Input
                 placeholder="e.g. 10"
                 onChange={(e) => setFeedsHowMany(e.target.value)}
                 value={feedsHowMany}
                 type="number"
                 min={0}
-                className="w-full rounded-lg border-2 bg-white p-4 focus:outline-zirple-300"
+                className="w-full rounded-xl bg-lighterBg border-2 border-transparent p-4 text-white placeholder:text-white/40 outline-none focus:border-faintWhite transition-colors"
               />
-              <div className="text-sm text-gray-500">
+              <div className="text-sm text-white/50">
                 This field is not persisted yet; we&apos;ll wire it up later.
               </div>
             </div>
@@ -352,14 +354,14 @@ export function ItemModal({ itemId, categoryId, isCatering }: ItemModalProps) {
                     currentCategory.category_id
                   )
                 }
-                className="flex justify-between gap-4 p-2 px-4 bg-zirple-200 hover:bg-zirple-300 transition rounded-xl"
+                className="p-2 rounded-full text-white hover:bg-white hover:text-primaryBg transition-colors"
               >
-                <PlusIcon className="text-white" />
+                <PlusIcon className="h-5 w-5" />
               </Button>
             </div>
 
             {numVariants === 1 && (
-              <p className="text-gray-600">
+              <p className="text-white/60">
                 You currently only have one variant. Add variants to express new
                 sizes or types of an item!
               </p>
@@ -369,7 +371,7 @@ export function ItemModal({ itemId, categoryId, isCatering }: ItemModalProps) {
               <div className="grid gap-4">
                 {workingItem.variants.map((variant) => (
                   <Button
-                    className="gap-2 transform rounded-xl w-full bg-gray-100 hover:bg-gray-200 transition shadow-md p-4 pr-10 md:pr-4 flex justify-between items-center"
+                    className="gap-2 transform rounded-2xl w-full bg-lighterBg border-2 border-transparent hover:border-faintWhite transition-all shadow-lg p-4 pr-10 md:pr-4 flex justify-between items-center"
                     key={variant.item_id}
                     onClick={() =>
                       openItemVariantModal(
@@ -381,12 +383,12 @@ export function ItemModal({ itemId, categoryId, isCatering }: ItemModalProps) {
                   >
                     <div className="grid text-left">
                       <h3 className="font-bold">{variant.name}</h3>
-                      <h4 className="text-gray-600">
+                      <h4 className="text-white/60">
                         {"$" + (variant.price / 100).toFixed(2)}
                       </h4>
                     </div>
 
-                    <h3 className="text-gray-600">
+                    <h3 className="text-white/50">
                       "{variant.name} {workingItem.name}"
                     </h3>
                   </Button>
@@ -415,9 +417,9 @@ export function ItemModal({ itemId, categoryId, isCatering }: ItemModalProps) {
                     parentId: workingItem.base_item_id,
                   })
                 }
-                className="flex justify-between gap-4 p-2 px-4 bg-zirple-200 hover:bg-zirple-300 transition rounded-xl"
+                className="p-2 rounded-full text-white hover:bg-white hover:text-primaryBg transition-colors"
               >
-                <PlusIcon className="text-white" />
+                <PlusIcon className="h-5 w-5" />
               </Button>
             </div>
 
@@ -426,7 +428,7 @@ export function ItemModal({ itemId, categoryId, isCatering }: ItemModalProps) {
               (currentCategory.rules?.length || 0) ===
               0 && (
               <div className="grid gap-2">
-                <p className="text-gray-600">
+                <p className="text-white/60">
                   You currently don't have any modifications for this item or
                   category.
                 </p>
@@ -592,7 +594,7 @@ function ItemImageUpload({
         setPreviewUrl(null);
       }
     }
-  }, [imagePath]);
+  }, [imagePath, previewUrl, status]);
 
   useEffect(() => {
     return () => {
@@ -617,20 +619,23 @@ function ItemImageUpload({
         onDrop={handleDrop}
         onDragOver={(e) => e.preventDefault()}
         className={[
-          "relative flex flex-col items-center justify-center rounded-xl border-2 border-dashed p-6 transition cursor-pointer",
+          "relative flex flex-col items-center justify-center rounded-2xl border border-dashed border-faintWhite p-6 transition cursor-pointer",
           status === "uploading"
-            ? "border-zirple-300 bg-zirple-100/10 pointer-events-none"
-            : "border-gray-300 hover:border-zirple-300 hover:bg-gray-50",
+            ? "border-white/70 bg-white/5 pointer-events-none"
+            : "hover:border-white/70 hover:bg-white/5",
         ].join(" ")}
       >
         {displayUrl ? (
-          <img
+          <Image
             src={displayUrl}
             alt="Item"
-            className="max-h-48 rounded-lg object-contain"
+            width={400}
+            height={300}
+            unoptimized
+            className="max-h-48 w-auto rounded-lg object-contain"
           />
         ) : (
-          <div className="flex flex-col items-center gap-2 text-gray-400">
+          <div className="flex flex-col items-center gap-2 text-white/50">
             <ImagePlus size={40} />
             <span className="text-sm">
               Click or drag an image here
@@ -639,8 +644,8 @@ function ItemImageUpload({
         )}
 
         {status === "uploading" && (
-          <div className="absolute inset-0 flex items-center justify-center rounded-xl bg-white/70">
-            <Loader2 className="animate-spin text-zirple-300" size={32} />
+          <div className="absolute inset-0 flex items-center justify-center rounded-2xl bg-darkerBg/70">
+            <Loader2 className="animate-spin text-white" size={32} />
           </div>
         )}
       </div>
@@ -657,7 +662,7 @@ function ItemImageUpload({
         <p
           className={[
             "text-sm",
-            status === "error" ? "text-red-500" : "text-gray-500",
+            status === "error" ? "text-red-400" : "text-white/60",
           ].join(" ")}
         >
           {statusLabel[status]}

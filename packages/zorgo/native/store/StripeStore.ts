@@ -12,15 +12,36 @@ import { Order } from "../../universal/interfaces";
 import { router } from "expo-router";
 import useCartStore from "../../universal/store/CartStore";
 import { Platform } from "react-native";
+import {
+	ensureAndroidBlePermissions,
+	ensureAndroidLocationServicesEnabled,
+	showAndroidLocationSettingsGuidanceForTerminal,
+} from "../utils/androidBlePermissions";
 import { TerminalInstance } from "../utils";
 import LocationStore from "../../universal/store/LocationStore";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { getAuthHeaders } from "../../universal/utils/misc";
 import { supabase } from "../utils/supabase";
 import LogStore from "../../universal/store/LogStore";
+import { trackPosTelemetry } from "../../universal/utils/trackPosTelemetry";
+import {
+	buildSignal,
+	type BuildHealthSignalOptions,
+} from "../../universal/deviceHealth";
+import {
+	POS_SIGNALS,
+	type PosSignalKey,
+} from "../../universal/posHealthChecks";
 
 let CommonError: any = { Canceled: "Canceled" };
 let PaymentMethod: any;
+const USB_DISCOVERY_TIMEOUT_MS = 5000;
+const BLUETOOTH_DISCOVERY_TIMEOUT_MS = 10000;
+const RAPID_RETRY_DELAY_MS = 1500;
+const DISCONNECT_RECOVERY_DELAY_MS = 750;
+let scheduledRecoveryTimer: ReturnType<typeof setTimeout> | null = null;
+let activeTerminal: TerminalInstance | null = null;
+const MAX_READER_DIAGNOSTIC_EVENTS = 40;
 
 if (Platform.OS !== "web") {
 	try {
@@ -34,6 +55,14 @@ if (Platform.OS !== "web") {
 
 // all the functions in this file will take the terminal reference as a parameter so that they can hide all the logic while obeying the rules of hooks + sdk
 interface StripeStore {
+	readerDiagnostics: {
+		timestamp: string;
+		level: "info" | "warn" | "error";
+		event: string;
+		detail: string;
+		context?: Record<string, string | number | boolean | null>;
+	}[];
+
 	logLevel: number;
 
 	// simulated states
@@ -44,8 +73,8 @@ interface StripeStore {
 	connectedReader: Reader.Type | null;
 	readers: Reader.Type[];
 	isConnecting: boolean; // Track when we're actively connecting
-	activeDiscoveryMethod: string | null;
-	readerDiscoveryMethods: Record<string, string>; // maps serialNumber -> discoveryMethod
+	activeDiscoveryMethod: Reader.DiscoveryMethod | null;
+	readerDiscoveryMethods: Record<string, Reader.DiscoveryMethod>; // maps serialNumber -> discoveryMethod
 
 	connectionStatus: Reader.ConnectionStatus | null;
 	state: // displays non-mutually exclusive states
@@ -103,6 +132,13 @@ interface StripeStore {
 	) => Promise<void>;
 	setPaymentStatus: (status: PaymentIntent.Status | null) => void;
 	setLogLevel: (level: number) => void;
+	clearReaderDiagnostics: () => void;
+	pushReaderDiagnostic: (
+		level: "info" | "warn" | "error",
+		event: string,
+		detail: string,
+		context?: Record<string, string | number | boolean | null>,
+	) => void;
 
 	// providers from our backend
 	createOrder: (order: Order) => Promise<number>;
@@ -130,6 +166,12 @@ interface StripeStore {
 		discoveryMethod?: string | null,
 	) => void;
 
+	/**
+	 * Incremented on disconnect/reconnect failures for diagnostics and any
+	 * remaining observers outside the store. Recovery is now driven in-store.
+	 */
+	reconnectTrigger: number;
+
 	// callbacks from the sdk
 	onUpdateDiscoveredReaders: (readers: Reader.Type[]) => void;
 	onChangeConnectionStatus: (status: Reader.ConnectionStatus) => void;
@@ -138,7 +180,12 @@ interface StripeStore {
 	onDidFinishInstallingUpdate: (error: any) => void;
 	onDidStartInstallingUpdate: (update: Reader.SoftwareUpdate) => void;
 	onDidDisconnect: (reason?: Reader.DisconnectReason) => void;
-	onDidFailReaderReconnect: () => void;
+	onDidStartReaderReconnect: (
+		reader: Reader.Type,
+		reason?: Reader.DisconnectReason,
+	) => void;
+	onDidSucceedReaderReconnect: (reader: Reader.Type) => void;
+	onDidFailReaderReconnect: (reader: Reader.Type) => void;
 }
 
 const initialState = {
@@ -148,9 +195,10 @@ const initialState = {
 	connectedReader: null,
 	readers: [],
 	isDiscovering: false,
-	isConnecting: false, // Track when we're actively connecting
+	isConnecting: false,
 	activeDiscoveryMethod: null,
 	readerDiscoveryMethods: {} as Record<string, Reader.DiscoveryMethod>,
+	readerDiagnostics: [] as StripeStore["readerDiagnostics"],
 	lastConnectedReaderSerial: null as string | null,
 	lastConnectedDiscoveryMethod: null as string | null,
 	connectionStatus: "notConnected" as Reader.ConnectionStatus,
@@ -161,7 +209,81 @@ const initialState = {
 	updateProgress: null,
 	paymentStatus: null,
 	isCollecting: false,
+	reconnectTrigger: 0,
 };
+
+function emitReaderSignal(
+	signalKey: PosSignalKey,
+	options: BuildHealthSignalOptions = {},
+) {
+	void LogStore.getState().trackHealthSignal(
+		buildSignal(signalKey, POS_SIGNALS[signalKey], options),
+	);
+}
+
+function clearScheduledReaderRecovery() {
+	if (scheduledRecoveryTimer) {
+		clearTimeout(scheduledRecoveryTimer);
+		scheduledRecoveryTimer = null;
+	}
+}
+
+function recordReaderDiagnostic(
+	level: "info" | "warn" | "error",
+	event: string,
+	detail: string,
+	context?: Record<string, string | number | boolean | null>,
+) {
+	useStripeStore.getState().pushReaderDiagnostic(level, event, detail, context);
+}
+
+function scheduleReaderRecovery(
+	terminal: TerminalInstance,
+	reason: string,
+	delayMs = RAPID_RETRY_DELAY_MS,
+) {
+	activeTerminal = terminal;
+	clearScheduledReaderRecovery();
+	recordReaderDiagnostic(
+		"warn",
+		"recovery_scheduled",
+		"Scheduling another reader recovery attempt",
+		{ reason, delayMs },
+	);
+	scheduledRecoveryTimer = setTimeout(() => {
+		scheduledRecoveryTimer = null;
+		void (async () => {
+			const store = useStripeStore.getState();
+			if (!terminal || terminal.getIsInitialized?.() !== true) return;
+
+			await store.fixStaleConnections(terminal, `recovery:${reason}`);
+
+			const { connectedReader, isConnecting, state } = useStripeStore.getState();
+			if (connectedReader || isConnecting || state === "discovering") {
+				recordReaderDiagnostic(
+					"info",
+					"recovery_skipped",
+					"Skipping scheduled recovery because the store is already busy",
+					{
+						hasConnectedReader: Boolean(connectedReader),
+						isConnecting,
+						state,
+					},
+				);
+				return;
+			}
+
+			await store.discoverReaders(terminal);
+		})().catch((error) => {
+			recordReaderDiagnostic(
+				"error",
+				"recovery_failed",
+				String(error),
+			);
+			console.warn("[StripeStore] scheduled recovery failed", error);
+		});
+	}, delayMs);
+}
 
 const useStripeStore = create<StripeStore>()(
 	persist(
@@ -169,6 +291,30 @@ const useStripeStore = create<StripeStore>()(
 			...initialState,
 
 			setLogLevel: (level: number) => set({ logLevel: level }),
+			clearReaderDiagnostics: () => set({ readerDiagnostics: [] }),
+			pushReaderDiagnostic: (level, event, detail, context) => {
+				const entry = {
+					timestamp: new Date().toISOString(),
+					level,
+					event,
+					detail,
+					context,
+				};
+				set((state) => ({
+					readerDiagnostics: [
+						entry,
+						...state.readerDiagnostics,
+					].slice(0, MAX_READER_DIAGNOSTIC_EVENTS),
+				}));
+
+				if (level === "error") {
+					console.error("[StripeDiagnostics]", event, detail, context ?? {});
+				} else if (level === "warn") {
+					console.warn("[StripeDiagnostics]", event, detail, context ?? {});
+				} else if (get().logLevel <= 1) {
+					console.log("[StripeDiagnostics]", event, detail, context ?? {});
+				}
+			},
 
 			setLastConnectedReader: (
 				serial: string | null,
@@ -188,7 +334,11 @@ const useStripeStore = create<StripeStore>()(
 			setError: (message: string | null, terminal?: TerminalInstance, StripeError?: StripeError) => {
 				if (message === null) {
 					set({ error: null });
+					recordReaderDiagnostic("info", "error_cleared", "Cleared Stripe reader error");
 				} else {
+					recordReaderDiagnostic("error", "error_set", message, {
+						stripeErrorCode: (StripeError as { code?: string } | undefined)?.code ?? null,
+					});
 					if (get().logLevel <= 3) {
 						console.error("Stripe error:", message);
 					}
@@ -203,11 +353,26 @@ const useStripeStore = create<StripeStore>()(
 			 * It will also serve as the sole determiner of the the "healthy" state. Think of this as an "everything" check.
 			 */
 			initialize: async (terminal: TerminalInstance) => {
+				activeTerminal = terminal;
 				LogStore.getState().info("[Stripe] Initializing");
 				set({ lastEvent: "initialize", state: "initializing" });
+				recordReaderDiagnostic(
+					"info",
+					"initialize_started",
+					"Initializing Stripe Terminal reader state",
+					{
+						terminalInitialized: terminal.getIsInitialized(),
+						lastConnectedReaderSerial: get().lastConnectedReaderSerial,
+					},
+				);
 
 				if (terminal.getIsInitialized() === false) {
 					await terminal.initialize();
+					recordReaderDiagnostic(
+						"info",
+						"terminal_initialized",
+						"Stripe Terminal SDK initialize() completed",
+					);
 				}
 
 
@@ -223,6 +388,12 @@ const useStripeStore = create<StripeStore>()(
 
 				const currentReader = get().connectedReader;
 				if (currentReader) {
+					recordReaderDiagnostic(
+						"info",
+						"initialize_reader_present",
+						"Initialization found a connected reader",
+						{ serialNumber: currentReader.serialNumber },
+					);
 					if (get().logLevel <= 1) {
 						console.log(
 							"Initialize found connected reader, setting state to healthy",
@@ -238,12 +409,23 @@ const useStripeStore = create<StripeStore>()(
 						"[StripeStore] No active reader on initialize; auto-discovering.",
 					);
 				}
+				recordReaderDiagnostic(
+					"info",
+					"initialize_autodiscover",
+					"No connected reader found during initialize; starting discovery",
+				);
 				await get().discoverReaders(terminal);
 			},
 
 
 			resetSDK: async (terminal: TerminalInstance) => {
+				activeTerminal = terminal;
 				set({ lastEvent: "resetSDK", state: "initializing" });
+				recordReaderDiagnostic(
+					"warn",
+					"sdk_reset_started",
+					"Resetting Stripe Terminal SDK state",
+				);
 
 				if (get().logLevel <= 1) {
 					console.log("[StripeStore] Resetting SDK state...");
@@ -254,6 +436,12 @@ const useStripeStore = create<StripeStore>()(
 					let currentStatus: string = "unknown";
 					try {
 						currentStatus = await terminal.getConnectionStatus();
+						recordReaderDiagnostic(
+							"info",
+							"sdk_status_snapshot",
+							"Captured current SDK connection status before reset",
+							{ currentStatus },
+						);
 						if (get().logLevel <= 1) {
 							console.log("[StripeStore] Current SDK status:", currentStatus);
 						}
@@ -324,7 +512,17 @@ const useStripeStore = create<StripeStore>()(
 					if (get().logLevel <= 1) {
 						console.log("[StripeStore] SDK reset complete");
 					}
+					recordReaderDiagnostic(
+						"warn",
+						"sdk_reset_completed",
+						"Stripe Terminal SDK reset completed",
+					);
 				} catch (error) {
+					recordReaderDiagnostic(
+						"error",
+						"sdk_reset_failed",
+						String(error),
+					);
 					if (get().logLevel <= 3) {
 						console.error("[StripeStore] Error resetting SDK:", error);
 					}
@@ -332,13 +530,26 @@ const useStripeStore = create<StripeStore>()(
 			},
 
 			fixStaleConnections: async (terminal: TerminalInstance, caller?: string) => {
+				activeTerminal = terminal;
 				if (terminal.getIsInitialized?.() === false) {
+					recordReaderDiagnostic(
+						"warn",
+						"stale_connection_check_skipped",
+						"Skipping stale connection check because the terminal is not initialized",
+						{ caller: caller ?? null },
+					);
 					return;
 				}
 				let sdkConnectedReader: Reader.Type | null = null;
 				try {
 					sdkConnectedReader = await terminal.getConnectedReader();
 				} catch {
+					recordReaderDiagnostic(
+						"warn",
+						"stale_connection_check_failed",
+						"Could not read connected reader from Stripe SDK",
+						{ caller: caller ?? null },
+					);
 					return;
 				}
 
@@ -357,6 +568,16 @@ const useStripeStore = create<StripeStore>()(
 
 				set({ readers: sdkConnectedReader ? [sdkConnectedReader] : [] });
 				set({ connectedReader: sdkConnectedReader });
+				recordReaderDiagnostic(
+					"info",
+					"stale_connection_synced",
+					"Synced store reader state with Stripe SDK",
+					{
+						caller: caller ?? null,
+						storeReaderSerial: connectedReader?.serialNumber ?? null,
+						sdkReaderSerial: sdkConnectedReader?.serialNumber ?? null,
+					},
+				);
 			},
 
 			/**
@@ -366,14 +587,52 @@ const useStripeStore = create<StripeStore>()(
 			 * Falls back to Bluetooth on iOS or when no USB readers are found.
 			 */
 			discoverReaders: async (terminal: TerminalInstance) => {
+				activeTerminal = terminal;
 				LogStore.getState().info("[Stripe] Discovering readers");
-				set({ lastEvent: "discoverReaders", state: "discovering" });
+				set({ lastEvent: "discoverReaders" });
+				clearScheduledReaderRecovery();
+				recordReaderDiagnostic(
+					"info",
+					"discovery_started",
+					"Starting reader discovery cycle",
+					{
+						lastConnectedReaderSerial: get().lastConnectedReaderSerial,
+						simulated: get().simulated,
+					},
+				);
 
 				if (terminal.getIsInitialized() === false) {
 					await terminal.initialize();
 					get().discoverReaders(terminal);
 					return;
 				}
+
+				const { connectedReader, isConnecting } = get();
+				if (connectedReader || isConnecting) {
+					recordReaderDiagnostic(
+						"warn",
+						"discovery_skipped_busy",
+						"Skipped discovery because a reader is connected or a connection attempt is already running",
+						{
+							connectedReaderSerial: connectedReader?.serialNumber ?? null,
+							isConnecting,
+						},
+					);
+					if (get().logLevel <= 1) {
+						console.log(
+							"[StripeStore] Skipping discovery because a reader is already connected or connecting.",
+						);
+					}
+					return;
+				}
+
+				set({ state: "discovering" });
+				emitReaderSignal("reader_discover_started", {
+					details: {
+						lastConnectedReaderSerial:
+							get().lastConnectedReaderSerial ?? "none",
+					},
+				});
 
 				// cancel any in-progress discovery to prevent duplicates
 				try {
@@ -396,7 +655,7 @@ const useStripeStore = create<StripeStore>()(
 
 					const usbCancellationTimer = setTimeout(async () => {
 						await get().cancelDiscovering(terminal);
-					}, 3000);
+					}, USB_DISCOVERY_TIMEOUT_MS);
 
 					try {
 						const { error } = await terminal.discoverReaders({
@@ -404,20 +663,43 @@ const useStripeStore = create<StripeStore>()(
 							simulated: false,
 						});
 
-						if (error && error.code !== ("USER_ERROR.CANCELED" as any)) {
-							if (get().logLevel <= 2) {
+							if (error && error.code !== ("USER_ERROR.CANCELED" as any)) {
+								recordReaderDiagnostic(
+									"warn",
+									"usb_discovery_error",
+									error.message as string,
+									{ code: (error as { code?: string }).code ?? null },
+								);
+								if (get().logLevel <= 2) {
 								console.warn("[StripeStore] USB discovery error:", error.message);
 							}
 						}
-					} catch (error) {
-						if (get().logLevel <= 2) {
+						} catch (error) {
+							recordReaderDiagnostic(
+								"error",
+								"usb_discovery_exception",
+								String(error),
+							);
+							if (get().logLevel <= 2) {
 							console.warn("[StripeStore] USB discovery threw:", error);
 						}
 					} finally {
 						clearTimeout(usbCancellationTimer);
 					}
 
-					const usbReaders = get().readers;
+						const usbReaders = get().readers;
+						recordReaderDiagnostic(
+							usbReaders.length > 0 ? "info" : "warn",
+							"usb_discovery_finished",
+							usbReaders.length > 0
+								? "USB discovery found candidate readers"
+								: "USB discovery found no readers",
+							{ discoveredReaders: usbReaders.length },
+						);
+						emitReaderSignal("reader_discover_usb_result", {
+						resultOverride: usbReaders.length > 0 ? "success" : "failure",
+						details: { discoveredReaders: usbReaders.length },
+					});
 
 					if (usbReaders.length > 0) {
 						const lastSerial = get().lastConnectedReaderSerial;
@@ -454,37 +736,89 @@ const useStripeStore = create<StripeStore>()(
 
 				const hasPermissions = await checkBluetoothPermissions();
 				if (!hasPermissions) {
+					recordReaderDiagnostic(
+						"error",
+						"bluetooth_permissions_missing",
+						"Bluetooth permissions are missing or Android refused the permission request",
+					);
+					emitReaderSignal("reader_discover_bt_result", {
+						resultOverride: "failure",
+						failureReason: "Bluetooth permissions are required to discover card readers",
+					});
 					get().setError("Bluetooth permissions are required to discover card readers");
 					set({ state: "mustSelectReader" });
 					return;
 				}
 
+				const locationServicesOk =
+					await ensureAndroidLocationServicesEnabled();
+				if (!locationServicesOk) {
+					recordReaderDiagnostic(
+						"error",
+						"location_services_disabled",
+						"Android location services are off or no active provider is enabled",
+					);
+					emitReaderSignal("reader_discover_bt_result", {
+						resultOverride: "failure",
+						failureReason: "Location services disabled",
+					});
+					get().setError(
+						"Turn on Location in device settings (main switch) to use Bluetooth readers.",
+					);
+					set({ state: "mustSelectReader" });
+					return;
+				}
+
+			// 12-second window: BLE readers need up to ~10s after USB detach
+			// before they start advertising over Bluetooth.
 				const cancellationTimer = setTimeout(async () => {
 					await get().cancelDiscovering(terminal);
 
 					const readers = get().readers;
-					const lastSerial = get().lastConnectedReaderSerial;
-					let target = readers.find(
-						(r) => lastSerial && r.serialNumber === lastSerial,
+					recordReaderDiagnostic(
+						readers.length > 0 ? "info" : "warn",
+						"bluetooth_discovery_finished",
+						readers.length > 0
+							? "Bluetooth discovery found candidate readers"
+							: "Bluetooth discovery found no readers",
+						{
+							discoveredReaders: readers.length,
+							lastConnectedReaderSerial: get().lastConnectedReaderSerial,
+						},
 					);
+					emitReaderSignal("reader_discover_bt_result", {
+					resultOverride: readers.length > 0 ? "success" : "failure",
+					details: { discoveredReaders: readers.length },
+				});
+				const lastSerial = get().lastConnectedReaderSerial;
+				let target = readers.find(
+					(r) => lastSerial && r.serialNumber === lastSerial,
+				);
 
-					if (!target && readers.length === 1) {
-						target = readers[0];
-					}
+				if (!target && readers.length === 1) {
+					target = readers[0];
+				}
 
-					if (get().logLevel <= 1) {
-						console.log(
-							`[StripeStore] Bluetooth discovery complete. readers=${readers.length} ` +
-							`lastSerial=${lastSerial} targetSerial=${target?.serialNumber}`,
-						);
-					}
+				if (get().logLevel <= 1) {
+					console.log(
+						`[StripeStore] Bluetooth discovery complete. readers=${readers.length} ` +
+						`lastSerial=${lastSerial} targetSerial=${target?.serialNumber}`,
+					);
+				}
 
-					if (target) {
-						await get().connectToReader(target, terminal);
-					} else if (readers.length > 0) {
-						set({ state: "mustSelectReader" });
-					}
-				}, 5000);
+				if (target) {
+					await get().connectToReader(target, terminal);
+				} else if (readers.length > 0) {
+					set({ state: "mustSelectReader" });
+				} else {
+					emitReaderSignal("reader_discover_cycle_failed", {
+						failureReason: "No USB or Bluetooth readers discovered",
+					});
+					scheduleReaderRecovery(terminal, "discovery-cycle-failed");
+				}
+				// If readers.length === 0 here, the periodic interval in
+				// stripeContext will kick off another discoverReaders cycle.
+			}, BLUETOOTH_DISCOVERY_TIMEOUT_MS);
 
 				try {
 					if (get().logLevel <= 1) {
@@ -497,18 +831,64 @@ const useStripeStore = create<StripeStore>()(
 					});
 
 					if (error && error.code !== ("USER_ERROR.CANCELED" as any)) {
+						const errorCode = (error as { code?: string }).code;
+						if (
+							errorCode ===
+							"USER_ERROR.LOCATION_SERVICES_DISABLED"
+						) {
+							showAndroidLocationSettingsGuidanceForTerminal();
+						}
+						recordReaderDiagnostic(
+							"error",
+							"bluetooth_discovery_error",
+							error.message as string,
+							{ code: errorCode ?? null },
+						);
+						emitReaderSignal("reader_discover_bt_result", {
+							resultOverride: "failure",
+							failureReason: error.message as string,
+						});
+						emitReaderSignal("reader_discover_cycle_failed", {
+							failureReason: error.message as string,
+						});
+						if (
+							errorCode !== "USER_ERROR.LOCATION_SERVICES_DISABLED" &&
+							errorCode !== "USER_ERROR.BLUETOOTH_PERMISSION_DENIED"
+						) {
+							scheduleReaderRecovery(terminal, "bluetooth-discovery-error");
+						}
 						get().setError(error.message as string);
 						return;
 					}
 				} catch (error) {
+					recordReaderDiagnostic(
+						"error",
+						"bluetooth_discovery_exception",
+						String(error),
+					);
+					emitReaderSignal("reader_discover_bt_result", {
+						resultOverride: "failure",
+						failureReason: String(error),
+					});
+					emitReaderSignal("reader_discover_cycle_failed", {
+						failureReason: String(error),
+					});
+					scheduleReaderRecovery(terminal, "bluetooth-discovery-exception");
 					get().setError(error as string);
 				} finally {
 					clearTimeout(cancellationTimer);
-					set({ state: "mustSelectReader", activeDiscoveryMethod: null });
+					set({ activeDiscoveryMethod: null });
+					// Avoid clobbering "healthy" / in-flight connect: the timer may still be
+					// calling connectToReader when discoverReaders' promise settles.
+					const { connectedReader, isConnecting, state: st } = get();
+					if (!connectedReader && !isConnecting && st === "discovering") {
+						set({ state: "mustSelectReader" });
+					}
 				}
 			},
 
 			cancelDiscovering: async (terminal: TerminalInstance) => {
+				activeTerminal = terminal;
 				set({ lastEvent: "cancelDiscovering" });
 
 				try {
@@ -519,7 +899,9 @@ const useStripeStore = create<StripeStore>()(
 			},
 
 			disconnectReader: async (terminal: TerminalInstance) => {
+				activeTerminal = terminal;
 				set({ lastEvent: "disconnectReader" });
+				clearScheduledReaderRecovery();
 				try {
 					await terminal.disconnectReader();
 					set({ connectedReader: null });
@@ -530,6 +912,7 @@ const useStripeStore = create<StripeStore>()(
 			},
 
 			rebootReader: async (terminal: TerminalInstance) => {
+				activeTerminal = terminal;
 				set({ lastEvent: "rebootReader" });
 				try {
 					const oldState = get().state;
@@ -546,27 +929,51 @@ const useStripeStore = create<StripeStore>()(
 
 				terminal: TerminalInstance,
 			) => {
+				activeTerminal = terminal;
 				if (get().logLevel <= 1) {
 					console.log("connectToReader", reader.serialNumber);
 				}
 
 				set({ lastEvent: "connectToReader", isConnecting: true });
+				clearScheduledReaderRecovery();
+				recordReaderDiagnostic(
+					"info",
+					"connect_started",
+					"Starting reader connection attempt",
+					{
+						serialNumber: reader.serialNumber,
+						deviceType: reader.deviceType ?? null,
+					},
+				);
 
 				const selectedLocation = LocationStore.getState().selectedLocation;
 
 				const stripeLocationId =
 					LocationStore.getState().selectedLocation?.stripe_location_id;
 
-				if (!selectedLocation) {
-					get().setError(
+					if (!selectedLocation) {
+						recordReaderDiagnostic(
+							"error",
+							"connect_blocked_no_location",
+							"Cannot connect to a reader because no POS location is selected",
+						);
+						get().setError(
 						"Please select a location before connecting to a reader",
 					);
 					set({ isConnecting: false });
 					return;
 				}
 
-				if (!stripeLocationId) {
-					get().setError(
+					if (!stripeLocationId) {
+						recordReaderDiagnostic(
+							"error",
+							"connect_blocked_no_stripe_location",
+							"Selected location is missing stripe_location_id",
+							{
+								locationId: selectedLocation.location_id,
+							},
+						);
+						get().setError(
 						"Cannot connect to reader. Your selected location does not have a stripe location id set.",
 					);
 					set({ isConnecting: false });
@@ -574,7 +981,12 @@ const useStripeStore = create<StripeStore>()(
 				}
 
 				try {
-					if (!terminal.getIsInitialized()) {
+						if (!terminal.getIsInitialized()) {
+							recordReaderDiagnostic(
+								"warn",
+								"connect_terminal_not_initialized",
+								"Terminal was not initialized when connect started; initializing now",
+							);
 						if (get().logLevel <= 1) {
 							console.log("Terminal not initialized, initializing now...");
 						}
@@ -617,8 +1029,6 @@ const useStripeStore = create<StripeStore>()(
 						get().connectedReader &&
 						get().connectedReader?.serialNumber !== reader.serialNumber
 					) {
-						set({ connectedReader: reader }); // so that the optimistic update doesn't get broken
-
 						try {
 							await get().disconnectReader(terminal);
 						} catch (error) {
@@ -626,8 +1036,18 @@ const useStripeStore = create<StripeStore>()(
 						}
 					}
 
-					const discoveryMethod =
-						get().readerDiscoveryMethods[reader.serialNumber] ?? "bluetoothScan";
+						const discoveryMethod =
+							get().readerDiscoveryMethods[reader.serialNumber] ?? "bluetoothScan";
+						recordReaderDiagnostic(
+							"info",
+							"connect_method_resolved",
+							"Resolved connection method for reader",
+							{
+								serialNumber: reader.serialNumber,
+								discoveryMethod,
+								effectiveLocationId: reader.locationId || stripeLocationId,
+							},
+						);
 
 					// Check permissions before connecting for Bluetooth-based methods only
 					if (discoveryMethod === "bluetoothScan") {
@@ -637,13 +1057,15 @@ const useStripeStore = create<StripeStore>()(
 							get().setError(
 								"Bluetooth permissions required to connect to reader",
 							);
+							emitReaderSignal("reader_connect_failed", {
+								failureReason: "Bluetooth permissions required to connect to reader",
+								details: { serialNumber: reader.serialNumber },
+							});
 							set({ connectedReader: null, isConnecting: false });
 							return;
 						}
 					}
 
-					// optimistic update
-					set({ connectedReader: reader });
 					// todo: ensure user location and reader location are in sync
 					const effectiveLocationId = reader.locationId || stripeLocationId;
 
@@ -664,8 +1086,26 @@ const useStripeStore = create<StripeStore>()(
 
 					// Check SDK error response
 
-					if (error) {
-						get().setError(error.message as string);
+						if (error) {
+							recordReaderDiagnostic(
+								"error",
+								"connect_error",
+								error.message as string,
+								{
+									code: (error as { code?: string }).code ?? null,
+									serialNumber: reader.serialNumber,
+									discoveryMethod,
+								},
+							);
+							get().setError(error.message as string);
+						emitReaderSignal("reader_connect_failed", {
+							failureReason: error.message as string,
+							details: {
+								serialNumber: reader.serialNumber,
+								discoveryMethod,
+							},
+						});
+						scheduleReaderRecovery(terminal, "connect-error");
 
 						if (get().logLevel <= 1) {
 							console.log("error", error);
@@ -676,8 +1116,25 @@ const useStripeStore = create<StripeStore>()(
 						return;
 					}
 
-					if (!connectedReader) {
-						get().setError("Failed to connect to reader. Please try again.");
+						if (!connectedReader) {
+							recordReaderDiagnostic(
+								"error",
+								"connect_empty_result",
+								"connectReader returned without an error and without a connected reader",
+								{
+									serialNumber: reader.serialNumber,
+									discoveryMethod,
+								},
+							);
+							get().setError("Failed to connect to reader. Please try again.");
+						emitReaderSignal("reader_connect_failed", {
+							failureReason: "connectReader returned no reader",
+							details: {
+								serialNumber: reader.serialNumber,
+								discoveryMethod,
+							},
+						});
+						scheduleReaderRecovery(terminal, "connect-empty");
 
 						set({ connectedReader: null, isConnecting: false });
 
@@ -702,15 +1159,48 @@ const useStripeStore = create<StripeStore>()(
 						set({ updateRequired: false }); // do nothing if its optional. the user will be able to continue
 					}
 
-					LogStore.getState().info("[Stripe] Reader connected: " + reader.serialNumber);
-					set({ state: "healthy", isConnecting: false });
+						LogStore.getState().info("[Stripe] Reader connected: " + reader.serialNumber);
+						trackPosTelemetry("peripheral", "stripe_reader_connected", reader.serialNumber ?? undefined);
+						recordReaderDiagnostic(
+							"info",
+							"connect_succeeded",
+							"Reader connected successfully",
+							{
+								serialNumber: connectedReader.serialNumber,
+								discoveryMethod,
+								deviceType: connectedReader.deviceType ?? null,
+							},
+						);
+					emitReaderSignal("reader_connect_succeeded", {
+						details: {
+							serialNumber: connectedReader.serialNumber,
+							discoveryMethod,
+						},
+					});
+					set({
+						connectedReader,
+						state: "healthy",
+						isConnecting: false,
+						error: null,
+					});
 					get().setLastConnectedReader(
 						connectedReader.serialNumber ?? null,
 						discoveryMethod,
 					);
 					get().fixStaleConnections(terminal);
-				} catch (error) {
-					get().setError(error as string);
+					} catch (error) {
+						recordReaderDiagnostic(
+							"error",
+							"connect_exception",
+							String(error),
+							{ serialNumber: reader.serialNumber },
+						);
+						get().setError(error as string);
+					emitReaderSignal("reader_connect_failed", {
+						failureReason: String(error),
+						details: { serialNumber: reader.serialNumber },
+					});
+					scheduleReaderRecovery(terminal, "connect-exception");
 					set({ isConnecting: false });
 				}
 			},
@@ -1502,6 +1992,19 @@ const useStripeStore = create<StripeStore>()(
 					console.log("onUpdateDiscoveredReaders", readers.length);
 				}
 				set({ lastEvent: "onUpdateDiscoveredReaders" });
+				recordReaderDiagnostic(
+					"info",
+					"discovered_readers_updated",
+					"Stripe SDK reported an updated discovered reader list",
+					{
+						readerCount: readers.length,
+						serials: readers
+							.map((reader) => reader.serialNumber)
+							.filter(Boolean)
+							.join(", ") || null,
+						activeDiscoveryMethod: get().activeDiscoveryMethod,
+					},
+				);
 
 				const method = get().activeDiscoveryMethod;
 				if (method) {
@@ -1517,10 +2020,19 @@ const useStripeStore = create<StripeStore>()(
 
 			onChangeConnectionStatus: (status: Reader.ConnectionStatus) => {
 				set({ lastEvent: "onChangeConnectionStatus" });
+				recordReaderDiagnostic(
+					status === "notConnected" ? "warn" : "info",
+					"connection_status_changed",
+					"Stripe SDK connection status changed",
+					{ status },
+				);
 				if (get().logLevel <= 1) {
 					console.log("onChangeConnectionStatus", status);
 				}
 				set({ connectionStatus: status });
+				if (status === "notConnected" && get().connectedReader) {
+					set({ connectedReader: null });
+				}
 			},
 
 			onAvailableUpdate: (update: Reader.SoftwareUpdate) => {
@@ -1544,20 +2056,145 @@ const useStripeStore = create<StripeStore>()(
 			},
 
 			onDidDisconnect: (reason?: Reader.DisconnectReason) => {
+				recordReaderDiagnostic(
+					"warn",
+					"reader_disconnected",
+					"Reader disconnected",
+					{
+						reason: reason ?? "unknown",
+						lastConnectedReaderSerial:
+							get().lastConnectedReaderSerial ?? null,
+					},
+				);
 				LogStore.getState().warn("[Stripe] Reader disconnected: " + (reason ?? "unknown"));
+				trackPosTelemetry(
+					"peripheral",
+					"stripe_reader_disconnected",
+					reason != null ? String(reason) : undefined,
+				);
+				emitReaderSignal("reader_disconnected", {
+					failureReason: reason ? `Reader disconnected: ${reason}` : "Reader disconnected",
+					details: {
+						reason: reason ?? "unknown",
+						lastConnectedReaderSerial:
+							get().lastConnectedReaderSerial ?? "none",
+					},
+				});
 				if (get().logLevel <= 1) {
 					console.log("onDidDisconnect", reason);
 				}
-				set({ lastEvent: "onDidDisconnect" });
-				set({ readers: [] });
-				// fixStaleConnectionsonDidDisconn will be called by the interval or next payment attempt
+				set((state) => ({
+					lastEvent: "onDidDisconnect",
+					readers: [],
+					connectedReader: null,
+					state: "mustSelectReader",
+					isConnecting: false,
+					reconnectTrigger: state.reconnectTrigger + 1,
+				}));
+				if (
+					reason !== "disconnectRequested" &&
+					reason !== "rebootRequested"
+				) {
+					if (activeTerminal) {
+						scheduleReaderRecovery(
+							activeTerminal,
+							"disconnect",
+							DISCONNECT_RECOVERY_DELAY_MS,
+						);
+					}
+				}
 			},
 
-			onDidFailReaderReconnect: () => {
+			onDidStartReaderReconnect: (
+				reader: Reader.Type,
+				reason?: Reader.DisconnectReason,
+			) => {
+				recordReaderDiagnostic(
+					"warn",
+					"auto_reconnect_started",
+					"Stripe SDK started automatic reader reconnect",
+					{
+						serialNumber: reader.serialNumber,
+						reason: reason ?? "unknown",
+					},
+				);
+				if (get().logLevel <= 1) {
+					console.log("onDidStartReaderReconnect", reader.serialNumber, reason);
+				}
+				emitReaderSignal("reader_auto_reconnect_started", {
+					details: {
+						serialNumber: reader.serialNumber,
+						reason: reason ?? "unknown",
+					},
+				});
+				set({
+					lastEvent: "onDidStartReaderReconnect",
+					state: "discovering",
+					isConnecting: true,
+				});
+			},
+
+			onDidSucceedReaderReconnect: (reader: Reader.Type) => {
+				recordReaderDiagnostic(
+					"info",
+					"auto_reconnect_succeeded",
+					"Stripe SDK automatic reader reconnect succeeded",
+					{ serialNumber: reader.serialNumber },
+				);
+				if (get().logLevel <= 1) {
+					console.log("onDidSucceedReaderReconnect", reader.serialNumber);
+				}
+				clearScheduledReaderRecovery();
+				emitReaderSignal("reader_auto_reconnect_succeeded", {
+					details: { serialNumber: reader.serialNumber },
+				});
+				set({
+					lastEvent: "onDidSucceedReaderReconnect",
+					connectedReader: reader,
+					state: "healthy",
+					error: null,
+					isConnecting: false,
+				});
+				get().setLastConnectedReader(
+					reader.serialNumber ?? null,
+					get().readerDiscoveryMethods[reader.serialNumber] ??
+						get().lastConnectedDiscoveryMethod ??
+						null,
+				);
+			},
+
+			onDidFailReaderReconnect: (reader: Reader.Type) => {
+				recordReaderDiagnostic(
+					"error",
+					"auto_reconnect_failed",
+					"Stripe SDK automatic reader reconnect failed",
+					{ serialNumber: reader.serialNumber },
+				);
+				// SDK's BT auto-reconnect gave up — trigger another discovery cycle.
+				// reconnectTrigger was already incremented by onDidDisconnect, so we
+				// increment again to start a second attempt once the BT settle time
+				// has passed.
+				LogStore.getState().warn("[Stripe] SDK auto-reconnect failed — triggering fresh discovery");
+				trackPosTelemetry("peripheral", "stripe_reader_reconnect_failed");
+				emitReaderSignal("reader_reconnect_failed", {
+					failureReason: "Stripe SDK auto-reconnect failed",
+					details: {
+						serialNumber: reader.serialNumber,
+						lastConnectedReaderSerial:
+							get().lastConnectedReaderSerial ?? "none",
+					},
+				});
 				if (get().logLevel <= 1) {
 					console.log("onDidFailReaderReconnect - SDK auto-reconnect failed");
 				}
-				set({ lastEvent: "onDidFailReaderReconnect" });
+				set((state) => ({
+					lastEvent: "onDidFailReaderReconnect",
+					isConnecting: false,
+					reconnectTrigger: state.reconnectTrigger + 1,
+				}));
+				if (activeTerminal) {
+					scheduleReaderRecovery(activeTerminal, "auto-reconnect-failed");
+				}
 			},
 		})),
 		{
@@ -1578,71 +2215,12 @@ const useStripeStore = create<StripeStore>()(
  * @returns Promise<boolean> - true if permissions granted, false otherwise
  */
 async function checkBluetoothPermissions(): Promise<boolean> {
-	// iOS handles permissions via Info.plist, no runtime check needed
 	if (Platform.OS === "ios") {
 		return true;
 	}
-
-	// Android requires runtime permissions for Bluetooth
-	/**
-	 if (Platform.OS === "android") {
-		try {
-			// Check if permissions are already granted
-			const scanGranted = await PermissionsAndroid.check(
-				PermissionsAndroid.PERMISSIONS.BLUETOOTH_SCAN,
-			);
-			const connectGranted = await PermissionsAndroid.check(
-				PermissionsAndroid.PERMISSIONS.BLUETOOTH_CONNECT,
-			);
-			const locationGranted = await PermissionsAndroid.check(
-				PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION,
-			);
-
-			if (scanGranted && connectGranted && locationGranted) {
-				return true;
-			}
-
-			// Request permissions if not granted
-			const results = await PermissionsAndroid.requestMultiple([
-				PermissionsAndroid.PERMISSIONS.BLUETOOTH_SCAN,
-				PermissionsAndroid.PERMISSIONS.BLUETOOTH_CONNECT,
-				PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION,
-			]);
-
-			const allGranted =
-				results[PermissionsAndroid.PERMISSIONS.BLUETOOTH_SCAN] ===
-				PermissionsAndroid.RESULTS.GRANTED &&
-				results[PermissionsAndroid.PERMISSIONS.BLUETOOTH_CONNECT] ===
-				PermissionsAndroid.RESULTS.GRANTED &&
-				results[PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION] ===
-				PermissionsAndroid.RESULTS.GRANTED;
-
-			if (!allGranted) {
-				// Show alert if permissions denied
-				Alert.alert(
-					"Bluetooth Permissions Required",
-					"This app needs Bluetooth and Location permissions to connect to card readers. Please enable them in Settings.",
-					[
-						{ text: "Cancel", style: "cancel" },
-						{
-							text: "Open Settings",
-							onPress: () => Linking.openSettings(),
-						},
-					],
-				);
-				return false;
-			}
-
-			return true;
-		} catch (error) {
-			console.error("Error checking Bluetooth permissions:", error);
-			return false;
-		}
+	if (Platform.OS === "android") {
+		return ensureAndroidBlePermissions();
 	}
-	 */
-
-
-	// Default to true for other platforms (web, etc.)
 	return true;
 }
 

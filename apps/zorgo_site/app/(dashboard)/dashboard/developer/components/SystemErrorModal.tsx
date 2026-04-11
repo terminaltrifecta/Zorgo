@@ -1,6 +1,7 @@
 "use client";
 
 import { Fragment } from "react";
+import { formatEstDateTime } from "../devMetricsUi";
 
 interface LogEntry {
 	level?: string;
@@ -40,36 +41,30 @@ export function SystemErrorModal({
 	const logHistory = Array.isArray(content.log_history) ? content.log_history : [];
 	const critical = content.critical ?? criticalProp === "Yes";
 
-	const displayTs = timestamp
-		? new Date(timestamp).toLocaleString("en-US", {
-				month: "long",
-				day: "numeric",
-				year: "numeric",
-				hour: "numeric",
-				minute: "2-digit",
-				second: "2-digit",
-				timeZone: "UTC",
-			}) + " UTC"
-		: "";
+	const displayTs = timestamp ? formatEstDateTime(timestamp, true) : "";
+
+	function formatLogTs(ts: string | undefined): string {
+		if (!ts) return "";
+		const d = new Date(ts);
+		return Number.isNaN(d.getTime()) ? ts : formatEstDateTime(ts, true);
+	}
 
 	return (
-		<div className="flex flex-col gap-4 max-h-[70vh] overflow-hidden">
+		<div className="flex flex-col gap-4 max-h-[70vh] overflow-hidden text-white">
 			{/* Title + metadata */}
 			<div className="space-y-2">
-				<h3 className="text-base font-semibold text-foreground">
-					System Error Details
-				</h3>
+				<h3 className="text-base font-semibold">System Error Details</h3>
 				{displayTs && (
-					<p className="text-sm text-muted-foreground">{displayTs}</p>
+					<p className="text-sm text-white/70">{displayTs}</p>
 				)}
 				<div className="flex flex-wrap gap-2">
 					{project_id && (
-						<span className="inline-flex items-center rounded bg-muted px-2 py-0.5 text-xs font-medium text-foreground">
+						<span className="inline-flex items-center rounded bg-white/10 px-2 py-0.5 text-xs font-medium text-white/90">
 							{project_id}
 						</span>
 					)}
 					{device_id && (
-						<span className="inline-flex items-center rounded bg-muted px-2 py-0.5 text-xs font-medium text-foreground">
+						<span className="inline-flex items-center rounded bg-white/10 px-2 py-0.5 text-xs font-medium text-white/90">
 							Device: {device_id}
 						</span>
 					)}
@@ -80,19 +75,19 @@ export function SystemErrorModal({
 					)}
 				</div>
 				{message && (
-					<p className="text-sm font-medium text-foreground">{message}</p>
+					<p className="text-sm font-medium">{message}</p>
 				)}
 			</div>
 
 			{stackTrace && (
 				<div className="space-y-1">
-					<h4 className="text-xs font-semibold text-foreground uppercase tracking-wide">
+					<h4 className="text-xs font-semibold uppercase tracking-wide text-white/80">
 						Stack trace
 					</h4>
 					<pre
 						// eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
 						tabIndex={0}
-						className="text-xs bg-muted rounded-md p-3 overflow-x-auto overflow-y-auto max-h-40 font-mono whitespace-pre-wrap break-words focus:outline-none focus:ring-2 focus:ring-primary/30"
+						className="text-xs bg-white/[0.08] rounded-md p-3 overflow-x-auto overflow-y-auto max-h-40 font-mono whitespace-pre-wrap break-words text-white/90 focus:outline-none focus:ring-2 focus:ring-white/20"
 					>
 						{stackTrace}
 					</pre>
@@ -101,13 +96,13 @@ export function SystemErrorModal({
 
 			{logHistory.length > 0 && (
 				<div className="space-y-1 flex flex-col min-h-0">
-					<h4 className="text-xs font-semibold text-foreground uppercase tracking-wide shrink-0">
+					<h4 className="text-xs font-semibold uppercase tracking-wide shrink-0 text-white/80">
 						Log history
 					</h4>
 					<div
 						// eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
 						tabIndex={0}
-						className="overflow-y-auto max-h-32 rounded-md border border-border bg-muted/30 p-2 space-y-1 focus:outline-none focus:ring-2 focus:ring-primary/30"
+						className="overflow-y-auto max-h-32 rounded-md border border-white/15 bg-white/[0.05] p-2 space-y-1 focus:outline-none focus:ring-2 focus:ring-white/20"
 					>
 						{logHistory.map((entry, i) => (
 							<div
@@ -115,8 +110,8 @@ export function SystemErrorModal({
 								className="text-xs font-mono flex gap-2 flex-wrap"
 							>
 								{entry.timestamp && (
-									<span className="text-muted-foreground shrink-0">
-										{entry.timestamp}
+									<span className="text-white/55 shrink-0">
+										{formatLogTs(entry.timestamp)}
 									</span>
 								)}
 								{entry.level && (
@@ -126,13 +121,13 @@ export function SystemErrorModal({
 												? "text-destructive"
 												: entry.level === "WARN"
 													? "text-warning"
-													: "text-foreground"
+													: "text-white"
 										}`}
 									>
 										[{entry.level}]
 									</span>
 								)}
-								<span className="text-foreground break-all">
+								<span className="text-white/90 break-all">
 									{entry.message ?? ""}
 								</span>
 							</div>
@@ -143,16 +138,16 @@ export function SystemErrorModal({
 
 			{Object.keys(metadata).length > 0 && (
 				<div className="space-y-1">
-					<h4 className="text-xs font-semibold text-foreground uppercase tracking-wide">
+					<h4 className="text-xs font-semibold uppercase tracking-wide text-white/80">
 						Metadata
 					</h4>
 					<dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
 						{Object.entries(metadata).map(([key, value]) => (
 							<Fragment key={key}>
-								<dt className="text-muted-foreground font-medium">
+								<dt className="text-white/65 font-medium">
 									{key}
 								</dt>
-								<dd className="text-foreground break-all">
+								<dd className="text-white break-all">
 									{value !== null && value !== undefined
 										? String(value)
 										: "—"}

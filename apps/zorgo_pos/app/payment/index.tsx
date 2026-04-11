@@ -1,39 +1,28 @@
 // payment/index.ts for the pos
 
 import "../../global.css";
-import {
-	ActivityIndicator,
-	Alert,
-	Animated,
-	Keyboard,
-} from "react-native";
+import { Alert, View, Text, TouchableOpacity, StyleSheet } from "react-native";
 
 import { useState, useMemo, useCallback, useEffect, useRef } from "react";
 import * as ScreenOrientation from "expo-screen-orientation";
 import { useRouter, useLocalSearchParams } from "expo-router";
 import { Platform } from "react-native";
-import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import useCartStore from "@zorgo/universal/store/CartStore";
 import useOrderStore from "@zorgo/universal/store/OrderStore";
 import type { Order } from "@zorgo/universal";
 import { calculateOrderTotal } from "@zorgo/universal/utils/priceUtils";
 import StripeStore from "@zorgo/native/store/StripeStore";
-import useBrandingStore from "@zorgo/universal/store/BrandingStore";
-import BackButton from "../components/BackButton";
 import { PrinterStore } from "@zorgo/native/store";
 import { API_BASE_URL } from "@zorgo/universal/constants";
 import useSessionStore from "@zorgo/native/store/SessionStore";
 import useCashStore from "@zorgo/native/store/CashStore";
+import useCustomerDisplayStore from "../../store/CustomerDisplayStore";
 import Complete from "./_components/Complete";
-import PartialPaymentPending from "./_components/PartialPaymentPending";
 import CashPayment from "./_components/CashPayment";
 import CollectingPayment from "./_components/CollectingPayment";
 import NoOrder from "./_components/NoOrder";
-import SplitTypeSelector from "./_components/SplitTypeSelector";
-import { SplitLeg } from "./_components/SplitTypeSelector";
 import Loading from "./_components/Loading";
-import SplitLegPayment from "./_components/SplitLegPayment";
 import AwaitingAction from "./_components/AwaitingAction";
 import { Charge } from "@zorgo/universal";
 
@@ -43,16 +32,13 @@ if (Platform.OS !== "web") {
 
 type PaymentState =
 	| "awaiting_action"
-	| "choose_cash_amount"
-	| "choose_card_amount"
-	| "tip_selection"
+	| "choose_amount"
 	| "collecting_payment"
 	| "cash_payment"
 	| "complete"
-	| "choose_split_type"
-	| "split_leg_payment"
-	| "partial_payment_pending"
 	| "no_order"
+
+type PaymentMethodChoice = "cash" | "card";
 
 
 function parseOrderIdParam(
@@ -72,26 +58,23 @@ export default function Payment() {
 		orderId?: string | string[];
 	}>();
 
+	/*
+to anyone looking through this, there are a lot of
+frontend math that are not actually used except for fallbacks
+if the internet goes out. they will be removed once i know pos ordering is stable
+	*/
+
 	const orderId = parseOrderIdParam(params.orderId);
+
+	const activeSessionId = useCashStore((state) => state.activeSessionId);
 
 	const selectedTip = useCartStore((state) => state.selectedTip) || 0;
 	const [cashPaid, setCashPaid] = useState<number | null>(null);
-	// Snapshot of what was owed at the moment the final cash payment was submitted.
-	// displayTotal resets to the full order total once stillOwed hits 0, so we
-	// freeze the owed amount here to give CashPayment the correct change-due value.
 	const [chargedTotal, setChargedTotal] = useState(0);
 	const [cardClientSecret, setCardClientSecret] = useState<string | null>(null);
-	const [splitCardClientSecret, setSplitCardClientSecret] = useState<string | null>(null);
 	const [cardIntentLoading, setCardIntentLoading] = useState(false);
-	const [splitCardIntentLoading, setSplitCardIntentLoading] = useState(false);
-
-	const [totalCashCollected, setTotalCashCollected] = useState(0);
-	// Split state
-	const [splitLegs, setSplitLegs] = useState<SplitLeg[]>([]);
-	const [splitLegIndex, setSplitLegIndex] = useState(0);
-	const [splitCashPaid, setSplitCashPaid] = useState<number | null>(null);
-
-	const currentLeg = splitLegs[splitLegIndex] ?? null;
+	const [selectedPaymentMethod, setSelectedPaymentMethod] =
+		useState<PaymentMethodChoice | null>(null);
 
 	const orders = useOrderStore((state) => state.orders);
 	const orderFromStore = orderId
@@ -102,21 +85,11 @@ export default function Payment() {
 	const [orderHydrateDone, setOrderHydrateDone] = useState(false);
 
 	const [stillOwed, setStillOwed] = useState(0);
-	// Server-authoritative pre-tax remaining after a partial payment (cash or card).
-	// Stored separately from stillOwed (with-tax for display) so follow-up payments
-	// send the correct pre-tax amount without lossy reverse-tax math.
-	const [remainingPreTax, setRemainingPreTax] = useState(0);
-	// Pre-tax remaining from create-payment-intent when the PI was created; used on
-	// terminal success to route to partial_payment_pending vs complete.
-	const pendingCardRemainingPreTaxRef = useRef<number | null>(null);
-	// Exact cents to show on the card terminal screen (matches PaymentIntent amount).
+	const pendingCardRemainingBalanceRef = useRef<number | null>(null);
 	const [cardCollectionDisplayCents, setCardCollectionDisplayCents] = useState<
 		number | null
 	>(null);
 
-	// Always load the order from the server for payment. The in-memory list can be
-	// incomplete (e.g. optimistic create without subtotal, or partial realtime rows),
-	// which previously short-circuited here and produced $0.00 totals.
 	useEffect(() => {
 		if (!orderId) {
 			setFetchedOrder(undefined);
@@ -151,8 +124,6 @@ export default function Payment() {
 
 	const order = fetchedOrder ?? orderFromStore;
 
-	// Prefer a positive DB subtotal; `subtotal: 0` is still a number, so `??`
-	// would skip line-item math and wrongly show $0.00.
 	const fullOrderSubtotal = useMemo(() => {
 		if (!order) return 0;
 		const computed = calculateOrderTotal(order);
@@ -161,51 +132,114 @@ export default function Payment() {
 		return computed || db || 0;
 	}, [order]);
 
-	// Pre-tax amount already collected via successful charges.
-	// Mirrors create-payment-intent.ts: amountPaid = sum(charge_status===1 charge.subtotal)
-	const paidSubtotal = useMemo(
+	// Amount already paid toward the order (excluding tip), mirroring backend paymentUtils.
+	const amountPaidTowardOrder = useMemo(
 		() =>
 			(order?.charges ?? [])
 				.filter((c) => c.charge_status === 1)
-				.reduce((sum, c) => sum + (c.subtotal || 0), 0),
+				.reduce((sum, c) => sum + ((c.total ?? 0) - (c.tip ?? 0)), 0),
 		[order],
 	);
 
-	// Remaining pre-tax amount (before promotion discount). For unpaid orders this equals fullOrderSubtotal.
-	const remainingSubtotal = Math.max(0, fullOrderSubtotal - paidSubtotal);
-
-
 	const taxRate = 0.06;
-	const tax = Math.round(remainingSubtotal * taxRate);
-	const totalWithTax = remainingSubtotal + tax;
+	const fallbackOrderTax = typeof order?.tax === "number"
+		? order.tax
+		: Math.round(fullOrderSubtotal * taxRate);
+	const fallbackOrderServiceFee = order?.service_fee ?? 0;
+	const fallbackOrderDiscount = order?.discount ?? 0;
+	const fallbackOrderTotal = Math.max(
+		0,
+		fullOrderSubtotal + fallbackOrderTax + fallbackOrderServiceFee - fallbackOrderDiscount,
+	);
+	const fullOrderBalance = typeof order?.total === "number"
+		? order.total
+		: fallbackOrderTotal;
+	const totalWithTax = Math.max(0, fullOrderBalance - amountPaidTowardOrder);
 	const totalWithTip = totalWithTax + selectedTip;
 
-	// When a partial payment has been made in this session, derive the display
-	// total from stillOwed (server-authoritative remaining with tax) rather than
-	// totalWithTax (in-memory order charges may not reflect new charges yet).
 
 	const displayTotal = stillOwed > 0 ? stillOwed : totalWithTax;
 
-	// Amount to show on the CollectingPayment screen and pass as totalAmount.
-	// Must track displayTotal (not totalWithTax) so that after a partial payment
-	// the card screen shows the remaining balance, not the full order total.
-	// When stillOwed is 0 (no partial payment), this equals totalWithTip.
 	const displayTotalWithTip = displayTotal + selectedTip;
 
 	const [pageState, setPageState] = useState<PaymentState>("awaiting_action");
+	const setPaymentSummary = useCustomerDisplayStore((state) => state.setPaymentSummary);
+	const setCashDue = useCustomerDisplayStore((state) => state.setCashDue);
+	const setCashChange = useCustomerDisplayStore((state) => state.setCashChange);
+	const setPartialPaid = useCustomerDisplayStore((state) => state.setPartialPaid);
+	const resetCustomerDisplay = useCustomerDisplayStore((state) => state.reset);
+
+	useEffect(() => {
+		if (!orderHydrateDone || !order) return;
+
+		if (pageState === "cash_payment" && cashPaid !== null) {
+			setCashChange(cashPaid, chargedTotal);
+			return;
+		}
+
+		if (pageState === "choose_amount" && selectedPaymentMethod === "cash") {
+			setCashDue(displayTotal);
+			return;
+		}
+
+		if (stillOwed > 0 && pageState === "awaiting_action") {
+			setPartialPaid(Math.max(0, fullOrderBalance - stillOwed), stillOwed);
+			return;
+		}
+
+		setPaymentSummary({
+			subtotal: fullOrderSubtotal,
+			tax: fallbackOrderTax,
+			serviceFee: fallbackOrderServiceFee,
+			discount: fallbackOrderDiscount,
+			tip: selectedTip,
+			total: fullOrderBalance,
+		});
+	}, [
+		orderHydrateDone,
+		order,
+		pageState,
+		cashPaid,
+		chargedTotal,
+		selectedPaymentMethod,
+		displayTotal,
+		stillOwed,
+		fullOrderBalance,
+		fullOrderSubtotal,
+		fallbackOrderTax,
+		fallbackOrderServiceFee,
+		fallbackOrderDiscount,
+		selectedTip,
+		setCashChange,
+		setCashDue,
+		setPartialPaid,
+		setPaymentSummary,
+	]);
+
+	useEffect(() => {
+		return () => {
+			resetCustomerDisplay();
+		};
+	}, [resetCustomerDisplay]);
 
 
 	// ── Handlers ─────────────────────────────────────────────────────────────
 	const handleCancel = useCallback(() => {
 		setCardClientSecret(null);
-		setSplitCardClientSecret(null);
-		pendingCardRemainingPreTaxRef.current = null;
+		pendingCardRemainingBalanceRef.current = null;
 		setCardCollectionDisplayCents(null);
+		setSelectedPaymentMethod(null);
 		setPageState("awaiting_action"); // was: routing to "tip_selection" (ghost state)
 	}, []);
 
+	const handleCashAmountPicker = useCallback(() => {
+		setSelectedPaymentMethod("cash");
+		setPageState("choose_amount");
+	}, []);
+
 	const handleCardAmountPicker = useCallback(() => {
-		setPageState("choose_card_amount");
+		setSelectedPaymentMethod("card");
+		setPageState("choose_amount");
 	}, []);
 
 	const handleCardPaymentWithAmount = useCallback(
@@ -216,12 +250,10 @@ export default function Payment() {
 			}
 			setCardIntentLoading(true);
 			setCardClientSecret(null);
-			pendingCardRemainingPreTaxRef.current = null;
+			pendingCardRemainingBalanceRef.current = null;
 			try {
-				const effectiveRemaining =
-					remainingPreTax > 0 ? remainingPreTax : remainingSubtotal;
-				const amountPaidPreTax = Math.round(amountPaid / (1 + taxRate));
-				const chargeAmount = Math.min(amountPaidPreTax, effectiveRemaining);
+				const effectiveRemaining = stillOwed > 0 ? stillOwed : totalWithTax;
+				const chargeAmount = Math.min(amountPaid, effectiveRemaining);
 
 				const { clientSecret, remainingBalance, chargeTotal } =
 					await StripeStore.getState().getOrderPaymentIntent(
@@ -232,13 +264,9 @@ export default function Payment() {
 				if (!clientSecret) {
 					throw new Error("No payment intent returned from server.");
 				}
-				pendingCardRemainingPreTaxRef.current =
+				pendingCardRemainingBalanceRef.current =
 					typeof remainingBalance === "number" ? remainingBalance : 0;
-				// Match calculateCharges: total = round(subtotal + round(subtotal*0.06) + tip)
-				const taxOnCharge = Math.round(chargeAmount * taxRate);
-				const fallbackPiCents = Math.round(
-					chargeAmount + taxOnCharge + selectedTip,
-				);
+				const fallbackPiCents = chargeAmount + selectedTip;
 				setCardCollectionDisplayCents(chargeTotal ?? fallbackPiCents);
 				setCardClientSecret(clientSecret);
 				setPageState("collecting_payment");
@@ -247,27 +275,38 @@ export default function Payment() {
 					err instanceof Error ? err.message : "Could not start card payment.";
 				Alert.alert("Card payment", message);
 				setCardClientSecret(null);
-				pendingCardRemainingPreTaxRef.current = null;
+				pendingCardRemainingBalanceRef.current = null;
 				setCardCollectionDisplayCents(null);
 			} finally {
 				setCardIntentLoading(false);
 			}
 		},
-		[orderId, selectedTip, remainingPreTax, remainingSubtotal, taxRate],
+		[orderId, selectedTip, stillOwed, totalWithTax],
 	);
 
+	const refreshOrderFromServer = useCallback(async () => {
+		if (!orderId) return;
+		try {
+			const rows = await useOrderStore.getState().buildOrderObjects([orderId]);
+			setFetchedOrder(rows[0]);
+		} catch {
+			// Keep existing local order if refresh fails.
+		}
+	}, [orderId]);
+
 	const handleSuccessfulCardCollection = useCallback(() => {
-		const rem = pendingCardRemainingPreTaxRef.current;
-		pendingCardRemainingPreTaxRef.current = null;
+		const rem = pendingCardRemainingBalanceRef.current;
+		pendingCardRemainingBalanceRef.current = null;
 		setCardCollectionDisplayCents(null);
 		if (rem !== null && rem > 0) {
-			setRemainingPreTax(rem);
-			setStillOwed(rem + Math.round(rem * taxRate));
-			setPageState("partial_payment_pending");
+			setStillOwed(rem);
+			setPageState("awaiting_action");
+			void refreshOrderFromServer();
 		} else {
 			setPageState("complete");
+			void refreshOrderFromServer();
 		}
-	}, [taxRate]);
+	}, [refreshOrderFromServer]);
 
 	const handlePayLater = useCallback(() => {
 		useCartStore.getState().resetOrder();
@@ -276,33 +315,15 @@ export default function Payment() {
 
 
 	const handleCashPayment = async (amountPaid: number) => {
-		// Freeze the display total shown to the cashier at the moment they
-		// submitted payment. displayTotal is derived state and will recalculate
-		// to the full order total once stillOwed resets to 0 (fully paid), so
-		// reading it here (closure capture, before any setState calls) gives the
-		// correct "amount owed" for the change-due calculation in CashPayment.
 		const amountOwed = displayTotal;
 		try {
 			const headers = await useSessionStore.getState().getAuthHeaders();
-			// Use the server-authoritative pre-tax remaining when available (set after
-			// a previous partial cash payment). Falls back to the in-memory
-			// remainingSubtotal for the first payment.
-			const effectiveRemaining = remainingPreTax > 0 ? remainingPreTax : remainingSubtotal;
-
-			// CashPaymentButtons feeds amounts in with-tax cents (it's built from the
-			// with-tax display total). The backend expects a pre-tax subtotal and adds
-			// 6% itself, so we must convert here. Without this, a $5.00 partial payment
-			// on a $9.54 order would be treated as $5.00 pre-tax → $5.30 charged →
-			// $4.24 remaining, instead of $4.54.
-			const amountPaidPreTax = Math.round(amountPaid / (1 + taxRate));
-			const chargeAmount = Math.min(amountPaidPreTax, effectiveRemaining);
-
 			const res = await fetch(`${API_BASE_URL}/cash-charge`, {
 				method: "POST",
 				headers,
 				body: JSON.stringify({
 					orderId,
-					amount: chargeAmount,
+					amount: amountPaid, // send post-tax directly, backend caps at remaining
 					sessionId: useCashStore.getState().activeSessionId,
 				}),
 			});
@@ -314,52 +335,30 @@ export default function Payment() {
 			PrinterStore.getState().openRegister();
 			useCashStore.getState().appendCharge(data.charge as Charge);
 
-			const newTotal = totalCashCollected + chargeAmount;
-			setTotalCashCollected(newTotal);
-			// Use the server-returned remaining balance as the source of truth so
-			// that stillOwed always reflects the actual DB state, not stale local math.
-			const remaining = typeof data.remainingBalance === "number"
-				? data.remainingBalance
-				: remainingSubtotal - newTotal;
-			// Store the pre-tax remaining so subsequent payments don't need to
-			// reverse-engineer it from the with-tax stillOwed value.
-			setRemainingPreTax(remaining);
-			const remainingWithTax = remaining + Math.round(remaining * taxRate);
-			setStillOwed(remainingWithTax);
+			const remaining = data.remainingBalance ?? 0;
+			setStillOwed(remaining);
 
-			if (remaining > 0) {
-				setPageState("partial_payment_pending");
-			} else {
-				setPageState("cash_payment");
-			}
+			setPageState(remaining > 0 ? "awaiting_action" : "cash_payment");
 		} catch (error) {
 			console.error("Failed to charge cash:", error);
 		}
 	};
 
-	const handleSplitPayment = () => {
-		setPageState("choose_split_type");
-	};
-
-	const handleSplitConfirmed = (legs: SplitLeg[]) => {
-		setSplitCardClientSecret(null);
-		setSplitLegs(legs);
-		setSplitLegIndex(0);
-		setSplitCashPaid(null);
-		setPageState("split_leg_payment");
-	};
-
-	const advanceSplitLeg = () => {
-		const next = splitLegIndex + 1;
-		setSplitCardClientSecret(null);
-		if (next >= splitLegs.length) {
-			setPageState("complete");
-
-		} else {
-			setSplitLegIndex(next);
-			setSplitCashPaid(null);
-		}
-	};
+	const handleAmountSelected = useCallback(
+		(amountPaid: number) => {
+			if (selectedPaymentMethod === "cash") {
+				void handleCashPayment(amountPaid);
+				return;
+			}
+			if (selectedPaymentMethod === "card") {
+				void handleCardPaymentWithAmount(amountPaid);
+				return;
+			}
+			Alert.alert("Payment method", "Please choose cash or card.");
+			setPageState("awaiting_action");
+		},
+		[handleCardPaymentWithAmount, handleCashPayment, selectedPaymentMethod],
+	);
 
 
 
@@ -375,6 +374,28 @@ export default function Payment() {
 
 	if (!order) {
 		return <NoOrder />
+	}
+
+	// Transactions are not permitted until the drawer has been opened and the
+	// register counted for the day. CashStore.initialize fetches any existing
+	// open session from the DB, so this check is reliable once hydration is done.
+	if (!activeSessionId) {
+		return (
+			<View style={drawerStyles.container}>
+				<Text style={drawerStyles.title}>Drawer Not Open</Text>
+				<Text style={drawerStyles.subtitle}>
+					Open and count the cash drawer before processing any transactions.
+				</Text>
+				<TouchableOpacity
+					style={drawerStyles.button}
+					onPress={() => router.replace("/settings")}
+				>
+					<Text style={drawerStyles.buttonText}>
+						Go to Settings → Cash Management
+					</Text>
+				</TouchableOpacity>
+			</View>
+		);
 	}
 
 	switch (pageState) {
@@ -397,53 +418,20 @@ export default function Payment() {
 				totalWithTax={chargedTotal}
 				setPageState={setPageState}
 			/>
-		case "partial_payment_pending":
-			return <PartialPaymentPending
-				stillOwed={stillOwed}
-				setPageState={setPageState}
-				handleCardAmountPicker={handleCardAmountPicker}
-				handleSplitPayment={handleSplitPayment}
-				cardIntentLoading={cardIntentLoading}
-				handlePayLater={handlePayLater}
-			/>
-		case "choose_split_type":
-			return (
-				<SafeAreaProvider className="flex-1" style={{ backgroundColor: "#32323C" }}>
-					<BackButton onPress={() => setPageState("awaiting_action")} />
-					<SplitTypeSelector total={totalWithTax} onConfirm={handleSplitConfirmed} />
-				</SafeAreaProvider>
-			);
-
-		case "split_leg_payment": return <SplitLegPayment
-			splitLegs={splitLegs}
-			splitLegIndex={splitLegIndex}
-			splitCashPaid={splitCashPaid}
-			currentLeg={currentLeg}
-			orderId={orderId}
-			setSplitLegs={setSplitLegs}
-			setSplitLegIndex={setSplitLegIndex}
-			setSplitCashPaid={setSplitCashPaid}
-			setSplitCardClientSecret={setSplitCardClientSecret}
-			setSplitCardIntentLoading={setSplitCardIntentLoading}
-			advanceSplitLeg={advanceSplitLeg}
-			handleSplitCashPayment={handleCashPayment}
-			splitCardClientSecret={splitCardClientSecret}
-			splitCardIntentLoading={splitCardIntentLoading}
-			setPageState={setPageState}
-		/>
 		case "complete":
-			return <Complete />;
+			return <Complete
+				currentOrder={order}
+			/>;
 		default:
 			return <AwaitingAction
 				handleCancel={handleCancel}
 				totalWithTax={displayTotal}
-				handleCashPayment={handleCashPayment}
+				handleCashAmountPicker={handleCashAmountPicker}
 				handleCardAmountPicker={handleCardAmountPicker}
-				handleCardAmountSelected={handleCardPaymentWithAmount}
-				handleSplitPayment={handleSplitPayment}
+				handleAmountSelected={handleAmountSelected}
+				selectedPaymentMethod={selectedPaymentMethod}
 				cardIntentLoading={cardIntentLoading}
 				handlePayLater={handlePayLater}
-				setPageState={setPageState}
 				pageState={pageState}
 				stillOwed={stillOwed}
 			/>
@@ -451,3 +439,40 @@ export default function Payment() {
 
 	}
 }
+
+const drawerStyles = StyleSheet.create({
+	container: {
+		flex: 1,
+		alignItems: "center",
+		justifyContent: "center",
+		backgroundColor: "#0a0a0a",
+		padding: 32,
+	},
+	title: {
+		color: "#ffffff",
+		fontSize: 26,
+		fontWeight: "700",
+		marginBottom: 12,
+		textAlign: "center",
+	},
+	subtitle: {
+		color: "#888888",
+		fontSize: 16,
+		textAlign: "center",
+		marginBottom: 32,
+		lineHeight: 24,
+	},
+	button: {
+		backgroundColor: "#1c1c1e",
+		borderWidth: 1,
+		borderColor: "#3a3a3c",
+		borderRadius: 10,
+		paddingHorizontal: 24,
+		paddingVertical: 14,
+	},
+	buttonText: {
+		color: "#ffffff",
+		fontSize: 15,
+		fontWeight: "600",
+	},
+});

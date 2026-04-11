@@ -1,13 +1,13 @@
 import { packages, FoodTruckPackageInfo } from "@/lib/foodTruck"
 import { notFound } from "next/navigation"
 import type { Metadata } from "next"
-import { nameToSlug } from "@/app/utils/nameToSlug"
+import { menuItemNameToSlug } from "@zorgo"
 import Image from "next/image"
 import Button from "@/components/Button"
 import Form from "../../../components/Form"
 
 export async function generateStaticParams() {
-    return packages.map((pkg) => ({ slug: nameToSlug(pkg.name) }))
+    return packages.map((pkg) => ({ slug: menuItemNameToSlug(pkg.name) }))
 }
 
 export async function generateMetadata({
@@ -16,7 +16,7 @@ export async function generateMetadata({
     params: Promise<{ slug: string }>
 }): Promise<Metadata> {
     const { slug } = await params
-    const item = packages.find((p) => nameToSlug(p.name) === slug)
+    const item = packages.find((p) => menuItemNameToSlug(p.name) === slug)
     if (!item) return {}
     return {
         title: `${item.name} Food Truck Package | Zestia Greek Street Food`,
@@ -36,7 +36,7 @@ export default async function FoodTruckPackagePage({
     params: Promise<{ slug: string }>
 }) {
     const { slug } = await params
-    const item = packages.find((p) => nameToSlug(p.name) === slug)
+    const item = packages.find((p) => menuItemNameToSlug(p.name) === slug)
     if (!item) notFound()
 
     const includedItems = item.availableItems.split(",").map((s) => s.trim())

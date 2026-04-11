@@ -30,6 +30,7 @@ WebBrowser.maybeCompleteAuthSession();
 
 export default function RootLayout() {
 	const branding = BrandingStore((state) => state.branding);
+	const useSecondDisplay = true;
 
 
 	// update css variable based on branding
@@ -59,7 +60,7 @@ export default function RootLayout() {
 				<Mount />
 			</StripeContext>
 			<ModalMounter />
-			{!__DEV__ && <CustomerDisplay />}
+			{useSecondDisplay && <CustomerDisplay />}
 		</GestureHandlerRootView>
 	);
 }

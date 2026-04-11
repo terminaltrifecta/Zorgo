@@ -7,6 +7,7 @@ import { registerSchedules } from "./engine/scheduler";
 import { registerTriggerWorkers } from "./engine/triggerWorker";
 import alertRoutes from "./routes/alerts";
 import internalRoutes from "./routes/internal";
+import { healthRouter } from "./health";
 
 const app = express();
 const PORT = parseInt(process.env.PORT || "3001", 10);
@@ -14,14 +15,7 @@ const PORT = parseInt(process.env.PORT || "3001", 10);
 app.use(cors());
 app.use(express.json());
 
-app.get("/health", (_req, res) => {
-	res.json({
-		status: "healthy",
-		service: "agent-service",
-		timestamp: new Date().toISOString(),
-		environment: process.env.NODE_ENV || "development",
-	});
-});
+app.use(healthRouter);
 
 app.get("/", (_req, res) => {
 	res.json({
@@ -86,7 +80,7 @@ async function boot() {
 	await registerSchedules();
 	console.log("[AGENT] Workers registered and running.");
 
-	const server = app.listen(PORT, "0.0.0.0", () => {
+	const server = app.listen(PORT, "::", () => {
 		console.log(`[AGENT] Agent Service running on port ${PORT}`);
 		console.log(`[AGENT] Health check: http://localhost:${PORT}/health`);
 	});

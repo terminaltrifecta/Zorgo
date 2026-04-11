@@ -24,6 +24,7 @@ export function OrderSummary({
 }: OrderSummaryProps) {
 	return (
 		<div className="space-y-1">
+			<h3 className="text-sm font-semibold text-slate-900 pb-2">Order summary</h3>
 			<div className="text-sm text-slate-500 flex justify-between">
 				<span>Subtotal:</span>
 				<span>${subtotalDollars.toFixed(2)}</span>

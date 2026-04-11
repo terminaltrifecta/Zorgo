@@ -4,6 +4,7 @@ import { supabase, supabase as universalSupabase } from "../utils/supabase";
 import { DeviceRecord, Franchise, Location } from "../interfaces";
 import { devtools, persist, createJSONStorage } from "zustand/middleware";
 import { AuthStore } from "./AuthStore";
+import { trackPosTelemetry } from "../utils/trackPosTelemetry";
 
 interface LocationState {
 	selectedLocation: Location | null;
@@ -96,9 +97,9 @@ export const useLocationStore = create<LocationState>()(
 				franchiseId?: number;
 				apiKey?: string;
 			}) => {
-			if (user !== undefined) set({ user });
-			if (franchiseId !== undefined) set({ franchiseId });
-			if (device !== undefined) set({ device });
+				if (user !== undefined) set({ user });
+				if (franchiseId !== undefined) set({ franchiseId });
+				if (device !== undefined) set({ device });
 
 				if (get().logLevel <= 1) {
 					console.log("[LocationStore] initialize", {
@@ -124,7 +125,7 @@ export const useLocationStore = create<LocationState>()(
 				const user = get().user;
 
 				// device takes priority (hardware path)
-				if (device) {
+				if (device && process.env.NODE_ENV !== 'development') {
 					if (logLevel <= 1) {
 						console.log(
 							"[LocationStore.fetchLocations] resolving by device",
@@ -138,28 +139,32 @@ export const useLocationStore = create<LocationState>()(
 						selectedLocation: loc,
 						franchiseId: loc.franchise_id,
 					});
+					trackPosTelemetry("location", "resolved_by_device", undefined, {
+						location_id: loc.location_id,
+						franchise_id: loc.franchise_id,
+					});
 					return [loc];
 				}
 
-			// then logged in (Ztech)
-			else if (user) {
-				if (logLevel <= 1)
-					console.log(
-						"[LocationStore.fetchLocations] resolving locations by current user:",
-						user.email,
-					);
+				// then logged in (Ztech)
+				else if (user) {
+					if (logLevel <= 1)
+						console.log(
+							"[LocationStore.fetchLocations] resolving locations by current user:",
+							user.email,
+						);
 
-				try {
-					const locations = await get().getLocationsByUser();
-					await get().getFranchises();
-					set({ locations });
-					return locations;
-				} catch (err) {
-					console.error("[LocationStore.fetchLocations] getLocationsByUser failed:", err);
-					set({ locations: [] });
-					return [];
+					try {
+						const locations = await get().getLocationsByUser();
+						await get().getFranchises();
+						set({ locations });
+						return locations;
+					} catch (err) {
+						console.error("[LocationStore.fetchLocations] getLocationsByUser failed:", err);
+						set({ locations: [] });
+						return [];
+					}
 				}
-			}
 
 				// then franchiseId for websites
 				else if (franchiseId) {
@@ -333,6 +338,9 @@ export const useLocationStore = create<LocationState>()(
 						selectedLocation: location,
 						franchiseId: location.franchise_id,
 					});
+					trackPosTelemetry("location", "selected_virtual_all", undefined, {
+						franchise_id: location.franchise_id,
+					});
 					return;
 				}
 
@@ -358,6 +366,10 @@ export const useLocationStore = create<LocationState>()(
 				set({
 					selectedLocation: freshLocation,
 					franchiseId: freshLocation.franchise_id
+				});
+				trackPosTelemetry("location", "selected", undefined, {
+					location_id: freshLocation.location_id,
+					franchise_id: freshLocation.franchise_id,
 				});
 			},
 			// Update a location's details

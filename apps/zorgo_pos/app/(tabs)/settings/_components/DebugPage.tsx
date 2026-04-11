@@ -8,8 +8,6 @@ import {
     OrderStore,
 } from "@zorgo/native/store";
 import { useGetOrderInQuestion } from "@zorgo/native/store/PrinterStore";
-import type { DeviceRecord, Location, LogEntry, Order } from "@zorgo/universal/interfaces";
-import type { ReceiptConfig } from "@zorgo/universal/schemas";
 import {
     LocationStore,
     MenuStore,
@@ -69,86 +67,121 @@ function formatDebugValue(value: unknown): string {
 }
 
 // ---------------------------------------------------------------------------
-// Row data builders (pure functions, not React components)
+// Automatic store flattening
 // ---------------------------------------------------------------------------
 
-function deviceRecordRows(prefix: string, device: DeviceRecord | null): DebugRow[] {
-    if (!device) return [{ name: `${prefix} (null)`, value: null }];
-    return [
-        { name: `${prefix}.device_id`, value: device.device_id },
-        { name: `${prefix}.device_type`, value: device.device_type },
-        { name: `${prefix}.location_id`, value: device.location_id },
-        { name: `${prefix}.device_name`, value: device.device_name },
-        { name: `${prefix}.active`, value: device.active },
-        { name: `${prefix}.serial_number`, value: device.serial_number },
-        { name: `${prefix}.last_seen`, value: device.last_seen },
-    ];
+const MAX_ARRAY_ITEMS = 20;
+const MAX_ROWS_PER_STORE = 100;
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+    if (value === null || typeof value !== "object") return false;
+    const prototype = Object.getPrototypeOf(value);
+    return prototype === Object.prototype || prototype === null;
 }
 
-function locationRows(prefix: string, location: Location | null): DebugRow[] {
-    if (!location) return [{ name: `${prefix} (null)`, value: null }];
-    return [
-        { name: `${prefix}.location_id`, value: location.location_id },
-        { name: `${prefix}.franchise_id`, value: location.franchise_id },
-        { name: `${prefix}.name`, value: location.name },
-        { name: `${prefix}.address`, value: location.address ?? null },
-        { name: `${prefix}.force_close`, value: location.force_close ?? null },
-        { name: `${prefix}.stripe_account_id`, value: location.stripe_account_id ?? null },
-        { name: `${prefix}.stripe_location_id`, value: location.stripe_location_id ?? null },
-    ];
+function buildDebugRows(
+    value: unknown,
+    prefix = "",
+    seen = new WeakSet<object>(),
+): DebugRow[] {
+    if (typeof value === "function") return [];
+
+    if (
+        value == null ||
+        typeof value === "string" ||
+        typeof value === "number" ||
+        typeof value === "boolean" ||
+        typeof value === "bigint" ||
+        typeof value === "symbol" ||
+        value instanceof Date
+    ) {
+        return prefix ? [{ name: prefix, value }] : [];
+    }
+
+    if (value instanceof Set) {
+        const rows: DebugRow[] = prefix ? [{ name: `${prefix}.size`, value: value.size }] : [];
+        return [
+            ...rows,
+            ...Array.from(value)
+                .slice(0, MAX_ARRAY_ITEMS)
+                .flatMap((entry, index) => buildDebugRows(entry, `${prefix}[${index}]`, seen)),
+            ...(value.size > MAX_ARRAY_ITEMS
+                ? [{
+                    name: `${prefix} (truncated)`,
+                    value: `${value.size - MAX_ARRAY_ITEMS} more entries`,
+                }]
+                : []),
+        ];
+    }
+
+    if (value instanceof Map) {
+        const rows: DebugRow[] = prefix ? [{ name: `${prefix}.size`, value: value.size }] : [];
+        return [
+            ...rows,
+            ...Array.from(value.entries())
+                .slice(0, MAX_ARRAY_ITEMS)
+                .flatMap(([key, entryValue]) =>
+                    buildDebugRows(entryValue, `${prefix}[${String(key)}]`, seen),
+                ),
+            ...(value.size > MAX_ARRAY_ITEMS
+                ? [{
+                    name: `${prefix} (truncated)`,
+                    value: `${value.size - MAX_ARRAY_ITEMS} more entries`,
+                }]
+                : []),
+        ];
+    }
+
+    if (Array.isArray(value)) {
+        return [
+            ...(prefix ? [{ name: `${prefix}.length`, value: value.length }] : []),
+            ...value
+                .slice(0, MAX_ARRAY_ITEMS)
+                .flatMap((entry, index) => buildDebugRows(entry, `${prefix}[${index}]`, seen)),
+            ...(value.length > MAX_ARRAY_ITEMS
+                ? [{
+                    name: `${prefix} (truncated)`,
+                    value: `${value.length - MAX_ARRAY_ITEMS} more items`,
+                }]
+                : []),
+        ];
+    }
+
+    if (typeof value === "object") {
+        if (seen.has(value)) {
+            return prefix ? [{ name: prefix, value: "[Circular]" }] : [];
+        }
+        seen.add(value);
+
+        if (!isPlainObject(value)) {
+            return prefix
+                ? [{ name: prefix, value: `[${value.constructor?.name || "Object"}]` }]
+                : [];
+        }
+
+        return Object.entries(value).flatMap(([key, entryValue]) =>
+            buildDebugRows(entryValue, prefix ? `${prefix}.${key}` : key, seen),
+        );
+    }
+
+    return prefix ? [{ name: prefix, value }] : [];
 }
 
-function receiptConfigRows(config: ReceiptConfig): DebugRow[] {
-    return [
-        { name: "config.global.font_family", value: config.global?.font_family },
-        { name: "config.global.base_font_size", value: config.global?.base_font_size },
-        { name: "config.global.text_alignment", value: config.global?.text_alignment },
-        { name: "config.header.show_logo", value: config.header?.show_logo },
-        { name: "config.header.show_customer_name", value: config.header?.show_customer_name },
-        { name: "config.header.show_time_info", value: config.header?.show_time_info },
-        { name: "config.header.show_order_number", value: config.header?.show_order_number },
-        { name: "config.header.order_number_style", value: config.header?.order_number_style },
-        { name: "config.body.show_modifiers", value: config.body?.show_modifiers },
-        { name: "config.body.show_item_notes", value: config.body?.show_item_notes },
-        { name: "config.body.show_prices", value: config.body?.show_prices },
-        { name: "config.body.compact_view", value: config.body?.compact_view },
-        { name: "config.footer.show_tax_breakdown", value: config.footer?.show_tax_breakdown },
-        { name: "config.footer.custom_message", value: config.footer?.custom_message },
-    ];
-}
-
-function formatOrderOneLine(o: Order): string {
-    const tp = o.time_placed;
-    const placed =
-        tp instanceof Date ? tp.toISOString() : tp != null ? String(tp) : "";
-    return `status=${o.order_status} method=${o.method_id} placed=${placed}`;
-}
-
-function orderPreviewRows(orders: Order[]): DebugRow[] {
-    const preview = orders.slice(0, 12);
-    return [
-        { name: "orders.count", value: orders.length },
-        ...preview.map((o) => ({
-            name: `order #${o.order_id}`,
-            value: formatOrderOneLine(o),
-        })),
-    ];
-}
-
-function printJobRows(queue: { order: Order; source: string }[]): DebugRow[] {
-    if (queue.length === 0) return [{ name: "printJobQueue", value: "(empty)" }];
-    return queue.map((item, i) => ({
-        name: `printJobQueue[${i}]`,
-        value: `order_id=${item.order.order_id} source=${item.source}`,
-    }));
-}
-
-function logBufferRows(buffer: LogEntry[]): DebugRow[] {
-    if (buffer.length === 0) return [{ name: "buffer", value: "(empty)" }];
-    return buffer.map((entry, i) => ({
-        name: `buffer[${i}] ${entry.level}`,
-        value: `${entry.timestamp} — ${entry.message}`,
-    }));
+function buildStoreSection(title: string, state: object): DebugSection {
+    const rows = buildDebugRows(state);
+    return {
+        title,
+        rows:
+            rows.length > MAX_ROWS_PER_STORE
+                ? [
+                    ...rows.slice(0, MAX_ROWS_PER_STORE),
+                    {
+                        name: "__truncated__",
+                        value: `${rows.length - MAX_ROWS_PER_STORE} more rows not shown`,
+                    },
+                ]
+                : rows,
+    };
 }
 
 // ---------------------------------------------------------------------------
@@ -276,255 +309,59 @@ export default function DebugPage() {
     const [searchQuery, setSearchQuery] = useState("");
     const normalizedQuery = searchQuery.toLowerCase().trim();
 
-    // SessionStore
-    const user = SessionStore((s) => s.user);
-    const timeInitialized = SessionStore((s) => s.timeInitialized);
-    const sessionLogLevel = SessionStore((s) => s.logLevel);
+    const sessionState = SessionStore((s) => s);
+    const deviceState = DeviceStore((s) => s);
+    const locationState = LocationStore((s) => s);
+    const menuState = MenuStore((s) => s);
+    const orderState = OrderStore((s) => s);
+    const cartState = CartStore((s) => s);
+    const cashState = CashStore((s) => s);
+    const receiptState = ReceiptStore((s) => s);
+    const brandingState = BrandingStore((s) => s);
+    const printerState = PrinterStore((s) => s);
+    const logState = LogStore((s) => s);
 
-    // DeviceStore
-    const device = DeviceStore((s) => s.device);
-    const deviceStatus = DeviceStore((s) => s.status);
-    const deviceError = DeviceStore((s) => s.error);
-    const deviceSerialNumber = DeviceStore((s) => s.serialNumber);
-    const deviceAppSource = DeviceStore((s) => s.appSource);
-    const deviceAppVersion = DeviceStore((s) => s.appVersion);
-
-    // LocationStore
-    const franchiseId = LocationStore((s) => s.franchiseId);
-    const selectedLocation = LocationStore((s) => s.selectedLocation);
-    const locationDevice = LocationStore((s) => s.device);
-    const locations = LocationStore((s) => s.locations);
-    const forceClose = LocationStore((s) => s.forceClose);
-
-    // MenuStore
-    const menuFranchiseId = MenuStore((s) => s.franchiseId);
-    const menuItemCount = MenuStore((s) => s.items?.length ?? 0);
-    const menuCategoryCount = MenuStore((s) => s.categories?.length ?? 0);
-    const menuRuleCount = MenuStore((s) => s.rules?.length ?? 0);
-    const menuComponentCount = MenuStore((s) => s.components?.length ?? 0);
-    const menuLastUpdatedAt = MenuStore((s) => s.lastUpdatedAt);
-
-    // OrderStore
-    const orders = OrderStore((s) => s.orders ?? []);
-    const orderLocationId = OrderStore((s) => s.location_id);
-    const orderSubscribeStatus = OrderStore((s) => s.orderListenerSubscribeStatus);
-    const orderSubscribeStatusAt = OrderStore((s) => s.orderListenerSubscribeStatusAt);
-    const orderChannel = OrderStore((s) => s.channel as { topic?: string; state?: string } | null);
-    const orderSafetyRefetchScheduled = OrderStore((s) => s.safetyRefetchTimer != null);
-    const orderReconnectScheduled = OrderStore((s) => s.reconnectTimer != null);
-
-    // CartStore
-    const cartLocationId = CartStore((s) => s.workingOrder.location_id);
-    const cartOrderId = CartStore((s) => s.workingOrder.order_id);
-    const cartItemCount = CartStore((s) => s.workingOrder.items?.length ?? 0);
-    const cartTypeId = CartStore((s) => s.workingOrder.type_id);
-    const cartMethodId = CartStore((s) => s.workingOrder.method_id);
-
-    // CashStore
-    const cashActiveSessionId = CashStore((s) => s.activeSessionId);
-    const cashLocationId = CashStore((s) => s.locationId);
-    const cashStartingCash = CashStore((s) => s.startingCash);
-    const cashOpenedAt = CashStore((s) => s.openedAt);
-
-    // ReceiptStore
-    const receiptType = ReceiptStore((s) => s.receiptType);
-    const receiptConfig = ReceiptStore((s) => s.activeReceipt.config);
-
-    // BrandingStore
-    const brandingDesignId = BrandingStore((s) => s.branding.design_id);
-    const brandingFranchiseId = BrandingStore((s) => s.branding.franchise_id);
-    const brandingPrimaryColor = BrandingStore((s) => s.branding.primary_color);
-    const brandingPrimaryText = BrandingStore((s) => s.branding.primary_text);
-    const brandingAccentColor = BrandingStore((s) => s.branding.accent_color);
-    const brandingAccentText = BrandingStore((s) => s.branding.accent_text);
-    const brandingBackgroundColor = BrandingStore((s) => s.branding.background_color);
-    const brandingBackgroundText = BrandingStore((s) => s.branding.background_text);
-    const brandingCreatedAt = BrandingStore((s) => s.branding.created_at ?? null);
-    const brandingUpdatedAt = BrandingStore((s) => s.branding.updated_at ?? null);
-
-    // PrinterStore
     const orderInQuestion = useGetOrderInQuestion();
-    const printerStatus = PrinterStore((s) => s.status);
-    const printerError = PrinterStore((s) => s.error);
-    const printerIsProcessing = PrinterStore((s) => s.isProcessing);
-    const printerReceiptReady = PrinterStore((s) => s.receiptReady);
-    const printerQueueLength = PrinterStore((s) => s.printJobQueue.length);
-    const printerPrintJobQueue = PrinterStore((s) => s.printJobQueue);
-    const printerPrintedOrderIds = PrinterStore((s) => [...s.printedOrderIds].join(", ") || "(none)");
-    const printerConnectedIds = PrinterStore((s) => s.connectedPrinterIds.join(", ") || "(none)");
-    const printerDiscoveredCount = PrinterStore((s) => s.discoveredPrinters?.length ?? 0);
-
-    // LogStore
-    const logDeviceId = LogStore((s) => s.context?.deviceId ?? null);
-    const logLocationId = LogStore((s) => s.context?.locationId ?? null);
-    const logAppSource = LogStore((s) => s.context?.appSource ?? null);
-    const logAppVersion = LogStore((s) => s.context?.appVersion ?? null);
-    const logContextNull = LogStore((s) => s.context == null);
-    const logWifi = LogStore((s) => s.connectivityStatus.wifi);
-    const logInternet = LogStore((s) => s.connectivityStatus.internet);
-    const logBluetooth = LogStore((s) => s.connectivityStatus.bluetooth);
-    const logApi = LogStore((s) => s.connectivityStatus.api);
-    const logConnectivityLastChecked = LogStore((s) => s.connectivityStatus.lastChecked);
-    const logBuffer = LogStore((s) => s.buffer);
-    const logHeartbeatActive = LogStore((s) => s.heartbeatInterval != null);
-
     const orderExpectedChannelName =
-        orderLocationId != null ? `orders-changes-${orderLocationId}` : null;
+        orderState.location_id != null ? `orders-changes-${orderState.location_id}` : null;
 
-    // Build sections alphabetically
-    const sections: DebugSection[] = [
-        {
-            title: "BrandingStore",
-            rows: [
-                { name: "branding.design_id", value: brandingDesignId },
-                { name: "branding.franchise_id", value: brandingFranchiseId },
-                { name: "branding.primary_color", value: brandingPrimaryColor },
-                { name: "branding.primary_text", value: brandingPrimaryText },
-                { name: "branding.accent_color", value: brandingAccentColor },
-                { name: "branding.accent_text", value: brandingAccentText },
-                { name: "branding.background_color", value: brandingBackgroundColor },
-                { name: "branding.background_text", value: brandingBackgroundText },
-                { name: "branding.created_at", value: brandingCreatedAt },
-                { name: "branding.updated_at", value: brandingUpdatedAt },
-            ],
-        },
-        {
-            title: "CartStore",
-            rows: [
-                { name: "workingOrder.location_id", value: cartLocationId },
-                { name: "workingOrder.order_id", value: cartOrderId },
-                { name: "workingOrder.items.length", value: cartItemCount },
-                { name: "workingOrder.type_id", value: cartTypeId },
-                { name: "workingOrder.method_id", value: cartMethodId },
-            ],
-        },
-        {
-            title: "CashStore",
-            rows: [
-                { name: "activeSessionId", value: cashActiveSessionId },
-                { name: "locationId", value: cashLocationId },
-                { name: "startingCash", value: cashStartingCash },
-                { name: "openedAt", value: cashOpenedAt },
-            ],
-        },
-        {
-            title: "DeviceStore",
-            rows: [
-                ...deviceRecordRows("device", device),
-                { name: "store.status", value: deviceStatus },
-                { name: "store.error", value: deviceError },
-                { name: "store.serialNumber (hardware)", value: deviceSerialNumber },
-                { name: "store.appSource", value: deviceAppSource },
-                { name: "store.appVersion", value: deviceAppVersion },
-            ],
-        },
-        {
-            title: "LocationStore",
-            rows: [
-                { name: "franchiseId", value: franchiseId },
-                ...locationRows("selectedLocation", selectedLocation),
-                ...deviceRecordRows("device (copy for init)", locationDevice),
-                { name: "forceClose", value: forceClose },
-                { name: "locations.length", value: locations.length },
-                ...locations.slice(0, 40).map((loc) => ({
-                    name: `locations[${loc.location_id}]`,
-                    value: `${loc.name ?? "(unnamed)"} · franchise ${loc.franchise_id}`,
-                })),
-                ...(locations.length > 40
-                    ? [
-                          {
-                              name: "locations (not listed)",
-                              value: `${locations.length - 40} more — expand a single location via API/data if needed`,
-                          },
-                      ]
-                    : []),
-            ],
-        },
-        {
-            title: "LogStore",
-            rows: [
-                { name: "context.isSet", value: !logContextNull },
-                { name: "context.deviceId", value: logDeviceId },
-                { name: "context.locationId", value: logLocationId },
-                { name: "context.appSource", value: logAppSource },
-                { name: "context.appVersion", value: logAppVersion },
-                { name: "connectivity.wifi", value: logWifi },
-                { name: "connectivity.internet", value: logInternet },
-                { name: "connectivity.bluetooth", value: logBluetooth },
-                { name: "connectivity.api", value: logApi },
-                { name: "connectivity.lastChecked", value: logConnectivityLastChecked },
-                { name: "heartbeatActive", value: logHeartbeatActive },
-                ...logBufferRows(logBuffer),
-            ],
-        },
-        {
-            title: "MenuStore",
-            rows: [
-                { name: "franchiseId", value: menuFranchiseId },
-                { name: "items.length", value: menuItemCount },
-                { name: "categories.length", value: menuCategoryCount },
-                { name: "rules.length", value: menuRuleCount },
-                { name: "components.length", value: menuComponentCount },
-                { name: "lastUpdatedAt", value: menuLastUpdatedAt },
-            ],
-        },
-        {
-            title: "OrderStore",
-            rows: [
-                { name: "realtime.location_id", value: orderLocationId },
-                { name: "realtime.expectedChannelName", value: orderExpectedChannelName },
-                { name: "realtime.subscribeStatus", value: orderSubscribeStatus },
-                {
-                    name: "realtime.subscribeStatusAt",
-                    value:
-                        orderSubscribeStatusAt != null
-                            ? new Date(orderSubscribeStatusAt).toISOString()
-                            : null,
-                },
-                { name: "realtime.channel.topic", value: orderChannel?.topic ?? null },
-                { name: "realtime.channel.state", value: orderChannel?.state ?? null },
-                { name: "realtime.safetyRefetchScheduled", value: orderSafetyRefetchScheduled },
-                { name: "realtime.reconnectScheduled", value: orderReconnectScheduled },
-                ...orderPreviewRows(orders),
-            ],
-        },
-        {
-            title: "PrinterStore",
-            rows: [
-                { name: "status", value: printerStatus },
-                { name: "error", value: printerError },
-                { name: "isProcessing", value: printerIsProcessing },
-                { name: "receiptReady", value: printerReceiptReady },
-                { name: "printJobQueue.length", value: printerQueueLength },
-                ...printJobRows(printerPrintJobQueue),
-                { name: "printedOrderIds", value: printerPrintedOrderIds },
-                { name: "connectedPrinterIds", value: printerConnectedIds },
-                { name: "discoveredPrinters.length", value: printerDiscoveredCount },
-                { name: "orderInQuestion (full order)", value: orderInQuestion },
-            ],
-        },
-        {
-            title: "ReceiptStore",
-            rows: [
-                { name: "receiptType", value: receiptType },
-                ...receiptConfigRows(receiptConfig),
-            ],
-        },
-        {
-            title: "SessionStore",
-            rows: [
-                { name: "user.id", value: user?.id ?? null },
-                { name: "user.email", value: user?.email ?? null },
-                { name: "user.phone", value: user?.phone ?? null },
-                { name: "user.created_at", value: user?.created_at ?? null },
-                { name: "user.last_sign_in_at", value: user?.last_sign_in_at ?? null },
-                { name: "user.user_metadata", value: user?.user_metadata ?? null },
-                { name: "user.app_metadata", value: user?.app_metadata ?? null },
-                { name: "timeInitialized", value: timeInitialized },
-                { name: "logLevel", value: sessionLogLevel },
-            ],
-        },
-    ];
+    const sections: DebugSection[] = useMemo(
+        () => [
+            buildStoreSection("BrandingStore", brandingState),
+            buildStoreSection("CartStore", cartState),
+            buildStoreSection("CashStore", cashState),
+            buildStoreSection("DeviceStore", deviceState),
+            {
+                title: "Derived",
+                rows: [
+                    { name: "order.expectedChannelName", value: orderExpectedChannelName },
+                    { name: "printer.orderInQuestion", value: orderInQuestion },
+                ],
+            },
+            buildStoreSection("LocationStore", locationState),
+            buildStoreSection("LogStore", logState),
+            buildStoreSection("MenuStore", menuState),
+            buildStoreSection("OrderStore", orderState),
+            buildStoreSection("PrinterStore", printerState),
+            buildStoreSection("ReceiptStore", receiptState),
+            buildStoreSection("SessionStore", sessionState),
+        ],
+        [
+            brandingState,
+            cartState,
+            cashState,
+            deviceState,
+            locationState,
+            logState,
+            menuState,
+            orderExpectedChannelName,
+            orderInQuestion,
+            orderState,
+            printerState,
+            receiptState,
+            sessionState,
+        ],
+    );
 
     return (
         <ScrollView

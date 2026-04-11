@@ -1,5 +1,4 @@
-import { View, Text, StyleSheet, Pressable } from "react-native";
-import AnimatedButton from "@zorgo/native/components/AnimatedButton";
+import { View, Text, Pressable } from "react-native";
 import {
     OrderComponent,
     RuleItem,
@@ -45,13 +44,28 @@ export default function OptionButton({
         <View className="w-[25%] p-2">
             <Pressable
                 className={twMerge(
-                    "bg-primaryBg rounded-xl p-8 border-2 border-faintWhite",
-                    toggled ? "bg-lighterBg" : "",
+                    "rounded-xl p-8 border-2 border-faintWhite",
+                    showRemoved
+                        ? "bg-primaryBg opacity-70 border-dashed"
+                        : "bg-primaryBg",
+                    toggled && !showRemoved ? "bg-lighterBg" : "",
                 )}
                 style={{ elevation: 10 }}
                 onPress={onPress}
             >
-                <Text className="text-white text-xl">{name}</Text>
+                <Text
+                    className={twMerge(
+                        "text-white text-xl",
+                        showRemoved ? "line-through opacity-80" : "",
+                    )}
+                >
+                    {name}
+                </Text>
+                {showRemoved ? (
+                    <Text className="text-white text-base opacity-60 mt-1">
+                        Removed
+                    </Text>
+                ) : null}
                 {displayUpcharge > 0 && (
                     <Text className="text-white text-xl opacity-50">
                         +${(displayUpcharge / 100).toFixed(2)}

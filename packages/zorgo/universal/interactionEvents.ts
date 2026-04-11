@@ -5,6 +5,10 @@ import {
 	AlertPageSchema,
 	AlertResponsePathSchema,
 } from "./agentSchemas";
+import {
+	DeviceHealthCheckEventContentSchema,
+	DeviceHealthSignalEventContentSchema,
+} from "./deviceHealth";
 
 // ── Shared sub-schemas ──
 
@@ -63,6 +67,30 @@ const OrderCompletedContent = z.object({
 	payment_method: z.enum(["card", "cash"]),
 });
 
+const PosTelemetryContextSchema = z
+	.record(
+		z.string(),
+		z.union([z.string(), z.number(), z.boolean()]),
+	)
+	.optional();
+
+const PosTelemetryContent = z.object({
+	area: z.enum([
+		"auth",
+		"session",
+		"realtime",
+		"location",
+		"orders",
+		"menu",
+		"device",
+		"peripheral",
+		"cash",
+	]),
+	action: z.string(),
+	detail: z.string().optional(),
+	context: PosTelemetryContextSchema,
+});
+
 // ── The single source of truth: event name -> content schema ──
 
 export const interactionEvents = {
@@ -74,6 +102,7 @@ export const interactionEvents = {
 	system_error: SystemErrorContent,
 	order_placed: OrderPlacedContent,
 	order_completed: OrderCompletedContent,
+	pos_telemetry: PosTelemetryContent,
 
 	// ── Agent events ──
 
@@ -109,6 +138,8 @@ export const interactionEvents = {
 		actionSummary: z.string(),
 		result: z.record(z.string(), z.unknown()).optional(),
 	}),
+	device_health_check: DeviceHealthCheckEventContentSchema,
+	device_sync_signal: DeviceHealthSignalEventContentSchema,
 } satisfies Record<string, z.ZodType>;
 
 export type InteractionEventName = keyof typeof interactionEvents;

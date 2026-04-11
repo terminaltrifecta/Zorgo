@@ -226,6 +226,10 @@ export interface Order {
 	promo_code?: string;
 	charges: Charge[];
 	subtotal?: number;
+	total?: number;
+	tax?: number;
+	service_fee?: number;
+	discount?: number;
 	meta?: OrderMeta;
 }
 

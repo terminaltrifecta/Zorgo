@@ -12,6 +12,7 @@ interface ScalarSummaryProps {
 	unit?: string;
 	comparison?: MetricComparison | null;
 	large?: boolean;
+	dashboardDark?: boolean;
 }
 
 export function ScalarSummary({
@@ -21,6 +22,7 @@ export function ScalarSummary({
 	unit,
 	comparison,
 	large,
+	dashboardDark,
 }: ScalarSummaryProps) {
 	const display = (() => {
 		if (value === null || value === undefined) return "—";
@@ -33,21 +35,35 @@ export function ScalarSummary({
 		<>
 			<div
 				className={cn(
-					"font-semibold tracking-tight leading-none text-foreground tabular-nums",
+					"font-semibold tracking-tight leading-none tabular-nums",
+					dashboardDark ? "text-white" : "text-foreground",
 					large ? "text-3xl sm:text-4xl" : "text-2xl",
 				)}
 			>
 				{display}
 				{unit && (
-					<span className="ml-1 text-muted-foreground/70 text-[0.6em] font-normal">
+					<span
+						className={cn(
+							"ml-1 text-[0.6em] font-normal",
+							dashboardDark ? "text-white/55" : "text-muted-foreground/70",
+						)}
+					>
 						{unit}
 					</span>
 				)}
 			</div>
-			<div className="text-muted-foreground mt-1">{label}</div>
+			<div
+				className={cn("mt-1", dashboardDark ? "text-white/70" : "text-muted-foreground")}
+			>
+				{label}
+			</div>
 			{comparison && (
 				<div className="mt-2">
-					<ComparisonBadge comparison={comparison} format={format} />
+					<ComparisonBadge
+						comparison={comparison}
+						format={format}
+						dashboardDark={dashboardDark}
+					/>
 				</div>
 			)}
 		</>

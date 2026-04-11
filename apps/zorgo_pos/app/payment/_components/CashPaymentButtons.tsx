@@ -1,6 +1,6 @@
 import { useState, useRef } from "react";
-import { TextInput, Pressable, View, Text, KeyboardAvoidingView } from "react-native";
-
+import { TextInput, Pressable, View, Text, ScrollView } from "react-native";
+import AnimatedButton from "@zorgo/native/components/AnimatedButton";
 
 
 
@@ -64,7 +64,12 @@ export default function CashPaymentButtons({
 
 
     return (
-        <KeyboardAvoidingView behavior="height" className="flex-1 p-8" style={{ backgroundColor: "#32323C" }}>
+        <ScrollView
+            className="flex-1 p-8"
+            style={{ backgroundColor: "#32323C" }}
+            keyboardShouldPersistTaps="handled"
+            contentContainerStyle={{ flexGrow: 1 }}
+        >
             <Text className="text-white text-center text-2xl opacity-75 mb-4">
                 {presetMode === "card"
                     ? "Amount to charge (remaining or less)"
@@ -114,16 +119,18 @@ export default function CashPaymentButtons({
             </View>
 
             {effectiveAmount !== null && (
-                <View className="mt-6 items-center">
-                    <Pressable onPress={() => onAmountSelected(effectiveAmount)}>
-                        <Text>
+                <View className="mt-6 items-center ">
+                    <AnimatedButton
+                        className="w-[120px] rounded-xl py-6 border-2 items-center justify-center bg-lighterBg border-primary"
+                        onPress={() => onAmountSelected(effectiveAmount)}>
+                        <Text className="text-white text-base font-semibold">
                             {isPartial
                                 ? `Pay $${(effectiveAmount / 100).toFixed(2)} (partial)`
                                 : `Confirm $${(effectiveAmount / 100).toFixed(2)}`}
                         </Text>
-                    </Pressable>
+                    </AnimatedButton>
                 </View>
             )}
-        </KeyboardAvoidingView>
+        </ScrollView>
     );
 }

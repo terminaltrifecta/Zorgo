@@ -1,5 +1,6 @@
 import { KeyboardAvoidingView, Pressable, View, Text } from "react-native";
 import BackButton from "../../components/BackButton";
+import AnimatedButton from "@zorgo/native/components/AnimatedButton";
 
 export default function CashPayment({ cashPaid, totalWithTax, setPageState }:
     {
@@ -19,12 +20,12 @@ export default function CashPayment({ cashPaid, totalWithTax, setPageState }:
                     ${(change / 100).toFixed(2)}
                 </Text>
                 <View className="flex-row gap-8">
-                    <Pressable
-                        className="bg-primary rounded-xl px-12 py-4"
+                    <AnimatedButton
+                        className="w-[120px] rounded-xl py-6 border-2 items-center justify-center bg-lighterBg border-primary"
                         onPress={() => setPageState("complete")}
                     >
                         <Text className="text-white text-xl font-semibold">Done</Text>
-                    </Pressable>
+                    </AnimatedButton>
                 </View>
             </View>
         </KeyboardAvoidingView>

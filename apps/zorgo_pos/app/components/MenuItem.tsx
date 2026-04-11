@@ -5,6 +5,14 @@ import AnimatedButton from "@zorgo/native/components/AnimatedButton";
 import { InventoryStore, MenuStore } from "@zorgo/universal";
 import type { ForecastItem } from "@zorgo/universal/store/InventoryStore";
 
+/** Fill parent `menuCell`; row flex is owned by Items.tsx wrappers. */
+const TILE_SHELL = {
+    flex: 1,
+    width: "100%" as const,
+    minWidth: 0,
+    alignSelf: "stretch" as const,
+};
+
 export interface MenuItemProps {
     menuItem?: MenuItemType;
     onPress: () => void;
@@ -21,8 +29,8 @@ export default function MenuItem({
             <Pressable
                 onPress={onPress}
                 disabled
-                className="flex-1 bg-lighterBg rounded-xl p-8 border-2 border-faintWhite opacity-0"
-                style={{ elevation: 10 }}
+                className="bg-lighterBg rounded-xl p-8 border-2 border-faintWhite opacity-0"
+                style={[TILE_SHELL, { elevation: 10 }]}
             />
         );
     }
@@ -38,7 +46,7 @@ export default function MenuItem({
         <AnimatedButton
             onPress={onPress}
             className="flex-1 bg-lighterBg rounded-xl p-8 border-2 border-faintWhite"
-            style={{ elevation: 10, flex: 1 }}
+            style={[TILE_SHELL, { elevation: 10 }]}
         >
             <View className="flex-row items-center gap-2">
                 <Text className="text-white text-xl flex-1">{menuItem.name}</Text>
@@ -48,7 +56,12 @@ export default function MenuItem({
                 <Text className="text-white text-xl opacity-50">
                     ${(displayPriceCents / 100).toFixed(2)}
                 </Text>
-            ) : null}
+                {displayPriceCents != null ? (
+                    <Text className="text-white text-xl opacity-50">
+                        ${(displayPriceCents / 100).toFixed(2)}
+                    </Text>
+                ) : null}
+            </View>
         </AnimatedButton>
     );
 }

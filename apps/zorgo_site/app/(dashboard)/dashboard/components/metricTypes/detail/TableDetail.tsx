@@ -1,5 +1,6 @@
 "use client";
 
+import { cn } from "@/lib/utils";
 import type {
 	MetricComparison,
 	MetricTableColumn,
@@ -12,24 +13,45 @@ interface TableDetailProps {
 	columns: MetricTableColumn[];
 	rows: MetricTableRow[];
 	comparison?: MetricComparison | null;
+	dashboardDark?: boolean;
 }
 
 export function TableDetail({
 	columns,
 	rows,
 	comparison,
+	dashboardDark,
 }: TableDetailProps) {
 	return (
 		<div className="space-y-3">
-			{comparison && <ComparisonBadge comparison={comparison} />}
+			{comparison && (
+				<ComparisonBadge comparison={comparison} dashboardDark={dashboardDark} />
+			)}
 			<div className="min-w-0 max-w-full max-h-[calc(100vh-14rem)] overflow-auto -mx-1 px-1">
-				<table className="w-full text-sm">
+				<table
+					className={cn(
+						"w-full text-sm",
+						dashboardDark && "text-white/90",
+					)}
+				>
 					<thead>
-						<tr className="border-b border-border">
+						<tr
+							className={cn(
+								"border-b",
+								dashboardDark
+									? "border-white/15"
+									: "border-border",
+							)}
+						>
 							{columns.map((col) => (
 								<th
 									key={col.key}
-									className="text-left font-medium text-muted-foreground py-2 px-3"
+									className={cn(
+										"text-left font-medium py-2 px-3",
+										dashboardDark
+											? "text-white/60"
+											: "text-muted-foreground",
+									)}
 								>
 									{col.label}
 								</th>
@@ -40,7 +62,12 @@ export function TableDetail({
 						{rows.map((row, i) => (
 							<tr
 								key={i}
-								className="border-b border-border/50 hover:bg-muted/50"
+								className={cn(
+									"border-b",
+									dashboardDark
+										? "border-white/10 hover:bg-white/[0.06]"
+										: "border-border/50 hover:bg-muted/50",
+								)}
 							>
 								{columns.map((col, j) => (
 									<td key={col.key} className="py-2 px-3">

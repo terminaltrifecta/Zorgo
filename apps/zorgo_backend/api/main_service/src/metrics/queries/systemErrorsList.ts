@@ -1,8 +1,3 @@
-import type { Pool } from "pg";
-import type {
-	InteractionsMetricRequest,
-	MetricResponse,
-} from "@zorgo/universal/schemas";
 import type { MetricHandler } from "./types";
 
 export const getSystemErrorsList: MetricHandler = async (params, pool) => {
@@ -10,28 +5,41 @@ export const getSystemErrorsList: MetricHandler = async (params, pool) => {
 	const pageSize = params.pageSize ?? 50;
 	const offset = (page - 1) * pageSize;
 
-	const locationIds =
-		params.locationId?.length ?
-			params.locationId.map(Number)
-		:	null;
+	const locationIds = params.locationId?.length
+		? params.locationId.map(Number)
+		: [];
+
+	const franchiseText = String(params.franchiseId).trim();
 
 	const countQuery = `
 		SELECT count(*)::int AS total
 		FROM interactions i
-		JOIN devices d ON d.device_id::text = i.device_id
-		JOIN locations l ON l.location_id = d.location_id
+		LEFT JOIN devices d ON d.device_id::text = i.device_id
+		LEFT JOIN locations l ON l.location_id = d.location_id
 		WHERE i.event_name = 'system_error'
-		  AND l.franchise_id = $1
-		  AND ($2::int[] IS NULL OR cardinality($2::int[]) = 0 OR d.location_id = ANY($2::int[]))
+		  AND (
+		    TRIM(COALESCE(i.franchise_id::text, '')) = $1
+		    OR (
+		      TRIM(COALESCE(i.franchise_id::text, '')) = ''
+		      AND l.franchise_id::text = $1
+		    )
+		  )
+		  AND (
+		    COALESCE(array_length($2::int[], 1), 0) = 0
+		    OR (
+		      i.location_id IS NOT NULL
+		      AND i.location_id ~ '^[0-9]+$'
+		      AND i.location_id::int = ANY($2::int[])
+		    )
+		    OR (
+		      d.location_id IS NOT NULL
+		      AND d.location_id = ANY($2::int[])
+		    )
+		  )
 		  AND i.timestamp >= $3::timestamptz
 		  AND i.timestamp <= $4::timestamptz
 	`;
-	const countValues = [
-		Number(params.franchiseId),
-		locationIds,
-		params.startDate,
-		params.endDate,
-	];
+	const countValues = [franchiseText, locationIds, params.startDate, params.endDate];
 	const countResult = await pool.query<{ total: number }>(countQuery, countValues);
 	const totalRows = countResult.rows[0]?.total ?? 0;
 
@@ -40,22 +48,46 @@ export const getSystemErrorsList: MetricHandler = async (params, pool) => {
 			i.timestamp,
 			i.project_id,
 			i.device_id,
-			i.properties->'content'->>'message' AS message,
+			COALESCE(
+				NULLIF(TRIM(i.properties->'content'->>'message'), ''),
+				NULLIF(
+					TRIM(SPLIT_PART(COALESCE(i.properties->'content'->>'stack_trace', ''), E'\n', 1)),
+					''
+				),
+				'System error'
+			) AS message,
 			COALESCE((i.properties->'content'->>'critical')::boolean, false) AS critical,
 			i.properties
 		FROM interactions i
-		JOIN devices d ON d.device_id::text = i.device_id
-		JOIN locations l ON l.location_id = d.location_id
+		LEFT JOIN devices d ON d.device_id::text = i.device_id
+		LEFT JOIN locations l ON l.location_id = d.location_id
 		WHERE i.event_name = 'system_error'
-		  AND l.franchise_id = $1
-		  AND ($2::int[] IS NULL OR cardinality($2::int[]) = 0 OR d.location_id = ANY($2::int[]))
+		  AND (
+		    TRIM(COALESCE(i.franchise_id::text, '')) = $1
+		    OR (
+		      TRIM(COALESCE(i.franchise_id::text, '')) = ''
+		      AND l.franchise_id::text = $1
+		    )
+		  )
+		  AND (
+		    COALESCE(array_length($2::int[], 1), 0) = 0
+		    OR (
+		      i.location_id IS NOT NULL
+		      AND i.location_id ~ '^[0-9]+$'
+		      AND i.location_id::int = ANY($2::int[])
+		    )
+		    OR (
+		      d.location_id IS NOT NULL
+		      AND d.location_id = ANY($2::int[])
+		    )
+		  )
 		  AND i.timestamp >= $3::timestamptz
 		  AND i.timestamp <= $4::timestamptz
 		ORDER BY i.timestamp DESC
 		LIMIT $5 OFFSET $6
 	`;
 	const listValues = [
-		Number(params.franchiseId),
+		franchiseText,
 		locationIds,
 		params.startDate,
 		params.endDate,

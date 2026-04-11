@@ -19,18 +19,18 @@ export function LegalCheckboxes({ tosChecked, onTosChange }: LegalCheckboxesProp
 
 	return (
 		<>
-			<div className="flex items-start gap-2 px-1">
+			<div className="flex items-start gap-3 px-1 py-2 min-h-[44px]">
 				<input
 					type="checkbox"
 					id="tos-agreement"
 					checked={tosChecked}
 					onChange={(e) => onTosChange(e.target.checked)}
-					className="mt-1 w-4 h-4 rounded border-slate-300 text-red-600 focus:ring-red-500"
+					className="mt-0.5 h-6 w-6 shrink-0 rounded border-slate-300 text-red-600 focus:ring-red-500"
 					required
 				/>
 				<label
 					htmlFor="tos-agreement"
-					className="text-sm text-slate-600 leading-tight"
+					className="text-sm text-slate-600 leading-snug pt-0.5"
 				>
 					<strong>
 						I agree to the{" "}
@@ -56,7 +56,7 @@ export function LegalCheckboxes({ tosChecked, onTosChange }: LegalCheckboxesProp
 				</label>
 			</div>
 
-			<div className="flex items-start gap-2 px-1">
+			<div className="flex items-start gap-3 px-1 py-2 min-h-[44px]">
 				<input
 					type="checkbox"
 					id="sms-consent"
@@ -65,11 +65,11 @@ export function LegalCheckboxes({ tosChecked, onTosChange }: LegalCheckboxesProp
 						const checked = e.target.checked;
 						setCustomer({ ...customer, allow_marketing: checked });
 					}}
-					className="mt-1 w-4 h-4 rounded border-slate-300 text-red-600 focus:ring-red-500"
+					className="mt-0.5 h-6 w-6 shrink-0 rounded border-slate-300 text-red-600 focus:ring-red-500"
 				/>
 				<label
 					htmlFor="sms-consent"
-					className="text-sm text-slate-600 leading-tight"
+					className="text-sm text-slate-600 leading-snug pt-0.5"
 				>
 					<em>(Optional)</em> Check this to receive promotions and special
 					offers via text message.{" "}
