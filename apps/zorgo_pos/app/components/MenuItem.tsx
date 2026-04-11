@@ -46,7 +46,7 @@ export default function MenuItem({
         <AnimatedButton
             onPress={onPress}
             className="flex-1 bg-lighterBg rounded-xl p-8 border-2 border-faintWhite"
-            style={[TILE_SHELL, { elevation: 10 }]}
+            style={{ ...TILE_SHELL, elevation: 10 }}
         >
             <View className="flex-row items-center gap-2">
                 <Text className="text-white text-xl flex-1">{menuItem.name}</Text>
@@ -56,12 +56,7 @@ export default function MenuItem({
                 <Text className="text-white text-xl opacity-50">
                     ${(displayPriceCents / 100).toFixed(2)}
                 </Text>
-                {displayPriceCents != null ? (
-                    <Text className="text-white text-xl opacity-50">
-                        ${(displayPriceCents / 100).toFixed(2)}
-                    </Text>
-                ) : null}
-            </View>
+            ) : null}
         </AnimatedButton>
     );
 }

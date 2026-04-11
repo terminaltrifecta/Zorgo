@@ -11,12 +11,22 @@ import {
 } from "@headlessui/react";
 import { ChevronDown, ArrowUp, RotateCcw, MapPin } from "lucide-react";
 import type { Component } from "@zorgo";
-import { ComponentIngredientStore, useModalStore, InventoryStore, LocationStore, type ForecastItem } from "@zorgo";
+import { ComponentIngredientStore, useModalStore, InventoryStore, LocationStore, supabase, type ForecastItem } from "@zorgo";
 import ModalBase from "@/components/ModalBase";
 import { StatusBadge } from "@/components/inventory/StatusBadge";
 import { Button } from "@/components/ui/button";
 import { formatQuantity, formatHours } from "@/components/inventory/utils";
 import { Input as ShadInput } from "@/components/ui/input";
+import {
+	Select,
+	SelectContent,
+	SelectItem,
+	SelectTrigger,
+} from "@/components/ui/select";
+
+const COMPONENT_FIELD =
+	"bg-white text-neutral-900 border-neutral-300 placeholder:text-neutral-500";
+const COMPONENT_PRIMARY_BTN = "bg-neutral-900 text-white hover:bg-neutral-800";
 
 export function ComponentModal({ component }: { component?: Component }) {
 	const goBack = useModalStore((state) => state.goBack);
@@ -54,8 +64,15 @@ export function ComponentModal({ component }: { component?: Component }) {
 	}, [workingComponent, component, isNew]);
 
 	const handleSave = () => {
-		if (component && workingComponent) updateComponent(workingComponent);
-		else if (workingComponent) addComponent(workingComponent);
+		if (!workingComponent) {
+			goBack();
+			return;
+		}
+		if (isNew) {
+			addComponent(workingComponent);
+		} else if (isModified) {
+			updateComponent(workingComponent);
+		}
 		goBack();
 	};
 
@@ -70,24 +87,24 @@ export function ComponentModal({ component }: { component?: Component }) {
 		<ModalBase
 			title={isNew ? "New Component" : "Edit Component"}
 			description="Configure the component details."
-			saveLabel={isModified ? "Save and Exit" : "Exit"}
+			saveLabel={isModified || isNew ? "Save" : "Close"}
 			onSave={handleSave}
 			onDelete={handleDelete}
 		>
 			<div className="flex flex-col gap-6">
 				<div className="grid gap-2">
-					<label className="text-gray-600 font-medium">Name</label>
+					<label className="text-neutral-800 font-medium">Name</label>
 					<Input
 						type="text"
 						placeholder="e.g. Chicken"
 						value={workingComponent.name}
 						onChange={(e) => setWorkingData({ ...workingComponent, name: e.target.value })}
-						className="w-full rounded-lg border border-gray-300 bg-white p-4 focus:outline-none focus:ring-2 focus:ring-blue-500"
+						className="w-full rounded-lg border border-neutral-300 bg-white p-4 text-neutral-900 placeholder:text-neutral-500 focus:outline-none focus:ring-2 focus:ring-neutral-400"
 					/>
 				</div>
 
 				<div className="grid gap-2">
-					<label className="text-gray-600 font-medium">Component Type</label>
+					<label className="text-neutral-800 font-medium">Component Type</label>
 					<Combobox
 						as="div"
 						className="relative"
@@ -98,7 +115,7 @@ export function ComponentModal({ component }: { component?: Component }) {
 						onClose={() => setQuery("")}
 					>
 						<ComboboxInput
-							className="w-full rounded-xl bg-lighterBg border-2 border-transparent p-4 text-white placeholder:text-white/40 outline-none data-[focus]:border-faintWhite transition-colors"
+							className="w-full rounded-xl border border-neutral-300 bg-white p-4 text-neutral-900 placeholder:text-neutral-500 outline-none data-[focus]:border-neutral-400 data-[focus]:ring-2 data-[focus]:ring-neutral-200 transition-colors"
 							aria-label="Component Type"
 							displayValue={(id: number) =>
 								componentTypes.find((t) => t.id === id)?.type_name ?? ""
@@ -106,15 +123,15 @@ export function ComponentModal({ component }: { component?: Component }) {
 							onChange={(e) => setQuery(e.target.value)}
 							placeholder="Search component types..."
 						/>
-						<ComboboxButton className="group absolute inset-y-0 right-8">
-							<ChevronDown />
+						<ComboboxButton className="group absolute inset-y-0 right-3 flex items-center text-neutral-600">
+							<ChevronDown className="h-5 w-5" />
 						</ComboboxButton>
 						<ComboboxOptions
 							anchor="bottom start"
-							className="w-[var(--input-width)] border-2 border-faintWhite bg-primaryBg shadow-xl rounded-xl max-h-60 z-[9999] [--anchor-gap:8px] text-white"
+							className="w-[var(--input-width)] border border-neutral-200 bg-white shadow-xl rounded-xl max-h-60 z-[9999] [--anchor-gap:8px] text-neutral-900"
 						>
 							{filteredTypes.length === 0 && query !== "" ? (
-								<div className="relative cursor-default select-none p-4 text-white/70">
+								<div className="relative cursor-default select-none p-4 text-neutral-500">
 									Nothing found.
 								</div>
 							) : (
@@ -122,7 +139,7 @@ export function ComponentModal({ component }: { component?: Component }) {
 									<ComboboxOption
 										key={type.id}
 										value={type.id}
-										className="cursor-default items-center rounded-xl p-4 select-none data-[selected]:bg-lighterBg data-[focus]:bg-lighterBg/70"
+										className="cursor-default items-center rounded-lg px-4 py-3 select-none text-neutral-900 data-[selected]:bg-rose-50 data-[focus]:bg-neutral-100"
 									>
 										{type.type_name}
 									</ComboboxOption>
@@ -142,13 +159,42 @@ function ComponentStockSection({ componentId, componentName }: { componentId: nu
 	const locations = LocationStore((s) => s.locations);
 	const franchiseId = LocationStore((s) => s.franchiseId);
 	const forecast = InventoryStore((s) => s.forecast);
+	const forecastLoading = InventoryStore((s) => s.forecastLoading);
 
 	const realLocations = useMemo(() => locations.filter((l) => l.location_id !== 0), [locations]);
 	const [locationId, setLocationId] = useState<number | null>(null);
+	const [locationComponentId, setLocationComponentId] = useState<number | null>(null);
 
 	useEffect(() => {
-		if (realLocations.length > 0 && !locationId) setLocationId(realLocations[0].location_id);
+		const first = realLocations[0]?.location_id;
+		if (first != null && !locationId) setLocationId(first);
 	}, [realLocations, locationId]);
+
+	useEffect(() => {
+		if (!locationId || !componentId) {
+			setLocationComponentId(null);
+			return;
+		}
+		let cancelled = false;
+		(async () => {
+			const { data, error } = await supabase
+				.from("location_components")
+				.select("location_component_id")
+				.eq("location_id", locationId)
+				.eq("component_id", componentId)
+				.maybeSingle();
+			if (cancelled) return;
+			if (error) {
+				console.error("[ComponentModal] location_components lookup:", error);
+				setLocationComponentId(null);
+				return;
+			}
+			setLocationComponentId(data?.location_component_id ?? null);
+		})();
+		return () => {
+			cancelled = true;
+		};
+	}, [locationId, componentId]);
 
 	const [mode, setMode] = useState<"restock" | "correct" | null>(null);
 	const [amount, setAmount] = useState("");
@@ -167,26 +213,81 @@ function ComponentStockSection({ componentId, componentName }: { componentId: nu
 	}, [locationId]);
 
 	const item = useMemo<ForecastItem | null>(
-		() => forecast.find((f) => f.referenceType === "component" && f.referenceId === componentId) ?? null,
-		[forecast, componentId],
+		() =>
+			locationComponentId == null
+				? null
+				: forecast.find(
+					(f) => f.referenceType === "component" && f.referenceId === locationComponentId,
+				) ?? null,
+		[forecast, locationComponentId],
 	);
 
-	if (!locationId || !item) {
+	const locationBlock = (
+		<Select
+			value={locationId != null ? String(locationId) : String(realLocations[0]?.location_id ?? "")}
+			onValueChange={(v) => setLocationId(parseInt(v, 10))}
+		>
+			<SelectTrigger className="h-9 w-full sm:w-[min(100%,280px)]">
+				<div className="flex items-center gap-2 flex-1 min-w-0">
+					<MapPin className="h-4 w-4 text-gray-500 flex-shrink-0" aria-hidden />
+					<span className="text-sm truncate text-neutral-900">
+						{realLocations.find((l) => l.location_id === locationId)?.name ??
+							realLocations[0]?.name ??
+							"Location"}
+					</span>
+				</div>
+			</SelectTrigger>
+			<SelectContent>
+				{realLocations.map((loc) => (
+					<SelectItem key={loc.location_id} value={String(loc.location_id)}>
+						{loc.name}
+					</SelectItem>
+				))}
+			</SelectContent>
+		</Select>
+	);
+
+	if (!locationId) {
 		return (
 			<div className="flex flex-col gap-3">
-				{realLocations.length > 1 && (
-					<div className="flex items-center gap-2">
-						<MapPin className="h-4 w-4 text-muted-foreground shrink-0" />
-						<select className="rounded-lg border px-3 py-2 text-sm bg-white flex-1" value={locationId ?? ""} onChange={(e) => setLocationId(Number(e.target.value))}>
-							{realLocations.map((loc) => (
-								<option key={loc.location_id} value={loc.location_id}>{loc.name}</option>
-							))}
-						</select>
-					</div>
-				)}
-				<div className="rounded-lg border border-dashed p-4">
-					<p className="text-sm text-muted-foreground">
-						{!locationId ? "No locations available." : "No stock data for this component at this location."}
+				<div className="rounded-lg border border-dashed border-neutral-300 bg-neutral-50/50 p-4">
+					<p className="text-sm text-neutral-800">No locations available.</p>
+				</div>
+			</div>
+		);
+	}
+
+	if (locationComponentId == null) {
+		return (
+			<div className="flex flex-col gap-3">
+				{realLocations.length > 1 ? locationBlock : <div className="flex items-center gap-2 text-sm text-neutral-800"><MapPin className="h-4 w-4 text-neutral-600 shrink-0" />{realLocations.find((l) => l.location_id === locationId)?.name}</div>}
+				<div className="rounded-lg border border-dashed border-neutral-300 bg-neutral-50/50 p-4">
+					<p className="text-sm text-neutral-800">
+						This component is not set up at this location yet. Add it in franchise settings or ensure a location component row exists.
+					</p>
+				</div>
+			</div>
+		);
+	}
+
+	if (forecastLoading && !item) {
+		return (
+			<div className="flex flex-col gap-3">
+				{realLocations.length > 1 ? locationBlock : <div className="flex items-center gap-2 text-sm text-neutral-800"><MapPin className="h-4 w-4 text-neutral-600 shrink-0" />{realLocations.find((l) => l.location_id === locationId)?.name}</div>}
+				<div className="rounded-lg border border-dashed border-neutral-300 bg-neutral-50/50 p-4">
+					<p className="text-sm text-neutral-800">Loading stock…</p>
+				</div>
+			</div>
+		);
+	}
+
+	if (!item) {
+		return (
+			<div className="flex flex-col gap-3">
+				{realLocations.length > 1 ? locationBlock : <div className="flex items-center gap-2 text-sm text-neutral-800"><MapPin className="h-4 w-4 text-neutral-600 shrink-0" />{realLocations.find((l) => l.location_id === locationId)?.name}</div>}
+				<div className="rounded-lg border border-dashed border-neutral-300 bg-neutral-50/50 p-4">
+					<p className="text-sm text-neutral-800">
+						No forecast row for this component at this location yet. Try again in a moment.
 					</p>
 				</div>
 			</div>
@@ -199,6 +300,7 @@ function ComponentStockSection({ componentId, componentName }: { componentId: nu
 	const toGrams = (v: number) => (hasConversion && gpu ? v * gpu : v);
 
 	const handleSubmit = async () => {
+		if (locationComponentId == null) return;
 		const raw = parseFloat(amount);
 		if (isNaN(raw) || raw < 0) { setError("Enter a valid number."); return; }
 		setSubmitting(true);
@@ -207,12 +309,12 @@ function ComponentStockSection({ componentId, componentName }: { componentId: nu
 		const result = mode === "correct"
 			? await store.submitCorrection({
 				locationId, franchiseId: franchiseId ?? 0,
-				referenceType: "component", referenceId: componentId, referenceName: componentName,
+				referenceType: "component", referenceId: locationComponentId, referenceName: componentName,
 				newStockLevel: toGrams(raw), displayUnit: item.displayUnit ?? undefined, notes: notes || undefined,
 			})
 			: await store.submitTransaction({
 				locationId, franchiseId: franchiseId ?? 0,
-				referenceType: "component", referenceId: componentId, referenceName: componentName,
+				referenceType: "component", referenceId: locationComponentId, referenceName: componentName,
 				transactionType: "manual_restock", quantityChange: toGrams(raw),
 				displayUnit: item.displayUnit ?? undefined, notes: notes || undefined,
 			});
@@ -227,57 +329,54 @@ function ComponentStockSection({ componentId, componentName }: { componentId: nu
 	const reset = () => { setMode(null); setAmount(""); setNotes(""); setError(null); };
 	const locationName = realLocations.find((l) => l.location_id === locationId)?.name;
 
+	const outlineActionBtn =
+		"!border-neutral-300 !bg-white !text-neutral-900 hover:!bg-neutral-100 hover:!text-neutral-900 [&_svg]:!text-neutral-800";
+
 	return (
 		<div className="flex flex-col gap-3">
-			<div className="flex items-center justify-between">
-				<label className="text-gray-600 font-medium">Stock ({locationName})</label>
-				{realLocations.length > 1 && (
-					<div className="flex items-center gap-1.5">
-						<MapPin className="h-3.5 w-3.5 text-muted-foreground" />
-						<select className="rounded border px-2 py-1 text-xs bg-white" value={locationId} onChange={(e) => setLocationId(Number(e.target.value))}>
-							{realLocations.map((loc) => (
-								<option key={loc.location_id} value={loc.location_id}>{loc.name}</option>
-							))}
-						</select>
-					</div>
+			<div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+				<div className="flex flex-wrap items-center gap-2 min-w-0">
+					<span className="text-neutral-800 font-medium">Stock</span>
+					<StatusBadge status={item.status} />
+				</div>
+				{realLocations.length > 1 ? locationBlock : (
+					<span className="text-sm text-neutral-800">{locationName}</span>
 				)}
 			</div>
-			<div className="grid grid-cols-3 gap-3">
-				<div className="rounded-lg border p-3">
-					<p className="text-xs text-muted-foreground">Current</p>
-					<p className="text-sm font-semibold tabular-nums mt-1">{formatQuantity(item.currentStock, item.displayUnit, item.gramsPerUnit)}</p>
+			<div className="grid grid-cols-2 gap-3">
+				<div className="rounded-lg border border-neutral-200 p-3 bg-white">
+					<p className="text-xs text-neutral-600 font-medium">Current</p>
+					<p className="text-sm font-semibold tabular-nums mt-1 text-neutral-900">{formatQuantity(item.currentStock, item.displayUnit, item.gramsPerUnit)}</p>
 				</div>
-				<div className="rounded-lg border p-3">
-					<p className="text-xs text-muted-foreground">Runout</p>
-					<p className="text-sm font-semibold tabular-nums mt-1">{formatHours(item.hoursUntilEmpty)}</p>
-				</div>
-				<div className="rounded-lg border p-3 flex items-center justify-center">
-					<StatusBadge status={item.status} />
+				<div className="rounded-lg border border-neutral-200 p-3 bg-white">
+					<p className="text-xs text-neutral-600 font-medium">Runout</p>
+					<p className="text-sm font-semibold tabular-nums mt-1 text-neutral-900">{formatHours(item.hoursUntilEmpty)}</p>
 				</div>
 			</div>
 
 			{!mode ? (
 				<div className="flex gap-2">
-					<Button variant="outline" size="sm" className="flex-1 gap-1" onClick={() => setMode("restock")}>
+					<Button variant="outline" size="sm" className={`flex-1 gap-1 ${outlineActionBtn}`} onClick={() => setMode("restock")}>
 						<ArrowUp className="h-3.5 w-3.5" /> Restock
 					</Button>
-					<Button variant="outline" size="sm" className="flex-1 gap-1" onClick={() => setMode("correct")}>
+					<Button variant="outline" size="sm" className={`flex-1 gap-1 ${outlineActionBtn}`} onClick={() => setMode("correct")}>
 						<RotateCcw className="h-3.5 w-3.5" /> Correct
 					</Button>
 				</div>
 			) : (
-				<div className="flex flex-col gap-2 rounded-lg border p-3">
-					<p className="text-sm font-medium">{mode === "restock" ? "Add stock" : "Set actual level"}</p>
+				<div className="flex flex-col gap-2 rounded-lg border border-neutral-200 p-3 bg-white">
+					<p className="text-sm font-medium text-neutral-900">{mode === "restock" ? "Add stock" : "Set actual level"}</p>
 					<ShadInput
+						className={COMPONENT_FIELD}
 						type="number"
 						placeholder={mode === "restock" ? `Amount (${displayUnit})` : `Level (${displayUnit})`}
 						value={amount} onChange={(e) => setAmount(e.target.value)} min={0} step="any"
 					/>
-					<ShadInput placeholder="Notes (optional)" value={notes} onChange={(e) => setNotes(e.target.value)} />
+					<ShadInput className={COMPONENT_FIELD} placeholder="Notes (optional)" value={notes} onChange={(e) => setNotes(e.target.value)} />
 					{error && <p className="text-xs text-red-500">{error}</p>}
 					<div className="flex gap-2">
-						<Button variant="outline" size="sm" className="flex-1" onClick={reset}>Cancel</Button>
-						<Button size="sm" className="flex-1" disabled={!amount || submitting} onClick={handleSubmit}>
+						<Button variant="outline" size="sm" className={`flex-1 ${outlineActionBtn}`} onClick={reset}>Cancel</Button>
+						<Button size="sm" className={`flex-1 ${COMPONENT_PRIMARY_BTN}`} disabled={!amount || submitting} onClick={handleSubmit}>
 							{submitting ? "Saving..." : "Save"}
 						</Button>
 					</div>

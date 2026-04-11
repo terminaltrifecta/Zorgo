@@ -107,18 +107,4 @@ export default function DeveloperDashboardPage() {
 			</main>
 		</div>
 	);
-                <section className="border border-border rounded-lg bg-card p-4 sm:p-5">
-                    <h2 className="text-lg font-semibold text-foreground mb-4 tracking-tight">
-                        System Errors
-                    </h2>
-                    <SystemErrorsSection
-                        startDate={startDate}
-                        endDate={endDate}
-                        franchiseId={franchiseId}
-                        locationId={locationId}
-                    />
-                </section>
-            </main>
-        </div>
-    );
 }

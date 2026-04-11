@@ -133,7 +133,7 @@ export function AddIngredientModal() {
 		>
 			<div className="flex flex-col gap-6">
 				<div className="grid gap-2">
-					<label className="text-gray-600 font-medium">Ingredient</label>
+					<label className="text-neutral-800 font-medium">Ingredient</label>
 					<Combobox
 						as="div"
 						className="relative"
@@ -142,21 +142,21 @@ export function AddIngredientModal() {
 						onClose={() => setQuery("")}
 					>
 						<ComboboxInput
-							className="w-full rounded-lg border-2 p-4 outline-none data-[focus]:border-zirple-300"
+							className="w-full rounded-lg border border-neutral-300 bg-white p-4 text-neutral-900 placeholder:text-neutral-500 outline-none data-[focus]:border-neutral-400 data-[focus]:ring-2 data-[focus]:ring-neutral-200"
 							aria-label="Ingredient"
 							displayValue={(z: ZorgoIngredient | null) => z?.name ?? ""}
 							onChange={(e) => setQuery(e.target.value)}
 							placeholder="Search ingredients..."
 						/>
-						<ComboboxButton className="group absolute inset-y-0 right-8">
-							<ChevronDown />
+						<ComboboxButton className="group absolute inset-y-0 right-3 flex items-center text-neutral-600">
+							<ChevronDown className="h-5 w-5" />
 						</ComboboxButton>
 						<ComboboxOptions
 							anchor="bottom start"
-							className="w-[var(--input-width)] border-2 border-gray-200 bg-white shadow-xl rounded-lg max-h-60 z-[9999] [--anchor-gap:8px]"
+							className="w-[var(--input-width)] border border-neutral-200 bg-white text-neutral-900 shadow-xl rounded-lg max-h-60 z-[9999] [--anchor-gap:8px]"
 						>
 							{filtered.length === 0 && query !== "" ? (
-								<div className="relative cursor-default select-none p-4 text-gray-700">
+								<div className="relative cursor-default select-none p-4 text-neutral-500">
 									Nothing found.
 								</div>
 							) : (
@@ -164,7 +164,7 @@ export function AddIngredientModal() {
 									<ComboboxOption
 										key={z.id}
 										value={z}
-										className="cursor-default items-center rounded-md p-4 select-none data-[focus]:bg-gray-200"
+										className="cursor-default items-center rounded-md px-4 py-3 select-none text-neutral-900 data-[selected]:bg-rose-50 data-[focus]:bg-neutral-100"
 									>
 										{z.name}
 									</ComboboxOption>
@@ -177,7 +177,7 @@ export function AddIngredientModal() {
 				{error && <p className="text-sm text-red-500">{error}</p>}
 
 				{!locationId && (
-					<p className="text-sm text-gray-500">Select a location first to add an ingredient.</p>
+					<p className="text-sm text-neutral-600">Select a location first to add an ingredient.</p>
 				)}
 			</div>
 		</ModalBase>

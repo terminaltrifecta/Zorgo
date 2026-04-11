@@ -11,7 +11,6 @@ import { Fragment } from "react";
 import { ItemModal } from "@/app/(dashboard)/menu/components/itemModal";
 import { ItemVariantModal } from "@/app/(dashboard)/menu/components/itemVariantModal";
 import { RuleModal } from "@/app/(dashboard)/menu/components/ruleModal";
-import { X } from "lucide-react";
 import { CategoryModal } from "@/app/(dashboard)/menu/components/categoryModal";
 import { PromotionModal } from "@/app/(dashboard)/promotions/components/PromotionModal";
 import { ComponentModal } from "@/app/(dashboard)/components/components/ComponentModal";
@@ -100,7 +99,6 @@ export function openPromotionModal(promotionId?: number) {
 }
 
 export function openComponentModal(component?: Component) {
-    console.log("opening component modal with component:", component);
     useModalStore.getState().openModal({
         type: "COMPONENT_MODAL",
         props: { component },
@@ -194,35 +192,12 @@ export function ModalMounter() {
                     >
                         <DialogPanel
                             className={cn(
-                                "max-h-[90vh] flex flex-col w-full max-w-[calc(100vw-2rem)] sm:max-w-3xl transform rounded-2xl pt-12 sm:pt-16 p-4 sm:p-8 lg:px-12 text-left shadow-lg transition-all overflow-hidden",
+                                "max-h-[90vh] flex flex-col w-full max-w-[calc(100vw-2rem)] sm:max-w-3xl transform rounded-2xl p-4 sm:p-8 lg:px-12 text-left shadow-lg transition-all overflow-hidden",
                                 isDevMetricModal
                                     ? "bg-backgroundBlack text-white border border-white/15"
-                                    : "bg-card",
+                                    : "bg-card text-card-foreground",
                             )}
                         >
-                            {/* Close Button */}
-                            <div className="absolute right-4 top-4">
-                                <button
-                                    type="button"
-                                    className={cn(
-                                        "rounded-lg p-2 transition-colors",
-                                        isDevMetricModal
-                                            ? "bg-white/10 hover:bg-white/15 text-white"
-                                            : "bg-muted hover:bg-muted/70",
-                                    )}
-                                    onClick={close}
-                                >
-                                    <X
-                                        className={cn(
-                                            "h-4 w-4",
-                                            isDevMetricModal
-                                                ? "text-white"
-                                                : "text-fontColor",
-                                        )}
-                                    />
-                                </button>
-                            </div>
-
                             {Component && currentModal && (
                                 <Component {...currentModal.props} />
                             )}

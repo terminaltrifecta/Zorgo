@@ -8,7 +8,7 @@ import {
 	KeyboardAvoidingView,
 	Platform,
 	ActivityIndicator,
-	Pressable,
+	Animated,
 } from "react-native";
 import { Xmark } from "iconoir-react-native";
 import { twMerge } from "tailwind-merge";
@@ -33,6 +33,7 @@ export function CorrectionSheet({ item, locationId, franchiseId, onClose }: Corr
 	const [submitting, setSubmitting] = useState(false);
 	const [error, setError] = useState<string | null>(null);
 	const primaryColor = BrandingStore((state) => state.branding?.primary_color);
+	const primaryText = BrandingStore((state) => state.branding?.primary_text);
 
 	const gpu = item.gramsPerUnit;
 	const hasConversion = gpu != null && gpu > 0 && item.displayUnit !== "g";
@@ -42,6 +43,14 @@ export function CorrectionSheet({ item, locationId, franchiseId, onClose }: Corr
 		if (hasConversion && gpu) return val * gpu;
 		return val;
 	}, [hasConversion, gpu]);
+
+	const formatQty = () => {
+		if (hasConversion && gpu) {
+			const val = item.currentStock / gpu;
+			return `${val % 1 === 0 ? val : val.toFixed(1)} ${displayUnit}`;
+		}
+		return `${item.currentStock % 1 === 0 ? item.currentStock : item.currentStock.toFixed(1)}g`;
+	};
 
 	const handleSubmit = async () => {
 		if (mode === "out") {
@@ -99,32 +108,24 @@ export function CorrectionSheet({ item, locationId, franchiseId, onClose }: Corr
 		onClose();
 	};
 
-	const formatQty = () => {
-		if (hasConversion && gpu) {
-			const val = item.currentStock / gpu;
-			return `${val % 1 === 0 ? val : val.toFixed(1)} ${displayUnit}`;
-		}
-		return `${item.currentStock % 1 === 0 ? item.currentStock : item.currentStock.toFixed(1)}g`;
-	};
+	const resetToMenu = () => { setMode("menu"); setAmount(""); setNotes(""); setError(null); };
 
 	return (
-		<Modal visible transparent animationType="fade">
+		<Modal visible transparent animationType="fade" onRequestClose={onClose}>
 			<KeyboardAvoidingView
 				behavior={Platform.OS === "ios" ? "padding" : "height"}
-				className="flex-1 justify-end"
+				className="flex-1 justify-center items-center"
 				style={{ backgroundColor: "rgba(0,0,0,0.6)" }}
 			>
-				<Pressable className="flex-1" onPress={onClose} />
-
-				<View className="rounded-t-3xl p-6 gap-4" style={{ backgroundColor: "#2a2a34" }}>
+				<View className="w-[420px] max-w-[90%] rounded-2xl p-6 gap-4" style={{ backgroundColor: "#2a2a34" }}>
 					<View className="flex-row justify-between items-center">
-						<View>
+						<View className="flex-1 mr-3">
 							<Text className="text-white text-2xl font-bold">{item.name}</Text>
-							<Text className="text-[rgba(255,255,255,0.5)] text-base mt-1">
+							<Text className="text-[rgba(255,255,255,0.5)] text-sm mt-0.5">
 								Current: {formatQty()}
 							</Text>
 						</View>
-						<TouchableOpacity onPress={onClose}>
+						<TouchableOpacity onPress={onClose} hitSlop={12}>
 							<Xmark color="white" width={24} height={24} />
 						</TouchableOpacity>
 					</View>
@@ -132,37 +133,40 @@ export function CorrectionSheet({ item, locationId, franchiseId, onClose }: Corr
 					{mode === "menu" ? (
 						<View className="gap-3">
 							<TouchableOpacity
-								className="bg-lighterBg rounded-xl p-4 border border-faintWhite"
+								className="rounded-xl p-4 border border-faintWhite"
+								style={{ backgroundColor: "#1e1e28" }}
 								onPress={() => setMode("restock")}
 							>
 								<Text className="text-white text-lg font-semibold">Batch Prep</Text>
-								<Text className="text-[rgba(255,255,255,0.5)] text-sm">Add prepped component stock</Text>
+								<Text className="text-[rgba(255,255,255,0.4)] text-sm mt-0.5">Add prepped component stock</Text>
 							</TouchableOpacity>
 							<TouchableOpacity
-								className="bg-lighterBg rounded-xl p-4 border border-faintWhite"
+								className="rounded-xl p-4 border border-faintWhite"
+								style={{ backgroundColor: "#1e1e28" }}
 								onPress={() => setMode("correct")}
 							>
 								<Text className="text-white text-lg font-semibold">Count Correction</Text>
-								<Text className="text-[rgba(255,255,255,0.5)] text-sm">Set the actual stock level</Text>
+								<Text className="text-[rgba(255,255,255,0.4)] text-sm mt-0.5">Set the actual stock level</Text>
 							</TouchableOpacity>
 							<TouchableOpacity
-								className="bg-red-500/20 rounded-xl p-4 border border-red-500/30"
+								className="bg-red-500/10 rounded-xl p-4 border border-red-500/20"
 								onPress={() => setMode("out")}
 							>
 								<Text className="text-red-400 text-lg font-semibold">We Are Out</Text>
-								<Text className="text-red-400/60 text-sm">Set stock to zero</Text>
+								<Text className="text-red-400/50 text-sm mt-0.5">Set stock to zero</Text>
 							</TouchableOpacity>
 						</View>
 					) : mode === "out" ? (
 						<View className="gap-4">
-							<Text className="text-[rgba(255,255,255,0.7)] text-base">
+							<Text className="text-[rgba(255,255,255,0.6)] text-base">
 								This will set {item.name} stock to 0.
 							</Text>
 							{error && <Text className="text-red-400 text-sm">{error}</Text>}
 							<View className="flex-row gap-3">
 								<TouchableOpacity
-									className="flex-1 bg-lighterBg rounded-xl p-4 items-center border border-faintWhite"
-									onPress={() => { setMode("menu"); setError(null); }}
+									className="flex-1 rounded-xl p-4 items-center border border-faintWhite"
+									style={{ backgroundColor: "#1e1e28" }}
+									onPress={resetToMenu}
 								>
 									<Text className="text-white text-lg font-semibold">Cancel</Text>
 								</TouchableOpacity>
@@ -181,42 +185,60 @@ export function CorrectionSheet({ item, locationId, franchiseId, onClose }: Corr
 						</View>
 					) : (
 						<View className="gap-3">
-							<Text className="text-[rgba(255,255,255,0.7)] text-base">
-								{mode === "restock" ? "How much to add?" : "What is the actual level?"}
-							</Text>
-							<TextInput
-								className="bg-lighterBg rounded-xl p-4 text-white text-lg border border-faintWhite"
-								placeholder={`Amount (${displayUnit})`}
-								placeholderTextColor="rgba(255,255,255,0.3)"
-								keyboardType="decimal-pad"
-								value={amount}
-								onChangeText={setAmount}
-							/>
-							<TextInput
-								className="bg-lighterBg rounded-xl p-4 text-white text-base border border-faintWhite"
-								placeholder="Notes (optional)"
-								placeholderTextColor="rgba(255,255,255,0.3)"
-								value={notes}
-								onChangeText={setNotes}
-							/>
+							<View className="gap-2">
+								<Text className="text-[rgba(255,255,255,0.5)] text-sm">
+									{mode === "restock" ? "How much to add?" : "What is the actual level?"}
+								</Text>
+								<TextInput
+									className="rounded-xl px-4 py-3 text-white text-xl"
+									style={{ backgroundColor: "#1e1e28" }}
+									placeholder={`Amount (${displayUnit})`}
+									placeholderTextColor="rgba(255,255,255,0.25)"
+									keyboardType="decimal-pad"
+									value={amount}
+									onChangeText={setAmount}
+									autoFocus
+								/>
+							</View>
+							<View className="gap-2">
+								<Text className="text-[rgba(255,255,255,0.5)] text-sm">Note (optional)</Text>
+								<TextInput
+									className="rounded-xl px-4 py-3 text-white"
+									style={{ backgroundColor: "#1e1e28" }}
+									placeholder="Add a note..."
+									placeholderTextColor="rgba(255,255,255,0.25)"
+									value={notes}
+									onChangeText={setNotes}
+								/>
+							</View>
 							{error && <Text className="text-red-400 text-sm">{error}</Text>}
 							<View className="flex-row gap-3">
 								<TouchableOpacity
-									className="flex-1 bg-lighterBg rounded-xl p-4 items-center border border-faintWhite"
-									onPress={() => { setMode("menu"); setAmount(""); setNotes(""); setError(null); }}
+									className="flex-1 rounded-xl p-4 items-center border border-faintWhite"
+									style={{ backgroundColor: "#1e1e28" }}
+									onPress={resetToMenu}
 								>
-									<Text className="text-white text-lg font-semibold">Cancel</Text>
+									<Text className="text-white text-lg font-semibold">Back</Text>
 								</TouchableOpacity>
 								<TouchableOpacity
-									className={twMerge("flex-1 rounded-xl p-4 items-center")}
-									style={{ backgroundColor: primaryColor ?? "#6366f1" }}
+									className="flex-1 rounded-xl p-4 items-center"
+									style={{
+										backgroundColor: amount.trim() && !submitting
+											? (primaryColor ?? "#6366f1")
+											: "rgba(255,255,255,0.1)",
+									}}
 									onPress={handleSubmit}
-									disabled={submitting || !amount}
+									disabled={submitting || !amount.trim()}
 								>
 									{submitting ? (
-										<ActivityIndicator color="white" />
+										<ActivityIndicator color={primaryText ?? "white"} />
 									) : (
-										<Text className="text-white text-lg font-semibold">Save</Text>
+										<Text
+											className="text-lg font-bold"
+											style={{ color: amount.trim() ? (primaryText ?? "white") : "white" }}
+										>
+											Save
+										</Text>
 									)}
 								</TouchableOpacity>
 							</View>

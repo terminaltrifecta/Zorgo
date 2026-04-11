@@ -120,6 +120,16 @@ router.post("/transaction", async (req: any, res: any) => {
 
 			if (txError) {
 				console.error("[INVENTORY] Transaction insert error:", txError);
+				try {
+					const reverted = await casUpdateStock(referenceType, referenceId, finalStock, currentStock);
+					if (reverted) {
+						console.warn(`[INVENTORY] Compensating rollback succeeded (${finalStock} → ${currentStock}) for ${referenceType}:${referenceId}`);
+					} else {
+						console.error(`[INVENTORY] Compensating rollback FAILED for ${referenceType}:${referenceId} — stock may be desynchronized (expected ${finalStock}, wanted to revert to ${currentStock})`);
+					}
+				} catch (revertErr) {
+					console.error(`[INVENTORY] Compensating rollback threw for ${referenceType}:${referenceId}:`, revertErr);
+				}
 				return res.status(500).json({ error: "Failed to write transaction" });
 			}
 

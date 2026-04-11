@@ -5,9 +5,15 @@ import { LocationStore, InventoryStore, supabase } from "@zorgo";
 import type { ForecastItem } from "@zorgo/universal/store/InventoryStore";
 import { openIngredientModal, openAddIngredientModal } from "@/components/ModalMounter";
 import { Button } from "@/components/ui/button";
-import { Plus } from "lucide-react";
-import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from "recharts";
+import { MapPin, Plus } from "lucide-react";
+import { AreaChart, Area, XAxis, YAxis, Tooltip, CartesianGrid } from "recharts";
 import { ChartContainer, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart";
+import {
+	Select,
+	SelectContent,
+	SelectItem,
+	SelectTrigger,
+} from "@/components/ui/select";
 
 interface FranchiseIngredient {
 	id: number;
@@ -15,18 +21,24 @@ interface FranchiseIngredient {
 	zorgo_ingredient_id: number;
 }
 
-const VECTOR_SLOTS = 48;
+/** ~4h steps across 48 half-hour slots — indices, not time strings (Recharts distributes numeric ticks correctly). */
+const CHART_X_INDEX_TICKS = [0, 8, 16, 24, 32, 40, 47];
 
-function vectorToChartData(vector: number[]): { time: string; usage: number }[] {
-	return vector.map((val, i) => {
-		const hour = Math.floor(i / 2);
-		const min = i % 2 === 0 ? "00" : "30";
-		return { time: `${hour}:${min}`, usage: Math.round(val * 10) / 10 };
-	});
+function slotIndexToLabel(i: number): string {
+	const hour = Math.floor(i / 2);
+	const min = i % 2 === 0 ? "00" : "30";
+	return `${hour}:${min}`;
+}
+
+function vectorToChartData(vector: number[]): { idx: number; usage: number }[] {
+	return vector.map((val, i) => ({
+		idx: i,
+		usage: Math.round(val * 10) / 10,
+	}));
 }
 
 const chartConfig: ChartConfig = {
-	usage: { label: "Usage (g)", color: "hsl(var(--chart-1))" },
+	usage: { label: "Usage (g)", color: "#ffffff" },
 };
 
 export default function IngredientsPage() {
@@ -77,6 +89,7 @@ export default function IngredientsPage() {
 		[forecast],
 	);
 
+	/** Top 4 ingredients by summed usage in the 24h×30m analytics vector for the selected location. */
 	const topUsageItems = useMemo(() => {
 		if (!analytics?.vectors) return [];
 		return ingredientForecasts
@@ -109,17 +122,34 @@ export default function IngredientsPage() {
 			{/* At a Glance — usage charts */}
 			{realLocations.length > 0 && topUsageItems.length > 0 && (
 				<section className="flex flex-col gap-4">
-					<div className="flex items-center justify-between">
+					<div className="flex items-center justify-between gap-4 flex-wrap">
 						<h2 className="text-2xl font-bold">Usage at a Glance</h2>
-						<select
-							className="rounded-lg border px-3 py-2 text-sm bg-white"
-							value={chartLocationId ?? ""}
-							onChange={(e) => setChartLocationId(Number(e.target.value))}
+						<Select
+							value={
+								chartLocationId != null
+									? String(chartLocationId)
+									: String(realLocations[0]?.location_id ?? "")
+							}
+							onValueChange={(v) => setChartLocationId(parseInt(v, 10))}
 						>
-							{realLocations.map((loc) => (
-								<option key={loc.location_id} value={loc.location_id}>{loc.name}</option>
-							))}
-						</select>
+							<SelectTrigger className="w-full sm:w-[min(100%,280px)] h-9">
+								<div className="flex items-center gap-2 flex-1 min-w-0">
+									<MapPin className="h-4 w-4 text-gray-500 flex-shrink-0" />
+									<span className="text-sm truncate">
+										{realLocations.find((l) => l.location_id === chartLocationId)?.name ??
+											realLocations[0]?.name ??
+											"Location"}
+									</span>
+								</div>
+							</SelectTrigger>
+							<SelectContent>
+								{realLocations.map((loc) => (
+									<SelectItem key={loc.location_id} value={String(loc.location_id)}>
+										{loc.name}
+									</SelectItem>
+								))}
+							</SelectContent>
+						</Select>
 					</div>
 					<div className="grid grid-cols-1 md:grid-cols-2 gap-4">
 						{topUsageItems.map((item) => (
@@ -128,13 +158,29 @@ export default function IngredientsPage() {
 									<span className="font-semibold text-sm">{item.name}</span>
 									<span className="text-xs text-muted-foreground">{Math.round(item.totalUsage)}g/day avg</span>
 								</div>
-								<ChartContainer config={chartConfig} className="aspect-[3/1] w-full">
-									<AreaChart data={vectorToChartData(item.vector)} margin={{ top: 4, right: 4, bottom: 0, left: 0 }}>
+								<ChartContainer config={chartConfig} className="aspect-[3/1] w-full min-h-[140px] min-w-0">
+									<AreaChart data={vectorToChartData(item.vector)} margin={{ top: 4, right: 8, bottom: 20, left: 0 }}>
 										<CartesianGrid strokeDasharray="3 3" vertical={false} />
-										<XAxis dataKey="time" tick={{ fontSize: 10 }} interval={5} />
+										<XAxis
+											dataKey="idx"
+											type="number"
+											domain={[0, 47]}
+											ticks={CHART_X_INDEX_TICKS}
+											tickFormatter={(v) => slotIndexToLabel(Number(v))}
+											tick={{ fontSize: 10 }}
+											tickLine={false}
+											axisLine={false}
+										/>
 										<YAxis hide />
 										<Tooltip content={<ChartTooltipContent />} />
-										<Area type="monotone" dataKey="usage" stroke="var(--color-usage)" fill="var(--color-usage)" fillOpacity={0.15} strokeWidth={1.5} />
+										<Area
+											type="monotone"
+											dataKey="usage"
+											stroke="var(--color-usage)"
+											fill="var(--color-usage)"
+											fillOpacity={0.2}
+											strokeWidth={1.5}
+										/>
 									</AreaChart>
 								</ChartContainer>
 							</div>

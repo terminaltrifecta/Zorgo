@@ -49,7 +49,7 @@ export default function InventoryScreen() {
 		const s = STATUS[item.status] ?? STATUS.green;
 		return (
 			<Pressable
-				className="flex-row items-center px-5 py-4 border-b border-faintWhite"
+				className="mx-4 mb-3 flex-row items-center px-5 py-4 bg-lighterBg rounded-2xl border border-faintWhite"
 				onPress={() => setSelectedItem(item)}
 			>
 				<View className="flex-1">
@@ -85,6 +85,7 @@ export default function InventoryScreen() {
 					data={items}
 					keyExtractor={(item) => `${item.referenceType}:${item.referenceId}`}
 					renderItem={renderItem}
+					contentContainerStyle={{ paddingTop: 4 }}
 					className="flex-1"
 				/>
 			)}

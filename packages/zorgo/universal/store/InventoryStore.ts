@@ -111,6 +111,10 @@ async function getAuthHeaders(): Promise<Record<string, string>> {
 	};
 }
 
+const CAS_RETRY_LIMIT = 2;
+const CAS_RETRY_DELAY_MS = 500;
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
 const useInventoryStore = create<InventoryState>()(
 	devtools(
 		immer((set, get) => ({
@@ -252,61 +256,79 @@ const useInventoryStore = create<InventoryState>()(
 			},
 
 			submitTransaction: async (params) => {
-				try {
-					const headers = await getAuthHeaders();
-					const res = await fetch(`${API_BASE_URL}/inventory/transaction`, {
-						method: "POST",
-						headers,
-						body: JSON.stringify(params),
-					});
+				for (let attempt = 0; attempt <= CAS_RETRY_LIMIT; attempt++) {
+					try {
+						const headers = await getAuthHeaders();
+						const res = await fetch(`${API_BASE_URL}/inventory/transaction`, {
+							method: "POST",
+							headers,
+							body: JSON.stringify(params),
+						});
 
-					if (!res.ok) {
-						const err = await res.json();
+						if (res.status === 409 && attempt < CAS_RETRY_LIMIT) {
+							await sleep(CAS_RETRY_DELAY_MS);
+							continue;
+						}
+
+						if (!res.ok) {
+							const err = await res.json();
+							console.error("[INVENTORY STORE] transaction error:", err);
+							return null;
+						}
+
+						const data = await res.json();
+						get().fetchStock(params.locationId);
+						return data;
+					} catch (err) {
 						console.error("[INVENTORY STORE] transaction error:", err);
 						return null;
 					}
-
-					const data = await res.json();
-					get().fetchStock(params.locationId);
-					return data;
-				} catch (err) {
-					console.error("[INVENTORY STORE] transaction error:", err);
-					return null;
 				}
+				return null;
 			},
 
 			submitCorrection: async (params) => {
-				try {
-					const headers = await getAuthHeaders();
-					const res = await fetch(`${API_BASE_URL}/inventory/transaction`, {
-						method: "POST",
-						headers,
-						body: JSON.stringify({
-							locationId: params.locationId,
-							franchiseId: params.franchiseId,
-							referenceType: params.referenceType,
-							referenceId: params.referenceId,
-							referenceName: params.referenceName,
-							transactionType: "manual_correction",
-							newStockLevel: params.newStockLevel,
-							displayUnit: params.displayUnit,
-							notes: params.notes,
-						}),
-					});
+				const body = {
+					locationId: params.locationId,
+					franchiseId: params.franchiseId,
+					referenceType: params.referenceType,
+					referenceId: params.referenceId,
+					referenceName: params.referenceName,
+					transactionType: "manual_correction",
+					newStockLevel: params.newStockLevel,
+					displayUnit: params.displayUnit,
+					notes: params.notes,
+				};
 
-					if (!res.ok) {
-						const err = await res.json();
+				for (let attempt = 0; attempt <= CAS_RETRY_LIMIT; attempt++) {
+					try {
+						const headers = await getAuthHeaders();
+						const res = await fetch(`${API_BASE_URL}/inventory/transaction`, {
+							method: "POST",
+							headers,
+							body: JSON.stringify(body),
+						});
+
+						if (res.status === 409 && attempt < CAS_RETRY_LIMIT) {
+							await sleep(CAS_RETRY_DELAY_MS);
+							continue;
+						}
+
+						if (!res.ok) {
+							const err = await res.json();
+							console.error("[INVENTORY STORE] correction error:", err);
+							return null;
+						}
+
+						const data = await res.json();
+						get().fetchStock(params.locationId);
+						return data;
+					} catch (err) {
 						console.error("[INVENTORY STORE] correction error:", err);
 						return null;
 					}
-
-					const data = await res.json();
-					get().fetchStock(params.locationId);
-					return data;
-				} catch (err) {
-					console.error("[INVENTORY STORE] correction error:", err);
-					return null;
 				}
+				return null;
 			},
 
 			setupUnit: async (params) => {

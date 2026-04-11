@@ -12,7 +12,7 @@ import { router, usePathname } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { isSameDay, isToday } from "date-fns";
 import { twMerge } from "tailwind-merge";
-import { Plus, Calendar, Home, Wrench, Box3dCenter } from "iconoir-react-native";
+import { Plus, Calendar, Home, Wrench, Cutlery } from "iconoir-react-native";
 
 import AgentAlerts from "./AgentAlerts";
 import CalendarModal from "./CalendarModal";
@@ -414,7 +414,7 @@ export default function BottomNavbar() {
                     <NavbarNavLink
                         href="/inventory"
                         label="Prep"
-                        icon={<Box3dCenter {...NAV_ICON} />}
+                        icon={<Cutlery {...NAV_ICON} />}
                         active={onInventory}
                         onNavigate={handlePageChange}
                     />
