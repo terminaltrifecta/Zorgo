@@ -46,7 +46,6 @@ input,
 select,
 textarea,
 label,
-a,
 nav {
     font-family: var(--font-brand), sans-serif;
 }
