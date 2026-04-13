@@ -71,13 +71,12 @@ export function ZorgoProvider({
 		PaymentStore.getState().start(apiKey);
 	}, [selectedLocation]);
 
-	
 	const userKey = WebsiteCoreStore((state) => state.getAnonymousId());
 	useEffect(() => {
 		if (!selectedLocation || !userKey) return;
 		RecommendationStore.getState().fetchRecommendations({
 			userKey,
-			restaurantId: selectedLocation.location_id,
+			locationId: selectedLocation.location_id,
 			topK: 5,
 		});
 	}, [selectedLocation, userKey]);

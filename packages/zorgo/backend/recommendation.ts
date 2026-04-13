@@ -1,8 +1,15 @@
-import { OrderComponent, RecommendationRequest, RecommendationResponse, RecommendationResult } from "../universal/interfaces";
+import {
+	OrderComponent,
+	RecommendationMetadata,
+	RecommendationRequest,
+	RecommendationResult,
+	RecommendationStrategy,
+} from "../universal/interfaces";
 import { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 
 const MAX_TOP_K = 25;
+const SUPPORTED_STRATEGY: RecommendationStrategy = "top_items";
 
 function normalizePath(path: string) {
 	return path.startsWith("/") ? path : `/${path}`;
@@ -15,32 +22,101 @@ function resolveRecommendationServiceUrl() {
 	return `${baseUrl.replace(/\/+$/, "")}${normalizePath(path)}`;
 }
 
+const mlRecommendationSchema = z.object({
+	item_id: z.number().int().positive(),
+	score: z.number().finite().optional(),
+	probability: z.number().finite().optional(),
+	final_score: z.number().finite().optional(),
+	ingredient_score: z.number().finite().optional(),
+	molecular_score: z.number().finite().optional(),
+	model: z.string().trim().min(1).optional(),
+	checkpoint_version: z.string().trim().min(1).optional(),
+});
+
+const mlMetadataSchema = z
+	.object({
+		model: z.string().trim().min(1).optional(),
+		embedding_dim: z.number().int().positive().optional(),
+		checkpoint_path: z.string().trim().min(1).optional().nullable(),
+		checkpoint_name: z.string().trim().min(1).optional().nullable(),
+		checkpoint_version: z.string().trim().min(1).optional().nullable(),
+		scorer: z.string().trim().min(1).optional(),
+		served_at: z.string().trim().min(1).optional(),
+		location_id: z.number().int().positive().optional(),
+	})
+	.nullable()
+	.optional();
+
 const mlResponseSchema = z.object({
-	recommendations: z.array(z.any()),
-	active_personality: z.any().optional().nullable(),
-	error: z.string().optional(),
-}).loose().or(z.array(z.any()).transform(arr => ({ recommendations: arr })));
+	recommendations: z.array(mlRecommendationSchema),
+	strategy: z.literal(SUPPORTED_STRATEGY).optional(),
+	metadata: mlMetadataSchema,
+});
+
+export type MlRecommendationRow = z.infer<typeof mlRecommendationSchema>;
+
+export interface MlRecommendationResponse {
+	ok: true;
+	locationId: number;
+	strategy: RecommendationStrategy;
+	recommendations: MlRecommendationRow[];
+	metadata?: RecommendationMetadata | null;
+	activePersonality: null;
+}
+
+function mapMlMetadata(
+	rawMetadata: z.infer<typeof mlMetadataSchema>,
+	locationId: number,
+): RecommendationMetadata | null {
+	if (!rawMetadata) {
+		return null;
+	}
+
+	const {
+		embedding_dim,
+		checkpoint_path,
+		checkpoint_name,
+		checkpoint_version,
+		location_id,
+		served_at,
+		...rest
+	} = rawMetadata;
+
+	const resolvedLocationId = location_id ?? locationId;
+
+	return {
+		...rest,
+		embeddingDim: embedding_dim,
+		checkpointPath: checkpoint_path ?? null,
+		checkpointName: checkpoint_name ?? null,
+		checkpointVersion: checkpoint_version ?? null,
+		servedAt: served_at,
+		locationId: resolvedLocationId,
+	};
+}
 
 export async function getRecommendations(
 	request: RecommendationRequest,
-): Promise<RecommendationResponse> {
+): Promise<MlRecommendationResponse> {
+	const { locationId } = request;
+	const strategy = request.strategy ?? SUPPORTED_STRATEGY;
 
-	const strategy = request.strategy ?? "top_items";
-	
+	if (!Number.isInteger(locationId) || locationId <= 0) {
+		throw new Error("Recommendation request is missing a valid locationId");
+	}
+
+	if (strategy !== SUPPORTED_STRATEGY) {
+		throw new Error(`Recommendation strategy '${strategy}' is not supported`);
+	}
+
 	const url = resolveRecommendationServiceUrl();
 	const topK = Math.min(MAX_TOP_K, Math.max(1, Math.trunc(request.topK ?? 5)));
-	const sampleSize =
-		strategy === "discover"
-			? Math.max(1, Math.trunc(request.sampleSize ?? topK))
-			: undefined;
 
 	const upstreamBody = {
 		user_key: request.userKey,
-		restaurant_id: request.restaurantId,
+		location_id: locationId,
 		top_k: topK,
 		strategy,
-		...(sampleSize ? { sample_size: sampleSize } : {}),
-		...(typeof request.seed === "number" ? { seed: request.seed } : {}),
 	};
 
 	const response = await fetch(url, {
@@ -54,34 +130,45 @@ export async function getRecommendations(
 	const rawPayload = await response.json().catch(() => null);
 
 	if (!response.ok) {
-		const parsedError = z.object({ error: z.string() }).safeParse(rawPayload);
-		const message = parsedError.success 
-			? parsedError.data.error 
+		const parsedError = z
+			.object({
+				error: z.string().optional(),
+				detail: z.string().optional(),
+			})
+			.safeParse(rawPayload);
+		const message = parsedError.success
+			? (parsedError.data.error ?? parsedError.data.detail)
 			: `Recommendation service returned ${response.status}`;
 
-		throw new Error(message);
+		throw new Error(
+			message ?? `Recommendation service returned ${response.status}`,
+		);
 	}
 
 	const parsed = mlResponseSchema.safeParse(rawPayload);
-	const recommendations = parsed.success ? (parsed.data.recommendations as RecommendationResult[]) : [];
-	const activePersonality = parsed.success && "active_personality" in parsed.data ? parsed.data.active_personality : null;
+	if (!parsed.success) {
+		throw new Error("Recommendation service returned an invalid payload");
+	}
+
+	const metadata = mapMlMetadata(parsed.data.metadata, locationId);
 
 	return {
 		ok: true,
-		restaurantId: request.restaurantId,
+		locationId,
 		strategy,
-		recommendations,
-		activePersonality,
+		recommendations: parsed.data.recommendations,
+		metadata,
+		activePersonality: null,
 	};
 }
 
 export async function processRecommendations(
-	rawResults: RecommendationResult[],
+	rawResults: MlRecommendationRow[],
 	supabase: SupabaseClient,
 ): Promise<RecommendationResult[]> {
 	if (rawResults.length === 0) return [];
 
-	const itemIds = rawResults.map((r) => r.item.item_id);
+	const itemIds = Array.from(new Set(rawResults.map((row) => row.item_id)));
 
 	const [itemsResult, componentsResult] = await Promise.all([
 		supabase
@@ -111,7 +198,11 @@ export async function processRecommendations(
 
 	const itemMap = new Map<
 		number,
-		{ name: string; price: number; base_items?: { base_item_id: number } | { base_item_id: number }[] | null }
+		{
+			name: string;
+			price: number;
+			base_items?: { base_item_id: number } | { base_item_id: number }[] | null;
+		}
 	>(itemsResult.data.map((row) => [row.item_id, row]));
 
 	const componentsByItemId = new Map<number, typeof componentsResult.data>();
@@ -124,7 +215,7 @@ export async function processRecommendations(
 
 	return rawResults
 		.map((rec) => {
-			const itemId = rec.item.item_id;
+			const itemId = rec.item_id;
 			const itemRow = itemMap.get(itemId);
 			if (!itemRow) return null;
 
@@ -136,13 +227,17 @@ export async function processRecommendations(
 					quantity_servings: r.servings_per_item ?? 1,
 				}));
 
-			const baseItem = Array.isArray(itemRow.base_items) 
-				? itemRow.base_items[0] 
+			const baseItem = Array.isArray(itemRow.base_items)
+				? itemRow.base_items[0]
 				: itemRow.base_items;
 
 			return {
-				...rec,
-				base_item_id: baseItem?.base_item_id ?? rec.base_item_id,
+				final_score: rec.final_score,
+				score: rec.score,
+				probability: rec.probability,
+				ingredient_score: rec.ingredient_score,
+				molecular_score: rec.molecular_score,
+				base_item_id: baseItem?.base_item_id ?? itemId,
 				item: {
 					item_id: itemId,
 					name: itemRow.name,

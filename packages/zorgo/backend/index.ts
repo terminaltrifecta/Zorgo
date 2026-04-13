@@ -30,4 +30,8 @@ export {
 	type HealthCheckResponse,
 } from "./healthCheck";
 
-export { getRecommendations, processRecommendations } from "./recommendation";
+export {
+	getRecommendations,
+	processRecommendations,
+} from "./recommendation";
+export { resolveRecommendationIdentity } from "./recommendationIdentity";

@@ -398,19 +398,19 @@ export type MetricStatsProperty = keyof MetricStats;
 
 export type CardConfig =
 	| {
-		id: number;
-		metricId: number;
-		type: "graph";
-		title: string;
-		propertyIndex: number;
-		stat: MetricStatsProperty;
-	}
+			id: number;
+			metricId: number;
+			type: "graph";
+			title: string;
+			propertyIndex: number;
+			stat: MetricStatsProperty;
+	  }
 	| {
-		id: number;
-		metricId: number;
-		type: "list";
-		title: string;
-	};
+			id: number;
+			metricId: number;
+			type: "list";
+			title: string;
+	  };
 
 export interface RawStats {
 	min: number;
@@ -458,7 +458,7 @@ export type RecommendationStrategy = "top_items" | "discover";
 
 export interface RecommendationRequest {
 	userKey: string;
-	restaurantId: number;
+	locationId: number;
 	topK?: number;
 	strategy?: RecommendationStrategy;
 	sampleSize?: number;
@@ -473,7 +473,6 @@ export interface RecommendationResult {
 	probability?: number;
 	ingredient_score?: number;
 	molecular_score?: number;
-
 }
 
 export interface ActivePersonality {
@@ -483,11 +482,24 @@ export interface ActivePersonality {
 	[key: string]: unknown;
 }
 
+export interface RecommendationMetadata {
+	model?: string;
+	embeddingDim?: number;
+	checkpointPath?: string | null;
+	checkpointName?: string | null;
+	checkpointVersion?: string | null;
+	scorer?: string;
+	servedAt?: string;
+	locationId?: number;
+	[key: string]: unknown;
+}
+
 export interface RecommendationResponse {
 	ok: boolean;
-	restaurantId: number;
+	locationId: number;
 	strategy: RecommendationStrategy;
 	recommendations: RecommendationResult[];
+	metadata?: RecommendationMetadata | null;
 	activePersonality?: ActivePersonality | null;
 }
 

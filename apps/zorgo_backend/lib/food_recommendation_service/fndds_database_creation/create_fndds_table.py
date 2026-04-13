@@ -128,12 +128,10 @@ def _required_env(name: str) -> str:
 def _supabase_config() -> tuple[str, str]:
     _load_local_dotenv()
     url = _required_env("SUPABASE_URL").rstrip("/")
-    key = os.getenv("SUPABASE_SERVICE_ROLE_KEY", "").strip() or os.getenv(
-        "SUPABASE_ANON_KEY", ""
-    ).strip()
+    key = os.getenv("SUPABASE_SECRET_KEY", "").strip()
     if not key:
         raise ValueError(
-            "Missing SUPABASE_SERVICE_ROLE_KEY (or SUPABASE_ANON_KEY as fallback)."
+            "Missing SUPABASE_SECRET_KEY"
         )
     return url, key
 
