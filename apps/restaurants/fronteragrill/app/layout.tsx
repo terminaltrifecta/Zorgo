@@ -5,6 +5,7 @@ import "./globals.css";
 import React from "react";
 import { ZorgoProvider } from "@zorgo-website-core/src";
 import Navbar from "./components/Navbar/Navbar";
+import Footer from "../components/ui/Footer";
 
 const urbanist = localFont({
 	src: "../public/static/font/Urbanist-VariableFont_wght.ttf",
@@ -66,6 +67,7 @@ export default function RootLayout({
 				<ZorgoProvider>
 					<main className="site-shell">{children}</main>
 				</ZorgoProvider>
+				<Footer />
 			</body>
 		</html>
 	);
