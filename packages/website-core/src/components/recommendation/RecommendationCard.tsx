@@ -1,26 +1,26 @@
 "use client";
 
 import * as React from "react";
-import { Plus, EditPencil } from "iconoir-react";
+import { Plus } from "iconoir-react";
 import type {
 	RecommendationResult,
 	MenuItem,
 } from "@zorgo/universal/interfaces";
 import { SUPABASE_URL } from "@zorgo/universal/constants";
 import { useMenu } from "../../hooks/useMenu";
-import { useCart } from "../../hooks/useCart";
 import { useItemCustomization } from "../../hooks/useItemCustomization";
 
 export interface RecommendationCardProps {
 	recommendation: RecommendationResult;
+	urlResolver?: (menuItem: MenuItem) => string;
 }
 
 export function RecommendationCard({
 	recommendation,
+	urlResolver,
 }: RecommendationCardProps) {
 	const { items: menuItems } = useMenu();
-	const { navigateToCustomization } = useItemCustomization();
-	const { addItem } = useCart();
+	const { navigateToCustomization } = useItemCustomization({ urlResolver });
 
 	const menuItem = menuItems.find(
 		(m: MenuItem) => m.base_item_id === recommendation.base_item_id,
@@ -34,64 +34,47 @@ export function RecommendationCard({
 		? `${SUPABASE_URL}/storage/v1/object/public/${menuItem.image_path}`
 		: null;
 
-	const handleAddDirectly = (e: React.MouseEvent) => {
-		e.stopPropagation();
-		// Add the item directly to cart
-		addItem(recommendation.item);
-	};
-
-	const handleCustomize = () => {
+	const handleCustomize = (e?: React.MouseEvent) => {
+		e?.stopPropagation();
 		navigateToCustomization(menuItem, recommendation.item);
 	};
 
 	return (
-		<div
-			className="group relative bg-white border border-slate-200 rounded-xl overflow-hidden shadow-sm hover:shadow-md transition-all cursor-pointer flex flex-col h-full"
-			onClick={handleCustomize}>
-			{imageUrl ? (
-				<div className="aspect-[4/3] w-full overflow-hidden bg-slate-100">
+		<button
+			onClick={(e) => handleCustomize(e)}
+			className="flex h-full w-full items-start gap-4 rounded-3xl border border-stone-200 bg-stone-50 px-4 py-4 text-left">
+			{imageUrl && (
+				<div className="h-16 w-16 shrink-0 overflow-hidden rounded-2xl bg-stone-200">
 					<img
 						src={imageUrl}
 						alt={recommendation.item.name}
-						className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+						className="h-full w-full object-cover"
 					/>
-				</div>
-			) : (
-				<div className="aspect-[4/3] w-full bg-slate-100 flex items-center justify-center">
-					<span className="text-slate-400 font-medium">No Image</span>
 				</div>
 			)}
 
-			<div className="p-4 flex flex-col flex-1">
-				<div className="flex justify-between items-start gap-2 mb-2">
-					<h3 className="font-semibold text-slate-900 leading-tight line-clamp-2">
-						{recommendation.item.name}
-					</h3>
-					<span className="font-medium text-slate-700 tabular-nums shrink-0">
-						${(recommendation.item.price / 100).toFixed(2)}
-					</span>
+			<div className="min-w-0 flex-1">
+				<div className="flex items-start gap-4">
+					<div className="min-w-0 flex-1">
+						<div className="text-xs font-semibold uppercase tracking-widest text-stone-500">
+							Suggested
+						</div>
+						<h3 className="mt-2 text-base font-semibold leading-tight text-stone-900 line-clamp-2">
+							{recommendation.item.name}
+						</h3>
+					</div>
+
+					<div
+						className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-stone-300 bg-stone-100 text-stone-900 transition-colors hover:bg-stone-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stone-400 focus-visible:ring-offset-2"
+						aria-label={`Customize ${recommendation.item.name}`}>
+						<Plus width={18} height={18} strokeWidth={2.1} />
+					</div>
 				</div>
 
-				<div className="mt-auto pt-4 flex gap-2">
-					<button
-						type="button"
-						onClick={handleAddDirectly}
-						className="flex-1 flex items-center justify-center gap-1.5 bg-black text-white px-3 py-2 rounded-lg font-medium text-sm hover:bg-slate-800 transition-colors">
-						<Plus width={18} height={18} strokeWidth={2} />
-						Add
-					</button>
-					<button
-						type="button"
-						onClick={(e) => {
-							e.stopPropagation();
-							handleCustomize();
-						}}
-						className="flex items-center justify-center bg-slate-100 text-slate-700 px-3 py-2 rounded-lg hover:bg-slate-200 transition-colors"
-						aria-label="Customize">
-						<EditPencil width={18} height={18} strokeWidth={2} />
-					</button>
+				<div className="mt-4 text-sm font-semibold tabular-nums text-stone-700">
+					${(recommendation.item.price / 100).toFixed(2)}
 				</div>
 			</div>
-		</div>
+		</button>
 	);
 }

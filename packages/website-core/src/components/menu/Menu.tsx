@@ -11,6 +11,8 @@ import type {
 } from "@zorgo/universal/interfaces";
 import { DEFAULT_THEME, MenuTheme } from "../../theme";
 import AccordionMenu from "./components/AccordionMenu";
+import { RecommendationPanel } from "../recommendation/RecommendationPanel";
+import { MenuPromotionsHeader } from "../promotions/MenuPromotionsHeader";
 // import GridMenu from "./components/GridMenu";
 // import FlatListMenu from "./components/FlatListMenu";
 
@@ -47,10 +49,11 @@ export function Menu({
 	getItemHref,
 }: MenuProps) {
 	const { items: menu, categories } = useMenu();
-	const { selectedLocation, shouldShowLocationModal } = useLocation(requireLocation);
+	const { selectedLocation, shouldShowLocationModal } =
+		useLocation(requireLocation);
 	const resolvedTheme = useMemo(
 		() => ({ ...DEFAULT_THEME, ...(theme || {}) }),
-		[theme]
+		[theme],
 	);
 
 	useEffect(() => {
@@ -103,7 +106,7 @@ export function Menu({
 				// Multiple variants - should trigger customization modal
 				// If no onItemCustomize handler, we can't proceed
 				console.warn(
-					"Item has multiple variants but no customization handler provided"
+					"Item has multiple variants but no customization handler provided",
 				);
 			}
 		}
@@ -120,6 +123,18 @@ export function Menu({
 		return getItemDescription(item);
 	}
 
+	const recommendationUrlResolver = useMemo(() => {
+		if (getItemHref) {
+			return getItemHref;
+		}
+
+		if (itemLinkPrefix) {
+			return (item: MenuItem) => `${itemLinkPrefix}/${item.base_item_id}`;
+		}
+
+		return undefined;
+	}, [getItemHref, itemLinkPrefix]);
+
 	const baseProps = {
 		categories,
 		resolvedTheme,
@@ -135,7 +150,13 @@ export function Menu({
 		getItemHref,
 	};
 
-	return <AccordionMenu {...baseProps} menu={menu} />;
+	return (
+		<>
+			<MenuPromotionsHeader />
+			<RecommendationPanel urlResolver={recommendationUrlResolver} />
+			<AccordionMenu {...baseProps} menu={menu} />
+		</>
+	);
 
 	// if (displayType === "grid") {
 	// 	return <GridMenu {...baseProps} menu={filteredMenu} />;

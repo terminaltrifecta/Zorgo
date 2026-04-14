@@ -9,6 +9,10 @@ export {
 export { ItemCustomizationModal } from "./components/itemCustomizationModal/ItemCustomizationModal";
 export { ItemCustomizationView, itemMetadata, generateItemMetadata } from "./components/itemCustomizationView";
 export { RecommendationCard, type RecommendationCardProps } from "./components/recommendation/RecommendationCard";
+export {
+	MenuPromotionsHeader,
+	type MenuPromotionsHeaderProps,
+} from "./components/promotions/MenuPromotionsHeader";
 
 export type { MenuTheme } from "./theme";
 

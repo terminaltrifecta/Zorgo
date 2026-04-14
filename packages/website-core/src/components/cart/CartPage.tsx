@@ -9,7 +9,6 @@ import { useMenu } from "../../hooks/useMenu";
 import { useLocation } from "../../hooks/useLocation";
 import { usePromotions } from "../../hooks/usePromotions";
 import { useItemCustomization } from "../../hooks/useItemCustomization";
-import { useRecommendations } from "../../hooks/useRecommendations";
 import { isLocationClosed } from "../../utils/menuUtils";
 import type { MenuItem, OrderItem } from "@zorgo/universal/interfaces";
 import Tips from "../tips/Tips";
@@ -41,7 +40,6 @@ export function CartPage({
 		discountAmount: discountAmountCents,
 	} = usePromotions();
 	const { navigateToCustomization } = useItemCustomization({ urlResolver });
-	const { recommendations } = useRecommendations();
 
 	const [isTosAgreed, setIsTosAgreed] = useState(false);
 	const [formValidation, setFormValidation] = useState<CustomerFormValidation>({
@@ -149,24 +147,6 @@ export function CartPage({
 						<Plus width={16} height={16} strokeWidth={2.5} />
 						Add more items
 					</Link>
-				</section>
-			)}
-
-			{items.length > 0 && recommendations.length > 0 && (
-				<section className="space-y-3" aria-labelledby="recommendations-heading">
-					<h2
-						id="recommendations-heading"
-						className="text-sm font-semibold text-slate-900 tracking-tight"
-					>
-						You might also like
-					</h2>
-					<div className="flex overflow-x-auto gap-4 pb-4 snap-x snap-mandatory -mx-4 px-4 sm:mx-0 sm:px-0 hide-scrollbar">
-						{recommendations.map((rec, i) => (
-							<div key={`${rec.base_item_id}-${i}`} className="w-64 shrink-0 snap-start">
-								<RecommendationCard recommendation={rec} />
-							</div>
-						))}
-					</div>
 				</section>
 			)}
 

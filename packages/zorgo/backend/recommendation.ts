@@ -24,11 +24,11 @@ function resolveRecommendationServiceUrl() {
 
 const mlRecommendationSchema = z.object({
 	item_id: z.number().int().positive(),
-	score: z.number().finite().optional(),
-	probability: z.number().finite().optional(),
-	final_score: z.number().finite().optional(),
-	ingredient_score: z.number().finite().optional(),
-	molecular_score: z.number().finite().optional(),
+	score: z.number().optional(),
+	probability: z.number().optional(),
+	final_score: z.number().optional(),
+	ingredient_score: z.number().optional(),
+	molecular_score: z.number().optional(),
 	model: z.string().trim().min(1).optional(),
 	checkpoint_version: z.string().trim().min(1).optional(),
 });
@@ -179,7 +179,7 @@ export async function processRecommendations(
 		supabase
 			.from("item_components")
 			.select(
-				"item_id, servings_per_item, components(id, name, price_per_serving, serving_weight, component_type_id, is_base)",
+				"item_id, servings_per_item, components(id, name, serving_weight, component_type_id)",
 			)
 			.in("item_id", itemIds),
 	]);
