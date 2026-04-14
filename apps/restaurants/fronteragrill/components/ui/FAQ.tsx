@@ -50,7 +50,7 @@ export default function FAQAccordion() {
                     className={"space-y-4 select-none w-full p-2 rounded-xl"}
                 >
 
-                    <h3 className="text-lg leading-loose hover:cursor-pointer flex items-center justify-between">
+                    <h3 className="text-lg text-fronteraWhite leading-loose hover:cursor-pointer flex items-center justify-between">
                         {faq.question}
                         {openQuestion === faq.id ? <ChevronUp size={24} /> : <ChevronDown size={24} />}
                     </h3>

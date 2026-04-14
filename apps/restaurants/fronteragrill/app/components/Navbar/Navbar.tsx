@@ -1,58 +1,201 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
-import { Menu } from "iconoir-react";
-import { useRouter } from "next/navigation";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { CartAlt, Menu, Xmark } from "iconoir-react";
+import { LocationSelector, useCart } from "@zorgo-website-core";
+
+const NAV_LINKS = [
+	{ href: "/menu", label: "Menu" },
+	{ href: "/locations", label: "Locations" },
+] as const;
+
+function linkIsActive(pathname: string, href: string) {
+	if (href === "/menu") {
+		return pathname === "/menu" || pathname.startsWith("/menu/");
+	}
+	return pathname === href || pathname.startsWith(`${href}/`);
+}
 
 export default function Navbar() {
+	const [menuOpen, setMenuOpen] = useState(false);
+	const [cartPulse, setCartPulse] = useState(false);
+	const pathname = usePathname();
+	const prevItemCount = useRef<number | null>(null);
+	const { itemCount } = useCart();
 
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const router = useRouter();
+	const closeMenu = useCallback(() => setMenuOpen(false), []);
+	const toggleMenu = useCallback(() => setMenuOpen((open) => !open), []);
 
-  return (
-    <div className="bg-[#1d1d1e] mx-auto">
-      <div className=" w-full h-[100px] flex flex-row">
+	useEffect(() => {
+		closeMenu();
+	}, [pathname, closeMenu]);
 
-        <div className="flex-1">
+	useEffect(() => {
+		if (prevItemCount.current === null) {
+			prevItemCount.current = itemCount;
+			return;
+		}
+		if (prevItemCount.current !== itemCount) {
+			prevItemCount.current = itemCount;
+			setCartPulse(true);
+			const t = window.setTimeout(() => setCartPulse(false), 450);
+			return () => window.clearTimeout(t);
+		}
+	}, [itemCount]);
 
-          <div className=""
-            onClick={() => router.push("/")}>
+	useEffect(() => {
+		if (menuOpen) {
+			document.body.style.overflow = "hidden";
+		} else {
+			document.body.style.overflow = "";
+		}
+		return () => {
+			document.body.style.overflow = "";
+		};
+	}, [menuOpen]);
 
-            <Image
-              src="/static/assets/logo.png"
-              alt="Frontera Grill"
-              height={160}
-              width={160}
-              className="object-contain h-full w-auto transition-all duration-300
-					hover:cursor-pointer hover:scale-110"
-            />
-          </div>
+	const linkClassDesktop = (href: string) =>
+		`text-sm font-semibold uppercase tracking-[0.2em] no-underline transition-colors ${
+			linkIsActive(pathname, href)
+				? "text-fronteraRed-400"
+				: "text-fronteraWhite/90 hover:text-fronteraGreen-400"
+		}`;
 
+	const linkClassMobile = (href: string) =>
+		`block rounded-md px-3 py-3 text-base font-semibold uppercase tracking-[0.2em] no-underline transition-colors ${
+			linkIsActive(pathname, href)
+				? "bg-fronteraWhite/10 text-fronteraRed-400"
+				: "text-fronteraWhite hover:bg-fronteraWhite/10 hover:text-fronteraGreen-400"
+		}`;
 
-        </div>
+	return (
+		<>
+			<header className="sticky top-0 z-[100] w-full border-b border-fronteraWhite/10 bg-fronteraBlack shadow-[0_8px_24px_rgba(0,0,0,0.35)]">
+				<nav
+					className="mx-auto flex h-16 w-full max-w-[100vw] items-center justify-between gap-2 px-3 sm:h-[4.25rem] sm:gap-3 sm:px-4 md:h-[5.5rem] md:px-6"
+					aria-label="Primary"
+				>
+					<Link
+						href="/"
+						className="relative flex shrink-0 items-center transition-transform duration-200 hover:scale-[1.03] active:scale-[0.99]"
+						onClick={closeMenu}
+					>
+						<Image
+							src="/static/assets/logo.png"
+							alt="Frontera Grill home"
+							width={160}
+							height={160}
+							className="h-10 w-auto object-contain sm:h-11 md:h-[3.35rem]"
+							priority
+						/>
+					</Link>
 
-        <div className="flex-1" />
+					<ul className="hidden list-none items-center gap-5 p-0 md:gap-6 lg:flex">
+						{NAV_LINKS.map(({ href, label }) => (
+							<li key={href}>
+								<Link href={href} className={linkClassDesktop(href)}>
+									{label}
+								</Link>
+							</li>
+						))}
+					</ul>
 
+					<div className="flex shrink-0 items-center gap-1 sm:gap-2 md:gap-3">
+						<Link
+							href="/menu"
+							className="inline-flex items-center justify-center rounded-sm border-2 border-fronteraBlack bg-fronteraRed-500 px-2.5 py-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-fronteraWhite shadow-[2px_2px_0_0_#1d1d1e] transition-all duration-200 hover:-translate-y-0.5 hover:bg-fronteraRed-400 active:translate-y-0 sm:px-3 sm:text-xs sm:tracking-[0.18em] md:px-4 md:py-2.5 md:text-sm"
+							onClick={closeMenu}
+						>
+							Order
+						</Link>
 
-        <div className=" flex-1 content-center justify-center items-center flex flex-row">
+						<div className="hidden sm:block [&_button]:rounded-md [&_button]:p-1 [&_button]:text-fronteraWhite [&_button]:transition-colors [&_button]:hover:bg-fronteraWhite/10 [&_svg]:!text-fronteraWhite">
+							<LocationSelector />
+						</div>
 
-          <div className="transition-all duration-300
-					hover:cursor-pointer hover:scale-110"
-            onClick={() => setMobileMenuOpen(!mobileMenuOpen)}>
-            <Menu
-              width={48}
-              height={48}
-              strokeWidth={3}
-              color="#E1515A"
-            />
+						<Link
+							href="/cart"
+							className="relative inline-flex p-0.5 text-fronteraWhite transition-colors hover:text-fronteraRed-400 sm:p-1"
+							aria-label={
+								itemCount > 0 ? `Cart, ${itemCount} items` : "Cart"
+							}
+							onClick={closeMenu}
+						>
+							<CartAlt
+								width={28}
+								height={28}
+								strokeWidth={2}
+								className="sm:h-8 sm:w-8"
+							/>
+							{itemCount > 0 && (
+								<span
+									className={`absolute -right-0.5 -top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-fronteraRed-500 px-1 text-[10px] font-bold leading-none text-fronteraWhite ring-2 ring-fronteraBlack transition-transform duration-300 ${
+										cartPulse ? "scale-125" : "scale-100"
+									}`}
+								>
+									{itemCount > 99 ? "99+" : itemCount}
+								</span>
+							)}
+						</Link>
 
-          </div>
+						<button
+							type="button"
+							className="inline-flex p-0.5 text-fronteraRed-500 transition-transform hover:scale-105 sm:p-1 lg:hidden"
+							aria-expanded={menuOpen}
+							aria-controls="frontera-mobile-nav"
+							onClick={toggleMenu}
+						>
+							{menuOpen ? (
+								<Xmark width={30} height={30} strokeWidth={2.5} />
+							) : (
+								<Menu width={30} height={30} strokeWidth={2.5} />
+							)}
+						</button>
+					</div>
+				</nav>
+			</header>
 
-        </div>
-
-      </div>
-
-    </div>
-  );
+			{menuOpen && (
+				<>
+					<div
+						className="fixed inset-0 z-[85] bg-fronteraBlack/70 backdrop-blur-[2px] lg:hidden"
+						aria-hidden
+						onClick={closeMenu}
+					/>
+					<div
+						id="frontera-mobile-nav"
+						role="dialog"
+						aria-modal="true"
+						aria-label="Navigation menu"
+						className="fixed left-0 right-0 top-16 z-[90] max-h-[min(72vh,calc(100dvh-4rem))] overflow-y-auto border-b border-fronteraWhite/10 bg-fronteraBlack px-4 py-5 shadow-lg sm:top-[4.25rem] sm:max-h-[min(72vh,calc(100dvh-4.25rem))] md:top-[5.5rem] md:max-h-[min(72vh,calc(100dvh-5.5rem))] lg:hidden"
+					>
+						<ul className="m-0 flex list-none flex-col gap-1 p-0">
+							{NAV_LINKS.map(({ href, label }) => (
+								<li key={href}>
+									<Link
+										href={href}
+										className={linkClassMobile(href)}
+										onClick={closeMenu}
+									>
+										{label}
+									</Link>
+								</li>
+							))}
+						</ul>
+						<div className="mt-4 border-t border-fronteraWhite/10 pt-4 sm:hidden">
+							<p className="mb-2 text-xs font-semibold uppercase tracking-[0.2em] text-fronteraWhite/50">
+								Location
+							</p>
+							<div className="[&_button]:rounded-md [&_button]:px-2 [&_button]:py-2 [&_button]:text-fronteraWhite [&_svg]:!text-fronteraWhite">
+								<LocationSelector />
+							</div>
+						</div>
+					</div>
+				</>
+			)}
+		</>
+	);
 }

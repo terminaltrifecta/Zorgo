@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { menuItemNameToSlug } from "@zorgo";
@@ -9,43 +10,43 @@ import Hero from "../components/ui/Hero";
 
 import Announcements from "../components/ui/Announcements";
 
-
 const AnnouncementsDummyData = [
 	{
 		title: "Free $10 Gift Card!*",
-		description: `Become one of our first 100 followers on Instagram, tag us in a post about how wonderful your visit was, and stop in to show us. You'll recieve a free $10 Gift Card to use at Frontera Grill! 
+		description: `Become one of our first 100 followers on Instagram, mention us in a post about how wonderful your visit was, and use tag #grossepointe and stop in to show us. You'll recieve a free $10 Gift Card to use at Frontera Grill! 
 		
 		*Honoring of this promotion is at the discretion of the staff at Frontera Grill.`,
 		timePosted: new Date("2026-04-10T12:00:00Z"),
-	}
-]
-
+		link: "https://www.instagram.com/eatatfronteragrill/",
+	},
+	{
+		title: "To-go margaritas now available!",
+		description: `Can't stay for a while? Come pick up a margarita to go! Now available at all locations.`,
+		timePosted: new Date("2026-04-08T12:00:00Z"),
+	},
+];
 
 const featuredCandidates = [
 	{
 		item_id: 30,
-		imagePath: "/static/assets/IMG_0112.jpg",
 		rotation: "rotate-[-2deg]",
 		accent: "text-fronteraRed-400",
 	},
 	{
 		item_id: 31,
-		imagePath: "/static/assets/IMG_0121.jpg",
 		rotation: "rotate-[1.5deg]",
 		accent: "text-fronteraGreen-400",
 	},
 	{
 		item_id: 42,
-		imagePath: "/static/assets/IMG_0117.jpg",
 		rotation: "rotate-[-1deg]",
 		accent: "text-fronteraRed-400",
 	},
 ];
 
-
 const featuredFallbackImages = [
-	"/static/assets/IMG_0112.jpg",
-	"/static/assets/IMG_0121.jpg",
+	"/static/assets/AsadaFries.jpeg",
+	"/static/assets/TresLeches.jpg",
 	"/static/assets/IMG_0117.jpg",
 ] as const;
 
@@ -56,13 +57,13 @@ function FeaturedItemsSection() {
 		item.variants.map((variant) => ({
 			item,
 			variant,
-		}))
+		})),
 	);
 
 	const featuredFromCandidates = featuredCandidates
 		.map((candidate) => {
 			const match = menuVariants.find(
-				({ variant }) => variant.item_id === candidate.item_id
+				({ variant }) => variant.item_id === candidate.item_id,
 			);
 
 			if (!match) {
@@ -71,7 +72,6 @@ function FeaturedItemsSection() {
 
 			return {
 				...match,
-				imagePath: candidate.imagePath,
 				rotation: candidate.rotation,
 				accent: candidate.accent,
 			};
@@ -88,8 +88,8 @@ function FeaturedItemsSection() {
 		.filter(
 			({ variant }) =>
 				!featuredFromCandidates.some(
-					(featured) => featured.variant.item_id === variant.item_id
-				)
+					(featured) => featured.variant.item_id === variant.item_id,
+				),
 		)
 		.slice(0, Math.max(0, 3 - featuredFromCandidates.length))
 		.map((entry, index) => ({
@@ -101,7 +101,10 @@ function FeaturedItemsSection() {
 			accent: index % 2 === 0 ? "text-fronteraRed-400" : "text-fronteraGreen-400",
 		}));
 
-	const featuredItems = [...featuredFromCandidates, ...fallbackFeatured].slice(0, 3);
+	const featuredItems = [...featuredFromCandidates, ...fallbackFeatured].slice(
+		0,
+		3,
+	);
 
 	if (featuredItems.length === 0) {
 		return null;
@@ -109,7 +112,7 @@ function FeaturedItemsSection() {
 
 	return (
 		<div className="grid gap-6 md:grid-cols-3">
-			{featuredItems.map(({ item, variant, imagePath, rotation, accent }, index) => (
+			{featuredItems.map(({ item, variant, imagePath, rotation, accent }) => (
 				<Link
 					key={variant.item_id}
 					href={`/menu/${menuItemNameToSlug(item.name)}`}
@@ -121,12 +124,12 @@ function FeaturedItemsSection() {
 						<div className="absolute inset-x-0 top-0 h-5 bg-[repeating-linear-gradient(90deg,rgba(255,255,255,0.3)_0_14px,rgba(133,88,42,0.16)_14px_28px)] opacity-70" />
 
 						<div className="relative h-52 overflow-hidden border-b border-[#d8c2a5] bg-fronteraBlack/5">
-							<div className="bg-black w-full h-full relative">
+							<div className="relative h-full w-full bg-black">
 								<Image
 									src={imagePath}
 									alt={variant.name}
 									fill
-									className="object-cover transition-transform duration-300 group-hover:scale-[1.04] opacity-75"
+									className="object-cover opacity-75 transition-transform duration-300 group-hover:scale-[1.04]"
 									draggable={false}
 								/>
 							</div>
@@ -134,7 +137,6 @@ function FeaturedItemsSection() {
 							<div className="absolute inset-0 bg-gradient-to-t from-[rgba(29,29,30,0.68)] via-transparent to-transparent" />
 							<div className="absolute inset-x-4 bottom-4 flex items-end justify-between gap-4 text-fronteraWhite">
 								<div>
-
 									<h2 className="mt-2 text-lg leading-loose text-fronteraWhite">
 										{variant.name}
 									</h2>
@@ -146,12 +148,11 @@ function FeaturedItemsSection() {
 						</div>
 
 						<div className="space-y-4 px-5 py-5">
-
 							<p className="line-clamp-3 text-base leading-7 text-fronteraBlack">
 								{variant.components?.length
 									? variant.components
-										.map((component: Component) => component.name)
-										.join(", ")
+											.map((component: Component) => component.name)
+											.join(", ")
 									: "Fresh from the kitchen and ready to order."}
 							</p>
 							<div className="flex items-center justify-between border-t border-dashed border-fronteraBlack/20 pt-4 font-brand text-xs uppercase tracking-[0.26em]">
@@ -165,83 +166,85 @@ function FeaturedItemsSection() {
 	);
 }
 
+/** Amigos-style capped column: ~80% width on md+, same max as content tokens. */
+function HomeCapped({ children }: { children: ReactNode }) {
+	return (
+		<div className="mx-auto w-full max-w-[1200px] px-[var(--page-gutter)] md:w-[80%] md:max-w-[min(80vw,1200px)]">
+			{children}
+		</div>
+	);
+}
+
 export default function Home() {
 	return (
-		<div className="min-h-screen bg-fronteraBlack ">
-			<section className="full-bleed relative overflow-visible">
-				<Hero />
+		<div className="min-h-screen bg-fronteraBlack">
+			<HomeCapped>
+				<section className="pt-4 md:pt-6">
+					<Hero />
+				</section>
 
-			</section>
+				<section className="space-y-8 pb-10 pt-24 md:pt-32">
+					<h1 className="text-2xl font-[800] leading-loose text-fronteraRed-400">
+						Bienvenido to our diner!
+					</h1>
 
-			<section className="content-container space-y-8 pt-32 pb-10">
+					<p className="text-2xl">
+						Welcome to our homey diner! Seated is Grosse Pointe Park, We&apos;re a
+						family-owned and operated diner offering a range of Mexican dishes.
+						Whether you&apos;re looking you&apos;re looking for breakfast near me, or
+						margaritas, we&apos;ve got you covered. Take a look at our menu and order
+						online with no sign up required! Terms apply.
+					</p>
+				</section>
 
-				<h1 className="text-2xl font-[800] text-fronteraRed-400 leading-loose">Bienvenido to our diner!</h1>
+				<section className="space-y-8 py-10">
+					<h1 className="text-2xl font-[800] leading-loose text-fronteraGreen-400">
+						Featured Items
+					</h1>
 
-				<p className="text-2xl">
-					Welcome to our homey diner! Seated is Grosse Pointe Park,
-					We're a family-owned and operated diner offering a range of Mexican dishes.
-					Whether you're looking you're looking for breakfast near me, or margaritas, we've got
-					you covered. Take a look at our menu and order online with no sign up required! Terms apply.
+					<FeaturedItemsSection />
+				</section>
 
-				</p>
+				<section className="space-y-8 py-10">
+					<h1 className="text-2xl font-[800] leading-loose text-fronteraRed-400">
+						Announcements
+					</h1>
 
+					<Announcements announcements={AnnouncementsDummyData} />
+				</section>
 
+				<section className="space-y-8 py-10">
+					<div className="overflow-hidden rounded-lg md:rounded-xl">
+						<Image
+							src="/static/assets/bar.jpg"
+							alt="Frontera Grill"
+							width={1920}
+							height={1080}
+							className="block h-[20rem] w-full object-cover md:h-[42rem]"
+						/>
+					</div>
 
-			</section>
+					<h1 className="text-2xl font-[800] leading-loose text-fronteraGreen-400">
+						A new kind of experience
+					</h1>
 
-			<section className="content-container py-10 space-y-8">
+					<p className="text-2xl">
+						Frontera Grill offers a variety of options to suit everyone&apos;s niche.
+						Breakfast for the early birds, Burgers and wing-dings for the
+						bar-food-loving-crowd, and a whole lot of treats if you&apos;ve got a sweet
+						tooth. Too tired to pay a visit? Try our fountain RedBull to get you
+						through the day.
+					</p>
+				</section>
 
-				<h1 className="text-2xl font-[800] text-fronteraGreen-400 leading-loose">Featured Items</h1>
+				<section className="space-y-8 py-10">
+					<h1 className="text-2xl font-[800] leading-loose text-fronteraRed-400">
+						FAQ
+					</h1>
 
-
-
-				<FeaturedItemsSection />
-
-
-			</section>
-
-			<section className="content-container py-10 space-y-8">
-
-				<h1 className="text-2xl font-[800] text-fronteraRed-400 leading-loose">Announcements</h1>
-
-				<Announcements announcements={AnnouncementsDummyData} />
-
-			</section>
-
-			<section className="content-container py-10 space-y-8">
-
-				<div className="full-bleed relative overflow-visible">
-					<Image
-						src="/static/assets/HappyHourLong.jpeg"
-						alt="Frontera Grill"
-						width={1920}
-						height={1080}
-						className="block h-[20rem] w-full object-cover md:h-[42rem]"
-					/>
-				</div>
-
-				<h1 className="text-2xl font-[800] text-fronteraGreen-400 leading-loose">A new kind of experience</h1>
-
-				<p className="text-2xl">
-					Frontera Grill offers a variety of options to suit everyone's niche. Breakfast for the early birds,
-					Burgers and wing-dings for the bar-food-loving-crowd, and a whole lot of treats if you've got a sweet tooth.
-					Too tired to pay a visit? Try our fountain RedBull to get you through the day.
-
-				</p>
-
-
-			</section>
-
-
-			<section className="content-container py-10 space-y-8">
-
-				<h1 className="text-2xl font-[800] text-fronteraRed-400 leading-loose">FAQ</h1>
-
-				<FAQAccordion />
-
-			</section>
-
-
+					<FAQAccordion />
+				</section>
+			</HomeCapped>
 		</div>
 	);
 }

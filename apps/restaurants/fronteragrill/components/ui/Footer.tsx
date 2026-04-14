@@ -4,25 +4,32 @@ const footerSections = [
 	{
 		title: "Frontera Grill",
 		content: [
-			"15318 E Jefferson Ave",
-			"Grosse Pointe Park, MI 48230",
-			"Near the corner neon and the late-night taco cravings.",
+			{
+				label: `15318 E Jefferson Ave Grosse Pointe Park, MI 48230`,
+				href: "https://maps.app.goo.gl/CyoLADT8UDprQhjW8",
+			},
+
 		],
 	},
 	{
 		title: "Open All Week",
 		content: [
-			"Monday - Thursday: 11AM - 9PM",
-			"Friday - Saturday: 11AM - 11PM",
-			"Sunday: 10AM - 8PM",
+			{
+				label: "Monday - Saturday: 9AM - 10PM",
+			},
+			{
+				label: "Sunday: 9AM - 8PM",
+			},
 		],
 	},
 	{
-		title: "Call Or Follow",
+		title: "Get In Contact!",
 		content: [
-			"(313) 332-0037",
-			"hello@fronteragrill.com",
-			"Instagram / Facebook / TikTok",
+			{
+				label: "(313) 332-0037",
+				href: "tel:+13133320037",
+			},
+
 		],
 	},
 ];
@@ -37,25 +44,36 @@ export default function Footer() {
 			</div>
 
 			<div className="content-container relative py-14 md:py-16">
-				<div className="grid gap-10 border border-[#d8c2a5]/20 bg-fronteraWhite/[0.04] px-6 py-8 shadow-[0_18px_40px_rgba(0,0,0,0.28)] backdrop-blur-sm md:grid-cols-[1.2fr_1fr] md:px-8">
-
-					<div className="grid gap-6 sm:grid-cols-3 md:gap-5">
+				<div className="border border-[#d8c2a5]/20 bg-fronteraWhite/[0.04] px-6 py-8 shadow-[0_18px_40px_rgba(0,0,0,0.28)] backdrop-blur-sm md:px-8">
+					<div className="grid w-full grid-cols-1 gap-8 sm:grid-cols-3 sm:gap-6 md:gap-8">
 						{footerSections.map((section, index) => (
 							<div
 								key={section.title}
-								className={`space-y-3  pt-4 sm:border-t-0 sm:pt-0 ${index > 0 ? "md:border-l md:pl-5" : ""
+								className={`min-w-0 space-y-3 pt-4 sm:border-t-0 sm:pt-0 ${index > 0 ? "sm:border-l sm:border-fronteraWhite/10 sm:pl-5 md:pl-6" : ""
 									}`}
 							>
 
-								<h3 className="text-xl leading-tight text-fronteraWhite">
+								<h3 className="text-md leading-loose text-fronteraWhite">
 									{section.title}
 								</h3>
 								<div className="space-y-2 text-sm leading-6 text-fronteraWhite/72">
-									{section.content.map((line) => (
-										<p key={line} className="text-inherit">
-											{line}
-										</p>
-									))}
+									{section.content.map((item) =>
+										item.href ? (
+											<a
+												key={item.label}
+												href={item.href}
+												target={item.href.startsWith("http") ? "_blank" : undefined}
+												rel={item.href.startsWith("http") ? "noreferrer" : undefined}
+												className="block text-inherit whitespace-pre-wrap no-underline transition-colors hover:text-fronteraRed-300"
+											>
+												{item.label}
+											</a>
+										) : (
+											<p key={item.label} className="text-inherit">
+												{item.label}
+											</p>
+										)
+									)}
 								</div>
 							</div>
 						))}

@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { useCheckoutToneStyles } from "../checkout/CheckoutToneContext";
 import { useCart } from "../../hooks/useCart";
 
 const TERMS_URL = "/terms";
@@ -12,6 +13,7 @@ export interface LegalCheckboxesProps {
 }
 
 export function LegalCheckboxes({ tosChecked, onTosChange }: LegalCheckboxesProps) {
+	const t = useCheckoutToneStyles();
 	const { getOrder, setCustomer } = useCart();
 	const order = getOrder();
 	const customer = order.customer;
@@ -25,13 +27,10 @@ export function LegalCheckboxes({ tosChecked, onTosChange }: LegalCheckboxesProp
 					id="tos-agreement"
 					checked={tosChecked}
 					onChange={(e) => onTosChange(e.target.checked)}
-					className="mt-0.5 h-6 w-6 shrink-0 rounded border-slate-300 text-red-600 focus:ring-red-500"
+					className={t.legalCheckbox}
 					required
 				/>
-				<label
-					htmlFor="tos-agreement"
-					className="text-sm text-slate-600 leading-snug pt-0.5"
-				>
+				<label htmlFor="tos-agreement" className={t.legalLabel}>
 					<strong>
 						I agree to the{" "}
 						<a
@@ -65,12 +64,9 @@ export function LegalCheckboxes({ tosChecked, onTosChange }: LegalCheckboxesProp
 						const checked = e.target.checked;
 						setCustomer({ ...customer, allow_marketing: checked });
 					}}
-					className="mt-0.5 h-6 w-6 shrink-0 rounded border-slate-300 text-red-600 focus:ring-red-500"
+					className={t.legalCheckbox}
 				/>
-				<label
-					htmlFor="sms-consent"
-					className="text-sm text-slate-600 leading-snug pt-0.5"
-				>
+				<label htmlFor="sms-consent" className={t.legalLabel}>
 					<em>(Optional)</em> Check this to receive promotions and special
 					offers via text message.{" "}
 					<a

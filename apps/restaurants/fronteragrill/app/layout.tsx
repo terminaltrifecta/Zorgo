@@ -63,8 +63,8 @@ export default function RootLayout({
 		>
 			<head></head>
 			<body>
-				<Navbar />
 				<ZorgoProvider>
+					<Navbar />
 					<main className="site-shell">{children}</main>
 				</ZorgoProvider>
 				<Footer />
