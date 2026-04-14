@@ -152,7 +152,6 @@ export function Menu({
 
 	return (
 		<>
-			<MenuPromotionsHeader />
 			<RecommendationPanel urlResolver={recommendationUrlResolver} />
 			<AccordionMenu {...baseProps} menu={menu} />
 		</>
