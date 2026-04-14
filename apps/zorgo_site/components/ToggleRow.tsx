@@ -16,18 +16,18 @@ export default function ToggleRow({
 }: ToggleRowProps) {
 	return (
 		<div className="flex items-center justify-between">
-			<span className="text-sm font-medium text-gray-700">{label}</span>
+			<span className="text-sm font-medium text-white/60">{label}</span>
 			<Switch
 				checked={checked}
 				onChange={onChange}
 				className={twMerge(
-					"relative inline-flex h-7 w-12 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-zirple-300 focus:ring-offset-2",
-					checked ? "bg-zirple-300" : "bg-gray-200",
+					"relative inline-flex h-7 w-12 items-center rounded-full transition-colors border border-white/10",
+					checked ? "bg-white/20" : "bg-lighterBg/60",
 				)}>
 				<span
 					className={twMerge(
-						"pointer-events- inline-block h-6 w-6 transform rounded-full bg-white shadow-lg ring-0 transition duration-200 ease-in-out",
-						checked ? "translate-x-5" : "translate-x-0",
+						"inline-block h-5 w-5 transform rounded-full transition-transform shadow-xl",
+						checked ? "translate-x-6 bg-white" : "translate-x-1 bg-white/60",
 					)}
 				/>
 			</Switch>

@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 import { View, Text, PermissionsAndroid, Platform } from "react-native";
 import { SessionStore, DeviceStore, StripeStore } from "@zorgo/native/store";
 import { supabase } from "@zorgo/native/utils/supabase";
-import { checkKioskHealth } from "@zorgo/native/utils/checkHealth";
+import { collectKioskHealthChecks } from "@zorgo/native/utils/kioskHealthChecks";
 import MenuStore from "@zorgo/universal/store/MenuStore";
 
 import {
@@ -96,7 +96,7 @@ export function Mount() {
 
 	useEffect(() => {
 		if (!device) return;
-		LogStore.getState().startHeartbeat(checkKioskHealth);
+		LogStore.getState().startHeartbeat(collectKioskHealthChecks);
 		return () => LogStore.getState().stopHeartbeat();
 	}, [device, locationId]);
 

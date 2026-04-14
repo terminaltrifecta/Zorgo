@@ -87,7 +87,7 @@ export function RuleButton({
   return (
     <Button
       className={twMerge(
-        "rounded-xl shadow- transition w-full bg-gray-100 hover:bg-gray-200 p-4 flex justify-between items-center",
+        "rounded-2xl bg-lighterBg border-2 border-transparent hover:border-faintWhite transition-all w-full p-4 flex justify-between items-center gap-4",
         // (parentType === "item" || parentType === "variant") &&
         // 	"border border-zirple-100",
         readOnly && "opacity-50 cursor-not-allowed"
@@ -96,11 +96,13 @@ export function RuleButton({
     >
       <div className="grid text-left">
         <h3 className="font-bold">{rule.group_name}</h3>
-        <h4 className="text-gray-600">{message}</h4>
+        <h4 className="text-white/60">{message}</h4>
       </div>
 
-      <h3 className="text-gray-600">{subtext}</h3>
-      <Edit />
+      <div className="flex items-center gap-3">
+        <h3 className="text-white/50 hidden md:block">{subtext}</h3>
+        <Edit className="text-white/80" />
+      </div>
     </Button>
   );
 }

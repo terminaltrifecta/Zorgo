@@ -179,26 +179,26 @@ export function RuleModal({
 					{/* Row 1: Rule Type & Parent */}
 					<div className="flex gap-4">
 						<div className="grid gap-2 flex-1">
-							<div className="text-gray-600">Modification Type</div>
+							<div className="text-white/60">Modification Type</div>
 							<Input
 								readOnly
 								value={modificationType || ""}
-								className="w-full rounded-lg bg-gray-200 p-4 text-gray-700 cursor-default focus:outline-none"
+								className="w-full rounded-xl bg-lighterBg/60 p-4 text-white/80 cursor-default focus:outline-none"
 							/>
 						</div>
 						<div className="grid gap-2 flex-1">
-							<div className="text-gray-600">Parent</div>
+							<div className="text-white/60">Parent</div>
 							<Input
 								readOnly
 								value={parentName || ""}
-								className="w-full rounded-lg bg-gray-200 p-4 text-gray-700 cursor-default focus:outline-none"
+								className="w-full rounded-xl bg-lighterBg/60 p-4 text-white/80 cursor-default focus:outline-none"
 							/>
 						</div>
 					</div>
 
 					{/* Row 2: Rule Name */}
 					<div className="grid gap-2">
-						<div className="text-gray-600">Modification Name</div>
+						<div className="text-white/60">Modification Name</div>
 						<Input
 							placeholder="e.g. Extra Flavor"
 							onChange={(e) =>
@@ -206,14 +206,14 @@ export function RuleModal({
 							}
 							defaultValue={workingRule.group_name}
 							type="text"
-							className="w-full rounded-lg border border-gray-500 bg-white p-4 shadow-lg focus:outline-gray-700"
+							className="w-full rounded-xl bg-lighterBg border-2 border-transparent p-4 text-white placeholder:text-white/40 outline-none focus:border-faintWhite transition-colors"
 						/>
 					</div>
 
 					{/* Row 3: Min & Max Selections */}
 					<div className="flex gap-4">
 						<div className="grid gap-2 flex-1">
-							<div className="text-gray-600">Minimum Selections</div>
+							<div className="text-white/60">Minimum Selections</div>
 							<Input
 								type="number"
 								min={0}
@@ -225,11 +225,11 @@ export function RuleModal({
 										min_selection: parseInt(e.target.value) || 0,
 									})
 								}
-								className="w-full rounded-lg border border-gray-500 bg-white p-4 shadow-lg focus:outline-gray-700"
+								className="w-full rounded-xl bg-lighterBg border-2 border-transparent p-4 text-white placeholder:text-white/40 outline-none focus:border-faintWhite transition-colors"
 							/>
 						</div>
 						<div className="grid gap-2 flex-1">
-							<div className="text-gray-600">Maximum Selections</div>
+							<div className="text-white/60">Maximum Selections</div>
 							<Input
 								type="number"
 								min={1}
@@ -241,7 +241,7 @@ export function RuleModal({
 										max_selection: parseInt(e.target.value) || 0,
 									})
 								}
-								className="w-full rounded-lg border border-gray-500 bg-white p-4 shadow-lg focus:outline-gray-700"
+								className="w-full rounded-xl bg-lighterBg border-2 border-transparent p-4 text-white placeholder:text-white/40 outline-none focus:border-faintWhite transition-colors"
 							/>
 						</div>
 					</div>
@@ -258,7 +258,7 @@ export function RuleModal({
 						!workingRule.components ||
 						(workingRule.items.length === 0 &&
 							workingRule.components.length === 0)) && (
-							<p className="text-gray-600">
+							<p className="text-white/60">
 								You do not have any selections added. Search above to add items or
 								components that customers can choose from!
 							</p>
@@ -270,17 +270,17 @@ export function RuleModal({
 							{workingRule.items.map((option, index) => (
 								<div
 									key={option.item_id || index}
-									className="rounded-xl w-full bg-gray-100 p-4 flex justify-between items-center gap-4"
+									className="rounded-2xl w-full bg-lighterBg border-2 border-transparent p-4 flex justify-between items-center gap-4"
 								>
 									<div className="flex-1 min-w-0">
 										<h3 className="font-semibold truncate">
 											{option.name} {getParentName(menuItems, option.item_id)}
 										</h3>
-										<span className="text-xs text-gray-500">Item</span>
+										<span className="text-xs text-white/50">Item</span>
 									</div>
 									<div className="flex items-center gap-2">
 										<div className="relative">
-											<span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500 text-sm">
+											<span className="absolute left-3 top-1/2 -translate-y-1/2 text-white/50 text-sm">
 												$
 											</span>
 											<Input
@@ -296,12 +296,12 @@ export function RuleModal({
 												onChange={(e) =>
 													handleUpdateItemUpcharge(index, e.target.value)
 												}
-												className="w-24 rounded-lg border border-gray-300 bg-white py-2 pl-7 pr-2 text-sm focus:outline-none focus:ring-2 focus:ring-zirple-300 focus:border-transparent"
+												className="w-24 rounded-xl bg-primaryBg/60 border-2 border-transparent py-2 pl-7 pr-2 text-sm text-white placeholder:text-white/40 outline-none focus:border-faintWhite transition-colors"
 											/>
 										</div>
 										<Button
 											onClick={() => handleDeleteOption(index, "item")}
-											className="p-2 rounded-lg hover:bg-gray-200 text-gray-500 hover:text-red-500 transition-colors"
+											className="p-2 rounded-xl hover:bg-white/10 text-white/60 hover:text-red-400 transition-colors"
 										>
 											<X className="w-4 h-4" />
 										</Button>
@@ -312,15 +312,15 @@ export function RuleModal({
 							{workingRule.components.map((option, index) => (
 								<div
 									key={option.component_id || index}
-									className="rounded-xl w-full bg-gray-100 p-4 flex justify-between items-center gap-4"
+									className="rounded-2xl w-full bg-lighterBg border-2 border-transparent p-4 flex justify-between items-center gap-4"
 								>
 									<div className="flex-1 min-w-0">
 										<h3 className="font-semibold truncate">{option.name}</h3>
-										<span className="text-xs text-gray-500">Component</span>
+										<span className="text-xs text-white/50">Component</span>
 									</div>
 									<div className="flex items-center gap-2">
 										<div className="relative">
-											<span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500 text-sm">
+											<span className="absolute left-3 top-1/2 -translate-y-1/2 text-white/50 text-sm">
 												$
 											</span>
 											<Input
@@ -336,12 +336,12 @@ export function RuleModal({
 												onChange={(e) =>
 													handleUpdateComponentUpcharge(index, e.target.value)
 												}
-												className="w-24 rounded-lg border border-gray-300 bg-white py-2 pl-7 pr-2 text-sm focus:outline-none focus:ring-2 focus:ring-zirple-300 focus:border-transparent"
+												className="w-24 rounded-xl bg-primaryBg/60 border-2 border-transparent py-2 pl-7 pr-2 text-sm text-white placeholder:text-white/40 outline-none focus:border-faintWhite transition-colors"
 											/>
 										</div>
 										<Button
 											onClick={() => handleDeleteOption(index, "component")}
-											className="p-2 rounded-lg hover:bg-gray-200 text-gray-500 hover:text-red-500 transition-colors"
+											className="p-2 rounded-xl hover:bg-white/10 text-white/60 hover:text-red-400 transition-colors"
 										>
 											<X className="w-4 h-4" />
 										</Button>

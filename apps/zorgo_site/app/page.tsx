@@ -2,6 +2,7 @@ import React from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { GsapFadeIn } from "@/components/motion/GsapFadeIn";
+import GetStartedButton from "@/components/GetStartedButton";
 
 import { HandCard, SmartphoneDevice, PageFlip } from "iconoir-react";
 
@@ -78,16 +79,17 @@ export default function Page() {
                     <span className="font-bold">just works</span>.
                 </p>
                 <div className="flex gap-4 flex-col md:flex-row">
-                    <Link href={"/contact"}>
-                        <button className="bg-white w-full text-md text-primaryBg font-semibold px-8 py-3 rounded-full hover:opacity-80 hover:translate-y-[-2px] transition-all duration-200 md:text-xl md:w-fit">
-                            Get started
-                        </button>
-                    </Link>
+                    {/* Does the same thing as the button in the navbar. 
+                    Will send you to login if you arent, will send you to the dashboard if you are. */}
+                    <GetStartedButton />
+
+                    {/*
                     <Link href={"/contact"}>
                         <button className="bg-primaryBg border border-faintWhite w-full text-md px-8 py-3 rounded-full hover:opacity-80 hover:translate-y-[-2px] transition-all duration-200 md:text-xl md:w-fit">
                             Get in contact
                         </button>
                     </Link>
+                    */}
                 </div>
             </GsapFadeIn>
 

@@ -4,7 +4,6 @@ import {
 	ensureAndroidBlePermissions,
 	ensureAndroidLocationServicesEnabled,
 } from "@zorgo/native/utils/androidBlePermissions";
-import { installGlobalErrorReporting } from "@zorgo/native/utils/installGlobalErrorReporting";
 import {
 	SessionStore,
 	OrderStore,
@@ -14,7 +13,10 @@ import {
 	CashStore,
 } from "@zorgo/native/store";
 import { supabase } from "@zorgo/native/utils/supabase";
-import { collectPosHealthChecks } from "@zorgo/native/utils/checkHealth";
+import {
+	buildPosSignal,
+	collectPosHealthChecks,
+} from "@zorgo/native/utils/posHealthChecks";
 import MenuStore from "@zorgo/universal/store/MenuStore";
 import Receipt from "@zorgo/native/components/Receipt";
 import DrawerReport from "@zorgo/native/components/DrawerReport";
@@ -34,7 +36,9 @@ import {
 } from "@zorgo/universal/store";
 import { Audio } from "expo-av";
 import { Redirect } from "expo-router";
+import { API_BASE_URL } from "@zorgo/universal/constants";
 
+const POS_HEARTBEAT_INTERVAL_MS = 10 * 60 * 1000;
 
 export function Mount() {
 	const user = SessionStore((state) => state.user);
@@ -52,6 +56,7 @@ export function Mount() {
 	const receiptConfig = ReceiptStore((state) => state.activeReceipt.config);
 
 	const soundRef = useRef<Audio.Sound | null>(null);
+	const seenIncomingOrderIdsRef = useRef<Set<number>>(new Set());
 
 	// Track which orders have been auto-queued for printing
 	/*
@@ -68,6 +73,8 @@ export function Mount() {
 			LogStore.getState().setSupabaseClient(supabase);
 			SessionStore.setState({ timeInitialized: new Date() });
 			SessionStore.getState().start();
+
+			console.log("API_BASE_URL", API_BASE_URL);
 
 			// One serialized BLE permission flow shared with Stripe (see ensureAndroidBlePermissions).
 			try {
@@ -126,10 +133,7 @@ export function Mount() {
 		});
 	}, [device, sessionId, franchiseId, locationId]);
 
-	useEffect(() => {
-		if (!device) return;
-		return installGlobalErrorReporting();
-	}, [device]);
+
 
 	useEffect(() => {
 		if (!device) return;
@@ -139,7 +143,10 @@ export function Mount() {
 
 	useEffect(() => {
 		if (!device) return;
-		LogStore.getState().startHeartbeat(collectPosHealthChecks);
+		LogStore.getState().startHeartbeat(
+			collectPosHealthChecks,
+			POS_HEARTBEAT_INTERVAL_MS,
+		);
 		return () => LogStore.getState().stopHeartbeat();
 	}, [device, locationId]);
 
@@ -225,6 +232,17 @@ export function Mount() {
 		}
 
 		newOrders.forEach((order) => {
+			if (!seenIncomingOrderIdsRef.current.has(order.order_id)) {
+				seenIncomingOrderIdsRef.current.add(order.order_id);
+				void LogStore.getState().trackHealthSignal(
+					buildPosSignal("order_received", {
+						details: {
+							order_id: order.order_id,
+							order_status: order.order_status,
+						},
+					}),
+				);
+			}
 			addToPrintQueue(order);
 		});
 	}, [orders, timeInitialized]);

@@ -6,6 +6,7 @@ import type {
 	MetricTableRow,
 } from "@zorgo/universal/schemas";
 import { ArrowUp, ArrowDown, ArrowRight } from "iconoir-react";
+import { cn } from "@/lib/utils";
 import { formatCell } from "../shared/formatters";
 import { ComparisonBadge } from "../shared/ComparisonBadge";
 
@@ -15,11 +16,27 @@ interface TableSummaryProps {
 	label: string;
 	previewRows?: number;
 	comparison?: MetricComparison | null;
+	dashboardDark?: boolean;
 }
 
-function RankDelta({ value }: { value: number | string | boolean | null | undefined }) {
+function RankDelta({
+	value,
+	dashboardDark,
+}: {
+	value: number | string | boolean | null | undefined;
+	dashboardDark?: boolean;
+}) {
 	if (value == null) {
-		return <span className="text-muted-foreground text-[10px]">new</span>;
+		return (
+			<span
+				className={cn(
+					"text-[10px]",
+					dashboardDark ? "text-white/50" : "text-muted-foreground",
+				)}
+			>
+				new
+			</span>
+		);
 	}
 	const delta = Number(value);
 	if (delta > 0) {
@@ -39,7 +56,12 @@ function RankDelta({ value }: { value: number | string | boolean | null | undefi
 		);
 	}
 	return (
-		<span className="text-muted-foreground text-[10px]">
+		<span
+			className={cn(
+				"text-[10px]",
+				dashboardDark ? "text-white/50" : "text-muted-foreground",
+			)}
+		>
 			<ArrowRight className="h-2.5 w-2.5" aria-hidden />
 		</span>
 	);
@@ -51,6 +73,7 @@ export function TableSummary({
 	label,
 	previewRows = 3,
 	comparison,
+	dashboardDark,
 }: TableSummaryProps) {
 	const preview = rows.slice(0, previewRows);
 	if (!columns.length) return null;
@@ -63,12 +86,22 @@ export function TableSummary({
 
 	return (
 		<>
-			<div className="font-semibold tracking-tight text-lg text-foreground">
+			<div
+				className={cn(
+					"font-semibold tracking-tight text-lg",
+					dashboardDark ? "text-white" : "text-foreground",
+				)}
+			>
 				{label}
 			</div>
 			<div className="mt-3 text-sm min-w-0">
 				<div
-					className="grid gap-x-2 items-center text-xs font-medium text-muted-foreground border-b border-border pb-1.5 mb-1.5"
+					className={cn(
+						"grid gap-x-2 items-center text-xs font-medium border-b pb-1.5 mb-1.5",
+						dashboardDark
+							? "text-white/65 border-white/15"
+							: "text-muted-foreground border-border",
+					)}
 					style={{ gridTemplateColumns: `${rankCol} 1fr auto` }}
 				>
 					<span className="text-left">#</span>
@@ -84,14 +117,29 @@ export function TableSummary({
 				{preview.map((row, i) => (
 					<div
 						key={i}
-						className="grid gap-x-2 items-center py-1 text-muted-foreground"
+						className={cn(
+							"grid gap-x-2 items-center py-1",
+							dashboardDark ? "text-white/75" : "text-muted-foreground",
+						)}
 						style={{ gridTemplateColumns: `${rankCol} 1fr auto` }}
 					>
-						<span className="text-left tabular-nums text-foreground/90 flex items-center gap-0.5">
+						<span
+							className={cn(
+								"text-left tabular-nums flex items-center gap-0.5",
+								dashboardDark ? "text-white" : "text-foreground/90",
+							)}
+						>
 							{i + 1}.
-							{hasRankDelta && <RankDelta value={row[rankDeltaIdx]} />}
+							{hasRankDelta && (
+								<RankDelta value={row[rankDeltaIdx]} dashboardDark={dashboardDark} />
+							)}
 						</span>
-						<span className="min-w-0 truncate text-left text-foreground">
+						<span
+							className={cn(
+								"min-w-0 truncate text-left",
+								dashboardDark ? "text-white" : "text-foreground",
+							)}
+						>
 							{formatCell(row[0], col0?.dataType)}
 						</span>
 						{col1 && (
@@ -104,7 +152,7 @@ export function TableSummary({
 			</div>
 			{comparison && (
 				<div className="mt-2">
-					<ComparisonBadge comparison={comparison} />
+					<ComparisonBadge comparison={comparison} dashboardDark={dashboardDark} />
 				</div>
 			)}
 		</>

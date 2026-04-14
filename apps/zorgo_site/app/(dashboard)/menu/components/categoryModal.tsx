@@ -82,7 +82,7 @@ export function CategoryModal({ categoryId }: CategoryModalProps) {
 
         <div className="flex gap-4 w-full">
           <div className="grid gap-2 w-full">
-            <div className="text-gray-600">Category Name</div>
+            <div className="text-white/60">Category Name</div>
             <Input
               placeholder="Enter Category Name"
               onChange={(e) =>
@@ -90,7 +90,7 @@ export function CategoryModal({ categoryId }: CategoryModalProps) {
               }
               defaultValue={workingCategory.name}
               type="text"
-              className="w-full rounded-lg border-2 bg-white p-4 focus:outline-zirple-300"
+              className="w-full rounded-xl bg-lighterBg border-2 border-transparent p-4 text-white placeholder:text-white/40 outline-none focus:border-faintWhite transition-colors"
             />
           </div>
         </div>
@@ -104,14 +104,14 @@ export function CategoryModal({ categoryId }: CategoryModalProps) {
                 onClick={() =>
                   openItemModal(undefined, workingCategory.category_id)
                 }
-                className="flex justify-between gap-4 p-2 px-4 bg-zirple-200 hover:bg-zirple-300 transition rounded-xl"
+                className="p-2 rounded-full text-white hover:bg-white hover:text-primaryBg transition-colors"
               >
-                <PlusIcon className="text-white" />
+                <PlusIcon className="h-5 w-5" />
               </Button>
             </div>
 
             {items.length === 0 && (
-              <p className="text-gray-600">
+              <p className="text-white/60">
                 You currently don't have any items in this category. Create an
                 item to get started!
               </p>
@@ -122,7 +122,7 @@ export function CategoryModal({ categoryId }: CategoryModalProps) {
                 {items.map((item) => (
                   <Button
                     key={item.base_item_id}
-                    className="gap-2 transform rounded-xl w-full bg-gray-100 hover:bg-gray-200 transition shadow-md p-4 pr-10 md:pr-4 flex justify-between items-center"
+                    className="gap-2 transform rounded-2xl w-full bg-lighterBg border-2 border-transparent hover:border-faintWhite transition-all shadow-lg p-4 pr-10 md:pr-4 flex justify-between items-center"
                     onClick={() =>
                       openItemModal(
                         item.base_item_id,
@@ -132,12 +132,12 @@ export function CategoryModal({ categoryId }: CategoryModalProps) {
                   >
                     <div className="grid text-left">
                       <h3 className="font-bold">{item.name}</h3>
-                      <h4 className="text-gray-600">
+                      <h4 className="text-white/60">
                         {item.variants.length} variant
                         {item.variants.length > 1 && "s"}
                       </h4>
                     </div>
-                    <h4 className="text-gray-600">
+                    <h4 className="text-white/60">
                       {item.variants[0] &&
                         `From $${item.variants[0]?.price / 100}`}
                     </h4>
@@ -161,16 +161,16 @@ export function CategoryModal({ categoryId }: CategoryModalProps) {
                     parentId: workingCategory.category_id,
                   })
                 }
-                className="flex justify-between gap-4 p-2 px-4 bg-zirple-200 hover:bg-zirple-300 transition rounded-xl"
+                className="p-2 rounded-full text-white hover:bg-white hover:text-primaryBg transition-colors"
               >
-                <PlusIcon className="text-white" />
+                <PlusIcon className="h-5 w-5" />
               </Button>
             </div>
 
             {/* Empty State */}
             {rules.length === 0 && (
               <div className="grid gap-2">
-                <p className="text-gray-600">
+                <p className="text-white/60">
                   You currently don't have any modifications for this category.
                 </p>
               </div>

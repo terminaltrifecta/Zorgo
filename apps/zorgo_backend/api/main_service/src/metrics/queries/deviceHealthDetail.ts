@@ -1,13 +1,13 @@
 import type { Pool } from "pg";
 import {
-	POS_DEVICE_HEALTH_CHECKS,
-	type PosDeviceHealthCheckKey,
-} from "@zorgo/universal";
+	POS_CHECKS,
+	type PosCheckKey,
+} from "@zorgo/universal/posHealthChecks";
 import type { MetricHandler } from "./types";
 
 function checkLabel(key: string | null): string {
 	if (!key) return "";
-	const def = POS_DEVICE_HEALTH_CHECKS[key as PosDeviceHealthCheckKey];
+	const def = POS_CHECKS[key as PosCheckKey];
 	return def?.label ?? key;
 }
 
@@ -60,6 +60,7 @@ export const getDeviceHealthDeviceDetail: MetricHandler = async (params, pool) =
 		? params.locationId.map(Number)
 		: [];
 	const syncFamily = params.syncCommandFamily;
+	const periodicKeyFilter = params.periodicCheckKey?.trim();
 
 	const columns = [
 		{ key: "row_kind", label: "Kind", dataType: "string" as const },
@@ -167,6 +168,81 @@ export const getDeviceHealthDeviceDetail: MetricHandler = async (params, pool) =
 				columns,
 				rows,
 				totalRows: rows.length,
+			},
+		};
+	}
+
+	/** Drill-down: periodic health checks for one check_key, newest first */
+	if (periodicKeyFilter) {
+		const historyLimit = Math.min(Math.max(params.pageSize ?? 80, 1), 200);
+
+		const periodicHistoryQuery = `
+			SELECT
+				i.timestamp,
+				i.properties->'content'->>'check_key' AS check_key,
+				i.properties->'content'->>'status' AS status,
+				i.properties->'content'->>'failure_reason' AS failure_reason,
+				i.properties
+			FROM interactions i
+			WHERE i.event_name = 'device_health_check'
+				AND i.project_id = 'pos'
+				AND ${DEVICE_SCOPE_SQL}
+				AND i.properties->'content'->>'check_key' = $6
+			ORDER BY i.timestamp DESC
+			LIMIT $7
+		`;
+
+		const phResult = await pool.query<{
+			timestamp: Date;
+			check_key: string | null;
+			status: string | null;
+			failure_reason: string | null;
+			properties: unknown;
+		}>(periodicHistoryQuery, [...baseValues, periodicKeyFilter, historyLimit]);
+
+		const phRows: (string | number | boolean | null)[][] = phResult.rows.map(
+			(row) => {
+				const ts =
+					typeof row.timestamp === "string"
+						? row.timestamp
+						: row.timestamp.toISOString();
+				const title = periodicTitle(
+					row.check_key,
+					row.status,
+					row.failure_reason,
+				);
+				const summary = [
+					row.status && `Status: ${row.status}`,
+					row.failure_reason && `Reason: ${row.failure_reason}`,
+				]
+					.filter(Boolean)
+					.join(" · ");
+				return [
+					"periodic_history",
+					"",
+					ts,
+					title,
+					summary,
+					row.check_key ?? "",
+					"",
+					row.status ?? "",
+					JSON.stringify(row.properties ?? {}),
+				];
+			},
+		);
+
+		return {
+			metricId: "device_health_device_detail",
+			meta: {
+				startDate: params.startDate,
+				endDate: params.endDate,
+				groupSize: params.groupSize,
+			},
+			result: {
+				kind: "table",
+				columns,
+				rows: phRows,
+				totalRows: phRows.length,
 			},
 		};
 	}

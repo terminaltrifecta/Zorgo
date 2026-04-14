@@ -1,5 +1,6 @@
 "use client";
 
+import { cn } from "@/lib/utils";
 import type {
 	MetricComparison,
 	MetricTimeseriesPoint,
@@ -21,7 +22,11 @@ interface TimeseriesDetailProps {
 	label: string;
 	format?: MetricFormat;
 	comparison?: MetricComparison | null;
+	dashboardDark?: boolean;
 }
+
+const chartTickFill = "rgba(255,255,255,0.62)";
+const chartGridStroke = "rgba(255,255,255,0.12)";
 
 function formatBucket(v: string): string {
 	try {
@@ -47,6 +52,7 @@ export function TimeseriesDetail({
 	label,
 	format = "number",
 	comparison,
+	dashboardDark,
 }: TimeseriesDetailProps) {
 	const isCurrency = format === "currency";
 	const displayValue = (raw: number) => (isCurrency ? raw / 100 : raw);
@@ -63,7 +69,11 @@ export function TimeseriesDetail({
 	return (
 		<div className="space-y-3">
 			{comparison && (
-				<ComparisonBadge comparison={comparison} format={format} />
+				<ComparisonBadge
+					comparison={comparison}
+					format={format}
+					dashboardDark={dashboardDark}
+				/>
 			)}
 			<div
 				className="w-full min-w-0 h-[260px] sm:h-[320px] md:h-[360px]"
@@ -72,28 +82,55 @@ export function TimeseriesDetail({
 			>
 				<ResponsiveContainer width="100%" height="100%">
 					<LineChart data={chartData}>
-						<CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
+						<CartesianGrid
+							strokeDasharray="3 3"
+							stroke={dashboardDark ? chartGridStroke : undefined}
+							className={cn(!dashboardDark && "stroke-muted")}
+						/>
 						<XAxis
 							dataKey="bucket"
 							tickMargin={8}
-							tick={{ fontSize: 12 }}
+							tick={{
+								fontSize: 12,
+								fill: dashboardDark ? chartTickFill : undefined,
+							}}
 							tickFormatter={formatBucket}
-							className="text-muted-foreground"
+							stroke={dashboardDark ? chartGridStroke : undefined}
+							className={cn(!dashboardDark && "text-muted-foreground")}
 						/>
 						<YAxis
 							dataKey="value"
 							domain={[0, maxVal * 1.1]}
 							width={56}
 							tickMargin={4}
-							tick={{ fontSize: 12 }}
+							tick={{
+								fontSize: 12,
+								fill: dashboardDark ? chartTickFill : undefined,
+							}}
 							tickFormatter={formatTick}
-							className="text-muted-foreground"
+							stroke={dashboardDark ? chartGridStroke : undefined}
+							className={cn(!dashboardDark && "text-muted-foreground")}
 						/>
 						<Tooltip
-							contentStyle={{
-								backgroundColor: "var(--card)",
-								border: "1px solid var(--border)",
-							}}
+							contentStyle={
+								dashboardDark
+									? {
+											backgroundColor: "rgba(12,12,14,0.96)",
+											border: "1px solid rgba(255,255,255,0.14)",
+											borderRadius: 8,
+											color: "#fff",
+										}
+									: {
+											backgroundColor: "var(--card)",
+											border: "1px solid var(--border)",
+										}
+							}
+							labelStyle={
+								dashboardDark
+									? { color: "rgba(255,255,255,0.85)" }
+									: undefined
+							}
+							itemStyle={dashboardDark ? { color: "#fff" } : undefined}
 							labelFormatter={formatBucketFull}
 							formatter={formatTooltip}
 						/>
