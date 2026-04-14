@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { useCheckoutToneStyles } from "../checkout/CheckoutToneContext";
 import { useCart } from "../../hooks/useCart";
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -44,6 +45,7 @@ export interface CustomerFormProps {
 }
 
 export function CustomerForm({ onValidationChange }: CustomerFormProps) {
+	const t = useCheckoutToneStyles();
 	const { customer, setCustomer } = useCart();
 	const [firstName, setFirstName] = useState("");
 	const [lastName, setLastName] = useState("");
@@ -96,15 +98,11 @@ export function CustomerForm({ onValidationChange }: CustomerFormProps) {
 	);
 
 	const inputClass = (hasError: boolean) =>
-		`w-full p-3 rounded-xl border normal-case outline-none focus:ring-2 focus:ring-slate-400 ${
-			hasError ? "border-red-500 bg-red-50" : "border-slate-300"
-		}`;
+		hasError ? t.inputError : t.inputOk;
 
 	return (
 		<div className="space-y-4">
-			<div className="text-lg font-semibold text-slate-800">
-				Customer Information
-			</div>
+			<div className={t.customerSectionTitle}>Customer Information</div>
 			<div className="grid grid-cols-2 gap-2">
 				<input
 					type="text"

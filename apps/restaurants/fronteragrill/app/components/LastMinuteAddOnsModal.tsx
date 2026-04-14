@@ -105,10 +105,10 @@ export default function LastMinuteAddOnsModal({
     <Modal open={open} onClose={onClose}>
       {selectedItem === null ? (
         // List view of dessert & drinks items
-        <div className="flex flex-col max-h-[70vh] w-[30vw] min-w-72 max-w-lg bg-brandwhite rounded-2xl overflow-hidden">
+        <div className="flex flex-col max-h-[70vh] w-[30vw] min-w-72 max-w-lg bg-brandWhite rounded-2xl overflow-hidden">
           {/* Header */}
           <div className="space-y-2 p-6 border-b">
-            <h2 className="text-3xl text-center font-bold tracking-wide text-brandblack">
+            <h2 className="text-3xl text-center font-bold tracking-wide text-brandBlack">
               Last Minute Add-ons
             </h2>
             <p className="text-center text-amigogray">Desserts and Drinks</p>
@@ -119,14 +119,14 @@ export default function LastMinuteAddOnsModal({
               {lastMinuteAddOns.map((item: any) => (
                 <div
                   key={item.item_id}
-                  className="p-4 rounded-xl bg-white cursor-pointer transition-all border-2 border-amigoslightgray hover:border-brandred/30 mb-2 last:mb-0"
+                  className="p-4 rounded-xl bg-white cursor-pointer transition-all border-2 border-amigoslightgray hover:border-brandRed/30 mb-2 last:mb-0"
                   onClick={() => openComponents(item)}
                 >
                   <div className="flex justify-between items-center">
-                    <span className="font-medium text-brandblack truncate">
+                    <span className="font-medium text-brandBlack truncate">
                       {item.name}
                     </span>
-                    <span className="text-brandblack font-semibold">
+                    <span className="text-brandBlack font-semibold">
                       ${(item.price / 100).toFixed(2)}
                     </span>
                   </div>
@@ -138,7 +138,7 @@ export default function LastMinuteAddOnsModal({
           <div className="p-6 border-t border-amigoslightgray flex w-full space-x-2">
             <button
               // onClick={handleCheckout}
-              className="w-full text-brandwhite text-[1.3rem] font-semibold text-center flex items-center justify-center rounded-2xl max-h-32 transition duration-200 bg-brandred hover:text-brandblack hover:bg-brandwhite hover:shadow-md"
+              className="w-full text-brandWhite text-[1.3rem] font-semibold text-center flex items-center justify-center rounded-2xl max-h-32 transition duration-200 bg-brandRed hover:text-brandBlack hover:bg-brandWhite hover:shadow-md"
             >
               <div className="flex items-center justify-center p-4">
                 Checkout

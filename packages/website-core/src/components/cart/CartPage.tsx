@@ -7,6 +7,12 @@ import { useCart } from "../../hooks/useCart";
 import { useLocation } from "../../hooks/useLocation";
 import { usePromotions } from "../../hooks/usePromotions";
 import { isLocationClosed } from "../../utils/menuUtils";
+import {
+	CheckoutToneProvider,
+	useCheckoutToneIsDark,
+	useCheckoutToneStyles,
+} from "../checkout/CheckoutToneContext";
+import type { CheckoutTone } from "../checkout/checkoutToneStyles";
 import Tips from "../tips/Tips";
 import { CartItemCard } from "./CartItemCard";
 import { CustomerForm } from "./CustomerForm";
@@ -19,7 +25,14 @@ import {
 	calculateDisplayTotalBeforeTip,
 } from "@zorgo/universal/utils/priceUtils";
 
-export function CartPage() {
+export interface CartPageProps {
+	/** Default `light` preserves existing styling for other sites. */
+	tone?: CheckoutTone;
+}
+
+function CartPageInner() {
+	const t = useCheckoutToneStyles();
+	const isDark = useCheckoutToneIsDark();
 	const router = useRouter();
 	const { items, total: cartTotal, getOrder, tip } = useCart();
 	const { selectedLocation, locations } = useLocation();
@@ -77,11 +90,11 @@ export function CartPage() {
 		router.push("/payment");
 	};
 
-	return (
-		<div className="p-4 bg-none max-w-4xl mx-auto space-y-8">
+	const main = (
+		<div className={t.page}>
 			<header className="space-y-1">
-				<h1 className="text-3xl font-bold text-slate-900">Shopping Cart</h1>
-				<p className="text-base text-slate-600">
+				<h1 className={t.headerH1}>Shopping Cart</h1>
+				<p className={t.headerP}>
 					{items.length === 0
 						? "Your cart is ready for delicious picks."
 						: `${items.length} ${items.length === 1 ? "item" : "items"} in your order`}
@@ -89,21 +102,15 @@ export function CartPage() {
 			</header>
 
 			{items.length === 0 ? (
-				<div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/80 px-6 py-10 text-center">
-					<p className="text-slate-600 mb-4">Your cart is empty.</p>
-					<Link
-						href="/menu"
-						className="inline-flex font-semibold text-red-600 underline underline-offset-2 hover:text-red-700"
-					>
+				<div className={t.emptyWrap}>
+					<p className={t.emptyP}>Your cart is empty.</p>
+					<Link href="/menu" className={t.emptyLink}>
 						Browse the menu
 					</Link>
 				</div>
 			) : (
 				<section className="space-y-3" aria-labelledby="cart-items-heading">
-					<h2
-						id="cart-items-heading"
-						className="text-sm font-semibold text-slate-900 tracking-tight"
-					>
+					<h2 id="cart-items-heading" className={t.cartSectionTitle}>
 						Your order
 					</h2>
 					<div className="flex flex-col gap-4">
@@ -114,15 +121,12 @@ export function CartPage() {
 				</section>
 			)}
 
-			<section
-				className="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden divide-y divide-slate-200"
-				aria-labelledby="checkout-heading"
-			>
+			<section className={t.checkoutPanel} aria-labelledby="checkout-heading">
 				<h2 id="checkout-heading" className="sr-only">
 					Checkout
 				</h2>
 
-				<div className="p-4 sm:p-5 space-y-6">
+				<div className={`${t.checkoutInner} space-y-6`}>
 					<OrderSummary
 						subtotalDollars={subtotalDollars}
 						discountDollars={discountDollars}
@@ -134,16 +138,12 @@ export function CartPage() {
 					/>
 				</div>
 
-				<div className="p-4 sm:p-5">
-					<h3 className="text-sm font-semibold text-slate-900 mb-4">
-						Contact & pickup
-					</h3>
+				<div className={t.checkoutInner}>
+					<h3 className={t.contactH3}>Contact & pickup</h3>
 					<CustomerForm onValidationChange={handleValidationChange} />
 				</div>
 
-
-
-				<div className="p-4 sm:p-5 space-y-6">
+				<div className={`${t.checkoutInner} space-y-6`}>
 					<div className="space-y-4">
 						<TimeSelector />
 						<PromoCodeInput />
@@ -153,9 +153,9 @@ export function CartPage() {
 
 					{locations.length > 1 && (
 						<div>
-							<p>
+							<p className={t.locationNotice}>
 								By placing an order, you understand and agree that you are intentionally placing it at our
-								<span className="font-bold text-red-600">
+								<span className={t.locationAccent}>
 									{" " + selectedLocation?.name + " "}
 								</span>
 								location.
@@ -165,13 +165,8 @@ export function CartPage() {
 						</div>
 					)}
 
-
 					{closed ? (
-						<button
-							type="button"
-							disabled
-							className="h-14 w-full rounded-xl bg-slate-300 text-slate-500 font-semibold cursor-not-allowed"
-						>
+						<button type="button" disabled className={t.btnDisabled}>
 							Not accepting orders
 						</button>
 					) : (
@@ -180,15 +175,12 @@ export function CartPage() {
 								type="button"
 								disabled={!canCheckout}
 								onClick={handleCheckout}
-								className={`h-14 w-full rounded-xl font-semibold transition-colors ${canCheckout
-									? "bg-red-600 text-white hover:bg-red-700"
-									: "bg-slate-200 text-slate-500 cursor-not-allowed"
-									}`}
+								className={canCheckout ? t.btnCheckoutOn : t.btnCheckoutOff}
 							>
 								Checkout
 							</button>
 							{!formValidation.isValid && formValidation.errors.length > 0 && (
-								<div className="text-red-500 text-sm space-y-1 px-2">
+								<div className={t.formErrors}>
 									{formValidation.errors.map((err, i) => (
 										<div key={i}>• {err}</div>
 									))}
@@ -199,5 +191,22 @@ export function CartPage() {
 				</div>
 			</section>
 		</div>
+	);
+
+	if (isDark) {
+		return (
+			<div className="min-h-screen w-full bg-[#1d1d1e]">{main}</div>
+		);
+	}
+
+	return main;
+}
+
+export function CartPage({ tone = "light" }: CartPageProps) {
+	const isDark = tone === "dark";
+	return (
+		<CheckoutToneProvider isDark={isDark}>
+			<CartPageInner />
+		</CheckoutToneProvider>
 	);
 }

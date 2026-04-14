@@ -1,4 +1,5 @@
 export { CartPage } from "./CartPage";
+export type { CartPageProps } from "./CartPage";
 export { CartItemCard } from "./CartItemCard";
 export { OrderSummary } from "./OrderSummary";
 export type { OrderSummaryProps } from "./OrderSummary";

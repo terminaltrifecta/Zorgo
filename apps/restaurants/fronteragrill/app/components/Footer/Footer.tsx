@@ -7,9 +7,9 @@ function Footer() {
   const mapsUrl = (address: string) =>
     `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`;
 
-  const link = "no-underline transition text-brandblack hover:text-brandred";
+  const link = "no-underline transition text-brandBlack hover:text-brandRed";
   return (
-    <div className="p-4 text-xs bg-brandwhite gap-4">
+    <div className="p-4 text-xs bg-brandWhite gap-4">
       <div className="grid md:grid-cols-4 md:justify-items-center gap-4">
         {/* Locations */}
         <div className="footer-section">

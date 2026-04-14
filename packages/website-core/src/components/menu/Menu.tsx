@@ -11,7 +11,14 @@ import type {
 	OrderItem,
 } from "@zorgo/universal/interfaces";
 import { DEFAULT_THEME, MenuTheme } from "../../theme";
+import type { MenuAccordionItemClasses } from "./accordionItemClasses";
 import AccordionMenu from "./components/AccordionMenu";
+
+export type { MenuAccordionItemClasses } from "./accordionItemClasses";
+export {
+	MENU_ACCORDION_NEUTRAL_ITEM_CLASSES,
+	mergeMenuAccordionItemClasses,
+} from "./accordionItemClasses";
 // import GridMenu from "./components/GridMenu";
 // import FlatListMenu from "./components/FlatListMenu";
 
@@ -29,6 +36,10 @@ export interface MenuProps {
 	showDescription?: boolean;
 	requireLocation?: boolean;
 	theme?: MenuTheme;
+	/** Passed to HeroUI `Accordion` as `itemClasses` (per-item slot class names). */
+	accordionItemClasses?: MenuAccordionItemClasses;
+	/** HeroUI accordion divider between categories. Default false (neutral). */
+	accordionShowDivider?: boolean;
 	itemLinkPrefix?: string;
 	getItemHref?: (item: MenuItem) => string;
 }
@@ -44,6 +55,8 @@ export function Menu({
 	showDescription = true,
 	requireLocation = true,
 	theme,
+	accordionItemClasses,
+	accordionShowDivider = false,
 	itemLinkPrefix,
 	getItemHref,
 }: MenuProps) {
@@ -68,7 +81,7 @@ export function Menu({
 					backgroundColor: resolvedTheme.cardBackground,
 					borderColor: resolvedTheme.border,
 				}}>
-				<div className="text-gray-600">Loading menu...</div>
+				<div style={{ color: resolvedTheme.textSecondary }}>Loading menu...</div>
 			</div>
 		) : null;
 
@@ -132,6 +145,8 @@ export function Menu({
 		showDescription,
 		className,
 		menuContent,
+		accordionItemClasses,
+		accordionShowDivider,
 		itemLinkPrefix,
 		getItemHref,
 	};

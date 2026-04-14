@@ -1,11 +1,15 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import type { Selection } from "@heroui/react";
 import { Accordion, AccordionItem } from "@heroui/react";
 import { NavArrowDown, PlusCircle } from "iconoir-react";
 import Link from "next/link";
 import type { MenuItem, Category } from "@zorgo/universal/interfaces";
+import {
+	mergeMenuAccordionItemClasses,
+	type MenuAccordionItemClasses,
+} from "../accordionItemClasses";
 import type { MenuTheme } from "../../../theme";
 import { getItemPriceDisplay } from "../../../utils/menuUtils";
 import {
@@ -26,6 +30,8 @@ interface AccordionMenuProps {
 	showDescription: boolean;
 	className: string;
 	menuContent: React.ReactNode | null;
+	accordionItemClasses?: MenuAccordionItemClasses;
+	accordionShowDivider?: boolean;
 	itemLinkPrefix?: string;
 	getItemHref?: (item: MenuItem) => string;
 }
@@ -42,11 +48,18 @@ export default function AccordionMenu({
 	showDescription,
 	className,
 	menuContent,
+	accordionItemClasses,
+	accordionShowDivider = false,
 	itemLinkPrefix,
 	getItemHref,
 }: AccordionMenuProps) {
 	const [selectedKeys, setSelectedKeys] = useState<Selection>(() =>
 		getAccordionKeysForInitialOpen(menu, categories),
+	);
+
+	const resolvedItemClasses = useMemo(
+		() => mergeMenuAccordionItemClasses(accordionItemClasses),
+		[accordionItemClasses],
 	);
 
 	useMenuReturnFocus(menu);
@@ -59,13 +72,15 @@ export default function AccordionMenu({
 
 	return (
 		<div
-			className="p-2 rounded-xl"
+			className={`min-w-0 ${className}`.trim()}
 			style={{ backgroundColor: resolvedTheme.background }}>
 			{menuContent || (
 				<Accordion
 					selectionMode="multiple"
 					selectedKeys={selectedKeys}
-					onSelectionChange={setSelectedKeys}>
+					onSelectionChange={setSelectedKeys}
+					itemClasses={resolvedItemClasses}
+					showDivider={accordionShowDivider}>
 					{categories.map((category: Category) => {
 						const categoryItems = menu.filter(
 							(item) => item.category_id === category.category_id,
@@ -84,9 +99,7 @@ export default function AccordionMenu({
 										className={`transition-transform ${isOpen ? "rotate-180" : ""}`}
 									/>
 								)}
-								title={
-									<span className="text-lg font-semibold">{category.name}</span>
-								}>
+								title={<span>{category.name}</span>}>
 								<div className="space-y-2">
 									{categoryItems.map((item: MenuItem) => {
 										const rowElementId = menuItemRowElementId(item.base_item_id);
@@ -138,7 +151,7 @@ export default function AccordionMenu({
 													key={item.base_item_id}
 													id={rowElementId}
 													href={itemHref}
-													className="flex items-center justify-between py-2 border-b last:border-0 w-full no-underline hover:opacity-80 transition-opacity"
+													className="flex w-full items-center justify-between border-b px-3 py-2.5 text-left last:border-0 no-underline hover:opacity-90"
 													style={{
 														backgroundColor: resolvedTheme.cardBackground,
 														borderColor: resolvedTheme.border,
@@ -154,7 +167,7 @@ export default function AccordionMenu({
 												id={rowElementId}
 												type="button"
 												onClick={(e) => handlePlusClick(item, e)}
-												className="flex items-center justify-between py-2 border-b last:border-0 w-full"
+												className="flex w-full items-center justify-between border-b px-3 py-2.5 text-left last:border-0 hover:opacity-90"
 												style={{
 													backgroundColor: resolvedTheme.cardBackground,
 													borderColor: resolvedTheme.border,

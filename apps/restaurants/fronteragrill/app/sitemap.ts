@@ -10,7 +10,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 	return [
 		{ url: BASE_URL, lastModified },
 		{ url: `${BASE_URL}/menu`, lastModified },
-		{ url: `${BASE_URL}/about`, lastModified },
 		{ url: `${BASE_URL}/locations`, lastModified },
 		{ url: `${BASE_URL}/cart`, lastModified },
 		{ url: `${BASE_URL}/privacy`, lastModified },
