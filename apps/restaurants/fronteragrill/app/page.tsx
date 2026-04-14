@@ -3,7 +3,6 @@
 import type { ReactNode } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { menuItemNameToSlug } from "@zorgo";
 import { type Component, type MenuItem, useMenu } from "@zorgo-website-core";
 import FAQAccordion from "../components/ui/FAQ";
 import Hero from "../components/ui/Hero";
@@ -28,52 +27,35 @@ const AnnouncementsDummyData = [
 
 const featuredCandidates = [
 	{
-		item_id: 30,
+		base_item_id: 231,
 		rotation: "rotate-[-2deg]",
-		accent: "text-fronteraRed-400",
+		imagePath: "/static/assets/AsadaFries.jpeg",
 	},
 	{
-		item_id: 31,
+		base_item_id: 263,
 		rotation: "rotate-[1.5deg]",
-		accent: "text-fronteraGreen-400",
-	},
-	{
-		item_id: 42,
-		rotation: "rotate-[-1deg]",
-		accent: "text-fronteraRed-400",
+		imagePath: "/static/assets/TresLeches.jpg",
 	},
 ];
-
-const featuredFallbackImages = [
-	"/static/assets/AsadaFries.jpeg",
-	"/static/assets/TresLeches.jpg",
-	"/static/assets/IMG_0117.jpg",
-] as const;
 
 function FeaturedItemsSection() {
 	const menuItems = useMenu().items as MenuItem[];
 
-	const menuVariants = menuItems.flatMap((item) =>
-		item.variants.map((variant) => ({
-			item,
-			variant,
-		})),
-	);
-
-	const featuredFromCandidates = featuredCandidates
+	const featuredItems = featuredCandidates
 		.map((candidate) => {
-			const match = menuVariants.find(
-				({ variant }) => variant.item_id === candidate.item_id,
+			const item = menuItems.find(
+				(i) => i.base_item_id === candidate.base_item_id,
 			);
-
-			if (!match) {
+			const variant = item?.variants?.[0];
+			if (!item || !variant) {
 				return null;
 			}
 
 			return {
-				...match,
+				item,
+				variant,
+				imagePath: candidate.imagePath,
 				rotation: candidate.rotation,
-				accent: candidate.accent,
 			};
 		})
 		.filter(Boolean) as Array<{
@@ -81,41 +63,25 @@ function FeaturedItemsSection() {
 			variant: MenuItem["variants"][number];
 			imagePath: string;
 			rotation: string;
-			accent: string;
 		}>;
-
-	const fallbackFeatured = menuVariants
-		.filter(
-			({ variant }) =>
-				!featuredFromCandidates.some(
-					(featured) => featured.variant.item_id === variant.item_id,
-				),
-		)
-		.slice(0, Math.max(0, 3 - featuredFromCandidates.length))
-		.map((entry, index) => ({
-			...entry,
-			imagePath:
-				featuredFallbackImages[index % featuredFallbackImages.length] ??
-				featuredFallbackImages[0],
-			rotation: index % 2 === 0 ? "rotate-[-1.5deg]" : "rotate-[1deg]",
-			accent: index % 2 === 0 ? "text-fronteraRed-400" : "text-fronteraGreen-400",
-		}));
-
-	const featuredItems = [...featuredFromCandidates, ...fallbackFeatured].slice(
-		0,
-		3,
-	);
 
 	if (featuredItems.length === 0) {
 		return null;
 	}
 
+	const featuredGridClass =
+		featuredItems.length >= 3
+			? "grid gap-6 md:grid-cols-3"
+			: featuredItems.length === 2
+				? "grid gap-6 md:grid-cols-2"
+				: "mx-auto grid max-w-md gap-6";
+
 	return (
-		<div className="grid gap-6 md:grid-cols-3">
-			{featuredItems.map(({ item, variant, imagePath, rotation, accent }) => (
+		<div className={featuredGridClass}>
+			{featuredItems.map(({ item, variant, imagePath, rotation }) => (
 				<Link
-					key={variant.item_id}
-					href={`/menu/${menuItemNameToSlug(item.name)}`}
+					key={item.base_item_id}
+					href={`/menu/${item.base_item_id}`}
 					className={`group relative block ${rotation} pt-6 text-fronteraBlack no-underline transition-transform duration-200 hover:-translate-y-2 hover:rotate-0`}
 				>
 					<span className="absolute left-1/2 top-0 z-20 h-8 w-8 -translate-x-1/2 rounded-full border border-[#b99457] bg-[radial-gradient(circle_at_30%_30%,#fff5cf_0%,#c79b55_45%,#80551f_100%)] shadow-[0_4px_10px_rgba(0,0,0,0.4)]" />
@@ -127,7 +93,7 @@ function FeaturedItemsSection() {
 							<div className="relative h-full w-full bg-black">
 								<Image
 									src={imagePath}
-									alt={variant.name}
+									alt={item.name}
 									fill
 									className="object-cover opacity-75 transition-transform duration-300 group-hover:scale-[1.04]"
 									draggable={false}
@@ -138,7 +104,7 @@ function FeaturedItemsSection() {
 							<div className="absolute inset-x-4 bottom-4 flex items-end justify-between gap-4 text-fronteraWhite">
 								<div>
 									<h2 className="mt-2 text-lg leading-loose text-fronteraWhite">
-										{variant.name}
+										{item.name}
 									</h2>
 								</div>
 								<p className="font-brand text-lg font-semibold tracking-[0.12em] text-fronteraWhite">
@@ -151,9 +117,9 @@ function FeaturedItemsSection() {
 							<p className="line-clamp-3 text-base leading-7 text-fronteraBlack">
 								{variant.components?.length
 									? variant.components
-											.map((component: Component) => component.name)
-											.join(", ")
-									: "Fresh from the kitchen and ready to order."}
+										.map((component: Component) => component.name)
+										.join(", ")
+									: "Interested in trying something new?"}
 							</p>
 							<div className="flex items-center justify-between border-t border-dashed border-fronteraBlack/20 pt-4 font-brand text-xs uppercase tracking-[0.26em]">
 								<span className="text-fronteraBlack/55">See full menu</span>

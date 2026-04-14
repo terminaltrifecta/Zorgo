@@ -6,7 +6,7 @@ import FeaturedCard from "./Card";
 
 const featured = [
     {
-        item_id: 30,
+        item_id: 231,
         imagePath: "/images/Birria_Tacos.png"
     }, {
         item_id: 31,

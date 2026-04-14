@@ -1,5 +1,13 @@
 import { createClient, processLock } from "@supabase/supabase-js";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { SUPABASE_ANON_KEY, SUPABASE_URL } from "../constants";
+
+declare global {
+	/** Webpack leaves this `require` out of the bundle graph (avoids pulling `react-native`). */
+	var __non_webpack_require__:
+		| ((id: string) => { supabase: SupabaseClient })
+		| undefined;
+}
 
 const isReactNative =
 	(globalThis as any)?.navigator?.product === "ReactNative";
@@ -25,7 +33,13 @@ function createSupabaseClient() {
 	if (isReactNative) {
 		// POS/native runtime must share a single Supabase auth client instance so
 		// refresh token rotation cannot race across two persisted clients.
-		return require("../../native/utils/supabase").supabase;
+		// Use __non_webpack_require__ so Next/webpack does not statically resolve
+		// `native/utils/supabase` (which imports `react-native`) for web builds.
+		const nodeRequire =
+			typeof __non_webpack_require__ === "function"
+				? __non_webpack_require__
+				: require;
+		return nodeRequire("../../native/utils/supabase").supabase;
 	}
 
 	if (isBrowser) {
