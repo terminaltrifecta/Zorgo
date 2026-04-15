@@ -16,6 +16,11 @@ export {
 	itemMetadata,
 	generateItemMetadata,
 } from "./components/itemCustomizationView";
+export { RecommendationCard, type RecommendationCardProps } from "./components/recommendation/RecommendationCard";
+export {
+	MenuPromotionsHeader,
+	type MenuPromotionsHeaderProps,
+} from "./components/promotions/MenuPromotionsHeader";
 
 export type { MenuTheme } from "./theme";
 
@@ -23,8 +28,11 @@ export { ShortUrlPage } from "./components/ShortUrlPage";
 export { default as Tips } from "./components/tips/Tips";
 export { LocationSelector } from "./components/LocationSelector";
 export type { LocationSelectorProps } from "./components/LocationSelector";
-export { CartPage, type CartPageProps } from "./components/cart";
-export type { CheckoutTone } from "./components/checkout/checkoutToneStyles";
+export { CartPage } from "./components/cart";
+export type {
+	CheckoutTone,
+	CheckoutToneStyles,
+} from "./components/checkout/checkoutToneStyles";
 export { isLocationClosed } from "./utils/menuUtils";
 export { PaymentPage, type PaymentPageProps } from "./components/payment";
 
@@ -34,8 +42,10 @@ export { useLocation } from "./hooks/useLocation";
 export { usePayment } from "./hooks/usePayment";
 export { usePromotions } from "./hooks/usePromotions";
 export { useTracking } from "./hooks/useTracking";
+export { useRecommendations } from "./hooks/useRecommendations";
 export {
 	useItemCustomization,
+	type UseItemCustomizationOptions,
 	type UseItemCustomizationReturn,
 } from "./hooks/useItemCustomization";
 
@@ -63,5 +73,9 @@ export type {
 	RuleSelection,
 	Selection,
 	OrderComponent,
+	RecommendationRequest,
+	RecommendationResponse,
+	RecommendationResult,
+	RecommendationStrategy,
 	Promotion,
 } from "@zorgo/universal/interfaces";

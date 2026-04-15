@@ -35,22 +35,23 @@ export function getItemPageStyles(isDark: boolean) {
 				"font-[family-name:var(--font-display),fantasy] text-lg font-normal text-[#f7ead7] md:text-xl",
 			chip:
 				"inline-flex rounded-full border border-[#d8c2a5]/30 bg-[#1d1d1e] px-3 py-1 text-xs font-medium uppercase tracking-wide text-[#f7ead7]/75",
+			/* Flat tiles: cream text on charcoal; selected = Frontera red frame + subtle lift */
 			gridBtnOn:
-				"scale-[1.01] border-2 border-[#e8634d] bg-[#3a2420] text-[#f7ead7] shadow-lg",
+				"rounded-xl border-2 border-[#e8634d] bg-[#262524] text-[#f7ead7] shadow-none",
 			gridBtnOff:
-				"border-2 border-[#d8c2a5]/25 bg-[#1d1d1e] text-[#f7ead7]/90 hover:border-[#d8c2a5]/45",
+				"rounded-xl border-2 border-[#d8c2a5]/25 bg-[#1d1d1e] text-[#f7ead7] hover:border-[#3de46a]/45",
 			gridName: "text-center text-sm font-semibold capitalize leading-tight md:text-base",
-			gridSubOn: "text-xs text-[#f7ead7]/65",
-			gridSubOff: "text-xs text-[#f7ead7]/55",
+			gridSubOn: "text-xs font-medium text-[#f09080]",
+			gridSubOff: "text-xs font-medium text-[#f7ead7]/55",
 			valBox:
 				"mb-6 flex items-start gap-2 rounded-xl border border-[#e8634d]/35 bg-[#2a1f1c] p-3 text-[#fca5a5]",
 			valText: "text-sm font-semibold",
 			ingH3:
 				"mb-6 font-[family-name:var(--font-display),fantasy] text-lg font-normal text-[#f7ead7] md:text-xl",
 			ingBtnOn:
-				"border-2 border-[#e8634d] bg-[#3a2420] px-4 py-2 text-sm font-semibold text-[#f7ead7] shadow-sm",
+				"rounded-xl border-2 border-[#3de46a] bg-[#1a261c] px-4 py-2 text-sm font-semibold text-[#d4fbe0] shadow-none",
 			ingBtnOff:
-				"border-2 border-[#d8c2a5]/25 bg-[#1d1d1e] px-4 py-2 text-sm font-semibold text-[#f7ead7]/35 line-through decoration-2",
+				"rounded-xl border-2 border-[#d8c2a5]/20 bg-[#1d1d1e] px-4 py-2 text-sm font-semibold text-[#f7ead7]/45 line-through decoration-2 decoration-[#f7ead7]/30",
 			labelInst:
 				"ml-0 text-xs font-semibold uppercase tracking-wide text-[#f7ead7]/55",
 			textarea:
@@ -105,20 +106,20 @@ export function getItemPageStyles(isDark: boolean) {
 		ruleH3: "text-xl font-black uppercase tracking-tight text-gray-800",
 		chip: "rounded-full border border-gray-200 bg-white px-4 py-1.5 text-xs font-black uppercase tracking-widest text-gray-400",
 		gridBtnOn:
-			"scale-[1.02] border-2 border-gray-900 bg-gray-900 text-white shadow-xl",
+			"rounded-xl border-2 border-gray-900 bg-gray-900 text-white shadow-none",
 		gridBtnOff:
-			"border-2 border-gray-200 bg-white text-gray-700 hover:border-gray-300 hover:shadow-md",
+			"rounded-xl border-2 border-gray-200 bg-white text-gray-800 hover:border-gray-400 shadow-none",
 		gridName: "mb-1 text-center text-sm font-bold capitalize leading-tight md:text-base",
-		gridSubOn: "text-xs text-gray-300",
-		gridSubOff: "text-xs text-gray-500",
+		gridSubOn: "text-xs font-medium text-gray-300",
+		gridSubOff: "text-xs font-medium text-gray-500",
 		valBox:
 			"mb-6 flex items-center gap-2 rounded-xl border border-red-100 bg-red-50 p-3 text-red-500",
 		valText: "text-sm font-bold",
 		ingH3: "mb-6 text-xl font-black uppercase tracking-tight text-gray-800",
 		ingBtnOn:
-			"rounded-full border-2 border-green-600 bg-green-50 px-4 py-2 text-sm font-bold text-green-700 shadow-sm",
+			"rounded-xl border-2 border-green-700 bg-green-50 px-4 py-2 text-sm font-semibold text-green-800 shadow-none",
 		ingBtnOff:
-			"rounded-full border-2 border-gray-200 bg-white px-4 py-2 text-sm font-bold text-gray-300 line-through decoration-2",
+			"rounded-xl border-2 border-gray-200 bg-white px-4 py-2 text-sm font-semibold text-gray-400 line-through decoration-2",
 		labelInst:
 			"ml-1 text-xs font-black uppercase tracking-widest text-gray-400",
 		textarea:

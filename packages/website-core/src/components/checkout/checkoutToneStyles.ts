@@ -9,6 +9,8 @@ export interface CheckoutToneStyles {
 	emptyP: string;
 	emptyLink: string;
 	cartSectionTitle: string;
+	/** Inline link under cart line items (e.g. “Add more items”) */
+	cartAddMoreLink: string;
 	checkoutPanel: string;
 	checkoutInner: string;
 	contactH3: string;
@@ -18,6 +20,8 @@ export interface CheckoutToneStyles {
 	btnCheckoutOn: string;
 	btnCheckoutOff: string;
 	formErrors: string;
+	/** Swipe-to-delete / reveal layer behind the cart line card */
+	itemCardRevealBg: string;
 	itemCard: string;
 	itemName: string;
 	itemPrice: string;
@@ -89,6 +93,8 @@ export function getCheckoutToneStyles(isDark: boolean): CheckoutToneStyles {
 			emptyLink:
 				"inline-flex font-semibold text-[#e8634d] underline underline-offset-2 hover:text-[#fca5a5]",
 			cartSectionTitle: "text-sm font-semibold tracking-tight text-[#f7ead7]",
+			cartAddMoreLink:
+				"mt-2 inline-flex items-center gap-1.5 text-sm font-semibold text-[#e8634d] underline-offset-2 hover:text-[#f09080]",
 			checkoutPanel:
 				"divide-y divide-[#d8c2a5]/15 overflow-hidden rounded-xl border border-[#d8c2a5]/20 bg-[#262524] shadow-md",
 			checkoutInner: "p-4 sm:p-5",
@@ -102,6 +108,7 @@ export function getCheckoutToneStyles(isDark: boolean): CheckoutToneStyles {
 			btnCheckoutOff:
 				"h-14 w-full cursor-not-allowed rounded-xl bg-[#3a3a3c] font-semibold text-[#f7ead7]/45",
 			formErrors: "space-y-1 px-2 text-sm text-[#fca5a5]",
+			itemCardRevealBg: "bg-[#dc2d18]",
 			itemCard:
 				"space-y-3 rounded-xl border border-[#d8c2a5]/20 bg-[#1d1d1e] px-4 py-4 shadow-sm",
 			itemName: "text-lg font-semibold leading-snug text-[#f7ead7]",
@@ -201,6 +208,8 @@ export function getCheckoutToneStyles(isDark: boolean): CheckoutToneStyles {
 		emptyLink:
 			"inline-flex font-semibold text-red-600 underline underline-offset-2 hover:text-red-700",
 		cartSectionTitle: "text-sm font-semibold text-slate-900 tracking-tight",
+		cartAddMoreLink:
+			"mt-2 inline-flex items-center gap-1.5 text-sm font-semibold text-red-600 hover:text-red-700",
 		checkoutPanel:
 			"rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden divide-y divide-slate-200",
 		checkoutInner: "p-4 sm:p-5",
@@ -213,6 +222,7 @@ export function getCheckoutToneStyles(isDark: boolean): CheckoutToneStyles {
 		btnCheckoutOff:
 			"h-14 w-full rounded-xl font-semibold transition-colors bg-slate-200 text-slate-500 cursor-not-allowed",
 		formErrors: "text-red-500 text-sm space-y-1 px-2",
+		itemCardRevealBg: "bg-red-500",
 		itemCard: "bg-white border border-slate-200 rounded-xl px-4 py-4 space-y-3 shadow-sm",
 		itemName: "text-lg font-semibold text-slate-900 leading-snug",
 		itemPrice: "text-slate-700 tabular-nums font-medium",
@@ -293,4 +303,14 @@ export function getCheckoutToneStyles(isDark: boolean): CheckoutToneStyles {
 			"w-full text-[1.3rem] font-semibold text-center flex items-center justify-center rounded-2xl py-4 transition duration-200 bg-gray-200 text-gray-400 cursor-not-allowed",
 		paymentErrorLine: "text-red-500 text-sm",
 	};
+}
+
+/** Applies optional per-site overrides on top of light/dark defaults. */
+export function mergeCheckoutToneStyles(
+	isDark: boolean,
+	overrides?: Partial<CheckoutToneStyles>,
+): CheckoutToneStyles {
+	const base = getCheckoutToneStyles(isDark);
+	if (!overrides) return base;
+	return { ...base, ...overrides };
 }

@@ -4,7 +4,6 @@ import React, { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useItemCustomization } from "../../hooks/useItemCustomization";
 import { useMenu } from "../../hooks/useMenu";
-import { useCart } from "../../hooks/useCart";
 import type {
 	MenuItem,
 	ItemVariant,
@@ -13,16 +12,40 @@ import type {
 	RuleComponent,
 	RuleItem,
 } from "@zorgo/universal/interfaces";
-import { SUPABASE_URL } from "@zorgo/universal/constants";
 import {
 	WebsiteCoreStore,
 	SESSION_DATA_KEYS,
+	useModalStore,
 } from "@zorgo/universal/store";
 import { getItemPageStyles } from "./itemPageStyles";
 
 interface Popup {
 	id: number;
 	message: string;
+}
+
+type CustomizationIntent = {
+	item?: OrderItem;
+	cartIndex?: number;
+};
+
+function getInitialCustomizationIntent(): CustomizationIntent {
+	const stack = useModalStore.getState().stack;
+	const top = stack[stack.length - 1];
+
+	if (top?.type !== "ITEM_CUSTOMIZATION") {
+		return {};
+	}
+
+	const { existingItem, editIndex } = top.props as {
+		existingItem?: OrderItem;
+		editIndex?: number;
+	};
+
+	return {
+		item: existingItem,
+		cartIndex: editIndex,
+	};
 }
 
 function NumberInput({
@@ -79,8 +102,7 @@ export function ItemCustomizationView({
 	tone = "light",
 }: ItemCustomizationViewProps) {
 	const router = useRouter();
-	const { items } = useMenu();
-	const { addItem } = useCart();
+	const { items, getItemImageUrl } = useMenu();
 	const [popups, setPopups] = useState<Popup[]>([]);
 	const [selectedVariant, setSelectedVariant] = useState<ItemVariant | null>(
 		null,
@@ -93,8 +115,22 @@ export function ItemCustomizationView({
 		item ||
 		(itemId ? items.find((i) => i.base_item_id === Number(itemId)) : null);
 
+	const [intent] = useState<CustomizationIntent>(getInitialCustomizationIntent);
+
 	useEffect(() => {
-		const first = resolvedItem?.variants?.[0];
+		if (!resolvedItem) return;
+
+		if (intent.item) {
+			const matchingVariant = resolvedItem.variants.find(
+				(v) => v.item_id === intent.item!.item_id,
+			);
+			if (matchingVariant) {
+				setSelectedVariant(matchingVariant);
+				return;
+			}
+		}
+
+		const first = resolvedItem.variants?.[0];
 		if (first) {
 			setSelectedVariant(first);
 		}
@@ -107,6 +143,12 @@ export function ItemCustomizationView({
 		});
 	}, [resolvedItem]);
 
+	useEffect(() => {
+		if (intent.item || intent.cartIndex != null) {
+			useModalStore.getState().close();
+		}
+	}, []);
+
 	const {
 		workingItem,
 		setWorkingItem,
@@ -114,9 +156,14 @@ export function ItemCustomizationView({
 		handleComponentSelection,
 		areAllRulesValid,
 		getRuleValidationMessage,
-		handleAddToCart: hookHandleAddToCart,
+		handleSubmit: hookHandleSubmit,
 		currentPrice,
-	} = useItemCustomization(selectedVariant, selectedVariant !== null, addItem);
+		isEditMode,
+	} = useItemCustomization({
+		variant: selectedVariant,
+		item: intent.item,
+		cartIndex: intent.cartIndex,
+	});
 
 	const triggerHapticFeedback = () => {
 		if ("vibrate" in navigator) {
@@ -125,7 +172,7 @@ export function ItemCustomizationView({
 	};
 
 	const handleAddToCart = () => {
-		const result = hookHandleAddToCart();
+		const result = hookHandleSubmit();
 		if (result) {
 			triggerHapticFeedback();
 		}
@@ -178,12 +225,7 @@ export function ItemCustomizationView({
 		);
 	}
 
-	const imageUrl = resolvedItem.image_path
-		? `${SUPABASE_URL}/storage/v1/object/public/${resolvedItem.image_path}`
-		: null;
-
-	const gridBtnBase =
-		"flex min-h-[5rem] flex-col items-center justify-center rounded-2xl border-2 p-3 text-center transition-all duration-200";
+	const imageUrl = getItemImageUrl(resolvedItem.image_path);
 
 	return (
 		<div className={s.page}>
@@ -263,8 +305,10 @@ export function ItemCustomizationView({
 											key={variant.item_id}
 											type="button"
 											onClick={() => setSelectedVariant(variant)}
-											className={`${gridBtnBase} ${isSelected ? s.gridBtnOn : s.gridBtnOff}`}>
-											<span className={s.gridName}>{variant.name}</span>
+											className={`flex min-h-[5rem] flex-col items-center justify-center p-3 text-center transition-colors duration-200 ${isSelected ? s.gridBtnOn : s.gridBtnOff}`}>
+											<span className="font-bold text-sm md:text-base capitalize leading-tight mb-1">
+												{variant.name}
+											</span>
 											<span
 												className={
 													isSelected ? s.gridSubOn : s.gridSubOff
@@ -334,8 +378,8 @@ export function ItemCustomizationView({
 														onClick={() =>
 															handleRuleSelection(rule.rule_id!, component)
 														}
-														className={`${gridBtnBase} ${isSelected ? s.gridBtnOn : s.gridBtnOff}`}>
-														<span className={s.gridName}>
+														className={`flex min-h-[5rem] flex-col items-center justify-center p-3 text-center transition-colors duration-200 ${isSelected ? s.gridBtnOn : s.gridBtnOff}`}>
+														<span className="font-bold text-sm md:text-base leading-tight mb-1">
 															{component.name}
 														</span>
 														{component.upcharge_price > 0 && (
@@ -368,8 +412,8 @@ export function ItemCustomizationView({
 																ruleItem,
 															)
 														}
-														className={`${gridBtnBase} ${isSelected ? s.gridBtnOn : s.gridBtnOff}`}>
-														<span className={s.gridName}>
+														className={`flex min-h-[5rem] flex-col items-center justify-center p-3 text-center transition-colors duration-200 ${isSelected ? s.gridBtnOn : s.gridBtnOff}`}>
+														<span className="font-bold text-sm md:text-base leading-tight mb-1">
 															{ruleItem.name}
 														</span>
 														{ruleItem.upcharge_price > 0 && (
@@ -409,9 +453,7 @@ export function ItemCustomizationView({
 															isSelected ? 0 : defaultQuantity,
 														)
 													}
-													className={
-														isSelected ? s.ingBtnOn : s.ingBtnOff
-													}>
+													className={`font-semibold transition-colors ${isSelected ? s.ingBtnOn : s.ingBtnOff}`}>
 													{component.name}
 												</button>
 											);
@@ -454,7 +496,9 @@ export function ItemCustomizationView({
 								areAllRulesValid() ? s.addOn : s.addOff
 							}>
 							{areAllRulesValid()
-								? `Add to Cart — $${(currentPrice / 100).toFixed(2)}`
+								? isEditMode
+									? `Update Item — $${(currentPrice / 100).toFixed(2)}`
+									: `Add to Cart — $${(currentPrice / 100).toFixed(2)}`
 								: "Complete Selection"}
 						</button>
 						{workingItem && (

@@ -3,16 +3,23 @@
 import React, { useCallback, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { Plus } from "iconoir-react";
 import { useCart } from "../../hooks/useCart";
+import { useMenu } from "../../hooks/useMenu";
 import { useLocation } from "../../hooks/useLocation";
 import { usePromotions } from "../../hooks/usePromotions";
+import { useItemCustomization } from "../../hooks/useItemCustomization";
 import { isLocationClosed } from "../../utils/menuUtils";
 import {
 	CheckoutToneProvider,
 	useCheckoutToneIsDark,
 	useCheckoutToneStyles,
 } from "../checkout/CheckoutToneContext";
-import type { CheckoutTone } from "../checkout/checkoutToneStyles";
+import type {
+	CheckoutTone,
+	CheckoutToneStyles,
+} from "../checkout/checkoutToneStyles";
+import type { MenuItem, OrderItem } from "@zorgo/universal/interfaces";
 import Tips from "../tips/Tips";
 import { CartItemCard } from "./CartItemCard";
 import { CustomerForm } from "./CustomerForm";
@@ -26,20 +33,27 @@ import {
 } from "@zorgo/universal/utils/priceUtils";
 
 export interface CartPageProps {
+	urlResolver?: (menuItem: MenuItem) => string;
 	/** Default `light` preserves existing styling for other sites. */
 	tone?: CheckoutTone;
+	/** Merged over default checkout/cart tokens for the active `tone`. */
+	toneStyleOverrides?: Partial<CheckoutToneStyles>;
 }
 
-function CartPageInner() {
+function CartPageInner({
+	urlResolver,
+}: CartPageProps = {}) {
 	const t = useCheckoutToneStyles();
 	const isDark = useCheckoutToneIsDark();
 	const router = useRouter();
 	const { items, total: cartTotal, getOrder, tip } = useCart();
+	const { items: menuItems } = useMenu();
 	const { selectedLocation, locations } = useLocation();
 	const {
 		appliedPromo,
 		discountAmount: discountAmountCents,
 	} = usePromotions();
+	const { navigateToCustomization } = useItemCustomization({ urlResolver });
 
 	const [isTosAgreed, setIsTosAgreed] = useState(false);
 	const [formValidation, setFormValidation] = useState<CustomerFormValidation>({
@@ -82,6 +96,17 @@ function CartPageInner() {
 		};
 	}, [cartTotal, discountAmountCents, tip]);
 
+	const handleEditItem = useCallback(
+		(orderItem: OrderItem, cartIndex: number) => {
+			const menuItem = menuItems.find((m: MenuItem) =>
+				m.variants.some((v) => v.item_id === orderItem.item_id),
+			);
+			if (!menuItem) return;
+			navigateToCustomization(menuItem, orderItem, cartIndex);
+		},
+		[menuItems, navigateToCustomization],
+	);
+
 	const canCheckout =
 		!closed && formValidation.isValid && isTosAgreed && items.length > 0;
 
@@ -115,9 +140,18 @@ function CartPageInner() {
 					</h2>
 					<div className="flex flex-col gap-4">
 						{items.map((item, i) => (
-							<CartItemCard key={`${item.item_id}-${i}`} item={item} index={i} />
+							<CartItemCard
+								key={`${item.item_id}-${i}`}
+								item={item}
+								index={i}
+								onEdit={handleEditItem}
+							/>
 						))}
 					</div>
+					<Link href="/menu" className={t.cartAddMoreLink}>
+						<Plus width={16} height={16} strokeWidth={2.5} />
+						Add more items
+					</Link>
 				</section>
 			)}
 
@@ -202,11 +236,15 @@ function CartPageInner() {
 	return main;
 }
 
-export function CartPage({ tone = "light" }: CartPageProps) {
+export function CartPage({
+	tone = "light",
+	urlResolver,
+	toneStyleOverrides,
+}: CartPageProps) {
 	const isDark = tone === "dark";
 	return (
-		<CheckoutToneProvider isDark={isDark}>
-			<CartPageInner />
+		<CheckoutToneProvider isDark={isDark} styleOverrides={toneStyleOverrides}>
+			<CartPageInner urlResolver={urlResolver} />
 		</CheckoutToneProvider>
 	);
 }
