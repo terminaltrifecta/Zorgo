@@ -1,16 +1,24 @@
+"use client";
 import Title from "@/components/layout/Title"
 import Mission from "@/components/Mission"
-import ItemCard from "@/app/menu/components/ItemCard"
-import { cateringInfo, CateringInfo } from "@/lib/catering"
 import Form from "@/components/Form"
-
-import CateringGrid from "./components/CateringGrid"
-
-export const metadata = {
-    alternates: { canonical: '/catering' },
-};
+import CateringGrid, { type CateringGridItem } from "./components/CateringGrid"
+import { useGetCateringMenu, type MenuItem, type Category } from "@zorgo-website-core"
 
 
+
+const CATERING_FALLBACK_IMAGE = "/images/catering.png";
+
+function resolveImagePath(imagePath: string | null | undefined): string {
+    if (!imagePath) return CATERING_FALLBACK_IMAGE;
+    if (imagePath.startsWith("http://") || imagePath.startsWith("https://")) {
+        return imagePath;
+    }
+    if (imagePath.startsWith("/")) {
+        return imagePath;
+    }
+    return `https://dhnpoxorllfdobwftkyb.supabase.co/storage/v1/object/public/${imagePath}`;
+}
 
 function SectionHeader({ title }: { title: string }) {
     return (
@@ -23,21 +31,36 @@ function SectionHeader({ title }: { title: string }) {
     )
 }
 
-
+function categoryTitle(categoryName: string) {
+    if (categoryName === "Catering A La Carte") return "À la carte";
+    return categoryName;
+}
 
 export default function Catering() {
-    const packages = cateringInfo.filter(item => item.isPackage)
-    const alaCarte = cateringInfo.filter(item => !item.isPackage)
+    const { categories, items } = useGetCateringMenu();
 
     return (
         <div className="bg-stone-50 min-h-screen">
             <Title title="Catering" image="/images/catering.png" />
 
-            <SectionHeader title="Catering Packages" />
-            <CateringGrid items={packages} />
+            {categories.map((category: Category) => {
+                const itemList: CateringGridItem[] = items
+                    .filter((item: MenuItem) => item.category_id === category.category_id)
+                    .map((item: MenuItem) => ({
+                        name: item.name,
+                        image_path: item.image_path,
+                        per_person: item.per_person,
+                        displayImage: resolveImagePath(item.image_path),
+                        displayPrice: item.variants?.[0]?.price ?? 0,
+                    }));
 
-            <SectionHeader title="À la carte" />
-            <CateringGrid items={alaCarte} />
+                return (
+                    <div key={category.category_id}>
+                        <SectionHeader title={categoryTitle(category.name)} />
+                        <CateringGrid items={itemList} />
+                    </div>
+                );
+            })}
 
             <div className="pb-16" />
 

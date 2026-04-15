@@ -3,9 +3,22 @@ import { useRef } from "react"
 import { useRouter } from "next/navigation"
 import ItemCard from "./ItemCard"
 import { menuItemNameToSlug } from "@zorgo"
+import type { MenuItem } from "@zorgo-website-core"
 
+export type CarouselItem = Pick<MenuItem, "name"> & {
+    ingredients: string;
+    image: string;
+}
 
-export default function CategoryCarousel({ category, itemList, basePath = "/menu" }) {
+export default function CategoryCarousel({
+    category,
+    itemList,
+    basePath = "/menu",
+}: {
+    category: string;
+    itemList: CarouselItem[];
+    basePath?: string;
+}) {
     const router = useRouter()
     const validItems = Array.isArray(itemList)
         ? itemList.filter(item => item.name)

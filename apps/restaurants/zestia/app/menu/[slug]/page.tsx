@@ -1,69 +1,47 @@
-// /menu/[slug]/page.tsx
-import { items } from "@/lib/menu"
-import { notFound } from "next/navigation"
-import type { Metadata } from "next"
-import { menuItemNameToSlug } from "@zorgo"
-import Image from "next/image"
-import Button from "@/components/Button"
-import { getDominantColor } from "@/app/utils/getDomColor"
+"use client";
 
+import { useMenu, type MenuItem } from "@zorgo-website-core";
+import { menuItemNameToSlug } from "@zorgo";
+import { notFound } from "next/navigation";
+import Image from "next/image";
+import Button from "@/components/Button";
 
+const MENU_FALLBACK_IMAGE = "/images/menu.png";
 
-type MenuItem = {
-    name: string
-    ingredients: string
-    notes: string
-    price: number
-    image: string
-}
-
-function getAllItems(): MenuItem[] {
-    return (Object.values(items).flat() as Partial<MenuItem>[]).filter(
-        (i): i is MenuItem => "name" in i && typeof i.name === "string"
-    )
-}
-
-
-
-export function generateStaticParams() {
-    return getAllItems().map((item) => ({
-        slug: menuItemNameToSlug(item.name),
-    }))
-}
-
-export async function generateMetadata({
-    params,
-}: {
-    params: Promise<{ slug: string }>
-}): Promise<Metadata> {
-    const { slug } = await params
-    const item = getAllItems().find((i) => menuItemNameToSlug(i.name) === slug)
-    if (!item) return {}
-    return {
-        title: item.name,
-        description: `Ingredients: ${item.ingredients}`,
-        alternates: { canonical: `/menu/${slug}` },
+function resolveImagePath(imagePath: string | null | undefined): string {
+    if (!imagePath) return MENU_FALLBACK_IMAGE;
+    if (imagePath.startsWith("http://") || imagePath.startsWith("https://")) {
+        return imagePath;
     }
+    if (imagePath.startsWith("/")) {
+        return imagePath;
+    }
+    return `https://dhnpoxorllfdobwftkyb.supabase.co/storage/v1/object/public/${imagePath}`;
 }
 
-export default async function MenuItemPage({
+export default function MenuItemPage({
     params,
 }: {
-    params: Promise<{ slug: string }>
+    params: { slug: string }
 }) {
-    const { slug } = await params
-    const item = getAllItems().find((i) => menuItemNameToSlug(i.name) === slug)
-    if (!item) notFound()
+    const { items } = useMenu();
+    const item = items.find(
+        (entry: MenuItem) => menuItemNameToSlug(entry.name) === params.slug,
+    );
+
+    if (items.length === 0) {
+        return <main className="min-h-screen bg-white" />;
+    }
+
+    if (!item) notFound();
 
     return (
         <main>
-
             <div className="relative w-full bg-white">
-
                 <div className="grid grid-cols-1 h-[80vh] md:grid-cols-2 md:h-[50vh] bg-zestia-red-500 overflow-visible">
                     <div className="relative w-full h-[45vh] md:h-full overflow-visible">
                         <Image
-                            src={item.image}
+                            src={resolveImagePath(item.image_path)}
                             alt={item.name}
                             fill
                             draggable="false"
@@ -78,23 +56,20 @@ export default async function MenuItemPage({
                                     {item.name}
                                 </div>
                                 <div className="text-white text-[2vh] md:w-[60%] text-justify">
-                                    {item.ingredients}
+                                    {item.description ?? ""}
                                 </div>
                             </div>
                         </div>
                         <div className="row-start-3 w-full flex md:items-start">
                             <div className="w-full md:w-[60%]">
-                                <Button text={"Add to Cart"} url={"https://zestia.craverapp.com/"} variant="ghost" />
+                                <Button text={"Order Online"} url={"https://zestia.craverapp.com/"} variant="ghost" />
                             </div>
                         </div>
                     </div>
-
                 </div>
 
-
-                <div className="bg-white p-6">
-                </div>
+                <div className="bg-white p-6" />
             </div>
-        </main >
-    )
+        </main>
+    );
 }

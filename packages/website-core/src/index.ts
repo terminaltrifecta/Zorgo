@@ -29,7 +29,7 @@ export { isLocationClosed } from "./utils/menuUtils";
 export { PaymentPage, type PaymentPageProps } from "./components/payment";
 
 export { useCart } from "./hooks/useCart";
-export { useMenu } from "./hooks/useMenu";
+export { useMenu, useGetCateringMenu } from "./hooks/useMenu";
 export { useLocation } from "./hooks/useLocation";
 export { usePayment } from "./hooks/usePayment";
 export { usePromotions } from "./hooks/usePromotions";
