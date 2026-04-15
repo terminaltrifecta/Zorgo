@@ -19,6 +19,7 @@ let __zorgoMenuChannel: any | null = null;
 let __zorgoMenuRetryTimeout: any | null = null;
 let __zorgoBaseItemChannel: any | null = null;
 let __zorgoBaseItemRetryTimeout: any | null = null;
+const PRODUCT_IMAGES_BUCKET = "product-images";
 
 export interface MenuState {
 	logLevel: number;
@@ -66,6 +67,7 @@ export interface MenuState {
 	refreshLocalMenu: () => Promise<void>;
 	menuChangeListener: () => void;
 	cleanup: () => void;
+	getItemImageUrl: (imagePath?: string | null) => string | null;
 
 	setLastUpdatedAt: (lastUpdatedAt: Date) => void;
 
@@ -105,7 +107,9 @@ const MenuStore = create<MenuState>()(
 				},
 
 				start: async (passedFranchiseId) => {
-					const franchiseId = passedFranchiseId ?? (get().franchiseId || useLocationStore.getState().franchiseId);
+					const franchiseId =
+						passedFranchiseId ??
+						(get().franchiseId || useLocationStore.getState().franchiseId);
 
 					if (get().logLevel <= 1) {
 						console.debug("starting menu manager");
@@ -167,11 +171,11 @@ const MenuStore = create<MenuState>()(
 						items: get().items.map((i) =>
 							i.base_item_id === baseId
 								? {
-									...i,
-									variants: i.variants.map((v) =>
-										v.item_id === variant.item_id ? variant : v,
-									),
-								}
+										...i,
+										variants: i.variants.map((v) =>
+											v.item_id === variant.item_id ? variant : v,
+										),
+									}
 								: i,
 						),
 					});
@@ -183,9 +187,9 @@ const MenuStore = create<MenuState>()(
 						items: get().items.map((i) =>
 							i.base_item_id === baseId
 								? {
-									...i,
-									variants: i.variants.filter((v) => v.item_id !== variantId),
-								}
+										...i,
+										variants: i.variants.filter((v) => v.item_id !== variantId),
+									}
 								: i,
 						),
 					});
@@ -276,7 +280,6 @@ const MenuStore = create<MenuState>()(
 						return;
 					}
 
-
 					// fetch the base items
 					const { data: baseItemData, error: baseItemError } = await supabase
 						.from("base_items")
@@ -296,7 +299,10 @@ const MenuStore = create<MenuState>()(
 							console.warn(baseItemError, "error getting base item data");
 						}
 						LogStore.getState().error("[Menu] Failed to fetch base items");
-						LogStore.getState().reportError(new Error("error getting base item data"), true);
+						LogStore.getState().reportError(
+							new Error("error getting base item data"),
+							true,
+						);
 						throw new Error("error getting base item data");
 					}
 
@@ -324,7 +330,10 @@ const MenuStore = create<MenuState>()(
 							console.warn(menuItemError, "error getting menu item data");
 						}
 						LogStore.getState().error("[Menu] Failed to fetch menu items");
-						LogStore.getState().reportError(new Error("error getting menu item data"), true);
+						LogStore.getState().reportError(
+							new Error("error getting menu item data"),
+							true,
+						);
 						throw new Error("error getting menu item data");
 					}
 
@@ -489,7 +498,13 @@ const MenuStore = create<MenuState>()(
 						"refreshLocalMenu",
 					);
 
-					LogStore.getState().info("[Menu] Refreshed: " + menu.length + " items, " + categories.length + " categories");
+					LogStore.getState().info(
+						"[Menu] Refreshed: " +
+							menu.length +
+							" items, " +
+							categories.length +
+							" categories",
+					);
 					set({ lastUpdatedAt: new Date() });
 				},
 
@@ -512,10 +527,10 @@ const MenuStore = create<MenuState>()(
 					if (__zorgoMenuChannel) {
 						try {
 							__zorgoMenuChannel.unsubscribe?.();
-						} catch { }
+						} catch {}
 						try {
 							(supabase as any).removeChannel?.(__zorgoMenuChannel);
-						} catch { }
+						} catch {}
 						__zorgoMenuChannel = null;
 					}
 
@@ -529,12 +544,13 @@ const MenuStore = create<MenuState>()(
 						},
 						() => {
 							get().refreshLocalMenu();
-						}
+						},
 					);
 					__zorgoMenuChannel = channel;
 					channel.subscribe((status) => {
 						if (status === "SUBSCRIBED") {
-							if (get().logLevel <= 1) console.log(`[MenuStore] Subscribed to menu changes`);
+							if (get().logLevel <= 1)
+								console.log(`[MenuStore] Subscribed to menu changes`);
 							LogStore.getState().info("[Menu] Listener subscribed");
 							trackPosTelemetry("realtime", "menu_subscribed", undefined, {
 								franchise_id: franchiseId,
@@ -561,18 +577,22 @@ const MenuStore = create<MenuState>()(
 							return;
 						}
 
-						console.warn(`[MenuStore] Subscription status: ${status}. Reconnecting in 5s...`);
-						LogStore.getState().warn("[Menu] Listener status: " + status + ", reconnecting");
+						console.warn(
+							`[MenuStore] Subscription status: ${status}. Reconnecting in 5s...`,
+						);
+						LogStore.getState().warn(
+							"[Menu] Listener status: " + status + ", reconnecting",
+						);
 						trackPosTelemetry("realtime", "menu_channel_reconnecting", status, {
 							franchise_id: franchiseId,
 						});
 						// Always cleanup the old channel before retrying
 						try {
 							__zorgoMenuChannel?.unsubscribe?.();
-						} catch { }
+						} catch {}
 						try {
 							(supabase as any).removeChannel?.(__zorgoMenuChannel);
-						} catch { }
+						} catch {}
 						__zorgoMenuChannel = null;
 
 						if (__zorgoMenuRetryTimeout) {
@@ -581,7 +601,6 @@ const MenuStore = create<MenuState>()(
 						__zorgoMenuRetryTimeout = setTimeout(() => {
 							get().menuChangeListener();
 						}, 5000);
-
 					});
 				},
 
@@ -593,12 +612,20 @@ const MenuStore = create<MenuState>()(
 					if (__zorgoMenuChannel) {
 						try {
 							__zorgoMenuChannel.unsubscribe?.();
-						} catch { }
+						} catch {}
 						try {
 							(supabase as any).removeChannel?.(__zorgoMenuChannel);
-						} catch { }
+						} catch {}
 						__zorgoMenuChannel = null;
 					}
+				},
+
+				getItemImageUrl: (imagePath?: string | null) => {
+					if (!imagePath) return null;
+					const { data } = supabase.storage
+						.from(PRODUCT_IMAGES_BUCKET)
+						.getPublicUrl(imagePath);
+					return data?.publicUrl ?? null;
 				},
 
 				setLastUpdatedAt: (lastUpdatedAt: Date) => set({ lastUpdatedAt }),

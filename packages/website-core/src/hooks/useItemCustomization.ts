@@ -1,7 +1,9 @@
 "use client";
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useRef, useCallback } from "react";
+import { useRouter } from "next/navigation";
 import type {
 	ItemVariant,
+	MenuItem,
 	OrderItem,
 	OrderComponent,
 	Rule,
@@ -11,10 +13,22 @@ import type {
 	RuleItem,
 } from "@zorgo/universal/interfaces";
 import { calculateItemPrice } from "@zorgo/universal/utils/priceUtils";
+import { useModalStore } from "@zorgo/universal/store";
+import { useCart } from "./useCart";
+
+export interface UseItemCustomizationOptions {
+	menuItem?: MenuItem;
+	item?: OrderItem;
+	variant?: ItemVariant | null;
+	cartIndex?: number;
+	urlResolver?: (menuItem: MenuItem) => string;
+	/** Override the default cart submit behavior (addItem/updateItem). */
+	onSubmit?: (orderItem: OrderItem) => void;
+}
 
 export interface UseItemCustomizationReturn {
-	variant: ItemVariant | null; // Original variant with all rules and components
-	workingItem: OrderItem | null; // Current working order item being customized
+	variant: ItemVariant | null;
+	workingItem: OrderItem | null;
 	setWorkingItem: React.Dispatch<React.SetStateAction<OrderItem | null>>;
 	handleRuleSelection: (
 		ruleId: number,
@@ -24,34 +38,65 @@ export interface UseItemCustomizationReturn {
 	handleComponentSelection: (componentIndex: number, quantity: number) => void;
 	areAllRulesValid: () => boolean;
 	getRuleValidationMessage: (rule: Rule) => string | null;
-	handleAddToCart: () => OrderItem | null;
+	handleSubmit: () => OrderItem | null;
 	currentPrice: number;
+	isEditMode: boolean;
+	navigateToCustomization: (
+		menuItem: MenuItem,
+		item?: OrderItem,
+		cartIndex?: number,
+	) => void;
+}
+
+function createBlankOrderItem(variant: ItemVariant): OrderItem {
+	return {
+		item_id: variant.item_id,
+		name: variant.name,
+		quantity: 1,
+		price: variant.price,
+		components: (variant.components || []).map((component) => ({
+			...component,
+			quantity_servings: component.servings_per_item ?? 1,
+		})) as OrderComponent[],
+		selections: [],
+		comments: "",
+	};
 }
 
 export function useItemCustomization(
-	variant: ItemVariant | null,
-	isOpen: boolean,
-	onAddToCart: (orderItem: OrderItem) => void
+	options?: UseItemCustomizationOptions,
 ): UseItemCustomizationReturn {
+	const variant = options?.variant ?? null;
+	const item = options?.item;
+	const cartIndex = options?.cartIndex;
+	const urlResolver = options?.urlResolver;
+	const onSubmitOverride = options?.onSubmit;
+	const isEditMode = cartIndex != null;
+
+	const router = useRouter();
+	const { addItem, updateItem } = useCart();
+
+	const initialConsumed = useRef(false);
 	const [workingItem, setWorkingItem] = useState<OrderItem | null>(null);
 
 	useEffect(() => {
-		if (variant && isOpen) {
-			const initialWorkingItem: OrderItem = {
-				item_id: variant.item_id,
-				name: variant.name,
-				quantity: 1,
-				price: variant.price,
-				components: (variant.components || []).map((component) => ({
-					...component,
-					quantity_servings: component.servings_per_item ?? 1,
-				})) as OrderComponent[],
-				selections: [],
-				comments: "",
-			};
-			setWorkingItem(initialWorkingItem);
+		if (!variant) return;
+
+		if (
+			!initialConsumed.current &&
+			item &&
+			item.item_id === variant.item_id
+		) {
+			setWorkingItem(item);
+			initialConsumed.current = true;
+		} else if (
+			!initialConsumed.current ||
+			workingItem?.item_id !== variant.item_id
+		) {
+			setWorkingItem(createBlankOrderItem(variant));
+			initialConsumed.current = true;
 		}
-	}, [variant, isOpen]);
+	}, [variant, item]);
 
 	const handleRuleSelection = (
 		ruleId: number,
@@ -235,9 +280,17 @@ export function useItemCustomization(
 		return null;
 	};
 
-	const handleAddToCart = (): OrderItem | null => {
+	const handleSubmit = (): OrderItem | null => {
 		if (!workingItem || !areAllRulesValid()) return null;
-		onAddToCart(workingItem);
+
+		if (onSubmitOverride) {
+			onSubmitOverride(workingItem);
+		} else if (isEditMode) {
+			updateItem(workingItem, cartIndex!);
+		} else {
+			addItem(workingItem);
+		}
+
 		return workingItem;
 	};
 
@@ -246,15 +299,35 @@ export function useItemCustomization(
 		return calculateItemPrice(workingItem);
 	}, [workingItem]);
 
+	const navigateToCustomization = useCallback(
+		(navMenuItem: MenuItem, navItem?: OrderItem, navCartIndex?: number) => {
+			useModalStore.getState().openModal({
+				type: "ITEM_CUSTOMIZATION",
+				props: {
+					baseItemId: navMenuItem.base_item_id,
+					...(navItem && { existingItem: navItem }),
+					...(navCartIndex != null && { editIndex: navCartIndex }),
+				},
+			});
+			const url =
+				urlResolver?.(navMenuItem) ??
+				`/menu/${navMenuItem.base_item_id}`;
+			router.push(url);
+		},
+		[router, urlResolver],
+	);
+
 	return {
-		variant, // Return the original variant so developers can access rules, components, etc.
+		variant,
 		workingItem,
 		setWorkingItem,
 		handleRuleSelection,
 		handleComponentSelection,
 		areAllRulesValid,
 		getRuleValidationMessage,
-		handleAddToCart,
+		handleSubmit,
 		currentPrice,
+		isEditMode,
+		navigateToCustomization,
 	};
 }

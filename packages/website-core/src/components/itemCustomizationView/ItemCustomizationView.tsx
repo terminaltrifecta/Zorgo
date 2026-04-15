@@ -4,7 +4,6 @@ import React, { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useItemCustomization } from "../../hooks/useItemCustomization";
 import { useMenu } from "../../hooks/useMenu";
-import { useCart } from "../../hooks/useCart";
 import type {
 	MenuItem,
 	ItemVariant,
@@ -13,16 +12,40 @@ import type {
 	RuleComponent,
 	RuleItem,
 } from "@zorgo/universal/interfaces";
-import { SUPABASE_URL } from "@zorgo/universal/constants";
 import {
 	WebsiteCoreStore,
 	SESSION_DATA_KEYS,
+	useModalStore,
 } from "@zorgo/universal/store";
-import { getItemPageStyles, type ItemPageStyles } from "./itemPageStyles";
+import { getItemPageStyles } from "./itemPageStyles";
 
 interface Popup {
 	id: number;
 	message: string;
+}
+
+type CustomizationIntent = {
+	item?: OrderItem;
+	cartIndex?: number;
+};
+
+function getInitialCustomizationIntent(): CustomizationIntent {
+	const stack = useModalStore.getState().stack;
+	const top = stack[stack.length - 1];
+
+	if (top?.type !== "ITEM_CUSTOMIZATION") {
+		return {};
+	}
+
+	const { existingItem, editIndex } = top.props as {
+		existingItem?: OrderItem;
+		editIndex?: number;
+	};
+
+	return {
+		item: existingItem,
+		cartIndex: editIndex,
+	};
 }
 
 function NumberInput({
@@ -59,11 +82,6 @@ function NumberInput({
 
 export type ItemCustomizationTone = "light" | "dark";
 
-export type ItemCustomizationViewClassNames = Partial<ItemPageStyles> & {
-	image?: string;
-	stickyInner?: string;
-};
-
 interface ItemCustomizationViewProps {
 	item?: MenuItem | null | undefined;
 	itemId?: string | number;
@@ -71,67 +89,48 @@ interface ItemCustomizationViewProps {
 	tone?: ItemCustomizationTone;
 	onAddToCart?: (orderItem: OrderItem) => void;
 	onBack?: () => void;
-	fallbackHref?: string;
-	classNames?: ItemCustomizationViewClassNames;
-	imageClassName?: string;
-	stickyInnerClassName?: string;
-	addToCartLabel?: (price: number, isValid: boolean) => string;
 	NumberInput?: React.ComponentType<{
 		value: number;
 		decrease: () => void;
 		increase: () => void;
-		isDark?: boolean;
 	}>;
-}
-
-function mergeClassNames(base: string, override?: string) {
-	return override ? `${base} ${override}` : base;
-}
-
-function mergeItemPageStyles(
-	base: ItemPageStyles,
-	overrides?: ItemCustomizationViewClassNames,
-): ItemPageStyles {
-	if (!overrides) return base;
-
-	return Object.fromEntries(
-		Object.entries(base).map(([key, value]) => [
-			key,
-			mergeClassNames(value, overrides[key as keyof ItemPageStyles]),
-		]),
-	) as ItemPageStyles;
 }
 
 export function ItemCustomizationView({
 	item,
 	itemId,
 	tone = "light",
-	onBack,
-	fallbackHref = "/menu",
-	classNames,
-	imageClassName,
-	stickyInnerClassName,
-	addToCartLabel,
-	NumberInput: NumberInputComponent = NumberInput,
 }: ItemCustomizationViewProps) {
 	const router = useRouter();
-	const { items } = useMenu();
-	const { addItem } = useCart();
+	const { items, getItemImageUrl } = useMenu();
 	const [popups, setPopups] = useState<Popup[]>([]);
 	const [selectedVariant, setSelectedVariant] = useState<ItemVariant | null>(
 		null,
 	);
 
 	const isDark = tone === "dark";
-	const s = mergeItemPageStyles(getItemPageStyles(isDark), classNames);
+	const s = getItemPageStyles(isDark);
 
 	const resolvedItem =
 		item ||
 		(itemId ? items.find((i) => i.base_item_id === Number(itemId)) : null);
-	const addOrderItem = onAddToCart ?? addItem;
+
+	const [intent] = useState<CustomizationIntent>(getInitialCustomizationIntent);
 
 	useEffect(() => {
-		const first = resolvedItem?.variants?.[0];
+		if (!resolvedItem) return;
+
+		if (intent.item) {
+			const matchingVariant = resolvedItem.variants.find(
+				(v) => v.item_id === intent.item!.item_id,
+			);
+			if (matchingVariant) {
+				setSelectedVariant(matchingVariant);
+				return;
+			}
+		}
+
+		const first = resolvedItem.variants?.[0];
 		if (first) {
 			setSelectedVariant(first);
 		}
@@ -144,6 +143,12 @@ export function ItemCustomizationView({
 		});
 	}, [resolvedItem]);
 
+	useEffect(() => {
+		if (intent.item || intent.cartIndex != null) {
+			useModalStore.getState().close();
+		}
+	}, []);
+
 	const {
 		workingItem,
 		setWorkingItem,
@@ -151,13 +156,14 @@ export function ItemCustomizationView({
 		handleComponentSelection,
 		areAllRulesValid,
 		getRuleValidationMessage,
-		handleAddToCart: hookHandleAddToCart,
+		handleSubmit: hookHandleSubmit,
 		currentPrice,
-	} = useItemCustomization(
-		selectedVariant,
-		selectedVariant !== null,
-		addOrderItem,
-	);
+		isEditMode,
+	} = useItemCustomization({
+		variant: selectedVariant,
+		item: intent.item,
+		cartIndex: intent.cartIndex,
+	});
 
 	const triggerHapticFeedback = () => {
 		if ("vibrate" in navigator) {
@@ -166,7 +172,7 @@ export function ItemCustomizationView({
 	};
 
 	const handleAddToCart = () => {
-		const result = hookHandleAddToCart();
+		const result = hookHandleSubmit();
 		if (result) {
 			triggerHapticFeedback();
 		}
@@ -174,10 +180,6 @@ export function ItemCustomizationView({
 	};
 
 	const handleBack = () => {
-		if (onBack) {
-			onBack();
-			return;
-		}
 		if (typeof document !== "undefined") {
 			document.documentElement.style.scrollBehavior = "auto";
 			document.body.style.scrollBehavior = "auto";
@@ -185,7 +187,7 @@ export function ItemCustomizationView({
 		if (typeof window !== "undefined" && window.history.length > 1) {
 			router.back();
 		} else {
-			router.push(fallbackHref);
+			router.push("/menu");
 		}
 	};
 
@@ -223,12 +225,7 @@ export function ItemCustomizationView({
 		);
 	}
 
-	const imageUrl = resolvedItem.image_path
-		? `${SUPABASE_URL}/storage/v1/object/public/${resolvedItem.image_path}`
-		: null;
-
-	const gridBtnBase =
-		"flex min-h-[5rem] flex-col items-center justify-center rounded-2xl border-2 p-3 text-center transition-all duration-200";
+	const imageUrl = getItemImageUrl(resolvedItem.image_path);
 
 	return (
 		<div className={s.page}>
@@ -237,10 +234,7 @@ export function ItemCustomizationView({
 					<img
 						src={imageUrl}
 						alt={resolvedItem.name}
-						className={mergeClassNames(
-							"h-full w-full object-cover",
-							imageClassName ?? classNames?.image,
-						)}
+						className="h-full w-full object-cover"
 					/>
 					<button
 						type="button"
@@ -311,8 +305,10 @@ export function ItemCustomizationView({
 											key={variant.item_id}
 											type="button"
 											onClick={() => setSelectedVariant(variant)}
-											className={`${gridBtnBase} ${isSelected ? s.gridBtnOn : s.gridBtnOff}`}>
-											<span className={s.gridName}>{variant.name}</span>
+											className={`flex min-h-[5rem] flex-col items-center justify-center p-3 text-center transition-colors duration-200 ${isSelected ? s.gridBtnOn : s.gridBtnOff}`}>
+											<span className="font-bold text-sm md:text-base capitalize leading-tight mb-1">
+												{variant.name}
+											</span>
 											<span
 												className={
 													isSelected ? s.gridSubOn : s.gridSubOff
@@ -382,8 +378,8 @@ export function ItemCustomizationView({
 														onClick={() =>
 															handleRuleSelection(rule.rule_id!, component)
 														}
-														className={`${gridBtnBase} ${isSelected ? s.gridBtnOn : s.gridBtnOff}`}>
-														<span className={s.gridName}>
+														className={`flex min-h-[5rem] flex-col items-center justify-center p-3 text-center transition-colors duration-200 ${isSelected ? s.gridBtnOn : s.gridBtnOff}`}>
+														<span className="font-bold text-sm md:text-base leading-tight mb-1">
 															{component.name}
 														</span>
 														{component.upcharge_price > 0 && (
@@ -416,8 +412,8 @@ export function ItemCustomizationView({
 																ruleItem,
 															)
 														}
-														className={`${gridBtnBase} ${isSelected ? s.gridBtnOn : s.gridBtnOff}`}>
-														<span className={s.gridName}>
+														className={`flex min-h-[5rem] flex-col items-center justify-center p-3 text-center transition-colors duration-200 ${isSelected ? s.gridBtnOn : s.gridBtnOff}`}>
+														<span className="font-bold text-sm md:text-base leading-tight mb-1">
 															{ruleItem.name}
 														</span>
 														{ruleItem.upcharge_price > 0 && (
@@ -457,9 +453,7 @@ export function ItemCustomizationView({
 															isSelected ? 0 : defaultQuantity,
 														)
 													}
-													className={
-														isSelected ? s.ingBtnOn : s.ingBtnOff
-													}>
+													className={`font-semibold transition-colors ${isSelected ? s.ingBtnOn : s.ingBtnOff}`}>
 													{component.name}
 												</button>
 											);
@@ -493,11 +487,7 @@ export function ItemCustomizationView({
 
 			{selectedVariant && (
 				<div className={s.sticky}>
-					<div
-						className={mergeClassNames(
-							"mx-auto flex max-w-4xl gap-4",
-							mergeClassNames(classNames?.stickyInner ?? "", stickyInnerClassName),
-						)}>
+					<div className="mx-auto flex max-w-4xl gap-4">
 						<button
 							type="button"
 							disabled={!areAllRulesValid()}
@@ -505,15 +495,15 @@ export function ItemCustomizationView({
 							className={
 								areAllRulesValid() ? s.addOn : s.addOff
 							}>
-							{addToCartLabel
-								? addToCartLabel(currentPrice, areAllRulesValid())
-								: areAllRulesValid()
-									? `Add to Cart — $${(currentPrice / 100).toFixed(2)}`
-									: "Complete Selection"}
+							{areAllRulesValid()
+								? isEditMode
+									? `Update Item — $${(currentPrice / 100).toFixed(2)}`
+									: `Add to Cart — $${(currentPrice / 100).toFixed(2)}`
+								: "Complete Selection"}
 						</button>
 						{workingItem && (
 							<div className="flex w-1/4 items-center justify-center">
-								<NumberInputComponent
+								<NumberInput
 									isDark={isDark}
 									value={workingItem.quantity}
 									increase={() =>

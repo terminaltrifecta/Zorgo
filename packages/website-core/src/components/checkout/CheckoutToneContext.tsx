@@ -2,7 +2,7 @@
 
 import React, { createContext, useContext, useMemo } from "react";
 import {
-	getCheckoutToneStyles,
+	mergeCheckoutToneStyles,
 	type CheckoutToneStyles,
 } from "./checkoutToneStyles";
 
@@ -13,11 +13,17 @@ const CheckoutIsDarkContext = createContext(false);
 export function CheckoutToneProvider({
 	children,
 	isDark,
+	styleOverrides,
 }: {
 	children: React.ReactNode;
 	isDark: boolean;
+	/** Optional: replace individual class tokens; merged over defaults from `mergeCheckoutToneStyles`. */
+	styleOverrides?: Partial<CheckoutToneStyles>;
 }) {
-	const value = useMemo(() => getCheckoutToneStyles(isDark), [isDark]);
+	const value = useMemo(
+		() => mergeCheckoutToneStyles(isDark, styleOverrides),
+		[isDark, styleOverrides],
+	);
 	return (
 		<CheckoutToneContext.Provider value={value}>
 			<CheckoutIsDarkContext.Provider value={isDark}>
@@ -30,7 +36,7 @@ export function CheckoutToneProvider({
 export function useCheckoutToneStyles(): CheckoutToneStyles {
 	const ctx = useContext(CheckoutToneContext);
 	if (!ctx) {
-		return getCheckoutToneStyles(false);
+		return mergeCheckoutToneStyles(false);
 	}
 	return ctx;
 }

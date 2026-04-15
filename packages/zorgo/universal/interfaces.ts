@@ -398,19 +398,19 @@ export type MetricStatsProperty = keyof MetricStats;
 
 export type CardConfig =
 	| {
-		id: number;
-		metricId: number;
-		type: "graph";
-		title: string;
-		propertyIndex: number;
-		stat: MetricStatsProperty;
-	}
+			id: number;
+			metricId: number;
+			type: "graph";
+			title: string;
+			propertyIndex: number;
+			stat: MetricStatsProperty;
+	  }
 	| {
-		id: number;
-		metricId: number;
-		type: "list";
-		title: string;
-	};
+			id: number;
+			metricId: number;
+			type: "list";
+			title: string;
+	  };
 
 export interface RawStats {
 	min: number;
@@ -452,6 +452,55 @@ export interface LogEntry {
 export interface DeviceErrorPayload {
 	stack_trace: string;
 	log_history: LogEntry[];
+}
+
+export type RecommendationStrategy = "top_items" | "discover";
+
+export interface RecommendationRequest {
+	userKey: string;
+	locationId: number;
+	topK?: number;
+	strategy?: RecommendationStrategy;
+	sampleSize?: number;
+	seed?: number;
+}
+
+export interface RecommendationResult {
+	item: OrderItem;
+	base_item_id: number;
+	final_score?: number;
+	score?: number;
+	probability?: number;
+	ingredient_score?: number;
+	molecular_score?: number;
+}
+
+export interface ActivePersonality {
+	name: string;
+	confidence: number;
+	// ML API may return additional personality metadata not yet in the typed contract
+	[key: string]: unknown;
+}
+
+export interface RecommendationMetadata {
+	model?: string;
+	embeddingDim?: number;
+	checkpointPath?: string | null;
+	checkpointName?: string | null;
+	checkpointVersion?: string | null;
+	scorer?: string;
+	servedAt?: string;
+	locationId?: number;
+	[key: string]: unknown;
+}
+
+export interface RecommendationResponse {
+	ok: boolean;
+	locationId: number;
+	strategy: RecommendationStrategy;
+	recommendations: RecommendationResult[];
+	metadata?: RecommendationMetadata | null;
+	activePersonality?: ActivePersonality | null;
 }
 
 export interface DeviceWithHealth extends DeviceRecord {

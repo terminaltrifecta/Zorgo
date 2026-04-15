@@ -3,16 +3,23 @@
 import React, { useCallback, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { Plus } from "iconoir-react";
 import { useCart } from "../../hooks/useCart";
+import { useMenu } from "../../hooks/useMenu";
 import { useLocation } from "../../hooks/useLocation";
 import { usePromotions } from "../../hooks/usePromotions";
+import { useItemCustomization } from "../../hooks/useItemCustomization";
 import { isLocationClosed } from "../../utils/menuUtils";
 import {
 	CheckoutToneProvider,
 	useCheckoutToneIsDark,
 	useCheckoutToneStyles,
 } from "../checkout/CheckoutToneContext";
-import type { CheckoutTone } from "../checkout/checkoutToneStyles";
+import type {
+	CheckoutTone,
+	CheckoutToneStyles,
+} from "../checkout/checkoutToneStyles";
+import type { MenuItem, OrderItem } from "@zorgo/universal/interfaces";
 import Tips from "../tips/Tips";
 import { CartItemCard } from "./CartItemCard";
 import { CustomerForm } from "./CustomerForm";
@@ -21,25 +28,25 @@ import { LegalCheckboxes } from "./LegalCheckboxes";
 import { OrderSummary } from "./OrderSummary";
 import { PromoCodeInput } from "./PromoCodeInput";
 import { TimeSelector } from "./TimeSelector";
-import {
-	calculateDisplayTotalBeforeTip,
-} from "@zorgo/universal/utils/priceUtils";
+import { calculateDisplayTotalBeforeTip } from "@zorgo/universal/utils/priceUtils";
 
 export interface CartPageProps {
+	urlResolver?: (menuItem: MenuItem) => string;
 	/** Default `light` preserves existing styling for other sites. */
 	tone?: CheckoutTone;
+	/** Merged over default checkout/cart tokens for the active `tone`. */
+	toneStyleOverrides?: Partial<CheckoutToneStyles>;
 }
 
-function CartPageInner() {
+function CartPageInner({ urlResolver }: CartPageProps = {}) {
 	const t = useCheckoutToneStyles();
 	const isDark = useCheckoutToneIsDark();
 	const router = useRouter();
 	const { items, total: cartTotal, getOrder, tip } = useCart();
+	const { items: menuItems } = useMenu();
 	const { selectedLocation, locations } = useLocation();
-	const {
-		appliedPromo,
-		discountAmount: discountAmountCents,
-	} = usePromotions();
+	const { appliedPromo, discountAmount: discountAmountCents } = usePromotions();
+	const { navigateToCustomization } = useItemCustomization({ urlResolver });
 
 	const [isTosAgreed, setIsTosAgreed] = useState(false);
 	const [formValidation, setFormValidation] = useState<CustomerFormValidation>({
@@ -47,15 +54,15 @@ function CartPageInner() {
 		errors: [],
 	});
 
-	const handleValidationChange = useCallback((result: CustomerFormValidation) => {
-		setFormValidation(result);
-	}, []);
+	const handleValidationChange = useCallback(
+		(result: CustomerFormValidation) => {
+			setFormValidation(result);
+		},
+		[],
+	);
 
 	const location = selectedLocation;
-	const closed =
-		location
-			? isLocationClosed(new Date(), location)
-			: true;
+	const closed = location ? isLocationClosed(new Date(), location) : true;
 
 	const {
 		subtotalDollars,
@@ -81,6 +88,17 @@ function CartPageInner() {
 			totalDollars: totalCents / 100,
 		};
 	}, [cartTotal, discountAmountCents, tip]);
+
+	const handleEditItem = useCallback(
+		(orderItem: OrderItem, cartIndex: number) => {
+			const menuItem = menuItems.find((m: MenuItem) =>
+				m.variants.some((v) => v.item_id === orderItem.item_id),
+			);
+			if (!menuItem) return;
+			navigateToCustomization(menuItem, orderItem, cartIndex);
+		},
+		[menuItems, navigateToCustomization],
+	);
 
 	const canCheckout =
 		!closed && formValidation.isValid && isTosAgreed && items.length > 0;
@@ -115,9 +133,18 @@ function CartPageInner() {
 					</h2>
 					<div className="flex flex-col gap-4">
 						{items.map((item, i) => (
-							<CartItemCard key={`${item.item_id}-${i}`} item={item} index={i} />
+							<CartItemCard
+								key={`${item.item_id}-${i}`}
+								item={item}
+								index={i}
+								onEdit={handleEditItem}
+							/>
 						))}
 					</div>
+					<Link href="/menu" className={t.cartAddMoreLink}>
+						<Plus width={16} height={16} strokeWidth={2.5} />
+						Add more items
+					</Link>
 				</section>
 			)}
 
@@ -149,18 +176,22 @@ function CartPageInner() {
 						<PromoCodeInput />
 						<Tips />
 					</div>
-					<LegalCheckboxes tosChecked={isTosAgreed} onTosChange={setIsTosAgreed} />
+					<LegalCheckboxes
+						tosChecked={isTosAgreed}
+						onTosChange={setIsTosAgreed}
+					/>
 
 					{locations.length > 1 && (
 						<div>
 							<p className={t.locationNotice}>
-								By placing an order, you understand and agree that you are intentionally placing it at our
+								By placing an order, you understand and agree that you are
+								intentionally placing it at our
 								<span className={t.locationAccent}>
 									{" " + selectedLocation?.name + " "}
 								</span>
-								location.
-								Orders placed at the wrong location cannot be refunded!
-								If you wish to change the location, please use the selector at the top of the page.
+								location. Orders placed at the wrong location cannot be
+								refunded! If you wish to change the location, please use the
+								selector at the top of the page.
 							</p>
 						</div>
 					)}
@@ -175,8 +206,7 @@ function CartPageInner() {
 								type="button"
 								disabled={!canCheckout}
 								onClick={handleCheckout}
-								className={canCheckout ? t.btnCheckoutOn : t.btnCheckoutOff}
-							>
+								className={canCheckout ? t.btnCheckoutOn : t.btnCheckoutOff}>
 								Checkout
 							</button>
 							{!formValidation.isValid && formValidation.errors.length > 0 && (
@@ -194,19 +224,21 @@ function CartPageInner() {
 	);
 
 	if (isDark) {
-		return (
-			<div className="min-h-screen w-full bg-[#1d1d1e]">{main}</div>
-		);
+		return <div className="min-h-screen w-full bg-[#1d1d1e]">{main}</div>;
 	}
 
 	return main;
 }
 
-export function CartPage({ tone = "light" }: CartPageProps) {
+export function CartPage({
+	tone = "light",
+	urlResolver,
+	toneStyleOverrides,
+}: CartPageProps) {
 	const isDark = tone === "dark";
 	return (
-		<CheckoutToneProvider isDark={isDark}>
-			<CartPageInner />
+		<CheckoutToneProvider isDark={isDark} styleOverrides={toneStyleOverrides}>
+			<CartPageInner urlResolver={urlResolver} />
 		</CheckoutToneProvider>
 	);
 }
