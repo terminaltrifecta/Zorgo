@@ -107,11 +107,7 @@ export default function AccordionMenu({
 									aria-expanded={isOpen}
 									aria-controls={panelId}
 									onClick={() => toggleCategory(category.category_id)}
-									className="flex w-full items-center justify-between gap-4 px-4 py-4 text-left transition-opacity hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
-									style={{
-										color: resolvedTheme.textPrimary,
-										backgroundColor: resolvedTheme.cardBackground,
-									}}>
+									className="flex w-full items-center justify-between gap-4 p-4 text-left transition-opacity hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2">
 									<div className="min-w-0">
 										<div className="text-base font-semibold tracking-tight">
 											{category.name}
@@ -134,95 +130,67 @@ export default function AccordionMenu({
 											className="space-y-2 px-4 pb-4"
 											style={{ backgroundColor: resolvedTheme.background }}>
 											{categoryItems.map((item: MenuItem) => {
-												const rowElementId = menuItemRowElementId(item.base_item_id);
+												const rowElementId = menuItemRowElementId(
+													item.base_item_id,
+												);
 												const itemDescription = getItemDescription(item);
 												const itemPrice = showPrices
 													? getItemPriceDisplay(item)
 													: null;
 												const itemHref = resolveItemHref(item);
 
-												const itemDetails = (
-													<div className="min-w-0 flex-1">
-														<div className="flex min-w-0 items-start justify-between gap-4">
-															<div
-																className="min-w-0 text-sm font-semibold leading-tight"
-																style={{ color: resolvedTheme.textPrimary }}>
-																{item.name}
-															</div>
-															{itemPrice && (
-																<div
-																	className="shrink-0 text-sm font-semibold tabular-nums"
-																	style={{ color: resolvedTheme.textPrimary }}>
-																	{itemPrice}
-																</div>
-															)}
-														</div>
-														{showDescription && itemDescription && (
-															<div
-																className="mt-1.5 text-sm leading-snug"
-																style={{ color: resolvedTheme.textSecondary }}>
-																{itemDescription}
-															</div>
-														)}
-													</div>
-												);
-
-												const addButtonClasses =
-													"inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2";
-
-												if (itemHref) {
-													return (
-														<div
-															key={item.base_item_id}
-															className="flex items-start gap-4 rounded-2xl border px-4 py-4"
-															style={{
-																backgroundColor: resolvedTheme.cardBackground,
-																borderColor: resolvedTheme.border,
-															}}>
-															<Link
-																id={rowElementId}
-																href={itemHref}
-																onClick={() => handleItemClick(item)}
-																className="min-w-0 flex-1 rounded-xl text-left no-underline transition-opacity hover:opacity-90">
-																{itemDetails}
-															</Link>
-															<Link
-																href={itemHref}
-																className={addButtonClasses}
-																style={{
-																	backgroundColor: resolvedTheme.background,
-																	borderColor: resolvedTheme.border,
-																	color: resolvedTheme.textPrimary,
-																}}
-																aria-label={`Customize ${item.name}`}>
-																<Plus width={18} height={18} strokeWidth={2.1} />
-															</Link>
-														</div>
-													);
+												if (!itemHref) {
+													return null;
 												}
 
 												return (
 													<div
 														key={item.base_item_id}
-														className="flex items-start gap-4 rounded-2xl border px-4 py-4"
+														className="flex items-center px-2 gap-4 rounded-2xl border"
 														style={{
 															backgroundColor: resolvedTheme.cardBackground,
 															borderColor: resolvedTheme.border,
 														}}>
-														<button
+														<Link
 															id={rowElementId}
-															type="button"
-															onClick={(e) => {
-																handleItemClick(item);
-																handlePlusClick(item, e);
-															}}
-															className="min-w-0 flex-1 rounded-xl text-left transition-opacity hover:opacity-90">
-															{itemDetails}
-														</button>
-														<button
-															type="button"
-															onClick={(e) => handlePlusClick(item, e)}
-															className={addButtonClasses}
+															href={itemHref}
+															onClick={() => handleItemClick(item)}
+															className="p-3 flex-1 rounded-xl text-left no-underline transition-opacity hover:opacity-90">
+															<div className="flex-1 h-full">
+																<div className="flex items-center justify-between gap-4">
+																	<div>
+																		<div
+																			className="text-sm font-semibold leading-tight"
+																			style={{
+																				color: resolvedTheme.textPrimary,
+																			}}>
+																			{item.name}
+																		</div>
+																		{showDescription && itemDescription && (
+																			<div
+																				className="mt-1.5 text-sm leading-snug"
+																				style={{
+																					color: resolvedTheme.textSecondary,
+																				}}>
+																				{itemDescription}
+																			</div>
+																		)}
+																	</div>
+																	{itemPrice && (
+																		<div
+																			className="shrink-0 text-sm font-semibold tabular-nums"
+																			style={{
+																				color: resolvedTheme.textPrimary,
+																			}}>
+																			{itemPrice}
+																		</div>
+																	)}
+																</div>
+															</div>
+														</Link>
+														<Link
+															href={itemHref}
+															className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
 															style={{
 																backgroundColor: resolvedTheme.background,
 																borderColor: resolvedTheme.border,
@@ -230,7 +198,7 @@ export default function AccordionMenu({
 															}}
 															aria-label={`Customize ${item.name}`}>
 															<Plus width={18} height={18} strokeWidth={2.1} />
-														</button>
+														</Link>
 													</div>
 												);
 											})}

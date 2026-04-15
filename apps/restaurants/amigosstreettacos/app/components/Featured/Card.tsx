@@ -1,7 +1,6 @@
 import Image from "next/image";
 import { useMenu, type Component, type ItemVariant } from "@zorgo-website-core";
 import Link from "next/link";
-import { menuItemNameToSlug } from "@zorgo";
 
 export default function FeaturedCard({ item_id, imagePath }: { item_id: number, imagePath: string }) {
     const menu = useMenu();
@@ -11,7 +10,7 @@ export default function FeaturedCard({ item_id, imagePath }: { item_id: number, 
 
     return (
         <Link
-            href={`/menu/${menuItemNameToSlug(item.name)}`}
+            href={`/menu/${item.base_item_id}`}
             className="flex flex-col rounded-2xl overflow-hidden shadow-md bg-white select-none no-underline max-h-[400px] aspect-auto h-full 
             hover:scale-[1.02] transition-all duration-300 cursor-pointer
             active:scale-95 active:shadow-md"

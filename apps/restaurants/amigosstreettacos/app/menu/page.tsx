@@ -8,7 +8,6 @@ import {
 	useCart,
 	useLocation,
 } from "@zorgo-website-core";
-import { menuItemNameToSlug } from "@zorgo";
 
 export default function MenuPage() {
 	const { addItem } = useCart();
@@ -39,7 +38,6 @@ export default function MenuPage() {
 					showDescription={true}
 					requireLocation={true}
 					itemLinkPrefix="/menu"
-					getItemHref={(item) => `/menu/${menuItemNameToSlug(item.name)}`}
 				/>
 			</div>
 		</div>

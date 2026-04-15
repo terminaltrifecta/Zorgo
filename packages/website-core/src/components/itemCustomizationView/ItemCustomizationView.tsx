@@ -12,7 +12,6 @@ import type {
 	RuleComponent,
 	RuleItem,
 } from "@zorgo/universal/interfaces";
-import { SUPABASE_URL } from "@zorgo/universal/constants";
 import {
 	WebsiteCoreStore,
 	SESSION_DATA_KEYS,
@@ -95,7 +94,7 @@ export function ItemCustomizationView({
 	itemId,
 }: ItemCustomizationViewProps) {
 	const router = useRouter();
-	const { items } = useMenu();
+	const { items, getItemImageUrl } = useMenu();
 	const [popups, setPopups] = useState<Popup[]>([]);
 	const [selectedVariant, setSelectedVariant] = useState<ItemVariant | null>(
 		null,
@@ -216,9 +215,7 @@ export function ItemCustomizationView({
 		);
 	}
 
-	const imageUrl = resolvedItem.image_path
-		? `${SUPABASE_URL}/storage/v1/object/public/${resolvedItem.image_path}`
-		: null;
+	const imageUrl = getItemImageUrl(resolvedItem.image_path);
 
 	return (
 		<div className="min-h-screen bg-white pb-32">
@@ -306,10 +303,11 @@ export function ItemCustomizationView({
 											key={variant.item_id}
 											type="button"
 											onClick={() => setSelectedVariant(variant)}
-											className={`flex flex-col items-center justify-center text-center p-3 min-h-[5rem] rounded-2xl border-2 transition-all duration-200 ${isSelected
-												? "border-gray-900 bg-gray-900 text-white shadow-xl scale-[1.02]"
-												: "border-gray-200 bg-white text-gray-700 hover:border-gray-300 hover:shadow-md"
-												}`}>
+											className={`flex flex-col items-center justify-center text-center p-3 min-h-[5rem] rounded-2xl border-2 transition-all duration-200 ${
+												isSelected
+													? "border-gray-900 bg-gray-900 text-white shadow-xl scale-[1.02]"
+													: "border-gray-200 bg-white text-gray-700 hover:border-gray-300 hover:shadow-md"
+											}`}>
 											<span className="font-bold text-sm md:text-base capitalize leading-tight mb-1">
 												{variant.name}
 											</span>
@@ -387,10 +385,11 @@ export function ItemCustomizationView({
 														onClick={() =>
 															handleRuleSelection(rule.rule_id!, component)
 														}
-														className={`flex flex-col items-center justify-center text-center p-3 min-h-[5rem] rounded-2xl border-2 transition-all duration-200 ${isSelected
-															? "border-gray-900 bg-gray-900 text-white shadow-xl scale-[1.02]"
-															: "border-gray-200 bg-white text-gray-700 hover:border-gray-300 hover:shadow-md"
-															}`}>
+														className={`flex flex-col items-center justify-center text-center p-3 min-h-[5rem] rounded-2xl border-2 transition-all duration-200 ${
+															isSelected
+																? "border-gray-900 bg-gray-900 text-white shadow-xl scale-[1.02]"
+																: "border-gray-200 bg-white text-gray-700 hover:border-gray-300 hover:shadow-md"
+														}`}>
 														<span className="font-bold text-sm md:text-base leading-tight mb-1">
 															{component.name}
 														</span>
@@ -421,10 +420,11 @@ export function ItemCustomizationView({
 																ruleItem,
 															)
 														}
-														className={`flex flex-col items-center justify-center text-center p-3 min-h-[5rem] rounded-2xl border-2 transition-all duration-200 ${isSelected
-															? "border-gray-900 bg-gray-900 text-white shadow-xl scale-[1.02]"
-															: "border-gray-200 bg-white text-gray-700 hover:border-gray-300 hover:shadow-md"
-															}`}>
+														className={`flex flex-col items-center justify-center text-center p-3 min-h-[5rem] rounded-2xl border-2 transition-all duration-200 ${
+															isSelected
+																? "border-gray-900 bg-gray-900 text-white shadow-xl scale-[1.02]"
+																: "border-gray-200 bg-white text-gray-700 hover:border-gray-300 hover:shadow-md"
+														}`}>
 														<span className="font-bold text-sm md:text-base leading-tight mb-1">
 															{ruleItem.name}
 														</span>
@@ -465,10 +465,11 @@ export function ItemCustomizationView({
 															isSelected ? 0 : defaultQuantity,
 														)
 													}
-													className={`px-4 py-2 rounded-full border-2 font-bold text-sm transition-all ${isSelected
-														? "border-green-600 bg-green-50 text-green-700 shadow-sm"
-														: "border-gray-200 bg-white text-gray-300 line-through decoration-2"
-														}`}>
+													className={`px-4 py-2 rounded-full border-2 font-bold text-sm transition-all ${
+														isSelected
+															? "border-green-600 bg-green-50 text-green-700 shadow-sm"
+															: "border-gray-200 bg-white text-gray-300 line-through decoration-2"
+													}`}>
 													{component.name}
 												</button>
 											);
@@ -508,10 +509,11 @@ export function ItemCustomizationView({
 							type="button"
 							disabled={!areAllRulesValid()}
 							onClick={handleAddToCart}
-							className={`flex-1 py-4 rounded-2xl font-black text-xl uppercase tracking-widest transition-all shadow-2xl ${areAllRulesValid()
-								? "bg-gray-900 text-white hover:bg-black active:scale-[0.98] shadow-gray-200"
-								: "bg-gray-200 text-gray-400 cursor-not-allowed shadow-none"
-								}`}>
+							className={`flex-1 py-4 rounded-2xl font-black text-xl uppercase tracking-widest transition-all shadow-2xl ${
+								areAllRulesValid()
+									? "bg-gray-900 text-white hover:bg-black active:scale-[0.98] shadow-gray-200"
+									: "bg-gray-200 text-gray-400 cursor-not-allowed shadow-none"
+							}`}>
 							{areAllRulesValid()
 								? isEditMode
 									? `Update Item — $${(currentPrice / 100).toFixed(2)}`

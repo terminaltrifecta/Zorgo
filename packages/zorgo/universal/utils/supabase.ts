@@ -5,7 +5,8 @@ const isReactNative =
 	(globalThis as any)?.navigator?.product === "ReactNative";
 
 const isNode = typeof process !== "undefined" && process.versions?.node;
-const isBrowser = !isReactNative && !isNode && typeof document !== "undefined";
+const isBrowser =
+	!isReactNative && !isNode && typeof (globalThis as any)?.document !== "undefined";
 
 function getStorage() {
 	if (isNode) return undefined;
@@ -22,12 +23,6 @@ function getStorage() {
 }
 
 function createSupabaseClient() {
-	if (isReactNative) {
-		// POS/native runtime must share a single Supabase auth client instance so
-		// refresh token rotation cannot race across two persisted clients.
-		return require("../../native/utils/supabase").supabase;
-	}
-
 	if (isBrowser) {
 		const { createBrowserClient } = require("@supabase/ssr");
 		return createBrowserClient(SUPABASE_URL, SUPABASE_ANON_KEY);
