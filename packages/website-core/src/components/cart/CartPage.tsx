@@ -28,9 +28,7 @@ import { LegalCheckboxes } from "./LegalCheckboxes";
 import { OrderSummary } from "./OrderSummary";
 import { PromoCodeInput } from "./PromoCodeInput";
 import { TimeSelector } from "./TimeSelector";
-import {
-	calculateDisplayTotalBeforeTip,
-} from "@zorgo/universal/utils/priceUtils";
+import { calculateDisplayTotalBeforeTip } from "@zorgo/universal/utils/priceUtils";
 
 export interface CartPageProps {
 	urlResolver?: (menuItem: MenuItem) => string;
@@ -40,19 +38,14 @@ export interface CartPageProps {
 	toneStyleOverrides?: Partial<CheckoutToneStyles>;
 }
 
-function CartPageInner({
-	urlResolver,
-}: CartPageProps = {}) {
+function CartPageInner({ urlResolver }: CartPageProps = {}) {
 	const t = useCheckoutToneStyles();
 	const isDark = useCheckoutToneIsDark();
 	const router = useRouter();
 	const { items, total: cartTotal, getOrder, tip } = useCart();
 	const { items: menuItems } = useMenu();
 	const { selectedLocation, locations } = useLocation();
-	const {
-		appliedPromo,
-		discountAmount: discountAmountCents,
-	} = usePromotions();
+	const { appliedPromo, discountAmount: discountAmountCents } = usePromotions();
 	const { navigateToCustomization } = useItemCustomization({ urlResolver });
 
 	const [isTosAgreed, setIsTosAgreed] = useState(false);
@@ -61,15 +54,15 @@ function CartPageInner({
 		errors: [],
 	});
 
-	const handleValidationChange = useCallback((result: CustomerFormValidation) => {
-		setFormValidation(result);
-	}, []);
+	const handleValidationChange = useCallback(
+		(result: CustomerFormValidation) => {
+			setFormValidation(result);
+		},
+		[],
+	);
 
 	const location = selectedLocation;
-	const closed =
-		location
-			? isLocationClosed(new Date(), location)
-			: true;
+	const closed = location ? isLocationClosed(new Date(), location) : true;
 
 	const {
 		subtotalDollars,
@@ -183,18 +176,22 @@ function CartPageInner({
 						<PromoCodeInput />
 						<Tips />
 					</div>
-					<LegalCheckboxes tosChecked={isTosAgreed} onTosChange={setIsTosAgreed} />
+					<LegalCheckboxes
+						tosChecked={isTosAgreed}
+						onTosChange={setIsTosAgreed}
+					/>
 
 					{locations.length > 1 && (
 						<div>
 							<p className={t.locationNotice}>
-								By placing an order, you understand and agree that you are intentionally placing it at our
+								By placing an order, you understand and agree that you are
+								intentionally placing it at our
 								<span className={t.locationAccent}>
 									{" " + selectedLocation?.name + " "}
 								</span>
-								location.
-								Orders placed at the wrong location cannot be refunded!
-								If you wish to change the location, please use the selector at the top of the page.
+								location. Orders placed at the wrong location cannot be
+								refunded! If you wish to change the location, please use the
+								selector at the top of the page.
 							</p>
 						</div>
 					)}
@@ -209,8 +206,7 @@ function CartPageInner({
 								type="button"
 								disabled={!canCheckout}
 								onClick={handleCheckout}
-								className={canCheckout ? t.btnCheckoutOn : t.btnCheckoutOff}
-							>
+								className={canCheckout ? t.btnCheckoutOn : t.btnCheckoutOff}>
 								Checkout
 							</button>
 							{!formValidation.isValid && formValidation.errors.length > 0 && (
@@ -228,9 +224,7 @@ function CartPageInner({
 	);
 
 	if (isDark) {
-		return (
-			<div className="min-h-screen w-full bg-[#1d1d1e]">{main}</div>
-		);
+		return <div className="min-h-screen w-full bg-[#1d1d1e]">{main}</div>;
 	}
 
 	return main;

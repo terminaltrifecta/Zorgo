@@ -21,6 +21,7 @@ export function RecommendationCard({
 }: RecommendationCardProps) {
 	const { items: menuItems } = useMenu();
 	const { navigateToCustomization } = useItemCustomization({ urlResolver });
+	const { getItemImageUrl } = useMenu();
 
 	const menuItem = menuItems.find(
 		(m: MenuItem) => m.base_item_id === recommendation.base_item_id,
@@ -30,14 +31,12 @@ export function RecommendationCard({
 		return null;
 	}
 
-	const imageUrl = menuItem.image_path
-		? `${SUPABASE_URL}/storage/v1/object/public/${menuItem.image_path}`
-		: null;
-
 	const handleCustomize = (e?: React.MouseEvent) => {
 		e?.stopPropagation();
 		navigateToCustomization(menuItem, recommendation.item);
 	};
+
+	const imageUrl = getItemImageUrl(menuItem.image_path);
 
 	return (
 		<button

@@ -89,9 +89,7 @@ export default function AccordionMenu({
 	}
 
 	return (
-		<div
-			className="p-2 rounded-xl"
-			style={{ backgroundColor: resolvedTheme.background }}>
+		<div className="p-2 rounded-xl">
 			{menuContent || (
 				<div className="space-y-3">
 					{categories.map((category: Category) => {
@@ -109,11 +107,7 @@ export default function AccordionMenu({
 						return (
 							<section
 								key={categoryKey}
-								className="overflow-hidden rounded-3xl border"
-								style={{
-									backgroundColor: resolvedTheme.cardBackground,
-									borderColor: resolvedTheme.border,
-								}}>
+								className="overflow-hidden rounded-3xl border">
 								<button
 									id={triggerId}
 									type="button"
@@ -139,9 +133,7 @@ export default function AccordionMenu({
 									aria-labelledby={triggerId}
 									className={`grid overflow-hidden transition-[grid-template-rows,opacity] duration-300 ease-out ${isOpen ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-80"}`}>
 									<div className="min-h-0">
-										<div
-											className="space-y-2 px-4 pb-4"
-											style={{ backgroundColor: resolvedTheme.background }}>
+										<div className="space-y-2 px-4 pb-4">
 											{categoryItems.map((item: MenuItem) => {
 												const rowElementId = menuItemRowElementId(
 													item.base_item_id,
@@ -159,42 +151,26 @@ export default function AccordionMenu({
 												return (
 													<div
 														key={item.base_item_id}
-														className="flex items-center px-2 gap-4 rounded-2xl border"
-														style={{
-															backgroundColor: resolvedTheme.cardBackground,
-															borderColor: resolvedTheme.border,
-														}}>
+														className="flex items-center px-2 gap-4 rounded-2xl border">
 														<Link
 															id={rowElementId}
 															href={itemHref}
 															onClick={() => handleItemClick(item)}
-															className="p-3 flex-1 rounded-xl text-left no-underline transition-opacity hover:opacity-90">
+															className="p-3 flex-1 rounded-xl text-left text-black no-underline transition-opacity hover:opacity-90">
 															<div className="flex-1 h-full">
 																<div className="flex items-center justify-between gap-4">
 																	<div>
-																		<div
-																			className="text-sm font-semibold leading-tight"
-																			style={{
-																				color: resolvedTheme.textPrimary,
-																			}}>
+																		<div className="text-sm font-semibold leading-tight">
 																			{item.name}
 																		</div>
 																		{showDescription && itemDescription && (
-																			<div
-																				className="mt-1.5 text-sm leading-snug"
-																				style={{
-																					color: resolvedTheme.textSecondary,
-																				}}>
+																			<div className="mt-1.5 text-sm leading-snug">
 																				{itemDescription}
 																			</div>
 																		)}
 																	</div>
 																	{itemPrice && (
-																		<div
-																			className="shrink-0 text-sm font-semibold tabular-nums"
-																			style={{
-																				color: resolvedTheme.textPrimary,
-																			}}>
+																		<div className="shrink-0 text-sm font-semibold tabular-nums">
 																			{itemPrice}
 																		</div>
 																	)}
@@ -203,12 +179,7 @@ export default function AccordionMenu({
 														</Link>
 														<Link
 															href={itemHref}
-															className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
-															style={{
-																backgroundColor: resolvedTheme.background,
-																borderColor: resolvedTheme.border,
-																color: resolvedTheme.textPrimary,
-															}}
+															className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border text-black transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
 															aria-label={`Customize ${item.name}`}>
 															<Plus width={18} height={18} strokeWidth={2.1} />
 														</Link>

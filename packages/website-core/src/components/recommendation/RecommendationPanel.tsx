@@ -7,9 +7,7 @@ export interface RecommendationPanelProps {
 	urlResolver?: (menuItem: MenuItem) => string;
 }
 
-export function RecommendationPanel({
-	urlResolver,
-}: RecommendationPanelProps) {
+export function RecommendationPanel({ urlResolver }: RecommendationPanelProps) {
 	const { recommendations } = useRecommendations();
 
 	if (!recommendations || recommendations.length === 0) {
@@ -18,11 +16,9 @@ export function RecommendationPanel({
 
 	return (
 		<section aria-label="Recommended items">
-			<div className="flex snap-x snap-mandatory gap-4 overflow-x-auto pb-4 sm:mx-0 sm:px-0 hide-scrollbar">
+			<div className="flex pb-4 hide-scrollbar grid grid-cols-5 gap-4">
 				{recommendations.map((rec, i) => (
-					<div
-						key={`${rec.base_item_id}-${i}`}
-						className="w-72 shrink-0 snap-start">
+					<div key={`${rec.base_item_id}-${i}`} className="">
 						<RecommendationCard
 							recommendation={rec}
 							urlResolver={urlResolver}

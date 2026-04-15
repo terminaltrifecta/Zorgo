@@ -180,11 +180,9 @@ export function CartItemCard({ item, index, onEdit }: CartItemCardProps) {
 						<div className="flex items-start justify-between gap-2">
 							<div className="min-w-0">
 								<div className={t.itemName}>{item.name}</div>
-								<div className={t.itemPrice}>
-									${(total / 100).toFixed(2)}
-								</div>
+								<div className={t.itemPrice}>${(total / 100).toFixed(2)}</div>
 							</div>
-							<div className="flex shrink-0 items-center gap-1">
+							<div className="flex shrink-0 items-center gap-2 flex-col lg:flex-row lg:gap-x-4">
 								<QuantityStepper
 									value={item.quantity}
 									onIncrease={() =>
@@ -197,22 +195,24 @@ export function CartItemCard({ item, index, onEdit }: CartItemCardProps) {
 										)
 									}
 								/>
-								{onEdit && (
+								<div className="flex flex-row justify-end w-full gap-4">
+									{onEdit && (
+										<button
+											type="button"
+											className={t.removeBtn}
+											onClick={() => onEdit(item, index)}
+											aria-label="Edit item">
+											<EditPencil width={20} height={20} strokeWidth={2} />
+										</button>
+									)}
 									<button
 										type="button"
 										className={t.removeBtn}
-										onClick={() => onEdit(item, index)}
-										aria-label="Edit item">
-										<EditPencil width={20} height={20} strokeWidth={2} />
+										onClick={() => removeItem(index)}
+										aria-label="Remove item">
+										<Xmark width={22} height={22} strokeWidth={2.2} />
 									</button>
-								)}
-								<button
-									type="button"
-									className={t.removeBtn}
-									onClick={() => removeItem(index)}
-									aria-label="Remove item">
-									<Xmark width={22} height={22} strokeWidth={2.2} />
-								</button>
+								</div>
 							</div>
 						</div>
 					</div>
@@ -246,8 +246,9 @@ export function CartItemCard({ item, index, onEdit }: CartItemCardProps) {
 					</div>
 				)}
 
-				{item.components?.filter((c: OrderComponent) => c.quantity_servings === 0)
-					.length ? (
+				{item.components?.filter(
+					(c: OrderComponent) => c.quantity_servings === 0,
+				).length ? (
 					<div className={t.removedBox}>
 						<div className={t.removedLabel}>Removed</div>
 						{item.components
@@ -276,7 +277,10 @@ export function CartItemCard({ item, index, onEdit }: CartItemCardProps) {
 											type="button"
 											className={t.removedRestore}
 											onClick={() => {
-												if (componentIndex === undefined || componentIndex === -1)
+												if (
+													componentIndex === undefined ||
+													componentIndex === -1
+												)
 													return;
 												updateItem(
 													{
