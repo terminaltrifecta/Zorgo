@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
+import { LocationSelector, useCart } from '@zorgo-website-core'
 import Button from '../Button'
 
 /*
@@ -12,7 +13,7 @@ import Button from '../Button'
 
 */
 
-const navLinks = [
+const baseNavLinks = [
     { label: 'Menu', href: '/menu/' },
     { label: 'Catering', href: '/catering/' },
     { label: 'Food Truck', href: '/food-truck/' },
@@ -27,6 +28,11 @@ const mobileNavItemClass = `block w-full px-[5%] py-5 ${navItemClass}`
 
 export default function Header() {
     const [menuOpen, setMenuOpen] = useState(false)
+    const { itemCount } = useCart()
+    const navLinks = [
+        ...baseNavLinks,
+        { label: itemCount > 0 ? `Cart (${itemCount})` : 'Cart', href: '/cart/' },
+    ]
 
     return (
         <header className="sticky top-0 z-50 bg-white shadow-sm h-[12vh]">
@@ -71,7 +77,8 @@ export default function Header() {
 
                 </nav>
 
-                <div className="hidden md:flex justify-end flex-shrink-0 md:w-[25vw] lg:w-[16vw] min-w-[140px] [&>*]:whitespace-nowrap">
+                <div className="hidden md:flex items-center justify-end gap-3 flex-shrink-0 md:w-[25vw] lg:w-[16vw] min-w-[140px] [&>*]:whitespace-nowrap">
+                    <LocationSelector className="shrink-0" />
                     <Button
                         text="Order online"
                         url="https://zestia.craverapp.com/"
@@ -80,22 +87,25 @@ export default function Header() {
                 </div>
 
                 {/* Mobile hamburger */}
-                <button
-                    className="md:hidden text-zestia-red-500 p-2"
-                    aria-label="Menu Toggle"
-                    aria-expanded={menuOpen}
-                    onClick={() => setMenuOpen((prev) => !prev)}
-                >
-                    {menuOpen ? (
-                        <svg viewBox="0 0 1000 1000" className="w-7 fill-current" aria-hidden="true">
-                            <path d="M742 167L500 408 258 167C246 154 233 150 217 150 196 150 179 158 167 167 154 179 150 196 150 212 150 229 154 242 171 254L408 500 167 742C138 771 138 800 167 829 196 858 225 858 254 829L496 587 738 829C750 842 767 846 783 846 800 846 817 842 829 829 842 817 846 804 846 783 846 767 842 750 829 737L588 500 833 258C863 229 863 200 833 171 804 137 775 137 742 167Z" />
-                        </svg>
-                    ) : (
-                        <svg viewBox="0 0 448 512" className="w-7 fill-current" aria-hidden="true">
-                            <path d="M16 132h416c8.837 0 16-7.163 16-16V76c0-8.837-7.163-16-16-16H16C7.163 60 0 67.163 0 76v40c0 8.837 7.163 16 16 16zm0 160h416c8.837 0 16-7.163 16-16v-40c0-8.837-7.163-16-16-16H16c-8.837 0-16 7.163-16 16v40c0 8.837 7.163 16 16 16zm0 160h416c8.837 0 16-7.163 16-16v-40c0-8.837-7.163-16-16-16H16c-8.837 0-16 7.163-16 16v40c0 8.837 7.163 16 16 16z" />
-                        </svg>
-                    )}
-                </button>
+                <div className="flex items-center gap-2 md:hidden">
+                    <LocationSelector className="shrink-0" />
+                    <button
+                        className="text-zestia-red-500 p-2"
+                        aria-label="Menu Toggle"
+                        aria-expanded={menuOpen}
+                        onClick={() => setMenuOpen((prev) => !prev)}
+                    >
+                        {menuOpen ? (
+                            <svg viewBox="0 0 1000 1000" className="w-7 fill-current" aria-hidden="true">
+                                <path d="M742 167L500 408 258 167C246 154 233 150 217 150 196 150 179 158 167 167 154 179 150 196 150 212 150 229 154 242 171 254L408 500 167 742C138 771 138 800 167 829 196 858 225 858 254 829L496 587 738 829C750 842 767 846 783 846 800 846 817 842 829 829 842 817 846 804 846 783 846 767 842 750 829 737L588 500 833 258C863 229 863 200 833 171 804 137 775 137 742 167Z" />
+                            </svg>
+                        ) : (
+                            <svg viewBox="0 0 448 512" className="w-7 fill-current" aria-hidden="true">
+                                <path d="M16 132h416c8.837 0 16-7.163 16-16V76c0-8.837-7.163-16-16-16H16C7.163 60 0 67.163 0 76v40c0 8.837 7.163 16 16 16zm0 160h416c8.837 0 16-7.163 16-16v-40c0-8.837-7.163-16-16-16H16c-8.837 0-16 7.163-16 16v40c0 8.837 7.163 16 16 16zm0 160h416c8.837 0 16-7.163 16-16v-40c0-8.837-7.163-16-16-16H16c-8.837 0-16 7.163-16 16v40c0 8.837 7.163 16 16 16z" />
+                            </svg>
+                        )}
+                    </button>
+                </div>
             </div >
 
             {/* Mobile dropdown — absolute so it floats over page content */}

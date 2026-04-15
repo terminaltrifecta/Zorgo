@@ -18,7 +18,7 @@ import {
 	WebsiteCoreStore,
 	SESSION_DATA_KEYS,
 } from "@zorgo/universal/store";
-import { getItemPageStyles } from "./itemPageStyles";
+import { getItemPageStyles, type ItemPageStyles } from "./itemPageStyles";
 
 interface Popup {
 	id: number;
@@ -59,6 +59,11 @@ function NumberInput({
 
 export type ItemCustomizationTone = "light" | "dark";
 
+export type ItemCustomizationViewClassNames = Partial<ItemPageStyles> & {
+	image?: string;
+	stickyInner?: string;
+};
+
 interface ItemCustomizationViewProps {
 	item?: MenuItem | null | undefined;
 	itemId?: string | number;
@@ -66,17 +71,48 @@ interface ItemCustomizationViewProps {
 	tone?: ItemCustomizationTone;
 	onAddToCart?: (orderItem: OrderItem) => void;
 	onBack?: () => void;
+	fallbackHref?: string;
+	classNames?: ItemCustomizationViewClassNames;
+	imageClassName?: string;
+	stickyInnerClassName?: string;
+	addToCartLabel?: (price: number, isValid: boolean) => string;
 	NumberInput?: React.ComponentType<{
 		value: number;
 		decrease: () => void;
 		increase: () => void;
+		isDark?: boolean;
 	}>;
+}
+
+function mergeClassNames(base: string, override?: string) {
+	return override ? `${base} ${override}` : base;
+}
+
+function mergeItemPageStyles(
+	base: ItemPageStyles,
+	overrides?: ItemCustomizationViewClassNames,
+): ItemPageStyles {
+	if (!overrides) return base;
+
+	return Object.fromEntries(
+		Object.entries(base).map(([key, value]) => [
+			key,
+			mergeClassNames(value, overrides[key as keyof ItemPageStyles]),
+		]),
+	) as ItemPageStyles;
 }
 
 export function ItemCustomizationView({
 	item,
 	itemId,
 	tone = "light",
+	onBack,
+	fallbackHref = "/menu",
+	classNames,
+	imageClassName,
+	stickyInnerClassName,
+	addToCartLabel,
+	NumberInput: NumberInputComponent = NumberInput,
 }: ItemCustomizationViewProps) {
 	const router = useRouter();
 	const { items } = useMenu();
@@ -87,11 +123,12 @@ export function ItemCustomizationView({
 	);
 
 	const isDark = tone === "dark";
-	const s = getItemPageStyles(isDark);
+	const s = mergeItemPageStyles(getItemPageStyles(isDark), classNames);
 
 	const resolvedItem =
 		item ||
 		(itemId ? items.find((i) => i.base_item_id === Number(itemId)) : null);
+	const addOrderItem = onAddToCart ?? addItem;
 
 	useEffect(() => {
 		const first = resolvedItem?.variants?.[0];
@@ -116,7 +153,11 @@ export function ItemCustomizationView({
 		getRuleValidationMessage,
 		handleAddToCart: hookHandleAddToCart,
 		currentPrice,
-	} = useItemCustomization(selectedVariant, selectedVariant !== null, addItem);
+	} = useItemCustomization(
+		selectedVariant,
+		selectedVariant !== null,
+		addOrderItem,
+	);
 
 	const triggerHapticFeedback = () => {
 		if ("vibrate" in navigator) {
@@ -133,6 +174,10 @@ export function ItemCustomizationView({
 	};
 
 	const handleBack = () => {
+		if (onBack) {
+			onBack();
+			return;
+		}
 		if (typeof document !== "undefined") {
 			document.documentElement.style.scrollBehavior = "auto";
 			document.body.style.scrollBehavior = "auto";
@@ -140,7 +185,7 @@ export function ItemCustomizationView({
 		if (typeof window !== "undefined" && window.history.length > 1) {
 			router.back();
 		} else {
-			router.push("/menu");
+			router.push(fallbackHref);
 		}
 	};
 
@@ -192,7 +237,10 @@ export function ItemCustomizationView({
 					<img
 						src={imageUrl}
 						alt={resolvedItem.name}
-						className="h-full w-full object-cover"
+						className={mergeClassNames(
+							"h-full w-full object-cover",
+							imageClassName ?? classNames?.image,
+						)}
 					/>
 					<button
 						type="button"
@@ -445,7 +493,11 @@ export function ItemCustomizationView({
 
 			{selectedVariant && (
 				<div className={s.sticky}>
-					<div className="mx-auto flex max-w-4xl gap-4">
+					<div
+						className={mergeClassNames(
+							"mx-auto flex max-w-4xl gap-4",
+							mergeClassNames(classNames?.stickyInner ?? "", stickyInnerClassName),
+						)}>
 						<button
 							type="button"
 							disabled={!areAllRulesValid()}
@@ -453,13 +505,15 @@ export function ItemCustomizationView({
 							className={
 								areAllRulesValid() ? s.addOn : s.addOff
 							}>
-							{areAllRulesValid()
-								? `Add to Cart — $${(currentPrice / 100).toFixed(2)}`
-								: "Complete Selection"}
+							{addToCartLabel
+								? addToCartLabel(currentPrice, areAllRulesValid())
+								: areAllRulesValid()
+									? `Add to Cart — $${(currentPrice / 100).toFixed(2)}`
+									: "Complete Selection"}
 						</button>
 						{workingItem && (
 							<div className="flex w-1/4 items-center justify-center">
-								<NumberInput
+								<NumberInputComponent
 									isDark={isDark}
 									value={workingItem.quantity}
 									increase={() =>
