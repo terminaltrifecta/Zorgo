@@ -1,4 +1,3 @@
-import "bootstrap/dist/css/bootstrap.css";
 import Link from "next/link";
 
 const footerSections = [
@@ -85,7 +84,7 @@ export default function Footer() {
 					<p className="text-inherit">
 						© {new Date().getFullYear()} Frontera Grill. Fresh off the griddle.
 					</p>
-					<div className="flex flex-wrap items-center gap-4 font-brand uppercase tracking-[0.18em]">
+					<div className="flex flex-wrap items-center gap-4 font-kalam uppercase tracking-[0.18em]">
 						<Link
 							href="/menu"
 							className="text-fronteraWhite/72 no-underline transition-colors hover:text-fronteraRed-300"

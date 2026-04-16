@@ -107,7 +107,7 @@ function FeaturedItemsSection() {
 										{item.name}
 									</h2>
 								</div>
-								<p className="font-brand text-lg font-semibold tracking-[0.12em] text-fronteraWhite">
+								<p className="font-kalam text-lg font-semibold tracking-[0.12em] text-fronteraWhite">
 									${(variant.price / 100).toFixed(2)}
 								</p>
 							</div>
@@ -121,7 +121,7 @@ function FeaturedItemsSection() {
 										.join(", ")
 									: "Interested in trying something new?"}
 							</p>
-							<div className="flex items-center justify-between border-t border-dashed border-fronteraBlack/20 pt-4 font-brand text-xs uppercase tracking-[0.26em]">
+							<div className="flex items-center justify-between border-t border-dashed border-fronteraBlack/20 pt-4 font-kalam text-xs uppercase tracking-[0.26em]">
 								<span className="text-fronteraBlack/55">See full menu</span>
 							</div>
 						</div>

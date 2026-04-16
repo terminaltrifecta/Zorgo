@@ -5,6 +5,8 @@ export {
 	type MenuProps,
 	type MenuDisplayType,
 	type MenuAccordionItemClasses,
+	type MenuAccordionItemStyles,
+	ACCORDION_MENU_DEFAULT_SLOT_CLASSES,
 	MENU_ACCORDION_NEUTRAL_ITEM_CLASSES,
 	mergeMenuAccordionItemClasses,
 } from "./components/menu/Menu";
@@ -27,7 +29,11 @@ export type { MenuTheme } from "./theme";
 export { ShortUrlPage } from "./components/ShortUrlPage";
 export { default as Tips } from "./components/tips/Tips";
 export { LocationSelector } from "./components/LocationSelector";
-export type { LocationSelectorProps } from "./components/LocationSelector";
+export type {
+	LocationSelectorProps,
+	LocationSelectorClassNames,
+	LocationSelectorStyles,
+} from "./components/LocationSelector";
 export { CartPage } from "./components/cart";
 export type {
 	CheckoutTone,

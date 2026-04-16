@@ -55,7 +55,7 @@ export default function FAQAccordion() {
                         {openQuestion === faq.id ? <ChevronUp size={24} /> : <ChevronDown size={24} />}
                     </h3>
                     <p
-                        className={`text-lg leading-loose h-full overflow-hidden transition-all duration-300 ease-in-out ${openQuestion === faq.id ? "max-h-96 opacity-100" : "max-h-0 opacity-0"
+                        className={`text-lg leading-loose text-fronteraWhite h-full overflow-hidden transition-all duration-300 ease-in-out ${openQuestion === faq.id ? "max-h-96 opacity-100" : "max-h-0 opacity-0"
                             }`}
                     >
                         {faq.answer}
