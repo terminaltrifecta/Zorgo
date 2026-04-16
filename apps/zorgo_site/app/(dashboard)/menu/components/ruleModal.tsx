@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useEffect } from "react";
+import { useMemo, useEffect, useState, useCallback } from "react";
 import { Button, Input } from "@headlessui/react";
 import { Trash, X } from "lucide-react";
 import type { Rule, RuleItem, RuleComponent, MenuItem } from "@zorgo";
@@ -31,6 +31,41 @@ function getParentName(items: MenuItem[], itemId: number): string | null {
 	return null;
 }
 
+type UpchargeDraftKey = `i:${number}` | `c:${number}`;
+
+function itemUpchargeKey(itemId: number): UpchargeDraftKey {
+	return `i:${itemId}`;
+}
+
+function componentUpchargeKey(componentId: number): UpchargeDraftKey {
+	return `c:${componentId}`;
+}
+
+function parseDollarToCents(raw: string): number {
+	const n = parseFloat(raw.trim());
+	if (!Number.isFinite(n)) return 0;
+	return Math.round(n * 100);
+}
+
+function mergeUpchargeDraftsIntoRule(
+	rule: Rule,
+	drafts: Partial<Record<UpchargeDraftKey, string>>
+): Rule {
+	const items = (rule.items || []).map((it) => {
+		const k = itemUpchargeKey(it.item_id);
+		const raw = drafts[k];
+		if (raw === undefined) return it;
+		return { ...it, upcharge_price: parseDollarToCents(raw) };
+	});
+	const components = (rule.components || []).map((c) => {
+		const k = componentUpchargeKey(c.component_id);
+		const raw = drafts[k];
+		if (raw === undefined) return c;
+		return { ...c, upcharge_price: parseDollarToCents(raw) };
+	});
+	return { ...rule, items, components };
+}
+
 export function RuleModal({
 	modificationType,
 	parentName,
@@ -46,6 +81,12 @@ export function RuleModal({
 		(state) => state.stack[state.stack.length - 1]?.workingData
 	) as Rule | undefined;
 
+	// Dollar inputs: keep raw strings locally while typing; commit cents on blur.
+	// Avoids controlled inputs that re-format on every keystroke (unfocus / broken decimals).
+	const [upchargeDrafts, setUpchargeDrafts] = useState<
+		Partial<Record<UpchargeDraftKey, string>>
+	>({});
+
 	const isNew = !rule;
 
 	// Initialize workingData once if empty
@@ -57,18 +98,55 @@ export function RuleModal({
 		// eslint-disable-next-line react-hooks/exhaustive-deps -- Intentional one-time initialization
 	}, []);
 
+	// Seed drafts for new rows; drop removed rows. Never overwrite a key the user is editing.
+	useEffect(() => {
+		if (!workingRule) return;
+		setUpchargeDrafts((prev) => {
+			const next: Partial<Record<UpchargeDraftKey, string>> = { ...prev };
+			const allowed = new Set<UpchargeDraftKey>();
+
+			workingRule.items?.forEach((opt) => {
+				const k = itemUpchargeKey(opt.item_id);
+				allowed.add(k);
+				if (next[k] === undefined) {
+					next[k] =
+						opt.upcharge_price > 0
+							? (opt.upcharge_price / 100).toFixed(2)
+							: "";
+				}
+			});
+			workingRule.components?.forEach((opt) => {
+				const k = componentUpchargeKey(opt.component_id);
+				allowed.add(k);
+				if (next[k] === undefined) {
+					next[k] =
+						opt.upcharge_price > 0
+							? (opt.upcharge_price / 100).toFixed(2)
+							: "";
+				}
+			});
+
+			for (const k of Object.keys(next) as UpchargeDraftKey[]) {
+				if (!allowed.has(k)) delete next[k];
+			}
+			return next;
+		});
+	}, [workingRule]);
+
 	// Derived values - must be before the guard to maintain hook order
 	const isModified = useMemo(() => {
 		if (!workingRule) return false;
 		if (isNew) return true;
-		return JSON.stringify(workingRule) !== JSON.stringify(rule);
-	}, [workingRule, rule, isNew]);
+		const merged = mergeUpchargeDraftsIntoRule(workingRule, upchargeDrafts);
+		return JSON.stringify(merged) !== JSON.stringify(rule);
+	}, [workingRule, rule, isNew, upchargeDrafts]);
 
 	const handleSave = async () => {
+		const toSave = mergeUpchargeDraftsIntoRule(workingRule!, upchargeDrafts);
 		if (isNew) {
-			await MenuManagementStore.getState().createRule(workingRule!);
+			await MenuManagementStore.getState().createRule(toSave);
 		} else {
-			await MenuManagementStore.getState().updateRule(workingRule!);
+			await MenuManagementStore.getState().updateRule(toSave);
 		}
 		goBack();
 	};
@@ -120,38 +198,55 @@ export function RuleModal({
 		}
 	};
 
-	const handleUpdateItemUpcharge = (index: number, dollarValue: string) => {
-		const cents = Math.round(parseFloat(dollarValue || "0") * 100);
-		const newItems = [...(workingRule!.items || [])] as RuleItem[];
-		const currentItem = newItems[index];
-		if (!currentItem) return;
-		newItems[index] = {
-			item_id: currentItem.item_id,
-			name: currentItem.name,
-			quantity: currentItem.quantity,
-			upcharge_price: cents,
-		};
-		setWorkingData({ ...workingRule!, items: newItems });
-	};
+	const commitItemUpcharge = useCallback(
+		(itemId: number, raw: string) => {
+			const cents = parseDollarToCents(raw);
+			const newItems = [...(workingRule!.items || [])] as RuleItem[];
+			const idx = newItems.findIndex((it) => it.item_id === itemId);
+			if (idx < 0) return;
+			const currentItem = newItems[idx]!;
+			newItems[idx] = {
+				item_id: currentItem.item_id,
+				name: currentItem.name,
+				quantity: currentItem.quantity,
+				upcharge_price: cents,
+			};
+			setWorkingData({ ...workingRule!, items: newItems });
+			const k = itemUpchargeKey(itemId);
+			setUpchargeDrafts((d) => ({
+				...d,
+				[k]: cents > 0 ? (cents / 100).toFixed(2) : "",
+			}));
+		},
+		[setWorkingData, workingRule]
+	);
 
-	const handleUpdateComponentUpcharge = (
-		index: number,
-		dollarValue: string
-	) => {
-		const cents = Math.round(parseFloat(dollarValue || "0") * 100);
-		const newComponents = [
-			...(workingRule!.components || []),
-		] as RuleComponent[];
-		const currentComponent = newComponents[index];
-		if (!currentComponent) return;
-		newComponents[index] = {
-			component_id: currentComponent.component_id,
-			name: currentComponent.name,
-			quantity: currentComponent.quantity,
-			upcharge_price: cents,
-		};
-		setWorkingData({ ...workingRule!, components: newComponents });
-	};
+	const commitComponentUpcharge = useCallback(
+		(componentId: number, raw: string) => {
+			const cents = parseDollarToCents(raw);
+			const newComponents = [
+				...(workingRule!.components || []),
+			] as RuleComponent[];
+			const idx = newComponents.findIndex(
+				(c) => c.component_id === componentId
+			);
+			if (idx < 0) return;
+			const currentComponent = newComponents[idx]!;
+			newComponents[idx] = {
+				component_id: currentComponent.component_id,
+				name: currentComponent.name,
+				quantity: currentComponent.quantity,
+				upcharge_price: cents,
+			};
+			setWorkingData({ ...workingRule!, components: newComponents });
+			const k = componentUpchargeKey(componentId);
+			setUpchargeDrafts((d) => ({
+				...d,
+				[k]: cents > 0 ? (cents / 100).toFixed(2) : "",
+			}));
+		},
+		[setWorkingData, workingRule]
+	);
 
 	// Guard while initializing
 	if (!workingRule) return null;
@@ -284,17 +379,21 @@ export function RuleModal({
 												$
 											</span>
 											<Input
-												type="number"
-												min={0}
-												step={0.01}
+												type="text"
+												inputMode="decimal"
 												placeholder="0.00"
+												autoComplete="off"
 												value={
-													option.upcharge_price > 0
-														? (option.upcharge_price / 100).toFixed(2)
-														: ""
+													upchargeDrafts[itemUpchargeKey(option.item_id)] ?? ""
 												}
 												onChange={(e) =>
-													handleUpdateItemUpcharge(index, e.target.value)
+													setUpchargeDrafts((d) => ({
+														...d,
+														[itemUpchargeKey(option.item_id)]: e.target.value,
+													}))
+												}
+												onBlur={(e) =>
+													commitItemUpcharge(option.item_id, e.target.value)
 												}
 												className="w-24 rounded-xl bg-primaryBg/60 border-2 border-transparent py-2 pl-7 pr-2 text-sm text-white placeholder:text-white/40 outline-none focus:border-faintWhite transition-colors"
 											/>
@@ -324,17 +423,27 @@ export function RuleModal({
 												$
 											</span>
 											<Input
-												type="number"
-												min={0}
-												step={0.01}
+												type="text"
+												inputMode="decimal"
 												placeholder="0.00"
+												autoComplete="off"
 												value={
-													option.upcharge_price > 0
-														? (option.upcharge_price / 100).toFixed(2)
-														: ""
+													upchargeDrafts[
+														componentUpchargeKey(option.component_id)
+													] ?? ""
 												}
 												onChange={(e) =>
-													handleUpdateComponentUpcharge(index, e.target.value)
+													setUpchargeDrafts((d) => ({
+														...d,
+														[componentUpchargeKey(option.component_id)]:
+															e.target.value,
+													}))
+												}
+												onBlur={(e) =>
+													commitComponentUpcharge(
+														option.component_id,
+														e.target.value
+													)
 												}
 												className="w-24 rounded-xl bg-primaryBg/60 border-2 border-transparent py-2 pl-7 pr-2 text-sm text-white placeholder:text-white/40 outline-none focus:border-faintWhite transition-colors"
 											/>

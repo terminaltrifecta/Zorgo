@@ -119,6 +119,35 @@ export function ItemModal({ itemId, categoryId, isCatering }: ItemModalProps) {
     );
   }, [allowedCategories, workingItem?.category_id, categoryId]);
 
+  // Rules scoped to `item_rules.item_id` live on each variant in MenuStore, not on
+  // `MenuItem.rules` (base_item_id). Surface them here so single-variant items
+  // still show modification groups without opening the variant modal.
+  const variantScopedRules = useMemo(() => {
+    if (!workingItem?.variants?.length) return [];
+    const seen = new Set<number>();
+    const rows: { rule: Rule; variant: ItemVariant }[] = [];
+    for (const variant of workingItem.variants) {
+      for (const rule of variant.rules ?? []) {
+        const rid = rule.rule_id;
+        if (rid != null) {
+          if (seen.has(rid)) continue;
+          seen.add(rid);
+        }
+        rows.push({ rule, variant });
+      }
+    }
+    return rows;
+  }, [workingItem?.variants]);
+
+  // One persisted sellable row: treat the base-item modal as the primary editor
+  // (rules in DB use item_rules.item_id, not base_item_id).
+  const primarySellableVariant = useMemo((): ItemVariant | null => {
+    if (!workingItem?.variants || workingItem.variants.length !== 1) return null;
+    const v = workingItem.variants[0];
+    if (!v || v.item_id <= 0) return null;
+    return v;
+  }, [workingItem?.variants]);
+
   const originalVariantCount = originalItem?.variants?.length ?? 0;
   const showBasePriceInput =
     numVariants === 1 && (!originalItem || originalVariantCount === 1);
@@ -360,8 +389,9 @@ export function ItemModal({ itemId, categoryId, isCatering }: ItemModalProps) {
 
             {numVariants === 1 && (
               <p className="text-white/60">
-                You currently only have one variant. Add variants to express new
-                sizes or types of an item!
+                This item sells as one option (same name and price you set above).
+                Add variants only if you need multiple sellable choices (for example
+                sizes) with different names or prices.
               </p>
             )}
 
@@ -408,13 +438,21 @@ export function ItemModal({ itemId, categoryId, isCatering }: ItemModalProps) {
 
               {/* new rule button */}
               <Button
-                onClick={() =>
-                  openRuleModal({
-                    modificationType: "item",
-                    parentName: workingItem.name,
-                    parentId: workingItem.base_item_id,
-                  })
-                }
+                onClick={() => {
+                  if (primarySellableVariant) {
+                    openRuleModal({
+                      modificationType: "variant",
+                      parentName: workingItem.name,
+                      parentId: primarySellableVariant.item_id,
+                    });
+                  } else {
+                    openRuleModal({
+                      modificationType: "item",
+                      parentName: workingItem.name,
+                      parentId: workingItem.base_item_id,
+                    });
+                  }
+                }}
                 className="p-2 rounded-full text-white hover:bg-white hover:text-primaryBg transition-colors"
               >
                 <PlusIcon className="h-5 w-5" />
@@ -423,7 +461,8 @@ export function ItemModal({ itemId, categoryId, isCatering }: ItemModalProps) {
 
             {/* Empty State */}
             {(workingItem.rules?.length || 0) +
-              (currentCategory.rules?.length || 0) ===
+              (currentCategory.rules?.length || 0) +
+              variantScopedRules.length ===
               0 && (
               <div className="grid gap-2">
                 <p className="text-white/60">
@@ -459,6 +498,48 @@ export function ItemModal({ itemId, categoryId, isCatering }: ItemModalProps) {
                     }
                   />
                 ))}
+              </div>
+            )}
+
+            {/* Variant-scoped rules (DB: item_rules.item_id = sellable row) */}
+            {variantScopedRules.length > 0 && (
+              <div className="grid gap-4">
+                {variantScopedRules.map(({ rule, variant }) => {
+                  const loneVariantUi =
+                    primarySellableVariant &&
+                    variant.item_id === primarySellableVariant.item_id;
+                  return (
+                    <RuleButton
+                      key={
+                        rule.rule_id != null
+                          ? `v-${rule.rule_id}`
+                          : `v-${variant.item_id}-${rule.group_name}`
+                      }
+                      rule={rule}
+                      parentType={loneVariantUi ? "item" : "variant"}
+                      parentName={
+                        loneVariantUi
+                          ? workingItem.name
+                          : `${variant.name} ${workingItem.name}`
+                      }
+                      parentId={
+                        loneVariantUi
+                          ? workingItem.base_item_id
+                          : variant.item_id
+                      }
+                      onClick={(r) =>
+                        openRuleModal({
+                          modificationType: "variant",
+                          parentName: loneVariantUi
+                            ? workingItem.name
+                            : `${variant.name} ${workingItem.name}`,
+                          parentId: variant.item_id,
+                          rule: r,
+                        })
+                      }
+                    />
+                  );
+                })}
               </div>
             )}
 
