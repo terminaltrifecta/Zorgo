@@ -103,6 +103,7 @@ module.exports = {
       },
       fontFamily: {
         sans: ["var(--font-oswald)"],
+        kalam: ["var(--font-body)", "cursive"],
       },
     },
   },

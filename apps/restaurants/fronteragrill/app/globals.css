@@ -9,9 +9,7 @@
 }
 
 body {
-    background-color: var(--fronteraWhite);
     font-family: var(--font-body), cursive;
-    color: var(--fronteraWhite);
     text-rendering: optimizeLegibility;
     -webkit-font-smoothing: antialiased;
 }
@@ -31,14 +29,13 @@ h3,
 h4,
 h5,
 h6 {
-    font-family: var(--font-display), fantasy;
+    font-family: var(--font-body), cursive;
     text-transform: none;
-    line-height: 1.05;
-    letter-spacing: 0.02em;
+    line-height: 1.15;
+    letter-spacing: 0.01em;
     color: #fff3e0;
-    font-weight: 400;
+    font-weight: 700;
     text-wrap: balance;
-    text-shadow: 0.03em 0.03em 0 rgba(247, 234, 215, 0.18);
 }
 
 button,
@@ -47,7 +44,7 @@ select,
 textarea,
 label,
 nav {
-    font-family: var(--font-brand), sans-serif;
+    font-family: var(--font-body), cursive;
 }
 
 a,
@@ -169,7 +166,19 @@ button {
   * {
     @apply border-border;
     }
+  /* Dark shell site-wide: inherited text stays readable on fronteraBlack sections.
+     Light surfaces (hero card, featured tiles, terms) set their own text colors. */
   body {
-    @apply bg-background text-foreground;
+    @apply bg-fronteraBlack text-fronteraWhite;
     }
+}
+
+/*
+  Bootstrap reboot (pulled in with react-bootstrap on some routes) is not layered and
+  can override the body colors above. Re-assert shell colors without @layer so copy,
+  menu rows, and rich HTML announcements stay light on charcoal.
+*/
+body {
+  background-color: var(--fronteraBlack);
+  color: var(--fronteraWhite);
 }

@@ -1,25 +1,105 @@
 "use client";
 
-import React, { useEffect, useRef, useMemo, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
+import type { CSSProperties } from "react";
 import { NavArrowDown, Plus } from "iconoir-react";
 import Link from "next/link";
 import type { MenuItem, Category } from "@zorgo/universal/interfaces";
-import {
-	mergeMenuAccordionItemClasses,
-	type MenuAccordionItemClasses,
-} from "../accordionItemClasses";
-import type { MenuTheme } from "../../../theme";
 import { getItemPriceDisplay } from "../../../utils/menuUtils";
 import {
 	getAccordionKeysForInitialOpen,
 	menuItemRowElementId,
 	useMenuReturnFocus,
 } from "../menuReturnFocus";
+import clsx, { type ClassValue } from "clsx";
+import { twMerge } from "tailwind-merge";
+
+function cn(...inputs: ClassValue[]) {
+	return twMerge(clsx(inputs));
+}
+
+/** Per-slot Tailwind (or arbitrary) classes for the shared accordion menu layout. */
+export type MenuAccordionItemClasses = Partial<{
+	base: string;
+	trigger: string;
+	title: string;
+	content: string;
+	heading: string;
+	indicator: string;
+	titleWrapper: string;
+	subtitle: string;
+	startContent: string;
+	categoryPanel: string;
+	itemRow: string;
+	itemLink: string;
+	itemTitle: string;
+	itemDescription: string;
+	itemPrice: string;
+	customizeLink: string;
+}>;
+
+/** Optional inline styles per accordion slot (sites supply at callsite). */
+export type MenuAccordionItemStyles = Partial<
+	Record<keyof MenuAccordionItemClasses, CSSProperties>
+>;
+
+/**
+ * Structural defaults only (no brand colors). Merged with `accordionItemClasses` via
+ * {@link mergeMenuAccordionItemClasses}.
+ */
+export const ACCORDION_MENU_DEFAULT_SLOT_CLASSES: MenuAccordionItemClasses = {
+	base: "overflow-hidden rounded-3xl border border-transparent",
+	trigger:
+		"flex w-full items-center justify-between gap-4 p-4 text-left transition-opacity hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2",
+	titleWrapper: "min-w-0",
+	title: "text-base font-semibold tracking-tight",
+	heading: "",
+	subtitle: "",
+	startContent: "",
+	indicator: "shrink-0 transition-transform duration-200",
+	categoryPanel: "",
+	content: "space-y-2 px-4 pb-4",
+	itemRow:
+		"flex items-center gap-4 rounded-2xl border border-transparent px-2",
+	itemLink:
+		"flex-1 rounded-xl p-3 text-left no-underline transition-opacity hover:opacity-90",
+	itemTitle: "text-sm font-semibold leading-tight",
+	itemDescription: "mt-1.5 text-sm leading-snug",
+	itemPrice: "shrink-0 text-sm font-semibold tabular-nums",
+	customizeLink:
+		"inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-transparent transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2",
+};
+
+/** @deprecated Use {@link ACCORDION_MENU_DEFAULT_SLOT_CLASSES}. */
+export const MENU_ACCORDION_NEUTRAL_ITEM_CLASSES = ACCORDION_MENU_DEFAULT_SLOT_CLASSES;
+
+export function mergeMenuAccordionItemClasses(
+	overrides?: MenuAccordionItemClasses,
+) {
+	const d = ACCORDION_MENU_DEFAULT_SLOT_CLASSES;
+	return {
+		base: cn(d.base, overrides?.base),
+		trigger: cn(d.trigger, overrides?.trigger),
+		title: cn(d.title, overrides?.title),
+		content: cn(d.content, overrides?.content),
+		heading: cn(d.heading, overrides?.heading),
+		indicator: cn(d.indicator, overrides?.indicator),
+		titleWrapper: cn(d.titleWrapper, overrides?.titleWrapper),
+		subtitle: cn(d.subtitle, overrides?.subtitle),
+		startContent: cn(d.startContent, overrides?.startContent),
+		categoryPanel: cn(d.categoryPanel, overrides?.categoryPanel),
+		itemRow: cn(d.itemRow, overrides?.itemRow),
+		itemLink: cn(d.itemLink, overrides?.itemLink),
+		itemTitle: cn(d.itemTitle, overrides?.itemTitle),
+		itemDescription: cn(d.itemDescription, overrides?.itemDescription),
+		itemPrice: cn(d.itemPrice, overrides?.itemPrice),
+		customizeLink: cn(d.customizeLink, overrides?.customizeLink),
+	};
+}
 
 interface AccordionMenuProps {
 	menu: MenuItem[];
 	categories: Category[];
-	resolvedTheme: Required<MenuTheme>;
 	handleItemClick: (item: MenuItem) => void;
 	handlePlusClick: (item: MenuItem, e: React.MouseEvent) => void;
 	formatPrice: (price: number) => string;
@@ -29,6 +109,7 @@ interface AccordionMenuProps {
 	className: string;
 	menuContent: React.ReactNode | null;
 	accordionItemClasses?: MenuAccordionItemClasses;
+	accordionItemStyles?: MenuAccordionItemStyles;
 	accordionShowDivider?: boolean;
 	itemLinkPrefix?: string;
 	getItemHref?: (item: MenuItem) => string;
@@ -37,9 +118,8 @@ interface AccordionMenuProps {
 export default function AccordionMenu({
 	menu,
 	categories,
-	resolvedTheme,
 	handleItemClick,
-	handlePlusClick,
+	handlePlusClick: _handlePlusClick,
 	formatPrice,
 	getItemDescription,
 	showPrices,
@@ -47,17 +127,15 @@ export default function AccordionMenu({
 	className,
 	menuContent,
 	accordionItemClasses,
-	accordionShowDivider = false,
+	accordionItemStyles,
+	accordionShowDivider: _accordionShowDivider = false,
 	itemLinkPrefix,
 	getItemHref,
 }: AccordionMenuProps) {
 	const [openKeys, setOpenKeys] = useState<Set<string>>(() => new Set());
 	const hasSeededInitialState = useRef(false);
-
-	const resolvedItemClasses = useMemo(
-		() => mergeMenuAccordionItemClasses(accordionItemClasses),
-		[accordionItemClasses],
-	);
+	const s = accordionItemStyles;
+	const slots = mergeMenuAccordionItemClasses(accordionItemClasses);
 
 	useMenuReturnFocus(menu);
 
@@ -89,7 +167,7 @@ export default function AccordionMenu({
 	}
 
 	return (
-		<div className="p-2 rounded-xl">
+		<div className={cn("rounded-xl p-2", className)}>
 			{menuContent || (
 				<div className="space-y-3">
 					{categories.map((category: Category) => {
@@ -107,23 +185,32 @@ export default function AccordionMenu({
 						return (
 							<section
 								key={categoryKey}
-								className="overflow-hidden rounded-3xl border">
+								className={slots.base}
+								style={s?.base}>
 								<button
 									id={triggerId}
 									type="button"
 									aria-expanded={isOpen}
 									aria-controls={panelId}
+									data-open={isOpen ? "true" : "false"}
 									onClick={() => toggleCategory(category.category_id)}
-									className="flex w-full items-center justify-between gap-4 p-4 text-left transition-opacity hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2">
-									<div className="min-w-0">
-										<div className="text-base font-semibold tracking-tight">
+									className={slots.trigger}
+									style={s?.trigger}>
+									<div
+										className={slots.titleWrapper}
+										style={s?.titleWrapper}>
+										<div className={slots.title} style={s?.title}>
 											{category.name}
 										</div>
 									</div>
 									<NavArrowDown
 										width={18}
 										height={18}
-										className={`shrink-0 transition-transform duration-200 ${isOpen ? "rotate-180" : ""}`}
+										className={cn(
+											slots.indicator,
+											isOpen ? "rotate-180" : "",
+										)}
+										style={s?.indicator}
 									/>
 								</button>
 
@@ -131,9 +218,16 @@ export default function AccordionMenu({
 									id={panelId}
 									role="region"
 									aria-labelledby={triggerId}
-									className={`grid overflow-hidden transition-[grid-template-rows,opacity] duration-300 ease-out ${isOpen ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-80"}`}>
+									className={cn(
+										"grid overflow-hidden transition-[grid-template-rows,opacity] duration-300 ease-out",
+										isOpen
+											? "grid-rows-[1fr] opacity-100"
+											: "grid-rows-[0fr] opacity-80",
+										slots.categoryPanel,
+									)}
+									style={s?.categoryPanel}>
 									<div className="min-h-0">
-										<div className="space-y-2 px-4 pb-4">
+										<div className={slots.content} style={s?.content}>
 											{categoryItems.map((item: MenuItem) => {
 												const rowElementId = menuItemRowElementId(
 													item.base_item_id,
@@ -151,26 +245,34 @@ export default function AccordionMenu({
 												return (
 													<div
 														key={item.base_item_id}
-														className="flex items-center px-2 gap-4 rounded-2xl border">
+														className={slots.itemRow}
+														style={s?.itemRow}>
 														<Link
 															id={rowElementId}
 															href={itemHref}
 															onClick={() => handleItemClick(item)}
-															className="p-3 flex-1 rounded-xl text-left text-black no-underline transition-opacity hover:opacity-90">
-															<div className="flex-1 h-full">
+															className={slots.itemLink}
+															style={s?.itemLink}>
+															<div className="h-full flex-1">
 																<div className="flex items-center justify-between gap-4">
 																	<div>
-																		<div className="text-sm font-semibold leading-tight">
+																		<div
+																			className={slots.itemTitle}
+																			style={s?.itemTitle}>
 																			{item.name}
 																		</div>
 																		{showDescription && itemDescription && (
-																			<div className="mt-1.5 text-sm leading-snug">
+																			<div
+																				className={slots.itemDescription}
+																				style={s?.itemDescription}>
 																				{itemDescription}
 																			</div>
 																		)}
 																	</div>
 																	{itemPrice && (
-																		<div className="shrink-0 text-sm font-semibold tabular-nums">
+																		<div
+																			className={slots.itemPrice}
+																			style={s?.itemPrice}>
 																			{itemPrice}
 																		</div>
 																	)}
@@ -179,7 +281,8 @@ export default function AccordionMenu({
 														</Link>
 														<Link
 															href={itemHref}
-															className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border text-black transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
+															className={slots.customizeLink}
+															style={s?.customizeLink}
 															aria-label={`Customize ${item.name}`}>
 															<Plus width={18} height={18} strokeWidth={2.1} />
 														</Link>

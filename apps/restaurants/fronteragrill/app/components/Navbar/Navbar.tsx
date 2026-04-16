@@ -113,7 +113,17 @@ export default function Navbar() {
 						</Link>
 
 						<div className="hidden sm:block [&_button]:rounded-md [&_button]:p-1 [&_button]:text-fronteraWhite [&_button]:transition-colors [&_button]:hover:bg-fronteraWhite/10 [&_svg]:!text-fronteraWhite">
-							<LocationSelector />
+							<LocationSelector
+								classNames={{
+									backdrop: "fixed inset-0 z-20 bg-black/40",
+									panel:
+										"z-[9999] flex w-64 flex-col rounded-2xl border border-white/15 bg-fronteraBlack p-2 shadow-lg [--anchor-gap:36px] transition data-[closed]:opacity-0 data-[enter]:duration-150 data-[leave]:duration-100",
+									optionSelected: "bg-fronteraRed-500 text-fronteraWhite",
+									optionUnselected:
+										"text-fronteraWhite/90 hover:bg-white/10 hover:text-fronteraWhite",
+									icon: "ml-2 shrink-0 text-fronteraWhite",
+								}}
+							/>
 						</div>
 
 						<Link
@@ -190,7 +200,17 @@ export default function Navbar() {
 								Location
 							</p>
 							<div className="[&_button]:rounded-md [&_button]:px-2 [&_button]:py-2 [&_button]:text-fronteraWhite [&_svg]:!text-fronteraWhite">
-								<LocationSelector />
+								<LocationSelector
+									classNames={{
+										backdrop: "fixed inset-0 z-20 bg-black/40",
+										panel:
+											"z-[9999] flex w-64 flex-col rounded-2xl border border-white/15 bg-fronteraBlack p-2 shadow-lg [--anchor-gap:36px] transition data-[closed]:opacity-0 data-[enter]:duration-150 data-[leave]:duration-100",
+										optionSelected: "bg-fronteraRed-500 text-fronteraWhite",
+										optionUnselected:
+											"text-fronteraWhite/90 hover:bg-white/10 hover:text-fronteraWhite",
+										icon: "ml-2 shrink-0 text-fronteraWhite",
+									}}
+								/>
 							</div>
 						</div>
 					</div>

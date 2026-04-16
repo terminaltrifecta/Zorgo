@@ -1,5 +1,7 @@
-import React from "react";
-import { Modal } from "react-bootstrap";
+"use client";
+
+import React, { useEffect, useId, useState } from "react";
+import { createPortal } from "react-dom";
 import { MapPin } from "iconoir-react";
 import Button from "../Button";
 import { useLocation } from "@zorgo-website-core";
@@ -7,57 +9,76 @@ import type { Location } from "@zorgo-website-core";
 
 interface LocationPopupProps {
   show: boolean;
-  onClose: () => void;
+  /** Optional; runs after a location is chosen (visibility is usually tied to store via `show`). */
+  onClose?: () => void;
 }
 
 const LocationPopup: React.FC<LocationPopupProps> = ({ show, onClose }) => {
   const { locations, setSelectedLocation } = useLocation();
+  const [mounted, setMounted] = useState(false);
+  const titleId = useId();
 
-  // Debug logging
-  React.useEffect(() => {
-    if (show) {
-      console.log("[LocationPopup] Modal shown, locations:", locations);
-      console.log("[LocationPopup] Locations count:", locations.length);
-    }
-  }, [show, locations]);
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
-  return (
-    <Modal
-      show={show}
-      onHide={onClose}
-      backdrop="static" // Prevent closing by clicking outside
-      keyboard={false} // Prevent closing by pressing the "Escape" key
-      centered
-      style={{ zIndex: 10000 }}
-      contentClassName=""
+  useEffect(() => {
+    if (!show) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [show]);
+
+  if (!show || !mounted) {
+    return null;
+  }
+
+  return createPortal(
+    <div
+      className="fixed inset-0 z-[10000] flex items-center justify-center bg-black/75 p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby={titleId}
     >
-      <Modal.Header>
-        <div className="font-bold text-2xl text-center w-full">
-          Select Location
-        </div>
-        <MapPin className="cart" width={32} height={32} strokeWidth={2} />
-      </Modal.Header>
-      <Modal.Body>
-        <div className="flex flex-col space-y-2">
-          {locations.map((location: Location, index: number) => {
-            return (
+      <div className="relative w-full max-w-md rounded-2xl border border-[#d8c2a5]/20 bg-[#262524] shadow-[0_8px_40px_rgba(0,0,0,0.45)]">
+        <header className="flex items-center justify-center gap-3 border-b border-[#d8c2a5]/15 px-5 py-4">
+          <h2
+            id={titleId}
+            className="text-center font-[family-name:var(--font-body),cursive] text-2xl font-bold tracking-wide text-white"
+          >
+            Select Location
+          </h2>
+          <MapPin
+            className="shrink-0 text-brandRed"
+            width={32}
+            height={32}
+            strokeWidth={2}
+            aria-hidden
+          />
+        </header>
+        <div className="max-h-[min(60vh,24rem)] overflow-y-auto px-5 py-4">
+          <div className="flex flex-col gap-2">
+            {locations.map((location: Location, index: number) => (
               <Button
                 key={index}
                 variant="red"
                 onClick={() => {
                   setSelectedLocation(location);
-                  onClose();
+                  onClose?.();
                 }}
               >
-                <div className="align-items-center justify-content-center p-2 text-sm lg:text-lg">
+                <div className="flex items-center justify-center p-2 text-sm lg:text-lg">
                   {location.name}
                 </div>
               </Button>
-            );
-          })}
+            ))}
+          </div>
         </div>
-      </Modal.Body>
-    </Modal>
+      </div>
+    </div>,
+    document.body
   );
 };
 
