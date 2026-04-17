@@ -4,25 +4,14 @@ from __future__ import annotations
 
 import argparse
 import json
-import sys
 from pathlib import Path
 from typing import Any
 
-try:
-    from ..userspace_embedding_common import (
-        build_latent_vector_payloads,
-        load_trained_model_artifacts,
-        write_json,
-    )
-except ImportError:
-    repo_root = Path(__file__).resolve().parents[5]
-    if str(repo_root) not in sys.path:
-        sys.path.insert(0, str(repo_root))
-    from apps.zorgo_backend.lib.food_recommendation_service.userspace_embedding_common import (
-        build_latent_vector_payloads,
-        load_trained_model_artifacts,
-        write_json,
-    )
+from ..userspace_embedding_common import (
+    build_latent_vector_payloads,
+    load_trained_model_artifacts,
+    write_json,
+)
 
 
 DEFAULT_BUCKET = "userspace-32d"
