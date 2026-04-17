@@ -1,0 +1,101 @@
+"use client";
+
+import { Button, Input } from "@headlessui/react";
+
+export type CateringConfigSectionProps = {
+    minimumNoticeHours: string;
+    minimumPeople: string;
+    minimumPriceDollars: string;
+    onMinimumNoticeHoursChange: (value: string) => void;
+    onMinimumPeopleChange: (value: string) => void;
+    onMinimumPriceDollarsChange: (value: string) => void;
+    onSave: () => void;
+    saving: boolean;
+    canSave: boolean;
+};
+
+export function CateringConfigSection({
+    minimumNoticeHours,
+    minimumPeople,
+    minimumPriceDollars,
+    onMinimumNoticeHoursChange,
+    onMinimumPeopleChange,
+    onMinimumPriceDollarsChange,
+    onSave,
+    saving,
+    canSave,
+}: CateringConfigSectionProps) {
+    return (
+        <section className="flex flex-col gap-5 rounded-2xl border border-white/10 bg-darkerBg/40 p-6 sm:p-8">
+            <div>
+                <h2 className="text-xl sm:text-2xl font-semibold tracking-tight">
+                    Catering rules
+                </h2>
+                <p className="text-white/60 text-sm mt-1">
+                    Lead time, minimum order size, and minimum subtotal for
+                    catering.
+                </p>
+            </div>
+
+            <div className="flex flex-col gap-2">
+                <label className="text-sm font-medium text-white/60">
+                    Minimum notice (hours)
+                </label>
+                <Input
+                    type="text"
+                    inputMode="numeric"
+                    value={minimumNoticeHours}
+                    onChange={(e) => onMinimumNoticeHoursChange(e.target.value)}
+                    className="w-full max-w-md rounded-xl bg-lighterBg border-2 border-transparent p-4 text-white placeholder:text-white/40 outline-none focus:border-faintWhite transition-colors"
+                    placeholder="e.g. 48"
+                />
+            </div>
+
+            <div className="flex flex-col gap-2">
+                <label className="text-sm font-medium text-white/60">
+                    Minimum people (optional)
+                </label>
+                <Input
+                    type="text"
+                    inputMode="numeric"
+                    value={minimumPeople}
+                    onChange={(e) => onMinimumPeopleChange(e.target.value)}
+                    className="w-full max-w-md rounded-xl bg-lighterBg border-2 border-transparent p-4 text-white placeholder:text-white/40 outline-none focus:border-faintWhite transition-colors"
+                    placeholder="Leave blank for no minimum"
+                />
+            </div>
+
+            <div className="flex flex-col gap-2">
+                <label className="text-sm font-medium text-white/60">
+                    Minimum order total (USD)
+                </label>
+                <Input
+                    type="text"
+                    inputMode="decimal"
+                    value={minimumPriceDollars}
+                    onChange={(e) =>
+                        onMinimumPriceDollarsChange(e.target.value)
+                    }
+                    className="w-full max-w-md rounded-xl bg-lighterBg border-2 border-transparent p-4 text-white placeholder:text-white/40 outline-none focus:border-faintWhite transition-colors"
+                    placeholder="0.00 — leave blank for none"
+                />
+            </div>
+
+            <div>
+                <Button
+                    type="button"
+                    onClick={onSave}
+                    disabled={!canSave || saving}
+                    className={[
+                        "inline-flex items-center justify-center rounded-full px-5 py-3 font-semibold shadow-lg transition-all",
+                        canSave && !saving
+                            ? "bg-white text-primaryBg hover:opacity-90"
+                            : "bg-white/20 text-white/50 cursor-not-allowed",
+                    ].join(" ")}
+                >
+                    {saving ? "Saving…" : "Save catering rules"}
+                </Button>
+            </div>
+        </section>
+    );
+}

@@ -1,0 +1,156 @@
+"use client";
+
+import { Button, Input } from "@headlessui/react";
+import { twMerge } from "tailwind-merge";
+
+export type DeliveryConfigSectionProps = {
+    doesDeliver: boolean;
+    onDoesDeliverChange: (value: boolean) => void;
+    deliveryFeeDollars: string;
+    maxRadiusMiles: string;
+    dollarsPerMileDollars: string;
+    onDeliveryFeeDollarsChange: (value: string) => void;
+    onMaxRadiusMilesChange: (value: string) => void;
+    onDollarsPerMileDollarsChange: (value: string) => void;
+    onSave: () => void;
+    saving: boolean;
+    canSave: boolean;
+};
+
+export function DeliveryConfigSection({
+    doesDeliver,
+    onDoesDeliverChange,
+    deliveryFeeDollars,
+    maxRadiusMiles,
+    dollarsPerMileDollars,
+    onDeliveryFeeDollarsChange,
+    onMaxRadiusMilesChange,
+    onDollarsPerMileDollarsChange,
+    onSave,
+    saving,
+    canSave,
+}: DeliveryConfigSectionProps) {
+    const gated = !doesDeliver;
+
+    return (
+        <section className="flex flex-col gap-5 rounded-2xl border border-white/10 bg-darkerBg/40 p-6 sm:p-8">
+            <div>
+                <h2 className="text-xl sm:text-2xl font-semibold tracking-tight">
+                    Catering delivery
+                </h2>
+                <p className="text-white/60 text-sm mt-1">
+                    Whether you deliver catering and how fees are calculated.
+                </p>
+            </div>
+
+            <div className="flex flex-col gap-2">
+                <span className="text-sm font-medium text-white/60">
+                    Offer delivery
+                </span>
+                <button
+                    type="button"
+                    onClick={() => onDoesDeliverChange(!doesDeliver)}
+                    className={twMerge(
+                        "h-12 w-24 rounded-full p-1 border transition-colors text-left",
+                        doesDeliver
+                            ? "bg-white border-white"
+                            : "bg-lighterBg/60 border-white/10",
+                    )}
+                    aria-pressed={doesDeliver}
+                >
+                    <span
+                        className={twMerge(
+                            "block h-10 w-10 rounded-full shadow-md transition-transform",
+                            doesDeliver
+                                ? "translate-x-12 bg-primaryBg"
+                                : "translate-x-0 bg-white/30",
+                        )}
+                    />
+                </button>
+                <p className="text-white/50 text-xs">
+                    {doesDeliver ? "Delivery is on" : "Delivery is off"}
+                </p>
+            </div>
+
+            <div
+                className={twMerge(
+                    "flex flex-col gap-5 rounded-xl border border-white/5 p-4 transition-opacity",
+                    gated && "opacity-40 pointer-events-none select-none",
+                )}
+            >
+                {gated && (
+                    <p className="text-white/50 text-sm -mt-1 mb-1">
+                        Turn on delivery to configure fees and distance.
+                    </p>
+                )}
+
+                <div className="flex flex-col gap-2">
+                    <label className="text-sm font-medium text-white/60">
+                        Delivery fee (USD)
+                    </label>
+                    <Input
+                        type="text"
+                        inputMode="decimal"
+                        disabled={gated}
+                        value={deliveryFeeDollars}
+                        onChange={(e) =>
+                            onDeliveryFeeDollarsChange(e.target.value)
+                        }
+                        className="w-full max-w-md rounded-xl bg-lighterBg border-2 border-transparent p-4 text-white placeholder:text-white/40 outline-none focus:border-faintWhite transition-colors disabled:cursor-not-allowed"
+                        placeholder="0.00"
+                    />
+                </div>
+
+                <div className="flex flex-col gap-2">
+                    <label className="text-sm font-medium text-white/60">
+                        Max delivery radius (miles)
+                    </label>
+                    <Input
+                        type="text"
+                        inputMode="numeric"
+                        disabled={gated}
+                        value={maxRadiusMiles}
+                        onChange={(e) =>
+                            onMaxRadiusMilesChange(e.target.value)
+                        }
+                        className="w-full max-w-md rounded-xl bg-lighterBg border-2 border-transparent p-4 text-white placeholder:text-white/40 outline-none focus:border-faintWhite transition-colors disabled:cursor-not-allowed"
+                        placeholder="e.g. 15"
+                    />
+                </div>
+
+                <div className="flex flex-col gap-2">
+                    <label className="text-sm font-medium text-white/60">
+                        Surcharge per mile (USD / mile)
+                    </label>
+                    <Input
+                        type="text"
+                        inputMode="decimal"
+                        disabled={gated}
+                        value={dollarsPerMileDollars}
+                        onChange={(e) =>
+                            onDollarsPerMileDollarsChange(e.target.value)
+                        }
+                        className="w-full max-w-md rounded-xl bg-lighterBg border-2 border-transparent p-4 text-white placeholder:text-white/40 outline-none focus:border-faintWhite transition-colors disabled:cursor-not-allowed"
+                        placeholder="0.00"
+                    />
+                </div>
+            </div>
+
+            <div>
+                <Button
+                    type="button"
+                    onClick={onSave}
+                    disabled={!canSave || saving}
+                    className={[
+                        "inline-flex items-center justify-center rounded-full px-5 py-3 font-semibold shadow-lg transition-all",
+                        canSave && !saving
+                            ? "bg-white text-primaryBg hover:opacity-90"
+                            : "bg-white/20 text-white/50 cursor-not-allowed",
+                    ].join(" ")}
+                >
+                    {saving ? "Saving…" : "Save delivery settings"}
+                </Button>
+            </div>
+        </section>
+    );
+}
