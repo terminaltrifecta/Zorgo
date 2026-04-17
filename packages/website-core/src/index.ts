@@ -15,6 +15,8 @@ export { ItemCustomizationModal } from "./components/itemCustomizationModal/Item
 export {
 	ItemCustomizationView,
 	type ItemCustomizationTone,
+	type ItemCustomizationViewClassNames,
+	type ItemCustomizationViewProps,
 	itemMetadata,
 	generateItemMetadata,
 } from "./components/itemCustomizationView";
