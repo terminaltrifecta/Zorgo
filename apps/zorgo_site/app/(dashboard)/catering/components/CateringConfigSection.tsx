@@ -6,6 +6,9 @@ export type CateringConfigSectionProps = {
     minimumNoticeHours: string;
     minimumPeople: string;
     minimumPriceDollars: string;
+    minimumNoticeHoursError?: string;
+    minimumPeopleError?: string;
+    minimumPriceDollarsError?: string;
     onMinimumNoticeHoursChange: (value: string) => void;
     onMinimumPeopleChange: (value: string) => void;
     onMinimumPriceDollarsChange: (value: string) => void;
@@ -18,6 +21,9 @@ export function CateringConfigSection({
     minimumNoticeHours,
     minimumPeople,
     minimumPriceDollars,
+    minimumNoticeHoursError,
+    minimumPeopleError,
+    minimumPriceDollarsError,
     onMinimumNoticeHoursChange,
     onMinimumPeopleChange,
     onMinimumPriceDollarsChange,
@@ -49,6 +55,11 @@ export function CateringConfigSection({
                     className="w-full max-w-md rounded-xl bg-lighterBg border-2 border-transparent p-4 text-white placeholder:text-white/40 outline-none focus:border-faintWhite transition-colors"
                     placeholder="e.g. 48"
                 />
+                {minimumNoticeHoursError && (
+                    <p className="text-red-200/90 text-sm">
+                        {minimumNoticeHoursError}
+                    </p>
+                )}
             </div>
 
             <div className="flex flex-col gap-2">
@@ -63,6 +74,11 @@ export function CateringConfigSection({
                     className="w-full max-w-md rounded-xl bg-lighterBg border-2 border-transparent p-4 text-white placeholder:text-white/40 outline-none focus:border-faintWhite transition-colors"
                     placeholder="Leave blank for no minimum"
                 />
+                {minimumPeopleError && (
+                    <p className="text-red-200/90 text-sm">
+                        {minimumPeopleError}
+                    </p>
+                )}
             </div>
 
             <div className="flex flex-col gap-2">
@@ -79,6 +95,11 @@ export function CateringConfigSection({
                     className="w-full max-w-md rounded-xl bg-lighterBg border-2 border-transparent p-4 text-white placeholder:text-white/40 outline-none focus:border-faintWhite transition-colors"
                     placeholder="0.00 — leave blank for none"
                 />
+                {minimumPriceDollarsError && (
+                    <p className="text-red-200/90 text-sm">
+                        {minimumPriceDollarsError}
+                    </p>
+                )}
             </div>
 
             <div>

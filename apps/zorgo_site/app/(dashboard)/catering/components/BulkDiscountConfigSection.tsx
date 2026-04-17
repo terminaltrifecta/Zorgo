@@ -14,6 +14,10 @@ export type BulkDiscountConfigSectionProps = {
     nStart: string;
     nEnd: string;
     previewBasePriceDollars: string;
+    maxPercentOffError?: string;
+    nStartError?: string;
+    nEndError?: string;
+    previewBasePriceDollarsError?: string;
     onMaxPercentOffChange: (value: string) => void;
     onNStartChange: (value: string) => void;
     onNEndChange: (value: string) => void;
@@ -33,6 +37,10 @@ export function BulkDiscountConfigSection({
     nStart,
     nEnd,
     previewBasePriceDollars,
+    maxPercentOffError,
+    nStartError,
+    nEndError,
+    previewBasePriceDollarsError,
     onMaxPercentOffChange,
     onNStartChange,
     onNEndChange,
@@ -105,6 +113,11 @@ export function BulkDiscountConfigSection({
                         className="w-full max-w-md rounded-xl bg-lighterBg border-2 border-transparent p-4 text-white placeholder:text-white/40 outline-none focus:border-faintWhite transition-colors"
                         placeholder="1–99"
                     />
+                    {maxPercentOffError && (
+                        <p className="text-red-200/90 text-sm">
+                            {maxPercentOffError}
+                        </p>
+                    )}
                     <p className="text-white/40 text-xs">
                         Example: 25 means up to 25% off the per-person list
                         price at the largest headcounts.
@@ -125,6 +138,9 @@ export function BulkDiscountConfigSection({
                         className="w-full max-w-md rounded-xl bg-lighterBg border-2 border-transparent p-4 text-white placeholder:text-white/40 outline-none focus:border-faintWhite transition-colors"
                         placeholder="e.g. 20"
                     />
+                    {nStartError && (
+                        <p className="text-red-200/90 text-sm">{nStartError}</p>
+                    )}
                 </div>
 
                 <div className="flex flex-col gap-2">
@@ -141,6 +157,9 @@ export function BulkDiscountConfigSection({
                         className="w-full max-w-md rounded-xl bg-lighterBg border-2 border-transparent p-4 text-white placeholder:text-white/40 outline-none focus:border-faintWhite transition-colors"
                         placeholder="e.g. 80"
                     />
+                    {nEndError && (
+                        <p className="text-red-200/90 text-sm">{nEndError}</p>
+                    )}
                 </div>
 
                 <div className="flex flex-col gap-2">
@@ -158,6 +177,11 @@ export function BulkDiscountConfigSection({
                         className="w-full max-w-md rounded-xl bg-lighterBg border-2 border-transparent p-4 text-white placeholder:text-white/40 outline-none focus:border-faintWhite transition-colors"
                         placeholder="25.00"
                     />
+                    {previewBasePriceDollarsError && (
+                        <p className="text-red-200/90 text-sm">
+                            {previewBasePriceDollarsError}
+                        </p>
+                    )}
                 </div>
 
                 {chartError && bulkEnabled && (

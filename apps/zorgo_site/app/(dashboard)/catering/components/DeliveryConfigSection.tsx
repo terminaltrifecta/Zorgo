@@ -9,6 +9,9 @@ export type DeliveryConfigSectionProps = {
     deliveryFeeDollars: string;
     maxRadiusMiles: string;
     dollarsPerMileDollars: string;
+    deliveryFeeDollarsError?: string;
+    maxRadiusMilesError?: string;
+    dollarsPerMileDollarsError?: string;
     onDeliveryFeeDollarsChange: (value: string) => void;
     onMaxRadiusMilesChange: (value: string) => void;
     onDollarsPerMileDollarsChange: (value: string) => void;
@@ -23,6 +26,9 @@ export function DeliveryConfigSection({
     deliveryFeeDollars,
     maxRadiusMiles,
     dollarsPerMileDollars,
+    deliveryFeeDollarsError,
+    maxRadiusMilesError,
+    dollarsPerMileDollarsError,
     onDeliveryFeeDollarsChange,
     onMaxRadiusMilesChange,
     onDollarsPerMileDollarsChange,
@@ -99,6 +105,11 @@ export function DeliveryConfigSection({
                         className="w-full max-w-md rounded-xl bg-lighterBg border-2 border-transparent p-4 text-white placeholder:text-white/40 outline-none focus:border-faintWhite transition-colors disabled:cursor-not-allowed"
                         placeholder="0.00"
                     />
+                    {deliveryFeeDollarsError && (
+                        <p className="text-red-200/90 text-sm">
+                            {deliveryFeeDollarsError}
+                        </p>
+                    )}
                 </div>
 
                 <div className="flex flex-col gap-2">
@@ -116,6 +127,11 @@ export function DeliveryConfigSection({
                         className="w-full max-w-md rounded-xl bg-lighterBg border-2 border-transparent p-4 text-white placeholder:text-white/40 outline-none focus:border-faintWhite transition-colors disabled:cursor-not-allowed"
                         placeholder="e.g. 15"
                     />
+                    {maxRadiusMilesError && (
+                        <p className="text-red-200/90 text-sm">
+                            {maxRadiusMilesError}
+                        </p>
+                    )}
                 </div>
 
                 <div className="flex flex-col gap-2">
@@ -133,6 +149,11 @@ export function DeliveryConfigSection({
                         className="w-full max-w-md rounded-xl bg-lighterBg border-2 border-transparent p-4 text-white placeholder:text-white/40 outline-none focus:border-faintWhite transition-colors disabled:cursor-not-allowed"
                         placeholder="0.00"
                     />
+                    {dollarsPerMileDollarsError && (
+                        <p className="text-red-200/90 text-sm">
+                            {dollarsPerMileDollarsError}
+                        </p>
+                    )}
                 </div>
             </div>
 

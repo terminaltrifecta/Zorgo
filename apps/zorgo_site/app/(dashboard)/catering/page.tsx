@@ -2,7 +2,9 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Button } from "@headlessui/react";
+import { zodResolver } from "@hookform/resolvers/zod";
 import { UtensilsCrossed } from "lucide-react";
+import { useController, useForm, useWatch } from "react-hook-form";
 import { AuthStore, LocationStore } from "@zorgo";
 import CateringSettingsStore from "@/stores/slices/CateringSettingsStore";
 import type {
@@ -15,25 +17,40 @@ import { DeliveryConfigSection } from "./components/DeliveryConfigSection";
 import { BulkDiscountConfigSection } from "./components/BulkDiscountConfigSection";
 import {
     approximateHeadcountAnchors,
-    parseDollarsInputToCents,
-    sampleCurve,
-    solveMidpointAndSteepness,
     formatCentsAsDollars,
+    sampleCurve,
 } from "@/lib/catering/logisticBulkDiscount";
+import {
+    bulkFormSchema,
+    type BulkFormSubmit,
+    type BulkFormValues,
+    cateringFormSchema,
+    type CateringFormSubmit,
+    type CateringFormValues,
+    deliveryFormSchema,
+    type DeliveryFormSubmit,
+    type DeliveryFormValues,
+} from "@/lib/catering/cateringSettingsSchemas";
 
-type FormSnapshot = {
-    noticeHours: string;
-    minPeople: string;
-    minPriceDollars: string;
-    doesDeliver: boolean;
-    deliveryFeeDollars: string;
-    maxRadiusMiles: string;
-    perMileDollars: string;
-    bulkEnabled: boolean;
-    maxPctOff: string;
-    nStart: string;
-    nEnd: string;
-    previewBaseDollars: string;
+const defaultCateringValues: CateringFormValues = {
+    noticeHours: "48",
+    minPeople: "",
+    minPriceDollars: "",
+};
+
+const defaultDeliveryValues: DeliveryFormValues = {
+    doesDeliver: false,
+    deliveryFeeDollars: "",
+    maxRadiusMiles: "",
+    dollarsPerMileDollars: "",
+};
+
+const defaultBulkValues: BulkFormValues = {
+    bulkEnabled: false,
+    maxPctOff: "25",
+    nStart: "20",
+    nEnd: "80",
+    previewBasePriceDollars: "25.00",
 };
 
 function formatPriceCents(cents: number): string {
@@ -49,19 +66,6 @@ function centsToDollarsInput(cents: number | null): string {
     return formatCentsAsDollars(cents);
 }
 
-function parseOptionalInt(raw: string): number | null {
-    const t = raw.trim();
-    if (t === "") return null;
-    const n = parseInt(t, 10);
-    return Number.isFinite(n) ? n : null;
-}
-
-function parseRequiredPositiveInt(raw: string): number | null {
-    const n = parseOptionalInt(raw);
-    if (n === null || n < 1) return null;
-    return n;
-}
-
 export default function CateringSettingsPage() {
     const user = AuthStore((s) => s.user);
     const signInWithGoogle = AuthStore((s) => s.signInWithGoogle);
@@ -74,186 +78,199 @@ export default function CateringSettingsPage() {
     const bulkRowExists = CateringSettingsStore((s) => s.bulkRowExists);
 
     const [loadError, setLoadError] = useState<string | null>(null);
-
-    const [noticeHours, setNoticeHours] = useState("48");
-    const [minPeople, setMinPeople] = useState("");
-    const [minPriceDollars, setMinPriceDollars] = useState("");
-
-    const [doesDeliver, setDoesDeliver] = useState(false);
-    const [deliveryFeeDollars, setDeliveryFeeDollars] = useState("");
-    const [maxRadiusMiles, setMaxRadiusMiles] = useState("");
-    const [perMileDollars, setPerMileDollars] = useState("");
-
-    const [bulkEnabled, setBulkEnabled] = useState(false);
-    const [maxPctOff, setMaxPctOff] = useState("25");
-    const [nStart, setNStart] = useState("20");
-    const [nEnd, setNEnd] = useState("80");
-    const [previewBaseDollars, setPreviewBaseDollars] = useState("25.00");
-
-    const [initialSnap, setInitialSnap] = useState<FormSnapshot | null>(null);
-
     const [savingCatering, setSavingCatering] = useState(false);
     const [savingDelivery, setSavingDelivery] = useState(false);
     const [savingBulk, setSavingBulk] = useState(false);
     const [saveMessage, setSaveMessage] = useState<string | null>(null);
 
-    const cateringSnap = useMemo(
-        () => ({
-            noticeHours,
-            minPeople,
-            minPriceDollars,
-        }),
-        [noticeHours, minPeople, minPriceDollars],
-    );
+    const cateringForm = useForm<
+        CateringFormValues,
+        unknown,
+        CateringFormSubmit
+    >({
+        resolver: zodResolver(cateringFormSchema),
+        mode: "onChange",
+        defaultValues: defaultCateringValues,
+    });
 
-    const deliverySnap = useMemo(
-        () => ({
-            doesDeliver,
-            deliveryFeeDollars,
-            maxRadiusMiles,
-            perMileDollars,
-        }),
-        [doesDeliver, deliveryFeeDollars, maxRadiusMiles, perMileDollars],
-    );
+    const deliveryForm = useForm<
+        DeliveryFormValues,
+        unknown,
+        DeliveryFormSubmit
+    >({
+        resolver: zodResolver(deliveryFormSchema),
+        mode: "onChange",
+        defaultValues: defaultDeliveryValues,
+    });
 
-    const bulkSnap = useMemo(
-        () => ({
-            bulkEnabled,
-            maxPctOff,
-            nStart,
-            nEnd,
-        }),
-        [bulkEnabled, maxPctOff, nStart, nEnd],
-    );
+    const bulkForm = useForm<BulkFormValues, unknown, BulkFormSubmit>({
+        resolver: zodResolver(bulkFormSchema),
+        mode: "onChange",
+        defaultValues: defaultBulkValues,
+    });
 
-    const cateringDirty =
-        initialSnap !== null &&
-        (cateringSnap.noticeHours !== initialSnap.noticeHours ||
-            cateringSnap.minPeople !== initialSnap.minPeople ||
-            cateringSnap.minPriceDollars !== initialSnap.minPriceDollars);
+    const {
+        field: noticeHoursField,
+        fieldState: { error: noticeHoursError },
+    } = useController({
+        control: cateringForm.control,
+        name: "noticeHours",
+    });
+    const {
+        field: minPeopleField,
+        fieldState: { error: minPeopleError },
+    } = useController({
+        control: cateringForm.control,
+        name: "minPeople",
+    });
+    const {
+        field: minPriceField,
+        fieldState: { error: minPriceError },
+    } = useController({
+        control: cateringForm.control,
+        name: "minPriceDollars",
+    });
 
-    const deliveryDirty =
-        initialSnap !== null &&
-        (deliverySnap.doesDeliver !== initialSnap.doesDeliver ||
-            deliverySnap.deliveryFeeDollars !== initialSnap.deliveryFeeDollars ||
-            deliverySnap.maxRadiusMiles !== initialSnap.maxRadiusMiles ||
-            deliverySnap.perMileDollars !== initialSnap.perMileDollars);
+    const {
+        field: doesDeliverField,
+    } = useController({
+        control: deliveryForm.control,
+        name: "doesDeliver",
+    });
+    const {
+        field: deliveryFeeField,
+        fieldState: { error: deliveryFeeError },
+    } = useController({
+        control: deliveryForm.control,
+        name: "deliveryFeeDollars",
+    });
+    const {
+        field: maxRadiusField,
+        fieldState: { error: maxRadiusError },
+    } = useController({
+        control: deliveryForm.control,
+        name: "maxRadiusMiles",
+    });
+    const {
+        field: perMileField,
+        fieldState: { error: perMileError },
+    } = useController({
+        control: deliveryForm.control,
+        name: "dollarsPerMileDollars",
+    });
 
-    const bulkDirty =
-        initialSnap !== null &&
-        (bulkSnap.bulkEnabled !== initialSnap.bulkEnabled ||
-            bulkSnap.maxPctOff !== initialSnap.maxPctOff ||
-            bulkSnap.nStart !== initialSnap.nStart ||
-            bulkSnap.nEnd !== initialSnap.nEnd);
+    const {
+        field: bulkEnabledField,
+    } = useController({
+        control: bulkForm.control,
+        name: "bulkEnabled",
+    });
+    const {
+        field: maxPctOffField,
+        fieldState: { error: maxPctOffError },
+    } = useController({
+        control: bulkForm.control,
+        name: "maxPctOff",
+    });
+    const {
+        field: nStartField,
+        fieldState: { error: nStartError },
+    } = useController({
+        control: bulkForm.control,
+        name: "nStart",
+    });
+    const {
+        field: nEndField,
+        fieldState: { error: nEndError },
+    } = useController({
+        control: bulkForm.control,
+        name: "nEnd",
+    });
+    const {
+        field: previewBaseField,
+        fieldState: { error: previewBaseError },
+    } = useController({
+        control: bulkForm.control,
+        name: "previewBasePriceDollars",
+    });
+
+    const bulkValues = useWatch({
+        control: bulkForm.control,
+    });
 
     const loadAll = useCallback(async () => {
         if (!franchiseId) return;
         setLoadError(null);
+
         const res = await CateringSettingsStore.getState().loadAll(franchiseId);
         if (!res.ok) {
             setLoadError(res.error);
             return;
         }
 
-        const cat = res.data.catering;
-        const del = res.data.delivery;
-        const bulk = res.data.bulk;
+        const cat = res.data.catering as CateringConfigRow | null;
+        const del = res.data.delivery as DeliveryConfigRow | null;
+        const bulk = res.data.bulk as BulkDiscountRow | null;
 
-        let nextNotice = "48";
-        let nextMinPeople = "";
-        let nextMinPrice = "";
+        const nextCateringValues: CateringFormValues = cat
+            ? {
+                noticeHours: String(cat.minimum_notice_hours ?? 48),
+                minPeople:
+                    cat.minimum_people_required != null
+                        ? String(cat.minimum_people_required)
+                        : "",
+                minPriceDollars: centsToDollarsInput(cat.minimum_price),
+            }
+            : defaultCateringValues;
 
-        if (cat) {
-            const row = cat as CateringConfigRow;
-            nextNotice = String(row.minimum_notice_hours ?? 48);
-            nextMinPeople =
-                row.minimum_people_required != null
-                    ? String(row.minimum_people_required)
-                    : "";
-            nextMinPrice = centsToDollarsInput(row.minimum_price);
-        }
+        const nextDeliveryValues: DeliveryFormValues = del
+            ? {
+                doesDeliver: !!del.does_deliver,
+                deliveryFeeDollars: centsToDollarsInput(del.delivery_fee ?? null),
+                maxRadiusMiles:
+                    del.max_delivery_radius_miles != null
+                        ? String(del.max_delivery_radius_miles)
+                        : "",
+                dollarsPerMileDollars: centsToDollarsInput(
+                    del.dollars_per_mile ?? null,
+                ),
+            }
+            : defaultDeliveryValues;
 
-        let nextDeliver = false;
-        let nextFee = "";
-        let nextRadius = "";
-        let nextPerMile = "";
-
-        if (del) {
-            const row = del as DeliveryConfigRow;
-            nextDeliver = !!row.does_deliver;
-            nextFee = centsToDollarsInput(row.delivery_fee ?? null);
-            nextRadius =
-                row.max_delivery_radius_miles != null
-                    ? String(row.max_delivery_radius_miles)
-                    : "";
-            nextPerMile = centsToDollarsInput(row.dollars_per_mile ?? null);
-        }
-
-        let nextBulkOn = false;
-        let nextMaxPct = "25";
-        let nextNStart = "20";
-        let nextNEnd = "80";
-
+        let nextBulkValues = defaultBulkValues;
         if (bulk) {
-            nextBulkOn = true;
-            const row = bulk as BulkDiscountRow;
-            const percentOff = Number(row.maximum_percent_off);
-            const r = Number(row.steepness);
-            const t = Number(row.midpoint);
+            const percentOff = Number(bulk.maximum_percent_off);
+            const r = Number(bulk.steepness);
+            const t = Number(bulk.midpoint);
+
             if (percentOff > 0 && percentOff < 1 && r > 0 && Number.isFinite(t)) {
-                const floorM = 1 - percentOff;
-                nextMaxPct = String(
-                    Math.min(99, Math.max(1, Math.round(percentOff * 100))),
-                );
                 const anchors = approximateHeadcountAnchors({
-                    m: floorM,
+                    m: 1 - percentOff,
                     r,
                     t,
                 });
-                if (anchors) {
-                    nextNStart = String(anchors.nStart);
-                    nextNEnd = String(anchors.nEnd);
-                }
+
+                nextBulkValues = {
+                    ...defaultBulkValues,
+                    bulkEnabled: true,
+                    maxPctOff: String(
+                        Math.min(99, Math.max(1, Math.round(percentOff * 100))),
+                    ),
+                    nStart: anchors ? String(anchors.nStart) : defaultBulkValues.nStart,
+                    nEnd: anchors ? String(anchors.nEnd) : defaultBulkValues.nEnd,
+                };
             }
         }
 
-        const nextPreview = "25.00";
-
-        setNoticeHours(nextNotice);
-        setMinPeople(nextMinPeople);
-        setMinPriceDollars(nextMinPrice);
-
-        setDoesDeliver(nextDeliver);
-        setDeliveryFeeDollars(nextFee);
-        setMaxRadiusMiles(nextRadius);
-        setPerMileDollars(nextPerMile);
-
-        setBulkEnabled(nextBulkOn);
-        setMaxPctOff(nextMaxPct);
-        setNStart(nextNStart);
-        setNEnd(nextNEnd);
-        setPreviewBaseDollars(nextPreview);
-
-        setInitialSnap({
-            noticeHours: nextNotice,
-            minPeople: nextMinPeople,
-            minPriceDollars: nextMinPrice,
-            doesDeliver: nextDeliver,
-            deliveryFeeDollars: nextFee,
-            maxRadiusMiles: nextRadius,
-            perMileDollars: nextPerMile,
-            bulkEnabled: nextBulkOn,
-            maxPctOff: nextMaxPct,
-            nStart: nextNStart,
-            nEnd: nextNEnd,
-            previewBaseDollars: nextPreview,
-        });
-    }, [franchiseId]);
+        cateringForm.reset(nextCateringValues);
+        deliveryForm.reset(nextDeliveryValues);
+        bulkForm.reset(nextBulkValues);
+    }, [bulkForm, cateringForm, deliveryForm, franchiseId]);
 
     useEffect(() => {
         if (!user) return;
         void getFranchises();
-    }, [user, getFranchises]);
+    }, [getFranchises, user]);
 
     useEffect(() => {
         if (!franchiseId) return;
@@ -261,116 +278,62 @@ export default function CateringSettingsPage() {
     }, [franchiseId, loadAll]);
 
     const logisticPreview = useMemo(() => {
-        const pct = parseOptionalInt(maxPctOff);
-        const ns = parseOptionalInt(nStart);
-        const ne = parseOptionalInt(nEnd);
-        if (
-            pct === null ||
-            pct < 1 ||
-            pct > 99 ||
-            ns === null ||
-            ne === null ||
-            ne <= ns
-        ) {
+        if (!bulkValues.bulkEnabled) {
             return {
-                error: "Enter valid percent (1-99) and guest counts (end > start).",
-                params: null as null,
+                error: null as string | null,
                 series: [] as { headcount: number; priceCents: number }[],
             };
         }
-        /** Asymptotic price as fraction of list (15% off → pay 85% of list → 0.85). */
-        const floorMultiplier = 1 - pct / 100;
-        const solved = solveMidpointAndSteepness({
-            m: floorMultiplier,
-            nStart: ns,
-            nEnd: ne,
-        });
-        if (!solved) {
+
+        const parsed = bulkFormSchema.safeParse(bulkValues);
+        if (!parsed.success || !parsed.data.bulkEnabled) {
             return {
-                error: "These values cannot produce a volume curve. Try wider guest range or lower percent.",
-                params: null as null,
+                error: null as string | null,
                 series: [] as { headcount: number; priceCents: number }[],
             };
         }
-        const base =
-            parseDollarsInputToCents(previewBaseDollars.trim()) ?? 2500;
-        if (base <= 0) {
-            return {
-                error: "Example list price must be greater than zero.",
-                params: null as null,
-                series: [] as { headcount: number; priceCents: number }[],
-            };
-        }
-        const params = { m: floorMultiplier, r: solved.r, t: solved.t };
-        const nMax = Math.max(Math.ceil(ne * 1.2), 50);
-        const series = sampleCurve(base, params, 1, nMax, 1);
-        return { error: null as string | null, params, series };
-    }, [maxPctOff, nStart, nEnd, previewBaseDollars]);
 
-    const chartSeries = bulkEnabled ? logisticPreview.series : [];
-    const chartError = bulkEnabled ? logisticPreview.error : null;
+        const params = {
+            m: 1 - parsed.data.maximum_percent_off,
+            r: parsed.data.steepness,
+            t: parsed.data.midpoint,
+        };
+        const nMax = Math.max(Math.ceil(parsed.data.nEnd * 1.2), 50);
 
-    const cateringValid =
-        parseRequiredPositiveInt(noticeHours) !== null &&
-        (minPeople.trim() === "" || parseOptionalInt(minPeople) !== null) &&
-        (minPriceDollars.trim() === "" ||
-            parseDollarsInputToCents(minPriceDollars) !== null);
+        return {
+            error: null as string | null,
+            series: sampleCurve(
+                parsed.data.previewBaseCents,
+                params,
+                1,
+                nMax,
+                1,
+            ),
+        };
+    }, [bulkValues]);
 
-    const deliveryValid =
-        (deliveryFeeDollars.trim() === "" ||
-            parseDollarsInputToCents(deliveryFeeDollars) !== null) &&
-        (maxRadiusMiles.trim() === "" ||
-            parseOptionalInt(maxRadiusMiles) !== null) &&
-        (perMileDollars.trim() === "" ||
-            parseDollarsInputToCents(perMileDollars) !== null);
+    const handleSaveCatering = cateringForm.handleSubmit(async (values) => {
+        if (!franchiseId || !cateringForm.formState.isDirty) return;
 
-    const bulkValidForSave =
-        bulkEnabled &&
-        logisticPreview.params !== null &&
-        parseOptionalInt(maxPctOff) !== null &&
-        parseOptionalInt(nStart) !== null &&
-        parseOptionalInt(nEnd) !== null;
-
-    const handleSaveCatering = async () => {
-        if (!franchiseId || !cateringDirty || !cateringValid) return;
-        const hours = parseRequiredPositiveInt(noticeHours);
-        if (hours === null) return;
         setSavingCatering(true);
         setSaveMessage(null);
+
         try {
-            const minPpl = parseOptionalInt(minPeople);
-            const minPrice =
-                minPriceDollars.trim() === ""
-                    ? null
-                    : parseDollarsInputToCents(minPriceDollars);
-            if (minPriceDollars.trim() !== "" && minPrice === null) {
-                throw new Error("Invalid minimum order total");
-            }
-            const payload = {
-                franchise_id: franchiseId,
-                minimum_notice_hours: hours,
-                minimum_people_required: minPpl,
-                minimum_price: minPrice,
-            };
             const result =
                 await CateringSettingsStore.getState().upsertCateringConfig(
                     franchiseId,
-                    payload,
+                    {
+                        franchise_id: franchiseId,
+                        ...values,
+                    },
                 );
+
             if (!result.ok) {
                 setSaveMessage(result.error);
                 return;
             }
-            setInitialSnap((prev) =>
-                prev
-                    ? {
-                        ...prev,
-                        noticeHours,
-                        minPeople,
-                        minPriceDollars,
-                    }
-                    : prev,
-            );
+
+            cateringForm.reset(cateringForm.getValues());
             setSaveMessage("Catering rules saved.");
         } catch (e: unknown) {
             setSaveMessage(
@@ -379,55 +342,30 @@ export default function CateringSettingsPage() {
         } finally {
             setSavingCatering(false);
         }
-    };
+    });
 
-    const handleSaveDelivery = async () => {
-        if (!franchiseId || !deliveryDirty || !deliveryValid) return;
+    const handleSaveDelivery = deliveryForm.handleSubmit(async (values) => {
+        if (!franchiseId || !deliveryForm.formState.isDirty) return;
+
         setSavingDelivery(true);
         setSaveMessage(null);
+
         try {
-            const fee =
-                deliveryFeeDollars.trim() === ""
-                    ? null
-                    : parseDollarsInputToCents(deliveryFeeDollars);
-            if (deliveryFeeDollars.trim() !== "" && fee === null) {
-                throw new Error("Invalid delivery fee");
-            }
-            const miles = parseOptionalInt(maxRadiusMiles);
-            const dpm =
-                perMileDollars.trim() === ""
-                    ? null
-                    : parseDollarsInputToCents(perMileDollars);
-            if (perMileDollars.trim() !== "" && dpm === null) {
-                throw new Error("Invalid per-mile rate");
-            }
-            const payload = {
-                franchise_id: franchiseId,
-                does_deliver: doesDeliver,
-                delivery_fee: fee,
-                max_delivery_radius_miles: miles,
-                dollars_per_mile: dpm,
-            };
             const result =
                 await CateringSettingsStore.getState().upsertDeliveryConfig(
                     franchiseId,
-                    payload,
+                    {
+                        franchise_id: franchiseId,
+                        ...values,
+                    },
                 );
+
             if (!result.ok) {
                 setSaveMessage(result.error);
                 return;
             }
-            setInitialSnap((prev) =>
-                prev
-                    ? {
-                        ...prev,
-                        doesDeliver,
-                        deliveryFeeDollars,
-                        maxRadiusMiles,
-                        perMileDollars,
-                    }
-                    : prev,
-            );
+
+            deliveryForm.reset(deliveryForm.getValues());
             setSaveMessage("Delivery settings saved.");
         } catch (e: unknown) {
             setSaveMessage(
@@ -436,69 +374,56 @@ export default function CateringSettingsPage() {
         } finally {
             setSavingDelivery(false);
         }
-    };
+    });
 
-    const handleSaveBulk = async () => {
+    const handleSaveBulk = bulkForm.handleSubmit(async (values) => {
         if (!franchiseId) return;
+
         setSavingBulk(true);
         setSaveMessage(null);
+
         try {
-            if (!bulkEnabled) {
+            if (!values.bulkEnabled) {
                 if (bulkRowExists) {
                     const delRes =
                         await CateringSettingsStore.getState().deleteBulkDiscount(
                             franchiseId,
                         );
+
                     if (!delRes.ok) {
                         setSaveMessage(delRes.error);
                         return;
                     }
                 }
-                setInitialSnap((prev) =>
-                    prev
-                        ? {
-                            ...prev,
-                            bulkEnabled: false,
-                        }
-                        : prev,
-                );
+
+                bulkForm.reset({
+                    ...bulkForm.getValues(),
+                    bulkEnabled: false,
+                });
                 setSaveMessage("Volume discount turned off.");
                 return;
             }
 
-            if (!bulkValidForSave || !logisticPreview.params) {
-                throw new Error("Fix volume discount fields before saving.");
-            }
-            const { m: floorM, r, t: tRaw } = logisticPreview.params;
-            const t = Math.round(tRaw);
-            /** Persist fraction *off* list price (matches column name), not floor multiplier. */
-            const percentOff = 1 - floorM;
-            const row = {
-                franchise_id: franchiseId,
-                maximum_percent_off: percentOff,
-                steepness: r,
-                midpoint: t,
-            };
             const upRes =
                 await CateringSettingsStore.getState().upsertBulkDiscount(
                     franchiseId,
-                    row,
+                    {
+                        franchise_id: franchiseId,
+                        maximum_percent_off: values.maximum_percent_off,
+                        steepness: values.steepness,
+                        midpoint: values.midpoint,
+                    },
                 );
+
             if (!upRes.ok) {
                 setSaveMessage(upRes.error);
                 return;
             }
-            setInitialSnap((prev) =>
-                prev
-                    ? {
-                        ...prev,
-                        bulkEnabled: true,
-                        maxPctOff,
-                        nStart,
-                        nEnd,
-                    }
-                    : prev,
-            );
+
+            bulkForm.reset({
+                ...bulkForm.getValues(),
+                bulkEnabled: true,
+            });
             setSaveMessage("Volume discount saved.");
         } catch (e: unknown) {
             setSaveMessage(
@@ -507,7 +432,7 @@ export default function CateringSettingsPage() {
         } finally {
             setSavingBulk(false);
         }
-    };
+    });
 
     if (!user) {
         return (
@@ -567,51 +492,69 @@ export default function CateringSettingsPage() {
             )}
 
             <CateringConfigSection
-                minimumNoticeHours={noticeHours}
-                minimumPeople={minPeople}
-                minimumPriceDollars={minPriceDollars}
-                onMinimumNoticeHoursChange={setNoticeHours}
-                onMinimumPeopleChange={setMinPeople}
-                onMinimumPriceDollarsChange={setMinPriceDollars}
+                minimumNoticeHours={noticeHoursField.value}
+                minimumPeople={minPeopleField.value}
+                minimumPriceDollars={minPriceField.value}
+                minimumNoticeHoursError={noticeHoursError?.message}
+                minimumPeopleError={minPeopleError?.message}
+                minimumPriceDollarsError={minPriceError?.message}
+                onMinimumNoticeHoursChange={noticeHoursField.onChange}
+                onMinimumPeopleChange={minPeopleField.onChange}
+                onMinimumPriceDollarsChange={minPriceField.onChange}
                 onSave={handleSaveCatering}
                 saving={savingCatering}
-                canSave={cateringDirty && cateringValid}
+                canSave={
+                    cateringForm.formState.isDirty &&
+                    cateringForm.formState.isValid
+                }
             />
 
             <DeliveryConfigSection
-                doesDeliver={doesDeliver}
-                onDoesDeliverChange={setDoesDeliver}
-                deliveryFeeDollars={deliveryFeeDollars}
-                maxRadiusMiles={maxRadiusMiles}
-                dollarsPerMileDollars={perMileDollars}
-                onDeliveryFeeDollarsChange={setDeliveryFeeDollars}
-                onMaxRadiusMilesChange={setMaxRadiusMiles}
-                onDollarsPerMileDollarsChange={setPerMileDollars}
+                doesDeliver={doesDeliverField.value}
+                onDoesDeliverChange={doesDeliverField.onChange}
+                deliveryFeeDollars={deliveryFeeField.value}
+                maxRadiusMiles={maxRadiusField.value}
+                dollarsPerMileDollars={perMileField.value}
+                deliveryFeeDollarsError={deliveryFeeError?.message}
+                maxRadiusMilesError={maxRadiusError?.message}
+                dollarsPerMileDollarsError={perMileError?.message}
+                onDeliveryFeeDollarsChange={deliveryFeeField.onChange}
+                onMaxRadiusMilesChange={maxRadiusField.onChange}
+                onDollarsPerMileDollarsChange={perMileField.onChange}
                 onSave={handleSaveDelivery}
                 saving={savingDelivery}
-                canSave={deliveryDirty && deliveryValid}
+                canSave={
+                    deliveryForm.formState.isDirty &&
+                    deliveryForm.formState.isValid
+                }
             />
 
             <BulkDiscountConfigSection
-                bulkEnabled={bulkEnabled}
-                onBulkEnabledChange={setBulkEnabled}
-                maxPercentOff={maxPctOff}
-                nStart={nStart}
-                nEnd={nEnd}
-                previewBasePriceDollars={previewBaseDollars}
-                onMaxPercentOffChange={setMaxPctOff}
-                onNStartChange={setNStart}
-                onNEndChange={setNEnd}
-                onPreviewBasePriceDollarsChange={setPreviewBaseDollars}
-                chartSeries={chartSeries}
+                bulkEnabled={bulkEnabledField.value}
+                onBulkEnabledChange={bulkEnabledField.onChange}
+                maxPercentOff={maxPctOffField.value}
+                nStart={nStartField.value}
+                nEnd={nEndField.value}
+                previewBasePriceDollars={previewBaseField.value}
+                maxPercentOffError={maxPctOffError?.message}
+                nStartError={nStartError?.message}
+                nEndError={nEndError?.message}
+                previewBasePriceDollarsError={previewBaseError?.message}
+                onMaxPercentOffChange={maxPctOffField.onChange}
+                onNStartChange={nStartField.onChange}
+                onNEndChange={nEndField.onChange}
+                onPreviewBasePriceDollarsChange={previewBaseField.onChange}
+                chartSeries={logisticPreview.series}
                 formatPriceCents={formatPriceCents}
                 onSave={handleSaveBulk}
                 saving={savingBulk}
                 canSave={
-                    bulkDirty &&
-                    (bulkEnabled ? bulkValidForSave : bulkRowExists)
+                    bulkForm.formState.isDirty &&
+                    (bulkEnabledField.value
+                        ? bulkForm.formState.isValid
+                        : bulkRowExists)
                 }
-                chartError={chartError}
+                chartError={null}
             />
         </div>
     );
