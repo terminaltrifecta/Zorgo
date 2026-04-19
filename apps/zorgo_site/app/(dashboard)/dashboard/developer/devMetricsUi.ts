@@ -1,4 +1,3 @@
-/** Eastern time for developer metrics UI (handles EST/EDT). */
 export const DEV_METRICS_TZ = "America/New_York";
 
 export function formatEstDateTime(
@@ -28,3 +27,7 @@ export const devSectionClass =
 export const devMutedClass = "text-white/70";
 
 export const devSubtleClass = "text-white/55";
+
+/** Metric / section cards on the same dark shell as developer metrics (readable gray surface). */
+export const dashboardDarkCardClass =
+	"rounded-lg border border-white/15 bg-white/[0.04] text-white shadow-none";

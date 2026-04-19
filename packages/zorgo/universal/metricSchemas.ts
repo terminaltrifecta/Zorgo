@@ -17,6 +17,7 @@ export type MetricValue = z.infer<typeof MetricValueSchema>;
 export const MetricTimeseriesPointSchema = z.object({
 	bucket: z.string(),
 	value: z.number(),
+	meta: z.record(z.string(), z.unknown()).optional(),
 });
 export type MetricTimeseriesPoint = z.infer<typeof MetricTimeseriesPointSchema>;
 
@@ -120,6 +121,8 @@ export const METRIC_CATALOG = {
 	system_errors_count: { kind: "timeseries", category: "system" },
 	system_errors_list: { kind: "table", category: "system" },
 	device_health: { kind: "multi_timeseries", category: "system" },
+	device_health_by_check: { kind: "multi_timeseries", category: "system" },
+	device_health_bucket_detail: { kind: "table", category: "system" },
 	device_health_device_detail: { kind: "table", category: "system" },
 	// Orders / Revenue
 	revenue: { kind: "timeseries", category: "orders" },
@@ -149,6 +152,12 @@ export const METRIC_CATALOG = {
 	new_vs_returning: { kind: "multi_timeseries", category: "customers" },
 	peak_activity: { kind: "table", category: "customers" },
 	customer_journey_time: { kind: "scalar", category: "customers" },
+	// Website insights (franchise-scoped)
+	traffic_sources: { kind: "table", category: "marketing" },
+	mobile_desktop_split: { kind: "table", category: "traffic" },
+	peak_traffic_hours: { kind: "table", category: "traffic" },
+	blast_to_site_followup: { kind: "table", category: "marketing" },
+	item_page_to_order_rate: { kind: "scalar", category: "conversion" },
 } as const satisfies Record<
 	string,
 	{ kind: MetricResultKind; category: string }
@@ -174,7 +183,7 @@ export type MetricResultFor<M extends MetricId> = Extract<
 // --------------- Request schema ---------------
 
 export const GroupSizeSchema = z
-	.enum(["hour", "day", "week", "month"])
+	.enum(["hour", "four_hour", "day", "week", "month"])
 	.default("day");
 export type GroupSize = z.infer<typeof GroupSizeSchema>;
 
@@ -189,11 +198,18 @@ export const MetricRequestSchema = z.object({
 	locationId: z.array(z.union([z.string(), z.number()])).optional(),
 	/** When set, loads per-device health detail rows (developer metric). */
 	deviceId: z.string().optional(),
+	/** When set, loads bucket-scoped health detail rows for one device bucket. */
+	bucketStart: z.iso.datetime().optional(),
 	/**
 	 * When set with device_health_device_detail, returns sync signal history for that
 	 * command family only (printer_image = sendImageToPrinters, drawer_open = openRegister).
 	 */
 	syncCommandFamily: z.enum(["printer_image", "drawer_open"]).optional(),
+	/**
+	 * When set with device_health_device_detail, returns periodic health check history
+	 * for that check_key only (newest first).
+	 */
+	periodicCheckKey: z.string().optional(),
 	startDate: z.iso.datetime(),
 	endDate: z.iso.datetime(),
 	windowWidth: z.number().default(1920),

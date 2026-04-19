@@ -19,14 +19,29 @@ function classifyReferrer(referrer: string | null, utmSource: string | null): st
 }
 
 export const getReferralBreakdown: MetricHandler = async (params, pool) => {
+	/** First page_view per session captures referrer (SPA session_start often lacks external referrer). */
 	const query = `
+		WITH session_entry AS (
+			SELECT DISTINCT ON (i.session_id)
+				i.session_id,
+				i.timestamp,
+				COALESCE(
+					NULLIF(TRIM(i.properties->'content'->>'referrer'), ''),
+					NULLIF(TRIM(i.properties->'metadata'->>'referrer'), ''),
+					''
+				) AS referrer,
+				COALESCE(i.properties->'content'->'utm'->>'source', '') AS utm_source
+			FROM interactions i
+			WHERE i.event_name = 'page_view'
+			  AND i.session_id IS NOT NULL
+			  AND ${websiteWhereClause}
+			ORDER BY i.session_id, i.timestamp ASC
+		)
 		SELECT
-			date_trunc($1::text, i.timestamp) AS bucket,
-			COALESCE(i.properties->'content'->>'referrer', '') AS referrer,
-			COALESCE(i.properties->'content'->'utm'->>'source', '') AS utm_source
-		FROM interactions i
-		WHERE i.event_name = 'session_start'
-		  AND ${websiteWhereClause}
+			date_trunc($1::text, se.timestamp) AS bucket,
+			se.referrer,
+			se.utm_source
+		FROM session_entry se
 		ORDER BY bucket;
 	`;
 
@@ -77,7 +92,6 @@ export const getReferralBreakdown: MetricHandler = async (params, pool) => {
 };
 
 export const getUtmCampaignPerformance: MetricHandler = async (params, pool) => {
-	const locationIds = params.locationId?.length ? params.locationId.map(String) : null;
 	const offset = (params.page - 1) * params.pageSize;
 
 	const query = `
@@ -92,17 +106,16 @@ export const getUtmCampaignPerformance: MetricHandler = async (params, pool) => 
 			  AND i.properties->'content'->'utm' IS NOT NULL
 			  AND i.properties->'content'->>'utm' != 'null'
 			  AND i.franchise_id = $1
-			  AND ($2::text[] IS NULL OR COALESCE(array_length($2::text[], 1), 0) = 0 OR i.location_id::text = ANY($2::text[]))
-			  AND i.timestamp >= $3::timestamptz
-			  AND i.timestamp <= $4::timestamptz
+			  AND i.timestamp >= $2::timestamptz
+			  AND i.timestamp <= $3::timestamptz
 		),
 		completed AS (
 			SELECT DISTINCT anonymous_id
 			FROM interactions
 			WHERE event_name = 'order_completed'
 			  AND franchise_id = $1
-			  AND timestamp >= $3::timestamptz
-			  AND timestamp <= $4::timestamptz
+			  AND timestamp >= $2::timestamptz
+			  AND timestamp <= $3::timestamptz
 		),
 		agg AS (
 			SELECT
@@ -124,7 +137,7 @@ export const getUtmCampaignPerformance: MetricHandler = async (params, pool) => 
 			COUNT(*) OVER () AS total_rows
 		FROM agg
 		ORDER BY sessions DESC
-		LIMIT $5 OFFSET $6;
+		LIMIT $4 OFFSET $5;
 	`;
 
 	const result = await pool.query<{
@@ -137,7 +150,6 @@ export const getUtmCampaignPerformance: MetricHandler = async (params, pool) => 
 		total_rows: string;
 	}>(query, [
 		String(params.franchiseId),
-		locationIds,
 		params.startDate,
 		params.endDate,
 		params.pageSize,
@@ -201,7 +213,6 @@ export const getShortUrlClicks: MetricHandler = async (params, pool) => {
 };
 
 export const getShortUrlPerformance: MetricHandler = async (params, pool) => {
-	const locationIds = params.locationId?.length ? params.locationId.map(String) : null;
 	const offset = (params.page - 1) * params.pageSize;
 
 	const query = `
@@ -214,12 +225,11 @@ export const getShortUrlPerformance: MetricHandler = async (params, pool) => {
 		WHERE i.event_name = 'short_url_click'
 		  AND (i.properties->'content'->>'slug') IS NOT NULL
 		  AND i.franchise_id = $1
-		  AND ($2::text[] IS NULL OR COALESCE(array_length($2::text[], 1), 0) = 0 OR i.location_id::text = ANY($2::text[]))
-		  AND i.timestamp >= $3::timestamptz
-		  AND i.timestamp <= $4::timestamptz
+		  AND i.timestamp >= $2::timestamptz
+		  AND i.timestamp <= $3::timestamptz
 		GROUP BY slug
 		ORDER BY clicks DESC
-		LIMIT $5 OFFSET $6;
+		LIMIT $4 OFFSET $5;
 	`;
 
 	const result = await pool.query<{
@@ -229,7 +239,6 @@ export const getShortUrlPerformance: MetricHandler = async (params, pool) => {
 		total_rows: string;
 	}>(query, [
 		String(params.franchiseId),
-		locationIds,
 		params.startDate,
 		params.endDate,
 		params.pageSize,

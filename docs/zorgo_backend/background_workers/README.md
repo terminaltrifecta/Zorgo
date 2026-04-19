@@ -4,10 +4,10 @@ This document describes [`apps/zorgo_backend/api/background_workers`](../../../a
 
 ## What it does
 
-| Folder | Queue | Role |
-|--------|-------|------|
-| `src/fan-out/` | `big-blasts` | Expands a blast into per-recipient `individual-sms` jobs |
-| `src/sms-executor/` | `individual-sms` | Sends one SMS via Twilio, short URLs, compliance tracking |
+| Folder                  | Queue              | Role                                                                  |
+| ----------------------- | ------------------ | --------------------------------------------------------------------- |
+| `src/fan-out/`          | `big-blasts`       | Expands a blast into per-recipient `individual-sms` jobs              |
+| `src/sms-executor/`     | `individual-sms`   | Sends one SMS via Twilio, short URLs, compliance tracking             |
 | `src/image-processing/` | `image-processing` | Staged image → HTTP call to `ml_api` → update `base_items.image_path` |
 
 Shared pg-boss types and client live in [`packages/zorgo/backend`](../../../packages/zorgo/backend) (`getBoss`, `startBoss`, `MessagingQueues`, `cancelQueuedMessages` for opt-out).

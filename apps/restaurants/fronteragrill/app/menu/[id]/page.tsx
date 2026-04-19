@@ -15,6 +15,6 @@ export default async function ItemPage({ params }: Props) {
     const { id } = await params;
     
     return (
-        <ItemCustomizationView itemId={id} />
+        <ItemCustomizationView itemId={id} tone="dark" />
     );
 }

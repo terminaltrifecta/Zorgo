@@ -89,14 +89,14 @@ export default function SelectionSearch({ onSelect }: SelectionSearchProps) {
 	return (
 		<div className="grid gap-4">
 			{/* Toggle Buttons */}
-			<div className="flex gap-2">
+			<div className="flex gap-2 rounded-full bg-lighterBg/60 p-2">
 				<Button
 					onClick={() => handleTypeChange("item")}
 					className={twMerge(
-						"flex-1 p-3 rounded-xl font-semibold transition-colors text-sm",
+						"flex-1 px-4 py-2 rounded-full font-semibold transition-colors text-sm",
 						selectionType === "item"
-							? "bg-zirple-300 text-white"
-							: "bg-gray-200 text-gray-700 hover:bg-gray-300"
+							? "bg-lighterBg text-white"
+							: "text-white/60 hover:text-white hover:bg-white/10"
 					)}
 				>
 					Items
@@ -104,10 +104,10 @@ export default function SelectionSearch({ onSelect }: SelectionSearchProps) {
 				<Button
 					onClick={() => handleTypeChange("component")}
 					className={twMerge(
-						"flex-1 p-3 rounded-xl font-semibold transition-colors text-sm",
+						"flex-1 px-4 py-2 rounded-full font-semibold transition-colors text-sm",
 						selectionType === "component"
-							? "bg-zirple-300 text-white"
-							: "bg-gray-200 text-gray-700 hover:bg-gray-300"
+							? "bg-lighterBg text-white"
+							: "text-white/60 hover:text-white hover:bg-white/10"
 					)}
 				>
 					Components
@@ -121,9 +121,9 @@ export default function SelectionSearch({ onSelect }: SelectionSearchProps) {
 				onClose={() => setQuery("")}
 			>
 				<div className="relative">
-					<Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-gray-400 z-10" />
+					<Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-white/40 z-10" />
 					<ComboboxInput
-						className="w-full rounded-xl border border-gray-300 bg-white p-4 pl-12 shadow-sm focus:outline-zirple-300"
+						className="w-full rounded-xl bg-lighterBg border-2 border-transparent p-4 pl-12 shadow-sm text-white placeholder:text-white/40 outline-none focus:border-faintWhite transition-colors"
 						placeholder={`Search ${selectionType === "item" ? "items" : "components"} to add...`}
 						onChange={(e) => setQuery(e.target.value)}
 						displayValue={() => query}
@@ -131,12 +131,12 @@ export default function SelectionSearch({ onSelect }: SelectionSearchProps) {
 				</div>
 				<ComboboxOptions
 					anchor="bottom start"
-					className="max-h-60 w-[var(--input-width)] overflow-auto rounded-xl bg-white border border-gray-300 shadow-xl z-[9999] mt-2 [--anchor-gap:8px]"
+					className="max-h-60 w-[var(--input-width)] overflow-auto rounded-xl bg-primaryBg border-2 border-faintWhite shadow-xl z-[9999] mt-2 [--anchor-gap:8px] text-white"
 				>
 					{filteredOptions.length === 0 && query !== "" ? (
-						<div className="p-4 text-gray-500">No results found</div>
+						<div className="p-4 text-white/60">No results found</div>
 					) : filteredOptions.length === 0 && query === "" ? (
-						<div className="p-4 text-gray-500">
+						<div className="p-4 text-white/60">
 							Start typing to search{" "}
 							{selectionType === "item" ? "items" : "components"}...
 						</div>
@@ -145,10 +145,10 @@ export default function SelectionSearch({ onSelect }: SelectionSearchProps) {
 							<ComboboxOption
 								key={option.id}
 								value={option}
-								className="group flex items-center gap-2 p-4 cursor-pointer data-[focus]:bg-gray-100"
+								className="group flex items-center gap-2 p-4 cursor-pointer data-[selected]:bg-lighterBg data-[focus]:bg-lighterBg/70"
 							>
-								<Check className="h-5 w-5 text-zirple-300 invisible group-data-[selected]:visible" />
-								<span>{option.name}</span>
+								<Check className="h-5 w-5 text-white invisible group-data-[selected]:visible" />
+								<span className="text-white/90">{option.name}</span>
 							</ComboboxOption>
 						))
 					)}

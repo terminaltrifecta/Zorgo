@@ -1,143 +1,54 @@
 "use client";
 
-import React, { useState } from "react";
-import ImageOverlay from "../components/ImageOverlay/ImageOverlay";
 import LocationPopup from "../components/LocationPopup/LocationPopup";
 import {
-  Menu,
-  useCart,
-  useLocation,
-  usePromotions,
-  getPromotionDescription,
+	Menu,
+	type MenuAccordionItemClasses,
+	useCart,
+	useLocation,
 } from "@zorgo-website-core";
 
+const FRONTERA_MENU_ACCORDION_ITEM_CLASSES: MenuAccordionItemClasses = {
+	base: "mb-2 overflow-hidden rounded-xl border border-[#d8c2a5]/15 bg-[#262524] shadow-[0_4px_18px_rgba(0,0,0,0.28)]",
+	trigger:
+		"px-4 py-4 text-left text-white transition-colors hover:bg-white/[0.04] data-[open=true]:bg-white/10",
+	title:
+		"!font-[family-name:var(--font-body),cursive] py-1 text-left text-xl font-bold leading-snug tracking-wide !text-white",
+	indicator: "!text-white/60",
+	content:
+		"border-t border-[#d8c2a5]/10 bg-fronteraBlack px-0 pb-2 pt-1 text-white [&_*]:text-white",
+	itemRow: "border border-[rgba(216,194,165,0.18)]",
+	itemLink: "text-white",
+	itemTitle: "text-white",
+	itemDescription: "text-white/70",
+	itemPrice: "text-white",
+	customizeLink:
+		"border border-[rgba(216,194,165,0.18)] text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2",
+};
+
 export default function MenuPage() {
-  const { addItem } = useCart();
-  const { activePromotions, applyPromo, appliedPromo, discountAmount } = usePromotions();
-  const locationSelection = useLocation(true);
-  const [showLocationPopup, setShowLocationPopup] = useState(false);
+	const { addItem } = useCart();
+	const locationSelection = useLocation(true);
 
-  // Filter promotions: show automatic promotions and manual promotions separately
-  const automaticPromotions = activePromotions.filter((promo) => promo.is_automatic);
-  const manualPromotions = activePromotions.filter((promo) => !promo.is_automatic);
-
-  // Show location popup when location is required but not selected
-  React.useEffect(() => {
-    if (locationSelection.shouldShowLocationModal) {
-      setShowLocationPopup(true);
-    }
-  }, [locationSelection.shouldShowLocationModal]);
-
-  return (
-    <div className="d-grid">
-      <ImageOverlay text="Our Menu" img="/static/assets/IMG_6050.jpg" />
-      <div className="p-4 gap-y-4 grid">
-        <LocationPopup
-          show={showLocationPopup}
-          onClose={() => setShowLocationPopup(false)}
-        />
-
-        {/* Automatic Promotions */}
-        {automaticPromotions.length > 0 && (
-          <div className="bg-amber-50 border border-amber-200 rounded-xl p-4">
-            <h3 className="text-lg font-bold text-amber-800 mb-2">
-              Current Promotions
-            </h3>
-            <div className="grid gap-2 sm:grid-cols-2">
-              {automaticPromotions.map((promo) => {
-                const isApplied = appliedPromo?.id === promo.id;
-                return (
-                  <div
-                    key={promo.id}
-                    className={`flex justify-between items-center p-3 rounded-lg border shadow-sm ${
-                      isApplied
-                        ? "bg-green-50 border-green-200"
-                        : "bg-white border-amber-100"
-                    }`}
-                  >
-                    <div>
-                      <div className={`font-semibold ${
-                        isApplied ? "text-green-900" : "text-amber-900"
-                      }`}>
-                        {promo.name}
-                        {isApplied && (
-                          <span className="ml-2 text-xs text-green-600">
-                            (Applied)
-                          </span>
-                        )}
-                      </div>
-                      <div className={`text-xs mt-1 ${
-                        isApplied ? "text-green-700" : "text-amber-700"
-                      }`}>
-                        {getPromotionDescription(promo)}
-                      </div>
-                      {isApplied && discountAmount > 0 && (
-                        <div className="text-xs text-green-600 mt-1 font-medium">
-                          Discount: -${(discountAmount / 100).toFixed(2)}
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        )}
-
-        {/* Manual Promotions (with codes) */}
-        {manualPromotions.length > 0 && (
-          <div className="bg-amber-50 border border-amber-200 rounded-xl p-4">
-            <h3 className="text-lg font-bold text-amber-800 mb-2">
-              Promo Codes
-            </h3>
-            <div className="grid gap-2 sm:grid-cols-2">
-              {manualPromotions.map((promo) => (
-                <div
-                  key={promo.id}
-                  className="flex justify-between items-center bg-white p-3 rounded-lg border border-amber-100 shadow-sm"
-                >
-                  <div>
-                    <div className="font-semibold text-amber-900">
-                      {promo.name}
-                    </div>
-                    <div className="text-xs text-amber-700 mt-1">
-                      {getPromotionDescription(promo)}
-                    </div>
-                  </div>
-                  <div className="flex flex-col gap-1 items-end">
-                    <div className="text-xs font-mono bg-amber-100 text-amber-800 px-2 py-1 rounded">
-                      {promo.promo_code}
-                    </div>
-                    <button
-                      className={`text-xs px-2 py-1 rounded transition-colors ${
-                        appliedPromo?.id === promo.id
-                          ? "bg-green-100 text-green-700 font-medium cursor-default"
-                          : "bg-amber-500 text-white hover:bg-amber-600"
-                      }`}
-                      onClick={() => applyPromo(promo.promo_code!)}
-                      disabled={appliedPromo?.id === promo.id}
-                    >
-                      {appliedPromo?.id === promo.id
-                        ? "Applied"
-                        : "Apply to Order"}
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-
-        <Menu
-          displayType="accordion"
-          onAddToCart={addItem}
-          onLocationSelect={() => setShowLocationPopup(true)}
-          showPrices={true}
-          showDescription={true}
-          requireLocation={true}
-          itemLinkPrefix="/menu"
-        />
-      </div>
-    </div>
-  );
+	return (
+		<div className="min-h-screen bg-fronteraBlack">
+			<div className="content-container space-y-8 py-10 text-left font-[family-name:var(--font-body),cursive] text-white">
+				<LocationPopup show={locationSelection.shouldShowLocationModal} />
+				<Menu
+					displayType="accordion"
+					onAddToCart={addItem}
+					showPrices={true}
+					showDescription={true}
+					requireLocation={true}
+					itemLinkPrefix="/menu"
+					accordionItemClasses={FRONTERA_MENU_ACCORDION_ITEM_CLASSES}
+					loadingClassNames={{
+						root: "border-[#d8c2a5]/25 bg-[#262524]",
+						text: "text-white/80",
+					}}
+					className="font-[family-name:var(--font-body),cursive] [&_button]:text-left"
+				/>
+			</div>
+		</div>
+	);
 }

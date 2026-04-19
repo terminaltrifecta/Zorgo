@@ -398,19 +398,19 @@ export type MetricStatsProperty = keyof MetricStats;
 
 export type CardConfig =
 	| {
-		id: number;
-		metricId: number;
-		type: "graph";
-		title: string;
-		propertyIndex: number;
-		stat: MetricStatsProperty;
-	}
+			id: number;
+			metricId: number;
+			type: "graph";
+			title: string;
+			propertyIndex: number;
+			stat: MetricStatsProperty;
+	  }
 	| {
-		id: number;
-		metricId: number;
-		type: "list";
-		title: string;
-	};
+			id: number;
+			metricId: number;
+			type: "list";
+			title: string;
+	  };
 
 export interface RawStats {
 	min: number;
@@ -458,7 +458,7 @@ export type RecommendationStrategy = "top_items" | "discover";
 
 export interface RecommendationRequest {
 	userKey: string;
-	restaurantId: number;
+	locationId: number;
 	topK?: number;
 	strategy?: RecommendationStrategy;
 	sampleSize?: number;
@@ -466,31 +466,41 @@ export interface RecommendationRequest {
 }
 
 export interface RecommendationResult {
-	item_id: number;
-	name?: string | null;
+	item: OrderItem;
+	base_item_id: number;
+	final_score?: number;
 	score?: number;
 	probability?: number;
-	final_score?: number;
 	ingredient_score?: number;
 	molecular_score?: number;
-	validation?: string;
-	molecular_profile?: boolean;
-	[key: string]: unknown;
 }
 
 export interface ActivePersonality {
 	name: string;
 	confidence: number;
+	// ML API may return additional personality metadata not yet in the typed contract
+	[key: string]: unknown;
+}
+
+export interface RecommendationMetadata {
+	model?: string;
+	embeddingDim?: number;
+	checkpointPath?: string | null;
+	checkpointName?: string | null;
+	checkpointVersion?: string | null;
+	scorer?: string;
+	servedAt?: string;
+	locationId?: number;
 	[key: string]: unknown;
 }
 
 export interface RecommendationResponse {
 	ok: boolean;
-	restaurantId: number;
+	locationId: number;
 	strategy: RecommendationStrategy;
 	recommendations: RecommendationResult[];
+	metadata?: RecommendationMetadata | null;
 	activePersonality?: ActivePersonality | null;
-	[key: string]: unknown;
 }
 
 export interface DeviceWithHealth extends DeviceRecord {

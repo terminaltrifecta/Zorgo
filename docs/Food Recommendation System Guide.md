@@ -16,6 +16,7 @@ It covers:
 At a high level, the recommendation system has two layers:
 
 1. Foodspace layer
+
    - Components and items are embedded into an ingredient-based "foodspace".
    - These vectors are stored on the `components` and `items` tables as JSONB.
 
@@ -27,6 +28,7 @@ At a high level, the recommendation system has two layers:
 There are currently two model families:
 
 - `32D`
+
   - lighter-weight recommender
   - supports top-item ranking
 
@@ -39,35 +41,42 @@ There are currently two model families:
 Important files:
 
 - Foodspace vector generation
+
   - `apps/zorgo_backend/lib/food_recommendation_service/embed_current_item_components_foodspace.py`
   - `apps/zorgo_backend/lib/food_recommendation_service/listener_functions.py`
 
 - Shared recommendation model logic
+
   - `apps/zorgo_backend/lib/food_recommendation_service/userspace_embedding_common.py`
 
 - 32D model
+
   - `apps/zorgo_backend/lib/food_recommendation_service/userspace_embedding_32_dimensions/model_definition_and_training_32.py`
   - `apps/zorgo_backend/lib/food_recommendation_service/userspace_embedding_32_dimensions/run_saved_model_32.py`
   - `apps/zorgo_backend/lib/food_recommendation_service/userspace_embedding_32_dimensions/populate_vector_database_32.py`
 
 - 128D model
+
   - `apps/zorgo_backend/lib/food_recommendation_service/userspace_embedding_128_dimensions/model_definition_and_training_128.py`
   - `apps/zorgo_backend/lib/food_recommendation_service/userspace_embedding_128_dimensions/run_saved_model_128.py`
   - `apps/zorgo_backend/lib/food_recommendation_service/userspace_embedding_128_dimensions/populate_vector_database_128.py`
 
 - Automatic updating
+
   - `apps/zorgo_backend/lib/food_recommendation_service/userspace_embedding_32_dimensions/auto_updating_user_embeddings_32.py`
   - `apps/zorgo_backend/lib/food_recommendation_service/userspace_embedding_32_dimensions/auto_updating_food_embeddings_32.py`
   - `apps/zorgo_backend/lib/food_recommendation_service/userspace_embedding_128_dimensions/auto_updating_user_embeddings_128.py`
   - `apps/zorgo_backend/lib/food_recommendation_service/userspace_embedding_128_dimensions/auto_updating_food_embeddings_128.py`
 
 - Backend request path
+
   - `apps/zorgo_backend/api/main_service/src/routes/recommendations.ts`
-  - `apps/zorgo_backend/api/main_service/lib/recommendations.ts`
+  - `packages/zorgo/backend/recommendation.ts`
+  - `apps/zorgo_backend/api/ml_api/app/simple_main.py`
 
 - Frontend service wrapper
   - `packages/website-core/src/services/recommendationService.ts`
-  - `apps/zorgo_backend/lib/zorgo/recommendation.ts`
+  - `packages/zorgo/backend/recommendation.ts`
 
 ## How Requests Flow
 
@@ -75,8 +84,8 @@ The request path looks like this:
 
 1. Frontend calls `POST /recommendations`.
 2. Main service validates the request and forwards it to the Python ML API.
-3. The Python ML API loads the active recommendation model and returns ranked items.
-4. Main service passes that result back to the client.
+3. The Python ML API scores concrete `item_id` recommendations and returns lean ranking data.
+4. Main service enriches those `item_id`s into the frontend-facing recommendation shape and passes them back to the client.
 
 The main service uses these environment variables to find the Python ML API:
 
@@ -95,7 +104,7 @@ type RecommendationStrategy = "top_items" | "discover";
 
 interface RecommendationRequest {
   userKey: string;
-  restaurantId: number;
+  locationId: number;
   topK?: number;
   strategy?: RecommendationStrategy;
   sampleSize?: number;
@@ -106,9 +115,9 @@ interface RecommendationRequest {
 Important notes:
 
 - `userKey` must be stable.
-- `restaurantId` is the location or franchise scope used by the recommender service.
+- `locationId` is the restaurant location scope used by the recommender service.
 - `topK` is capped by the backend ($\max K = 5$)
-- `discover` is useful only with the 128D recommender.
+- The current serving path only supports `top_items` on the 32D recommender.
 
 ### What should `userKey` look like?
 
@@ -260,24 +269,19 @@ Example request:
 ```json
 {
   "userKey": "customer:123",
-  "restaurantId": 7,
+  "locationId": 7,
   "topK": 5,
   "strategy": "top_items"
 }
 ```
 
-Example discover request:
+Current serving implementation notes:
 
-```json
-{
-  "userKey": "customer:123",
-  "restaurantId": 7,
-  "topK": 5,
-  "strategy": "discover",
-  "sampleSize": 5,
-  "seed": 42
-}
-```
+- `apps/zorgo_backend/api/main_service/src/routes/recommendations.ts` is the public route that handles auth and validation.
+- `packages/zorgo/backend/recommendation.ts` forwards to the Python scorer using `location_id`.
+- `apps/zorgo_backend/api/ml_api/app/simple_main.py` serves `POST /recommendations`.
+- The Python scorer currently serves the 32D model only.
+- `discover`, `activePersonality`, and rule-selection hydration are not part of the current serving draft.
 
 Example `curl`:
 
@@ -286,7 +290,7 @@ curl -X POST http://localhost:3000/recommendations \
   -H "Content-Type: application/json" \
   -d '{
     "userKey": "customer:123",
-    "restaurantId": 7,
+    "locationId": 7,
     "topK": 5,
     "strategy": "top_items"
   }'
@@ -306,7 +310,7 @@ const recommendations = createRecommendationService({
 
 const result = await recommendations.getRecommendations({
   userKey: "customer:123",
-  restaurantId: 7,
+  locationId: 7,
   topK: 5,
   strategy: "top_items",
 });
@@ -315,20 +319,14 @@ const result = await recommendations.getRecommendations({
 ### Backend/shared library
 
 ```ts
-import { getRecommendations } from "@zorgo_backend/lib/zorgo/recommendation";
+import { getRecommendations } from "@zorgo/backend";
 
-const result = await getRecommendations(
-  {
-    userKey: "customer:123",
-    restaurantId: 7,
-    topK: 5,
-    strategy: "discover",
-    sampleSize: 5,
-  },
-  {
-    baseUrl: "http://localhost:8000",
-  },
-);
+const result = await getRecommendations({
+  userKey: "customer:123",
+  locationId: 7,
+  topK: 5,
+  strategy: "top_items",
+});
 ```
 
 ## Automatic Updates
@@ -439,7 +437,7 @@ Check:
 - the Python ML API is running
 - `PYTHON_ML_API_URL` or `RECOMMENDATION_SERVICE_URL` points to the right service
 - the `userKey` actually matches a known trained user
-- the `restaurantId` is valid and allowed by auth
+- the `locationId` is valid and allowed by auth
 - the correct checkpoint and dimension are active
 
 ### A user gets "unknown user key"
@@ -463,10 +461,10 @@ Check:
 If you just want the quickest path:
 
 1. Run `embed_current_item_components_foodspace.py`.
-2. Train `128D`.
-3. Run `populate_vector_database_128.py`.
+2. Train `32D`.
+3. Keep `apps/zorgo_backend/api/ml_api/app/simple_main.py` serving `POST /recommendations`.
 4. Serve recommendations through `/recommendations`.
-5. Start `auto_updating_user_embeddings_128.py`.
-6. Start `auto_updating_food_embeddings_128.py`.
+5. Start `auto_updating_user_embeddings_32.py`.
+6. Start `auto_updating_food_embeddings_32.py`.
 
-That gives you the strongest current model, discover support, user updates per order, and daily food/model updates.
+That gives you the current serving draft: 32D `top_items`, user updates per order, and daily food/model updates.

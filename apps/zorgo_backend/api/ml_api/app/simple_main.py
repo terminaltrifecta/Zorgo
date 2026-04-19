@@ -7,6 +7,7 @@ import logging
 import os
 from io import BytesIO
 from pathlib import Path
+from datetime import datetime, timezone
 
 from dotenv import load_dotenv
 
@@ -19,6 +20,65 @@ from app.services.image_processing_pipeline import process_and_store_item_image
 # Setup logging
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
+
+_RECOMMENDATION_ARTIFACTS_32 = None
+_RECOMMENDATION_CHECKPOINT_PATH: Path | None = None
+
+
+def _recommendation_modules():
+    try:
+        import torch  # noqa: F401
+    except ModuleNotFoundError as exc:
+        raise RuntimeError(
+            "PyTorch is required for the 32D recommendation service. "
+            "Install apps/zorgo_backend/api/ml_api/requirements.txt into the ml_api virtualenv."
+        ) from exc
+
+    from app.recommendation.userspace_embedding_32_dimensions.recommend_saved_model_32 import (
+        load_saved_model_artifacts_32,
+        recommend_top_items_32,
+    )
+    from app.recommendation.userspace_embedding_32_dimensions.run_saved_model_32 import (
+        DEFAULT_CHECKPOINT_PATH,
+    )
+
+    return load_saved_model_artifacts_32, recommend_top_items_32, Path(DEFAULT_CHECKPOINT_PATH)
+
+
+def _get_recommendation_artifacts_32():
+    global _RECOMMENDATION_ARTIFACTS_32
+    global _RECOMMENDATION_CHECKPOINT_PATH
+
+    if _RECOMMENDATION_ARTIFACTS_32 is None:
+        load_saved_model_artifacts_32, _, checkpoint_path = _recommendation_modules()
+        _RECOMMENDATION_ARTIFACTS_32 = load_saved_model_artifacts_32()
+        _RECOMMENDATION_CHECKPOINT_PATH = checkpoint_path
+
+    return _RECOMMENDATION_ARTIFACTS_32
+
+
+def _checkpoint_version(checkpoint_path: Path | None) -> str | None:
+    if checkpoint_path is None or not checkpoint_path.exists():
+        return None
+    return datetime.fromtimestamp(
+        checkpoint_path.stat().st_mtime, tz=timezone.utc
+    ).isoformat().replace("+00:00", "Z")
+
+
+def _recommendation_metadata(*, location_id: int) -> dict:
+    artifacts = _get_recommendation_artifacts_32()
+    checkpoint_path = _RECOMMENDATION_CHECKPOINT_PATH
+
+    return {
+        "model": "32d",
+        "embedding_dim": int(artifacts.config.embedding_dim),
+        "checkpoint_path": str(checkpoint_path) if checkpoint_path else None,
+        "checkpoint_name": checkpoint_path.name if checkpoint_path else None,
+        "checkpoint_version": _checkpoint_version(checkpoint_path),
+        "scorer": "userspace_embedding_32_dimensions",
+        "served_at": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
+        "location_id": location_id,
+    }
 
 
 def _load_runtime_env() -> None:
@@ -101,6 +161,13 @@ class PhoneRecommendationRequest(BaseModel):
     exclude_items: Optional[List[int]] = []
     top_k: Optional[int] = Field(10, ge=1, le=50)
 
+
+class RecommendationRequest(BaseModel):
+    user_key: str = Field(..., min_length=1, description="Stable user identifier")
+    location_id: int = Field(..., gt=0, description="Location ID used for restaurant-scoped scoring")
+    top_k: int = Field(5, ge=1, le=25)
+    strategy: str = Field("top_items", description="Only top_items is currently supported")
+
 # Mock data for testing
 MOCK_USERS = {}
 MOCK_RECOMMENDATIONS = {
@@ -164,6 +231,7 @@ async def read_root():
         "message": "ZORGO ML API - Simple Version",
         "status": "running",
         "endpoints": [
+            "POST /recommendations",
             "POST /api/v2/phone/initialize-user",
             "POST /api/v2/phone/tinder-swipe", 
             "POST /api/v2/phone/get-recommended-items",
@@ -221,6 +289,56 @@ async def health_check():
             "checks": checks,
         },
     )
+
+
+@app.post("/recommendations", summary="Score item recommendations")
+async def get_recommendations(req: RecommendationRequest):
+    if req.strategy != "top_items":
+        raise HTTPException(
+            status_code=400,
+            detail="Only the top_items recommendation strategy is currently supported",
+        )
+
+    try:
+        _, recommend_top_items_32, _ = _recommendation_modules()
+        artifacts = _get_recommendation_artifacts_32()
+        metadata = _recommendation_metadata(location_id=req.location_id)
+        checkpoint_version = metadata.get("checkpoint_version")
+
+        recommendation_rows = recommend_top_items_32(
+            user_key=req.user_key,
+            restaurant_id=req.location_id,
+            top_k=req.top_k,
+            artifacts=artifacts,
+        )
+
+        recommendations = [
+            {
+                **row,
+                "model": metadata["model"],
+                "checkpoint_version": checkpoint_version,
+            }
+            for row in recommendation_rows
+        ]
+
+        return {
+            "recommendations": recommendations,
+            "strategy": req.strategy,
+            "metadata": metadata,
+        }
+    except KeyError as exc:
+        if "Unknown user key" in str(exc):
+            return {
+                "recommendations": [],
+                "strategy": req.strategy,
+                "metadata": _recommendation_metadata(location_id=req.location_id),
+            }
+        raise
+    except HTTPException:
+        raise
+    except Exception as exc:
+        logger.error("Recommendation scoring error: %s", exc)
+        raise HTTPException(status_code=500, detail=str(exc))
 
 @app.post("/api/v2/phone/initialize-user", summary="Initialize user by phone number")
 async def initialize_user(req: PhoneNumberRequest):

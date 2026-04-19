@@ -1,11 +1,9 @@
 import type { Pool } from "pg";
 import type { InteractionsMetricRequest, MetricTableColumn } from "@zorgo/universal/schemas";
 import type { MetricHandler } from "../types";
-import { scalarParams, websiteScalarWhere } from "./shared";
 
 export const getPagePerformance: MetricHandler = async (params, pool) => {
-	// $1=franchiseId, $2=locationIds, $3=startDate, $4=endDate, $5=pageSize, $6=offset
-	const locationIds = params.locationId?.length ? params.locationId.map(String) : null;
+	// $1=franchiseId, $2=startDate, $3=endDate, $4=pageSize, $5=offset
 	const offset = (params.page - 1) * params.pageSize;
 
 	const query = `
@@ -17,9 +15,8 @@ export const getPagePerformance: MetricHandler = async (params, pool) => {
 			WHERE i.event_name = 'page_view'
 			  AND (i.properties->'content'->>'path') IS NOT NULL
 			  AND i.franchise_id = $1
-			  AND ($2::text[] IS NULL OR COALESCE(array_length($2::text[], 1), 0) = 0 OR i.location_id::text = ANY($2::text[]))
-			  AND i.timestamp >= $3::timestamptz
-			  AND i.timestamp <= $4::timestamptz
+			  AND i.timestamp >= $2::timestamptz
+			  AND i.timestamp <= $3::timestamptz
 			GROUP BY path
 		),
 		page_exits AS (
@@ -31,9 +28,8 @@ export const getPagePerformance: MetricHandler = async (params, pool) => {
 			WHERE i.event_name = 'page_exit'
 			  AND (i.properties->'content'->>'path') IS NOT NULL
 			  AND i.franchise_id = $1
-			  AND ($2::text[] IS NULL OR COALESCE(array_length($2::text[], 1), 0) = 0 OR i.location_id::text = ANY($2::text[]))
-			  AND i.timestamp >= $3::timestamptz
-			  AND i.timestamp <= $4::timestamptz
+			  AND i.timestamp >= $2::timestamptz
+			  AND i.timestamp <= $3::timestamptz
 			GROUP BY path
 		),
 		combined AS (
@@ -50,7 +46,7 @@ export const getPagePerformance: MetricHandler = async (params, pool) => {
 		)
 		SELECT *, COUNT(*) OVER () AS total_rows FROM combined
 		ORDER BY views DESC
-		LIMIT $5 OFFSET $6;
+		LIMIT $4 OFFSET $5;
 	`;
 
 	const result = await pool.query<{
@@ -61,7 +57,6 @@ export const getPagePerformance: MetricHandler = async (params, pool) => {
 		total_rows: string;
 	}>(query, [
 		String(params.franchiseId),
-		locationIds,
 		params.startDate,
 		params.endDate,
 		params.pageSize,
@@ -95,7 +90,6 @@ export const getPagePerformance: MetricHandler = async (params, pool) => {
 };
 
 export const getTopLandingPages: MetricHandler = async (params, pool) => {
-	const locationIds = params.locationId?.length ? params.locationId.map(String) : null;
 	const offset = (params.page - 1) * params.pageSize;
 
 	const query = `
@@ -107,12 +101,11 @@ export const getTopLandingPages: MetricHandler = async (params, pool) => {
 		WHERE i.event_name = 'session_start'
 		  AND (i.properties->'content'->>'landing_page') IS NOT NULL
 		  AND i.franchise_id = $1
-		  AND ($2::text[] IS NULL OR COALESCE(array_length($2::text[], 1), 0) = 0 OR i.location_id::text = ANY($2::text[]))
-		  AND i.timestamp >= $3::timestamptz
-		  AND i.timestamp <= $4::timestamptz
+		  AND i.timestamp >= $2::timestamptz
+		  AND i.timestamp <= $3::timestamptz
 		GROUP BY landing_page
 		ORDER BY sessions DESC
-		LIMIT $5 OFFSET $6;
+		LIMIT $4 OFFSET $5;
 	`;
 
 	const result = await pool.query<{
@@ -121,7 +114,6 @@ export const getTopLandingPages: MetricHandler = async (params, pool) => {
 		total_rows: string;
 	}>(query, [
 		String(params.franchiseId),
-		locationIds,
 		params.startDate,
 		params.endDate,
 		params.pageSize,
@@ -146,7 +138,6 @@ export const getTopLandingPages: MetricHandler = async (params, pool) => {
 };
 
 export const getTopExitPages: MetricHandler = async (params, pool) => {
-	const locationIds = params.locationId?.length ? params.locationId.map(String) : null;
 	const offset = (params.page - 1) * params.pageSize;
 
 	const query = `
@@ -158,12 +149,11 @@ export const getTopExitPages: MetricHandler = async (params, pool) => {
 		WHERE i.event_name = 'page_exit'
 		  AND (i.properties->'content'->>'path') IS NOT NULL
 		  AND i.franchise_id = $1
-		  AND ($2::text[] IS NULL OR COALESCE(array_length($2::text[], 1), 0) = 0 OR i.location_id::text = ANY($2::text[]))
-		  AND i.timestamp >= $3::timestamptz
-		  AND i.timestamp <= $4::timestamptz
+		  AND i.timestamp >= $2::timestamptz
+		  AND i.timestamp <= $3::timestamptz
 		GROUP BY path
 		ORDER BY exits DESC
-		LIMIT $5 OFFSET $6;
+		LIMIT $4 OFFSET $5;
 	`;
 
 	const result = await pool.query<{
@@ -172,7 +162,6 @@ export const getTopExitPages: MetricHandler = async (params, pool) => {
 		total_rows: string;
 	}>(query, [
 		String(params.franchiseId),
-		locationIds,
 		params.startDate,
 		params.endDate,
 		params.pageSize,

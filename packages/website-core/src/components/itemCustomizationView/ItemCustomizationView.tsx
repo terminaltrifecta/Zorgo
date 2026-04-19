@@ -4,7 +4,6 @@ import React, { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useItemCustomization } from "../../hooks/useItemCustomization";
 import { useMenu } from "../../hooks/useMenu";
-import { useCart } from "../../hooks/useCart";
 import type {
 	MenuItem,
 	ItemVariant,
@@ -13,50 +12,81 @@ import type {
 	RuleComponent,
 	RuleItem,
 } from "@zorgo/universal/interfaces";
-import { SUPABASE_URL } from "@zorgo/universal/constants";
 import {
 	WebsiteCoreStore,
 	SESSION_DATA_KEYS,
+	useModalStore,
 } from "@zorgo/universal/store";
+import { getItemPageStyles } from "./itemPageStyles";
 
 interface Popup {
 	id: number;
 	message: string;
 }
 
+type CustomizationIntent = {
+	item?: OrderItem;
+	cartIndex?: number;
+};
+
+function getInitialCustomizationIntent(): CustomizationIntent {
+	const stack = useModalStore.getState().stack;
+	const top = stack[stack.length - 1];
+
+	if (top?.type !== "ITEM_CUSTOMIZATION") {
+		return {};
+	}
+
+	const { existingItem, editIndex } = top.props as {
+		existingItem?: OrderItem;
+		editIndex?: number;
+	};
+
+	return {
+		item: existingItem,
+		cartIndex: editIndex,
+	};
+}
+
 function NumberInput({
 	value,
 	decrease,
 	increase,
+	isDark = false,
 }: {
 	value: number;
 	decrease: () => void;
 	increase: () => void;
+	isDark?: boolean;
 }) {
+	const s = getItemPageStyles(isDark);
 	return (
-		<div className="h-full flex items-center rounded-full border-2 border-gray-200 overflow-hidden w-full max-w-xs mx-auto">
+		<div
+			className={`flex h-full w-full max-w-xs items-center overflow-hidden rounded-full ${s.numWrap}`}>
 			<button
 				type="button"
 				onClick={decrease}
-				className="h-full flex-1 text-gray-600 hover:bg-gray-100 font-medium">
+				className={`h-full flex-1 ${s.numBtn}`}>
 				−
 			</button>
-			<span className="h-full px-4 flex text-center items-center font-semibold text-gray-800">
-				{value}
-			</span>
+			<span className={`h-full ${s.numVal}`}>{value}</span>
 			<button
 				type="button"
 				onClick={increase}
-				className="h-full flex-1 text-gray-600 hover:bg-gray-100 font-medium">
+				className={`h-full flex-1 ${s.numBtn}`}>
 				+
 			</button>
 		</div>
 	);
 }
 
+export type ItemCustomizationTone = "light" | "dark";
+
 interface ItemCustomizationViewProps {
 	item?: MenuItem | null | undefined;
 	itemId?: string | number;
+	/** Dark diner styling (portable hex + CSS variables). Default keeps the original light UI. */
+	tone?: ItemCustomizationTone;
 	onAddToCart?: (orderItem: OrderItem) => void;
 	onBack?: () => void;
 	NumberInput?: React.ComponentType<{
@@ -69,23 +99,38 @@ interface ItemCustomizationViewProps {
 export function ItemCustomizationView({
 	item,
 	itemId,
+	tone = "light",
 }: ItemCustomizationViewProps) {
 	const router = useRouter();
-	const { items } = useMenu();
-	const { addItem } = useCart();
+	const { items, getItemImageUrl } = useMenu();
 	const [popups, setPopups] = useState<Popup[]>([]);
 	const [selectedVariant, setSelectedVariant] = useState<ItemVariant | null>(
 		null,
 	);
 
-	// Resolve the item from either a direct prop or by searching the menu
+	const isDark = tone === "dark";
+	const s = getItemPageStyles(isDark);
+
 	const resolvedItem =
 		item ||
 		(itemId ? items.find((i) => i.base_item_id === Number(itemId)) : null);
 
-	// Auto-select the first variant by default
+	const [intent] = useState<CustomizationIntent>(getInitialCustomizationIntent);
+
 	useEffect(() => {
-		const first = resolvedItem?.variants?.[0];
+		if (!resolvedItem) return;
+
+		if (intent.item) {
+			const matchingVariant = resolvedItem.variants.find(
+				(v) => v.item_id === intent.item!.item_id,
+			);
+			if (matchingVariant) {
+				setSelectedVariant(matchingVariant);
+				return;
+			}
+		}
+
+		const first = resolvedItem.variants?.[0];
 		if (first) {
 			setSelectedVariant(first);
 		}
@@ -98,6 +143,12 @@ export function ItemCustomizationView({
 		});
 	}, [resolvedItem]);
 
+	useEffect(() => {
+		if (intent.item || intent.cartIndex != null) {
+			useModalStore.getState().close();
+		}
+	}, []);
+
 	const {
 		workingItem,
 		setWorkingItem,
@@ -105,9 +156,14 @@ export function ItemCustomizationView({
 		handleComponentSelection,
 		areAllRulesValid,
 		getRuleValidationMessage,
-		handleAddToCart: hookHandleAddToCart,
+		handleSubmit: hookHandleSubmit,
 		currentPrice,
-	} = useItemCustomization(selectedVariant, selectedVariant !== null, addItem);
+		isEditMode,
+	} = useItemCustomization({
+		variant: selectedVariant,
+		item: intent.item,
+		cartIndex: intent.cartIndex,
+	});
 
 	const triggerHapticFeedback = () => {
 		if ("vibrate" in navigator) {
@@ -116,11 +172,9 @@ export function ItemCustomizationView({
 	};
 
 	const handleAddToCart = () => {
-		const result = hookHandleAddToCart();
+		const result = hookHandleSubmit();
 		if (result) {
-
 			triggerHapticFeedback();
-
 		}
 		handleBack();
 	};
@@ -139,11 +193,11 @@ export function ItemCustomizationView({
 
 	if (!resolvedItem) {
 		return (
-			<div className="min-h-[60vh] flex items-center justify-center bg-white px-4">
-				<div className="text-center">
-					<div className="w-20 h-20 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-6">
+			<div className={s.notFoundOuter}>
+				<div className={s.notFoundInner}>
+					<div className={s.notFoundIconWrap}>
 						<svg
-							className="w-10 h-10 text-gray-400"
+							className={s.notFoundIconSvg}
 							fill="none"
 							stroke="currentColor"
 							viewBox="0 0 24 24">
@@ -155,16 +209,15 @@ export function ItemCustomizationView({
 							/>
 						</svg>
 					</div>
-					<h2 className="text-2xl font-black text-gray-900 mb-2">
-						Item Not Found
-					</h2>
-					<p className="text-gray-500 mb-8 max-w-xs mx-auto">
-						We couldn't find the item you're looking for. It may have been
-						removed or is currently unavailable.
+					<h2 className={s.notFoundH2}>Item Not Found</h2>
+					<p className={s.notFoundP}>
+						We couldn&apos;t find the item you&apos;re looking for. It may have
+						been removed or is currently unavailable.
 					</p>
 					<button
+						type="button"
 						onClick={handleBack}
-						className="px-8 py-3 bg-gray-900 text-white rounded-2xl font-bold uppercase tracking-widest hover:bg-black transition shadow-lg active:scale-95">
+						className={s.notFoundBtn}>
 						Back to Menu
 					</button>
 				</div>
@@ -172,25 +225,23 @@ export function ItemCustomizationView({
 		);
 	}
 
-	const imageUrl = resolvedItem.image_path
-		? `${SUPABASE_URL}/storage/v1/object/public/${resolvedItem.image_path}`
-		: null;
+	const imageUrl = getItemImageUrl(resolvedItem.image_path);
 
 	return (
-		<div className="min-h-screen bg-white pb-32">
-			{/* Photo Header */}
+		<div className={s.page}>
 			{imageUrl && (
-				<div className="relative w-full h-64 md:h-96 bg-gray-100 overflow-hidden">
+				<div className={s.photoBg}>
 					<img
 						src={imageUrl}
 						alt={resolvedItem.name}
-						className="w-full h-full object-cover"
+						className="h-full w-full object-cover"
 					/>
 					<button
+						type="button"
 						onClick={handleBack}
-						className="absolute top-4 left-4 bg-white/80 backdrop-blur-sm rounded-full p-2 shadow-md hover:bg-white transition z-10">
+						className={s.imgBackBtn}>
 						<svg
-							className="w-6 h-6 text-gray-800"
+							className={s.imgBackSvg}
 							fill="none"
 							stroke="currentColor"
 							viewBox="0 0 24 24">
@@ -205,14 +256,15 @@ export function ItemCustomizationView({
 				</div>
 			)}
 
-			<div className="max-w-4xl mx-auto px-4 py-8">
+			<div className={s.main}>
 				{!imageUrl && (
 					<button
+						type="button"
 						onClick={handleBack}
-						className="mb-6 flex items-center text-gray-500 hover:text-gray-900 font-bold transition group">
-						<div className="w-8 h-8 rounded-full bg-gray-100 flex items-center justify-center mr-2 group-hover:bg-gray-200 transition">
+						className={s.backRow}>
+						<div className={s.backIconWrap}>
 							<svg
-								className="w-5 h-5"
+								className={s.backSvgSmall}
 								fill="none"
 								stroke="currentColor"
 								viewBox="0 0 24 24">
@@ -228,31 +280,22 @@ export function ItemCustomizationView({
 					</button>
 				)}
 
-				<div className="mb-8">
-					<h1 className="text-4xl font-black text-gray-900 tracking-tight">
-						{resolvedItem.name}
-					</h1>
+				<div className={s.titleBlock}>
+					<h1 className={s.h1}>{resolvedItem.name}</h1>
 					{selectedVariant && (
-						<p className="text-2xl font-bold text-gray-500 mt-2">
-							${(currentPrice / 100).toFixed(2)}
-						</p>
+						<p className={s.price}>${(currentPrice / 100).toFixed(2)}</p>
 					)}
 				</div>
 
-				<div className="space-y-8">
-					{/* Variant Selection (rendered as a rule) */}
+				<div className="space-y-8 text-left">
 					{resolvedItem.variants && resolvedItem.variants.length > 1 && (
-						<div className="bg-gray-50 rounded-3xl p-6 md:p-8 border border-gray-100 shadow-sm">
-							<div className="flex justify-between items-center mb-6">
-								<h3 className="text-xl font-black text-gray-800 uppercase tracking-tight">
-									Select Type
-								</h3>
-								<span className="text-xs font-black text-gray-400 bg-white px-4 py-1.5 rounded-full border border-gray-200 uppercase tracking-widest">
-									Required
-								</span>
+						<div className={s.panel}>
+							<div className={s.ruleHeader}>
+								<h3 className={s.ruleH3}>Select Type</h3>
+								<span className={s.chip}>Required</span>
 							</div>
 
-							<div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2 md:gap-3">
+							<div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4 md:gap-3">
 								{resolvedItem.variants.map((variant) => {
 									const isSelected =
 										selectedVariant?.item_id === variant.item_id;
@@ -262,15 +305,14 @@ export function ItemCustomizationView({
 											key={variant.item_id}
 											type="button"
 											onClick={() => setSelectedVariant(variant)}
-											className={`flex flex-col items-center justify-center text-center p-3 min-h-[5rem] rounded-2xl border-2 transition-all duration-200 ${isSelected
-												? "border-gray-900 bg-gray-900 text-white shadow-xl scale-[1.02]"
-												: "border-gray-200 bg-white text-gray-700 hover:border-gray-300 hover:shadow-md"
-												}`}>
+											className={`flex min-h-[5rem] flex-col items-center justify-center p-3 text-center transition-colors duration-200 ${isSelected ? s.gridBtnOn : s.gridBtnOff}`}>
 											<span className="font-bold text-sm md:text-base capitalize leading-tight mb-1">
 												{variant.name}
 											</span>
 											<span
-												className={`text-xs ${isSelected ? "text-gray-300" : "text-gray-500"}`}>
+												className={
+													isSelected ? s.gridSubOn : s.gridSubOff
+												}>
 												${(variant.price / 100).toFixed(2)}
 											</span>
 										</button>
@@ -280,7 +322,6 @@ export function ItemCustomizationView({
 						</div>
 					)}
 
-					{/* Customization Rules */}
 					{selectedVariant && workingItem && (
 						<>
 							{(selectedVariant.rules || []).map((rule: Rule) => {
@@ -296,26 +337,20 @@ export function ItemCustomizationView({
 								const validationMessage = getRuleValidationMessage(rule);
 
 								return (
-									<div
-										key={rule.rule_id}
-										className="bg-gray-50 rounded-3xl p-6 md:p-8 border border-gray-100 shadow-sm">
-										<div className="flex justify-between items-center mb-6">
-											<h3 className="text-xl font-black text-gray-800 uppercase tracking-tight">
-												{rule.group_name}
-											</h3>
-											<div className="flex flex-col items-end">
-												<span className="text-xs font-black text-gray-400 bg-white px-4 py-1.5 rounded-full border border-gray-200 uppercase tracking-widest">
-													{rule.max_selection === 1
-														? `Pick 1`
-														: `${selectedCount} / ${rule.max_selection}`}
-												</span>
-											</div>
+									<div key={rule.rule_id} className={s.panel}>
+										<div className={s.ruleHeader}>
+											<h3 className={s.ruleH3}>{rule.group_name}</h3>
+											<span className={s.chip}>
+												{rule.max_selection === 1
+													? `Pick 1`
+													: `${selectedCount} / ${rule.max_selection}`}
+											</span>
 										</div>
 
 										{validationMessage && (
-											<div className="flex items-center gap-2 text-red-500 mb-6 bg-red-50 p-3 rounded-xl border border-red-100">
+											<div className={s.valBox}>
 												<svg
-													className="w-5 h-5 shrink-0"
+													className="h-5 w-5 shrink-0"
 													fill="currentColor"
 													viewBox="0 0 20 20">
 													<path
@@ -324,11 +359,11 @@ export function ItemCustomizationView({
 														clipRule="evenodd"
 													/>
 												</svg>
-												<p className="text-sm font-bold">{validationMessage}</p>
+												<p className={s.valText}>{validationMessage}</p>
 											</div>
 										)}
 
-										<div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2 md:gap-3">
+										<div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4 md:gap-3">
 											{rule.components?.map((component: RuleComponent) => {
 												const isSelected = ruleSelection?.selections.some(
 													(sel) =>
@@ -343,17 +378,17 @@ export function ItemCustomizationView({
 														onClick={() =>
 															handleRuleSelection(rule.rule_id!, component)
 														}
-														className={`flex flex-col items-center justify-center text-center p-3 min-h-[5rem] rounded-2xl border-2 transition-all duration-200 ${isSelected
-															? "border-gray-900 bg-gray-900 text-white shadow-xl scale-[1.02]"
-															: "border-gray-200 bg-white text-gray-700 hover:border-gray-300 hover:shadow-md"
-															}`}>
+														className={`flex min-h-[5rem] flex-col items-center justify-center p-3 text-center transition-colors duration-200 ${isSelected ? s.gridBtnOn : s.gridBtnOff}`}>
 														<span className="font-bold text-sm md:text-base leading-tight mb-1">
 															{component.name}
 														</span>
 														{component.upcharge_price > 0 && (
 															<span
-																className={`text-xs ${isSelected ? "text-gray-300" : "text-gray-500"}`}>
-																+${(component.upcharge_price / 100).toFixed(2)}
+																className={
+																	isSelected ? s.gridSubOn : s.gridSubOff
+																}>
+																+$
+																{(component.upcharge_price / 100).toFixed(2)}
 															</span>
 														)}
 													</button>
@@ -377,17 +412,17 @@ export function ItemCustomizationView({
 																ruleItem,
 															)
 														}
-														className={`flex flex-col items-center justify-center text-center p-3 min-h-[5rem] rounded-2xl border-2 transition-all duration-200 ${isSelected
-															? "border-gray-900 bg-gray-900 text-white shadow-xl scale-[1.02]"
-															: "border-gray-200 bg-white text-gray-700 hover:border-gray-300 hover:shadow-md"
-															}`}>
+														className={`flex min-h-[5rem] flex-col items-center justify-center p-3 text-center transition-colors duration-200 ${isSelected ? s.gridBtnOn : s.gridBtnOff}`}>
 														<span className="font-bold text-sm md:text-base leading-tight mb-1">
 															{ruleItem.name}
 														</span>
 														{ruleItem.upcharge_price > 0 && (
 															<span
-																className={`text-xs ${isSelected ? "text-gray-300" : "text-gray-500"}`}>
-																+${(ruleItem.upcharge_price / 100).toFixed(2)}
+																className={
+																	isSelected ? s.gridSubOn : s.gridSubOff
+																}>
+																+$
+																{(ruleItem.upcharge_price / 100).toFixed(2)}
 															</span>
 														)}
 													</button>
@@ -398,12 +433,9 @@ export function ItemCustomizationView({
 								);
 							})}
 
-							{/* Default Components */}
 							{workingItem.components && workingItem.components.length > 0 && (
-								<div className="bg-gray-50 rounded-3xl p-6 md:p-8 border border-gray-100 shadow-sm">
-									<h3 className="text-xl font-black text-gray-800 uppercase tracking-tight mb-6">
-										Included Ingredients
-									</h3>
+								<div className={s.panel}>
+									<h3 className={s.ingH3}>Included Ingredients</h3>
 									<div className="flex flex-wrap gap-3">
 										{workingItem.components.map((component, index) => {
 											const defaultQuantity = component.servings_per_item ?? 1;
@@ -421,10 +453,7 @@ export function ItemCustomizationView({
 															isSelected ? 0 : defaultQuantity,
 														)
 													}
-													className={`px-4 py-2 rounded-full border-2 font-bold text-sm transition-all ${isSelected
-														? "border-green-600 bg-green-50 text-green-700 shadow-sm"
-														: "border-gray-200 bg-white text-gray-300 line-through decoration-2"
-														}`}>
+													className={`font-semibold transition-colors ${isSelected ? s.ingBtnOn : s.ingBtnOff}`}>
 													{component.name}
 												</button>
 											);
@@ -433,9 +462,9 @@ export function ItemCustomizationView({
 								</div>
 							)}
 
-							<div className="grid grid-cols-1 md:grid-cols-2 gap-8 items-start pt-4 pb-12">
-								<div className="space-y-4">
-									<label className="text-xs font-black text-gray-400 uppercase tracking-widest ml-1">
+							<div className="grid grid-cols-1 items-start gap-8 pb-12 pt-4 md:grid-cols-2">
+								<div className="space-y-4 text-left">
+									<label className={s.labelInst}>
 										Special Instructions
 									</label>
 									<textarea
@@ -447,7 +476,7 @@ export function ItemCustomizationView({
 												comments: e.target.value,
 											})
 										}
-										className="w-full rounded-2xl border-2 border-gray-200 p-5 text-gray-800 focus:border-gray-900 focus:ring-0 transition h-32 text-lg placeholder:text-gray-300 shadow-inner bg-gray-50/50"
+										className={s.textarea}
 									/>
 								</div>
 							</div>
@@ -456,25 +485,26 @@ export function ItemCustomizationView({
 				</div>
 			</div>
 
-			{/* Sticky Footer for Add to Cart */}
 			{selectedVariant && (
-				<div className="fixed bottom-0 left-0 right-0 bg-white/80 backdrop-blur-md border-t border-gray-100 p-4 md:p-6 z-50">
-					<div className="max-w-4xl mx-auto flex gap-4">
+				<div className={s.sticky}>
+					<div className="mx-auto flex max-w-4xl gap-4">
 						<button
 							type="button"
 							disabled={!areAllRulesValid()}
 							onClick={handleAddToCart}
-							className={`flex-1 py-4 rounded-2xl font-black text-xl uppercase tracking-widest transition-all shadow-2xl ${areAllRulesValid()
-								? "bg-gray-900 text-white hover:bg-black active:scale-[0.98] shadow-gray-200"
-								: "bg-gray-200 text-gray-400 cursor-not-allowed shadow-none"
-								}`}>
+							className={
+								areAllRulesValid() ? s.addOn : s.addOff
+							}>
 							{areAllRulesValid()
-								? `Add to Cart — $${(currentPrice / 100).toFixed(2)}`
+								? isEditMode
+									? `Update Item — $${(currentPrice / 100).toFixed(2)}`
+									: `Add to Cart — $${(currentPrice / 100).toFixed(2)}`
 								: "Complete Selection"}
 						</button>
 						{workingItem && (
-							<div className="space-y-4 w-1/4 justify-center flex ">
+							<div className="flex w-1/4 items-center justify-center">
 								<NumberInput
+									isDark={isDark}
 									value={workingItem.quantity}
 									increase={() =>
 										setWorkingItem({
@@ -496,13 +526,10 @@ export function ItemCustomizationView({
 				</div>
 			)}
 
-			{/* Popups */}
-			<div className="fixed bottom-28 left-1/2 z-[60] w-full max-w-[320px] -translate-x-1/2 px-4 space-y-3">
+			<div className="fixed bottom-28 left-1/2 z-[60] w-full max-w-[320px] -translate-x-1/2 space-y-3 px-4">
 				{popups.map((popup) => (
-					<div
-						key={popup.id}
-						className="flex items-center gap-3 rounded-2xl bg-gray-900 px-5 py-4 text-white text-sm shadow-2xl animate-bounce-in border border-gray-800">
-						<div className="w-6 h-6 bg-green-500 rounded-full flex items-center justify-center shrink-0">
+					<div key={popup.id} className={s.popRow}>
+						<div className={s.popIcon}>
 							<svg
 								className="h-4 w-4 text-white"
 								fill="currentColor"
@@ -514,9 +541,7 @@ export function ItemCustomizationView({
 								/>
 							</svg>
 						</div>
-						<span className="font-black uppercase tracking-tight">
-							{popup.message}
-						</span>
+						<span className={s.popMsg}>{popup.message}</span>
 					</div>
 				))}
 			</div>

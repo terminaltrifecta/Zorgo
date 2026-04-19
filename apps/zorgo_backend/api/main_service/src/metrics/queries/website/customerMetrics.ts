@@ -68,8 +68,6 @@ export const getNewVsReturning: MetricHandler = async (params, pool) => {
 };
 
 export const getPeakActivity: MetricHandler = async (params, pool) => {
-	const locationIds = params.locationId?.length ? params.locationId.map(String) : null;
-
 	const query = `
 		SELECT
 			EXTRACT(DOW FROM i.timestamp)::int AS day_of_week,
@@ -78,9 +76,8 @@ export const getPeakActivity: MetricHandler = async (params, pool) => {
 		FROM interactions i
 		WHERE i.event_name = 'session_start'
 		  AND i.franchise_id = $1
-		  AND ($2::text[] IS NULL OR COALESCE(array_length($2::text[], 1), 0) = 0 OR i.location_id::text = ANY($2::text[]))
-		  AND i.timestamp >= $3::timestamptz
-		  AND i.timestamp <= $4::timestamptz
+		  AND i.timestamp >= $2::timestamptz
+		  AND i.timestamp <= $3::timestamptz
 		GROUP BY day_of_week, hour_of_day
 		ORDER BY day_of_week, hour_of_day;
 	`;
@@ -89,7 +86,7 @@ export const getPeakActivity: MetricHandler = async (params, pool) => {
 		day_of_week: number;
 		hour_of_day: number;
 		sessions: number;
-	}>(query, [String(params.franchiseId), locationIds, params.startDate, params.endDate]);
+	}>(query, [String(params.franchiseId), params.startDate, params.endDate]);
 
 	const columns: MetricTableColumn[] = [
 		{ key: "day_of_week", label: "Day of Week", dataType: "integer" },
@@ -109,8 +106,6 @@ export const getPeakActivity: MetricHandler = async (params, pool) => {
 };
 
 export const getCustomerJourneyTime: MetricHandler = async (params, pool) => {
-	const locationIds = params.locationId?.length ? params.locationId.map(String) : null;
-
 	const query = `
 		WITH first_visits AS (
 			SELECT anonymous_id, MIN(timestamp) AS first_visit
@@ -126,26 +121,18 @@ export const getCustomerJourneyTime: MetricHandler = async (params, pool) => {
 			WHERE event_name = 'order_placed'
 			  AND franchise_id = $1
 			  AND anonymous_id IS NOT NULL
-			  AND timestamp >= $3::timestamptz
-			  AND timestamp <= $4::timestamptz
+			  AND timestamp >= $2::timestamptz
+			  AND timestamp <= $3::timestamptz
 			GROUP BY anonymous_id
 		)
 		SELECT
 			AVG(EXTRACT(EPOCH FROM (fo.first_order - fv.first_visit)) / 3600)::numeric AS avg_hours
 		FROM first_visits fv
-		JOIN first_orders fo ON fo.anonymous_id = fv.anonymous_id
-		WHERE fv.anonymous_id IN (
-			SELECT DISTINCT anonymous_id
-			FROM interactions
-			WHERE event_name = 'session_start'
-			  AND franchise_id = $1
-			  AND ($2::text[] IS NULL OR COALESCE(array_length($2::text[], 1), 0) = 0 OR location_id::text = ANY($2::text[]))
-		);
+		JOIN first_orders fo ON fo.anonymous_id = fv.anonymous_id;
 	`;
 
 	const result = await pool.query<{ avg_hours: string | null }>(query, [
 		String(params.franchiseId),
-		locationIds,
 		params.startDate,
 		params.endDate,
 	]);

@@ -24,6 +24,7 @@ import { API_BASE_URL } from "../constants";
 import useCartStore from "./CartStore";
 import { getAuthHeaders } from "../utils/misc";
 import LogStore from "./LogStore";
+import { buildUniversalSignal } from "../deviceHealth";
 import { ORDER_STORE_CONSTANTS } from "../constants";
 import { trackPosTelemetry } from "../utils/trackPosTelemetry";
 
@@ -441,15 +442,15 @@ const useOrderStore = create<OrderState>()(
 
 						if (status === "SUBSCRIBED") {
 							LogStore.getState().info(`[Orders] Listener subscribed for location ${location_id}`);
-							void LogStore.getState().trackDeviceHealthSignal(
-								"realtime_listener_subscribed",
-								{
-									details: {
-										location_id,
-										realtime_status: status,
-									},
-								},
-							);
+					void LogStore.getState().trackHealthSignal(buildUniversalSignal(
+						"realtime_listener_subscribed",
+						{
+							details: {
+								location_id,
+								realtime_status: status,
+							},
+						},
+					));
 							trackPosTelemetry("realtime", "orders_subscribed", undefined, {
 								location_id,
 							});
@@ -466,16 +467,16 @@ const useOrderStore = create<OrderState>()(
 						trackPosTelemetry("realtime", "orders_channel_status", status, {
 							location_id,
 						});
-						void LogStore.getState().trackDeviceHealthSignal(
-							"realtime_listener_failed",
-							{
-								failureReason: `Order listener status: ${status}`,
-								details: {
-									location_id,
-									realtime_status: status,
-								},
+					void LogStore.getState().trackHealthSignal(buildUniversalSignal(
+						"realtime_listener_failed",
+						{
+							failureReason: `Order listener status: ${status}`,
+							details: {
+								location_id,
+								realtime_status: status,
 							},
-						);
+						},
+					));
 						console.warn(`[OrderStore] Subscription status: ${status}. Reconnecting in 5s...`);
 						const t = setTimeout(() => {
 							const loc = get().location_id;
@@ -513,13 +514,13 @@ const useOrderStore = create<OrderState>()(
 								orderListenerSubscribeStatusAt: Date.now(),
 							});
 							if (prevLoc != null) {
-								void LogStore.getState().trackDeviceHealthSignal(
-									"realtime_listener_cleaned_up",
-									{
-										failureReason: "Order listener cleaned up",
-										details: { location_id: prevLoc },
-									},
-								);
+							void LogStore.getState().trackHealthSignal(buildUniversalSignal(
+								"realtime_listener_cleaned_up",
+								{
+									failureReason: "Order listener cleaned up",
+									details: { location_id: prevLoc },
+								},
+							));
 								trackPosTelemetry("realtime", "orders_channel_cleaned_up", undefined, {
 									location_id: prevLoc,
 								});
@@ -557,15 +558,15 @@ const useOrderStore = create<OrderState>()(
 								console.log(`${API_BASE_URL}/create-order`);
 							}
 
-							void LogStore.getState().trackDeviceHealthSignal(
-								"order_submit_started",
-								{
-									details: {
-										location_id: locationId,
-										item_count: cartOrder.items.length,
-									},
+						void LogStore.getState().trackHealthSignal(buildUniversalSignal(
+							"order_submit_started",
+							{
+								details: {
+									location_id: locationId,
+									item_count: cartOrder.items.length,
 								},
-							);
+							},
+						));
 
 							const headers = await getAuthHeaders();
 							const response = await fetch(`${API_BASE_URL}/create-order`, {
@@ -588,15 +589,15 @@ const useOrderStore = create<OrderState>()(
 							const data = await response.json();
 							const orderId = data.orderId;
 
-							void LogStore.getState().trackDeviceHealthSignal(
-								"order_submit_succeeded",
-								{
-									details: {
-										location_id: locationId,
-										order_id: orderId,
-									},
+						void LogStore.getState().trackHealthSignal(buildUniversalSignal(
+							"order_submit_succeeded",
+							{
+								details: {
+									location_id: locationId,
+									order_id: orderId,
 								},
-							);
+							},
+						));
 
 							if (get().logLevel <= 1) {
 								console.log("POS Order created with ID:", orderId);
@@ -638,13 +639,13 @@ const useOrderStore = create<OrderState>()(
 							if (get().logLevel <= 3) {
 								console.error("Error creating POS order:", error);
 							}
-							void LogStore.getState().trackDeviceHealthSignal(
-								"order_submit_failed",
-								{
-									failureReason:
-										error instanceof Error ? error.message : String(error),
-								},
-							);
+						void LogStore.getState().trackHealthSignal(buildUniversalSignal(
+							"order_submit_failed",
+							{
+								failureReason:
+									error instanceof Error ? error.message : String(error),
+							},
+						));
 							LogStore.getState().error(`[Orders] POS order creation failed`);
 							if (error instanceof Error) LogStore.getState().reportError(error, true);
 							throw error;

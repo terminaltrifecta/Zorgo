@@ -94,7 +94,17 @@ export default function Navbar() {
 				</Link>
 
 				{/* Location Selector */}
-				<LocationSelector />
+				<LocationSelector
+					classNames={{
+						backdrop: "fixed inset-0 z-20 bg-black/25",
+						panel:
+							"z-[9999] flex w-64 flex-col rounded-2xl border border-slate-100 bg-[#fff6eb] p-2 shadow-lg [--anchor-gap:36px] transition data-[closed]:opacity-0 data-[enter]:duration-150 data-[leave]:duration-100",
+						optionSelected: "bg-red-600 text-white",
+						optionUnselected:
+							"text-slate-700 hover:bg-white hover:text-black",
+						icon: "ml-2 shrink-0 text-[#140a02]",
+					}}
+				/>
 
 				{/* Cart Icon */}
 				<Link href="/cart" className="cartParent">

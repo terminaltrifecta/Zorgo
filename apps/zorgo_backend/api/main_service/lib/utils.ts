@@ -203,7 +203,7 @@ function orderTimeRequestedToDbTimestamptz(
 export async function processOrderToDatabase(
 	order: Order,
 	supabase: any,
-): Promise<number> {
+): Promise<Order> {
 	try {
 		const { total, subtotal, discount, discountedSubtotal, serviceFee, tax } = await calculateOrderTotal(order, 0.06, supabase);
 
@@ -285,7 +285,7 @@ export async function processOrderToDatabase(
 					discount,
 				},
 			])
-			.select("order_id")
+			.select("*")
 			.single();
 
 		if (orderError) throw orderError;
@@ -296,7 +296,19 @@ export async function processOrderToDatabase(
 			await processOrderItem(supabase, orderId, orderItem);
 		}
 		console.log(`[ORDER] Successfully processed order ${orderId} to database`);
-		return orderId;
+		return {
+			...order,
+			order_id: orderId,
+			customer: {
+				...order.customer,
+				customer_id: customerId,
+			},
+			subtotal,
+			total,
+			tax,
+			service_fee: serviceFee,
+			discount,
+		};
 	} catch (error) {
 		console.error("[ORDER] Failed to process order to database:", error);
 		throw new Error(`Database processing failed: ${error}`);

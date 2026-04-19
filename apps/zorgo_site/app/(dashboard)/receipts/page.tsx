@@ -1,6 +1,5 @@
 "use client";
 
-import { useEffect } from "react";
 import { Button } from "@headlessui/react";
 import { twMerge } from "tailwind-merge";
 import {
@@ -10,7 +9,7 @@ import {
 	ReceiptConfig,
 	OrderSchema,
 } from "@zorgo";
-import { ChevronDown, Save } from "lucide-react";
+import { ChevronDown, Receipt as ReceiptIcon, Save } from "lucide-react";
 import testOrderData from "@zorgo/universal/utils/testOrder.json";
 
 const testOrder = OrderSchema.parse(testOrderData);
@@ -19,40 +18,62 @@ import { Receipt as ReceiptComponent } from "@zorgo/universal/components";
 
 export default function ReceiptsPage() {
 	const franchiseId = LocationStore((state) => state.franchiseId);
-	const receiptConfig = ReceiptStore((state) => state.activeReceipt.config);
+	const activeReceipt = ReceiptStore((state) => state.activeReceipt);
+	const receiptConfig = activeReceipt?.config;
 	const receiptType = ReceiptStore((state) => state.receiptType);
 	const setReceipt = ReceiptStore((state) => state.setActiveReceipt);
 	const setReceiptType = ReceiptStore((state) => state.setReceiptType);
 	const saveReceipt = ReceiptStore((state) => state.saveReceipt);
 
+	if (!franchiseId || !receiptConfig) {
+		return (
+			<div className="min-h-screen bg-primaryBg text-white flex items-center justify-center p-6">
+				<div className="animate-pulse text-white/60">
+					Loading receipt configuration...
+				</div>
+			</div>
+		);
+	}
+
 	return (
-		<div className="w-full min-h-screen flex flex-col gap-8">
+		<div className="w-full min-h-screen bg-primaryBg text-white -mx-4 sm:-mx-6 lg:-mx-8 -my-4 sm:-my-6 lg:-my-8 px-4 sm:px-6 lg:px-8 py-6 flex flex-col gap-16">
 			{/* Header */}
-			<div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-				<h1 className="text-3xl sm:text-4xl font-black">Customize Your Receipts</h1>
+			<div className="flex justify-between flex-col lg:flex-row gap-4">
+				<div className="flex flex-col gap-2">
+					<h1 className="text-3xl sm:text-4xl font-semibold tracking-tight flex items-center gap-3">
+						<ReceiptIcon className="w-8 h-8 sm:w-10 sm:h-10 text-white/80" />
+						Customize Receipts
+					</h1>
+					<p className="text-white/60">
+						Configure kitchen and customer receipts. The preview stays light
+						so it reflects printed output.
+					</p>
+				</div>
 
 				<div className="flex flex-col sm:flex-row gap-3 sm:items-center">
 					{/* Receipt Type Dropdown */}
-					<div className="relative">
+					<div className="relative w-full sm:w-auto">
 						<select
 							value={receiptType}
 							onChange={(e) =>
 								setReceiptType(e.target.value as Receipt["type"])
 							}
-							className="w-full sm:w-auto capitalize appearance-none bg-fontColor text-white px-4 py-3 pr-10 rounded-lg font-medium cursor-pointer focus:outline-none focus:ring-2 focus:ring-zirple-300">
+							className="w-full sm:w-auto capitalize appearance-none rounded-full border border-faintWhite bg-primaryBg px-5 py-3 pr-10 font-semibold shadow-lg cursor-pointer outline-none transition-colors hover:border-white/70 focus:border-white/70"
+						>
 							{["kitchen", "customer"].map((type) => (
 								<option key={type} value={type}>
 									{type}
 								</option>
 							))}
 						</select>
-						<ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-5 h-5 text-white pointer-events-none" />
+						<ChevronDown className="absolute right-4 top-1/2 -translate-y-1/2 w-5 h-5 text-white/70 pointer-events-none" />
 					</div>
 
 					{/* Save Button */}
 					<Button
 						onClick={() => saveReceipt()}
-						className="w-full sm:w-auto flex items-center justify-center gap-2 bg-zirple-300 text-white px-4 py-3 rounded-lg font-medium hover:bg-zirple-200 transition">
+						className="w-full sm:w-auto flex items-center justify-center gap-2 rounded-full bg-white text-primaryBg px-5 py-3 font-semibold shadow-lg transition-all hover:opacity-90"
+					>
 						<Save className="w-5 h-5" />
 						Save
 					</Button>
@@ -64,12 +85,14 @@ export default function ReceiptsPage() {
 				{/* Left Column - Settings */}
 				<div className="flex flex-col gap-6">
 					{/* General Section */}
-					<section className="flex flex-col gap-4">
-						<h2 className="text-xl font-bold">General</h2>
+					<section className="flex flex-col gap-5 rounded-2xl border border-white/10 bg-darkerBg/40 p-6 sm:p-8">
+						<h2 className="text-xl sm:text-2xl font-semibold tracking-tight">
+							General
+						</h2>
 
 						{/* Font Family */}
 						<div className="flex flex-col gap-2">
-							<label className="text-sm font-medium text-gray-700">
+							<label className="text-sm font-medium text-white/60">
 								Font Family
 							</label>
 							<div className="relative">
@@ -85,21 +108,22 @@ export default function ReceiptsPage() {
 											},
 										})
 									}
-									className="w-full appearance-none bg-white border border-gray-200 rounded-lg px-4 py-2.5 pr-10 focus:outline-none focus:ring-2 focus:ring-zirple-300">
+									className="w-full appearance-none rounded-xl bg-lighterBg border-2 border-transparent px-4 py-3 pr-10 text-white outline-none focus:border-faintWhite transition-colors"
+								>
 									<option value="sans-serif">Sans Serif</option>
 									<option value="serif">Serif</option>
 									<option value="monospace">Monospace</option>
 								</select>
-								<ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400 pointer-events-none" />
+								<ChevronDown className="absolute right-4 top-1/2 -translate-y-1/2 w-5 h-5 text-white/40 pointer-events-none" />
 							</div>
 						</div>
 
 						{/* Font Size - Horizontal Options */}
 						<div className="flex flex-col gap-2">
-							<label className="text-sm font-medium text-gray-700">
+							<label className="text-sm font-medium text-white/60">
 								Font Size
 							</label>
-							<div className="flex bg-gray-100 rounded-lg p-1">
+							<div className="flex rounded-xl p-1 border border-white/10 bg-primaryBg/40">
 								{(["small", "medium", "large"] as const).map((size) => (
 									<button
 										key={size}
@@ -113,10 +137,10 @@ export default function ReceiptsPage() {
 											})
 										}
 										className={twMerge(
-											"flex-1 px-4 py-2 text-sm font-medium rounded-md transition-all capitalize",
+											"flex-1 px-4 py-2 text-sm font-semibold rounded-lg transition-colors capitalize",
 											receiptConfig.global.base_font_size === size
-												? "bg-zirple-300 text-white shadow-sm"
-												: "text-gray-600 hover:text-gray-900",
+												? "bg-white text-primaryBg shadow-lg"
+												: "text-white/70 hover:text-white hover:bg-white/10",
 										)}>
 										{size}
 									</button>
@@ -126,10 +150,10 @@ export default function ReceiptsPage() {
 
 						{/* Text Alignment - Horizontal Options */}
 						<div className="flex flex-col gap-2">
-							<label className="text-sm font-medium text-gray-700">
+							<label className="text-sm font-medium text-white/60">
 								Text Alignment
 							</label>
-							<div className="flex bg-gray-100 rounded-lg p-1">
+							<div className="flex rounded-xl p-1 border border-white/10 bg-primaryBg/40">
 								{(["left", "center"] as const).map((align) => (
 									<button
 										key={align}
@@ -143,10 +167,10 @@ export default function ReceiptsPage() {
 											})
 										}
 										className={twMerge(
-											"flex-1 px-4 py-2 text-sm font-medium rounded-md transition-all capitalize",
+											"flex-1 px-4 py-2 text-sm font-semibold rounded-lg transition-colors capitalize",
 											receiptConfig.global.text_alignment === align
-												? "bg-zirple-300 text-white shadow-sm"
-												: "text-gray-600 hover:text-gray-900",
+												? "bg-white text-primaryBg shadow-lg"
+												: "text-white/70 hover:text-white hover:bg-white/10",
 										)}>
 										{align}
 									</button>
@@ -156,8 +180,10 @@ export default function ReceiptsPage() {
 					</section>
 
 					{/* Header Section */}
-					<section className="flex flex-col gap-4">
-						<h2 className="text-xl font-bold">Header</h2>
+					<section className="flex flex-col gap-5 rounded-2xl border border-white/10 bg-darkerBg/40 p-6 sm:p-8">
+						<h2 className="text-xl sm:text-2xl font-semibold tracking-tight">
+							Header
+						</h2>
 						<ToggleRow
 							label="Show Logo"
 							checked={receiptConfig.header.show_logo}
@@ -208,8 +234,10 @@ export default function ReceiptsPage() {
 					</section>
 
 					{/* Body Section */}
-					<section className="flex flex-col gap-4">
-						<h2 className="text-xl font-bold">Body</h2>
+					<section className="flex flex-col gap-5 rounded-2xl border border-white/10 bg-darkerBg/40 p-6 sm:p-8">
+						<h2 className="text-xl sm:text-2xl font-semibold tracking-tight">
+							Body
+						</h2>
 						<ToggleRow
 							label="Show Modifiers"
 							checked={receiptConfig.body.show_modifiers}
@@ -253,8 +281,10 @@ export default function ReceiptsPage() {
 					</section>
 
 					{/* Footer Section */}
-					<section className="flex flex-col gap-4">
-						<h2 className="text-xl font-bold">Footer</h2>
+					<section className="flex flex-col gap-5 rounded-2xl border border-white/10 bg-darkerBg/40 p-6 sm:p-8">
+						<h2 className="text-xl sm:text-2xl font-semibold tracking-tight">
+							Footer
+						</h2>
 						<ToggleRow
 							label="Show Tax Breakdown"
 							checked={receiptConfig.footer.show_tax_breakdown}
@@ -269,7 +299,7 @@ export default function ReceiptsPage() {
 							}
 						/>
 						<div className="flex flex-col gap-2">
-							<label className="text-sm font-medium text-gray-700">
+							<label className="text-sm font-medium text-white/60">
 								Custom Message
 							</label>
 							<textarea
@@ -286,9 +316,9 @@ export default function ReceiptsPage() {
 								placeholder="Enter a custom message for receipts..."
 								maxLength={200}
 								rows={3}
-								className="w-full bg-white border border-gray-200 rounded-lg px-4 py-2.5 resize-none focus:outline-none focus:ring-2 focus:ring-zirple-300"
+								className="w-full rounded-xl bg-lighterBg border-2 border-transparent px-4 py-3 text-white placeholder:text-white/40 resize-none outline-none focus:border-faintWhite transition-colors"
 							/>
-							<span className="text-xs text-gray-400">
+							<span className="text-xs text-white/40 font-semibold">
 								{receiptConfig.footer.custom_message.length}/200
 							</span>
 						</div>
@@ -297,10 +327,15 @@ export default function ReceiptsPage() {
 
 				{/* Right Column - Preview */}
 				<div className="flex flex-col gap-4">
-					<h2 className="text-xl font-bold text-gray-600">Preview</h2>
+					<h2 className="text-xl sm:text-2xl font-semibold tracking-tight">
+						Preview
+					</h2>
 					<div className="flex justify-start">
-						<div className="w-full max-w-md flex-1">
-							<ReceiptComponent order={testOrder} config={receiptConfig} />
+						<div className="w-full max-w-md flex-1 rounded-2xl border border-faintWhite bg-white text-black shadow-xl p-6">
+							<ReceiptComponent
+								order={testOrder}
+								config={receiptConfig}
+							/>
 						</div>
 					</div>
 				</div>

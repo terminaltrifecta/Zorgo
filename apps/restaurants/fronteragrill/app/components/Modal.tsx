@@ -17,13 +17,13 @@ export default function Modal({
     <div
       onClick={onClose}
       className={`fixed inset-0 flex justify-center items-center transition-colors ${
-        open ? "visible bg-brandblack/20" : "invisible"
+        open ? "visible bg-brandBlack/20" : "invisible"
       }`}
       style={{ zIndex: 9999 }}
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className={`bg-brandwhite rounded-xl shadow p-6 transition-all ${
+        className={`bg-brandWhite rounded-xl shadow p-6 transition-all ${
           open ? "scale-100 opacity-100" : "scale-125 opacity-0"
         }`}
         style={{ zIndex: 10000 }}

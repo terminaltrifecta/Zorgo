@@ -1,5 +1,3 @@
-// src/components/payment/PaymentForm.tsx
-
 "use client";
 
 import {
@@ -8,11 +6,13 @@ import {
 	useElements,
 } from "@stripe/react-stripe-js";
 import React from "react";
+import { useCheckoutToneStyles } from "../checkout/CheckoutToneContext";
 import { useLocation } from "../../hooks/useLocation";
 import { usePayment } from "../../hooks/usePayment";
 import { CartStore } from "@zorgo/universal/store";
 
 export function PaymentForm() {
+	const t = useCheckoutToneStyles();
 	const stripe = useStripe();
 	const elements = useElements();
 	const { selectedLocation } = useLocation();
@@ -38,24 +38,20 @@ export function PaymentForm() {
 		await submitPayment(stripe, elements, clientSecret, returnUrl, customer);
 	};
 	return (
-		<form
-			onSubmit={handlePaymentSubmit}
-			className="grid h-fit space-y-4 p-4 rounded-2xl bg-white border border-gray-200">
-			<div className="text-3xl text-center font-bold tracking-wide text-gray-900">
-				Complete Your Payment
-			</div>
+		<form onSubmit={handlePaymentSubmit} className={t.paymentForm}>
+			<div className={t.paymentFormTitle}>Complete Your Payment</div>
 
 			<PaymentElement options={paymentElementOptions} />
 
 			{error && (
-				<div className="text-red-500 text-sm">
+				<div className={t.paymentErrorLine}>
 					{error.split(" • ").map((message, index) => (
 						<div key={index}>• {message}</div>
 					))}
 				</div>
 			)}
 
-			<div className="text-lg text-gray-600">
+			<div className={t.paymentFormHint}>
 				This order will be placed at the {selectedLocation?.name} location. If
 				you would like to change this, go back to the menu and refresh the site.
 			</div>
@@ -63,10 +59,11 @@ export function PaymentForm() {
 			<button
 				type="submit"
 				disabled={isLoading}
-				className="w-full text-white text-[1.3rem] font-semibold text-center flex items-center justify-center rounded-2xl py-4 transition duration-200 bg-black hover:bg-gray-800 disabled:opacity-50 disabled:cursor-not-allowed">
+				className={isLoading ? t.paymentSubmitOff : t.paymentSubmitOn}
+				aria-busy={isLoading}
+			>
 				{isLoading ? "Processing ..." : `Pay $${((total ?? 0) / 100).toFixed(2)}`}
 			</button>
 		</form>
 	);
 }
-

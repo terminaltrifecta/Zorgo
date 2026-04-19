@@ -17,7 +17,9 @@
     "@headlessui/react": "^2.x.x",
     "date-fns": "^3.x.x",
     "date-fns-tz": "^3.x.x",
-    "uuid": "^9.0.0"
+    "uuid": "^9.0.0",
+    "clsx": "^2.1.1",
+    "tailwind-merge": "^2.6.0"
   },
   "peerDependencies": {
     "react": "*",
@@ -25,6 +27,7 @@
     "@stripe/stripe-js": "^5.x",
     "@stripe/react-stripe-js": "^3.x",
     "iconoir-react": "^7.x.x",
+    "gsap": "^3.x.x",
     "next": "^14.x.x || ^15.x.x"
   },
   "devDependencies": {

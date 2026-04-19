@@ -9,7 +9,13 @@ type PromoItem = {
 }
 
 const items: PromoItem[] = [
-
+    {
+        title: "Feeling Zesty?",
+        description: `
+        Garlicy, Lemony and a perfect complement to our Greek Char-Broiled Chicken. Try some before your time is up. 
+        `,
+        image: "/images/chimi.png"
+    },
     {
         title: "Signature Bowls",
         description: "Fresh and packed with flavor.",
@@ -19,11 +25,6 @@ const items: PromoItem[] = [
         title: "Combo UP!",
         description: "Level up your meal with our new combos - fries, pita chips, nachos and a drink, all in one crave-worthy upgrade.",
         image: "/images/comboUp.png"
-    },
-    {
-        title: "Chicken Lemon Rice Soup",
-        description: "Our home-made chicken lemon rice soup is back just in time for soup season!",
-        image: "/images/soup.jpg"
     },
     {
         title: "Late Night Munchies",

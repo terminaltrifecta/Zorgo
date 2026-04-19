@@ -1,8 +1,7 @@
 "use client";
 
-import React, { useMemo, useState, useEffect } from "react";
+import React, { useMemo, useEffect } from "react";
 import { useMenu } from "../../hooks/useMenu";
-import { useItemCustomization } from "../../hooks/useItemCustomization";
 import { useLocation } from "../../hooks/useLocation";
 import { getItemDescription, getDefaultVariant } from "../../utils/menuUtils";
 import type {
@@ -10,13 +9,33 @@ import type {
 	Category,
 	OrderItem,
 } from "@zorgo/universal/interfaces";
-import { DEFAULT_THEME, MenuTheme } from "../../theme";
-import AccordionMenu from "./components/AccordionMenu";
-// import GridMenu from "./components/GridMenu";
-// import FlatListMenu from "./components/FlatListMenu";
+import AccordionMenu, {
+	type MenuAccordionItemClasses,
+	type MenuAccordionItemStyles,
+} from "./components/AccordionMenu";
+import { RecommendationPanel } from "../recommendation/RecommendationPanel";
+import { MenuPromotionsHeader } from "../promotions/MenuPromotionsHeader";
+import clsx, { type ClassValue } from "clsx";
+import { twMerge } from "tailwind-merge";
+import type { CSSProperties } from "react";
+
+function cn(...inputs: ClassValue[]) {
+	return twMerge(clsx(inputs));
+}
+
+export type { MenuAccordionItemClasses, MenuAccordionItemStyles } from "./components/AccordionMenu";
+export {
+	ACCORDION_MENU_DEFAULT_SLOT_CLASSES,
+	MENU_ACCORDION_NEUTRAL_ITEM_CLASSES,
+	mergeMenuAccordionItemClasses,
+} from "./components/AccordionMenu";
 
 export type MenuDisplayType = "accordion" | "grid" | "flatlist";
 
+/**
+ * Shared menu: behavior lives here; styling comes from `accordionItemClasses`,
+ * optional `accordionItemStyles`, and `loadingClassNames` / `loadingStyles` at the callsite.
+ */
 export interface MenuProps {
 	displayType?: MenuDisplayType;
 	onItemClick?: (item: MenuItem) => void;
@@ -28,9 +47,21 @@ export interface MenuProps {
 	showPrices?: boolean;
 	showDescription?: boolean;
 	requireLocation?: boolean;
-	theme?: MenuTheme;
+	accordionItemClasses?: MenuAccordionItemClasses;
+	accordionItemStyles?: MenuAccordionItemStyles;
+	/** HeroUI accordion divider between categories. Default false (neutral). */
+	accordionShowDivider?: boolean;
 	itemLinkPrefix?: string;
 	getItemHref?: (item: MenuItem) => string;
+	/** Empty / loading state: root slot. */
+	loadingClassNames?: {
+		root?: string;
+		text?: string;
+	};
+	loadingStyles?: {
+		root?: CSSProperties;
+		text?: CSSProperties;
+	};
 }
 
 export function Menu({
@@ -43,16 +74,17 @@ export function Menu({
 	showPrices = true,
 	showDescription = true,
 	requireLocation = true,
-	theme,
+	accordionItemClasses,
+	accordionItemStyles,
+	accordionShowDivider = false,
 	itemLinkPrefix,
 	getItemHref,
+	loadingClassNames,
+	loadingStyles,
 }: MenuProps) {
 	const { items: menu, categories } = useMenu();
-	const { selectedLocation, shouldShowLocationModal } = useLocation(requireLocation);
-	const resolvedTheme = useMemo(
-		() => ({ ...DEFAULT_THEME, ...(theme || {}) }),
-		[theme]
-	);
+	const { selectedLocation, shouldShowLocationModal } =
+		useLocation(requireLocation);
 
 	useEffect(() => {
 		if (shouldShowLocationModal && onLocationSelect) {
@@ -63,12 +95,16 @@ export function Menu({
 	const menuContent =
 		menu.length === 0 && categories.length === 0 ? (
 			<div
-				className="flex items-center justify-center p-8 rounded-lg border"
-				style={{
-					backgroundColor: resolvedTheme.cardBackground,
-					borderColor: resolvedTheme.border,
-				}}>
-				<div className="text-gray-600">Loading menu...</div>
+				className={cn(
+					"flex min-h-[6rem] items-center justify-center rounded-lg border border-transparent p-8",
+					loadingClassNames?.root,
+				)}
+				style={loadingStyles?.root}>
+				<div
+					className={cn("text-sm", loadingClassNames?.text)}
+					style={loadingStyles?.text}>
+					Loading menu…
+				</div>
 			</div>
 		) : null;
 
@@ -81,13 +117,10 @@ export function Menu({
 	function handlePlusClick(item: MenuItem, e: React.MouseEvent) {
 		e.stopPropagation();
 		if (onItemCustomize) {
-			// Always trigger customization modal, which will handle variant selection
 			onItemCustomize(item);
 		} else if (onAddToCart) {
-			// Fallback: if single variant, add directly to cart; otherwise trigger customization
 			const defaultVariant = getDefaultVariant(item);
 			if (defaultVariant && item.variants && item.variants.length === 1) {
-				// Single variant - add directly
 				onAddToCart({
 					item_id: defaultVariant.item_id,
 					name: defaultVariant.name,
@@ -101,10 +134,8 @@ export function Menu({
 					comments: "",
 				});
 			} else {
-				// Multiple variants - should trigger customization modal
-				// If no onItemCustomize handler, we can't proceed
 				console.warn(
-					"Item has multiple variants but no customization handler provided"
+					"Item has multiple variants but no customization handler provided",
 				);
 			}
 		}
@@ -121,9 +152,20 @@ export function Menu({
 		return getItemDescription(item);
 	}
 
+	const recommendationUrlResolver = useMemo(() => {
+		if (getItemHref) {
+			return getItemHref;
+		}
+
+		if (itemLinkPrefix) {
+			return (item: MenuItem) => `${itemLinkPrefix}/${item.base_item_id}`;
+		}
+
+		return undefined;
+	}, [getItemHref, itemLinkPrefix]);
+
 	const baseProps = {
 		categories,
-		resolvedTheme,
 		handleItemClick,
 		handlePlusClick,
 		formatPrice,
@@ -132,16 +174,17 @@ export function Menu({
 		showDescription,
 		className,
 		menuContent,
+		accordionItemClasses,
+		accordionItemStyles,
+		accordionShowDivider,
 		itemLinkPrefix,
 		getItemHref,
 	};
 
-	return <AccordionMenu {...baseProps} menu={menu} />;
-
-	// if (displayType === "grid") {
-	// 	return <GridMenu {...baseProps} menu={filteredMenu} />;
-	// }
-
-	// // Flatlist (Upscale / Simple)
-	// return <FlatListMenu {...baseProps} menu={filteredMenu} />;
+	return (
+		<>
+			<RecommendationPanel urlResolver={recommendationUrlResolver} />
+			<AccordionMenu {...baseProps} menu={menu} />
+		</>
+	);
 }

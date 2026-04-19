@@ -14,8 +14,10 @@ interface LocationModalProps {
 }
 
 const DAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"] as const;
-const INPUT_CLASS = "px-4 py-3 rounded-lg border-2 border-gray-200 focus:outline-none focus:ring-2 focus:ring-zirple-300 focus:border-transparent";
-const TIME_INPUT_CLASS = "px-3 py-2 rounded-lg border border-gray-200 focus:outline-none focus:ring-2 focus:ring-zirple-300 text-sm";
+const INPUT_CLASS =
+	"w-full rounded-xl bg-lighterBg border-2 border-transparent p-4 text-white placeholder:text-white/40 outline-none focus:border-faintWhite transition-colors";
+const TIME_INPUT_CLASS =
+	"rounded-xl bg-primaryBg/60 border-2 border-transparent py-3 px-4 text-white text-sm outline-none focus:border-faintWhite transition-colors [color-scheme:dark]";
 
 /**
  * Normalizes a time value from the database to HH:MM format for HTML time inputs.
@@ -190,54 +192,89 @@ export function LocationModal({ locationId, franchiseId, isNew }: LocationModalP
 		>
 			<div className="overflow-y-auto no-scrollbar flex flex-col gap-8 flex-1">
 				{confirmDelete && (
-					<div className="bg-red-50 border border-red-200 rounded-xl p-4">
-						<p className="text-red-700 font-medium mb-3">Are you sure you want to delete this location? This action cannot be undone.</p>
-						{deleteError && <div className="mb-3 p-3 bg-red-100 border border-red-300 rounded-lg"><p className="text-red-800 text-sm font-medium">{deleteError}</p></div>}
+					<div className="bg-red-500/10 border border-red-500/30 rounded-2xl p-5">
+						<p className="text-red-200 font-semibold mb-3">
+							Are you sure you want to delete this location? This action cannot be undone.
+						</p>
+						{deleteError && (
+							<div className="mb-3 p-4 bg-red-500/10 border border-red-500/30 rounded-xl">
+								<p className="text-red-200 text-sm font-medium">{deleteError}</p>
+							</div>
+						)}
 						<div className="flex gap-3">
-							<Button onClick={() => { setConfirmDelete(false); setDeleteError(null); }} disabled={deleting} className="px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition disabled:opacity-50">Cancel</Button>
-							<Button onClick={handleDelete} disabled={deleting} className="px-4 py-2 bg-red-500 text-white rounded-lg hover:bg-red-600 transition disabled:opacity-50">{deleting ? "Deleting..." : "Yes, Delete Location"}</Button>
+							<Button
+								onClick={() => { setConfirmDelete(false); setDeleteError(null); }}
+								disabled={deleting}
+								className="px-5 py-3 rounded-xl bg-lighterBg/60 text-white/80 hover:bg-lighterBg transition disabled:opacity-50"
+							>
+								Cancel
+							</Button>
+							<Button
+								onClick={handleDelete}
+								disabled={deleting}
+								className="px-5 py-3 bg-red-500 text-white rounded-xl hover:bg-red-600 transition disabled:opacity-50"
+							>
+								{deleting ? "Deleting..." : "Yes, Delete Location"}
+							</Button>
 						</div>
 					</div>
 				)}
 
 				<section>
 					<div className="flex items-center gap-2 mb-4">
-						<MapPin className="w-5 h-5 text-zirple-300" />
+						<MapPin className="w-5 h-5 text-white/70" />
 						<h3 className="font-bold text-lg">Location Information</h3>
 					</div>
 					<div className="grid gap-4">
 						<div className="flex flex-col gap-2">
-							<label className="text-sm font-medium text-gray-600">Location Name *</label>
+							<label className="text-sm font-medium text-white/60">Location Name *</label>
 							<Input type="text" value={locationName} onChange={(e) => updateField("name", e.target.value)} placeholder="e.g., Downtown, Main Street, Airport" className={INPUT_CLASS} />
 						</div>
 						<div className="flex flex-col gap-2">
-							<label className="text-sm font-medium text-gray-600">Address</label>
+							<label className="text-sm font-medium text-white/60">Address</label>
 							<Input type="text" value={workingLocation.address || ""} onChange={(e) => updateField("address", e.target.value)} placeholder="123 Main St, City, State" className={INPUT_CLASS} />
 						</div>
 					</div>
 				</section>
 
-				<section className="bg-gray-50 rounded-xl p-4">
-					<div className="flex items-center justify-between">
+				<section className="rounded-2xl border border-white/10 bg-darkerBg/40 p-5">
+					<div className="flex items-start sm:items-center justify-between gap-4 flex-col sm:flex-row">
 						<div>
-							<h3 className="font-bold text-gray-800">Force Close</h3>
-							<p className="text-sm text-gray-600">Temporarily close this location. Orders will not be accepted.</p>
+							<h3 className="font-bold text-white">Force Close</h3>
+							<p className="text-sm text-white/60">
+								Temporarily close this location. Orders will not be accepted.
+							</p>
 						</div>
-						<Switch checked={workingLocation.force_close || false} onChange={(checked) => updateField("force_close", checked)} className={`${workingLocation.force_close ? "bg-red-500" : "bg-gray-300"} relative inline-flex h-8 w-14 items-center rounded-full transition-colors`}>
-							<span className={`${workingLocation.force_close ? "translate-x-7" : "translate-x-1"} inline-block h-6 w-6 transform rounded-full bg-white transition-transform shadow-sm`} />
+						<Switch
+							checked={workingLocation.force_close || false}
+							onChange={(checked) => updateField("force_close", checked)}
+							className={[
+								"relative inline-flex h-8 w-14 items-center rounded-full transition-colors border border-white/10",
+								workingLocation.force_close ? "bg-red-500/40" : "bg-white/10",
+							].join(" ")}
+						>
+							<span
+								className={[
+									"inline-block h-6 w-6 transform rounded-full transition-transform shadow-sm",
+									workingLocation.force_close ? "translate-x-7 bg-white" : "translate-x-1 bg-white/60",
+								].join(" ")}
+							/>
 						</Switch>
 					</div>
 				</section>
 
 				<section>
 					<div className="flex items-center gap-2 mb-4">
-						<Clock className="w-5 h-5 text-zirple-300" />
+						<Clock className="w-5 h-5 text-white/70" />
 						<h3 className="font-bold text-lg">Operating Hours</h3>
 					</div>
 					<div className="grid gap-3">
 						{DAYS.map((day) => (
-							<div key={day} className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-4 p-3 bg-gray-50 rounded-lg">
-								<span className="w-full sm:w-28 font-medium text-gray-700 capitalize">{day}</span>
+							<div
+								key={day}
+								className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-4 p-4 bg-lighterBg/60 border border-white/10 rounded-xl"
+							>
+								<span className="w-full sm:w-28 font-medium text-white/80 capitalize">{day}</span>
 								<div className="flex items-center gap-2 flex-1 flex-wrap">
 									<Input 
 										type="time" 
@@ -245,7 +282,7 @@ export function LocationModal({ locationId, franchiseId, isNew }: LocationModalP
 										onChange={(e) => updateField(`${day}_open` as keyof Location, e.target.value as any)} 
 										className={`${TIME_INPUT_CLASS} w-full sm:w-auto`} 
 									/>
-									<span className="text-gray-400">to</span>
+									<span className="text-white/40">to</span>
 									<Input 
 										type="time" 
 										value={normalizeTimeForInput(workingLocation[`${day}_close` as keyof Location] as string)} 

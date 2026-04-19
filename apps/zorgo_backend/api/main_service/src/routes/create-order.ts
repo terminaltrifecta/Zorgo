@@ -53,12 +53,11 @@ router.post("/", async (req: any, res: any) => {
 		}
 
 		try {
-			const orderId = await processOrderToDatabase(order, supabase);
+			const processedOrder = await processOrderToDatabase(order, supabase);
 
-			const customerId = order.customer?.customer_id
-				? String(order.customer.customer_id)
-				: undefined;
-
+			const customerId = String(processedOrder.customer.customer_id);
+			const orderId = processedOrder.order_id;
+			
 			trackServerInteraction(
 				supabase,
 				"order_placed",

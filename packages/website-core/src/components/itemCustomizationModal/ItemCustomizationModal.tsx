@@ -137,13 +137,12 @@ export function ItemCustomizationModal({
 		handleComponentSelection,
 		areAllRulesValid,
 		getRuleValidationMessage,
-		handleAddToCart: hookHandleAddToCart,
+		handleSubmit: hookHandleSubmit,
 		currentPrice,
-	} = useItemCustomization(
-		selectedVariant,
-		isOpen && selectedVariant !== null,
-		onAddToCart
-	);
+	} = useItemCustomization({
+		variant: isOpen && selectedVariant !== null ? selectedVariant : null,
+		onSubmit: onAddToCart,
+	});
 
 	// Function to trigger haptic feedback
 	const triggerHapticFeedback = () => {
@@ -153,7 +152,7 @@ export function ItemCustomizationModal({
 	};
 
 	const handleAddToCart = () => {
-		const result = hookHandleAddToCart();
+		const result = hookHandleSubmit();
 		if (result) {
 			onClose();
 			const newPopup: Popup = {
