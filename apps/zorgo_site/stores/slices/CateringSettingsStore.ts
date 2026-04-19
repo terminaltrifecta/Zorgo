@@ -2,6 +2,7 @@ import { create } from "zustand";
 import { immer } from "zustand/middleware/immer";
 import type { PostgrestError } from "@supabase/supabase-js";
 import { LocationStore } from "@zorgo";
+import { solveMidpointAndSteepness } from "@/lib/catering/logisticBulkDiscount";
 
 export type CateringConfigRow = {
     id?: number;
@@ -9,6 +10,7 @@ export type CateringConfigRow = {
     minimum_notice_hours: number;
     minimum_people_required: number | null;
     minimum_price: number | null;
+    does_cater?: boolean | null;
 };
 
 export type DeliveryConfigRow = {
@@ -25,6 +27,7 @@ export type BulkDiscountRow = {
     maximum_percent_off: number;
     steepness: number;
     midpoint: number;
+    is_active?: boolean | null;
 };
 
 export type CateringSettingsLoadData = {
@@ -37,11 +40,16 @@ export type CateringSettingsOpResult =
     | { ok: true }
     | { ok: false; error: string };
 
+export type ToggleConfigResult =
+    | { ok: true; mode: "noop" | "updated" | "inserted_defaults" }
+    | { ok: false; error: string };
+
 export type CateringConfigWrite = {
     franchise_id: number;
     minimum_notice_hours: number;
     minimum_people_required: number | null;
     minimum_price: number | null;
+    does_cater: boolean;
 };
 
 export type DeliveryConfigWrite = {
@@ -87,11 +95,48 @@ interface CateringSettingsState {
     ) => Promise<CateringSettingsOpResult>;
 
     deleteBulkDiscount: (franchiseId: number) => Promise<CateringSettingsOpResult>;
+
+    /** Toggle `does_cater` immediately; inserts a row with `restIfInsert` when none exists. */
+    patchCateringDoesCater: (
+        franchiseId: number,
+        doesCater: boolean,
+    ) => Promise<ToggleConfigResult>;
+
+    /** Toggle `does_deliver` immediately; inserts a row with `restIfInsert` when none exists. */
+    patchDeliveryDoesDeliver: (
+        franchiseId: number,
+        doesDeliver: boolean,
+    ) => Promise<ToggleConfigResult>;
+
+    /** Toggle `is_active` on bulk discounting; inserts full row when enabling and none exists. */
+    setBulkDiscountIsActive: (
+        franchiseId: number,
+        isActive: boolean,
+    ) => Promise<ToggleConfigResult>;
 }
 
 function pgErrorMessage(error: PostgrestError | null): string {
     if (!error) return "Unknown error";
     return error.message || error.code || "Database error";
+}
+
+function getDefaultBulkInsertValues() {
+    const maximum_percent_off = 0.25;
+    const solved = solveMidpointAndSteepness({
+        m: 1 - maximum_percent_off,
+        nStart: 20,
+        nEnd: 80,
+    });
+
+    if (!solved) {
+        return null;
+    }
+
+    return {
+        maximum_percent_off,
+        steepness: solved.r,
+        midpoint: Math.round(solved.t),
+    };
 }
 
 const CateringSettingsStore = create<CateringSettingsState>()(
@@ -178,6 +223,7 @@ const CateringSettingsStore = create<CateringSettingsState>()(
                         minimum_notice_hours: payload.minimum_notice_hours,
                         minimum_people_required: payload.minimum_people_required,
                         minimum_price: payload.minimum_price,
+                        does_cater: payload.does_cater,
                     })
                     .eq("id", rowId);
 
@@ -270,6 +316,7 @@ const CateringSettingsStore = create<CateringSettingsState>()(
                         maximum_percent_off: payload.maximum_percent_off,
                         steepness: payload.steepness,
                         midpoint: payload.midpoint,
+                        is_active: payload.is_active ?? true,
                     })
                     .eq("franchise_id", franchiseId);
 
@@ -283,7 +330,10 @@ const CateringSettingsStore = create<CateringSettingsState>()(
 
             const { error: insertError } = await client
                 .from("franchise_catering_bulk_discounting")
-                .insert(payload);
+                .insert({
+                    ...payload,
+                    is_active: payload.is_active ?? true,
+                });
 
             if (!insertError) {
                 get().wasCallSuccessful(
@@ -306,6 +356,7 @@ const CateringSettingsStore = create<CateringSettingsState>()(
                         maximum_percent_off: payload.maximum_percent_off,
                         steepness: payload.steepness,
                         midpoint: payload.midpoint,
+                        is_active: payload.is_active ?? true,
                     })
                     .eq("franchise_id", franchiseId);
 
@@ -348,6 +399,196 @@ const CateringSettingsStore = create<CateringSettingsState>()(
                 error,
             );
             return ok ? { ok: true } : { ok: false, error: pgErrorMessage(error) };
+        },
+
+        patchCateringDoesCater: async (franchiseId, doesCater) => {
+            const client = LocationStore.getState().supabaseClient;
+            const rowId = get().cateringRowId;
+
+            if (rowId != null) {
+                const { error } = await client
+                    .from("franchise_catering_config")
+                    .update({ does_cater: doesCater })
+                    .eq("id", rowId);
+
+                const ok = get().wasCallSuccessful(
+                    "patchCateringDoesCater.update",
+                    () => {},
+                    error,
+                );
+                return ok
+                    ? { ok: true, mode: "updated" }
+                    : { ok: false, error: pgErrorMessage(error) };
+            }
+
+            if (!doesCater) {
+                return { ok: true, mode: "noop" };
+            }
+
+            const { data, error } = await client
+                .from("franchise_catering_config")
+                .insert({
+                    franchise_id: franchiseId,
+                    does_cater: true,
+                    minimum_notice_hours: 48,
+                    minimum_people_required: null,
+                    minimum_price: null,
+                })
+                .select("id")
+                .single();
+
+            const ok = get().wasCallSuccessful(
+                "patchCateringDoesCater.insert",
+                () => {
+                    if (data?.id) {
+                        set((d) => {
+                            d.cateringRowId = data.id as number;
+                        });
+                    }
+                },
+                error,
+            );
+            return ok
+                ? { ok: true, mode: "inserted_defaults" }
+                : { ok: false, error: pgErrorMessage(error) };
+        },
+
+        patchDeliveryDoesDeliver: async (franchiseId, doesDeliver) => {
+            const client = LocationStore.getState().supabaseClient;
+            const rowId = get().deliveryRowId;
+
+            if (rowId != null) {
+                const { error } = await client
+                    .from("franchise_delivery_config")
+                    .update({ does_deliver: doesDeliver })
+                    .eq("id", rowId);
+
+                const ok = get().wasCallSuccessful(
+                    "patchDeliveryDoesDeliver.update",
+                    () => {},
+                    error,
+                );
+                return ok
+                    ? { ok: true, mode: "updated" }
+                    : { ok: false, error: pgErrorMessage(error) };
+            }
+
+            if (!doesDeliver) {
+                return { ok: true, mode: "noop" };
+            }
+
+            const { data, error } = await client
+                .from("franchise_delivery_config")
+                .insert({
+                    franchise_id: franchiseId,
+                    does_deliver: true,
+                    delivery_fee: null,
+                    max_delivery_radius_miles: null,
+                    dollars_per_mile: null,
+                })
+                .select("id")
+                .single();
+
+            const ok = get().wasCallSuccessful(
+                "patchDeliveryDoesDeliver.insert",
+                () => {
+                    if (data?.id) {
+                        set((d) => {
+                            d.deliveryRowId = data.id as number;
+                        });
+                    }
+                },
+                error,
+            );
+            return ok
+                ? { ok: true, mode: "inserted_defaults" }
+                : { ok: false, error: pgErrorMessage(error) };
+        },
+
+        setBulkDiscountIsActive: async (franchiseId, isActive) => {
+            const client = LocationStore.getState().supabaseClient;
+            const exists = get().bulkRowExists;
+
+            if (exists) {
+                const { error } = await client
+                    .from("franchise_catering_bulk_discounting")
+                    .update({ is_active: isActive })
+                    .eq("franchise_id", franchiseId);
+
+                const ok = get().wasCallSuccessful(
+                    "setBulkDiscountIsActive.update",
+                    () => {},
+                    error,
+                );
+                return ok
+                    ? { ok: true, mode: "updated" }
+                    : { ok: false, error: pgErrorMessage(error) };
+            }
+
+            if (!isActive) {
+                return { ok: true, mode: "noop" };
+            }
+
+            const insertWhenMissing = getDefaultBulkInsertValues();
+            if (!insertWhenMissing) {
+                return {
+                    ok: false,
+                    error: "Could not build default volume discount settings.",
+                };
+            }
+
+            const { error: insertError } = await client
+                .from("franchise_catering_bulk_discounting")
+                .insert({
+                    franchise_id: franchiseId,
+                    maximum_percent_off: insertWhenMissing.maximum_percent_off,
+                    steepness: insertWhenMissing.steepness,
+                    midpoint: insertWhenMissing.midpoint,
+                    is_active: true,
+                });
+
+            if (!insertError) {
+                get().wasCallSuccessful(
+                    "setBulkDiscountIsActive.insert",
+                    () => {
+                        set((d) => {
+                            d.bulkRowExists = true;
+                        });
+                    },
+                    null,
+                );
+                return { ok: true, mode: "inserted_defaults" };
+            }
+
+            if (
+                insertError.code === "23505" ||
+                insertError.message?.includes("duplicate")
+            ) {
+                const { error: updateErr } = await client
+                    .from("franchise_catering_bulk_discounting")
+                    .update({ is_active: true })
+                    .eq("franchise_id", franchiseId);
+
+                const ok = get().wasCallSuccessful(
+                    "setBulkDiscountIsActive.insertFallback",
+                    () => {
+                        set((d) => {
+                            d.bulkRowExists = true;
+                        });
+                    },
+                    updateErr,
+                );
+                return ok
+                    ? { ok: true, mode: "updated" }
+                    : { ok: false, error: pgErrorMessage(updateErr) };
+            }
+
+            get().wasCallSuccessful(
+                "setBulkDiscountIsActive.insert",
+                () => {},
+                insertError,
+            );
+            return { ok: false, error: pgErrorMessage(insertError) };
         },
     })),
 );

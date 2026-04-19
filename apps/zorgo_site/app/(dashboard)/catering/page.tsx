@@ -33,6 +33,7 @@ import {
 } from "@/lib/catering/cateringSettingsSchemas";
 
 const defaultCateringValues: CateringFormValues = {
+    doesCater: false,
     noticeHours: "48",
     minPeople: "",
     minPriceDollars: "",
@@ -82,6 +83,9 @@ export default function CateringSettingsPage() {
     const [savingDelivery, setSavingDelivery] = useState(false);
     const [savingBulk, setSavingBulk] = useState(false);
     const [saveMessage, setSaveMessage] = useState<string | null>(null);
+    const [togglingCateringSwitch, setTogglingCateringSwitch] = useState(false);
+    const [togglingDeliverySwitch, setTogglingDeliverySwitch] = useState(false);
+    const [togglingBulkSwitch, setTogglingBulkSwitch] = useState(false);
 
     const cateringForm = useForm<
         CateringFormValues,
@@ -109,6 +113,12 @@ export default function CateringSettingsPage() {
         defaultValues: defaultBulkValues,
     });
 
+    const {
+        field: doesCaterField,
+    } = useController({
+        control: cateringForm.control,
+        name: "doesCater",
+    });
     const {
         field: noticeHoursField,
         fieldState: { error: noticeHoursError },
@@ -214,6 +224,7 @@ export default function CateringSettingsPage() {
 
         const nextCateringValues: CateringFormValues = cat
             ? {
+                doesCater: cat.does_cater === true,
                 noticeHours: String(cat.minimum_notice_hours ?? 48),
                 minPeople:
                     cat.minimum_people_required != null
@@ -225,7 +236,7 @@ export default function CateringSettingsPage() {
 
         const nextDeliveryValues: DeliveryFormValues = del
             ? {
-                doesDeliver: !!del.does_deliver,
+                doesDeliver: del.does_deliver === true,
                 deliveryFeeDollars: centsToDollarsInput(del.delivery_fee ?? null),
                 maxRadiusMiles:
                     del.max_delivery_radius_miles != null
@@ -242,6 +253,7 @@ export default function CateringSettingsPage() {
             const percentOff = Number(bulk.maximum_percent_off);
             const r = Number(bulk.steepness);
             const t = Number(bulk.midpoint);
+            const isActive = bulk.is_active === true;
 
             if (percentOff > 0 && percentOff < 1 && r > 0 && Number.isFinite(t)) {
                 const anchors = approximateHeadcountAnchors({
@@ -252,12 +264,17 @@ export default function CateringSettingsPage() {
 
                 nextBulkValues = {
                     ...defaultBulkValues,
-                    bulkEnabled: true,
+                    bulkEnabled: isActive,
                     maxPctOff: String(
                         Math.min(99, Math.max(1, Math.round(percentOff * 100))),
                     ),
                     nStart: anchors ? String(anchors.nStart) : defaultBulkValues.nStart,
                     nEnd: anchors ? String(anchors.nEnd) : defaultBulkValues.nEnd,
+                };
+            } else {
+                nextBulkValues = {
+                    ...defaultBulkValues,
+                    bulkEnabled: isActive,
                 };
             }
         }
@@ -276,6 +293,93 @@ export default function CateringSettingsPage() {
         if (!franchiseId) return;
         void loadAll();
     }, [franchiseId, loadAll]);
+
+    const handleDoesCaterToggle = useCallback(
+        async (next: boolean) => {
+            if (!franchiseId) return;
+            setTogglingCateringSwitch(true);
+            setSaveMessage(null);
+            const res =
+                await CateringSettingsStore.getState().patchCateringDoesCater(
+                    franchiseId,
+                    next,
+                );
+            if (!res.ok) {
+                setSaveMessage(res.error);
+            } else {
+                if (res.mode === "inserted_defaults") {
+                    cateringForm.reset({
+                        ...defaultCateringValues,
+                        doesCater: true,
+                    });
+                } else {
+                    cateringForm.setValue("doesCater", next, {
+                        shouldDirty: false,
+                    });
+                }
+            }
+            setTogglingCateringSwitch(false);
+        },
+        [cateringForm, franchiseId],
+    );
+
+    const handleBulkActiveToggle = useCallback(
+        async (next: boolean) => {
+            if (!franchiseId) return;
+            setTogglingBulkSwitch(true);
+            setSaveMessage(null);
+            const res =
+                await CateringSettingsStore.getState().setBulkDiscountIsActive(
+                    franchiseId,
+                    next,
+                );
+            if (!res.ok) {
+                setSaveMessage(res.error);
+            } else {
+                if (res.mode === "inserted_defaults") {
+                    bulkForm.reset({
+                        ...defaultBulkValues,
+                        bulkEnabled: true,
+                    });
+                } else {
+                    bulkForm.setValue("bulkEnabled", next, {
+                        shouldDirty: false,
+                    });
+                }
+            }
+            setTogglingBulkSwitch(false);
+        },
+        [bulkForm, franchiseId],
+    );
+
+    const handleDoesDeliverToggle = useCallback(
+        async (next: boolean) => {
+            if (!franchiseId) return;
+            setTogglingDeliverySwitch(true);
+            setSaveMessage(null);
+            const res =
+                await CateringSettingsStore.getState().patchDeliveryDoesDeliver(
+                    franchiseId,
+                    next,
+                );
+            if (!res.ok) {
+                setSaveMessage(res.error);
+            } else {
+                if (res.mode === "inserted_defaults") {
+                    deliveryForm.reset({
+                        ...defaultDeliveryValues,
+                        doesDeliver: true,
+                    });
+                } else {
+                    deliveryForm.setValue("doesDeliver", next, {
+                        shouldDirty: false,
+                    });
+                }
+            }
+            setTogglingDeliverySwitch(false);
+        },
+        [deliveryForm, franchiseId],
+    );
 
     const logisticPreview = useMemo(() => {
         if (!bulkValues.bulkEnabled) {
@@ -385,13 +489,14 @@ export default function CateringSettingsPage() {
         try {
             if (!values.bulkEnabled) {
                 if (bulkRowExists) {
-                    const delRes =
-                        await CateringSettingsStore.getState().deleteBulkDiscount(
+                    const offRes =
+                        await CateringSettingsStore.getState().setBulkDiscountIsActive(
                             franchiseId,
+                            false,
                         );
 
-                    if (!delRes.ok) {
-                        setSaveMessage(delRes.error);
+                    if (!offRes.ok) {
+                        setSaveMessage(offRes.error);
                         return;
                     }
                 }
@@ -412,6 +517,7 @@ export default function CateringSettingsPage() {
                         maximum_percent_off: values.maximum_percent_off,
                         steepness: values.steepness,
                         midpoint: values.midpoint,
+                        is_active: true,
                     },
                 );
 
@@ -492,6 +598,9 @@ export default function CateringSettingsPage() {
             )}
 
             <CateringConfigSection
+                doesCater={doesCaterField.value}
+                onDoesCaterChange={handleDoesCaterToggle}
+                doesCaterToggleDisabled={togglingCateringSwitch}
                 minimumNoticeHours={noticeHoursField.value}
                 minimumPeople={minPeopleField.value}
                 minimumPriceDollars={minPriceField.value}
@@ -511,7 +620,8 @@ export default function CateringSettingsPage() {
 
             <DeliveryConfigSection
                 doesDeliver={doesDeliverField.value}
-                onDoesDeliverChange={doesDeliverField.onChange}
+                onDoesDeliverChange={handleDoesDeliverToggle}
+                doesDeliverToggleDisabled={togglingDeliverySwitch}
                 deliveryFeeDollars={deliveryFeeField.value}
                 maxRadiusMiles={maxRadiusField.value}
                 dollarsPerMileDollars={perMileField.value}
@@ -531,7 +641,8 @@ export default function CateringSettingsPage() {
 
             <BulkDiscountConfigSection
                 bulkEnabled={bulkEnabledField.value}
-                onBulkEnabledChange={bulkEnabledField.onChange}
+                onBulkEnabledChange={handleBulkActiveToggle}
+                bulkToggleDisabled={togglingBulkSwitch}
                 maxPercentOff={maxPctOffField.value}
                 nStart={nStartField.value}
                 nEnd={nEndField.value}
@@ -550,9 +661,8 @@ export default function CateringSettingsPage() {
                 saving={savingBulk}
                 canSave={
                     bulkForm.formState.isDirty &&
-                    (bulkEnabledField.value
-                        ? bulkForm.formState.isValid
-                        : bulkRowExists)
+                    bulkEnabledField.value &&
+                    bulkForm.formState.isValid
                 }
                 chartError={null}
             />

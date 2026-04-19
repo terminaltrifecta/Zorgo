@@ -10,6 +10,7 @@ import {
 export type BulkDiscountConfigSectionProps = {
     bulkEnabled: boolean;
     onBulkEnabledChange: (value: boolean) => void;
+    bulkToggleDisabled?: boolean;
     maxPercentOff: string;
     nStart: string;
     nEnd: string;
@@ -33,6 +34,7 @@ export type BulkDiscountConfigSectionProps = {
 export function BulkDiscountConfigSection({
     bulkEnabled,
     onBulkEnabledChange,
+    bulkToggleDisabled,
     maxPercentOff,
     nStart,
     nEnd,
@@ -71,9 +73,11 @@ export function BulkDiscountConfigSection({
                 </span>
                 <button
                     type="button"
+                    disabled={bulkToggleDisabled}
                     onClick={() => onBulkEnabledChange(!bulkEnabled)}
                     className={twMerge(
                         "h-12 w-24 rounded-full p-1 border transition-colors text-left",
+                        bulkToggleDisabled && "opacity-50 cursor-not-allowed",
                         bulkEnabled
                             ? "bg-white border-white"
                             : "bg-lighterBg/60 border-white/10",

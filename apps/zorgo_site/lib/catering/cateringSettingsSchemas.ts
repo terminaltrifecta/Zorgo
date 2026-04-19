@@ -116,7 +116,7 @@ function optionalMoneyField(message: string, { positive = false } = {}) {
     });
 }
 
-function parseBulkInputs(values: BulkFormInput) {
+export function parseBulkInputs(values: BulkFormInput) {
     if (!values.bulkEnabled) {
         return { ok: true as const, data: { bulkEnabled: false as const } };
     }
@@ -224,6 +224,7 @@ function parseBulkInputs(values: BulkFormInput) {
 
 export const cateringFormSchema = z
     .object({
+        doesCater: z.boolean(),
         noticeHours: requiredIntegerField(
             "Enter a whole number of at least 1 hour.",
             1,
@@ -235,6 +236,7 @@ export const cateringFormSchema = z
     })
     .transform(
         (values): Omit<CateringConfigWrite, "franchise_id"> => ({
+            does_cater: values.doesCater,
             minimum_notice_hours: values.noticeHours,
             minimum_people_required: values.minPeople,
             minimum_price: values.minPriceDollars,

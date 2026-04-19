@@ -6,6 +6,7 @@ import { twMerge } from "tailwind-merge";
 export type DeliveryConfigSectionProps = {
     doesDeliver: boolean;
     onDoesDeliverChange: (value: boolean) => void;
+    doesDeliverToggleDisabled?: boolean;
     deliveryFeeDollars: string;
     maxRadiusMiles: string;
     dollarsPerMileDollars: string;
@@ -23,6 +24,7 @@ export type DeliveryConfigSectionProps = {
 export function DeliveryConfigSection({
     doesDeliver,
     onDoesDeliverChange,
+    doesDeliverToggleDisabled,
     deliveryFeeDollars,
     maxRadiusMiles,
     dollarsPerMileDollars,
@@ -55,9 +57,12 @@ export function DeliveryConfigSection({
                 </span>
                 <button
                     type="button"
+                    disabled={doesDeliverToggleDisabled}
                     onClick={() => onDoesDeliverChange(!doesDeliver)}
                     className={twMerge(
                         "h-12 w-24 rounded-full p-1 border transition-colors text-left",
+                        doesDeliverToggleDisabled &&
+                            "opacity-50 cursor-not-allowed",
                         doesDeliver
                             ? "bg-white border-white"
                             : "bg-lighterBg/60 border-white/10",

@@ -1,8 +1,12 @@
 "use client";
 
 import { Button, Input } from "@headlessui/react";
+import { twMerge } from "tailwind-merge";
 
 export type CateringConfigSectionProps = {
+    doesCater: boolean;
+    onDoesCaterChange: (value: boolean) => void;
+    doesCaterToggleDisabled?: boolean;
     minimumNoticeHours: string;
     minimumPeople: string;
     minimumPriceDollars: string;
@@ -18,6 +22,9 @@ export type CateringConfigSectionProps = {
 };
 
 export function CateringConfigSection({
+    doesCater,
+    onDoesCaterChange,
+    doesCaterToggleDisabled,
     minimumNoticeHours,
     minimumPeople,
     minimumPriceDollars,
@@ -40,6 +47,37 @@ export function CateringConfigSection({
                 <p className="text-white/60 text-sm mt-1">
                     Lead time, minimum order size, and minimum subtotal for
                     catering.
+                </p>
+            </div>
+
+            <div className="flex flex-col gap-2">
+                <span className="text-sm font-medium text-white/60">
+                    Offer catering at this franchise
+                </span>
+                <button
+                    type="button"
+                    disabled={doesCaterToggleDisabled}
+                    onClick={() => onDoesCaterChange(!doesCater)}
+                    className={twMerge(
+                        "h-12 w-24 rounded-full p-1 border transition-colors text-left",
+                        doesCaterToggleDisabled && "opacity-50 cursor-not-allowed",
+                        doesCater
+                            ? "bg-white border-white"
+                            : "bg-lighterBg/60 border-white/10",
+                    )}
+                    aria-pressed={doesCater}
+                >
+                    <span
+                        className={twMerge(
+                            "block h-10 w-10 rounded-full shadow-md transition-transform",
+                            doesCater
+                                ? "translate-x-12 bg-primaryBg"
+                                : "translate-x-0 bg-white/30",
+                        )}
+                    />
+                </button>
+                <p className="text-white/50 text-xs">
+                    {doesCater ? "Catering is on" : "Catering is off"}
                 </p>
             </div>
 
