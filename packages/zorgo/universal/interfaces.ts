@@ -52,6 +52,16 @@ export interface Location {
 	sunday_close?: string;
 }
 
+/** Row from `public.location_closures` (per-day overrides). */
+export interface LocationClosure {
+	id: number;
+	franchise_id: number;
+	location_id: number;
+	orders_closed: boolean;
+	catering_closed: boolean;
+	date: string;
+}
+
 // Helper to get location display name
 export function getLocationDisplayName(location: Location): string {
 	return location.name || "Unnamed Location";
@@ -230,6 +240,8 @@ export interface Order {
 	service_fee?: number;
 	discount?: number;
 	meta?: OrderMeta;
+	/** Single-line mailing-style address when order is delivery (e.g. "123 Main St, City, MI 48103"). */
+	delivery_address?: string;
 }
 
 export interface Charge {

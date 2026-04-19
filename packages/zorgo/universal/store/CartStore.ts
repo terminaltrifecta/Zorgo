@@ -8,6 +8,7 @@ import LocationStore from "./LocationStore";
 import { getStorage } from "../utils/misc";
 import LogStore from "./LogStore";
 import { API_BASE_URL } from "../constants";
+import { ORDER_TYPE_DELIVERY } from "../utils/cateringCartUtils";
 
 interface CartState {
 	workingOrder: Order;
@@ -24,6 +25,14 @@ interface CartState {
 
 	setLocationId: (location_id: number) => void;
 	setOrderType: (type_id: number) => void;
+
+	/** Pickup/delivery catering: sets type, location, scheduled `time_requested` (unix sec), and optional delivery line. */
+	applyCateringPreflight: (input: {
+		type_id: number;
+		location_id: number;
+		time_requested: number;
+		delivery_address?: string;
+	}) => void;
 
 	getOrderTotal: () => number;
 
@@ -157,6 +166,20 @@ const useCartStore = create<CartState>()(
 						state.workingOrder.type_id = type_id;
 					}),
 
+				applyCateringPreflight: (input) =>
+					set((state) => {
+						state.workingOrder.type_id = input.type_id;
+						state.workingOrder.location_id = input.location_id;
+						state.workingOrder.time_requested = input.time_requested;
+						if (input.type_id === ORDER_TYPE_DELIVERY) {
+							const trimmed = input.delivery_address?.trim();
+							state.workingOrder.delivery_address =
+								trimmed && trimmed.length > 0 ? trimmed : undefined;
+						} else {
+							state.workingOrder.delivery_address = undefined;
+						}
+					}),
+
 				setPromoCode: (code: string | undefined) =>
 					set((state) => {
 						state.workingOrder.promo_code = code;
@@ -168,7 +191,7 @@ const useCartStore = create<CartState>()(
 						workingOrder: {
 							...state.workingOrder,
 							location_id:
-								LocationStore.getState().selectedLocation?.location_id,
+								LocationStore.getState().selectedLocation?.location_id ?? 0,
 							customer: {
 								first_name: "",
 								last_name: "",
@@ -178,6 +201,9 @@ const useCartStore = create<CartState>()(
 							},
 							items: [],
 							promo_code: undefined,
+							type_id: 1,
+							time_requested: 20,
+							delivery_address: undefined,
 						},
 						selectedTip: undefined,
 					})),

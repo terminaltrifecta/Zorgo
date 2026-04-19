@@ -2,6 +2,7 @@
 
 "use client";
 
+import { useCallback } from "react";
 import { LocationStore } from "@zorgo/universal/store";
 
 export function useLocation(requireLocation: boolean = true) {
@@ -10,6 +11,12 @@ export function useLocation(requireLocation: boolean = true) {
 	const franchiseId = LocationStore((state) => state.franchiseId);
 	const setSelectedLocation = LocationStore((state) => state.setSelectedLocation);
 	const fetchLocations = LocationStore((state) => state.fetchLocations);
+	const isOpen = LocationStore((state) => state.isOpen);
+	const fetchLocationClosures = LocationStore((state) => state.fetchLocationClosures);
+
+	const refreshOrderingAvailability = useCallback(() => {
+		void fetchLocationClosures();
+	}, [fetchLocationClosures]);
 
 	const validatedSelectedLocation =
 		selectedLocation?.location_id &&
@@ -32,5 +39,9 @@ export function useLocation(requireLocation: boolean = true) {
 		setSelectedLocation,
 		loadLocations: fetchLocations,
 		shouldShowLocationModal,
+		/** Selected location accepts orders now (hours, force_close, location_closures.orders_closed). */
+		isOpen,
+		/** Refetch `location_closures` and recompute `isOpen` (e.g. after long-lived tab). */
+		refreshOrderingAvailability: refreshOrderingAvailability,
 	};
 }

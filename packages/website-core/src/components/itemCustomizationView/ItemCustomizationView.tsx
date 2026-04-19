@@ -230,7 +230,8 @@ export interface ItemCustomizationViewProps {
 	itemId?: string | number;
 	/** Dark diner styling (portable hex + CSS variables). Default keeps the original light UI. */
 	tone?: ItemCustomizationTone;
-	onAddToCart?: (orderItem: OrderItem) => void;
+	/** When this returns `false`, add-to-cart is aborted (no navigation). */
+	beforeAddToCart?: (orderItem: OrderItem) => boolean | void;
 	onBack?: () => void;
 	NumberInput?: React.ComponentType<{
 		value: number;
@@ -246,6 +247,8 @@ export function ItemCustomizationView({
 	itemId,
 	tone = "light",
 	classNames,
+	beforeAddToCart,
+	onBack,
 }: ItemCustomizationViewProps) {
 	const router = useRouter();
 	const { items } = useMenu();
@@ -308,6 +311,7 @@ export function ItemCustomizationView({
 		variant: selectedVariant,
 		item: intent.item,
 		cartIndex: intent.cartIndex,
+		beforeAddToCart,
 	});
 
 	const triggerHapticFeedback = () => {
@@ -317,6 +321,10 @@ export function ItemCustomizationView({
 	};
 
 	const handleBack = () => {
+		if (onBack) {
+			onBack();
+			return;
+		}
 		if (typeof document !== "undefined") {
 			document.documentElement.style.scrollBehavior = "auto";
 			document.body.style.scrollBehavior = "auto";
@@ -332,8 +340,8 @@ export function ItemCustomizationView({
 		const result = hookHandleSubmit();
 		if (result) {
 			triggerHapticFeedback();
+			handleBack();
 		}
-		handleBack();
 	};
 
 	if (!resolvedItem) {

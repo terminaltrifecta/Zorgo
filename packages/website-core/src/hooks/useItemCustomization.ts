@@ -24,6 +24,8 @@ export interface UseItemCustomizationOptions {
 	urlResolver?: (menuItem: MenuItem) => string;
 	/** Override the default cart submit behavior (addItem/updateItem). */
 	onSubmit?: (orderItem: OrderItem) => void;
+	/** When this returns `false`, add/update is skipped (e.g. open a preflight modal). */
+	beforeAddToCart?: (orderItem: OrderItem) => boolean | void;
 }
 
 export interface UseItemCustomizationReturn {
@@ -71,6 +73,7 @@ export function useItemCustomization(
 	const cartIndex = options?.cartIndex;
 	const urlResolver = options?.urlResolver;
 	const onSubmitOverride = options?.onSubmit;
+	const beforeAddToCart = options?.beforeAddToCart;
 	const isEditMode = cartIndex != null;
 
 	const router = useRouter();
@@ -282,6 +285,10 @@ export function useItemCustomization(
 
 	const handleSubmit = (): OrderItem | null => {
 		if (!workingItem || !areAllRulesValid()) return null;
+
+		if (beforeAddToCart && beforeAddToCart(workingItem) === false) {
+			return null;
+		}
 
 		if (onSubmitOverride) {
 			onSubmitOverride(workingItem);

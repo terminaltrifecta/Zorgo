@@ -29,3 +29,18 @@ export {
 	trackPosTelemetry,
 	type PosTelemetryArea,
 } from "./trackPosTelemetry";
+export {
+	isCateringFulfillmentComplete,
+	ORDER_TYPE_DELIVERY,
+	ORDER_TYPE_TAKEOUT,
+	SCHEDULED_TIME_REQUESTED_MIN_UNIX_SECONDS,
+} from "./cateringCartUtils";
+export {
+	fetchLocationClosuresForLocations,
+	isLocationClosedByClosuresTable,
+	isLocationClosedByWeeklySchedule,
+	isLocationOrderingBlockedAt,
+	LOCATION_ORDERING_TIMEZONE,
+	type LocationOrderingBlockedOptions,
+	type LocationOrderingKind,
+} from "./locationOrderingAvailability";

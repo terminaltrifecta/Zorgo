@@ -283,6 +283,7 @@ export async function processOrderToDatabase(
 					tax,
 					service_fee: serviceFee,
 					discount,
+					delivery_address: order.delivery_address?.trim() || null,
 				},
 			])
 			.select("*")

@@ -58,6 +58,24 @@ export {
 } from "./hooks/useItemCustomization";
 
 export {
+	CateringPreflightModal,
+	DeliveryAddressField,
+	formatDatetimeLocalValue,
+	type CateringPreflightModalProps,
+	type DeliveryAddressFieldProps,
+} from "./components/catering";
+export {
+	isCateringFulfillmentComplete,
+	isLocationOrderingBlockedAt,
+	ORDER_TYPE_DELIVERY,
+	ORDER_TYPE_TAKEOUT,
+	SCHEDULED_TIME_REQUESTED_MIN_UNIX_SECONDS,
+	type LocationClosure,
+	type LocationOrderingBlockedOptions,
+	type LocationOrderingKind,
+} from "@zorgo";
+
+export {
 	calculateItemPrice,
 	calculateOrderTotal,
 } from "@zorgo/universal/utils/priceUtils";

@@ -34,6 +34,7 @@ export function useCart() {
 		customer: workingOrder.customer,
 		setLocationId: store.setLocationId,
 		setOrderType: store.setOrderType,
+		applyCateringPreflight: store.applyCateringPreflight,
 		setTimeRequested: (t: number) =>
 			store.setOrder({ ...workingOrder, time_requested: t }),
 		getOrder: () => workingOrder,

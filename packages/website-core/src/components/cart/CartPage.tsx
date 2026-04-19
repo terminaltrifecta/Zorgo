@@ -9,7 +9,6 @@ import { useMenu } from "../../hooks/useMenu";
 import { useLocation } from "../../hooks/useLocation";
 import { usePromotions } from "../../hooks/usePromotions";
 import { useItemCustomization } from "../../hooks/useItemCustomization";
-import { isLocationClosed } from "../../utils/menuUtils";
 import {
 	CheckoutToneProvider,
 	useCheckoutToneIsDark,
@@ -44,7 +43,7 @@ function CartPageInner({ urlResolver }: CartPageProps = {}) {
 	const router = useRouter();
 	const { items, total: cartTotal, getOrder, tip } = useCart();
 	const { items: menuItems } = useMenu();
-	const { selectedLocation, locations } = useLocation();
+	const { selectedLocation, locations, isOpen } = useLocation();
 	const { appliedPromo, discountAmount: discountAmountCents } = usePromotions();
 	const { navigateToCustomization } = useItemCustomization({ urlResolver });
 
@@ -62,7 +61,7 @@ function CartPageInner({ urlResolver }: CartPageProps = {}) {
 	);
 
 	const location = selectedLocation;
-	const closed = location ? isLocationClosed(new Date(), location) : true;
+	const closed = !location || !isOpen;
 
 	const {
 		subtotalDollars,
