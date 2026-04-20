@@ -10,6 +10,14 @@ export interface Franchise {
 	site_url?: string;
 }
 
+/** Subset of `public.franchise_catering_config` read by public checkout (minimums). */
+export interface FranchiseCateringConfig {
+	minimum_notice_hours: number | null;
+	minimum_people_required: number | null;
+	minimum_price: number | null;
+	does_cater: boolean | null;
+}
+
 // Franchise Design Interface
 export interface FranchiseBranding {
 	design_id: number;
@@ -157,6 +165,8 @@ export interface OrderItem {
 	category_id?: number;
 	category_name?: string;
 	is_catering?: boolean; // From categories.is_catering flag
+	/** When true, each unit counts toward catering headcount minimums (menu `per_person`). */
+	per_person?: boolean | null;
 	components?: OrderComponent[]; // All components (base + selected)
 	selections?: RuleSelection[]; // Track all rule-based selections
 	comments?: string;

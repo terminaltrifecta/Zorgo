@@ -92,6 +92,7 @@ export const OrderItemSchema = z.object({
 	category_id: z.number().nullish(),
 	category_name: z.string().nullish(),
 	is_catering: z.boolean().nullish(),
+	per_person: z.boolean().nullish(),
 	components: z.array(OrderComponentSchema).nullish(),
 	selections: z.array(RuleSelectionSchema).nullish(),
 	comments: z.string().nullish(),

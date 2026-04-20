@@ -2,7 +2,7 @@
 
 "use client";
 
-import { useCallback } from "react";
+import { useCallback, useMemo } from "react";
 import { LocationStore } from "@zorgo/universal/store";
 
 export function useLocation(requireLocation: boolean = true) {
@@ -24,10 +24,13 @@ export function useLocation(requireLocation: boolean = true) {
 			? selectedLocation
 			: null;
 
-	const filteredLocations =
-		franchiseId != null
-			? locations.filter((loc) => loc.franchise_id === franchiseId)
-			: locations;
+	const filteredLocations = useMemo(
+		() =>
+			franchiseId != null
+				? locations.filter((loc) => loc.franchise_id === franchiseId)
+				: locations,
+		[franchiseId, locations],
+	);
 
 	const shouldShowLocationModal =
 		requireLocation &&

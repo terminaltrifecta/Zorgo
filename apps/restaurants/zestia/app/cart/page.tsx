@@ -3,5 +3,6 @@
 import { CartPage } from "@zorgo-website-core";
 
 export default function Cart() {
-	return <CartPage />;
+	const googleMapsApiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
+	return <CartPage googleMapsApiKey={googleMapsApiKey} />;
 }

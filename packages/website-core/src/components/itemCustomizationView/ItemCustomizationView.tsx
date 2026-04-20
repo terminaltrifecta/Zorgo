@@ -259,11 +259,20 @@ export function ItemCustomizationView({
 	const isDark = tone === "dark";
 	const s = getItemPageStyles(isDark);
 
+	const [intent] = useState<CustomizationIntent>(getInitialCustomizationIntent);
+
 	const resolvedItem =
 		item ||
-		(itemId ? items.find((i) => i.base_item_id === Number(itemId)) : null);
-
-	const [intent] = useState<CustomizationIntent>(getInitialCustomizationIntent);
+		(itemId
+			? items.find((i) => i.base_item_id === Number(itemId)) ??
+				MenuStore.getState().items.find((i) => i.base_item_id === Number(itemId)) ??
+				null
+			: null) ||
+		(intent.item
+			? MenuStore.getState().items.find((m) =>
+					m.variants.some((v) => v.item_id === intent.item!.item_id),
+				) ?? null
+			: null);
 
 	useEffect(() => {
 		if (!resolvedItem) return;
@@ -282,7 +291,7 @@ export function ItemCustomizationView({
 		if (first) {
 			setSelectedVariant(first);
 		}
-	}, [resolvedItem]);
+	}, [resolvedItem, intent.item]);
 
 	useEffect(() => {
 		if (!resolvedItem) return;
@@ -312,6 +321,7 @@ export function ItemCustomizationView({
 		item: intent.item,
 		cartIndex: intent.cartIndex,
 		beforeAddToCart,
+		menuItem: resolvedItem ?? undefined,
 	});
 
 	const triggerHapticFeedback = () => {

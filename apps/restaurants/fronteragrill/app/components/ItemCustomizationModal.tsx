@@ -45,6 +45,7 @@ export default function ItemCustomizationModal({
   } = useItemCustomization({
     variant: isOpen ? (item?.variants[0] || null) : null,
     onSubmit: onAddToCart,
+    menuItem: isOpen ? item : undefined,
   });
 
   // Function to trigger haptic feedback

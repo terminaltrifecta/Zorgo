@@ -30,10 +30,24 @@ export {
 	type PosTelemetryArea,
 } from "./trackPosTelemetry";
 export {
+	cateringCategoryIdSet,
+	defaultScheduledDatetimeLocal,
+	formatDatetimeLocalValue,
+	getCateringCheckoutEligibility,
+	minScheduledDatetimeLocalForNotice,
+	timeMeetsMinimumNotice,
 	isCateringFulfillmentComplete,
+	isCateringOrderLine,
 	ORDER_TYPE_DELIVERY,
 	ORDER_TYPE_TAKEOUT,
+	prefillCateringFieldsFromOrder,
+	resolveMenuItemForOrderItem,
+	scheduledInputToUnixSeconds,
 	SCHEDULED_TIME_REQUESTED_MIN_UNIX_SECONDS,
+	validateCateringPreflight,
+	type CateringPreflightApplyInput,
+	type CateringPreflightFieldsState,
+	type CateringPreflightMode,
 } from "./cateringCartUtils";
 export {
 	fetchLocationClosuresForLocations,

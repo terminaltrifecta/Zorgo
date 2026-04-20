@@ -34,6 +34,9 @@ interface CartState {
 		delivery_address?: string;
 	}) => void;
 
+	/** Clears catering schedule so checkout requires a valid future time again (non-scheduled sentinel). */
+	clearCateringSchedule: () => void;
+
 	getOrderTotal: () => number;
 
 	resetOrder: () => void;
@@ -178,6 +181,11 @@ const useCartStore = create<CartState>()(
 						} else {
 							state.workingOrder.delivery_address = undefined;
 						}
+					}),
+
+				clearCateringSchedule: () =>
+					set((state) => {
+						state.workingOrder.time_requested = 20;
 					}),
 
 				setPromoCode: (code: string | undefined) =>

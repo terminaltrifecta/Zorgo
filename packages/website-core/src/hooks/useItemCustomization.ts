@@ -13,11 +13,10 @@ import type {
 	RuleItem,
 } from "@zorgo/universal/interfaces";
 import { calculateItemPrice } from "@zorgo/universal/utils/priceUtils";
-import { useModalStore } from "@zorgo/universal/store";
+import { MenuStore, useModalStore } from "@zorgo/universal/store";
 import { useCart } from "./useCart";
 
 export interface UseItemCustomizationOptions {
-	menuItem?: MenuItem;
 	item?: OrderItem;
 	variant?: ItemVariant | null;
 	cartIndex?: number;
@@ -26,6 +25,8 @@ export interface UseItemCustomizationOptions {
 	onSubmit?: (orderItem: OrderItem) => void;
 	/** When this returns `false`, add/update is skipped (e.g. open a preflight modal). */
 	beforeAddToCart?: (orderItem: OrderItem) => boolean | void;
+	/** When set, stamps `category_id`, `is_catering`, and `per_person` on new working items. */
+	menuItem?: MenuItem | null;
 }
 
 export interface UseItemCustomizationReturn {
@@ -50,8 +51,11 @@ export interface UseItemCustomizationReturn {
 	) => void;
 }
 
-function createBlankOrderItem(variant: ItemVariant): OrderItem {
-	return {
+function createBlankOrderItem(
+	variant: ItemVariant,
+	menuItem?: MenuItem | null,
+): OrderItem {
+	const base: OrderItem = {
 		item_id: variant.item_id,
 		name: variant.name,
 		quantity: 1,
@@ -63,6 +67,17 @@ function createBlankOrderItem(variant: ItemVariant): OrderItem {
 		selections: [],
 		comments: "",
 	};
+	if (menuItem) {
+		base.category_id = menuItem.category_id;
+		if (menuItem.per_person != null) {
+			base.per_person = menuItem.per_person;
+		}
+		const cat = MenuStore.getState().categories.find(
+			(c) => c.category_id === menuItem.category_id,
+		);
+		base.is_catering = cat?.is_catering === true;
+	}
+	return base;
 }
 
 export function useItemCustomization(
@@ -74,6 +89,7 @@ export function useItemCustomization(
 	const urlResolver = options?.urlResolver;
 	const onSubmitOverride = options?.onSubmit;
 	const beforeAddToCart = options?.beforeAddToCart;
+	const menuItem = options?.menuItem ?? null;
 	const isEditMode = cartIndex != null;
 
 	const router = useRouter();
@@ -96,10 +112,10 @@ export function useItemCustomization(
 			!initialConsumed.current ||
 			workingItem?.item_id !== variant.item_id
 		) {
-			setWorkingItem(createBlankOrderItem(variant));
+			setWorkingItem(createBlankOrderItem(variant, menuItem));
 			initialConsumed.current = true;
 		}
-	}, [variant, item]);
+	}, [variant, item, menuItem]);
 
 	const handleRuleSelection = (
 		ruleId: number,

@@ -65,8 +65,12 @@ export {
 	type DeliveryAddressFieldProps,
 } from "./components/catering";
 export {
+	getCateringCheckoutEligibility,
 	isCateringFulfillmentComplete,
 	isLocationOrderingBlockedAt,
+	minScheduledDatetimeLocalForNotice,
+	timeMeetsMinimumNotice,
+	validateCateringPreflight,
 	ORDER_TYPE_DELIVERY,
 	ORDER_TYPE_TAKEOUT,
 	SCHEDULED_TIME_REQUESTED_MIN_UNIX_SECONDS,
@@ -88,6 +92,7 @@ export type {
 	MenuItem,
 	ItemVariant,
 	Category,
+	FranchiseCateringConfig,
 	OrderItem,
 	Order,
 	Customer,
