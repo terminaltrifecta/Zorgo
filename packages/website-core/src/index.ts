@@ -93,6 +93,7 @@ export type {
 	ItemVariant,
 	Category,
 	FranchiseCateringConfig,
+	FranchiseDeliveryConfig,
 	OrderItem,
 	Order,
 	Customer,

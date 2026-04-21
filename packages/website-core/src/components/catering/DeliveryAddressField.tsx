@@ -18,6 +18,8 @@ function ensurePacContainerAboveModals() {
 export interface DeliveryAddressFieldProps {
 	value: string;
 	onChange: (value: string) => void;
+	/** Called when the user selects a Places suggestion and coordinates are available. */
+	onCoordinatesChange?: (coords: { lat: number; lng: number } | null) => void;
 	googleMapsApiKey?: string;
 	id?: string;
 	/** Remount autocomplete when the dialog opens (incrementing counter). */
@@ -33,6 +35,7 @@ const inputClass =
 export function DeliveryAddressField({
 	value,
 	onChange,
+	onCoordinatesChange,
 	googleMapsApiKey,
 	id = "catering-delivery-address",
 	resetKey = 0,
@@ -41,6 +44,8 @@ export function DeliveryAddressField({
 	const autocompleteRef = useRef<unknown>(null);
 	const onChangeRef = useRef(onChange);
 	onChangeRef.current = onChange;
+	const onCoordinatesChangeRef = useRef(onCoordinatesChange);
+	onCoordinatesChangeRef.current = onCoordinatesChange;
 
 	useLayoutEffect(() => {
 		if (!googleMapsApiKey) return;
@@ -66,7 +71,13 @@ export function DeliveryAddressField({
 										opts?: object,
 									) => {
 										addListener: (ev: string, fn: () => void) => void;
-										getPlace: () => { formatted_address?: string };
+										getPlace: () => {
+											formatted_address?: string;
+											name?: string;
+											geometry?: {
+												location?: { lat: () => number; lng: () => number };
+											};
+										};
 									};
 								};
 								event?: { clearInstanceListeners: (obj: unknown) => void };
@@ -79,15 +90,20 @@ export function DeliveryAddressField({
 
 				const ac = new Autocomplete(inputEl, {
 					componentRestrictions: { country: "us" },
-					fields: ["formatted_address", "name"],
+					fields: ["formatted_address", "name", "geometry"],
 				});
 				autocompleteRef.current = ac;
 				ac.addListener("place_changed", () => {
 					const place = ac.getPlace();
 					const line =
-						place.formatted_address?.trim() ||
-						(place as { name?: string }).name?.trim();
+						place.formatted_address?.trim() || place.name?.trim();
 					if (line) onChangeRef.current(line);
+					const loc = place.geometry?.location;
+					if (loc && onCoordinatesChangeRef.current) {
+						onCoordinatesChangeRef.current({ lat: loc.lat(), lng: loc.lng() });
+					} else if (onCoordinatesChangeRef.current) {
+						onCoordinatesChangeRef.current(null);
+					}
 				});
 			})
 			.catch(() => {
@@ -112,6 +128,12 @@ export function DeliveryAddressField({
 			inputRef.current.value = value;
 		}
 	}, [value, googleMapsApiKey, resetKey]);
+
+	// When the field remounts, clear any stale coordinates.
+	useEffect(() => {
+		onCoordinatesChangeRef.current?.(null);
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [resetKey]);
 
 	if (!googleMapsApiKey) {
 		return (

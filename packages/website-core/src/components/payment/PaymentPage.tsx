@@ -69,14 +69,23 @@ function PaymentPageContent({ children }: { children?: ReactNode }) {
 		);
 	}
 
+	const hasChildren = children != null;
 	return (
 		<div className={t.paymentShell}>
-			<div className={t.paymentGrid}>
-				<Elements stripe={stripe} options={elementOptions}>
-					<PaymentForm />
-				</Elements>
-				{children != null && <div className="flex flex-col">{children}</div>}
-			</div>
+			{hasChildren ? (
+				<div className={t.paymentGrid}>
+					<Elements stripe={stripe} options={elementOptions}>
+						<PaymentForm />
+					</Elements>
+					<div className="flex flex-col">{children}</div>
+				</div>
+			) : (
+				<div className="w-full max-w-xl">
+					<Elements stripe={stripe} options={elementOptions}>
+						<PaymentForm />
+					</Elements>
+				</div>
+			)}
 		</div>
 	);
 }

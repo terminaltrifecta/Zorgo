@@ -14,6 +14,8 @@ interface CartState {
 	workingOrder: Order;
 	selectedTip?: number;
 	selectedPromotion?: Promotion;
+	/** Computed delivery fee in cents (base + surcharge). Updated client-side when delivery address is resolved. */
+	deliveryFeeCents: number;
 
 	addItem: (item: OrderItem) => void;
 	removeItem: (index: number) => void;
@@ -51,6 +53,9 @@ interface CartState {
 
 	getAnonCustomer: () => Customer;
 
+	/** Update the computed delivery fee (call from the UI when distance is resolved). */
+	setDeliveryFee: (feeCents: number) => void;
+
 	// short URL cart hydration
 	setCartFromURL: (slug: string, apiKey?: string) => Promise<boolean>;
 }
@@ -59,9 +64,11 @@ const useCartStore = create<CartState>()(
 	persist(
 		devtools(
 			immer((set, get) => ({
-				workingOrder: {
-					time_placed: new Date(),
-					time_requested: 20,
+			deliveryFeeCents: 0,
+
+			workingOrder: {
+				time_placed: new Date(),
+				time_requested: 20,
 					customer: {
 						first_name: "",
 						last_name: "",
@@ -188,33 +195,39 @@ const useCartStore = create<CartState>()(
 						state.workingOrder.time_requested = 20;
 					}),
 
-				setPromoCode: (code: string | undefined) =>
-					set((state) => {
-						state.workingOrder.promo_code = code;
-					}),
+				setDeliveryFee: (feeCents: number) =>
+				set((state) => {
+					state.deliveryFeeCents = feeCents;
+				}),
 
-				// upon order completion, resets the order
-				resetOrder: () =>
-					set((state) => ({
-						workingOrder: {
-							...state.workingOrder,
-							location_id:
-								LocationStore.getState().selectedLocation?.location_id ?? 0,
-							customer: {
-								first_name: "",
-								last_name: "",
-								phone: "",
-								email: "",
-								allow_marketing: false,
-							},
-							items: [],
-							promo_code: undefined,
-							type_id: 1,
-							time_requested: 20,
-							delivery_address: undefined,
+				setPromoCode: (code: string | undefined) =>
+				set((state) => {
+					state.workingOrder.promo_code = code;
+				}),
+
+			// upon order completion, resets the order
+			resetOrder: () =>
+				set((state) => ({
+					workingOrder: {
+						...state.workingOrder,
+						location_id:
+							LocationStore.getState().selectedLocation?.location_id ?? 0,
+						customer: {
+							first_name: "",
+							last_name: "",
+							phone: "",
+							email: "",
+							allow_marketing: false,
 						},
-						selectedTip: undefined,
-					})),
+						items: [],
+						promo_code: undefined,
+						type_id: 1,
+						time_requested: 20,
+						delivery_address: undefined,
+					},
+					selectedTip: undefined,
+					deliveryFeeCents: 0,
+				})),
 
 				setOrder: (order: Order) =>
 					set((state) => {

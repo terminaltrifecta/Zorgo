@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { Plus } from "iconoir-react";
 import type {
 	FranchiseCateringConfig,
+	FranchiseDeliveryConfig,
 	MenuItem,
 	OrderItem,
 } from "@zorgo/universal/interfaces";
@@ -17,6 +18,7 @@ import {
 	isCateringOrderLine,
 } from "@zorgo/universal/utils/cateringCartUtils";
 import { calculateDisplayTotalBeforeTip } from "@zorgo/universal/utils/priceUtils";
+import type { DeliveryFeeBreakdown } from "@zorgo/universal/utils/deliveryUtils";
 import { supabase } from "@zorgo/universal/utils/supabase";
 import { useCart } from "../../hooks/useCart";
 import { useMenu } from "../../hooks/useMenu";
@@ -91,9 +93,10 @@ function CartPageInner({ urlResolver, googleMapsApiKey }: CartPageProps = {}) {
 		phone: false,
 	});
 
-	const [cateringConfig, setCateringConfig] = useState<FranchiseCateringConfig | null>(
-		null,
-	);
+	const [cateringConfig, setCateringConfig] = useState<FranchiseCateringConfig | null>(null);
+	const [deliveryConfig, setDeliveryConfig] = useState<FranchiseDeliveryConfig | null>(null);
+	const [deliveryFeeCents, setDeliveryFeeCents] = useState(0);
+	const [deliverySurchargeCents, setDeliverySurchargeCents] = useState(0);
 
 	useEffect(() => {
 		if (customer.first_name) setFirstName(customer.first_name);
@@ -105,29 +108,43 @@ function CartPageInner({ urlResolver, googleMapsApiKey }: CartPageProps = {}) {
 	useEffect(() => {
 		if (franchiseId == null) {
 			setCateringConfig(null);
+			setDeliveryConfig(null);
 			return;
 		}
 		let cancelled = false;
 		void (async () => {
-			const { data, error } = await supabase
-				.from("franchise_catering_config")
-				.select(
-					"minimum_notice_hours, minimum_people_required, minimum_price, does_cater",
-				)
-				.eq("franchise_id", franchiseId)
-				.maybeSingle();
+			const [cRes, dRes] = await Promise.all([
+				supabase
+					.from("franchise_catering_config")
+					.select("minimum_notice_hours, minimum_people_required, minimum_price, does_cater")
+					.eq("franchise_id", franchiseId)
+					.maybeSingle(),
+				supabase
+					.from("franchise_delivery_config")
+					.select("does_deliver, delivery_fee, max_delivery_radius_miles, dollars_per_mile")
+					.eq("franchise_id", franchiseId)
+					.maybeSingle(),
+			]);
 			if (cancelled) return;
-			if (error) {
-				console.warn("[CartPage] franchise_catering_config:", error.message);
+			if (cRes.error) {
+				console.warn("[CartPage] franchise_catering_config:", cRes.error.message);
 				setCateringConfig(null);
-				return;
+			} else {
+				setCateringConfig(cRes.data as FranchiseCateringConfig);
 			}
-			setCateringConfig(data as FranchiseCateringConfig);
+			if (dRes.error) {
+				console.warn("[CartPage] franchise_delivery_config:", dRes.error.message);
+				setDeliveryConfig(null);
+			} else {
+				setDeliveryConfig(dRes.data as FranchiseDeliveryConfig);
+			}
 		})();
 		return () => {
 			cancelled = true;
 		};
 	}, [franchiseId]);
+
+	const allowsDelivery = deliveryConfig?.does_deliver !== false;
 
 	const eligibility = useMemo(
 		() =>
@@ -188,11 +205,19 @@ function CartPageInner({ urlResolver, googleMapsApiKey }: CartPageProps = {}) {
 	const location = selectedLocation;
 	const closed = !location || !isOpen;
 
+	const handleDeliveryFeeChange = useCallback((breakdown: DeliveryFeeBreakdown) => {
+		setDeliveryFeeCents(breakdown.totalFeeCents);
+		setDeliverySurchargeCents(breakdown.surchargeFeeCents);
+		CartStore.getState().setDeliveryFee(breakdown.totalFeeCents);
+	}, []);
+
 	const {
 		subtotalDollars,
 		discountDollars,
 		taxAndFeesDollars,
 		tipDollars,
+		deliveryFeeDollars,
+		deliverySurchargeDollars,
 		totalDollars,
 	} = useMemo(() => {
 		const subtotalCents = cartTotal;
@@ -203,15 +228,17 @@ function CartPageInner({ urlResolver, googleMapsApiKey }: CartPageProps = {}) {
 		);
 		const taxAndFeesCents = preTipTotalCents - subtotalCents + discountCents;
 		const tipCents = tip ?? 0;
-		const totalCents = Math.round(preTipTotalCents + tipCents);
+		const totalCents = Math.round(preTipTotalCents + deliveryFeeCents + tipCents);
 		return {
 			subtotalDollars: subtotalCents / 100,
 			discountDollars: discountCents / 100,
 			taxAndFeesDollars: taxAndFeesCents / 100,
 			tipDollars: tipCents / 100,
+			deliveryFeeDollars: deliveryFeeCents > 0 ? deliveryFeeCents / 100 : 0,
+			deliverySurchargeDollars: deliverySurchargeCents > 0 ? deliverySurchargeCents / 100 : 0,
 			totalDollars: totalCents / 100,
 		};
-	}, [cartTotal, discountAmountCents, tip]);
+	}, [cartTotal, discountAmountCents, tip, deliveryFeeCents, deliverySurchargeCents]);
 
 	const updateCustomer = useCallback(
 		(updates: Partial<typeof customer>) => {
@@ -302,6 +329,8 @@ function CartPageInner({ urlResolver, googleMapsApiKey }: CartPageProps = {}) {
 						discountDollars={discountDollars}
 						taxAndFeesDollars={taxAndFeesDollars}
 						tipDollars={tipDollars}
+						deliveryFeeDollars={deliveryFeeDollars}
+						deliverySurchargeDollars={deliverySurchargeDollars}
 						totalDollars={totalDollars}
 						appliedPromo={appliedPromo}
 						discountAmountCents={discountAmountCents}
@@ -403,6 +432,10 @@ function CartPageInner({ urlResolver, googleMapsApiKey }: CartPageProps = {}) {
 											googleMapsApiKey={googleMapsApiKey}
 											resetSignature={cateringLineSignature}
 											minimumNoticeHours={cateringConfig?.minimum_notice_hours}
+											allowsDelivery={allowsDelivery}
+											deliveryConfig={deliveryConfig}
+											storeAddress={selectedLocation?.address}
+											onDeliveryFeeChange={handleDeliveryFeeChange}
 										/>
 									) : null
 								) : (

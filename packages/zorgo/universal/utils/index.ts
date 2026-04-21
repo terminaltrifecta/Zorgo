@@ -58,3 +58,8 @@ export {
 	type LocationOrderingBlockedOptions,
 	type LocationOrderingKind,
 } from "./locationOrderingAvailability";
+export {
+	haversineDistanceMiles,
+	calcDeliveryFeeCents,
+	type DeliveryFeeBreakdown,
+} from "./deliveryUtils";

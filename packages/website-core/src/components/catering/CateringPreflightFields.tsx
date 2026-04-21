@@ -18,6 +18,8 @@ export interface CateringPreflightFieldsProps {
 	onPickupLocationIdChange: (locationId: number) => void;
 	deliveryAddress: string;
 	onDeliveryAddressChange: (value: string) => void;
+	/** Called when the user selects a Places suggestion and coordinates become available. */
+	onDeliveryCoordinatesChange?: (coords: { lat: number; lng: number } | null) => void;
 	datetimeLocal: string;
 	onDatetimeLocalChange: (value: string) => void;
 	minDatetimeLocal: string;
@@ -30,6 +32,11 @@ export interface CateringPreflightFieldsProps {
 	error: string | null;
 	labelClassName?: string;
 	selectClassName?: string;
+	/**
+	 * When false, delivery is not available for this franchise.
+	 * The delivery radio is hidden and the section heading becomes "Pickup Details".
+	 */
+	allowsDelivery?: boolean;
 }
 
 export function CateringPreflightFields({
@@ -40,6 +47,7 @@ export function CateringPreflightFields({
 	onPickupLocationIdChange,
 	deliveryAddress,
 	onDeliveryAddressChange,
+	onDeliveryCoordinatesChange,
 	datetimeLocal,
 	onDatetimeLocalChange,
 	minDatetimeLocal,
@@ -51,36 +59,41 @@ export function CateringPreflightFields({
 	error,
 	labelClassName = LABEL_CLASS,
 	selectClassName = SELECT_CLASS,
+	allowsDelivery = true,
 }: CateringPreflightFieldsProps) {
 	return (
 		<div className="space-y-4">
-			<fieldset>
-				<legend className={labelClassName}>Fulfillment</legend>
-				<div className="mt-2 flex gap-4">
-					<label className="flex cursor-pointer items-center gap-2 text-sm text-zinc-800">
-						<input
-							type="radio"
-							name={fulfillmentRadioName}
-							checked={mode === "pickup"}
-							onChange={() => onModeChange("pickup")}
-							className="border-zinc-400 text-zinc-700"
-						/>
-						Pickup
-					</label>
-					<label className="flex cursor-pointer items-center gap-2 text-sm text-zinc-800">
-						<input
-							type="radio"
-							name={fulfillmentRadioName}
-							checked={mode === "delivery"}
-							onChange={() => onModeChange("delivery")}
-							className="border-zinc-400 text-zinc-700"
-						/>
-						Delivery
-					</label>
-				</div>
-			</fieldset>
+			{allowsDelivery ? (
+				<fieldset>
+					<legend className={labelClassName}>Fulfillment</legend>
+					<div className="mt-2 flex gap-4">
+						<label className="flex cursor-pointer items-center gap-2 text-sm text-zinc-800">
+							<input
+								type="radio"
+								name={fulfillmentRadioName}
+								checked={mode === "pickup"}
+								onChange={() => onModeChange("pickup")}
+								className="border-zinc-400 text-zinc-700"
+							/>
+							Pickup
+						</label>
+						<label className="flex cursor-pointer items-center gap-2 text-sm text-zinc-800">
+							<input
+								type="radio"
+								name={fulfillmentRadioName}
+								checked={mode === "delivery"}
+								onChange={() => onModeChange("delivery")}
+								className="border-zinc-400 text-zinc-700"
+							/>
+							Delivery
+						</label>
+					</div>
+				</fieldset>
+			) : (
+				<div className={labelClassName}>Pickup Details</div>
+			)}
 
-			{mode === "pickup" ? (
+			{mode === "pickup" || !allowsDelivery ? (
 				<div>
 					<label htmlFor={storeSelectId} className={labelClassName}>
 						Store
@@ -106,6 +119,7 @@ export function CateringPreflightFields({
 					<DeliveryAddressField
 						value={deliveryAddress}
 						onChange={onDeliveryAddressChange}
+						onCoordinatesChange={onDeliveryCoordinatesChange}
 						googleMapsApiKey={googleMapsApiKey}
 						resetKey={deliveryAddressResetKey}
 					/>

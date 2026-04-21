@@ -25,6 +25,8 @@ export interface CateringPreflightModalProps {
 	googleMapsApiKey?: string;
 	/** Franchise minimum advance booking (`franchise_catering_config.minimum_notice_hours`). */
 	minimumNoticeHours?: number | null;
+	/** When false, delivery option is hidden and only pickup is offered. */
+	allowsDelivery?: boolean;
 }
 
 export function CateringPreflightModal({
@@ -34,6 +36,7 @@ export function CateringPreflightModal({
 	locations,
 	googleMapsApiKey,
 	minimumNoticeHours,
+	allowsDelivery = true,
 }: CateringPreflightModalProps) {
 	const [mode, setMode] = useState<"pickup" | "delivery">("pickup");
 	const [pickupLocationId, setPickupLocationId] = useState(0);
@@ -138,6 +141,7 @@ export function CateringPreflightModal({
 									googleMapsApiKey={googleMapsApiKey}
 									deliveryAddressResetKey={resetKey}
 									error={error}
+									allowsDelivery={allowsDelivery}
 								/>
 							</div>
 

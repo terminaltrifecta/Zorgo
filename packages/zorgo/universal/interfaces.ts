@@ -18,6 +18,17 @@ export interface FranchiseCateringConfig {
 	does_cater: boolean | null;
 }
 
+/** Subset of `public.franchise_delivery_config` read by public checkout. Monetary fields are in cents. */
+export interface FranchiseDeliveryConfig {
+	does_deliver: boolean;
+	/** Base delivery fee in cents (e.g. 500 = $5.00). */
+	delivery_fee: number | null;
+	/** Maximum radius in miles included in the base fee. */
+	max_delivery_radius_miles: number | null;
+	/** Per-mile surcharge in cents for distance beyond `max_delivery_radius_miles`. */
+	dollars_per_mile: number | null;
+}
+
 // Franchise Design Interface
 export interface FranchiseBranding {
 	design_id: number;

@@ -26,7 +26,10 @@ export function formatDatetimeLocalValue(d: Date): string {
 	return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}T${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
 }
 
-/** Default suggested catering time (at least ~90 minutes out, or franchise minimum notice if larger). */
+/**
+ * Default suggested catering time: minimum_notice_hours + 30 minutes from now.
+ * Falls back to 30 minutes when minimumNoticeHours is null or zero.
+ */
 export function defaultScheduledDatetimeLocal(
 	minimumNoticeHours?: number | null,
 ): string {
@@ -35,8 +38,8 @@ export function defaultScheduledDatetimeLocal(
 		minimumNoticeHours != null && minimumNoticeHours > 0
 			? minimumNoticeHours * 3600000
 			: 0;
-	const suggestedMs = 90 * 60 * 1000;
-	d.setTime(d.getTime() + Math.max(suggestedMs, noticeMs));
+	const bufferMs = 30 * 60 * 1000;
+	d.setTime(d.getTime() + noticeMs + bufferMs);
 	d.setSeconds(0, 0);
 	return formatDatetimeLocalValue(d);
 }

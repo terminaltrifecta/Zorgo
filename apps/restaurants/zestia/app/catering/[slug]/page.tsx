@@ -10,10 +10,13 @@ import {
 	useCart,
 	useGetCateringMenu,
 	useLocation,
+	type FranchiseCateringConfig,
+	type FranchiseDeliveryConfig,
 	type MenuItem,
 	type OrderItem,
 } from "@zorgo-website-core";
 import { CartStore, LocationStore } from "@zorgo/universal/store";
+import { supabase } from "@zorgo/universal/utils/supabase";
 import { menuItemNameToSlug } from "@zorgo";
 import { notFound, useRouter } from "next/navigation";
 
@@ -24,12 +27,49 @@ export default function CateringItemPage({
 }) {
 	const { slug } = use(params);
 	const { items } = useGetCateringMenu();
-	const { locations, loadLocations } = useLocation(false);
+	const { locations, loadLocations, franchiseId } = useLocation(false);
 	const { addItem } = useCart();
 	const router = useRouter();
 
 	const [preflightOpen, setPreflightOpen] = useState(false);
 	const pendingItemRef = useRef<OrderItem | null>(null);
+	const [cateringCfg, setCateringCfg] = useState<FranchiseCateringConfig | null>(null);
+	const [deliveryCfg, setDeliveryCfg] = useState<FranchiseDeliveryConfig | null>(null);
+
+	useEffect(() => {
+		if (franchiseId == null) {
+			setCateringCfg(null);
+			setDeliveryCfg(null);
+			return;
+		}
+		let cancelled = false;
+		void (async () => {
+			const [cRes, dRes] = await Promise.all([
+				supabase
+					.from("franchise_catering_config")
+					.select(
+						"minimum_notice_hours, minimum_people_required, minimum_price, does_cater",
+					)
+					.eq("franchise_id", franchiseId)
+					.maybeSingle(),
+				supabase
+					.from("franchise_delivery_config")
+					.select(
+						"does_deliver, delivery_fee, max_delivery_radius_miles, dollars_per_mile",
+					)
+					.eq("franchise_id", franchiseId)
+					.maybeSingle(),
+			]);
+			if (cancelled) return;
+			setCateringCfg(cRes.error ? null : (cRes.data as FranchiseCateringConfig));
+			setDeliveryCfg(dRes.error ? null : (dRes.data as FranchiseDeliveryConfig));
+		})();
+		return () => {
+			cancelled = true;
+		};
+	}, [franchiseId]);
+
+	const allowsDelivery = deliveryCfg?.does_deliver !== false;
 
 	const franchiseLocationIds = useMemo(
 		() => locations.map((l) => l.location_id),
@@ -49,7 +89,13 @@ export default function CateringItemPage({
 	const beforeAddToCart = useCallback(
 		(orderItem: OrderItem) => {
 			const order = CartStore.getState().workingOrder;
-			if (!isCateringFulfillmentComplete(order, franchiseLocationIds)) {
+			if (
+				!isCateringFulfillmentComplete(
+					order,
+					franchiseLocationIds,
+					cateringCfg?.minimum_notice_hours,
+				)
+			) {
 				pendingItemRef.current = orderItem;
 				setPreflightOpen(true);
 				return false;
@@ -72,7 +118,7 @@ export default function CateringItemPage({
 				}
 			}
 		},
-		[franchiseLocationIds, locations],
+		[franchiseLocationIds, locations, cateringCfg?.minimum_notice_hours],
 	);
 
 	const handlePreflightClose = useCallback(() => {
@@ -86,7 +132,13 @@ export default function CateringItemPage({
 		pendingItemRef.current = null;
 		if (!pending) return;
 		const order = CartStore.getState().workingOrder;
-		if (!isCateringFulfillmentComplete(order, franchiseLocationIds)) {
+		if (
+			!isCateringFulfillmentComplete(
+				order,
+				franchiseLocationIds,
+				cateringCfg?.minimum_notice_hours,
+			)
+		) {
 			return;
 		}
 		if (
@@ -113,7 +165,7 @@ export default function CateringItemPage({
 		} else {
 			router.push("/catering");
 		}
-	}, [addItem, franchiseLocationIds, locations, router]);
+	}, [addItem, franchiseLocationIds, locations, router, cateringCfg?.minimum_notice_hours]);
 
 	if (items.length === 0) {
 		return <main className="min-h-screen bg-stone-50" />;
@@ -135,6 +187,8 @@ export default function CateringItemPage({
 				onSaved={handlePreflightSaved}
 				locations={locations}
 				googleMapsApiKey={googleMapsApiKey}
+				minimumNoticeHours={cateringCfg?.minimum_notice_hours}
+				allowsDelivery={allowsDelivery}
 			/>
 		</>
 	);
