@@ -13,6 +13,7 @@
     "check-types": "tsc --noEmit",
     "preview": "opennextjs-cloudflare build && wrangler dev",
     "cf-deploy": "opennextjs-cloudflare build && wrangler deploy",
+    "deploy:staging": "opennextjs-cloudflare build && wrangler deploy --env staging",
     "upload": "opennextjs-cloudflare build && wrangler publish",
     "dev:worker": "wrangler dev"
   },

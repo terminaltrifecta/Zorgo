@@ -8,8 +8,6 @@ directory = ".open-next/assets"
 binding = "ASSETS"
 
 [vars]
-
-[vars]
 NEXT_PUBLIC_SUPABASE_URL = "https://dhnpoxorllfdobwftkyb.supabase.co"
 NEXT_PUBLIC_SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRobnBveG9ybGxmZG9id2Z0a3liIiwicm9sZSI6ImFub24iLCJpYXQiOjE3MzkwNTQxMDgsImV4cCI6MjA1NDYzMDEwOH0.zI8PwbgKwijHZ1QmxJqmaPrFvg02w1vOY2Qcs7SddzI"
 NEXT_PUBLIC_BASE_URL = "https://gozestia.com"
@@ -17,10 +15,11 @@ NEXT_PUBLIC_API_BASE_URL = "https://api.zorgotech.com"
 NEXT_PUBLIC_ZORGO_API_URL = "https://api.zorgotech.com"
 NEXT_PUBLIC_FRANCHISE_ID = "15"
 NEXT_PUBLIC_SITE_URL = "https://gozestia.com/"
-NEXT_PUBLIC_ZORGO_API_KEY="pk_live_HUISDFH98h978h89drfghj89H89H789a"
+NEXT_PUBLIC_ZORGO_API_KEY = "pk_live_HUISDFH98h978h89drfghj89H89H789a"
 
-[observability]
+[observability.logs]
 enabled = true
+invocation_logs = true
 
 [build]
 command = "npx opennextjs-cloudflare@latest build"
@@ -34,7 +33,22 @@ custom_domain = true
 pattern = "www.gozestia.com"
 custom_domain = true
 
-[observability]
-[observability.logs]
+# Staging environment — deploys to zestia-staging.<account>.workers.dev
+# No custom domain routes, so Cloudflare assigns a *.workers.dev URL automatically.
+# Deploy with: pnpm deploy:staging  (or wrangler deploy --env staging)
+[env.staging]
+name = "zestia-staging"
+
+[env.staging.vars]
+NEXT_PUBLIC_SUPABASE_URL = "https://dhnpoxorllfdobwftkyb.supabase.co"
+NEXT_PUBLIC_SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRobnBveG9ybGxmZG9id2Z0a3liIiwicm9sZSI6ImFub24iLCJpYXQiOjE3MzkwNTQxMDgsImV4cCI6MjA1NDYzMDEwOH0.zI8PwbgKwijHZ1QmxJqmaPrFvg02w1vOY2Qcs7SddzI"
+NEXT_PUBLIC_BASE_URL = "https://gozestia.com"
+NEXT_PUBLIC_API_BASE_URL = "https://api.zorgotech.com"
+NEXT_PUBLIC_ZORGO_API_URL = "https://api.zorgotech.com"
+NEXT_PUBLIC_FRANCHISE_ID = "15"
+NEXT_PUBLIC_SITE_URL = "https://gozestia.com/"
+NEXT_PUBLIC_ZORGO_API_KEY = "pk_live_HUISDFH98h978h89drfghj89H89H789a"
+
+[env.staging.observability.logs]
 enabled = true
 invocation_logs = true
