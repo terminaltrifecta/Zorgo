@@ -2,7 +2,7 @@ import express from "express";
 import {
 	sendFranchiseSms,
 	validateMessageCost,
-} from "../../lib/sms";
+} from "@zorgo/backend/messaging";
 
 const router = express.Router();
 

@@ -1,4 +1,4 @@
-import { getBoss } from "@zorgo/backend";
+import { getBoss } from "@zorgo/backend/messaging";
 import { skills } from "./registry";
 import { dispatchAlert } from "./alertManager";
 import { supabase } from "../../lib/clients";

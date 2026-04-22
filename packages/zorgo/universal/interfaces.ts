@@ -193,12 +193,31 @@ export interface SelectedComponent {
 	component?: { component_id: number; name: string };
 }
 
+export type MarketingChannel = "sms" | "email";
+
+export type MarketingConsentStatus = "subscribed" | "unsubscribed";
+
+export interface MarketingConsent {
+	id?: string;
+	franchise_id: number;
+	customer_id: number;
+	channel: MarketingChannel;
+	status: MarketingConsentStatus;
+	consent_source: string;
+	consented_at?: string | null;
+	revoked_at?: string | null;
+	created_at?: string;
+	updated_at?: string;
+	metadata?: Record<string, unknown>;
+}
+
 export interface Customer {
 	customer_id?: number;
 	first_name: string;
 	last_name: string;
 	phone: string;
 	email?: string;
+	// Compatibility input field while checkout still uses a single opt-in control.
 	allow_marketing?: boolean;
 }
 

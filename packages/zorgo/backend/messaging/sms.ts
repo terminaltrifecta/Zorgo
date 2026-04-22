@@ -1,12 +1,15 @@
-import { getTwilioClientForSubaccount, supabase} from "./clients";
+import twilio from "twilio";
+import { createBackendSupabase } from "../supabase";
+
+const supabase = createBackendSupabase("zorgo-backend-messaging");
+
 // GSM-7 character set for detecting single-segment messages
 const GSM_CHARSET =
 	"@£$¥èéùìòÇ\nØø\rÅåΔ_ΦΓΛΩΠΨΣΘΞ\x1B\f^{}\\[~]|€ !\"#%&'()*+,-./0123456789:;<=>?¡ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÑÜ§¿abcdefghijklmnopqrstuvwxyzäöñüà";
 
-/**
- * Checks if message uses only GSM-7 characters
- * GSM-7 = 160 char limit, Unicode (emoji/special) = 70 char limit
- */
+const twilioApiKeySid = process.env.TWILIO_API_KEY_SID;
+const twilioApiKeySecret = process.env.TWILIO_API_KEY_SECRET;
+
 function isGsmEncoding(text: string): boolean {
 	for (const char of text) {
 		if (!GSM_CHARSET.includes(char)) return false;
@@ -14,10 +17,15 @@ function isGsmEncoding(text: string): boolean {
 	return true;
 }
 
-/**
- * Validates message length against Twilio's cost cliff
- * Returns safe: true if message won't incur multi-segment pricing
- */
+function getTwilioClientForSubaccount(subaccountSid: string) {
+	if (!twilioApiKeySid || !twilioApiKeySecret) {
+		throw new Error("Missing TWILIO_API_KEY_SID or TWILIO_API_KEY_SECRET");
+	}
+	return twilio(twilioApiKeySid, twilioApiKeySecret, {
+		accountSid: subaccountSid,
+	});
+}
+
 export function validateMessageCost(body: string): {
 	safe: boolean;
 	charCount: number;
@@ -45,9 +53,6 @@ interface FranchiseTwilioConfig {
 	phoneNumber: string;
 }
 
-/**
- * Fetches Twilio config (subaccount SID + phone number) for a franchise
- */
 async function getFranchiseTwilioConfig(
 	franchiseId: number,
 ): Promise<FranchiseTwilioConfig | null> {
@@ -75,7 +80,7 @@ export interface SendSmsOptions {
 	franchiseId: number;
 	to: string;
 	body: string;
-	force?: boolean; // Bypass cost safety check
+	force?: boolean;
 }
 
 export interface SendSmsResult {
@@ -90,17 +95,12 @@ export interface SendSmsResult {
 	};
 }
 
-/**
- * Sends an SMS message from a franchise's Twilio subaccount
- * Uses master API keys + franchise subaccount SID for security
- */
 export async function sendFranchiseSms({
 	franchiseId,
 	to,
 	body,
 	force = false,
 }: SendSmsOptions): Promise<SendSmsResult> {
-	// 1. Validate message cost
 	const costCheck = validateMessageCost(body);
 	console.log("costCheck: ", JSON.stringify(costCheck));
 
@@ -117,7 +117,6 @@ export async function sendFranchiseSms({
 		};
 	}
 
-	// 2. Get franchise's Twilio config (subaccount SID + phone number)
 	const config = await getFranchiseTwilioConfig(franchiseId);
 	if (!config) {
 		console.log("no config found for franchise: ", franchiseId);
@@ -127,7 +126,6 @@ export async function sendFranchiseSms({
 		};
 	}
 
-	// 3. Send message using master keys scoped to franchise subaccount
 	try {
 		console.log(
 			"about to send message using master keys scoped to franchise subaccount",

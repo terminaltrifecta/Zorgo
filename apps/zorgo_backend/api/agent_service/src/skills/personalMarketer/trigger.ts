@@ -1,4 +1,4 @@
-import { createMessageBlastJob, getBoss } from "@zorgo/backend";
+import { createMessageBlastJob, getBoss } from "@zorgo/backend/messaging";
 import type {
 	SkillTriggerConfig,
 	SkillTriggerContext,

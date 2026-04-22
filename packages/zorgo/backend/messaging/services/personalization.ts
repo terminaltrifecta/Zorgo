@@ -4,15 +4,17 @@ import type {
 	ShortUrlDestination,
 	Promotion,
 	Order,
-} from "@zorgo/universal";
+} from "../../../universal";
 import {
 	calculatePromoDiscount,
 	calculateOrderTotal,
 	calculateDisplayTotalBeforeTip,
-} from "@zorgo/universal/utils/priceUtils";
-import { getOrder } from "@zorgo/universal/utils/orderUtils";
-import { supabase } from "../../../lib/clients";
+} from "../../../universal/utils/priceUtils";
+import { getOrder } from "../../../universal/utils/orderUtils";
+import { createBackendSupabase } from "../../supabase";
 import { getFranchiseLocations } from "./targeting";
+
+const supabase = createBackendSupabase("zorgo-backend-messaging");
 
 export type PersonalizedContent = {
 	text: string;

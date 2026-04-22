@@ -1,7 +1,7 @@
 import { PGBOSS_SCHEMA } from "./config";
 import { getBoss } from "./boss";
 import { MessagingQueues } from "./messagingQueues";
-import { getBackendPostgresPool } from "./postgresPool";
+import { getBackendPostgresPool } from "../postgresPool";
 
 /**
  * pg-boss does not support cancellation by arbitrary "externalId" out of the box.

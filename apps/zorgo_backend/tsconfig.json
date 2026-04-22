@@ -18,6 +18,6 @@
 			"@shared/*": ["../../packages/zorgo/universal/*"]
 		}
 	},
-	"include": ["api/**/*", "lib/messaging/sms.ts"],
+	"include": ["api/**/*"],
 	"exclude": ["node_modules", "dist"]
 }

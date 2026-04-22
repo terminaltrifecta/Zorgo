@@ -1,8 +1,10 @@
 import { randomBytes } from "crypto";
 import { z } from "zod";
-import type { ShortUrlDestination } from "@zorgo/universal";
-import { supabase } from "../../../lib/clients";
-import { SMS_CHAR_LIMIT } from "../config";
+import type { ShortUrlDestination } from "../../universal";
+import { createBackendSupabase } from "../supabase";
+import { SMS_CHAR_LIMIT } from "./config";
+
+const supabase = createBackendSupabase("zorgo-backend-messaging");
 
 const BASE62 =
 	"0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ";
@@ -76,7 +78,7 @@ export async function createShortUrl(params: {
 		order_id: params.orderId,
 		cart_data: params.cartData,
 		expires_at: params.expiresAt.toISOString(),
-		slug: slug,
+		slug,
 		sent_at: params.sentAt.toISOString(),
 		dry_run: params.dryRun,
 	});

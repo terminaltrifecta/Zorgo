@@ -2,7 +2,7 @@ import "dotenv/config";
 import type { Server } from "http";
 import express from "express";
 import cors from "cors";
-import { startBoss, stopBoss } from "@zorgo/backend";
+import { startBoss, stopBoss } from "@zorgo/backend/messaging";
 import { registerSchedules } from "./engine/scheduler";
 import { registerTriggerWorkers } from "./engine/triggerWorker";
 import alertRoutes from "./routes/alerts";

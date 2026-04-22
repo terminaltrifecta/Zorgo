@@ -2,7 +2,7 @@ import "dotenv/config";
 import express from "express";
 import cors from "cors";
 import { createProxyMiddleware } from "http-proxy-middleware";
-import { startBoss } from "./messaging/queue/boss";
+import { startBoss } from "@zorgo/backend/messaging";
 
 // Load environment variables FIRST
 console.log(

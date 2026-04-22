@@ -30,6 +30,10 @@ import {
 import { Charge } from "@zorgo/universal/interfaces";
 import { getOrderRow } from "@zorgo/universal/utils/orderUtils";
 import { trackServerInteraction } from "@zorgo/backend";
+import {
+	getFranchiseIdForLocation,
+	subscribeCustomerFromCheckout,
+} from "@zorgo/backend/messaging";
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);
 
@@ -155,7 +159,10 @@ export async function getOrderFromRedis(key: string): Promise<Order | null> {
 
 // === DATABASE PROCESSING ===
 
-export const createCustomer = async (customer: Customer): Promise<number> => {
+export const createCustomer = async (
+	customer: Customer,
+	franchiseId?: number,
+): Promise<number> => {
 	// Explicitly specify only the columns we want to insert
 	const customerData = {
 		first_name: customer.first_name,
@@ -163,9 +170,6 @@ export const createCustomer = async (customer: Customer): Promise<number> => {
 		email: customer.email,
 		phone_number: parseInt(customer.phone, 10),
 	};
-	if (customer.allow_marketing === true) {
-		(customerData as any).allow_marketing = true;
-	}
 
 	const { data: customerResult, error: customerError } = await supabase
 		.from("customers")
@@ -174,6 +178,15 @@ export const createCustomer = async (customer: Customer): Promise<number> => {
 		.single();
 
 	if (customerError) throw customerError;
+
+	if (customer.allow_marketing === true && franchiseId) {
+		await subscribeCustomerFromCheckout({
+			franchiseId,
+			customerId: customerResult.customer_id,
+			supabaseClient: supabase,
+		});
+	}
+
 	return customerResult.customer_id;
 };
 
@@ -213,6 +226,12 @@ export async function processOrderToDatabase(
 		// 1. Create or find customer
 		let customerId = order.customer.customer_id;
 		const shouldOptInMarketing = order.customer.allow_marketing === true;
+		const franchiseIdForConsent = shouldOptInMarketing
+			? await getFranchiseIdForLocation({
+					locationId: order.location_id,
+					supabaseClient: supabase,
+				})
+			: null;
 
 		if (!customerId) {
 			// if they didn't provide an id
@@ -225,12 +244,6 @@ export async function processOrderToDatabase(
 
 			if (existingCustomer) {
 				customerId = existingCustomer.customer_id;
-				if (shouldOptInMarketing) {
-					await supabase
-						.from("customers")
-						.update({ allow_marketing: true })
-						.eq("customer_id", customerId);
-				}
 			} else {
 				// Create new customer
 				const newCustomerData: Record<string, any> = {
@@ -239,9 +252,6 @@ export async function processOrderToDatabase(
 					phone_number: order.customer.phone,
 					email: order.customer.email,
 				};
-				if (shouldOptInMarketing) {
-					newCustomerData.allow_marketing = true;
-				}
 				const { data: newCustomer, error: customerError } = await supabase
 					.from("customers")
 					.insert([newCustomerData])
@@ -251,14 +261,14 @@ export async function processOrderToDatabase(
 				if (customerError) throw customerError;
 				customerId = newCustomer.customer_id;
 			}
-		} else {
-			// they provided an id, so we can use it. update marketing consent if provided
-			if (shouldOptInMarketing) {
-				await supabase
-					.from("customers")
-					.update({ allow_marketing: true })
-					.eq("customer_id", customerId);
-			}
+		}
+
+		if (shouldOptInMarketing && customerId && franchiseIdForConsent) {
+			await subscribeCustomerFromCheckout({
+				franchiseId: franchiseIdForConsent,
+				customerId,
+				supabaseClient: supabase,
+			});
 		}
 
 		// 2. Create main order

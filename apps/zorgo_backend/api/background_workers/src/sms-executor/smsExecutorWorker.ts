@@ -1,13 +1,21 @@
 import type { Job } from "pg-boss";
-import type { IndividualMessageBlast } from "../../../main_service/src/messaging/types";
-import { getBoss, MessagingQueues as Queues } from "@zorgo/backend";
-import { SHORT_URL_TTL_DAYS, OPT_OUT_FOOTER } from "../../../main_service/src/messaging/config";
-import { getPersonalizedContent, type PersonalizedContent } from "../../../main_service/src/messaging/services/personalization";
-import { createShortUrl, buildSmsText } from "../../../main_service/src/messaging/services/shortUrl";
+import {
+	getBoss,
+	MessagingQueues as Queues,
+	type IndividualMessageBlast,
+	SHORT_URL_TTL_DAYS,
+	OPT_OUT_FOOTER,
+	createShortUrl,
+	buildSmsText,
+	sendFranchiseSms,
+	type SendSmsOptions,
+	getPersonalizedContent,
+	type PersonalizedContent,
+	hasActiveMarketingConsent,
+} from "@zorgo/backend/messaging";
 import { getOrder } from "@zorgo/universal/utils/orderUtils";
 import { OrderSchema } from "@zorgo/universal";
-import { supabase } from "../../../main_service/lib/clients";
-import { sendFranchiseSms, type SendSmsOptions } from "../../../main_service/lib/sms";
+import { supabase } from "../lib/supabase";
 
 export async function registerSmsExecutorWorker() {
 	const boss = await getBoss();
@@ -21,25 +29,28 @@ export async function registerSmsExecutorWorker() {
 	);
 }
 
-async function handleIndividualSms(
+export async function handleIndividualSms(
 	payload: IndividualMessageBlast,
 	jobId: string,
 ) {
 	const idempotencyKey = `pgboss:${jobId}`;
 
 	if (await isAlreadyProcessed(idempotencyKey)) return;
-	if (await isOptedOut(payload.customerId)) return;
+	if (await isOptedOut(payload.franchiseId, payload.customerId)) return;
 
 	const content = await resolveContent(payload);
 	const shortUrlResult = await createAndLogShortUrl(payload, content);
-	const needsComplianceNotice = await checkNeedsComplianceNotice(payload);
-	const finalText = assembleSmsText(content, shortUrlResult.shortUrl, needsComplianceNotice);
+	const finalText = assembleSmsText(content, shortUrlResult.shortUrl);
 
 	if (!payload.dryRun) {
-		await sendAndTrackCompliance(payload, finalText, needsComplianceNotice);
+		await sendSms(payload, finalText);
 	}
 
-	await markProcessed(shortUrlResult.sentMessageLogId, idempotencyKey, finalText);
+	await markProcessed(
+		shortUrlResult.sentMessageLogId,
+		idempotencyKey,
+		finalText,
+	);
 }
 
 async function isAlreadyProcessed(idempotencyKey: string): Promise<boolean> {
@@ -53,15 +64,21 @@ async function isAlreadyProcessed(idempotencyKey: string): Promise<boolean> {
 	return !!existingLog;
 }
 
-async function isOptedOut(customerId: number): Promise<boolean> {
-	const { data: customerRow, error: customerErr } = await supabase
-		.from("customers")
-		.select("customer_id, allow_marketing")
-		.eq("customer_id", customerId)
-		.single();
-
-	if (customerErr || !customerRow) return true;
-	return customerRow.allow_marketing === false;
+async function isOptedOut(
+	franchiseId: number,
+	customerId: number,
+): Promise<boolean> {
+	try {
+		return !(await hasActiveMarketingConsent({
+			franchiseId,
+			customerId,
+			channel: "sms",
+			supabaseClient: supabase,
+		}));
+	} catch (error) {
+		console.error("[SMS_EXECUTOR] Failed to check marketing consent:", error);
+		return true;
+	}
 }
 
 async function resolveContent(
@@ -111,9 +128,7 @@ async function createAndLogShortUrl(
 		phoneNumber: payload.phoneNumber,
 		promotionId: payload.promotionId ?? null,
 		orderId:
-			content.destination.kind === "order"
-				? content.destination.orderId
-				: null,
+			content.destination.kind === "order" ? content.destination.orderId : null,
 		cartData: serializedCartData,
 		expiresAt,
 		sentAt,
@@ -122,56 +137,29 @@ async function createAndLogShortUrl(
 	});
 }
 
-async function checkNeedsComplianceNotice(
-	payload: IndividualMessageBlast,
-): Promise<boolean> {
-	const { data: complianceRecord } = await supabase
-		.from("personal_marketer_compliance_tracking")
-		.select("id")
-		.eq("franchise_id", payload.franchiseId)
-		.eq("customer_id", payload.customerId)
-		.maybeSingle();
-
-	return !complianceRecord;
-}
-
 function assembleSmsText(
 	content: PersonalizedContent,
 	shortUrl: string,
-	needsComplianceNotice: boolean,
 ): string {
 	const smsText = buildSmsText({
 		baseText: content.text,
 		shortUrl,
 	});
 
-	return needsComplianceNotice ? `${smsText}${OPT_OUT_FOOTER}` : smsText;
+	return `${smsText}${OPT_OUT_FOOTER}`;
 }
 
-async function sendAndTrackCompliance(
+async function sendSms(
 	payload: IndividualMessageBlast,
 	finalText: string,
-	needsComplianceNotice: boolean,
 ): Promise<void> {
 	const args: SendSmsOptions = {
 		franchiseId: payload.franchiseId,
 		to: payload.phoneNumber,
 		body: finalText,
-		force: needsComplianceNotice,
 	};
 
-	const result = await sendFranchiseSms(args);
-
-	if (needsComplianceNotice && result.success) {
-		await supabase
-			.from("personal_marketer_compliance_tracking")
-			.insert({
-				franchise_id: payload.franchiseId,
-				customer_id: payload.customerId,
-			})
-			.select()
-			.maybeSingle();
-	}
+	await sendFranchiseSms(args);
 }
 
 async function markProcessed(

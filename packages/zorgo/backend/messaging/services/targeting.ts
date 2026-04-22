@@ -1,12 +1,15 @@
 import { subMonths } from "date-fns";
-import type { TargetGroup } from "@zorgo/universal";
-import { TargetGroupSchema } from "@zorgo/universal";
-import { supabase } from "../../../lib/clients";
 import {
 	REGULARS_MIN_ORDERS,
 	REGULARS_LOOKBACK_MONTHS,
 	BIG_BUYERS_MIN_AOV_CENTS,
 } from "../config";
+import type { TargetGroup } from "../../../universal";
+import { TargetGroupSchema } from "../../../universal";
+import { createBackendSupabase } from "../../supabase";
+import { getSubscribedCustomerIds } from "./marketingConsent";
+
+const supabase = createBackendSupabase("zorgo-backend-messaging");
 
 export type TargetCustomer = {
 	customerId: number;
@@ -43,14 +46,16 @@ export async function getFranchiseLocations(
 	return (data ?? []).map((l) => l.location_id);
 }
 
-async function fetchCustomerDetails(
+export async function fetchCustomerDetails(
+	franchiseId: number,
 	customerIds: number[],
+	supabaseClient = supabase,
 ): Promise<TargetCustomer[]> {
 	if (customerIds.length === 0) return [];
 
-	const { data, error } = await supabase
+	const { data, error } = await supabaseClient
 		.from("customers")
-		.select("customer_id, phone_number, allow_marketing")
+		.select("customer_id, phone_number")
 		.in("customer_id", customerIds)
 		.not("phone_number", "is", null);
 
@@ -59,10 +64,25 @@ async function fetchCustomerDetails(
 		return [];
 	}
 
+	let subscribedIds = new Set<number>();
+	try {
+		subscribedIds = await getSubscribedCustomerIds({
+			franchiseId,
+			channel: "sms",
+			customerIds,
+			supabaseClient,
+		});
+	} catch (consentError) {
+		console.error(
+			"[TARGETING] Failed to fetch marketing consent, treating all as opted out:",
+			consentError,
+		);
+	}
+
 	return (data ?? []).map((row) => ({
 		customerId: Number(row.customer_id),
 		phoneNumber: String(row.phone_number),
-		allowMarketing: row.allow_marketing !== false,
+		allowMarketing: subscribedIds.has(Number(row.customer_id)),
 	}));
 }
 
@@ -94,7 +114,7 @@ async function regulars(params: {
 		if (count >= REGULARS_MIN_ORDERS) eligibleIds.push(cid);
 	}
 
-	return fetchCustomerDetails(eligibleIds);
+	return fetchCustomerDetails(params.franchiseId, eligibleIds);
 }
 
 async function bigBuyers(params: {
@@ -126,7 +146,7 @@ async function bigBuyers(params: {
 		if (avgCents > BIG_BUYERS_MIN_AOV_CENTS) eligibleIds.push(cid);
 	}
 
-	return fetchCustomerDetails(eligibleIds);
+	return fetchCustomerDetails(params.franchiseId, eligibleIds);
 }
 
 async function oneHitWonders(params: {
@@ -154,5 +174,5 @@ async function oneHitWonders(params: {
 		if (count === 1) eligibleIds.push(cid);
 	}
 
-	return fetchCustomerDetails(eligibleIds);
+	return fetchCustomerDetails(params.franchiseId, eligibleIds);
 }

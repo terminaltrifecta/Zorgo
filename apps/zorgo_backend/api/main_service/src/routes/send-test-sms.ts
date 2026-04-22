@@ -1,7 +1,10 @@
 import express from "express";
-import { getBoss } from "../messaging/queue/boss";
-import { Queues } from "../messaging/queues";
-import { JOB_SINGLETON_SECONDS } from "../messaging/config";
+import {
+	getBoss,
+	MessagingQueues as Queues,
+	JOB_SINGLETON_SECONDS,
+	getSubscribedCustomerIds,
+} from "@zorgo/backend/messaging";
 import { supabase } from "../../lib/clients";
 
 const TEST_CUSTOMER_IDS = [85, 93] as const; // Casey & Gio for live Twilio verification
@@ -53,10 +56,10 @@ router.post("/", async (req, res) => {
 			return;
 		}
 
-		// 2. Fetch test customers (phone_number, allow_marketing)
+		// 2. Fetch test customers with phone numbers, then filter through sms consent
 		const { data: customers, error: custError } = await supabase
 			.from("customers")
-			.select("customer_id, phone_number, allow_marketing")
+			.select("customer_id, phone_number")
 			.in("customer_id", [...TEST_CUSTOMER_IDS])
 			.not("phone_number", "is", null);
 
@@ -72,9 +75,15 @@ router.post("/", async (req, res) => {
 		const now = new Date();
 		const boss = await getBoss();
 		let enqueued = 0;
+		const subscribedIds = await getSubscribedCustomerIds({
+			franchiseId,
+			channel: "sms",
+			customerIds: customers.map((customer) => Number(customer.customer_id)),
+			supabaseClient: supabase,
+		});
 
 		for (const c of customers) {
-			if (c.allow_marketing === false) {
+			if (!subscribedIds.has(Number(c.customer_id))) {
 				continue;
 			}
 			const phoneNumber = String(c.phone_number);
@@ -105,7 +114,7 @@ router.post("/", async (req, res) => {
 			message:
 				enqueued > 0
 					? "SMS jobs enqueued for now. Workers will send shortly; check Twilio and click the link."
-					: "No jobs enqueued (both customers have allow_marketing=false?).",
+					: "No jobs enqueued (test customers are not subscribed to SMS marketing).",
 		});
 	} catch (err: any) {
 		console.error("[DEV_SEND_TEST_SMS] Error:", err);

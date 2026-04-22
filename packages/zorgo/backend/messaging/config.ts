@@ -12,7 +12,7 @@ export const SEND_WINDOW_DEFAULT = {
 
 export const SHORT_URL_TTL_DAYS = 14;
 
-/** Appended to the first SMS a franchise sends to a customer for TCPA compliance. */
+/** Appended to marketing SMS for opt-out compliance. */
 export const OPT_OUT_FOOTER = "\nReply STOP to opt out";
 
 // ----------------------------------------------------------------
@@ -38,7 +38,6 @@ export const JOB_SINGLETON_SECONDS = 60 * 60 * 24 * 7; // 1 week
 export const BOSS_BATCH_SIZE = 250;
 
 /**
- * pg-boss recommends explicit schema for isolation in shared DBs.
- * We default to `pgboss` to match upstream defaults.
+ * Default pg-boss schema for all app background jobs (SMS, images, agent triggers, etc.).
  */
-export { PGBOSS_SCHEMA } from "@zorgo/backend";
+export const PGBOSS_SCHEMA = "pgboss";

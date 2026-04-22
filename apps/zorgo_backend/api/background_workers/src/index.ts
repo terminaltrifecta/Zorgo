@@ -5,7 +5,7 @@ dotenv.config();
 import type { Server } from "node:http";
 import express from "express";
 import cors from "cors";
-import { startBoss, stopBoss } from "@zorgo/backend";
+import { startBoss, stopBoss } from "@zorgo/backend/messaging";
 import { registerFanOutWorker } from "./fan-out/fanOutWorker";
 import { registerSmsExecutorWorker } from "./sms-executor/smsExecutorWorker";
 import { registerImageProcessingWorker } from "./image-processing/imageProcessingWorker";

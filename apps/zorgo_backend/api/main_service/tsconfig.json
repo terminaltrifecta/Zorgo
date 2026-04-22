@@ -20,6 +20,6 @@
 		"jsx": "react",
 		"types": ["node"]
 	},
-	"include": ["src/**/*", "lib/**/*", "../../lib/messaging/sms.ts"],
+	"include": ["src/**/*", "lib/**/*"],
 	"exclude": ["node_modules", "dist"]
 }

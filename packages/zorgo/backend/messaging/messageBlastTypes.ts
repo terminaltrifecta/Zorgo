@@ -3,7 +3,7 @@ import {
 	MessageBlastTypeSchema,
 	TargetGroupSchema,
 	type TargetGroup,
-} from "../universal/messagingSchemas";
+} from "../../universal/messagingSchemas";
 
 export const CreateBlastBodySchema = z
 	.object({

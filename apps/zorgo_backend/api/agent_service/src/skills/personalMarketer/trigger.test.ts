@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 const mockCreateMessageBlastJob = vi.fn();
 const mockGetBoss = vi.fn();
 
-vi.mock("@zorgo/backend", () => ({
+vi.mock("@zorgo/backend/messaging", () => ({
 	createMessageBlastJob: (...args: unknown[]) =>
 		mockCreateMessageBlastJob(...args),
 	getBoss: () => mockGetBoss(),

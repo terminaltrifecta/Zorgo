@@ -2,10 +2,9 @@ import express from "express";
 import multer from "multer";
 import { randomUUID } from "crypto";
 import type { Request, Response } from "express";
+import { getBoss, MessagingQueues as Queues } from "@zorgo/backend/messaging";
 
 import { supabase } from "../../lib/clients";
-import { getBoss } from "../messaging/queue/boss";
-import { Queues } from "../messaging/queues";
 
 const router = express.Router();
 

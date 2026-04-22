@@ -1,7 +1,9 @@
-import { createMessageBlastJob as createMessageBlastJobShared } from "@zorgo/backend";
-import type { CreateBlastRequest } from "./types";
+import {
+	createMessageBlastJob as createMessageBlastJobShared,
+	getBoss,
+	type CreateBlastRequest,
+} from "@zorgo/backend/messaging";
 import { supabase } from "../../lib/clients";
-import { getBoss } from "./queue/boss";
 
 export async function createMessageBlastJob(
 	franchiseId: number,

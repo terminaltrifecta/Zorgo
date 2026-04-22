@@ -1,6 +1,6 @@
 import express from "express";
+import { CreateBlastBodySchema } from "@zorgo/backend/messaging";
 import { createMessageBlastJob } from "../messaging/producer";
-import { CreateBlastBodySchema } from "../messaging/types";
 
 const router = express.Router();
 

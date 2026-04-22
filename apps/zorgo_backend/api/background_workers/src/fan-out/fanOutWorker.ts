@@ -1,16 +1,17 @@
 import { fromZonedTime } from "date-fns-tz";
 import { subDays } from "date-fns";
 import type { Job } from "pg-boss";
-import type { MessageBlastJob } from "../../../main_service/src/messaging/types";
-import { getBoss, MessagingQueues as Queues } from "@zorgo/backend";
 import {
+	getBoss,
+	MessagingQueues as Queues,
+	type MessageBlastJob,
 	CADENCE_COOLDOWN_DAYS,
 	SEND_WINDOW_DEFAULT,
 	JOB_SINGLETON_SECONDS,
-} from "../../../main_service/src/messaging/config";
-import { supabase } from "../../../main_service/lib/clients";
-import { getTargetCustomers } from "../../../main_service/src/messaging/services/targeting";
-import { computeNextAllowedSendTime } from "../../../main_service/src/messaging/services/personalization";
+	getTargetCustomers,
+	computeNextAllowedSendTime,
+} from "@zorgo/backend/messaging";
+import { supabase } from "../lib/supabase";
 
 const DEFAULT_TIMEZONE = "America/Detroit";
 

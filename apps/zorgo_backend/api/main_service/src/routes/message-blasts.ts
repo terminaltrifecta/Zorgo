@@ -1,7 +1,7 @@
 import express from "express";
+import { CreateBlastBodySchema } from "@zorgo/backend/messaging";
 import { authContext } from "../middleware/auth";
 import { createMessageBlastJob } from "../messaging/producer";
-import { CreateBlastBodySchema } from "../messaging/types";
 import { supabase } from "../../lib/clients";
 import { AuthContext } from "@zorgo/universal/interfaces";
 

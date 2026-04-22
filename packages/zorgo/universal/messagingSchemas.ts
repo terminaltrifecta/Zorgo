@@ -21,6 +21,29 @@ export type TargetGroup = z.infer<typeof TargetGroupSchema>;
 export const MessageBlastTypeSchema = z.enum(["manual", "auto"]);
 export type MessageBlastType = z.infer<typeof MessageBlastTypeSchema>;
 
+export const MarketingChannelSchema = z.enum(["sms", "email"]);
+
+export const MarketingConsentStatusSchema = z.enum([
+	"subscribed",
+	"unsubscribed",
+]);
+
+export const MarketingConsentSchema = z
+	.object({
+		id: z.uuid().optional(),
+		franchise_id: z.number().int(),
+		customer_id: z.number().int(),
+		channel: MarketingChannelSchema,
+		status: MarketingConsentStatusSchema,
+		consent_source: z.string().min(1),
+		consented_at: z.string().nullable().optional(),
+		revoked_at: z.string().nullable().optional(),
+		created_at: z.string().optional(),
+		updated_at: z.string().optional(),
+		metadata: z.record(z.string(), z.unknown()).optional(),
+	})
+	.strict();
+
 export const MessageBlastStatusSchema = z.enum([
 	"created",
 	"queued",

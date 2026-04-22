@@ -83,6 +83,11 @@
 			"import": "./backend/index.ts",
 			"require": "./backend/index.ts"
 		},
+		"./backend/messaging": {
+			"types": "./backend/messaging/index.ts",
+			"import": "./backend/messaging/index.ts",
+			"require": "./backend/messaging/index.ts"
+		},
 		"./native/utils/androidBlePermissions": {
 			"types": "./native/utils/androidBlePermissions.ts",
 			"import": "./native/utils/androidBlePermissions.ts",
