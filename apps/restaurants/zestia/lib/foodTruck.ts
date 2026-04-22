@@ -1,38 +1,107 @@
-export type FoodTruckPackageInfo = {
-    name: string;
-    availableItems: string;
-    dollarsPerPerson: number;
-    image: string;
+export interface FoodTruckInfo {
+    meta: {
+        serviceFee: number; // percent of subtotal
+        salesTax: number; // percent of total
+        dateHoldDeposit: number; // cents of refundable deposit
+        minimumBookingFee: number; // cents
+        defaultServiceHours: number; // hours
+        additionalHoursRate: number; // cents per hour
+    };
+    packages: {
+        name: string;
+        description: string;
+        includes: {
+            item: string;
+        }[];
+        basePricePerPerson: number;
+        image: string;
+    }[];
+    addOns: {
+        item: string;
+        pricePerPerson: number;
+    }[];
 }
 
-export const packages: FoodTruckPackageInfo[] = [
-    {
-        name: "Tier 1",
-        availableItems: "Gyro, French Fries",
-        dollarsPerPerson: 16,
-        image: "/images/tier1.png"
-    },
-    {
-        name: "Tier 2",
-        availableItems: "Gyro, Fries or Greek Fries",
-        dollarsPerPerson: 18,
-        image: "/images/tier2.png"
-    },
-    {
-        name: "Tier 3",
-        availableItems: "Gyro, Choice of Fries or Greek Fries, Side Greek Salad",
-        dollarsPerPerson: 21,
-        image: "/images/tier3.png"
-    },
-]
+export type FoodTruckPackageInfo = FoodTruckInfo["packages"][number];
 
+export const foodTruckInfo: FoodTruckInfo = {
+    meta: {
+        serviceFee: 15, // 15% service fee
+        salesTax: 6, // 6% sales tax
+        dateHoldDeposit: 35_000,
+        minimumBookingFee: 170_000,
+        defaultServiceHours: 3, // 3 hours minimum
+        additionalHoursRate: 15_000, // $150 per hour after the 3 minimum
+    },
+    packages: [
+        {
+            name: "Package 1",
+            description: `
+            Our basic package for smaller events. Comes with a choice of 
+            any one of our Gyro or Bowl options, including our delicious Greek Salad, and a side of fries.
+            `,
+            includes: [
+                {
+                    item: "Choice of Gyro or Bowl",
+                },
+                {
+                    item: "Side of Fries",
+                },
+            ],
+            basePricePerPerson: 1600,
+            image: "/images/tier1.png",
+        },
+        {
+            name: "Package 2",
+            description: `
+            A step up from our basic package for larger events. Comes with a
+            choice of any one of our Gyro or Bowl options, including our delicious Greek Salad.
+            `,
+            includes: [
+                {
+                    item: "Choice of Gyro or Bowl",
+                },
+                {
+                    item: "Side of Greek Fries",
+                },
+            ],
+            basePricePerPerson: 1800,
+            image: "/images/tier2.png",
+        },
+        {
+            name: "Package 3",
+            description: `
+            Our most popular package! Choice of Gyro or Bowl, a side of Greek Fries, and a choice of bottled water or soda.
+            `,
+            includes: [
+                {
+                    item: "Any one of our Gyros or Bowl options, including our popular Greek Salad.",
+                },
+                {
+                    item: "A side of Greek Fries, topped with feta cheese, olive oil, and oregano.",
+                },
+                {
+                    item: "A choice of bottled water or soda.",
+                },
+            ],
+            basePricePerPerson: 2050,
+            image: "/images/tier3.png",
+        },
+    ],
+    addOns: [
+        {
+            item: "Greek Salad",
+            pricePerPerson: 300
+        },
+        {
+            item: "Bottled Water / Soda",
+            pricePerPerson: 300
+        },
+        {
+            item: "Hummus + Side of Pita Chips",
+            pricePerPerson: 300
+        },
+    ]
+};
 
-export const foodTruckItems = [
-    { name: "Americano", ingredients: "Fresh Pressed Pita, Shaved Lamb, Tomatoes, Onions, Tzatziki Spread, and French Fries.", notes: "", price: 1130, image: "/images/Americano.png" },
-    { name: "Betta' With Feta", ingredients: "Choice of Protein, Spicy Feta, Feta Cheese, Romaine Lettuce, Extra Virgin Olive Oil, Oregano, and French Fries", notes: "", price: 1130, image: "/images/BettaWithFeta.png" },
-    { name: "The Apolla", ingredients: "Choice of Protein, Garlic Spread, Feta Cheese, Romaine Lettuce, Cabbage, Tomatoes, Greek Dressing, and French Fries.", notes: "", price: 1130, image: "/images/Apolla.png" },
-    { name: "The Edgy Veggie", ingredients: "Fresh Pressed Pita, Feta Cheese, Romaine Lettuce, Beets, Cabbage, Tomatoes, Hummus, Greek Dressing, and French Fries.", notes: "", price: 995, image: "/images/EdgyVeggie.png" },
-    { name: "French Fries", ingredients: "Classic, crispy, golden and crunchy. The perfect compliment to a gyro. ", notes: "", price: 445, image: "/images/frenchfry.png" },
-    { name: "Greek Fries", ingredients: "Greek twist on a classic. Golden french fries covered in feta cheese, extra virgin olive oil, and oregano.", notes: "", price: 610, image: "/images/greekfry.png" },
-    { name: "Side Salad", ingredients: "Mini Greek Salad. Romaine Lettuce Base, Cucumbers, Tomatoes, Red Onion, Kalamata Olives, Beets, Pepperoncini, and Feta Cheese. ", notes: "", price: 610, image: "/images/greeksalad.jpg" },
-]
+export const packages = foodTruckInfo.packages;
