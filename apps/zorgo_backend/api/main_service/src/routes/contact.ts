@@ -8,8 +8,8 @@ const resend = new Resend(process.env.CLAWSORGO_RESEND_API_KEY)
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
-const CONTACT_EMAIL = "kcjayd@gmail.com"
-const FOOD_TRUCK_EMAIL = "kcjayd@gmail.com"
+const CONTACT_EMAIL = "info@gozestia.com"
+const FOOD_TRUCK_EMAIL = "foodtruck@gozestia.com"
 
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
