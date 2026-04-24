@@ -1,21 +1,18 @@
 -- Personal Marketer: per-(franchise, customer) behavior traits cache.
 --
--- Replaces the "aggregate at fanout time" approach with a trigger-maintained
--- table so strategy selection + send-time sampling read fixed-cost rows.
---
--- Maintained incrementally via AFTER INSERT/UPDATE triggers on public.orders.
+-- This cache is maintained incrementally on order inserts. It stores only the
+-- stable scalars strategies actually use plus a 168-bucket weekly histogram for
+-- probabilistic send-time sampling.
 
 create table if not exists public.customer_behavior_traits (
     franchise_id integer not null,
     customer_id integer not null,
     order_count integer not null default 0,
     last_order_at timestamptz,
-    avg_order_value_cents integer not null default 0,
-    avg_days_between_orders numeric(10, 2),
-    past_order_timestamps timestamptz[] not null default array[]::timestamptz[],
-    favorite_location_id integer,
-    lunch_vs_dinner_bias text not null default 'unknown'
-        check (lunch_vs_dinner_bias in ('lunch', 'dinner', 'mixed', 'unknown')),
+    avg_order_value_cents numeric(12, 4) not null default 0,
+    aov_m2 numeric(20, 4) not null default 0,
+    order_hour_histogram integer[] not null default array_fill(0, array[168]),
+    total_observations integer not null default 0,
     updated_at timestamptz not null default now(),
     primary key (franchise_id, customer_id)
 );
@@ -23,148 +20,103 @@ create table if not exists public.customer_behavior_traits (
 create index if not exists customer_behavior_traits_last_order_idx
     on public.customer_behavior_traits (franchise_id, last_order_at desc);
 
--- ---------------------------------------------------------------
--- refresh_customer_behavior_traits
---   Recomputes a single (franchise, customer) row from the most recent
---   25 orders the customer has placed at any location in the franchise.
--- ---------------------------------------------------------------
 create or replace function public.refresh_customer_behavior_traits(
     p_franchise_id integer,
-    p_customer_id integer
+    p_customer_id integer,
+    p_subtotal_cents numeric,
+    p_time_placed timestamptz
 )
 returns void
 language plpgsql
 security definer
 as $$
 declare
-    v_lookback constant integer := 25;
-    v_order_count integer;
-    v_last_order_at timestamptz;
-    v_avg_value integer;
-    v_avg_gap_days numeric(10, 2);
-    v_timestamps timestamptz[];
-    v_favorite_location integer;
-    v_lunch integer;
-    v_dinner integer;
-    v_bias text;
+    v_existing public.customer_behavior_traits%rowtype;
+    v_bucket integer;
+    v_dow integer;
+    v_hour integer;
+    v_count integer;
+    v_mean numeric(12, 4);
+    v_m2 numeric(20, 4);
+    v_delta numeric(20, 4);
+    v_delta2 numeric(20, 4);
+    v_hist integer[];
 begin
-    with recent as (
-        select
-            o.order_id,
-            o.location_id,
-            o.subtotal,
-            o.time_placed
-        from public.orders o
-        join public.locations l on l.location_id = o.location_id
-        where o.customer_id = p_customer_id
-          and l.franchise_id = p_franchise_id
-          and o.time_placed is not null
-        order by o.time_placed desc
-        limit v_lookback
-    ),
-    stats as (
-        select
-            count(*)::int as order_count,
-            max(time_placed) as last_order_at,
-            coalesce(avg(subtotal), 0)::int as avg_value,
-            array_agg(time_placed order by time_placed desc) as timestamps,
-            count(*) filter (
-                where extract(hour from time_placed) between 11 and 15
-            )::int as lunch_count,
-            count(*) filter (
-                where extract(hour from time_placed) between 17 and 21
-            )::int as dinner_count
-        from recent
-    ),
-    gaps as (
-        select
-            avg(
-                extract(epoch from (prev_t - time_placed)) / 86400.0
-            )::numeric(10, 2) as avg_gap_days
-        from (
-            select
-                time_placed,
-                lag(time_placed) over (order by time_placed desc) as prev_t
-            from recent
-        ) g
-        where prev_t is not null
-    ),
-    favorite as (
-        select location_id
-        from recent
-        where location_id is not null
-        group by location_id
-        order by count(*) desc
-        limit 1
-    )
-    select
-        stats.order_count,
-        stats.last_order_at,
-        stats.avg_value,
-        gaps.avg_gap_days,
-        stats.timestamps,
-        favorite.location_id,
-        stats.lunch_count,
-        stats.dinner_count
-    into
-        v_order_count,
-        v_last_order_at,
-        v_avg_value,
-        v_avg_gap_days,
-        v_timestamps,
-        v_favorite_location,
-        v_lunch,
-        v_dinner
-    from stats
-    left join gaps on true
-    left join favorite on true;
-
-    if v_order_count is null or v_order_count = 0 then
-        delete from public.customer_behavior_traits
-         where franchise_id = p_franchise_id
-           and customer_id = p_customer_id;
+    if p_customer_id is null or p_time_placed is null then
         return;
     end if;
 
-    if (v_lunch + v_dinner) = 0 then
-        v_bias := 'unknown';
-    elsif v_lunch > v_dinner * 1.5 then
-        v_bias := 'lunch';
-    elsif v_dinner > v_lunch * 1.5 then
-        v_bias := 'dinner';
-    else
-        v_bias := 'mixed';
+    v_dow := extract(dow from p_time_placed)::integer;
+    v_hour := extract(hour from p_time_placed)::integer;
+    v_bucket := v_dow * 24 + v_hour + 1;
+
+    select *
+      into v_existing
+      from public.customer_behavior_traits
+     where franchise_id = p_franchise_id
+       and customer_id = p_customer_id
+     for update;
+
+    if not found then
+        v_hist := array_fill(0, array[168]);
+        v_hist[v_bucket] := 1;
+
+        insert into public.customer_behavior_traits (
+            franchise_id,
+            customer_id,
+            order_count,
+            last_order_at,
+            avg_order_value_cents,
+            aov_m2,
+            order_hour_histogram,
+            total_observations,
+            updated_at
+        ) values (
+            p_franchise_id,
+            p_customer_id,
+            1,
+            p_time_placed,
+            coalesce(p_subtotal_cents, 0),
+            0,
+            v_hist,
+            1,
+            now()
+        );
+        return;
     end if;
 
-    insert into public.customer_behavior_traits (
-        franchise_id, customer_id, order_count, last_order_at,
-        avg_order_value_cents, avg_days_between_orders,
-        past_order_timestamps, favorite_location_id,
-        lunch_vs_dinner_bias, updated_at
-    ) values (
-        p_franchise_id, p_customer_id, v_order_count, v_last_order_at,
-        v_avg_value, v_avg_gap_days,
-        coalesce(v_timestamps, array[]::timestamptz[]),
-        v_favorite_location, v_bias, now()
-    )
-    on conflict (franchise_id, customer_id) do update set
-        order_count = excluded.order_count,
-        last_order_at = excluded.last_order_at,
-        avg_order_value_cents = excluded.avg_order_value_cents,
-        avg_days_between_orders = excluded.avg_days_between_orders,
-        past_order_timestamps = excluded.past_order_timestamps,
-        favorite_location_id = excluded.favorite_location_id,
-        lunch_vs_dinner_bias = excluded.lunch_vs_dinner_bias,
-        updated_at = now();
+    v_count := v_existing.order_count + 1;
+    v_delta := coalesce(p_subtotal_cents, 0) - v_existing.avg_order_value_cents;
+    v_mean := v_existing.avg_order_value_cents + (v_delta / v_count);
+    v_delta2 := coalesce(p_subtotal_cents, 0) - v_mean;
+    v_m2 := v_existing.aov_m2 + (v_delta * v_delta2);
+
+    v_hist := coalesce(v_existing.order_hour_histogram, array_fill(0, array[168]));
+    v_hist[v_bucket] := coalesce(v_hist[v_bucket], 0) + 1;
+
+    update public.customer_behavior_traits
+       set order_count = v_count,
+           last_order_at = greatest(
+               coalesce(v_existing.last_order_at, p_time_placed),
+               p_time_placed
+           ),
+           avg_order_value_cents = v_mean,
+           aov_m2 = v_m2,
+           order_hour_histogram = v_hist,
+           total_observations = v_existing.total_observations + 1,
+           updated_at = now()
+     where franchise_id = p_franchise_id
+       and customer_id = p_customer_id;
 end;
 $$;
 
-grant execute on function public.refresh_customer_behavior_traits(integer, integer)
-    to service_role, authenticated;
+grant execute on function public.refresh_customer_behavior_traits(
+    integer,
+    integer,
+    numeric,
+    timestamptz
+) to service_role, authenticated;
 
--- ---------------------------------------------------------------
--- Trigger: refresh traits whenever a customer's orders change.
--- ---------------------------------------------------------------
 create or replace function public.trg_refresh_customer_behavior_traits()
 returns trigger
 language plpgsql
@@ -172,33 +124,34 @@ security definer
 as $$
 declare
     v_franchise_id integer;
-    v_customer_id integer;
 begin
-    v_customer_id := coalesce(new.customer_id, old.customer_id);
-    if v_customer_id is null then
-        return coalesce(new, old);
+    if new.customer_id is null or new.time_placed is null then
+        return new;
     end if;
 
     select l.franchise_id
       into v_franchise_id
       from public.locations l
-     where l.location_id = coalesce(new.location_id, old.location_id);
+     where l.location_id = new.location_id;
 
     if v_franchise_id is null then
-        return coalesce(new, old);
+        return new;
     end if;
 
     perform public.refresh_customer_behavior_traits(
-        v_franchise_id, v_customer_id
+        v_franchise_id,
+        new.customer_id,
+        coalesce(new.subtotal, 0),
+        new.time_placed
     );
-    return coalesce(new, old);
+
+    return new;
 end;
 $$;
 
 drop trigger if exists orders_refresh_behavior_traits on public.orders;
 
 create trigger orders_refresh_behavior_traits
-    after insert or update of time_placed, subtotal, location_id, customer_id
-    on public.orders
+    after insert on public.orders
     for each row
     execute function public.trg_refresh_customer_behavior_traits();

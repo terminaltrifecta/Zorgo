@@ -89,8 +89,8 @@ export const reorderNudgeStrategy: StrategyDefinition = {
 	description:
 		"Nudge customers with past orders to reorder their favorites. No promo required.",
 	allowedChannels: ["sms"],
-	allowsRecipientAi: true,
 	consultsRecommendations: true,
+	shouldRefineForRecipient: (traits) => traits.orderCount >= 3,
 	evaluate(traits): StrategyEligibility {
 		if (traits.orderCount < 1) {
 			return { eligible: false, score: 0, reason: "no_past_orders" };
@@ -107,7 +107,7 @@ export const reorderNudgeStrategy: StrategyDefinition = {
 		return { eligible: true, score };
 	},
 	async render(context: StrategyRenderContext): Promise<StrategyRenderResult> {
-		const { customerId, franchiseId, franchiseName, runContent } = context;
+		const { customerId, franchiseId, franchiseName } = context;
 		const lastOrder = await getCustomerMostRecentOrder(
 			customerId,
 			franchiseId,
@@ -117,10 +117,10 @@ export const reorderNudgeStrategy: StrategyDefinition = {
 			return {
 				text: withFranchisePrefix(
 					franchiseName,
-					runContent?.fallbackText ?? "Hungry? Check out our latest menu:",
+					"Hungry? Check out our latest menu:",
 				),
-				destination: { kind: "generic", franchiseId },
 				variantId: `${reorderNudgeStrategy.id}:fallback`,
+				usedFallback: true,
 			};
 		}
 
@@ -129,8 +129,9 @@ export const reorderNudgeStrategy: StrategyDefinition = {
 				franchiseName,
 				"Hungry? Tap to reorder your favorites:",
 			),
-			destination: { kind: "order", orderId: lastOrder.order_id },
 			variantId: `${reorderNudgeStrategy.id}:reorder`,
+			usedFallback: false,
+			orderId: lastOrder.order_id,
 		};
 	},
 };
@@ -144,8 +145,8 @@ export const promoPushStrategy: StrategyDefinition = {
 	description:
 		"Push a specific promo, ideally framed against the customer's typical order total.",
 	allowedChannels: ["sms"],
-	allowsRecipientAi: true,
 	consultsRecommendations: false,
+	shouldRefineForRecipient: (traits) => traits.orderCount >= 2,
 	evaluate(traits): StrategyEligibility {
 		// Works for anyone, but is strongest when we have an order history to anchor pricing.
 		const score = traits.orderCount > 0 ? 15 : 5;
@@ -180,9 +181,11 @@ export const promoPushStrategy: StrategyDefinition = {
 						franchiseName,
 						`We miss you!! Click this link to get your usual order for only ${totalStr}!`,
 					),
-					destination: { kind: "order", orderId: fullOrder.order_id },
 					variantId: `${promoPushStrategy.id}:typical_order`,
-					metadata: { promoId: promo.id },
+					usedFallback: false,
+					orderId: fullOrder.order_id,
+					cartData: fullOrder,
+					promotionId: promo.id ?? null,
 				};
 			}
 		}
@@ -193,13 +196,9 @@ export const promoPushStrategy: StrategyDefinition = {
 					franchiseName,
 					"We have a special offer for you! Click here to unlock:",
 				),
-				destination: {
-					kind: "generic",
-					franchiseId,
-					promotionId: promo.id,
-				},
 				variantId: `${promoPushStrategy.id}:generic_promo`,
-				metadata: { promoId: promo.id },
+				usedFallback: true,
+				promotionId: promo.id ?? null,
 			};
 		}
 
@@ -217,8 +216,8 @@ export const winBackRegularsStrategy: StrategyDefinition = {
 	description:
 		"Re-engage regulars who have slowed down. Prefers a promo if the run has one.",
 	allowedChannels: ["sms"],
-	allowsRecipientAi: true,
 	consultsRecommendations: true,
+	shouldRefineForRecipient: (traits) => traits.orderCount >= 3,
 	evaluate(traits): StrategyEligibility {
 		if (traits.orderCount < 3) {
 			return { eligible: false, score: 0, reason: "not_a_regular" };
@@ -266,9 +265,11 @@ export const winBackRegularsStrategy: StrategyDefinition = {
 						franchiseName,
 						`It's been a while! Get your usual for only ${totalStr}:`,
 					),
-					destination: { kind: "order", orderId: fullOrder.order_id },
 					variantId: `${winBackRegularsStrategy.id}:typical_order`,
-					metadata: { promoId: promo.id },
+					usedFallback: false,
+					orderId: fullOrder.order_id,
+					cartData: fullOrder,
+					promotionId: promo.id ?? null,
 				};
 			}
 		}
@@ -279,13 +280,9 @@ export const winBackRegularsStrategy: StrategyDefinition = {
 					franchiseName,
 					"We miss you! Here is an offer to bring you back:",
 				),
-				destination: {
-					kind: "generic",
-					franchiseId,
-					promotionId: promo.id,
-				},
 				variantId: `${winBackRegularsStrategy.id}:generic_promo`,
-				metadata: { promoId: promo.id },
+				usedFallback: true,
+				promotionId: promo.id ?? null,
 			};
 		}
 
@@ -295,15 +292,16 @@ export const winBackRegularsStrategy: StrategyDefinition = {
 					franchiseName,
 					"It's been a while. Tap to reorder your favorite:",
 				),
-				destination: { kind: "order", orderId: lastOrder.order_id },
 				variantId: `${winBackRegularsStrategy.id}:reorder`,
+				usedFallback: true,
+				orderId: lastOrder.order_id,
 			};
 		}
 
 		return {
 			text: withFranchisePrefix(franchiseName, "We miss you! Check the menu:"),
-			destination: { kind: "generic", franchiseId },
 			variantId: `${winBackRegularsStrategy.id}:fallback`,
+			usedFallback: true,
 		};
 	},
 };
@@ -317,8 +315,8 @@ export const reactivateOneHitStrategy: StrategyDefinition = {
 	description:
 		"Nudge one-time customers to return for a second order, leading with a promo when available.",
 	allowedChannels: ["sms"],
-	allowsRecipientAi: false,
 	consultsRecommendations: false,
+	shouldRefineForRecipient: () => false,
 	evaluate(traits): StrategyEligibility {
 		if (traits.orderCount !== 1) {
 			return { eligible: false, score: 0, reason: "not_one_hit" };
@@ -343,13 +341,9 @@ export const reactivateOneHitStrategy: StrategyDefinition = {
 					franchiseName,
 					"Come back for a second round — here's a little something on us:",
 				),
-				destination: {
-					kind: "generic",
-					franchiseId,
-					promotionId: promo.id,
-				},
 				variantId: `${reactivateOneHitStrategy.id}:generic_promo`,
-				metadata: { promoId: promo.id },
+				usedFallback: true,
+				promotionId: promo.id ?? null,
 			};
 		}
 
@@ -359,8 +353,9 @@ export const reactivateOneHitStrategy: StrategyDefinition = {
 					franchiseName,
 					"Hungry again? Tap to reorder what you loved:",
 				),
-				destination: { kind: "order", orderId: lastOrder.order_id },
 				variantId: `${reactivateOneHitStrategy.id}:reorder`,
+				usedFallback: false,
+				orderId: lastOrder.order_id,
 			};
 		}
 
@@ -369,8 +364,8 @@ export const reactivateOneHitStrategy: StrategyDefinition = {
 				franchiseName,
 				"Come check out what's new on the menu:",
 			),
-			destination: { kind: "generic", franchiseId },
 			variantId: `${reactivateOneHitStrategy.id}:fallback`,
+			usedFallback: true,
 		};
 	},
 };

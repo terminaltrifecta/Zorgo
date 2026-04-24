@@ -23,7 +23,6 @@ export interface PromotionState {
 
 	// personal marketer
 	personalMarketerEnabled: boolean;
-	personalMarketerGroup: string | null;
 
 	// messaging metrics
 	recentRuns: PersonalMarketerRun[];
@@ -43,7 +42,6 @@ export interface PromotionState {
 	// personal marketer actions
 	getPersonalMarketerSettings: () => Promise<void>;
 	setPersonalMarketerEnabled: (enabled: boolean) => Promise<void>;
-	setPersonalMarketerGroup: (group: string) => Promise<void>;
 
 	// messaging metrics actions
 	getRecentRuns: (limit?: number) => Promise<PersonalMarketerRun[]>;
@@ -59,7 +57,6 @@ const PromotionStore = create<PromotionState>()(
 
 			// personal marketer state
 			personalMarketerEnabled: false,
-			personalMarketerGroup: null as string | null,
 
 			// messaging metrics state
 			recentRuns: [] as PersonalMarketerRun[],
@@ -266,7 +263,7 @@ const PromotionStore = create<PromotionState>()(
 
 				const { data, error } = await supabase
 					.from("franchise_marketing")
-					.select("personal_marketer, personal_marketer_group")
+					.select("personal_marketer")
 					.eq("franchise_id", franchiseId)
 					.single();
 
@@ -282,8 +279,6 @@ const PromotionStore = create<PromotionState>()(
 				set(
 					{
 						personalMarketerEnabled: data?.personal_marketer ?? false,
-						personalMarketerGroup:
-							(data?.personal_marketer_group as string | null) ?? null,
 					},
 					false,
 					"getPersonalMarketerSettings",
@@ -339,37 +334,6 @@ const PromotionStore = create<PromotionState>()(
 					{ personalMarketerEnabled: enabled },
 					false,
 					"setPersonalMarketerEnabled",
-				);
-			},
-
-			setPersonalMarketerGroup: async (group: string) => {
-				const franchiseId = LocationStore.getState().franchiseId;
-				if (!franchiseId) {
-					get().logLevel <= 2 &&
-						console.warn("[PROMOTION STORE] No franchise ID found");
-					return;
-				}
-
-				const { error } = await supabase
-					.from("franchise_marketing")
-					.upsert(
-						{ franchise_id: franchiseId, personal_marketer_group: group },
-						{ onConflict: "franchise_id" },
-					);
-
-				if (error) {
-					get().logLevel <= 3 &&
-						console.error(
-							"[PROMOTION STORE] Error setting marketer group:",
-							error.message,
-						);
-					throw error;
-				}
-
-				set(
-					{ personalMarketerGroup: group },
-					false,
-					"setPersonalMarketerGroup",
 				);
 			},
 

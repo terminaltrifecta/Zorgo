@@ -28,7 +28,6 @@ export {
 	type OutboundMessage,
 	type OutboundMessageChannel,
 	type OutboundMessageStatus,
-	type ContentVariant,
 } from "./messaging";
 export { getBackendPostgresPool } from "./postgresPool";
 

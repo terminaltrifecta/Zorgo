@@ -1,26 +1,30 @@
 import { z } from "zod";
-import { set, isAfter, addDays } from "date-fns";
 import { createBackendSupabase } from "../../supabase";
-import type { CustomerBehaviorTraits } from "../strategies/types";
 
 const supabase = createBackendSupabase("zorgo-backend-messaging");
 
-/**
- * Row shape for `public.customer_behavior_traits`. This table is maintained
- * by the `orders_refresh_behavior_traits` trigger, so fanout and executor
- * read it directly without scanning `orders` at request time.
- */
-const CustomerBehaviorTraitsRowSchema = z.object({
+const EMPTY_HISTOGRAM = Array.from({ length: 168 }, () => 0);
+
+const TraitsRowSchema = z.object({
 	franchise_id: z.number().int(),
 	customer_id: z.number().int(),
 	order_count: z.number().int(),
 	last_order_at: z.string().nullable(),
-	avg_order_value_cents: z.number(),
-	avg_days_between_orders: z.coerce.number().nullable(),
-	past_order_timestamps: z.array(z.string()).nullable(),
-	favorite_location_id: z.number().int().nullable(),
-	lunch_vs_dinner_bias: z.enum(["lunch", "dinner", "mixed", "unknown"]),
+	avg_order_value_cents: z.coerce.number(),
+	order_hour_histogram: z.array(z.number().int()).length(168),
+	total_observations: z.number().int(),
 });
+
+export type CustomerBehaviorTraits = {
+	customerId: number;
+	franchiseId: number;
+	orderCount: number;
+	lastOrderAt: Date | null;
+	avgOrderValueCents: number;
+	daysSinceLastOrder: number | null;
+	orderHourHistogram: number[];
+	totalObservations: number;
+};
 
 function emptyTraits(
 	franchiseId: number,
@@ -33,10 +37,8 @@ function emptyTraits(
 		lastOrderAt: null,
 		avgOrderValueCents: 0,
 		daysSinceLastOrder: null,
-		avgDaysBetweenOrders: null,
-		pastOrderTimestamps: [],
-		favoriteLocationId: null,
-		lunchVsDinnerBias: "unknown",
+		orderHourHistogram: [...EMPTY_HISTOGRAM],
+		totalObservations: 0,
 	};
 }
 
@@ -54,7 +56,7 @@ export async function loadCustomerBehaviorTraits(params: {
 	const { data, error } = await supabase
 		.from("customer_behavior_traits")
 		.select(
-			"franchise_id, customer_id, order_count, last_order_at, avg_order_value_cents, avg_days_between_orders, past_order_timestamps, favorite_location_id, lunch_vs_dinner_bias",
+			"franchise_id, customer_id, order_count, last_order_at, avg_order_value_cents, order_hour_histogram, total_observations",
 		)
 		.eq("franchise_id", franchiseId)
 		.eq("customer_id", customerId)
@@ -62,7 +64,7 @@ export async function loadCustomerBehaviorTraits(params: {
 
 	if (error || !data) return emptyTraits(franchiseId, customerId);
 
-	const parsed = CustomerBehaviorTraitsRowSchema.safeParse(data);
+	const parsed = TraitsRowSchema.safeParse(data);
 	if (!parsed.success) {
 		console.warn(
 			"[BEHAVIOR_TRAITS] Row failed schema validation:",
@@ -89,40 +91,58 @@ export async function loadCustomerBehaviorTraits(params: {
 		lastOrderAt,
 		avgOrderValueCents: row.avg_order_value_cents,
 		daysSinceLastOrder,
-		avgDaysBetweenOrders: row.avg_days_between_orders,
-		pastOrderTimestamps: (row.past_order_timestamps ?? []).map(
-			(t) => new Date(t),
-		),
-		favoriteLocationId: row.favorite_location_id,
-		lunchVsDinnerBias: row.lunch_vs_dinner_bias,
+		orderHourHistogram: row.order_hour_histogram,
+		totalObservations: row.total_observations,
 	};
 }
 
 /**
- * Picks a send time by sampling one of the customer's past order
- * timestamps (time-of-day only) and projecting it onto an upcoming
- * day. Frequent order hours naturally become more likely.
+ * Inverse-CDF sample over the weekly order histogram. Each bucket
+ * represents (day_of_week * 24 + hour_of_day), with an additional
+ * uniform minute jitter applied inside the sampled hour.
  *
- * Falls back to `defaultFallback` when there is no history.
+ * Returns `defaultFallback` when there is no usable history.
  */
 export function sampleSendTimeFromHistory(params: {
 	now: Date;
-	timestamps: Date[];
+	histogram: number[];
+	totalObservations: number;
 	defaultFallback: Date;
 }): Date {
-	const { now, timestamps, defaultFallback } = params;
+	const { now, histogram, totalObservations, defaultFallback } = params;
 
-	if (!timestamps.length) return defaultFallback;
+	if (totalObservations <= 0 || histogram.length !== 168) {
+		return defaultFallback;
+	}
 
-	const picked = timestamps[Math.floor(Math.random() * timestamps.length)];
+	const draw = Math.floor(Math.random() * totalObservations);
+	let cumulative = 0;
+	let bucketIndex = -1;
 
-	let candidate = set(now, {
-		hours: picked.getUTCHours(),
-		minutes: picked.getUTCMinutes(),
-	});
+	for (let i = 0; i < histogram.length; i++) {
+		cumulative += histogram[i] ?? 0;
+		if (cumulative > draw) {
+			bucketIndex = i;
+			break;
+		}
+	}
 
-	if (!isAfter(candidate, now)) {
-		candidate = addDays(candidate, 1);
+	if (bucketIndex < 0) return defaultFallback;
+
+	const dow = Math.floor(bucketIndex / 24);
+	const hour = bucketIndex % 24;
+	const minute = Math.floor(Math.random() * 60);
+
+	const candidate = new Date(now);
+	const daysAhead = (dow - candidate.getDay() + 7) % 7;
+
+	candidate.setSeconds(0, 0);
+	candidate.setMinutes(minute);
+	candidate.setHours(hour);
+	candidate.setDate(candidate.getDate() + daysAhead);
+
+	if (candidate.getTime() <= now.getTime()) {
+		candidate.setDate(candidate.getDate() + 7);
 	}
 
 	return candidate;

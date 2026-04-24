@@ -31,23 +31,19 @@ export {
 
 export {
 	CreateMarketerRunBodySchema,
-	makeCreateRunSchema,
 	type CreateMarketerRunRequest,
 	type MarketerRunSource,
 	type MarketerRunStatus,
-	type MarketerRunContent,
 	type PersonalMarketerRun,
 	type OutboundMessageChannel,
 	type OutboundMessageStatus,
 	type OutboundMessage,
-	type ContentVariant,
 } from "../../universal/messagingSchemas";
 
 export {
 	generateSlug,
 	createShortUrl,
 	buildSmsText,
-	resolveDestinationPayload,
 } from "./shortUrl";
 
 export {
@@ -105,13 +101,6 @@ export {
 export type { StrategySelection } from "./strategies";
 
 export {
-	generateRunContent,
 	refineForRecipient,
-	buildMessageWithFallback,
-	buildContentVariant,
-	type GenerateRunContentParams,
-	type RefineRecipientInput,
 	type RecipientRefinement,
-	type FinalMessageChoice,
-	type FinalMessageSource,
-} from "./services/aiContent";
+} from "./services/refineForRecipient";

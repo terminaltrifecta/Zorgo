@@ -15,7 +15,6 @@ import {
 	sampleSendTimeFromHistory,
 	selectStrategyForCustomer,
 	hasActiveMarketingConsent,
-	generateRunContent,
 } from "@zorgo/backend/messaging";
 import { trackServerInteraction } from "@zorgo/backend";
 import { supabase } from "../lib/supabase";
@@ -51,17 +50,7 @@ async function handleRunFanout(payload: PersonalMarketerRunJob) {
 	//    are no enumerated groups any more.
 	const allTargeted = await listCandidateCustomers({ franchiseId });
 
-	// 2. Run-level AI content (cached on the run for fallback reuse).
-	//    `generateRunContent` does its own franchise + promo lookups and
-	//    persists the result onto the run row.
-	const runContent = await generateRunContent({
-		runId,
-		franchiseId,
-		strategyId: requestedStrategyId ?? null,
-		promotionId: promotionId ?? null,
-	});
-
-	// 3. Cooldown filter (one read per franchise).
+	// 2. Cooldown filter (one read per franchise).
 	const customerIds = allTargeted.map((c) => c.customerId);
 	const recentlySent = await getRecentlySentCustomerIds(
 		customerIds,
@@ -125,7 +114,8 @@ async function handleRunFanout(payload: PersonalMarketerRunJob) {
 		// Probabilistic send-time sampled from past order timestamps.
 		const sampledTime = sampleSendTimeFromHistory({
 			now: new Date(),
-			timestamps: traits.pastOrderTimestamps,
+			histogram: traits.orderHourHistogram,
+			totalObservations: traits.totalObservations,
 			defaultFallback: baseFallbackTime,
 		});
 
@@ -185,7 +175,6 @@ async function handleRunFanout(payload: PersonalMarketerRunJob) {
 			skipped_opt_out: skippedOptOut,
 			skipped_cooldown: skippedCooldown,
 			skipped_no_strategy: skippedNoStrategy,
-			run_content_generated: !!runContent?.theme || !!runContent?.fallbackText,
 			completed_at: new Date().toISOString(),
 		},
 	});

@@ -1,13 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import {
-	LocationStore,
-	Promotion,
-	PromotionStore,
-} from "@zorgo";
-
-type CustomerGroupId = "Regulars" | "BigBuyers" | "OneHitWonders" | "All";
+import { LocationStore, Promotion, PromotionStore } from "@zorgo";
 import {
 	Button,
 	Menu,
@@ -46,41 +40,6 @@ export default function PromotionsPage() {
 	);
 	const setPersonalMarketerEnabled = PromotionStore(
 		(state) => state.setPersonalMarketerEnabled,
-	);
-
-	// customer group selections
-	const customerGroups: {
-		group: CustomerGroupId;
-		name: string;
-		whiteIcon: string;
-		blackIcon: string;
-	}[] = [
-		{
-			group: "Regulars",
-			name: "Regulars",
-			whiteIcon: "/clock-white.png",
-			blackIcon: "/clock-black.png",
-		},
-		{
-			group: "BigBuyers",
-			name: "Big Buyers",
-			whiteIcon: "/dollar-white.png",
-			blackIcon: "/dollar-black.png",
-		},
-		{
-			group: "OneHitWonders",
-			name: "One Hit Wonders",
-			whiteIcon: "/sleep-white.png",
-			blackIcon: "/sleep-black.png",
-		},
-		//{ group: "All", name: "All Customers", whiteIcon: "/people-white.png", blackIcon: "/people-black.png" },
-	];
-
-	const personalMarketerGroup = PromotionStore(
-		(state) => state.personalMarketerGroup,
-	);
-	const setPersonalMarketerGroup = PromotionStore(
-		(state) => state.setPersonalMarketerGroup,
 	);
 
 	const messages = PromotionStore((state) => state.recentOutboundMessages);
@@ -182,53 +141,7 @@ export default function PromotionsPage() {
 
 				{personalMarketerEnabled && (
 					<div className="rounded-2xl border border-faintWhite bg-darkerBg/40 p-6 sm:p-8 flex flex-col gap-10">
-						<div>
-							<p className="text-xl sm:text-2xl font-semibold">
-								Customer Groups
-							</p>
-							<p className="text-white/60">
-								Select who you want these messages to target.
-							</p>
-
-							<div className="flex flex-col sm:flex-row gap-3 mt-6">
-								{customerGroups.map((group, index) => {
-									const selected = group.group === personalMarketerGroup;
-									return (
-										<button
-											key={index}
-											onClick={() => setPersonalMarketerGroup(group.group)}
-											className={twMerge(
-												"flex-1 rounded-2xl p-4 flex items-center justify-center gap-4 border-2 transition-all",
-												selected
-													? "bg-white text-primaryBg border-white shadow-lg"
-													: "bg-lighterBg/60 text-white border-transparent hover:border-faintWhite"
-											)}
-										>
-											<Image
-												src={selected ? group.blackIcon : group.whiteIcon}
-												height={48}
-												width={48}
-												className={twMerge(
-													"w-10 h-10",
-													selected ? "" : "opacity-80"
-												)}
-												alt={group.name}
-											/>
-											<p
-												className={twMerge(
-													"text-lg font-semibold text-left",
-													selected ? "text-primaryBg" : "text-white"
-												)}
-											>
-												{group.name}
-											</p>
-										</button>
-									);
-								})}
-							</div>
-						</div>
-
-					{/* temporarily removed statstic reports
+						{/* temporarily removed statstic reports
 			<div>
 				<p className="text-fontColor text-2xl font-semibold">Statistic Reports</p>
 				<p className="text-fontColor text-xl opacity-75">See the impact our marketing has made on your business.<br/>Changes may take up to a few days to show.</p>

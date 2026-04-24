@@ -1,10 +1,6 @@
 import { toZonedTime } from "date-fns-tz";
 import { parse, addDays } from "date-fns";
-import type {
-	ShortUrlDestination,
-	Promotion,
-	Order,
-} from "../../../universal";
+import type { Promotion, Order } from "../../../universal";
 import {
 	calculatePromoDiscount,
 	calculateOrderTotal,
@@ -18,7 +14,9 @@ const supabase = createBackendSupabase("zorgo-backend-messaging");
 
 export type PersonalizedContent = {
 	text: string;
-	destination: ShortUrlDestination;
+	orderId?: number | null;
+	cartData?: Order | null;
+	promotionId?: number | null;
 };
 
 /**
@@ -57,7 +55,9 @@ export async function getPersonalizedContent(params: {
 		}
 
 		let text = "";
-		let destination: ShortUrlDestination;
+		let orderId: number | null = null;
+		let cartData: Order | null = null;
+		let resolvedPromotionId: number | null = promo?.id ?? promotionId ?? null;
 
 		if (promo && lastOrder) {
 			const fullOrder = await getOrder(lastOrder.order_id, supabase);
@@ -75,50 +75,27 @@ export async function getPersonalizedContent(params: {
 				const totalStr = `$${(totalCents / 100).toFixed(2)}`;
 
 				text = `${franchiseName}: We miss you! Use this link to get your typical order for only ${totalStr}!`;
-				destination = {
-					kind: "order",
-					orderId: fullOrder.order_id,
-				};
+				orderId = fullOrder.order_id;
+				cartData = fullOrder;
 			} else {
 				text = `${franchiseName}: Here is a special offer just for you! Tap to redeem:`;
-				destination = {
-					kind: "generic",
-					franchiseId,
-					promotionId: promo.id,
-				};
 			}
 		} else if (promo) {
 			text = `${franchiseName}: Here is a special offer just for you! Tap to redeem:`;
-			destination = {
-				kind: "generic",
-				franchiseId,
-				promotionId: promo.id,
-			};
 		} else if (lastOrder) {
 			text = `${franchiseName}: Hungry? Tap to reorder your favorites:`;
-			destination = {
-				kind: "order",
-				orderId: lastOrder.order_id,
-			};
+			orderId = lastOrder.order_id;
 		} else {
 			text = `${franchiseName}: Hungry? Check out our latest menu:`;
-			destination = {
-				kind: "generic",
-				franchiseId,
-			};
 		}
 
-		return { text, destination };
+		return { text, orderId, cartData, promotionId: resolvedPromotionId };
 	} catch (err: any) {
 		console.error("[PERSONALIZATION] getPersonalizedContent error:", err);
 
 		return {
 			text: "Check out our latest menu:",
-			destination: {
-				kind: "generic",
-				franchiseId,
-				...(promotionId ? { promotionId } : {}),
-			},
+			promotionId: promotionId ?? null,
 		};
 	}
 }

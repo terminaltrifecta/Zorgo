@@ -18,7 +18,6 @@ create table if not exists public.personal_marketer_runs (
     requested_strategy_id text,
     requested_override jsonb,
     promotion_id integer,
-    run_content jsonb,
     dry_run boolean not null default true,
     requested_by_user_id uuid,
     summary jsonb,
@@ -48,7 +47,9 @@ create table if not exists public.outbound_messages (
         'skipped_cooldown', 'failed', 'cancelled'
     )),
     strategy_id text not null,
-    content_variant jsonb,
+    strategy_variant_id text,
+    used_fallback boolean default false,
+    ai_refinement jsonb,
     scheduled_for timestamptz,
     sent_at timestamptz,
     recipient_address text,
@@ -114,7 +115,9 @@ create or replace function public.create_outbound_message_and_short_url(
     sent_at timestamptz,
     dry_run boolean,
     rendered_text text,
-    content_variant jsonb,
+    strategy_variant_id text,
+    used_fallback boolean,
+    ai_refinement jsonb,
     recommendation_metadata jsonb,
     short_url_metadata jsonb
 )
@@ -131,13 +134,14 @@ declare
 begin
     insert into public.outbound_messages (
         run_id, franchise_id, customer_id, channel, status, strategy_id,
-        content_variant, scheduled_for, sent_at, recipient_address,
-        rendered_text, recommendation_metadata
+        strategy_variant_id, used_fallback, ai_refinement, scheduled_for,
+        sent_at, recipient_address, rendered_text, recommendation_metadata
     ) values (
         run_id, franchise_id, customer_id, channel,
         case when dry_run then 'dry_run' else 'sent' end,
-        strategy_id, content_variant, sent_at, sent_at, phone_number,
-        rendered_text, recommendation_metadata
+        strategy_id, strategy_variant_id, coalesce(used_fallback, false),
+        ai_refinement, sent_at, sent_at, phone_number, rendered_text,
+        recommendation_metadata
     )
     returning id into v_outbound_id;
 
@@ -161,5 +165,5 @@ $$;
 
 grant execute on function public.create_outbound_message_and_short_url(
     uuid, integer, integer, text, text, text, integer, integer, jsonb,
-    text, timestamptz, timestamptz, boolean, text, jsonb, jsonb, jsonb
+    text, timestamptz, timestamptz, boolean, text, text, boolean, jsonb, jsonb, jsonb
 ) to service_role, authenticated;

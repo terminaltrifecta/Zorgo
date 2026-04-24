@@ -3,7 +3,6 @@ import type { PgBoss } from "pg-boss";
 import {
 	CreateMarketerRunBodySchema,
 	type CreateMarketerRunRequest,
-	type MarketerRunContent,
 	type PersonalMarketerRun,
 } from "../../universal/messagingSchemas";
 import { MessagingQueues } from "./messagingQueues";
@@ -29,9 +28,11 @@ export async function createPersonalMarketerRun(
 	deps: CreateMarketerRunDeps,
 	request: CreateMarketerRunRequest,
 	requestedByUserId?: string | null,
-	initialRunContent?: MarketerRunContent | null,
 ): Promise<CreateMarketerRunResult> {
 	const parsed = CreateMarketerRunBodySchema.parse(request);
+	if (!parsed.franchiseId) {
+		throw new Error("franchiseId is required to create a personal marketer run");
+	}
 
 	const { data: inserted, error } = await deps.supabase
 		.from("personal_marketer_runs")
@@ -45,7 +46,6 @@ export async function createPersonalMarketerRun(
 				promotion_id: parsed.promotionId ?? null,
 				dry_run: parsed.dryRun,
 				requested_by_user_id: requestedByUserId ?? null,
-				run_content: initialRunContent ?? null,
 			},
 		])
 		.select("*")

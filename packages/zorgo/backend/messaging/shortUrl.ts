@@ -1,8 +1,6 @@
 import { randomBytes } from "crypto";
 import { z } from "zod";
-import type { ShortUrlDestination, ContentVariant } from "../../universal";
-import { OrderSchema } from "../../universal";
-import { getOrder } from "../../universal/utils/orderUtils";
+import type { Order } from "../../universal";
 import { createBackendSupabase } from "../supabase";
 import { SMS_CHAR_LIMIT } from "./config";
 
@@ -36,15 +34,15 @@ export async function createShortUrl(params: {
 	franchiseId: number;
 	phoneNumber: string;
 	strategyId: string;
-	/** Required — every outbound message has a content variant. */
-	contentVariant: ContentVariant;
+	strategyVariantId: string | null;
+	usedFallback: boolean;
+	aiRefinement: { model: string; promptVersion: string } | null;
 	promotionId: number | null;
 	orderId: number | null;
-	cartData: Record<string, unknown> | null;
+	cartData: Order | null;
 	expiresAt: Date;
 	sentAt: Date;
 	dryRun: boolean;
-	destination: ShortUrlDestination;
 	renderedText: string;
 	recommendationMetadata?: Record<string, unknown> | null;
 }): Promise<{
@@ -75,12 +73,7 @@ export async function createShortUrl(params: {
 		slug = generateSlug(7);
 	}
 
-	// `contentVariantId` and `strategyId` are intentionally NOT duplicated
-	// here — they live on `outbound_messages.content_variant.id` /
-	// `outbound_messages.strategy_id` and are reachable through the
-	// `shortened_urls.outbound_message_id` join (`resolve-slug` does so).
 	const shortUrlMetadata = {
-		destination: params.destination,
 		createdBy: "sms_worker" as const,
 		dryRun: params.dryRun,
 		runId: params.runId,
@@ -103,7 +96,9 @@ export async function createShortUrl(params: {
 			sent_at: params.sentAt.toISOString(),
 			dry_run: params.dryRun,
 			rendered_text: params.renderedText,
-			content_variant: params.contentVariant,
+			strategy_variant_id: params.strategyVariantId,
+			used_fallback: params.usedFallback,
+			ai_refinement: params.aiRefinement,
 			recommendation_metadata: params.recommendationMetadata ?? null,
 			short_url_metadata: shortUrlMetadata,
 		},
@@ -125,48 +120,6 @@ export async function createShortUrl(params: {
 		shortenedUrlId: parsed.shortened_url_id,
 		slug,
 		shortUrl,
-	};
-}
-
-/**
- * Given a `ShortUrlDestination`, returns the data the worker needs to
- * persist on the `shortened_urls` row:
- *   - `orderId`   — present iff destination kind === "order"
- *   - `cartData`  — Order JSON for cart/order destinations (Zod-parsed
- *                   for safety); `null` otherwise
- *
- * Pulled out of the SMS worker so the worker doesn't have to mash Order
- * JSON itself.
- */
-export async function resolveDestinationPayload(
-	destination: ShortUrlDestination,
-): Promise<{ orderId: number | null; cartData: Record<string, unknown> | null }> {
-	let rawOrderJson: unknown = null;
-	let orderId: number | null = null;
-
-	if (destination.kind === "order") {
-		orderId = destination.orderId;
-		rawOrderJson = await getOrder(destination.orderId, supabase);
-	} else if (destination.kind === "cart") {
-		rawOrderJson = destination.cartData;
-	}
-
-	if (rawOrderJson == null) {
-		return { orderId, cartData: null };
-	}
-
-	const parsed = OrderSchema.safeParse(rawOrderJson);
-	if (!parsed.success) {
-		console.warn(
-			"[SHORT_URL] OrderSchema validation warnings (non-blocking):",
-			JSON.stringify(parsed.error.issues),
-		);
-		return { orderId, cartData: null };
-	}
-
-	return {
-		orderId,
-		cartData: JSON.parse(JSON.stringify(parsed.data)),
 	};
 }
 

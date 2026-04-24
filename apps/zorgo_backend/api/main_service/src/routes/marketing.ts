@@ -1,8 +1,8 @@
-import express from "express";
+import * as express from "express";
 import {
+	CreateMarketerRunBodySchema,
 	createPersonalMarketerRun,
 	getBoss,
-	makeCreateRunSchema,
 } from "@zorgo/backend/messaging";
 import { authContext } from "../middleware/auth";
 import { supabase } from "../../lib/clients";
@@ -34,11 +34,18 @@ router.post("/create-run", async (req, res) => {
 
 	try {
 		const auth = authContext.parse((req as any).auth);
-		const parsed = makeCreateRunSchema(auth).parse(req.body ?? {});
+		const body = CreateMarketerRunBodySchema.parse(req.body ?? {});
+		const franchiseId = body.franchiseId ?? auth.franchiseIds[0];
+		if (!franchiseId || !auth.franchiseIds.includes(franchiseId)) {
+			res
+				.status(403)
+				.json({ ok: false, error: "No permission for this franchise" });
+			return;
+		}
 
 		const { run, jobId } = await createPersonalMarketerRun(
 			{ supabase, getBoss },
-			parsed,
+			{ ...body, franchiseId },
 			auth.userId,
 		);
 

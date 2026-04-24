@@ -1,5 +1,4 @@
 import { z } from "zod";
-import { OrderSchema } from "./schemas";
 
 // ================================================================
 // Messaging / Personal Marketer Schemas
@@ -50,21 +49,6 @@ export const MarketerRunStatusSchema = z.enum([
 ]);
 export type MarketerRunStatus = z.infer<typeof MarketerRunStatusSchema>;
 
-/** Run-level AI output + fallback message pack cached for later recipient use. */
-export const MarketerRunContentSchema = z
-	.object({
-		theme: z.string().optional(),
-		fallbackText: z.string().optional(),
-		fallbackSubject: z.string().optional(),
-		tone: z.string().optional(),
-		promptVersion: z.string().optional(),
-		model: z.string().optional(),
-		generatedAt: z.string().optional(),
-		metadata: z.record(z.string(), z.unknown()).optional(),
-	})
-	.strict();
-export type MarketerRunContent = z.infer<typeof MarketerRunContentSchema>;
-
 export const PersonalMarketerRunSchema = z
 	.object({
 		id: z.uuid().optional(),
@@ -77,7 +61,6 @@ export const PersonalMarketerRunSchema = z
 			.nullable()
 			.optional(),
 		promotion_id: z.number().int().nullable().optional(),
-		run_content: MarketerRunContentSchema.nullable().optional(),
 		dry_run: z.boolean(),
 		requested_by_user_id: z.string().nullable().optional(),
 		summary: z.record(z.string(), z.unknown()).nullable().optional(),
@@ -92,13 +75,12 @@ export type PersonalMarketerRun = z.infer<typeof PersonalMarketerRunSchema>;
  * Payload for the /marketing/create-run endpoint and its internal caller.
  *
  * Every optional field has a `.default()` so callers (including HTTP routes
- * and internal triggers) don't have to pass `null` explicitly. The HTTP
- * route uses `makeCreateRunSchema(authContext)` below to additionally
- * validate `franchiseId` against the caller's permissions.
+ * and internal triggers) don't have to pass `null` explicitly. HTTP routes
+ * layer the franchise default + permission check on top after parse.
  */
 export const CreateMarketerRunBodySchema = z
 	.object({
-		franchiseId: z.number().int(),
+		franchiseId: z.number().int().optional(),
 		source: MarketerRunSourceSchema.default("manual"),
 		strategyId: z.string().min(1).nullable().default(null),
 		override: z.record(z.string(), z.unknown()).nullable().default(null),
@@ -118,29 +100,6 @@ export type CreateMarketerRunRequest = z.input<
 export type CreateMarketerRunRequestParsed = z.output<
 	typeof CreateMarketerRunBodySchema
 >;
-
-/**
- * Builds a request schema parametrized by the caller's auth context. The
- * schema:
- *   - defaults `franchiseId` to the first franchise the caller can access
- *   - rejects requests that target a franchise the caller can't access
- *
- * Use this in HTTP routes to collapse manual `Number.isFinite` /
- * permission-check guards down to a single `.parse(req.body ?? {})` call.
- */
-export function makeCreateRunSchema(auth: { franchiseIds: number[] }) {
-	const fallbackFranchiseId = auth.franchiseIds[0];
-	return CreateMarketerRunBodySchema.extend({
-		franchiseId: z
-			.preprocess(
-				(value) => (value === undefined ? fallbackFranchiseId : value),
-				z.number().int(),
-			)
-			.refine((id) => auth.franchiseIds.includes(id), {
-				message: "No permission for this franchise",
-			}),
-	});
-}
 
 // ----------------------------------------------------------------
 // outbound_messages
@@ -165,19 +124,6 @@ export type OutboundMessageStatus = z.infer<
 	typeof OutboundMessageStatusSchema
 >;
 
-/** Describes the AI/template variant used to render the final message body. */
-export const ContentVariantSchema = z
-	.object({
-		id: z.string().min(1),
-		source: z.enum(["recipient_ai", "run_ai", "strategy_fallback", "generic"]),
-		model: z.string().optional(),
-		promptVersion: z.string().optional(),
-		usedRecommendations: z.boolean().optional(),
-		metadata: z.record(z.string(), z.unknown()).optional(),
-	})
-	.strict();
-export type ContentVariant = z.infer<typeof ContentVariantSchema>;
-
 export const OutboundMessageSchema = z
 	.object({
 		id: z.string().uuid().optional(),
@@ -187,7 +133,15 @@ export const OutboundMessageSchema = z
 		channel: OutboundMessageChannelSchema,
 		status: OutboundMessageStatusSchema,
 		strategy_id: z.string(),
-		content_variant: ContentVariantSchema.nullable().optional(),
+		strategy_variant_id: z.string().nullable().optional(),
+		used_fallback: z.boolean().nullable().optional(),
+		ai_refinement: z
+			.object({
+				model: z.string(),
+				promptVersion: z.string(),
+			})
+			.nullable()
+			.optional(),
 		scheduled_for: z.string().nullable().optional(),
 		sent_at: z.string().nullable().optional(),
 		recipient_address: z.string().nullable().optional(),
@@ -207,36 +161,8 @@ export const OutboundMessageSchema = z
 	.strict();
 export type OutboundMessage = z.infer<typeof OutboundMessageSchema>;
 
-// ----------------------------------------------------------------
-// shortened_urls
-// ----------------------------------------------------------------
-
-export const ShortUrlDestinationSchema = z.discriminatedUnion("kind", [
-	z
-		.object({
-			kind: z.literal("cart"),
-			cartData: OrderSchema.nullable().optional(),
-		})
-		.strict(),
-	z
-		.object({
-			kind: z.literal("order"),
-			orderId: z.number().int(),
-		})
-		.strict(),
-	z
-		.object({
-			kind: z.literal("generic"),
-			franchiseId: z.number().int(),
-			promotionId: z.number().int().optional(),
-		})
-		.strict(),
-]);
-export type ShortUrlDestination = z.infer<typeof ShortUrlDestinationSchema>;
-
 export const ShortenedUrlMetadataSchema = z
 	.object({
-		destination: ShortUrlDestinationSchema.optional(),
 		createdBy: z.enum(["sms_worker", "manual", "other"]).default("sms_worker"),
 		dryRun: z.boolean().default(true),
 		runId: z.string().uuid().optional(),

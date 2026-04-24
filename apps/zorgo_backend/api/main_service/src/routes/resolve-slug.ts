@@ -1,11 +1,8 @@
-import express from "express";
+import * as express from "express";
 import { z } from "zod";
 import { supabase } from "../../lib/clients";
 import { trackServerInteraction } from "@zorgo/backend";
-import {
-	ContentVariantSchema,
-	ShortenedUrlMetadataSchema,
-} from "@zorgo/universal";
+import { ShortenedUrlMetadataSchema } from "@zorgo/universal";
 
 const router = express.Router();
 
@@ -19,9 +16,8 @@ const HeadersSchema = z.object({
 
 /**
  * Subset of `shortened_urls` we read for slug resolution + the joined
- * `outbound_messages` row (so we can grab `strategy_id` and the
- * `content_variant` without duplicating those fields onto the URL
- * metadata).
+ * `outbound_messages` row (so we can grab `strategy_id` and
+ * `strategy_variant_id` without duplicating them onto the URL metadata).
  */
 const SlugRowSchema = z.object({
 	cart_data: z.unknown().nullable(),
@@ -34,7 +30,7 @@ const SlugRowSchema = z.object({
 	outbound_messages: z
 		.object({
 			strategy_id: z.string().nullable(),
-			content_variant: ContentVariantSchema.nullable(),
+			strategy_variant_id: z.string().nullable(),
 		})
 		.nullable(),
 });
@@ -57,7 +53,7 @@ router.get("/:slug", async (req, res) => {
 		const { data, error } = await supabase
 			.from("shortened_urls")
 			.select(
-				"cart_data, promotion_id, is_active, expires_at, metadata, run_id, outbound_message_id, outbound_messages(strategy_id, content_variant)",
+				"cart_data, promotion_id, is_active, expires_at, metadata, run_id, outbound_message_id, outbound_messages(strategy_id, strategy_variant_id)",
 			)
 			.eq("slug", slug)
 			.eq("is_active", true)
@@ -77,15 +73,15 @@ router.get("/:slug", async (req, res) => {
 
 		const metadata = ShortenedUrlMetadataSchema.parse(row.metadata ?? {});
 		const strategyId = row.outbound_messages?.strategy_id ?? undefined;
-		const contentVariantId =
-			row.outbound_messages?.content_variant?.id ?? undefined;
+		const strategyVariantId =
+			row.outbound_messages?.strategy_variant_id ?? undefined;
 
 		const eventBase = {
 			slug,
 			run_id: row.run_id ?? undefined,
 			outbound_message_id: row.outbound_message_id ?? undefined,
 			strategy_id: strategyId,
-			content_variant_id: contentVariantId,
+			strategy_variant_id: strategyVariantId,
 		};
 		const tags = {
 			franchise_id: undefined as string | undefined,

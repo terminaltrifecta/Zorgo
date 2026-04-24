@@ -1,9 +1,9 @@
-import express from "express";
+import * as express from "express";
 import { z } from "zod";
 import {
+	CreateMarketerRunBodySchema,
 	createPersonalMarketerRun,
 	getBoss,
-	makeCreateRunSchema,
 } from "@zorgo/backend/messaging";
 import { supabase } from "../../lib/clients";
 
@@ -33,15 +33,11 @@ router.post("/", async (req, res) => {
 
 	try {
 		const { franchiseId } = TestRunQuerySchema.parse(req.query);
-
-		const request = makeCreateRunSchema({ franchiseIds: [franchiseId] }).parse({
-			...(req.body ?? {}),
-			franchiseId,
-		});
+		const body = CreateMarketerRunBodySchema.parse(req.body ?? {});
 
 		const { run, jobId } = await createPersonalMarketerRun(
 			{ supabase, getBoss },
-			request,
+			{ ...body, franchiseId },
 		);
 
 		res.status(201).json({

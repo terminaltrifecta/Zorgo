@@ -48,7 +48,7 @@ const ShortUrlClickContent = z.object({
 	run_id: z.string().uuid().optional(),
 	outbound_message_id: z.string().uuid().optional(),
 	strategy_id: z.string().optional(),
-	content_variant_id: z.string().optional(),
+	strategy_variant_id: z.string().optional(),
 });
 
 // ── Marketer events ──
@@ -57,10 +57,7 @@ const MarketingMessageBaseContent = z.object({
 	run_id: z.string().uuid(),
 	outbound_message_id: z.string().uuid().optional(),
 	strategy_id: z.string(),
-	content_variant_id: z.string().optional(),
-	content_source: z
-		.enum(["recipient_ai", "run_ai", "strategy_fallback", "generic"])
-		.optional(),
+	strategy_variant_id: z.string().optional(),
 	channel: z.enum(["sms", "email"]),
 	dry_run: z.boolean().optional(),
 });
@@ -81,7 +78,7 @@ const MarketingMessageClickedContent = z.object({
 	run_id: z.string().uuid().optional(),
 	outbound_message_id: z.string().uuid().optional(),
 	strategy_id: z.string().optional(),
-	content_variant_id: z.string().optional(),
+	strategy_variant_id: z.string().optional(),
 	slug: z.string().optional(),
 });
 

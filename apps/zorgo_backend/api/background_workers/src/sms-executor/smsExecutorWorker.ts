@@ -6,17 +6,12 @@ import {
 	SHORT_URL_TTL_DAYS,
 	OPT_OUT_FOOTER,
 	createShortUrl,
-	resolveDestinationPayload,
 	buildSmsText,
 	sendFranchiseSms,
 	hasActiveMarketingConsent,
 	loadCustomerBehaviorTraits,
 	getStrategy,
 	refineForRecipient,
-	buildMessageWithFallback,
-	buildContentVariant,
-	type ContentVariant,
-	type MarketerRunContent,
 	type StrategyRenderResult,
 } from "@zorgo/backend/messaging";
 import { trackServerInteraction } from "@zorgo/backend";
@@ -43,10 +38,10 @@ export async function registerSmsExecutorWorker() {
  *
  *   1. Idempotency / opt-out gate
  *   2. Strategy lookup (registry)
- *   3. Load traits + run context (run_content, franchise name)
+ *   3. Load traits + franchise context
  *   4. Render strategy template
  *   5. Optional recipient-level AI refinement
- *   6. Pick final body + build content variant
+ *   6. Pick final body
  *   7. Persist outbound + short URL atomically
  *   8. Send (or dry-run), mark processed, emit telemetry
  */
@@ -88,10 +83,7 @@ export async function handleOutboundSms(
 		franchiseId: payload.franchiseId,
 		customerId: payload.customerId,
 	});
-	const { runContent, franchiseName } = await loadRunContext(
-		payload.runId,
-		payload.franchiseId,
-	);
+	const franchiseName = await loadFranchiseName(payload.franchiseId);
 
 	// 4.
 	const strategyResult = await strategy.render({
@@ -100,10 +92,6 @@ export async function handleOutboundSms(
 		customerId: payload.customerId,
 		traits,
 		promotionId: payload.promotionId ?? null,
-		runContent: {
-			theme: runContent?.theme,
-			fallbackText: runContent?.fallbackText,
-		},
 	});
 
 	// 5.
@@ -112,48 +100,36 @@ export async function handleOutboundSms(
 				baseText: strategyResult.text,
 				franchiseName,
 				traits,
-				strategyId: strategy.id,
-				theme: runContent?.theme,
+				strategy,
 			})
 		: null;
 
 	// 6.
-	const finalChoice = buildMessageWithFallback({
-		recipientRefinement: refinement,
-		strategyText: strategyResult.text,
-		runFallbackText: runContent?.fallbackText,
-		genericFallback: `Hungry? Tap to see what's good at ${franchiseName}:`,
-	});
-	const contentVariant: ContentVariant = buildContentVariant({
-		finalChoice,
-		strategyId: strategy.id,
-		strategyResult,
-		refinement,
-	});
+	const finalText = refinement?.text ?? strategyResult.text;
 
 	// 7.
 	const shortUrlResult = await createAndLogShortUrl({
 		payload,
 		strategyResult,
-		renderedText: finalChoice.text,
-		contentVariant,
+		renderedText: finalText,
+		refinement,
 	});
 
 	// 8.
-	const finalText = `${buildSmsText({
-		baseText: finalChoice.text,
+	const smsBody = `${buildSmsText({
+		baseText: finalText,
 		shortUrl: shortUrlResult.shortUrl,
 	})}${OPT_OUT_FOOTER}`;
 
 	const { status: sendStatus, errorMessage } = await deliver(
 		payload,
-		finalText,
+		smsBody,
 	);
 
 	await markProcessed({
 		outboundMessageId: shortUrlResult.outboundMessageId,
 		idempotencyKey,
-		finalText,
+		finalText: smsBody,
 		status: sendStatus,
 		errorMessage,
 	});
@@ -168,8 +144,7 @@ export async function handleOutboundSms(
 			run_id: payload.runId,
 			outbound_message_id: shortUrlResult.outboundMessageId,
 			strategy_id: strategy.id,
-			content_variant_id: contentVariant.id,
-			content_source: contentVariant.source,
+			strategy_variant_id: strategyResult.variantId,
 			channel: payload.channel,
 			dry_run: payload.dryRun,
 			error: errorMessage,
@@ -185,31 +160,16 @@ export async function handleOutboundSms(
 // Helpers
 // ----------------------------------------------------------------
 
-async function loadRunContext(
-	runId: string,
+async function loadFranchiseName(
 	franchiseId: number,
-): Promise<{
-	runContent: MarketerRunContent | null;
-	franchiseName: string;
-}> {
-	const [{ data: runRow }, { data: franchise }] = await Promise.all([
-		supabase
-			.from("personal_marketer_runs")
-			.select("run_content")
-			.eq("id", runId)
-			.maybeSingle(),
-		supabase
-			.from("franchises")
-			.select("name")
-			.eq("franchise_id", franchiseId)
-			.maybeSingle(),
-	]);
+): Promise<string> {
+	const { data: franchise } = await supabase
+		.from("franchises")
+		.select("name")
+		.eq("franchise_id", franchiseId)
+		.maybeSingle();
 
-	return {
-		runContent:
-			(runRow?.run_content as MarketerRunContent | null | undefined) ?? null,
-		franchiseName: franchise?.name ?? "Your favorite spot",
-	};
+	return franchise?.name ?? "Your favorite spot";
 }
 
 async function isAlreadyProcessed(idempotencyKey: string): Promise<boolean> {
@@ -248,13 +208,9 @@ async function createAndLogShortUrl(args: {
 	payload: OutboundSmsJob;
 	strategyResult: StrategyRenderResult;
 	renderedText: string;
-	contentVariant: ContentVariant;
+	refinement: { model: string; promptVersion: string } | null;
 }) {
-	const { payload, strategyResult, renderedText, contentVariant } = args;
-
-	const { orderId, cartData } = await resolveDestinationPayload(
-		strategyResult.destination,
-	);
+	const { payload, strategyResult, renderedText, refinement } = args;
 
 	const expiresAt = new Date(
 		Date.now() + SHORT_URL_TTL_DAYS * 24 * 60 * 60 * 1000,
@@ -266,15 +222,17 @@ async function createAndLogShortUrl(args: {
 		franchiseId: payload.franchiseId,
 		phoneNumber: payload.phoneNumber,
 		strategyId: payload.strategyId,
-		contentVariant,
-		promotionId: payload.promotionId ?? null,
-		orderId,
-		cartData,
+		strategyVariantId: strategyResult.variantId,
+		usedFallback: strategyResult.usedFallback,
+		aiRefinement: refinement,
+		promotionId: strategyResult.promotionId ?? payload.promotionId ?? null,
+		orderId: strategyResult.orderId ?? null,
+		cartData: strategyResult.cartData ?? null,
 		expiresAt,
 		sentAt: new Date(),
 		dryRun: payload.dryRun,
-		destination: strategyResult.destination,
 		renderedText,
+		recommendationMetadata: strategyResult.recommendationMetadata ?? null,
 	});
 }
 
