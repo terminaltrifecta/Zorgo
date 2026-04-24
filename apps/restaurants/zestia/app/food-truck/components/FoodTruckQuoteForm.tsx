@@ -196,6 +196,7 @@ export default function FoodTruckQuoteForm() {
         if (!eventDate) errors.eventDate = "Required."
         if (!startTime) errors.startTime = "Required."
         if (!eventLocation.trim()) errors.eventLocation = "Please enter or select a location."
+        if (!meatChoice) errors.meatChoice = "Please select a meat (or choose Undecided)."
         if (!validateEmail(email)) errors.email = "Please enter a valid email address."
         if (!validatePhone(phone)) errors.phone = "Please enter a valid 10-digit phone number."
         setFieldErrors(errors)
@@ -208,7 +209,7 @@ export default function FoodTruckQuoteForm() {
 
         setStatus("sending")
         try {
-            const res = await fetch("https://api.zorgotech.com/contact", {
+            const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/contact/quote`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
@@ -241,7 +242,6 @@ export default function FoodTruckQuoteForm() {
     if (status === "sent") {
         return (
             <div className="w-[90vw] mx-auto bg-white rounded-xl border border-stone-200 p-10 text-center space-y-4">
-                <p className="text-4xl">🎉</p>
                 <h3 className="text-2xl font-extrabold text-stone-800">We got your request!</h3>
                 <p className="text-stone-500 max-w-md mx-auto">
                     Thanks, {firstName}! We'll review your quote and get back to you at{" "}
@@ -364,13 +364,13 @@ export default function FoodTruckQuoteForm() {
 
                 {/* Meat choice */}
                 <div className="space-y-2">
-                    <FieldLabel>Choice of meat</FieldLabel>
+                    <FieldLabel required>Choice of meat</FieldLabel>
                     <div className="flex flex-wrap gap-2">
                         {MEAT_CHOICES.map((m) => (
                             <button
                                 key={m}
                                 type="button"
-                                onClick={() => setMeatChoice(m === meatChoice ? "" : m)}
+                                onClick={() => { setMeatChoice(m === meatChoice ? "" : m); clearError("meatChoice") }}
                                 className={`px-4 py-2 rounded-full text-sm font-semibold border transition-colors duration-150 ${meatChoice === m
                                     ? "bg-zestia-red-500 border-zestia-red-500 text-white"
                                     : "border-stone-200 text-stone-600 hover:border-zestia-red-500 hover:text-zestia-red-500"
@@ -380,6 +380,7 @@ export default function FoodTruckQuoteForm() {
                             </button>
                         ))}
                     </div>
+                    {fieldErrors.meatChoice && <p className={errorClass}>{fieldErrors.meatChoice}</p>}
                 </div>
 
                 {/* Add-ons */}
