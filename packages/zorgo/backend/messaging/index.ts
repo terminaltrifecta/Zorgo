@@ -4,9 +4,6 @@ export {
 	SEND_WINDOW_DEFAULT,
 	SHORT_URL_TTL_DAYS,
 	OPT_OUT_FOOTER,
-	REGULARS_MIN_ORDERS,
-	REGULARS_LOOKBACK_MONTHS,
-	BIG_BUYERS_MIN_AOV_CENTS,
 	JOB_SINGLETON_SECONDS,
 	BOSS_BATCH_SIZE,
 	PGBOSS_SCHEMA,
@@ -22,18 +19,36 @@ export { getBoss, startBoss, stopBoss } from "./boss";
 export { cancelQueuedMessages } from "./cancelQueuedMessages";
 
 export {
-	CreateBlastBodySchema,
-	type CreateBlastRequest,
-	type MessageBlastJob,
-	type IndividualMessageBlast,
-} from "./messageBlastTypes";
+	createPersonalMarketerRun,
+	type CreateMarketerRunDeps,
+	type CreateMarketerRunResult,
+} from "./createPersonalMarketerRun";
 
 export {
-	createMessageBlastJob,
-	type MessageBlastJobDeps,
-} from "./createMessageBlastJob";
+	type PersonalMarketerRunJob,
+	type OutboundSmsJob,
+} from "./marketerRunTypes";
 
-export { generateSlug, createShortUrl, buildSmsText } from "./shortUrl";
+export {
+	CreateMarketerRunBodySchema,
+	makeCreateRunSchema,
+	type CreateMarketerRunRequest,
+	type MarketerRunSource,
+	type MarketerRunStatus,
+	type MarketerRunContent,
+	type PersonalMarketerRun,
+	type OutboundMessageChannel,
+	type OutboundMessageStatus,
+	type OutboundMessage,
+	type ContentVariant,
+} from "../../universal/messagingSchemas";
+
+export {
+	generateSlug,
+	createShortUrl,
+	buildSmsText,
+	resolveDestinationPayload,
+} from "./shortUrl";
 
 export {
 	sendFranchiseSms,
@@ -54,7 +69,7 @@ export {
 } from "./services/marketingConsent";
 
 export {
-	getTargetCustomers,
+	listCandidateCustomers,
 	getFranchiseLocations,
 	fetchCustomerDetails,
 	type TargetCustomer,
@@ -65,3 +80,38 @@ export {
 	computeNextAllowedSendTime,
 	type PersonalizedContent,
 } from "./services/personalization";
+
+export {
+	loadCustomerBehaviorTraits,
+	sampleSendTimeFromHistory,
+} from "./services/behaviorTraits";
+
+export {
+	registerStrategy,
+	listStrategies,
+	getStrategy,
+	selectStrategyForCustomer,
+	reorderNudgeStrategy,
+	promoPushStrategy,
+	winBackRegularsStrategy,
+	reactivateOneHitStrategy,
+	type StrategyDefinition,
+	type StrategyEligibility,
+	type StrategyRenderContext,
+	type StrategyRenderResult,
+	type CustomerBehaviorTraits,
+} from "./strategies";
+
+export type { StrategySelection } from "./strategies";
+
+export {
+	generateRunContent,
+	refineForRecipient,
+	buildMessageWithFallback,
+	buildContentVariant,
+	type GenerateRunContentParams,
+	type RefineRecipientInput,
+	type RecipientRefinement,
+	type FinalMessageChoice,
+	type FinalMessageSource,
+} from "./services/aiContent";

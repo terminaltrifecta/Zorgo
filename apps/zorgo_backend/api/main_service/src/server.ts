@@ -30,8 +30,8 @@ import stripeConfigRoute from "./routes/stripe-config";
 import sendSmsRoute from "./routes/send-sms";
 import resolveSlugRoute from "./routes/resolve-slug";
 import twilioOptOutRoute from "./routes/twilio-opt-out";
-import messageBlastsRoute from "./routes/message-blasts";
-import testBlastRoute from "./routes/test-blast";
+import marketingRoute from "./routes/marketing";
+import testRunRoute from "./routes/test-run";
 import sendTestSmsRoute from "./routes/send-test-sms";
 import { authMiddleware } from "./middleware/auth";
 import refundRoute from "./routes/refund";
@@ -98,7 +98,7 @@ app.get("/", (req, res) => {
 			"/stripe-config",
 			"/webhook",
 			"/metrics",
-			"/message-blasts",
+			"/marketing",
 			"/twilio/opt-out",
 			"/s/:slug",
 			"/refund",
@@ -116,14 +116,14 @@ app.use("/create-payment-intent", authMiddleware, createPaymentIntentRoute);
 app.use("/cash-charge", authMiddleware, cashChargeRoute);
 app.use("/print-receipt", authMiddleware, printReceiptRoute);
 app.use("/send-receipt", authMiddleware, sendReceiptRoute);
-app.use("/message-blasts", authMiddleware, messageBlastsRoute);
+app.use("/marketing", authMiddleware, marketingRoute);
 app.use("/s", authMiddleware, resolveSlugRoute);
 app.use("/refund", authMiddleware, refundRoute);
 app.use("/recommendations", authMiddleware, recommendationsRoute);
 app.use("/item-image", authMiddleware, itemImageRoute);
 
 // Public API Routes
-app.use("/dev/test-blast", testBlastRoute);
+app.use("/dev/test-run", testRunRoute);
 app.use("/dev/send-test-sms", sendTestSmsRoute);
 app.use("/test-service", testServiceRoute);
 app.use("/stripe-config", stripeConfigRoute);
@@ -152,7 +152,7 @@ app.use((req, res) => {
 			"/stripe-config",
 			"/webhook",
 			"/metrics",
-			"/message-blasts",
+			"/marketing",
 			"/twilio/opt-out",
 			"/s/:slug",
 			"/credentials",

@@ -11,14 +11,16 @@
 		"clean": "rm -rf dist"
 	},
 	"dependencies": {
+		"@ai-sdk/google": "^3.0.64",
 		"@supabase/ssr": "^0.5.2",
 		"@supabase/supabase-js": "^2.x.x",
 		"@types/uuid": "^11.0.0",
+		"ai": "^6.0.168",
 		"date-fns": "^4.1.0",
-		"pg": "^8.16.3",
-		"pg-boss": "^12.11.1",
 		"diff": "^8.0.2",
 		"iconoir-react-native": "^7.11.0",
+		"pg": "^8.16.3",
+		"pg-boss": "^12.11.1",
 		"react-native-svg": "^15.x.x",
 		"stripe-terminal-react-native": "0.0.1-security",
 		"tailwind-merge": "^3.3.0",

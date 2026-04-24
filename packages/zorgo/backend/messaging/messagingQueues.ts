@@ -1,7 +1,7 @@
 export const MessagingQueues = {
-	BIG_BLASTS: "big-blasts",
-	INDIVIDUAL_SMS: "individual-sms",
 	IMAGE_PROCESSING: "image-processing",
+	RUN_FANOUT: "personal-marketer-fanout",
+	OUTBOUND_SMS: "outbound-sms",
 } as const;
 
 export type MessagingQueueName = (typeof MessagingQueues)[keyof typeof MessagingQueues];

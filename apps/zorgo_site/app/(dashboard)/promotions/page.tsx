@@ -5,8 +5,9 @@ import {
 	LocationStore,
 	Promotion,
 	PromotionStore,
-	TargetGroup,
 } from "@zorgo";
+
+type CustomerGroupId = "Regulars" | "BigBuyers" | "OneHitWonders" | "All";
 import {
 	Button,
 	Menu,
@@ -34,8 +35,8 @@ export default function PromotionsPage() {
 		if (!franchiseId) return; // wait until auth has loaded franchiseId
 		getPromotions(selectedStatus).then(setPromotions);
 		PromotionStore.getState().getPersonalMarketerSettings();
-		PromotionStore.getState().getRecentBlasts();
-		PromotionStore.getState().getRecentMessageLogs();
+		PromotionStore.getState().getRecentRuns();
+		PromotionStore.getState().getRecentOutboundMessages();
 	}, [selectedStatus, franchiseId, allPromotions, getPromotions]);
 
 	// personal marketer
@@ -49,7 +50,7 @@ export default function PromotionsPage() {
 
 	// customer group selections
 	const customerGroups: {
-		group: TargetGroup;
+		group: CustomerGroupId;
 		name: string;
 		whiteIcon: string;
 		blackIcon: string;
@@ -82,7 +83,7 @@ export default function PromotionsPage() {
 		(state) => state.setPersonalMarketerGroup,
 	);
 
-	const messages = PromotionStore((state) => state.recentMessageLogs);
+	const messages = PromotionStore((state) => state.recentOutboundMessages);
 
 	// pagination ui for messages
 	const messagesPerPage = 5;
@@ -267,14 +268,17 @@ export default function PromotionsPage() {
 										{shownMessages.map((message, index) => (
 											<div key={index} className="grid gap-2">
 												<div className="bg-lighterBg p-5 sm:p-6 rounded-2xl border border-white/10 max-w-3xl">
-													<p className="text-white">{message.message}</p>
+													<p className="text-white">
+														{message.rendered_text ?? "(no message body)"}
+													</p>
 												</div>
 												<p className="text-white/60 text-sm">
-													Sent{" "}
-													{formatRelative(
-														new Date(message.sent_at),
-														new Date()
-													)}
+													{message.sent_at
+														? `Sent ${formatRelative(
+																new Date(message.sent_at),
+																new Date()
+															)}`
+														: `Status: ${message.status}`}
 												</p>
 											</div>
 										))}

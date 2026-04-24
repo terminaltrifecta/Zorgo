@@ -16,19 +16,6 @@ export const SHORT_URL_TTL_DAYS = 14;
 export const OPT_OUT_FOOTER = "\nReply STOP to opt out";
 
 // ----------------------------------------------------------------
-// Target Group Thresholds
-// ----------------------------------------------------------------
-
-/** Minimum orders in the lookback window to qualify as a "Regular" */
-export const REGULARS_MIN_ORDERS = 2;
-
-/** How many months to look back for Regular qualification */
-export const REGULARS_LOOKBACK_MONTHS = 6;
-
-/** Minimum average order value (in cents) to qualify as a "Big Buyer" */
-export const BIG_BUYERS_MIN_AOV_CENTS = 4000;
-
-// ----------------------------------------------------------------
 // Job Queue Settings
 // ----------------------------------------------------------------
 

@@ -200,20 +200,20 @@ export const getPeakTrafficHours: MetricHandler = async (params, pool) => {
 };
 
 /**
- * Customers who received an SMS blast in-range and later had a website page_view
+ * Customers who received an SMS marketer message in-range and later had a website page_view
  * (requires customer_id on interactions — typically logged-in users).
  */
 export const getBlastToSiteFollowup: MetricHandler = async (params, pool) => {
 	const fid = Number(params.franchiseId);
 	const query = `
 		WITH blasts AS (
-			SELECT DISTINCT sml.customer_id, sml.sent_at
-			FROM sent_messages_log sml
-			WHERE sml.franchise_id = $1::int
-			  AND sml.status = 'sent'
-			  AND sml.customer_id IS NOT NULL
-			  AND sml.sent_at >= $2::timestamptz
-			  AND sml.sent_at <= $3::timestamptz
+			SELECT DISTINCT om.customer_id, om.sent_at
+			FROM outbound_messages om
+			WHERE om.franchise_id = $1::int
+			  AND om.status = 'sent'
+			  AND om.customer_id IS NOT NULL
+			  AND om.sent_at >= $2::timestamptz
+			  AND om.sent_at <= $3::timestamptz
 		),
 		recipients AS (
 			SELECT COUNT(DISTINCT customer_id)::int AS n FROM blasts

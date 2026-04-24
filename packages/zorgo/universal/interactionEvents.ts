@@ -45,6 +45,44 @@ const PageExitContent = z.object({
 const ShortUrlClickContent = z.object({
 	slug: z.string(),
 	referrer: z.string().optional(),
+	run_id: z.string().uuid().optional(),
+	outbound_message_id: z.string().uuid().optional(),
+	strategy_id: z.string().optional(),
+	content_variant_id: z.string().optional(),
+});
+
+// ── Marketer events ──
+
+const MarketingMessageBaseContent = z.object({
+	run_id: z.string().uuid(),
+	outbound_message_id: z.string().uuid().optional(),
+	strategy_id: z.string(),
+	content_variant_id: z.string().optional(),
+	content_source: z
+		.enum(["recipient_ai", "run_ai", "strategy_fallback", "generic"])
+		.optional(),
+	channel: z.enum(["sms", "email"]),
+	dry_run: z.boolean().optional(),
+});
+
+const MarketingMessageQueuedContent = MarketingMessageBaseContent.extend({
+	scheduled_for: z.string().optional(),
+});
+
+const MarketingMessageSentContent = MarketingMessageBaseContent.extend({
+	error: z.string().nullable().optional(),
+});
+
+const MarketingMessageFailedContent = MarketingMessageBaseContent.extend({
+	error: z.string().nullable().optional(),
+});
+
+const MarketingMessageClickedContent = z.object({
+	run_id: z.string().uuid().optional(),
+	outbound_message_id: z.string().uuid().optional(),
+	strategy_id: z.string().optional(),
+	content_variant_id: z.string().optional(),
+	slug: z.string().optional(),
 });
 
 const SystemErrorContent = z.object({
@@ -140,6 +178,12 @@ export const interactionEvents = {
 	}),
 	device_health_check: DeviceHealthCheckEventContentSchema,
 	device_sync_signal: DeviceHealthSignalEventContentSchema,
+
+	// ── Marketer events ──
+	marketing_message_queued: MarketingMessageQueuedContent,
+	marketing_message_sent: MarketingMessageSentContent,
+	marketing_message_failed: MarketingMessageFailedContent,
+	marketing_message_clicked: MarketingMessageClickedContent,
 } satisfies Record<string, z.ZodType>;
 
 export type InteractionEventName = keyof typeof interactionEvents;

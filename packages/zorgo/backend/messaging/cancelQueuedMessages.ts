@@ -19,10 +19,10 @@ export async function cancelQueuedMessages(customerId: number): Promise<number> 
           and state in ('created', 'retry')
           and (data->>'customerId')::int = $2
         `,
-		[MessagingQueues.INDIVIDUAL_SMS, customerId],
+		[MessagingQueues.OUTBOUND_SMS, customerId],
 	);
 	const ids = res.rows.map((r) => r.id).filter(Boolean);
 	if (!ids.length) return 0;
-	await (await getBoss()).cancel(MessagingQueues.INDIVIDUAL_SMS, ids);
+	await (await getBoss()).cancel(MessagingQueues.OUTBOUND_SMS, ids);
 	return ids.length;
 }

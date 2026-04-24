@@ -4,6 +4,7 @@ import {
 	MessagingQueues as Queues,
 	JOB_SINGLETON_SECONDS,
 	getSubscribedCustomerIds,
+	type OutboundSmsJob,
 } from "@zorgo/backend/messaging";
 import { supabase } from "../../lib/clients";
 
@@ -17,8 +18,6 @@ const router = express.Router();
  * Dev-only: enqueues live (non–dry-run) SMS for two test customers only,
  * with startAfter: now so messages send immediately regardless of send window.
  * Use this to verify Twilio and the order link in one go.
- *
- * Requires: background_workers process (pnpm backend:dev:workers from repo root), Twilio config for franchise.
  */
 router.post("/", async (req, res) => {
 	if (process.env.NODE_ENV !== "development") {
@@ -30,28 +29,28 @@ router.post("/", async (req, res) => {
 
 	try {
 		const franchiseId = Number(req.query.franchiseId) || 1;
+		const strategyId = String(req.query.strategyId ?? "reorderNudge");
 
-		// 1. Create a test blast row (needed for create_sms_log / short URL)
-		const { data: blast, error: blastError } = await supabase
-			.from("message_blasts")
+		// 1. Create a one-off run so test sends share the new model.
+		const { data: run, error: runError } = await supabase
+			.from("personal_marketer_runs")
 			.insert([
 				{
 					franchise_id: franchiseId,
-					type: "manual",
-					status: "created",
-					target_group: "Regulars",
-					promotion_id: null,
+					source: "manual",
+					status: "fanout_running",
+					requested_strategy_id: strategyId,
 					dry_run: false,
 				},
 			])
 			.select("*")
 			.single();
 
-		if (blastError || !blast) {
+		if (runError || !run) {
 			res.status(500).json({
 				ok: false,
-				error: "Failed to create test blast",
-				details: blastError?.message,
+				error: "Failed to create test run",
+				details: runError?.message,
 			});
 			return;
 		}
@@ -74,7 +73,6 @@ router.post("/", async (req, res) => {
 
 		const now = new Date();
 		const boss = await getBoss();
-		let enqueued = 0;
 		const subscribedIds = await getSubscribedCustomerIds({
 			franchiseId,
 			channel: "sms",
@@ -82,34 +80,33 @@ router.post("/", async (req, res) => {
 			supabaseClient: supabase,
 		});
 
+		let enqueued = 0;
 		for (const c of customers) {
-			if (!subscribedIds.has(Number(c.customer_id))) {
-				continue;
-			}
-			const phoneNumber = String(c.phone_number);
-			await boss.send(
-				Queues.INDIVIDUAL_SMS,
-				{
-					blastId: blast.id,
-					franchiseId,
-					customerId: c.customer_id,
-					phoneNumber,
-					promotionId: null,
-					sendAfterISO: now.toISOString(),
-					dryRun: false,
-				},
-				{
-					startAfter: now,
-					singletonKey: `${blast.id}:${c.customer_id}`,
-					singletonSeconds: JOB_SINGLETON_SECONDS,
-				},
-			);
+			if (!subscribedIds.has(Number(c.customer_id))) continue;
+
+			const job: OutboundSmsJob = {
+				runId: run.id,
+				franchiseId,
+				customerId: Number(c.customer_id),
+				phoneNumber: String(c.phone_number),
+				strategyId,
+				promotionId: null,
+				scheduledForISO: now.toISOString(),
+				dryRun: false,
+				channel: "sms",
+			};
+
+			await boss.send(Queues.OUTBOUND_SMS, job, {
+				startAfter: now,
+				singletonKey: `${run.id}:${c.customer_id}`,
+				singletonSeconds: JOB_SINGLETON_SECONDS,
+			});
 			enqueued++;
 		}
 
 		res.status(201).json({
 			ok: true,
-			blastId: blast.id,
+			runId: run.id,
 			enqueued,
 			message:
 				enqueued > 0
