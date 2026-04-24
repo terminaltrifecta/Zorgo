@@ -1,15 +1,7 @@
 import Title from "@/components/layout/Title";
-import Mission from "@/components/Mission";
-import CategoryCarousel from "../menu/components/Carousel";
-import { packages } from "../../lib/foodTruck"
-import FoodTruckGrid from "./components/FoodTruckGrid"
-import Form from "@/components/Form";
 import Image from "next/image";
-import router from "next/router";
-import { menuItemNameToSlug } from "@zorgo";
-import PremiumCard from "./components/PremiumCard";
-
-
+import FoodTruckQuoteForm from "./components/FoodTruckQuoteForm";
+import GoogleMapsScript from "./components/GoogleMapsScript";
 
 export default function FoodTruck() {
 
@@ -18,8 +10,8 @@ export default function FoodTruck() {
             <Title title={"Food Truck"}
                 image={"/images/realLifeTruck.png"}
             />
+            <GoogleMapsScript />
             <div className="w-full h-full space-y-8 p-6">
-
 
                 <div className="w-[90vw] mx-auto overflow-hidden rounded-lg bg-zestia-red-500 flex flex-col md:flex-row">
 
@@ -49,26 +41,9 @@ export default function FoodTruck() {
                         </p>
                     </div>
 
-
                 </div>
 
-
-                <div className="py-4" />
-
-
-
-                <div className="text-zestia-red-500 w-full flex justify-center leading-tight font-extrabold text-[9vw] md:text-[10vh] text-center">
-                    Private Rental Packages
-                </div>
-
-                <div className="w-[90vw] mx-auto space-y-4">
-                    <PremiumCard />
-                    <FoodTruckGrid items={packages.slice(0, 2)} />
-                </div>
-
-
-                < Form category="Food Truck" title={"Ready to book our food truck?"} subtitle="Give us some details! We'll get back to you as soon as possible." allowAttachments={false} />
-
+                <FoodTruckQuoteForm />
 
             </div>
 

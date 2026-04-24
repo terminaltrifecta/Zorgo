@@ -22,6 +22,20 @@ export interface FoodTruckInfo {
     }[];
 }
 
+export interface FoodTruckBase {
+    includes: { item: string }[];
+    basePricePerPerson: number; // cents
+}
+
+/** Starting point for the build-your-own calculator (equivalent to what Package 1 covered). */
+export const foodTruckBase: FoodTruckBase = {
+    includes: [
+        { item: "Choice of Gyro or Bowl (including Greek Salad option)" },
+        { item: "Side of Fries" },
+    ],
+    basePricePerPerson: 1600, // $16/person
+}
+
 export type FoodTruckPackageInfo = FoodTruckInfo["packages"][number];
 
 export const foodTruckInfo: FoodTruckInfo = {
@@ -48,7 +62,7 @@ export const foodTruckInfo: FoodTruckInfo = {
                     item: "Side of Fries",
                 },
             ],
-            basePricePerPerson: 1600,
+            basePricePerPerson: 1599,
             image: "/images/tier1.png",
         },
         {
@@ -90,17 +104,22 @@ export const foodTruckInfo: FoodTruckInfo = {
     ],
     addOns: [
         {
-            item: "Greek Salad",
-            pricePerPerson: 300
+            item: "Greek Fries (feta, olive oil & oregano)",
+            pricePerPerson: 200,
         },
         {
-            item: "Bottled Water / Soda",
-            pricePerPerson: 300
+            item: "Bottled Water or Soda",
+            pricePerPerson: 250,
         },
         {
             item: "Hummus + Side of Pita Chips",
-            pricePerPerson: 300
+            pricePerPerson: 300,
         },
+        {
+            item: "Greek Salad",
+            pricePerPerson: 300,
+        },
+
     ]
 };
 
