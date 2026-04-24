@@ -1,6 +1,6 @@
 {
 	"name": "@zorgo",
-	"version": "1.0.0",
+	"version": "1.0.1",
 	"main": "./universal/index.ts",
 	"types": "./universal/index.ts",
 	"sideEffects": false,
