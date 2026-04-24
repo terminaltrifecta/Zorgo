@@ -14,7 +14,8 @@
     "preview": "opennextjs-cloudflare build && wrangler dev",
     "cf-deploy": "opennextjs-cloudflare build && wrangler deploy",
     "upload": "opennextjs-cloudflare build && wrangler publish",
-    "dev:worker": "wrangler dev"
+    "dev:worker": "wrangler dev",
+    "prepare-standalone": "node scripts/prepare-standalone.mjs"
   },
   "dependencies": {
     "@cloudflare/kv-asset-handler": "^0.4.0",
