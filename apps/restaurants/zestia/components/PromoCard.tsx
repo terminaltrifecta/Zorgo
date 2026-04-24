@@ -12,7 +12,7 @@ export default function PromoCard({ image, title, description }: PromoCardProps)
         <div className=" h-full flex flex-col overflow-hidden rounded-md">
             {/* Image container - takes 5 parts */}
             <div className="relative bg-green-500 flex-[4] min-h-0">
-                <Image src={image} alt={title} fill objectPosition="center" draggable="false" className="object-cover" />
+                <Image src={image} alt={title} width={400} height={400} objectPosition="center" draggable="false" className="object-cover h-full w-full" />
             </div>
 
             {/* Text container - takes 3 parts */}

@@ -2,29 +2,15 @@
 
 from __future__ import annotations
 
-import sys
 from pathlib import Path
 from typing import Any
 
-try:
-    from .run_saved_model_32 import DEFAULT_CHECKPOINT_PATH
-    from ..userspace_embedding_common import (
-        LoadedModelArtifacts,
-        fetch_table_rows,
-        load_trained_model_artifacts,
-    )
-except ImportError:
-    repo_root = Path(__file__).resolve().parents[5]
-    if str(repo_root) not in sys.path:
-        sys.path.insert(0, str(repo_root))
-    from apps.zorgo_backend.lib.food_recommendation_service.userspace_embedding_32_dimensions.run_saved_model_32 import (
-        DEFAULT_CHECKPOINT_PATH,
-    )
-    from apps.zorgo_backend.lib.food_recommendation_service.userspace_embedding_common import (
-        LoadedModelArtifacts,
-        fetch_table_rows,
-        load_trained_model_artifacts,
-    )
+from .run_saved_model_32 import DEFAULT_CHECKPOINT_PATH
+from ..userspace_embedding_common import (
+    LoadedModelArtifacts,
+    fetch_table_rows,
+    load_trained_model_artifacts,
+)
 
 
 def load_saved_model_artifacts_32(

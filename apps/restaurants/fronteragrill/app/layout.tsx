@@ -7,13 +7,6 @@ import { ZorgoProvider } from "@zorgo-website-core/src";
 import Navbar from "./components/Navbar/Navbar";
 import Footer from "../components/ui/Footer";
 
-const urbanist = localFont({
-	src: "../public/static/font/Urbanist-VariableFont_wght.ttf",
-	weight: "100 900",
-	variable: "--font-brand",
-	display: "swap",
-});
-
 const kalam = localFont({
 	src: [
 		{
@@ -36,13 +29,6 @@ const kalam = localFont({
 	display: "swap",
 });
 
-const neatChalk = localFont({
-	src: "../public/static/font/Neat Chalk.ttf",
-	weight: "400",
-	variable: "--font-display",
-	display: "swap",
-});
-
 export const metadata: Metadata = {
 	title: "Frontera Grill",
 	description:
@@ -58,7 +44,7 @@ export default function RootLayout({
 }>) {
 	return (
 		<html
-			className={`${urbanist.variable} ${kalam.variable} ${neatChalk.variable}`}
+			className={`dark ${kalam.variable}`}
 			lang="en"
 		>
 			<head></head>

@@ -111,7 +111,7 @@ export default function Page() {
                     imageAlt="Our Mission"
                     backgroundColor="bg-zestia-red-500"
                     buttons={[
-                        { text: "Learn More", url: "", variant: "ghost" },
+                        { text: "Learn More", url: "/menu", variant: "ghost" },
                         // { text: "Find Careers", url: "", variant: "ghost" },
                     ]}
                 />

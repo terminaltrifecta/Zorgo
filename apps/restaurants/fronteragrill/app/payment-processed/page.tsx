@@ -31,7 +31,7 @@ function PaymentSuccessContent() {
 		<div className="rounded-xl border border-[#d8c2a5]/25 bg-[#262524] px-6 py-12 text-left md:text-center">
 			{succeeded ? (
 				<>
-					<h1 className="font-[family-name:var(--font-display),fantasy] text-3xl text-fronteraRed-400 md:text-4xl">
+					<h1 className="font-[family-name:var(--font-body),cursive] text-3xl font-bold text-fronteraRed-400 md:text-4xl">
 						Thank you!
 					</h1>
 					<p className="mt-4 text-lg text-fronteraWhite/90">
@@ -46,7 +46,7 @@ function PaymentSuccessContent() {
 				</>
 			) : (
 				<>
-					<h1 className="font-[family-name:var(--font-display),fantasy] text-3xl text-fronteraRed-400 md:text-4xl">
+					<h1 className="font-[family-name:var(--font-body),cursive] text-3xl font-bold text-fronteraRed-400 md:text-4xl">
 						Payment did not go through
 					</h1>
 					<p className="mt-4 text-lg text-fronteraWhite/85">

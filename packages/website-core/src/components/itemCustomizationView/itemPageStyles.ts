@@ -3,7 +3,7 @@ export function getItemPageStyles(isDark: boolean) {
 	if (isDark) {
 		return {
 			page: "min-h-screen bg-[#1d1d1e] pb-32 font-[family-name:var(--font-body),cursive] text-[#f7ead7]",
-			display: "font-[family-name:var(--font-display),fantasy]",
+			display: "font-[family-name:var(--font-body),cursive]",
 			notFoundOuter:
 				"min-h-[60vh] flex items-center justify-center bg-[#1d1d1e] px-4 font-[family-name:var(--font-body),cursive] text-[#f7ead7]",
 			notFoundInner: "text-left max-w-md",
@@ -11,7 +11,7 @@ export function getItemPageStyles(isDark: boolean) {
 				"mb-6 flex h-20 w-20 items-center justify-center rounded-full bg-[#2a2826] border border-[#d8c2a5]/25",
 			notFoundIconSvg: "h-10 w-10 text-[#f7ead7]/45",
 			notFoundH2:
-				"mb-2 font-[family-name:var(--font-display),fantasy] text-2xl font-normal text-[#e8634d]",
+				"mb-2 font-[family-name:var(--font-body),cursive] text-2xl font-bold text-[#e8634d]",
 			notFoundP: "mb-8 text-sm leading-relaxed text-[#f7ead7]/75",
 			notFoundBtn:
 				"rounded-2xl bg-[#e8634d] px-8 py-3 text-sm font-semibold text-white transition hover:bg-[#dc2d18]",
@@ -25,14 +25,14 @@ export function getItemPageStyles(isDark: boolean) {
 			backIconWrap:
 				"mr-2 flex h-8 w-8 items-center justify-center rounded-full border border-[#d8c2a5]/25 bg-[#2a2826] transition group-hover:bg-[#33312f]",
 			backSvgSmall: "h-5 w-5 text-[#f7ead7]",
-			h1: "font-[family-name:var(--font-display),fantasy] text-3xl font-normal tracking-tight text-[#e8634d] md:text-4xl",
+			h1: "font-[family-name:var(--font-body),cursive] text-3xl font-bold tracking-tight text-[#e8634d] md:text-4xl",
 			titleBlock: "mb-8 space-y-4 text-left",
 			price: "text-xl font-semibold text-[#f7ead7]/85",
 			panel:
 				"rounded-2xl border border-[#d8c2a5]/20 bg-[#262524] p-6 shadow-md md:p-8",
 			ruleHeader: "mb-6 flex flex-col items-start gap-2 text-left",
 			ruleH3:
-				"font-[family-name:var(--font-display),fantasy] text-lg font-normal text-[#f7ead7] md:text-xl",
+				"font-[family-name:var(--font-body),cursive] text-lg font-bold text-[#f7ead7] md:text-xl",
 			chip:
 				"inline-flex rounded-full border border-[#d8c2a5]/30 bg-[#1d1d1e] px-3 py-1 text-xs font-medium uppercase tracking-wide text-[#f7ead7]/75",
 			/* Flat tiles: cream text on charcoal; selected = Frontera red frame + subtle lift */
@@ -47,7 +47,7 @@ export function getItemPageStyles(isDark: boolean) {
 				"mb-6 flex items-start gap-2 rounded-xl border border-[#e8634d]/35 bg-[#2a1f1c] p-3 text-[#fca5a5]",
 			valText: "text-sm font-semibold",
 			ingH3:
-				"mb-6 font-[family-name:var(--font-display),fantasy] text-lg font-normal text-[#f7ead7] md:text-xl",
+				"mb-6 font-[family-name:var(--font-body),cursive] text-lg font-bold text-[#f7ead7] md:text-xl",
 			ingBtnOn:
 				"rounded-xl border-2 border-[#3de46a] bg-[#1a261c] px-4 py-2 text-sm font-semibold text-[#d4fbe0] shadow-none",
 			ingBtnOff:

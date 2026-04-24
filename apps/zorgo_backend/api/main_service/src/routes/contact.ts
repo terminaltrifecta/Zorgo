@@ -6,7 +6,21 @@ const router = express.Router()
 const resend = new Resend(process.env.CLAWSORGO_RESEND_API_KEY)
 // everybody thank gio for making our main resend on his personal account
 
-const CONTACT_EMAIL = "info@gozestia.com" // until we use this in other franchises
+const CONTACT_EMAIL = "info@gozestia.com"
+const FOOD_TRUCK_CONTACT_EMAIL = "foodtruck@gozestia.com"
+
+function normalizeFormField(value: unknown): string {
+  if (Array.isArray(value)) return normalizeFormField(value[0])
+  if (value == null) return ""
+  return String(value).trim()
+}
+
+// todo: make category info better programmed
+function recipientForCategory(category: unknown): string {
+  const c = normalizeFormField(category).toLowerCase()
+  if (c === "food truck" || c.startsWith("food truck")) return FOOD_TRUCK_CONTACT_EMAIL
+  return CONTACT_EMAIL
+}
 
 const upload = multer({
   storage: multer.memoryStorage(),
@@ -30,7 +44,27 @@ router.get("/health", (req, res) => {
 router.post("/", (upload.array("files", 5) as any), async (req: any, res: any) => {
   Object.entries(CORS_HEADERS).forEach(([k, v]) => res.setHeader(k, v))
 
-  const { firstName, lastName, email, phone, subject, message, category, location } = req.body
+  const { firstName,
+    lastName,
+    email,
+    phone,
+    subject,
+    message,
+    category,
+    location,
+  }:
+    {
+      firstName: string,
+      lastName: string,
+      email: string,
+      phone: string,
+      subject: string,
+      message: string,
+      category: string,
+      location: string,
+    } = req.body
+
+  const toEmail = recipientForCategory(category)
 
   const labelParts = [category, location].filter(Boolean)
   const subjectPrefix = labelParts.length > 0 ? `[${labelParts.join(" - ")}]` : `[Contact]`
@@ -45,7 +79,7 @@ router.post("/", (upload.array("files", 5) as any), async (req: any, res: any) =
   try {
     const { error } = await resend.emails.send({
       from: "Zestia Website Contact Form <noreply@forms.zorgotech.com>",
-      to: CONTACT_EMAIL,
+      to: toEmail,
       replyTo: email,
       subject: `${subjectPrefix} ${subject}`,
       html: `
