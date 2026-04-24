@@ -28,7 +28,7 @@ export const packages: FoodTruckPackageInfo[] = [
 
 
 export const foodTruckItems = [
-    { name: "Americano", ingredients: "Fresh Pressed Pita, Shaved Lamb, Tomatoes, Onions, Tzatziki Spread, and French Fries.", notes: "", price: 1130, image: "/images/Americano.png" },
+    { name: "Americano", ingredients: "Fresh Pressed Pita, Shaved Lamb, Tomatoes, Onions, YCG Spread, and French Fries.", notes: "", price: 1130, image: "/images/Americano.png" },
     { name: "Betta' With Feta", ingredients: "Choice of Protein, Spicy Feta, Feta Cheese, Romaine Lettuce, Extra Virgin Olive Oil, Oregano, and French Fries", notes: "", price: 1130, image: "/images/BettaWithFeta.png" },
     { name: "The Apolla", ingredients: "Choice of Protein, Garlic Spread, Feta Cheese, Romaine Lettuce, Cabbage, Tomatoes, Greek Dressing, and French Fries.", notes: "", price: 1130, image: "/images/Apolla.png" },
     { name: "The Edgy Veggie", ingredients: "Fresh Pressed Pita, Feta Cheese, Romaine Lettuce, Beets, Cabbage, Tomatoes, Hummus, Greek Dressing, and French Fries.", notes: "", price: 995, image: "/images/EdgyVeggie.png" },
