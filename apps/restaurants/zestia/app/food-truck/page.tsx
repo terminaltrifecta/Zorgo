@@ -51,9 +51,9 @@ export default function FoodTruck() {
                             </p>
                         </div>
                         <div className="rounded-xl border border-stone-200 bg-white p-5 space-y-1.5">
-                            <p className="font-bold text-stone-800">YCG Sauce</p>
+                            <p className="font-bold text-stone-800">French Fries</p>
                             <p className="text-sm text-stone-500 leading-relaxed">
-                                Our house-made signature sauce. Creamy and tangy, a gyro is never complete without it.
+                                Crispy, golden, and crunchy. No Greek meal is complete without them.
                             </p>
                         </div>
                     </div>
