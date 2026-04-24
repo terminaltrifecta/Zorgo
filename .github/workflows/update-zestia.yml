@@ -1,0 +1,23 @@
+# Zorgo/.github/workflows/update-zestia.yml
+name: Update zestia submodule
+
+on:
+  repository_dispatch:
+    types: [zestia-push]
+  workflow_dispatch:
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+          token: ${{ secrets.GITHUB_TOKEN }}
+      - run: |
+          git submodule update --remote apps/restaurants/zestia
+          git config user.email "actions@github.com"
+          git config user.name "GitHub Actions"
+          git add apps/restaurants/zestia
+          git diff --staged --quiet || git commit -m "chore: update zestia submodule"
+          git push
