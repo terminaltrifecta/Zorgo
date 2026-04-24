@@ -20,4 +20,5 @@ jobs:
           git config user.name "GitHub Actions"
           git add apps/restaurants/zestia
           git diff --staged --quiet || git commit -m "chore: update zestia submodule"
+          git pull --rebase origin main
           git push
