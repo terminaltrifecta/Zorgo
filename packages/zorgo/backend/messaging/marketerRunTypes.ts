@@ -23,6 +23,7 @@ export interface OutboundSmsJob {
 	franchiseId: number;
 	customerId: number;
 	phoneNumber: string;
+	firstName?: string | null;
 	strategyId: string;
 	promotionId?: number | null;
 	scheduledForISO: string;

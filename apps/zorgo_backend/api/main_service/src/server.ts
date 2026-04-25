@@ -117,7 +117,6 @@ app.use("/cash-charge", authMiddleware, cashChargeRoute);
 app.use("/print-receipt", authMiddleware, printReceiptRoute);
 app.use("/send-receipt", authMiddleware, sendReceiptRoute);
 app.use("/marketing", authMiddleware, marketingRoute);
-app.use("/s", authMiddleware, resolveSlugRoute);
 app.use("/refund", authMiddleware, refundRoute);
 app.use("/recommendations", authMiddleware, recommendationsRoute);
 app.use("/item-image", authMiddleware, itemImageRoute);
@@ -129,7 +128,8 @@ app.use("/test-service", testServiceRoute);
 app.use("/stripe-config", stripeConfigRoute);
 app.use("/metrics", metricsRoute);
 app.use("/send-sms", sendSmsRoute);
-app.use("/contact", contactRoute)
+app.use("/contact", contactRoute);
+app.use("/s", resolveSlugRoute);
 // app.use("/credentials", credentials)
 // Handle 404 - use proper Express syntax without problematic wildcard
 app.use((req, res) => {

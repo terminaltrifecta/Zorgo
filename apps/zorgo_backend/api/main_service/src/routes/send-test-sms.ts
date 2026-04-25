@@ -29,7 +29,7 @@ router.post("/", async (req, res) => {
 
 	try {
 		const franchiseId = Number(req.query.franchiseId) || 1;
-		const strategyId = String(req.query.strategyId ?? "reorderNudge");
+		const strategyId = String(req.query.strategyId ?? "routineRescuer");
 
 		// 1. Create a one-off run so test sends share the new model.
 		const { data: run, error: runError } = await supabase
@@ -58,7 +58,7 @@ router.post("/", async (req, res) => {
 		// 2. Fetch test customers with phone numbers, then filter through sms consent
 		const { data: customers, error: custError } = await supabase
 			.from("customers")
-			.select("customer_id, phone_number")
+			.select("customer_id, phone_number, first_name")
 			.in("customer_id", [...TEST_CUSTOMER_IDS])
 			.not("phone_number", "is", null);
 
@@ -89,6 +89,10 @@ router.post("/", async (req, res) => {
 				franchiseId,
 				customerId: Number(c.customer_id),
 				phoneNumber: String(c.phone_number),
+				firstName:
+					typeof c.first_name === "string" && c.first_name.trim()
+						? c.first_name.trim()
+						: null,
 				strategyId,
 				promotionId: null,
 				scheduledForISO: now.toISOString(),

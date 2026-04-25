@@ -11,7 +11,7 @@ import {
 	hasActiveMarketingConsent,
 	loadCustomerBehaviorTraits,
 	getStrategy,
-	refineForRecipient,
+	formatStrategyMessage,
 	type StrategyRenderResult,
 } from "@zorgo/backend/messaging";
 import { trackServerInteraction } from "@zorgo/backend";
@@ -37,13 +37,12 @@ export async function registerSmsExecutorWorker() {
  * Top-level pipeline: ~8 linear steps.
  *
  *   1. Idempotency / opt-out gate
- *   2. Strategy lookup (registry)
+ *   2. Strategy lookup (static catalog)
  *   3. Load traits + franchise context
- *   4. Render strategy template
- *   5. Optional recipient-level AI refinement
- *   6. Pick final body
- *   7. Persist outbound + short URL atomically
- *   8. Send (or dry-run), mark processed, emit telemetry
+ *   4. Render deterministic strategy message parts
+ *   5. Format hook + core
+ *   6. Persist outbound + short URL atomically
+ *   7. Send (or dry-run), mark processed, emit telemetry
  */
 export async function handleOutboundSms(
 	payload: OutboundSmsJob,
@@ -90,32 +89,21 @@ export async function handleOutboundSms(
 		franchiseId: payload.franchiseId,
 		franchiseName,
 		customerId: payload.customerId,
+		firstName: payload.firstName ?? null,
 		traits,
-		promotionId: payload.promotionId ?? null,
 	});
 
 	// 5.
-	const refinement = strategy.shouldRefineForRecipient(traits)
-		? await refineForRecipient({
-				baseText: strategyResult.text,
-				franchiseName,
-				traits,
-				strategy,
-			})
-		: null;
+	const finalText = formatStrategyMessage(strategyResult.message);
 
 	// 6.
-	const finalText = refinement?.text ?? strategyResult.text;
-
-	// 7.
 	const shortUrlResult = await createAndLogShortUrl({
 		payload,
 		strategyResult,
 		renderedText: finalText,
-		refinement,
 	});
 
-	// 8.
+	// 7.
 	const smsBody = `${buildSmsText({
 		baseText: finalText,
 		shortUrl: shortUrlResult.shortUrl,
@@ -143,7 +131,7 @@ export async function handleOutboundSms(
 		{
 			run_id: payload.runId,
 			outbound_message_id: shortUrlResult.outboundMessageId,
-			strategy_id: strategy.id,
+			strategy_id: strategyResult.strategyId,
 			strategy_variant_id: strategyResult.variantId,
 			channel: payload.channel,
 			dry_run: payload.dryRun,
@@ -208,31 +196,29 @@ async function createAndLogShortUrl(args: {
 	payload: OutboundSmsJob;
 	strategyResult: StrategyRenderResult;
 	renderedText: string;
-	refinement: { model: string; promptVersion: string } | null;
 }) {
-	const { payload, strategyResult, renderedText, refinement } = args;
+	const { payload, strategyResult, renderedText } = args;
 
 	const expiresAt = new Date(
 		Date.now() + SHORT_URL_TTL_DAYS * 24 * 60 * 60 * 1000,
 	);
+	const action = strategyResult.action;
 
 	return createShortUrl({
 		runId: payload.runId,
 		customerId: payload.customerId,
 		franchiseId: payload.franchiseId,
 		phoneNumber: payload.phoneNumber,
-		strategyId: payload.strategyId,
+		strategyId: strategyResult.strategyId,
 		strategyVariantId: strategyResult.variantId,
 		usedFallback: strategyResult.usedFallback,
-		aiRefinement: refinement,
-		promotionId: strategyResult.promotionId ?? payload.promotionId ?? null,
-		orderId: strategyResult.orderId ?? null,
-		cartData: strategyResult.cartData ?? null,
+		promotionId: payload.promotionId ?? null,
+		orderId: action.kind === "reorder_last" ? action.orderId : null,
+		cartData: action.kind === "reorder_last" ? action.cartData : null,
 		expiresAt,
 		sentAt: new Date(),
 		dryRun: payload.dryRun,
 		renderedText,
-		recommendationMetadata: strategyResult.recommendationMetadata ?? null,
 	});
 }
 
@@ -243,11 +229,19 @@ async function deliver(
 	if (payload.dryRun) return { status: "dry_run", errorMessage: null };
 
 	try {
-		await sendFranchiseSms({
+		const result = await sendFranchiseSms({
 			franchiseId: payload.franchiseId,
 			to: payload.phoneNumber,
 			body: finalText,
 		});
+
+		if (!result.success) {
+			return {
+				status: "failed",
+				errorMessage: result.error ?? "sms_send_failed",
+			};
+		}
+
 		return { status: "sent", errorMessage: null };
 	} catch (err) {
 		const errorMessage = err instanceof Error ? err.message : String(err);

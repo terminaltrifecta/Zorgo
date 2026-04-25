@@ -1,29 +1,33 @@
 import {
-	listStrategies,
-	registerStrategy,
-} from "./registry";
-import {
-	promoPushStrategy,
-	reactivateOneHitStrategy,
-	reorderNudgeStrategy,
-	winBackRegularsStrategy,
+	habitBuilderStrategy,
+	routineRescuerStrategy,
 } from "./definitions";
-import type {
-	CustomerBehaviorTraits,
-	StrategyDefinition,
-} from "./types";
+import type { StrategyDefinition, StrategyMessageParts } from "./types";
+import type { CustomerBehaviorTraits } from "../services/behaviorTraits";
 
-// Register the Zorgo-curated strategies exactly once, on module load.
-let initialized = false;
-function ensureDefaults() {
-	if (initialized) return;
-	initialized = true;
-	registerStrategy(reorderNudgeStrategy);
-	registerStrategy(promoPushStrategy);
-	registerStrategy(winBackRegularsStrategy);
-	registerStrategy(reactivateOneHitStrategy);
+export const STRATEGIES = [
+	habitBuilderStrategy,
+	routineRescuerStrategy,
+] as const satisfies readonly StrategyDefinition[];
+
+export const STRATEGY_BY_ID = new Map(
+	STRATEGIES.map((strategy) => [strategy.id, strategy]),
+);
+
+export function getStrategy(id: string): StrategyDefinition | undefined {
+	return STRATEGY_BY_ID.get(id);
 }
-ensureDefaults();
+
+export function listStrategies(): StrategyDefinition[] {
+	return [...STRATEGIES];
+}
+
+export function formatStrategyMessage(message: StrategyMessageParts): string {
+	return [message.hook, message.core]
+		.map((part) => part?.trim())
+		.filter((part): part is string => !!part)
+		.join(" ");
+}
 
 export type StrategySelection = {
 	strategy: StrategyDefinition;
@@ -40,39 +44,25 @@ export type StrategySelection = {
 export function selectStrategyForCustomer(params: {
 	traits: CustomerBehaviorTraits;
 	overrideId?: string | null;
-	hasRunPromotion?: boolean;
 }): StrategySelection | null {
-	ensureDefaults();
-	const { traits, overrideId, hasRunPromotion } = params;
+	const { traits, overrideId } = params;
 
-	const candidates = listStrategies();
-
-
-	const override = candidates.find((s) => s.id === overrideId);
+	const override = overrideId ? getStrategy(overrideId) : undefined;
 	const result = override?.evaluate(traits);
 
-	if (overrideId && override && result) {
-		return {
-			strategy: override,
-			score: result.score,
-			reason: result.reason,
-		};
+	if (overrideId && override && result?.eligible) {
+		return { strategy: override, score: result.score, reason: result.reason };
 	}
 
 	let best: StrategySelection | null = null;
-	for (const strategy of candidates) {
+	for (const strategy of STRATEGIES) {
 		const evaluation = strategy.evaluate(traits);
 		if (!evaluation.eligible) continue;
-		let score = evaluation.score;
 
-		// Small boost for strategies that explicitly want a promo
-		// when the run is pushing one.
-		if (hasRunPromotion && strategy.id === "promoPush") score += 5;
-
-		if (!best || score > best.score) {
+		if (!best || evaluation.score > best.score) {
 			best = {
 				strategy,
-				score,
+				score: evaluation.score,
 				reason: evaluation.reason,
 			};
 		}
@@ -81,17 +71,15 @@ export function selectStrategyForCustomer(params: {
 	return best;
 }
 
-export { registerStrategy, listStrategies, getStrategy } from "./registry";
 export type {
 	StrategyDefinition,
 	StrategyEligibility,
+	StrategyAction,
+	StrategyMessageParts,
 	StrategyRenderContext,
 	StrategyRenderResult,
-	CustomerBehaviorTraits,
 } from "./types";
 export {
-	reorderNudgeStrategy,
-	promoPushStrategy,
-	winBackRegularsStrategy,
-	reactivateOneHitStrategy,
+	habitBuilderStrategy,
+	routineRescuerStrategy,
 } from "./definitions";

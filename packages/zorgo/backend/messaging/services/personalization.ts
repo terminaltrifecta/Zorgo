@@ -8,7 +8,6 @@ import {
 } from "../../../universal/utils/priceUtils";
 import { getOrder } from "../../../universal/utils/orderUtils";
 import { createBackendSupabase } from "../../supabase";
-import { getFranchiseLocations } from "./targeting";
 
 const supabase = createBackendSupabase("zorgo-backend-messaging");
 
@@ -104,7 +103,15 @@ async function getCustomerMostRecentOrder(
 	customerId: number,
 	franchiseId: number,
 ): Promise<Order | null> {
-	const locationIds = await getFranchiseLocations(franchiseId);
+	const { data: locations, error: locationError } = await supabase
+		.from("locations")
+		.select("location_id")
+		.eq("franchise_id", franchiseId);
+
+	if (locationError || !locations?.length) return null;
+
+	const locationIds = locations
+		.map((location) => Number(location.location_id));
 	if (!locationIds.length) return null;
 
 	const { data: orders, error: orderError } = await supabase

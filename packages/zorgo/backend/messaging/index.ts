@@ -66,9 +66,6 @@ export {
 
 export {
 	listCandidateCustomers,
-	getFranchiseLocations,
-	fetchCustomerDetails,
-	type TargetCustomer,
 } from "./services/targeting";
 
 export {
@@ -80,27 +77,22 @@ export {
 export {
 	loadCustomerBehaviorTraits,
 	sampleSendTimeFromHistory,
+	type CustomerBehaviorTraits,
 } from "./services/behaviorTraits";
 
 export {
-	registerStrategy,
 	listStrategies,
 	getStrategy,
+	formatStrategyMessage,
 	selectStrategyForCustomer,
-	reorderNudgeStrategy,
-	promoPushStrategy,
-	winBackRegularsStrategy,
-	reactivateOneHitStrategy,
+	habitBuilderStrategy,
+	routineRescuerStrategy,
 	type StrategyDefinition,
 	type StrategyEligibility,
+	type StrategyAction,
+	type StrategyMessageParts,
 	type StrategyRenderContext,
 	type StrategyRenderResult,
-	type CustomerBehaviorTraits,
 } from "./strategies";
 
 export type { StrategySelection } from "./strategies";
-
-export {
-	refineForRecipient,
-	type RecipientRefinement,
-} from "./services/refineForRecipient";

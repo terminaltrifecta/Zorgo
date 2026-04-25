@@ -1,71 +1,74 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const mockGetSubscribedCustomerIds = vi.fn();
+const mockSupabaseFrom = vi.fn();
 
 vi.mock("../../supabase", () => ({
 	createBackendSupabase: () => ({
-		from: () => {
-			throw new Error("Unexpected default supabase usage in test");
-		},
+		from: (...args: unknown[]) => mockSupabaseFrom(...args),
 	}),
 }));
 
-vi.mock("./marketingConsent", () => ({
-	getSubscribedCustomerIds: (...args: unknown[]) =>
-		mockGetSubscribedCustomerIds(...args),
-}));
+import { listCandidateCustomers } from "./targeting";
 
-import { fetchCustomerDetails } from "./targeting";
-
-function makeSupabaseClient(rows: Array<{ customer_id: number; phone_number: string }>) {
-	return {
-		from: () => ({
-			select: () => ({
-				in: () => ({
-					not: async () => ({
-						data: rows,
-						error: null,
+function mockTargetingQueries() {
+	mockSupabaseFrom.mockImplementation((table: string) => {
+		if (table === "marketing_consent") {
+			return {
+				select: () => ({
+					eq: () => ({
+						eq: () => ({
+							eq: async () => ({
+								data: [
+									{
+										customer_id: 101,
+										customers: {
+											first_name: "Ada",
+											last_name: null,
+											phone_number: "15550000001",
+											email: null,
+										},
+									},
+									{
+										customer_id: 102,
+										customers: {
+											first_name: "Grace",
+											last_name: "Hopper",
+											phone_number: null,
+											email: "grace@example.com",
+										},
+									},
+								],
+								error: null,
+							}),
+						}),
 					}),
 				}),
-			}),
-		}),
-	};
+			};
+		}
+
+		throw new Error(`Unexpected table: ${table}`);
+	});
 }
 
-describe("fetchCustomerDetails", () => {
+describe("listCandidateCustomers", () => {
 	beforeEach(() => {
-		mockGetSubscribedCustomerIds.mockReset();
+		mockSupabaseFrom.mockReset();
 	});
 
-	it("marks only sms-subscribed customers as marketing eligible", async () => {
-		mockGetSubscribedCustomerIds.mockResolvedValue(new Set([101]));
+	it("returns franchise customers with sms marketing status", async () => {
+		mockTargetingQueries();
 
-		const customers = await fetchCustomerDetails(
-			9,
-			[101, 202],
-			makeSupabaseClient([
-				{ customer_id: 101, phone_number: "15550000001" },
-				{ customer_id: 202, phone_number: "15550000002" },
-			]) as never,
-		);
+		const customers = await listCandidateCustomers({ franchiseId: 9 });
 
 		expect(customers).toEqual([
 			{
-				customerId: 101,
-				phoneNumber: "15550000001",
-				allowMarketing: true,
-			},
-			{
-				customerId: 202,
-				phoneNumber: "15550000002",
-				allowMarketing: false,
+				customer_id: 101,
+				first_name: "Ada",
+				last_name: null,
+				phone: "15550000001",
+				email: null,
+				allow_marketing: true,
 			},
 		]);
-		expect(mockGetSubscribedCustomerIds).toHaveBeenCalledWith({
-			franchiseId: 9,
-			channel: "sms",
-			customerIds: [101, 202],
-			supabaseClient: expect.any(Object),
-		});
 	});
 });

@@ -36,7 +36,6 @@ export async function createShortUrl(params: {
 	strategyId: string;
 	strategyVariantId: string | null;
 	usedFallback: boolean;
-	aiRefinement: { model: string; promptVersion: string } | null;
 	promotionId: number | null;
 	orderId: number | null;
 	cartData: Order | null;
@@ -98,7 +97,6 @@ export async function createShortUrl(params: {
 			rendered_text: params.renderedText,
 			strategy_variant_id: params.strategyVariantId,
 			used_fallback: params.usedFallback,
-			ai_refinement: params.aiRefinement,
 			recommendation_metadata: params.recommendationMetadata ?? null,
 			short_url_metadata: shortUrlMetadata,
 		},
@@ -130,13 +128,13 @@ export function buildSmsText(params: {
 	const { baseText, shortUrl } = params;
 
 	const trimmedBase = baseText.trim().replace(/\s+/g, " ");
-	const suffix = ` ${shortUrl}`.trimStart();
+	const suffix = ` Tap to order: ${shortUrl}`;
 
-	const maxBaseLen = Math.max(0, SMS_CHAR_LIMIT - suffix.length - 1);
+	const maxBaseLen = Math.max(0, SMS_CHAR_LIMIT - suffix.length);
 	const finalBase =
 		trimmedBase.length > maxBaseLen
 			? trimmedBase.slice(0, maxBaseLen).trimEnd()
 			: trimmedBase;
 
-	return `${finalBase} ${shortUrl}`.trim();
+	return `${finalBase}${suffix}`.trim();
 }

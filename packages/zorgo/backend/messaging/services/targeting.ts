@@ -1,98 +1,60 @@
+import { Customer, CustomerSchema, MarketingChannel } from "../../../universal";
 import { createBackendSupabase } from "../../supabase";
-import { getSubscribedCustomerIds } from "./marketingConsent";
 
 const supabase = createBackendSupabase("zorgo-backend-messaging");
 
-export type TargetCustomer = {
-	customerId: number;
-	phoneNumber: string;
-	allowMarketing: boolean;
-};
-
 /**
- * Returns every customer of a franchise who has a phone number AND active
- * SMS marketing consent. Per-customer strategy `evaluate()` is responsible
- * for deciding whether each candidate is a good fit (Regular, OneHit, etc.)
- * — groups are emergent from `CustomerBehaviorTraits`, not enumerated here.
+ * Returns every customer of a franchise who has a phone number, annotated with
+ * current SMS marketing consent. Per-customer strategy `evaluate()` is
+ * responsible for deciding whether each candidate is a good fit.
  */
 export async function listCandidateCustomers(params: {
 	franchiseId: number;
-}): Promise<TargetCustomer[]> {
-	const { franchiseId } = params;
+	channel?: MarketingChannel;
+}): Promise<Customer[]> {
+	const channel = params.channel ?? "sms"; // Default channel to sms for now.
 
-	const locationIds = await getFranchiseLocations(franchiseId);
-	if (!locationIds.length) return [];
+	const { data: customers, error: customerError } = await supabase
+		.from("marketing_consent")
+		.select("customer_id, customers(first_name, last_name, phone_number, email)")
+		.eq("channel", channel)
+		.eq("franchise_id", params.franchiseId)
+		.eq("status", "subscribed");
 
-	const { data: customerRows, error } = await supabase
-		.from("orders")
-		.select("customer_id")
-		.in("location_id", locationIds)
-		.not("customer_id", "is", null);
-
-	if (error) {
-		console.error("[TARGETING] Failed to list candidate customers:", error);
+	if (customerError) {
+		console.error("[TARGETING] Failed to fetch customer IDs:", customerError);
 		return [];
 	}
 
-	const customerIds = Array.from(
-		new Set(
-			(customerRows ?? [])
-				.map((row) => row.customer_id)
-				.filter((id): id is number => typeof id === "number"),
-		),
+	if (!customers) {
+		console.error("[TARGETING] No customer IDs found");
+		return [];
+	}
+
+	const parsedCustomers = CustomerSchema.array().parse(
+		customers.flatMap((row) => {
+			const customer = Array.isArray(row.customers)
+				? row.customers[0]
+				: row.customers;
+
+			const phone =
+				typeof customer?.phone_number === "string"
+					? customer.phone_number.trim()
+					: null;
+			if (!phone) return [];
+
+			return [
+				{
+					customer_id: row.customer_id,
+					first_name: customer?.first_name,
+					last_name: customer?.last_name,
+					phone,
+					email: customer?.email,
+					allow_marketing: true, // since query only includes subscribed customers
+				},
+			];
+		}),
 	);
 
-	return fetchCustomerDetails(franchiseId, customerIds);
-}
-
-export async function getFranchiseLocations(
-	franchiseId: number,
-): Promise<number[]> {
-	const { data } = await supabase
-		.from("locations")
-		.select("location_id")
-		.eq("franchise_id", franchiseId);
-	return (data ?? []).map((l) => l.location_id);
-}
-
-export async function fetchCustomerDetails(
-	franchiseId: number,
-	customerIds: number[],
-	supabaseClient = supabase,
-): Promise<TargetCustomer[]> {
-	if (customerIds.length === 0) return [];
-
-	const { data, error } = await supabaseClient
-		.from("customers")
-		.select("customer_id, phone_number")
-		.in("customer_id", customerIds)
-		.not("phone_number", "is", null);
-
-	if (error) {
-		console.error("[TARGETING] Failed to fetch customer details:", error);
-		return [];
-	}
-
-	let subscribedIds = new Set<number>();
-	try {
-		subscribedIds = await getSubscribedCustomerIds({
-			franchiseId,
-			channel: "sms",
-			customerIds,
-			supabaseClient,
-		});
-	} catch (consentError) {
-		console.error(
-			"[TARGETING] Failed to fetch marketing consent, treating all as opted out:",
-			consentError,
-		);
-	}
-
-	return (data ?? [])
-		.map((row) => ({
-			customerId: Number(row.customer_id),
-			phoneNumber: String(row.phone_number),
-			allowMarketing: subscribedIds.has(Number(row.customer_id)),
-		}))
-		.filter((c) => c.allowMarketing);
+	return parsedCustomers as Customer[];
 }

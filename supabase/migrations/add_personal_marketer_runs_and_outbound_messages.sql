@@ -49,7 +49,6 @@ create table if not exists public.outbound_messages (
     strategy_id text not null,
     strategy_variant_id text,
     used_fallback boolean default false,
-    ai_refinement jsonb,
     scheduled_for timestamptz,
     sent_at timestamptz,
     recipient_address text,
@@ -117,7 +116,6 @@ create or replace function public.create_outbound_message_and_short_url(
     rendered_text text,
     strategy_variant_id text,
     used_fallback boolean,
-    ai_refinement jsonb,
     recommendation_metadata jsonb,
     short_url_metadata jsonb
 )
@@ -134,13 +132,13 @@ declare
 begin
     insert into public.outbound_messages (
         run_id, franchise_id, customer_id, channel, status, strategy_id,
-        strategy_variant_id, used_fallback, ai_refinement, scheduled_for,
+        strategy_variant_id, used_fallback, scheduled_for,
         sent_at, recipient_address, rendered_text, recommendation_metadata
     ) values (
         run_id, franchise_id, customer_id, channel,
-        case when dry_run then 'dry_run' else 'sent' end,
+        case when dry_run then 'dry_run' else 'scheduled' end,
         strategy_id, strategy_variant_id, coalesce(used_fallback, false),
-        ai_refinement, sent_at, sent_at, phone_number, rendered_text,
+        sent_at, null, phone_number, rendered_text,
         recommendation_metadata
     )
     returning id into v_outbound_id;
@@ -165,5 +163,5 @@ $$;
 
 grant execute on function public.create_outbound_message_and_short_url(
     uuid, integer, integer, text, text, text, integer, integer, jsonb,
-    text, timestamptz, timestamptz, boolean, text, text, boolean, jsonb, jsonb, jsonb
+    text, timestamptz, timestamptz, boolean, text, text, boolean, jsonb, jsonb
 ) to service_role, authenticated;

@@ -57,7 +57,11 @@ export async function getSubscribedCustomerIds(params: {
 		throw error;
 	}
 
-	return new Set((data ?? []).map((row) => Number(row.customer_id)));
+	if (!data) {
+		return new Set();
+	}
+
+	return new Set(data.map((row) => Number(row.customer_id)));
 }
 
 export async function hasActiveMarketingConsent(params: {

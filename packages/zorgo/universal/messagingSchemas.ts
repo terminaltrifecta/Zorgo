@@ -135,13 +135,6 @@ export const OutboundMessageSchema = z
 		strategy_id: z.string(),
 		strategy_variant_id: z.string().nullable().optional(),
 		used_fallback: z.boolean().nullable().optional(),
-		ai_refinement: z
-			.object({
-				model: z.string(),
-				promptVersion: z.string(),
-			})
-			.nullable()
-			.optional(),
 		scheduled_for: z.string().nullable().optional(),
 		sent_at: z.string().nullable().optional(),
 		recipient_address: z.string().nullable().optional(),

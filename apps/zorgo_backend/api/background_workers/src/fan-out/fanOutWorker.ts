@@ -1,5 +1,5 @@
 import { fromZonedTime } from "date-fns-tz";
-import { addHours, subDays } from "date-fns";
+import { subDays } from "date-fns";
 import type { Job } from "pg-boss";
 import {
 	getBoss,
@@ -45,13 +45,15 @@ async function handleRunFanout(payload: PersonalMarketerRunJob) {
 
 	await markRunStatus(runId, "fanout_running");
 
-	// 1. Pull every opted-in customer of the franchise. Per-customer
+	// 1. Pull every customer of the franchise with a phone number. Per-customer
 	//    strategy selection picks the right narrative for each — there
 	//    are no enumerated groups any more.
 	const allTargeted = await listCandidateCustomers({ franchiseId });
 
 	// 2. Cooldown filter (one read per franchise).
-	const customerIds = allTargeted.map((c) => c.customerId);
+	const customerIds = allTargeted.flatMap((c) =>
+		typeof c.customer_id === "number" ? [c.customer_id] : [],
+	);
 	const recentlySent = await getRecentlySentCustomerIds(
 		customerIds,
 		franchiseId,
@@ -74,10 +76,15 @@ async function handleRunFanout(payload: PersonalMarketerRunJob) {
 	);
 
 	for (const recipient of allTargeted) {
+		if (typeof recipient.customer_id !== "number") {
+			skippedNoStrategy++;
+			continue;
+		}
+
 		// Re-check consent at fanout (source of truth).
 		const consentOk = await hasActiveMarketingConsent({
 			franchiseId,
-			customerId: recipient.customerId,
+			customerId: recipient.customer_id,
 			channel: "sms",
 			supabaseClient: supabase,
 		}).catch(() => false);
@@ -87,7 +94,7 @@ async function handleRunFanout(payload: PersonalMarketerRunJob) {
 			continue;
 		}
 
-		if (recentlySent.has(recipient.customerId)) {
+		if (recentlySent.has(recipient.customer_id)) {
 			skippedCooldown++;
 			continue;
 		}
@@ -97,13 +104,12 @@ async function handleRunFanout(payload: PersonalMarketerRunJob) {
 		// brand-new customers) so no `.catch` fallback is needed here.
 		const traits = await loadCustomerBehaviorTraits({
 			franchiseId,
-			customerId: recipient.customerId,
+			customerId: recipient.customer_id,
 		});
 
 		const selection = selectStrategyForCustomer({
 			traits,
 			overrideId: requestedStrategyId ?? null,
-			hasRunPromotion: !!promotionId,
 		});
 
 		if (!selection) {
@@ -111,7 +117,7 @@ async function handleRunFanout(payload: PersonalMarketerRunJob) {
 			continue;
 		}
 
-		// Probabilistic send-time sampled from past order timestamps.
+		// Probabilistic send-time sampled from the weekly order histogram.
 		const sampledTime = sampleSendTimeFromHistory({
 			now: new Date(),
 			histogram: traits.orderHourHistogram,
@@ -125,26 +131,22 @@ async function handleRunFanout(payload: PersonalMarketerRunJob) {
 				? baseFallbackTime
 				: sampledTime;
 
-		// Cap at 18h out so urgent runs still execute within a reasonable window.
-		const maxOutTime = addHours(new Date(), 18);
-		const finalTime =
-			scheduledFor.getTime() > maxOutTime.getTime() ? maxOutTime : scheduledFor;
-
 		const job: OutboundSmsJob = {
 			runId,
 			franchiseId,
-			customerId: recipient.customerId,
-			phoneNumber: recipient.phoneNumber,
+			customerId: recipient.customer_id,
+			phoneNumber: recipient.phone,
+			firstName: recipient.first_name?.trim() || null,
 			strategyId: selection.strategy.id,
 			promotionId: promotionId ?? null,
-			scheduledForISO: finalTime.toISOString(),
+			scheduledForISO: scheduledFor.toISOString(),
 			dryRun,
 			channel: "sms",
 		};
 
 		await boss.send(Queues.OUTBOUND_SMS, job, {
-			startAfter: finalTime,
-			singletonKey: `${runId}:${recipient.customerId}`,
+			startAfter: scheduledFor,
+			singletonKey: `${runId}:${recipient.customer_id}`,
 			singletonSeconds: JOB_SINGLETON_SECONDS,
 		});
 
@@ -156,12 +158,12 @@ async function handleRunFanout(payload: PersonalMarketerRunJob) {
 				run_id: runId,
 				strategy_id: selection.strategy.id,
 				channel: "sms",
-				scheduled_for: finalTime.toISOString(),
+				scheduled_for: scheduledFor.toISOString(),
 				dry_run: dryRun,
 			},
 			{
 				franchise_id: String(franchiseId),
-				customer_id: String(recipient.customerId),
+				customer_id: String(recipient.customer_id),
 			},
 		);
 

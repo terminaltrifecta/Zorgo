@@ -39,7 +39,7 @@ const SlugRowSchema = z.object({
  * GET /s/:slug
  *
  * Resolves a shortened URL slug and returns the pre-serialized cart data.
- * Protected by authMiddleware (requires X-Zorgo-Api-Key or JWT).
+ * Public by design: the unguessable slug is the bearer token for SMS links.
  */
 router.get("/:slug", async (req, res) => {
 	try {

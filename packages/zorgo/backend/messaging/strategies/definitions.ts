@@ -1,12 +1,6 @@
-import type { Order, Promotion } from "../../../universal";
-import {
-	calculatePromoDiscount,
-	calculateOrderTotal,
-	calculateDisplayTotalBeforeTip,
-} from "../../../universal/utils/priceUtils";
+import type { Order } from "../../../universal";
 import { getOrder } from "../../../universal/utils/orderUtils";
 import { createBackendSupabase } from "../../supabase";
-import { getFranchiseLocations } from "../services/targeting";
 import type {
 	StrategyDefinition,
 	StrategyEligibility,
@@ -16,356 +10,180 @@ import type {
 
 const supabase = createBackendSupabase("zorgo-backend-messaging-strategies");
 
-async function getCustomerMostRecentOrder(
+type LatestOrderContext = {
+	order: Order;
+	leadItemName: string | null;
+};
+
+async function loadLatestOrderContext(
 	customerId: number,
 	franchiseId: number,
-): Promise<Order | null> {
-	const locationIds = await getFranchiseLocations(franchiseId);
+): Promise<LatestOrderContext | null> {
+	const { data: locations, error: locationError } = await supabase
+		.from("locations")
+		.select("location_id")
+		.eq("franchise_id", franchiseId);
+
+	if (locationError || !locations?.length) {
+		console.error("[STRATEGIES] Failed to fetch location IDs:", locationError);
+		return null;
+	}
+
+	const locationIds = locations.map((location) => Number(location.location_id));
+	
 	if (!locationIds.length) return null;
 
-	const { data: orders } = await supabase
+	const { data: orderData, error: orderError } = await supabase
 		.from("orders")
 		.select("*")
 		.eq("customer_id", customerId)
 		.in("location_id", locationIds)
 		.order("time_placed", { ascending: false })
-		.limit(1);
-
-	return orders?.[0] ?? null;
-}
-
-async function findBestPromoForOrder(
-	order: Order,
-	franchiseId: number,
-): Promise<Promotion | null> {
-	const currentDate = new Date().toISOString();
-	const { data: promos } = await supabase
-		.from("promotions")
-		.select("*")
-		.eq("franchise_id", franchiseId)
-		.eq("is_active", true)
-		.eq("is_automatic", true)
-		.or(`location_id.is.null,location_id.eq.${order.location_id}`)
-		.lte("start_date", currentDate)
-		.gte("end_date", currentDate);
-
-	if (!promos?.length) return null;
-
-	let best: Promotion | null = null;
-	let bestDiscount = 0;
-	for (const promo of promos) {
-		const discount = calculatePromoDiscount(
-			promo,
-			order.subtotal ?? 0,
-			order.location_id,
-		);
-		if (discount > bestDiscount) {
-			bestDiscount = discount;
-			best = promo as Promotion;
-		}
-	}
-	return best;
-}
-
-async function loadPromo(promotionId: number): Promise<Promotion | null> {
-	const { data } = await supabase
-		.from("promotions")
-		.select("*")
-		.eq("promotion_id", promotionId)
+		.limit(1)
 		.single();
-	return (data as Promotion) ?? null;
+
+	if (orderError) {
+		console.error("[STRATEGIES] Failed to fetch orders:", orderError);
+		return null;
+	}
+
+	if (!orderData) {
+		console.error("[STRATEGIES] No orders found for customer:", customerId);
+		return null;
+	}
+
+	const latestOrderId = orderData.order_id;
+	if (!latestOrderId) return null;
+
+	const order = await getOrder(latestOrderId, supabase);
+	if (!order) return null;
+
+	return {
+		order,
+		leadItemName: getLeadItem(order),
+	};
 }
 
-function withFranchisePrefix(name: string, rest: string): string {
-	return `${name.toUpperCase()}: ${rest}`;
+function getLeadItem(order: Order): string {
+	const sortedItems = order.items.sort((a, b) => b.price - a.price);
+	const leadItem = sortedItems[0].name.trim();
+	return leadItem;
+}
+
+function namedMinuteHook(firstName?: string | null): string {
+	const cleanName = firstName?.trim();
+	return cleanName
+		? `It's been a minute, ${cleanName}!`
+		: "It's been a minute!";
 }
 
 // ---------------------------------------------------------------
-// reorderNudge: customer has ordered before, no promo required.
+// habitBuilder: turn a first order into a second order.
 // ---------------------------------------------------------------
 
-export const reorderNudgeStrategy: StrategyDefinition = {
-	id: "reorderNudge",
+export const habitBuilderStrategy: StrategyDefinition = {
+	id: "habitBuilder",
 	description:
-		"Nudge customers with past orders to reorder their favorites. No promo required.",
-	allowedChannels: ["sms"],
-	consultsRecommendations: true,
-	shouldRefineForRecipient: (traits) => traits.orderCount >= 3,
+		"Convert first-time customers into a second order during the highest-likelihood repeat window.",
 	evaluate(traits): StrategyEligibility {
-		if (traits.orderCount < 1) {
-			return { eligible: false, score: 0, reason: "no_past_orders" };
+		const days = traits.daysSinceLastOrder;
+		if (traits.orderCount !== 1 || days == null || days < 7 || days > 14) {
+			return { eligible: false, score: 0, reason: "outside_repeat_window" };
 		}
-		// Favor customers with recent history and steady cadence.
-		let score = 10 + Math.min(traits.orderCount, 20);
-		if (traits.daysSinceLastOrder != null) {
-			// Reward being somewhat stale (1-6 weeks) more than very fresh.
-			const d = traits.daysSinceLastOrder;
-			if (d < 3) score -= 5;
-			else if (d < 30) score += 5;
-			else if (d < 90) score += 2;
-		}
-		return { eligible: true, score };
+		return { eligible: true, score: 100 };
 	},
 	async render(context: StrategyRenderContext): Promise<StrategyRenderResult> {
-		const { customerId, franchiseId, franchiseName } = context;
-		const lastOrder = await getCustomerMostRecentOrder(
-			customerId,
-			franchiseId,
+		const latest = await loadLatestOrderContext(
+			context.customerId,
+			context.franchiseId,
 		);
 
-		if (!lastOrder) {
+		if (!latest) {
 			return {
-				text: withFranchisePrefix(
-					franchiseName,
-					"Hungry? Check out our latest menu:",
-				),
-				variantId: `${reorderNudgeStrategy.id}:fallback`,
+				strategyId: habitBuilderStrategy.id,
+				variantId: `${habitBuilderStrategy.id}:menu_fallback`,
 				usedFallback: true,
+				action: { kind: "menu" },
+				message: {
+					hook: "Hungry?",
+					core: "Come see what is new on the menu.",
+				},
 			};
 		}
 
 		return {
-			text: withFranchisePrefix(
-				franchiseName,
-				"Hungry? Tap to reorder your favorites:",
-			),
-			variantId: `${reorderNudgeStrategy.id}:reorder`,
+			strategyId: habitBuilderStrategy.id,
+			variantId: `${habitBuilderStrategy.id}:reorder_last`,
 			usedFallback: false,
-			orderId: lastOrder.order_id,
+			action: {
+				kind: "reorder_last",
+				orderId: latest.order.order_id,
+				cartData: latest.order,
+			},
+			message: {
+				hook: "Hungry?",
+				core: latest.leadItemName
+					? `Your ${latest.leadItemName} is ready to be reordered.`
+					: "Your usual is ready to be reordered.",
+			},
 		};
 	},
 };
 
 // ---------------------------------------------------------------
-// promoPush: run has a promo; personalize around past order total.
+// routineRescuer: re-engage repeat customers who have gone quiet.
 // ---------------------------------------------------------------
 
-export const promoPushStrategy: StrategyDefinition = {
-	id: "promoPush",
+export const routineRescuerStrategy: StrategyDefinition = {
+	id: "routineRescuer",
 	description:
-		"Push a specific promo, ideally framed against the customer's typical order total.",
-	allowedChannels: ["sms"],
-	consultsRecommendations: false,
-	shouldRefineForRecipient: (traits) => traits.orderCount >= 2,
+		"Re-engage repeat customers who have gone quiet long enough to risk falling out of habit.",
 	evaluate(traits): StrategyEligibility {
-		// Works for anyone, but is strongest when we have an order history to anchor pricing.
-		const score = traits.orderCount > 0 ? 15 : 5;
-		return { eligible: true, score };
-	},
-	async render(context: StrategyRenderContext): Promise<StrategyRenderResult> {
-		const { customerId, franchiseId, franchiseName, promotionId } = context;
-
-		const promo = promotionId ? await loadPromo(promotionId) : null;
-		const lastOrder = await getCustomerMostRecentOrder(
-			customerId,
-			franchiseId,
-		);
-
-		if (promo && lastOrder) {
-			const fullOrder = await getOrder(lastOrder.order_id, supabase);
-			if (fullOrder) {
-				const subtotalCents = calculateOrderTotal(fullOrder);
-				const discountCents = calculatePromoDiscount(
-					promo,
-					subtotalCents,
-					fullOrder.location_id,
-				);
-				const totalCents = calculateDisplayTotalBeforeTip(
-					subtotalCents,
-					discountCents,
-				);
-				const totalStr = `$${(totalCents / 100).toFixed(2)}`;
-
-				return {
-					text: withFranchisePrefix(
-						franchiseName,
-						`We miss you!! Click this link to get your usual order for only ${totalStr}!`,
-					),
-					variantId: `${promoPushStrategy.id}:typical_order`,
-					usedFallback: false,
-					orderId: fullOrder.order_id,
-					cartData: fullOrder,
-					promotionId: promo.id ?? null,
-				};
-			}
-		}
-
-		if (promo) {
+		const days = traits.daysSinceLastOrder;
+		if (traits.orderCount < 3 || days == null || days < 14) {
 			return {
-				text: withFranchisePrefix(
-					franchiseName,
-					"We have a special offer for you! Click here to unlock:",
-				),
-				variantId: `${promoPushStrategy.id}:generic_promo`,
-				usedFallback: true,
-				promotionId: promo.id ?? null,
+				eligible: false,
+				score: 0,
+				reason: "not_lapsed_repeat_customer",
 			};
 		}
-
-		// No promo on run → fall back to reorder nudge copy.
-		return reorderNudgeStrategy.render(context);
-	},
-};
-
-// ---------------------------------------------------------------
-// winBackRegulars: customers with several past orders who went quiet.
-// ---------------------------------------------------------------
-
-export const winBackRegularsStrategy: StrategyDefinition = {
-	id: "winBackRegulars",
-	description:
-		"Re-engage regulars who have slowed down. Prefers a promo if the run has one.",
-	allowedChannels: ["sms"],
-	consultsRecommendations: true,
-	shouldRefineForRecipient: (traits) => traits.orderCount >= 3,
-	evaluate(traits): StrategyEligibility {
-		if (traits.orderCount < 3) {
-			return { eligible: false, score: 0, reason: "not_a_regular" };
-		}
-		const days = traits.daysSinceLastOrder ?? 0;
-		if (days < 21) {
-			return { eligible: false, score: 0, reason: "still_recent" };
-		}
-		// Strongest around 3-12 weeks of silence.
-		let score = 20 + Math.min(traits.orderCount, 30);
-		if (days < 45) score += 10;
-		else if (days < 120) score += 5;
-		return { eligible: true, score };
-	},
-	async render(context: StrategyRenderContext): Promise<StrategyRenderResult> {
-		const { customerId, franchiseId, franchiseName, promotionId } = context;
-		const lastOrder = await getCustomerMostRecentOrder(
-			customerId,
-			franchiseId,
-		);
-
-		let promo: Promotion | null = null;
-		if (promotionId) {
-			promo = await loadPromo(promotionId);
-		} else if (lastOrder) {
-			promo = await findBestPromoForOrder(lastOrder, franchiseId);
-		}
-
-		if (promo && lastOrder) {
-			const fullOrder = await getOrder(lastOrder.order_id, supabase);
-			if (fullOrder) {
-				const subtotalCents = calculateOrderTotal(fullOrder);
-				const discountCents = calculatePromoDiscount(
-					promo,
-					subtotalCents,
-					fullOrder.location_id,
-				);
-				const totalCents = calculateDisplayTotalBeforeTip(
-					subtotalCents,
-					discountCents,
-				);
-				const totalStr = `$${(totalCents / 100).toFixed(2)}`;
-				return {
-					text: withFranchisePrefix(
-						franchiseName,
-						`It's been a while! Get your usual for only ${totalStr}:`,
-					),
-					variantId: `${winBackRegularsStrategy.id}:typical_order`,
-					usedFallback: false,
-					orderId: fullOrder.order_id,
-					cartData: fullOrder,
-					promotionId: promo.id ?? null,
-				};
-			}
-		}
-
-		if (promo) {
-			return {
-				text: withFranchisePrefix(
-					franchiseName,
-					"We miss you! Here is an offer to bring you back:",
-				),
-				variantId: `${winBackRegularsStrategy.id}:generic_promo`,
-				usedFallback: true,
-				promotionId: promo.id ?? null,
-			};
-		}
-
-		if (lastOrder) {
-			return {
-				text: withFranchisePrefix(
-					franchiseName,
-					"It's been a while. Tap to reorder your favorite:",
-				),
-				variantId: `${winBackRegularsStrategy.id}:reorder`,
-				usedFallback: true,
-				orderId: lastOrder.order_id,
-			};
-		}
-
 		return {
-			text: withFranchisePrefix(franchiseName, "We miss you! Check the menu:"),
-			variantId: `${winBackRegularsStrategy.id}:fallback`,
-			usedFallback: true,
+			eligible: true,
+			score: 50 + Math.min(traits.orderCount, 20) + Math.min(days, 30),
 		};
 	},
-};
-
-// ---------------------------------------------------------------
-// reactivateOneHit: customers with exactly one past order.
-// ---------------------------------------------------------------
-
-export const reactivateOneHitStrategy: StrategyDefinition = {
-	id: "reactivateOneHit",
-	description:
-		"Nudge one-time customers to return for a second order, leading with a promo when available.",
-	allowedChannels: ["sms"],
-	consultsRecommendations: false,
-	shouldRefineForRecipient: () => false,
-	evaluate(traits): StrategyEligibility {
-		if (traits.orderCount !== 1) {
-			return { eligible: false, score: 0, reason: "not_one_hit" };
-		}
-		const days = traits.daysSinceLastOrder ?? 0;
-		if (days < 14) {
-			return { eligible: false, score: 0, reason: "still_fresh" };
-		}
-		return { eligible: true, score: 12 };
-	},
 	async render(context: StrategyRenderContext): Promise<StrategyRenderResult> {
-		const { customerId, franchiseId, franchiseName, promotionId } = context;
-		const lastOrder = await getCustomerMostRecentOrder(
-			customerId,
-			franchiseId,
+		const latest = await loadLatestOrderContext(
+			context.customerId,
+			context.franchiseId,
 		);
-		const promo = promotionId ? await loadPromo(promotionId) : null;
 
-		if (promo) {
+		if (!latest) {
 			return {
-				text: withFranchisePrefix(
-					franchiseName,
-					"Come back for a second round — here's a little something on us:",
-				),
-				variantId: `${reactivateOneHitStrategy.id}:generic_promo`,
+				strategyId: routineRescuerStrategy.id,
+				variantId: `${routineRescuerStrategy.id}:menu_fallback`,
 				usedFallback: true,
-				promotionId: promo.id ?? null,
-			};
-		}
-
-		if (lastOrder) {
-			return {
-				text: withFranchisePrefix(
-					franchiseName,
-					"Hungry again? Tap to reorder what you loved:",
-				),
-				variantId: `${reactivateOneHitStrategy.id}:reorder`,
-				usedFallback: false,
-				orderId: lastOrder.order_id,
+				action: { kind: "menu" },
+				message: {
+					hook: namedMinuteHook(context.firstName),
+					core: "Take another look at the menu whenever you are ready.",
+				},
 			};
 		}
 
 		return {
-			text: withFranchisePrefix(
-				franchiseName,
-				"Come check out what's new on the menu:",
-			),
-			variantId: `${reactivateOneHitStrategy.id}:fallback`,
-			usedFallback: true,
+			strategyId: routineRescuerStrategy.id,
+			variantId: `${routineRescuerStrategy.id}:reorder_last`,
+			usedFallback: false,
+			action: {
+				kind: "reorder_last",
+				orderId: latest.order.order_id,
+				cartData: latest.order,
+			},
+			message: {
+				hook: namedMinuteHook(context.firstName),
+				core: "Get your usual queued up and waiting for you.",
+			},
 		};
 	},
 };

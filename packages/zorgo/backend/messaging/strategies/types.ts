@@ -1,4 +1,4 @@
-import type { Order, OutboundMessageChannel } from "../../../universal";
+import type { Order } from "../../../universal";
 import type { CustomerBehaviorTraits } from "../services/behaviorTraits";
 
 /** Whether this strategy applies to this customer at fanout time. */
@@ -9,35 +9,41 @@ export type StrategyEligibility = {
 	reason?: string;
 };
 
+export type StrategyAction =
+	{
+			kind: "reorder_last";
+			orderId: number;
+			cartData: Order;
+		}
+	| {
+			kind: "menu";
+	  };
+
+export type StrategyMessageParts = {
+	hook?: string;
+	core: string;
+};
+
 export type StrategyRenderContext = {
 	franchiseId: number;
 	franchiseName: string;
 	customerId: number;
+	firstName?: string | null;
 	traits: CustomerBehaviorTraits;
-	/** Optional Zorgo-curated promo the run is pushing. */
-	promotionId?: number | null;
 };
 
-/** Result of rendering a strategy for one customer before AI refinement. */
+/** Deterministic strategy result before the shared short-link CTA is appended. */
 export type StrategyRenderResult = {
-	text: string;
-	subject?: string;
+	strategyId: string;
 	variantId: string;
 	usedFallback: boolean;
-	orderId?: number | null;
-	cartData?: Order | null;
-	promotionId?: number | null;
-	recommendationMetadata?: Record<string, unknown> | null;
+	action: StrategyAction;
+	message: StrategyMessageParts;
 };
 
 export type StrategyDefinition = {
 	id: string;
 	description: string;
-	/** Channels this strategy supports today. */
-	allowedChannels: OutboundMessageChannel[];
-	/** Whether the strategy benefits from item recommendations. */
-	consultsRecommendations: boolean;
-	shouldRefineForRecipient(traits: CustomerBehaviorTraits): boolean;
 	/**
 	 * Given traits, returns whether this strategy is a good fit + score.
 	 * Fanout picks the highest-scoring eligible strategy per customer.
@@ -45,8 +51,8 @@ export type StrategyDefinition = {
 	evaluate(traits: CustomerBehaviorTraits): StrategyEligibility;
 
 	/**
-	 * Produces the deterministic template text / slug payload for this
-	 * customer. AI can optionally refine the returned text later.
+	 * Produces deterministic message parts and a short-link action for this
+	 * customer. The SMS executor appends the standardized CTA.
 	 */
 	render(context: StrategyRenderContext): Promise<StrategyRenderResult>;
 };
