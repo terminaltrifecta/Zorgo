@@ -1,3 +1,0 @@
-[submodule "apps/restaurants/zestia"]
-	path = apps/restaurants/zestia
-	url = git@github.com:terminaltrifecta/zestia.git
