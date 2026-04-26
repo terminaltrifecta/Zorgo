@@ -662,7 +662,9 @@ export const useLocationStore = create<LocationState>()(
 					}
 
 					// get information about the franchises
-					const franchiseIds = [...new Set(permissions.map((p) => p.franchise_id))];
+					const franchiseIds = Array.from(
+						new Set(permissions.map((p) => p.franchise_id)),
+					);
 					const { data: franchises, error: franchiseError } = await client
 						.from("franchises")
 						.select("*")
