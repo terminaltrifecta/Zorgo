@@ -419,6 +419,15 @@ async function sendImageToPrinters(
   printers: any[],
   getProfile: (id: string) => PrinterProfile,
   printJobKind: PrinterImagePrintJobKind = "unknown",
+  options?: {
+    orderId?: number;
+    diagnosticContext?: {
+      diagnostic_run_id: string;
+      diagnostic_command_id: string;
+      device_id?: string;
+      command_type?: import("../../universal/diagnosticSchemas").DiagnosticCommandType;
+    } | null;
+  },
 ): Promise<void> {
   if (!StarXpandCommandClass)
     throw new Error("Star printer library not available");
@@ -428,7 +437,16 @@ async function sendImageToPrinters(
       const printerId = getPrinterId(targetPrinter);
       void useLogStore.getState().trackHealthSignal(
         buildPosSignal("printer_job_started", {
-          details: { printer_id: printerId, job_kind: printJobKind },
+          details: {
+            printer_id: printerId,
+            job_kind: printJobKind,
+            ...(options?.orderId ? { order_id: options.orderId } : {}),
+          },
+          diagnosticRunId: options?.diagnosticContext?.diagnostic_run_id,
+          diagnosticCommandId:
+            options?.diagnosticContext?.diagnostic_command_id,
+          deviceId: options?.diagnosticContext?.device_id,
+          commandType: options?.diagnosticContext?.command_type,
         }),
       );
       useLogStore
@@ -470,7 +488,16 @@ async function sendImageToPrinters(
         });
         void useLogStore.getState().trackHealthSignal(
           buildPosSignal("printer_job_succeeded", {
-            details: { printer_id: printerId, job_kind: printJobKind },
+            details: {
+              printer_id: printerId,
+              job_kind: printJobKind,
+              ...(options?.orderId ? { order_id: options.orderId } : {}),
+            },
+            diagnosticRunId: options?.diagnosticContext?.diagnostic_run_id,
+            diagnosticCommandId:
+              options?.diagnosticContext?.diagnostic_command_id,
+            deviceId: options?.diagnosticContext?.device_id,
+            commandType: options?.diagnosticContext?.command_type,
           }),
         );
         useLogStore
@@ -481,7 +508,16 @@ async function sendImageToPrinters(
         void useLogStore.getState().trackHealthSignal(
           buildPosSignal("printer_last_print_recorded", {
             resultOverride: "success",
-            details: { printer_id: printerId, job_kind: printJobKind },
+            details: {
+              printer_id: printerId,
+              job_kind: printJobKind,
+              ...(options?.orderId ? { order_id: options.orderId } : {}),
+            },
+            diagnosticRunId: options?.diagnosticContext?.diagnostic_run_id,
+            diagnosticCommandId:
+              options?.diagnosticContext?.diagnostic_command_id,
+            deviceId: options?.diagnosticContext?.device_id,
+            commandType: options?.diagnosticContext?.command_type,
           }),
         );
       } catch (error) {
@@ -491,28 +527,64 @@ async function sendImageToPrinters(
           void useLogStore.getState().trackHealthSignal(
             buildPosSignal("printer_job_timed_out", {
               failureReason,
-              details: { printer_id: printerId, job_kind: printJobKind },
+              details: {
+                printer_id: printerId,
+                job_kind: printJobKind,
+                ...(options?.orderId ? { order_id: options.orderId } : {}),
+              },
+              diagnosticRunId: options?.diagnosticContext?.diagnostic_run_id,
+              diagnosticCommandId:
+                options?.diagnosticContext?.diagnostic_command_id,
+              deviceId: options?.diagnosticContext?.device_id,
+              commandType: options?.diagnosticContext?.command_type,
             }),
           );
           void useLogStore.getState().trackHealthSignal(
             buildPosSignal("printer_last_print_recorded", {
               resultOverride: "timeout",
               failureReason,
-              details: { printer_id: printerId, job_kind: printJobKind },
+              details: {
+                printer_id: printerId,
+                job_kind: printJobKind,
+                ...(options?.orderId ? { order_id: options.orderId } : {}),
+              },
+              diagnosticRunId: options?.diagnosticContext?.diagnostic_run_id,
+              diagnosticCommandId:
+                options?.diagnosticContext?.diagnostic_command_id,
+              deviceId: options?.diagnosticContext?.device_id,
+              commandType: options?.diagnosticContext?.command_type,
             }),
           );
         } else {
           void useLogStore.getState().trackHealthSignal(
             buildPosSignal("printer_job_failed", {
               failureReason,
-              details: { printer_id: printerId, job_kind: printJobKind },
+              details: {
+                printer_id: printerId,
+                job_kind: printJobKind,
+                ...(options?.orderId ? { order_id: options.orderId } : {}),
+              },
+              diagnosticRunId: options?.diagnosticContext?.diagnostic_run_id,
+              diagnosticCommandId:
+                options?.diagnosticContext?.diagnostic_command_id,
+              deviceId: options?.diagnosticContext?.device_id,
+              commandType: options?.diagnosticContext?.command_type,
             }),
           );
           void useLogStore.getState().trackHealthSignal(
             buildPosSignal("printer_last_print_recorded", {
               resultOverride: "failure",
               failureReason,
-              details: { printer_id: printerId, job_kind: printJobKind },
+              details: {
+                printer_id: printerId,
+                job_kind: printJobKind,
+                ...(options?.orderId ? { order_id: options.orderId } : {}),
+              },
+              diagnosticRunId: options?.diagnosticContext?.diagnostic_run_id,
+              diagnosticCommandId:
+                options?.diagnosticContext?.diagnostic_command_id,
+              deviceId: options?.diagnosticContext?.device_id,
+              commandType: options?.diagnosticContext?.command_type,
             }),
           );
         }
@@ -1393,12 +1465,21 @@ const usePrintStore = create<PrintState>()(
           while (get().printJobQueue.length > 0) {
             const currentItem = get().printJobQueue[0];
             const currentOrder = currentItem.order;
+            const diagnosticContext =
+              useLogStore.getState().getDiagnosticOrderContext(
+                currentOrder.order_id,
+              );
             void useLogStore.getState().trackHealthSignal(
               buildPosSignal("print_queue_processing_started", {
                 details: {
                   order_id: currentOrder.order_id,
                   source: currentItem.source,
                 },
+                diagnosticRunId: diagnosticContext?.diagnostic_run_id,
+                diagnosticCommandId:
+                  diagnosticContext?.diagnostic_command_id,
+                deviceId: diagnosticContext?.device_id,
+                commandType: diagnosticContext?.command_type,
               }),
             );
             set({
@@ -1431,6 +1512,10 @@ const usePrintStore = create<PrintState>()(
                 targetPrinters,
                 get().getPrinterProfile,
                 "receipt_queue",
+                {
+                  orderId: currentOrder.order_id,
+                  diagnosticContext,
+                },
               );
 
               set((state) => ({ printJobQueue: state.printJobQueue.slice(1) }));
@@ -1957,6 +2042,8 @@ const setReceiptReady = (ready: boolean) =>
 const addToPrintQueue = (order: Order, manual = false) => {
   const state = usePrintStore.getState();
   const source: PrintJobSource = manual ? "manual" : "auto";
+  const diagnosticContext =
+    useLogStore.getState().getDiagnosticOrderContext(order.order_id);
 
   if (!manual && state.printedOrderIds.has(order.order_id)) return;
 
@@ -1971,6 +2058,10 @@ const addToPrintQueue = (order: Order, manual = false) => {
         order_id: order.order_id,
         source,
       },
+      diagnosticRunId: diagnosticContext?.diagnostic_run_id,
+      diagnosticCommandId: diagnosticContext?.diagnostic_command_id,
+      deviceId: diagnosticContext?.device_id,
+      commandType: diagnosticContext?.command_type,
     }),
   );
 

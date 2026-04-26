@@ -39,6 +39,7 @@ import recommendationsRoute from "./routes/recommendations";
 import contactRoute from "./routes/contact";
 import itemImageRoute from "./routes/item-image";
 import deviceAuthRoute from "./routes/device-auth";
+import diagnosticsRoute from "./routes/diagnostics";
 import { healthRouter } from "./health";
 
 const app = express();
@@ -107,6 +108,7 @@ app.get("/", (req, res) => {
 			"/contact",
 			"/item-image",
 			"/device-auth/*",
+			"/diagnostics/*",
 		],
 	});
 });
@@ -123,6 +125,7 @@ app.use("/s", authMiddleware, resolveSlugRoute);
 app.use("/refund", authMiddleware, refundRoute);
 app.use("/recommendations", authMiddleware, recommendationsRoute);
 app.use("/item-image", authMiddleware, itemImageRoute);
+app.use("/diagnostics", diagnosticsRoute);
 
 // Public API Routes
 app.use("/dev/test-blast", testBlastRoute);
@@ -161,6 +164,7 @@ app.use((req, res) => {
 			"/contact",
 			"/item-image",
 			"/device-auth/*",
+			"/diagnostics/*",
 		],
 	});
 });

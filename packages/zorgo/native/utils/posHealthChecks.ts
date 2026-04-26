@@ -27,12 +27,14 @@ import {
 	type DeviceHealthCheckEventContent,
 	type DeviceHealthSignalEventContent,
 } from "../../universal/deviceHealth";
+import type { HeartbeatCollectionResult } from "../../universal/store/LogStore";
 import {
 	POS_CHECKS,
 	POS_SIGNALS,
 	type PosCheckKey,
 	type PosSignalKey,
 } from "../../universal/posHealthChecks";
+import NetInfo from "@react-native-community/netinfo";
 import DeviceStore from "../store/DeviceStore";
 import PrinterStore from "../store/PrinterStore";
 import SessionStore from "../store/SessionStore";
@@ -40,6 +42,7 @@ import StripeStore from "../store/StripeStore";
 import LocationStore from "../../universal/store/LocationStore";
 import MenuStore from "../../universal/store/MenuStore";
 import OrderStore from "../../universal/store/OrderStore";
+import { API_BASE_URL } from "../../universal/constants";
 
 /** Build a POS-specific signal event. Used by PrinterStore. */
 export function buildPosSignal(
@@ -99,4 +102,45 @@ export function collectPosHealthChecks(): DeviceHealthCheckEventContent[] {
 			"No printer connected",
 		),
 	];
+}
+
+async function probeUrl(url: string): Promise<boolean> {
+	try {
+		const response = await fetch(url, {
+			method: "GET",
+		});
+		return response.ok;
+	} catch {
+		return false;
+	}
+}
+
+export async function collectPosHeartbeatSnapshot(): Promise<HeartbeatCollectionResult> {
+	const netState = await NetInfo.fetch();
+	const wifi = Boolean(netState.isConnected);
+	const bluetooth =
+		Boolean(StripeStore.getState().connectedReader) ||
+		PrinterStore.getState().connectedPrinterIds.length > 0;
+	const internet = wifi
+		? await probeUrl("https://connectivitycheck.gstatic.com/generate_204")
+		: false;
+	const api = wifi ? await probeUrl(`${API_BASE_URL}/health`) : false;
+
+	return {
+		healthChecks: collectPosHealthChecks(),
+		connectivityStatus: {
+			wifi,
+			internet,
+			bluetooth,
+			api,
+		},
+		diagnosticContext: {
+			reader_connected: Boolean(StripeStore.getState().connectedReader),
+			printer_count: PrinterStore.getState().connectedPrinterIds.length,
+			location_id: LocationStore.getState().selectedLocation?.location_id ?? null,
+			order_listener_active: Boolean(OrderStore.getState().channel),
+			session_authenticated: Boolean(SessionStore.getState().user),
+			device_verified: DeviceStore.getState().status === "verified",
+		},
+	};
 }
