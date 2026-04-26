@@ -1057,6 +1057,9 @@ importers:
       '@headlessui/react':
         specifier: ^2.2.9
         version: 2.2.9(react-dom@19.1.0(react@19.1.0))(react@19.1.0)
+      '@opennextjs/cloudflare':
+        specifier: ^1.11.0
+        version: 1.11.1(wrangler@4.77.0)
       '@radix-ui/react-accordion':
         specifier: ^1.2.11
         version: 1.2.12(@types/react-dom@19.0.0)(@types/react@19.1.17)(react-dom@19.1.0(react@19.1.0))(react@19.1.0)
