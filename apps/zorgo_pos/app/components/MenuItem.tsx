@@ -1,3 +1,4 @@
+import { memo } from "react";
 import type { MenuItem as MenuItemType } from "@zorgo/universal";
 import { Pressable, Text, View } from "react-native";
 import AnimatedButton from "@zorgo/native/components/AnimatedButton";
@@ -16,7 +17,7 @@ export interface MenuItemProps {
     placeholder?: boolean;
 }
 
-export default function MenuItem({
+function MenuItem({
     menuItem,
     onPress,
     placeholder,
@@ -27,7 +28,7 @@ export default function MenuItem({
                 onPress={onPress}
                 disabled
                 className="bg-lighterBg rounded-xl p-8 border-2 border-faintWhite opacity-0"
-                style={[TILE_SHELL, { elevation: 10 }]}
+                style={{ ...TILE_SHELL, elevation: 10 }}
             />
         );
     }
@@ -42,7 +43,7 @@ export default function MenuItem({
         <AnimatedButton
             onPress={onPress}
             className="flex-1 bg-lighterBg rounded-xl p-8 border-2 border-faintWhite"
-            style={[TILE_SHELL, { elevation: 10 }]}
+            style={{ ...TILE_SHELL, elevation: 10 }}
         >
             <View style={{ flex: 1, minWidth: 0, justifyContent: "center" }}>
                 <Text className="text-white text-xl" style={{ flexShrink: 1 }}>
@@ -57,3 +58,5 @@ export default function MenuItem({
         </AnimatedButton>
     );
 }
+
+export default memo(MenuItem);

@@ -6,7 +6,7 @@ import { useModalStore } from "@zorgo/universal/store/ModalStore";
 import { openPhoneInputModal } from "../components/ModalMounter";
 
 export function usePosOrderActions() {
-    const cart = CartStore((state) => state.workingOrder);
+    const itemCount = CartStore((state) => state.workingOrder.items.length);
     const createPosOrder = useOrderStore((state) => state.createPosOrder);
     const closeModal = useModalStore((state) => state.close);
 
@@ -38,7 +38,7 @@ export function usePosOrderActions() {
     }, [createPosOrder]);
 
     const handleAddOrder = useCallback(async () => {
-        if (cart.items.length === 0) return;
+        if (itemCount === 0) return;
 
         const currentCustomer = CartStore.getState().workingOrder.customer;
         if (!currentCustomer?.first_name && !currentCustomer?.customer_id) {
@@ -57,10 +57,10 @@ export function usePosOrderActions() {
         }
 
         proceedToAddOrder();
-    }, [cart.items.length, closeModal, proceedToAddOrder]);
+    }, [itemCount, closeModal, proceedToAddOrder]);
 
     const handleAddOrderAndPay = useCallback(async () => {
-        if (cart.items.length === 0) {
+        if (itemCount === 0) {
             console.warn(
                 "[zorgo_pos] no items in cart... cannot proceed to payment",
             );
@@ -84,7 +84,7 @@ export function usePosOrderActions() {
         }
 
         proceedToPayment();
-    }, [cart.items.length, closeModal, proceedToPayment]);
+    }, [itemCount, closeModal, proceedToPayment]);
 
     return {
         isCreatingOrder,

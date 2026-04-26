@@ -1,18 +1,18 @@
 import "../../../../global.css";
 import { Text, View, Pressable, FlatList } from "react-native";
-import { useMemo } from "react";
+import { memo, useMemo } from "react";
 import { MenuStore, RuleSelection } from "@zorgo/universal";
 import { CartStore, OrderItem } from "@zorgo/universal";
 import { openEditItemModal } from "../../../components/ModalMounter";
 import { Cart as CartIcon } from "iconoir-react-native";
 
-const CartItem = ({
+const CartItem = memo(function CartItem({
     item,
     onPress,
 }: {
     item: OrderItem;
     onPress: () => void;
-}) => {
+}) {
     const removedDefaults = useMemo(
         () =>
             item.components?.filter((c) => c.quantity_servings <= 0) ?? [],
@@ -81,15 +81,32 @@ const CartItem = ({
             </View>
         </Pressable>
     );
-};
+});
 
 export default function Cart() {
-    const cart = CartStore((state) => state.workingOrder);
+    const cartItems = CartStore((state) => state.workingOrder.items);
     const items = MenuStore((state) => state.items);
+    const variantLookup = useMemo(() => {
+        const lookup = new Map<
+            number,
+            { baseItemId: number; variant: any }
+        >();
+
+        for (const baseItem of items as any[]) {
+            for (const variant of baseItem?.variants ?? []) {
+                lookup.set(variant.item_id, {
+                    baseItemId: baseItem.base_item_id,
+                    variant,
+                });
+            }
+        }
+
+        return lookup;
+    }, [items]);
 
     return (
         <View className="flex-1">
-            {cart.items.length === 0 ? (
+            {cartItems.length === 0 ? (
                 <View className="flex-1 items-center justify-center opacity-50 gap-2">
                     <CartIcon
                         width={24}
@@ -104,24 +121,23 @@ export default function Cart() {
             ) : (
                 <FlatList
                     className="flex-1"
-                    data={cart.items}
+                    data={cartItems}
+                    keyExtractor={(item, index) =>
+                        String(item.order_item_id ?? `${item.item_id}-${index}`)
+                    }
+                    initialNumToRender={10}
+                    maxToRenderPerBatch={8}
+                    windowSize={5}
+                    removeClippedSubviews
                     renderItem={({ item, index }) => (
                         <CartItem
                             item={item}
                             onPress={() => {
-                                const base = (items as any[]).find((m) =>
-                                    (m?.variants ?? []).some(
-                                        (v: any) => v?.item_id === item.item_id,
-                                    ),
-                                );
-                                const variant = (base?.variants ?? []).find(
-                                    (v: any) => v?.item_id === item.item_id,
-                                );
-
-                                if (base?.base_item_id && variant) {
+                                const resolved = variantLookup.get(item.item_id);
+                                if (resolved?.baseItemId && resolved.variant) {
                                     openEditItemModal(
-                                        variant,
-                                        base.base_item_id,
+                                        resolved.variant,
+                                        resolved.baseItemId,
                                         item,
                                         index,
                                     );

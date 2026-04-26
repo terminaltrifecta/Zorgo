@@ -174,55 +174,65 @@ const MenuPageButtons = () => {
         (state) => state.branding?.primary_color,
     );
     const primaryText = BrandingStore((state) => state.branding?.primary_text);
-    const cart = CartStore((state) => state.workingOrder);
+    const cartItems = CartStore((state) => state.workingOrder.items);
     const customer = CartStore((state) => state.workingOrder.customer);
+    const cartLocationId = CartStore((state) => state.workingOrder.location_id);
+    const promoCode = CartStore((state) => state.workingOrder.promo_code);
     const hasCustomer = !!(customer?.first_name || customer?.customer_id);
     const orderTypeId = CartStore((state) => state.workingOrder.type_id);
-    const subtotal = calculateOrderTotal(cart);
+    const subtotal = useMemo(
+        () =>
+            calculateOrderTotal({
+                items: cartItems,
+                location_id: cartLocationId,
+                promo_code: promoCode,
+            } as any),
+        [cartItems, cartLocationId, promoCode],
+    );
     const cartPromoKey = useMemo(
         () =>
             JSON.stringify({
-                loc: cart.location_id,
-                code: cart.promo_code ?? null,
-                items: cart.items.map((i) => ({
+                loc: cartLocationId,
+                code: promoCode ?? null,
+                items: cartItems.map((i) => ({
                     id: i.item_id,
                     q: i.quantity,
                     p: i.price,
                 })),
             }),
-        [cart.items, cart.location_id, cart.promo_code],
+        [cartItems, cartLocationId, promoCode],
     );
 
     const [continuePreTaxCents, setContinuePreTaxCents] = useState(subtotal);
 
     useEffect(() => {
-        if (cart.items.length === 0 || !cart.location_id) {
+        if (cartItems.length === 0 || !cartLocationId) {
             setContinuePreTaxCents(0);
             return;
         }
         setContinuePreTaxCents(subtotal);
-    }, [cartPromoKey, subtotal]);
+    }, [cartItems.length, cartLocationId, cartPromoKey, subtotal]);
 
     const activeSessionId = useCashStore((state) => state.activeSessionId);
     const openSession = useCashStore((state) => state.openSession);
     const defaultStartingCash = useCashStore((state) => state.defaultStartingCash);
-    const locationId = useLocationStore(
+    const selectedLocationId = useLocationStore(
         (state) => state.selectedLocation?.location_id,
     );
 
-    const disabled = cart.items.length === 0 || isCreateOrder;
+    const checkoutDisabled = cartItems.length === 0 || isCreateOrder;
 
     const openDrawer = PrinterStore.getState().openRegister;
 
     const handleOpenDrawerSession = useCallback(
         async (startingCash: number) => {
-            if (!locationId) {
+            if (!selectedLocationId) {
                 return;
             }
 
             setIsOpeningDrawer(true);
             try {
-                await openSession(locationId, startingCash);
+                await openSession(selectedLocationId, startingCash);
                 const openedSessionId = useCashStore.getState().activeSessionId;
                 if (!openedSessionId) {
                     return;
@@ -236,23 +246,24 @@ const MenuPageButtons = () => {
                 setIsOpeningDrawer(false);
             }
         },
-        [waitingForDrawerSession, handleAddOrderAndPay, locationId, openSession],
+        [
+            waitingForDrawerSession,
+            handleAddOrderAndPay,
+            openSession,
+            selectedLocationId,
+        ],
     );
 
     const handleContinue = useCallback(() => {
+        if (!activeSessionId) {
+            setWaitingForDrawerSession(true);
+            return;
+        }
         if (!hasCustomer) {
             openPhoneInputModal((c) => {
                 CartStore.getState().setCustomer(c);
-                if (!activeSessionId) {
-                    setWaitingForDrawerSession(true);
-                    return;
-                }
                 void handleAddOrderAndPay();
             });
-            return;
-        }
-        if (!activeSessionId) {
-            setWaitingForDrawerSession(true);
             return;
         }
         void handleAddOrderAndPay();
@@ -275,7 +286,7 @@ const MenuPageButtons = () => {
                 <BottomNavButton
                     className={twMerge(
                         MENU_ORDER_PILL_CLASS,
-                        disabled && "opacity-20",
+                        isOpeningDrawer && "opacity-50",
                     )}
                     onPress={openDrawer}
                 >
@@ -297,10 +308,10 @@ const MenuPageButtons = () => {
                     variant="pressable"
                     className={twMerge(
                         MENU_ORDER_PILL_CLASS,
-                        disabled && "opacity-20",
+                        checkoutDisabled && "opacity-20",
                     )}
                     onPress={handleContinue}
-                    disabled={disabled}
+                    disabled={checkoutDisabled}
                     outerStyle={{
                         elevation: 5,
                         backgroundColor: primaryColor ?? "#6366f1",

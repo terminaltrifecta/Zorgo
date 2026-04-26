@@ -62,6 +62,27 @@ export default function Index() {
         ? (view === "active" ? activeOrders : pastOrders)
         : [...activeOrders, ...pastOrders];
 
+    const renderOrder = useCallback(
+        ({ item }: { item: (typeof displayOrders)[number] }) => (
+            <View
+                className="flex-1"
+                style={{ width: ORDER_SUMMARY_LIST_CELL_WIDTH_PX }}
+            >
+                <OrderSummary order={item} />
+            </View>
+        ),
+        [],
+    );
+
+    const getOrderLayout = useCallback(
+        (_: ArrayLike<(typeof displayOrders)[number]> | null | undefined, index: number) => ({
+            length: ORDER_SUMMARY_LIST_CELL_WIDTH_PX,
+            offset: ORDER_SUMMARY_LIST_CELL_WIDTH_PX * index,
+            index,
+        }),
+        [],
+    );
+
     const refreshOrdersForRange = useCallback(async () => {
         if (locationId == null) return;
         setLoadingOrders(true);
@@ -199,14 +220,12 @@ export default function Index() {
                         horizontal={true}
                         data={displayOrders}
                         keyExtractor={(item) => String(item.order_id)}
-                        renderItem={({ item }) => (
-                            <View
-                                className="flex-1"
-                                style={{ width: ORDER_SUMMARY_LIST_CELL_WIDTH_PX }}
-                            >
-                                <OrderSummary order={item} />
-                            </View>
-                        )}
+                        renderItem={renderOrder}
+                        getItemLayout={getOrderLayout}
+                        initialNumToRender={4}
+                        maxToRenderPerBatch={4}
+                        windowSize={5}
+                        removeClippedSubviews
                     />
                 )
             )}

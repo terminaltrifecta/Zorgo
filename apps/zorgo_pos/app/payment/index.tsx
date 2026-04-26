@@ -310,7 +310,7 @@ if the internet goes out. they will be removed once i know pos ordering is stabl
 
 	const handlePayLater = useCallback(() => {
 		useCartStore.getState().resetOrder();
-		router.replace("/menu");
+		router.replace("/");
 	}, [router]);
 
 
