@@ -441,6 +441,9 @@ export interface DeviceRecord {
 	active: boolean;
 	android_id: string | null;
 	last_seen: string | null;
+	auth_secret_hash?: string | null;
+	auth_user_id?: string | null;
+	app_source?: string | null;
 }
 
 export interface LogEntry {

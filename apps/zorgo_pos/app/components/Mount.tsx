@@ -9,7 +9,6 @@ import {
 	OrderStore,
 	PrinterStore,
 	DeviceStore,
-	StripeStore,
 	CashStore,
 } from "@zorgo/native/store";
 import { supabase } from "@zorgo/native/utils/supabase";
@@ -42,9 +41,10 @@ const POS_HEARTBEAT_INTERVAL_MS = 10 * 60 * 1000;
 
 export function Mount() {
 	const user = SessionStore((state) => state.user);
+	const authBootstrapStatus = SessionStore((state) => state.authBootstrapStatus);
 	const sessionId = SessionStore((state) => state.sessionId);
 	const device = DeviceStore((state) => state.device);
-	const deviceStatus = DeviceStore((state) => state.status);
+	const activation = DeviceStore((state) => state.activation);
 
 	const franchiseId = LocationStore((state) => state.franchiseId); // based off locationStore
 	const locationId = LocationStore(
@@ -63,8 +63,6 @@ export function Mount() {
 	non-conditionals:
 	start session store, start logStore
 	*/
-	const permissionsGranted = useRef(false);
-
 	useEffect(() => {
 		const init = async () => {
 			// Set supabase clients and start session immediately — none of this
@@ -72,14 +70,17 @@ export function Mount() {
 			LocationStore.getState().setSupabaseClient(supabase);
 			LogStore.getState().setSupabaseClient(supabase);
 			SessionStore.setState({ timeInitialized: new Date() });
-			SessionStore.getState().start();
+			await DeviceStore.getState().initialize("pos");
+			if (DeviceStore.getState().status === "unverified") {
+				await DeviceStore.getState().startActivation();
+			}
+			await SessionStore.getState().start(DeviceStore.getState().device ?? undefined);
 
 			console.log("API_BASE_URL", API_BASE_URL);
 
 			// One serialized BLE permission flow shared with Stripe (see ensureAndroidBlePermissions).
 			try {
 				const allGranted = await ensureAndroidBlePermissions();
-				permissionsGranted.current = allGranted;
 				if (!allGranted) {
 					console.warn("Not all Android Bluetooth permissions granted");
 				} else {
@@ -88,7 +89,6 @@ export function Mount() {
 			} catch (error) {
 				console.error("Permission request error:", error);
 			}
-			DeviceStore.getState().initialize("pos");
 			PrinterStore.getState().initializeStarManager();
 		};
 
@@ -149,6 +149,26 @@ export function Mount() {
 		);
 		return () => LogStore.getState().stopHeartbeat();
 	}, [device, locationId]);
+
+	useEffect(() => {
+		if (activation?.status !== "pending") {
+			return;
+		}
+
+		const interval = setInterval(() => {
+			void DeviceStore.getState()
+				.refreshActivationStatus()
+				.then((nextActivation) => {
+					if (nextActivation?.status === "approved" || nextActivation?.status === "claimed") {
+						return SessionStore.getState().start(DeviceStore.getState().device ?? undefined);
+					}
+					return undefined;
+				})
+				.catch((error) => console.error("[Mount] Activation polling failed:", error));
+		}, 5000);
+
+		return () => clearInterval(interval);
+	}, [activation?.requestId, activation?.status]);
 
 	/*
 	conditionals based on having a VALID device object:
@@ -249,7 +269,7 @@ export function Mount() {
 
 	return (
 		<>
-			{!user && <Redirect href="/settings" />}
+			{authBootstrapStatus !== "loading" && !user && <Redirect href="/settings" />}
 			<View style={{ position: "absolute", left: -3000 }}>
 				<Receipt
 					order={(orderInQuestion as any) ?? null}

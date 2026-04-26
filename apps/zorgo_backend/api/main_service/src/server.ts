@@ -38,6 +38,7 @@ import refundRoute from "./routes/refund";
 import recommendationsRoute from "./routes/recommendations";
 import contactRoute from "./routes/contact";
 import itemImageRoute from "./routes/item-image";
+import deviceAuthRoute from "./routes/device-auth";
 import { healthRouter } from "./health";
 
 const app = express();
@@ -105,6 +106,7 @@ app.get("/", (req, res) => {
 			"/recommendations",
 			"/contact",
 			"/item-image",
+			"/device-auth/*",
 		],
 	});
 });
@@ -130,6 +132,7 @@ app.use("/stripe-config", stripeConfigRoute);
 app.use("/metrics", metricsRoute);
 app.use("/send-sms", sendSmsRoute);
 app.use("/contact", contactRoute)
+app.use("/device-auth", deviceAuthRoute);
 // app.use("/credentials", credentials)
 // Handle 404 - use proper Express syntax without problematic wildcard
 app.use((req, res) => {
@@ -155,10 +158,10 @@ app.use((req, res) => {
 			"/message-blasts",
 			"/twilio/opt-out",
 			"/s/:slug",
-			"/credentials",
 			"/recommendations",
 			"/contact",
 			"/item-image",
+			"/device-auth/*",
 		],
 	});
 });

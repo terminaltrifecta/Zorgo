@@ -5,9 +5,9 @@
 	"main": "lib/index.ts",
 	"scripts": {
 		"build": "tsc -p tsconfig.json",
-		"build:main": "cd api/main_service && npm run build",
-		"dev:main": "cd api/main_service && npm run dev",
-		"start:main": "cd api/main_service && npm start",
+		"build:main": "pnpm --dir api/main_service run build",
+		"dev:main": "pnpm --dir api/main_service run dev",
+		"start:main": "pnpm --dir api/main_service start",
 		"test": "echo \"Error: no test specified\" && exit 1"
 	},
 	"keywords": [

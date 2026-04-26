@@ -52,13 +52,18 @@ export async function authMiddleware(
 			if (deviceId) {
 				const { data: device, error: deviceError } = await supabase
 					.from("devices")
-					.select("device_id, location_id")
+					.select("device_id, location_id, auth_user_id")
 					.eq("device_id", deviceId)
 					.eq("active", true) // only active devices get through
 					.maybeSingle();
 
 				if (deviceError || !device) {
 					res.status(403).json({ error: "Device not active or not found" });
+					return;
+				}
+
+				if (device.auth_user_id && device.auth_user_id !== user.id) {
+					res.status(403).json({ error: "Device auth user mismatch" });
 					return;
 				}
 

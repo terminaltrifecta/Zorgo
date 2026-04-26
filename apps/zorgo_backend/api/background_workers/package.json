@@ -6,9 +6,9 @@
   "main": "dist/index.js",
   "scripts": {
     "start": "node -r dotenv/config dist/index.js",
-    "dev": "ts-node src/index.ts",
-    "build": "tsup",
-    "check-types": "tsc --noEmit"
+    "dev": "node -r ts-node/register src/index.ts",
+    "build": "node ../../../../node_modules/tsup/dist/cli-default.js",
+    "check-types": "node ../../../../node_modules/typescript/bin/tsc --noEmit"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.39.0",

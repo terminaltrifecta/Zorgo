@@ -1,6 +1,6 @@
-import { useEffect, useRef } from "react";
-import { View, Text, PermissionsAndroid, Platform } from "react-native";
-import { SessionStore, DeviceStore, StripeStore } from "@zorgo/native/store";
+import { useEffect } from "react";
+import { View, PermissionsAndroid, Platform } from "react-native";
+import { SessionStore, DeviceStore } from "@zorgo/native/store";
 import { supabase } from "@zorgo/native/utils/supabase";
 import { collectKioskHealthChecks } from "@zorgo/native/utils/kioskHealthChecks";
 import MenuStore from "@zorgo/universal/store/MenuStore";
@@ -15,9 +15,11 @@ import {
 
 export function Mount() {
 	const user = SessionStore((state) => state.user) || undefined;
+	const authBootstrapStatus = SessionStore((state) => state.authBootstrapStatus);
 	const sessionId = SessionStore((state) => state.sessionId);
 	const deviceStatus = DeviceStore((state) => state.status);
 	const device = DeviceStore((state) => state.device) || undefined;
+	const activation = DeviceStore((state) => state.activation);
 
 	const franchiseId = LocationStore((state) => state.franchiseId); // based off locationStore
 	const locationId = LocationStore(
@@ -31,13 +33,16 @@ export function Mount() {
 	start session store, start logStore
 	*/
 	useEffect(() => {
-		LocationStore.getState().setSupabaseClient(supabase);
-		LogStore.getState().setSupabaseClient(supabase);
-		DeviceStore.getState().initialize("kiosk");
-		SessionStore.setState({ timeInitialized: new Date() });
-		SessionStore.getState().authStateChangeHandler();
+		const init = async () => {
+			LocationStore.getState().setSupabaseClient(supabase);
+			LogStore.getState().setSupabaseClient(supabase);
+			SessionStore.setState({ timeInitialized: new Date() });
+			await DeviceStore.getState().initialize("kiosk");
+			if (DeviceStore.getState().status === "unverified") {
+				await DeviceStore.getState().startActivation();
+			}
+			await SessionStore.getState().start(DeviceStore.getState().device ?? undefined);
 
-		const requestPermissions = async () => {
 			try {
 				const permissions = await PermissionsAndroid.requestMultiple([
 					PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION,
@@ -59,7 +64,7 @@ export function Mount() {
 			}
 		};
 
-		requestPermissions();
+		void init();
 	}, []);
 
 	/*
@@ -78,7 +83,7 @@ export function Mount() {
 	useEffect(() => {
 		if (!device) return;
 		LogStore.getState().setSignature({
-			project_id: "pos",
+			project_id: "kiosk",
 			device_id: String(device.device_id),
 			session_id: sessionId,
 			...(franchiseId != null
@@ -137,10 +142,28 @@ export function Mount() {
 	}, [locationId]);
 
 	useEffect(() => {
-		if (deviceStatus === "unverified" && locationId) {
-			DeviceStore.getState().registerDevice(locationId);
+		if (activation?.status !== "pending") {
+			return;
 		}
-	}, [deviceStatus, locationId]);
+
+		const interval = setInterval(() => {
+			void DeviceStore.getState()
+				.refreshActivationStatus()
+				.then((nextActivation) => {
+					if (nextActivation?.status === "approved" || nextActivation?.status === "claimed") {
+						return SessionStore.getState().start(DeviceStore.getState().device ?? undefined);
+					}
+					return undefined;
+				})
+				.catch((error) => console.error("[Mount] Activation polling failed:", error));
+		}, 5000);
+
+		return () => clearInterval(interval);
+	}, [activation?.requestId, activation?.status]);
+
+	if (authBootstrapStatus === "loading") {
+		return <View />;
+	}
 
 	return <View />
 }
