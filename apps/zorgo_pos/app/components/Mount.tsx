@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { View, Text, Platform } from "react-native";
+import { RealtimeChannel } from "@supabase/supabase-js";
 import {
 	ensureAndroidBlePermissions,
 	ensureAndroidLocationServicesEnabled,
@@ -57,6 +58,7 @@ export function Mount() {
 
 	const soundRef = useRef<Audio.Sound | null>(null);
 	const seenIncomingOrderIdsRef = useRef<Set<number>>(new Set());
+	const permissionsChannelRef = useRef<RealtimeChannel | null>(null);
 
 	// Track which orders have been auto-queued for printing
 	/*
@@ -183,6 +185,58 @@ export function Mount() {
 			.catch((err) => console.error("[Mount] LocationStore.initialize failed:", err));
 	}, [user, device]);
 
+	useEffect(() => {
+		if (!user?.id) {
+			if (permissionsChannelRef.current) {
+				supabase.removeChannel?.(permissionsChannelRef.current);
+				permissionsChannelRef.current = null;
+			}
+			return;
+		}
+
+		if (permissionsChannelRef.current) {
+			supabase.removeChannel?.(permissionsChannelRef.current);
+			permissionsChannelRef.current = null;
+		}
+
+		const channel = supabase
+			.channel(`pos-permissions-${user.id}`)
+			.on(
+				"postgres_changes",
+				{
+					event: "*",
+					schema: "public",
+					table: "permissions",
+					filter: `user_id=eq.${user.id}`,
+				},
+				() => {
+					void LocationStore.getState()
+						.refreshAccessContext()
+						.then((locations) => {
+							console.log("[Mount] Permissions changed; refreshed locations", {
+								userId: user.id,
+								locationIds: locations.map((location) => location.location_id),
+							});
+						})
+						.catch((error) =>
+							console.error("[Mount] Permission refresh failed:", error),
+						);
+				},
+			)
+			.subscribe((status) => {
+				console.log("[Mount] POS permission listener status:", status);
+			});
+
+		permissionsChannelRef.current = channel;
+
+		return () => {
+			supabase.removeChannel?.(channel);
+			if (permissionsChannelRef.current === channel) {
+				permissionsChannelRef.current = null;
+			}
+		};
+	}, [user?.id]);
+
 	/*
 	conditionals based on having a based on having a franchiseId:
 	initialize MenuStore, OrderStore, BrandingStore, ReceiptStore
@@ -227,6 +281,9 @@ export function Mount() {
 			OrderStore.getState().start(locationId); // pass locationId explicitly
 			CartStore.getState().setLocationId(locationId);
 			CashStore.getState().initialize(locationId);
+		} else {
+			CartStore.getState().resetOrder();
+			CashStore.getState()._reset();
 		}
 		return () => OrderStore.getState().cleanup();
 	}, [locationId]);

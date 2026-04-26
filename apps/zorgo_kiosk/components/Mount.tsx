@@ -111,8 +111,8 @@ export function Mount() {
 	*/
 	useEffect(() => {
 		LocationStore.getState().initialize({
-			device: deviceStatus === "verified" ? device : undefined, // only pass device if it is verified
-			user: device ? undefined : user, // only pass user if device is not verified
+			device: deviceStatus === "verified" ? device : undefined,
+			user: user ?? undefined,
 		});
 	}, [device, deviceStatus, user]);
 

@@ -19,6 +19,7 @@ interface LocationState {
 	franchiseId?: number;
 
 	fetchLocations: () => Promise<Location[]>;
+	refreshAccessContext: () => Promise<Location[]>;
 
 	setSupabaseClient: (client: SupabaseClient) => void;
 	initialize: ({
@@ -86,6 +87,12 @@ export const useLocationStore = create<LocationState>()(
 				set({ supabaseClient: client });
 			},
 
+			refreshAccessContext: async () => {
+				const locations = await get().fetchLocations();
+				await get().syncSelectedLocation();
+				return locations;
+			},
+
 			initialize: async ({
 				device,
 				user,
@@ -113,8 +120,7 @@ export const useLocationStore = create<LocationState>()(
 					await get().getFranchiseFromApiKey(apiKey);
 				}
 
-				await get().fetchLocations();
-				await get().syncSelectedLocation();
+				await get().refreshAccessContext();
 			},
 
 			fetchLocations: async () => {
@@ -150,14 +156,17 @@ export const useLocationStore = create<LocationState>()(
 						set({
 							locations,
 							selectedLocation: preferredLocation,
-							franchiseId:
-								preferredLocation?.franchise_id ??
-								get().franchiseId,
+							franchiseId: preferredLocation?.franchise_id,
 						});
 						return locations;
 					} catch (err) {
 						console.error("[LocationStore.fetchLocations] getLocationsByUser failed:", err);
-						set({ locations: [] });
+						set({
+							locations: [],
+							selectedLocation: null,
+							franchiseId: undefined,
+							franchises: [],
+						});
 						return [];
 					}
 				}
@@ -636,6 +645,12 @@ export const useLocationStore = create<LocationState>()(
 					if (!permissions || error) {
 						get().logLevel <= 3 &&
 							console.error("Error fetching permissions:", error);
+						set({ franchises: [], franchiseId: undefined });
+						return;
+					}
+
+					if (permissions.length === 0) {
+						set({ franchises: [], franchiseId: undefined });
 						return;
 					}
 
@@ -673,7 +688,7 @@ export const useLocationStore = create<LocationState>()(
 					}
 				} catch (err) {
 					console.error("Error fetching franchiseId:", err);
-					set({ franchiseId: undefined });
+					set({ franchiseId: undefined, franchises: [] });
 				}
 
 			},

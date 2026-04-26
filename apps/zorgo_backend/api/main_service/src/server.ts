@@ -133,7 +133,6 @@ app.use("/metrics", metricsRoute);
 app.use("/send-sms", sendSmsRoute);
 app.use("/contact", contactRoute)
 app.use("/device-auth", deviceAuthRoute);
-// app.use("/credentials", credentials)
 // Handle 404 - use proper Express syntax without problematic wildcard
 app.use((req, res) => {
 	res.status(404).json({

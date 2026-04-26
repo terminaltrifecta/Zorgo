@@ -31,6 +31,10 @@ const credentialsSchema = z.object({
 	deviceSecret: z.string().min(1),
 });
 
+const updateDeviceAccessSchema = z.object({
+	locationId: z.number().int().positive(),
+});
+
 type ActivationStatus = (typeof activationStatuses)[number];
 
 function getDeviceAuthSecret(): string {
@@ -184,11 +188,157 @@ async function ensureDevicePermission(input: {
 	}
 }
 
+async function rejectPendingActivationRequests(input: {
+	androidId: string;
+	appSource: string;
+	excludeRequestId?: string;
+}) {
+	let query = supabase
+		.from("device_activation_requests")
+		.update({ status: "rejected" })
+		.eq("android_id", input.androidId)
+		.eq("app_source", input.appSource)
+		.eq("status", "pending");
+
+	if (input.excludeRequestId) {
+		query = query.neq("request_id", input.excludeRequestId);
+	}
+
+	const { error } = await query;
+	if (error) {
+		throw new Error(`Failed to clear stale activation requests: ${error.message}`);
+	}
+}
+
+async function getLocationFranchiseId(locationId: number): Promise<number> {
+	const { data: location, error } = await supabase
+		.from("locations")
+		.select("franchise_id")
+		.eq("location_id", locationId)
+		.maybeSingle();
+
+	if (error || !location) {
+		throw new Error(error?.message ?? "Failed to resolve location franchise");
+	}
+
+	return location.franchise_id;
+}
+
+async function listManagedDevices(locationIds: number[]) {
+	if (locationIds.length === 0) {
+		return [];
+	}
+
+	const { data: managedPermissions, error: permissionsError } = await supabase
+		.from("permissions")
+		.select("user_id, franchise_id, location_id")
+		.eq("role", "device")
+		.in("location_id", locationIds);
+
+	if (permissionsError) {
+		throw new Error(`Failed to load device permissions: ${permissionsError.message}`);
+	}
+
+	const managedUserIds = [...new Set((managedPermissions ?? []).map((row) => row.user_id))];
+
+	if (managedUserIds.length === 0) {
+		return [];
+	}
+
+	const { data: devices, error: devicesError } = await supabase
+		.from("devices")
+		.select("device_id, device_name, active, android_id, last_seen, location_id, auth_user_id, app_source")
+		.in("auth_user_id", managedUserIds);
+
+	if (devicesError) {
+		throw new Error(`Failed to load devices: ${devicesError.message}`);
+	}
+
+	const { data: allPermissions, error: allPermissionsError } = await supabase
+		.from("permissions")
+		.select("user_id, franchise_id, location_id")
+		.eq("role", "device")
+		.in("user_id", managedUserIds);
+
+	if (allPermissionsError) {
+		throw new Error(`Failed to load device access: ${allPermissionsError.message}`);
+	}
+
+	const normalizedPermissions = allPermissions ?? [];
+
+	const accessibleLocationIds = [
+		...new Set(
+			[
+				...devices.map((device) => device.location_id),
+				...normalizedPermissions
+					.map((permission) => permission.location_id)
+					.filter((locationId): locationId is number => locationId != null),
+			],
+		),
+	];
+
+	const { data: locations, error: locationsError } = await supabase
+		.from("locations")
+		.select("location_id, franchise_id, name")
+		.in("location_id", accessibleLocationIds);
+
+	if (locationsError) {
+		throw new Error(`Failed to load location details: ${locationsError.message}`);
+	}
+
+	const locationMap = new Map(
+		(locations ?? []).map((location) => [location.location_id, location]),
+	);
+	const permissionsByUserId = new Map<string, typeof normalizedPermissions>();
+
+	for (const permission of normalizedPermissions) {
+		const existing = permissionsByUserId.get(permission.user_id) ?? [];
+		existing.push(permission);
+		permissionsByUserId.set(permission.user_id, existing);
+	}
+
+	return devices.map((device) => {
+		const accessPermissions = permissionsByUserId.get(device.auth_user_id ?? "") ?? [];
+		const accessLocations = accessPermissions
+			.map((permission) => permission.location_id)
+			.filter((locationId): locationId is number => locationId != null)
+			.map((locationId) => locationMap.get(locationId))
+			.filter((location): location is NonNullable<typeof location> => Boolean(location))
+			.sort((a, b) => a.name.localeCompare(b.name));
+
+		const homeLocation = locationMap.get(device.location_id) ?? null;
+
+		return {
+			deviceId: device.device_id,
+			deviceName: device.device_name,
+			active: device.active,
+			androidId: device.android_id,
+			lastSeen: device.last_seen,
+			appSource: device.app_source,
+			authUserId: device.auth_user_id,
+			homeLocation,
+			accessLocations,
+		};
+	});
+}
+
+function resolveDeviceHomeLocationId(input: {
+	existingDevice?: { location_id: number | null } | null;
+	approvedLocationId: number;
+}) {
+	return input.existingDevice?.location_id ?? input.approvedLocationId;
+}
+
 router.post("/activate/request", async (req, res) => {
 	try {
 		const body = requestActivationSchema.parse(req.body);
 		const expiresAt = new Date(Date.now() + 15 * 60 * 1000).toISOString();
 		let lastErrorMessage: string | null = null;
+
+		await rejectPendingActivationRequests({
+			androidId: body.androidId,
+			appSource: body.appSource,
+		});
 
 		for (let attempt = 0; attempt < 5; attempt += 1) {
 			const activationCode = createActivationCode();
@@ -287,9 +437,14 @@ router.post("/activate/approve", authMiddleware, async (req, res) => {
 			throw new Error(existingDeviceError.message);
 		}
 
+		const homeLocationId = resolveDeviceHomeLocationId({
+			existingDevice,
+			approvedLocationId: body.locationId,
+		});
+
 		const devicePayload = {
 			android_id: activation.android_id,
-			location_id: body.locationId,
+			location_id: homeLocationId,
 			device_type: deviceTypeId,
 			device_name: activation.device_name ?? existingDevice?.device_name ?? null,
 			active: true,
@@ -313,25 +468,16 @@ router.post("/activate/approve", authMiddleware, async (req, res) => {
 
 		const authUser = await ensureDeviceAuthUser({
 			deviceId: device.device_id,
-			locationId: body.locationId,
+			locationId: homeLocationId,
 			androidId: activation.android_id,
 			appSource: activation.app_source,
 			authUserId: device.auth_user_id ?? null,
 		});
 
-		const { data: location, error: locationError } = await supabase
-			.from("locations")
-			.select("franchise_id")
-			.eq("location_id", body.locationId)
-			.maybeSingle();
-
-		if (locationError || !location) {
-			throw new Error(locationError?.message ?? "Failed to resolve location franchise");
-		}
-
+		const franchiseId = await getLocationFranchiseId(body.locationId);
 		await ensureDevicePermission({
 			userId: authUser.authUserId,
-			franchiseId: location.franchise_id,
+			franchiseId,
 			locationId: body.locationId,
 		});
 
@@ -362,10 +508,17 @@ router.post("/activate/approve", authMiddleware, async (req, res) => {
 			throw new Error(activationUpdateError.message);
 		}
 
+		await rejectPendingActivationRequests({
+			androidId: activation.android_id,
+			appSource: activation.app_source,
+			excludeRequestId: activation.request_id,
+		});
+
 		return res.json({
 			ok: true,
 			deviceId: device.device_id,
 			locationId: body.locationId,
+			homeLocationId,
 		});
 	} catch (error) {
 		console.error("[device-auth] activate/approve failed", error);
@@ -399,6 +552,98 @@ router.get("/activate/status/:requestId", async (req, res) => {
 	}
 });
 
+router.get("/devices", authMiddleware, async (req, res) => {
+	try {
+		const auth = (req as any).auth as { locationIds: number[] };
+		const devices = await listManagedDevices(auth.locationIds);
+		return res.json({ devices });
+	} catch (error) {
+		return res.status(400).json({
+			error: error instanceof Error ? error.message : "Failed to list devices",
+		});
+	}
+});
+
+router.post("/devices/:deviceId/access", authMiddleware, async (req, res) => {
+	try {
+		const deviceId = z.coerce.number().int().positive().parse(req.params.deviceId);
+		const body = updateDeviceAccessSchema.parse(req.body);
+		const auth = (req as any).auth as { locationIds: number[] };
+
+		if (!auth.locationIds.includes(body.locationId)) {
+			return res.status(403).json({ error: "Not authorized for this location" });
+		}
+
+		const { data: device, error: deviceError } = await supabase
+			.from("devices")
+			.select("device_id, auth_user_id, location_id")
+			.eq("device_id", deviceId)
+			.eq("active", true)
+			.maybeSingle();
+
+		if (deviceError || !device?.auth_user_id) {
+			return res.status(404).json({ error: "Device not found" });
+		}
+
+		const franchiseId = await getLocationFranchiseId(body.locationId);
+		await ensureDevicePermission({
+			userId: device.auth_user_id,
+			franchiseId,
+			locationId: body.locationId,
+		});
+
+		return res.json({ ok: true });
+	} catch (error) {
+		return res.status(400).json({
+			error: error instanceof Error ? error.message : "Failed to grant device access",
+		});
+	}
+});
+
+router.delete("/devices/:deviceId/access/:locationId", authMiddleware, async (req, res) => {
+	try {
+		const deviceId = z.coerce.number().int().positive().parse(req.params.deviceId);
+		const locationId = z.coerce.number().int().positive().parse(req.params.locationId);
+		const auth = (req as any).auth as { locationIds: number[] };
+
+		if (!auth.locationIds.includes(locationId)) {
+			return res.status(403).json({ error: "Not authorized for this location" });
+		}
+
+		const { data: device, error: deviceError } = await supabase
+			.from("devices")
+			.select("device_id, auth_user_id, location_id")
+			.eq("device_id", deviceId)
+			.eq("active", true)
+			.maybeSingle();
+
+		if (deviceError || !device?.auth_user_id) {
+			return res.status(404).json({ error: "Device not found" });
+		}
+
+		if (device.location_id === locationId) {
+			return res.status(409).json({ error: "Cannot remove the device home location" });
+		}
+
+		const { error: deleteError } = await supabase
+			.from("permissions")
+			.delete()
+			.eq("user_id", device.auth_user_id)
+			.eq("location_id", locationId)
+			.eq("role", "device");
+
+		if (deleteError) {
+			throw new Error(deleteError.message);
+		}
+
+		return res.json({ ok: true });
+	} catch (error) {
+		return res.status(400).json({
+			error: error instanceof Error ? error.message : "Failed to revoke device access",
+		});
+	}
+});
+
 router.post("/credentials", async (req, res) => {
 	try {
 		const body = credentialsSchema.parse(req.body);
@@ -426,19 +671,10 @@ router.post("/credentials", async (req, res) => {
 			authUserId: device.auth_user_id ?? null,
 		});
 
-		const { data: location, error: locationError } = await supabase
-			.from("locations")
-			.select("franchise_id")
-			.eq("location_id", device.location_id)
-			.maybeSingle();
-
-		if (locationError || !location) {
-			throw new Error(locationError?.message ?? "Failed to resolve location franchise");
-		}
-
+		const franchiseId = await getLocationFranchiseId(device.location_id);
 		await ensureDevicePermission({
 			userId: authUser.authUserId,
-			franchiseId: location.franchise_id,
+			franchiseId,
 			locationId: device.location_id,
 		});
 

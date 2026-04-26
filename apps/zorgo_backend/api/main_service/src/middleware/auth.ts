@@ -43,7 +43,8 @@ export async function authMiddleware(
 				return;
 			}
 			const deviceId = user.user_metadata?.device_id;
-			let perms;
+			let perms: { franchise_id: number; location_id: number | null }[] | null =
+				null;
 
 			/**
 			 because we're also using devices to authenticate, prioritize
@@ -67,21 +68,39 @@ export async function authMiddleware(
 					return;
 				}
 
+				const { data, error: permissionsError } = await supabase
+					.from("permissions")
+					.select("franchise_id, location_id")
+					.eq("user_id", user.id);
 
-				// Get the franchise_id from the location
-				const { data: location } = await supabase
-					.from("locations")
-					.select("franchise_id")
-					.eq("location_id", device.location_id)
-					.maybeSingle();
+				if (permissionsError) {
+					res.status(403).json({ error: "Failed to load device permissions" });
+					return;
+				}
 
-				(req as any).auth = authContext.parse({
-					type: "jwt",
-					userId: user.id,
-					franchiseIds: location ? [location.franchise_id] : [],
-					locationIds: [device.location_id],
-				});
-				return next();
+				if (data?.length) {
+					perms = data;
+				} else {
+					// Fall back to the device home location for older device-auth users
+					// that have not been granted explicit permissions yet.
+					const { data: location, error: locationError } = await supabase
+						.from("locations")
+						.select("franchise_id")
+						.eq("location_id", device.location_id)
+						.maybeSingle();
+
+					if (locationError || !location) {
+						res.status(403).json({ error: "Device location not found" });
+						return;
+					}
+
+					perms = [
+						{
+							franchise_id: location.franchise_id,
+							location_id: device.location_id,
+						},
+					];
+				}
 			} else {
 
 				// i dont really think this block will ever be called... 
@@ -91,7 +110,7 @@ export async function authMiddleware(
 					.from("permissions")
 					.select("franchise_id, location_id")
 					.eq("user_id", user.id);
-				perms = data
+				perms = data;
 
 				if (!perms?.length) {
 					res.status(403).json({ error: "No permissions found" });
@@ -126,7 +145,7 @@ export async function authMiddleware(
 			(req as any).auth = authContext.parse({
 				type: "jwt",
 				userId: user.id,
-				franchiseIds,
+				franchiseIds: [...new Set(perms.map((p) => p.franchise_id))],
 				locationIds: [...new Set(allLocationIds)],
 			});
 			return next();
