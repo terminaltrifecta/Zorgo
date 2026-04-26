@@ -1,5 +1,8 @@
 name: Sync zestia from standalone
 
+permissions:
+  contents: write
+
 on:
   repository_dispatch:
     types: [zestia-push]
@@ -49,14 +52,14 @@ jobs:
         run: |
           git config user.email "actions@github.com"
           git config user.name "GitHub Actions"
-          if git diff --quiet; then
-            exit 0
-          fi
           TARGET_BRANCH="main"
           if [ "${{ steps.divergence.outputs.has_conflict }}" = "true" ]; then
             TARGET_BRANCH="sync/zestia-${GITHUB_SHA::7}"
             git checkout -b "$TARGET_BRANCH"
           fi
           git add apps/restaurants/zestia .zestia-sync.json
+          if git diff --cached --quiet; then
+            exit 0
+          fi
           git commit -m "chore(sync): mirror zestia from standalone [skip-zestia-sync]"
           git push origin "HEAD:$TARGET_BRANCH"

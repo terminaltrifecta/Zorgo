@@ -1,5 +1,8 @@
 name: Sync zestia to standalone
 
+permissions:
+  contents: write
+
 on:
   push:
     branches: [main]
@@ -53,14 +56,14 @@ jobs:
           cd /tmp/zestia-target
           git config user.email "actions@github.com"
           git config user.name "GitHub Actions"
-          if git diff --quiet; then
-            exit 0
-          fi
           TARGET_BRANCH="main"
           if [ "${{ steps.divergence.outputs.has_conflict }}" = "true" ]; then
             TARGET_BRANCH="sync/zorgo-${GITHUB_SHA::7}"
             git checkout -b "$TARGET_BRANCH"
           fi
           git add .
+          if git diff --cached --quiet; then
+            exit 0
+          fi
           git commit -m "chore(sync): mirror zestia from zorgo [skip-zorgo-sync]"
           git push origin "HEAD:$TARGET_BRANCH"
