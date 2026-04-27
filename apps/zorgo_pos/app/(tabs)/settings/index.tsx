@@ -151,13 +151,13 @@ export default function Settings() {
                         ) &&
                         sessionUser == null
                     ) {
-                        return <></>;
+                        return null;
                     }
                     if (
                         ["printer", "reader", "cash"].includes(page.id) &&
                         !hasSelectedLocation
                     ) {
-                        return <></>;
+                        return null;
                     }
                     return (
                         <Pressable

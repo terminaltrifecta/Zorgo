@@ -37,6 +37,8 @@ import refundRoute from "./routes/refund";
 import recommendationsRoute from "./routes/recommendations";
 import contactRoute from "./routes/contact";
 import itemImageRoute from "./routes/item-image";
+import deviceAuthRoute from "./routes/device-auth";
+import diagnosticsRoute from "./routes/diagnostics";
 import { healthRouter } from "./health";
 import { devMiddleware } from "./middleware/dev";
 
@@ -105,6 +107,8 @@ app.get("/", (req, res) => {
 			"/recommendations",
 			"/contact",
 			"/item-image",
+			"/device-auth/*",
+			"/diagnostics/*",
 		],
 	});
 });
@@ -120,6 +124,7 @@ app.use("/marketing", authMiddleware, marketingRoute);
 app.use("/refund", authMiddleware, refundRoute);
 app.use("/recommendations", authMiddleware, recommendationsRoute);
 app.use("/item-image", authMiddleware, itemImageRoute);
+app.use("/diagnostics", diagnosticsRoute);
 
 // dev only routes
 app.use("/dev/test-message-run", devMiddleware, testRunRoute);
@@ -128,11 +133,11 @@ app.use("/dev/send-test-sms", devMiddleware, sendTestSmsRoute);
 // Public API Routes
 app.use("/stripe-config", stripeConfigRoute);
 app.use("/metrics", metricsRoute);
-app.use("/contact", contactRoute);
 app.use("/s", resolveSlugRoute);
 app.use("/test-service", testServiceRoute);
+app.use("/contact", contactRoute)
+app.use("/device-auth", deviceAuthRoute);
 
-// app.use("/credentials", credentials)
 // Handle 404 - use proper Express syntax without problematic wildcard
 app.use((req, res) => {
 	res.status(404).json({
@@ -156,10 +161,11 @@ app.use((req, res) => {
 			"/marketing",
 			"/twilio/opt-out",
 			"/s/:slug",
-			"/credentials",
 			"/recommendations",
 			"/contact",
 			"/item-image",
+			"/device-auth/*",
+			"/diagnostics/*",
 		],
 	});
 });

@@ -44,6 +44,7 @@ const IdleView = React.memo(({
 	imageSource?: any;
 }) => {
 	const locationName = LocationStore((state) => state.selectedLocation?.name);
+	const franchise = LocationStore((state) => state.selectedLocation?.franchise_id);
 	return (
 		<View className=" w-full h-full p-8 flex-1 flex-col bg-black">
 
@@ -55,7 +56,15 @@ const IdleView = React.memo(({
 			</View>
 
 			<View className="flex-[1] items-center justify-center">
-				{imageSource && (
+				<Text className="text-xl font-bold text-white text-center">
+					Franchise: {franchise}
+				</Text>
+			</View>
+
+
+			<View className="flex-[1] items-center justify-center">
+
+				{franchise === 1 && imageSource && (
 					<Image source={imageSource} style={{ width: 360, height: 360, resizeMode: "contain" }} />
 				)}
 			</View>

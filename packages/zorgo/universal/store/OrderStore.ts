@@ -59,7 +59,7 @@ interface OrderState {
 	orderListener: (location_id: number) => void;
 	cleanup: () => void;
 	completeOrder: (order_id: number) => Promise<void>;
-	createPosOrder: () => Promise<number>;
+	createPosOrder: (orderOverride?: Order) => Promise<number>;
 	location_id: number | null;
 
 	/** Last status from `channel.subscribe((status) => …)` (e.g. SUBSCRIBED, CHANNEL_ERROR). */
@@ -543,10 +543,11 @@ const useOrderStore = create<OrderState>()(
 						}
 					},
 
-					createPosOrder: async () => {
+					createPosOrder: async (orderOverride?: Order) => {
 						try {
-							const cartOrder = useCartStore.getState().workingOrder;
+							const cartOrder = orderOverride ?? useCartStore.getState().workingOrder;
 							const locationId =
+								orderOverride?.location_id ??
 								LocationStore.getState().selectedLocation?.location_id;
 
 							if (!locationId) {
@@ -578,6 +579,8 @@ const useOrderStore = create<OrderState>()(
 										method_id: ORDER_STORE_CONSTANTS.POS_METHOD_ID, // POS = 3
 										location_id: locationId,
 									},
+									diagnosticContext:
+										LogStore.getState().activeDiagnosticContext ?? undefined,
 								}),
 							});
 
@@ -588,6 +591,11 @@ const useOrderStore = create<OrderState>()(
 
 							const data = await response.json();
 							const orderId = data.orderId;
+							const activeDiagnosticContext =
+								LogStore.getState().activeDiagnosticContext;
+							if (activeDiagnosticContext) {
+								LogStore.getState().registerDiagnosticOrderContext(orderId, activeDiagnosticContext);
+							}
 
 						void LogStore.getState().trackHealthSignal(buildUniversalSignal(
 							"order_submit_succeeded",

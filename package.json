@@ -25,7 +25,12 @@
 		"site:start": "cd apps/zorgo_site && pnpm dev",
 		"backend:dev:workers": "cd apps/zorgo_backend/api/background_workers && pnpm run dev",
 		"agent:dev": "cd apps/zorgo_backend/api/agent_service && pnpm run dev",
-		"agent:build": "cd apps/zorgo_backend/api/agent_service && pnpm run build"
+		"agent:build": "cd apps/zorgo_backend/api/agent_service && pnpm run build",
+		"publish:zorgo": "cd packages/zorgo && pnpm run build && node ../../scripts/publish-package.mjs .",
+		"publish:website-core": "cd packages/website-core && pnpm run build && node ../../scripts/publish-package.mjs .",
+		"publish:typescript-config": "node scripts/publish-package.mjs packages/config/typescript-config",
+		"publish:eslint-config": "node scripts/publish-package.mjs packages/config/eslint-config",
+		"publish:all": "pnpm publish:zorgo && pnpm publish:website-core && pnpm publish:typescript-config && pnpm publish:eslint-config"
 	},
 	"devDependencies": {
 		"@babel/core": "7.27.1",

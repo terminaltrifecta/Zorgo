@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Modal, View, Text, TouchableOpacity } from "react-native";
+import { View, Text, TouchableOpacity } from "react-native";
 import {
     format,
     isSameDay,
@@ -15,6 +15,7 @@ import {
 } from "date-fns";
 import { NavArrowLeft, NavArrowRight } from "iconoir-react-native";
 import BrandingStore from "@zorgo/universal/store/BrandingStore";
+import BackdropModal from "../../../../components/BackdropModal";
 
 export function DatePickerModal({
     visible,
@@ -67,13 +68,8 @@ export function DatePickerModal({
     const DAY_LABELS = ["S", "M", "T", "W", "T", "F", "S"];
 
     return (
-        <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-            <TouchableOpacity
-                className="flex-1 justify-center items-center"
-                style={{ backgroundColor: "rgba(0,0,0,0.6)" }}
-                activeOpacity={1}
-                onPress={onClose}
-            >
+        <BackdropModal visible={visible} onClose={onClose}>
+            <View className="justify-center items-center">
                 <TouchableOpacity
                     activeOpacity={1}
                     className="rounded-2xl p-6 gap-4 w-80"
@@ -160,7 +156,7 @@ export function DatePickerModal({
                         ))}
                     </View>
                 </TouchableOpacity>
-            </TouchableOpacity>
-        </Modal>
+            </View>
+        </BackdropModal>
     );
 }

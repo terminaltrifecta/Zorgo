@@ -1,79 +1,77 @@
 import React from "react";
-import { View, Text, Pressable, StyleSheet, ScrollView } from "react-native";
-import { Href, Link } from "expo-router";
-import {
-
-    SessionStore,
-} from "@zorgo/native/store";
-import { twMerge } from "tailwind-merge";
-import { GoogleCircleSolid } from "iconoir-react-native";
+import { View, Text, Pressable } from "react-native";
+import { SessionStore, DeviceStore } from "@zorgo/native/store";
 import BrandingStore from "@zorgo/universal/store/BrandingStore";
 
 const AccountSettingsPage = () => {
-    const primaryColor = BrandingStore(
-        (state) => state.branding?.primary_color,
-    );
-    const primaryText = BrandingStore((state) => state.branding?.primary_text);
-    const user = SessionStore((state) => state.user);
-    const signIn = SessionStore((state) => state.signIn);
-    const signOut = SessionStore((state) => state.signOut);
+	const primaryColor = BrandingStore((state) => state.branding?.primary_color);
+	const primaryText = BrandingStore((state) => state.branding?.primary_text);
+	const user = SessionStore((state) => state.user);
+	const signOut = SessionStore((state) => state.signOut);
+	const activation = DeviceStore((state) => state.activation);
+	const device = DeviceStore((state) => state.device);
+	const deviceStatus = DeviceStore((state) => state.status);
 
-    return (
-        <View className="gap-8">
-            <Text className="text-4xl font-bold text-white">
-                Account Settings
-            </Text>
-            {user ? (
-                <View>
-                    <Text className="text-xl mb-2 text-white opacity-75">
-                        Email: {user.email ?? "Logged in"}
-                    </Text>
-                    <Pressable
-                        onPress={() => signOut()}
-                        className="rounded-xl border-2 border-faintWhite flex-row items-center justify-center gap-2 w-[150px] p-3"
-                        style={{ elevation: 10, backgroundColor: primaryColor }}
-                    >
-                        <GoogleCircleSolid
-                            color={primaryText}
-                            strokeWidth={2}
-                            width={24}
-                            height={24}
-                        />
-                        <Text
-                            className="text-xl font-bold text-center"
-                            style={{ color: primaryText }}
-                        >
-                            Sign Out
-                        </Text>
-                    </Pressable>
-                </View>
-            ) : (
-                <View>
-                    <Text className="text-xl mb-2 text-white opacity-75">
-                        Sign in with Google to begin using the POS.
-                    </Text>
-                    <Pressable
-                        onPress={() => void signIn()}
-                        className="rounded-xl border-2 border-faintWhite flex-row items-center justify-center gap-2 w-[150px] p-3"
-                        style={{ backgroundColor: primaryColor }}
-                    >
-                        <GoogleCircleSolid
-                            color={primaryText}
-                            strokeWidth={2}
-                            width={24}
-                            height={24}
-                        />
-                        <Text
-                            className="text-xl font-bold text-center"
-                            style={{ color: primaryText }}
-                        >
-                            Sign In
-                        </Text>
-                    </Pressable>
-                </View>
-            )}
-        </View>
-    );
+	const statusLabel = user
+		? "Authenticated"
+		: activation?.status === "pending"
+			? "Pending activation"
+			: deviceStatus === "verified"
+				? "Registered, waiting on sign-in"
+				: "Activation required";
+
+	return (
+		<View className="gap-8">
+			<Text className="text-4xl font-bold text-white">Account Settings</Text>
+			<View className="gap-3">
+				<Text className="text-xl text-white opacity-75">Device auth status</Text>
+				<Text className="text-2xl font-bold text-white">{statusLabel}</Text>
+				{device ? (
+					<Text className="text-lg text-white opacity-75">
+						Device #{device.device_id} at location {device.location_id}
+					</Text>
+				) : null}
+				{user?.email ? (
+					<Text className="text-lg text-white opacity-75">{user.email}</Text>
+				) : null}
+				{activation?.activationCode ? (
+					<Text
+						className="text-3xl font-bold"
+						style={{ color: primaryText ?? "#fff", letterSpacing: 6 }}
+					>
+						{activation.activationCode}
+					</Text>
+				) : null}
+				{activation?.expiresAt ? (
+					<Text className="text-base text-white opacity-60">
+						Expires {new Date(activation.expiresAt).toLocaleString()}
+					</Text>
+				) : null}
+			</View>
+			<View className="flex-row gap-4">
+				{user ? (
+					<Pressable
+						onPress={() => void signOut()}
+						className="rounded-xl border-2 border-faintWhite w-[180px] p-3"
+						style={{ backgroundColor: primaryColor ?? "#2B2B2B" }}
+					>
+						<Text className="text-xl font-bold text-center" style={{ color: primaryText ?? "#fff" }}>
+							Sign Out
+						</Text>
+					</Pressable>
+				) : null}
+				<Pressable
+					onPress={() => void DeviceStore.getState().startActivation(true)}
+					className="rounded-xl border-2 border-faintWhite w-[220px] p-3"
+					style={{ backgroundColor: primaryColor ?? "#2B2B2B" }}
+				>
+					<Text className="text-xl font-bold text-center" style={{ color: primaryText ?? "#fff" }}>
+						Re-activate device
+					</Text>
+				</Pressable>
+			</View>
+		</View>
+	);
 };
 
 export default AccountSettingsPage;

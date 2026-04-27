@@ -3,6 +3,7 @@ packages:
   - 'apps/*'
   - '!apps/zorgo_app'
   - 'apps/restaurants/*'
+  - '!apps/restaurants/zestia'
   - 'packages/*'
   - 'packages/config/*'
   - 'apps/zorgo_backend/api/*'

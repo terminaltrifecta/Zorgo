@@ -1,6 +1,6 @@
 import type { NextConfig } from 'next'
 import { items as menuItems } from './lib/menu'
-import { menuItemNameToSlug } from '../../../packages/zorgo/universal/utils/menuSlugs'
+import { menuItemNameToSlug } from '@zorgo'
 
 const nextConfig: NextConfig = {
     async redirects() {

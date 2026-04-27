@@ -1,5 +1,6 @@
 import { createClient, processLock } from "@supabase/supabase-js";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { createBrowserClient } from "@supabase/ssr";
 import { SUPABASE_ANON_KEY, SUPABASE_URL } from "../constants";
 
 declare global {
@@ -32,7 +33,6 @@ function getStorage() {
 
 function createSupabaseClient() {
 	if (isBrowser) {
-		const { createBrowserClient } = require("@supabase/ssr");
 		return createBrowserClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 	}
 

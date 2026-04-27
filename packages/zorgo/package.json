@@ -1,24 +1,44 @@
 {
 	"name": "@zorgo",
-	"version": "1.0.0",
-	"private": true,
+	"version": "1.0.1",
 	"main": "./universal/index.ts",
 	"types": "./universal/index.ts",
 	"sideEffects": false,
+	"files": [
+		"dist"
+	],
 	"scripts": {
-		"build": "echo \"No build step. Consumers transpile TS sources.\"",
+		"build": "tsup",
 		"dev": "echo \"No build step. Consumers transpile TS sources.\"",
 		"clean": "rm -rf dist"
+	},
+	"publishConfig": {
+		"name": "@terminaltrifecta/zorgo",
+		"registry": "https://npm.pkg.github.com",
+		"access": "restricted",
+		"exports": {
+			".": {
+				"import": "./dist/universal/index.mjs",
+				"require": "./dist/universal/index.js",
+				"types": "./dist/universal/index.d.ts"
+			},
+			"./universal": {
+				"import": "./dist/universal/index.mjs",
+				"require": "./dist/universal/index.js",
+				"types": "./dist/universal/index.d.ts"
+			}
+		}
 	},
 	"dependencies": {
 		"@supabase/ssr": "^0.5.2",
 		"@supabase/supabase-js": "^2.x.x",
 		"@types/uuid": "^11.0.0",
 		"date-fns": "^4.1.0",
-		"diff": "^8.0.2",
-		"iconoir-react-native": "^7.11.0",
+		"immer": "^10.0.0",
 		"pg": "^8.16.3",
 		"pg-boss": "^12.11.1",
+		"diff": "^8.0.2",
+		"iconoir-react-native": "^7.11.0",
 		"react-native-svg": "^15.x.x",
 		"stripe-terminal-react-native": "0.0.1-security",
 		"tailwind-merge": "^3.3.0",
@@ -60,6 +80,7 @@
 		"@types/pg": "^8.15.6",
 		"@types/react": "^18.x.x",
 		"@types/react-native": "^0.x.x",
+		"tsup": "^8.0.0",
 		"typescript": "^5.3.3"
 	},
 	"exports": {

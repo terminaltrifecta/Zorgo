@@ -9,6 +9,7 @@ import {
 	DeviceHealthCheckEventContentSchema,
 	DeviceHealthSignalEventContentSchema,
 } from "./deviceHealth";
+import { DiagnosticContextSchema } from "./diagnosticSchemas";
 
 // ── Shared sub-schemas ──
 
@@ -124,6 +125,12 @@ const PosTelemetryContent = z.object({
 	action: z.string(),
 	detail: z.string().optional(),
 	context: PosTelemetryContextSchema,
+}).extend({
+	diagnostic_run_id: DiagnosticContextSchema.shape.diagnostic_run_id.optional(),
+	diagnostic_command_id:
+		DiagnosticContextSchema.shape.diagnostic_command_id.optional(),
+	device_id: DiagnosticContextSchema.shape.device_id.optional(),
+	command_type: DiagnosticContextSchema.shape.command_type.optional(),
 });
 
 // ── The single source of truth: event name -> content schema ──

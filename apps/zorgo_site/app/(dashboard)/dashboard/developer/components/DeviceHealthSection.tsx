@@ -354,13 +354,13 @@ function DeviceRow({
 				</span>
 				{avgHealth !== null && (
 					<>
-						<span
-							className={cn(
-								"inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-xs font-medium",
-								statusCfg.barClass,
-								developerMetrics ? "text-black" : "text-foreground/90",
-							)}
-						>
+							<span
+								className={cn(
+									"inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-xs font-medium",
+									statusCfg.barClass,
+									developerMetrics ? "text-white/90" : "text-foreground/90",
+								)}
+							>
 							{(avgHealth * 100).toFixed(0)}% avg
 						</span>
 						{worstStatus !== overallStatus && worstValue !== null && (

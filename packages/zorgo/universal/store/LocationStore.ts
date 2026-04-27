@@ -19,6 +19,7 @@ interface LocationState {
 	franchiseId?: number;
 
 	fetchLocations: () => Promise<Location[]>;
+	refreshAccessContext: () => Promise<Location[]>;
 
 	setSupabaseClient: (client: SupabaseClient) => void;
 	initialize: ({
@@ -86,6 +87,12 @@ export const useLocationStore = create<LocationState>()(
 				set({ supabaseClient: client });
 			},
 
+			refreshAccessContext: async () => {
+				const locations = await get().fetchLocations();
+				await get().syncSelectedLocation();
+				return locations;
+			},
+
 			initialize: async ({
 				device,
 				user,
@@ -113,8 +120,7 @@ export const useLocationStore = create<LocationState>()(
 					await get().getFranchiseFromApiKey(apiKey);
 				}
 
-				await get().fetchLocations();
-				await get().syncSelectedLocation();
+				await get().refreshAccessContext();
 			},
 
 			fetchLocations: async () => {
@@ -124,11 +130,52 @@ export const useLocationStore = create<LocationState>()(
 				const franchiseId = get().franchiseId;
 				const user = get().user;
 
-				// device takes priority (hardware path)
-				if (device && process.env.NODE_ENV !== 'development') {
+				// first prefer the authenticated user's permissions, including device-auth users
+				if (user) {
+					if (logLevel <= 1)
+						console.log(
+							"[LocationStore.fetchLocations] resolving locations by current user:",
+							user.email,
+						);
+
+					try {
+						const locations = await get().getLocationsByUser();
+						await get().getFranchises();
+						const currentSelectedLocation = get().selectedLocation;
+						const preferredLocation =
+							locations.find(
+								(location) =>
+									location.location_id === currentSelectedLocation?.location_id,
+							) ??
+							locations.find(
+								(location) =>
+									location.location_id === device?.location_id,
+							) ??
+							locations[0] ??
+							null;
+						set({
+							locations,
+							selectedLocation: preferredLocation,
+							franchiseId: preferredLocation?.franchise_id,
+						});
+						return locations;
+					} catch (err) {
+						console.error("[LocationStore.fetchLocations] getLocationsByUser failed:", err);
+						set({
+							locations: [],
+							selectedLocation: null,
+							franchiseId: undefined,
+							franchises: [],
+						});
+						return [];
+					}
+				}
+
+				// then fall back to the device's assigned home location
+				else if (device) {
 					if (logLevel <= 1) {
 						console.log(
-							"[LocationStore.fetchLocations] resolving by device",
+							"[LocationStore.fetchLocations] falling back to device home location",
 							device.device_id,
 						);
 					}
@@ -144,26 +191,6 @@ export const useLocationStore = create<LocationState>()(
 						franchise_id: loc.franchise_id,
 					});
 					return [loc];
-				}
-
-				// then logged in (Ztech)
-				else if (user) {
-					if (logLevel <= 1)
-						console.log(
-							"[LocationStore.fetchLocations] resolving locations by current user:",
-							user.email,
-						);
-
-					try {
-						const locations = await get().getLocationsByUser();
-						await get().getFranchises();
-						set({ locations });
-						return locations;
-					} catch (err) {
-						console.error("[LocationStore.fetchLocations] getLocationsByUser failed:", err);
-						set({ locations: [] });
-						return [];
-					}
 				}
 
 				// then franchiseId for websites
@@ -230,6 +257,7 @@ export const useLocationStore = create<LocationState>()(
 			getLocationsByUser: async () => {
 				const client = get().supabaseClient;
 				const userId = get().user?.id;
+				const deviceLocationId = get().device?.location_id;
 
 				if (!userId) return [];
 
@@ -240,7 +268,13 @@ export const useLocationStore = create<LocationState>()(
 					.eq("user_id", userId);
 
 				if (permError) throw permError;
-				if (!permissions || permissions.length === 0) return [];
+				if (!permissions || permissions.length === 0) {
+					if (deviceLocationId) {
+						const location = await get().getLocationsById();
+						return location ? [location] : [];
+					}
+					return [];
+				}
 
 				// 2. Sort permissions into franchise ids and location ids
 				const franchiseIds = permissions
@@ -292,6 +326,12 @@ export const useLocationStore = create<LocationState>()(
 							"[LocationStore] getLocationsById:",
 							locationIdError?.message,
 						);
+				}
+
+				if (!location) {
+					throw new Error(
+						locationIdError?.message ?? "Device home location not found",
+					);
 				}
 
 				set({ locations: [location] });
@@ -605,6 +645,12 @@ export const useLocationStore = create<LocationState>()(
 					if (!permissions || error) {
 						get().logLevel <= 3 &&
 							console.error("Error fetching permissions:", error);
+						set({ franchises: [], franchiseId: undefined });
+						return;
+					}
+
+					if (permissions.length === 0) {
+						set({ franchises: [], franchiseId: undefined });
 						return;
 					}
 
@@ -616,15 +662,13 @@ export const useLocationStore = create<LocationState>()(
 					}
 
 					// get information about the franchises
+					const franchiseIds = Array.from(
+						new Set(permissions.map((p) => p.franchise_id)),
+					);
 					const { data: franchises, error: franchiseError } = await client
 						.from("franchises")
 						.select("*")
-						.in(
-							"franchise_id",
-							permissions // grabs all franchises user has full access to
-								?.filter((p) => p.location_id === null)
-								.map((p) => p.franchise_id) || [],
-						);
+						.in("franchise_id", franchiseIds);
 
 					if (franchiseError || !franchises) {
 						console.error("Error fetching franchises:", franchiseError);
@@ -646,7 +690,7 @@ export const useLocationStore = create<LocationState>()(
 					}
 				} catch (err) {
 					console.error("Error fetching franchiseId:", err);
-					set({ franchiseId: undefined });
+					set({ franchiseId: undefined, franchises: [] });
 				}
 
 			},

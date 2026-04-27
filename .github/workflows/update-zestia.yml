@@ -1,0 +1,65 @@
+name: Sync zestia from standalone
+
+permissions:
+  contents: write
+
+on:
+  repository_dispatch:
+    types: [zestia-push]
+  workflow_dispatch:
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Clone standalone repo
+        run: |
+          git clone "https://x-access-token:${{ secrets.SUBMODULE_PAT }}@github.com/terminaltrifecta/zestia.git" /tmp/zestia-source
+
+      - name: Detect divergence in monorepo tree
+        id: divergence
+        run: |
+          DEST_HASH=$(node scripts/zestia-sync.mjs hash --root apps/restaurants/zestia)
+          PREVIOUS_HASH=$(node -e "const fs=require('fs'); const file='.zestia-sync.json'; if (!fs.existsSync(file)) { process.stdout.write(''); process.exit(0); } const data=JSON.parse(fs.readFileSync(file,'utf8')); process.stdout.write(data.channels?.zestia?.importedTreeHash ?? '');")
+          if [ -n "$PREVIOUS_HASH" ] && [ "$DEST_HASH" != "$PREVIOUS_HASH" ]; then
+            echo "has_conflict=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_conflict=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Mirror standalone tree into monorepo
+        run: |
+          node scripts/zestia-sync.mjs mirror \
+            --source /tmp/zestia-source \
+            --destination apps/restaurants/zestia
+
+      - name: Record sync metadata in monorepo
+        run: |
+          SOURCE_HASH=$(node scripts/zestia-sync.mjs hash --root /tmp/zestia-source)
+          SOURCE_REVISION="${{ github.event.client_payload.sha || github.sha }}"
+          node scripts/zestia-sync.mjs set-channel \
+            --metadata .zestia-sync.json \
+            --channel zestia \
+            --tree-hash "$SOURCE_HASH" \
+            --source-revision "$SOURCE_REVISION" \
+            --updated-at "$(date -u +%FT%TZ)"
+
+      - name: Commit and push sync
+        run: |
+          git config user.email "actions@github.com"
+          git config user.name "GitHub Actions"
+          TARGET_BRANCH="main"
+          if [ "${{ steps.divergence.outputs.has_conflict }}" = "true" ]; then
+            TARGET_BRANCH="sync/zestia-${GITHUB_SHA::7}"
+            git checkout -b "$TARGET_BRANCH"
+          fi
+          git add apps/restaurants/zestia .zestia-sync.json
+          if git diff --cached --quiet; then
+            exit 0
+          fi
+          git commit -m "chore(sync): mirror zestia from standalone [skip-zestia-sync]"
+          git push origin "HEAD:$TARGET_BRANCH"

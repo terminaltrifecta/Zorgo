@@ -10,8 +10,13 @@ import { Platform } from "react-native";
 import LogStore from "../../universal/store/LogStore";
 import { trackPosTelemetry } from "../../universal/utils/trackPosTelemetry";
 
-import { API_BASE_URL } from "../../universal/constants";
-import { DeviceRecord } from "../../universal/interfaces"
+import { DeviceRecord } from "../../universal/interfaces";
+import DeviceStore from "./DeviceStore";
+import {
+	fetchDeviceCredentials,
+	getDeviceSecret,
+	type DeviceCredentialsResponse,
+} from "../utils/deviceAuth";
 
 function generateSessionId(): string {
 	const hex = () => Math.random().toString(16).slice(2);
@@ -22,6 +27,13 @@ interface SessionState {
 	user: User | null;
 	sessionId: string;
 	logLevel: number;
+	authBootstrapStatus:
+		| "idle"
+		| "loading"
+		| "authenticated"
+		| "activation_required"
+		| "error";
+	manualSignOutInFlight: boolean;
 
 	start: (device?: DeviceRecord) => Promise<void>;
 	signIn: () => Promise<void>;
@@ -38,7 +50,7 @@ interface SessionState {
 
 	getTimeInitialized: () => Date;
 
-	authenticateDevice: (device: DeviceRecord) => Promise<void>
+	authenticateDevice: (device: DeviceRecord) => Promise<void>;
 
 	authSubscription: Subscription | null;
 	authStateChangeHandler: () => void;
@@ -47,6 +59,8 @@ interface SessionState {
 	getAuthHeaders: () => Promise<Record<string, string>>;
 
 	resetSession: () => void;
+	resolveDeviceSession: (device?: DeviceRecord | null) => Promise<void>;
+	isCurrentDeviceUser: (user: User | null, device?: DeviceRecord | null) => boolean;
 }
 
 export const useSessionStore = create<SessionState>()(
@@ -54,53 +68,25 @@ export const useSessionStore = create<SessionState>()(
 		(set, get) => ({
 			user: null,
 			sessionId: generateSessionId(),
-			deviceId: 0,
 			timeInitialized: new Date(),
 			logLevel: 2, // 1 for information, 2 for warnings, 3 for errors
-			device: null,
+			authBootstrapStatus: "idle",
+			manualSignOutInFlight: false,
 			authSubscription: null,
 			// init
 			start: async (passedDevice?: DeviceRecord) => {
 				const timestamp = new Date().toISOString();
+				set({ authBootstrapStatus: "loading" });
+				get().authStateChangeHandler();
 
-				// uncomment this after we get device bs working
-				// console.log("getting authenticated device. passed device:", passedDevice)
-				//if (passedDevice) await get().authenticateDevice(passedDevice)
-
-
-				// Checks for a session on initialization
 				try {
-					const { data, error } = await supabase.auth.getSession();
-
-					if (error) {
-						console.error(`[SessionStore] Session recovery failed at ${timestamp}:`, error.message);
-						LogStore.getState().error("[Session] Recovery failed: " + error.message);
-						set({ user: null });
-					} else {
-						const user = data.session?.user ?? null;
-						set({ user });
-
-						if (user) {
-							console.log(`[SessionStore] Session recovered for ${user.email} at ${timestamp}`);
-							LogStore.getState().info("[Session] Recovered: " + user.email);
-							trackPosTelemetry("session", "recovered", undefined, {
-								user_id: user.id,
-							});
-						} else {
-							console.warn(`[SessionStore] No active session found at ${timestamp}`);
-							LogStore.getState().warn("[Session] No active session");
-							trackPosTelemetry("session", "no_active_session");
-						}
-					}
+					await get().resolveDeviceSession(passedDevice ?? DeviceStore.getState().device);
 				} catch (error) {
 					console.error(`[SessionStore] Unhandled error in getSession at ${timestamp}:`, error);
 					LogStore.getState().error("[Session] getSession crash: " + (error instanceof Error ? error.message : String(error)));
 					LogStore.getState().reportError(error instanceof Error ? error : new Error(String(error)), true);
-					set({ user: null });
+					set({ user: null, authBootstrapStatus: "error" });
 				}
-
-				// Listens to any changes in state
-				get().authStateChangeHandler();
 			},
 
 			getAuthHeaders: async (): Promise<Record<string, string>> => {
@@ -116,52 +102,31 @@ export const useSessionStore = create<SessionState>()(
 			},
 
 			authenticateDevice: async (device) => {
-				const serialNumber = device.android_id;
+				const androidId = device.android_id;
+				const deviceSecret = await getDeviceSecret();
 
-				if (!serialNumber) {
-					console.error("[SessionStore] authenticateDevice: no serial number on device record");
-					return;
+				if (!androidId || !deviceSecret) {
+					throw new Error("Missing device auth secret or androidId");
 				}
 
 				get().logLevel <= 1 &&
 					console.log(
-						"[SessionStore] authenticateDevice: requesting credentials for serial:",
-						serialNumber,
+						"[SessionStore] authenticateDevice: requesting credentials for androidId:",
+						androidId,
 					);
 
-				let body: { email?: string; password?: string; error?: string };
-
-				try {
-					const res = await fetch(`${API_BASE_URL}/credentials`, {
-						method: "POST",
-						headers: { "Content-Type": "application/json" },
-						body: JSON.stringify({ serialNumber }),
+				const { email, password }: DeviceCredentialsResponse =
+					await fetchDeviceCredentials({
+						androidId,
+						deviceSecret,
 					});
-
-					body = await res.json();
-
-					if (!res.ok) {
-						console.error("[SessionStore] authenticateDevice: backend rejected request:", body);
-						return;
-					}
-				} catch (err) {
-					console.error("[SessionStore] authenticateDevice: fetch failed:", err);
-					return;
-				}
-
-				const { email, password } = body;
-
-				if (!email || !password) {
-					console.error("[SessionStore] authenticateDevice: backend response missing credentials:", body);
-					return;
-				}
 
 				const { data, error } = await supabase.auth.signInWithPassword({ email, password });
 
 				if (error) {
 					console.error("[SessionStore] authenticateDevice: signInWithPassword failed:", error.message);
 					trackPosTelemetry("auth", "device_credentials_failed", error.message);
-					return;
+					throw error;
 				}
 
 				get().logLevel <= 1 &&
@@ -172,7 +137,7 @@ export const useSessionStore = create<SessionState>()(
 				trackPosTelemetry("auth", "device_credentials_sign_in", undefined, {
 					user_id: data.user?.id ?? "unknown",
 				});
-				set({ user: data.user });
+				set({ user: data.user, authBootstrapStatus: "authenticated" });
 			},
 
 			// no dependencies
@@ -256,6 +221,7 @@ export const useSessionStore = create<SessionState>()(
 
 			// no dependencies
 			signOut: async () => {
+				set({ manualSignOutInFlight: true });
 				try {
 					const {
 						data: { session },
@@ -274,6 +240,7 @@ export const useSessionStore = create<SessionState>()(
 					console.warn("Sign out error (ignored):", (e as Error).message);
 				} finally {
 					await get().clearLocalAuthState();
+					set({ manualSignOutInFlight: false, authBootstrapStatus: "activation_required" });
 				}
 			},
 
@@ -291,6 +258,55 @@ export const useSessionStore = create<SessionState>()(
 				set({
 					user: null,
 				});
+			},
+
+			resolveDeviceSession: async (device) => {
+				const timestamp = new Date().toISOString();
+				const { data, error } = await supabase.auth.getSession();
+
+				if (error) {
+					console.error(`[SessionStore] Session recovery failed at ${timestamp}:`, error.message);
+					LogStore.getState().error("[Session] Recovery failed: " + error.message);
+					set({ user: null });
+				} else {
+					const user = data.session?.user ?? null;
+					set({ user });
+
+					if (user && get().isCurrentDeviceUser(user, device)) {
+						console.log(`[SessionStore] Session recovered for ${user.email} at ${timestamp}`);
+						LogStore.getState().info("[Session] Recovered: " + user.email);
+						trackPosTelemetry("session", "recovered", undefined, {
+							user_id: user.id,
+						});
+						set({ authBootstrapStatus: "authenticated" });
+						return;
+					}
+
+					if (user) {
+						await supabase.auth.signOut({ scope: "local" });
+						set({ user: null });
+					}
+				}
+
+				const currentDevice = device ?? DeviceStore.getState().device;
+				if (currentDevice?.active) {
+					try {
+						await get().authenticateDevice(currentDevice);
+						return;
+					} catch (authError) {
+						console.warn("[SessionStore] Device credential sign-in failed:", authError);
+					}
+				}
+
+				set({ user: null, authBootstrapStatus: "activation_required" });
+			},
+
+			isCurrentDeviceUser: (user, device) => {
+				if (!user || !device) {
+					return false;
+				}
+
+				return String(user.user_metadata?.device_id ?? "") === String(device.device_id);
 			},
 
 			// no dependencies
@@ -331,7 +347,10 @@ export const useSessionStore = create<SessionState>()(
 							trackPosTelemetry("auth", "signed_in", undefined, {
 								user_id: nextSession?.user?.id ?? "unknown",
 							});
-							set({ user: nextSession?.user ?? null });
+							set({
+								user: nextSession?.user ?? null,
+								authBootstrapStatus: nextSession?.user ? "authenticated" : "loading",
+							});
 							break;
 						}
 						case "TOKEN_REFRESHED": {
@@ -347,7 +366,10 @@ export const useSessionStore = create<SessionState>()(
 									? { user_id: nextSession.user.id }
 									: undefined,
 							);
-							set({ user: nextSession?.user ?? null }); // ← this is the actual fix
+							set({
+								user: nextSession?.user ?? null,
+								authBootstrapStatus: nextSession?.user ? "authenticated" : get().authBootstrapStatus,
+							});
 							break;
 						}
 						case "USER_UPDATED": {
@@ -355,7 +377,10 @@ export const useSessionStore = create<SessionState>()(
 								console.log(
 									`[SessionStore] USER_UPDATED at ${timestamp} - user: ${userEmail}`,
 								);
-							set({ user: nextSession?.user ?? null });
+							set({
+								user: nextSession?.user ?? null,
+								authBootstrapStatus: nextSession?.user ? "authenticated" : get().authBootstrapStatus,
+							});
 							break;
 						}
 						case "SIGNED_OUT": {
@@ -363,6 +388,23 @@ export const useSessionStore = create<SessionState>()(
 							LogStore.getState().warn("[Session] Signed out");
 							trackPosTelemetry("auth", "signed_out");
 							set({ user: null });
+
+							if (get().manualSignOutInFlight) {
+								set({ authBootstrapStatus: "activation_required" });
+								break;
+							}
+
+							const device = DeviceStore.getState().device;
+							if (device?.active) {
+								try {
+									await get().authenticateDevice(device);
+									break;
+								} catch (reauthError) {
+									console.warn("[SessionStore] Automatic re-auth failed:", reauthError);
+								}
+							}
+
+							set({ authBootstrapStatus: "activation_required" });
 							break;
 						}
 						default: {

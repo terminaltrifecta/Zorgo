@@ -14,6 +14,7 @@ import {
     Carrot,
     Cake,
     Bot,
+    TabletSmartphone,
 } from "lucide-react";
 import Image from "next/image";
 import { Button } from "@headlessui/react";
@@ -56,6 +57,11 @@ export const menuItems = [
         title: "Franchise",
         icon: Building2,
         route: "/franchise",
+    },
+    {
+        title: "Devices",
+        icon: TabletSmartphone,
+        route: "/devices",
     },
     {
         title: "Receipts",

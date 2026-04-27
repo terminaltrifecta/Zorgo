@@ -1,0 +1,69 @@
+name: Sync zestia to standalone
+
+permissions:
+  contents: write
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "apps/restaurants/zestia/**"
+      - ".zestia-sync.json"
+  workflow_dispatch:
+
+jobs:
+  sync:
+    if: github.event_name == 'workflow_dispatch' || !contains(github.event.head_commit.message, '[skip-zestia-sync]')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Clone standalone repo
+        run: |
+          git clone "https://x-access-token:${{ secrets.SUBMODULE_PAT }}@github.com/terminaltrifecta/zestia.git" /tmp/zestia-target
+
+      - name: Detect divergence in standalone repo
+        id: divergence
+        run: |
+          DEST_HASH=$(node scripts/zestia-sync.mjs hash --root /tmp/zestia-target)
+          PREVIOUS_HASH=$(node -e "const fs=require('fs'); const file='/tmp/zestia-target/.zestia-sync.json'; if (!fs.existsSync(file)) { process.stdout.write(''); process.exit(0); } const data=JSON.parse(fs.readFileSync(file,'utf8')); process.stdout.write(data.channels?.zorgo?.importedTreeHash ?? '');")
+          if [ -n "$PREVIOUS_HASH" ] && [ "$DEST_HASH" != "$PREVIOUS_HASH" ]; then
+            echo "has_conflict=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_conflict=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Mirror monorepo tree into standalone repo
+        run: |
+          node scripts/zestia-sync.mjs mirror \
+            --source apps/restaurants/zestia \
+            --destination /tmp/zestia-target
+
+      - name: Record sync metadata in standalone repo
+        run: |
+          SOURCE_HASH=$(node scripts/zestia-sync.mjs hash --root apps/restaurants/zestia)
+          node scripts/zestia-sync.mjs set-channel \
+            --metadata /tmp/zestia-target/.zestia-sync.json \
+            --channel zorgo \
+            --tree-hash "$SOURCE_HASH" \
+            --source-revision "${GITHUB_SHA}" \
+            --updated-at "$(date -u +%FT%TZ)"
+
+      - name: Commit and push sync
+        run: |
+          cd /tmp/zestia-target
+          git config user.email "actions@github.com"
+          git config user.name "GitHub Actions"
+          TARGET_BRANCH="main"
+          if [ "${{ steps.divergence.outputs.has_conflict }}" = "true" ]; then
+            TARGET_BRANCH="sync/zorgo-${GITHUB_SHA::7}"
+            git checkout -b "$TARGET_BRANCH"
+          fi
+          git add .
+          if git diff --cached --quiet; then
+            exit 0
+          fi
+          git commit -m "chore(sync): mirror zestia from zorgo [skip-zorgo-sync]"
+          git push origin "HEAD:$TARGET_BRANCH"

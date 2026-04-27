@@ -17,6 +17,7 @@ import {
 import {
     useCallback,
     useEffect,
+    memo,
     useMemo,
     useRef,
     useState,
@@ -676,4 +677,4 @@ const OrderSummary = ({
     );
 };
 
-export default OrderSummary;
+export default memo(OrderSummary);

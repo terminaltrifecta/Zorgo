@@ -224,3 +224,4 @@ export type Interaction = z.infer<typeof InteractionSchema>;
 // Metrics
 // =================================================================
 export * from "./metricSchemas";
+export * from "./diagnosticSchemas";

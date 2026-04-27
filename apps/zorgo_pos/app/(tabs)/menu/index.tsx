@@ -3,7 +3,7 @@
 import "../../../global.css";
 import { View } from "react-native";
 
-import { useState, useCallback } from "react";
+import { useState } from "react";
 
 import { MenuStore } from "@zorgo/universal";
 
@@ -15,12 +15,6 @@ export default function Index() {
     const categories = MenuStore((state) => state.categories);
 
     const [currentCategory, setCurrentCategory] = useState(0);
-
-    const onViewableItemsChanged = useCallback(({ viewableItems }: any) => {
-        if (viewableItems && viewableItems.length > 0) {
-            setCurrentCategory(viewableItems[0].index ?? 0);
-        }
-    }, []);
 
     const [searchText, setSearchText] = useState("");
 
@@ -48,7 +42,6 @@ export default function Index() {
                         <Items
                             searchText={searchText}
                             currentCategory={currentCategory}
-                            onViewableItemsChanged={onViewableItemsChanged}
                         />
                     </View>
                 </View>

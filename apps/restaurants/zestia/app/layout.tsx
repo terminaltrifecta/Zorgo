@@ -2,7 +2,7 @@ import type { Metadata } from 'next'
 import Header from '@/components/layout/Header'
 import Footer from '@/components/layout/Footer'
 import './globals.css'
-import { ZorgoProvider } from '@zorgo-website-core'
+import { ZorgoProvider } from '@/app/providers'
 
 export const metadata: Metadata = {
   metadataBase: new URL('https://gozestia.com'),

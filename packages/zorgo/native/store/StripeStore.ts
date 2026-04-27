@@ -663,24 +663,36 @@ const useStripeStore = create<StripeStore>()(
 
 				if (terminal.getIsInitialized() === false) {
 					await terminal.initialize();
-					get().discoverReaders(terminal, options);
+					await get().discoverReaders(terminal, options);
 					return;
 				}
 
-				const { connectedReader, isConnecting } = get();
-				if (connectedReader || isConnecting) {
+				const {
+					connectedReader,
+					isConnecting,
+					activeDiscoveryMethod,
+					state: readerState,
+				} = get();
+				if (
+					connectedReader ||
+					isConnecting ||
+					activeDiscoveryMethod != null ||
+					readerState === "discovering"
+				) {
 					recordReaderDiagnostic(
 						"warn",
 						"discovery_skipped_busy",
-						"Skipped discovery because a reader is connected or a connection attempt is already running",
+						"Skipped discovery because the SDK is already connected, connecting, or discovering",
 						{
 							connectedReaderSerial: connectedReader?.serialNumber ?? null,
 							isConnecting,
+							activeDiscoveryMethod: activeDiscoveryMethod ?? null,
+							state: readerState ?? null,
 						},
 					);
 					if (get().logLevel <= 1) {
 						console.log(
-							"[StripeStore] Skipping discovery because a reader is already connected or connecting.",
+							"[StripeStore] Skipping discovery because the SDK is busy.",
 						);
 					}
 					return;
@@ -697,12 +709,12 @@ const useStripeStore = create<StripeStore>()(
 							"info",
 							"discovery_backoff_waiting",
 							"Skipping automatic discovery because exponential backoff is still active",
-							{
-								source,
-								consecutiveLoops,
-								retryInMs: nextAutomaticDiscoveryAt - now,
-								nextAutomaticDiscoveryAt,
-							},
+								{
+									source,
+									consecutiveLoops: consecutiveDiscoveryLoops,
+									retryInMs: nextAutomaticDiscoveryAt - now,
+									nextAutomaticDiscoveryAt,
+								},
 						);
 						return;
 					}
@@ -713,11 +725,11 @@ const useStripeStore = create<StripeStore>()(
 							"warn",
 							"discovery_loop_limit_reached",
 							"Skipping automatic discovery because the consecutive loop limit was reached",
-							{
-								source,
-								consecutiveLoops,
-								maxConsecutiveLoops: MAX_CONSECUTIVE_DISCOVERY_LOOPS,
-							},
+								{
+									source,
+									consecutiveLoops: consecutiveDiscoveryLoops,
+									maxConsecutiveLoops: MAX_CONSECUTIVE_DISCOVERY_LOOPS,
+								},
 						);
 						return;
 					}
@@ -2379,5 +2391,46 @@ const useSetPaymentStatus = () => {
 const useGetPaymentStatus = () => {
 	return useStripeStore((state) => state.paymentStatus);
 };
-export { useCollectPayments, useSetPaymentStatus, useGetPaymentStatus };
+async function waitForDiscoveryToSettle(timeoutMs = 20_000): Promise<void> {
+	const start = Date.now();
+	while (Date.now() - start < timeoutMs) {
+		const state = useStripeStore.getState();
+		if (!state.activeDiscoveryMethod && state.state !== "discovering") {
+			return;
+		}
+		await new Promise((resolve) => setTimeout(resolve, 250));
+	}
+	throw new Error("Timed out waiting for Stripe discovery to settle");
+}
+const runReaderConnectivityDiagnostic = async () => {
+	const state = useStripeStore.getState();
+	if (state.connectedReader) {
+		emitReaderSignal("reader_connect_succeeded", {
+			details: {
+				serialNumber: state.connectedReader?.serialNumber ?? "unknown",
+				source: "diagnostic_existing_connection",
+			},
+		});
+		return true;
+	}
+	if (state.activeDiscoveryMethod || state.state === "discovering") {
+		await waitForDiscoveryToSettle();
+		if (useStripeStore.getState().connectedReader) {
+			return true;
+		}
+	}
+	if (!activeTerminal) {
+		throw new Error("Stripe terminal is not initialized");
+	}
+	await useStripeStore
+		.getState()
+		.discoverReaders(activeTerminal, { source: "diagnostic", initiatedByUser: false });
+	return Boolean(useStripeStore.getState().connectedReader);
+};
+export {
+	useCollectPayments,
+	useSetPaymentStatus,
+	useGetPaymentStatus,
+	runReaderConnectivityDiagnostic,
+};
 export default useStripeStore;

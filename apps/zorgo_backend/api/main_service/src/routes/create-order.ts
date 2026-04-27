@@ -34,8 +34,17 @@ router.post("/", async (req: any, res: any) => {
 			order,
 			anonymous_id,
 			franchise_id,
-		}: { order: Order; anonymous_id?: string; franchise_id?: string } =
-			req.body;
+			diagnosticContext,
+		}: {
+			order: Order;
+			anonymous_id?: string;
+			franchise_id?: string;
+			diagnosticContext?: {
+				diagnostic_run_id?: string;
+				diagnostic_command_id?: string;
+				device_id?: string | number;
+			};
+		} = req.body;
 
 		if (!order) {
 			res.status(400).json({ error: "Missing order in request body" });
@@ -67,6 +76,23 @@ router.post("/", async (req: any, res: any) => {
 				processedOrder.subtotal
 			);
 
+			// handles diagnostic orders
+			const diagnosticDeviceId = Number(diagnosticContext?.device_id);
+			if (
+				diagnosticContext?.diagnostic_run_id &&
+				diagnosticContext?.diagnostic_command_id &&
+				Number.isFinite(diagnosticDeviceId) &&
+				diagnosticDeviceId > 0
+			) {
+				await supabase.from("diagnostic_orders").insert({
+					order_id: orderId,
+					diagnostic_run_id: diagnosticContext.diagnostic_run_id,
+					diagnostic_command_id: diagnosticContext.diagnostic_command_id,
+					device_id: diagnosticDeviceId,
+					order_tag: `diagnostic:${diagnosticContext.diagnostic_run_id}`,
+				});
+			}
+			
 			trackServerInteraction(
 				supabase,
 				"order_placed",
