@@ -11,8 +11,9 @@
     "start": "next start",
     "lint": "next lint",
     "check-types": "tsc --noEmit",
-    "preview": "opennextjs-cloudflare build && wrangler dev",
-    "cf-deploy": "opennextjs-cloudflare build && wrangler deploy",
+    "preview": "pnpm exec opennextjs-cloudflare build && pnpm exec wrangler dev --config wrangler.toml",
+    "cf-deploy": "pnpm exec opennextjs-cloudflare build && pnpm exec wrangler deploy --config wrangler.toml",
+    "cf-deploy:staging": "pnpm exec opennextjs-cloudflare build && pnpm exec wrangler deploy --config wrangler.toml --env staging",
     "upload": "opennextjs-cloudflare build && wrangler publish",
     "dev:worker": "wrangler dev",
     "prepare-standalone": "node scripts/prepare-standalone.mjs"
@@ -31,6 +32,7 @@
     "@supabase/ssr": "^0.5.2",
     "@supabase/supabase-js": "^2.47.5",
     "@zorgo": "npm:@terminaltrifecta/zorgo@^1.0.1",
+    "@zorgo-website-core": "npm:@terminaltrifecta/zorgo-website-core@^1.0.1",
     "class-variance-authority": "^0.7.1",
     "classnames": "^2.5.1",
     "clsx": "^2.1.1",
@@ -52,8 +54,7 @@
     "sharp": "^0.34.5",
     "stripe": "17.4.0",
     "tailwind-merge": "^3.0.1",
-    "tailwindcss-animate": "^1.0.7",
-    "@zorgo-website-core": "npm:@terminaltrifecta/zorgo-website-core@^1.0.1"
+    "tailwindcss-animate": "^1.0.7"
   },
   "devDependencies": {
     "@cloudflare/next-on-pages": "^1.13.16",

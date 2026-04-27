@@ -23,10 +23,6 @@ NEXT_PUBLIC_API_URL = "https://api.zorgotech.com"
 enabled = true
 invocation_logs = true
 
-[build]
-command = "npx opennextjs-cloudflare@latest build"
-cwd = "apps/restaurants/zestia"
-
 [[routes]]
 pattern = "gozestia.com"
 custom_domain = true
@@ -40,6 +36,7 @@ custom_domain = true
 # Deploy with: pnpm deploy:staging  (or wrangler deploy --env staging)
 [env.staging]
 name = "zestia-staging"
+workers_dev = true
 
 [env.staging.vars]
 NEXT_PUBLIC_SUPABASE_URL = "https://dhnpoxorllfdobwftkyb.supabase.co"
