@@ -118,7 +118,7 @@ export default function Form({ title, subtitle, allowAttachments = false, catego
             body.append("category", category)
 
             // make this dynamic
-            const res = await fetch("http://api.zorgotech.com/contact", {
+            const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/contact`, {
                 method: "POST",
                 body,
             })
