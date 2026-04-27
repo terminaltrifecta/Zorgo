@@ -5,16 +5,14 @@ import { foodTruckInfo, foodTruckBase } from "@/lib/foodTruck"
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
-type MeatChoice = "Chicken" | "Lamb" | "Pork" | "Falafel" | "Undecided"
+type MeatChoice = "Default" | "Pork" | "Undecided"
 
-const MEAT_CHOICES: MeatChoice[] = ["Chicken", "Lamb", "Pork", "Falafel", "Undecided"]
+const MEAT_CHOICES: MeatChoice[] = ["Default", "Pork", "Undecided"]
 
 const EVENT_TYPES = [
-    "Birthday Party",
+    "Private Party",
     "Corporate Event",
-    "Wedding",
-    "School / University",
-    "Community Event",
+    "Public Event",
     "Other",
 ]
 
@@ -365,6 +363,9 @@ export default function FoodTruckQuoteForm() {
                 {/* Meat choice */}
                 <div className="space-y-2">
                     <FieldLabel required>Choice of meat</FieldLabel>
+                    <p className="text-stone-500 mt-1 text-sm">
+                        Chicken, Lamb and Falafel are always included by default.
+                    </p>
                     <div className="flex flex-wrap gap-2">
                         {MEAT_CHOICES.map((m) => (
                             <button
