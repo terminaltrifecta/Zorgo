@@ -35,8 +35,8 @@ router.post("/create-run", async (req, res) => {
 	try {
 		const auth = authContext.parse((req as any).auth);
 		const body = CreateMarketerRunBodySchema.parse(req.body ?? {});
-		const franchiseId = body.franchiseId ?? auth.franchiseIds[0];
-		if (!franchiseId || !auth.franchiseIds.includes(franchiseId)) {
+
+		if (!auth.franchiseIds || !auth.franchiseIds.includes(body.franchiseId)) {
 			res
 				.status(403)
 				.json({ ok: false, error: "No permission for this franchise" });
@@ -45,7 +45,7 @@ router.post("/create-run", async (req, res) => {
 
 		const { run, jobId } = await createPersonalMarketerRun(
 			{ supabase, getBoss },
-			{ ...body, franchiseId },
+			{ ...body },
 			auth.userId,
 		);
 
@@ -68,17 +68,17 @@ router.post("/create-run", async (req, res) => {
 router.get("/runs", async (req, res) => {
 	try {
 		const auth = authContext.parse((req as any).auth);
-		const franchiseId = auth.franchiseIds?.[0];
-		if (!franchiseId) {
+		if (!auth.franchiseIds) {
 			res.status(403).json({ error: "No franchise permission found" });
 			return;
 		}
 
-		const limit = Math.min(200, Math.max(1, Number(req.query.limit ?? 50)));
+		const limit = Math.max(1, Number(req.query.limit || 50)); // defaults to 50
+
 		const { data, error } = await supabase
 			.from("personal_marketer_runs")
 			.select("*")
-			.eq("franchise_id", franchiseId)
+			.in("franchise_id", auth.franchiseIds)
 			.order("created_at", { ascending: false })
 			.limit(limit);
 
@@ -96,19 +96,19 @@ router.get("/runs", async (req, res) => {
 router.get("/outbound", async (req, res) => {
 	try {
 		const auth = authContext.parse((req as any).auth);
-		const franchiseId = auth.franchiseIds?.[0];
-		if (!franchiseId) {
+
+		if (!auth.franchiseIds) {
 			res.status(403).json({ error: "No franchise permission found" });
 			return;
 		}
 
-		const limit = Math.min(500, Math.max(1, Number(req.query.limit ?? 100)));
+		const limit = Math.max(1, Number(req.query.limit || 100)); // defaults to 100
 		const runId = req.query.runId ? String(req.query.runId) : null;
 
 		let query = supabase
 			.from("outbound_messages")
 			.select("*")
-			.eq("franchise_id", franchiseId)
+			.in("franchise_id", auth.franchiseIds)
 			.order("created_at", { ascending: false })
 			.limit(limit);
 
@@ -130,8 +130,7 @@ router.get("/outbound", async (req, res) => {
 router.get("/runs/:runId", async (req, res) => {
 	try {
 		const auth = authContext.parse((req as any).auth);
-		const franchiseId = auth.franchiseIds?.[0];
-		if (!franchiseId) {
+		if (!auth.franchiseIds) {
 			res.status(403).json({ error: "No franchise permission found" });
 			return;
 		}
@@ -141,7 +140,7 @@ router.get("/runs/:runId", async (req, res) => {
 			.from("personal_marketer_runs")
 			.select("*")
 			.eq("id", runId)
-			.eq("franchise_id", franchiseId)
+			.in("franchise_id", auth.franchiseIds)
 			.single();
 
 		if (error) {

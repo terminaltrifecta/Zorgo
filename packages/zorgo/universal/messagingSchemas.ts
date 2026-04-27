@@ -73,14 +73,10 @@ export type PersonalMarketerRun = z.infer<typeof PersonalMarketerRunSchema>;
 
 /**
  * Payload for the /marketing/create-run endpoint and its internal caller.
- *
- * Every optional field has a `.default()` so callers (including HTTP routes
- * and internal triggers) don't have to pass `null` explicitly. HTTP routes
- * layer the franchise default + permission check on top after parse.
- */
+*/
 export const CreateMarketerRunBodySchema = z
 	.object({
-		franchiseId: z.number().int().optional(),
+		franchiseId: z.number().int(),
 		source: MarketerRunSourceSchema.default("manual"),
 		strategyId: z.string().min(1).nullable().default(null),
 		override: z.record(z.string(), z.unknown()).nullable().default(null),
@@ -88,15 +84,11 @@ export const CreateMarketerRunBodySchema = z
 		dryRun: z.boolean().default(true),
 	})
 	.strict();
-/**
- * Input shape callers can pass to `CreateMarketerRunBodySchema.parse()` —
- * all defaultable fields are optional here so callers don't have to
- * spell them out.
- */
-export type CreateMarketerRunRequest = z.input<
+
+	export type CreateMarketerRunRequest = z.input<
 	typeof CreateMarketerRunBodySchema
 >;
-/** Output shape after Zod has applied all defaults. Use inside the messaging layer. */
+
 export type CreateMarketerRunRequestParsed = z.output<
 	typeof CreateMarketerRunBodySchema
 >;
