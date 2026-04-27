@@ -1,8 +1,9 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { ScrollView, Text, TouchableOpacity, View, Switch } from "react-native";
 import Slider from "@react-native-community/slider";
 import { Refresh } from "iconoir-react-native";
 import BrandingStore from "@zorgo/universal/store/BrandingStore";
+import MenuStore from "@zorgo/universal/store/MenuStore";
 import { ReceiptStore } from "@zorgo/universal/store";
 import { Receipt } from "@zorgo/native/components";
 import { testOrder } from "@zorgo/universal";
@@ -187,6 +188,16 @@ const PrinterSettingsPage = () => {
   const primaryText = BrandingStore((state) => state.branding?.primary_text);
   const receiptConfig = ReceiptStore((state) => state.activeReceipt.config);
 
+  const categories = MenuStore((state) => state.categories);
+  
+  const sortedCategories = useMemo(
+    () =>
+      [...categories].sort((a, b) =>
+        a.name.localeCompare(b.name, undefined, { sensitivity: "base" }),
+      ),
+    [categories],
+  );
+
   const discoverPrinters = usePrintStore((state) => state.discoverStarPrinters);
   const scanAndroidBluetooth = usePrintStore(
     (state) => state.scanAndroidBluetoothPrinters,
@@ -245,6 +256,29 @@ const PrinterSettingsPage = () => {
   ) => {
     setPrinterProfile(printerId, patch);
   };
+
+  const handleAllowedCategoryToggle = useCallback(
+    (printerId: string, profile: PrinterProfile, categoryId: number) => {
+      const prev = profile.allowedCategoryIds;
+
+      // No allow-list yet: turn this chip on and start a one-category filter.
+      if (prev === undefined) {
+        setPrinterProfile(printerId, { allowedCategoryIds: [categoryId] });
+        return;
+      }
+
+      const isSelected = prev.includes(categoryId);
+      const nextList = isSelected
+        ? prev.filter((id) => id !== categoryId)
+        : [...prev, categoryId].sort((a, b) => a - b);
+
+      // No ids left: back to "print full ticket" (undefined), not an empty array.
+      setPrinterProfile(printerId, {
+        allowedCategoryIds: nextList.length > 0 ? nextList : undefined,
+      });
+    },
+    [setPrinterProfile],
+  );
 
   const handlePresetChange = (
     printerId: string,
@@ -558,6 +592,55 @@ const PrinterSettingsPage = () => {
                               thumbColor="#ffffff"
                             />
                           </View>
+                        </View>
+                      </View>
+
+                      <View className="flex flex-col gap-3">
+                        <SectionHeader
+                          title="Station items"
+                          subtitle="By default this printer gets the full ticket. Select categories to only print line items in those categories on this device."
+                        />
+                        <View className="rounded-2xl border border-faintWhite bg-lighterBg p-4">
+                          {profile.allowedCategoryIds !== undefined ? (
+                            <TouchableOpacity
+                              onPress={() =>
+                                handleProfileChange(printerId, {
+                                  allowedCategoryIds: undefined,
+                                })
+                              }
+                              className="mb-3 self-start"
+                            >
+                              <Text className="text-base font-semibold text-primary">
+                                All items (default)
+                              </Text>
+                            </TouchableOpacity>
+                          ) : null}
+                          {sortedCategories.length === 0 ? (
+                            <Text className="text-sm text-white/60">
+                              Menu categories not loaded yet.
+                            </Text>
+                          ) : (
+                            <View className="flex-row flex-wrap gap-3">
+                              {sortedCategories.map((c) => (
+                                <ChipToggle
+                                  key={c.category_id}
+                                  label={c.name}
+                                  active={
+                                    profile.allowedCategoryIds?.includes(
+                                      c.category_id,
+                                    ) ?? false
+                                  }
+                                  onPress={() =>
+                                    handleAllowedCategoryToggle(
+                                      printerId,
+                                      profile,
+                                      c.category_id,
+                                    )
+                                  }
+                                />
+                              ))}
+                            </View>
+                          )}
                         </View>
                       </View>
 
