@@ -13,6 +13,7 @@
     "check-types": "tsc --noEmit",
     "preview": "opennextjs-cloudflare build && wrangler dev",
     "cf-deploy": "opennextjs-cloudflare build && wrangler deploy",
+    "deploy:staging": "opennextjs-cloudflare build && wrangler deploy --env staging",
     "upload": "opennextjs-cloudflare build && wrangler publish",
     "dev:worker": "wrangler dev"
   },
@@ -30,6 +31,7 @@
     "@supabase/ssr": "^0.5.2",
     "@supabase/supabase-js": "^2.47.5",
     "@zorgo": "workspace:*",
+    "@zorgo-website-core": "workspace:*",
     "class-variance-authority": "^0.7.1",
     "classnames": "^2.5.1",
     "clsx": "^2.1.1",
@@ -51,12 +53,11 @@
     "sharp": "^0.34.5",
     "stripe": "17.4.0",
     "tailwind-merge": "^3.0.1",
-    "tailwindcss-animate": "^1.0.7",
-    "@zorgo-website-core": "workspace:*"
-    
+    "tailwindcss-animate": "^1.0.7"
   },
   "devDependencies": {
     "@cloudflare/next-on-pages": "^1.13.16",
+    "@types/google.maps": "^3.64.0",
     "@types/node": "^20",
     "@types/react": "^19.1.0",
     "@types/react-dom": "^19.1.1",

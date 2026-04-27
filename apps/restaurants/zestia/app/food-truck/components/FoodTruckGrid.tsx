@@ -13,14 +13,15 @@ function formatPrice(cents: number): string {
 export default function FoodTruckGrid({ items }: { items: FoodTruckPackageInfo[] }) {
     const router = useRouter()
     return (
-        <div className="flex flex-row justify-center gap-4 px-6 md:px-12 mx-auto max-w-7xl">
+        <div className="flex flex-row justify-center gap-4">
             {items.map((item) => (
                 <ItemCard
                     key={item.name}
                     name={item.name}
                     img={item.image}
-                    ingredients={`${item.availableItems}\n$${item.dollarsPerPerson}/per person`}
+                    ingredients={`${item.description}\n$${item.basePricePerPerson}/per person`}
                     onClick={() => router.push(`food-truck/${menuItemNameToSlug(item.name)}`)}
+                    className="h-[52vw] md:h-72 lg:h-72"
                 />
             ))}
         </div>
