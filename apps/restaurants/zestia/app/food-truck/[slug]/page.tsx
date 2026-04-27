@@ -1,7 +1,7 @@
 import { packages, FoodTruckPackageInfo } from "@/lib/foodTruck"
 import { notFound } from "next/navigation"
 import type { Metadata } from "next"
-import { menuItemNameToSlug } from "@zorgo"
+import { menuItemNameToSlug } from "@terminaltrifecta/zorgo"
 import Image from "next/image"
 import Button from "@/components/Button"
 import Form from "../../../components/Form"
